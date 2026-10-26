@@ -184,6 +184,97 @@ def room_cfgs(data):
     return out
 
 
+ITEM_TYPES = {"passive": 1, "trinket": 2, "active": 3, "familiar": 4}
+ITEM_CACHE = {"damage": 1, "firedelay": 2, "shotspeed": 4, "range": 8, "speed": 0x10,
+    "tearflag": 0x20, "tearcolor": 0x40, "flying": 0x80, "weapon": 0x100,
+    "familiars": 0x200, "luck": 0x400}
+
+
+def item_cfgs(data):
+    # ItemConfig::Item as items.xml fills it (type, cache flags, achievement, health and
+    # consumable grants, charges); an id without an entry is a zero row (a null config).
+    # Trinkets are a second table: their ids overlap the collectibles'.
+    def rows(kinds):
+        out = {}
+        for e in data["items"]["children"]:
+            t = ITEM_TYPES.get(e["tag"])
+            if t not in kinds:
+                continue
+            a = e["attributes"]
+            cache = a.get("cache", "")
+            bits = -1 if cache == "all" else sum(ITEM_CACHE[k] for k in str(cache).split())
+            if t == 4:
+                bits = -1 if cache == "all" else bits | 0x200   # familiars flag themselves
+            truth = lambda k: {"true": 1, "false": 0}.get(str(a.get(k, "")), 0)
+            out[a["id"]] = "{%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d}" % (t,
+                truth("special"), truth("discharged"), a.get("maxhearts", 0),
+                a.get("hearts", 0), a.get("soulhearts", 0), a.get("blackhearts", 0),
+                a.get("bombs", 0), a.get("keys", 0), a.get("coins", 0),
+                a.get("achievement", -1), a.get("maxcharges", 0), a.get("cooldown", 0), bits)
+        n = max(out) + 1
+        return n, [out.get(i, "{0}") for i in range(n)]
+
+    zero = "{0}"
+    out = []
+    for kinds, name, tbl in (((1, 3, 4), "ITEMCFG", "IS_ITEMCFG"),
+            ((2,), "TRINKETCFG", "IS_TRINKETCFG")):
+        n, r = rows(kinds)
+        out += ["#define IS_N_%s %d" % (name, n),
+            "// %s: type, special, discharged, maxhearts, hearts, soulhearts, blackhearts, "
+            "bombs, keys, coins, achievement, maxcharges, cooldown, cache flags"
+            % name.lower()]
+        out += ["IS_TABLE(IsItemCfg, %s, [IS_N_%s], {" % (tbl, name)]
+        out += ["    " + ", ".join(r[i:i + 4]) + "," for i in range(0, len(r), 4)]
+        out += ["})"]
+    assert zero == "{0}"
+    return out
+
+
+def cards(data):
+    # ItemConfig::LoadPocketItems' card vector: the <card> and <rune> entries in file order
+    # (the vector index is the card id) with their unlock and greed-mode byte
+    rows = []
+    for e in data["pocketitems"]["children"]:
+        if e["tag"] not in ("card", "rune"):
+            continue
+        a = e["attributes"]
+        rows.append("{%d, %d}" % (a.get("achievement", -1),
+            {"true": 1, "false": 0}.get(str(a.get("greedmode", "")), 0)))
+    out = ["#define IS_N_CARDS %d" % len(rows),
+        "// ItemConfig::Card: achievement, greedmode"]
+    out += ["IS_TABLE(IsCardCfg, IS_CARDS, [IS_N_CARDS], {"]
+    out += ["    " + ", ".join(rows[i:i + 8]) + "," for i in range(0, len(rows), 8)]
+    out += ["})"]
+    return out
+
+
+def item_pools(data):
+    # itempools.xml in file order: <Pool Name> -> eItemPoolType by position, then each
+    # <Item Id Weight DecreaseBy RemoveOn> as ItemPool::PoolItem (weight is kept twice: the
+    # selection weight and the mutable copy, both start at Weight)
+    rows, ranges = [], []
+    for name, pool in enumerate(data["itempools"]["children"]):
+        assert pool["attributes"]["Name"] == [
+            "treasure", "shop", "boss", "devil", "angel", "secret", "library", "challenge",
+            "goldenChest", "redChest", "beggar", "demonBeggar", "curse", "keyMaster",
+            "bossrush", "dungeon", "greedTreasure", "greedBoss", "greedShop", "greedCurse",
+            "greedDevil", "greedAngel", "greedLibrary", "greedSecret", "greedGoldenChest",
+            "bombBum"][name], name
+        ranges.append((len(rows), len(pool["children"])))
+        for item in pool["children"]:
+            a = item["attributes"]
+            rows.append("{%d, %s, %s, %s}" % (a["Id"], f32(a["Weight"]), f32(a["DecreaseBy"]),
+                f32(a["RemoveOn"])))
+    out = ["#define IS_N_POOLITEM %d" % len(rows),
+        "// ItemPool::PoolItem: id, weight, DecreaseBy, RemoveOn"]
+    out += ["IS_TABLE(IsPoolItem, IS_POOLITEM, [IS_N_POOLITEM], {"]
+    out += ["    " + ", ".join(rows[i:i + 3]) + "," for i in range(0, len(rows), 3)]
+    out += ["})", "IS_TABLE(uint16_t, IS_POOLRANGE, [%d][2], {" % len(ranges)]
+    out += ["    {%d, %d}," % r for r in ranges]
+    out += ["})"]
+    return out
+
+
 def main():
     res = sys.argv[1] if len(sys.argv) > 1 else RES
     out = sys.argv[2] if len(sys.argv) > 2 else "build/isaac/isaac_data.h"
@@ -194,6 +285,9 @@ def main():
     lines += anm2_lines
     lines += configs(data, anm2_index)
     lines += room_cfgs(data)
+    lines += item_cfgs(data)
+    lines += item_pools(data)
+    lines += cards(data)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write("\n".join(lines) + "\n")
     print("wrote", out)
