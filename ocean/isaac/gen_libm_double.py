@@ -13,26 +13,12 @@ import subprocess
 
 SOURCES = (
     ("branred", ("branred.c",), False),
-    ("sin", ("sincostab.c", "s_sin.c", "s_sincos.c"), True),
-    ("atan", ("s_atan.c",), True),
+    ("sin", ("sincostab.c", "s_sin.c"), True),
     ("atan2", ("e_atan2.c",), True),
-    ("asin", ("e_asin.c",), True),
-    ("tan", ("mydefs.h", "utan.h", "utan.tbl", "s_tan.c"), True),
-    ("exp", ("math_config.h", "e_exp_data.c", "e_exp.c"), True),
-    ("log", ("math_config.h", "e_log_data.c", "e_log.c"), True),
-    ("log2", ("math_config.h", "e_log2_data.c", "e_log2.c"), True),
-    ("log10", ("e_log10.c",), False),
-    ("pow", ("math_config.h", "e_exp_data.c", "e_pow_log_data.c", "e_pow.c"), True),
-    ("fmod", ("math_config.h", "e_fmod.c"), False),
 )
 PUBLIC = {
-    "__sin": "is_sin", "__cos": "is_cos", "__sincos": "is_sincos",
-    "__atan": "is_atan", "__ieee754_atan2": "is_atan2",
-    "__ieee754_asin": "is_asin", "__ieee754_acos": "is_acos",
-    "__tan": "is_tan", "__exp": "is_exp", "__log": "is_log",
-    "__ieee754_log": "is_log", "__log2": "is_log2",
-    "__ieee754_log10": "is_log10", "__pow": "is_pow",
-    "__fmod": "is_fmod", "__branred": "is_dd_branred",
+    "__sin": "is_ff_sin", "__cos": "is_ff_cos",
+    "__ieee754_atan2": "is_ff_atan2", "__branred": "is_ff_branred",
 }
 HELPERS = {
     name: "is_" + name for name in (
@@ -141,6 +127,17 @@ def _inline(directory, filename, seen):
                   include, text, flags=re.M)
     if filename == "s_sincos.c":
         text = re.sub(r'^\s*#\s*define IN_SINCOS.*$', '', text, flags=re.M)
+    if filename == "e_atan2.c":
+        # CUDA device functions cannot hold function-local statics.
+        text = text.replace("  static const int ep = 59768832,",
+                            "  const int ep = 59768832,")
+        # Only NaNs reach these; the host's compiled x + y keeps the first operand
+        # and y + y the second (is_quiet_nan), which arithmetic does not guarantee.
+        text = text.replace("return x + y;", "return is_quiet_nan (x);")
+        text = text.replace("return y + y;", "return is_quiet_nan (y);")
+    if filename == "s_sin.c":
+        # x / x is the host's NaN for an infinity (is_nan1d) or the NaN itself.
+        text = text.replace("retval = x / x;", "retval = is_nan1d (x);")
     if filename == "s_sin.c":
         text = re.sub(r'extern const union\s*\{.*?\}\s*__sincostab attribute_hidden;',
                       '', text, flags=re.S)
@@ -265,6 +262,10 @@ def _unit(directory, label, files, fused):
         source = source[:a] + replacement + source[b:]
     text = source[start:]
     text = re.sub(r'\b[A-Za-z_]\w*\b', lambda m: rename.get(m[0], m[0]), text)
+    # The IBM tables are int bit patterns that do not fit in int; C++ (CUDA)
+    # rejects the implicit conversion in a braced initializer.
+    text = re.sub(r'(?m)^.*/\*\*/.*$', lambda m: re.sub(
+        r'\b(0[xX][0-9a-fA-F]{1,8})\b', r'(int)\1', m[0]), text)
     text = re.sub(r'static IS_FN\s+static\s+(?:inline\s+)?', 'static IS_FN ', text)
     text = re.sub(r'static IS_DATA\s+(?:static\s+)?const\b', 'static IS_DATA const', text)
     # CUDA disallows static device variables inside a host/device function.
