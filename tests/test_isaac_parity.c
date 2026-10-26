@@ -273,6 +273,35 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         k->magnet = G(int, b, 0xc4c);
         k->anim_state = G(int, b, 0xc7c);
     }
+    if (e->type == 4) {
+        int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
+        e->sprite.file = f;
+        e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
+        e->sprite.speed = G(float, b, 0x48 + 0x4d8);
+        import_anim(&e->sprite.base, b, 0x48, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
+        import_anim(&e->sprite.overlay, b, 0x48, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
+        IsBomb* bb = &e->u.bomb;
+        bb->countdown = G(int, b, 0x740);
+        bb->c744 = G(int, b, 0x744);
+        bb->explosion_damage = G(float, b, 0x748);
+        bb->arc_vel = G(float, b, 0x74c);
+        bb->bounces = G(int, b, 0x750);
+        bb->c754 = G(int, b, 0x754);
+        bb->flags = G(uint64_t, b, 0x758);
+        bb->is_fetus = G(uint8_t, b, 0x760);
+        bb->radius_mult = G(float, b, 0x764);
+        bb->follow = addr_slot(G(uint64_t, b, 0x768));
+        bb->c770 = G(int, b, 0x770);
+        bb->c774 = G(uint8_t, b, 0x774);
+        bb->c775 = G(uint8_t, b, 0x775);
+        bb->offset = G(V2, b, 0x670);
+    }
+    // the AIs that steer by the sprite's facing
+    if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
+            || e->type == 242 || e->type == 304 || e->type == 281) {
+        e->flip_x = G(uint8_t, b, 0x51c);
+        e->sprite_rotation = G(float, b, 0x4ec);
+    }
     if (e->type == 1 || is_enemy(e)) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -527,7 +556,8 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int modelled(int type) {
-    return type == 1 || type == 2 || type == 5 || type == 9 || (uint32_t)(type - 10) < 0x3de;
+    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9
+        || (uint32_t)(type - 10) < 0x3de;
 }
 
 // The game's update list of the frame in order: the modelled entities' slots and the
@@ -700,6 +730,36 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(sprite.base.playing);
         CMP_I(sprite.base.events_now);
         CMP_I(sprite.base.events_seen);
+    }
+    if (s->type == 4) {
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(visible);
+        CMP_F(friction);
+        CMP_F(mass);
+        CMP_F(shadow);
+        CMP_I(u.bomb.countdown);
+        CMP_I(u.bomb.c744);
+        CMP_F(u.bomb.explosion_damage);
+        CMP_F(u.bomb.arc_vel);
+        CMP_I(u.bomb.bounces);
+        CMP_I(u.bomb.c754);
+        CMP_I(u.bomb.flags);
+        CMP_I(u.bomb.is_fetus);
+        CMP_F(u.bomb.radius_mult);
+        CMP_I(u.bomb.follow);
+        CMP_F(u.bomb.offset.x);
+        CMP_F(u.bomb.offset.y);
+        CMP_I(sprite.base.anim);
+        CMP_F(sprite.base.position);
+        CMP_I(sprite.base.playing);
+        CMP_I(sprite.base.events_now);
+        CMP_I(sprite.base.events_seen);
+    }
+    if (s->type == 0x19 || s->type == 27 || s->type == 225 || s->type == 240 || s->type == 241
+            || s->type == 242 || s->type == 304 || s->type == 281) {
+        CMP_I(flip_x);
+        CMP_F(sprite_rotation);
     }
     if (s->type == 5) {
         CMP_I(ent_coll);
@@ -983,7 +1043,7 @@ static void unmodelled(IsGame* g, const Rec* r) {
 // there means the sim missed a spawn, which the MT check then reports.
 // Entity types whose updates the sim runs and the trace brackets with 'U'
 static int u_modelled(int type) {
-    return type == 1 || type == 2 || type == 5 || type == 9;
+    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9;
 }
 
 static const Rec* expect(Driver* dr, char kind, IsGame* g) {

@@ -288,6 +288,16 @@ IS_FN double is_cos(double x) {
 #endif
 }
 
+// fmodl: the x87 long-double remainder. The host build calls glibc's, the game's own; a
+// device build has no 80-bit floats and falls back to the double remainder
+IS_FN double is_fmod_l(double x, double y) {
+#ifdef __CUDA_ARCH__
+    return fmod(x, y);
+#else
+    return (double)fmodl((long double)x, (long double)y);
+#endif
+}
+
 IS_FN double is_atan2(double y, double x) {
 #ifdef __CUDA_ARCH__
     return is_ff_atan2(y, x);
@@ -580,6 +590,23 @@ typedef struct IsPickup {
     int anim_state;                 // +0xc7c item/bed pickup animation step
 } IsPickup;
 
+// Entity_Bomb members (+0x740..)
+typedef struct IsBomb {
+    int countdown;                  // +0x740 ExplosionCountdown
+    int c744;                       // +0x744 (the toddler bombs' second fuse)
+    float explosion_damage;         // +0x748 ExplosionDamage
+    float arc_vel;                  // +0x74c the fall's vertical speed
+    int bounces;                    // +0x750 bounces left
+    int c754;                       // +0x754 landing countdown
+    uint64_t flags;                 // +0x758 TearFlags
+    uint8_t is_fetus;               // +0x760
+    float radius_mult;              // +0x764 RadiusMultiplier
+    int follow;                     // +0x768 the entity a carried bomb tracks
+    int c770;                       // +0x770 the player's bomb counter entry
+    uint8_t c774, c775;             // +0x774, +0x775
+    V2 offset;                      // +0x670 PositionOffset (the bomb's own arc)
+} IsBomb;
+
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
 #define IS_MAX_DAMAGE 16
 typedef struct IsDamage {
@@ -599,6 +626,8 @@ typedef struct IsEnt {
     uint8_t x54c;                   // +0x54c spawned as part of another (flies of a champion)
     int grid_coll, ent_coll;        // +0x568 GridCollisionClass, +0x56c EntityCollisionClass
     uint8_t ent_hit, grid_hit;      // +0x570, +0x574 collided this pass (CollidesWithGrid)
+    uint8_t flip_x, flip_y;         // +0x51c, +0x51d (some AIs read the facing back)
+    float sprite_rotation;          // +0x4ec SpriteRotation (kiln/wall creeps steer by it)
     V2 pre_grid_vel, grid_normal;   // +0x578 velocity before grid response, +0x580 inward
     // status timers, counting down in Entity::Update: +0x600 damage-flag-2 cooldown,
     // +0x604 flag-0x40 cooldown, +0x608 freeze, +0x60c poison, +0x610 slow, +0x614 charm,
@@ -634,6 +663,7 @@ typedef struct IsEnt {
         IsNpc npc;
         IsProj proj;
         IsPickup pickup;
+        IsBomb bomb;
     } u;
 } IsEnt;
 
@@ -682,6 +712,7 @@ typedef struct IsPlayer {
     int ice_frames;                 // +0x2864 frames of slippery movement left (0..60)
     V2 prev_vel;                    // +0x2868 velocity before control_movement
     int item_hold_cooldown;         // +0x2a84 ItemHoldCooldown
+    int bomb_cooldown;              // +0x281c BombCooldown (30 after a drop)
     uint8_t can_shoot;              // +0x2a25 CanShoot
     int shots;                      // +0x2aec tears fired
     int shoot_frames;               // +0x2af0 frames the shoot keys were held
@@ -1226,6 +1257,8 @@ typedef struct IsGame {
     int next_index;         // Room+0x15c8, the next spawned entity's Index
     int room_enemies;       // Room+0x16b8 EntityList's alive enemies
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
+    uint32_t held;          // the button mask of this game frame
+    uint32_t pressed;       // the mask's rising edges: Manager::IsActionTriggered
     int n_order;
     int16_t order[IS_MAX_ENT];
     IsEnt ent[IS_MAX_ENT];
@@ -1393,6 +1426,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
+IS_FN void is_bomb_init(IsGame* g, IsEnt* e);
 
 // A slot is free once its entity is gone and EntityList::Update's removal pass has also
 // dropped it from the update list (until then the removed entity still holds the slot)
@@ -1430,6 +1464,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_proj_init(g, e);
     } else if (type == 5) {
         is_pickup_init(g, e);
+    } else if (type == 4) {
+        is_bomb_init(g, e);
     } else if (is_enemy(e)) {
         is_npc_init(g, e);
     }
@@ -1629,6 +1665,37 @@ IS_FN void is_entity_integrate(IsEnt* e) {
 IS_FN V2 is_player_movement_input(uint32_t held) {
     return v2((0.0f - is_btn(held, IS_BTN_LEFT)) + is_btn(held, IS_BTN_RIGHT),
         (0.0f - is_btn(held, IS_BTN_UP)) + is_btn(held, IS_BTN_DOWN));
+}
+
+IS_FN void is_sound(IsGame* g, int id, int delay);
+IS_FN int is_has_collectible(const IsPlayer* p, int id);
+
+// Entity_Player::control_bombs: a triggered bomb button drops a bomb of the player's
+// variant with GetBombFlags (both item-based, so 0 and 0) and starts the 30-frame cooldown
+IS_FN void is_player_control_bombs(IsGame* g, uint32_t pressed, int interp) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    if (0 < p->bomb_cooldown && !(e->flags & 0x4000)) {
+        p->bomb_cooldown--;
+        return;
+    }
+    if (!p->controls_enabled || 0 < p->controls_cooldown || !(pressed & IS_BTN_BOMB)) {
+        return;
+    }
+    (void)interp;
+    p->last_action_triggers |= 1;
+    if (!(0 < p->num_bombs || p->golden_bomb) || 0 < p->bomb_cooldown) {
+        return;
+    }
+    p->bomb_cooldown = 0x1e;
+    assert(!is_has_collectible(p, 0x205));   // the fast bomb
+    uint32_t seed = is_mt_u32(&g->mt);
+    int s = is_spawn(g, 4, 0, 0, e->pos, v2_mul(e->vel, 0.1f), 0, seed);
+    assert(g->ent[s].u.bomb.flags == 0);
+    if (!p->golden_bomb) {
+        p->num_bombs--;
+    }
+    is_sound(g, 0x28, 4);
 }
 
 // Entity_Player::control_movement (no items; ice from ice_frames, flag 0x80 cancels it)
@@ -2044,6 +2111,7 @@ IS_FN void is_flush_queue_item(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
+IS_FN int is_has_collectible(const IsPlayer* p, int id);
 
 // Entity_Player::Update (Isaac, no items): movement and shooting
 IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
@@ -2066,6 +2134,7 @@ IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
     p->last_action_triggers = 0;
     if (!e->dead) {
         is_player_control_movement(e, p, held);
+        is_player_control_bombs(g, interp ? g->pressed : 0, interp);
         is_player_control_shooting(g, held, interp);
         if (p->movement_direction != -1) {
             p->last_action_triggers |= 2;
@@ -6874,6 +6943,322 @@ draws:;
 
 // ---- Bombs and explosions ----
 
+// EntityList::QueryRadius (defined with the other list queries below)
+IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int16_t* out);
+
+// Room::TryMakeBridge: a pit bridges when it is not walled in by pits on both axes
+IS_FN int is_room_try_make_bridge(IsGame* g, int i) {
+    IsRoom* r = &g->room;
+    if ((uint32_t)i >= 0x1c0 || r->grid[i].type != IS_GRID_PIT) {
+        return 0;
+    }
+    V2 p = is_grid_pos(r, i);
+    int right = is_grid_index(r, v2(p.x + 40.0f, p.y));
+    int left = is_grid_index(r, v2(p.x - 40.0f, p.y));
+    int down = is_grid_index(r, v2(p.x, p.y + 40.0f));
+    int up = is_grid_index(r, v2(p.x, p.y - 40.0f));
+    int rp = right >= 0 && r->grid[right].type == IS_GRID_PIT;
+    int lp = left >= 0 && r->grid[left].type == IS_GRID_PIT;
+    int dp = down >= 0 && r->grid[down].type == IS_GRID_PIT;
+    int upit = up >= 0 && r->grid[up].type == IS_GRID_PIT;
+    if ((!rp && !lp) || (!upit && !dp)) {
+        is_pit_make_bridge(g, i);   // GridEntity_Pit::MakeBridge
+        return 1;
+    }
+    return 0;
+}
+
+// Game::BombDamage: the blast's knockback and damage to the entities in reach, then the
+// grid entities destroyed by rays from the centre. `strength` is the damage (also the
+// player's half hearts above 50), `radius` the reach; `line_check` makes the blast spare
+// what a wall hides, and `friendly` blasts do not skip their own source
+IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
+        int source, uint64_t tear_flags, uint32_t dmg_flags, int friendly) {
+    if (100.0f <= strength) {
+        (void)is_random_n(&g->mt, 7);   // ShakeScreen(Random(7) + 7): a camera effect
+    }
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_radius(g, pos, radius, q);
+    for (int k = 0; k < n; k++) {
+        int s = q[k];
+        IsEnt* e = &g->ent[s];
+        if (s == source && !friendly) {
+            continue;   // a blast does not hurt what fired it
+        }
+        int t = e->type;
+        if (e->dead || e->ent_coll == 0 || e->grid_coll == 4 || e->mass == 0.0f || t == 2
+                || t == 9) {
+            continue;
+        }
+        (void)s;
+        assert(t != 0x112);   // the "two of a kind ignore each other" NPC case
+        V2 d = v2_sub(e->pos, pos);
+        float dist = v2_len(d);
+        if (line_check && !is_check_line(&g->room, pos, e->pos, 2, 0, 1, 0)) {
+            continue;
+        }
+        uint64_t tf = tear_flags;
+        if (source >= 0 && g->ent[source].type == 4) {
+            tf |= g->ent[source].u.bomb.flags;
+        }
+        assert(tf == 0);   // BombTearflagEffects and the status effects are item-based
+        if (0.0f < dist && !(e->flags & 0x4000000) && !(t == 1 && e->mass == 1000.0f)) {
+            float knock = (e->size + radius) - dist;
+            knock = knock <= 15.0f ? knock : 15.0f;
+            if (20.0f < e->mass) {
+                knock = knock * 0.5f;
+            }
+            if ((tf & 0x1000000) && t != 1) {
+                knock = knock + knock;
+            }
+            V2 push = v2_mul(v2_div(d, dist), knock);
+            if (t == 1) {
+                V2 nv = v2_add(v2_mul(e->vel, 0.5f), push);
+                if (10.0f < v2_len(nv)) {
+                    nv = v2_resize(nv, 10.0f);
+                }
+                e->vel = nv;
+            } else {
+                e->vel = v2_add(v2_mul(e->vel, 0.5f), push);
+            }
+        }
+        if (t == 1 || t == 3) {
+            // a blast takes whole half hearts from the player, not hit points
+            if (strength <= 0.0f) {
+                continue;
+            }
+            assert(t == 1);   // no familiars take blast damage
+            is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags);
+        } else if (t != 1000) {
+            assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs' split damage
+            is_take_damage(g, e, strength, dmg_flags, 30);
+        } else {
+            assert(0);   // the effect variants' blast cases (bomb rocks, spike rocks)
+        }
+    }
+    // the grid pass: every 2pi/n ray, n = ceil(radius * 8 / 40), samples 20 units at a
+    // time, collects the first grid entity it meets per step (stopping at a rock) and the
+    // centre, then destroys them in cell order, bridging a pit next to a destroyed one
+    int hit[IS_GRID_MAX];
+    int n_hit = 0;
+    int center = is_grid_index(&g->room, pos);
+    if (0 <= center) {
+        hit[n_hit++] = center;
+    }
+    int rays = (int)ceilf((radius * 8.0f) / 40.0f);
+    float ang = 0.0f, sn = 0.0f, cs = 1.0f;
+    for (int i = 0; i < rays; i++) {
+        V2 dir = v2(cs, sn);
+        float walked = 0.0f;
+        for (;;) {
+            if (radius <= walked) {
+                break;
+            }
+            walked = walked + 20.0f;
+            if (radius <= walked) {
+                walked = radius;
+            }
+            int idx = is_grid_index(&g->room, v2_add(pos, v2_mul(dir, walked)));
+            if (idx < 0 || g->room.grid[idx].type == IS_GRID_NULL) {
+                continue;
+            }
+            int dup = 0;
+            for (int j = 0; j < n_hit; j++) {
+                dup |= hit[j] == idx;
+            }
+            if (!dup) {
+                hit[n_hit++] = idx;
+            }
+            if (g->room.grid[idx].type != IS_GRID_ROCKB) {
+                continue;   // only a 2x2 rock blocks the ray
+            }
+            break;
+        }
+        if (i + 1 == rays) {
+            break;
+        }
+        ang = ang + 6.2831855f / (float)rays;
+        is_sincosf(ang, &sn, &cs);
+    }
+    // the game's set<int> is walked in ascending cell order
+    for (int i = 0; i < n_hit; i++) {
+        for (int j = i + 1; j < n_hit; j++) {
+            if (hit[j] < hit[i]) {
+                int tmp = hit[i];
+                hit[i] = hit[j];
+                hit[j] = tmp;
+            }
+        }
+    }
+    for (int i = 0; i < n_hit; i++) {
+        V2 gp = is_grid_pos(&g->room, hit[i]);
+        if (!is_check_line(&g->room, pos, gp, 2, 0, 0, 0)) {
+            continue;
+        }
+        int coll = is_grid_collision(&g->room, hit[i]);
+        int destroyed = is_room_destroy_grid(g, hit[i], 0);
+        if (destroyed && coll == IS_GC_SOLID) {
+            V2 dir = is_axis_unit(v2_sub(gp, pos));
+            int bi = is_grid_index(&g->room, v2_add(gp, v2_mul(dir, 40.0f)));
+            if (0 <= bi) {
+                is_room_try_make_bridge(g, bi);
+            }
+        }
+    }
+}
+
+// The two effects of a blast: 0x12 (the saved crater) then 1 (the explosion itself).
+// Their scales and colours are visual; Room::SaveEffect and TrySpawnBrokenShovel (The
+// Forgotten only) draw nothing
+IS_FN void is_spawn_explosion(IsGame* g) {
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 0x12);
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 1);
+}
+
+// Game::BombExplosionEffects: the reach from the blast's damage (75, 90 or 105 times the
+// radius multiplier), the damage itself, then the effects
+IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t tear_flags,
+        int source, float radius_mult, int line_check, int friendly) {
+    float radius = 105.0f;
+    if (damage < 105.0f) {
+        radius = 85.0f < damage ? 90.0f : 75.0f;
+    }
+    is_bomb_damage(g, pos, damage, radius * radius_mult, line_check, source, tear_flags, 4,
+        friendly);
+    is_spawn_explosion(g);
+    assert(tear_flags == 0);   // BombTearflagEffects is item-based
+}
+
+// Entity_Bomb::Init: the fuse (45 frames, longer for troll bombs), the blast damage and
+// the arc state; the sprite plays "Pulse" unless it is a decoy or a troll bomb. The
+// config's anm2 was already loaded by load_entity_config
+IS_FN void is_bomb_init(IsGame* g, IsEnt* e) {
+    IsBomb* b = &e->u.bomb;
+    int v = e->variant;
+    b->explosion_damage = 60.0f;
+    b->countdown = 0x2d;
+    if (v == 6 || v == 1 || v == 10) {
+        b->explosion_damage = 110.0f;
+    } else if (v == 2) {
+        b->explosion_damage = 110.0f;
+    } else if (v == 3 || v == 4) {
+        b->countdown = 0x2d + (int)is_rng_int(&e->drop_rng, 0x1e);
+    }
+    e->grid_coll = IS_EGC_GROUND;
+    b->c754 = 4;
+    b->is_fetus = 0;
+    b->c770 = 0;
+    b->c774 = 0;
+    b->c775 = 0;
+    b->bounces = 0;
+    b->arc_vel = 0;
+    b->radius_mult = 1.0f;
+    b->follow = -1;
+    b->offset = v2(0, 0);
+    if (e->config >= 0) {
+        is_sprite_load(&e->sprite, IS_TAB(IS_CONFIGS)[e->config].anm2);
+    }
+    if (v == 2) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    } else if (v == 3 || v == 4) {
+        is_sprite_play(&e->sprite, e->subtype == 1 ? IS_AN_BombReturn : IS_AN_Appear, 1);
+    } else {
+        is_sprite_play(&e->sprite, IS_AN_Pulse, 1);
+    }
+}
+
+// Entity_Bomb::Update for the plain bomb: the animation, the fall arc (PositionOffset.Y
+// with its bounce), the fuse, the blast, the velocity damping and the collision classes
+IS_FN void is_bomb_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsBomb* b = &e->u.bomb;
+    int fc = is_frame_count(g, e);
+    if (fc == 1) {
+        assert(!(e->flags & 0x800000000000000ull));   // the cursed-bomb arc
+    }
+    // UpdatePitfallState only acts inside a pit (the pitfall state is not modelled)
+    if (e->visible && !e->dead) {
+        float y = b->offset.y;
+        float vy = b->arc_vel;
+        if (y < 0.0f || vy < 0.0f) {
+            y = y + vy;
+            b->offset.y = y;
+            b->arc_vel = vy + 0.8f;
+            if (-26.0f <= y) {
+                e->grid_coll = y < -3.0f || b->is_fetus ? IS_EGC_NOPITS : IS_EGC_GROUND;
+            } else {
+                e->grid_coll = IS_EGC_WALLS;
+            }
+            if (0.0f <= y) {
+                // the bomb lands: the dust poof is spawned and updated at once
+                b->offset.y = 0.0f;
+                b->arc_vel = 0.0f;
+                e->coll_damage = 0.0f;
+                is_sound(g, 0x28, 2);
+            }
+        }
+    }
+    if (is_sprite_finished(&e->sprite, -1) && e->variant != 2) {
+        is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
+    }
+    assert(!b->is_fetus);   // Dr. Fetus's bombs
+    assert(!(e->flags & 0x400000));   // the glitter bomb's pickup magnet
+    is_entity_update(g, e);
+    assert(!(e->spawner_type == 1 && (e->flags & 4)));   // Bobby bomb's target seeking
+    assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x47)));
+    e->vel = v2_mul(e->vel, 0.95f);
+    if (v2_len_sq(e->vel) < 1.0f) {
+        e->vel = v2_mul(e->vel, 0.5f);
+    }
+    if (e->dead) {
+        // the blast played "Explode"; the bomb is removed when the animation ends
+        if (is_sprite_finished(&e->sprite, -1) || e->variant == 2) {
+            is_remove(e);
+        }
+    } else if (b->countdown < 1) {
+        // the fuse ran out: the blast, then the death animation
+        is_bomb_explosion_effects(g, e->pos, b->explosion_damage, b->flags, s, b->radius_mult,
+            1, 0);
+        assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs
+        assert(e->variant != 4);   // the troll bomb's chase
+        assert(!(b->flags & 0x400000000ull));   // scatter bombs
+        e->dead = 1;
+        is_sprite_play(&e->sprite, IS_AN_Explode, 0);
+        assert(!(e->flags & 0x800000000ull));   // the followed bomb's target marking
+        assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x49)));
+    } else {
+        b->countdown = b->countdown - 1;
+        assert(!(e->flags & 0x800000));   // Strange Attractor
+        assert(!is_has_trinket(g, &g->player, 0x3f));
+    }
+    if (0 < b->c754) {
+        b->c754--;
+    }
+    if (0xf < fc && e->ent_coll == 1) {
+        e->ent_coll = 4;
+    }
+    if (b->countdown < is_frame_count(g, e) && e->ent_coll == 0) {
+        e->ent_coll = 4;
+    }
+    if (g->room.type == 0x10) {
+        e->vel.y = e->vel.y + 0.9f;
+    }
+    assert(b->follow < 0);   // a bomb carried by another entity
+    if (e->grid_coll == IS_EGC_NONE) {
+        e->grid_coll = IS_EGC_GROUND;
+    }
+    if (!e->visible) {
+        e->ent_coll = 0;
+        e->grid_coll = 0;
+        b->c754 = 4;
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_DropSound)) {
+        is_sound(g, 0x28, 4);
+    }
+}
+
 // ---- NPC AI ----
 
 IS_FN void is_npc_update(IsGame* g, int s);  // a moter's flies are updated at once
@@ -7348,6 +7733,726 @@ IS_FN void is_ai_dart_fly(IsGame* g, int s) {
     is_sprite_play(&e->sprite, IS_AN_Fly, 0);
 }
 
+IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
+        const IsParams* q);
+IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e);
+
+// EntityList::QueryType for one type (and variant, -1 any): the game's per-type list, in
+// spawn order
+IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out) {
+    int n = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (e->type == type && (variant < 0 || e->variant == variant)) {
+            out[n++] = (int16_t)g->order[k];
+        }
+    }
+    return n;
+}
+
+// ProjectVector(a, b): a projected on b
+IS_FN V2 is_project_vector(V2 a, V2 b) {
+    return v2_mul(b, v2_dot(a, b));
+}
+
+// Camera::IsPosVisible: the camera of a one-screen room shows the whole room
+IS_FN int is_pos_visible(const IsGame* g, V2 p) {
+    (void)p;
+    assert(g->room.shape == 1);   // larger rooms scroll: the camera's rectangle is unported
+    return 1;
+}
+
+// Entity_NPC::ai_round_worm for the round worm (244), the night crawler (255), the roundy
+// (276) and the ulcer (289): it burrows, surfaces at a random spot near the player and
+// shoots while it digs out
+IS_FN void is_ai_round_worm(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->dead) {
+        e->vel = v2(0, 0);
+        return;
+    }
+    uint32_t st = n->state;
+    int16_t out[IS_MAX_SHOTS];
+    if (st == 0) {
+        n->state = 6;
+        e->target_pos = e->pos;
+        // swap_ground_sprites only swaps the spritesheets (visual)
+    } else if (st == 6) {
+        is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            if (!is_mortal_damage(e)) {
+                n->state = 4;
+                e->target_pos = v2(0, 0);
+                e->ent_coll = 0;
+                e->visible = 0;
+            } else {
+                n->state = 8;
+                n->i1 = 0;
+            }
+        }
+    } else if (st == 4) {
+        // a random spot around the room's centre, kept only if it is near the player
+        const IsRoom* r = &g->room;
+        V2 center = v2((r->left + r->right) * 0.5f, (r->top + r->bottom) * 0.5f);
+        float f = is_random(&g->mt);
+        float rad = f * 250.0f + 60.0f;
+        V2 p = v2_add(center, v2_mul(is_random_unit_vector(g), rad));
+        p = is_clamped_position_margins(r, p, 20.0f, 20.0f, 20.0f, 20.0f);
+        p = is_find_free_pickup_spawn(g, p, 0.0f, 1);
+        V2 d = v2_sub(p, g->ent[0].pos);
+        float l2 = v2_len_sq(d);
+        if (is_random_n(&g->mt, 2) == 0 && 10000.0f < l2 && l2 < 1000000.0f) {
+            e->target_pos = p;
+            e->pos = p;
+        }
+        if (!v2_is_zero(e->target_pos)) {
+            n->state = 8;
+            n->i1 = 0;
+            e->visible = 1;
+        }
+    } else if (st == 8) {
+        is_sprite_play(&e->sprite, IS_AN_DigOut, 0);
+        e->ent_coll = 4;
+        if (e->variant == 1) {
+            // the tube worm sprays a fan of shots led at the player's velocity
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                n->i1 = 10;
+                is_sound(g, 0x13e, 2);
+            }
+            if (0 < n->i1) {
+                n->i1--;
+                int pt = is_player_target(g, e);
+                const IsEnt* pl = &g->ent[pt];
+                V2 jitter = v2_mul(v2_mul(is_random_unit_vector(g), is_random(&g->mt)),
+                    30.0f);
+                float dist = v2_dist(pl->pos, e->pos);
+                V2 aim = v2_add(pl->pos, v2_mul(v2_mul(pl->vel, 0.2f), dist));
+                aim = is_clamped_position_margins(&g->room, aim, 4.0f, 4.0f, 4.0f, 4.0f);
+                V2 vel = v2_mul(v2_sub(v2_add(aim, jitter), e->pos), 0.025f);
+                IsParams q = is_params(g);
+                q.height_mod = is_random(&g->mt) * 25.0f;
+                q.falling_accel_mod = 3.0f;
+                q.falling_speed_mod = is_random(&g->mt) * 8.0f - 56.0f;
+                q.scale = is_random(&g->mt) + 0.5f;
+                is_fire_projectiles(g, s, e->pos, vel, 0, &q, out);
+                if (n->i1 == (n->i1 / 6) * 6) {
+                    float vy = is_random(&g->mt) * -2.0f;
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 2);   // the spray's blood poof
+                    (void)is_random(&g->mt);    // its sprite rotation
+                    (void)is_random(&g->mt);    // its scale
+                    (void)vy;
+                }
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 6;
+            }
+        } else {
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                V2 aim = v2_add(g->ent[is_player_target(g, e)].pos,
+                    v2_mul(g->ent[is_player_target(g, e)].vel, 10.0f));
+                aim = is_clamped_position_margins(&g->room, aim, 20.0f, 20.0f, 20.0f, 20.0f);
+                if (is_check_line(&g->room, e->pos, aim, 3, 0, 0, 0)
+                        && !(e->flags & 0x1000800) && !(e->flags & 0x200)) {
+                    V2 d = v2_sub(aim, e->pos);
+                    is_sound(g, 0x13e, 2);
+                    if (e->type == 0xff) {
+                        // the night crawler's ring of shots
+                        IsParams q = is_params(g);
+                        q.flags = 0x800;
+                        q.target = e->pos;
+                        is_fire_projectiles(g, s, e->pos, v2(10, 5), 6, &q, out);
+                    } else if (e->type == 0x114) {
+                        // the roundy's lone arcing shot
+                        IsParams q = is_params(g);
+                        int sp = is_fire_boss_projectiles(g, s, 1,
+                            g->ent[is_player_target(g, e)].pos, 10.0f, &q);
+                        IsEnt* pj = &g->ent[sp];
+                        pj->u.proj.falling_accel = pj->u.proj.falling_accel - 0.3f;
+                        pj->u.proj.falling_speed = pj->u.proj.falling_speed * 0.7f - 13.0f;
+                        pj->u.proj.flags |= 2;
+                        V2 pv = v2(pj->vel.x, pj->vel.y);
+                        pj->u.proj.height = pj->u.proj.height - 20.0f;
+                        pj->vel = v2_mul(pv, 0.55f);
+                    } else if (e->type == 0x121) {
+                        if (is_pos_visible(g, e->pos)) {
+                            if (is_alive_enemy_count(g, e) < 7) {
+                                if (is_random_n(&g->mt, 100) < 0x4b) {
+                                    uint32_t seed = is_mt_u32(&g->mt);
+                                    int sp = is_spawn(g, 0x100, 0, 0, e->pos, v2(0, 0), s, seed);
+                                    g->ent[sp].flags &= ~4ull;   // it can appear at once
+                                }
+                            } else {
+                                IsParams q = is_params(g);
+                                is_fire_projectiles(g, s, e->pos,
+                                    v2_mul(v2_norm(d), 10.0f), 0, &q, out);
+                            }
+                        }
+                    } else {
+                        IsParams q = is_params(g);
+                        is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(d), 10.0f), 0, &q,
+                            out);
+                    }
+                }
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 6;
+            }
+        }
+        if (e->type == 0x114 && e->sprite.base.position == 0.0f) {
+            // the roundy's own effect at the start of an animation
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0x3d);
+            is_sound(g, 0x34, 2);
+        }
+    }
+    if (!v2_is_zero(e->target_pos)) {
+        e->vel = v2_sub(e->target_pos, e->pos);
+    }
+    e->friction = e->friction * 0.8f;
+}
+
+// Entity_NPC::ai_swarm for the swarm (281): the parent spawns four children, the children
+// orbit their parent's target position and push each other apart
+IS_FN void is_ai_swarm(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        if (e->parent < 0) {
+            for (int i = 4; i != 0; i--) {
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 10.0f));
+                int c = is_spawn(g, e->type, e->variant, e->subtype, at, v2(0, 0), s, seed);
+                g->ent[c].parent = s;
+            }
+        }
+        e->target_pos = e->pos;
+        n->state = 4;
+    } else {
+        if (e->parent < 0 && e->dead) {
+            // the parent died: the children re-parent to the first of them
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_type(g, e->type, e->variant, q);
+            int first = -1;
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (o != e && o->parent == s) {
+                    o->parent = first;
+                    if (first < 0) {
+                        first = q[i];
+                    }
+                }
+            }
+            if (first >= 0) {
+                g->ent[first].target_pos = e->target_pos;
+            }
+        }
+        if (n->state == 4) {
+            e->vel = v2_add(e->vel, n->v1);
+            V2 tgt = e->target_pos;
+            if (e->parent < 0) {
+                V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+                e->target_pos = v2_add(e->target_pos, v2_resize(d, 5.0f));
+            } else {
+                tgt = g->ent[e->parent].target_pos;
+            }
+            float sign = (e->index & 1) ? -1.0f : 1.0f;
+            float k = is_random(&g->mt) * 0.8f;
+            float ang = (float)is_frame_count(g, e) * sign * 5.0f + (float)e->index * 25.0f;
+            float sn, cs;
+            is_sincosf(ang * 0.017453292f, &sn, &cs);
+            V2 wob = v2_mul(v2(cs, sn), k);
+            n->v1 = v2_add(v2_mul(v2_sub(tgt, e->pos), 0.03f), wob);
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_radius(g, e->pos, 50.0f, q);
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if ((uint32_t)o->index < (uint32_t)e->index) {
+                    continue;   // each pair is pushed once, by the lower Index
+                }
+                V2 d = v2_sub(e->pos, o->pos);
+                float len = v2_len(d);
+                V2 push = v2_resize(d, (1.0f - len / 50.0f) * 0.75f);
+                e->vel = v2_add(e->vel, push);
+                o->vel = v2_sub(o->vel, push);
+            }
+            if (e->parent < 0 && 0 < nq) {
+                for (int i = 0; i < nq; i++) {
+                    IsEnt* o = &g->ent[q[i]];
+                    if (o->parent >= 0) {
+                        continue;
+                    }
+                    V2 d = v2_sub(e->target_pos, o->target_pos);
+                    if (v2_len_sq(d) < 10000.0f) {
+                        e->target_pos = v2_add(e->target_pos,
+                            v2_resize(d, (1.0f - v2_len(d) / 100.0f) * 0.5f));
+                    }
+                }
+            }
+            e->friction = e->friction * 0.8f;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+        e->flip_x = 0.0f < e->vel.x;
+    }
+}
+
+// Entity_NPC::ai_ring_of_flies for the ring fly (222): the first fly is the ring's
+// anchor, the others orbit it at 40..70 units and take its target position
+IS_FN void is_ai_ring_of_flies(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (is_has_collectible(&g->player, 9)) {
+        assert(0);   // Skatole turns the ring into a friendly blue fly
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_type(g, 0xde, -1, q);
+    if (nq < 1) {
+        assert(0);   // "ai_ring_of_flies: NumFlies <= 0" would fault in the game
+    }
+    if (e->parent < 0) {
+        e->parent = q[0];
+    }
+    if (n->state == 0) {
+        e->grid_coll = IS_EGC_NONE;
+        e->target_pos = e == &g->ent[e->parent] ? e->pos : g->ent[e->parent].target_pos;
+        n->i1 = 1;
+        n->v1.y = 40.0f;
+        n->state = 4;
+    } else if (n->state == 4) {
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+        }
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        int mine = 0;
+        for (int i = 0; i < nq; i++) {
+            mine++;
+            if (q[i] == s) {
+                mine--;
+                break;
+            }
+        }
+        if (e->parent == s) {
+            if (v2_len_sq(d) <= (float)(n->i2 * n->i2)) {
+                e->target_pos = v2_sub(e->target_pos, v2_mul(v2_norm(d), 2.0f));
+            } else {
+                e->target_pos = v2_add(e->target_pos, v2_mul(v2_norm(d), 2.0f));
+            }
+            if (n->i1 == 0) {
+                n->v1.y = n->v1.y - 0.5f;
+                if (n->v1.y < 40.0f) {
+                    n->i1 = 1;
+                }
+            } else {
+                n->v1.y = n->v1.y + 0.5f;
+                if (70.0f < n->v1.y) {
+                    n->i1 = 0;
+                }
+            }
+        } else {
+            e->target_pos = g->ent[e->parent].target_pos;
+            n->v1.y = g->ent[e->parent].u.npc.v1.y;
+        }
+        // the orbit: (i * 2pi) / n + frame * -0.03 * pi, wrapped in double precision
+        float a = ((float)mine * 6.2831855f) / (float)nq;
+        n->v1.x = a;
+        double ang = (double)((float)g->frame * -0.03f) * 3.141592653589793 + (double)a;
+        ang = is_fmod_l(ang, 6.283185307179586);
+        float sn, cs;
+        is_sincosf((float)ang, &sn, &cs);
+        n->v2 = v2_add(e->target_pos, v2_mul(v2(cs, sn), n->v1.y));
+        V2 md = v2_sub(n->v2, e->pos);
+        if (v2_len_sq(md) <= 100.0f) {
+            e->vel = v2(0, 0);
+            e->pos = n->v2;
+        } else {
+            e->vel = v2_mul(v2_norm(md), 6.0f);
+        }
+    }
+}
+
+// Entity_NPC::ai_boomfly for the boom fly (25), the red boom fly (variant 1        ) and the
+// drowned boom fly (variant 2): it drifts and bursts into a blast when it dies
+IS_FN void is_ai_boomfly(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (e->u.npc.state == 0) {
+        e->u.npc.state = 4;
+        e->grid_coll = IS_EGC_WALLS;
+        e->vel = is_random_unit_vector(g);
+        return;
+    }
+    e->friction = e->friction * 0.9f;
+    is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+    if (!(e->flags & 0x200)) {
+        V2 acc = v2(0.45f, 0.45f);
+        if (e->variant == 2) {
+            acc = v2(0.4f, 0.4f);
+        }
+        if (is_has_collectible(&g->player, 9)) {
+            acc = v2(0.25f, 0.25f);   // Skatole: the fly is friendly
+        }
+        if (e->vel.x <= 0.0f && e->vel.x != 0.0f) {
+            acc.x = -acc.x;
+        }
+        if (e->vel.y <= 0.0f && e->vel.y != 0.0f) {
+            acc.y = -acc.y;
+        }
+        e->vel = v2_add(e->vel, v2_div(acc, e->friction));
+        if (e->flags & 0x1000800) {
+            // fleeing: it steers away from the player
+            V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+            V2 away = v2(0, 0);
+            away.x = -d.x;
+            away.y = -d.y;
+            float k = is_clamp(0.0f, 1.0f, (120.0f - v2_len(away)) * 0.02f);
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_resize(away, k), e->friction));
+            }
+        }
+    } else {
+        assert(0);   // NPCAI_Pathfinder::MoveRandomly (the scared boom fly)
+    }
+    if (e->dead) {
+        if (e->variant == 0) {
+            is_bomb_explosion_effects(g, e->pos, 40.0f, 0, s, 1.0f, 1, 0);
+        } else if (e->variant == 2) {
+            is_bomb_explosion_effects(g, e->pos, 40.0f, 0, s, 1.0f, 1, 0);
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(8, 0), 6, &q, out);
+            if (is_random_n(&g->mt, 3) == 0) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int sp = is_spawn(g, 0x17, 1, 0, e->pos, v2(0, 0), s, seed);
+                is_npc_update(g, sp);   // the game updates the new fly at once
+            }
+        } else {
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(8, 6), 9, &q, out);
+        }
+    }
+}
+
+// Entity_NPC::ai_host for the host (27) and the red host (variant 1): it hides while its
+// damage is queued, then shoots a pair of shots at a range, and turns red when bombed
+IS_FN void is_ai_host(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Idle, 0);
+        if (e->variant == 0) {
+            e->invincible = 1;
+        }
+        return;
+    }
+    e->invincible = 0;
+    if (e->variant == 0 && 0.0f < e->damage_taken
+            && (n->state == 3 || (n->state == 8 && 0x2c < (uint32_t)(n->state_frame - 10)))) {
+        // the queued damage is swallowed: the host's frame count grows instead
+        float total = 0.0f;
+        for (int i = 0; i < e->n_damage; i++) {
+            uint32_t f = e->damage[i].flags;
+            if (f & 0x8000) {
+                continue;
+            }
+            if (!(f & 0x400000)) {
+                total = total + e->damage[i].amount;
+            }
+            e->damage[i].amount = 0.0f;
+        }
+        if (n->state == 3 && 0.0f < total) {
+            int k = (int)(e->damage_taken + 0.5f) / 2 + n->state_frame;
+            if (9 < k) {
+                k = 10;
+            }
+            n->state_frame = k;
+            if (20.0f < total) {
+                is_sprite_set_frame_named(&e->sprite, IS_AN_Bombed, 0);
+            }
+        }
+    }
+    e->friction = e->friction * 0.7f;
+    float dx = g->ent[is_player_target(g, e)].pos.x - e->pos.x;
+    int mode = e->variant == 1 ? 3 : 2;
+    if (n->state != 3) {
+        if (n->state != 9) {
+            if (e->variant == 0) {
+                e->flags &= ~0x10ull;
+            }
+            if (n->state_frame == 0x37 || n->state_frame == 9) {
+                is_sound(g, 0xa6, 2);
+            }
+            n->state_frame++;
+            is_sprite_play(&e->sprite, IS_AN_Shoot, 0);
+            e->flip_x = dx < 0.0f;
+            IsParams q = is_params(g);
+            if (is_try_shoot(g, s, 240.0f, 10, 0x19, 0, mode, &q)) {
+                // the shot starts on the frame the delay runs out
+            }
+            if (n->state_frame == 0x18) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 2);   // the blast's blood poof
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 3;
+                n->state_frame = 0;
+                is_sprite_set_frame_named(&e->sprite, IS_AN_Idle, 0);
+            }
+            return;
+        }
+        if (e->variant == 0) {
+            e->flags &= ~0x10ull;
+        }
+        if (n->state_frame == 0x37 || n->state_frame == 9) {
+            is_sound(g, 0xa6, 2);
+        }
+        n->state_frame++;
+        is_sprite_play(&e->sprite, IS_AN_Shoot, 0);
+        e->flip_x = dx < 0.0f;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+        return;
+    }
+    if (e->variant == 0) {
+        e->flags |= 0x10ull;
+    }
+    if (n->state_frame < 1) {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Idle, 0);
+        if (n->state_frame < 1) {
+            if (e->flags & 0x1000a00) {
+                if (is_random_n(&g->mt, 0x32) == 0) {
+                    n->state = 9;
+                    n->state_frame = 0;
+                }
+                return;
+            }
+            IsParams q = is_params(g);
+            if (is_try_shoot(g, s, 240.0f, 10, 0x19, 0, mode, &q)) {
+                n->state = 8;
+                n->state_frame = 0;
+                return;
+            }
+        }
+    }
+    if (!is_frame(g, e, 7, e->index)) {
+        return;
+    }
+    if (0 < n->state_frame) {
+        n->state_frame--;
+    }
+}
+
+// Entity_NPC::ai_fat_bat for the fat bat (258): it drifts at the player, pushed away from
+// the shots flying at it, and spits when it has a clear diagonal
+IS_FN void is_ai_fat_bat(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        // the sprite's render offset only
+        return;
+    }
+    V2 tgt = is_calc_target_position(g, e);
+    V2 d = v2_sub(tgt, e->pos);
+    if (n->state == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        static const float diag[4][2] = {{-0.7071f, -0.7071f}, {0.7071f, -0.7071f},
+            {0.7071f, 0.7071f}, {-0.7071f, 0.7071f}};
+        float best = -50.0f;
+        int bi = 0;
+        for (int i = 0; i < 4; i++) {
+            float f = v2_dot(v2(diag[i][0], diag[i][1]), d);
+            if (best < f) {
+                best = f;
+                bi = i;
+            }
+        }
+        V2 perp = v2(0, 0);
+        V2 proj = is_project_vector(d, v2(diag[bi][0], diag[bi][1]));
+        perp.x = -proj.x;
+        perp.y = -proj.y;
+        if (n->projectile_cooldown == 0 && is_random_n(&g->mt, 0xf) == 0) {
+            V2 aim = v2_add(tgt, perp);
+            V2 dd = v2_sub(aim, e->pos);
+            if (v2_len_sq(dd) < 100.0f && v2_len_sq(d) < 562500.0f) {
+                n->state = 8;
+                n->projectile_cooldown = 0x1e;
+            }
+        }
+        e->vel = v2_add(e->vel, v2_resize(
+            v2_sub(v2_add(tgt, v2_mul(perp, 0.8f)), e->pos), 0.45f));
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, 100.0f, q);
+        if (0 < nq) {
+            float k = is_clamp(0.0f, 10000.0f, v2_len_sq(d));
+            V2 push = v2(0, 0);
+            int cnt = 0;
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                V2 rel = v2_sub(e->pos, o->pos);
+                if (!(0.0f < v2_dot(o->vel, rel))) {
+                    continue;
+                }
+                float l2 = v2_len_sq(rel);
+                V2 side = v2(o->vel.y, -o->vel.x);
+                if (v2_dot(side, rel) < 0.0f) {
+                    side.x = -side.x;
+                    side.y = -side.y;
+                }
+                push = v2_add(push, v2_resize(side,
+                    (1.0f - l2 / 10000.0f) * 0.5f * (k / 10000.0f)));
+                cnt++;
+            }
+            if (cnt != 0) {
+                if (!e->grid_hit || is_random_n(&g->mt, 2) != 0) {
+                    e->vel = v2_add(e->vel, v2_div(push, (float)cnt));
+                } else {
+                    e->vel = v2_sub(e->vel, v2_mul(v2_div(push, (float)cnt), 2.0f));
+                }
+            }
+        }
+    } else if (n->state == 8) {
+        is_sound(g, 0x92, 2);
+        is_sprite_play(&e->sprite, IS_AN_Shooting, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            n->state = 4;
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2_resize(d, 10.0f), 0, &q, out);
+        }
+    }
+    e->friction = e->friction * 0.8f;
+    if (0 < n->projectile_cooldown) {
+        n->projectile_cooldown--;
+    }
+}
+
+// Entity_NPC::ai_black_maw for the black maw (225): it walks at the player, charges when
+// the player lines up above or below it, summons flies and bursts on death
+IS_FN void is_ai_black_maw(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        e->grid_coll = IS_EGC_WALLS;
+        n->state = 4;
+        n->v1 = v2(0, 0);
+        // the colour tint is visual
+        return;
+    }
+    if (n->state == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        if (e->flags & 0x200) {
+            // confused: it heads for a remembered direction
+            int r = is_random_n(&g->mt, 0x1e);
+            if (is_frame(g, e, r + 0xf, e->index) || e->grid_hit) {
+                n->v1 = d;
+            }
+            d = n->v1;
+            float l2 = v2_len_sq(d);
+            if (l2 < 400.0f && l2 != 0.0f) {
+                d = v2_resize(d, 20.0f);
+            }
+        }
+        e->friction = e->friction * 0.8f;
+        V2 step = v2_resize(d, 1.0f);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(step, e->friction));
+        }
+        e->flip_x = d.x < 0.0f;
+        if (!(e->flags & 0x1000a00)) {
+            if (20.0f <= fabsf(d.y) || is_frame_count(g, e) < 0x2e) {
+                if (is_random_n(&g->mt, 0x78) == 0 && is_alive_enemy_count(g, e) < 8) {
+                    is_sprite_play(&e->sprite, IS_AN_Summon, 1);
+                    n->state = 0xd;
+                    e->vel = v2(0, 0);
+                    n->state_frame = 0;
+                }
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Charge, 1);
+                is_sound(g, 0x77, 2);
+                e->target_pos = e->pos;
+                n->state = 8;
+                e->vel = v2(0, 0);
+                n->state_frame = 0;
+                e->grid_coll = IS_EGC_WALLS_Y;
+            }
+        }
+    } else if (n->state == 8) {
+        e->vel.y = 0.0f;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Charge_Shake, 0);
+        }
+        if (!is_sprite_playing(&e->sprite, IS_AN_Charge_Shake)) {
+            float vx = e->vel.x;
+            if (0.0f < vx) {
+                if (800.0f < e->pos.x) {
+                    e->flip_x ^= 1;
+                    n->state_frame++;
+                    n->state = 9;
+                }
+            } else if (vx <= 0.0f) {
+                if (e->pos.x < -200.0f) {
+                    e->flip_x ^= 1;
+                    n->state_frame++;
+                    n->state = 9;
+                }
+            }
+        } else {
+            if (e->flip_x) {
+                e->vel.x = -25.0f;
+                if (e->pos.x < -200.0f) {
+                    e->flip_x ^= 1;
+                    n->state_frame++;
+                    n->state = 9;
+                }
+            } else {
+                e->vel.x = 25.0f;
+                if (800.0f < e->pos.x) {
+                    e->flip_x ^= 1;
+                    n->state_frame++;
+                    n->state = 9;
+                }
+            }
+        }
+    } else if (n->state == 9) {
+        float vx = e->flip_x ? -18.0f : 18.0f;
+        e->vel.y = 0.0f;
+        e->vel.x = vx;
+        if (n->state_frame < 1 || ((0.0f <= vx || e->pos.x <= e->target_pos.x)
+                && (vx <= 0.0f || e->target_pos.x <= e->pos.x))) {
+            // it keeps charging while the target is behind it
+        } else {
+            e->flip_x ^= 1;
+            n->state_frame++;
+            n->state = 9;
+        }
+    } else if (n->state == 0xd) {
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            e->grid_coll = IS_EGC_WALLS;
+        } else if (is_sprite_event(&e->sprite, IS_EV_Summon)) {
+            is_sound(g, 0x109, 2);
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 20.0f));
+            is_spawn(g, 0x37, 0, 0, at, v2(0, 0), s, seed);
+        }
+    }
+    if (e->dead) {
+        // the maw's own blast, then the explosion effects
+        is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x12);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 1);
+    }
+}
+
 // ---- NPC AI: walking enemies ----
 
 // Entity_NPC::anim_walkframe: the walk animation for a moving NPC (`vert` when standing
@@ -7465,9 +8570,10 @@ IS_FN void is_throw_spider(IsGame* g, int s, V2 at, V2 target, int big, float he
 
 // Entity_NPC::fire_boss_projectiles: n shots at a target (random directions for Zero),
 // each with a randomised fall and scale
-IS_FN void is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
+IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
         const IsParams* q) {
     IsEnt* ne = &g->ent[npc];
+    int last = -1;
     for (int i = 0; i < n; i++) {
         V2 v;
         if (v2_is_zero(target)) {
@@ -7479,6 +8585,7 @@ IS_FN void is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float 
         }
         uint32_t seed = is_mt_u32(&g->mt);
         int s = is_spawn(g, 9, q->variant, 0, v2_add(ne->pos, q->offset), v, npc, seed);
+        last = s;
         IsEnt* e = &g->ent[s];
         IsProj* p = &e->u.proj;
         p->falling_accel = speed * 0.1f + 0.32f;
@@ -7505,6 +8612,7 @@ IS_FN void is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float 
         }
         assert(!ne->u.npc.champion);
     }
+    return last;
 }
 
 // Entity_NPC::ai_gaper: the gaper family (10, 208, 252, 257, 284, 302)
@@ -8136,6 +9244,30 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 249:
         is_ai_fly(g, s);
         break;
+    case 0xf4:
+    case 0xff:
+    case 0x114:
+    case 0x121:
+        is_ai_round_worm(g, s);
+        break;
+    case 0x119:
+        is_ai_swarm(g, s);
+        break;
+    case 0xde:
+        is_ai_ring_of_flies(g, s);
+        break;
+    case 0x19:
+        is_ai_boomfly(g, s);
+        break;
+    case 0x1b:
+        is_ai_host(g, s);
+        break;
+    case 0x102:
+        is_ai_fat_bat(g, s);
+        break;
+    case 0xe1:
+        is_ai_black_maw(g, s);
+        break;
     default:
         assert(0);
     }
@@ -8343,7 +9475,21 @@ IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     assert(t->variant == 0 && tr->tear_flags == 0);
     int ot = o->type;
     if (ot == 4) {
-        assert(0);  // bombs
+        // a bomb is not hit while it is still rising from the throw; it then only joins
+        // the tear's hit set and the tear lives on (no push)
+        V2 d = v2_sub(o->pos, t->pos);
+        if (v2_dot(d, t->vel) < 0.0f && is_frame_count(g, t) < 3) {
+            return 1;
+        }
+        assert(!o->u.bomb.is_fetus);   // a Dr. Fetus bomb shrugs off enemy tears
+        for (int i = 0; i < tr->n_hit; i++) {
+            if (tr->hit[i] == o->index) {
+                return 1;
+            }
+        }
+        assert(tr->n_hit < IS_MAX_ENT);
+        tr->hit[tr->n_hit++] = o->index;
+        return 1;
     }
     if (ot == 0x197 || ot == 0x123 || ot == 0x19b || ot == 9) {
         assert(0);
@@ -8381,8 +9527,11 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     assert(t == 10 || t == 11 || t == 12 || t == 13 || t == 14 || t == 15 || t == 16
         || t == 18 || t == 26 || t == 61 || t == 80 || t == 208 || t == 210 || t == 211 || t == 214
         || t == 217 || t == 220 || t == 238 || t == 248 || t == 249 || t == 252 || t == 256
-        || t == 257 || t == 280 || t == 282 || t == 284 || t == 302);
+        || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
+        || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
+        || t == 0x114 || t == 0x119 || t == 0x121);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
+    assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
         return 1;
     }
@@ -8416,6 +9565,72 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
 }
 
 // Entity::handle_collision dispatch (virtual +0x88)
+// Entity_Bomb::handle_collision: the player pushes a bomb (and is braked by it), an enemy
+// bounces off, and the handler's pair cases
+IS_FN int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
+    IsBomb* b = &e->u.bomb;
+    int ot = o->type;
+    if (ot == 2 || ot == 4) {
+        if (b->offset.y <= -3.0f) {
+            return 1;   // a falling bomb passes through tears and bombs
+        }
+    }
+    if (ot == 1) {
+        assert(!(e->parent >= 0 && g->ent[e->parent].type == 3));   // a familiar bomb
+        if (0 < b->c754) {
+            b->c754 = 4;
+            return 1;
+        }
+        e->vel = v2_add(e->vel, v2_mul(o->vel, 0.4f));
+    } else {
+        int vuln = is_vulnerable_enemy(o);
+        if (vuln || (ot == 4 && o->u.bomb.is_fetus && b->is_fetus)) {
+            if (b->flags & 0x1000) {
+                b->countdown = 0;   // a fire bomb lights on contact
+            }
+        }
+        assert(!(b->flags & 0x800000000ull));   // the "sticky bomb" target lock
+        if (!(b->flags & 0x800001000ull) && vuln && !o->dead && 0.0f < e->coll_damage) {
+            assert(0);   // a bomb with collision damage (fire/poison bombs)
+        }
+    }
+    if (ot == 0x194 && o->spawner_type == 0x19b) {
+        return 1;
+    }
+    if (o->flags & 0x20000000) {
+        return 1;
+    }
+    if (ot == 0x123) {
+        return 1;
+    }
+    if (first) {
+        if (ot != 4) {
+            if (ot == 9) {
+                return 1;
+            }
+        } else if (!b->is_fetus) {
+            if (first && ot != 0x3e) {
+                o->vel = v2_mul(o->vel, 0.2f);
+                e->vel = v2_mul(e->vel, 0.5f);
+            }
+            return 0;
+        }
+    }
+    if (ot != 2) {
+        if (ot == 8) {
+            return 1;
+        }
+    }
+    if (b->is_fetus) {
+        return 1;
+    }
+    if (first && ot != 0x3e) {
+        o->vel = v2_mul(o->vel, 0.2f);
+        e->vel = v2_mul(e->vel, 0.5f);
+    }
+    return 0;
+}
+
 IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
     if (a->type == 1) {
         return 0;  // Entity_Player::handle_collision: only item effects on enemies
@@ -8434,6 +9649,9 @@ IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
     }
     if (a->type == 5) {
         return is_pickup_collision(g, a, b, first);
+    }
+    if (a->type == 4) {
+        return is_bomb_collision(g, a, b, first);
     }
     if (is_enemy(a)) {
         return is_npc_contact(g, a, b, first);
@@ -11312,6 +12530,8 @@ IS_FN void is_render(IsGame* g) {
 // spawns since the last one), the collisions; then Room::Update's clear countdown and
 // doors
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
+    g->pressed = held & ~g->held;   // Manager::IsActionTriggered's rising edges
+    g->held = held;
     is_render(g);
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
@@ -11337,6 +12557,9 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
             } else if (e->type == 5) {
                 // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
                 is_pickup_update(g, s);
+                is_hook(g, 'E', s);
+            } else if (e->type == 4) {
+                is_bomb_update(g, s);
                 is_hook(g, 'E', s);
             } else {
                 assert(e->type == 2 || e->type == 9);
