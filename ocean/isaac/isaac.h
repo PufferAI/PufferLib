@@ -2139,6 +2139,14 @@ IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count) {
     }
 }
 
+// Entity_NPC::make_splat: a blood splat effect of the given size, updated at once (all
+// cosmetic, only the seed draw and the effect's own Init draws stay)
+IS_FN void is_make_splat(IsGame* g, V2 p, float size) {
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 7);
+    is_hook(g, 'U', 7);
+}
+
 // Entity_Projectile::Update: its sprite by variant and size, base movement (Entity::Update,
 // velocity restored after), the death splash or explosion, the flag motion, then the fall;
 // a shot marked dead (floor, wall) splashes on the next update
@@ -2706,6 +2714,83 @@ IS_FN void is_ai_horf(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_dip for the dip (217): it sits still, then hops off in a random
+// direction, drifting to a stop; it leaves splats and squelches when hurt
+IS_FN void is_ai_dip(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    uint32_t st = n->state;
+    if (st == 0) {
+        n->state = 3;
+        return;
+    }
+    if (st == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        if (is_random_n(&g->mt, 10) == 0) {
+            n->state = 4;
+            assert(!(e->flags & 0x1000800));  // fleeing
+            float f = is_random(&g->mt);
+            V2 v = v2_mul(is_random_unit_vector(g), f * 5.0f + 5.0f);
+            if (e->variant == 1) {
+                v = v2_mul(v, 2.0f);
+            }
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v, e->friction));
+            }
+        }
+        e->friction = e->friction * 0.8f;
+    } else if (st == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Move, 0);
+        e->friction = e->friction * 0.95f;
+        if (v2_len_sq(e->vel) < 1.0f) {
+            n->state = 3;
+        }
+    }
+    int r = is_random_n(&g->mt, 10);
+    if (r == 0) {
+        float f = is_random(&g->mt);
+        is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+    }
+    if (0.0f < e->damage_taken && is_random_n(&g->mt, 2) == 0) {
+        is_sound(g, 0x3c, 0xf);  // the squish, at 0.8 pitch
+    }
+}
+
+// Entity_NPC::ai_dart_fly for the dart fly (256): it spirals in on where the player is
+// heading, and flies off at a fixed speed
+IS_FN void is_ai_dart_fly(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state_frame = 0;
+        n->state = 4;
+        float f = is_random(&g->mt);
+        n->v1.x = (f + f) * 3.1415927f;
+        return;
+    }
+    if (n->state == 4) {
+        // the spiral angle turns in double, rounded back to float
+        float a = (float)((double)n->v1.x + 0.18849556670552814);
+        if (6.283185307179586 <= (double)a) {
+            a = (float)((double)a - 6.283185307179586);
+        }
+        n->v1.x = a;
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        float len = v2_len(d);
+        V2 lead = v2_mul(v2_mul(v2_mul(g->ent[is_player_target(g, e)].vel, 2.0f), len), 0.25f);
+        V2 v = v2_mul(v2_mul(v2_norm(v2_add(d, lead)), 15.0f), 0.9f);
+        float x = v.x, y = v.y;
+        v.x = is_cosf(a * 0.5f) * 10.0f + x;
+        v.y = is_sinf(a) * 10.0f + y;
+        e->vel = v2_add(e->vel, v2_mul(v2_mul(v2_mul(v, 0.75f), 0.9f), 0.033333335f));
+        if (8.0f < v2_len(e->vel)) {
+            e->vel = v2_resize(e->vel, 8.0f);
+        }
+        e->friction = e->friction * 0.95f;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+}
+
 // ---- NPC AI: walking enemies ----
 
 // ---- NPC AI: flying, stationary and other enemies ----
@@ -2717,6 +2802,12 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 12:
     case 248:
         is_ai_horf(g, s);
+        break;
+    case 0xd9:
+        is_ai_dip(g, s);
+        break;
+    case 0x100:
+        is_ai_dart_fly(g, s);
         break;
     case 13:
     case 14:
@@ -2958,7 +3049,7 @@ hit:
 IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     int t = e->type;
     assert(t == 12 || t == 13 || t == 14 || t == 18 || t == 61 || t == 80 || t == 214
-        || t == 248 || t == 249);  // the ported flying AIs
+        || t == 217 || t == 248 || t == 249 || t == 256);  // the ported flying AIs
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     if (!first && o->type == 9) {
         return 1;
