@@ -201,7 +201,9 @@ IS_FN uint32_t is_random_range(IsMt* m, uint32_t a, uint32_t b) {
 // machine); the device build calls ports of the same glibc sources with its FMA
 // contractions written out (isaac_libm.h, generated from vendor/glibc by
 // gen_libm.py), so both round identically. sqrt is exact per IEEE and unwrapped.
-#ifdef __CUDA_ARCH__
+// nvcc's host pass sees the port too: its module stub registers the device tables
+// and needs their declarations. The wrappers still call glibc on the host.
+#ifdef __CUDACC__
 #include "isaac_libm.h"
 #endif
 
@@ -247,8 +249,8 @@ IS_FN float is_fmodf(float x, float y) {
 #endif
 }
 
-// floor is exact on both targets; is_ff_floorf keeps the device build's libm free
-// of the intrinsics CUDA's headers would otherwise pull in.
+// floor and trunc are exact per IEEE; the device port works on the bits, like the
+// host's roundsd path.
 IS_FN float is_floorf(float x) {
 #ifdef __CUDA_ARCH__
     return is_ff_floorf(x);

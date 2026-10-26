@@ -261,4 +261,5 @@ static IS_FN int is_ff_isnan(float x) {
 """
     # Namespace the complete symbol map, including helpers called by later blocks.
     combined = "\n".join(blocks)
-    return "/* glibc-2.42 binary32: FMA dispatch, generic acosf/atan2f/fmodf. */\n" + support + _portable(combined)
+    return ("/* glibc-2.42 binary32: FMA dispatch, generic atan2f/fmodf. */\n"
+            + support + _portable(combined))

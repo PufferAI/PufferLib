@@ -47,25 +47,23 @@ __device__ void note(int kind, unsigned long long idx, unsigned long long in0,
     }
 }
 
+__device__ void checkf(int kind, unsigned i, uint32_t in0, float want, float got) {
+    if (is_asuint(got) != is_asuint(want)) note(kind, i, in0, 0, is_asuint(want), is_asuint(got));
+}
+
 __global__ void k_float_unary(const uint32_t* in, const float* refs, unsigned n) {
     unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
     uint32_t u = in[i];
     float x = is_asfloat(u);
-    uint32_t got = is_asuint(is_ff_sinf(x));
-    if (got != is_asuint(refs[i])) note(0, i, u, 0, is_asuint(refs[i]), got);
-    got = is_asuint(is_ff_cosf(x));
-    if (got != is_asuint(refs[CHUNK + i])) note(1, i, u, 0, is_asuint(refs[CHUNK + i]), got);
+    checkf(0, i, u, refs[i], is_ff_sinf(x));
+    checkf(1, i, u, refs[CHUNK + i], is_ff_cosf(x));
     float s, c;
     is_ff_sincosf(x, &s, &c);
-    got = is_asuint(s);
-    if (got != is_asuint(refs[2 * CHUNK + i])) note(2, i, u, 0, is_asuint(refs[2 * CHUNK + i]), got);
-    got = is_asuint(c);
-    if (got != is_asuint(refs[3 * CHUNK + i])) note(3, i, u, 1, is_asuint(refs[3 * CHUNK + i]), got);
-    got = is_asuint(is_ff_floorf(x));
-    if (got != is_asuint(refs[4 * CHUNK + i])) note(4, i, u, 0, is_asuint(refs[4 * CHUNK + i]), got);
-    got = is_asuint(is_ff_truncf(x));
-    if (got != is_asuint(refs[5 * CHUNK + i])) note(5, i, u, 0, is_asuint(refs[5 * CHUNK + i]), got);
+    checkf(2, i, u, refs[2 * CHUNK + i], s);
+    checkf(3, i, u, refs[3 * CHUNK + i], c);
+    checkf(4, i, u, refs[4 * CHUNK + i], is_ff_floorf(x));
+    checkf(5, i, u, refs[5 * CHUNK + i], is_ff_truncf(x));
 }
 
 __global__ void k_float_pair(const uint32_t* in, const uint32_t* refs, unsigned n) {
@@ -73,10 +71,11 @@ __global__ void k_float_pair(const uint32_t* in, const uint32_t* refs, unsigned 
     if (i >= n) return;
     uint32_t v = in[2 * i], u = in[2 * i + 1];
     float y = is_asfloat(v), x = is_asfloat(u);
-    uint32_t got = is_asuint(is_ff_atan2f(y, x));
-    if (got != refs[i]) note(0, i, v, u, refs[i], got);
+    uint32_t want = refs[i], got = is_asuint(is_ff_atan2f(y, x));
+    if (got != want) note(0, i, v, u, want, got);
+    want = refs[CHUNK + i];
     got = is_asuint(is_ff_fmodf(y, x));
-    if (got != refs[CHUNK + i]) note(1, i, v, u, refs[CHUNK + i], got);
+    if (got != want) note(1, i, v, u, want, got);
 }
 
 __global__ void k_double_unary(const uint64_t* in, const uint64_t* refs, unsigned n) {
@@ -174,7 +173,7 @@ static unsigned long long run_float_exhaustive(unsigned long long* total, int qu
             cudaMemcpy(drefs + k * CHUNK, refs + k * CHUNK, n * 4,
                        cudaMemcpyHostToDevice);
         }
-        cudaMemset(g_bad, 0, RECS * sizeof(unsigned long long));
+        cudaMemset(g_bad, 0, KINDS * sizeof(unsigned long long));
         k_float_unary<<<(n + 255) / 256, 256>>>(din, drefs, n);
         cudaDeviceSynchronize();
         if (report("float", KINDS, float_unary_names, total, 0)) break;
@@ -246,7 +245,7 @@ static unsigned long long run_float_pairs(unsigned long long* total, int quick) 
             cudaMemcpy(drefs + k * CHUNK, refs + k * CHUNK, n * 4,
                        cudaMemcpyHostToDevice);
         }
-        cudaMemset(g_bad, 0, RECS * sizeof(unsigned long long));
+        cudaMemset(g_bad, 0, KINDS * sizeof(unsigned long long));
         k_float_pair<<<(n + 255) / 256, 256>>>(din, drefs, n);
         cudaDeviceSynchronize();
         if (report("pair", 2, float_pair_names, total, 1)) break;
@@ -325,7 +324,7 @@ static unsigned long long run_double_unary(unsigned long long* total, int quick)
             cudaMemcpy(drefs + k * CHUNK, refs + k * CHUNK, n * 8,
                        cudaMemcpyHostToDevice);
         }
-        cudaMemset(g_bad, 0, RECS * sizeof(unsigned long long));
+        cudaMemset(g_bad, 0, KINDS * sizeof(unsigned long long));
         k_double_unary<<<(n + 255) / 256, 256>>>(din, drefs, n);
         cudaDeviceSynchronize();
         if (report("double", 2, double_unary_names, total, 2)) break;
@@ -369,7 +368,7 @@ static unsigned long long run_double_pairs(unsigned long long* total, int quick)
         }
         cudaMemcpy(din, in, n * 16, cudaMemcpyHostToDevice);
         cudaMemcpy(drefs, refs, n * 8, cudaMemcpyHostToDevice);
-        cudaMemset(g_bad, 0, RECS * sizeof(unsigned long long));
+        cudaMemset(g_bad, 0, KINDS * sizeof(unsigned long long));
         k_double_pair<<<(n + 255) / 256, 256>>>(din, drefs, n);
         cudaDeviceSynchronize();
         if (report("double pair", 1, double_pair_names, total, 3)) break;
