@@ -10297,7 +10297,10 @@ IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float s
             v = v2_mul(is_random_unit_vector(g), 7.0f);
         } else {
             V2 d = v2_sub(target, ne->pos);
-            V2 spread = v2_mul(is_random_unit_vector(g), is_random(&g->mt) * 3.5f);
+            // the game draws Random() for the spread before the unit vector, then
+            // scales in two steps: (unit * r) * 3.5
+            float k = is_random(&g->mt);
+            V2 spread = v2_mul(v2_mul(is_random_unit_vector(g), k), 3.5f);
             v = v2_add(v2_mul(v2_norm(d), 7.0f), spread);
         }
         uint32_t seed = is_mt_u32(&g->mt);
@@ -11571,7 +11574,7 @@ IS_FN void is_ai_monstro(IsGame* g, int s) {
                 f = n->state_frame;
                 e->friction = e->friction * 0.8f;
             } else {
-                e->ent_coll = (uint32_t)(n->state_frame - 8) < 0x10 ? 4 : 0;
+                e->ent_coll = (uint32_t)(n->state_frame - 8) < 0x10 ? 0 : 4;
                 if (is_sprite_frame(&e->sprite) == 0x17) {
                     is_sound(g, 0x30, 2);
                 }
