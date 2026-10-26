@@ -1060,15 +1060,17 @@ static void skip_frame(const Rec* r) {
 // and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 'P') {
-        // the player update of this 60 Hz frame
-        const Rec* r = expect(&dr, 'P', g);
+        // a player update this many 60 Hz frames after the previous one (the room
+        // transition's door walk has none of its own: see is_game_update)
+        const Rec* r;
+        dr.isaac_frame += arg;
+        r = expect(&dr, 'P', g);
         if (!r || r->kind != 'P' || r->isaac_frame != dr.isaac_frame) {
             skip_frame(r);
         }
         cmp_record(dr.d, g, r);
-        cmp_mt(dr.d, dr.isaac_frame, arg ? "odd player update" : "player update", &g->mt, r);
+        cmp_mt(dr.d, dr.isaac_frame, "player update", &g->mt, r);
         import_mt(&g->mt, r);
-        dr.isaac_frame += arg;
         return;
     }
     if (kind == 'R') {
@@ -1209,7 +1211,7 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     const Rec* r;
     *normal = 0;
     clear_awards(&dr, g, dr.d);
-    dr.isaac_frame = frame + 1;
+    dr.isaac_frame = frame;
     dr.cursor = 0;
     if (setjmp(dr.skip) == 0) {
         is_game_update(g, held);
@@ -1521,14 +1523,23 @@ static int test_frames(int argc, char** argv) {
         dr.ok = 1;
         dr.pushed = 0;
         const Rec* r = expect(&dr, 'F', &g);
-        uint64_t desc = r ? import_game(&g, r) : 0;
+        int desc = r ? (int)G(int, rec_blob(r, 6)->b, 40) : -1;
+        if (r) {
+            import_game(&g, r);
+        }
         while (r) {
             import_sounds(&dr, r);
             int normal;
             if (!(r = sim_frame(&g, &normal))) {
                 break;
             }
-            if (normal && G(uint64_t, rec_blob(r, 1)->b, 0x8) == desc) {
+            if (normal) {
+                // the frame must end in the room the sim thinks it is in: a room
+                // transition that the sim missed or walked wrong shows up here
+                cmp_i(&d, "room index", r->isaac_frame, g.room_index,
+                    (long)G(int, rec_blob(r, 6)->b, 40));
+            }
+            if (normal && (int)G(int, rec_blob(r, 6)->b, 40) == desc) {
                 cmp_record(&d, &g, r);
                 cmp_i(&d, "room enemies", r->isaac_frame, g.room_enemies,
                     G(int, rec_blob(r, 1)->b, 0x16b8));
@@ -1541,7 +1552,8 @@ static int test_frames(int argc, char** argv) {
             } else {
                 skipped++;
             }
-            desc = import_game(&g, r);
+            desc = (int)G(int, rec_blob(r, 6)->b, 40);
+            import_game(&g, r);
         }
     }
     printf("frames: %ld frames, %ld skipped (room transitions), %ld checks, %ld differ, "

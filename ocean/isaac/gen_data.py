@@ -184,6 +184,45 @@ def room_cfgs(data):
     return out
 
 
+def f32_add(a, b):
+    # the loader's float32 accumulation of a spawn's entry weights
+    return struct.unpack("<f", struct.pack("<f", a + b))[0]
+
+
+def room_layouts(data):
+    # Every RoomConfig::Room's layout, in the IS_ROOMCFG row order: the .stb's inner size
+    # and its spawn stacks (cell + weighted entity entries). Room::Init walks the stacks in
+    # this order, drawing one Random() to pick an entry per stack.
+    stages = sorted(data["rooms"])
+    rooms, stacks, entries = [], [], []
+    for fname in stages:
+        for r in data["rooms"][fname]:
+            first = len(stacks)
+            for (x, y, es) in r["stacks"]:
+                assert -1 <= x <= 0x100 and -1 <= y <= 0x100, (fname, r["name"], x, y)
+                total = 0.0
+                idx = len(entries)
+                for (t, v, su, w) in es:
+                    total = f32_add(total, w)
+                    entries.append("{%d, %d, %d, %s}" % (t, v, su, f32(w)))
+                stacks.append("{%d, %d, %d, %d, %s}" % (x, y, len(es), idx, f32(total)))
+            rooms.append("{%d, %d, %d, %d}" % (r["width"], r["height"], len(r["stacks"]),
+                first))
+    out = ["#define IS_N_ROOMCFG_STACKS %d" % len(stacks),
+        "#define IS_N_ROOMCFG_ENTRIES %d" % len(entries),
+        "// Room layouts: inner width/height, spawn count, first spawn stack (IS_ROOMCFG order)"]
+    out += ["static const IsRoomLayout IS_ROOMCFG_ROOM[] = {"]
+    out += ["    " + ", ".join(rooms[i:i + 6]) + "," for i in range(0, len(rooms), 6)]
+    out += ["};", "// one layout spawn: cell, entry count, first entry, total weight"]
+    out += ["static const IsRoomStack IS_ROOMCFG_STACK[] = {"]
+    out += ["    " + ", ".join(stacks[i:i + 4]) + "," for i in range(0, len(stacks), 4)]
+    out += ["};", "// one weighted entry: entity type, variant, subtype, weight"]
+    out += ["static const IsRoomEntry IS_ROOMCFG_ENTRY[] = {"]
+    out += ["    " + ", ".join(entries[i:i + 4]) + "," for i in range(0, len(entries), 4)]
+    out += ["};"]
+    return out
+
+
 def main():
     res = sys.argv[1] if len(sys.argv) > 1 else RES
     out = sys.argv[2] if len(sys.argv) > 2 else "build/isaac/isaac_data.h"
@@ -194,6 +233,7 @@ def main():
     lines += anm2_lines
     lines += configs(data, anm2_index)
     lines += room_cfgs(data)
+    lines += room_layouts(data)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write("\n".join(lines) + "\n")
     print("wrote", out)
