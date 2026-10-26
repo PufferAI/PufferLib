@@ -564,6 +564,11 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         g->darkness = G(float, gb, 48);
         g->curses = G(uint32_t, gb, 52);
     }
+    // the recorder's runs are Game::StartDebug launches: manager mode 2 and the debug
+    // unlock byte (g_Game+0x215ea5) make PersistentGameData::Unlocked answer 1 for every
+    // achievement (the 'F' blob does not carry them; the 'L' blob does)
+    g->lin.manager_mode = 2;
+    g->lin.ea5 = 1;
     g->room_loaded = G(uint8_t, rb, 0);
     g->room_first_visit = G(uint8_t, rb, 1);
     g->room_plates = G(uint8_t, rb, 0x416d);
