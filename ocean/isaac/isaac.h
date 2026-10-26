@@ -2761,6 +2761,90 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_squirt for the squirt (220): it winds up (the horizontal squirt leaves a
+// trail of its own effects), slides at the player and dies into two dips
+IS_FN void is_ai_squirt(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 3;
+        return;
+    }
+    if (e->dead) {
+        assert(e->variant == 0);  // variant 1 spawns hoppies (type 15): not ported
+        uint32_t seed = is_mt_u32(&g->mt);
+        is_spawn(g, 0xd9, 0, 0, v2_add(e->pos, v2(10, 0)), v2(0, 0), s, seed);
+        seed = is_mt_u32(&g->mt);
+        is_spawn(g, 0xd9, 0, 0, v2_add(e->pos, v2(-10, 0)), v2(0, 0), s, seed);
+        return;
+    }
+    e->friction = e->friction * 0.95f;
+    if (n->state == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        if (is_random_n(&g->mt, 5) == 0 && is_frame(g, e, 5, e->index)) {
+            assert(!(e->flags & 0x1000800));  // fleeing
+            if (!(e->flags & 0x200)) {
+                n->state = 8;
+                n->i1 = 0;
+            } else {
+                n->state_frame = 0;
+                n->state = 4;
+                n->i1 = 0;
+                e->vel = is_random_unit_vector(g);
+            }
+        }
+        e->friction = e->friction * 0.7f;
+    } else if (n->state == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Slide, 0);
+        int sf = n->state_frame;
+        n->state_frame = sf + 1;
+        if (sf < 0xf) {
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_resize(e->vel, 0.5f), e->friction));
+            }
+        } else if (1.0f <= v2_len_sq(e->vel)) {
+            if (v2_len_sq(e->vel) < 9.0f) {
+                e->friction = e->friction * 0.8f;
+            }
+        } else {
+            n->state = 3;
+        }
+        int i1 = n->i1;
+        if (e->grid_hit) {
+            i1++;
+            n->i1 = i1;
+        }
+        if (4 < i1) {
+            e->friction = e->friction * 0.6f;
+        }
+    } else if (n->state == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Attack01, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Slide)) {
+            V2 d = v2_norm(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos));
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(d, 20.0f), e->friction));
+            }
+            is_sound(g, 0x39, 100);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state_frame = 0;
+            n->state = 4;
+        }
+    }
+    int r = is_random_n(&g->mt, 10);
+    if (r == 0) {
+        float f = is_random(&g->mt);
+        is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+    }
+    if (e->variant == 1 && is_frame(g, e, 3, 0) && (n->state == 4
+            || (n->state == 8 && is_sprite_event_seen(&e->sprite, IS_EV_Slide)))) {
+        // the squirt's own trail effect, spawned and updated at once
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x1a);
+        is_hook(g, 'U', 0x1a);
+    }
+}
+
 // Entity_NPC::ai_dart_fly for the dart fly (256): it spirals in on where the player is
 // heading, and flies off at a fixed speed
 IS_FN void is_ai_dart_fly(IsGame* g, int s) {
@@ -2810,6 +2894,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xd9:
         is_ai_dip(g, s);
+        break;
+    case 0xdc:
+        is_ai_squirt(g, s);
         break;
     case 0x100:
         is_ai_dart_fly(g, s);
@@ -3054,7 +3141,7 @@ hit:
 IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     int t = e->type;
     assert(t == 12 || t == 13 || t == 14 || t == 18 || t == 61 || t == 80 || t == 214
-        || t == 217 || t == 248 || t == 249 || t == 256);  // the ported flying AIs
+        || t == 217 || t == 220 || t == 248 || t == 249 || t == 256);  // the ported AIs
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     if (!first && o->type == 9) {
         return 1;
