@@ -421,7 +421,6 @@ typedef struct IsRoom {
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
-    int dungeon_rock;       // Room+0xe94 the cell of the floor's dungeon rock, -1 none
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
     IsGridAnim anim[IS_MAX_GRID_ANIM];  // the grid sprites whose clock is gameplay
