@@ -10220,7 +10220,18 @@ IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int16_t* out) {
             }
         }
     }
-    return n;
+    // EntityList::QueryRadius then drops the entities outside the circle (the cell query
+    // is only a box): kept while dist^2 < (radius + the entity's own Size)^2, in the same
+    // order (the players and effects lists it appends are filtered with them)
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        const IsEnt* o = &g->ent[out[i]];
+        float reach = rad + o->size;
+        if (v2_dist_sq(o->pos, pos) < reach * reach) {
+            out[m++] = out[i];
+        }
+    }
+    return m;
 }
 
 // Game::ButterBeanFart: a 120-unit puff that pushes the player and vulnerable enemies
