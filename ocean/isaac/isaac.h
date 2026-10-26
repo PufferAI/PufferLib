@@ -5466,6 +5466,7 @@ IS_FN int is_door_target_arcade(IsGame* g, IsDoor* d) {
 IS_FN int is_door_should_bar_greed(IsGame* g) {
     (void)g;
     assert(0);   // Greed mode: Game::GetGreedWavesNum and Level+0x9a18 are unported
+    return 0;
 }
 
 // Level::CanOpenChallengeRoom: the room was done (descriptor bit 3) or the player is at
@@ -5939,6 +5940,7 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         return 0;
     }
     assert(0);   // the blown-open door ("Opened"/"Break", Level::UncoverHiddenDoor)
+    return 1;
 }
 
 // GridEntity_Door::TryUnlock(force): spends a key (or a coin for an arcade door, or
