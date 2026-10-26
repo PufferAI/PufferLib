@@ -4,15 +4,17 @@
 // game's operation order and types: build with -ffp-contract=off (host) and
 // -fmad=false (device) and it is bit-exact.
 #pragma once
+#include <assert.h>
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
 
-// Read-only tables exist twice, a __constant__ copy for device code and a host copy;
+// Read-only tables exist twice, a __device__ copy for device code (global memory: they
+// exceed the 64 KB of __constant__, and per-env lookups diverge) and a host copy;
 // IS_TAB(name) picks the one of the compilation pass
 #ifdef __CUDACC__
 #define IS_FN __host__ __device__
-#define IS_TABLE(type, name, dims, ...) __constant__ type name##_d dims = __VA_ARGS__; \
+#define IS_TABLE(type, name, dims, ...) __device__ const type name##_d dims = __VA_ARGS__; \
     static const type name##_h dims = __VA_ARGS__;
 #else
 #define IS_FN
@@ -1406,7 +1408,10 @@ IS_FN void is_player_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
 // stay here) so the parity tests can replay the game's draws and check state from the
 // trace. kind: 'I' effect Init and 'U' synchronous update of the effect just spawned (arg:
 // variant), 'S' a sound (arg: id << 8 | replay delay), 'B'/'A' before/after an NPC's AI
-// (arg: its slot).
+// (arg: its slot); the frame's sync points (is_game_update): 'P' after a player update
+// (arg: 1 on the odd frame), 'D' before an update-list entity's update (arg: slot; -1
+// before the collisions), 'E' after a tear's or projectile's update that kept it (arg:
+// slot).
 typedef void (*IsHook)(IsGame* g, char kind, int arg);
 #ifndef __CUDA_ARCH__
 static IsHook is_hook_fn;
@@ -3197,3 +3202,47 @@ IS_FN void is_collide_all(IsGame* g) {
 // ---- Room (Room::Init, Room::Update, doors, clear awards) ----
 
 // ---- Level generation ----
+
+// ---- Game::Update ----
+
+// One logic frame (two 60 Hz manager frames): the odd frame only updates the player
+// (its interpolation update and grid collision); the even frame advances the frame
+// counter and runs EntityList::Update: the player, then every other entity of the update
+// list in order (entities spawned during the pass wait for the next frame), removal of
+// dead entities, then the collisions
+IS_FN void is_game_update(IsGame* g, uint32_t held) {
+    is_player_update(g, held, 1);
+    is_hook(g, 'P', 1);
+    is_player_collide_with_grid(g, &g->ent[0], 0);
+    g->frame++;
+    int n = g->n_order;
+    is_player_update(g, held, 0);
+    is_hook(g, 'P', 0);
+    for (int k = 1; k < n; k++) {
+        int s = g->order[k];
+        IsEnt* e = &g->ent[s];
+        is_hook(g, 'D', s);
+        if (is_enemy(e)) {
+            is_npc_update(g, s);
+            continue;
+        }
+        assert(e->type == 2 || e->type == 9);
+        if (e->type == 2) {
+            is_tear_update(g, s);
+        } else {
+            is_proj_update(g, s);
+        }
+        if (e->exists) {
+            is_hook(g, 'E', s);
+        }
+    }
+    int m = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        if (g->ent[g->order[k]].exists) {
+            g->order[m++] = g->order[k];
+        }
+    }
+    g->n_order = m;
+    is_hook(g, 'D', -1);
+    is_collide_all(g);
+}

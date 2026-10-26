@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <math.h>
+#include <setjmp.h>
 #include "isaac.h"
 
 typedef struct Ent {
@@ -625,6 +626,9 @@ typedef struct Driver {
     // the game's sound state (blob 3 of 'F' records) and the 60 Hz frame being simulated
     int isaac_frame, n_sounds;
     int until[MAX_SOUNDS], samples[MAX_SOUNDS];
+    // sim_frame's exit for frames the game left, and the record that ended them
+    jmp_buf skip;
+    const Rec* skip_r;
 } Driver;
 
 static Driver dr;
@@ -684,11 +688,62 @@ static const Rec* expect(Driver* dr, char kind, IsGame* g) {
     return NULL;
 }
 
-// The points the sim skips for visuals and audio: an effect's Init ('I') or synchronous
-// update ('U') takes the game's MT after it from the trace (after any unmodelled updates
-// that came first); a sound replays SoundEffects::Play's skip rule and sample draw on
-// the game's sound state
+// List updates of entities the sim does not model (effects) that come before the next
+// modelled update: their MT is the state that update starts from
+static void drain(Driver* dr, IsGame* g) {
+    while (next_rec(dr)) {
+        if (dr->r.kind != 'U' || u_modelled(rec_type(&dr->r))) {
+            dr->pushed = 1;
+            return;
+        }
+        unmodelled(g, &dr->r);
+    }
+}
+
+// A frame the game left (room transition) or the trace ends in: back to sim_frame, which
+// skips to the next 'F' from the record r that ended it
+static void skip_frame(const Rec* r) {
+    dr.skip_r = r;
+    longjmp(dr.skip, 1);
+}
+
+// The frame's sync points check the sim against the trace's record and take its MT: each
+// player update ('P'), each kept tear or projectile update ('E'); unmodelled updates
+// before an update or the collisions are drained ('D'). The points the sim skips for
+// visuals and audio: an effect's Init ('I') or synchronous update ('U') takes the game's
+// MT after it from the trace (after any unmodelled updates that came first); a sound
+// replays SoundEffects::Play's skip rule and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
+    if (kind == 'P') {
+        // the player update of this 60 Hz frame
+        const Rec* r = expect(&dr, 'P', g);
+        if (!r || r->kind != 'P' || r->isaac_frame != dr.isaac_frame) {
+            skip_frame(r);
+        }
+        cmp_record(dr.d, g, r);
+        cmp_mt(dr.d, dr.isaac_frame, arg ? "odd player update" : "player update", &g->mt, r);
+        import_mt(&g->mt, r);
+        dr.isaac_frame += arg;
+        return;
+    }
+    if (kind == 'D') {
+        drain(&dr, g);
+        return;
+    }
+    if (kind == 'E') {
+        // the update of a tear or projectile the update kept
+        const Rec* r = expect(&dr, 'U', g);
+        if (!r || r->kind != 'U') {
+            cmp_i(dr.d, "update record", dr.isaac_frame, 'U', r ? r->kind : 0);
+            skip_frame(r);
+        }
+        int f = dr.isaac_frame, type = g->ent[arg].type;
+        cmp_i(dr.d, "update order", f, arg, find_seed(g, rec_seed(r), rec_type(r)));
+        cmp_record(dr.d, g, r);
+        cmp_mt(dr.d, f, type == 2 ? "tear update" : "projectile update", &g->mt, r);
+        import_mt(&g->mt, r);
+        return;
+    }
     if (kind == 'B' || kind == 'A') {
         // the game's MC_PRE_NPC_UPDATE / MC_NPC_UPDATE around this NPC's AI
         const IsEnt* e = &g->ent[arg];
@@ -747,89 +802,21 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     }
 }
 
-// List updates of entities the sim does not model (effects) that come before the next
-// modelled update: their MT is the state that update starts from
-static void drain(Driver* dr, IsGame* g) {
-    while (next_rec(dr)) {
-        if (dr->r.kind != 'U' || u_modelled(rec_type(&dr->r))) {
-            dr->pushed = 1;
-            return;
-        }
-        unmodelled(g, &dr->r);
-    }
-}
-
-// One game frame from the 'F' record that starts it, pairing every sync point with the
-// trace's record: odd-frame player update ('P') and its grid collision, then the even
-// frame: player update ('P'), each tear's update in list order ('U', none for a tear
-// that splashes; tears spawned this frame wait for the next), removal, the grid pass.
-// Returns the 'F' that ends the frame (NULL at the trace's end); *normal is cleared when
-// the game left this structure (room transitions), whose records are then skipped.
-static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
-    uint32_t held = dr.r.held;
-    int frame = dr.r.isaac_frame;
+// One game frame (is_game_update) from the 'F' record that starts it, pairing every sync
+// point with the trace's record in the hook. Returns the 'F' that ends the frame (NULL at
+// the trace's end); *normal is cleared when the game left this structure (room
+// transitions): the hook abandons the frame and its records are skipped.
+static const Rec* sim_frame(IsGame* g, int* normal) {
     const Rec* r;
     *normal = 0;
-    dr.isaac_frame = frame + 1;
-    is_player_update(g, held, 1);
-    if (!(r = expect(&dr, 'P', g)) || r->kind != 'P' || r->isaac_frame != frame + 1) {
-        goto skip;
+    dr.isaac_frame = dr.r.isaac_frame + 1;
+    if (setjmp(dr.skip) == 0) {
+        is_game_update(g, dr.r.held);
+        *normal = 1;
+        r = expect(&dr, 'F', g);
+    } else {
+        r = dr.skip_r;
     }
-    cmp_record(d, g, r);
-    cmp_mt(d, frame + 1, "odd player update", &g->mt, r);
-    import_mt(&g->mt, r);
-    is_player_collide_with_grid(g, &g->ent[0], 0);
-    g->frame++;
-    dr.isaac_frame = frame + 2;
-    int n = g->n_order;
-    is_player_update(g, held, 0);
-    if (!(r = expect(&dr, 'P', g)) || r->kind != 'P' || r->isaac_frame != frame + 2) {
-        goto skip;
-    }
-    cmp_record(d, g, r);
-    cmp_mt(d, frame + 2, "player update", &g->mt, r);
-    import_mt(&g->mt, r);
-    for (int k = 1; k < n; k++) {
-        int s = g->order[k];
-        if (is_enemy(&g->ent[s])) {
-            drain(&dr, g);
-            is_npc_update(g, s);
-            continue;
-        }
-        int type = g->ent[s].type;
-        if (type != 2 && type != 9) {
-            continue;
-        }
-        drain(&dr, g);
-        if (type == 2) {
-            is_tear_update(g, s);
-        } else {
-            is_proj_update(g, s);
-        }
-        if (!g->ent[s].exists) {
-            continue;
-        }
-        if (!(r = expect(&dr, 'U', g)) || r->kind != 'U') {
-            cmp_i(d, "update record", frame + 2, 'U', r ? r->kind : 0);
-            goto skip;
-        }
-        cmp_i(d, "update order", frame + 2, s, find_seed(g, rec_seed(r), rec_type(r)));
-        cmp_record(d, g, r);
-        cmp_mt(d, frame + 2, type == 2 ? "tear update" : "projectile update", &g->mt, r);
-        import_mt(&g->mt, r);
-    }
-    int m = 0;
-    for (int k = 0; k < g->n_order; k++) {
-        if (g->ent[g->order[k]].exists) {
-            g->order[m++] = g->order[k];
-        }
-    }
-    g->n_order = m;
-    drain(&dr, g);
-    is_collide_all(g);
-    *normal = 1;
-    r = expect(&dr, 'F', g);
-skip:
     while (r && r->kind != 'F') {
         r = expect(&dr, 'F', g);
     }
@@ -855,7 +842,7 @@ static int test_frames(int argc, char** argv) {
         while (r) {
             import_sounds(&dr, r);
             int normal;
-            if (!(r = sim_frame(&g, &d, &normal))) {
+            if (!(r = sim_frame(&g, &normal))) {
                 break;
             }
             if (normal && G(uint64_t, rec_blob(r, 1)->b, 0x8) == desc) {
