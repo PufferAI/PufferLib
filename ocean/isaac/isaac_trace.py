@@ -309,9 +309,44 @@ def pedestal(g, t, frames, rng):
             extra += 1
             if extra == 5:
                 break
+def gushers(g, t, frames, rng):
+    # the gusher family: blood shots in the direction of travel, splats, blubber's burst
+    # and the black globin's body throwing spiders
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
+        ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)])
+    # no Splasher (238): its shots explode, and the explosion's BombDamage is the bombs
+    # slice's (is_proj_update asserts on it)
+    for i, (type, variant) in enumerate([(11, 0), (11, 1), (210, 0), (211, 0), (280, 0)]):
+        spawn(g, type, variant, 120 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def clotties(g, t, frames, rng):
+    # clotty, clot and I.Blob hopping, spitting, and the Mega Clotty ring attack
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
+        ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)])
+    for i, (type, variant) in enumerate([(15, 0), (15, 1), (15, 2), (282, 0)]):
+        spawn(g, type, variant, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def mulligans(g, t, frames, rng):
+    # Mulligans walking at the player and bursting into flies on death (the Mulligoon's
+    # bomb and the Mulliboom's blast need the bombs slice, so only the plain one)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
+        ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)])
+    for i in range(3):
+        spawn(g, 16, 0, 120 + 160 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
 
 
 SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
+    "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
+    "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
+    "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
