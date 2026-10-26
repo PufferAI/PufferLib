@@ -343,6 +343,18 @@ def mulligans(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def maws(g, t, frames, rng):
+    # maws and red maws around the start room: they track the player, spit, and the red
+    # ones burst into a ring of shots when killed; "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(26, 0), (26, 1), (26, 0), (26, 1), (26, 0), (26, 1)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
@@ -356,7 +368,8 @@ SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "pooters": (pooters, ["--set-stage=1", "--set-stage-type=0"]),
     "fliers": (fliers, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
-    "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"])}
+    "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"]),
+    "maws": (maws, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

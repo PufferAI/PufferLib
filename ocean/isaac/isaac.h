@@ -5911,6 +5911,67 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
     }
 }
 
+// Room::GetClampedPosition with margins (the L-room quadrant clamp is not ported)
+IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr, float b) {
+    assert(r->shape < 9);
+    p.x = p.x < r->left + l ? r->left + l : p.x > r->right - rr ? r->right - rr : p.x;
+    p.y = p.y < r->top + t ? r->top + t : p.y > r->bottom - b ? r->bottom - b : p.y;
+    return p;
+}
+
+// Entity_NPC::ai_maw for the maw (26) and the red maw (variant 1, whose death bursts into
+// a ring of shots); variant 2 is a red maw that keeps an eternalfly child, not ported
+IS_FN void is_ai_maw(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        assert(e->variant != 2);  // spawns an eternalfly (type 96): not ported
+        return;
+    }
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+    if (is_random_n(&g->mt, 10) == 0) {
+        float f = is_random(&g->mt);
+        is_make_splat(g, e->pos, f * 0.5f + 0.4f);
+    }
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    int shot = 0;
+    if (e->variant != 1) {
+        IsParams q = is_params(g);
+        q.scale = e->variant == 2 ? 1.5f : 1.0f;
+        q.flags = e->variant == 2 ? 1 : 0;
+        if (is_try_shoot(g, s, 200.0f, 4, 7, 0, 0, &q)) {
+            is_sprite_play(&e->sprite, IS_AN_Shoot, 1);
+            shot = 1;
+        }
+    } else {
+        is_random(&g->mt);  // the unused circle angle
+    }
+    if (!shot) {
+        if (n->projectile_delay == 0) {
+            is_sound(g, 0x92, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        if (is_sprite_playing(&e->sprite, IS_AN_Idle)) {
+            // it drifts toward the player while it idles
+            float k = 0.13f / v2_len(d);
+            if (e->variant == 1) {
+                k = k * 3.0f;
+            }
+            e->vel = v2_add(e->vel, v2_div(v2_mul(d, k), e->friction));
+        }
+    }
+    e->friction = e->friction * 0.93f;
+    if (e->dead && e->variant == 1) {
+        int16_t out[IS_MAX_SHOTS];
+        IsParams q = is_params(g);
+        is_fire_projectiles(g, s, e->pos, v2(8, 0), 6, &q, out);
+        is_sound(g, 0x92, 2);
+    }
+}
+
 // Entity_NPC::ai_squirt for the squirt (220): it winds up (the horizontal squirt leaves a
 // trail of its own effects), slides at the player and dies into two dips
 IS_FN void is_ai_squirt(IsGame* g, int s) {
@@ -6778,6 +6839,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0xd9:
         is_ai_dip(g, s);
         break;
+    case 0x1a:
+        is_ai_maw(g, s);
+        break;
     case 0xdc:
         is_ai_squirt(g, s);
         break;
@@ -7058,7 +7122,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     // the contact damage
     int t = e->type;
     assert(t == 10 || t == 11 || t == 12 || t == 13 || t == 14 || t == 15 || t == 16
-        || t == 18 || t == 61 || t == 80 || t == 208 || t == 210 || t == 211 || t == 214
+        || t == 18 || t == 26 || t == 61 || t == 80 || t == 208 || t == 210 || t == 211 || t == 214
         || t == 217 || t == 220 || t == 238 || t == 248 || t == 249 || t == 252 || t == 256
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
