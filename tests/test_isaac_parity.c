@@ -379,6 +379,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->last_damage_flags = G(uint32_t, b, 0x28b0);
     p->extra_anim = G(uint8_t, b, 0x2604);
     p->extra_item = G(uint8_t, b, 0x2605);
+    p->held_visible = G(uint8_t, b, 0x29e0);
     p->golden_slots = G(int, b, 0x2b4c);
     p->bone_mask = G(int, b, 0x38fc);
     p->golden_key = G(uint8_t, b, 0x25d4);
@@ -642,6 +643,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b) 
     CMP_I(black_hearts);
     CMP_I(golden_hearts);
     CMP_I(bone_hearts);
+    CMP_I(held_visible);
     CMP_I(golden_slots);
     CMP_I(bone_mask);
     CMP_I(golden_key);

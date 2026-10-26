@@ -539,6 +539,7 @@ typedef struct IsPlayer {
     int queue_id;                   // +0x29d4 the queued item id
     int queue_charge;               // +0x29d8
     uint8_t queue_touched;          // +0x29dc
+    uint8_t held_visible;           // +0x29e0 IsHeldItemVisible from the last update
     int golden_slots;               // +0x2b4c health slots golden hearts track
     int bone_mask;                  // +0x38fc bone heart bitmask
     uint8_t golden_key;             // +0x25d4
@@ -585,8 +586,8 @@ typedef struct IsTrigger {
 
 #include "isaac_data.h"
 
-// EntityConfig::GetEntity: exact (type, variant, subtype); -1 when the game has none
-IS_FN int is_config(int type, int variant, int subtype) {
+// EntityConfig::GetEntity's tree lookup for one exact key
+IS_FN int is_config_exact(int type, int variant, int subtype) {
     int lo = 0, hi = IS_N_CONFIGS - 1;
     while (lo <= hi) {
         int mid = (lo + hi) / 2;
@@ -603,6 +604,18 @@ IS_FN int is_config(int type, int variant, int subtype) {
         }
     }
     return -1;
+}
+
+// EntityConfig::GetEntity: the exact key, then subtype 0, then variant 0
+IS_FN int is_config(int type, int variant, int subtype) {
+    int c = is_config_exact(type, variant, subtype);
+    if (c < 0 && subtype != 0) {
+        c = is_config_exact(type, variant, 0);
+    }
+    if (c < 0 && variant != 0) {
+        c = is_config_exact(type, 0, 0);
+    }
+    return c;
 }
 
 // ANM2 playback, the gameplay half: the clock, event latches and finish state an AI reads
@@ -816,13 +829,21 @@ IS_FN void is_sprite_load(IsSprite* sp, int file) {
     sp->loaded = 1;
 }
 
-// ANM2::Reset
+// ANM2::Reset: no data, both states unselected and stopped at position -1
 IS_FN void is_sprite_reset(IsSprite* sp) {
     sp->file = -1;
-    is_anim_clear(&sp->base);
-    is_anim_clear(&sp->overlay);
     sp->loaded = 0;
     sp->speed = 1.0f;
+    sp->base.anim = -1;
+    sp->overlay.anim = -1;
+    sp->base.position = -1.0f;
+    sp->overlay.position = -1.0f;
+    sp->base.playing = 0;
+    sp->overlay.playing = 0;
+    sp->base.events_now = 0;
+    sp->base.events_seen = 0;
+    sp->overlay.events_now = 0;
+    sp->overlay.events_seen = 0;
 }
 
 // Grid collision sample tables for every numGridCollisionPoints in use, filled by
@@ -1557,10 +1578,11 @@ IS_FN void is_player_control_shooting(IsGame* g, uint32_t held, int interp) {
     IsPlayer* p = &g->player;
     V2 shoot = v2(0, 0);
     int any = 0, opposite = 0;
-    // the item-lift sprite (+0x750) is not modelled: no items, so it is always reset and
-    // its IsFinished("LiftItem") false while an extra animation plays
-    assert(!p->extra_item);
-    if (p->controls_enabled && p->controls_cooldown < 1 && !p->extra_anim) {
+    // an item/hit animation blocks the shooting input unless the item animation finished
+    // its "LiftItem"
+    int read = !((p->extra_anim || p->extra_item)
+        && !is_sprite_finished(&p->item_sprite, IS_AN_LiftItem));
+    if (p->controls_enabled && p->controls_cooldown < 1 && read) {
         int l = (held & IS_BTN_SHOOTLEFT) != 0, r = (held & IS_BTN_SHOOTRIGHT) != 0;
         int u = (held & IS_BTN_SHOOTUP) != 0, d = (held & IS_BTN_SHOOTDOWN) != 0;
         any = l || r || u || d;
@@ -1608,7 +1630,8 @@ IS_FN void is_player_control_shooting(IsGame* g, uint32_t held, int interp) {
     if (1.0f < v2_len_sq(shoot)) {
         shoot = v2_norm(shoot);
     }
-    if (can && p->controls_enabled && p->controls_cooldown < 1) {
+    if (can && p->controls_enabled && p->controls_cooldown < 1 && !p->extra_anim
+            && !p->extra_item) {
         is_player_fire(g, shoot, any);
     }
     if (!any && p->head_frame_delay < 0) {
@@ -1624,16 +1647,27 @@ IS_FN void is_player_control_shooting(IsGame* g, uint32_t held, int interp) {
     }
 }
 
+IS_FN void is_flush_queue_item(IsGame* g);
+IS_FN void is_update_golden_hearts(IsGame* g);
+IS_FN int is_holding_item(const IsPlayer* p);
+IS_FN int is_item_visible(const IsPlayer* p);
+
 // Entity_Player::Update (Isaac, no items): movement and shooting
 IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
     if (!interp) {
         is_sprite_update(&e->sprite);
+        is_sprite_update(&p->item_sprite);
     }
     is_entity_integrate(e);
     if (p->extra_anim && is_sprite_finished(&e->sprite, -1)) {
         p->extra_anim = 0;
+    }
+    if (p->extra_item && is_sprite_finished(&p->item_sprite, -1)
+            && !is_sprite_finished(&p->item_sprite, IS_AN_LiftItem)) {
+        p->extra_item = 0;
+        is_sprite_reset(&p->item_sprite);
     }
     p->ice_frames = (e->flags & 0x8000000) ? 60 : p->ice_frames - 1 < 0 ? 0 : p->ice_frames - 1;
     p->last_action_triggers = 0;
@@ -1651,6 +1685,18 @@ IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
         p->shooting_cooldown -= p->shooting_cooldown > 0;
         p->item_hold_cooldown -= p->item_hold_cooldown > 0;
     }
+    if (!interp) {
+        is_update_golden_hearts(g);  // Entity_Player::update_effects
+    }
+    // the item queue flushes when the item animation finishes or when the held item's
+    // null frame stops being visible (the game flushes at the 36->37 "Pickup" step)
+    int vis = is_item_visible(p);
+    if (!interp && ((!p->extra_anim && !p->extra_item) || is_holding_item(p))) {
+        if ((vis == 0 && p->held_visible) || (!p->extra_anim && !p->extra_item)) {
+            is_flush_queue_item(g);
+        }
+    }
+    p->held_visible = vis;
     // Entity_Player::UpdateFootEffects: every 6th frame (IsFrame skips flagged updates)
     // a moving player leaves a footprint, and splashes in rooms with water (cosmetic)
     if (!interp && e->variant == 0 && (g->frame % 6) == 0 && !p->can_fly
@@ -2403,8 +2449,18 @@ IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit) {
                     blocked++;
                 }
             }
+        } else if (mode == 1) {
+            int c = is_grid_collision(r, is_grid_index(r, p));
+            if (c != IS_GC_NONE) {
+                return 0;
+            }
+            int i = is_grid_index(r, p);
+            if (i != start) {
+                int w = (uint32_t)i < 0x1c0 ? r->grid[i].path : 0;
+                blocked += path_limit < w;
+            }
         } else {
-            assert(0);  // walking lines
+            assert(0);  // other line modes
         }
         walked = walked + 10.0f;
         if (len <= walked) {
@@ -3002,7 +3058,7 @@ IS_FN void is_add_trinket(IsGame* g, int id) {
         for (;;) {
             slot++;
             if (slot == max) {
-                assert(0);  // no free slot
+                assert(p->dirty == 0);  // no free slot: the game writes nothing
                 return;
             }
             if (p->trinkets[slot] == 0) {
@@ -3014,9 +3070,27 @@ IS_FN void is_add_trinket(IsGame* g, int id) {
     assert(p->dirty == 0);  // EvaluateItems
 }
 
-// Entity_Player::IsHoldingItem: the item animation plays one of these
-IS_FN int is_holding_item(const IsEnt* e) {
-    const IsAnimState* s = &e->sprite.base;
+// Entity_Player::DropTrinket for the sim's single normal trinket: the held one becomes a
+// pickup at pos (a global MT draw for its seed)
+IS_FN void is_drop_trinket(IsGame* g, V2 pos) {
+    IsPlayer* p = &g->player;
+    is_flush_queue_item(g);
+    int id = p->trinkets[0];
+    assert(p->trinkets[1] == 0);
+    assert(id != 0x35 && id != 0x40 && id != 0x10);
+    p->trinkets[0] = 0;
+    if (id != 0) {
+        assert(p->dirty == 0);  // trinket cache flags / EvaluateItems
+        int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+        if (s >= 0) {
+            g->ent[s].u.pickup.delay = 4;
+        }
+    }
+}
+
+// Entity_Player::IsHoldingItem: the item animation (+0x750) plays one of these
+IS_FN int is_holding_item(const IsPlayer* p) {
+    const IsAnimState* s = &p->item_sprite.base;
     if (s->anim < 0) {
         return 0;
     }
@@ -3025,13 +3099,53 @@ IS_FN int is_holding_item(const IsEnt* e) {
         || n == IS_AN_UseItem;
 }
 
+// Entity_Player::IsHeldItemVisible: the item animation's null-0 frame "visible" byte
+// (the player anm2's null frames; the item queue flushes when it goes 1 -> 0)
+IS_FN int is_item_visible(const IsPlayer* p) {
+    if (!is_holding_item(p)) {
+        return 0;
+    }
+    const IsSprite* sp = &p->item_sprite;
+    int n = sp->base.anim < 0 ? -1 : IS_TAB(IS_ANIMS)[sp->base.anim].name;
+    static const float pickup_at[9] = {0, 2, 4, 6, 8, 35, 37, 39, 41};
+    static const uint8_t pickup_v[9] = {0, 1, 1, 1, 1, 1, 0, 0, 0};
+    static const float use_at[6] = {0, 2, 11, 13, 15, 17};
+    static const uint8_t use_v[6] = {0, 1, 1, 0, 0, 0};
+    static const float lift_at[5] = {0, 2, 4, 6, 8};
+    static const uint8_t lift_v[5] = {0, 1, 1, 1, 1};
+    const float* at;
+    const uint8_t* v;
+    int nf;
+    if (n == IS_AN_Pickup) {
+        at = pickup_at;
+        v = pickup_v;
+        nf = 9;
+    } else if (n == IS_AN_UseItem) {
+        at = use_at;
+        v = use_v;
+        nf = 6;
+    } else if (n == IS_AN_LiftItem) {
+        at = lift_at;
+        v = lift_v;
+        nf = 5;
+    } else {
+        assert(0);  // HideItem / other item animations
+        return 0;
+    }
+    int i = 0;
+    while (i + 1 < nf && at[i + 1] <= sp->base.position) {
+        i++;
+    }
+    return v[i];
+}
+
 // Entity_Player::CanPickupItem
 IS_FN int is_can_pickup_item(IsGame* g) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
     int n = e->sprite.base.anim < 0 ? -1 : IS_TAB(IS_ANIMS)[e->sprite.base.anim].name;
     if (p->extra_anim || p->extra_item) {
-        if (n != IS_AN_Hit && !is_holding_item(e)) {
+        if (n != IS_AN_Hit && !is_holding_item(p)) {
             return 0;
         }
     }
@@ -3110,13 +3224,20 @@ IS_FN int is_room_get_shop_item_price(const IsGame* g, int variant, int subtype)
     if (g->room.type == 2 && is_has_trinket(g, &g->player, 0xd)) {
         return -1000;
     }
-    if (price < 6) {
-        if (price < 1) {
-            return price;
+    int held = 0;  // NumCollectibleHeld(0x40) + 1 - TemporaryEffects::HasEffect(0x40)
+    if (held < 2 || price < 1) {
+        if (0 < held) {
+            if (price < 6) {
+                if (price < 1) {
+                    return price;
+                }
+                price = price + 1;
+            }
+            price = price >> 1;
         }
-        price = price + 1;
+        return price;
     }
-    return price >> 1;
+    return -1000;
 }
 
 // Room::TryGetShopDiscount
@@ -3832,7 +3953,10 @@ IS_FN int is_pickup_response(const IsGame* g, const IsEnt* e, const IsEnt* o, in
     int u = 1;
     if (g->room.type != 0x10 && (o->type != 0x196 || e->variant != 0x154)
             && (c5 == 0 || e->variant == 100)) {
-        if (e->u.pickup.price == 0 && o->type == 1) {
+        u = 0;  // (uVar10 = 0, this_06 != NULL) sets the flag before the test
+        if (e->u.pickup.price != 0) {
+            u = 1;
+        } else if (o->type == 1) {
             u = g->ent[0].variant == 1;
         }
     }
@@ -3862,12 +3986,13 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         }
         return 1;
     }
-    if (o->type != 1) {
-        return 1;  // pickup vs pickup: no acquisition, no shared response
-    }
     (void)first;
     int price = k->price;
     int c5 = 0, b30 = 0, b4 = 0;
+    if (o->type != 1) {
+        // pickup vs pickup: no acquisition; the response predicate still decides the push
+        goto tail;
+    }
     if (!is_can_pickup_item(g)) {
         int v = e->variant;
         int go = 0;
@@ -3893,7 +4018,7 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         goto tail;
     }
     if (price != 0) {
-        if (is_holding_item(pe)) {
+        if (is_holding_item(p)) {
             return 1;
         }
         int need = price;
@@ -4078,7 +4203,7 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             assert(0);  // the Broken Shovel pickup
         }
         if (e->subtype != 0) {
-            c5 = is_holding_item(pe);
+            c5 = is_holding_item(p);
             if (c5 == 0 && p->item_hold_cooldown == 0 && k->wait < 1 && k->timeout < 0) {
                 int id = e->subtype;
                 int charge = k->charge;
@@ -4107,7 +4232,7 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         }
     }
     if (v == 0x46 || v == 300) {
-        c5 = is_holding_item(pe);
+        c5 = is_holding_item(p);
         if (c5 == 0) {
             is_add_pocket(g, e->subtype, v == 300);
             is_player_animate_pickup(g, IS_AN_UseItem);
@@ -4115,7 +4240,7 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         }
     }
     if (v == 0x15e) {
-        c5 = is_holding_item(pe);
+        c5 = is_holding_item(p);
         if (c5 == 0) {
             b30 = 0;
             int st = e->subtype;
@@ -4133,7 +4258,7 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             b30 = 0;
             if (c5) {
                 if (p->trinkets[0] != 0) {
-                    assert(0);  // DropTrinket spawns the held trinket
+                    is_drop_trinket(g, pe->pos);
                 }
                 p->queue_kind = 2;
                 p->queue_id = st;
