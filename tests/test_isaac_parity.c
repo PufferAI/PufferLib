@@ -147,13 +147,13 @@ static int addr_slot(uint64_t a) {
 
 // An ANM2 AnimationState (base +0x10, overlay +0x230 of the ANM2 at Entity+0x48); the
 // selected animation is a pointer into the shared AnimationData array (ANM2+0x458)
-static void import_anim(IsAnimState* s, const uint8_t* b, int st, int first_anim) {
-    uint64_t a = G(uint64_t, b, 0x48 + st + 0x8), base = G(uint64_t, b, 0x48 + 0x458);
+static void import_anim(IsAnimState* s, const uint8_t* b, int anm2, int st, int first_anim) {
+    uint64_t a = G(uint64_t, b, anm2 + st + 0x8), base = G(uint64_t, b, anm2 + 0x458);
     s->anim = a ? (int16_t)(first_anim + (a - base) / 0x140) : -1;
-    s->position = G(float, b, 0x48 + st + 0x210);
-    s->playing = G(uint8_t, b, 0x48 + st + 0x214);
-    s->events_now = G(uint32_t, b, 0x48 + st + 0x218);
-    s->events_seen = G(uint32_t, b, 0x48 + st + 0x21c);
+    s->position = G(float, b, anm2 + st + 0x210);
+    s->playing = G(uint8_t, b, anm2 + st + 0x214);
+    s->events_now = G(uint32_t, b, anm2 + st + 0x218);
+    s->events_seen = G(uint32_t, b, anm2 + st + 0x21c);
 }
 
 static void import_ent(IsEnt* e, const uint8_t* b) {
@@ -247,13 +247,37 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         p->change_timeout = G(int, b, 0x784);
         p->frozen_vel = G(V2, b, 0x788);
     }
+    if (e->type == 5) {
+        // a card pickup's config is (5,300,card type) while SubType holds the card id
+        int cfg = e->variant == 300 ? is_config(5, 300, is_card_type(e->subtype)) : e->config;
+        int f = IS_TAB(IS_CONFIGS)[cfg].anm2;
+        e->sprite.file = f;
+        e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
+        e->sprite.speed = G(float, b, 0x48 + 0x4d8);
+        import_anim(&e->sprite.base, b, 0x48, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
+        import_anim(&e->sprite.overlay, b, 0x48, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
+        IsPickup* k = &e->u.pickup;
+        k->charge = G(int, b, 0xc28);
+        k->touched = G(uint8_t, b, 0xc2c);
+        k->options = G(uint8_t, b, 0xc2d);
+        k->c2e = G(uint8_t, b, 0xc2e);
+        k->price = G(int, b, 0xc30);
+        k->auto_update_price = G(uint8_t, b, 0xc34);
+        k->shop_item_id = G(int, b, 0xc38);
+        k->timeout = G(int, b, 0xc3c);
+        k->wait = G(int, b, 0xc40);
+        k->c44 = G(int, b, 0xc44);
+        k->delay = G(int, b, 0xc48);
+        k->magnet = G(int, b, 0xc4c);
+        k->anim_state = G(int, b, 0xc7c);
+    }
     if (e->type == 1 || is_enemy(e)) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
         e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
         e->sprite.speed = G(float, b, 0x48 + 0x4d8);
-        import_anim(&e->sprite.base, b, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
-        import_anim(&e->sprite.overlay, b, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
+        import_anim(&e->sprite.base, b, 0x48, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
+        import_anim(&e->sprite.overlay, b, 0x48, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
     }
     if (is_enemy(e)) {
         IsNpc* n = &e->u.npc;
@@ -302,7 +326,7 @@ static void import_damage(IsEnt* e, const Rec* r, uint64_t addr) {
     }
 }
 
-static void import_player(IsPlayer* p, const uint8_t* b) {
+static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->controls_enabled = G(uint8_t, b, 0x740);
     p->controls_cooldown = G(int, b, 0x744);
     p->shooting_cooldown = G(int, b, 0x748);
@@ -355,6 +379,26 @@ static void import_player(IsPlayer* p, const uint8_t* b) {
     p->last_damage_flags = G(uint32_t, b, 0x28b0);
     p->extra_anim = G(uint8_t, b, 0x2604);
     p->extra_item = G(uint8_t, b, 0x2605);
+    p->golden_slots = G(int, b, 0x2b4c);
+    p->bone_mask = G(int, b, 0x38fc);
+    p->golden_key = G(uint8_t, b, 0x25d4);
+    p->golden_bomb = G(uint8_t, b, 0x25d5);
+    p->dirty = G(uint32_t, b, 0x27f0);
+    p->donate_luck = G(int, b, 0x27c0);
+    p->trinkets[0] = G(int, b, 0x28b8);
+    p->trinkets[1] = G(int, b, 0x28bc);
+    p->pocket_id[0] = G(int, b, 0x29b8);
+    p->pocket_card[0] = G(uint8_t, b, 0x29bc);
+    p->pocket_id[1] = G(int, b, 0x29c0);
+    p->pocket_card[1] = G(uint8_t, b, 0x29c4);
+    p->trinket_timer[0] = G(int, b, 0x2adc);
+    p->trinket_timer[1] = G(int, b, 0x2ae0);
+    // the item animation ANM2 at +0x750 is a copy of the player's
+    p->item_sprite.file = file;
+    p->item_sprite.loaded = G(uint8_t, b, 0x750 + 0x4dd);
+    p->item_sprite.speed = G(float, b, 0x750 + 0x4d8);
+    import_anim(&p->item_sprite.base, b, 0x750, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+    import_anim(&p->item_sprite.overlay, b, 0x750, 0x230, IS_TAB(IS_ANM2)[file].first_anim);
 }
 
 // Room object + grid entity blobs of an 'F' record; returns the RoomDescriptor pointer
@@ -401,7 +445,7 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int modelled(int type) {
-    return type == 1 || type == 2 || type == 9 || (uint32_t)(type - 10) < 0x3de;
+    return type == 1 || type == 2 || type == 5 || type == 9 || (uint32_t)(type - 10) < 0x3de;
 }
 
 static uint64_t import_game(IsGame* g, const Rec* r) {
@@ -421,6 +465,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->room_first_visit = G(uint8_t, rb, 1);
     g->room_start = G(int, rb, 0x159c);
     g->next_index = G(int, rb, 0x15c8);
+    const Blob* db = rec_blob(r, 7);
+    g->award_seed = db ? G(uint32_t, db->b, 0) : 0;
+    g->shop_discount = db ? G(uint32_t, db->b, 4) : 0;
     g->n_order = 0;
     memset(slot_addr, 0, sizeof(slot_addr));
     int slot[MAX_ENTS];
@@ -439,7 +486,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         import_ent(&g->ent[slot[i]], e->b);
         import_damage(&g->ent[slot[i]], r, e->addr);
         if (e->type == 1) {
-            import_player(&g->player, e->b);
+            import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
         }
         g->order[g->n_order++] = slot[i];
     }
@@ -517,6 +564,29 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(sprite.base.events_now);
         CMP_I(sprite.base.events_seen);
     }
+    if (s->type == 5) {
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(u.pickup.price);
+        CMP_I(u.pickup.charge);
+        CMP_I(u.pickup.timeout);
+        CMP_I(u.pickup.wait);
+        CMP_I(u.pickup.touched);
+        CMP_I(u.pickup.auto_update_price);
+        CMP_I(u.pickup.shop_item_id);
+        CMP_I(u.pickup.c44);
+        CMP_I(u.pickup.delay);
+        CMP_I(u.pickup.magnet);
+        CMP_I(u.pickup.anim_state);
+        CMP_I(sprite.base.anim);
+        CMP_F(sprite.base.position);
+        CMP_I(sprite.base.playing);
+        CMP_I(sprite.base.events_now);
+        CMP_I(sprite.base.events_seen);
+        CMP_F(friction);
+        CMP_F(mass);
+        CMP_F(shadow);
+    }
     if (s->type == 9) {
         CMP_F(u.proj.height);
         CMP_F(u.proj.falling_speed);
@@ -543,7 +613,8 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
 
 static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b) {
     IsPlayer g;
-    import_player(&g, b);
+    int cfg = is_config(1, G(int, b, 0x34), G(int, b, 0x38));
+    import_player(&g, b, IS_TAB(IS_CONFIGS)[cfg].anm2);
     CMP_I(movement_direction);
     CMP_I(fire_direction);
     CMP_I(head_direction);
@@ -562,6 +633,31 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b) 
     CMP_I(soul_hearts);
     CMP_I(damage_cooldown);
     CMP_I(total_damage_taken);
+    CMP_I(extra_item);
+    CMP_I(num_coins);
+    CMP_I(num_keys);
+    CMP_I(num_bombs);
+    CMP_I(max_hearts);
+    CMP_I(eternal_hearts);
+    CMP_I(black_hearts);
+    CMP_I(golden_hearts);
+    CMP_I(bone_hearts);
+    CMP_I(golden_slots);
+    CMP_I(bone_mask);
+    CMP_I(golden_key);
+    CMP_I(golden_bomb);
+    CMP_I(trinkets[0]);
+    CMP_I(trinkets[1]);
+    CMP_I(pocket_id[0]);
+    CMP_I(pocket_card[0]);
+    CMP_I(pocket_id[1]);
+    CMP_I(pocket_card[1]);
+    CMP_I(item_sprite.base.anim);
+    CMP_F(item_sprite.base.position);
+    CMP_I(item_sprite.base.playing);
+    CMP_I(item_sprite.base.events_now);
+    CMP_I(item_sprite.base.events_seen);
+    CMP_I(item_sprite.loaded);
 }
 
 static void cmp_mt(Diff* d, int frame, const char* where, const IsMt* m, const Rec* r) {
@@ -578,7 +674,7 @@ static void cmp_mt(Diff* d, int frame, const char* where, const IsMt* m, const R
 static int find_seed(const IsGame* g, uint32_t seed, int type) {
     for (int k = 0; k < g->n_order; k++) {
         const IsEnt* e = &g->ent[g->order[k]];
-        if (e->exists && e->type == type && e->init_seed == seed) {
+        if (e->type == type && e->init_seed == seed) {
             return g->order[k];
         }
     }
@@ -666,7 +762,7 @@ static void unmodelled(IsGame* g, const Rec* r) {
 // there means the sim missed a spawn, which the MT check then reports.
 // Entity types whose updates the sim runs and the trace brackets with 'U'
 static int u_modelled(int type) {
-    return type == 1 || type == 2 || type == 9;
+    return type == 1 || type == 2 || type == 5 || type == 9;
 }
 
 static const Rec* expect(Driver* dr, char kind, IsGame* g) {
@@ -759,6 +855,25 @@ static void drain(Driver* dr, IsGame* g) {
     }
 }
 
+// The recorder calls Room::SpawnClearAward through Lua between frames; a 'C' record
+// carries the state right after that call
+static void clear_awards(Driver* dr, IsGame* g, Diff* d) {
+    while (next_rec(dr)) {
+        if (dr->r.kind != 'C') {
+            dr->pushed = 1;
+            return;
+        }
+        is_room_spawn_clear_award(g);
+        cmp_record(d, g, &dr->r);
+        cmp_mt(d, dr->r.isaac_frame, "clear award", &g->mt, &dr->r);
+        const Blob* b = rec_blob(&dr->r, 7);
+        if (b) {
+            cmp_i(d, "award seed", dr->r.isaac_frame, (long)g->award_seed,
+                (long)G(uint32_t, b->b, 0));
+        }
+    }
+}
+
 // One game frame from the 'F' record that starts it, pairing every sync point with the
 // trace's record: odd-frame player update ('P') and its grid collision, then the even
 // frame: player update ('P'), each tear's update in list order ('U', none for a tear
@@ -770,6 +885,7 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
     int frame = dr.r.isaac_frame;
     const Rec* r;
     *normal = 0;
+    clear_awards(&dr, g, d);
     dr.isaac_frame = frame + 1;
     is_player_update(g, held, 1);
     if (!(r = expect(&dr, 'P', g)) || r->kind != 'P' || r->isaac_frame != frame + 1) {
@@ -791,12 +907,28 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
     import_mt(&g->mt, r);
     for (int k = 1; k < n; k++) {
         int s = g->order[k];
+        if (!g->ent[s].exists) {
+            continue;  // removed during an earlier pass; the game skips its update
+        }
         if (is_enemy(&g->ent[s])) {
             drain(&dr, g);
             is_npc_update(g, s);
             continue;
         }
         int type = g->ent[s].type;
+        if (type == 5) {
+            drain(&dr, g);
+            is_pickup_update(g, s);
+            if (!(r = expect(&dr, 'U', g)) || r->kind != 'U') {
+                cmp_i(d, "update record", frame + 2, 'U', r ? r->kind : 0);
+                goto skip;
+            }
+            cmp_i(d, "update order", frame + 2, s, find_seed(g, rec_seed(r), rec_type(r)));
+            cmp_record(d, g, r);
+            cmp_mt(d, frame + 2, "pickup update", &g->mt, r);
+            import_mt(&g->mt, r);
+            continue;
+        }
         if (type != 2 && type != 9) {
             continue;
         }
