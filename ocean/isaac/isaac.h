@@ -288,14 +288,12 @@ IS_FN double is_cos(double x) {
 #endif
 }
 
-// fmodl: the x87 long-double remainder. The host build calls glibc's, the game's own; a
-// device build has no 80-bit floats and falls back to the double remainder
+// fmod on doubles: the ring fly's orbit angle. ai_ring_of_flies does
+// cvtsi2ssl/mulss/cvtss2sd/mulsd/addsd then calls libm fmod (not fmodl), so both operands
+// are doubles and the remainder of two doubles is exactly representable, i.e. fmod is
+// exact on the host and on the device alike
 IS_FN double is_fmod_l(double x, double y) {
-#ifdef __CUDA_ARCH__
     return fmod(x, y);
-#else
-    return (double)fmodl((long double)x, (long double)y);
-#endif
 }
 
 IS_FN double is_atan2(double y, double x) {
