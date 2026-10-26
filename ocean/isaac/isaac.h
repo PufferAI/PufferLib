@@ -890,7 +890,7 @@ typedef struct IsRoomEntry {
 
 #include "isaac_data.h"
 
-_Static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
+static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
 
 // EntityConfig::GetEntity's tree lookup for one exact key
 IS_FN int is_config_exact(int type, int variant, int subtype) {
