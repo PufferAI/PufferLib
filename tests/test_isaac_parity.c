@@ -787,7 +787,6 @@ static void gap(Driver* dr, IsGame* g, int type, uint32_t seed) {
         }
     }
 }
-
 // A frame the game left (room transition) or the trace ends in: back to sim_frame, which
 // skips to the next 'F' from the record r that ended it
 static void skip_frame(const Rec* r) {

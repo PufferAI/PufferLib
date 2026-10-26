@@ -203,19 +203,97 @@ IS_FN uint32_t is_random_range(IsMt* m, uint32_t a, uint32_t b) {
 }
 
 // libm: the host build calls the system glibc the game itself links (2.42 on this
-// machine); device builds use exact ports of the same algorithms
+// machine); the device build calls ports of the same glibc sources with its FMA
+// contractions written out (isaac_libm.h, generated from vendor/glibc by
+// gen_libm.py), so both round identically. sqrt is exact per IEEE and unwrapped.
+// nvcc's host pass sees the port too: its module stub registers the device tables
+// and needs their declarations. The wrappers still call glibc on the host.
+#ifdef __CUDACC__
+#include "isaac_libm.h"
+#endif
+
 IS_FN float is_sinf(float x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_sinf(x);
+#else
     return sinf(x);
+#endif
 }
 
 IS_FN float is_cosf(float x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_cosf(x);
+#else
     return cosf(x);
+#endif
 }
 
 void sincosf(float x, float* s, float* c);  // GNU libm
 
 IS_FN void is_sincosf(float x, float* s, float* c) {
+#ifdef __CUDA_ARCH__
+    is_ff_sincosf(x, s, c);
+#else
     sincosf(x, s, c);
+#endif
+}
+
+IS_FN float is_atan2f(float y, float x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_atan2f(y, x);
+#else
+    return atan2f(y, x);
+#endif
+}
+
+IS_FN float is_fmodf(float x, float y) {
+#ifdef __CUDA_ARCH__
+    return is_ff_fmodf(x, y);
+#else
+    return fmodf(x, y);
+#endif
+}
+
+// floor and trunc are exact per IEEE; the device port works on the bits, like the
+// host's roundsd path.
+IS_FN float is_floorf(float x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_floorf(x);
+#else
+    return floorf(x);
+#endif
+}
+
+IS_FN float is_truncf(float x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_truncf(x);
+#else
+    return truncf(x);
+#endif
+}
+
+IS_FN double is_sin(double x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_sin(x);
+#else
+    return sin(x);
+#endif
+}
+
+IS_FN double is_cos(double x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_cos(x);
+#else
+    return cos(x);
+#endif
+}
+
+IS_FN double is_atan2(double y, double x) {
+#ifdef __CUDA_ARCH__
+    return is_ff_atan2(y, x);
+#else
+    return atan2(y, x);
+#endif
 }
 
 // Rooms: grid cells are 40 units, cell (x, y) centred at (40 + 40x, 120 + 40y), the
@@ -641,7 +719,7 @@ IS_FN void is_anim_rewind(IsAnimState* s) {
 IS_FN void is_anim_advance(IsAnimState* s, int target) {
     s->events_now = 0;
     while (s->position < (float)target) {
-        s->position = floorf(s->position) + 1.0f;
+        s->position = is_floorf(s->position) + 1.0f;
         is_anim_check_triggers(s);
     }
 }
@@ -654,7 +732,7 @@ IS_FN void is_anim_update(IsAnimState* s, float speed) {
     }
     const IsAnim* a = &IS_TAB(IS_ANIMS)[s->anim];
     float next = s->position + speed;
-    int target = (int)floorf(next);
+    int target = (int)is_floorf(next);
     if (target >= a->frame_num) {
         if (a->loop) {
             is_anim_rewind(s);
@@ -748,7 +826,7 @@ IS_FN void is_sprite_set_frame_named(IsSprite* sp, int name, int n) {
 }
 
 IS_FN int is_sprite_frame(const IsSprite* sp) {
-    return sp->base.anim < 0 ? -1 : (int)floorf(sp->base.position);
+    return sp->base.anim < 0 ? -1 : (int)is_floorf(sp->base.position);
 }
 
 IS_FN int is_anim_is(const IsAnimState* s, int name) {

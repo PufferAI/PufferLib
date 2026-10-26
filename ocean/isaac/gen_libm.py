@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Generate the non-redistributed glibc 2.42 math implementation for Isaac.
 
-Setup (from repository root):
-    git clone --depth 1 --branch glibc-2.42 https://github.com/bminor/glibc vendor/glibc
+Setup (from the repository root; both paths are git-ignored):
+    curl -sSLO https://ftp.gnu.org/gnu/glibc/glibc-2.42.tar.xz
+    tar xf glibc-2.42.tar.xz && mv glibc-2.42 vendor/glibc
     python ocean/isaac/gen_libm.py
 
-Upstream tag glibc-2.42 resolves to d2097651cc57834dbfcaa102ddfacae0d86cfb66.
 The generated build/isaac/isaac_libm_lgpl.h contains LGPL-2.1-or-later source;
 its original notices are preserved. Do not copy it into committed source.
-Selected arithmetic targets x86_64 AVX2+FMA (Ryzen 5 5500), round-to-nearest,
-with gradual underflow. Compile without implicit contraction on both targets.
-Run the standalone tests using their header build/run instructions.
+
+Ports sincosf/sinf/cosf/atan2f/fmodf (binary32) and sin/cos/atan2 (binary64):
+the glibc sources the host's x86_64 FMA libm variant is built from, with the
+compiler's FMA contractions and NaN payload choices written out so the CUDA
+build rounds bit-identically (target: Ryzen 5 5500, glibc 2.42, round-to-nearest
+with gradual underflow). Compile the host with -ffp-contract=off and the device
+with -fmad=false. tests/test_isaac_libm.cu verifies against the host libm.
 """
 import argparse
 from pathlib import Path

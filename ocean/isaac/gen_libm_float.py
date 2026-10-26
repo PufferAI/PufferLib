@@ -1,9 +1,10 @@
 """Translate glibc-2.42 scalar binary32 libm into the generated LGPL header.
 
 The FMA multiarch wrappers select the ordinary flt-32 sources with contraction
-on.  Make those contractions explicit; the consuming CPU/CUDA translation units
-must disable implicit contraction.  acosf/atan2f have no scalar FMA dispatch and
-retain only the explicit fma operations in their CORE-MATH implementations.
+on; those contractions are made explicit here, so the consuming CPU/CUDA
+translation units must disable implicit contraction. atan2f/fmodf (CORE-MATH)
+have no scalar FMA dispatch and only see the two edits that pin the NaN payload
+the host's compiled arithmetic produces (see is_op_nanf in isaac_libm.h).
 No upstream implementation or coefficient table is stored in this module.
 """
 
@@ -14,7 +15,7 @@ import subprocess
 
 
 _FUNCTION = re.compile(
-    r"(?m)^(?:(?:static|inline|NOINLINE|attribute_hidden)\s+)*"
+    r"(?m)^[ \t]*(?:(?:static|inline|NOINLINE|attribute_hidden)[ \t]+)*"
     r"(float|double|double_t|uint32_t|int|void)\s+"
     r"([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{")
 
@@ -70,15 +71,15 @@ def _portable(text):
             function = re.sub(rf"\b{re.escape(name)}\b", unique, function)
             table = re.sub(rf"\b{re.escape(name)}\b", unique, table)
             tables.append(table.replace("static const", "static IS_DATA const", 1))
-        function = re.sub(r"^(?:static\s+|inline\s+)*", "static IS_FN ", function)
+        function = re.sub(r"^[ \t]*(?:static[ \t]+|inline[ \t]+)*",
+                          "static IS_FN ", function)
         text = text[:match.start()] + function + text[end:]
     text = "\n".join(reversed(tables)) + "\n" + text
     names = {m[2]: "is_ff_" + m[2].lstrip("_") for m in functions}
     names.update({
-        "__sinf": "is_sinf", "__cosf": "is_cosf", "__sincosf": "is_sincosf",
-        "__ieee754_atan2f": "is_atan2f", "__ieee754_acosf": "is_acosf",
-        "__expf": "is_expf", "__logf": "is_logf", "__powf": "is_powf",
-        "__fmodf": "is_fmodf",
+        "__sinf": "is_ff_sinf", "__cosf": "is_ff_cosf",
+        "__sincosf": "is_ff_sincosf", "__ieee754_atan2f": "is_ff_atan2f",
+        "__fmodf": "is_ff_fmodf",
     })
     for name in ("asuint", "asfloat", "asuint64", "asdouble", "fma", "fabs",
                  "copysign", "sqrt"):
@@ -187,13 +188,29 @@ def generate(root: pathlib.Path) -> str:
     helpers = _functions(config, {"get_mantissa", "make_float"})
     blocks = [preprocess("\n".join(declarations)), preprocess(poly)]
     # Tables precede reduction helpers, so no CUDA extern declarations are needed.
-    for name in ("s_sincosf_data.c", "e_exp2f_data.c", "e_logf_data.c",
-                 "e_powf_log2_data.c", "s_asincosf_data.c"):
+    for name in ("s_sincosf_data.c",):
         blocks.append(preprocess(load(name)))
+    errors = _replace(errors, {
+        "  float y = (x - x) / (x - x);\n"
+        "  return isnan (x) ? y : with_errnof (y, EDOM);": "  return is_nan1f (x);"})
     blocks += [preprocess(reduction), preprocess(helpers), preprocess(error_notice + errors)]
     for name in ("s_sinf.c", "s_cosf.c", "s_sincosf.c", "e_atan2f.c",
-                 "e_acosf.c", "e_expf.c", "e_logf.c", "e_powf.c", "e_fmodf.c"):
+                 "e_fmodf.c"):
         text = load(name)
+        # x + y / x * y only produce NaNs here; the host's compiled libm keeps
+        # the first parameter, so write that out (see is_op_nanf).
+        if name == "e_atan2f.c":
+            text = _replace(text, {"return x + y;": "return is_op_nanf (y, x);"})
+        if name == "e_fmodf.c":
+            text = _replace(text, {"return x * y;": "return is_op_nanf (x, y);"})
+        if name == "e_fmodf.c":
+            text = _replace(text, {"return __math_edomf ((x * y) / (x * y));":
+                                   "return __math_edomf (is_indefinitef ());"})
+        if name == "s_sincosf.c":
+            # y - y is the host's NaN payload for a NaN and its indefinite for an
+            # infinity; the device's arithmetic returns a canonical NaN instead.
+            text = _replace(text, {"*sinp = *cosp = y - y;":
+                                   "*sinp = *cosp = __math_invalidf (y);"})
         if name in ("e_expf.c", "e_powf.c"):
             text = _replace(text, {
                 "C[0] * r + C[1]": "is_fma (C[0], r, C[1])",
@@ -244,4 +261,5 @@ static IS_FN int is_ff_isnan(float x) {
 """
     # Namespace the complete symbol map, including helpers called by later blocks.
     combined = "\n".join(blocks)
-    return "/* glibc-2.42 binary32: FMA dispatch, generic acosf/atan2f/fmodf. */\n" + support + _portable(combined)
+    return ("/* glibc-2.42 binary32: FMA dispatch, generic atan2f/fmodf. */\n"
+            + support + _portable(combined))
