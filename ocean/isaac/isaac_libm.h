@@ -11,7 +11,6 @@
 #ifndef ISAAC_LIBM_H
 #define ISAAC_LIBM_H
 #include <stdint.h>
-#include <limits.h>
 #include <math.h>
 
 #ifndef IS_FN
