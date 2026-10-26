@@ -71,9 +71,15 @@ def sound_blob(g):
 
 
 def game_blob(g):
+    # the Game fields the sim models plus the current room descriptor's flags and seeds
+    # (Room+0x8 -> RoomDescriptor) and Level's current room index
     a = g.game()
-    return (6, a, struct.pack("<5iI", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
-        g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60)))
+    desc = g.ptr(g.room() + 8)
+    return (6, a, struct.pack("<5iI5i", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
+        g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
+        g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
+        g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
+        g.i32(a + 0x99f0)))
 
 
 def damage_blobs(g, ents):

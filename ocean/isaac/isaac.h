@@ -232,11 +232,35 @@ enum {  // GridEntityType
     IS_GRID_PRESSURE_PLATE, IS_GRID_STATUE, IS_GRID_ROCK_SS
 };
 
-// One grid entity (GridEntity* at Room+0x30) or an empty cell
+// One grid entity (GridEntity* at Room+0x30) or an empty cell. The subclasses' own
+// members are folded in here (allocated per type in the game, never two at once).
 typedef struct IsGrid {
-    int8_t type;        // GridEntity+0x8, IS_GRID_NULL when the cell has no grid entity
-    int8_t coll;        // GridEntity+0x40 CollisionClass
-    int16_t path;       // Room+0xe98 grid path weight (collision fallback without entity)
+    int16_t path;           // Room+0xe98 grid path weight (collision without an entity)
+    int16_t pad;
+    int32_t type;           // GridEntity+0x8
+    int32_t variant;        // +0xc (rock: big rock frame; door: 0..8 door kind)
+    int32_t state;          // +0x10
+    int32_t spawn_count;    // +0x14, incremented by every Init
+    uint32_t init_seed;     // +0x18
+    int32_t vardata;        // +0x1c
+    uint8_t initialized;    // +0x20
+    uint32_t spawn_seed;    // +0x24
+    int32_t index;          // +0x28
+    int32_t created_frame;  // +0x2c, Game+0x1f5db4 at Init
+    IsRng rng;              // +0x30
+    int32_t coll;           // +0x40
+    int32_t timer;          // spikes/tnt/poop +0x530, rock +0x558 rubble countdown
+    int32_t slot;           // door +0x530
+    int32_t cur_type;       // door +0x534
+    int32_t tgt_type;       // door +0x538
+    int32_t direction;      // door +0x53c
+    int32_t target_index;   // door +0xa2c
+    uint8_t has_ladder;     // pit +0x540
+    uint8_t under_player;   // poop +0x540
+    uint8_t reduced_spawn;  // poop +0x541
+    uint8_t extra_visible;  // door +0xa28
+    uint8_t busted;         // door +0xa29
+    uint8_t pose;           // poop/web +0x51c (random facing)
 } IsGrid;
 
 typedef struct IsRoom {
@@ -244,6 +268,13 @@ typedef struct IsRoom {
     int w, h;           // Room+0x14, +0x18
     float left, top, right, bottom;  // Room+0x1c..+0x28 position clamp
     float water;        // Room+0x41ac, Room::HasWater when > 0
+    uint32_t desc_flags;    // RoomDescriptor+0x50 (bit 0 clear, bit 1 spikes summoned)
+    uint32_t deco_seed;     // RoomDescriptor+0x64 DecorationSeed
+    uint32_t spawn_seed;    // RoomDescriptor+0x68 SpawnSeed
+    uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed
+    int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
+    int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
+    uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
     IsGrid grid[IS_GRID_MAX];
 } IsRoom;
 
@@ -829,6 +860,7 @@ typedef struct IsGame {
     uint8_t level_damaged;  // Level state flag 5: the player was hurt on this floor
     uint8_t level_red_damage;   // Level::SetRedHeartDamage
     uint8_t player_dead;
+    int room_index;         // Game+0x99f0 Level's current room index
     IsRoom room;
     uint8_t room_loaded;    // Room+0 set once Room::Init has placed the room's entities
     uint8_t room_first_visit;   // Room+1
@@ -2415,6 +2447,1056 @@ IS_FN int is_try_shoot(IsGame* g, int s, float range, int cooldown, int delay, i
 
 // ---- Grid entities ----
 
+// The cell's grid entity, or NULL for an empty cell (Room::GetGridEntity)
+IS_FN IsGrid* is_grid_entity(IsRoom* r, int i) {
+    return (uint32_t)i < (uint32_t)(r->w * r->h) && r->grid[i].type != IS_GRID_NULL
+        ? &r->grid[i] : 0;
+}
+
+// Entity::IsFlying for a plain player with no items
+IS_FN int is_player_flying(const IsPlayer* p) {
+    return p->can_fly;
+}
+
+// Room::GetGridEntity(int, int)
+IS_FN IsGrid* is_grid_entity_xy(IsRoom* r, int x, int y) {
+    if (x < 0 || y < 0 || x >= r->w || y >= r->h) {
+        return 0;
+    }
+    return is_grid_entity(r, x + y * r->w);
+}
+
+// GridEntity::hurt_surroundings walks the room's update list: entities with a collision
+// class within (radius + their size) of the grid entity's centre take the damage; the
+// larger radius is for players (type 1)
+IS_FN void is_grid_hurt_surroundings(IsGame* g, int i, float r1, float r2, float damage,
+        int dmg, uint32_t flags, int ignore_flying);
+IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
+        uint32_t flags, int ignore_flying);
+IS_FN void is_grid_hurt_surroundings_rect(IsGame* g, int i, float w, float h, float damage,
+        int dmg, uint32_t flags, int ignore_flying);
+
+// GridEntity::GetPosition / Room::GetGridPosition
+IS_FN V2 is_grid_entity_pos(const IsRoom* r, int i) {
+    return is_grid_pos(r, i);
+}
+
+// SetBigRockFrame: a big (tinted) rock's Variant is 1000 + frame; -1 rolls "normal"'s
+IS_FN int is_rock_frames(int type) {
+    switch (type) {
+    case IS_GRID_ROCK: return 3;        // "normal"
+    case IS_GRID_ROCKB: return 15;      // "black"
+    case IS_GRID_ROCKT: return 15;      // "tinted"
+    case IS_GRID_ROCK_BOMB: return 15;  // "bombrock"
+    case IS_GRID_ROCK_ALT: return 3;    // "alt"
+    case IS_GRID_ROCK_SS: return 15;    // "superspecial"
+    }
+    return 8;                            // "big"
+}
+
+// The local RNG GridEntity InitSubclasses seed from (room DecorationSeed + cell index)
+IS_FN IsRng is_grid_seed_rng(const IsRoom* r, int i, int or1) {
+    return is_rng((r->deco_seed + (uint32_t)i) | (uint32_t)or1, 35);
+}
+
+// CreateGridEntity + GridEntity::GridEntity: InitSeed and SpawnSeed draws and the default
+// RNG (0xaa17414f, shifts 5/9/7). The cell's path weight belongs to the Room and stays.
+IS_FN IsGrid* is_grid_create(IsGame* g, int i, int type) {
+    IsGrid* e = &g->room.grid[i];
+    int16_t path = e->path;
+    memset(e, 0, sizeof(*e));
+    e->path = path;
+    e->type = type;
+    e->index = i;
+    e->init_seed = is_mt_u32(&g->mt);
+    e->spawn_seed = is_mt_u32(&g->mt);
+    e->rng = is_rng(0xaa17414fu, 35);
+    return e;
+}
+
+IS_FN void is_grid_init_subclass(IsGame* g, int i);
+
+// GridEntity::Init(unsigned int)
+IS_FN void is_grid_init(IsGame* g, int i, uint32_t seed) {
+    IsGrid* e = &g->room.grid[i];
+    e->coll = 0;
+    e->init_seed = seed;
+    is_grid_init_subclass(g, i);
+    e->spawn_count++;
+    e->initialized = 1;
+    e->created_frame = g->frame;
+}
+
+// Room::SpawnGridEntity(int, GridEntityType, variant, vardata, seed). Trapdoors, stairs
+// and plates need a free cell; everything else refuses a path weight above 900.
+IS_FN int is_grid_spawn(IsGame* g, int i, int type, int variant, uint32_t seed, int vardata) {
+    IsRoom* r = &g->room;
+    assert((uint32_t)i < IS_GRID_MAX);
+    assert(IS_GRID_DECORATION <= type && type <= IS_GRID_ROCK_SS);
+    if (type == IS_GRID_TRAPDOOR || type == IS_GRID_STAIRS || type == IS_GRID_PRESSURE_PLATE) {
+        if (0 < is_grid_collision(r, i)) {
+            return 0;
+        }
+    } else if (900 < r->grid[i].path) {
+        return 0;
+    }
+    is_grid_create(g, i, type);
+    r->grid[i].variant = variant;
+    r->grid[i].vardata = vardata;
+    is_grid_init(g, i, seed);
+    return 1;
+}
+
+// Room::RemoveGridEntity: set the cell's path weight and queue the entity's removal
+IS_FN void is_grid_remove(IsGame* g, int i, int path, int keep_decoration) {
+    IsRoom* r = &g->room;
+    if ((uint32_t)i >= IS_GRID_MAX || r->grid[i].type == IS_GRID_NULL) {
+        return;
+    }
+    if (r->grid[i].type == IS_GRID_DECORATION && keep_decoration) {
+        return;
+    }
+    r->grid[i].path = (int16_t)path;
+    r->destroy_pending[i] = 1;
+}
+
+// GridEntity::Hurt / Destroy virtuals; Room::DamageGrid and Room::DestroyGrid
+IS_FN int is_grid_hurt(IsGame* g, int i, int dmg);
+IS_FN int is_grid_destroy(IsGame* g, int i, int bomb);
+
+IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg) {
+    if (is_grid_entity(&g->room, i) == 0) {
+        return 0;
+    }
+    return is_grid_hurt(g, i, dmg);
+}
+
+IS_FN int is_room_destroy_grid(IsGame* g, int i, int bomb) {
+    if ((uint32_t)i >= IS_GRID_MAX || is_grid_entity(&g->room, i) == 0) {
+        return 0;
+    }
+    return is_grid_destroy(g, i, bomb);
+}
+
+// Room::GetGridCollision + Entity::get_special_grid_collision
+IS_FN int is_grid_entity_collision(const IsRoom* r, int i) {
+    return is_grid_collision(r, i);
+}
+
+// -- decoration --
+
+// GridEntity_Decoration::InitSubclass only picks a random sprite out of a local RNG
+IS_FN void is_decoration_init(IsGame* g, int i) {
+    (void)g;
+    (void)i;
+}
+
+// -- rock --
+
+// GridEntity_Rock::InitSubclass: the state turns from 0 to 1 with a Variant rolled from
+// the room's DecorationSeed and the cell's index; the path weight follows the state
+IS_FN void is_rock_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 0) {
+        e->state = 1;
+        IsRng rng = is_grid_seed_rng(&g->room, i, 1);
+        e->variant = (int)(is_rng_next(&rng) % (uint32_t)is_rock_frames(e->type));
+    }
+    e->path = e->state == 1 ? 1000 : 0;
+}
+
+// SetBigRockFrame(frame): frame < 0 rolls "normal" again, else Variant = 1000 + frame
+IS_FN void is_rock_set_big_frame(IsGame* g, int i, int frame) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->type != IS_GRID_ROCK) {
+        return;
+    }
+    if (frame < 0) {
+        IsRng rng = is_grid_seed_rng(&g->room, i, 1);
+        e->variant = (int)(is_rng_next(&rng) % 3u);
+    } else {
+        e->variant = frame + 1000;
+    }
+}
+
+// GridEntity_Rock::PostInit: a 2x2 cluster of plain rocks turns into the big (tinted) rock
+// frames; only the first rock of a fresh room (state 1, SpawnCount 1) rolls for it
+IS_FN void is_rock_post_init(IsGame* g, int i) {
+    IsRoom* r = &g->room;
+    IsGrid* e = &r->grid[i];
+    IsRng rng = is_rng(e->init_seed, 35);
+    if (e->type != IS_GRID_ROCK || e->state != 1 || e->spawn_count != 1
+            || 1000 <= e->variant) {
+        return;
+    }
+    if (is_rng_int(&rng, 4) == 0) {
+        return;
+    }
+    int x = i % r->w, y = i / r->w;
+    int n[3] = {is_grid_index(r, v2((float)(x + 1) * 40.0f + 40.0f,
+        (float)y * 40.0f + 120.0f)),
+        is_grid_index(r, v2((float)x * 40.0f + 40.0f, (float)(y + 1) * 40.0f + 120.0f)),
+        is_grid_index(r, v2((float)(x + 1) * 40.0f + 40.0f,
+        (float)(y + 1) * 40.0f + 120.0f))};
+    int found[3] = {-1, -1, -1};
+    unsigned mask = 0;
+    for (int k = 0; k < 3; k++) {
+        IsGrid* o = is_grid_entity(r, n[k]);
+        if (o && o->type == IS_GRID_ROCK && o->variant < 1000) {
+            found[k] = n[k];
+            mask |= 1u << k;
+        }
+    }
+    if (mask == 7) {
+        if (is_rng_int(&rng, 4) != 0) {
+            mask = 7 - is_rng_int(&rng, 7);
+        }
+    }
+    if (mask < 8) {
+        if ((mask & 0x4c) != 0) {
+            is_rock_set_big_frame(g, i, 2);
+            if (found[1] >= 0) {
+                is_rock_set_big_frame(g, found[1], 3);
+            }
+        } else if ((mask & 0x22) != 0) {
+            is_rock_set_big_frame(g, i, 0);
+            if (found[0] >= 0) {
+                is_rock_set_big_frame(g, found[0], 1);
+            }
+        } else if ((mask & 0x80) != 0) {
+            is_rock_set_big_frame(g, i, 4);
+            if (found[0] >= 0) {
+                is_rock_set_big_frame(g, found[0], 5);
+            }
+            if (found[1] >= 0) {
+                is_rock_set_big_frame(g, found[1], 6);
+            }
+            if (found[2] >= 0) {
+                is_rock_set_big_frame(g, found[2], 7);
+            }
+        }
+    }
+}
+
+// GridEntity_Rock::Update: nothing but the collision class and the rubble countdown (the
+// colour tinting of the dungeon rock is cosmetic)
+IS_FN void is_rock_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    int state = e->state;
+    if (state == 4 || state == 1) {
+        e->coll = IS_GC_OBJECT;
+    } else if (state == 2) {
+        e->coll = IS_GC_NONE;
+    } else if (state == 3) {
+        e->coll = IS_GC_OBJECT;
+        int old = e->timer;
+        e->timer = old - 1;
+        if (old < 1) {
+            is_grid_destroy(g, i, 0);
+        }
+    }
+}
+
+// -- pit --
+
+// GridEntity_Pit::InitSubclass (the sprite work is cosmetic; pits with water pits in the
+// room roll their highlight frame from the global MT)
+IS_FN void is_pit_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 0) {
+        e->coll = IS_GC_PIT;
+        e->path = 3000;
+    } else if (e->state == 1) {
+        e->coll = IS_GC_NONE;
+        e->path = 0;
+    }
+    if (g->room.desc_flags & 0x20) {
+        assert(0);  // water pits: highlights frame from grid_pit_water.anm2
+    }
+}
+
+// GridEntity_Pit::PostInit: an isolated pit rolls Random(2) for its (cosmetic) merged
+// frame; the cell's Variant is that frame
+IS_FN void is_pit_post_init(IsGame* g, int i) {
+    IsRoom* r = &g->room;
+    int x = i % r->w, y = i / r->w;
+    unsigned mask = 0;
+    IsGrid* o = is_grid_entity_xy(r, x - 1, y);
+    mask |= o && o->type == IS_GRID_PIT ? 1 : 0;
+    o = is_grid_entity_xy(r, x, y - 1);
+    mask |= o && o->type == IS_GRID_PIT ? 2 : 0;
+    o = is_grid_entity_xy(r, x + 1, y);
+    mask |= o && o->type == IS_GRID_PIT ? 4 : 0;
+    o = is_grid_entity_xy(r, x, y + 1);
+    if (o && o->type == IS_GRID_PIT) {
+        mask |= 8;
+    } else if (mask == 0) {
+        mask = (unsigned)is_random_n(&g->mt, 2) << 4;
+    }
+    // the variant is the merged-pit sprite frame (grid_pit.anm2 "pit"); cosmetic
+    r->grid[i].variant = (int)mask;
+}
+
+// GridEntity_Pit::update_collision
+IS_FN void is_pit_update_collision(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 1) {
+        e->path = 0;
+        e->coll = IS_GC_NONE;
+        return;
+    }
+    if (e->has_ladder) {
+        e->path = 3000;
+        e->coll = IS_GC_WALL_EXCEPT_PLAYER;
+        return;
+    }
+    e->path = 3000;
+    e->coll = IS_GC_PIT;
+}
+
+// GridEntity_Pit::MakeBridge
+IS_FN void is_pit_make_bridge(IsGame* g, int i) {
+    g->room.grid[i].state = 1;
+    is_pit_update_collision(g, i);
+}
+
+// GridEntity_Pit::Update: the bridge timer
+IS_FN void is_pit_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (0 < e->vardata) {
+        e->vardata--;
+    }
+}
+
+// -- spikes --
+
+// GridEntity_Spikes::InitSubclass: state 0 says extended, the variant rolls from the
+// InitSeed and a fresh entity reseeds its own RNG from it; rooms with the flag keep them
+// retracted
+IS_FN void is_spikes_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    e->coll = IS_GC_NONE;
+    e->path = 999;
+    if (e->variant == 0) {
+        IsRng rng = is_rng(e->init_seed, 35);
+        e->variant = (int)is_rng_int(&rng, 4) + 1;
+        if (!e->initialized) {
+            e->spawn_seed = is_rng_next(&rng);
+        }
+    }
+    e->rng = is_rng(e->spawn_seed, 35);
+    e->timer = 0x1e;
+    e->state = 0;
+    if (g->room.desc_flags & 2) {
+        e->state = 1;
+    }
+}
+
+// GridEntity_Spikes::Update
+IS_FN void is_spikes_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 0) {
+        is_grid_hurt_surroundings(g, i, 11.0f, 11.0f, 8.0f, 2, 0x80,
+            g->room.type == 0xd);
+        e->path = 999;
+    } else {
+        e->path = 600;
+    }
+    if (!(g->room.desc_flags & 2)) {
+        if (e->type == IS_GRID_SPIKES_ONOFF) {
+            int t = e->timer - 1;
+            e->timer = t;
+            if (t < 1) {
+                e->timer = 0x3c;
+                e->state = e->state == 0;
+            }
+        }
+    } else if (e->state == 0) {
+        e->state = 1;
+    }
+}
+
+// -- web --
+
+// GridEntity_Web::InitSubclass: three global draws for the sprite frame, the facing and
+// the rotation
+IS_FN void is_web_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    e->coll = IS_GC_NONE;
+    if (e->state != 0) {
+        return;
+    }
+    (void)is_random_n(&g->mt, 4);   // "Swaying" frames
+    e->pose = (uint8_t)(is_random_n(&g->mt, 2) == 0);
+    (void)is_random_n(&g->mt, 4);   // rotation quarters
+}
+
+// GridEntity_Web::Update
+IS_FN void is_web_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 0 && (g->frame & 3) == 0) {
+        if (!is_player_flying(&g->player)) {
+            V2 d = v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i));
+            if (v2_len_sq(d) < 441.0f) {
+                // Entity::AddSlowing(slow 4, speed factor 0.75): 12 frames of slow
+                g->ent[0].status[4] += 4;
+                g->ent[0].flags |= 0x80;
+            }
+        }
+    }
+}
+
+// GridEntity_Web::Destroy
+IS_FN int is_web_destroy(IsGrid* e) {
+    int r = e->state == 0;
+    if (r) {
+        e->state = 1;
+    }
+    return r;
+}
+
+// -- lock --
+
+// GridEntity_Lock::InitSubclass
+IS_FN void is_lock_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state != 0) {
+        e->coll = IS_GC_NONE;
+        return;
+    }
+    e->coll = IS_GC_SOLID;
+    e->path = 4000;
+}
+
+// GridEntity_Lock::TryUnlock: a player next to the lock spends a key; the reward drop
+// (trinket roll) is unported
+IS_FN void is_lock_try_unlock(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state != 0) {
+        return;
+    }
+    if (g->player.num_keys < 1) {
+        return;
+    }
+    g->player.num_keys--;
+    is_sound(g, 0x9c, 2);
+    is_sound(g, 0xe5, 2);
+    e->state = 1;
+    IsRng rng = is_rng(e->init_seed, 1);
+    if (is_rng_float(&rng) < 0.1f) {
+        assert(0);  // the reward pickup (trinket roll) is unported
+    }
+}
+
+// GridEntity_Lock::Update
+IS_FN void is_lock_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 0) {
+        V2 d = v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i));
+        if (v2_len_sq(d) < 961.0f) {
+            is_lock_try_unlock(g, i);
+        }
+    }
+}
+
+// -- tnt --
+
+// GridEntity_TNT::InitSubclass
+IS_FN void is_tnt_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    e->path = 0x514;
+    e->timer = (e->state < 4) * 4 - 1;
+}
+
+// GridEntity_TNT::Hurt: Random(3) may add one point; the state climbs to 4 (the fuse)
+IS_FN int is_tnt_hurt(IsGame* g, IsGrid* e, int dmg) {
+    int p = dmg;
+    if (is_random_n(&g->mt, 3) == 0 && 3 < ++p) {
+        p = 4;
+    } else if (p < 1) {
+        return 0;
+    }
+    if (e->state < 4) {
+        int s = p + e->state;
+        e->state = 3 < s ? 4 : s;
+        return 1;
+    }
+    return 0;
+}
+
+// GridEntity_Poop::Hurt's particle burst (LAB_0070380d): Random(state) + 1 particles; the
+// rainbow variant spawns effect 0x3a for each one and updates it at once
+IS_FN void is_poop_particles(IsGame* g, IsGrid* e, int state) {
+    int n = is_random_n(&g->mt, (uint32_t)state) + 1;
+    if (e->variant == 4) {
+        for (int k = 0; k < n; k++) {
+            (void)is_random_n(&g->mt, 5);   // colour
+            (void)is_mt_u32(&g->mt);        // the effect's InitSeed
+            float v = is_random(&g->mt) + 2.0f;
+            V2 d = is_random_unit_vector(g);
+            (void)v;
+            (void)d;
+            is_cosmetic_effect(g, 0x3a);
+            is_hook(g, 'U', 0x3a);
+        }
+        return;
+    }
+    (void)is_random(&g->mt);   // particle speed
+}
+
+// GridEntity_Poop::Hurt
+IS_FN int is_poop_hurt(IsGame* g, IsGrid* e, int dmg) {
+    if (3 < e->state) {
+        return 0;
+    }
+    int v = e->variant, p = dmg, d;
+    if (is_random_n(&g->mt, 3) == 0) {
+        p++;
+        if (3 < p) {
+            p = 4;
+        }
+    }
+    if (v == 3) {
+        if (is_random_n(&g->mt, 3) != 0) {
+            return 0;
+        }
+        d = 1;
+        if (0 < p - 2) {
+            d = p - 2;
+        }
+    } else if (v == 0) {
+        if (is_random_n(&g->mt, 3) == 0 && 3 < ++p) {
+            d = 4;
+        } else {
+            d = p;
+            if (p < 1) {
+                return 0;
+            }
+        }
+    } else {
+        d = p;
+        if (p < 1) {
+            return 0;
+        }
+    }
+    int s = d + e->state;
+    if (s < 4) {
+        e->state = s;
+        if (is_random_n(&g->mt, 2) == 0) {
+            is_poop_particles(g, e, s);
+        }
+    } else {
+        e->state = 4;
+        is_poop_particles(g, e, 4);
+        assert(0);  // poop destruction: the drop rolls are unported
+    }
+    return 1;
+}
+
+// GridEntity::Hurt virtual
+IS_FN int is_grid_hurt(IsGame* g, int i, int dmg) {
+    IsGrid* e = &g->room.grid[i];
+    switch (e->type) {
+    case IS_GRID_TNT:
+        return is_tnt_hurt(g, e, dmg);
+    case IS_GRID_POOP:
+        return is_poop_hurt(g, e, dmg);
+    case IS_GRID_FIREPLACE:
+        assert(0);  // GridEntity_Fire::Hurt (dousing by tears)
+    default:
+        return 0;
+    }
+}
+
+// GridEntity::Destroy virtual
+IS_FN int is_grid_destroy(IsGame* g, int i, int bomb) {
+    IsGrid* e = &g->room.grid[i];
+    switch (e->type) {
+    case IS_GRID_SPIDERWEB:
+        return is_web_destroy(e);
+    case IS_GRID_TNT: {
+        if (!bomb) {
+            return is_grid_hurt(g, i, 4);
+        }
+        if (3 < e->state) {
+            return 0;
+        }
+        e->coll = IS_GC_NONE;
+        (void)is_random(&g->mt);            // particle speed
+        (void)is_random_n(&g->mt, 3);       // particle count
+        e->path = 900;
+        e->state = 4;
+        e->timer = -1;
+        return 1;
+    }
+    case IS_GRID_STATUE:
+    case IS_GRID_DOOR:
+    case IS_GRID_ROCK:
+    case IS_GRID_ROCKB:
+    case IS_GRID_ROCKT:
+    case IS_GRID_ROCK_BOMB:
+    case IS_GRID_ROCK_ALT:
+    case IS_GRID_ROCK_SS:
+        assert(0);  // their Destroy (drops, blow-open) is unported
+    default:
+        return is_grid_hurt(g, i, 4);   // GridEntity::Destroy -> Hurt(4)
+    }
+}
+
+// GridEntity::hurt_func: the damage that a grid entity deals to an entity of the room's
+// update list (spikes, red poop); flags are the damage flags
+IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
+        uint32_t flags, int ignore_flying) {
+    if (!ignore_flying && is_flying(e)) {
+        return;
+    }
+    if ((flags & 0x80) && (e->flags & 0x80000)) {
+        return;
+    }
+    if (flags & 2) {
+        if (e->type == 0x36) {
+            return;
+        }
+        if (e->type == 0x1c) {
+            if (e->variant == 2) {
+                return;
+            }
+        } else if (e->type == 1) {
+            assert(0);  // TemporaryEffects::HasEffect(0x53) (item-granted immunity)
+        }
+    }
+    if ((flags & 0x200) && e->type == 0x1c && e->variant == 2) {
+        return;
+    }
+    if (!(flags & 0x80)) {
+        if (e->type == 1) {
+            damage = (float)dmg;
+        }
+    } else if (e->type == 1) {
+        damage = (float)dmg;
+    } else if (e->type == 3 && (e->variant == 0x3e || e->variant == 0x43)) {
+        damage = (float)dmg;
+    }
+    if (e->invincible) {
+        return;
+    }
+    int taken = e->type == 1 ? is_player_take_damage(g, damage, flags)
+        : is_take_damage(g, e, damage, flags, 0x1e);
+    if (!taken) {
+        return;
+    }
+    if (flags & 2) {
+        is_sound(g, 0x2b, 2);
+    }
+    V2 n = v2_norm(v2_sub(e->pos, is_grid_pos(&g->room, i)));
+    e->vel = v2_add(e->vel, v2_mul(n, 4.0f));
+    if (g->room.grid[i].type != IS_GRID_SPIKES) {
+        return;
+    }
+    if (e->type == 1 || e->type == 3) {
+        if ((flags & 0x80) && g->room.type == 0xd && !(g->room.desc_flags & 4)) {
+            assert(0);  // the sacrifice room's spike rewards
+        }
+    }
+}
+
+// GridEntity::hurt_surroundings: the room's update list, players with the larger radius
+IS_FN void is_grid_hurt_surroundings(IsGame* g, int i, float r1, float r2, float damage,
+        int dmg, uint32_t flags, int ignore_flying) {
+    V2 gp = is_grid_pos(&g->room, i);
+    for (int k = 0; k < g->n_order; k++) {
+        IsEnt* e = &g->ent[g->order[k]];
+        float r = e->type == 1 ? r2 : r1;
+        if (v2_len(v2_sub(e->pos, gp)) < r + e->size && e->ent_coll != 0) {
+            is_grid_hurt_func(g, i, e, damage, dmg, flags, ignore_flying);
+        }
+    }
+}
+
+// GridEntity::hurt_surroundings_rect
+IS_FN void is_grid_hurt_surroundings_rect(IsGame* g, int i, float w, float h, float damage,
+        int dmg, uint32_t flags, int ignore_flying) {
+    V2 gp = is_grid_pos(&g->room, i);
+    for (int k = 0; k < g->n_order; k++) {
+        IsEnt* e = &g->ent[g->order[k]];
+        float dx = e->pos.x - gp.x, dy = e->pos.y - gp.y;
+        if (fabsf(dx) < w * 0.5f + e->size && fabsf(dy) < h * 0.5f + e->size) {
+            is_grid_hurt_func(g, i, e, damage, dmg, flags, ignore_flying);
+        }
+    }
+}
+
+// GridEntity_Poop::InitSubclass for the variants that spawn nothing
+IS_FN void is_poop_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    e->reduced_spawn = 0;
+    e->under_player = 0;
+    V2 d = v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i));
+    if (is_player_flying(&g->player) || 400.0f <= v2_len_sq(d)) {
+        e->coll = e->under_player ? IS_GC_NONE : IS_GC_SOLID;
+    } else {
+        e->under_player = 1;
+        e->coll = IS_GC_NONE;
+    }
+    int v = e->variant;
+    if (v == 2 && 3 < e->state) {
+        e->timer = 0;
+        e->path = 0;
+        return;
+    }
+    if (v == 1) {
+        if (3 < e->state) {
+            e->state = 0;
+        }
+        e->timer = 0;
+    } else {
+        e->timer = 0;
+        if (3 < e->state) {
+            e->path = 0;
+            return;
+        }
+    }
+    e->path = 0x5dc;
+    if (v == 2) {
+        assert(0);  // corn poop spawns an NPC (type 0x60)
+    }
+    IsRng rng = is_rng(e->init_seed, 35);
+    if (v == 0 || v == 1 || v == 6) {
+        (void)is_rng_int(&rng, 3);   // spritesheet
+    }
+    e->pose = (uint8_t)(is_rng_int(&rng, 2) == 0);
+    if (v == 6) {
+        (void)is_mt_u32(&g->mt);     // effect 0x70's InitSeed
+        is_cosmetic_effect(g, 0x70);
+    }
+}
+
+// GridEntity_Poop::Update
+IS_FN void is_poop_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->variant == 1 && (g->room.desc_flags & 2)) {
+        uint8_t pose = e->pose;
+        e->timer = 0;
+        e->variant = 0;
+        is_grid_init_subclass(g, i);
+        e->pose = pose;
+        (void)is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0xf);
+    }
+    int skip = 0;
+    if (e->timer < 1 || (e->timer--, e->timer != 0)) {
+        if (3 < e->state) {
+            e->coll = IS_GC_NONE;
+            skip = 1;
+        }
+    } else {
+        e->state = 0;
+        e->path = 0x5dc;
+    }
+    if (!skip) {
+        e->coll = IS_GC_SOLID;
+        if (e->variant == 1) {
+            is_grid_hurt_surroundings(g, i, 22.0f, 18.0f, 16.0f, 1, 0x200, 1);
+        }
+    }
+    {
+        V2 d = v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i));
+        float dist = v2_len(d);
+        if (dist < 21.0f && e->variant == 4) {
+            (void)is_random_n(&g->mt, 6);   // footprint colour
+        }
+    }
+    if (e->under_player) {
+        if (!is_player_flying(&g->player)) {
+            V2 d = v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i));
+            if (20.0f <= v2_len(d)) {
+                e->under_player = 0;
+            } else {
+                e->coll = IS_GC_NONE;
+            }
+        }
+    }
+    if (e->variant == 6 && e->state < 4) {
+        assert(0);  // white poop's hallowed-ground countdown
+    }
+}
+
+// GridEntity_TNT::Update
+IS_FN void is_tnt_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    e->coll = e->state < 4 ? IS_GC_OBJECT : IS_GC_NONE;
+    if (e->state == 4) {
+        int old = e->timer;
+        e->timer = old - 1;
+        if (old - 1 < 1) {
+            assert(0);  // the explosion (BombDamage, trinket drops) is unported
+        }
+    }
+}
+
+// GridEntity_Door::InitSubclass
+IS_FN void is_door_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 0 || e->state == 2) {
+        e->state = 1;
+    }
+    e->path = 1000;
+    e->tgt_type = 0;
+    e->cur_type = 0;
+    e->target_index = -1;
+    e->busted = 0;
+    e->extra_visible = 0;
+}
+
+// GridEntity_Door::SetRoomTypes for the plain doors of a normal room
+IS_FN void is_door_set_room_types(IsGame* g, int i, int cur, int tgt) {
+    IsGrid* e = &g->room.grid[i];
+    int greed = g->difficulty == 2 || g->difficulty == 3;
+    e->cur_type = cur;
+    e->tgt_type = tgt;
+    if (e->variant != 0) {
+        return;
+    }
+    assert(!greed);                 // should_bar_greed_door / greed door kinds
+    assert(cur != 7 && cur != 8 && cur != 10);
+    assert(tgt != 9 && tgt != 0xc);
+    assert(!(tgt == 4 && g->stage == 1));
+    assert(tgt != 2 || !greed);
+    assert(tgt != 5 || g->stage != 9);
+    assert(g->challenge != 0x18);
+    assert(!(g->room.desc_flags & 0x10));   // off-grid rooms
+    assert(cur != 6);
+    assert(!(g->room.desc_flags & 1) && tgt != 7 && tgt != 8);
+    if (e->target_index == -7) {
+        e->variant = 5;
+    } else if (cur == 7 || tgt == 7 || cur == 8 || tgt == 8) {
+        e->variant = 7;
+    } else {
+        e->variant = 8;
+    }
+}
+
+// GridEntity_Door::Open
+IS_FN void is_door_open(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 2 || e->variant == 7) {
+        return;
+    }
+    assert(e->tgt_type != 0xb && e->cur_type != 0xb);  // challenge/ambush rooms
+    if (e->cur_type == 0 || e->tgt_type == 0) {
+        return;
+    }
+    if (e->variant != 4) {
+        assert(e->variant != 6);   // greed bar
+        assert(e->variant != 1);   // target room already visited
+        if (e->variant != 8) {
+            return;
+        }
+    }
+    e->variant = 8;
+    e->state = 2;
+}
+
+// GridEntity_Door::Close
+IS_FN void is_door_close(IsGame* g, int i, int force) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state != 1 || force) {
+        e->state = 1;
+    }
+}
+
+// GridEntity_Door::Update: only the collision class matters here (the animations and the
+// 1-frame "Closed" sound never reach frame 2)
+IS_FN void is_door_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state == 2) {
+        if (g->player.item_state != 0x82 && e->target_index != -7 && g->room_index != -7
+                && (e->tgt_type != 5 || g->stage != 9)) {
+            e->coll = IS_GC_WALL_EXCEPT_PLAYER;
+        }
+    } else {
+        e->coll = IS_GC_WALL;
+    }
+    assert(e->tgt_type != 0xb);   // challenge room door closing
+}
+
+// A cell's Update (vtable+0x18)
+IS_FN void is_grid_update(IsGame* g, int i) {
+    switch (g->room.grid[i].type) {
+    case IS_GRID_DECORATION:
+    case IS_GRID_WALL:
+        break;
+    case IS_GRID_ROCK:
+    case IS_GRID_ROCKB:
+    case IS_GRID_ROCKT:
+    case IS_GRID_ROCK_BOMB:
+    case IS_GRID_ROCK_ALT:
+    case IS_GRID_ROCK_SS:
+        is_rock_update(g, i);
+        break;
+    case IS_GRID_PIT:
+        is_pit_update(g, i);
+        break;
+    case IS_GRID_SPIKES:
+    case IS_GRID_SPIKES_ONOFF:
+        is_spikes_update(g, i);
+        break;
+    case IS_GRID_SPIDERWEB:
+        is_web_update(g, i);
+        break;
+    case IS_GRID_LOCK:
+        is_lock_update(g, i);
+        break;
+    case IS_GRID_TNT:
+        is_tnt_update(g, i);
+        break;
+    case IS_GRID_POOP:
+        is_poop_update(g, i);
+        break;
+    case IS_GRID_DOOR:
+        is_door_update(g, i);
+        break;
+    default:
+        assert(0);  // fireplace, trapdoor, stairs, gravity, plate, statue
+    }
+}
+
+// A cell's InitSubclass (vtable+0x48)
+IS_FN void is_grid_init_subclass(IsGame* g, int i) {
+    switch (g->room.grid[i].type) {
+    case IS_GRID_DECORATION:
+        is_decoration_init(g, i);
+        break;
+    case IS_GRID_ROCK:
+    case IS_GRID_ROCKB:
+    case IS_GRID_ROCKT:
+    case IS_GRID_ROCK_BOMB:
+    case IS_GRID_ROCK_ALT:
+    case IS_GRID_ROCK_SS:
+        is_rock_init(g, i);
+        break;
+    case IS_GRID_PIT:
+        is_pit_init(g, i);
+        break;
+    case IS_GRID_SPIKES:
+    case IS_GRID_SPIKES_ONOFF:
+        is_spikes_init(g, i);
+        break;
+    case IS_GRID_SPIDERWEB:
+        is_web_init(g, i);
+        break;
+    case IS_GRID_LOCK:
+        is_lock_init(g, i);
+        break;
+    case IS_GRID_TNT:
+        is_tnt_init(g, i);
+        break;
+    case IS_GRID_POOP:
+        is_poop_init(g, i);
+        break;
+    case IS_GRID_WALL:
+        g->room.grid[i].coll = IS_GC_WALL;
+        g->room.grid[i].path = 1000;
+        break;
+    case IS_GRID_DOOR:
+        is_door_init(g, i);
+        break;
+    default:
+        assert(0);  // fireplace, trapdoor, stairs, gravity, plate, statue
+    }
+}
+
+// A cell's PostInit (vtable+0x10)
+IS_FN void is_grid_post_init(IsGame* g, int i) {
+    switch (g->room.grid[i].type) {
+    case IS_GRID_ROCK:
+        is_rock_post_init(g, i);
+        break;
+    case IS_GRID_PIT:
+        is_pit_post_init(g, i);
+        break;
+    case IS_GRID_WALL:
+        assert(g->room.type != 0x10);   // sacrifice room: brick frames from the MT
+        break;
+    case IS_GRID_GRAVITY:
+        assert(0);
+    default:
+        break;
+    }
+}
+
+// Room::Update's grid part: the queued destroys (a set, so ascending) then every cell's
+// Update. The walkers port owns the path decay that follows it in the game.
+IS_FN void is_room_update_grids(IsGame* g) {
+    IsRoom* r = &g->room;
+    for (int i = 0; i < r->w * r->h; i++) {
+        if (r->destroy_pending[i]) {
+            r->destroy_pending[i] = 0;
+            memset(&r->grid[i], 0, sizeof(IsGrid));   // the destructor; Path is the Room's
+        }
+    }
+    for (int i = 0; i < r->w * r->h; i++) {
+        if (r->grid[i].type != IS_GRID_NULL) {
+            is_grid_update(g, i);
+        }
+    }
+}
+
+// Room::Update's path decay, every third game frame: weights 1..900 drop by 100
+IS_FN void is_room_path_decay(IsGame* g) {
+    IsRoom* r = &g->room;
+    if (g->frame % 3 != 0) {
+        return;
+    }
+    for (int i = 0; i < r->w * r->h; i++) {
+        int p = r->grid[i].path;
+        if ((uint32_t)(p - 1) < 900) {
+            p -= 100;
+            if (p < 0) {
+                p = 0;
+            }
+            r->grid[i].path = (int16_t)p;
+        }
+    }
+}
+
+// Room::GetAliveEnemiesCount + GetAliveBossesCount. EntityList::Update recounts the
+// update list with IsActiveEnemy(true): an entity that died this frame still counts until
+// its next update removes it.
+IS_FN int is_room_alive_enemies(const IsGame* g) {
+    int n = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        int t = e->type;
+        if (is_enemy(e) && e->exists && t != 0x21 && t != 0x11 && t != 0x124 && t != 0xf5) {
+            n++;
+        }
+    }
+    return n;
+}
+
+// Room::Update's room-clear countdown (Room+0x1598) and the doors it opens. The clear
+// award, the devil/boss-rush doors and the score are not ported.
+IS_FN void is_room_update_clear(IsGame* g) {
+    IsRoom* r = &g->room;
+    if (is_room_alive_enemies(g) < 1) {
+        if (r->clear_countdown < 1) {
+            for (int s = 0; s < 8; s++) {
+                if (r->door_cell[s] >= 0) {
+                    is_door_open(g, r->door_cell[s]);
+                }
+            }
+            if (!(r->desc_flags & 1)) {
+                r->desc_flags |= 1;
+                assert(0);  // SpawnClearAward and the room-clear events
+            }
+        } else {
+            r->clear_countdown--;
+        }
+    } else {
+        r->clear_countdown = 10;
+    }
+}
 // ---- Pickups ----
 
 // ---- Bombs and explosions ----

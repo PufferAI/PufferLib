@@ -367,6 +367,51 @@ static const Blob* rec_blob(const Rec* r, uint32_t tag) {
     return NULL;
 }
 
+// One grid entity's members (GridEntity and the subclass' fields)
+static void import_grid(IsGrid* e, const uint8_t* b) {
+    e->index = G(int, b, 0x28);
+    e->type = G(int, b, 0x8);
+    e->variant = G(int, b, 0xc);
+    e->state = G(int, b, 0x10);
+    e->spawn_count = G(int, b, 0x14);
+    e->init_seed = G(uint32_t, b, 0x18);
+    e->vardata = G(int, b, 0x1c);
+    e->initialized = G(uint8_t, b, 0x20);
+    e->spawn_seed = G(uint32_t, b, 0x24);
+    e->created_frame = G(int, b, 0x2c);
+    e->rng = G(IsRng, b, 0x30);
+    e->coll = G(int, b, 0x40);
+    switch (e->type) {
+    case IS_GRID_ROCK: case IS_GRID_ROCKB: case IS_GRID_ROCKT: case IS_GRID_ROCK_BOMB:
+    case IS_GRID_ROCK_ALT: case IS_GRID_ROCK_SS:
+        e->timer = G(int, b, 0x558);
+        break;
+    case IS_GRID_SPIKES: case IS_GRID_SPIKES_ONOFF: case IS_GRID_TNT: case IS_GRID_POOP:
+        e->timer = G(int, b, 0x530);
+        break;
+    }
+    if (e->type == IS_GRID_POOP) {
+        e->under_player = G(uint8_t, b, 0x540);
+        e->reduced_spawn = G(uint8_t, b, 0x541);
+        e->pose = G(uint8_t, b, 0x51c);
+    }
+    if (e->type == IS_GRID_SPIDERWEB) {
+        e->pose = G(uint8_t, b, 0x51c);
+    }
+    if (e->type == IS_GRID_PIT) {
+        e->has_ladder = G(uint8_t, b, 0x540);
+    }
+    if (e->type == IS_GRID_DOOR) {
+        e->slot = G(int, b, 0x530);
+        e->cur_type = G(int, b, 0x534);
+        e->tgt_type = G(int, b, 0x538);
+        e->direction = G(int, b, 0x53c);
+        e->target_index = G(int, b, 0xa2c);
+        e->busted = G(uint8_t, b, 0xa29);
+        e->extra_visible = G(uint8_t, b, 0xa28);
+    }
+}
+
 static uint64_t import_room(IsRoom* r, const Rec* rec) {
     const uint8_t* b = rec_blob(rec, 1)->b;
     memset(r, 0, sizeof(*r));
@@ -377,19 +422,35 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->top = G(float, b, 0x20);
     r->right = G(float, b, 0x24);
     r->bottom = G(float, b, 0x28);
+    r->clear_countdown = G(int, b, 0x1598);
+    for (int i = 0; i < 8; i++) {
+        r->door_cell[i] = -1;
+    }
     for (int i = 0; i < r->w * r->h; i++) {
         r->grid[i].path = (int16_t)G(int, b, 0xe98 + 4 * i);
     }
     for (int i = 0; i < rec->n_blobs; i++) {
         const Blob* g = &rec->blobs[i];
         if (g->tag == 2) {
-            r->grid[g->addr].type = (int8_t)G(int, g->b, 0x8);
-            r->grid[g->addr].coll = (int8_t)G(int, g->b, 0x40);
+            import_grid(&r->grid[g->addr], g->b);
+            if (r->grid[g->addr].type == IS_GRID_DOOR) {
+                int slot = r->grid[g->addr].slot;
+                if ((uint32_t)slot < 8) {
+                    r->door_cell[slot] = (int16_t)g->addr;
+                }
+            }
         }
     }
     r->water = G(float, b, 0x41ac);
     // shape from the room's own bounds is all collision needs outside L rooms
     r->shape = 1;
+    const Blob* gb = rec_blob(rec, 6);
+    if (gb->size >= 44) {
+        r->desc_flags = (uint32_t)G(int, gb->b, 24);
+        r->deco_seed = G(uint32_t, gb->b, 32);
+        r->spawn_seed = G(uint32_t, gb->b, 36);
+        r->award_seed = G(uint32_t, gb->b, 40);
+    }
     return G(uint64_t, b, 0x8);
 }
 
@@ -417,6 +478,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->victory_laps = G(int, gb, 12);
     g->challenge = G(int, gb, 16);
     g->debug_flags = G(uint32_t, gb, 20);
+    if (rec_blob(r, 6)->size >= 44) {
+        g->room_index = G(int, gb, 40);
+    }
     g->room_loaded = G(uint8_t, rb, 0);
     g->room_first_visit = G(uint8_t, rb, 1);
     g->room_start = G(int, rb, 0x159c);
@@ -538,6 +602,85 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_F(u.tear.displacement.y);
         CMP_F(pre_grid_vel.x);
         CMP_F(pre_grid_vel.y);
+    }
+}
+
+// One grid entity: every member the sim models
+static void cmp_grid(Diff* d, int frame, const IsGrid* s, const uint8_t* b) {
+    IsGrid g;
+    memset(&g, 0, sizeof(g));
+    import_grid(&g, b);
+    CMP_I(type);
+    if (s->type != IS_GRID_PIT) {
+        CMP_I(variant);   // a pit's Variant is the merged sprite frame (cosmetic)
+    }
+    CMP_I(state);
+    CMP_I(coll);
+    CMP_I(index);
+    CMP_I(init_seed);
+    CMP_I(spawn_count);
+    CMP_I(vardata);
+    CMP_I(initialized);
+    CMP_I(created_frame);
+    CMP_I(rng.seed);
+    CMP_I(rng.s0);
+    CMP_I(rng.s1);
+    CMP_I(rng.s2);
+    if (s->type == IS_GRID_TNT || s->type == IS_GRID_SPIKES
+            || s->type == IS_GRID_SPIKES_ONOFF || s->type == IS_GRID_POOP
+            || (IS_GRID_ROCK <= s->type && s->type <= IS_GRID_ROCK_ALT)
+            || s->type == IS_GRID_ROCK_SS) {
+        CMP_I(timer);
+    }
+    if (s->type == IS_GRID_POOP) {
+        CMP_I(under_player);
+        CMP_I(reduced_spawn);
+        CMP_I(pose);
+    }
+    if (s->type == IS_GRID_SPIDERWEB) {
+        CMP_I(pose);
+    }
+    if (s->type == IS_GRID_DOOR) {
+        CMP_I(slot);
+        CMP_I(cur_type);
+        CMP_I(tgt_type);
+        CMP_I(direction);
+        CMP_I(target_index);
+        CMP_I(busted);
+        CMP_I(extra_visible);
+    }
+}
+
+// The Room and its grid entities at an 'F' record
+static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
+    const uint8_t* b = rec_blob(r, 1)->b;
+    IsRoom g;
+    import_room(&g, r);
+    CMP_I(type);
+    CMP_I(w);
+    CMP_I(h);
+    CMP_F(left);
+    CMP_F(top);
+    CMP_F(right);
+    CMP_F(bottom);
+    CMP_F(water);
+    CMP_I(clear_countdown);
+    if (rec_blob(r, 6)->size >= 44) {
+        CMP_I(desc_flags);
+    }
+    for (int i = 0; i < s->w * s->h; i++) {
+        const Blob* gb = 0;
+        for (int k = 0; k < r->n_blobs; k++) {
+            if (r->blobs[k].tag == 2 && (int)r->blobs[k].addr == i) {
+                gb = &r->blobs[k];
+            }
+        }
+        int have = s->grid[i].type != IS_GRID_NULL;
+        cmp_i(d, "grid entity present", frame, have, gb != 0);
+        if (have && gb) {
+            cmp_grid(d, frame, &s->grid[i], gb->b);
+        }
+        cmp_i(d, "grid path", frame, s->grid[i].path, G(int, b, 0xe98 + 4 * i));
     }
 }
 
@@ -781,6 +924,10 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
     is_player_collide_with_grid(g, &g->ent[0], 0);
     g->frame++;
     dr.isaac_frame = frame + 2;
+    // Room::Update: the queued grid destroys and every grid entity's update, then the
+    // path-weight decay, then EntityList::Update
+    is_room_update_grids(g);
+    is_room_path_decay(g);
     int n = g->n_order;
     is_player_update(g, held, 0);
     if (!(r = expect(&dr, 'P', g)) || r->kind != 'P' || r->isaac_frame != frame + 2) {
@@ -827,6 +974,7 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
     g->n_order = m;
     drain(&dr, g);
     is_collide_all(g);
+    is_room_update_clear(g);
     *normal = 1;
     r = expect(&dr, 'F', g);
 skip:
@@ -860,6 +1008,7 @@ static int test_frames(int argc, char** argv) {
             }
             if (normal && G(uint64_t, rec_blob(r, 1)->b, 0x8) == desc) {
                 cmp_record(&d, &g, r);
+                cmp_room(&d, r->isaac_frame, &g.room, r);
                 cmp_mt(&d, r->isaac_frame, "frame", &g.mt, r);
                 cmp_sounds(&d, &dr, r);
                 frames++;
