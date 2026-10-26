@@ -534,6 +534,9 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
     }
+    for (int i = 0; i < IS_MAX_GRID_ANIM; i++) {
+        r->anim[i].cell = -1;   // sim-internal sprite pool (empty)
+    }
     for (int i = 0; i < r->w * r->h; i++) {
         r->grid[i].path = (int16_t)G(int, b, 0xe98 + 4 * i);
     }

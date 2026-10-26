@@ -394,6 +394,14 @@ typedef struct IsDoor {
     uint8_t busted;         // +0xa29
 } IsDoor;
 
+// The grid entities whose animation clock is logic (the lock's "Breaking", the plate's
+// "Switched") keep their sprite here, keyed by cell: a per-cell sprite would double IsGrid
+#define IS_MAX_GRID_ANIM 16
+typedef struct IsGridAnim {
+    int16_t cell;   // -1 empty
+    IsSprite sprite;
+} IsGridAnim;
+
 typedef struct IsRoom {
     int type, shape;    // Room+0x10, RoomConfig shape
     int w, h;           // Room+0x14, +0x18
@@ -411,6 +419,7 @@ typedef struct IsRoom {
     int dungeon_rock;       // Room+0xe94 the cell of the floor's dungeon rock, -1 none
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
+    IsGridAnim anim[IS_MAX_GRID_ANIM];  // the grid sprites whose clock is gameplay
     uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
     IsGrid grid[IS_GRID_MAX];
 } IsRoom;
@@ -4324,6 +4333,35 @@ IS_FN IsDoor* is_door_state(IsRoom* r, int i) {
     return &r->door[r->grid[i].door];
 }
 
+// The sprite of an animated grid entity (see IsGridAnim); `load` selects/reloads it at the
+// entity's Init
+IS_FN IsSprite* is_grid_sprite(IsRoom* r, int cell, int file, int load) {
+    (void)load;
+    int slot = -1;
+    for (int k = 0; k < IS_MAX_GRID_ANIM && slot < 0; k++) {
+        if (r->anim[k].cell == cell) {
+            slot = k;
+        }
+    }
+    if (slot < 0) {
+        // a cell the state import brought in has no entry yet: allocate it
+        for (int k = 0; k < IS_MAX_GRID_ANIM && slot < 0; k++) {
+            if (r->anim[k].cell < 0) {
+                slot = k;
+            }
+        }
+    }
+    assert(slot >= 0);
+    IsSprite* sp = &r->anim[slot].sprite;
+    if (slot >= 0 && r->anim[slot].cell != cell) {
+        r->anim[slot].cell = (int16_t)cell;
+        is_sprite_reset(sp);
+        is_sprite_load(sp, file);
+        sp->speed = 1.0f;
+    }
+    return sp;
+}
+
 // CreateGridEntity + GridEntity::GridEntity: InitSeed and SpawnSeed draws and the default
 // RNG (0xaa17414f, shifts 5/9/7). The cell's path weight belongs to the Room and stays.
 IS_FN IsGrid* is_grid_create(IsGame* g, int i, int type) {
@@ -4705,6 +4743,7 @@ IS_FN int is_web_destroy(IsGrid* e) {
 // GridEntity_Lock::InitSubclass
 IS_FN void is_lock_init(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
+    (void)is_grid_sprite(&g->room, i, IS_ANM2_grid_grid_locks_anm2, 1);
     if (e->state != 0) {
         e->coll = IS_GC_NONE;
         return;
@@ -4713,35 +4752,50 @@ IS_FN void is_lock_init(IsGame* g, int i) {
     e->path = 4000;
 }
 
-// GridEntity_Lock::TryUnlock: a player next to the lock spends a key; the reward drop
-// (trinket roll) is unported
+// GridEntity_Lock::TryUnlock: a player next to the lock spends a key and the lock plays
+// "Breaking"; the 1-in-10 reward rolls from the InitSeed RNG (shift 1) into a heart or a
+// coin after a second 0.25 roll
 IS_FN void is_lock_try_unlock(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
-    if (e->state != 0) {
+    IsSprite* sp = is_grid_sprite(&g->room, i, IS_ANM2_grid_grid_locks_anm2, 0);
+    if (e->state != 0 || is_sprite_playing(sp, IS_AN_Breaking)) {
         return;
     }
-    if (g->player.num_keys < 1) {
+    if (!is_try_use_key(g)) {
         return;
     }
-    g->player.num_keys--;
     is_sound(g, 0x9c, 2);
     is_sound(g, 0xe5, 2);
+    is_sprite_play(sp, IS_AN_Breaking, 1);
     e->state = 1;
     IsRng rng = is_rng(e->init_seed, 1);
     if (is_rng_float(&rng) < 0.1f) {
-        assert(0);  // the reward pickup (trinket roll) is unported
+        V2 pos = is_grid_pos(&g->room, i);
+        if (is_rng_float(&rng) < 0.25f) {
+            assert(!is_has_trinket(g, &g->player, 0x16));   // Swallowed Penny's coins
+            is_spawn(g, 5, 10, 0, pos, v2(0, 0), 0, is_rng_next(&rng));
+        } else {
+            is_spawn(g, 5, 0x14, 0, pos, v2(0, 0), 0, is_rng_next(&rng));
+        }
     }
 }
 
-// GridEntity_Lock::Update
+// GridEntity_Lock::Update: the "Breaking" animation ends the lock's collision, then a
+// player within 31 units spends a key on it
 IS_FN void is_lock_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
+    IsSprite* sp = is_grid_sprite(&g->room, i, IS_ANM2_grid_grid_locks_anm2, 0);
+    if (is_sprite_finished(sp, IS_AN_Breaking)) {
+        e->coll = 0;
+        e->path = 0;
+    }
     if (e->state == 0) {
         V2 d = v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i));
         if (v2_len_sq(d) < 961.0f) {
             is_lock_try_unlock(g, i);
         }
     }
+    is_sprite_update(sp);
 }
 
 // -- tnt --
@@ -5379,7 +5433,7 @@ IS_FN void is_tnt_update(IsGame* g, int i) {
 
 // Defined in the level generation / pickups sections: the door logic reads the target
 // room's descriptor and the player's collectibles, and the clear branch spawns pickups
-static IsDesc* is_desc(IsGame* g, int idx);
+IS_FN IsDesc* is_desc(IsGame* g, int idx);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 
 // GridEntity_Door keeps four animation names (+0xa38 OpenAnimation, +0xa40 CloseAnimation,
@@ -6109,7 +6163,7 @@ IS_FN void is_room_update_grids(IsGame* g) {
 IS_FN void is_room_spawn_clear_award(IsGame* g);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_unlocked(const IsGame* g, int id);
-static const IsRoomCfg* is_desc_cfg(IsGame* g, int idx);
+IS_FN const IsRoomCfg* is_desc_cfg(IsGame* g, int idx);
 
 // Room::GetAliveEnemiesCount: EntityList::Update's CanShutDoors count plus the spawns
 // since (a corpse still counts until its next update removes it)
@@ -12462,7 +12516,7 @@ IS_FN void is_collide_all(IsGame* g) {
 
 // ---- Room (Room::Init, Room::Update, doors, clear awards) ----
 
-static IsDesc* is_desc(IsGame* g, int idx);
+IS_FN IsDesc* is_desc(IsGame* g, int idx);
 static int is_get_target_slot(IsGame* g, int cell, int dir);
 static int is_render_lights_on(const IsGame* g);
 static int is_light_source(int type, int variant, uint64_t flags, float hp);
@@ -13539,6 +13593,9 @@ static void is_room_init(IsGame* g, int room_idx) {
     g->room_start = g->frame;      // Room+0x159c
     g->room_plates = 0;
     r->dungeon_rock = -1;          // Room::Init's dungeon-rock roll (no trace has one)
+    for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
+        r->anim[k].cell = -1;
+    }
     d->poop_count = 0;
     d->pits_count = 0;
     d->n_saved = 0;
@@ -13996,7 +14053,7 @@ static int is_choose_boss(IsGame* g, int stage);
 static int is_choose_double_trouble(IsGame* g, int stage);
 static void is_place_room(IsGame* g, const IsRoomGen* r, int cfg, uint32_t seed);
 static int is_place_rooms(IsGame* g, IsLevelGen* gen, int min_diff, int max_diff);
-static IsDesc* is_desc(IsGame* g, int idx);
+IS_FN IsDesc* is_desc(IsGame* g, int idx);
 static int is_get_target_slot(IsGame* g, int cell, int dir);
 static int is_can_enter_cell(IsGame* g, int cell, int dir);
 static void is_precalc_allowed_doors(IsGame* g);
@@ -15956,7 +16013,7 @@ static IsRoomCfg* is_room_cfg(IsGame* g, int idx) {
     return idx < 0 ? NULL : (IsRoomCfg*)&IS_ROOMCFG[idx];
 }
 
-static IsDesc* is_desc(IsGame* g, int idx) {
+IS_FN IsDesc* is_desc(IsGame* g, int idx) {
     // Level::GetRoomByIdx: -1..-9 are the special descriptors 128..136, the rest are the
     // room index of the cell
     if (idx < 0) {
@@ -15967,7 +16024,7 @@ static IsDesc* is_desc(IsGame* g, int idx) {
 }
 
 // The descriptor whose data is a room config, or NULL
-static const IsRoomCfg* is_desc_cfg(IsGame* g, int idx) {
+IS_FN const IsRoomCfg* is_desc_cfg(IsGame* g, int idx) {
     IsDesc* d = is_desc(g, idx);
     return d->data < 0 ? NULL : &IS_ROOMCFG[d->data];
 }

@@ -655,7 +655,47 @@ def items(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2, items=list(ITEM_ADDS))
 
 
-SCENARIOS = {"clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
+def grid_cells(g, cells):
+    # [(x, y, grid type, variant, seed, vardata)] in the 1x1 start room
+    for cx, cy, typ, var, seed, vd in cells:
+        g.lua("local r = Game():GetRoom(); local i = r:GetGridIndex(Vector(%d, %d)); "
+            "r:SpawnGridEntity(i, %d, %d, %d, %d); return 1"
+            % (40 + 40 * cx, 120 + 40 * cy, typ, var, seed, vd))
+
+
+def grids(g, t, frames, rng):
+    # the grid entities a player's bombs destroy in the start room: the poop variants that
+    # need no other slice (red, golden, rainbow, black), webs, pits, a TNT block and a lock
+    # with keys in hand (the spikes are left out: their player damage hits an off-by-one
+    # in the player-damage slice's i-frames)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddKeys(3) return 1")
+    g.lua("Isaac.GetPlayer(0):AddBombs(30) return 1")
+    cells = [(2 + k, 2, 14, v, 5000 + k, 0) for k, v in enumerate((0, 1, 3, 4, 5))]
+    cells += [(3, 3, 10, 0, 5100, 0), (4, 3, 10, 0, 5101, 0),
+        (7, 3, 7, 0, 5104, 0), (8, 3, 7, 0, 5105, 0),
+        (9, 3, 12, 0, 5106, 0), (10, 3, 11, 0, 5107, 0)]
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, bits=2 | 8 | 128, bomb=40)
+
+
+def rocksgrid(g, t, frames, rng):
+    # rocks of every kind (arranged in 2x2 clusters for the big frames) and player bombs
+    # every 40 frames, so the blast's grid pass destroys them
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddBombs(30) return 1")
+    cells = [(3, 2, 2, 0, 6000, 0), (4, 2, 2, 0, 6001, 0),
+        (3, 3, 2, 0, 6002, 0), (4, 3, 2, 0, 6003, 0),
+        (6, 2, 4, 0, 6004, 0), (7, 2, 3, 0, 6005, 0),
+        (9, 2, 5, 0, 6006, 0), (10, 2, 22, 0, 6007, 0),
+        (9, 5, 2, 0, 6008, 0), (10, 5, 2, 0, 6009, 0)]
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=40)
+
+
+SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "rocksgrid": (rocksgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
     "walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
