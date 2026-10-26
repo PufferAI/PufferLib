@@ -3170,3 +3170,207 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     is_hook(g, 'D', -1);
     is_collide_all(g);
 }
+
+// ---- Env: observations ----
+
+// The policy's view of one IsGame, built the same way by the CUDA env and by the
+// real-game runner (which imports the game's memory into an IsGame). Segments, in order:
+//   self: the player (IS_OBS_SELF)
+//   room: shape one-hot, size, live enemies (IS_OBS_ROOM)
+//   grid: IS_OBS_W x IS_OBS_H cells from the room's top left, IS_OBS_CELL channels each:
+//         blocks walking, pit, hazard, destructible, door; cells outside the room block
+//   enemies: the IS_OBS_N_ENEMY nearest live enemies, IS_OBS_ENEMY features each
+//   projectiles: the IS_OBS_N_PROJ nearest live projectiles, IS_OBS_PROJ features each
+// Positions of records are relative to the player in units of 400 (10 cells), records
+// are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
+// the stored element type (the CUDA env defines it as bf16 before including this file).
+#ifndef IS_OBS_T
+#define IS_OBS_T float
+#define IS_OBS_SET(p, v) (*(p) = (v))
+#endif
+#define IS_OBS_SELF 24
+#define IS_OBS_ROOM 16
+#define IS_OBS_W 28
+#define IS_OBS_H 16
+#define IS_OBS_CELL 5
+#define IS_OBS_N_ENEMY 16
+#define IS_OBS_ENEMY 13
+#define IS_OBS_N_PROJ 24
+#define IS_OBS_PROJ 9
+#define IS_OBS_GRID_AT (IS_OBS_SELF + IS_OBS_ROOM)
+#define IS_OBS_ENEMY_AT (IS_OBS_GRID_AT + IS_OBS_W * IS_OBS_H * IS_OBS_CELL)
+#define IS_OBS_PROJ_AT (IS_OBS_ENEMY_AT + IS_OBS_N_ENEMY * IS_OBS_ENEMY)
+#define IS_OBS_SIZE (IS_OBS_PROJ_AT + IS_OBS_N_PROJ * IS_OBS_PROJ)
+
+IS_FN float is_obs_clamp(float v, float lo, float hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+IS_FN void is_obs_put(IS_OBS_T* o, int* i, float v) {
+    IS_OBS_SET(&o[*i], v);
+    (*i)++;
+}
+
+IS_FN int is_obs_live_enemy(const IsEnt* e) {
+    return e->exists && !e->dead && is_enemy(e);
+}
+
+IS_FN int is_obs_live_proj(const IsEnt* e) {
+    return e->exists && !e->dead && e->type == 9;
+}
+
+// The k (<= 32) nearest update-list entities of a kind (0 enemies, 1 projectiles)
+IS_FN int is_obs_nearest(const IsGame* g, int kind, int* out, int k) {
+    float d[32];
+    int n = 0;
+    V2 at = g->ent[0].pos;
+    for (int j = 1; j < g->n_order; j++) {
+        int s = g->order[j];
+        const IsEnt* e = &g->ent[s];
+        if (!(kind == 0 ? is_obs_live_enemy(e) : is_obs_live_proj(e))) {
+            continue;
+        }
+        float dd = v2_dist_sq(e->pos, at);
+        if (n == k && dd >= d[k - 1]) {
+            continue;
+        }
+        int i = n < k ? n++ : k - 1;
+        while (i > 0 && d[i - 1] > dd) {
+            d[i] = d[i - 1];
+            out[i] = out[i - 1];
+            i--;
+        }
+        d[i] = dd;
+        out[i] = s;
+    }
+    return n;
+}
+
+IS_FN int is_obs_bits(uint32_t v) {
+    int n = 0;
+    for (; v; v &= v - 1) {
+        n++;
+    }
+    return n;
+}
+
+// One grid cell's channels: blocks walking, pit, hazard, destructible, door
+IS_FN void is_obs_cell(const IsRoom* r, int x, int y, IS_OBS_T* o, int* i) {
+    if (x >= r->w || y >= r->h) {
+        float out[IS_OBS_CELL] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        for (int c = 0; c < IS_OBS_CELL; c++) {
+            is_obs_put(o, i, out[c]);
+        }
+        return;
+    }
+    int k = x + y * r->w, c = is_grid_collision(r, k), t = r->grid[k].type;
+    is_obs_put(o, i, c == IS_GC_OBJECT || c == IS_GC_SOLID || c == IS_GC_WALL);
+    is_obs_put(o, i, c == IS_GC_PIT);
+    is_obs_put(o, i, t == IS_GRID_SPIKES || t == IS_GRID_SPIKES_ONOFF || t == IS_GRID_FIREPLACE);
+    is_obs_put(o, i, t == IS_GRID_ROCK || t == IS_GRID_ROCKT || t == IS_GRID_ROCK_BOMB
+        || t == IS_GRID_ROCK_ALT || t == IS_GRID_ROCK_SS || t == IS_GRID_TNT
+        || t == IS_GRID_POOP);
+    is_obs_put(o, i, t == IS_GRID_DOOR);
+}
+
+IS_FN void is_observe(const IsGame* g, IS_OBS_T* o) {
+    const IsEnt* pe = &g->ent[0];
+    const IsPlayer* p = &g->player;
+    const IsRoom* r = &g->room;
+    int i = 0;
+    // self
+    is_obs_put(o, &i, is_obs_clamp((pe->pos.x - r->left) / (r->right - r->left), 0, 1));
+    is_obs_put(o, &i, is_obs_clamp((pe->pos.y - r->top) / (r->bottom - r->top), 0, 1));
+    is_obs_put(o, &i, pe->vel.x / 8.0f);
+    is_obs_put(o, &i, pe->vel.y / 8.0f);
+    is_obs_put(o, &i, p->hearts / 24.0f);
+    is_obs_put(o, &i, p->max_hearts / 24.0f);
+    is_obs_put(o, &i, p->soul_hearts / 24.0f);
+    is_obs_put(o, &i, is_obs_bits((uint32_t)p->black_hearts) / 12.0f);
+    is_obs_put(o, &i, p->eternal_hearts);
+    is_obs_put(o, &i, p->golden_hearts / 12.0f);
+    is_obs_put(o, &i, p->bone_hearts / 12.0f);
+    is_obs_put(o, &i, is_obs_clamp(p->damage_cooldown / 60.0f, 0, 2));
+    float fd = p->max_fire_delay > 0 ? (float)p->fire_delay / p->max_fire_delay : 0.0f;
+    is_obs_put(o, &i, is_obs_clamp(fd, 0, 1));
+    is_obs_put(o, &i, p->max_fire_delay / 20.0f);
+    is_obs_put(o, &i, p->damage / 10.0f);
+    is_obs_put(o, &i, p->shot_speed / 2.0f);
+    is_obs_put(o, &i, p->move_speed / 2.0f);
+    is_obs_put(o, &i, p->luck / 10.0f);
+    is_obs_put(o, &i, p->tear_height / -40.0f);
+    is_obs_put(o, &i, p->num_coins / 99.0f);
+    is_obs_put(o, &i, p->num_bombs / 99.0f);
+    is_obs_put(o, &i, p->num_keys / 99.0f);
+    is_obs_put(o, &i, p->can_fly);
+    is_obs_put(o, &i, is_obs_clamp((g->frame - g->room_start) / 900.0f, 0, 1));
+    // room
+    int enemies = 0;
+    for (int j = 1; j < g->n_order; j++) {
+        enemies += is_obs_live_enemy(&g->ent[g->order[j]]);
+    }
+    for (int s = 1; s <= 12; s++) {
+        is_obs_put(o, &i, r->shape == s);
+    }
+    is_obs_put(o, &i, r->w / (float)IS_OBS_W);
+    is_obs_put(o, &i, r->h / (float)IS_OBS_H);
+    is_obs_put(o, &i, enemies / 16.0f);
+    is_obs_put(o, &i, enemies == 0);
+    // grid
+    for (int y = 0; y < IS_OBS_H; y++) {
+        for (int x = 0; x < IS_OBS_W; x++) {
+            is_obs_cell(r, x, y, o, &i);
+        }
+    }
+    // enemies, then projectiles; absent records are zero
+    int near[32];
+    int n = is_obs_nearest(g, 0, near, IS_OBS_N_ENEMY);
+    for (int k = n; k < IS_OBS_N_ENEMY; k++) {
+        near[k] = -1;
+    }
+    for (int k = 0; k < IS_OBS_N_ENEMY; k++) {
+        if (near[k] < 0) {
+            for (int c = 0; c < IS_OBS_ENEMY; c++) {
+                is_obs_put(o, &i, 0.0f);
+            }
+            continue;
+        }
+        const IsEnt* e = &g->ent[near[k]];
+        is_obs_put(o, &i, 1.0f);
+        is_obs_put(o, &i, (e->pos.x - pe->pos.x) / 400.0f);
+        is_obs_put(o, &i, (e->pos.y - pe->pos.y) / 400.0f);
+        is_obs_put(o, &i, e->vel.x / 8.0f);
+        is_obs_put(o, &i, e->vel.y / 8.0f);
+        is_obs_put(o, &i, e->max_hp > 0 ? is_obs_clamp(e->hp / e->max_hp, 0, 1) : 0);
+        is_obs_put(o, &i, is_obs_clamp(e->max_hp / 100.0f, 0, 10));
+        is_obs_put(o, &i, e->size / 40.0f);
+        is_obs_put(o, &i, e->u.npc.boss);
+        is_obs_put(o, &i, e->grid_coll == IS_EGC_NONE || e->grid_coll == IS_EGC_WALLS);
+        is_obs_put(o, &i, e->invincible);
+        is_obs_put(o, &i, e->u.npc.state == 1);
+        is_obs_put(o, &i, e->coll_damage > 0);
+    }
+    n = is_obs_nearest(g, 1, near, IS_OBS_N_PROJ);
+    for (int k = n; k < IS_OBS_N_PROJ; k++) {
+        near[k] = -1;
+    }
+    for (int k = 0; k < IS_OBS_N_PROJ; k++) {
+        if (near[k] < 0) {
+            for (int c = 0; c < IS_OBS_PROJ; c++) {
+                is_obs_put(o, &i, 0.0f);
+            }
+            continue;
+        }
+        const IsEnt* e = &g->ent[near[k]];
+        is_obs_put(o, &i, 1.0f);
+        is_obs_put(o, &i, (e->pos.x - pe->pos.x) / 400.0f);
+        is_obs_put(o, &i, (e->pos.y - pe->pos.y) / 400.0f);
+        is_obs_put(o, &i, e->vel.x / 8.0f);
+        is_obs_put(o, &i, e->vel.y / 8.0f);
+        is_obs_put(o, &i, e->u.proj.height / -100.0f);
+        is_obs_put(o, &i, e->u.proj.falling_speed / 10.0f);
+        is_obs_put(o, &i, e->size / 40.0f);
+        is_obs_put(o, &i, e->u.proj.scale);
+    }
+    assert(i == IS_OBS_SIZE);
+}
