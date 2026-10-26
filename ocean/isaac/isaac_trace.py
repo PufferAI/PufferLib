@@ -150,10 +150,11 @@ def record_sync(g, t, kind, args, held):
 DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
 
 
-def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, items=None):
+def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, items=None, bomb=0):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
-    # called once on the first recorded frame; stop(g) ends the trace after a frame
+    # called once on the first recorded frame; every `bomb` frames the bomb button is held
+    # so its rising edge drops one; stop(g) ends the trace after a frame
     g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | (4 if shoot else 0) | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
@@ -177,6 +178,8 @@ def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, items=N
                 held = rng.choice(MOVES)
                 if shoot and rng.random() < 0.7:
                     held |= rng.choice([16, 32, 64, 128])
+                if bomb and n % bomb == 0:
+                    held |= 256
                 left = rng.randint(1, 30)
             left -= 1
             x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
@@ -382,6 +385,20 @@ def mulligans(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def bombs(g, t, frames, rng):
+    # the player's bombs: dropping them next to enemies (a boom fly, hoppers, a host and a
+    # black maw) and next to blastable grid entities (poop, webs, TNT), so the fuse, the
+    # arc, the blast damage and knockback and the blast's grid pass all run; "debug 3"
+    # keeps the player alive through its own bombs
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddBombs(20) return 1")
+    rocks(g, [((6, 2), 14), ((7, 2), 14), ((8, 2), 11), ((6, 6), 14), ((9, 4), 12),
+        ((3, 5), 11)])
+    for i, (typ, var) in enumerate([(25, 0), (29, 0), (27, 0), (225, 0)]):
+        spawn(g, typ, var, 160 + 120 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=45)
+
+
 def maws(g, t, frames, rng):
     # maws and red maws around the start room: they track the player, spit, and the red
     # ones burst into a ring of shots when killed; "debug 3" keeps the run alive
@@ -551,7 +568,8 @@ SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
     "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"]),
-    "maws": (maws, ["--set-stage=1", "--set-stage-type=0"])}
+    "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
+    "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
