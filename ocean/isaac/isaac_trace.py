@@ -418,8 +418,8 @@ def level_blob(g, first, pre):
         i32(a + 0x216210), i32(a + 0x215ea0), i32(a + 0x2160cc), i32(a + 0x2160b0),
         i32(a + 0x2160c0), i32(a + 0x2160c8), a and g.read(a + 0x2160c9, 1)[0]))
     mgr = ptr(G_MANAGER)
-    out.append(struct.pack("<6i", i32(mgr), i32(mgr + 0x1f0), g.read(a + 0x215ea5, 1)[0],
-        pre[1], pre[2], pre[3]))
+    out.append(struct.pack("<7i", i32(mgr), i32(mgr + 0x1f0), g.read(a + 0x215ea5, 1)[0],
+        pre[1], pre[2], pre[3], g.read(mgr + 0xf0ae, 1)[0]))
     out.append(struct.pack("<Q", pre[0]))
     out.append(struct.pack("<I", u32(a + 0xc)))
     out.append(struct.pack("<6i", i32(a + 0x99ac), i32(a + 0x99b0), i32(a + 0x99f0),

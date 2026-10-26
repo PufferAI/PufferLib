@@ -1234,7 +1234,7 @@ typedef struct LevelIn {
     uint32_t start_seed, stage_seed;
     int stage, stage_type, difficulty, victory_laps, challenge, challenge_id;
     int daily, d_c0, d_c8, d_c9;
-    int manager_mode, manager_1f0, ea5, f84, f88, f8c;
+    int manager_mode, manager_1f0, ea5, f84, f88, f8c, mgr_f0ae;
     uint64_t flags;
     uint32_t curses;
     int n_room, start_room, current_room, prev_room, last_boss, boss_grid;
@@ -1282,6 +1282,7 @@ static void parse_level(const Blob* b, LevelIn* in, DescDump* d, const uint8_t**
     in->f84 = LR(int32_t);
     in->f88 = LR(int32_t);
     in->f8c = LR(int32_t);
+    in->mgr_f0ae = LR(int32_t);
     in->flags = LR(uint64_t);
     in->curses = LR(uint32_t);
     in->n_room = LR(int32_t);
@@ -1361,6 +1362,7 @@ static void import_level(IsGame* g, const LevelIn* in) {
     g->lin.d_c9 = in->d_c9;
     g->lin.manager_mode = in->manager_mode;
     g->lin.manager_1f0 = in->manager_1f0;
+    g->lin.manager_f0ae = in->mgr_f0ae;
     g->lin.ea5 = in->ea5;
     g->lin.f84 = in->f84;
     g->lin.f88 = in->f88;
@@ -1392,6 +1394,7 @@ static int test_levels(int argc, char** argv) {
     static LevelIn in;
     static DescDump dd[IS_LEVEL_ROOMS];
     long levels = 0, checks = 0, bad = 0, printed = 0, skipped = 0;
+    long cap = getenv("ISAAC_DIFFS") ? atol(getenv("ISAAC_DIFFS")) : 40;
     uint32_t run_seed = 0;
     memset(&g, 0, sizeof(g));
     for (int a = 0; a < argc; a++) {
@@ -1434,15 +1437,27 @@ static int test_levels(int argc, char** argv) {
                 fprintf(stderr, "level: seed %u stage %d type %d\n", in.start_seed,
                     in.stage, in.stage_type);
             }
+            long bad0 = bad;
             is_level_init(&g);
             levels++;
 #define LCMP(what, sim, game) do { \
                 checks++; \
                 if ((long)(sim) != (long)(game)) { \
                     bad++; \
-                    if (printed++ < 40) { \
+                    if (printed++ < cap) { \
                         printf("  seed %u stage %d type %d: %s sim %ld game %ld\n", \
                             in.start_seed, in.stage, in.stage_type, what, (long)(sim), \
+                            (long)(game)); \
+                    } \
+                } \
+            } while (0)
+#define LCD(what, sim, game) do { \
+                checks++; \
+                if ((long)(sim) != (long)(game)) { \
+                    bad++; \
+                    if (printed++ < cap) { \
+                        printf("  seed %u stage %d type %d room %d: %s sim %ld game %ld\n", \
+                            in.start_seed, in.stage, in.stage_type, i, what, (long)(sim), \
                             (long)(game)); \
                     } \
                 } \
@@ -1460,44 +1475,47 @@ static int test_levels(int argc, char** argv) {
             for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
                 const DescDump* e = &dd[i];
                 const IsDesc* s = &g.lev.desc[i];
-                LCMP("desc list index", s->list_index, e->list_index);
-                LCMP("desc grid index", s->grid_index, e->grid_index);
-                LCMP("desc safe index", s->safe_index, e->safe_index);
+                LCD("desc list index", s->list_index, e->list_index);
+                LCD("desc grid index", s->grid_index, e->grid_index);
+                LCD("desc safe index", s->safe_index, e->safe_index);
                 uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
                 if (e->pool != 0xffff) {
-                    LCMP("desc pool", di == 0xffff ? 0xffff
+                    LCD("desc pool", di == 0xffff ? 0xffff
                         : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
                 } else {
-                    LCMP("desc data", di, 0xffff);
+                    LCD("desc data", di, 0xffff);
                 }
                 if (e->pool == 0xffff || s->data < 0) {
                     continue;
                 }
                 const IsRoomCfg* c = &IS_ROOMCFG[s->data];
-                LCMP("cfg type", c->type, e->ctype);
-                LCMP("cfg variant", c->variant, e->cvar);
-                LCMP("cfg subtype", c->subtype, e->csub);
-                LCMP("cfg shape", c->shape, e->cshape);
-                LCMP("cfg difficulty", c->diff, e->cdiff);
-                LCMP("cfg doors", c->doors, e->cdoors);
+                LCD("cfg type", c->type, e->ctype);
+                LCD("cfg variant", c->variant, e->cvar);
+                LCD("cfg subtype", c->subtype, e->csub);
+                LCD("cfg shape", c->shape, e->cshape);
+                LCD("cfg difficulty", c->diff, e->cdiff);
+                LCD("cfg doors", c->doors, e->cdoors);
                 checks++;
                 if (memcmp(&g.lev.weight[s->data], &e->cweight, 4) != 0) {
                     bad++;
-                    if (printed++ < 40) {
+                    if (printed++ < cap) {
                         printf("  seed %u stage %d type %d room %d: weight sim %a game %a\n",
                             in.start_seed, in.stage, in.stage_type, i,
                             g.lev.weight[s->data], e->cweight);
                     }
                 }
-                LCMP("desc doors", s->doors, e->doors);
+                LCD("desc doors", s->doors, e->doors);
                 for (int k = 0; k < 8; k++) {
-                    LCMP("desc neighbor", s->neighbor[k], e->neighbor[k]);
+                    LCD("desc neighbor", s->neighbor[k], e->neighbor[k]);
                 }
-                LCMP("desc flags", s->flags & ~1u, e->flags & ~1u);
-                LCMP("desc deco seed", s->deco_seed, e->deco);
-                LCMP("desc spawn seed", s->spawn_seed, e->spawn);
-                LCMP("desc award seed", s->award_seed, e->award);
-                LCMP("desc delirium", s->delirium, e->delirium);
+                LCD("desc flags", s->flags & ~1u, e->flags & ~1u);
+                LCD("desc deco seed", s->deco_seed, e->deco);
+                LCD("desc spawn seed", s->spawn_seed, e->spawn);
+                LCD("desc award seed", s->award_seed, e->award);
+                LCD("desc delirium", s->delirium, e->delirium);
+            }
+            if (getenv("IS_LG_TRACE")) {
+                fprintf(stderr, "  -> %ld diffs\n", bad - bad0);
             }
         }
     }
