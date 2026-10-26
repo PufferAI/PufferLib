@@ -572,12 +572,51 @@ static int modelled(int type) {
 // The game's update list of the frame in order: the modelled entities' slots and the
 // entities the sim does not model (effects), so their records are consumed where they are;
 // list_light marks the unmodelled ones that are Room::PreRenderShadows light sources
+// The NPC's EvadeTarget cell set (NPCAI_Pathfinder+0x750) is a std::set whose nodes live on
+// the heap, so the entity dump the trace carries has none of it. Its entries live for 30
+// game frames and decide which cells are retried (a tried cell counts -0.7 instead of +1
+// towards the loop's bound), so the sim's own set has to survive the frame import: it is
+// saved per entity address (which the import rebuilds) and its seed and put back after.
+typedef struct SeenState {
+    uint64_t addr;
+    uint32_t seed;
+    int n;
+    int16_t seen[IS_MAX_PF_SEEN];
+} SeenState;
+static SeenState seen_state[IS_MAX_ENT];
+
+static void save_seen(const IsGame* g) {
+    for (int s = 0; s < IS_MAX_ENT; s++) {
+        seen_state[s].addr = slot_addr[s];
+        seen_state[s].seed = g->ent[s].init_seed;
+        seen_state[s].n = g->ent[s].u.npc.pf.n_seen;
+        memcpy(seen_state[s].seen, g->ent[s].u.npc.pf.seen, sizeof(seen_state[s].seen));
+    }
+}
+
+static void keep_seen(IsGame* g) {
+    for (int s = 0; s < IS_MAX_ENT; s++) {
+        if (!slot_addr[s]) {
+            continue;
+        }
+        for (int k = 0; k < IS_MAX_ENT; k++) {
+            if (seen_state[k].addr == slot_addr[s]
+                    && seen_state[k].seed == g->ent[s].init_seed) {
+                g->ent[s].u.npc.pf.n_seen = seen_state[k].n;
+                memcpy(g->ent[s].u.npc.pf.seen, seen_state[k].seen,
+                    sizeof(seen_state[k].seen));
+            }
+        }
+    }
+}
+
 static int list_slot[MAX_ENTS], list_type[MAX_ENTS];
 static uint32_t list_seed[MAX_ENTS];
 static uint8_t list_light[MAX_ENTS];
 static int n_list;
 
 static uint64_t import_game(IsGame* g, const Rec* r) {
+    save_seen(g);
     memset(g->ent, 0, sizeof(g->ent));
     uint64_t desc = import_room(&g->room, r);
     import_mt(&g->mt, r);
@@ -666,6 +705,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         g->order[g->n_order++] = slot[i];
     }
+    keep_seen(g);
     g->room_enemies = G(int, rb, 0x16b8);
     g->room_enemies_new = G(int, rb, 0x16b4);
     // Room::Update's clear branch reads the level's descriptor indices, its state flags
