@@ -71,6 +71,34 @@ def configs(data, anm2_index):
         "IS_TABLE(IsConfig, IS_CONFIGS, [IS_N_CONFIGS], {"]
     out += ["    %s," % r[3] for r in rows]
     out.append("})")
+    out += boss_colors(data, rows)
+    return out
+
+
+def boss_colors(data, rows):
+    # EntityConfig::LoadBossColors: the <color> entries of each <boss id= variant=>, sorted
+    # by idx; a boss spawned with subtype N takes entry N-1 as its color (BossColorIdx =
+    # idx, SpriteScale and Scale = scale, MaxHitPoints *= hp). One row per entity config,
+    # in IS_CONFIGS order (n, first entry).
+    by_key = {}
+    for b in data["bosscolors"]["children"]:
+        a = b["attributes"]
+        cols = [(c["attributes"].get("idx", -1), c["attributes"].get("scale", 1),
+            c["attributes"].get("hp", 1)) for c in b["children"]]
+        assert all(c[0] >= 0 for c in cols), b
+        by_key[(a["id"], a.get("variant", 0))] = sorted(cols)
+    crow, colors = [], []
+    for r in rows:
+        cols = by_key.get((r[0], r[1]), ())
+        crow.append("{%d, %d}" % (len(cols), len(colors)))
+        colors += ["{%d, %s, %s}" % (c[0], f32(c[1]), f32(c[2])) for c in cols]
+    assert colors or not by_key
+    out = ["#define IS_N_COLORS %d" % len(colors),
+        "IS_TABLE(IsBossColor, IS_BOSSCOLORS, [IS_N_CONFIGS], {"]
+    out += ["    " + ", ".join(crow[i:i + 8]) + "," for i in range(0, len(crow), 8)]
+    out += ["})", "IS_TABLE(IsColor, IS_COLORS, [IS_N_COLORS], {"]
+    out += ["    " + ", ".join(colors[i:i + 6]) + "," for i in range(0, len(colors), 6)]
+    out.append("})")
     return out
 
 
@@ -80,31 +108,44 @@ def anm2s(data):
     files = sorted({anm2_file(e, data) for e in data["entities"]} & set(data["anm2"]))
     anim_names = {a["name"] for f in files for a in data["anm2"][f]["animations"]}
     event_names = {n for f in files for n in data["anm2"][f]["events"].values()}
+    null_names = {n for f in files for n in data["anm2"][f]["nulls"].values()}
     an, ev = ident("IS_AN_", anim_names), ident("IS_EV_", event_names)
+    nu = ident("IS_NU_", null_names)
     an_id = {n: i for i, n in enumerate(sorted(anim_names))}
     ev_id = {n: i for i, n in enumerate(sorted(event_names))}
+    nu_id = {n: i for i, n in enumerate(sorted(null_names))}
     out = ["enum {"] + ["    %s = %d," % (an[n], an_id[n]) for n in sorted(anim_names)]
     out += ["    IS_N_ANIM_NAMES = %d" % len(anim_names), "};", "enum {"]
     out += ["    %s = %d," % (ev[n], ev_id[n]) for n in sorted(event_names)]
-    out += ["    IS_N_EVENT_NAMES = %d" % len(event_names), "};"]
-    frows, arows, trows, erows = [], [], [], []
+    out += ["    IS_N_EVENT_NAMES = %d" % len(event_names), "};", "enum {"]
+    out += ["    %s = %d," % (nu[n], nu_id[n]) for n in sorted(null_names)]
+    out += ["    IS_N_NULL_NAMES = %d" % len(null_names), "};"]
+    frows, arows, trows, erows, nrows = [], [], [], [], []
     for f in files:
         a = data["anm2"][f]
         anims = a["animations"]
         names = [x["name"] for x in anims]
         default = names.index(a["default_animation"]) if a["default_animation"] in names else -1
         events = a["events"]
+        nulls = a["nulls"]
         assert sorted(events) == list(range(len(events))), f
-        frows.append("{%d, %d, %d, %d, %d}, // %s" % (len(arows), len(anims), len(erows),
-            len(events), default, f))
+        assert sorted(nulls) == list(range(len(nulls))), f
+        frows.append("{%d, %d, %d, %d, %d, %d, %d}, // %s" % (len(arows), len(anims),
+            len(erows), len(events), len(nrows), len(nulls), default, f))
         erows += ["%s" % ev[events[i]] for i in range(len(events))]
+        nrows += ["%s" % nu[nulls[i]] for i in range(len(nulls))]
         for x in anims:
-            arows.append("{%s, %d, %d, %d, %d}" % (an[x["name"]], x["frame_num"], x["loop"],
-                len(trows), len(x["triggers"])))
+            mask = 0
+            for i, present in enumerate(x["null_frames"]):
+                if present:
+                    mask |= 1 << i
+            arows.append("{%s, %d, %d, %d, %d, %d}" % (an[x["name"]], x["frame_num"],
+                x["loop"], len(trows), len(x["triggers"]), mask))
             trows += ["{%d, %d}" % t for t in x["triggers"]]
     index = {f: i for i, f in enumerate(files)}
     out += ["#define IS_N_ANM2 %d" % len(files), "#define IS_N_ANIMS %d" % len(arows),
-        "#define IS_N_TRIGGERS %d" % len(trows), "#define IS_N_ANM2_EVENTS %d" % len(erows)]
+        "#define IS_N_TRIGGERS %d" % len(trows), "#define IS_N_ANM2_EVENTS %d" % len(erows),
+        "#define IS_N_ANM2_NULLS %d" % len(nrows)]
     out += ["IS_TABLE(IsAnm2, IS_ANM2, [IS_N_ANM2], {"] + ["    %s" % r for r in frows] + ["})"]
     out += ["IS_TABLE(IsAnim, IS_ANIMS, [IS_N_ANIMS], {"]
     out += ["    " + ", ".join(arows[i:i + 6]) + "," for i in range(0, len(arows), 6)] + ["})"]
@@ -112,6 +153,8 @@ def anm2s(data):
     out += ["    " + ", ".join(trows[i:i + 10]) + "," for i in range(0, len(trows), 10)] + ["})"]
     out += ["IS_TABLE(int16_t, IS_ANM2_EVENTS, [IS_N_ANM2_EVENTS], {"]
     out += ["    " + ", ".join(erows[i:i + 6]) + "," for i in range(0, len(erows), 6)] + ["})"]
+    out += ["IS_TABLE(int16_t, IS_ANM2_NULLS, [IS_N_ANM2_NULLS], {"]
+    out += ["    " + ", ".join(nrows[i:i + 8]) + "," for i in range(0, len(nrows), 8)] + ["})"]
     return out, index
 
 
