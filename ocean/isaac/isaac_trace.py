@@ -399,6 +399,24 @@ def bombs(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=45)
 
 
+def gurdies(g, t, frames, rng):
+    # Gurdy Jr. twice: subtype 2 (the small black one, which never picks the ring attack)
+    # and subtype 1 (which spawns a partner on its first update and attacks once hurt);
+    # slides, the eight-shot ring and the pooters out of its back, then the deathspawn
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.Spawn(99, 0, 2, Vector(320, 180), Vector(0, 0), nil) return 1")
+    g.lua("Isaac.Spawn(99, 0, 1, Vector(200, 300), Vector(0, 0), nil) return 1")
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def monstros(g, t, frames, rng):
+    # Monstro in the start room (no boss room, so no deathspawn hearts/collectible):
+    # jumps, spits, dies; "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    spawn(g, 20, 0, 320, 180)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def maws(g, t, frames, rng):
     # maws and red maws around the start room: they track the player, spit, and the red
     # ones burst into a ring of shots when killed; "debug 3" keeps the run alive
@@ -569,7 +587,9 @@ SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
     "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
-    "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"])}
+    "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
+    "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
+    "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

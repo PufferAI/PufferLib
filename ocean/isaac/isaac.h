@@ -773,9 +773,20 @@ typedef struct IsConfig {
     int16_t anm2;           // +0x80 its anm2 (index into IS_ANM2), -1 none
 } IsConfig;
 
+// EntityConfig::BossColor (a <color> of bosscolors.xml) and the per-config list of them
+typedef struct IsColor {
+    int8_t idx;                 // BossColorIdx
+    float scale, hp;            // SpriteScale/Scale, MaxHitPoints multiplier
+} IsColor;
+
+typedef struct IsBossColor {
+    int16_t n, first;           // entries in IS_COLORS
+} IsBossColor;
+
 // ANM2 data (animations in file order; the game's lookups take the first name match)
 typedef struct IsAnm2 {
-    int16_t first_anim, n_anims, first_event, n_events, default_anim;
+    int16_t first_anim, n_anims, first_event, n_events;
+    int16_t first_null, n_nulls, default_anim;  // the file's <Nulls> (IS_NU_* ids)
 } IsAnm2;
 
 typedef struct IsAnim {
@@ -783,6 +794,7 @@ typedef struct IsAnim {
     uint8_t loop;
     uint16_t first_trigger;
     uint8_t n_triggers;
+    uint8_t null_mask;          // the file's null i has frames here (ANM2::GetNullFrame)
 } IsAnim;
 
 typedef struct IsTrigger {
@@ -1075,6 +1087,20 @@ IS_FN int is_sprite_event_seen(const IsSprite* sp, int event) {
     return id >= 0 && (sp->base.events_seen & (1u << (id & 31))) != 0;
 }
 
+// ANM2::GetNullFrame != NULL: the animation has frames for a null of that name
+IS_FN int is_sprite_null(const IsSprite* sp, int name) {
+    if (sp->file < 0 || sp->base.anim < 0) {
+        return 0;
+    }
+    const IsAnm2* f = &IS_TAB(IS_ANM2)[sp->file];
+    for (int i = 0; i < f->n_nulls; i++) {
+        if (IS_TAB(IS_ANM2_NULLS)[f->first_null + i] == name) {
+            return (IS_TAB(IS_ANIMS)[sp->base.anim].null_mask >> i) & 1;
+        }
+    }
+    return 0;
+}
+
 IS_FN void is_sprite_stop(IsSprite* sp) {
     if (sp->base.anim >= 0) {
         sp->base.playing = 0;
@@ -1324,6 +1350,10 @@ typedef struct IsGame {
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     uint32_t held;          // the button mask of this game frame
     uint32_t pressed;       // the mask's rising edges: Manager::IsActionTriggered
+    int room_bosses;        // Room+0x4168 bosses left (Room::Update recomputes it)
+    int room_bosses_new;    // EntityList+0xec bosses added since the last EntityList::Update
+    int el_bosses;          // EntityList+0xf0 the last recount's alive bosses
+    int boss_hp_max;        // EntityList+0xf4 the boss health bar's total MaxHitPoints
     int n_order;
     int16_t order[IS_MAX_ENT];
     IsEnt ent[IS_MAX_ENT];
@@ -1375,6 +1405,9 @@ IS_FN int is_enemy(const IsEnt* e) {
 IS_FN int is_can_shut_doors(const IsEnt* e) {
     return is_enemy(e) && e->u.npc.can_shut_doors && !(e->flags & 0x20000000);
 }
+
+// Entity_NPC::IsBoss, defined with the NPCs below (EntityList::Add counts bosses)
+IS_FN int is_boss(const IsEnt* e);
 
 // Entity::load_entity_config's config lookup: the members the config owns. Entity::Init
 // and every reload after a Morph go through it.
@@ -1563,6 +1596,7 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
     g->order[g->n_order++] = s;
     // EntityList::Add -> CountEntity
     g->room_enemies_new += is_can_shut_doors(e);
+    g->room_bosses_new += is_boss(e);
     return s;
 }
 
@@ -2342,6 +2376,14 @@ IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags) {
 // NPCAI_Pathfinder::Reset, defined in the pathfinder section below (Entity_NPC::Init)
 IS_FN void is_pf_reset(IsNpc* n);
 
+// PersistentGameData::Unlocked, defined with the pickups below (the boss color roll)
+IS_FN int is_unlocked(const IsGame* g, int id);
+
+// Entity_NPC::Update's boss paths and the boss AIs, defined in the boss section below
+IS_FN void is_npc_death_anim(IsGame* g, int s);
+IS_FN void is_boss_death_remove(IsGame* g, int s);
+IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
+
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
         && !(e->flags & 0x10);
@@ -2624,6 +2666,35 @@ IS_FN void is_npc_load_config(IsGame* g, IsEnt* e) {
             && g->room_first_visit && is_rng_float(&rng) < chance) {
         n->champion = 1;
     }
+    if (n->boss) {
+        // a boss of a config with boss colors takes its SubType's entry, or rolls one when
+        // spawned with subtype 0 (the "new boss color" costume roll on the room's spawn
+        // seed; the trinket that doubles the chance is asserted away)
+        const IsBossColor* bc = &IS_TAB(IS_BOSSCOLORS)[e->config];
+        if (bc->n > 0) {
+            if (e->subtype == 0 && is_unlocked(g, 3)) {
+                float boss_chance = is_unlocked(g, 0x21) ? 0.3f : 0.1f;
+                if (g->difficulty == 3) {
+                    boss_chance = 0.6f;
+                }
+                assert(g->player.trinkets[0] != 5 && g->player.trinkets[1] != 5);
+                IsRng brng = is_rng(g->room.spawn_seed, 5);
+                if (is_rng_float(&brng) < boss_chance) {
+                    e->subtype = is_rng_int(&brng, bc->n) + 1;
+                }
+                if (e->type == 0x2d && e->subtype == 2 && g->challenge == 0x1e) {
+                    e->subtype = 0;
+                }
+            }
+            if (0 < e->subtype && e->subtype <= bc->n) {
+                const IsColor* col = &IS_TAB(IS_COLORS)[bc->first + e->subtype - 1];
+                n->boss_color = col->idx < 0 || 0x16 < col->idx ? -1 : col->idx;
+                n->scale = col->scale;
+                e->max_hp = e->max_hp * col->hp;
+                n->sprite_scale = n->scale * e->scale_now;
+            }
+        }
+    }
     if (n->champion) {
         e->max_hp = e->max_hp + e->max_hp;
         if (0.0f < e->coll_damage) {
@@ -2768,6 +2839,9 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e) {
     n->ed0 = 0;
     n->ai_speed = 1.0f;
     is_pf_reset(n);
+    if (n->boss) {
+        g->room_bosses++;   // Room::TriggerBossSpawn
+    }
 }
 
 // Entity_NPC::GetPlayerTarget for one player and an uncharmed NPC
@@ -10299,6 +10373,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x131:
         is_ai_hopper(g, s);
         break;
+    case 0x63:
+        is_ai_gurdy_jr(g, s);
+        break;
     default:
         assert(0);
     }
@@ -10311,12 +10388,21 @@ IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
     is_remove(e);
 }
 
+// Entity_NPC::trigger_death_remove: bosses announce their death to the room first
+IS_FN void is_npc_trigger_death_remove(IsGame* g, int s) {
+    if (g->ent[s].u.npc.boss) {
+        is_boss_death_remove(g, s);
+    } else {
+        is_npc_death_remove(g, &g->ent[s]);
+    }
+}
+
 // Entity_NPC::Update for a plain (non-boss, non-champion) enemy: appearing, the AI, the
 // death of a killed enemy, then Entity::Update
 IS_FN void is_npc_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(!n->boss && !n->champion);
+    assert(!n->champion);
     uint64_t f0 = e->flags;
     if (e->stop_timer != 0) {
         if (v2_is_zero(e->stop_pos)) {
@@ -10338,8 +10424,8 @@ IS_FN void is_npc_update(IsGame* g, int s) {
     if (!(f0 & 4) || n->state != 1) {
         if (!(f0 & 4) && n->state == 1) {
             n->state = n->saved_state;
-        } else {
-            assert(n->state - 0x11 >= 2);  // death animations: bosses
+        } else if ((uint32_t)(n->state - 0x11) < 2) {
+            is_npc_death_anim(g, s);   // a boss's death animation
         }
     } else {
         // appearing: the AI's first update, then invisible until the appear animation
@@ -10418,7 +10504,7 @@ IS_FN void is_npc_update(IsGame* g, int s) {
             assert(is_flying(e) || g->room.type != 0x10);  // crawlspace ladders
         }
         int rf = g->room_loaded ? g->frame - g->room_start : -1;
-        if ((uint32_t)(e->index + rf) % 60 == 0 && !(rf < 0x385) && !e->dead) {
+        if ((uint32_t)(e->index + rf) % 60 == 0 && !(rf < 0x385) && !e->dead && !n->boss) {
             if (!is_flying(e) && g->room.type == 1 && !(g->room.desc_flags & 1)
                     && !is_flying(&g->ent[0])) {
                 if (!is_pf_has_path_to_pos(g, s, g->ent[0].pos, 1)) {
@@ -10451,7 +10537,13 @@ IS_FN void is_npc_update(IsGame* g, int s) {
                 is_cosmetic_effect(g, 0x2b);
             }
             assert(!(e->flags & 0x400));  // midas: coins
-            is_npc_death_remove(g, e);
+            if (n->boss || e->type == 0x1c) {
+                // bosses play a death animation first (state 0x12)
+                n->state = 0x12;
+                n->state_frame = 0;
+            } else {
+                is_npc_death_remove(g, e);
+            }
         }
     }
     if (e->flags & 0x80) {
@@ -10467,6 +10559,273 @@ IS_FN void is_npc_update(IsGame* g, int s) {
         assert(!(0.0f < g->room.water));  // splashes
     }
     e->stop_pos = e->pos;
+}
+
+// ---- NPC AI: bosses ----
+
+// Entity_Player item/has queries, defined with the pickups below (the deathspawn)
+IS_FN int is_has_collectible(const IsPlayer* p, int id);
+IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
+
+// RandomUnitVector(uint): an angle from one RNG step of the seed's own class (shift 0x12),
+// in double: r * pi, doubled
+IS_FN V2 is_unit_vector_seed(uint32_t seed) {
+    IsRng r = is_rng(seed, 0x12);
+    double a = (double)is_rng_float(&r) * 3.141592653589793;
+    float s, c;
+    is_sincosf((float)(a + a), &s, &c);
+    return v2(c, s);
+}
+
+// Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. Outside a
+// boss room that is the one heart a non-zero SubType asks for (black for the skeleton
+// colors); the boss room's own two-heart drop, the subtype-0 collectible pedestal and the
+// 0x10f/0x110 (The Lamb / ???) spawns are still asserted. PersistentGameData::AddBoss only
+// writes unlock bytes.
+IS_FN void is_boss_deathspawn(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->type == 0x19b && (e->variant == 1 || e->variant == 2)) {
+        return;
+    }
+    uint64_t f = e->flags;
+    e->flags = f | 0x100000;
+    if (f & 0x20000000) {
+        return;
+    }
+    if (0 < --g->room_bosses) {
+        return;
+    }
+    int type = e->type, variant = e->variant;
+    assert(g->difficulty < 2);  // greed mode seeds the drop from Game+0x21609c
+    IsRng rng = is_rng(g->room.spawn_seed, 0x1e);
+    if ((uint32_t)(type - 0x2e) < 7 || (variant == 1 && type == 0x51)
+            || (variant == 2 && type == 0x26)) {
+        assert(0);  // the deadly sins' own deathspawn
+    }
+    assert(g->room.type != 0x11 && g->room.type != 5);  // the boss room's heart drop
+    if (e->subtype != 0) {
+        assert(!is_has_trinket(g, &g->player, 0x16));
+        int sub = n->boss_color == 6 || n->boss_color == 3 ? 3 : 0;
+        IsRng drng = is_rng(e->init_seed, 0x17);
+        uint32_t seed = is_rng_next(&rng);
+        V2 vel = v2_mul(is_unit_vector_seed(is_rng_next(&drng)), 7.0f);
+        V2 at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+        is_spawn(g, 5, 10, sub, at, vel, s, seed);
+    }
+    assert(g->room.type != 0xf && g->room.type != 0xd && g->room.type != 8);
+}
+
+// Entity_NPC::trigger_death_remove for a boss: its deathspawn, then the plain removal (the
+// item-granted spider/pickup drops and the Hush exceptions stay asserted)
+IS_FN void is_boss_death_remove(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    is_boss_deathspawn(g, s);
+    assert(!(e->flags & 0x400000) && !(e->flags & 0x800000));
+    assert(!is_has_collectible(&g->player, 0x1b2) && !is_has_collectible(&g->player, 0x1d2));
+    assert(e->type != 0x197);
+    is_remove(e);
+}
+
+// Entity_NPC::Update's death animation (state 0x11/0x12, which only bosses enter): the
+// sprite plays its death animation while the BloodGuide block sprays blood and fires the
+// final explosion, then the finished animation removes the boss. The Flush states and the
+// per-type animated deaths are asserted.
+IS_FN void is_npc_death_anim(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    int sf = n->state_frame;
+    e->friction = e->friction * 0.01f;
+    assert(n->state != 0x11);  // the Flush states of the fly/sucker family
+    if (sf == 0) {
+        assert(is_sprite_find(sp, IS_AN_Death) >= 0);  // the per-type DeathHead etc.
+        assert(e->type != 0x19b && e->type != 0x1c && e->type != 0x13 && e->type != 0x3e);
+        is_sprite_play(sp, IS_AN_Death, 0);
+    }
+    n->state_frame = sf + 1;
+    if (e->type == 0x66 && e->variant != 2 && sf + 1 == 0x11) {
+        is_sound(g, 0x10a, 2);
+    }
+    // the blood guide: no animation has a BloodStop event, so the spray runs from BloodStart
+    // until Explosion
+    if (is_sprite_null(sp, IS_NU_BloodGuide)) {
+        if (is_sprite_event_seen(sp, IS_EV_BloodStart) && !is_sprite_event_seen(sp, IS_EV_Explosion)) {
+            if (is_random_n(&g->mt, 2) == 0) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0x11);
+                is_random(&g->mt);
+                is_random(&g->mt);      // RandomUnitVector's angle
+                is_random_n(&g->mt, 4);
+                is_random_n(&g->mt, 2);
+                is_random_n(&g->mt, 2);
+                is_random(&g->mt);
+                is_random(&g->mt);
+                is_sound(g, 0x48, 2);
+            }
+            if (is_random_n(&g->mt, 5) == 0 && (e->type == 0x2b || e->type == 0x14)) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0x2a);
+                is_random(&g->mt);
+                is_random(&g->mt);
+                is_random_n(&g->mt, 2);
+                is_random(&g->mt);
+            }
+        }
+        if (is_sprite_event(sp, IS_EV_Explosion) && !(e->flags & 0x10000)) {
+            assert(e->type != 0x4e);  // Mom's Heart's shots
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 2);
+            if (is_boss(e) && (IS_TAB(IS_CONFIGS)[e->config].gib_flags & 0x10)) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0x4d);
+            }
+            is_blood_explode(g, e);
+        }
+    }
+    assert(e->type != 0x197);  // Hush's ash
+    if (is_sprite_finished(sp, -1) && e->exists) {
+        is_boss_death_remove(g, s);
+    }
+}
+
+// Entity_NPC::ai_gurdy_jr: Gurdy Jr. bounces around the room and picks one of three
+// attacks: a slide at the player, a ring of eight shots, or two pooters out of its back.
+// SubType 1 (the babies) also spawns a partner on its first update.
+IS_FN void is_ai_gurdy_jr(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        if (e->subtype != 1 || e->spawner_type == e->type) {
+            return;
+        }
+        V2 at = e->pos;
+        for (int k = 0x14; k != 0; k--) {
+            at = v2_add(e->pos, v2_mul(v2_mul(is_random_unit_vector(g), e->size), 2.0f));
+            if (6400.0f < v2_len_sq(v2_sub(g->ent[0].pos, at))) {
+                break;
+            }
+        }
+        uint32_t seed = is_mt_u32(&g->mt);
+        is_spawn(g, e->type, e->variant, e->subtype, at, e->vel, s, seed);
+        return;
+    }
+    if (e->dead) {
+        is_sound(g, 0x75, 2);
+    }
+    n->state_frame++;
+    if (10 < n->state_frame && is_frame(g, e, 5, e->index)) {
+        // a squashed Gurdy leaves three splats of creeping blood
+        float sz = is_random(&g->mt);
+        is_random(&g->mt);
+        is_random(&g->mt);
+        is_make_splat(g, e->pos, sz + sz + 0.4f);
+    }
+    if (n->state == 8) {
+        if (is_frame(g, e, 5, 0)) {
+            e->friction = e->friction * 0.97f;
+        }
+    } else {
+        e->friction = e->friction * 0.8f;
+    }
+    switch (n->state) {
+    case 3: {
+        n->projectile_cooldown++;
+        if (n->projectile_cooldown < 3 && (100.0f < e->hp || e->hp == 100.0f)) {
+            if (e->subtype == 1) {
+                n->state = 3;
+            } else {
+                // one of the attacks not against the flag: 8 (slide) and, except for
+                // subtype 2, 9 (ring) and, while fewer than six enemies are alive, 10
+                int k[3], m = 0;
+                k[m++] = 8;
+                if (e->subtype != 2) {
+                    k[m++] = 9;
+                }
+                if (is_alive_enemy_count(g, e) < 6) {
+                    k[m++] = 10;
+                }
+                n->state = (uint32_t)k[is_random_n(&g->mt, (uint32_t)m)];
+            }
+            n->state_frame = 0;
+            return;
+        }
+        if (e->flags & 0x1000a00) {
+            return;
+        }
+        n->state = 8;
+        n->i2 = 0;
+        n->projectile_cooldown = 0;
+        V2 d = v2_sub(e->pos, is_calc_target_position(g, e));
+        float sp = 4.0f / v2_len(d);
+        e->friction = e->friction * 0.7f;
+        is_sprite_play(&e->sprite, IS_AN_Attack03Start, 0);
+        if (e->subtype == 1) {
+            sp = sp * 0.7f;
+        }
+        float k = -sp;
+        e->target_pos = v2_mul(d, k);
+        n->i1 = 0;
+        return;
+    }
+    case 6:
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        break;
+    case 8:
+        if (is_sprite_finished(&e->sprite, -1) || (e->flags & 0x1000a00)) {
+            if (n->i2 == 0) {
+                n->i2 = 1;
+                return;
+            }
+            if (n->i2 == 1) {
+                int i1 = n->i1;
+                n->i1 = i1 + 1;
+                if (v2_len_sq(e->vel) <= 4.0f || 9 < i1) {
+                    n->i2 = 2;
+                    is_sprite_play(&e->sprite, IS_AN_Attack03End, 0);
+                } else {
+                    is_sprite_play(&e->sprite, IS_AN_Slide, 1);
+                }
+                return;
+            }
+            n->state = 3;
+            return;
+        }
+        if (n->i2 != 0) {
+            return;
+        }
+        e->friction = e->friction * 0.8f;
+        e->vel = v2_add(e->vel, v2_div(e->target_pos, e->friction));
+        return;
+    case 9:
+        is_sprite_play(&e->sprite, IS_AN_Attack02, 0);
+        if (n->state_frame == 7) {
+            is_sound(g, 0xe, 2);
+        } else if (n->state_frame == 0x12) {
+            is_sound(g, 0x30, 2);
+            is_sound(g, 0xb2, 2);
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+        }
+        break;
+    case 10:
+        is_sprite_play(&e->sprite, IS_AN_Attack01, 0);
+        if (n->state_frame == 0xd) {
+            is_sound(g, 0x109, 2);
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0xe, e->subtype == 2, 0, v2_add(e->pos, v2(-30.0f, -30.0f)), v2(0, -10.0f),
+                s, seed);
+        }
+        break;
+    default:
+        return;
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        n->state = 3;
+    }
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----
@@ -13573,10 +13932,15 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->frame++;
     is_room_update_grids(g);
     is_room_path_decay(g);
+    // Room::Update's boss count (Room+0x4168): the alive bosses of the last recount plus
+    // the spawns since it; a boss's death decrements it in Room::TriggerBossDeath
+    int bosses_alive = g->el_bosses + g->room_bosses_new;
+    g->room_bosses = bosses_alive < 1 ? 0 : bosses_alive;
     int n = g->n_order;
     is_player_update(g, held, 0);
     is_hook(g, 'P', 0);
-    int alive = 0;
+    int alive = 0, bosses = 0;
+    float boss_hp_max = 0.0f;
     for (int k = 1; k < n; k++) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
@@ -13610,6 +13974,14 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
             }
         }
         alive += is_can_shut_doors(e);
+        // EntityList::Update's boss count and the health bar's totals (bosses that already
+        // triggered their death and the flagged-as-encountered ones are left out)
+        if (is_boss(e) && !(e->flags & 0x100000)) {
+            bosses++;
+            if (0 < is_frame_count(g, e) && !(e->flags & 0x80000000)) {
+                boss_hp_max += e->max_hp;   // the bar's total; its HP sum only draws the bar
+            }
+        }
     }
     int m = 0;
     for (int k = 0; k < g->n_order; k++) {
@@ -13620,6 +13992,13 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->n_order = m;
     g->room_enemies = alive + g->room_enemies_new;
     g->room_enemies_new = 0;
+    g->el_bosses = bosses + g->room_bosses_new;
+    g->room_bosses_new = 0;
+    if (bosses == 0) {
+        g->boss_hp_max = 0;
+    } else {
+        g->boss_hp_max = boss_hp_max <= g->boss_hp_max ? g->boss_hp_max : boss_hp_max;
+    }
     is_hook(g, 'D', -1);
     is_collide_all(g);
     is_room_update_clear(g);

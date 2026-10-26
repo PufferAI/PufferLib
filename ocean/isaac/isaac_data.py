@@ -81,6 +81,12 @@ def anm2(path):
     animations = root.find('Animations')
     result = []
     for animation in animations.findall('Animation'):
+        # null_frames: which of the file's <Nulls> have frames in this animation (sampling
+        # an absent or empty one returns NULL: ANM2::GetNullFrame)
+        null_frames = [0] * len(nulls)
+        for n in animation.findall('NullAnimations/NullAnimation'):
+            if n.findall('Frame'):
+                null_frames[int(n.attrib['NullId'])] = 1
         result.append({
             'name': animation.attrib['Name'],
             'frame_num': int(animation.attrib.get('FrameNum', 0)),
@@ -89,6 +95,7 @@ def anm2(path):
                 for t in animation.findall('Triggers/Trigger')],
             'layers': len(animation.findall('LayerAnimations/LayerAnimation')),
             'nulls': len(animation.findall('NullAnimations/NullAnimation')),
+            'null_frames': null_frames,
         })
     return {
         'fps': number(root.find('Info').attrib['Fps']),
