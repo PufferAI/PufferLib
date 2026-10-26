@@ -7,9 +7,9 @@
 # update ('F': update-list entities, the Room object and its grid entities), after every
 # player update ('P': the player and every tear), before/after every NPC update ('B',
 # 'A') and after every other entity update ('U'): that entity and the player; after an
-# effect's Init ('I') nothing but the MT. Each record carries the global MT19937 state,
-# the input mask held for the next reads and the sync's two arguments (frame numbers
-# for 'F'/'P'; InitSeed and type or variant otherwise).
+# effect's Init ('I') and after every render ('R') nothing but the MT. Each record carries
+# the global MT19937 state, the input mask held for the next reads and the sync's two
+# arguments (frame numbers for 'F'/'P'/'R'; InitSeed and type or variant otherwise).
 # Little-endian:
 #   "ISTR" u32 version=1
 #   record: u8 kind, i32 arg0, i32 arg1, u32 held, u32 mt_index, u32 mt[624],
@@ -21,9 +21,12 @@
 #              (address = 60 Hz frame; i32 replay-until frame per sound id, then i32
 #              sample count per sound id), 5 an entity's pending DamageEntry vector
 #              (address = the entity; 0x38-byte entries), 6 Game fields (i32 stage,
-#              stage type, difficulty, victory laps, challenge, u32 debug flags)
+#              stage type, difficulty, victory laps, challenge, u32 debug flags; the room
+#              descriptor's i32 flags, decoration, spawn and award seeds, i32 room index;
+#              u32 lighting option, f32 darkness, u32 curses), 7 AwardSeed and
+#              ShopItemDiscountIdx
 import argparse, random, struct
-from isaac_game import IsaacGame
+from isaac_game import IsaacGame, G_MANAGER
 
 ROOM_SIZE = 0x4220
 GRID_SIZE = 0xa40
@@ -78,15 +81,17 @@ def sound_blob(g):
 
 
 def game_blob(g):
-    # the Game fields the sim models plus the current room descriptor's flags and seeds
-    # (Room+0x8 -> RoomDescriptor) and Level's current room index
+    # the Game fields the sim models, the current room descriptor's flags and seeds
+    # (Room+0x8 -> RoomDescriptor), Level's current room index, and the light pass inputs
+    # (Manager+0xf0a8 lighting option, Game+0x1f5dd4 darkness, Level curses at Game+0xc)
     a = g.game()
     desc = g.ptr(g.room() + 8)
-    return (6, a, struct.pack("<5iI5i", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
+    m = g.ptr(G_MANAGER)
+    return (6, a, struct.pack("<5iI5iIfI", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
         g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
         g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
         g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
-        g.i32(a + 0x99f0)))
+        g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc)))
 
 
 def damage_blobs(g, ents):
@@ -122,7 +127,7 @@ def record_sync(g, t, kind, args, held):
             game_blob(g)] + damage_blobs(g, ents))
     elif kind == "P":
         t.record(g, kind, args, held, typed(ents, 1, 2))
-    elif kind == "I":
+    elif kind in ("I", "R"):
         t.record(g, kind, args, held, [])
     else:
         t.record(g, kind, args, held, seeded(ents, args[0]) + typed(ents, 1))
@@ -136,7 +141,7 @@ def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
     # called once on the first recorded frame; stop(g) ends the trace after a frame
-    g.reply(["sync %d" % (1 | 16 | 1024 | (4 if shoot else 0) | bits)])
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | (4 if shoot else 0) | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
         kind, args = g.sync()
@@ -288,7 +293,7 @@ def pile(g, t, frames, rng):
             % (v, st))
     g.lua("local e = Isaac.Spawn(5, 20, 1, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) "
         "e:ToPickup().Price = 3 return 1")
-    g.reply(["sync %d" % (1 | 16 | 32 | 1024)])
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048)])
     n = 0
     while n < frames:
         kind, args = g.sync()
@@ -303,7 +308,7 @@ def pedestal(g, t, frames, rng):
     # the item is queued (AddCollectible is the items slice)
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("Isaac.Spawn(5, 100, 1, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) return 1")
-    g.reply(["sync %d" % (1 | 16 | 32 | 1024)])
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048)])
     n = extra = 0
     while n < frames:
         kind, args = g.sync()

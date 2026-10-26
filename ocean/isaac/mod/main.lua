@@ -9,9 +9,10 @@
 -- bit 1), "B initseed type variant" before and "A initseed" after every NPC update (bit 2),
 -- and "U initseed type" after every tear (bit 4), projectile (bit 8), effect (bit 16),
 -- pickup (bit 32), familiar (bit 64), bomb (bit 128), laser (bit 256) or knife
--- (bit 512) update, and "I initseed variant" after every effect's Init (bit 1024).
--- Bracketing every update this way gives each one's exact before/after state, global MT
--- included.
+-- (bit 512) update, "I initseed variant" after every effect's Init (bit 1024), and
+-- "R isaacframe" after every render (MC_POST_RENDER, bit 2048; render draws from the MT
+-- too). Bracketing every update this way gives each one's exact before/after state,
+-- global MT included.
 -- Commands: "held MASK" (ButtonAction bits 0..11 held from the next input read),
 -- "exec CMD" (console), "lua CODE" (runs CODE, answers "R ok result" when it returns a
 -- value), "sync BITS", "." ends the reply.
@@ -83,6 +84,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
 end)
 mod:AddCallback(ModCallbacks.MC_POST_RENDER, function()
     if not conn and Isaac.GetFrameCount() % 60 == 0 then connect() end
+    if sync_bits & 2048 ~= 0 then exchange("R " .. Isaac.GetFrameCount()) end
 end)
 mod:AddCallback(ModCallbacks.MC_POST_PLAYER_UPDATE, function(_, p)
     if sync_bits & 1 ~= 0 then exchange("P " .. Isaac.GetFrameCount()) end

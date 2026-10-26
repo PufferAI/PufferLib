@@ -512,9 +512,9 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     const Blob* gb = rec_blob(rec, 6);
     if (gb->size >= 44) {
         r->desc_flags = (uint32_t)G(int, gb->b, 24);
-        r->deco_seed = G(uint32_t, gb->b, 32);
-        r->spawn_seed = G(uint32_t, gb->b, 36);
-        r->award_seed = G(uint32_t, gb->b, 40);
+        r->deco_seed = G(uint32_t, gb->b, 28);
+        r->spawn_seed = G(uint32_t, gb->b, 32);
+        r->award_seed = G(uint32_t, gb->b, 36);
     }
     return G(uint64_t, b, 0x8);
 }
@@ -531,9 +531,11 @@ static int modelled(int type) {
 }
 
 // The game's update list of the frame in order: the modelled entities' slots and the
-// entities the sim does not model (effects), so their records are consumed where they are
+// entities the sim does not model (effects), so their records are consumed where they are;
+// list_light marks the unmodelled ones that are Room::PreRenderShadows light sources
 static int list_slot[MAX_ENTS], list_type[MAX_ENTS];
 static uint32_t list_seed[MAX_ENTS];
+static uint8_t list_light[MAX_ENTS];
 static int n_list;
 
 static uint64_t import_game(IsGame* g, const Rec* r) {
@@ -552,15 +554,22 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     if (rec_blob(r, 6)->size >= 44) {
         g->room_index = G(int, gb, 40);
     }
+    // traces before the light pass inputs were recorded on the game's default options
+    // (lighting on) in unlit, uncursed rooms
+    g->lighting = 1;
+    g->darkness = 0.0f;
+    g->curses = 0;
+    if (rec_blob(r, 6)->size >= 56) {
+        g->lighting = G(uint8_t, gb, 44);
+        g->darkness = G(float, gb, 48);
+        g->curses = G(uint32_t, gb, 52);
+    }
     g->room_loaded = G(uint8_t, rb, 0);
     g->room_first_visit = G(uint8_t, rb, 1);
-    g->room_flags = G(uint8_t, rb, 0x50);
     g->room_plates = G(uint8_t, rb, 0x416d);
-    g->room_doors_closed = G(int, rb, 0x1598);
     g->room_start = G(int, rb, 0x159c);
     g->next_index = G(int, rb, 0x15c8);
     const Blob* db = rec_blob(r, 7);
-    g->award_seed = db ? G(uint32_t, db->b, 0) : 0;
     g->shop_discount = db ? G(uint32_t, db->b, 4) : 0;
     g->n_order = 0;
     n_list = 0;
@@ -575,6 +584,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         list_slot[n_list] = slot[i];
         list_type[n_list] = r->ents[i].type;
         list_seed[n_list] = G(uint32_t, r->ents[i].b, 0x720);
+        list_light[n_list] = slot[i] < 0 && is_light_source(r->ents[i].type,
+            G(int, r->ents[i].b, 0x34), G(uint64_t, r->ents[i].b, 0x540),
+            G(float, r->ents[i].b, 0x6a4));
         n_list++;
     }
     for (int i = 0; i < r->n_ents; i++) {
@@ -594,17 +606,19 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     return desc;
 }
 
+// The first differences are printed (ISAAC_DIFFS of them, default 30)
 typedef struct Diff {
     long checks, bad;
     int printed;
 } Diff;
 
+static int diff_cap = 30;
 static int cmp_kind = -1;
 static void cmp_f(Diff* d, const char* what, int frame, float sim, float game) {
     d->checks++;
     if (memcmp(&sim, &game, 4) != 0) {
         d->bad++;
-        if (d->printed++ < 30) {
+        if (d->printed++ < diff_cap) {
             printf("  frame %d type %d %s: sim %a game %a\n", frame, cmp_kind, what, sim, game);
         }
     }
@@ -614,7 +628,7 @@ static void cmp_i(Diff* d, const char* what, int frame, long sim, long game) {
     d->checks++;
     if (sim != game) {
         d->bad++;
-        if (d->printed++ < 30) {
+        if (d->printed++ < diff_cap) {
             printf("  frame %d %s: sim %ld game %ld\n", frame, what, sim, game);
         }
     }
@@ -867,7 +881,7 @@ static void cmp_mt(Diff* d, int frame, const char* where, const IsMt* m, const R
     d->checks++;
     if (m->mti != (int)r->mt_index || memcmp(m->mt, r->mt, sizeof(m->mt)) != 0) {
         d->bad++;
-        if (d->printed++ < 30) {
+        if (d->printed++ < diff_cap) {
             printf("  frame %d MT after %s: sim index %d game %u\n", frame, where, m->mti,
                 r->mt_index);
         }
@@ -1057,6 +1071,27 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         dr.isaac_frame += arg;
         return;
     }
+    if (kind == 'R') {
+        // the game's light sources the sim does not model (effects, bombs) draw too; a
+        // trace with MC_POST_RENDER records has the MT right after the render
+        if (is_render_lights_on(g)) {
+            for (int k = 0; k < n_list; k++) {
+                if (list_light[k]) {
+                    is_mt_u32(&g->mt);
+                    is_mt_u32(&g->mt);
+                }
+            }
+        }
+        if (next_rec(&dr)) {
+            if (dr.r.kind == 'R') {
+                cmp_mt(dr.d, dr.isaac_frame, "render", &g->mt, &dr.r);
+                import_mt(&g->mt, &dr.r);
+            } else {
+                dr.pushed = 1;
+            }
+        }
+        return;
+    }
     if (kind == 'D') {
         // a spawn of this frame (not in the imported list) comes after the whole list
         while (dr.cursor < n_list && (arg < 0 || list_slot[dr.cursor] != arg)) {
@@ -1157,7 +1192,7 @@ static void clear_awards(Driver* dr, IsGame* g, Diff* d) {
         cmp_mt(d, dr->r.isaac_frame, "clear award", &g->mt, &dr->r);
         const Blob* b = rec_blob(&dr->r, 7);
         if (b) {
-            cmp_i(d, "award seed", dr->r.isaac_frame, (long)g->award_seed,
+            cmp_i(d, "award seed", dr->r.isaac_frame, (long)g->room.award_seed,
                 (long)G(uint32_t, b->b, 0));
         }
     }
@@ -1262,6 +1297,9 @@ static int test_states(int argc, char** argv) {
 }
 
 int main(int argc, char** argv) {
+    if (getenv("ISAAC_DIFFS")) {
+        diff_cap = atoi(getenv("ISAAC_DIFFS"));
+    }
     if (argc < 3) {
         fprintf(stderr, "usage: %s mt|frames TRACE... | states TRACE... OUT\n", argv[0]);
         return 2;

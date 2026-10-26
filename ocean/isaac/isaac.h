@@ -299,6 +299,8 @@ IS_FN double is_atan2(double y, double x) {
 // Rooms: grid cells are 40 units, cell (x, y) centred at (40 + 40x, 120 + 40y), the
 // outer ring is wall. Width/height include the ring: 15x9 for a 1x1 room, 28x16 max.
 #define IS_GRID_MAX 448
+// Entity slots of one room (the update list and everything indexing it)
+#define IS_MAX_ENT 128
 // NPCAI_Pathfinder::EvadeTarget remembers at most ~8 cells per frame and forgets them
 // every 30 frames
 #define IS_MAX_PF_SEEN 256
@@ -488,7 +490,7 @@ typedef struct IsTear {
     uint8_t can_trigger_streak_end; // +0x16b0
     V2 displacement;                // +0x16b4 PositionDisplacement
     int n_hit;                      // +0x770 std::set<int> of hit entity Indexes
-    int hit[8];
+    int hit[IS_MAX_ENT];            // (a dead tear still hits what it overlaps that pass)
 } IsTear;
 
 // Entity_Projectile members (+0x740..)
@@ -1035,9 +1037,29 @@ IS_FN const IsUnit* is_unit(int n) {
     return &IS_TAB(is_units)[0];
 }
 
+// CellSpace: 80-unit cells, 15 x 9, at most 40 entities each, filled in update-list order
+// with each entity's AABB cells as they were when the pass began
+typedef struct IsSpace {
+    int n;
+    int16_t ent[IS_MAX_ENT];
+    int8_t x0[IS_MAX_ENT], x1[IS_MAX_ENT], y0[IS_MAX_ENT], y1[IS_MAX_ENT];
+} IsSpace;
+
+typedef struct IsPairs {
+    int n_ord;
+    int16_t ord[IS_MAX_ENT];
+    uint32_t tested[IS_MAX_ENT * IS_MAX_ENT / 32];
+} IsPairs;
+
+// The A* open list (AstarIndex {Index, Cost}) with libstdc++'s push_heap / pop_heap: a
+// min-heap on cost, ties keeping the insertion order they ended up with
+typedef struct IsAstar {
+    int32_t idx;
+    int32_t cost;
+} IsAstar;
+
 // One environment: the current room and its entities. ent[0] is the player, whose
 // Entity_Player part is `player`; order is the room's update list (EntityList +0x70).
-#define IS_MAX_ENT 128
 typedef struct IsGame {
     IsMt mt;                // the global MT19937 behind Random()
     int frame;              // Game+0x1f5db4 logic frame counter
@@ -1047,6 +1069,9 @@ typedef struct IsGame {
     int victory_laps;       // Game+0x216210
     int challenge;          // Game+0x215ea0
     uint32_t debug_flags;   // Game+0x215e60 console "debug N" bits (4: infinite HP)
+    uint32_t curses;        // Game+0xc Level curses (no special-seed curses in normal runs)
+    float darkness;         // Game+0x1f5dd4, the room's darkening (light pass gate)
+    uint8_t lighting;       // Manager+0xf0a8, the lighting option (light pass gate)
     uint8_t level_damaged;  // Level state flag 5: the player was hurt on this floor
     uint8_t level_red_damage;   // Level::SetRedHeartDamage
     uint8_t player_dead;
@@ -1054,19 +1079,29 @@ typedef struct IsGame {
     IsRoom room;
     uint8_t room_loaded;    // Room+0 set once Room::Init has placed the room's entities
     uint8_t room_first_visit;   // Room+1
-    uint8_t room_flags;     // RoomDescriptor+0x50 (bit 0: the room is cleared)
     uint8_t room_plates;    // Room+0x416d HasTriggerPressurePlates
-    int room_doors_closed;  // Room+0x1598 KeepDoorsClosed countdown
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
-    uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed (Room::SpawnClearAward)
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
-    int room_enemies;       // Room+0x16b8 EntityList's alive enemies (Room::GetAliveEnemiesCount)
+    int room_enemies;       // Room+0x16b8 EntityList's alive enemies
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     int n_order;
     int16_t order[IS_MAX_ENT];
     IsEnt ent[IS_MAX_ENT];
     IsPlayer player;
+    // working memory of the functions with large locals (off the CUDA stack), dead
+    // between calls: EntityList::collide's cell spaces, the pathfinder's A* grid (apart,
+    // since collision handlers reach far)
+    struct {
+        struct {
+            IsSpace f, t, n, p, k;
+            IsPairs pr;
+        } collide;
+        struct {
+            int costs[IS_GRID_MAX];
+            IsAstar open[IS_GRID_MAX];
+        } path;
+    } scratch;
 } IsGame;
 
 // Entity::SetSize: the samples only depend on (size, multi, n), so only those are kept
@@ -1215,18 +1250,35 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
 
-// Game::Spawn: a free slot, Init, then position/velocity, spawner, Room::AddEntity
-// (appended to the update list, so this frame's update pass does not reach it)
+// A slot is free once its entity is gone and EntityList::Update's removal pass has also
+// dropped it from the update list (until then the removed entity still holds the slot)
+IS_FN int is_slot_free(const IsGame* g, int s) {
+    if (g->ent[s].exists) {
+        return 0;
+    }
+    for (int k = 0; k < g->n_order; k++) {
+        if (g->order[k] == s) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// Game::Spawn: a free slot holding a freshly constructed entity (EntityFactory::Create:
+// every member at its default, zero), Init, then position/velocity, spawner,
+// Room::AddEntity (appended to the update list, so this frame's update pass does not
+// reach it)
 IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel, int spawner,
         uint32_t seed) {
     int s = 1;
-    while (s < IS_MAX_ENT && g->ent[s].exists) {
+    while (s < IS_MAX_ENT && !is_slot_free(g, s)) {
         s++;
     }
     if (s == IS_MAX_ENT) {
         return -1;
     }
     IsEnt* e = &g->ent[s];
+    memset(e, 0, sizeof(*e));
     is_entity_init(g, e, type, variant, subtype, seed);
     if (type == 2) {
         is_tear_init(g, e);
@@ -1578,8 +1630,8 @@ IS_FN void is_player_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
 // variant), 'S' a sound (arg: id << 8 | replay delay), 'B'/'A' before/after an NPC's AI
 // (arg: its slot); the frame's sync points (is_game_update): 'P' after a player update
 // (arg: 1 on the odd frame), 'D' before an update-list entity's update (arg: slot; -1
-// before the collisions), 'E' after a tear's or projectile's update that kept it (arg:
-// slot).
+// before the collisions), 'E' after a tear's, projectile's or pickup's update (arg:
+// slot), 'R' after a render's draws.
 typedef void (*IsHook)(IsGame* g, char kind, int arg);
 #ifndef __CUDA_ARCH__
 static IsHook is_hook_fn;
@@ -2979,13 +3031,6 @@ IS_FN void is_pf_reset_movement_target(IsNpc* n) {
     n->pf.dir = v2(0, 0);
 }
 
-// The A* open list (AstarIndex {Index, Cost}) with libstdc++'s push_heap / pop_heap: a
-// min-heap on cost, ties keeping the insertion order they ended up with
-typedef struct IsAstar {
-    int32_t idx;
-    int32_t cost;
-} IsAstar;
-
 IS_FN void is_astar_push(IsAstar* h, int hole) {
     IsAstar v = h[hole];
     while (hole > 0) {
@@ -3126,7 +3171,7 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
             n->pf.random--;
         } else {
             n->pf.random = (int)is_random_n(&g->mt, 10) + 10;
-            int costs[IS_GRID_MAX];
+            int* costs = g->scratch.path.costs;
             if (big) {
                 // sample the NPC's collision perimeter around every cell
                 V2 pts[IS_MAX_POINTS + 1];
@@ -3136,7 +3181,7 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
                 for (int k = 0; k < e->n_points; k++) {
                     pts[np++] = v2_add(is_point(u, k, e->size, e->size_multi), offset);
                 }
-                memset(costs, 0, sizeof(costs));
+                memset(costs, 0, sizeof(g->scratch.path.costs));
                 for (int i = 0; i < r->w * r->h; i++) {
                     V2 gp = is_grid_pos(r, i);
                     for (int k = 0; k < np / 2; k++) {
@@ -3178,7 +3223,7 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
                     costs[i] = r->grid[i].path;
                 }
             }
-            IsAstar open[IS_GRID_MAX];
+            IsAstar* open = g->scratch.path.open;
             int nopen = 0;
             open[nopen].idx = tgrid;
             open[nopen].cost = 0;
@@ -3662,7 +3707,7 @@ check_target:
 
 // NPCAI_Pathfinder::HasPathToPos: a breadth-first search from the position back to the
 // NPC's cell over a copy of the room's weights; pits (3000) only when ignore_pits
-IS_FN int is_pf_has_path_to_pos(const IsGame* g, int s, V2 target, int ignore_pits) {
+IS_FN int is_pf_has_path_to_pos(IsGame* g, int s, V2 target, int ignore_pits) {
     const IsEnt* e = &g->ent[s];
     const IsRoom* r = &g->room;
     // a cell that is already 1000 (an NPC stands there) needs no search; every other
@@ -3671,11 +3716,11 @@ IS_FN int is_pf_has_path_to_pos(const IsGame* g, int s, V2 target, int ignore_pi
     if ((uint32_t)start < 0x1c0 && r->grid[start].path == 1000) {
         return 0;
     }
-    int costs[IS_GRID_MAX];
+    int* costs = g->scratch.path.costs;
     for (int i = 0; i < 0x1c0; i++) {
         costs[i] = r->grid[i].path;
     }
-    IsAstar open[IS_GRID_MAX];
+    IsAstar* open = g->scratch.path.open;
     int nopen = 0;
     open[nopen].idx = is_grid_index(r, target);
     open[nopen].cost = 0;
@@ -3953,11 +3998,11 @@ IS_FN void is_rock_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     int state = e->state;
     if (state == 4 || state == 1) {
-        e->coll = IS_GC_OBJECT;
+        e->coll = IS_GC_SOLID;
     } else if (state == 2) {
         e->coll = IS_GC_NONE;
     } else if (state == 3) {
-        e->coll = IS_GC_OBJECT;
+        e->coll = IS_GC_SOLID;
         int old = e->timer;
         e->timer = old - 1;
         if (old < 1) {
@@ -6217,7 +6262,7 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     (void)first;
     int price = k->price;
-    int c5 = 0, b30 = 0, b4 = 0;
+    int c5 = 0, b30 = 0, b4 = 0, v;  // v: declared before the gotos (C++ for nvcc)
     if (o->type != 1) {
         // pickup vs pickup: no acquisition; the response predicate still decides the push
         goto tail;
@@ -6274,7 +6319,7 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             return 1;
         }
     }
-    int v = e->variant;
+    v = e->variant;
     if (v == 10) {
         int st = e->subtype;
         if (st == 1 || st == 2 || st == 5 || st == 9) {
@@ -6584,7 +6629,7 @@ collected:
 // Room::SpawnClearAward: the normal-room award roll from the room's AwardSeed, which is
 // written back after the draws
 IS_FN void is_room_spawn_clear_award(IsGame* g) {
-    IsRng rng = is_rng(g->award_seed, 0x23);
+    IsRng rng = is_rng(g->room.award_seed, 0x23);
     int w = g->room.w, h = g->room.h;
     int center = -1;
     int hw = w / 2;
@@ -6674,7 +6719,7 @@ draws:;
             }
         }
     }
-    g->award_seed = rng.seed;
+    g->room.award_seed = rng.seed;
 }
 
 // ---- Bombs and explosions ----
@@ -7548,7 +7593,7 @@ IS_FN void is_ai_gaper(IsGame* g, int s) {
         }
     }
 disperse:
-    if (is_alive_enemy_count(g, e) < 1 && (!g->room_plates || g->room_doors_closed < 9)) {
+    if (is_alive_enemy_count(g, e) < 1 && (!g->room_plates || g->room.clear_countdown < 9)) {
         if (n->state != 0x12) {
             n->state = 0x12;
             n->state_frame = 0;
@@ -8061,7 +8106,7 @@ IS_FN void is_npc_update(IsGame* g, int s) {
         }
         int rf = g->room_loaded ? g->frame - g->room_start : -1;
         if ((uint32_t)(e->index + rf) % 60 == 0 && !(rf < 0x385) && !e->dead) {
-            if (!is_flying(e) && g->room.type == 1 && !(g->room_flags & 1)
+            if (!is_flying(e) && g->room.type == 1 && !(g->room.desc_flags & 1)
                     && !is_flying(&g->ent[0])) {
                 if (!is_pf_has_path_to_pos(g, s, g->ent[0].pos, 1)) {
                     if (!n->stuck) {
@@ -8158,7 +8203,7 @@ IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
             goto hit;  // piercing tears skip enemies they hit; plain ones hit again
         }
     }
-    assert(tr->n_hit < 8);
+    assert(tr->n_hit < IS_MAX_ENT);
     tr->hit[tr->n_hit++] = o->index;
 hit:
     if (is_enemy(o)) {
@@ -8341,14 +8386,6 @@ IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b) {
     is_collide_circles(g, a, b);
 }
 
-// CellSpace: 80-unit cells, 15 x 9, at most 40 entities each, filled in update-list order
-// with each entity's AABB cells as they were when the pass began
-typedef struct IsSpace {
-    int n;
-    int16_t ent[IS_MAX_ENT];
-    int8_t x0[IS_MAX_ENT], x1[IS_MAX_ENT], y0[IS_MAX_ENT], y1[IS_MAX_ENT];
-} IsSpace;
-
 IS_FN void is_cells(const IsEnt* e, int* x0, int* x1, int* y0, int* y1) {
     V2 h = v2(e->size_multi.x * e->size, e->size_multi.y * e->size);
     *x0 = (int)((e->pos.x - h.x) / 80.0f);
@@ -8401,12 +8438,6 @@ IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
     }
     return m;
 }
-
-typedef struct IsPairs {
-    int n_ord;
-    int16_t ord[IS_MAX_ENT];
-    uint32_t tested[IS_MAX_ENT * IS_MAX_ENT / 32];
-} IsPairs;
 
 // The pair's first test this pass?
 IS_FN int is_pair_new(IsPairs* pr, int a, int b, int mark) {
@@ -8483,10 +8514,12 @@ IS_FN void is_space_collide_ent(IsGame* g, IsPairs* pr, const IsSpace* sp, int s
 // EntityList::collide: the spaces and ordinals over the update list, the fixed sequence
 // of passes, then every entity's grid collision in list order
 IS_FN void is_collide_all(IsGame* g) {
-    IsSpace sf, st, sn, sp, sk;
-    IsPairs pr;
-    sf.n = st.n = sn.n = sp.n = sk.n = 0;
-    pr.n_ord = 0;
+    IsSpace *sf = &g->scratch.collide.f, *st = &g->scratch.collide.t;
+    IsSpace *sn = &g->scratch.collide.n, *sp = &g->scratch.collide.p;
+    IsSpace* sk = &g->scratch.collide.k;
+    IsPairs* pr = &g->scratch.collide.pr;
+    sf->n = st->n = sn->n = sp->n = sk->n = 0;
+    pr->n_ord = 0;
     for (int k = 0; k < g->n_order; k++) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
@@ -8496,34 +8529,34 @@ IS_FN void is_collide_all(IsGame* g) {
         }
         int t = e->type;
         if (t == 3) {
-            is_space_add(&sf, e, s);
+            is_space_add(sf, e, s);
         } else if (t == 2 || t == 8) {
-            is_space_add(&st, e, s);
+            is_space_add(st, e, s);
         } else if (is_enemy(e) || t == 4) {
             assert(t != 406);
-            is_space_add(&sn, e, s);
+            is_space_add(sn, e, s);
         } else if (t == 9) {
-            is_space_add(&sp, e, s);
+            is_space_add(sp, e, s);
         } else if (t == 5 || t == 6) {
-            is_space_add(&sk, e, s);
+            is_space_add(sk, e, s);
         } else if (t != 1) {
             continue;
         }
-        pr.ord[s] = pr.n_ord++;
+        pr->ord[s] = pr->n_ord++;
     }
-    for (int i = 0; i < (pr.n_ord * pr.n_ord + 31) / 32; i++) {
-        pr.tested[i] = 0;
+    for (int i = 0; i < (pr->n_ord * pr->n_ord + 31) / 32; i++) {
+        pr->tested[i] = 0;
     }
-    assert(sf.n == 0);
-    is_space_collide(g, &pr, &sf, &sp);
-    is_space_collide(g, &pr, &sf, &sn);
-    is_space_collide_ent(g, &pr, &sf, 0);
-    is_space_collide(g, &pr, &st, &sn);
-    is_space_collide_self(g, &pr, &sn);
-    is_space_collide_ent(g, &pr, &sn, 0);
-    is_space_collide_ent(g, &pr, &sp, 0);
-    is_space_collide_ent(g, &pr, &sk, 0);
-    is_space_collide_self(g, &pr, &sk);
+    assert(sf->n == 0);
+    is_space_collide(g, pr, sf, sp);
+    is_space_collide(g, pr, sf, sn);
+    is_space_collide_ent(g, pr, sf, 0);
+    is_space_collide(g, pr, st, sn);
+    is_space_collide_self(g, pr, sn);
+    is_space_collide_ent(g, pr, sn, 0);
+    is_space_collide_ent(g, pr, sp, 0);
+    is_space_collide_ent(g, pr, sk, 0);
+    is_space_collide_self(g, pr, sk);
     for (int k = 0; k < g->n_order; k++) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
@@ -8544,19 +8577,88 @@ IS_FN void is_collide_all(IsGame* g) {
 
 // ---- Game::Update ----
 
-// One logic frame (two 60 Hz manager frames): the odd frame only updates the player
-// (its interpolation update and grid collision); the even frame advances the frame
-// counter and runs Room::Update: the queued grid destroys and every grid entity's update,
-// the path weight decay, then EntityList::Update: the player, then every other entity of
-// the update list in order (entities spawned during the pass wait for the next frame; one
-// already removed, Entity+0x54a clear, is skipped, and one flagged 8 without 0x20000 is
-// not updated), each that still exists counted when it CanShutDoors; removal of dead
-// entities, the alive-enemy counter (that count plus the spawns since the last one), the
-// collisions; then Room::Update's clear countdown and doors
+// Room::PreRenderShadows: the light sources whose glow jitters by Random() and
+// RandomUnitVector() (two draws each, every render): burning enemies (EntityFlags
+// 0x1000), 0x36, the variant 2 of 10/0xd0/0xe2, fireplaces (0x21) above 1 HP, fire
+// projectiles (9.2), 0x107, bombs of variant 8, 0x111.10, and the effects 10 (blue
+// flame), 0x33 (hot bomb fire), 0x34 (red candle flame) and 0x70 (hallowed ground). Every
+// other light renders without drawing.
+IS_FN int is_light_source(int type, int variant, uint64_t flags, float hp) {
+    if (type == 1000) {
+        return variant == 10 || variant == 0x33 || variant == 0x34 || variant == 0x70;
+    }
+    if (((uint32_t)(type - 10) < 0x3de && (flags & 0x1000)) || type == 0x36) {
+        return 1;
+    }
+    switch (type) {
+    case 10:
+    case 0xd0:
+    case 0xe2:
+        return variant == 2;
+    case 0x21:
+        return 1.0f < hp;
+    case 9:
+        return variant == 2;
+    case 0x107:
+        return 1;
+    case 4:
+        return variant == 8;
+    case 0x111:
+        return variant == 10;
+    default:
+        return 0;
+    }
+}
+
+// Room::PreRenderShadows' light pass runs with the lighting option on when the room is
+// darkened, under the Curse of the Darkness, or on stages 1-6, Sheol (10, type 0), stages
+// 7-8 of type 2, and stage 9's boss room
+IS_FN int is_render_lights_on(const IsGame* g) {
+    int st = g->stage, ty = g->stage_type, lit = 1;
+    if ((uint32_t)(st - 1) > 5 && (ty != 0 || st != 10)) {
+        lit = (uint32_t)(st - 7) < 2 && ty == 2;
+        if (st == 9 && g->room.type == 5) {
+            lit = 1;
+        }
+    }
+    return g->lighting && (0.0f < g->darkness || (g->curses & 1) || lit);
+}
+
+// Game::Render's draws (every 60 Hz frame renders before it updates): Random(3) for the
+// hallucination snapshot while the room's frame count is 30, then the light pass over the
+// update list. The values only move sprites, so only the draws are kept.
+IS_FN void is_render(IsGame* g) {
+    if (is_room_frame_count(g) == 30) {
+        is_random_n(&g->mt, 3);
+    }
+    if (is_render_lights_on(g)) {
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* e = &g->ent[g->order[k]];
+            if (is_light_source(e->type, e->variant, e->flags, e->hp)) {
+                is_mt_u32(&g->mt);
+                is_mt_u32(&g->mt);
+            }
+        }
+    }
+    is_hook(g, 'R', 0);
+}
+
+// One logic frame (two 60 Hz manager frames, each rendering first): the odd frame only
+// updates the player (its interpolation update and grid collision); the even frame
+// advances the frame counter and runs Room::Update: the queued grid destroys and every
+// grid entity's update, the path weight decay, then EntityList::Update: the player, then
+// every other entity of the update list in order (entities spawned during the pass wait
+// for the next frame; one already removed, Entity+0x54a clear, is skipped, and one
+// flagged 8 without 0x20000 is not updated), each that still exists counted when it
+// CanShutDoors; removal of dead entities, the alive-enemy counter (that count plus the
+// spawns since the last one), the collisions; then Room::Update's clear countdown and
+// doors
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
+    is_render(g);
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
     is_player_collide_with_grid(g, &g->ent[0], 0);
+    is_render(g);
     g->frame++;
     is_room_update_grids(g);
     is_room_path_decay(g);
