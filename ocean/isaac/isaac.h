@@ -2467,6 +2467,7 @@ IS_FN int is_unlocked(const IsGame* g, int id);
 IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
+IS_FN void is_ai_monstro(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -11000,6 +11001,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x63:
         is_ai_gurdy_jr(g, s);
         break;
+    case 0x14:
+        is_ai_monstro(g, s);
+        break;
     default:
         assert(0);
     }
@@ -11507,6 +11511,173 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_monstro for Monstro (0x14): the walk toward CalcTargetPosition, the taunt's
+// aimed shot and the jump (jump up, then down onto a grid tile near the player, the landing
+// shockwave being render-only). Monstro II (0x2b) and Monstro's subtype-1 spawn are asserted.
+IS_FN void is_ai_monstro(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->friction = e->friction * 0.9f;
+    V2 target = is_calc_target_position(g, e);
+    assert(e->type == 0x14);
+    // Room::GetBrokenWatchState: the Broken Watch item's slow-motion state
+    assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+    if (n->state == 0) {
+        n->state = 3;
+        n->i1 = 0;
+        if (e->subtype == 1 && e->spawner_type != 0x14) {
+            assert(0);  // Monstro's subtype-1 partner spawn
+        }
+        assert(!(g->stage == 7 && g->stage_type == 3));   // the greed-mode jump-down
+        n->state_frame = n->state_frame + 1;
+        return;
+    }
+    if (n->state == 3) {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Walk, 0);
+        e->ent_coll = 4;
+        int k = is_random_n(&g->mt, 3);
+        if (k == 2 && e->subtype == 2) {
+            k = 1;
+        }
+        n->i2 = k;
+        if (k == 2) {
+            n->state = 6;
+            is_sound(g, 0xe, 2);
+            is_sprite_play(&e->sprite, IS_AN_JumpUp, 1);
+        } else if (k == 1) {
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Taunt, 1);
+        } else {
+            n->state = 4;
+            is_sound(g, 0xe, 2);
+            is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+        }
+        if (n->state == 8) {
+            e->flip_x = e->pos.x - g->ent[is_player_target(g, e)].pos.x < 0.0f;
+        }
+        n->state_frame = 1;
+        return;
+    }
+    if (n->state == 4) {
+        // the walk: the TargetPosition snap, then the frames the sprite advanced by
+        int frame = is_sprite_frame(&e->sprite);
+        int f;
+        do {
+            if (v2_is_zero(e->target_pos) && is_grid_collision(&g->room,
+                    is_grid_index(&g->room, target)) == IS_GC_NONE) {
+                e->target_pos = is_grid_pos(&g->room, is_grid_index(&g->room, target));
+            }
+            if (v2_is_zero(e->target_pos)) {
+                f = n->state_frame;
+                e->friction = e->friction * 0.8f;
+            } else {
+                e->ent_coll = (uint32_t)(n->state_frame - 8) < 0x10 ? 4 : 0;
+                if (is_sprite_frame(&e->sprite) == 0x17) {
+                    is_sound(g, 0x30, 2);
+                }
+                f = n->state_frame;
+                if (f < 0x18) {
+                    V2 d = v2_sub(e->target_pos, e->pos);
+                    float len = v2_len(d);
+                    float m = 1200.0f;
+                    if (len != 0.0f) {
+                        m = 1.2f / len;
+                    }
+                    e->vel = v2_add(e->vel, v2_div(v2_mul(d, m), e->friction));
+                    e->friction = e->friction * 0.9f;
+                    e->flip_x = 0.0f < e->vel.x;
+                } else if (f < 0x2d) {
+                    e->friction = e->friction * 0.8f;
+                } else {
+                    e->target_pos = v2(0, 0);
+                    n->state_frame = 0;
+                    if (is_random_n(&g->mt, 2) == 0) {
+                        n->state = 3;
+                        f = n->state_frame;
+                    } else {
+                        is_sound(g, 0xe, 2);
+                        is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+                        f = n->state_frame;
+                    }
+                }
+            }
+            f = f + 1;
+            n->state_frame = f;
+        } while (f < frame);
+        return;
+    }
+    if (n->state == 6) {
+        // the jump up: ten frames, then the target is picked on the way down
+        e->ent_coll = 4;
+        if (10 < n->state_frame) {
+            e->ent_coll = 0;
+            n->state_frame = 0;
+            n->state = 7;
+            e->target_pos = v2(0, 0);
+            is_sprite_play(&e->sprite, IS_AN_JumpDown, 1);
+            n->state_frame = n->state_frame + 1;
+        } else {
+            n->state_frame = n->state_frame + 1;
+        }
+        return;
+    }
+    if (n->state == 7) {
+        if (v2_is_zero(e->target_pos)) {
+            V2 at = target;
+            if (is_grid_collision(&g->room, is_grid_index(&g->room, at)) == IS_GC_NONE) {
+                e->target_pos = is_grid_pos(&g->room, is_grid_index(&g->room, at));
+            }
+        }
+        int f = n->state_frame;
+        if (v2_is_zero(e->target_pos) || 0x1f < f) {
+            e->friction = e->friction * 0.8f;
+        } else {
+            e->ent_coll = 0;
+            V2 d = v2_sub(e->target_pos, e->pos);
+            e->vel = v2_add(e->vel, v2_div(v2_add(v2_mul(v2_norm(d), 0.3f),
+                v2_mul(d, 0.006f)), e->friction));
+        }
+        if (0x49 < f) {
+            e->target_pos = v2(0, 0);
+            n->state_frame = 0;
+            n->state = 3;
+            n->state_frame = n->state_frame + 1;
+            return;
+        }
+        if (0x20 < f) {
+            e->ent_coll = 4;
+            if (f == 0x22) {
+                is_sound(g, 0x30, 2);
+                // the landing shockwave only draws (Room::Render reads the params)
+                IsParams q = is_params(g);
+                is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
+                n->state_frame = n->state_frame + 1;
+                return;
+            }
+        }
+        n->state_frame = n->state_frame + 1;
+        return;
+    }
+    if (n->state == 8) {
+        // the taunt: one aimed shot halfway through, then back to the walk
+        if (n->state_frame == 0x18) {
+            is_sound(g, 0x10, 2);
+            IsParams q = is_params(g);
+            is_fire_boss_projectiles(g, s, 0xd, g->ent[is_player_target(g, e)].pos, 0.0f, &q);
+            n->state_frame = n->state_frame + 1;
+            return;
+        }
+        if (0x43 < n->state_frame) {
+            n->state = 3;
+            n->state_frame = 1;
+            return;
+        }
+        n->state_frame = n->state_frame + 1;
+        return;
+    }
+    n->state_frame = n->state_frame + 1;
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -11599,7 +11770,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
-        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63);
+        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
