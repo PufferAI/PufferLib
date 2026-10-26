@@ -252,9 +252,10 @@ def item_cfgs(data):
                 continue
             a = e["attributes"]
             cache = a.get("cache", "")
-            bits = -1 if cache == "all" else sum(ITEM_CACHE[k] for k in str(cache).split())
-            if t == 4:
-                bits = -1 if cache == "all" else bits | 0x200   # familiars flag themselves
+            # cache="all" sets every flag (the uint32_t mask 0xffffffff)
+            bits = 0xffffffff if cache == "all" else sum(ITEM_CACHE[k] for k in str(cache).split())
+            if t == 4 and cache != "all":
+                bits |= 0x200   # familiars flag themselves
             truth = lambda k: {"true": 1, "false": 0}.get(str(a.get(k, "")), 0)
             out[a["id"]] = "{%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d}" % (t,
                 truth("special"), truth("discharged"), a.get("maxhearts", 0),

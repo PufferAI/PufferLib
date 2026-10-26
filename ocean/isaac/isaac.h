@@ -8459,8 +8459,8 @@ IS_FN const IsItemCfg* is_trinket_config(int id) {
 }
 
 // ItemPool::ItemPool's room type -> eItemPoolType table (+0x7d0): -1 hands out nothing
-static const int8_t IS_POOL_FOR_ROOM[24] = {-1, -1, 1, -1, 0, 2, -1, 5, -1, -1, 12, 0, 6,
-    -1, 3, 4, 0, 0, 0, 0, 8, 0, 1, -1};
+IS_TABLE(int8_t, IS_POOL_FOR_ROOM, [24], {-1, -1, 1, -1, 0, 2, -1, 5, -1, -1, 12, 0, 6,
+    -1, 3, 4, 0, 0, 0, 0, 8, 0, 1, -1})
 
 // ItemPool::RemoveCollectible: the pool's "decreased away" bit (+0x780)
 IS_FN void is_item_pool_remove_collectible(IsGame* g, int id) {
@@ -8653,7 +8653,7 @@ IS_FN int is_item_pool_get_pool_for_room(IsGame* g, int type, uint32_t seed) {
     if (type == 3 || is_has_collectible(&g->player, 0x192)) {
         type = (int)is_rng_int(&r, 0x17) + 1;
     }
-    return IS_POOL_FOR_ROOM[type];
+    return IS_TAB(IS_POOL_FOR_ROOM)[type];
 }
 
 // ItemPool::GetCard: the card id the RNG's range rolls select (1/25 the special cards
@@ -14953,7 +14953,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
 }
 
 // Room::PreRenderShadows' Random() draws: every light source jitters (two draws each)
-static void is_render_light_draws(IsGame* g) {
+IS_FN void is_render_light_draws(IsGame* g) {
     if (!is_render_lights_on(g)) {
         return;
     }
