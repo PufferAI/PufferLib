@@ -252,6 +252,74 @@ def fliers(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def worms(g, t, frames, rng):
+    # the round worm family: tube worms, night crawlers, roundies and ulcers around the
+    # start room; walking and shooting kills them so their death spawns run too
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(244, 0), (255, 0), (276, 0), (289, 0), (244, 0), (255, 0)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def swarms(g, t, frames, rng):
+    # the swarm, the ring fly (its fly ring and the burst into flies on death) and the fat
+    # bat's dive, around the start room
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(281, 0), (222, 0), (258, 0), (222, 0), (281, 0)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def hoppers(g, t, frames, rng):
+    # the hopper family of Entity_NPC::ai_hopper: trite, the leaper, the flaming hopper,
+    # the keeper, the ragling and the ministro, jumping and dying among each other
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(29, 0), (29, 1), (34, 0), (54, 0), (86, 0), (246, 0), (305, 0)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def boomflies(g, t, frames, rng):
+    # boom fly, red boom fly and the drowned boom fly (its death burst also fires shots
+    # and may leave a fly), drifting into walls and dying
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(25, 0), (25, 1), (25, 2)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 120 + 160 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def hosts(g, t, frames, rng):
+    # the red host (variant 0) and the host (variant 1): stationary, they spit blood shots
+    # at the player and die
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(27, 0), (27, 1)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 160 + 160 * i, 220
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def blackmaw(g, t, frames, rng):
+    # the black maw: it tracks the player, spits and bursts into a blast on death
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    spawn(g, 225, 0, 240, 240)
+    spawn(g, 225, 0, 400, 240)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def rocks(g, cells):
     # grid entities to path around: rocks (2) and pits (7) at grid (x, y) of a 1x1 room
     for (cx, cy), kind in cells:
@@ -676,7 +744,13 @@ SCENARIOS = {"clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
-    "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"])}
+    "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"]),
+    "worms": (worms, ["--set-stage=1", "--set-stage-type=0"]),
+    "swarms": (swarms, ["--set-stage=1", "--set-stage-type=0"]),
+    "hoppers": (hoppers, ["--set-stage=1", "--set-stage-type=0"]),
+    "boomflies": (boomflies, ["--set-stage=1", "--set-stage-type=0"]),
+    "hosts": (hosts, ["--set-stage=1", "--set-stage-type=0"]),
+    "blackmaw": (blackmaw, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
