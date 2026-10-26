@@ -583,6 +583,10 @@ typedef struct IsPickup {
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
 #define IS_MAX_DAMAGE 16
+// ItemConfig's collectible ids (checked against IS_N_ITEMCFG after isaac_data.h)
+#define IS_MAX_COLLECTIBLE 576
+// ItemPool's eItemPoolType count
+#define IS_N_POOLS 26
 typedef struct IsDamage {
     float amount;
     uint32_t flags;
@@ -700,7 +704,24 @@ typedef struct IsPlayer {
     int bone_mask;                  // +0x38fc bone heart bitmask
     uint8_t golden_key;             // +0x25d4
     uint8_t golden_bomb;            // +0x25d5
+    // the weapon-type flags of the +0x2628 block and the item counters EvaluateItems
+    // reads; only the tears weapon (0x2629) is imported, the rest stay 0 because the items
+    // that set them are asserted
+    struct {
+        int8_t triple;              // +0x262a
+        int8_t quad;                // +0x262d
+        int8_t extra;               // +0x262f
+        int8_t ludovico;            // +0x2631
+        int8_t charger;             // +0x2632
+    } wflags;
+    int tears_up;                   // +0x27ac the pill/card tears modifier
+    int tears_frames;               // +0x2a00
+    int tear_delay_frames;          // +0x2ac4
+    int16_t tear_delay_short;       // +0x2a90
+    int8_t ludovico_hold;           // +0x3900
+    int delay_frames;               // +0x2af8 / +0x2afc
     uint32_t dirty;                 // +0x27f0 EvaluateItems dirty flags
+    int16_t n_collectible[IS_MAX_COLLECTIBLE];  // +0x28d8 the held count of each collectible
     int donate_luck;                // +0x27c0 luck added by DonateLuck
     int trinket_timer[2];           // +0x2adc, +0x2ae0 trinkets 0x18/0x13 timers
 } IsPlayer;
@@ -750,7 +771,51 @@ typedef struct IsRoomCfg {
     float weight;               // +0x1c base weight; +0x20 is the generator's mutable copy
 } IsRoomCfg;
 
+// ItemConfig::Item (items.xml), the fields the pickup and item paths read; type 0 is an id
+// without an entry (the game's null vector slot)
+typedef struct IsItemCfg {
+    uint8_t type;               // +0x00 1 passive, 2 trinket, 3 active, 4 familiar
+    uint8_t special;            // +0x4c
+    uint8_t discharged;         // +0x78 starts without charge
+    int8_t maxhearts;           // +0x28 the health and consumable grants
+    int8_t hearts;              // +0x2c
+    int8_t soulhearts;          // +0x30
+    int8_t blackhearts;         // +0x34
+    int8_t bombs;               // +0x38
+    int8_t keys;                // +0x3c
+    int8_t coins;               // +0x40
+    int16_t achievement;        // +0x20 the unlock that gates it, -1 none
+    int16_t maxcharges;         // +0x44
+    int16_t cooldown;           // +0x48
+    uint32_t cache;             // +0x24 EvaluateItems cache flags
+} IsItemCfg;
+
+// ItemPool::PoolItem (itempools.xml): the selection weight and its mutable copy both
+// start at Weight; DecreaseBy and RemoveOn drive the pool's depletion
+typedef struct IsPoolItem {
+    int16_t id;
+    float weight;
+    float decrease;
+    float remove_on;
+} IsPoolItem;
+
+// ItemConfig::Card (pocketitems.xml): the unlock that gates it and its greed-mode flag
+typedef struct IsCardCfg {
+    int16_t achievement;
+    uint8_t greedmode;
+} IsCardCfg;
+
+// One ItemPool::Pool: the running total of its items' selection weights, the shared
+// table's item range, and the Bible-upgrade chance AddBibleUpgrade raises
+typedef struct IsPool {
+    float total;
+    int first, n;
+    int bible;                  // +0x40
+} IsPool;
+
 #include "isaac_data.h"
+
+_Static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
 
 // EntityConfig::GetEntity's tree lookup for one exact key
 IS_FN int is_config_exact(int type, int variant, int subtype) {
@@ -1178,6 +1243,7 @@ typedef struct IsLevelGen {
 // Seeds: the run's start seed, its per-stage seeds and the player init seed
 typedef struct IsSeeds {
     uint32_t start;         // Seeds+0x04
+    IsRng rng;              // Seeds+0x08 RNG(shift 27); Fortunes and the item pools draw
     uint32_t stage[13];     // Seeds+0x18, one per eLevelStage
     uint32_t player_init;   // Seeds+0x4c
 } IsSeeds;
@@ -1234,6 +1300,16 @@ typedef struct IsGame {
     IsLevel lev;            // the floor's room descriptors (Level::Init)
     IsLevelIn lin;          // the run state level generation reads
     IsSeeds seeds;          // the run's seeds
+    // ItemPool at g_Game+0xa0f0 (ItemPool::Init + itempools.xml) and the item pool RNGs
+    IsPool pool[IS_N_POOLS];
+    float pool_weight[IS_N_POOLITEM];   // each PoolItem's mutable weight copy
+    uint64_t pool_removed[(IS_MAX_COLLECTIBLE + 63) / 64];    // +0x780 decreased away
+    uint64_t pool_collected[(IS_MAX_COLLECTIBLE + 63) / 64];  // +0x7a8 handed out
+    int last_pool;          // +0x758 the pool GetCollectible last used
+    float pool_mult;        // +0x77c the special-item multiplier pick_collectible decays
+    IsRng trinket_rng;      // +0x76c the trinket pool's RNG
+    int trinket_n;          // +0x8a8 trinkets left in the pool
+    uint8_t trinket_state[IS_N_TRINKETCFG];  // 0 no entry, 1 gated/used, 2 in the pool
     // working memory of the functions with large locals (off the CUDA stack), dead
     // between calls: EntityList::collide's cell spaces, the pathfinder's A* grid (apart,
     // since collision handlers reach far)
@@ -1394,6 +1470,15 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
+IS_FN const IsItemCfg* is_item_config(int id);
+IS_FN const IsItemCfg* is_trinket_config(int id);
+IS_FN void is_evaluate_items(IsGame* g);
+IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched);
+IS_FN int is_item_pool_get_trinket(IsGame* g);
+IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes,
+    int only_runes);
+IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed);
+IS_FN void is_item_pool_remove_collectible(IsGame* g, int id);
 
 // A slot is free once its entity is gone and EntityList::Update's removal pass has also
 // dropped it from the update list (until then the removed entity still holds the slot)
@@ -4954,13 +5039,12 @@ IS_FN void is_room_update_clear(IsGame* g) {
 }
 // ---- Pickups ----
 
-// Entity_Player item queries. Collectibles, costumes and temporary effects are a later
-// slice: the sim's inventory holds none, so those queries are exact zeros. The trinket
-// slots and pocket items are modelled because pickups fill them.
+// Entity_Player item queries. The collectible counts are the game's +0x28d8 vector; a
+// collectible that is only held as the active item or as a temporary effect (neither is
+// modelled) would count as not held.
 IS_FN int is_has_collectible(const IsPlayer* p, int id) {
-    (void)p;
-    (void)id;
-    return 0;
+    assert(0 <= id && id < IS_MAX_COLLECTIBLE);
+    return 0 < p->n_collectible[id];
 }
 
 // PersistentGameData::Unlocked: the save's unlock byte, or the debug-run shortcut (the
@@ -5489,11 +5573,13 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
     return ok;
 }
 
-// Entity_Player::AddTrinket. The trace's trinket (1, Swallowed Penny) has no cache flags
-// in items.xml, so EvaluateItems is not reached (items are a later slice).
+// Entity_Player::AddTrinket: the first free slot takes the trinket and its cache flags
+// (EvaluateItems then runs if they were set). AddCostume is cosmetic. Trinket 7 (Rosary)
+// raises the pools' Bible-upgrade chance; trinket 0x79 adds a temporary effect.
 IS_FN void is_add_trinket(IsGame* g, int id) {
     IsPlayer* p = &g->player;
-    assert(id == 1);
+    const IsItemCfg* c = is_trinket_config(id);
+    assert(c != NULL);
     int max = is_max_trinkets(p);
     if (max == 0) {
         assert(0);  // the trinket bitfield path
@@ -5504,7 +5590,7 @@ IS_FN void is_add_trinket(IsGame* g, int id) {
             slot++;
             if (slot == max) {
                 assert(p->dirty == 0);  // no free slot: the game writes nothing
-                return;
+                goto effects;
             }
             if (p->trinkets[slot] == 0) {
                 break;
@@ -5512,7 +5598,12 @@ IS_FN void is_add_trinket(IsGame* g, int id) {
         }
     }
     p->trinkets[slot] = id;
-    assert(p->dirty == 0);  // EvaluateItems
+    p->dirty |= c->cache;
+    if (p->dirty) {
+        is_evaluate_items(g);
+    }
+effects:
+    assert(id != 7 && id != 0x79);  // AddBibleUpgrade / the temporary effect
 }
 
 // Entity_Player::DropTrinket for the sim's single normal trinket: the held one becomes a
@@ -5525,7 +5616,10 @@ IS_FN void is_drop_trinket(IsGame* g, V2 pos) {
     assert(id != 0x35 && id != 0x40 && id != 0x10);
     p->trinkets[0] = 0;
     if (id != 0) {
-        assert(p->dirty == 0);  // trinket cache flags / EvaluateItems
+        p->dirty |= is_trinket_config(id)->cache;
+        if (p->dirty) {
+            is_evaluate_items(g);
+        }
         int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
         if (s >= 0) {
             g->ent[s].u.pickup.delay = 4;
@@ -5620,7 +5714,7 @@ IS_FN void is_flush_queue_item(IsGame* g) {
     if (p->queue_kind == 2) {
         is_add_trinket(g, p->queue_id);
     } else {
-        assert(0);  // AddCollectible is the items slice
+        is_add_collectible(g, p->queue_id, p->queue_charge, p->queue_touched ^ 1);
     }
     p->queue_kind = 0;
     p->queue_charge = 0;
@@ -6085,14 +6179,32 @@ heart_done:;
             subtype = (int)(is_rng_next(&rng) % 13) + 1;  // ItemPool::GetPill
         }
     } else if (variant == 300) {
-        assert(subtype != 0);  // ItemPool::GetCard needs the card pool
+        if (subtype == 0) {
+            subtype = is_item_pool_get_card(g, is_rng_next(&rng), 1, 1, 0);
+        }
     } else if (variant == 0x15e) {
-        assert(subtype != 0);  // ItemPool::GetTrinket needs the trinket pool
+        if (subtype == 0) {
+            // ItemPool::GetTrinket; an empty pool falls back to a card, then a pill
+            subtype = is_item_pool_get_trinket(g);
+            assert(subtype != 0);
+        }
     } else if (variant == 100) {
-        assert(subtype != 0);  // Room::GetSeededCollectible needs the item pool
-        assert(subtype == 1);  // the traces' pedestal: passive collectible, charge 0
-        k->charge = 0;
-        (void)is_rng_int(&rng, 10);  // the donated-item reroll draw
+        if (subtype == 0) {
+            subtype = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+        }
+        const IsItemCfg* c = is_item_config(subtype);
+        if (c == NULL) {
+            subtype = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+            c = is_item_config(subtype);
+            assert(c != NULL);
+        }
+        k->charge = c->maxcharges;
+        if (is_rng_int(&rng, 10) == 0 && subtype == 0x126) {
+            assert(0);  // the hidden-item substitution
+        }
+        if (c->discharged) {
+            k->charge = 0;
+        }
         k->wait = 0x14;
     } else if (variant == 0x96) {
         assert(0);  // Room::MakeShopItem (shop stock) is not ported
@@ -6652,9 +6764,9 @@ IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             if (c5 == 0 && p->item_hold_cooldown == 0 && k->wait < 1 && k->timeout < 0) {
                 int id = e->subtype;
                 int charge = k->charge;
-                // ItemPool::RemoveCollectible(id) is the item pool slice
+                is_item_pool_remove_collectible(g, id);
                 is_pickup_pickup_sound(g, e);
-                assert(id == 1);  // ItemConfig data; the traces' pedestal is passive
+                assert(id != 0x227);  // The Battery's swap for the active item
                 is_sprite_remove_overlay(&e->sprite);
                 is_sprite_play(&e->sprite, IS_AN_PlayerPickupSparkle, 0);
                 is_player_animate_pickup(g, IS_AN_Pickup);
@@ -6891,6 +7003,631 @@ draws:;
         }
     }
     g->room.award_seed = rng.seed;
+}
+
+// ---- Items ----
+
+// ItemConfig::GetCollectible / GetTrinket: an id's items.xml entry, NULL past the table or
+// for an id with no entry (the game's empty vector slot)
+IS_FN const IsItemCfg* is_item_config(int id) {
+    if (id < 0 || IS_N_ITEMCFG <= id || IS_TAB(IS_ITEMCFG)[id].type == 0) {
+        return NULL;
+    }
+    return &IS_TAB(IS_ITEMCFG)[id];
+}
+
+IS_FN const IsItemCfg* is_trinket_config(int id) {
+    if (id < 0 || IS_N_TRINKETCFG <= id || IS_TAB(IS_TRINKETCFG)[id].type == 0) {
+        return NULL;
+    }
+    return &IS_TAB(IS_TRINKETCFG)[id];
+}
+
+// ItemPool::ItemPool's room type -> eItemPoolType table (+0x7d0): -1 hands out nothing
+static const int8_t IS_POOL_FOR_ROOM[24] = {-1, -1, 1, -1, 0, 2, -1, 5, -1, -1, 12, 0, 6,
+    -1, 3, 4, 0, 0, 0, 0, 8, 0, 1, -1};
+
+// ItemPool::RemoveCollectible: the pool's "decreased away" bit (+0x780)
+IS_FN void is_item_pool_remove_collectible(IsGame* g, int id) {
+    assert(0 <= id && id < IS_MAX_COLLECTIBLE);
+    g->pool_removed[id >> 6] |= 1ull << (id & 0x3f);
+}
+
+// ItemPool::ResetTrinkets: every trinket items.xml defines and the save has unlocked is
+// available again (its entry's exists/in-pool byte pair becomes 2)
+IS_FN void is_item_pool_reset_trinkets(IsGame* g) {
+    int n = 0;
+    for (int id = 0; id < IS_N_TRINKETCFG; id++) {
+        const IsItemCfg* c = is_trinket_config(id);
+        int st = 0;
+        if (c != NULL) {
+            st = 1;
+            if (c->achievement < 0 || is_unlocked(g, c->achievement)) {
+                st = 2;
+                n++;
+            }
+        }
+        g->trinket_state[id] = (uint8_t)st;
+    }
+    g->trinket_n = n;
+    if (n < 1) {
+        assert(0);  // "[warn] trinket pool is empty from the start"
+    }
+}
+
+// ItemPool::GetTrinket: a trinket from the pool's own RNG, retried size/2 times and then by
+// a wrapping scan; the entry is used up and ResetTrinkets refills an emptied pool
+IS_FN int is_item_pool_get_trinket(IsGame* g) {
+    if (g->trinket_n < 1) {
+        is_item_pool_reset_trinkets(g);
+    }
+    const int n = IS_N_TRINKETCFG;
+    int idx = (int)is_rng_int(&g->trinket_rng, (uint32_t)n);
+    IsRng r = is_rng(g->trinket_rng.seed, 0x23);
+    int tries = n / 2;      // the vector's byte size >> 4
+    int found = -1;
+    for (;;) {
+        tries--;
+        if (g->trinket_state[idx] == 2) {
+            found = idx;
+            break;
+        }
+        idx = (int)is_rng_int(&r, (uint32_t)n);
+        if (tries < 1) {
+            // "no tries left": scan on from the drawn entry, wrapping once
+            uint32_t u = is_rng_int(&r, (uint32_t)n);
+            for (int k = 0; k < n && found < 0; k++) {
+                int j = (int)((u + 1 + (uint32_t)k) % (uint32_t)n);
+                if (g->trinket_state[j] == 2) {
+                    found = j;
+                }
+            }
+            break;
+        }
+    }
+    if (found < 0) {
+        return 0;
+    }
+    g->trinket_state[found] = 1;
+    g->trinket_n--;
+    return found;
+}
+
+// ItemPool::Init's fresh state and load_pools' weights. The pool seed is the run start's
+// second Seeds RNG draw (Fortunes::Init takes the first) and the trinket pool's RNG the
+// first draw of an RNG(seed, 3). The pools' own two RNGs (+0x28/+0x38) and the pill shuffle
+// are not modelled: no ported path draws from them.
+IS_FN void is_item_pool_init(IsGame* g) {
+    (void)is_rng_next(&g->seeds.rng);
+    IsRng pool = is_rng(is_rng_next(&g->seeds.rng), 3);
+    g->trinket_rng = is_rng(is_rng_next(&pool), 2);
+    for (int p = 0; p < IS_N_POOLS; p++) {
+        IsPool* pl = &g->pool[p];
+        pl->first = IS_TAB(IS_POOLRANGE)[p][0];
+        pl->n = IS_TAB(IS_POOLRANGE)[p][1];
+        pl->total = 0.0f;
+        pl->bible = 0;
+        for (int i = 0; i < pl->n; i++) {
+            int k = pl->first + i;
+            g->pool_weight[k] = IS_TAB(IS_POOLITEM)[k].weight;
+            pl->total = pl->total + IS_TAB(IS_POOLITEM)[k].weight;
+        }
+    }
+    memset(g->pool_removed, 0, sizeof(g->pool_removed));
+    memset(g->pool_collected, 0, sizeof(g->pool_collected));
+    g->last_pool = 0;
+    g->pool_mult = 1.0f;
+    is_item_pool_reset_trinkets(g);
+}
+
+// load_pools' PoolItem spawnable byte (+0x14): the item's config exists and its unlock is
+// already earned when the pools load
+IS_FN int is_pool_spawnable(const IsGame* g, int id) {
+    const IsItemCfg* c = is_item_config(id);
+    return c != NULL && (c->achievement < 0 || is_unlocked(g, c->achievement));
+}
+
+// ItemPool::pick_collectible at param_1: the weighted pick, the up-to-20 re-pick loop (the
+// special-item multiplier decays with every accepted pick) and the pool's weight decrease;
+// -1 is a NULL return. The Watch Battery (trinket 0x58) reroll bonus is not modelled.
+IS_FN int is_item_pool_pick_collectible(IsGame* g, float param_1, IsPool* pl, int decrease) {
+    assert(!is_has_trinket(g, &g->player, 0x58));
+    int tries = 20;
+    int cur = 0, found = -1, exhausted = 0;
+    for (;;) {
+        float acc = 0.0f;
+        int i = 0, hit = 0;
+        for (; i < pl->n; i++) {
+            int k = pl->first + i;
+            float w = IS_TAB(IS_POOLITEM)[k].weight;
+            acc = acc + w;
+            if (acc <= param_1) {
+                continue;
+            }
+            hit = 1;
+            float frac = (acc - param_1) / w;
+            float mult = is_item_config(IS_TAB(IS_POOLITEM)[k].id)->special ? g->pool_mult : 1.0f;
+            if (1.0f - frac < (g->pool_weight[k] / w) * mult
+                    && !(g->pool_removed[IS_TAB(IS_POOLITEM)[k].id >> 6]
+                        & (1ull << (IS_TAB(IS_POOLITEM)[k].id & 0x3f)))
+                    && !(g->pool_collected[IS_TAB(IS_POOLITEM)[k].id >> 6]
+                        & (1ull << (IS_TAB(IS_POOLITEM)[k].id & 0x3f)))) {
+                found = i;
+                break;
+            }
+            cur = i;
+            if (tries < 1) {
+                exhausted = 1;
+                break;
+            }
+            float total = pl->total;
+            param_1 = frac * total;
+            if (total == param_1) {
+                param_1 = total / 3.3731698989868164f;
+            }
+            tries--;
+            break;
+        }
+        if (found >= 0 || exhausted || !hit) {
+            break;
+        }
+    }
+    if (found < 0 && exhausted) {
+        // "item pool ran out of repicks": the first item on from the failed one, wrapping,
+        // that still has weight and neither pool bit
+        for (int k = 1; k <= pl->n && found < 0; k++) {
+            int i = (cur + k) % pl->n;
+            int id = IS_TAB(IS_POOLITEM)[pl->first + i].id;
+            if (0.0f < g->pool_weight[pl->first + i]
+                    && !(g->pool_removed[id >> 6] & (1ull << (id & 0x3f)))
+                    && !(g->pool_collected[id >> 6] & (1ull << (id & 0x3f)))) {
+                found = i;
+            }
+        }
+    }
+    if (found < 0) {
+        return -1;
+    }
+    int k = pl->first + found;
+    const IsPoolItem* it = &IS_TAB(IS_POOLITEM)[k];
+    float curw = g->pool_weight[k];
+    if (0.0f < curw && decrease) {
+        float nw = curw - it->decrease;
+        g->pool_weight[k] = nw;
+        if (it->remove_on > nw) {
+            g->pool_weight[k] = 0.0f;
+            is_item_pool_remove_collectible(g, it->id);
+        }
+    }
+    if (is_item_config(it->id)->special) {
+        float m = g->pool_mult;
+        if (m <= 0.5f) {
+            g->pool_mult = 0.01f < m * 0.2f ? m * 0.2f : 0.01f;
+        } else {
+            g->pool_mult = m * 0.5f;
+        }
+    }
+    return it->id;
+}
+
+// ItemPool::GetPoolForRoom: the room type's pool, or a random one for boss rooms and for
+// Chaos (collectible 0x192)
+IS_FN int is_item_pool_get_pool_for_room(IsGame* g, int type, uint32_t seed) {
+    assert(type < 24);
+    IsRng r = is_rng(seed, 7);
+    if (type == 3 || is_has_collectible(&g->player, 0x192)) {
+        type = (int)is_rng_int(&r, 0x17) + 1;
+    }
+    return IS_POOL_FOR_ROOM[type];
+}
+
+// ItemPool::GetCard: the card id the RNG's range rolls select (1/25 the special cards
+// 42..54, 1/10 the runes 32..41, else the tarot 1..22 or, 1/5 of the time, the suits
+// 23..31 when playing), filtered to the unlocked cards; an empty range falls back to every
+// card. LuaEngine::GetCard returns its input with no hook.
+IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes,
+        int only_runes) {
+    IsRng r = is_rng(seed, 0x23);
+    int lo, hi;
+    if (is_rng_int(&r, 0x19) != 0) {
+        goto runes_range;
+    }
+    lo = 0x2a;
+    hi = 0x36;
+    if (!only_runes) {
+        goto collect;
+    }
+runes_range:
+    if (is_rng_int(&r, 10) == 0) {
+        lo = 0x20;
+        hi = 0x29;
+        if (runes) {
+            goto collect;
+        }
+    }
+    lo = 0x20;
+    hi = 0x29;
+    if (!only_runes) {
+        int k = is_rng_int(&r, 5);
+        lo = 1;
+        hi = 0x16;
+        if (k == 0) {
+            lo = playing ? 0x17 : 1;
+            hi = playing ? 0x1f : 0x16;
+        }
+    }
+collect:;
+    int cand[IS_N_CARDS], nc = 0;
+    for (int id = lo; id <= hi; id++) {
+        const IsCardCfg* c = &IS_TAB(IS_CARDS)[id];
+        if ((c->achievement < 0 || is_unlocked(g, c->achievement))
+                && (c->greedmode || g->difficulty < 2)) {
+            cand[nc++] = id;
+        }
+    }
+    if (nc == 0) {
+        // the cards vector has more than 15 entries, so every card is tried
+        assert(15 < IS_N_CARDS);
+        for (int id = 1; id < IS_N_CARDS; id++) {
+            const IsCardCfg* c = &IS_TAB(IS_CARDS)[id];
+            if ((c->achievement < 0 || is_unlocked(g, c->achievement))
+                    && (c->greedmode || g->difficulty < 2)) {
+                cand[nc++] = id;
+            }
+        }
+    }
+    assert(nc != 0);  // "No unlocked cards/runes to pick from!"
+    return cand[is_rng_int(&r, (uint32_t)nc)];
+}
+
+// ItemPool::GetCollectible: pick_collectible at the pool RNG's Random(seed, 0x16) fraction,
+// the re-picks for locked items (a fresh Random() each), the collected bit and the Bible
+// upgrade roll; a NULL pick falls back to the treasure pool (or Breakfast)
+IS_FN uint32_t is_item_pool_get_collectible(IsGame* g, int pool, int decrease, uint32_t seed) {
+    if (pool == -1) {
+        return 0;
+    }
+    IsRng rng = is_rng(seed, 0x16);
+    int p = pool;
+    if (is_has_collectible(&g->player, 0x192)) {
+        p = (int)is_rng_int(&rng, 0x11);
+        if (p == 0x10) {
+            p = 0x19;
+        }
+    }
+    g->last_pool = p;
+    // the challenge-specific substitutions (LuaEngine::PreGetCollectible has no hook)
+    assert(g->challenge != 0x10 && g->challenge != 0x12 && g->challenge != 1
+        && g->challenge != 0x2d && g->challenge != 0x2f && g->challenge != 0x33);
+    IsRng r = is_rng(seed, 4);
+    IsPool* pl = &g->pool[p];
+    int id = is_item_pool_pick_collectible(g, is_rng_float(&r) * pl->total, pl, decrease);
+    int fallback = 0;
+    int tries = 0x13;
+    if (id >= 0 && !is_pool_spawnable(g, id)) {
+        for (;;) {
+            if (is_has_collectible(&g->player, 0x192)) {
+                p = (int)is_rng_int(&rng, 0x11);
+                if (p == 0x10) {
+                    p = 0x19;
+                }
+                g->last_pool = p;
+                pl = &g->pool[p];
+            }
+            id = is_item_pool_pick_collectible(g, is_rng_float(&r) * pl->total, pl, decrease);
+            if (id < 0 || is_pool_spawnable(g, id)) {
+                if (tries == 0 || id < 0) {
+                    fallback = 1;
+                }
+                break;
+            }
+            tries--;
+            if (tries == -1) {
+                break;
+            }
+        }
+    }
+    if (fallback) {
+        return pool != 0 ? is_item_pool_get_collectible(g, 0, decrease, seed) : 0x19;
+    }
+    g->pool_collected[id >> 6] |= 1ull << (id & 0x3f);
+    // The Bible's upgrade: once the pool's Bible-upgrade chance is raised, a Roll() below it
+    // hands out The Bible instead
+    if (!(g->pool_removed[0] & 0x200000000ull) && !(g->pool_collected[0] & 0x200000000ull)) {
+        if ((int)is_rng_int(&r, (uint32_t)(long)pl->total) < pl->bible) {
+            id = 0x21;
+            g->pool_collected[0] |= 0x200000000ull;
+        }
+    }
+    return (uint32_t)id;
+}
+
+// Room::GetSeededCollectible: the room type's pool item (a normal room's pedestal)
+IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed) {
+    assert(g->difficulty < 2);  // greed modes reroute the treasure pool
+    int p = is_item_pool_get_pool_for_room(g, g->room.type, seed);
+    if (p == -1) {
+        p = 0;
+    }
+    return is_item_pool_get_collectible(g, p, 1, seed);
+}
+
+// TemporaryEffects::GetEffectNum / HasEffect: the sim models no temporary effects, and every
+// item that adds one is in AddCollectible's effect switch (asserted there), so 0 is exact
+IS_FN int is_effect_num(const IsPlayer* p, int id) {
+    (void)p;
+    (void)id;
+    return 0;
+}
+
+IS_FN int is_has_effect(const IsPlayer* p, int id) {
+    (void)p;
+    (void)id;
+    return 0;
+}
+
+// Entity_Player::NumCollectibleHeld: an active item and the temporary-effect collectibles
+// (Zodiac 0x188, 0x19c, 0x19d) count differently; the sim holds neither
+IS_FN int is_num_held(const IsPlayer* p, int id) {
+    assert(id != 0x188 && id != 0x19c && id != 0x19d);
+    const IsItemCfg* c = is_item_config(id);
+    return c != NULL && c->type == 3 ? 0 : p->n_collectible[id];
+}
+
+// Entity_Player::EvaluateItems' firedelay block (cache flag 2): the tears stat from the held
+// collectibles, the delay formula (16 - sqrt(tears * 1.3 + 1) * 6, floored at 5), the items'
+// multipliers and adds, then the truncation and the TearDelayMultiplier divisor.
+IS_FN void is_evaluate_fire_delay(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_collectible(p, 0x130));   // 20/20 forces the tear statistics dirty
+    int a, b, c, d, e, f, h, i, j, k, l, m, n, o, q, r, s, t, u, v, w, x, y, z;
+    a = is_effect_num(p, 6) + is_num_held(p, 6);
+    b = is_num_held(p, 0x20);
+    c = is_num_held(p, 0x50);
+    d = is_num_held(p, 0x17d);
+    e = is_num_held(p, 1);
+    f = is_effect_num(p, 1);
+    h = is_num_held(p, 0x172);
+    i = is_num_held(p, 0x78);
+    j = is_effect_num(p, 0x78);
+    k = is_num_held(p, 0x155);
+    l = is_num_held(p, 0x156);
+    m = is_num_held(p, 0xb7);
+    n = is_num_held(p, 0x223);
+    o = is_num_held(p, 0xc4);
+    q = is_has_trinket(g, p, 10) ? 1 : 0;
+    r = is_num_held(p, 0xb6);
+    s = is_num_held(p, 0x65);
+    t = is_num_held(p, 0x5a);
+    u = is_num_held(p, 0xbd);
+    v = is_num_held(p, 0xed);
+    w = is_effect_num(p, 0xed);
+    x = is_num_held(p, 0xff);
+    y = is_num_held(p, 0x14b);
+    z = is_num_held(p, 0x18d);
+    // the +0x2908 statistics struct's Talisman-like fields: 0 without items
+    int stats40 = 0, stats3c = 0;
+    float f57 = (float)a * 1.5f;
+    f57 = f57 + ((float)n + (((float)b + (float)stats40 * 0.5f) - (float)stats3c * 0.4f)
+        + (float)c + (float)d + (float)e + (float)f + (float)h + (float)i + (float)j
+        + (float)k + (float)l + (float)m) * 0.7f;
+    f57 = f57 + (float)((q + o) - r) * 0.4f;
+    f57 = f57 + (float)(s + t + u) * 0.2f;
+    f57 = f57 - (float)(v + w) * 0.3f;
+    f57 = f57 + (float)x * 0.5f;
+    f57 = f57 - (float)y * 0.3f;
+    f57 = f57 + (float)z * 0.5f;
+    f57 = f57 + (float)is_num_held(p, 0x18a) * 0.7f;
+    f57 = f57 + (float)is_num_held(p, 0x1b6) * 0.75f;
+    f57 = f57 + (float)is_num_held(p, 0x1bb) * 0.3f;
+    f57 = f57 + (float)is_num_held(p, 0x1d1) * 0.35f;
+    f57 = f57 + (float)p->tears_up * 0.5f;
+    if (is_has_collectible(p, 0x78) || is_has_effect(p, 0x78)) {
+        f57 = f57 + 1.0f;
+    }
+    float f140 = 1.0f;
+    // trinkets 0x65/100 read the active item and its charge, which the sim holds never
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
+    if (is_has_effect(p, 0x1ba)) {
+        f57 = f57 + 0.75f;
+    }
+    int pt = p->player_type;
+    if (pt == 6) {
+        f57 = f57 - 0.1f;
+    } else if (pt == 7) {
+        f57 = f57 + 0.5f;
+    } else if (pt == 9) {
+        assert(0);  // the 0x27cc tears modifier
+    } else if (pt == 0xe) {
+        f57 = f57 - 2.0f;
+    }
+    assert(p->tears_frames <= 2);   // +0x2a00
+    assert(p->tear_delay_frames < 1);   // +0x2ac4
+    f57 = (float)p->tear_delay_short * 0.5f + f57;   // +0x2a90 (int16)
+    float f52 = f57 * 1.3f + 1.0f;
+    f52 = 0.0f < f52 ? f52 : 0.0f;
+    float f53 = (float)sqrt((double)f52);
+    f52 = 0.0f;
+    if (f57 <= 0.0f) {
+        f52 = f57 * 6.0f;
+    }
+    f52 = (16.0f - f53 * 6.0f) - f52;
+    f57 = 5.0f < f52 ? f52 : 5.0f;
+    if (is_has_collectible(p, 0x45)) {
+        if (!p->weapon_tears || is_has_collectible(p, 0x14a)) {
+            f57 = f57 * 0.8f;
+        } else {
+            f57 = f57 * 2.5f;
+        }
+    }
+    if (is_has_collectible(p, 2) || is_has_collectible(p, 0x99)
+            || is_has_collectible(p, 0xa9) || is_has_effect(p, 2)) {
+        f57 = f57 * 2.1f + 3.0f;
+    }
+    if (is_has_trinket(g, p, 0x27)) {
+        assert(0);  // Ouroboros Worm's 0x27fc active-item test
+    }
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
+        assert(0);  // +0x2b28 (an active use counter)
+    }
+    if (is_has_collectible(p, 0x95) && p->weapon_tears) {
+        f57 = f57 + f57 + 10.0f;
+    }
+    if (is_has_collectible(p, 0x213)) {
+        if (!is_has_collectible(p, 0x95) && p->weapon_tears) {
+            f57 = f57 + f57;
+        }
+        f52 = 0.0f;
+        if (is_has_collectible(p, 0x76)) {
+            f52 = 20.0f;
+        } else if (is_has_collectible(p, 0x34)) {
+            f52 = 10.0f;
+        }
+        if (p->wflags.extra) {   // +0x262f
+            f52 = f52 * 0.5f;
+        }
+        f57 = f57 + 10.0f + f52;
+    }
+    if (!p->wflags.triple) {        // +0x262a
+        if (p->wflags.quad) {       // +0x262d
+            f57 = f57 * 2.5f;
+        } else if (p->wflags.charger) {     // +0x2632
+            f57 = f57 + f57;
+        }
+    } else {
+        f57 = f57 * 3.0f;
+        if (p->player_type == 7 && !is_has_collectible(p, 0x76)) {
+            f57 = f57 * 1.25f;
+        }
+    }
+    if (is_has_collectible(p, 0xce) || is_has_effect(p, 0xce)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0xde)) {
+        f57 = f57 - 2.0f;
+    }
+    if (is_has_collectible(p, 0xe0)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0xe4)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0x133)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0x135)) {
+        f57 = f57 - 1.0f;
+    }
+    assert(!is_has_effect(p, 0x1b4));   // its +8 counter
+    if (is_has_collectible(p, 0x136)) {
+        f57 = f57 + f57;
+    }
+    if (!p->wflags.extra) {
+        if (p->wflags.ludovico && is_has_collectible(p, 0xe5)) {   // +0x2631
+            f57 = f57 * 3.1f;
+        }
+    } else {
+        f57 = f57 * 4.3f;
+    }
+    f52 = f57;
+    if (is_has_collectible(p, 0x14a)) {
+        if (!p->wflags.quad) {
+            f52 = (f57 - 6.0f) * 0.25f;
+        } else if (!is_has_collectible(p, 0x95)) {
+            f52 = f140;
+        }
+    }
+    assert(!p->ludovico_hold);   // +0x3900
+    if (is_has_trinket(g, p, 0x5c)) {
+        assert(0);  // Cancer's TrinketMultiplier loop
+    }
+    if (is_has_collectible(p, 0x170)) {
+        assert(0);  // +0x2aa4 / the Wavy Cap timer
+    }
+    assert(p->delay_frames <= 0);   // +0x2af8 / +0x2afc
+    assert(g->ent[0].variant == 0);  // a co-op baby's own delay caps assert below
+    p->max_fire_delay = (int)f52;
+    int v2 = (int)((float)p->max_fire_delay / 1.0f);   // +0x2b44 TearDelayMultiplier
+    if (v2 < 1) {
+        v2 = 1;
+    }
+    p->max_fire_delay = v2;
+}
+
+// Entity_Player::InitPostLevelInitStats' EvaluateItems with the cache flags dirty: a fresh
+// player's stats come from its (empty) item list. The trace imports the item-derived stats
+// but not the item list, so the test runs the ported blocks once per trace.
+IS_FN void is_player_init_stats(IsGame* g) {
+    g->player.dirty = 2;
+    is_evaluate_items(g);
+}
+
+// Entity_Player::EvaluateItems: recomputes every stat from the held collectibles behind the
+// dirty cache flags. Only the firedelay block is ported; the others' stats are still the
+// values the trace imports, so a dirty flag other than 2 asserts.
+IS_FN void is_evaluate_items(IsGame* g) {
+    IsPlayer* p = &g->player;
+    uint32_t d = p->dirty;
+    if (d & 2) {
+        is_evaluate_fire_delay(g);
+    }
+    assert(!(d & ~2u));
+    p->dirty = 0;
+}
+
+// AddCollectible's per-item effect switch (spawns, transformations, level reveals, extra
+// hearts, per-item RNGs): none of it is ported, so reaching one of these ids asserts
+IS_FN int is_item_has_effect(int id) {
+    static const int16_t k[] = {
+        8, 9, 10, 11, 12, 29, 30, 31, 33, 34, 35, 36, 39, 41, 42, 51, 54, 55, 57, 58,
+        65, 67, 70, 71, 72, 76, 78, 79, 80, 81, 83, 89, 91, 97, 100, 101, 102, 110, 112,
+        114, 116, 118, 120, 121, 123, 128, 133, 134, 139, 140, 141, 143, 145, 148, 149,
+        151, 153, 155, 159, 167, 171, 173, 184, 185, 187, 192, 194, 195, 196, 199, 200,
+        211, 212, 217, 221, 228, 230, 236, 240, 246, 248, 251, 252, 254, 258, 264, 268,
+        269, 272, 273, 274, 279, 282, 287, 288, 291, 292, 302, 313, 320, 322, 342, 343,
+        344, 345, 354, 355, 363, 364, 365, 370, 376, 392, 398, 399, 402, 403, 407, 412,
+        424, 425, 426, 430, 434, 451, 454, 458, 493, 496, 508, 511, 537, 541, 545, 549,
+        551};
+    for (int i = 0; i < (int)(sizeof(k) / sizeof(k[0])); i++) {
+        if (k[i] == id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Entity_Player::AddCollectible: the config's consumable and health grants, the held count,
+// the active-item swap and the cache flags, then EvaluateItems. Costumes and the persistent
+// collection are cosmetic/save state; param_4 is the queue's "not touched".
+IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
+    IsPlayer* p = &g->player;
+    const IsItemCfg* c = is_item_config(id);
+    if (c == NULL) {
+        return;  // "[warn] no config for collectible"
+    }
+    if (c->discharged && touched) {
+        charge = 0;
+    }
+    assert(g->ent[0].variant == 0);
+    p->n_collectible[id]++;
+    if (c->type == 3 && !touched) {
+        assert(0);  // the active-item slot, its charges and ResetItemState
+    }
+    is_add_bombs(p, c->bombs);
+    is_add_keys(p, c->keys);
+    is_add_coins(g, c->coins);
+    is_add_max_hearts(g, c->maxhearts, 0);
+    if (g->challenge != 0x19) {
+        is_add_hearts(g, c->hearts);
+    }
+    is_add_soul_hearts(g, c->soulhearts);
+    is_add_black_hearts(g, c->blackhearts);
+    if (c->type == 3) {
+        assert(0);  // the active-item slot (LAB_006a1d29)
+    }
+    p->dirty |= c->cache;
+    assert(!is_item_has_effect(id));
+    is_evaluate_items(g);
 }
 
 // ---- Bombs and explosions ----
@@ -10923,6 +11660,7 @@ static void is_seeds_set_start(IsGame* g, uint32_t seed) {
         g->seeds.stage[i] = is_rng_next(&r);
     }
     g->seeds.player_init = is_rng_next(&r);
+    g->seeds.rng = r;
 }
 
 // The run's start: the seeds and RoomConfig's mutable weights (RoomConfig::Load); level

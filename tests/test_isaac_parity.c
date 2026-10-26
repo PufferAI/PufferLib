@@ -359,7 +359,6 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->last_action_triggers = G(uint32_t, b, 0x25ec);
     p->weapon_tears = G(uint8_t, b, 0x2629);
     p->fire_delay = G(int, b, 0x26dc);
-    p->max_fire_delay = G(int, b, 0x26e0);
     p->shot_speed = G(float, b, 0x26e4);
     p->tear_counter = G(int, b, 0x26ec);
     p->damage = G(float, b, 0x26f0);
@@ -433,6 +432,12 @@ static const Blob* rec_blob(const Rec* r, uint32_t tag) {
         }
     }
     return NULL;
+}
+
+// The trace's collectible counts (blob 8, absent in traces without it)
+static const Blob* items_of(const Rec* r) {
+    const Blob* bl = rec_blob(r, 8);
+    return bl && bl->tag == 8 ? bl : NULL;
 }
 
 // One grid entity's members (GridEntity and the subclass' fields)
@@ -567,6 +572,11 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         g->darkness = G(float, gb, 48);
         g->curses = G(uint32_t, gb, 52);
     }
+    // the recorder's runs are Game::StartDebug launches: manager mode 2 and the debug
+    // unlock byte (g_Game+0x215ea5) make PersistentGameData::Unlocked answer 1 for every
+    // achievement (the 'F' blob does not carry them; the 'L' blob does)
+    g->lin.manager_mode = 2;
+    g->lin.ea5 = 1;
     g->room_loaded = G(uint8_t, rb, 0);
     g->room_first_visit = G(uint8_t, rb, 1);
     g->room_plates = G(uint8_t, rb, 0x416d);
@@ -601,6 +611,27 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         import_damage(&g->ent[slot[i]], r, e->addr);
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
+            // the item list: AddCollectible outside the sim (a Lua call between frames, or
+            // a pickup path the sim does not drive) reaches it here, and each newly added
+            // item's cache flags re-run the stat blocks
+            const Blob* ib = items_of(r);
+            if (ib != NULL) {
+                int n = (int)(ib->size / 4);
+                assert(n <= IS_MAX_COLLECTIBLE);
+                uint32_t d = 0;
+                for (int k = 0; k < n; k++) {
+                    int v = G(int, ib->b, 4 * k);
+                    if (v != g->player.n_collectible[k]) {
+                        const IsItemCfg* c = is_item_config(k);
+                        d |= c != NULL ? c->cache : 0;
+                        g->player.n_collectible[k] = (int16_t)v;
+                    }
+                }
+                if (d != 0) {
+                    g->player.dirty |= d;
+                    is_evaluate_items(&g);
+                }
+            }
         }
         g->order[g->n_order++] = slot[i];
     }
@@ -830,14 +861,29 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
     }
 }
 
-static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b) {
+static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
+        const Blob* items) {
     IsPlayer g;
     int cfg = is_config(1, G(int, b, 0x34), G(int, b, 0x38));
     import_player(&g, b, IS_TAB(IS_CONFIGS)[cfg].anm2);
+    if (items != NULL) {
+        int n = (int)(items->size / 4);
+        assert(n <= IS_MAX_COLLECTIBLE);
+        int held_sim = 0, held_game = 0;
+        for (int i = 0; i < n; i++) {
+            int v = G(int, items->b, 4 * i);
+            cmp_i(d, "collectible count", frame, s->n_collectible[i], v);
+            held_sim += s->n_collectible[i] != 0;
+            held_game += v != 0;
+        }
+        cmp_i(d, "collectibles held", frame, held_sim, held_game);
+    }
     CMP_I(movement_direction);
     CMP_I(fire_direction);
     CMP_I(head_direction);
     CMP_I(fire_delay);
+    // the item-derived stats are computed, not imported: compare the trace's value
+    cmp_i(d, "max_fire_delay", frame, s->max_fire_delay, G(int, b, 0x26e0));
     CMP_I(head_frame_delay);
     CMP_I(controls_cooldown);
     CMP_I(ice_frames);
@@ -908,7 +954,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
         const Ent* e = &r->ents[i];
         if (e->type == 1) {
             cmp_ent(d, frame, &g->ent[0], e->b);
-            cmp_player(d, frame, &g->player, e->b);
+            cmp_player(d, frame, &g->player, e->b, items_of(r));
         } else if (modelled(e->type)) {
             int s = find_seed(g, G(uint32_t, e->b, 0x720), e->type);
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
@@ -1545,6 +1591,9 @@ static int test_frames(int argc, char** argv) {
         dr.pushed = 0;
         const Rec* r = expect(&dr, 'F', &g);
         uint64_t desc = r ? import_game(&g, r) : 0;
+        // the sim has no player creation: evaluate the ported stat blocks once, from the
+        // imported item list (empty) and player type
+        is_player_init_stats(&g);
         while (r) {
             import_sounds(&dr, r);
             int normal;
