@@ -208,13 +208,27 @@ def gapers(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def squirts(g, t, frames, rng):
+    # four squirts around the start room; the shooting kills them, which spawns two dips
+    # each (a variant 1 squirt spawns clotties instead, which needs the pathfinder AI, so
+    # only variant 0 is spawned here); "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(220, 0), (220, 0), (220, 0), (220, 0)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 160 + 120 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "shoot": (shoot, ["--set-stage=1", "--set-stage-type=0"]),
     "flies": (flies, ["--set-stage=1", "--set-stage-type=0"]),
     "pooters": (pooters, ["--set-stage=1", "--set-stage-type=0"]),
     "fliers": (fliers, ["--set-stage=1", "--set-stage-type=0"]),
-    "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"])}
+    "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
+    "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
