@@ -309,9 +309,10 @@ IS_FN double is_atan2(double y, double x) {
 #define IS_GRID_MAX 448
 // Entity slots of one room (the update list and everything indexing it)
 #define IS_MAX_ENT 128
-// NPCAI_Pathfinder::EvadeTarget remembers at most ~8 cells per frame and forgets them
-// every 30 frames
-#define IS_MAX_PF_SEEN 256
+// NPCAI_Pathfinder's cell costs are one grid per NPC that runs FindGridPath (the game has
+// them in the pathfinder, so they survive between searches): the sim keeps a pool of them
+// in IsGame instead of a grid in every entity slot
+#define IS_MAX_PF_COSTS 32
 
 enum {  // GridCollisionClass of a cell
     IS_GC_NONE, IS_GC_PIT, IS_GC_OBJECT, IS_GC_SOLID, IS_GC_WALL, IS_GC_WALL_EXCEPT_PLAYER
@@ -539,7 +540,8 @@ typedef struct IsPf {
     int grid;                       // +0x24 the NPC's own cell
     int repath;                     // +0x28 frames until the cell is re-read
     int random;                     // +0x2c frames until the next random search
-    int32_t costs[IS_GRID_MAX];     // +0x30 the last search's cell costs, negative = visited
+    // +0x30 the last search's cell costs (negative = visited) live in IsGame's pool, see
+    // is_pf_costs: one entry per searching NPC, not one per entity slot
     uint8_t direct;                 // +0x730 DirectPath (targat in plain sight)
     uint8_t found;                  // +0x731 the last search reached the NPC
     V2 last;                        // +0x734 the last target worth walking to
@@ -547,8 +549,9 @@ typedef struct IsPf {
     int evade;                      // +0x740 EvadeMovementCountdown
     float penalty;                  // +0x744 accumulated evade rejection
     float fear;                     // +0x748 how frightened the NPC is
-    int n_seen;                     // +0x758 std::set<int> of evade cells tried
-    int16_t seen[IS_MAX_PF_SEEN];
+    // +0x758 std::set<int> of the evade cells tried this 30 frames, as one bit per grid
+    // index (bit 0 is the off-the-grid -1): only membership is ever asked of it
+    uint64_t seen[8];
 } IsPf;
 
 // Entity_NPC members
@@ -1425,6 +1428,14 @@ typedef struct IsGame {
     int boss_hp_max;        // EntityList+0xf4 the boss health bar's total MaxHitPoints
     int n_order;
     int16_t order[IS_MAX_ENT];
+    // NPCAI_Pathfinder's cell costs: the pool entries the NPCs hold, and the entry each
+    // entity slot owns. The values are path weights (0, 1, 100, 800, 900, 1000, 3000) and
+    // the A* marks (-step with step below half the room's cell count, <= 224), so int16_t
+    // holds them; the game's int32 array is read as ints.
+    int16_t pf_costs[IS_MAX_PF_COSTS][IS_GRID_MAX];
+    int16_t pf_cost_at[IS_MAX_ENT];
+    uint8_t pf_cost_own[IS_MAX_ENT];
+    uint8_t pf_cost_used[IS_MAX_PF_COSTS];
     IsEnt ent[IS_MAX_ENT];
     IsPlayer player;
     IsLevel lev;            // the floor's room descriptors (Level::Init)
@@ -1638,6 +1649,9 @@ IS_FN int is_slot_free(const IsGame* g, int s) {
     return 1;
 }
 
+// the entity slot's NPCAI_Pathfinder cell-cost pool entry, defined with the pathfinder
+IS_FN void is_pf_free_costs(IsGame* g, int s);
+
 // Game::Spawn: a free slot holding a freshly constructed entity (EntityFactory::Create:
 // every member at its default, zero), Init, then position/velocity, spawner,
 // Room::AddEntity (appended to the update list, so this frame's update pass does not
@@ -1652,6 +1666,7 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         return -1;
     }
     IsEnt* e = &g->ent[s];
+    is_pf_free_costs(g, s);   // the slot's old NPC hands its cell costs back
     memset(e, 0, sizeof(*e));
     is_entity_init(g, e, type, variant, subtype, seed);
     if (type == 2) {
@@ -3463,6 +3478,42 @@ IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies) 
 }
 
 // NPCAI_Pathfinder::Reset (the evasion set is not touched)
+// The EvadeTarget cell set (NPCAI_Pathfinder+0x750, a std::set<int> in the game): the
+// off-the-grid -1 shifted to 0, then the cell index
+IS_FN int is_pf_seen_has(const IsNpc* n, int i) {
+    int b = i + 1;
+    return (int)((n->pf.seen[b >> 6] >> (b & 63)) & 1);
+}
+
+IS_FN void is_pf_seen_add(IsNpc* n, int i) {
+    int b = i + 1;
+    n->pf.seen[b >> 6] |= 1ull << (b & 63);
+}
+
+// The NPC's cell costs, reserving a pool entry on first use (FindGridPath's search grid;
+// the neighbour step reads it back on later frames, so it outlives the call)
+IS_FN int16_t* is_pf_costs(IsGame* g, int s) {
+    if (!g->pf_cost_own[s]) {
+        int k = 0;
+        while (k < IS_MAX_PF_COSTS && g->pf_cost_used[k]) {
+            k++;
+        }
+        assert(k < IS_MAX_PF_COSTS);   // more NPCs searching at once than the pool holds
+        g->pf_cost_used[k] = 1;
+        g->pf_cost_at[s] = (int16_t)k;
+        g->pf_cost_own[s] = 1;
+    }
+    return g->pf_costs[g->pf_cost_at[s]];
+}
+
+// the entity slot's entry back (Entity::Remove, or Game::Spawn reusing the slot)
+IS_FN void is_pf_free_costs(IsGame* g, int s) {
+    if (g->pf_cost_own[s]) {
+        g->pf_cost_used[g->pf_cost_at[s]] = 0;
+        g->pf_cost_own[s] = 0;
+    }
+}
+
 IS_FN void is_pf_reset(IsNpc* n) {
     n->pf.grid = -1;
     n->pf.repath = 0;
@@ -3638,7 +3689,7 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
         goto done;
     }
     {
-        int* costs = n->pf.costs;
+        int16_t* costs = is_pf_costs(g, s);
         if ((uint32_t)n->pf.grid < 0x1c0 && r->grid[n->pf.grid].path == 1000) {
             n->pf.random--;
         } else if (0 < n->pf.random) {
@@ -3654,7 +3705,7 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
                 for (int k = 0; k < e->n_points; k++) {
                     pts[np++] = v2_add(is_point(u, k, e->size, e->size_multi), offset);
                 }
-                memset(costs, 0, sizeof(n->pf.costs));
+                memset(costs, 0, IS_GRID_MAX * sizeof(costs[0]));
                 for (int i = 0; i < r->w * r->h; i++) {
                     V2 gp = is_grid_pos(r, i);
                     for (int k = 0; k < np / 2; k++) {
@@ -4083,7 +4134,7 @@ IS_FN void is_pf_evade_target(IsGame* g, int s, V2 threat) {
         }
     }
     if (is_frame(g, e, 0x1e, e->index)) {
-        n->pf.n_seen = 0;
+        memset(n->pf.seen, 0, sizeof(n->pf.seen));
     }
     if (n->pf.evade < 1) {
         n->pf.penalty = 0.0f;
@@ -4120,13 +4171,9 @@ IS_FN void is_pf_evade_target(IsGame* g, int s, V2 threat) {
                 dir.y = dir.y * 0.5f;
                 V2 cand = v2_add(anchor, v2_mul(dir, rad));
                 int ci = is_grid_index(r, cand);
-                int seen = 0;
-                for (int k = 0; k < n->pf.n_seen; k++) {
-                    seen |= n->pf.seen[k] == ci;
-                }
+                int seen = is_pf_seen_has(n, ci);
                 if (!seen) {
-                    assert(n->pf.n_seen < IS_MAX_PF_SEEN);
-                    n->pf.seen[n->pf.n_seen++] = (int16_t)ci;
+                    is_pf_seen_add(n, ci);
                     cand = is_grid_pos(r, ci);
                     if (is_grid_collision_at(r, cand) == IS_GC_NONE
                             && is_check_line(r, e->pos, cand, 1, lim, n->pf.crush, 0)) {
@@ -13242,6 +13289,8 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     for (int k = 0; k < g->n_order; k++) {
         if (g->ent[g->order[k]].exists) {
             g->order[m++] = g->order[k];
+        } else {
+            is_pf_free_costs(g, g->order[k]);
         }
     }
     g->n_order = m;

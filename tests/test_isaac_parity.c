@@ -358,9 +358,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         pf->evade = G(int, b, 0xe88);
         pf->penalty = G(float, b, 0xe8c);
         pf->fear = G(float, b, 0xe90);
-        // FindGridPath's cost cells: the game keeps them in the pathfinder between searches
-        // and their negative visited marks steer the follow-up steps, so import them too
-        memcpy(pf->costs, b + 0x778, sizeof(pf->costs));
+        // FindGridPath's cost cells (the game's int32 array at +0x30) are imported by
+        // import_game into IsGame's pool: their negative visited marks steer the
+        // follow-up steps, so they are sim state the trace has to carry
     }
 }
 
@@ -580,8 +580,7 @@ static int modelled(int type) {
 typedef struct SeenState {
     uint64_t addr;
     uint32_t seed;
-    int n;
-    int16_t seen[IS_MAX_PF_SEEN];
+    uint64_t seen[8];
 } SeenState;
 static SeenState seen_state[IS_MAX_ENT];
 
@@ -589,7 +588,6 @@ static void save_seen(const IsGame* g) {
     for (int s = 0; s < IS_MAX_ENT; s++) {
         seen_state[s].addr = slot_addr[s];
         seen_state[s].seed = g->ent[s].init_seed;
-        seen_state[s].n = g->ent[s].u.npc.pf.n_seen;
         memcpy(seen_state[s].seen, g->ent[s].u.npc.pf.seen, sizeof(seen_state[s].seen));
     }
 }
@@ -602,7 +600,6 @@ static void keep_seen(IsGame* g) {
         for (int k = 0; k < IS_MAX_ENT; k++) {
             if (seen_state[k].addr == slot_addr[s]
                     && seen_state[k].seed == g->ent[s].init_seed) {
-                g->ent[s].u.npc.pf.n_seen = seen_state[k].n;
                 memcpy(g->ent[s].u.npc.pf.seen, seen_state[k].seen,
                     sizeof(seen_state[k].seen));
             }
@@ -617,6 +614,10 @@ static int n_list;
 
 static uint64_t import_game(IsGame* g, const Rec* r) {
     save_seen(g);
+    // every slot's cell-cost entry is given back: the import re-creates the NPCs (and
+    // their costs) from the trace
+    memset(g->pf_cost_own, 0, sizeof(g->pf_cost_own));
+    memset(g->pf_cost_used, 0, sizeof(g->pf_cost_used));
     memset(g->ent, 0, sizeof(g->ent));
     uint64_t desc = import_room(&g->room, r);
     import_mt(&g->mt, r);
@@ -678,6 +679,13 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             continue;
         }
         import_ent(&g->ent[slot[i]], e->b);
+        if (is_enemy(&g->ent[slot[i]])) {
+            // the pathfinder's cells, int32 in the game's NPCAI_Pathfinder, int16 here
+            int16_t* costs = is_pf_costs(g, slot[i]);
+            for (int k = 0; k < IS_GRID_MAX; k++) {
+                costs[k] = (int16_t)G(int32_t, e->b, 0x778 + 4 * k);
+            }
+        }
         import_damage(&g->ent[slot[i]], r, e->addr);
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
