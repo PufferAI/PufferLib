@@ -347,7 +347,9 @@ enum {  // GridEntityType
 };
 
 // One grid entity (GridEntity* at Room+0x30) or an empty cell. The subclasses' own
-// members are folded in here (allocated per type in the game, never two at once).
+// members are folded in here (allocated per type in the game, never two at once); the
+// door's are the exception: its two ANM2s would make every cell of the room big, so they
+// live in the room's IsDoor array (the game's Room+0xe30 door array).
 typedef struct IsGrid {
     int16_t path;           // Room+0xe98 grid path weight (collision without an entity)
     int16_t pad;
@@ -364,26 +366,32 @@ typedef struct IsGrid {
     IsRng rng;              // +0x30
     int32_t coll;           // +0x40
     int32_t timer;          // spikes/tnt/poop +0x530, rock +0x558 rubble countdown
-    int32_t slot;           // door +0x530
-    int32_t cur_type;       // door +0x534
-    int32_t tgt_type;       // door +0x538
-    int32_t direction;      // door +0x53c
-    int32_t target_index;   // door +0xa2c
-    int32_t prev_state;     // door +0xa30 PreviousState
-    int32_t prev_variant;   // door +0xa34 PreviousVariant
-    int16_t open_anim;      // door +0xa38 OpenAnimation (an IS_AN_* name, -1 empty)
-    int16_t close_anim;     // door +0xa40 CloseAnimation
-    int16_t locked_anim;    // door +0xa48 LockedAnimation
-    int16_t open_locked_anim;   // door +0xa50 OpenLockedAnimation
-    IsSprite sprite;        // door +0x48 the base ANM2
-    IsSprite extra;         // door +0x540 ExtraSprite (a locked door's chains, a bar door)
     uint8_t has_ladder;     // pit +0x540
     uint8_t under_player;   // poop +0x540
     uint8_t reduced_spawn;  // poop +0x541
-    uint8_t extra_visible;  // door +0xa28
-    uint8_t busted;         // door +0xa29
     uint8_t pose;           // poop/web +0x51c (random facing)
+    uint8_t door;           // the room door slot of a door cell (0..7)
 } IsGrid;
+
+// GridEntity_Door's own state (Room+0xe30 slot): its slot, room types, target and the two
+// ANM2s whose frames drive the closing sound and the collision class
+typedef struct IsDoor {
+    int32_t slot;           // +0x530
+    int32_t cur_type;       // +0x534
+    int32_t tgt_type;       // +0x538
+    int32_t direction;      // +0x53c
+    int32_t target_index;   // +0xa2c
+    int32_t prev_state;     // +0xa30 PreviousState
+    int32_t prev_variant;   // +0xa34 PreviousVariant
+    int16_t open_anim;      // +0xa38 OpenAnimation (an IS_AN_* name, -1 empty)
+    int16_t close_anim;     // +0xa40 CloseAnimation
+    int16_t locked_anim;    // +0xa48 LockedAnimation
+    int16_t open_locked_anim;   // +0xa50 OpenLockedAnimation
+    IsSprite sprite;        // +0x48 the base ANM2
+    IsSprite extra;         // +0x540 ExtraSprite (a locked door's chains, a bar door)
+    uint8_t extra_visible;  // +0xa28
+    uint8_t busted;         // +0xa29
+} IsDoor;
 
 typedef struct IsRoom {
     int type, shape;    // Room+0x10, RoomConfig shape
@@ -400,6 +408,7 @@ typedef struct IsRoom {
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
+    IsDoor door[8];         // the doors' own state (see IsDoor)
     uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
     IsGrid grid[IS_GRID_MAX];
 } IsRoom;
@@ -4260,6 +4269,16 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
 IS_FN void is_grid_hurt_surroundings_rect(IsGame* g, int i, float w, float h, float damage,
         int dmg, uint32_t flags, int ignore_flying);
 
+// Defined in the player/pickup sections: the heart and trinket state a grid entity's
+// drops read
+IS_FN int is_get_effective_max_hearts(const IsGame* g);
+IS_FN void is_update_red_hearts(IsPlayer* p);
+IS_FN void is_update_golden_hearts(IsGame* g);
+IS_FN void is_update_bone_hearts(IsGame* g);
+IS_FN void is_add_hearts(IsGame* g, int n);
+IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
+IS_FN int is_try_use_key(IsGame* g);
+
 // GridEntity::GetPosition / Room::GetGridPosition
 IS_FN V2 is_grid_entity_pos(const IsRoom* r, int i) {
     return is_grid_pos(r, i);
@@ -4283,6 +4302,13 @@ IS_FN IsRng is_grid_seed_rng(const IsRoom* r, int i, int or1) {
     return is_rng((r->deco_seed + (uint32_t)i) | (uint32_t)or1, 35);
 }
 
+// The door state of a door cell (GridEntity_Door's own members). Room::GetDoor(slot) in
+// the game; here the cell carries its slot.
+IS_FN IsDoor* is_door_state(IsRoom* r, int i) {
+    assert(r->grid[i].type == IS_GRID_DOOR);
+    return &r->door[r->grid[i].door];
+}
+
 // CreateGridEntity + GridEntity::GridEntity: InitSeed and SpawnSeed draws and the default
 // RNG (0xaa17414f, shifts 5/9/7). The cell's path weight belongs to the Room and stays.
 IS_FN IsGrid* is_grid_create(IsGame* g, int i, int type) {
@@ -4298,12 +4324,22 @@ IS_FN IsGrid* is_grid_create(IsGame* g, int i, int type) {
     if (type == IS_GRID_DOOR) {
         // GridEntity_Door's constructor: both ANM2s reset (no file, nothing selected) and
         // the four animation names empty
-        is_sprite_reset(&e->sprite);
-        is_sprite_reset(&e->extra);
-        e->open_anim = -1;
-        e->close_anim = -1;
-        e->locked_anim = -1;
-        e->open_locked_anim = -1;
+        int slot = -1;
+        for (int s = 0; s < 8 && slot < 0; s++) {
+            if (g->room.door_cell[s] == i) {
+                slot = s;
+            }
+        }
+        assert(slot >= 0);
+        e->door = (uint8_t)slot;
+        IsDoor* d = &g->room.door[slot];
+        memset(d, 0, sizeof(*d));
+        is_sprite_reset(&d->sprite);
+        is_sprite_reset(&d->extra);
+        d->open_anim = -1;
+        d->close_anim = -1;
+        d->locked_anim = -1;
+        d->open_locked_anim = -1;
     }
     return e;
 }
@@ -4718,24 +4754,98 @@ IS_FN int is_tnt_hurt(IsGame* g, IsGrid* e, int dmg) {
     return 0;
 }
 
-// GridEntity_Poop::Hurt's particle burst (LAB_0070380d): Random(state) + 1 particles; the
-// rainbow variant spawns effect 0x3a for each one and updates it at once
+// GridEntity_Poop::SetFullHearts: every player refills to its effective max
+IS_FN void is_player_set_full_hearts(IsGame* g) {
+    IsPlayer* p = &g->player;
+    p->hearts = is_get_effective_max_hearts(g);
+    is_update_red_hearts(p);
+    is_update_golden_hearts(g);
+    is_update_bone_hearts(g);
+}
+
+// Entity_Player::HasPlayerForm: only transformation items set a form (items slice)
+IS_FN int is_has_player_form(const IsPlayer* p, int form) {
+    (void)p;
+    (void)form;
+    return 0;
+}
+
+// GridEntity_Poop::Hurt's particle burst (LAB_0070380d): Random(state * 1) + 1 particles,
+// each effect 0x3a spawned and updated at once; the rainbow variant rolls a colour per
+// particle and moves it
 IS_FN void is_poop_particles(IsGame* g, IsGrid* e, int state) {
     int n = is_random_n(&g->mt, (uint32_t)state) + 1;
     if (e->variant == 4) {
         for (int k = 0; k < n; k++) {
             (void)is_random_n(&g->mt, 5);   // colour
-            (void)is_mt_u32(&g->mt);        // the effect's InitSeed
-            float v = is_random(&g->mt) + 2.0f;
-            V2 d = is_random_unit_vector(g);
-            (void)v;
-            (void)d;
-            is_cosmetic_effect(g, 0x3a);
-            is_hook(g, 'U', 0x3a);
+            is_spawn_particles(g, is_grid_pos(&g->room, e->index), 0x3a, 1);
         }
         return;
     }
     (void)is_random(&g->mt);   // particle speed
+    is_spawn_particles(g, is_grid_pos(&g->room, e->index), 0x3a, n);
+}
+
+// GridEntity_Poop::Hurt's drop half: the variant's burst sound, the effect, the cell's
+// weight, then the drop roll from the InitSeed RNG (shift 1) -- a red poop only sets its
+// respawn timer, a rainbow poop heals, the others roll a pickup or a trinket
+IS_FN void is_poop_destroy(IsGame* g, IsGrid* e) {
+    IsRng rng = is_rng(e->init_seed, 1);
+    V2 pos = is_grid_pos(&g->room, e->index);
+    is_sound(g, 0xed, 2);
+    is_mt_u32(&g->mt);            // effect 0x2b's InitSeed
+    is_cosmetic_effect(g, 0x2b);
+    e->path = 900;
+    e->coll = 0;
+    int v = e->variant;
+    if (v == 0 || v == 2 || v == 6) {
+        // the drop chance is 10% (Swallowed Penny 0xec/trinkets 0x18/2 change it)
+        assert(!is_has_trinket(g, &g->player, 0x18) && !is_has_trinket(g, &g->player, 2));
+        float thr = 0.1f;
+        float f = is_rng_float(&rng);
+        if (thr <= f || (f = is_rng_float(&rng), 0.01f <= f && e->reduced_spawn != 0)) {
+            assert(!is_has_collectible(&g->player, 0xec));   // the "collected" drop
+        } else if (is_rng_int(&rng, 0x14) == 0) {
+            assert(0);   // ItemPool::RemoveTrinket(2): the item pool is the items slice
+        } else if (is_rng_float(&rng) < 0.25f) {
+            assert(!is_has_trinket(g, &g->player, 0x16));   // Swallowed Penny's coins
+            assert(!is_has_trinket(g, &g->player, 0x18));
+            is_spawn(g, 5, 10, 0, pos, v2(0, 0), 0, is_rng_next(&rng));
+        } else {
+            is_spawn(g, 5, 0x14, 0, pos, v2(0, 0), 0, is_rng_next(&rng));
+        }
+    } else if (v == 1) {
+        e->timer = 0x78;   // a red poop respawns
+    } else if (v == 3) {
+        if (is_rng_int(&rng, 3) == 0) {
+            assert(0);   // ItemPool::RemoveTrinket(0x34): the item pool is the items slice
+        } else {
+            int n = is_rng_int(&rng, 3) + 5;
+            for (int k = 0; k < n; k++) {
+                V2 dir = v2(0, 0);
+                for (int t = 10; t > 0; t--) {
+                    dir = is_random_unit_vector(g);
+                    V2 at = v2_add(pos, v2_mul(dir, 35.0f));
+                    if (is_check_line(&g->room, pos, at, 1, 0, 0, 0)) {
+                        break;
+                    }
+                }
+                is_spawn(g, 5, 0x14, 0, pos, dir, 0, is_rng_next(&rng));
+            }
+        }
+    } else if (v == 4) {
+        is_player_set_full_hearts(g);
+    } else if (v == 5) {
+        assert(0);   // the black poop's confusion burst (status effects, CC)
+    }
+    if (v != 1) {
+        assert(!is_has_trinket(g, &g->player, 0x56));
+        assert(!is_has_trinket(g, &g->player, 0x5a));
+    }
+    if ((v == 0 || v == 2 || v == 3 || v == 6) && is_has_player_form(&g->player, 9)) {
+        assert(g->stage != 0x19);   // the "???" stage keeps the form's heart
+        is_add_hearts(g, 1);
+    }
 }
 
 // GridEntity_Poop::Hurt
@@ -4782,7 +4892,7 @@ IS_FN int is_poop_hurt(IsGame* g, IsGrid* e, int dmg) {
     } else {
         e->state = 4;
         is_poop_particles(g, e, 4);
-        assert(0);  // poop destruction: the drop rolls are unported
+        is_poop_destroy(g, e);
     }
     return 1;
 }
@@ -5041,25 +5151,24 @@ IS_FN int is_has_collectible(const IsPlayer* p, int id);
 // Greed-mode bar. The room's SetRoomTypes loads them; everything else only plays.
 
 // GridEntity_Door::IsRoomType
-IS_FN int is_door_is_room_type(const IsGrid* e, int type) {
-    return e->cur_type == type || e->tgt_type == type;
+IS_FN int is_door_is_room_type(const IsDoor* d, int type) {
+    return d->cur_type == type || d->tgt_type == type;
 }
 
 // GridEntity_Door::IsTargetRoomArcade: the Member Card draws the shop/treasure/library
 // doors as arcade doors, and the "???" challenge runs on an arcade door
-IS_FN int is_door_target_arcade(IsGame* g, int i) {
-    IsGrid* e = &g->room.grid[i];
-    if (e->tgt_type == IS_RT_ARCADE) {
+IS_FN int is_door_target_arcade(IsGame* g, IsDoor* d) {
+    if (d->tgt_type == IS_RT_ARCADE) {
         return 1;
     }
-    if ((e->tgt_type == IS_RT_TREASURE || e->tgt_type == IS_RT_SHOP
-            || e->tgt_type == IS_RT_LIBRARY) && is_has_collectible(&g->player, 0x17c)) {
+    if ((d->tgt_type == IS_RT_TREASURE || d->tgt_type == IS_RT_SHOP
+            || d->tgt_type == IS_RT_LIBRARY) && is_has_collectible(&g->player, 0x17c)) {
         return 1;
     }
     if (g->challenge != 0x18) {
         return 0;
     }
-    return e->tgt_type != IS_RT_SECRET && e->tgt_type != IS_RT_SUPERSECRET;
+    return d->tgt_type != IS_RT_SECRET && d->tgt_type != IS_RT_SUPERSECRET;
 }
 
 // GridEntity_Door::should_bar_greed_door: a Greed-mode wave door
@@ -5090,88 +5199,89 @@ IS_FN int is_level_can_open_challenge_room(IsGame* g, int idx) {
 // (dark room, womb, cathedral, caves art) are cosmetic
 IS_FN void is_door_load_anims(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
-    int cur = e->cur_type, tgt = e->tgt_type;
-    e->open_anim = IS_AN_Open;
-    e->close_anim = IS_AN_Close;
+    IsDoor* d = is_door_state(&g->room, i);
+    int cur = d->cur_type, tgt = d->tgt_type;
+    d->open_anim = IS_AN_Open;
+    d->close_anim = IS_AN_Close;
     if (cur == IS_RT_SECRET || tgt == IS_RT_SECRET || cur == IS_RT_SUPERSECRET
             || tgt == IS_RT_SUPERSECRET) {
         // a hole in the wall (the dark room's own file)
-        is_sprite_load(&e->sprite, g->room.backdrop == 0x10
+        is_sprite_load(&d->sprite, g->room.backdrop == 0x10
             ? IS_ANM2_grid_door_08_holeinwall__darkroom_anm2
             : IS_ANM2_grid_door_08_holeinwall_anm2);
     } else if (cur == IS_RT_CURSE || tgt == IS_RT_CURSE
             || ((g->curses & 0x10) != 0 && cur == IS_RT_DEFAULT && tgt == IS_RT_DEFAULT)) {
-        is_sprite_load(&e->sprite, IS_ANM2_grid_door_04_selfsacrificeroomdoor_anm2);
-    } else if (is_door_target_arcade(g, i)) {
-        is_sprite_load(&e->sprite, IS_ANM2_grid_door_05_arcaderoomdoor_anm2);
-        e->locked_anim = IS_AN_KeyClosed;
-        e->open_anim = IS_AN_Open;
-        e->open_locked_anim = IS_AN_KeyOpen;
+        is_sprite_load(&d->sprite, IS_ANM2_grid_door_04_selfsacrificeroomdoor_anm2);
+    } else if (is_door_target_arcade(g, d)) {
+        is_sprite_load(&d->sprite, IS_ANM2_grid_door_05_arcaderoomdoor_anm2);
+        d->locked_anim = IS_AN_KeyClosed;
+        d->open_anim = IS_AN_Open;
+        d->open_locked_anim = IS_AN_KeyOpen;
     } else if (tgt == 0x17) {   // the Greed-mode exit door
-        is_sprite_load(&e->sprite, IS_ANM2_grid_door_32_exitdoor_anm2);
-        e->open_anim = IS_AN_Open;
+        is_sprite_load(&d->sprite, IS_ANM2_grid_door_32_exitdoor_anm2);
+        d->open_anim = IS_AN_Open;
     } else if (cur == IS_RT_TREASURE || tgt == IS_RT_TREASURE) {
         int greed = g->difficulty == 2 || g->difficulty == 3;
         int gidx = -1;   // Level+0x9a54 Greed mode's treasure room index
-        if (!greed || gidx == e->target_index || gidx == g->room_index) {
-            is_sprite_load(&e->sprite, IS_ANM2_grid_door_02_treasureroomdoor_anm2);
+        if (!greed || gidx == d->target_index || gidx == g->room_index) {
+            is_sprite_load(&d->sprite, IS_ANM2_grid_door_02_treasureroomdoor_anm2);
         } else {
-            is_sprite_load(&e->sprite, IS_ANM2_grid_door_31_treasureroomdoorgreed_anm2);
+            is_sprite_load(&d->sprite, IS_ANM2_grid_door_31_treasureroomdoorgreed_anm2);
         }
-        e->open_anim = IS_AN_Open;
-        e->open_locked_anim = IS_AN_KeyOpen;
-        e->locked_anim = IS_AN_KeyClosed;
+        d->open_anim = IS_AN_Open;
+        d->open_locked_anim = IS_AN_KeyOpen;
+        d->locked_anim = IS_AN_KeyClosed;
     } else if (cur == IS_RT_BOSSRUSH || tgt == IS_RT_BOSSRUSH) {
-        is_sprite_load(&e->sprite, IS_ANM2_grid_door_15_bossrushdoor_anm2);
-        e->open_anim = IS_AN_Opened;
-    } else if (e->target_index != -8 && g->room_index != -8) {
-        if (e->target_index == -7 || g->room_index == -7) {
+        is_sprite_load(&d->sprite, IS_ANM2_grid_door_15_bossrushdoor_anm2);
+        d->open_anim = IS_AN_Opened;
+    } else if (d->target_index != -8 && g->room_index != -8) {
+        if (d->target_index == -7 || g->room_index == -7) {
             // the Mega Satan room: no opening animation
-            is_sprite_load(&e->sprite, IS_ANM2_grid_door_24_megasatandoor_anm2);
-            e->close_anim = IS_AN_Closed;
+            is_sprite_load(&d->sprite, IS_ANM2_grid_door_24_megasatandoor_anm2);
+            d->close_anim = IS_AN_Closed;
             goto tail;
         }
         if (cur == IS_RT_BOSS || tgt == IS_RT_BOSS) {
             if (g->stage == 9) {   // the Hush door
-                is_sprite_load(&e->sprite, IS_ANM2_grid_door_30_hushdoor_anm2);
-                e->close_anim = IS_AN_Closed;
-                e->locked_anim = IS_AN_Closed;
-                e->open_locked_anim = IS_AN_Opening;
-                e->open_anim = IS_AN_Opening;
+                is_sprite_load(&d->sprite, IS_ANM2_grid_door_30_hushdoor_anm2);
+                d->close_anim = IS_AN_Closed;
+                d->locked_anim = IS_AN_Closed;
+                d->open_locked_anim = IS_AN_Opening;
+                d->open_anim = IS_AN_Opening;
                 goto tail;
             }
-            is_sprite_load(&e->sprite, IS_ANM2_grid_door_10_bossroomdoor_anm2);
+            is_sprite_load(&d->sprite, IS_ANM2_grid_door_10_bossroomdoor_anm2);
             goto tail;
         }
         if (cur == IS_RT_CHALLENGE || tgt == IS_RT_CHALLENGE) {
-            is_sprite_load(&e->sprite, g->lev.is_alt
+            is_sprite_load(&d->sprite, g->lev.is_alt
                 ? IS_ANM2_grid_door_09_bossambushroomdoor_anm2
                 : IS_ANM2_grid_door_03_ambushroomdoor_anm2);
         } else if (cur == IS_RT_DEVIL || tgt == IS_RT_DEVIL) {
-            is_sprite_load(&e->sprite, IS_ANM2_grid_door_07_devilroomdoor_anm2);
+            is_sprite_load(&d->sprite, IS_ANM2_grid_door_07_devilroomdoor_anm2);
         } else if (cur == IS_RT_ANGEL || tgt == IS_RT_ANGEL) {
-            is_sprite_load(&e->sprite, IS_ANM2_grid_door_07_holyroomdoor_anm2);
+            is_sprite_load(&d->sprite, IS_ANM2_grid_door_07_holyroomdoor_anm2);
         } else {
-            is_sprite_load(&e->sprite, IS_ANM2_grid_door_01_normaldoor_anm2);
-            e->locked_anim = IS_AN_KeyClosed;
-            e->open_locked_anim = IS_AN_KeyOpen;
-            e->locked_anim = IS_AN_KeyClosed;
+            is_sprite_load(&d->sprite, IS_ANM2_grid_door_01_normaldoor_anm2);
+            d->locked_anim = IS_AN_KeyClosed;
+            d->open_locked_anim = IS_AN_KeyOpen;
+            d->locked_anim = IS_AN_KeyClosed;
         }
     } else {
         // the door to the Blue Womb
-        is_sprite_load(&e->sprite, IS_ANM2_grid_door_29_doortobluewomb_anm2);
-        e->open_anim = IS_AN_Opened;
+        is_sprite_load(&d->sprite, IS_ANM2_grid_door_29_doortobluewomb_anm2);
+        d->open_anim = IS_AN_Opened;
     }
 tail:
     if (e->variant == 2) {
-        is_sprite_load(&e->extra, IS_ANM2_grid_door_16_doublelock_anm2);
+        is_sprite_load(&d->extra, IS_ANM2_grid_door_16_doublelock_anm2);
     } else if (e->variant == 3) {
-        is_sprite_load(&e->extra, IS_ANM2_grid_door_18_crackeddoor_anm2);
+        is_sprite_load(&d->extra, IS_ANM2_grid_door_18_crackeddoor_anm2);
     } else if (e->variant == 4 || e->variant == 6) {
-        is_sprite_load(&e->extra, IS_ANM2_grid_door_17_bardoor_anm2);
-        e->close_anim = IS_AN_Closed;
+        is_sprite_load(&d->extra, IS_ANM2_grid_door_17_bardoor_anm2);
+        d->close_anim = IS_AN_Closed;
     }
-    e->extra_visible = 0;
+    d->extra_visible = 0;
 }
 
 // GridEntity_Door::play_animation: the animation of the new state and variant, the chains
@@ -5180,109 +5290,112 @@ tail:
 // its last frame instead.
 IS_FN void is_door_play_animation(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
-    if (!e->sprite.loaded) {
+    IsDoor* d = is_door_state(&g->room, i);
+    if (!d->sprite.loaded) {
         return;
     }
     int elapsed = g->frame - e->created_frame;
     int st = e->state, var = e->variant;
     int golden = g->player.golden_key != 0;
-    e->extra_visible = 0;
-    if (e->tgt_type == 0) {
+    d->extra_visible = 0;
+    if (d->tgt_type == 0) {
         return;
     }
     if (st != 4 && st != 1 && st != 3) {
         // the door opens: the unlocked animation, a golden key's, or the locked one
         if (var == 1) {
-            if (golden && e->cur_type != IS_RT_ARCADE && e->tgt_type != IS_RT_ARCADE
-                    && e->cur_type != IS_RT_CHALLENGE && e->tgt_type != IS_RT_CHALLENGE
+            if (golden && d->cur_type != IS_RT_ARCADE && d->tgt_type != IS_RT_ARCADE
+                    && d->cur_type != IS_RT_CHALLENGE && d->tgt_type != IS_RT_CHALLENGE
                     && !is_has_collectible(&g->player, 0x17c)) {
-                is_sprite_play(&e->sprite, IS_AN_GoldenKeyOpen, 0);
+                is_sprite_play(&d->sprite, IS_AN_GoldenKeyOpen, 0);
                 goto opened;
             }
-            is_sprite_play(&e->sprite, e->open_locked_anim, 0);
+            is_sprite_play(&d->sprite, d->open_locked_anim, 0);
         } else {
             if (var == 2) {
-                is_sprite_play(&e->extra, golden ? IS_AN_GoldenKeyOpenChain2
+                is_sprite_play(&d->extra, golden ? IS_AN_GoldenKeyOpenChain2
                     : IS_AN_KeyOpenChain2, 0);
-                e->extra_visible = 1;
+                d->extra_visible = 1;
             }
-            is_sprite_play(&e->sprite, e->open_anim, 0);
+            is_sprite_play(&d->sprite, d->open_anim, 0);
         }
 opened:
-        if (elapsed < 0x1e && (e->tgt_type != IS_RT_BOSS || g->stage != 9 || elapsed < 10)) {
-            is_sprite_set_last_frame(&e->sprite);
-            e->extra_visible = 0;
+        if (elapsed < 0x1e && (d->tgt_type != IS_RT_BOSS || g->stage != 9 || elapsed < 10)) {
+            is_sprite_set_last_frame(&d->sprite);
+            d->extra_visible = 0;
         }
-    } else if (e->cur_type == IS_RT_SECRET || e->tgt_type == IS_RT_SECRET
-            || e->cur_type == IS_RT_SUPERSECRET || e->tgt_type == IS_RT_SUPERSECRET) {
+    } else if (d->cur_type == IS_RT_SECRET || d->tgt_type == IS_RT_SECRET
+            || d->cur_type == IS_RT_SUPERSECRET || d->tgt_type == IS_RT_SUPERSECRET) {
         // a hole in the wall is hidden until it opens
         if (var == 7) {
-            is_sprite_play(&e->sprite, IS_AN_Hidden, 0);
+            is_sprite_play(&d->sprite, IS_AN_Hidden, 0);
         }
     } else if (var == 1) {
-        is_sprite_play(&e->sprite, e->locked_anim, 0);   // locked: the closed door
+        is_sprite_play(&d->sprite, d->locked_anim, 0);   // locked: the closed door
     } else if (var == 2 || var == 3 || var == 4 || var == 6) {
-        is_sprite_play(&e->sprite, e->close_anim, 0);
-        if (e->extra.loaded) {
-            e->extra_visible = 1;
+        is_sprite_play(&d->sprite, d->close_anim, 0);
+        if (d->extra.loaded) {
+            d->extra_visible = 1;
             if (var == 2) {
                 if (e->state == 3) {
-                    is_sprite_play(&e->extra, e->prev_state == 3 ? IS_AN_OneChain
+                    is_sprite_play(&d->extra, d->prev_state == 3 ? IS_AN_OneChain
                         : golden ? IS_AN_GoldenKeyOpenChain1 : IS_AN_KeyOpenChain1, 0);
                 } else {
-                    is_sprite_play(&e->extra, IS_AN_TwoChains, 0);
+                    is_sprite_play(&d->extra, IS_AN_TwoChains, 0);
                 }
             } else if (e->state == 4) {
-                is_sprite_play(&e->extra, IS_AN_Damaged, 0);
+                is_sprite_play(&d->extra, IS_AN_Damaged, 0);
             } else {
                 if ((var == 6 || var == 4) && 10 < elapsed) {
-                    e->extra_visible = 1;
-                    is_sprite_play(&e->extra, IS_AN_Appear, 0);
+                    d->extra_visible = 1;
+                    is_sprite_play(&d->extra, IS_AN_Appear, 0);
                 } else {
-                    is_sprite_play(&e->extra, IS_AN_Idle, 0);
+                    is_sprite_play(&d->extra, IS_AN_Idle, 0);
                 }
             }
         }
-    } else if (e->close_anim >= 0) {
+    } else if (d->close_anim >= 0) {
         // a plain closed door: the close animation, and the bar's appearance
-        is_sprite_play(&e->sprite, e->close_anim, 0);
-        if (e->extra.loaded && var != 8) {
-            e->extra_visible = 1;
-            is_sprite_play(&e->extra, IS_AN_Appear, 0);
+        is_sprite_play(&d->sprite, d->close_anim, 0);
+        if (d->extra.loaded && var != 8) {
+            d->extra_visible = 1;
+            is_sprite_play(&d->extra, IS_AN_Appear, 0);
         }
     }
-    if (var != 6 && var != 4 && (e->prev_variant == 6 || e->prev_variant == 4)) {
-        is_sprite_play(&e->extra, IS_AN_Vanish, 0);
-        e->extra_visible = 1;
+    if (var != 6 && var != 4 && (d->prev_variant == 6 || d->prev_variant == 4)) {
+        is_sprite_play(&d->extra, IS_AN_Vanish, 0);
+        d->extra_visible = 1;
     }
-    e->prev_variant = var;
-    e->prev_state = st;
+    d->prev_variant = var;
+    d->prev_state = st;
 }
 
 // GridEntity_Door::InitSubclass: the door starts closed (or opened), its cell impassable,
 // with no room types and no target
 IS_FN void is_door_init(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
     if (e->state == 0 || e->state == 2) {
         e->state = 1;
     }
-    e->prev_state = e->state;
-    e->prev_variant = e->variant;
+    d->prev_state = e->state;
+    d->prev_variant = e->variant;
     e->path = 1000;
-    e->tgt_type = 0;
-    e->cur_type = 0;
-    e->target_index = -1;
-    e->busted = 0;
-    e->extra_visible = 0;
+    d->tgt_type = 0;
+    d->cur_type = 0;
+    d->target_index = -1;
+    d->busted = 0;
+    d->extra_visible = 0;
 }
 
 // GridEntity_Door::SetRoomTypes: the variant of the door between a room of type `cur` and
 // one of type `tgt` (hole in the wall, bar, double lock, cracked, key), then its sprite
 IS_FN void is_door_set_room_types(IsGame* g, int i, int cur, int tgt) {
     IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
     int greed = g->difficulty == 2 || g->difficulty == 3;
-    e->cur_type = cur;
-    e->tgt_type = tgt;
+    d->cur_type = cur;
+    d->tgt_type = tgt;
     if (e->variant != 0) {
         goto load;
     }
@@ -5349,7 +5462,7 @@ normal:
         }
     }
 off_grid:
-    if (e->target_index == -7) {
+    if (d->target_index == -7) {
         e->variant = 5;   // the Mega Satan room
     } else if (cur == IS_RT_SECRET || tgt == IS_RT_SECRET || cur == IS_RT_SUPERSECRET
             || tgt == IS_RT_SUPERSECRET) {
@@ -5365,20 +5478,21 @@ load:
 // GridEntity_Door::Open
 IS_FN void is_door_open(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
     if (e->state == 2 || e->variant == 7) {
         return;
     }
-    if (e->tgt_type == IS_RT_CHALLENGE) {
-        if (!is_level_can_open_challenge_room(g, e->target_index)) {
+    if (d->tgt_type == IS_RT_CHALLENGE) {
+        if (!is_level_can_open_challenge_room(g, d->target_index)) {
             assert(0);   // TemporaryEffects::HasEffect(0xaf) would let it open
             return;
         }
-    } else if (e->cur_type == IS_RT_CHALLENGE) {
+    } else if (d->cur_type == IS_RT_CHALLENGE) {
         if (g->ambush_active) {
             return;
         }
     } else {
-        if (e->cur_type == 0 || e->tgt_type == 0) {
+        if (d->cur_type == 0 || d->tgt_type == 0) {
             return;
         }
         if (e->variant != 4) {
@@ -5386,7 +5500,7 @@ IS_FN void is_door_open(IsGame* g, int i) {
                 goto open;
             }
             // a door to a room already visited opens, a locked one does not
-            if (e->variant == 1 && is_desc(g, e->target_index)->visited != 0) {
+            if (e->variant == 1 && is_desc(g, d->target_index)->visited != 0) {
                 goto open;
             }
             if (e->variant != 8) {
@@ -5395,7 +5509,7 @@ IS_FN void is_door_open(IsGame* g, int i) {
         }
     }
 open:
-    if (e->variant == 6 && e->tgt_type == IS_RT_TREASURE) {
+    if (e->variant == 6 && d->tgt_type == IS_RT_TREASURE) {
         assert(0);   // the Greed-mode barred treasure door keeps its state
     }
     e->variant = 8;
@@ -5406,23 +5520,25 @@ open:
 // GridEntity_Door::Close
 IS_FN void is_door_close(IsGame* g, int i, int force) {
     IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
     if (e->state == 1 && !force) {
         return;
     }
     e->state = 1;
     is_door_play_animation(g, i);
-    if (e->cur_type == IS_RT_SECRET || e->tgt_type == IS_RT_SECRET
-            || e->cur_type == IS_RT_SUPERSECRET || e->tgt_type == IS_RT_SUPERSECRET) {
-        e->open_anim = IS_AN_Open;   // a hole in the wall closes visibly
+    if (d->cur_type == IS_RT_SECRET || d->tgt_type == IS_RT_SECRET
+            || d->cur_type == IS_RT_SUPERSECRET || d->tgt_type == IS_RT_SUPERSECRET) {
+        d->open_anim = IS_AN_Open;   // a hole in the wall closes visibly
     }
 }
 
 // GridEntity_Door::Bar
 IS_FN void is_door_bar(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
     e->state = 1;
     e->variant = 4;
-    if (!e->extra.loaded) {
+    if (!d->extra.loaded) {
         is_door_load_anims(g, i);
     }
     is_door_play_animation(g, i);
@@ -5433,44 +5549,45 @@ IS_FN void is_door_bar(IsGame* g, int i) {
 // and the animation clock
 IS_FN void is_door_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
     if (e->state == 2) {
         if (g->player.item_state != 0x82
-                && ((e->target_index != -7 && g->room_index != -7
-                        && (e->tgt_type != IS_RT_BOSS || g->stage != 9))
-                    || is_sprite_finished(&e->sprite, -1))) {
+                && ((d->target_index != -7 && g->room_index != -7
+                        && (d->tgt_type != IS_RT_BOSS || g->stage != 9))
+                    || is_sprite_finished(&d->sprite, -1))) {
             e->coll = IS_GC_WALL_EXCEPT_PLAYER;
         }
     } else {
         e->coll = IS_GC_WALL;
         // the closing door's sound at frame 2 of a non-looping "Close"
-        if (is_sprite_playing(&e->sprite, e->close_anim)
-                && !IS_TAB(IS_ANIMS)[e->sprite.base.anim].loop
-                && is_sprite_frame(&e->sprite) == 2) {
+        if (is_sprite_playing(&d->sprite, d->close_anim)
+                && !IS_TAB(IS_ANIMS)[d->sprite.base.anim].loop
+                && is_sprite_frame(&d->sprite) == 2) {
             is_sound(g, 0x23, 10);
         }
     }
-    int hole = e->cur_type == IS_RT_SECRET || e->tgt_type == IS_RT_SECRET
-        || e->cur_type == IS_RT_SUPERSECRET || e->tgt_type == IS_RT_SUPERSECRET;
-    int boss = e->tgt_type == IS_RT_BOSS && (is_desc(g, e->target_index)->flags & 1) == 0;
-    int opened = (hole || boss) && is_sprite_finished(&e->sprite, e->open_anim);
-    if ((is_door_target_arcade(g, i) || e->tgt_type == 0x17)
-            && e->cur_type == IS_RT_DEFAULT) {
-        opened = is_sprite_finished(&e->sprite, -1) || opened;
+    int hole = d->cur_type == IS_RT_SECRET || d->tgt_type == IS_RT_SECRET
+        || d->cur_type == IS_RT_SUPERSECRET || d->tgt_type == IS_RT_SUPERSECRET;
+    int boss = d->tgt_type == IS_RT_BOSS && (is_desc(g, d->target_index)->flags & 1) == 0;
+    int opened = (hole || boss) && is_sprite_finished(&d->sprite, d->open_anim);
+    if ((is_door_target_arcade(g, d) || d->tgt_type == 0x17)
+            && d->cur_type == IS_RT_DEFAULT) {
+        opened = is_sprite_finished(&d->sprite, -1) || opened;
     }
     if (opened) {
-        is_sprite_play(&e->sprite, IS_AN_Opened, 0);
+        is_sprite_play(&d->sprite, IS_AN_Opened, 0);
     }
     if ((g->curses & 0x10) != 0) {
         assert(0);   // the cursed door damages a player standing in a normal door
     }
     // a challenge room that can no longer be opened shuts its door again
-    if (e->tgt_type == IS_RT_CHALLENGE && e->cur_type != IS_RT_SECRET
-            && e->cur_type != IS_RT_SUPERSECRET && e->variant != 8
-            && !is_level_can_open_challenge_room(g, e->target_index)) {
+    if (d->tgt_type == IS_RT_CHALLENGE && d->cur_type != IS_RT_SECRET
+            && d->cur_type != IS_RT_SUPERSECRET && e->variant != 8
+            && !is_level_can_open_challenge_room(g, d->target_index)) {
         assert(0);   // TemporaryEffects::HasEffect(0xaf) would keep it open
     }
-    is_sprite_update(&e->sprite);
-    is_sprite_update(&e->extra);
+    is_sprite_update(&d->sprite);
+    is_sprite_update(&d->extra);
 }
 
 // A cell's Update (vtable+0x18)
@@ -5653,7 +5770,8 @@ IS_FN void is_room_try_spawn_boss_rush_door(IsGame* g, int force) {
     }
     for (int s = 0; s < 8; s++) {
         if (g->room.door_cell[s] >= 0
-                && g->room.grid[g->room.door_cell[s]].target_index == -5) {
+                && g->room.grid[g->room.door_cell[s]].type == IS_GRID_DOOR
+                && g->room.door[s].target_index == -5) {
             return;   // the boss rush door is already there
         }
     }
@@ -5679,7 +5797,8 @@ IS_FN void is_room_try_spawn_blue_womb_door(IsGame* g, int force, int ignore_tim
     }
     for (int s = 0; s < 8; s++) {
         if (g->room.door_cell[s] >= 0
-                && g->room.grid[g->room.door_cell[s]].target_index == -8) {
+                && g->room.grid[g->room.door_cell[s]].type == IS_GRID_DOOR
+                && g->room.door[s].target_index == -8) {
             return;
         }
     }
@@ -12870,7 +12989,7 @@ static int is_room_make_door(IsGame* g, int slot) {
     r->grid[i].state = 0;
     uint32_t seed = is_mt_u32(&g->mt);
     is_grid_init(g, i, seed);
-    r->grid[i].direction = slot % 4;    // SetDirection (the sprite rotation is visual)
+    r->door[slot].direction = slot % 4;  // SetDirection (the sprite rotation is visual)
     r->door_cell[slot] = (int16_t)i;
     return 1;
 }
@@ -13304,9 +13423,9 @@ static void is_room_load(IsGame* g) {
         }
         IsDesc* nd = is_desc(g, nb);
         assert(nd->data >= 0);
-        g->room.grid[i].target_index = nb;
+        is_door_state(&g->room, i)->target_index = nb;
         is_door_set_room_types(g, i, cur_type, IS_ROOMCFG[nd->data].type);
-        g->room.grid[i].slot = slot;
+        is_door_state(&g->room, i)->slot = slot;
     }
     if (d->flags & 1) {
         assert(0);   // TrySpawnDevilRoomDoor / BossRush / The Void / Blue Womb doors
@@ -13369,11 +13488,12 @@ static void is_change_room(IsGame* g, int target, uint32_t held) {
         }
         IsDesc* nd = is_desc(g, L->current_room);
         IsGrid* door = &g->room.grid[g->room.door_cell[slot]];
+        IsDoor* dd = is_door_state(&g->room, g->room.door_cell[slot]);
         assert(g->room.type != IS_RT_SECRET && g->room.type != IS_RT_SUPERSECRET);
-        if (door->target_index == L->prev_room && (uint32_t)(prev_type - 7) < 2) {
+        if (dd->target_index == L->prev_room && (uint32_t)(prev_type - 7) < 2) {
             assert(0);   // GridEntity_Door::TryBlowOpen (the secret room's door)
         }
-        if (nd->visited != 0 && door->target_index == L->prev_room) {
+        if (nd->visited != 0 && dd->target_index == L->prev_room) {
             // GridEntity_Door::SetLocked(false)
             if (door->variant != 4) {
                 door->variant = 1;
@@ -13416,7 +13536,7 @@ static void is_room_check_enter_door(IsGame* g) {
             continue;
         }
         g->enter_slot = slot;
-        int target = e->target_index;
+        int target = is_door_state(&g->room, i)->target_index;
         if (target == -1) {
             assert(0);   // the devil/angel room initialisation
         }
