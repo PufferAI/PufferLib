@@ -892,7 +892,11 @@ typedef struct IsRoomEntry {
 
 #include "isaac_data.h"
 
+#ifdef __cplusplus
+static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
+#else
 _Static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
+#endif
 
 // EntityConfig::GetEntity's tree lookup for one exact key
 IS_FN int is_config_exact(int type, int variant, int subtype) {
@@ -1418,6 +1422,21 @@ typedef struct IsGame {
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
+    // SoundEffects::IsPlaying for the two ambient loops of Room::update_ambient_sounds
+    // (the SoundActors are Manager state and outlive a room change): 0 the drone (0x10d),
+    // 1 the insect swarm (4). A stopped loop restarts with Manager::PlaySound. The loops'
+    // eased volumes (Room+0x3c28, +0x3c2c) are Room::reset's zeroes but kept here: the
+    // parity driver re-imports the whole Room object every frame
+    uint8_t amb_playing[2];
+    float amb_vol[2];
+    // Entity_Effect::Update: an effect spawned by the previous frame appends to the update
+    // list and is first updated in this frame, at its append point (the frame's `ord`th
+    // list entity); the explosion (variant 1) plays its blast sound there. Effects are
+    // not entities here, so only those with something to do are kept
+    int n_effect;
+    struct {
+        int frame, ord;
+    } effect[8];
     int room_enemies;       // Room+0x16b8 EntityList's alive enemies
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     uint32_t held;          // the button mask of this game frame
@@ -2075,6 +2094,13 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
         // Entity_Effect::Init of the fart plays its sound (its replay draw is part of the
         // Init, whose MT the 'I' hook takes)
         is_sound_in_init(g, 0x25, 0x14);
+    }
+    if (variant == 1) {
+        // the explosion's first update (next game frame) plays its blast sound
+        assert(g->n_effect < 8);
+        g->effect[g->n_effect].frame = g->frame + 1;
+        g->effect[g->n_effect].ord = g->n_order;
+        g->n_effect++;
     }
     is_hook(g, 'I', variant);
 }
@@ -11183,6 +11209,82 @@ IS_FN void is_npc_update(IsGame* g, int s) {
     e->stop_pos = e->pos;
 }
 
+// Room::update_ambient_sounds: the fly-like enemies near the first player feed the two
+// ambient loops' target volumes; the swarm (4) from every fly type but the attack fly, the
+// monster drone (0x10d) from the attack flies (0x21) alone. Each loop's volume eases
+// toward its target with Lerp(stored, target, 0.5), and the eased volume drives the loop:
+// above 0.01 a stopped loop restarts with Manager::PlaySound (an Init-like draw of
+// Random(samples)), at 0.01 or below a playing one stops. The volume and pitch
+// adjustments of a running loop only reach the SoundActors. The query is the NPC entity
+// class within 450 plus the entity's size, and the pan (a sine of the game frame and the
+// player's velocity) has no draw
+IS_FN int is_ambient_fly(int type) {
+    switch (type) {
+    case 0x12: case 0xd: case 0xe: case 0x19: case 0x3d: case 0x50: case 0x60:
+    case 0xd6: case 0xde: case 0xf9: case 0x100: case 0x119: case 0x128:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+IS_FN void is_room_ambient_sounds(IsGame* g) {
+    V2 pp = g->ent[0].pos;
+    float fly = 0.0f, drone = 0.0f;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        int t = e->type;
+        int is_fly = is_ambient_fly(t);
+        if (e->dead || (!is_fly && t != 0x21)) {
+            continue;
+        }
+        float f = 1.0f - v2_dist(e->pos, pp) / 450.0f;
+        f = f * f;
+        if (is_fly) {
+            fly = fly + f * (t == 0x128 ? 0.05f : 0.35f);
+        } else {
+            drone = drone + f * 0.6f;
+        }
+    }
+    g->amb_vol[0] = is_lerp(g->amb_vol[0], drone, 0.5f);
+    g->amb_vol[1] = is_lerp(g->amb_vol[1], fly, 0.5f);
+    const float* vol = g->amb_vol;
+    for (int i = 0; i < 2; i++) {
+        int id = i == 0 ? 0x10d : 4;
+        if (0.01f < vol[i]) {
+            if (!g->amb_playing[i]) {
+                is_sound(g, id, 2);
+                g->amb_playing[i] = 1;
+            }
+        } else if (g->amb_playing[i]) {
+            g->amb_playing[i] = 0;
+        }
+    }
+}
+
+// Entity_Effect::Update's first pass for an explosion effect (variant 1): its blast sound
+// (state 0), then the sprite rotation and removal of the following passes. Only the sound
+// is gameplay-visible, so an effect spawned on the previous frame is kept with the list
+// position it was appended at (the frame's `ord`th list entity) and drops out when the
+// pass reaches it. The machines (spawners 0x199 and 0x43) spawn it silently; no modelled
+// spawner is one of them
+IS_FN void is_effect_update(IsGame* g, int ord) {
+    for (int i = 0; i < g->n_effect; i++) {
+        int due = g->effect[i].frame;
+        if (g->frame < due || (g->frame == due && ord < g->effect[i].ord)) {
+            continue;
+        }
+        if (g->frame == due) {
+            is_sound(g, 0xb6, 2);
+        }
+        for (int j = i; j + 1 < g->n_effect; j++) {
+            g->effect[j] = g->effect[j + 1];
+        }
+        g->n_effect--;
+        i--;
+    }
+}
+
 // ---- NPC AI: bosses ----
 
 // Entity_Player item/has queries, defined with the pickups below (the deathspawn)
@@ -11547,6 +11649,15 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
         return 1;
+    }
+    if (!first && o->type == 2) {
+        // the flies and creepers that take a tear without the collision pushing either
+        // body (Entity_NPC::handle_collision's tear list)
+        int et = e->type;
+        if (et == 0x3e || et == 0x19 || et == 0xfe || et == 0x29 || et == 0x17 || et == 0x5b
+                || et == 0xf5 || et == 0x124) {
+            return 1;
+        }
     }
     if ((g->room.type == 0xb || g->room.type == 0x11) && e->u.npc.state == 1) {
         return 1;
@@ -12299,9 +12410,18 @@ static void is_npc_redirect(IsGame* g, IsRoomEntry* e) {
 // The three eChampionAchvement flag tables fix_spawn_entry reads (0x9a53e0, 0x9a5440,
 // 0x9a54a0), indexed by Type - 14
 static const uint8_t IS_CHAMPION_A[0x4b] = {1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1};
-static const uint8_t IS_CHAMPION_B[0x4b] = {[27] = 1, [39] = 1, [41] = 1, [46] = 1};
-static const uint8_t IS_CHAMPION_C[0x4b] = {[15] = 1, [16] = 1, [24] = 1, [25] = 1, [28] = 1,
-    [30] = 1, [43] = 1, [47] = 1, [74] = 1};
+static const uint8_t IS_CHAMPION_B[0x4b] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static const uint8_t IS_CHAMPION_C[0x4b] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 
 // Room::fix_spawn_entry: the champion roll and the room/stage dependent variant fixups
 // (RNG(seed, 7); LuaEngine::PreRoomEntitySpawn is a no-op without mods)
@@ -13189,6 +13309,8 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     int alive = 0, bosses = 0;
     float boss_hp_max = 0.0f;
     for (int k = 1; k < n; k++) {
+        // the effects appended at this point of the list update before the entity here
+        is_effect_update(g, k);
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
         if (!e->exists) {
@@ -13230,6 +13352,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
             }
         }
     }
+    is_effect_update(g, n);
     int m = 0;
     for (int k = 0; k < g->n_order; k++) {
         if (g->ent[g->order[k]].exists) {
@@ -13249,6 +13372,8 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     is_hook(g, 'D', -1);
     is_collide_all(g);
     is_room_update_clear(g);
+    // Room::Update's ambient loops after the clear branch (the drone's loop first)
+    is_room_ambient_sounds(g);
     is_room_check_enter_door(g);
 }
 
