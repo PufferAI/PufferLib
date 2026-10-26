@@ -3,6 +3,7 @@
 // clang -O2 -ffp-contract=off -Iocean/isaac -Ibuild/isaac tests/test_isaac_parity.c -lm \
 //     -o build/isaac/test_isaac_parity
 // build/isaac/test_isaac_parity TEST TRACE...      (TEST: mt, frames)
+// build/isaac/test_isaac_parity states TRACE... OUT (imported states for test_isaac_gpu)
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -861,9 +862,37 @@ static int test_frames(int argc, char** argv) {
     return d.bad != 0;
 }
 
+// The imported state and input of every 'F' record, for the device-vs-host test
+// (tests/test_isaac_gpu.cu): "ISST", sizeof(IsGame), count, then count x (held, IsGame)
+static int test_states(int argc, char** argv) {
+    static IsGame g;
+    FILE* f = fopen(argv[argc - 1], "wb");
+    assert(f);
+    uint32_t hdr[3] = {0x54535349, sizeof(IsGame), 0};
+    fwrite(hdr, 4, 3, f);
+    for (int a = 0; a < argc - 1; a++) {
+        dr.t = trace_open(argv[a]);
+        dr.ok = 1;
+        dr.pushed = 0;
+        while (next_rec(&dr)) {
+            if (dr.r.kind == 'F') {
+                import_game(&g, &dr.r);
+                fwrite(&dr.r.held, 4, 1, f);
+                fwrite(&g, sizeof(g), 1, f);
+                hdr[2]++;
+            }
+        }
+    }
+    fseek(f, 0, SEEK_SET);
+    fwrite(hdr, 4, 3, f);
+    fclose(f);
+    printf("states: %u\n", hdr[2]);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc < 3) {
-        fprintf(stderr, "usage: %s mt|frames TRACE...\n", argv[0]);
+        fprintf(stderr, "usage: %s mt|frames TRACE... | states TRACE... OUT\n", argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "mt") == 0) {
@@ -871,6 +900,9 @@ int main(int argc, char** argv) {
     }
     if (strcmp(argv[1], "frames") == 0) {
         return test_frames(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "states") == 0) {
+        return test_states(argc - 2, argv + 2);
     }
     fprintf(stderr, "unknown test %s\n", argv[1]);
     return 2;
