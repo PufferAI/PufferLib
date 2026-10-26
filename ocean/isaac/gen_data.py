@@ -120,6 +120,7 @@ def door_mask(room):
     # own shape picks the second-door variant of a door
     m, shape = 0, room["shape"]
     for typ, var, exists in room["doors"]:
+        typ, var = typ & 0xffff, var & 0xffff     # isaac_data parses them signed
         if not exists:
             continue
         if typ in (12, 0xffff):

@@ -3424,7 +3424,7 @@ static int is_pool_match(const IsRoomCfg* c, const IsPoolF* f) {
 // room stage in order for The Void (RoomConfig::GetRandomRoom's stage != 0 case)
 static int is_pool_stage(IsGame* g, int stage, int k) {
     if (g->stage == 12 && stage != 0) {
-        return k < 12 ? k + 1 : k + 2;
+        return k < 17 ? (k < 12 ? k + 1 : k + 2) : -1;
     }
     return k == 0 ? stage : -1;
 }
@@ -3596,15 +3596,15 @@ static int is_choose_boss(IsGame* g, int stage) {
     }
     if (is_unlocked(g, 0x15b)) {
         if (stage == 7) {
-            float f = is_rng_float(&r);
+            float f = is_rng_float(&g->lev.rng);
             float th = st == 2 ? 0.33000001311302185f : 0.10000000149011612f;
             if (th > f) {
                 return 0x48;
             }
         }
-        if (is_rng_int(&r, 5) == 0) {
+        if (is_rng_int(&g->lev.rng, 5) == 0) {
             if (stage == 3) {
-                is_set_state_flag(g, 0x2a, is_rng_int(&r, 2) == 1);
+                is_set_state_flag(g, 0x2a, is_rng_int(&g->lev.rng, 2) == 1);
             }
             int big = (g->lin.flags & 0x800000000ull) != 0;
             if (stage == 4) {
@@ -3620,11 +3620,11 @@ static int is_choose_boss(IsGame* g, int stage) {
             }
         }
     }
-    if (is_unlocked(g, 0x15a) && is_rng_int(&r, 4) == 0) {
+    if (is_unlocked(g, 0x15a) && is_rng_int(&g->lev.rng, 4) == 0) {
         if (stage <= 8 && (stage & 1) == 1) {
-            is_set_state_flag(g, 0x23, is_rng_int(&r, 2) == 1);
+            is_set_state_flag(g, 0x23, is_rng_int(&g->lev.rng, 2) == 1);
         }
-        (void)is_rng_int(&r, 2);
+        (void)is_rng_int(&g->lev.rng, 2);
         int al = (g->lin.flags & 0x100000ull) != 0;
         switch (stage) {
         case 1: return al ? 0x3c : 0x3d;
@@ -3642,14 +3642,14 @@ static int is_choose_boss(IsGame* g, int stage) {
     }
     // 731178: the general case
     for (;;) {
-        if (is_rng_int(&r, 6) != 0) {
+        if (is_rng_int(&g->lev.rng, 6) != 0) {
             break;
         }
         if (stage <= 8 && (stage & 1) == 1) {
-            is_set_state_flag(g, 0x14, is_rng_int(&r, 2) == 1);
+            is_set_state_flag(g, 0x14, is_rng_int(&g->lev.rng, 2) == 1);
         }
-        int v14 = is_rng_int(&r, 2) == 0 ? 0x2c : 0x40;
-        int v15 = is_rng_int(&r, 2) == 0 ? 0x38 : 0x41;
+        int v14 = is_rng_int(&g->lev.rng, 2) == 0 ? 0x2c : 0x40;
+        int v15 = is_rng_int(&g->lev.rng, 2) == 0 ? 0x38 : 0x41;
         if (!is_unlocked(g, 0x15a)) {
             v15 = 0x38;
             v14 = 0x2c;
@@ -3709,10 +3709,10 @@ static int is_choose_boss(IsGame* g, int stage) {
 general:
     {
         int r14 = 0;
-        if (is_rng_int(&r, 2) == 0) {
+        if (is_rng_int(&g->lev.rng, 2) == 0) {
             r14 = is_unlocked(g, 0x42);
         }
-        if (is_rng_int(&r, 5) == 0 && is_unlocked(g, 5)
+        if (is_rng_int(&g->lev.rng, 5) == 0 && is_unlocked(g, 5)
                 && (stage == 3 || stage == 1 || stage == 7 || stage == 5)) {
             if (is_rng_int(&r, 10) == 0 && (is_flag_byte(g, 0x215e6b) & 0x10) == 0) {
                 is_set_state_flag(g, 0x1c, 1);
@@ -3740,29 +3740,29 @@ general:
             }
         }
         int v14 = 0;
-        if (is_rng_int(&r, 2) == 0) {
+        if (is_rng_int(&g->lev.rng, 2) == 0) {
             v14 = is_unlocked(g, 0x44);
         }
-        if (is_rng_int(&r, 3) == 0 && stage == 7) {
+        if (is_rng_int(&g->lev.rng, 3) == 0 && stage == 7) {
             return v14 ? 0x2a : 0x29;
         }
-        if (is_rng_int(&r, 10) == 0 && (g->lin.flags & 0x40)
+        if (is_rng_int(&g->lev.rng, 10) == 0 && (g->lin.flags & 0x40)
                 && (g->lin.flags & 0x8000000) == 0) {
             is_set_state_flag(g, 0x1b, 1);
             return 0x17;
         }
-        if (is_rng_int(&r, 3) == 0 && stage == 7) {
-            return is_rng_int(&r, 2) == 0 ? 0x1e : 0x21;
+        if (is_rng_int(&g->lev.rng, 3) == 0 && stage == 7) {
+            return is_rng_int(&g->lev.rng, 2) == 0 ? 0x1e : 0x21;
         }
-        if (is_rng_int(&r, 4) == 0 && st == 1) {
+        if (is_rng_int(&g->lev.rng, 4) == 0 && st == 1) {
             if (stage == 4) {
-                return is_rng_int(&r, 2) == 0 ? 0x24 : 0x1b;
+                return is_rng_int(&g->lev.rng, 2) == 0 ? 0x24 : 0x1b;
             }
             if (stage == 2) {
-                return is_rng_int(&r, 2) == 0 ? 0x12 : 0x20;
+                return is_rng_int(&g->lev.rng, 2) == 0 ? 0x12 : 0x20;
             }
         }
-        if (is_rng_int(&r, 5) == 0
+        if (is_rng_int(&g->lev.rng, 5) == 0
                 && (stage == 3 || stage == 1 || stage == 7 || stage == 5)) {
             if (stage == 3) {
                 return 0x0e;
@@ -3778,10 +3778,10 @@ general:
             }
         }
         int b14 = 0;
-        if (is_rng_int(&r, 2) != 0) {
+        if (is_rng_int(&g->lev.rng, 2) != 0) {
             b14 = is_unlocked(g, 0x10);
         }
-        if (is_rng_int(&r, 4) == 0) {
+        if (is_rng_int(&g->lev.rng, 4) == 0) {
             if (stage == 1) {
                 if (st == 0) {
                     return b14 ? 0x14 : 0x11;
@@ -3791,19 +3791,19 @@ general:
             }
         }
         int b15 = 0, b16 = 0;
-        if (is_rng_int(&r, 2) != 0) {
+        if (is_rng_int(&g->lev.rng, 2) != 0) {
             b15 = is_unlocked(g, 0x11);
         }
-        if (is_rng_int(&r, 2) != 0) {
+        if (is_rng_int(&g->lev.rng, 2) != 0) {
             b16 = is_unlocked(g, 0x12);
         }
         int u22 = is_unlocked(g, 0x22);
         int ta[8] = {2, 1, b15 ? 0x15 : 3, 4, b16 ? 0x13 : 5, 6, 7, u22 ? 0x19 : 8};
-        int r2 = is_rng_int(&r, 2) == 0 ? 0x1e : 0x23;
+        int r2 = is_rng_int(&g->lev.rng, 2) == 0 ? 0x1e : 0x23;
         int tb[8] = {0x22, 0x25, 0x1d, 0x1a, r2, 0x1e, 0x1f, u22 ? 0x19 : 8};
         int idx = stage - 1;
         if (stage == 3 || stage == 1) {
-            if (is_rng_int(&r, 2) == 1) {
+            if (is_rng_int(&g->lev.rng, 2) == 1) {
                 is_set_state_flag(g, 4, 1);
                 idx = stage;
             } else {
@@ -3924,6 +3924,10 @@ normal_boss:
     {
         int boss = is_choose_boss(g, stage);
         int dt = is_choose_double_trouble(g, stage);
+#ifdef IS_LG_DEBUG
+        printf("boss id %d dt %d flags %llx\n", boss, dt, (unsigned long long)g->lin.flags);
+#endif
+        (void)0;
         int tries = 0x33;
         IsRng rng = is_rng(is_rng_next(&L->rng), 0x27);
         for (;;) {
@@ -3961,6 +3965,11 @@ normal_boss:
                 }
             }
         }
+#ifdef IS_LG_DEBUG
+        printf("boss cfg %d: variant %d subtype %d shape %d doors %02x\n", cfg,
+            IS_ROOMCFG[cfg].variant, IS_ROOMCFG[cfg].subtype, IS_ROOMCFG[cfg].shape,
+            IS_ROOMCFG[cfg].doors);
+#endif
         nroom = is_lg_get_new_boss_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors, 0);
         if (!nroom) {
             return 0;
@@ -4156,9 +4165,7 @@ lab_38c15:
         }
     }
 lab_38d44:
-    if (stage < 7) {
-        goto lab_specials;
-    }
+    goto lab_specials;
 lab_37be4:
     tr_room = -1;
     if (stage < 7) {
@@ -4951,6 +4958,10 @@ static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t d
         {1, 6, 4, 4, 8, 8, 11, 9, 10, 10, 12, 12, 2, 7},
         {1, 4, 6, 6, 8, 8, 10, 9, 11, 11, 12, 12, 3, 5}};
     int d = r->dir & 3, opp = (d + 2) % 4;
+#ifdef IS_LG_DEBUG
+    printf("resize shape %d rooms %d: dir %d opp %d conn %d,%d pos %d,%d\n", shape,
+        gen->n_room, d, opp, r->cx, r->cy, r->x, r->y);
+#endif
     int dx = d < 2 ? IS_LG_TRAVEL[d][0] : 0, dy = d < 2 ? IS_LG_TRAVEL[d][1] : 0;
     int sx = (d == 0 || d == 2) ? 0 : -1, sy = (d == 0 || d == 2) ? -1 : 0;
     int tx = r->cx, ty = r->cy, ax = tx + dx, ay = ty + dy;
@@ -4981,6 +4992,10 @@ static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t d
             continue;
         }
         int xs[4], ys[4], n = is_place_offsets(shape, xs, ys), ok = 1;
+#ifdef IS_LG_DEBUG
+        printf("  cand %d shape %d sl %d maskbit %d pos %d,%d\n", i, shape, sl,
+            (int)((doors >> sl) & 1), px[i], py[i]);
+#endif
         for (int k = 0; k < n; k++) {
             int c = is_lg_cell(px[i] + xs[k], py[i] + ys[k]);
             if (c < 0 || (gen->map[c] >= 0 && gen->map[c] != old)) {
@@ -5003,6 +5018,9 @@ static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t d
                 }
             }
         }
+#ifdef IS_LG_DEBUG
+        printf("   cells ok %d nb %d\n", ok, nb);
+#endif
         if (nb >= 2 || !ok) {
             continue;
         }
@@ -5028,13 +5046,24 @@ static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t d
             is_lg_calc_req(gen, &gen->room[req[k]]);
         }
         is_lg_calc_req(gen, r);
+#ifdef IS_LG_DEBUG
+        printf("   accept %d at %d,%d\n", r->index, r->x, r->y);
+#endif
         return 1;
     }
+#ifdef IS_LG_DEBUG
+    printf("   reject %d\n", r->index);
+#endif
     return 0;
 }
 
 // LevelGenerator::GetNewEndRoom: resize the first dead end that can take the shape
 static IsRoomGen* is_lg_get_new_end_room(IsLevelGen* gen, int shape, uint64_t doors) {
+#ifdef IS_LG_DEBUG
+    printf("get_end shape %d dead %d:", shape, gen->n_dead);
+    for (int z = 0; z < gen->n_dead; z++) printf(" %d", gen->dead[z]);
+    printf("\n");
+#endif
     for (int k = 0; k < gen->n_dead; k++) {
         IsRoomGen* r = &gen->room[gen->dead[k]];
         if (is_lg_try_resize(gen, r, shape, doors)) {
@@ -5042,6 +5071,9 @@ static IsRoomGen* is_lg_get_new_end_room(IsLevelGen* gen, int shape, uint64_t do
                 gen->dead[j] = gen->dead[j + 1];
             }
             gen->n_dead--;
+#ifdef IS_LG_DEBUG
+            printf("  removed %d, dead now %d\n", r->index, gen->n_dead);
+#endif
             return r;
         }
     }
@@ -5594,7 +5626,26 @@ static void is_level_init(IsGame* g) {
     for (int loop = 1;; loop++) {
         is_lg_generate(&gen, count, stage == 11, (L->curses & 2) || g->challenge == 0x15,
             stage == 12, shape_bits);
-        if (gen.n_dead >= req && is_place_rooms(g, &gen, min_diff, max_diff)) {
+#ifdef IS_LG_DEBUG
+        if (loop == 1) {
+            for (int z = 0; z < gen.n_room; z++) {
+                IsRoomGen* gr = &gen.room[z];
+                printf("  gen %d cell %d pos %d,%d shape %d dir %d conn %d,%d depth %d\n",
+                    z, is_lg_cell(gr->x, gr->y), gr->x, gr->y, gr->shape, gr->dir, gr->cx,
+                    gr->cy, gr->depth);
+            }
+            printf("  dead order:");
+            for (int z = 0; z < gen.n_dead; z++) printf(" %d(d%d)", gen.dead[z],
+                gen.room[gen.dead[z]].depth);
+            printf("\n");
+        }
+#endif
+        int ok = gen.n_dead >= req && is_place_rooms(g, &gen, min_diff, max_diff);
+#ifdef IS_LG_DEBUG
+        printf("loop %d: count %d req %d rooms %d dead %d ok %d pool %d bits %x\n", loop,
+            count, req, gen.n_room, gen.n_dead, ok, pool_n, shape_bits);
+#endif
+        if (ok) {
             break;
         }
         assert(loop < 1000);

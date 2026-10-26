@@ -28,6 +28,8 @@ MODS = os.path.join(XDG, "binding of isaac afterbirth+ mods")
 G_GAME = 0xdbafb0
 MT_STATE, MT_INDEX = 0xdbc740, 0xd691dc
 G_MANAGER = 0xdbc4b0       # Manager*
+SEEDS = 0xbc40              # Game+0xbc40: Seeds (start +4, stage seeds +0x18, player +0x4c)
+SEEDS_INIT = (3, 23, 25)    # RNG::SetSeed's triplet for shift index 27 (Seeds::SetStartSeed)
 MANAGER_FRAME = 0xf2d0     # 60 Hz frame counter (Isaac.GetFrameCount())
 MANAGER_SOUNDS = 0xf020    # SoundEffects: vector of 0x110-byte SoundEffect, by sound id
 GAME_ROOM = 0x99e8          # Game -> Room*
@@ -71,6 +73,7 @@ class IsaacGame:
         self.accept()
         self.pid = self.find_pid()
         self.mem = open("/proc/%d/mem" % self.pid, "rb", buffering=0)
+        self.wmem = os.open("/proc/%d/mem" % self.pid, os.O_RDWR)
 
     def accept(self):
         if self.conn:
@@ -169,8 +172,35 @@ class IsaacGame:
             out.append((a, self.read(a, SIZES.get(t, NPC_SIZE))))
         return out
 
+    def write(self, addr, data):
+        os.pwrite(self.wmem, data, addr)
+
+    def set_start_seed(self, seed):
+        # Seeds::SetStartSeed's inputs, without the seed-string round trip: the start
+        # seed and the 13 stage seeds + player init seed its RNG(shift 27) derives
+        s0, s1, s2 = SEEDS_INIT
+
+        def nxt(x):
+            x = (x ^ (x >> s0)) & 0xffffffff
+            x = (x ^ ((x << s1) & 0xffffffff)) & 0xffffffff
+            return (x ^ (x >> s2)) & 0xffffffff
+
+        a = self.game()
+        x = seed & 0xffffffff
+        vals = []
+        for _ in range(14):
+            x = nxt(x)
+            vals.append(x)
+        self.write(a + SEEDS + 4, struct.pack("<I", seed & 0xffffffff))
+        self.write(a + SEEDS + 0x18, struct.pack("<13I", *vals[:13]))
+        self.write(a + SEEDS + 0x4c, struct.pack("<I", vals[13]))
+
     def close(self):
         # this instance only: other recorders may be running
+        try:
+            os.close(self.wmem)
+        except OSError:
+            pass
         try:
             os.kill(self.pid, signal.SIGTERM)
         except ProcessLookupError:
