@@ -326,6 +326,18 @@ def pedestal(g, t, frames, rng):
                 break
 
 
+def clear(g, t, frames, rng):
+    # the start room marked uncleared (Room:SetClear(false)) with four attack flies in it:
+    # shooting them dead clears the room again, so Room::Update's clear branch opens the doors, plays
+    # the clear sound and spawns the clear award; "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('Game():GetRoom():SetClear(false) return 1')
+    for i in range(4):
+        g.lua("Isaac.Spawn(18, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (160 + 80 * i, 200 + 80 * (i % 2)))
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def gushers(g, t, frames, rng):
     # the gusher family: blood shots in the direction of travel, splats, blubber's burst
     # and the black globin's body throwing spiders
@@ -499,7 +511,8 @@ def levels(g, t, frames, rng):
         assert kind == "F", (kind, args)
 
 
-SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
+SCENARIOS = {"clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
+    "walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),

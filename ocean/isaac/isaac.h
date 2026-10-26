@@ -5290,6 +5290,13 @@ IS_FN void is_room_update_grids(IsGame* g) {
     }
 }
 
+// Defined later (pickups / level generation): the clear award, the trinket queries and
+// the unlock bits
+IS_FN void is_room_spawn_clear_award(IsGame* g);
+IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
+IS_FN int is_unlocked(const IsGame* g, int id);
+static const IsRoomCfg* is_desc_cfg(IsGame* g, int idx);
+
 // Room::GetAliveEnemiesCount: EntityList::Update's CanShutDoors count plus the spawns
 // since (a corpse still counts until its next update removes it)
 IS_FN int is_room_alive_count(const IsGame* g) {
@@ -5297,22 +5304,185 @@ IS_FN int is_room_alive_count(const IsGame* g) {
     return n < 0 ? 0 : n;
 }
 
-// Room::Update's room-clear countdown (Room+0x1598) and the doors it opens (outside Greed
-// mode, whose wave timer Room+0x41a8 is -1 otherwise). The clear award, the devil/boss-rush
-// doors and the score are not ported.
+// Level::CanSpawnDevilRoom: the devil room is still to come (stages 2..8, or stage 1 under
+// the ??? challenge) and the floor's boss room has at least two doors
+IS_FN int is_level_can_spawn_devil_room(IsGame* g) {
+    int stage = g->stage + ((g->curses & 2) != 0);
+    if (g->stage_type != 3) {
+        if (stage == 1) {
+            if (g->lin.challenge_id != 0x11) {
+                return 0;
+            }
+        } else if (9 <= stage) {
+            return 0;
+        }
+    }
+    const IsDesc* d = &g->lev.desc[g->lev.last_boss];
+    if (d->data < 0) {
+        return 0;
+    }
+    int doors = IS_ROOMCFG[d->data].doors, n = 0;
+    for (int s = 0; s < 8; s++) {
+        n += (doors >> s) & 1;
+    }
+    return 1 < n;
+}
+
+// Room::TrySpawnDevilRoomDoor(force): only in the boss room, rolled on the level's second
+// RNG; the room itself is built by Level::InitializeDevilAngelRoom (levelgen) and the door
+// by make_door + a dust effect
+IS_FN void is_room_try_spawn_devil_door(IsGame* g, int force) {
+    (void)force;
+    if (!is_level_can_spawn_devil_room(g) || g->room.list_index != g->lev.last_boss) {
+        return;
+    }
+    assert(0);   // GetDevilRoomChance, the room RNG roll, InitializeDevilAngelRoom
+}
+
+// Room::TrySpawnBossRushDoor(force): the boss room of Womb 2 (stage 6, or 5 with the
+// labyrinth curse) after the Mom fight, before the par time unless forced
+IS_FN void is_room_try_spawn_boss_rush_door(IsGame* g, int force) {
+    if (g->room.list_index != g->lev.last_boss
+            || g->stage + 1 - ((g->curses & 2) == 0) != 6) {
+        return;
+    }
+    for (int s = 0; s < 8; s++) {
+        if (g->room.door_cell[s] >= 0
+                && g->room.grid[g->room.door_cell[s]].target_index == -5) {
+            return;   // the boss rush door is already there
+        }
+    }
+    if (is_has_collectible(&g->player, 0x226)) {
+        force = 1;
+    }
+    assert(force);   // Game+0x1f5dbc par time vs Game+0x1f5db8 (Mom clear time)
+    assert(0);       // make_door and the room RNG (spawn seed, shifts 5)
+}
+
+// Room::TrySpawnBlueWombDoor(force, ignore_time): the boss room of Womb 2 before the time
+// limit, when "???" is unlocked
+IS_FN void is_room_try_spawn_blue_womb_door(IsGame* g, int force, int ignore_time) {
+    (void)force;
+    (void)ignore_time;
+    if (!is_unlocked(g, 0xea) || g->room.list_index != g->lev.last_boss) {
+        return;
+    }
+    int stage = g->stage + 1 - ((g->curses & 2) == 0);
+    if (!(stage < g->lin.ch_70 || g->challenge == 0)
+            || !(stage < g->lin.d_c0 || g->lin.daily == 0) || stage != 8) {
+        return;
+    }
+    for (int s = 0; s < 8; s++) {
+        if (g->room.door_cell[s] >= 0
+                && g->room.grid[g->room.door_cell[s]].target_index == -8) {
+            return;
+        }
+    }
+    assert(0);   // the time limit, make_door and the room RNG (spawn seed, shifts 5)
+}
+
+// Room::TrySpawnTheVoidDoor: the boss room of the Void stage once it is unlocked
+IS_FN void is_room_try_spawn_the_void_door(IsGame* g) {
+    if (!is_unlocked(g, 0x140)) {
+        return;
+    }
+    int stage = g->stage + 1 - ((g->curses & 2) == 0);
+    if (!(stage < g->lin.ch_70 || g->challenge == 0)
+            || !(stage < g->lin.d_c0 || g->lin.daily == 0) || stage != 9
+            || is_desc_cfg(g, g->room_index) == 0
+            || is_desc_cfg(g, g->room_index)->type != IS_RT_BOSS) {
+        return;
+    }
+    assert(0);   // make_door(5) and SetRoomTypes for the door to the Void
+}
+
+// Room::TryTriggerShovelQuest: clearing the Basement 1 boss room within 11:45 starts the
+// Broken Shovel quest (Level+0x9a70 bit 0x10000 and the sound +0x5a)
+IS_FN void is_room_try_trigger_shovel_quest(IsGame* g) {
+    // Game::AchievementUnlocksDisallowed is 0 for the recorded runs (no debug run's
+    // Seeds+0 lock, no special seed and no mod locking achievements)
+    if ((g->level_state & 0x10000) != 0 || g->manager_228 == 0) {
+        return;
+    }
+    if (g->room.list_index != g->lev.last_boss || g->stage != 1 || 0x709 <= g->frame) {
+        return;
+    }
+    g->level_state |= 0x10000;
+    is_sound(g, 0x5a, 2);
+    assert(0);   // Room+0x420c and the shovel quest's follow-up
+}
+
+// PlayerManager::TriggerRoomClear -> Entity_Player::TriggerRoomClear: every player's active
+// item gains a charge (two in the arcade, curse, challenge, library-like room types) and
+// the trinkets 0x48/0x2e/3 add their rolls. The sim has no items: the charge lives in the
+// items slice and nothing else here draws or spawns.
+IS_FN void is_player_manager_trigger_room_clear(IsGame* g) {
+    assert(!is_has_trinket(g, &g->player, 0x143) && !is_has_trinket(g, &g->player, 0x146)
+        && !is_has_trinket(g, &g->player, 0x48) && !is_has_trinket(g, &g->player, 0x2e)
+        && !is_has_trinket(g, &g->player, 3));
+}
+
+// Room::check_pressure_plates_triggered: HasTriggerPressurePlates, and once every plate of
+// the room is pressed the descriptor's "plates done" bit (2) plus the fireplaces' morph.
+// Room::check_player_enter_door that follows it belongs to the rooms slice.
+IS_FN void is_room_check_pressure_plates(IsGame* g) {
+    IsRoom* r = &g->room;
+    if (r->desc_flags & 2) {
+        return;
+    }
+    int plates = 0, unpressed = 0;
+    for (int i = 0; i < r->w * r->h; i++) {
+        const IsGrid* e = &r->grid[i];
+        if (e->type == IS_GRID_PRESSURE_PLATE && e->variant == 0) {
+            plates++;
+            unpressed += e->state == 0;
+        }
+    }
+    g->room_plates = plates != 0;
+    if (plates == 0 || unpressed != 0) {
+        return;
+    }
+    r->desc_flags |= 2;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (is_enemy(e) && e->type == 0x21 && (e->variant == 1 || e->variant == 3)) {
+            assert(0);   // Entity_NPC::Morph and the fireplace's AI are unported
+        }
+    }
+}
+
+// Room::Update's room-clear branch: the countdown (Room+0x1598), the doors it opens, the
+// clear events (the devil/boss rush/Blue Womb/Void doors, the Broken Shovel quest), the
+// clear sound and the clear award, then Room::check_pressure_plates_triggered. Greed
+// mode's waves (Room+0x41a8) and Ambush are not modelled.
 IS_FN void is_room_update_clear(IsGame* g) {
     IsRoom* r = &g->room;
-    assert(g->difficulty < 2);  // greed modes
-    if (is_room_alive_count(g) < 1) {
+    assert(g->difficulty < 2);   // greed modes
+    if (is_room_alive_count(g) < 1 && !g->ambush_active && r->greed_timer < 1) {
         if (r->clear_countdown < 1) {
+            // Manager+0xefe8 (the room-clear music flag) is not modelled
             for (int s = 0; s < 8; s++) {
                 if (r->door_cell[s] >= 0) {
                     is_door_open(g, r->door_cell[s]);
                 }
             }
-            if (!(r->desc_flags & 1)) {
+            if ((r->desc_flags & 1) == 0) {
                 r->desc_flags |= 1;
-                assert(0);  // SpawnClearAward and the room-clear events
+                // the descriptor's ClearCount and ScoreSheet::AddClearedRoom are score only
+                if (g->challenge == 0x1f && r->list_index == g->lev.last_boss
+                        && g->stage + 1 - ((g->curses & 2) == 0) == 6) {
+                    assert(0);   // Room::SpawnMomExitDoor (the challenge 0x1f Mom fight)
+                }
+                is_room_try_spawn_devil_door(g, 1);
+                is_sound(g, 0x24, 2);
+                is_room_try_spawn_boss_rush_door(g, 0);
+                is_room_try_spawn_blue_womb_door(g, 1, 0);
+                is_room_try_spawn_the_void_door(g);
+                is_room_try_trigger_shovel_quest(g);
+                if ((r->desc_flags & 0x80) == 0) {
+                    is_player_manager_trigger_room_clear(g);
+                    is_room_spawn_clear_award(g);
+                }
             }
         } else {
             r->clear_countdown--;
@@ -5320,7 +5490,9 @@ IS_FN void is_room_update_clear(IsGame* g) {
     } else {
         r->clear_countdown = 10;
     }
+    is_room_check_pressure_plates(g);
 }
+
 // ---- Pickups ----
 
 // Entity_Player item queries. Collectibles, costumes and temporary effects are a later
