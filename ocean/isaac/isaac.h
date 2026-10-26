@@ -14110,6 +14110,7 @@ static int is_place_rooms(IsGame* g, IsLevelGen* gen, int min_diff, int max_diff
     int stage_id = is_get_stage_id(stage, g->stage_type);
     int tr_room = -1;           // the shop/treasure descriptor the surprise miniboss uses
     int secret_room = -1;       // the secret room's descriptor
+    int mb_placed = 0;          // the miniboss room went into a dead end instead (can)
     int cfg = -1;
     IsRoomGen* nroom = NULL;
     uint32_t saved_seed = 0;
@@ -14190,6 +14191,8 @@ normal_boss:
     }
     if (stage == 12) {
         // The Void's several bosses: unused ids, five to eight extra rooms
+        // the boss ids the run already has (DAT_0096c160, 37 ints) and the four the Void
+        // skips
         static const int used[37] = {60, 43, 50, 23, 67, 69, 61, 57, 44, 64, 56, 65, 47, 45,
             43, 50, 52, 9, 10, 18, 32, 36, 27, 13, 14, 20, 17, 28, 2, 1, 21, 3, 4, 34, 37,
             29, 26};
@@ -14558,6 +14561,7 @@ lab_specials:
                 }
             } else if (nroom) {
                 is_place_room(g, nroom, cfg, L->rng.seed);
+                mb_placed = 1;
                 if (variant == 0x834 || variant == 2000) {
                     g->lin.flags |= 0x200;
                 }
@@ -14732,7 +14736,7 @@ lab_secret:
         // the surprise miniboss: a chance to turn the secret or shop/treasure room into
         // one, gated by how many rooms the player has seen
         uint64_t fl = g->lin.flags;
-        int can = 1;
+        int can = !mb_placed;
         if ((fl & 0x18000) == 0x18000) {
             can = 0;
         }
@@ -14801,8 +14805,19 @@ lab_secret:
     }
     return 1;
 }
+// Level::get_near_rooms: the room's neighbours (through an open door) and theirs, in a
+// std::set: sorted, no duplicates
 static int is_get_near_rooms(IsGame* g, int cell, int* out) {
     int n = 0;
+#define IS_NEAR_ADD(v) do { \
+        int v_ = (v), at_ = 0; \
+        while (at_ < n && out[at_] < v_) at_++; \
+        if (at_ == n || out[at_] != v_) { \
+            for (int k_ = n; k_ > at_; k_--) out[k_] = out[k_ - 1]; \
+            out[at_] = v_; \
+            n++; \
+        } \
+    } while (0)
     IsDesc* d = is_desc(g, cell);
     for (int s = 0; s < 8; s++) {
         int nb = d->neighbor[s];
@@ -14815,7 +14830,7 @@ static int is_get_near_rooms(IsGame* g, int cell, int* out) {
         if (c->type != IS_RT_DEFAULT && nd->visited == 0) {
             continue;
         }
-        out[n++] = nb;
+        IS_NEAR_ADD(nb);
         for (int s2 = 0; s2 < 8; s2++) {
             int nb2 = nd->neighbor[s2];
             if (nb2 < 0 || (nd->doors & (1ull << s2)) == 0 || nb2 == cell) {
@@ -14825,10 +14840,11 @@ static int is_get_near_rooms(IsGame* g, int cell, int* out) {
             const IsRoomCfg* c2 = d2->data < 0 ? NULL : &IS_ROOMCFG[d2->data];
             assert(c2);
             if (c2->type == IS_RT_DEFAULT || d2->visited != 0) {
-                out[n++] = nb2;
+                IS_NEAR_ADD(nb2);
             }
         }
     }
+#undef IS_NEAR_ADD
     return n;
 }
 
@@ -15163,8 +15179,8 @@ static void is_lg_make_rooms(IsLevelGen* gen, int target) {
 // moving it to the first offset where its cells and doors fit
 static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t doors) {
     static const uint8_t shp[4][14] = {
-        {1, 6, 4, 4, 8, 8, 12, 10, 11, 11, 9, 9, 2, 7},
-        {1, 4, 6, 6, 8, 8, 12, 11, 10, 10, 9, 9, 3, 5},
+        {1, 6, 4, 4, 8, 8, 12, 11, 10, 10, 9, 9, 2, 7},
+        {1, 4, 6, 6, 8, 8, 0, 0, 0, 0, 0, 0, 3, 5},
         {1, 6, 4, 4, 8, 8, 11, 9, 10, 10, 12, 12, 2, 7},
         {1, 4, 6, 6, 8, 8, 10, 9, 11, 11, 12, 12, 3, 5}};
     int d = r->dir & 3, opp = (d + 2) % 4;
@@ -15832,14 +15848,18 @@ static void is_level_init(IsGame* g) {
     int pool_n;
     uint32_t shape_bits = 0;
     if (stage == 12) {
-        pool_n = is_pool_count(g, 0, 5, 0xf, &shape_bits);
+        // the Void's pool: GetRooms over every stage 1..17 but 13, difficulty 5-15
+        // (the fallback below drops to 1-15, as every floor does)
+        pool_n = is_pool_count(g, 1, 5, 0xf, &shape_bits);
+        min_diff = 5;
+        max_diff = 0xf;
     } else {
         pool_n = is_pool_count(g, stage_id, min_diff, max_diff, &shape_bits);
     }
     if (pool_n < 20) {
         uint32_t bits2 = 0;
         if (stage == 12) {
-            pool_n += is_pool_count(g, 0, 1, 0xf, &bits2);
+            pool_n = is_pool_count(g, 1, 1, 0xf, &bits2);
         } else {
             pool_n = is_pool_count(g, stage_id, 1, 0xf, &bits2);
         }
