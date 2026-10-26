@@ -390,13 +390,14 @@ typedef struct IsRoom {
     int w, h;           // Room+0x14, +0x18
     float left, top, right, bottom;  // Room+0x1c..+0x28 position clamp
     float water;        // Room+0x41ac, Room::HasWater when > 0
+    int backdrop;       // Room+0x2a08 Room::GetBackdropType (the stage's backdrop)
+    int random_tile;    // Room+0xe90 GetRandomTileIndex(SpawnRNG.Next()), -1 none
     uint32_t desc_flags;    // RoomDescriptor+0x50 (bit 0 clear, bit 1 spikes summoned)
     uint32_t deco_seed;     // RoomDescriptor+0x64 DecorationSeed
     uint32_t spawn_seed;    // RoomDescriptor+0x68 SpawnSeed
     uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
-    int backdrop;           // Room+0x2a08 BackdropType (Room::Init, picks door sprites)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
@@ -864,6 +865,28 @@ typedef struct IsPool {
     int first, n;
     int bible;                  // +0x40
 } IsPool;
+// RoomConfig::Room's layout: inner size and its spawn stacks (build/isaac/isaac_data.h)
+typedef struct IsRoomLayout {
+    uint8_t w, h;               // +0x3a, +0x3b the grid size without the wall ring (2 less)
+    uint8_t n_spawn;            // +0x38 the spawn stack count
+    uint32_t first_spawn;       // index into IS_ROOMCFG_STACK
+} IsRoomLayout;
+
+// RoomConfig::Spawn: one layout cell and its weighted entity entries
+typedef struct IsRoomStack {
+    int16_t x, y;               // the layout cell (tile = (x + 1) + (y + 1) * width)
+    uint8_t n_entries;
+    uint8_t pad;
+    uint32_t first_entry;       // index into IS_ROOMCFG_ENTRY
+    float total;                // +0x14 the entries' weights, summed in file order
+} IsRoomStack;
+
+// RoomConfig::Entry: type, variant, subtype, weight
+typedef struct IsRoomEntry {
+    int32_t type;
+    uint16_t variant, subtype;
+    float weight;
+} IsRoomEntry;
 
 #include "isaac_data.h"
 
@@ -1237,6 +1260,24 @@ enum {  // eRoomShape
     IS_SHAPE_IIH, IS_SHAPE_2x2, IS_SHAPE_LTL, IS_SHAPE_LTR, IS_SHAPE_LBL, IS_SHAPE_LBR
 };
 
+// One entity Room::SaveState keeps for the next visit (EntitySaveState, +0x58)
+typedef struct IsSavedEnt {
+    int type, variant, subtype;     // +0x00 +0x04 +0x08
+    float f0c;                      // +0x0c the variant-100 pickup's overlay frame
+    int charge;                     // +0x10 pickup Charge
+    int price;                      // +0x14 pickup Price
+    int shop_item;                  // +0x18 pickup ShopItemId (a slot's pickup id)
+    uint8_t touched;                // +0x1c pickup Touched
+    int timeout;                    // +0x20 pickup Timeout
+    float px, py;                   // +0x24 +0x28 Position
+    uint8_t options;                // +0x2c pickup TheresOptionsPickup
+    uint32_t init_seed;             // +0x30
+    uint32_t drop_seed;             // +0x34 the Drop RNG's seed
+    int spawner_type;               // +0x40
+    int spawner_variant;            // +0x44
+    uint8_t f54;                    // +0x54
+} IsSavedEnt;
+
 // RoomDescriptor (+0x118 stride, the fields level generation writes)
 typedef struct IsDesc {
     int grid_index;             // +0x00 GridIndex
@@ -1254,6 +1295,12 @@ typedef struct IsDesc {
     uint32_t award_seed;        // +0x6c AwardSeed
     int shop_idx, shop_disc;    // +0x108, +0x10c
     int delirium;               // +0x110 DeliriumDistance
+    // +0x70 the per-cell GridEntity::Desc Room::SaveState keeps (type, variant, state,
+    // spawn count, InitSeed, VarData, initialized, SpawnSeed) and +0x88 its saved entities
+    uint8_t grid_state[IS_GRID_MAX][0x20];
+    uint8_t saved_tile[IS_GRID_MAX];    // +0xa0 the tiles a saved spawn already took
+    int n_saved;
+    IsSavedEnt saved[16];
 } IsDesc;
 
 // The game state level generation reads besides the level itself (stage, difficulty, ...):
@@ -1336,6 +1383,7 @@ typedef struct IsLevel {
     int last_boss;              // +0x99f8
     uint32_t placement_seed;    // +0x9a10
     int boss_room_grid;         // +0x9a14
+    int enter_slot;             // +0x9a00 the door slot the new room is entered by
     float weight[IS_N_ROOMCFG]; // RoomConfig::Room +0x20, the generator's mutable weights
 } IsLevel;
 
@@ -1392,6 +1440,16 @@ typedef struct IsGame {
     IsRng trinket_rng;      // +0x76c the trinket pool's RNG
     int trinket_n;          // +0x8a8 trinkets left in the pool
     uint8_t trinket_state[IS_N_TRINKETCFG];  // 0 no entry, 1 gated/used, 2 in the pool
+    // RoomTransition (Game+0xa9e8): the door walk in progress, and the room whose door
+    // the player entered (Room+0x99fc)
+    int trans_state;        // +0x0 0 inactive, 1 starting, 2 fading, 3 walking
+    int trans_timer;        // +0x4
+    int trans_dur;          // +0x8
+    float trans_fade;       // +0xc
+    int trans_dir;          // +0x10 eDirection (-1: none)
+    int trans_target;       // +0x14 the room index entered
+    int trans_anim;         // +0x18 RoomTransition::eAnimation
+    int enter_slot;         // Game+0x99fc the door slot the player entered
     // working memory of the functions with large locals (off the CUDA stack), dead
     // between calls: EntityList::collide's cell spaces, the pathfinder's A* grid (apart,
     // since collision handlers reach far)
@@ -11894,6 +11952,1517 @@ IS_FN void is_collide_all(IsGame* g) {
 
 // ---- Room (Room::Init, Room::Update, doors, clear awards) ----
 
+static IsDesc* is_desc(IsGame* g, int idx);
+static int is_get_target_slot(IsGame* g, int cell, int dir);
+static int is_render_lights_on(const IsGame* g);
+static int is_light_source(int type, int variant, uint64_t flags, float hp);
+static void is_room_check_enter_door(IsGame* g);
+
+// Room+0x2a08 the backdrop (eRoomBackdrop) of the floor, measured per (Game stage, stage
+// type); only the water and rock gates below read it
+static int is_backdrop_type(IsGame* g) {
+    static const uint8_t bd[13][3] = {{0, 0, 0}, {1, 2, 3}, {1, 2, 3}, {4, 5, 6}, {4, 5, 6},
+        {7, 8, 9}, {7, 8, 9}, {10, 11, 12}, {10, 11, 12}, {13, 13, 13}, {14, 15, 16},
+        {16, 17, 1}, {10, 16, 0}};
+    int st = g->stage < 13 ? g->stage : 0;
+    int ty = g->stage_type < 3 ? g->stage_type : 0;
+    assert(bd[st][ty] != 0);
+    return bd[st][ty];
+}
+
+// The stage id of a RoomConfig row (RoomConfig::Room's first field, the .stb file's)
+static int is_cfg_stage(int cfg) {
+    for (int s = 0; s < IS_N_ROOMCFG_STAGES; s++) {
+        if (cfg >= IS_ROOMCFG_RANGE[s][0]
+                && cfg < IS_ROOMCFG_RANGE[s][0] + IS_ROOMCFG_RANGE[s][1]) {
+            return s;
+        }
+    }
+    assert(0);
+    return 0;
+}
+
+// Room::GetDoorGridIndex(slot, w, h, shape): the wall cell a door slot sits in
+IS_FN int is_door_grid_index(int slot, int w, int h, int shape) {
+    int h1 = h - 1;
+    switch (shape) {
+    case IS_SHAPE_LTL:   // 9
+        switch (slot) {
+        default: return w * 4 + 0xd;
+        case 1: return w * 7 + 7;
+        case 2: return w - 1 + w * 4;
+        case 3: return h1 * w + 7;
+        case 4: return w * 0xb;
+        case 5: return 0x14;
+        case 6: return w - 1 + w * 0xb;
+        case 7: return h1 * w + 0x14;
+        }
+    case IS_SHAPE_LTR:   // 10
+        switch (slot) {
+        case 1: return 7;
+        case 2: return w * 4 + 0xe;
+        case 3: return h1 * w + 7;
+        case 4: return w * 0xb;
+        case 5: return w * 7 + 0x14;
+        case 6: return w - 1 + w * 0xb;
+        case 7: return h1 * w + 0x14;
+        }
+        return w * 4;
+    case IS_SHAPE_LBL:   // 11
+        switch (slot) {
+        case 1: return 7;
+        case 2: return w - 1 + w * 4;
+        case 3: return w * 8 + 7;
+        case 4: return w * 0xb + 0xd;
+        case 5: return 0x14;
+        case 6: return w - 1 + w * 0xb;
+        case 7: return h1 * w + 0x14;
+        }
+        return w * 4;
+    case IS_SHAPE_LBR:   // 12
+        switch (slot) {
+        case 1: return 7;
+        case 2: return w - 1 + w * 4;
+        case 3: return w * h1 + 7;
+        case 4: return w * 0xb;
+        case 5: return 0x14;
+        case 6: return w * 0xb + 0xe;
+        case 7: return w * 8 + 0x14;
+        }
+        return w * 4;
+    }
+    switch (slot) {
+    case 1: return 7;
+    case 2: return w - 1 + w * 4;
+    case 3: return h1 * w + 7;
+    case 4: return w * 0xb;
+    case 5: return 0x14;
+    case 6: return w - 1 + w * 0xb;
+    case 7: return h1 * w + 0x14;
+    }
+    return w * 4;
+}
+
+// Room::GetLRoomTileDesc: the room's two interior rectangles (x0, y0, x1, y1) each
+static void is_lroom_rects(int shape, int w, int h, int* r) {
+    static const int8_t t[4][8] = {{14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
+        {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14}};
+    if (shape >= IS_SHAPE_LTL) {
+        for (int i = 0; i < 8; i++) {
+            r[i] = t[shape - IS_SHAPE_LTL][i];
+        }
+        return;
+    }
+    switch (shape) {
+    case IS_SHAPE_IH: r[0] = 1; r[1] = 3; r[2] = 13; r[3] = 5; break;
+    case IS_SHAPE_IV: r[0] = 5; r[1] = 1; r[2] = 9; r[3] = 7; break;
+    case IS_SHAPE_IIH: r[0] = 1; r[1] = 3; r[2] = 26; r[3] = 5; break;
+    case IS_SHAPE_IIV: r[0] = 5; r[1] = 1; r[2] = 9; r[3] = 14; break;
+    default: r[0] = 1; r[1] = 1; r[2] = w - 2; r[3] = h - 2; break;
+    }
+    r[4] = r[0];
+    r[5] = r[1];
+    r[6] = r[2];
+    r[7] = r[3];
+}
+
+// Room::GetRandomTileIndex(seed): a random interior cell, -1 when out of the room
+IS_FN int is_room_random_tile(IsGame* g, uint32_t seed) {
+    const IsRoom* r = &g->room;
+    int rc[8];
+    int shape = r->shape;
+    is_lroom_rects(shape, r->w, r->h, rc);
+    int x, y;
+    IsRng rng = is_rng(seed, 3);
+    if (IS_SHAPE_LTL <= shape) {
+        // LRoomTileDesc::GetRandomTile: the rectangles are picked by their area
+        int a1 = (rc[2] - rc[0]) * (rc[3] - rc[1]);
+        int a2 = (rc[6] - rc[4]) * (rc[7] - rc[5]);
+        uint32_t v = is_rng_int(&rng, (uint32_t)(a1 + a2));
+        if ((int)v < a1) {
+            x = is_rng_int(&rng, (uint32_t)(rc[2] - rc[0])) + rc[0];
+            y = is_rng_int(&rng, (uint32_t)(rc[3] - rc[1])) + rc[1];
+        } else {
+            x = is_rng_int(&rng, (uint32_t)(rc[6] - rc[4])) + rc[4];
+            y = is_rng_int(&rng, (uint32_t)(rc[7] - rc[5])) + rc[5];
+        }
+    } else {
+        x = (int)is_rng_int(&rng, (uint32_t)(rc[2] - rc[0])) + rc[0];
+        y = (int)is_rng_int(&rng, (uint32_t)(rc[3] - rc[1])) + rc[1];
+    }
+    if (x < 0 || y < 0 || x >= r->w || y >= r->h) {
+        return -1;
+    }
+    return x + y * r->w;
+}
+
+// RoomConfig::Spawn::PickEntry(f)
+static const IsRoomEntry* is_pick_entry(const IsRoomStack* sp, float f) {
+    const IsRoomEntry* e = &IS_ROOMCFG_ENTRY[sp->first_entry];
+    float acc = e->weight;
+    int i = 0;
+    while (acc <= f * sp->total) {
+        i++;
+        if (i >= (int)sp->n_entries) {
+            return e;   // the game warns and picks the first entry
+        }
+        acc = acc + e[i].weight;
+    }
+    return &e[i];
+}
+
+// Room::ShouldSaveEntity(type, variant, spawner type, room is clear)
+static int is_should_save(int type, int variant, int spawner, int cleared) {
+    if ((uint32_t)(type - 4) < 3) {
+        return 1;
+    }
+    if (type == 1000) {
+        if (variant == 0x21 || variant == 0x15 || variant == 0x3f || variant == 0x44
+                || variant == 0x40 || variant == 0x41 || variant == 0x45) {
+            if (cleared || spawner == 0) {
+                return 1;
+            }
+        }
+        if (variant == 0x4c || variant == 0x4a || variant == 0x74 || variant == 0x27) {
+            return 1;
+        }
+    } else {
+        if (type == 0x21 || type == 0x11 || type == 0x124) {
+            return 1;
+        }
+    }
+    return spawner == 0 && type == 0x123;
+}
+
+// Entity_NPC::Redirect: the eRoomConfig stage picks a stage-appropriate variant of the
+// WOTL "alternate" enemies (types 231 and 300..306); no draws
+static void is_npc_redirect(IsGame* g, IsRoomEntry* e) {
+    int hard = 1;   // Game+0xa5a1e: 0xff in every traced run, so the hard branches run
+    int cfg = is_desc(g, g->room_index)->data;
+    int stage = cfg < 0 ? 0 : is_cfg_stage(cfg);
+    if (is_unlocked(g, 0x15c)) {
+        return;
+    }
+    switch (e->type) {
+    case 0x12f:      // 303
+        if (hard) {
+            e->type = 0xfa;
+            e->variant = 0;
+        } else {
+            e->type = 0x1d;
+            e->variant = 1;
+        }
+        return;
+    case 300:
+        e->type = 0x1b;
+        e->variant = 0;
+        return;
+    case 0x131:      // 305
+        e->type = 0x1d;
+        e->variant = 0;
+        return;
+    case 0xe7:       // 231
+        e->variant = 0;
+        return;
+    case 0x12d:      // 301
+        e->type = 0x20;
+        e->variant = 0;
+        return;
+    case 0x12e:      // 302
+        if (hard) {
+            e->type = 0x101;
+            e->variant = 0;
+            return;
+        }
+        e->type = 0xd0;
+        e->variant = 0;
+        return;
+    case 0x130:      // 304
+        if (hard) {
+            e->type = 0xf2;
+            e->variant = 0;
+            return;
+        }
+        e->type = 0xf0;
+        e->variant = 0;
+        return;
+    case 0x132:      // 306
+        break;
+    default:
+        return;
+    }
+    switch (stage) {
+    case 0:
+    case 2:
+        e->type = hard ? 0x5e : 0x55;
+        e->variant = 0;
+        return;
+    case 1:
+    case 3:
+        e->type = hard ? 0x11c : 10;
+        e->variant = 0;
+        return;
+    case 4:
+        e->type = hard ? 0x17 : 0x15;
+        e->variant = 0;
+        return;
+    case 5:
+        e->type = 0x1a;
+        e->variant = hard ? 1 : 0;
+        return;
+    case 6:
+        e->type = 0x17;
+        e->variant = hard ? 1 : 0;
+        return;
+    case 7:
+        e->type = hard ? 0xe3 : 0xd1;
+        e->variant = 0;
+        return;
+    case 8:
+        if (hard) {
+            e->type = 0x18;
+            e->variant = 1;
+            return;
+        }
+        e->type = 0xe3;
+        e->variant = 0;
+        return;
+    case 9:
+        e->type = hard ? 0x115 : 0x18;
+        e->variant = 0;
+        return;
+    case 10:
+        e->type = hard ? 0x3a : 0xf;
+        e->variant = 0;
+        return;
+    case 0xb:
+        if (hard) {
+            e->type = 0x27;
+            e->variant = 0;
+            return;
+        }
+        e->type = 0x3a;
+        e->variant = 0;
+        return;
+    case 0xc:
+        e->type = 0x27;
+        e->variant = hard ? 1 : 0;
+        return;
+    case 0xd:
+        e->type = 0x129;
+        e->variant = 0;
+        return;
+    case 0xe:
+        e->type = hard ? 0xfc : 0x57;
+        e->variant = 0;
+        return;
+    case 0xf:
+        e->type = hard ? 0x37 : 0x1a;
+        e->variant = 2;
+        return;
+    case 0x10:
+        e->type = hard ? 0x32 : 0x30;
+        e->variant = 1;
+        return;
+    case 0x11:
+        e->type = hard ? 0x19a : 0x10b;
+        e->variant = 0;
+        return;
+    case 0x12: case 0x13: case 0x14: case 0x15:
+    case 0x16: case 0x17: case 0x18: case 0x19:
+        if ((uint32_t)(g->stage - 1) > 5) {
+            e->type = 299;
+            e->variant = 0;
+            return;
+        }
+        switch (g->stage) {
+        case 1: e->type = hard ? 0x11c : 10; e->variant = 0; break;
+        case 2: e->type = hard ? 0x17 : 0x15; e->variant = 0; break;
+        case 3: e->type = hard ? 0xe3 : 0xd1; e->variant = 0; break;
+        case 4: e->type = hard ? 0x3a : 0xf; e->variant = 0; break;
+        case 5: e->type = hard ? 0xfc : 0x57; e->variant = 0; break;
+        case 6: e->type = 0x32; e->variant = hard ? 1 : 0; break;
+        default: assert(0);
+        }
+        return;
+    case 0x1a:
+        e->type = 0x19c;
+        e->variant = 0;
+        return;
+    default:
+        assert(0);   // a stage beyond the room config pools
+    }
+}
+
+// The three eChampionAchvement flag tables fix_spawn_entry reads (0x9a53e0, 0x9a5440,
+// 0x9a54a0), indexed by Type - 14
+static const uint8_t IS_CHAMPION_A[0x4b] = {1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1};
+static const uint8_t IS_CHAMPION_B[0x4b] = {[27] = 1, [39] = 1, [41] = 1, [46] = 1};
+static const uint8_t IS_CHAMPION_C[0x4b] = {[15] = 1, [16] = 1, [24] = 1, [25] = 1, [28] = 1,
+    [30] = 1, [43] = 1, [47] = 1, [74] = 1};
+
+// Room::fix_spawn_entry: the champion roll and the room/stage dependent variant fixups
+// (RNG(seed, 7); LuaEngine::PreRoomEntitySpawn is a no-op without mods)
+static void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, uint32_t seed) {
+    IsRng r = is_rng(seed, 7);
+    if (e->type == 0x578) {
+        e->type = 0x21;
+        e->variant = is_rng_int(&r, 0x28) == 0 ? 1 : 0;
+    } else if (e->type == 0x582) {
+        e->type = 0x21;
+        e->variant = 1;
+    }
+    if (e->type == 5 && e->variant == 0x12d) {
+        assert(0);   // ItemPool::GetCard: the item-pool slice
+    }
+    if (e->type == 5) {
+        uint32_t u = is_rng_next(&r);
+        int v = (int)e->variant | ((int)e->subtype << 16);
+        int unlocked;
+        if (v == 0x40028) {
+            unlocked = is_unlocked(g, 0xe2);
+        } else if (v == 0x7000a) {
+            unlocked = is_unlocked(g, 0xe0);
+        } else if (v == 0x50014) {
+            unlocked = is_unlocked(g, 0xf2);
+        } else if (v == 0x60014) {
+            unlocked = is_unlocked(g, 0xf0);
+        } else if (v == 0x4001e) {
+            unlocked = is_unlocked(g, 0x14d);
+            if (!unlocked) {
+                e->subtype = 0;
+            }
+            goto after_pickup;
+        } else if (v == 0x8000a) {
+            unlocked = is_unlocked(g, 0x148);
+            if (!unlocked) {
+                e->subtype = 2;
+            }
+            goto after_pickup;
+        } else if (v == 0xb000a) {
+            unlocked = is_unlocked(g, 0x187);
+            if (!unlocked) {
+                e->subtype = 2;
+            }
+            goto after_pickup;
+        } else {
+            if (e->variant == 300 && e->subtype != 0) {
+                assert(0);   // card unlocks: ItemConfig/ItemPool (the item slice)
+            }
+            goto after_pickup;
+        }
+        if (!unlocked) {
+            e->subtype = 0;
+        }
+        (void)u;
+after_pickup:;
+    }
+    // the room type dependent variant fixups
+    {
+        IsDesc* d = is_desc(g, g->room_index);
+        int cfg = d->data;
+        int rtype = g->room.type;
+        int s21 = g->stage + 1 - (int)((g->lev.curses & 2) == 0);
+        int stage_type = g->stage_type;
+        int cfg_var = cfg < 0 ? 0 : IS_ROOMCFG[cfg].variant;
+        int type = e->type;
+        int variant = e->variant;
+        if (cfg >= 0 && (IS_ROOMCFG[cfg].doors & 1)) {
+            return;   // no variant or champion rolls in that room
+        }
+        if (type == 9000) {
+            // the trapdoor (Level::IsNextStageAvailable and the womb special case)
+            assert(0);
+        }
+        if (type == 5 || type == 6 || (uint32_t)(type - 1) < 999) {
+            if (type == 5) {
+                if (rtype == IS_RT_ARCADE) {
+                    assert(0);   // greed mode's arcade pickup
+                }
+                if (rtype == 10 && variant == 0x32) {
+                    variant = 0x168;
+                }
+            } else if (type == 6) {
+                if (cfg_var == 3 && rtype == IS_RT_ARCADE) {
+                    variant = 3;
+                }
+            }
+            e->variant = (uint16_t)variant;
+            is_npc_redirect(g, e);
+            type = e->type;
+            variant = e->variant;
+        }
+        // the champion variants: the stage-type gates (iVar21 in the game's terms)
+        {
+            int bVar23 = 0, bVar2 = 0, bVar3 = 0, bVar4 = 0;
+            assert(g->difficulty < 2);   // greed mode's alternate gates
+            if (stage_type == 2) {
+                bVar4 = 1;
+                bVar23 = (uint32_t)(s21 - 1) < 2;
+                bVar2 = (uint32_t)(s21 - 3) < 2;
+                bVar3 = (uint32_t)(s21 - 5) < 2;
+                if ((uint32_t)(s21 - 7) >= 2) {
+                    bVar4 = 0;
+                }
+            }
+            int unlocked = is_unlocked(g, 0x15c);
+            int go_c288 = 0;
+            if (type == 0x27) {
+                if (variant != 2 && bVar4) {
+                    if (is_rng_int(&r, 2) == 0) {
+                        go_c288 = 1;
+                        variant = 3;
+                    }
+                }
+            } else if (type < 0x28) {
+                if (type == 0x19) {
+                    if (bVar2 && is_rng_int(&r, 2) == 0) {
+                        go_c288 = 1;
+                        variant = 2;
+                    }
+                } else if (type == 0x15 || type == 0x17 || type == 0x1f) {
+                    if (bVar2) {
+                        if (is_rng_int(&r, 2) == 0) {
+                            type = 0x17;
+                            variant = 1;
+                            e->type = (uint16_t)type;
+                            e->variant = 0;
+                            go_c288 = 1;
+                        } else {
+                            variant = e->variant;
+                            type = e->type;
+                        }
+                    }
+                } else if (type == 0x18) {
+                    if (bVar3 && is_rng_int(&r, 2) == 0) {
+                        go_c288 = 1;
+                        variant = 2;
+                    }
+                } else if (type == 0x1b) {
+                    if (is_rng_int(&r, 5) == 0) {
+                        type = 300;
+                        variant = 0;
+                        if (unlocked) {
+                            e->type = (uint16_t)type;
+                            e->variant = 0;
+                            go_c288 = 1;
+                        }
+                    }
+                } else if (type == 0x1d) {
+                    int hit = 0;
+                    if (bVar23) {
+                        if (is_rng_int(&r, 5) < 3) {
+                            type = 0x36;
+                            variant = 0;
+                            hit = 1;
+                        }
+                    }
+                    if (!hit && is_rng_int(&r, 5) == 0) {
+                        type = 0x131;
+                        variant = 0;
+                        if (unlocked) {
+                            e->type = (uint16_t)type;
+                            e->variant = 0;
+                            go_c288 = 1;
+                        }
+                    }
+                } else if (type == 0x20) {
+                    if (is_rng_int(&r, 5) == 0) {
+                        type = 0x12d;
+                        variant = 0;
+                        if (unlocked) {
+                            e->type = (uint16_t)type;
+                            e->variant = 0;
+                            go_c288 = 1;
+                        }
+                    }
+                } else if (type == 0x23) {
+                    if (is_rng_int(&r, 5) == 0) {
+                        go_c288 = 1;
+                        variant = 2;
+                    }
+                } else if (type == 0x56) {
+                    if (rtype != IS_RT_SHOP) {
+                        if (is_rng_int(&r, 5) == 0) {
+                            type = 0x12f;
+                            variant = 0;
+                            if (unlocked) {
+                                e->type = (uint16_t)type;
+                                e->variant = 0;
+                                go_c288 = 1;
+                            }
+                        }
+                    }
+                } else if (type == 0x28 || type == 0x3a) {
+                    if (bVar4 && is_rng_int(&r, 2) == 0) {
+                        go_c288 = 1;
+                        variant = 1;
+                    }
+                } else if (type == 0xdc || type == 0xd4) {
+                    if (bVar3 && is_rng_int(&r, 2) == 0) {
+                        go_c288 = 1;
+                        variant = 1;
+                    }
+                } else if (type == 0xd0) {
+                    if (unlocked && variant == 1) {
+                        if (is_rng_int(&r, 10) == 0) {
+                            type = 0x12e;
+                            variant = 0;
+                            e->type = (uint16_t)type;
+                            e->variant = 0;
+                            go_c288 = 1;
+                        }
+                    }
+                    if (!go_c288 && bVar23 && is_rng_int(&r, 5) < 3) {
+                        go_c288 = 1;
+                        variant = 2;
+                    }
+                } else if (type == 0xe2) {
+                    if (bVar23) {
+                        if (is_rng_int(&r, 5) < 2) {
+                            go_c288 = 1;
+                            variant = 2;
+                        }
+                    }
+                } else if (type == 0xe7) {
+                    if (is_rng_int(&r, 5) == 0 && unlocked) {
+                        assert(0);   // the "off-grid room neighbour" variant roll
+                    }
+                } else if (type > 0xef && type < 0xf3) {
+                    if (is_rng_int(&r, 5) == 0) {
+                        type = 0x130;
+                        variant = 0;
+                        if (unlocked) {
+                            e->type = (uint16_t)type;
+                            e->variant = 0;
+                            go_c288 = 1;
+                        }
+                    }
+                } else if (type == 0xfa) {
+                    if (is_rng_int(&r, 5) == 0) {
+                        type = 0x12f;
+                        variant = 0;
+                        if (unlocked) {
+                            e->type = (uint16_t)type;
+                            e->variant = 0;
+                            go_c288 = 1;
+                        }
+                    }
+                } else if (type == 0x12e) {
+                    if (g->lin.challenge_id == 7 || g->challenge == 0x20) {
+                        variant = is_rng_int(&r, 5) == 0 ? 10 : variant;
+                        if (variant == 10) {
+                            go_c288 = 1;
+                        }
+                    }
+                }
+            }
+            if (!go_c288) {
+                variant = e->variant;
+            }
+            // champion kinds: the three per-type flags and the size roll
+            {
+                int cA = 0, cB = 0, cC = 0;
+                if (variant == 0 && (uint32_t)(type - 0xe) < 0x4b) {
+                    cA = IS_CHAMPION_A[type - 0xe];
+                    cB = IS_CHAMPION_B[type - 0xe];
+                    cC = IS_CHAMPION_C[type - 0xe];
+                }
+                if (type == 0x1e || (0xe < type && (type < 0x11 || type == 0x1a))
+                        || type == 0x37 || type == 0x58 || type == 0x27) {
+                    if (is_rng_int(&r, 100) == 0) {
+                        e->variant = 2;
+                    }
+                }
+                if (go_c288) {
+                    e->variant = (uint16_t)variant;
+                    return;
+                }
+                int roll2;
+                if (cA) {
+                    roll2 = cB != 0;
+                    if (!cB && is_rng_int(&r, 0x15) != 0) {
+                        roll2 = 1;
+                    }
+                } else {
+                    roll2 = cB != 0;
+                    if (!cB && !cC) {
+                        return;
+                    }
+                    if (!cB && is_rng_int(&r, 0x15) != 0) {
+                        roll2 = 1;
+                    }
+                }
+                if (roll2) {
+                    if ((cC || is_rng_int(&r, 0x19) != 0) && is_rng_int(&r, 100) != 0) {
+                        return;
+                    }
+                }
+                e->variant = 1;
+            }
+        }
+    }
+}
+
+// Room::spawn_entity(tile, entry, seed): the weighted layout entry at a cell, a grid
+// entity for the layout types above 999
+static int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, g->room_index);
+    IsRng rng = is_rng(seed, 0x23);
+    is_fix_spawn_entry(g, &entry, tile, seed);
+    int type = entry.type, variant = entry.variant;
+    int cfg = d->data >= 0 ? d->data : -1;
+    if (type > 999 || type == 0) {
+        int gt = 0, gv = variant, vd = 0;
+        if (r->grid[tile].type != IS_GRID_NULL) {
+            return 0;
+        }
+        int not_shop = !(cfg >= 0 && (IS_ROOMCFG[cfg].doors & 2));
+        switch (type) {
+        case 0: gt = IS_GRID_DECORATION; break;
+        case 1000:
+            gt = IS_GRID_ROCK;
+            if (not_shop) {
+                int v = (int)is_rng_int(&rng, 0x3e9);
+                if (r->random_tile == tile) {
+                    int z = (int)is_rng_int(&rng, 0x14);
+                    if (z == 0 && is_unlocked(g, 0x143)) {
+                        gt = IS_GRID_ROCK_SS;
+                        break;
+                    }
+                    gt = IS_GRID_ROCKT;
+                } else if (v < 10) {
+                    gt = IS_GRID_ROCK_BOMB;
+                } else if (v < 16) {
+                    gt = IS_GRID_ROCK_ALT;
+                }
+            }
+            break;
+        case 1001: gt = IS_GRID_ROCK_BOMB; break;
+        case 1002: gt = IS_GRID_ROCK_ALT; break;
+        case 1300: gt = IS_GRID_TNT; break;
+        case 1410: gt = IS_GRID_FIREPLACE; gv = 1; break;
+        case 1500: case 1490: case 1494: case 1495: case 1496: case 1497: case 1498:
+            assert(0);   // the poop variant rolls (this layout type is unported)
+        case 1900: gt = IS_GRID_ROCKB; break;
+        case 1930: gt = IS_GRID_SPIKES; break;
+        case 1931: gt = IS_GRID_SPIKES_ONOFF; break;
+        case 1940: gt = IS_GRID_SPIDERWEB; break;
+        case 3000: gt = IS_GRID_PIT; d->pits_count++; break;
+        case 4000: gt = IS_GRID_LOCK; break;
+        case 4500: gt = IS_GRID_PRESSURE_PLATE;
+            assert(0);   // the plate's InitSubclass is unported
+            break;
+        case 5000: gt = IS_GRID_STATUE; assert(0); break;
+        case 5001: gt = IS_GRID_STATUE; gv = 1; assert(0); break;
+        case 9000: gt = IS_GRID_TRAPDOOR; assert(0); break;
+        case 9100: gt = IS_GRID_STAIRS; assert(0); break;
+        case 10000: gt = IS_GRID_GRAVITY; assert(0); break;
+        default: assert(0);   // another layout type
+        }
+        if (gt == 0) {
+            return 0;
+        }
+        is_grid_create(g, tile, gt);      // CreateGridEntity: the two seed draws
+        r->grid[tile].variant = gv;
+        r->grid[tile].vardata = vd;
+        is_grid_init(g, tile, seed);      // GridEntity::Init(seed): InitSubclass, counters
+        return 1;
+    }
+    // a normal entity: Game::Spawn at the cell's centre with the RNG's next draw
+    if (tile < IS_GRID_MAX && r->grid[tile].type != IS_GRID_NULL) {
+        is_grid_destroy(g, tile, 0);
+        r->destroy_pending[tile] = 0;
+        memset(&r->grid[tile], 0, sizeof(IsGrid));
+    }
+    V2 pos = is_grid_pos(r, tile);
+    uint32_t eseed = is_rng_next(&rng);
+    int s = is_spawn(g, type, variant, entry.subtype, pos, v2(0, 0), -1, eseed);
+    if (s < 0) {
+        return 0;
+    }
+    if (g->ent[s].type == 5) {
+        g->ent[s].u.pickup.wait = 0;
+    }
+    if (is_should_save(g->ent[s].type, g->ent[s].variant, 0, 0)) {
+        if (tile >= 0 && tile < IS_GRID_MAX) {
+            d->saved_tile[tile] = 1;
+        }
+    }
+    if (r->type == IS_RT_ISAACS || (r->type == IS_RT_TREASURE
+            && (cfg >= 0 && IS_ROOMCFG[cfg].variant == 100))) {
+        // the "Isaac's room" pedestal marker
+        if (g->ent[s].type == 5 && g->ent[s].variant == 100) {
+            g->ent[s].u.pickup.options = 1;
+        }
+    }
+    return 1;
+}
+
+// Room::restore_entity_from_state: a saved GridEntity::Desc back into its cell
+static void is_room_restore_entity(IsGame* g, int i, const uint8_t* st) {
+    int type = (int)(st[0] | st[1] << 8 | st[2] << 16 | (uint32_t)st[3] << 24);
+    if (type == 0) {
+        return;
+    }
+    is_grid_create(g, i, type);
+    IsGrid* e = &g->room.grid[i];
+    e->variant = (int16_t)(st[4] | st[5] << 8);
+    e->state = (int16_t)(st[8] | st[9] << 8);
+    e->spawn_count = (int16_t)(st[10] | st[11] << 8);
+    e->init_seed = (uint32_t)st[12] | (uint32_t)st[13] << 8 | (uint32_t)st[14] << 16
+        | (uint32_t)st[15] << 24;
+    e->vardata = (int16_t)(st[16] | st[17] << 8);
+    e->initialized = 0;
+    e->spawn_seed = (uint32_t)st[28] | (uint32_t)st[29] << 8 | (uint32_t)st[30] << 16
+        | (uint32_t)st[31] << 24;
+    // GridEntity::Init(Desc const&): coll = 0, InitSubclass, SpawnCount++, initialised
+    e->coll = 0;
+    is_grid_init_subclass(g, i);
+    e->spawn_count++;
+    e->initialized = 1;
+    e->created_frame = g->frame;
+}
+
+// GridEntity::Desc: the 32 bytes a cell's saved state holds (type, variant, state, spawn
+// count, InitSeed, VarData, initialised, SpawnSeed)
+static void is_grid_state_write(uint8_t* st, const IsGrid* e) {
+    memset(st, 0, 0x20);
+    st[0] = (uint8_t)(e->type & 0xff);
+    st[1] = (uint8_t)((uint32_t)e->type >> 8);
+    st[2] = (uint8_t)((uint32_t)e->type >> 16);
+    st[3] = (uint8_t)((uint32_t)e->type >> 24);
+    st[4] = (uint8_t)(e->variant & 0xff);
+    st[5] = (uint8_t)((uint32_t)e->variant >> 8);
+    st[8] = (uint8_t)(e->state & 0xff);
+    st[9] = (uint8_t)((uint32_t)e->state >> 8);
+    st[10] = (uint8_t)(e->spawn_count & 0xff);
+    st[11] = (uint8_t)((uint32_t)e->spawn_count >> 8);
+    for (int k = 0; k < 4; k++) {
+        st[12 + k] = (uint8_t)(e->init_seed >> (8 * k));
+        st[16 + k] = (uint8_t)((uint32_t)e->vardata >> (8 * k));
+        st[28 + k] = (uint8_t)(e->spawn_seed >> (8 * k));
+    }
+    st[24] = e->initialized;   // +0x18 the "initialized" byte of the entity's +0x20
+}
+
+// Room::RestoreState: the entities a cleared room keeps spawn again
+static void is_room_restore_state(IsGame* g) {
+    IsDesc* d = is_desc(g, g->room_index);
+    for (int k = 0; k < d->n_saved; k++) {
+        IsSavedEnt* s = &d->saved[k];
+        V2 pos = v2(s->px, s->py);
+        int sl = is_spawn(g, s->type, s->variant, s->subtype, pos, v2(0, 0), -1,
+            s->init_seed);
+        if (sl < 0) {
+            continue;
+        }
+        IsEnt* e = &g->ent[sl];
+        e->drop_rng = is_rng(s->drop_seed, 0x1e);
+        if (s->type == 5) {
+            e->u.pickup.charge = s->charge;
+            is_pickup_set_price(g, e, s->price);
+            e->u.pickup.auto_update_price = (uint8_t)(s->f54 == 1);
+            e->u.pickup.shop_item_id = s->shop_item;
+            e->u.pickup.touched = s->touched;
+            e->u.pickup.options = s->options;
+            e->spawner_type = s->spawner_type;
+            e->spawner_variant = s->spawner_variant;
+            e->u.pickup.timeout = s->timeout;
+            if (s->variant == 100 && s->price == 0) {
+                assert(0);   // the "Alternates" overlay frame (a variant-100 pedestal)
+            }
+        } else if (s->type == 6) {
+            assert(0);   // slots
+        } else if (s->type == 1000) {
+            if (s->variant == 0x15 || s->variant == 0x21 || s->variant == 0x3f
+                    || s->variant == 0x40 || s->variant == 0x41 || s->variant == 0x45) {
+                float x = is_random(&g->mt);
+                float y = is_random(&g->mt);
+                e->pos = v2(y * (g->room.right - g->room.left) + g->room.left,
+                    x * (g->room.bottom - g->room.top) + g->room.top);
+            } else if (s->variant == 0x44) {
+                is_hook(g, 'U', 0);   // the effect's immediate Update
+            } else if (s->variant == 0x74) {
+                assert(0);
+            }
+        } else if (s->type == 0x21 || s->type == 0x124) {
+            e->hp = (float)(uint32_t)s->f0c;
+        } else if (s->type == 4) {
+            assert(0);   // bombs
+        }
+    }
+    d->n_saved = 0;
+}
+
+// Room::SaveState: the per-cell grid state, the entities that outlive the room, and the
+// clear award when the room was cleared as the player left
+static void is_room_save_state(IsGame* g) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, g->room_index);
+    if (g->room_index == -3) {
+        return;
+    }
+    if ((uint32_t)(r->clear_countdown - 1) < 8 && !(d->flags & 1)) {
+        int n = d->clear_count;
+        r->clear_countdown = 0;
+        d->flags |= 1;
+        d->clear_count = n + 1;
+        // ScoreSheet::AddClearedRoom, the clear award and the devil/boss-rush doors
+        assert(0);
+    }
+    d->n_saved = 0;
+    for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
+        if (r->grid[i].type != IS_GRID_NULL) {
+            is_grid_state_write(d->grid_state[i], &r->grid[i]);
+        } else {
+            is_mt_u32(&g->mt);
+            is_mt_u32(&g->mt);
+            memset(d->grid_state[i], 0, 0x20);
+        }
+    }
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (e->dead) {
+            continue;
+        }
+        if (!is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
+            continue;
+        }
+        assert(d->n_saved < (int)(sizeof(d->saved) / sizeof(d->saved[0])));
+        IsSavedEnt* s = &d->saved[d->n_saved++];
+        memset(s, 0, sizeof(*s));
+        s->type = e->type;
+        s->variant = e->variant;
+        s->subtype = e->subtype;
+        s->px = e->pos.x;
+        s->py = e->pos.y;
+        s->init_seed = e->init_seed;
+        s->drop_seed = e->drop_rng.seed;
+        s->spawner_type = e->spawner_type;
+        s->spawner_variant = e->spawner_variant;
+        s->f54 = 1;
+        if (e->type == 5) {
+            if (e->variant == 100 && e->u.pickup.shop_item_id < 0) {
+                continue;
+            }
+            s->charge = e->u.pickup.charge;
+            s->price = e->u.pickup.price;
+            s->f54 = e->u.pickup.auto_update_price;
+            s->shop_item = e->u.pickup.shop_item_id;
+            s->touched = e->u.pickup.touched;
+            s->options = e->u.pickup.options;
+            s->timeout = e->u.pickup.timeout;
+        }
+    }
+}
+
+// Room::make_door(slot): CreateGridEntity(DOOR) in the slot's wall cell, then its Init
+static int is_room_make_door(IsGame* g, int slot) {
+    IsRoom* r = &g->room;
+    if (r->door_cell[slot] >= 0 && r->grid[r->door_cell[slot]].type == IS_GRID_DOOR) {
+        return 0;
+    }
+    int i = r->door_cell[slot];
+    assert(i >= 0);
+    is_grid_create(g, i, IS_GRID_DOOR);
+    r->grid[i].variant = 0;
+    r->grid[i].state = 0;
+    uint32_t seed = is_mt_u32(&g->mt);
+    is_grid_init(g, i, seed);
+    r->grid[i].direction = slot % 4;    // SetDirection (the sprite rotation is visual)
+    r->door_cell[slot] = (int16_t)i;
+    return 1;
+}
+
+// Room::make_wall(x, y): a wall cell where the room has none
+static int is_room_make_wall(IsGame* g, int x, int y) {
+    IsRoom* r = &g->room;
+    int i = r->w * y + x;
+    if (i < 0 || i >= r->w * r->h) {
+        return 0;
+    }
+    if (r->grid[i].type != IS_GRID_NULL) {
+        return 0;
+    }
+    assert(r->type != 0x10);   // the sacrifice room's special walls
+    is_grid_create(g, i, IS_GRID_WALL);
+    uint32_t seed = is_mt_u32(&g->mt);
+    is_grid_init(g, i, seed);
+    return 1;
+}
+
+// Room::make_walls: the ring of walls, which for the L and I shapes follows the shape
+static void is_room_make_walls(IsGame* g) {
+    IsRoom* r = &g->room;
+    int w = r->w, h = r->h, shape = r->shape;
+    if (shape == IS_SHAPE_LBL) {          // 11
+        for (int x = 0; x < w;) {
+            is_room_make_wall(g, x, 0);
+            if (x < 0xd) {
+                is_room_make_wall(g, x, 8);
+                x++;
+                if (x >= w) {
+                    break;
+                }
+                continue;
+            }
+            is_room_make_wall(g, x, h - 1);
+            x++;
+        }
+        for (int y = 0; y < h - 1; y++) {
+            if (y < 8) {
+                is_room_make_wall(g, 0, y);
+            } else {
+                is_room_make_wall(g, 0xd, y);
+            }
+            is_room_make_wall(g, w - 1, y);
+        }
+    } else if (shape == IS_SHAPE_LBR) {   // 12
+        for (int x = 0; x < w;) {
+            is_room_make_wall(g, x, 0);
+            if (x < 0xf) {
+                is_room_make_wall(g, x, h - 1);
+                x++;
+                continue;
+            }
+            is_room_make_wall(g, x, 8);
+            x++;
+        }
+        for (int y = 0; y < h - 1; y++) {
+            is_room_make_wall(g, 0, y);
+            if (y < 8) {
+                is_room_make_wall(g, w - 1, y);
+            } else {
+                is_room_make_wall(g, 0xe, y);
+            }
+        }
+    } else if (shape == IS_SHAPE_LTL) {   // 9
+        for (int x = 0; x < w; x++) {
+            if (x < 0xe) {
+                is_room_make_wall(g, x, 7);
+            } else {
+                is_room_make_wall(g, x, 0);
+            }
+            is_room_make_wall(g, x, h - 1);
+        }
+        for (int y = 0; y < h - 1; y++) {
+            if (y < 8) {
+                is_room_make_wall(g, 0xd, y);
+            } else {
+                is_room_make_wall(g, 0, y);
+            }
+            is_room_make_wall(g, w - 1, y);
+        }
+    } else if (shape == IS_SHAPE_LTR) {   // 10
+        for (int x = 0; x < w; x++) {
+            if (x < 0xf) {
+                is_room_make_wall(g, x, 0);
+            } else {
+                is_room_make_wall(g, x, 7);
+            }
+            is_room_make_wall(g, x, h - 1);
+        }
+        for (int y = 0; y < h - 1; y++) {
+            is_room_make_wall(g, 0, y);
+            if (y < 8) {
+                is_room_make_wall(g, 0xe, y);
+            } else {
+                is_room_make_wall(g, w - 1, y);
+            }
+        }
+    } else if (shape == IS_SHAPE_IH || shape == IS_SHAPE_IV || shape == IS_SHAPE_IIV
+            || shape == IS_SHAPE_IIH) {
+        int rc[8];
+        is_lroom_rects(shape, w, h, rc);
+        for (int x = rc[0] - 1; x <= rc[2]; x++) {
+            is_room_make_wall(g, x, rc[1] - 1);
+            is_room_make_wall(g, x, rc[3] + 1);
+        }
+        for (int y = rc[1] - 1; y <= rc[3]; y++) {
+            is_room_make_wall(g, rc[0] - 1, y);
+            is_room_make_wall(g, rc[2] + 1, y);
+        }
+    } else {
+        for (int x = 0; x < w; x++) {
+            is_room_make_wall(g, x, 0);
+            is_room_make_wall(g, x, h - 1);
+        }
+        for (int y = 0; y < h - 1; y++) {
+            is_room_make_wall(g, 0, y);
+            is_room_make_wall(g, w - 1, y);
+        }
+    }
+}
+
+// The Room object's reset at the top of Room::Init
+static void is_room_reset(IsGame* g) {
+    IsRoom* r = &g->room;
+    IsGrid grid[IS_GRID_MAX];
+    memset(grid, 0, sizeof(grid));
+    memset(r, 0, sizeof(*r));
+    memcpy(r->grid, grid, sizeof(grid));
+    r->random_tile = -1;
+    g->n_order = 0;
+    g->room_enemies = g->room_enemies_new = 0;
+    g->next_index = 0;
+    g->room_loaded = 1;
+}
+
+// Room::Init(RoomConfig::Room const*, RoomDescriptor*): the room's grid, its layout
+// spawns, doors and walls, the saved entities and the first-visit decorations
+static void is_room_init(IsGame* g, int room_idx) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, room_idx);
+    assert(d->data >= 0 && d->data < IS_N_ROOMCFG);
+    const IsRoomCfg* cfg = &IS_ROOMCFG[d->data];
+    const IsRoomLayout* lay = &IS_ROOMCFG_ROOM[d->data];
+    int shape = cfg->shape;
+    is_room_reset(g);
+    r->shape = shape;
+    r->type = cfg->type;
+    r->w = lay->w + 2;
+    r->h = lay->h + 2;
+    r->backdrop = is_backdrop_type(g);
+    r->type = cfg->type;
+    g->room_start = g->frame;      // Room+0x159c
+    g->room_plates = 0;
+    d->poop_count = 0;
+    d->pits_count = 0;
+    d->n_saved = 0;
+    for (int slot = 0; slot < 8; slot++) {
+        r->door_cell[slot] = (int16_t)is_door_grid_index(slot, r->w, r->h, shape);
+    }
+    {
+        int i = (r->w > 1 && r->h > 1) ? r->w + 1 : -1;
+        V2 p = is_grid_pos(r, i);
+        r->left = p.x - 20.0f;
+        r->top = p.y - 20.0f;
+        r->right = r->left + (float)(r->w - 2) * 40.0f;
+        r->bottom = r->top + (float)(r->h - 2) * 40.0f;
+        if (shape == IS_SHAPE_IH || shape == IS_SHAPE_IV || shape == IS_SHAPE_IIV
+                || shape == IS_SHAPE_IIH) {
+            int rc[8];
+            is_lroom_rects(shape, r->w, r->h, rc);
+            V2 a = is_grid_pos(r, rc[0] + rc[1] * r->w);
+            V2 b = is_grid_pos(r, rc[6] + rc[7] * r->w);
+            r->left = a.x - 20.0f;
+            r->top = a.y - 20.0f;
+            r->right = b.x + 20.0f;
+            r->bottom = b.y + 20.0f;
+        }
+    }
+    g->room_first_visit = d->visited == 0;
+    if (d->visited == 0) {
+        // the first-visit flags: the darkness (0x20) and the lit-room (0x40) rolls
+        IsRng ar = is_rng(d->deco_seed, 0x23);
+        int q = (int)is_rng_int(&ar, 2);
+        if (q == 0 && (((uint32_t)(g->stage - 3) < 2 && g->stage_type != 2) || g->stage == 8
+                || g->stage == 7)) {
+            d->flags |= 0x20;
+        }
+        q = (int)is_rng_int(&ar, 2);
+        if (q == 0) {
+            d->flags |= 0x40;
+        } else {
+            d->flags &= ~0x40u;
+        }
+        if (r->type == IS_RT_SHOP) {
+            assert(0);   // Game::AddShopVisits (the shop visit counter, item 0x1a5)
+        }
+    }
+    // the grid state the descriptor kept from an earlier visit
+    for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
+        is_room_restore_entity(g, i, d->grid_state[i]);
+        if (r->grid[i].type == IS_GRID_PIT) {
+            d->pits_count++;
+        } else if (r->grid[i].type == IS_GRID_POOP) {
+            d->poop_count++;
+        }
+    }
+    // the layout: one Random() per spawn stack picks the weighted entry
+    {
+        IsRng sr = is_rng(d->spawn_seed, 0xb);
+        uint32_t v = is_rng_next(&sr);
+        r->random_tile = is_room_random_tile(g, v);
+        for (int k = 0; k < lay->n_spawn; k++) {
+            const IsRoomStack* sp = &IS_ROOMCFG_STACK[lay->first_spawn + k];
+            float f = is_rng_float(&sr);
+            if (sp->n_entries == 0) {
+                continue;
+            }
+            const IsRoomEntry* en = is_pick_entry(sp, f);
+            int tile = (sp->x + 1) + (sp->y + 1) * r->w;
+            if (tile < 0 || tile >= IS_GRID_MAX) {
+                continue;
+            }
+            if (d->saved_tile[tile]) {
+                continue;
+            }
+            is_spawn_entity(g, tile, *en, d->spawn_seed);
+        }
+    }
+    for (int slot = 0; slot < 8; slot++) {
+        if ((d->doors >> slot) & 1) {
+            is_room_make_door(g, slot);
+        }
+    }
+    is_room_make_walls(g);
+    // the rocks (all but the Chest and the off-grid rooms; not in challenge rooms)
+    if (r->type != IS_RT_ISAACS && r->type != 0x10 && r->backdrop != 0x12
+            && r->backdrop != 0x10) {
+        IsRng rr = is_rng(((d->spawn_seed & 0x7fffffffu) + (uint32_t)d->grid_index), 0x23);
+        int n = (int)is_rng_int(&rr, 4) + (int)is_rng_int(&rr, 5);
+        if ((r->h > 7) != (r->w > 13)) {
+            n += (int)is_rng_int(&rr, 9);
+        }
+        if (r->w > 13 && r->h > 7) {
+            n += (int)is_rng_int(&rr, 9) + (int)is_rng_int(&rr, 0x12);
+        }
+        int want = n * 2, got = 0;
+        while (got < want) {
+            uint32_t v = is_rng_next(&rr);
+            int tile = is_room_random_tile(g, v);
+            if (tile >= 0 && tile < IS_GRID_MAX && r->grid[tile].type != IS_GRID_NULL) {
+                got++;
+                continue;
+            }
+            if (tile < 0) {
+                got += 2;
+                continue;
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_grid_spawn(g, tile, IS_GRID_ROCK, 0, seed, 0);
+            got += 2;
+        }
+    }
+    for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
+        if (r->grid[i].type != IS_GRID_NULL) {
+            is_grid_post_init(g, i);
+        }
+    }
+    is_room_restore_state(g);
+    // the water: the flooded caves are flooded, the scarred womb rolls its water
+    if (r->backdrop == 6) {
+        r->water = 1.0f;
+    } else if (r->backdrop == 0xc && d->pits_count < 1 && cfg->type == IS_RT_DEFAULT) {
+        IsRng wr = is_rng(d->deco_seed, 6);
+        r->water = is_rng_int(&wr, 5) == 0 ? 1.0f : 0.0f;
+    } else {
+        r->water = 0.0f;
+    }
+    if (r->type == IS_RT_DEVIL) {
+        g->lin.flags |= 0x40;
+    }
+    if (r->type == IS_RT_TREASURE && d->visited == 0) {
+        assert(0);   // the treasure-room counter (Game+0x215e78)
+    }
+    d->visited = d->visited + 1;
+    {
+        // the room starts clear when it has no enemies (no award, no reward)
+        int n = g->room_enemies_new + g->room_enemies;
+        if (n < 1 && r->clear_countdown == 0) {
+            d->flags |= 1;
+        }
+    }
+    r->clear_countdown = 0;
+}
+
+// Level::Update (== Room::Update): the grid pass and the path decay, EntityList::Update
+// (the player first, then the list's entities in order), the removal and the enemy
+// counters, the collisions, then the room's tail (the clear countdown and the doors, the
+// door entry check). `pdelta` is the number of 60 Hz frames since the previous player
+// update ('P').
+IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
+    is_room_update_grids(g);
+    is_room_path_decay(g);
+    // Room::Update's boss count (Room+0x4168): the alive bosses of the last recount plus
+    // the spawns since it; a boss's death decrements it in Room::TriggerBossDeath
+    int bosses_alive = g->el_bosses + g->room_bosses_new;
+    g->room_bosses = bosses_alive < 1 ? 0 : bosses_alive;
+    int n = g->n_order;
+    is_player_update(g, held, 0);
+    is_hook(g, 'P', pdelta);
+    int alive = 0, bosses = 0;
+    float boss_hp_max = 0.0f;
+    for (int k = 1; k < n; k++) {
+        int s = g->order[k];
+        IsEnt* e = &g->ent[s];
+        if (!e->exists) {
+            continue;
+        }
+        if (!(e->flags & 8) || (e->flags & 0x20000)) {
+            is_hook(g, 'D', s);
+            if (is_enemy(e)) {
+                is_npc_update(g, s);
+            } else if (e->type == 5) {
+                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
+                is_pickup_update(g, s);
+                is_hook(g, 'E', s);
+            } else if (e->type == 4) {
+                is_bomb_update(g, s);
+                is_hook(g, 'E', s);
+            } else {
+                assert(e->type == 2 || e->type == 9);
+                if (e->type == 2) {
+                    is_tear_update(g, s);
+                } else {
+                    is_proj_update(g, s);
+                }
+                if (e->exists) {
+                    is_hook(g, 'E', s);
+                }
+            }
+            if (!e->exists) {
+                continue;
+            }
+        }
+        alive += is_can_shut_doors(e);
+        // EntityList::Update's boss count and the health bar's totals (bosses that already
+        // triggered their death and the flagged-as-encountered ones are left out)
+        if (is_boss(e) && !(e->flags & 0x100000)) {
+            bosses++;
+            if (0 < is_frame_count(g, e) && !(e->flags & 0x80000000)) {
+                boss_hp_max += e->max_hp;   // the bar's total; its HP sum only draws the bar
+            }
+        }
+    }
+    int m = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        if (g->ent[g->order[k]].exists) {
+            g->order[m++] = g->order[k];
+        }
+    }
+    g->n_order = m;
+    g->room_enemies = alive + g->room_enemies_new;
+    g->room_enemies_new = 0;
+    g->el_bosses = bosses + g->room_bosses_new;
+    g->room_bosses_new = 0;
+    if (bosses == 0) {
+        g->boss_hp_max = 0;
+    } else {
+        g->boss_hp_max = boss_hp_max <= g->boss_hp_max ? g->boss_hp_max : boss_hp_max;
+    }
+    is_hook(g, 'D', -1);
+    is_collide_all(g);
+    is_room_update_clear(g);
+    is_room_check_enter_door(g);
+}
+
+// Room::PreRenderShadows' Random() draws: every light source jitters (two draws each)
+static void is_render_light_draws(IsGame* g) {
+    if (!is_render_lights_on(g)) {
+        return;
+    }
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (is_light_source(e->type, e->variant, e->flags, e->hp)) {
+            is_mt_u32(&g->mt);
+            is_mt_u32(&g->mt);
+        }
+    }
+}
+
+// Entity_Player::TriggerNewRoom: the player is placed 40 units inside the door it came
+// through (the furniture and trinket paths are item code)
+static void is_player_trigger_new_room(IsGame* g) {
+    IsEnt* e = &g->ent[0];
+    int slot = g->enter_slot;
+    assert(slot >= 0);          // the off-grid rooms pick a random slot (Random(7) each)
+    V2 p = v2(0, 0);
+    if ((unsigned)(slot + 1) < 9 && g->room.door_cell[slot] >= 0) {
+        p = is_grid_pos(&g->room, g->room.door_cell[slot]);
+    }
+    assert(is_desc(g, g->room_index)->list_index < 0x80);
+    switch (slot % 4) {
+    case 0: p.x += 40.0f; break;
+    case 1: p.y += 40.0f; break;
+    case 2: p.x -= 40.0f; break;
+    default: p.y -= 40.0f; break;
+    }
+    e->pos = p;
+    e->vel = v2(0, 0);
+    assert(!is_has_trinket(g, &g->player, 0));   // EvaluateItems' trinket reroll
+}
+
+// Level::load_room: Room::Init of the new room, the doors' targets and the placement
+static void is_room_load(IsGame* g) {
+    IsDesc* d = is_desc(g, g->room_index);
+    assert(!is_has_trinket(g, &g->player, 0x54));   // the "compass" flag clear
+    assert(!is_has_collectible(&g->player, 0x19e)); // the boss-room reroll
+    assert(!(d->flags & 0x10));                     // the alternate (rerolled) layout
+    is_room_init(g, g->room_index);
+    int cur_type = g->room.type;
+    for (int slot = 0; slot < 8; slot++) {
+        int nb = d->neighbor[slot];
+        if (nb < 0 || g->lev.grid[nb] < 0) {
+            continue;
+        }
+        int i = g->room.door_cell[slot];
+        if (i < 0 || g->room.grid[i].type != IS_GRID_DOOR) {
+            continue;
+        }
+        IsDesc* nd = is_desc(g, nb);
+        assert(nd->data >= 0);
+        g->room.grid[i].target_index = nb;
+        is_door_set_room_types(g, i, cur_type, IS_ROOMCFG[nd->data].type);
+        g->room.grid[i].slot = slot;
+    }
+    if (d->flags & 1) {
+        assert(0);   // TrySpawnDevilRoomDoor / BossRush / The Void / Blue Womb doors
+    }
+    is_player_trigger_new_room(g);
+}
+
+// Level::ChangeRoom + the gameplay half of RoomTransition::change_room
+static void is_change_room(IsGame* g, int target, uint32_t held) {
+    IsLevel* L = &g->lev;
+    is_room_save_state(g);
+    int cur = g->room_index;
+    if (cur == target) {
+        return;
+    }
+    if (target >= 0 || cur >= 0 || cur == -4 || cur == -3) {
+        L->prev_room = cur;
+    }
+    L->current_room = target;
+    g->room_index = target;
+    assert(!(L->curses & 0x20));    // the curse of the maze's near-room reroll
+    assert(g->enter_slot >= 0 && target != L->prev_room);
+    int dir = (g->enter_slot + 2) & 3;
+    if (L->prev_room >= 0) {
+        IsDesc* pd = is_desc(g, L->prev_room);
+        int nb = pd->neighbor[g->enter_slot];
+        if ((pd->doors >> g->enter_slot) & 1) {
+            assert(nb >= 0);
+            int br = nb;
+            if (dir == 2) {
+                L->prev_room = br + 1;
+            } else if (dir == 3) {
+                L->prev_room = br + 0xd;
+            } else if (dir == 1) {
+                L->prev_room = br - 0xd;
+            } else {
+                L->prev_room = br - 1;
+            }
+            if (target >= 0 && ((pd->doors >> g->enter_slot) & 1)) {
+                L->current_room = br;
+                g->room_index = br;
+            }
+        }
+    }
+    int enter = is_get_target_slot(g, target, dir);
+    L->enter_slot = enter;
+    int prev_type = 0;
+    if (L->prev_room >= 0) {
+        int pc = is_desc(g, L->prev_room)->data;
+        prev_type = pc >= 0 ? IS_ROOMCFG[pc].type : 0;
+    }
+    is_room_load(g);
+    // the entry door: a new room's door stays shut while the room is not cleared, and a
+    // door back into a visited room locks
+    if (L->current_room >= 0) {
+        int slot = L->enter_slot;
+        if ((unsigned)(slot + 1) >= 9 || g->room.door_cell[slot] < 0
+                || g->room.grid[g->room.door_cell[slot]].type != IS_GRID_DOOR) {
+            assert(0);   // the Random(8) door fallback
+        }
+        IsDesc* nd = is_desc(g, L->current_room);
+        IsGrid* door = &g->room.grid[g->room.door_cell[slot]];
+        assert(g->room.type != IS_RT_SECRET && g->room.type != IS_RT_SUPERSECRET);
+        if (door->target_index == L->prev_room && (uint32_t)(prev_type - 7) < 2) {
+            assert(0);   // GridEntity_Door::TryBlowOpen (the secret room's door)
+        }
+        if (nd->visited != 0 && door->target_index == L->prev_room) {
+            // GridEntity_Door::SetLocked(false)
+            if (door->variant != 4) {
+                door->variant = 1;
+                assert(door->state == 1);   // play_animation only animates
+            }
+        }
+    }
+    // Game::ChangeRoom's Level::Update: the new room's first update in the same frame
+    // (its player update is the 'P' two 60 Hz frames after the walk started)
+    is_level_update(g, held, 2);
+    // Room::PlayMusic: the treasure room's first visit rolls its jingle variant
+    if (g->room.type == IS_RT_TREASURE && g->room_first_visit) {
+        is_random_n(&g->mt, 4);
+    }
+    // the room change's own PreRenderShadows of the new room
+    is_render_light_draws(g);
+}
+
+// Room::check_player_enter_door: the player standing in an open door starts the walk
+static void is_room_check_enter_door(IsGame* g) {
+    static const float off[4][2] = {{-18.0f, 0.0f}, {0.0f, -18.0f}, {18.0f, 0.0f},
+        {0.0f, 18.0f}};
+    V2 pp = g->ent[0].pos;
+    for (int slot = 0; slot < 8; slot++) {
+        int i = g->room.door_cell[slot];
+        if (i < 0 || g->room.grid[i].type != IS_GRID_DOOR) {
+            continue;
+        }
+        IsGrid* e = &g->room.grid[i];
+        int k = slot & 3;
+        V2 dp = is_grid_pos(&g->room, i);
+        V2 t = v2(dp.x + off[k][0], dp.y + off[k][1]);
+        float dx = t.x - pp.x, dy = t.y - pp.y;
+        float dist = sqrtf(dx * dx + dy * dy);
+        if (e->state != 2 || 25.0f <= dist) {
+            if ((e->variant == 1 || e->variant == 2 || e->variant == 3 || e->variant == 4
+                    || e->variant == 5) && (g->room.desc_flags & 1) && dist < 60.0f) {
+                assert((uint32_t)k != (uint32_t)g->player.movement_direction + 0u);
+            }
+            continue;
+        }
+        g->enter_slot = slot;
+        int target = e->target_index;
+        if (target == -1) {
+            assert(0);   // the devil/angel room initialisation
+        }
+        // RoomTransition::Start(target, slot & 3, 0): the walk through the door
+        g->trans_state = 1;
+        g->trans_timer = 0;
+        g->trans_anim = 0;
+        g->trans_target = target;
+        g->trans_dir = target == g->room_index ? -1 : k;
+        g->ent[0].vel = v2(0, 0);
+        g->trans_dur = g->trans_dir != -1 ? 7 : 3;
+        g->trans_fade = 0.0f;
+        return;
+    }
+    assert(g->room.type != 0x10);   // the challenge room's teleport bounds
+}
+
+// RoomTransition::Update for the walk through a door (animation 0): the first frame
+// changes the room and runs the new room's Level::Update, 7 frames fade, and the tenth
+// ends the walk with one player update
+static void is_transition_frame(IsGame* g, uint32_t held) {
+    if (g->trans_state == 1) {
+        g->trans_timer = 0;
+        g->ent[0].visible = 0;
+        is_render_light_draws(g);          // PreRenderShadows of the room being left
+        g->trans_state = 3;
+        is_change_room(g, g->trans_target, held);
+        g->trans_fade = (float)g->trans_timer / (float)g->trans_dur;
+        return;
+    }
+    assert(g->trans_state == 3);
+    if (g->trans_timer < g->trans_dur) {
+        g->trans_timer++;
+        g->trans_fade = (float)g->trans_timer / (float)g->trans_dur;
+        return;
+    }
+    g->trans_timer = 0;
+    assert(g->trans_anim == 0 && g->trans_dir != -1);
+    is_player_update(g, held, 0);
+    is_hook(g, 'P', 16);
+    g->ent[0].visible = 1;
+    g->trans_state = 0;
+    g->trans_fade = 0.0f;
+}
+
 // ---- Level generation ----
 
 static int is_has_shape_slot(int shape, int slot, int alt);
@@ -14461,109 +16030,31 @@ IS_FN void is_render(IsGame* g) {
     if (is_room_frame_count(g) == 30) {
         is_random_n(&g->mt, 3);
     }
-    if (is_render_lights_on(g)) {
-        for (int k = 0; k < g->n_order; k++) {
-            const IsEnt* e = &g->ent[g->order[k]];
-            if (is_light_source(e->type, e->variant, e->flags, e->hp)) {
-                is_mt_u32(&g->mt);
-                is_mt_u32(&g->mt);
-            }
-        }
-    }
+    is_render_light_draws(g);
     is_hook(g, 'R', 0);
 }
 
 // One logic frame (two 60 Hz manager frames, each rendering first): the odd frame only
 // updates the player (its interpolation update and grid collision); the even frame
-// advances the frame counter and runs Room::Update: the queued grid destroys and every
-// grid entity's update, the path weight decay, then EntityList::Update: the player, then
-// every other entity of the update list in order (entities spawned during the pass wait
-// for the next frame; one already removed, Entity+0x54a clear, is skipped, and one
-// flagged 8 without 0x20000 is not updated), each that still exists counted when it
-// CanShutDoors; removal of dead entities, the alive-enemy counter (that count plus the
-// spawns since the last one), the collisions; then Room::Update's clear countdown and
-// doors
+// advances the frame counter and runs Level::Update (Room::Update, see is_level_update).
+// Walking through a door hands the next frames to RoomTransition, which has no game
+// updates of its own: the sim runs the whole walk here, so one call still ends on the
+// next 'F' the trace has
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->pressed = held & ~g->held;   // Manager::IsActionTriggered's rising edges
     g->held = held;
+    while (g->trans_state) {
+        is_render(g);
+        is_transition_frame(g, held);
+        is_render(g);
+    }
     is_render(g);
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
     is_player_collide_with_grid(g, &g->ent[0], 0);
     is_render(g);
     g->frame++;
-    is_room_update_grids(g);
-    is_room_path_decay(g);
-    // Room::Update's boss count (Room+0x4168): the alive bosses of the last recount plus
-    // the spawns since it; a boss's death decrements it in Room::TriggerBossDeath
-    int bosses_alive = g->el_bosses + g->room_bosses_new;
-    g->room_bosses = bosses_alive < 1 ? 0 : bosses_alive;
-    int n = g->n_order;
-    is_player_update(g, held, 0);
-    is_hook(g, 'P', 0);
-    int alive = 0, bosses = 0;
-    float boss_hp_max = 0.0f;
-    for (int k = 1; k < n; k++) {
-        int s = g->order[k];
-        IsEnt* e = &g->ent[s];
-        if (!e->exists) {
-            continue;
-        }
-        if (!(e->flags & 8) || (e->flags & 0x20000)) {
-            is_hook(g, 'D', s);
-            if (is_enemy(e)) {
-                is_npc_update(g, s);
-            } else if (e->type == 5) {
-                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
-                is_pickup_update(g, s);
-                is_hook(g, 'E', s);
-            } else if (e->type == 4) {
-                is_bomb_update(g, s);
-                is_hook(g, 'E', s);
-            } else {
-                assert(e->type == 2 || e->type == 9);
-                if (e->type == 2) {
-                    is_tear_update(g, s);
-                } else {
-                    is_proj_update(g, s);
-                }
-                if (e->exists) {
-                    is_hook(g, 'E', s);
-                }
-            }
-            if (!e->exists) {
-                continue;
-            }
-        }
-        alive += is_can_shut_doors(e);
-        // EntityList::Update's boss count and the health bar's totals (bosses that already
-        // triggered their death and the flagged-as-encountered ones are left out)
-        if (is_boss(e) && !(e->flags & 0x100000)) {
-            bosses++;
-            if (0 < is_frame_count(g, e) && !(e->flags & 0x80000000)) {
-                boss_hp_max += e->max_hp;   // the bar's total; its HP sum only draws the bar
-            }
-        }
-    }
-    int m = 0;
-    for (int k = 0; k < g->n_order; k++) {
-        if (g->ent[g->order[k]].exists) {
-            g->order[m++] = g->order[k];
-        }
-    }
-    g->n_order = m;
-    g->room_enemies = alive + g->room_enemies_new;
-    g->room_enemies_new = 0;
-    g->el_bosses = bosses + g->room_bosses_new;
-    g->room_bosses_new = 0;
-    if (bosses == 0) {
-        g->boss_hp_max = 0;
-    } else {
-        g->boss_hp_max = boss_hp_max <= g->boss_hp_max ? g->boss_hp_max : boss_hp_max;
-    }
-    is_hook(g, 'D', -1);
-    is_collide_all(g);
-    is_room_update_clear(g);
+    is_level_update(g, held, 1);
 }
 
 // ---- Env: observations ----

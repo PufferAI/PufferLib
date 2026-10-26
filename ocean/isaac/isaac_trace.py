@@ -264,6 +264,75 @@ def spawn(g, type, variant, x, y):
         % (type, variant, x, y))
 
 
+# The door slots' entry offsets: Room::check_player_enter_door's per-slot Vector2
+DOOR_OFFSETS = ((18, 0), (0, 18), (-18, 0), (0, -18))
+
+
+def doors_of(g):
+    # [(slot, position)] of the room's door grid entities (GridEntity_Door: slot +0x530)
+    room = g.room()
+    w, h = struct.unpack("<ii", g.read(room + 0x14, 8))
+    rb = g.read(room, 0xe98)
+    out = []
+    for i in range(w * h):
+        p = struct.unpack_from("<Q", rb, 0x30 + 8 * i)[0]
+        if not p:
+            continue
+        b = g.read(p, 0xa40)
+        if struct.unpack_from("<i", b, 0x8)[0] != 16:
+            continue
+        slot = struct.unpack_from("<i", b, 0x530)[0]
+        out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w))))
+    return out
+
+
+def player_xy(g):
+    for a, b in g.entities():
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            return struct.unpack_from("<ff", b, 0x660)
+    raise RuntimeError("no player")
+
+
+def steer(x, y, tx, ty):
+    # 8-way movement mask towards (tx, ty): 1 left, 2 right, 4 up, 8 down
+    m = 0
+    if x < tx - 6:
+        m |= 2
+    elif x > tx + 6:
+        m |= 1
+    if y < ty - 6:
+        m |= 8
+    elif y > ty + 6:
+        m |= 4
+    return m
+
+
+def doorway(g, t, frames, rng):
+    # walk into the room's first door, through the room transition, and on into the next
+    # room: Room::check_player_enter_door, Game::ChangeRoom / Level::ChangeRoom with
+    # Room::Init, and the new room's first updates
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048)])
+    held, n, rooms, desc, target = 0, 0, 0, None, None
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            d = g.ptr(g.room() + 8)
+            if d != desc:
+                desc, rooms = d, rooms + 1
+                doors = doors_of(g)
+                slot, pos = doors[0]
+                target = (pos[0] + DOOR_OFFSETS[slot % 4][0], pos[1] + DOOR_OFFSETS[slot % 4][1])
+            if rooms <= 2:
+                x, y = player_xy(g)
+                held = steer(x, y, target[0], target[1]) or held
+            else:
+                held = rng.choice(MOVES)
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def gapers(g, t, frames, rng):
     # the gaper family around the start room: rocks and pits to path around
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -591,6 +660,7 @@ SCENARIOS = {"clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
+    "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
