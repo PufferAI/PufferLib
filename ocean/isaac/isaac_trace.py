@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+# Records real-game traces for the parity tests (tests/test_isaac_parity.c).
+#
+#   python3 ocean/isaac/isaac_trace.py SCENARIO OUT.trace [--frames N] [--seed S]
+#
+# A trace is the game's own memory at sync points (mod/main.lua): after every game
+# update ('F': update-list entities, the Room object and its grid entities), after every
+# player update ('P': the player and every tear), before/after every NPC update ('B',
+# 'A') and after every other entity update ('U'): that entity and the player; after an
+# effect's Init ('I') nothing but the MT. Each record carries the global MT19937 state,
+# the input mask held for the next reads and the sync's two arguments (frame numbers
+# for 'F'/'P'; InitSeed and type or variant otherwise).
+# Little-endian:
+#   "ISTR" u32 version=1
+#   record: u8 kind, i32 arg0, i32 arg1, u32 held, u32 mt_index, u32 mt[624],
+#           ('F': arg0 isaac frame, arg1 game frame; 'P': arg0 isaac frame; else the
+#           sync's own arguments)
+#           u16 n_entities, n x (u64 address, i32 type, u32 size, bytes),
+#           u16 n_blobs, n x (u32 tag, u64 address, u32 size, bytes)
+#   blob tags: 1 Room object, 2 grid entity (address = its slot index), 3 sound state
+#              (address = 60 Hz frame; i32 replay-until frame per sound id, then i32
+#              sample count per sound id), 5 an entity's pending DamageEntry vector
+#              (address = the entity; 0x38-byte entries), 6 Game fields (i32 stage,
+#              stage type, difficulty, victory laps, challenge, u32 debug flags)
+import argparse, random, struct
+from isaac_game import IsaacGame
+
+ROOM_SIZE = 0x4220
+GRID_SIZE = 0xa40
+MOVES = [0, 1, 2, 4, 8, 1 | 4, 1 | 8, 2 | 4, 2 | 8, 1 | 2, 4 | 8, 15]
+
+
+class Trace:
+    def __init__(self, path):
+        self.f = open(path, "wb")
+        self.f.write(b"ISTR" + struct.pack("<I", 1))
+        self.n = 0
+
+    def record(self, g, kind, args, held, ents, blobs=()):
+        a0 = args[1] if kind == "F" else args[0]
+        a1 = args[0] if kind == "F" else args[1] if len(args) > 1 else -1
+        if a0 >= 1 << 31:
+            a0 -= 1 << 32
+        mt, idx = g.mt()
+        out = [struct.pack("<BiiII", ord(kind), a0, a1, held, idx),
+            struct.pack("<624I", *mt), struct.pack("<H", len(ents))]
+        for addr, b in ents:
+            out.append(struct.pack("<QiI", addr, struct.unpack_from("<i", b, 0x30)[0], len(b)) + b)
+        out.append(struct.pack("<H", len(blobs)))
+        for tag, addr, b in blobs:
+            out.append(struct.pack("<IQI", tag, addr, len(b)) + b)
+        self.f.write(b"".join(out))
+        self.n += 1
+
+
+def room_blobs(g):
+    room = g.room()
+    rb = g.read(room, ROOM_SIZE)
+    w, h = struct.unpack_from("<ii", rb, 0x14)
+    blobs = [(1, room, rb)]
+    for i in range(w * h):
+        p = struct.unpack_from("<Q", rb, 0x30 + 8 * i)[0]
+        if p:
+            blobs.append((2, i, g.read(p, GRID_SIZE)))
+    return blobs
+
+
+def sound_blob(g):
+    frame, until, samples = g.sounds()
+    return (3, frame, struct.pack("<%di" % (2 * len(until)), *until, *samples))
+
+
+def game_blob(g):
+    a = g.game()
+    return (6, a, struct.pack("<5iI", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
+        g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60)))
+
+
+def damage_blobs(g, ents):
+    out = []
+    for addr, b in ents:
+        begin, end = struct.unpack_from("<QQ", b, 0x8)
+        if end > begin:
+            out.append((5, addr, g.read(begin, end - begin)))
+    return out
+
+
+def typed(ents, *types):
+    return [e for e in ents if struct.unpack_from("<i", e[1], 0x30)[0] in types]
+
+
+def seeded(ents, seed):
+    return [e for e in ents if struct.unpack_from("<I", e[1], 0x720)[0] == seed]
+
+
+def record_sync(g, t, kind, args, held):
+    ents = g.entities()
+    if kind == "F":
+        t.record(g, kind, args, held, ents, room_blobs(g) + [sound_blob(g), game_blob(g)]
+            + damage_blobs(g, ents))
+    elif kind == "P":
+        t.record(g, kind, args, held, typed(ents, 1, 2))
+    elif kind == "I":
+        t.record(g, kind, args, held, [])
+    else:
+        t.record(g, kind, args, held, seeded(ents, args[0]) + typed(ents, 1))
+
+
+# the start room's door centers (1x1 room) and the move that heads back inside from each
+DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
+
+
+def walk(g, t, frames, rng, shoot=False, bits=0):
+    # random 8-way walking (and with shoot, single-direction shooting) in the start room,
+    # turned back near doors so the run stays in it
+    g.reply(["sync %d" % (1 | 16 | 1024 | (4 if shoot else 0) | bits)])
+    held, left, n = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if left <= 0:
+                held = rng.choice(MOVES)
+                if shoot and rng.random() < 0.7:
+                    held |= rng.choice([16, 32, 64, 128])
+                left = rng.randint(1, 30)
+            left -= 1
+            x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+            for (dx, dy), back in DOORS:
+                if abs(x - dx) < 70 and abs(y - dy) < 70:
+                    held, left = (held & ~15) | back, 10
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
+def shoot(g, t, frames, rng):
+    walk(g, t, frames, rng, True)
+
+
+def pooters(g, t, frames, rng):
+    # pooters (both variants) and black flies shooting and drifting while the player
+    # walks and shoots; "debug 3" (infinite HP) keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % ((14, i % 2, x, y) if i < 4 else (13, 0, x, y)))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def flies(g, t, frames, rng):
+    # black and attack flies spawned around the start room (while the game waits in the
+    # pending 'F' sync), then walking and shooting among them; "debug 3" (infinite HP)
+    # keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (13 if i % 2 else 18, x, y))
+    walk(g, t, frames, rng, True, 2)
+
+
+SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
+    "shoot": (shoot, ["--set-stage=1", "--set-stage-type=0"]),
+    "flies": (flies, ["--set-stage=1", "--set-stage-type=0"]),
+    "pooters": (pooters, ["--set-stage=1", "--set-stage-type=0"])}
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("scenario", choices=sorted(SCENARIOS))
+    ap.add_argument("out")
+    ap.add_argument("--frames", type=int, default=600)
+    ap.add_argument("--seed", type=int, default=1)
+    a = ap.parse_args()
+    fn, args = SCENARIOS[a.scenario]
+    g = IsaacGame(args)
+    g.sync()
+    # let the run settle (room fade-in) before recording
+    for _ in range(30):
+        g.reply()
+        g.sync()
+    t = Trace(a.out)
+    fn(g, t, a.frames, random.Random(a.seed))
+    g.reply()
+    g.close()
+    print("%d records -> %s" % (t.n, a.out))

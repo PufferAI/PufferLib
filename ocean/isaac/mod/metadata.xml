@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>puffer</name>
+    <directory>puffer</directory>
+    <description>PufferLib bridge: lockstep TCP control and state for a trained policy</description>
+    <version>1.0</version>
+    <visibility>Private</visibility>
+</metadata>
