@@ -1,9 +1,10 @@
 """Translate glibc-2.42 scalar binary32 libm into the generated LGPL header.
 
 The FMA multiarch wrappers select the ordinary flt-32 sources with contraction
-on.  Make those contractions explicit; the consuming CPU/CUDA translation units
-must disable implicit contraction.  acosf/atan2f have no scalar FMA dispatch and
-retain only the explicit fma operations in their CORE-MATH implementations.
+on; those contractions are made explicit here, so the consuming CPU/CUDA
+translation units must disable implicit contraction. atan2f/fmodf (CORE-MATH)
+have no scalar FMA dispatch and only see the two edits that pin the NaN payload
+the host's compiled arithmetic produces (see is_op_nanf in isaac_libm.h).
 No upstream implementation or coefficient table is stored in this module.
 """
 

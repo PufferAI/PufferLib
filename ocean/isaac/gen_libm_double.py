@@ -1,8 +1,12 @@
-"""Generate the glibc-2.42 double slice (LGPL text stays in build output).
+"""Generate the glibc-2.42 binary64 slice: sin, cos (branred reduction) and
+atan2 (IBM Accurate Mathematical Library; LGPL text stays in the build output).
 
 The vendor files, including their copyright notices, are the source of truth.
 Clang's typed C AST identifies floating point contractions; no decimal constants
 are parsed or reprinted by Python.  Generation needs clang and a C preprocessor.
+The NaN paths that the host's compiled arithmetic fixes are pinned explicitly
+(is_quiet_nan/is_nan1d in isaac_libm.h), as are the IBM tables' int bit patterns,
+which C++ rejects in a braced initializer.
 """
 import json
 import os
