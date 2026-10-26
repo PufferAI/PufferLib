@@ -504,14 +504,19 @@ static void import_grid(IsGrid* e, const uint8_t* b) {
         e->has_ladder = G(uint8_t, b, 0x540);
     }
     if (e->type == IS_GRID_DOOR) {
-        e->slot = G(int, b, 0x530);
-        e->cur_type = G(int, b, 0x534);
-        e->tgt_type = G(int, b, 0x538);
-        e->direction = G(int, b, 0x53c);
-        e->target_index = G(int, b, 0xa2c);
-        e->busted = G(uint8_t, b, 0xa29);
-        e->extra_visible = G(uint8_t, b, 0xa28);
+        e->door = (uint8_t)G(int, b, 0x530);
     }
+}
+
+// The door state the sim keeps out of the cell (IsDoor)
+static void import_door(IsDoor* d, const uint8_t* b) {
+    d->slot = G(int, b, 0x530);
+    d->cur_type = G(int, b, 0x534);
+    d->tgt_type = G(int, b, 0x538);
+    d->direction = G(int, b, 0x53c);
+    d->target_index = G(int, b, 0xa2c);
+    d->busted = G(uint8_t, b, 0xa29);
+    d->extra_visible = G(uint8_t, b, 0xa28);
 }
 
 static uint64_t import_room(IsRoom* r, const Rec* rec) {
@@ -531,6 +536,9 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
     }
+    for (int i = 0; i < IS_MAX_GRID_ANIM; i++) {
+        r->anim[i].cell = -1;   // sim-internal sprite pool (empty)
+    }
     for (int i = 0; i < r->w * r->h; i++) {
         r->grid[i].path = (int16_t)G(int, b, 0xe98 + 4 * i);
     }
@@ -539,9 +547,10 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
         if (g->tag == 2) {
             import_grid(&r->grid[g->addr], g->b);
             if (r->grid[g->addr].type == IS_GRID_DOOR) {
-                int slot = r->grid[g->addr].slot;
+                int slot = r->grid[g->addr].door;
                 if ((uint32_t)slot < 8) {
                     r->door_cell[slot] = (int16_t)g->addr;
+                    import_door(&r->door[slot], g->b);
                 }
             }
         }
@@ -906,7 +915,9 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
 }
 
 // One grid entity: every member the sim models
-static void cmp_grid(Diff* d, int frame, const IsGrid* s, const uint8_t* b) {
+static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* b) {
+    const IsGrid* s = &r->grid[i];
+    const IsDoor* sd = s->type == IS_GRID_DOOR ? &r->door[s->door] : 0;
     IsGrid g;
     memset(&g, 0, sizeof(g));
     import_grid(&g, b);
@@ -940,14 +951,17 @@ static void cmp_grid(Diff* d, int frame, const IsGrid* s, const uint8_t* b) {
     if (s->type == IS_GRID_SPIDERWEB) {
         CMP_I(pose);
     }
-    if (s->type == IS_GRID_DOOR) {
-        CMP_I(slot);
-        CMP_I(cur_type);
-        CMP_I(tgt_type);
-        CMP_I(direction);
-        CMP_I(target_index);
-        CMP_I(busted);
-        CMP_I(extra_visible);
+    if (sd != 0) {
+        IsDoor gd;
+        memset(&gd, 0, sizeof(gd));
+        import_door(&gd, b);
+        cmp_i(d, "slot", frame, sd->slot, gd.slot);
+        cmp_i(d, "cur_type", frame, sd->cur_type, gd.cur_type);
+        cmp_i(d, "tgt_type", frame, sd->tgt_type, gd.tgt_type);
+        cmp_i(d, "direction", frame, sd->direction, gd.direction);
+        cmp_i(d, "target_index", frame, sd->target_index, gd.target_index);
+        cmp_i(d, "busted", frame, sd->busted, gd.busted);
+        cmp_i(d, "extra_visible", frame, sd->extra_visible, gd.extra_visible);
     }
 }
 
@@ -978,7 +992,7 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
         int have = s->grid[i].type != IS_GRID_NULL;
         cmp_i(d, "grid entity present", frame, have, gb != 0);
         if (have && gb) {
-            cmp_grid(d, frame, &s->grid[i], gb->b);
+            cmp_grid(d, frame, s, i, gb->b);
         }
         cmp_i(d, "grid path", frame, s->grid[i].path, G(int, b, 0xe98 + 4 * i));
     }
