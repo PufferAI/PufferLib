@@ -889,7 +889,11 @@ typedef struct IsRoomEntry {
 
 #include "isaac_data.h"
 
+#ifdef __cplusplus
+static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
+#else
 _Static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
+#endif
 
 // EntityConfig::GetEntity's tree lookup for one exact key
 IS_FN int is_config_exact(int type, int variant, int subtype) {
@@ -12403,9 +12407,18 @@ static void is_npc_redirect(IsGame* g, IsRoomEntry* e) {
 // The three eChampionAchvement flag tables fix_spawn_entry reads (0x9a53e0, 0x9a5440,
 // 0x9a54a0), indexed by Type - 14
 static const uint8_t IS_CHAMPION_A[0x4b] = {1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1};
-static const uint8_t IS_CHAMPION_B[0x4b] = {[27] = 1, [39] = 1, [41] = 1, [46] = 1};
-static const uint8_t IS_CHAMPION_C[0x4b] = {[15] = 1, [16] = 1, [24] = 1, [25] = 1, [28] = 1,
-    [30] = 1, [43] = 1, [47] = 1, [74] = 1};
+static const uint8_t IS_CHAMPION_B[0x4b] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static const uint8_t IS_CHAMPION_C[0x4b] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 
 // Room::fix_spawn_entry: the champion roll and the room/stage dependent variant fixups
 // (RNG(seed, 7); LuaEngine::PreRoomEntitySpawn is a no-op without mods)
