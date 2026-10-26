@@ -60,6 +60,16 @@ if [ "$ENV" = "robot_arm" ]; then
     esac
 fi
 
+if [ "$ENV" = "isaac" ]; then
+    USE_GPU_ENV=1
+    case "${MODE:-native}" in
+        cpu|web)
+            echo "Error: the isaac env is CUDA-only; use the native trainer build" >&2
+            exit 1
+            ;;
+    esac
+fi
+
 if [ "$ENV" = "all" ]; then
     FAILED=""
     for env_dir in ocean/*/; do
@@ -143,6 +153,14 @@ if [ "$ENV" = "clifford" ]; then
     if [ -n "${CLIFFORD_N_QUBITS:-}" ]; then
         EXTRA_CFLAGS+=(-DCLIFFORD_N_QUBITS="$CLIFFORD_N_QUBITS")
     fi
+fi
+
+# The Isaac sim is bit-exact only without FMA contraction (env and trainer are one
+# translation unit). Its tables are generated from the game's data and glibc's sources.
+if [ "$ENV" = "isaac" ]; then
+    [ -f build/isaac/isaac_data.h ] || python3 ocean/isaac/gen_data.py
+    [ -f build/isaac/isaac_libm_lgpl.h ] || python3 ocean/isaac/gen_libm.py
+    EXTRA_CFLAGS+=(--fmad=false -Ibuild/isaac)
 fi
 
 if [ "$ENV" = "constellation" ]; then
