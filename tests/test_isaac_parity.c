@@ -388,16 +388,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->last_action_triggers = G(uint32_t, b, 0x25ec);
     p->weapon_tears = G(uint8_t, b, 0x2629);
     p->fire_delay = G(int, b, 0x26dc);
-    p->shot_speed = G(float, b, 0x26e4);
     p->tear_counter = G(int, b, 0x26ec);
-    p->damage = G(float, b, 0x26f0);
-    p->tear_height = G(float, b, 0x26f4);
-    p->tear_falling_speed = G(float, b, 0x26f8);
-    p->tear_falling_accel = G(float, b, 0x26fc);
-    p->tear_flags = G(uint64_t, b, 0x2700);
-    p->move_speed = G(float, b, 0x27e4);
-    p->luck = G(float, b, 0x27e8);
-    p->can_fly = G(uint8_t, b, 0x27ec);
     p->eye = G(int8_t, b, 0x27f4);
     p->item_state = G(int, b, 0x2808);
     p->firing = G(uint8_t, b, 0x2824);
@@ -789,6 +780,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     if (s->type == 1) {
         CMP_F(grid_normal.x);
         CMP_F(grid_normal.y);
+        CMP_I(grid_coll);   // the flying block's class
     }
     if (is_enemy(s)) {
         CMP_F(hp);
@@ -1019,8 +1011,19 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(fire_direction);
     CMP_I(head_direction);
     CMP_I(fire_delay);
-    // the item-derived stats are computed, not imported: compare the trace's value
+    // the item-derived stats are computed by EvaluateItems, not imported: compare the
+    // trace's own values every frame
     cmp_i(d, "max_fire_delay", frame, s->max_fire_delay, G(int, b, 0x26e0));
+    cmp_f(d, "shot_speed", frame, s->shot_speed, G(float, b, 0x26e4));
+    cmp_f(d, "damage", frame, s->damage, G(float, b, 0x26f0));
+    cmp_f(d, "tear_height", frame, s->tear_height, G(float, b, 0x26f4));
+    cmp_f(d, "tear_falling_speed", frame, s->tear_falling_speed, G(float, b, 0x26f8));
+    cmp_f(d, "tear_falling_accel", frame, s->tear_falling_accel, G(float, b, 0x26fc));
+    cmp_i(d, "tear_flags", frame, (long)s->tear_flags, (long)G(uint64_t, b, 0x2700));
+    cmp_f(d, "move_speed", frame, s->move_speed, G(float, b, 0x27e4));
+    cmp_f(d, "luck", frame, s->luck, G(float, b, 0x27e8));
+    cmp_i(d, "can_fly", frame, s->can_fly, G(uint8_t, b, 0x27ec));
+    cmp_f(d, "tear_poison_damage", frame, s->tear_poison_damage, G(float, b, 0x27f8));
     CMP_I(head_frame_delay);
     CMP_I(controls_cooldown);
     CMP_I(ice_frames);

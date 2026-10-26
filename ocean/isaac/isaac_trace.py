@@ -154,7 +154,7 @@ def record_sync(g, t, kind, args, held):
 DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
 
 
-def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, items=None, bomb=0):
+def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
     # called once on the first recorded frame; every `bomb` frames the bomb button is held
@@ -163,19 +163,6 @@ def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, items=N
     held, left, n = 0, 0, 0
     while n < frames:
         kind, args = g.sync()
-        # the game waits in its command loop here: the items that are due become pedestals
-        # at the player (negative ids), so the pickup happens inside a simulated frame
-        if kind == "F":
-            while items and items[0][0] <= n:
-                # only on a free cell: a pedestal over a grid entity destroys it, which is
-                # another slice
-                ok = g.lua("local p = Isaac.GetPlayer(0); local r = Game():GetRoom(); "
-                    "if r:GetGridEntity(r:GetGridIndex(p.Position)) == nil then "
-                    "Isaac.Spawn(5, 100, %d, p.Position, Vector(0, 0), nil); return 1 end; "
-                    "return 0" % -items[0][1])
-                if ok != "1":
-                    break
-                items.pop(0)
         if kind == "F":
             n += 1
             if left <= 0:
@@ -641,18 +628,63 @@ def levels(g, t, frames, rng):
         assert kind == "F", (kind, args)
 
 
-ITEM_ADDS = [(100, -1), (200, -32), (300, -196)]   # the tears-up items, on pedestals
+# the collectibles the item traces place on pedestals, by effect: the treasure and boss
+# pools' stat items (EvaluateItems' blocks), then one tear-flag item per trace
+# The Inner Eye (2) is left out: its triple shot lives in Entity_Player::fire's multi-shot
+# loop, which is not ported (the fire path fires one tear).
+ITEM_STATS = [6, 4, 7, 14, 165, 176, 183, 255, 339, 341, 397, 197, 46, 253, 20]
+ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
+    "split": [104], "bounce": [5], "persist": [169], "grow": [132]}
+
+
+def items_walk(g, t, frames, rng, ids):
+    # the pedestals are spawned before the first recorded frame: a spawn inside the command
+    # loop would run its Init (and its MT draws) between frames, which the 'F' records
+    # cannot replay, and the trace goes malformed from there. The player keeps returning to
+    # the pedestal stack (they are all at its start position), picking one up per item
+    # animation while it walks and shoots among flies; "debug 3" keeps the run alive.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in ids:
+        g.lua("Isaac.Spawn(5, 100, %d, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) "
+            "return 1" % i)
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (13 if i % 2 else 18, x, y))
+    x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2)])
+    held, left, n = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if left <= 0:
+                x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+                # stay near the pedestal stack but never walk into a door
+                held = steer(x, y, x0, y0) if (x - x0) ** 2 + (y - y0) ** 2 > 4900 \
+                    else rng.choice(MOVES)
+                if rng.random() < 0.6:
+                    held |= rng.choice([16, 32, 64, 128])
+                for (dx, dy), back in DOORS:
+                    if abs(x - dx) < 70 and abs(y - dy) < 70:
+                        held, left = (held & ~15) | back, 6
+                        break
+                if left <= 0:
+                    left = rng.randint(1, 10)
+            left -= 1
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
 
 
 def items(g, t, frames, rng):
-    # tears-up items picked up from pedestals (EvaluateItems' firedelay block runs inside a
-    # simulated frame) while walking and shooting among flies; "debug 3" keeps the run alive
-    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    for i in range(6):
-        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
-        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
-            % (13 if i % 2 else 18, x, y))
-    walk(g, t, frames, rng, True, 2, items=list(ITEM_ADDS))
+    items_walk(g, t, frames, rng, ITEM_STATS)
+
+
+def itemptr(name):
+    # one tear-flag item's own trace (registered below as "items-<name>")
+    def run(g, t, frames, rng):
+        items_walk(g, t, frames, rng, ITEM_FLAGS[name])
+    return run
 
 
 def grid_cells(g, cells):
@@ -712,6 +744,14 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "fliers": (fliers, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-homing": (itemptr("homing"), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-spectral": (itemptr("spectral"), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-poison": (itemptr("poison"), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-split": (itemptr("split"), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bounce": (itemptr("bounce"), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-persist": (itemptr("persist"), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-grow": (itemptr("grow"), ["--set-stage=1", "--set-stage-type=0"]),
     "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),

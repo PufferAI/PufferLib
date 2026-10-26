@@ -780,6 +780,7 @@ typedef struct IsPlayer {
         int8_t extra;               // +0x262f
         int8_t ludovico;            // +0x2631
         int8_t charger;             // +0x2632
+        int8_t ipecac;              // +0x2630 Ipecac's lobbed tears
     } wflags;
     int tears_up;                   // +0x27ac the pill/card tears modifier
     int tears_frames;               // +0x2a00
@@ -791,6 +792,34 @@ typedef struct IsPlayer {
     int16_t n_collectible[IS_MAX_COLLECTIBLE];  // +0x28d8 the held count of each collectible
     int donate_luck;                // +0x27c0 luck added by DonateLuck
     int trinket_timer[2];           // +0x2adc, +0x2ae0 trinkets 0x18/0x13 timers
+    // EvaluateItems' stat inputs other than the collectible list: pills, cards and the
+    // level-up counters. Nothing in the sim sets them, so they keep Entity_Player::Init's
+    // values (0, and 1.0 for the multipliers).
+    int speed_up;                   // +0x27a8 int speed added
+    int damage_up;                  // +0x27b0 int damage added
+    int tear_range_modifier;        // +0x27b4 TearRangeModifier
+    int shotspeed_up;               // +0x27b8 int shotspeed added
+    int luck_up;                    // +0x27bc int luck added
+    float damage_add;               // +0x27c4
+    float speed_add;                // +0x27e0
+    float luck_add;                 // +0x27dc
+    float type_damage;              // +0x27d0 player type 9's damage
+    float type_range;               // +0x27d4 player type 9's tear height
+    float type_shotspeed;           // +0x27d8 player type 9's shot speed
+    float tear_poison_damage;       // +0x27f8 TearPoisonDamage (Init 3.5)
+    int bloody_lust;                // +0x25f0 Bloody Lust's damage counter
+    int damage_up_3;                // +0x29f8 damage transformation counter
+    float damage_mult;              // +0x2b38 Init 1.0
+    float speed_mult;               // +0x2b3c Init 1.0
+    float tear_height_mult;         // +0x2b40 Init 1.0
+    float tear_delay_mult;          // +0x2b44 Init 1.0
+    int speed_up_2;                 // +0x2ac8
+    int speed_up_3;                 // +0x2a1c
+    int fly_e4, fly_e8, fly_f0, fly_04;  // +0x29e4 +0x29e8 +0x29f0 +0x2a04 flying counters
+    int damage_up_2;                // +0x2ac0
+    int shotspeed_up_2;             // +0x2acc
+    int luck_up_2;                  // +0x2ad0
+    int bloody_lust_2;              // +0x2ab0
 } IsPlayer;
 
 // EntityConfig::Entity, one per entities2.xml <entity> (build/isaac/isaac_data.h)
@@ -2506,11 +2535,11 @@ IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags) {
     // Entity_Player::PlayExtraAnimation("Hit") (unless challenge 3)
     if (g->challenge != 3) {
         p->extra_item = 0;
+        is_sprite_reset(&p->item_sprite);   // PlayExtraAnimation resets the item ANM2
         e->sprite.speed = 1.0f;
         is_sprite_remove_overlay(&e->sprite);
         is_sprite_play(&e->sprite, IS_AN_Hit, 1);
         p->extra_anim = 1;
-        p->extra_item = 0;
     }
     return 1;
 }
@@ -8953,32 +8982,757 @@ IS_FN void is_evaluate_fire_delay(IsGame* g) {
     assert(p->delay_frames <= 0);   // +0x2af8 / +0x2afc
     assert(g->ent[0].variant == 0);  // a co-op baby's own delay caps assert below
     p->max_fire_delay = (int)f52;
-    int v2 = (int)((float)p->max_fire_delay / 1.0f);   // +0x2b44 TearDelayMultiplier
+    int v2 = (int)((float)p->max_fire_delay / p->tear_delay_mult);   // +0x2b44
     if (v2 < 1) {
         v2 = 1;
     }
     p->max_fire_delay = v2;
 }
 
+// the binary's player-type damage multiplier bases (DAT_009644e0) and MoveSpeed bases
+// (DAT_00d68cc0), indexed by PlayerType
+IS_TABLE(float, IS_PLAYER_DAMAGE_BASE, [18], {0.0f, 0.0f, 0.2f, 0.35f, 0.05f, -0.25f,
+    0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.2f, 1.0f, 0.0f, 0.2f, 0.0f, 0.5f, 0.0f});
+IS_TABLE(float, IS_PLAYER_SPEED_BASE, [18], {0.0f, -0.15f, 0.3f, 0.0f, 0.1f, 0.23f,
+    0.1f, 0.25f, 0.0f, 0.0f, 0.0f, 0.25f, 0.1f, 0.0f, -0.15f, 0.0f, 0.0f, 0.3f});
+
+// Entity_Player::EvaluateItems' damage block (cache flag 1), TearPoisonDamage included: the
+// flat item adds, the groups, the sqrt curve, the player type's multiplier and the item
+// multipliers. Temporary effects and trinkets are asserted (neither is modelled).
+IS_FN void is_evaluate_damage(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(g->ent[0].variant == 0);   // a co-op baby's skin branches
+    assert(g->challenge == 0);        // the challenge's damage parameters
+    assert(!is_has_effect(p, 0x22) && !is_has_effect(p, 0x7a) && !is_has_effect(p, 0x53));
+    assert(!is_has_effect(p, 0x19b) && !is_has_effect(p, 0x3a) && !is_has_effect(p, 0x7e)
+        && !is_has_effect(p, 0x28));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
+        && !is_has_trinket(g, p, 0x50) && !is_has_trinket(g, p, 0x23)
+        && !is_has_trinket(g, p, 0x5c));
+    float d = 0.0f;
+    if (is_has_collectible(p, 7)) {
+        d = d + 1.0f;
+    }
+    if (is_has_collectible(p, 0x5a)) {
+        d = d + 1.0f;
+    }
+    if (is_has_collectible(p, 0xd8)) {
+        d = d + 1.0f;
+    }
+    if (2 < p->damage_up_3) {
+        d = d + 2.0f;
+    }
+    if (2 < p->tears_frames) {
+        d = d - 0.3f;
+    }
+    if (is_has_collectible(p, 0x6d)) {
+        d = (float)p->num_coins * 0.04f + d;
+    }
+    int i7 = is_num_held(p, 0x32);
+    int i29 = is_num_held(p, 0x33);
+    int i27 = is_num_held(p, 0x46);
+    int i8 = is_num_held(p, 0x159);
+    int i9 = is_num_held(p, 0x4f);
+    int i10 = is_num_held(p, 0x103);
+    int i11 = is_effect_num(p, 0x103);
+    int i12 = is_num_held(p, 0x50);
+    int i13 = is_num_held(p, 4);
+    int i14 = is_num_held(p, 0xc5);
+    int i15 = is_num_held(p, 0xc);
+    int i16 = is_effect_num(p, 0xc);
+    int i17 = is_num_held(p, 0x65);
+    int i18 = is_num_held(p, 0x79);
+    int i19 = is_effect_num(p, 0x79);
+    int i20 = is_num_held(p, 0x8a);
+    int i21 = is_num_held(p, 0xc1);
+    int i22 = is_num_held(p, 0xbd);
+    int i23 = is_num_held(p, 0xc9);
+    int i24 = is_effect_num(p, 0xc9);
+    int i25 = is_num_held(p, 0xed);
+    int i26 = is_effect_num(p, 0xed);
+    int i28 = is_num_held(p, 0xce);
+    int i32 = is_effect_num(p, 0xce);
+    int i33 = is_num_held(p, 0xe6);
+    int i34 = is_num_held(p, 0x133);
+    int i35 = is_num_held(p, 0xd0);
+    int i36 = is_num_held(p, 399);
+    int i37 = is_num_held(p, 0x14b);
+    int i38 = is_num_held(p, 0xa5);
+    int i39 = is_num_held(p, 0x167);
+    int i30 = is_num_held(p, 0x1cf);
+    int i31 = is_num_held(p, 0x1bd);
+    d = (float)(i11 + i7 + i29 + i27 + i8 + i9 + i10)
+        + (float)(i12 + i13 + i14) * 0.5f
+        + (float)(i15 + i16 + i17 + i18 + i19 + i20 + i21 + i22 + i23 + i24) * 0.3f
+        + (float)(i25 + i26) * 1.5f + (float)i28 + (float)i32 + (float)i33 * 1.5f
+        + (float)i34 * 0.5f + (float)i35 + (float)i36 + (float)i37 * 0.5f + (float)i38
+        + (float)i39 * 1.5f + (float)i30 * 0.3f + (float)i31 * 0.3f + d;
+    if (is_has_collectible(p, 0x78)) {
+        d = d * 0.9f - 0.4f;
+    }
+    if (0 < p->damage_up_2) {
+        d = d + 2.0f;
+    }
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
+        assert(0);  // the Purity counter at +0x2b28
+    }
+    if (is_has_collectible(p, 0x1ed)) {
+        d = (float)(((p->max_hearts + p->bone_hearts * 2) - p->hearts) / 2) * 0.2f + d;
+    }
+    float f = d * 1.2f + 1.0f;
+    if (f <= 0.0f) {
+        f = 0.0f;
+    }
+    d = (float)(sqrt((double)f) * 3.5);
+    if (is_has_collectible(p, 0xa9)) {
+        if (!is_has_collectible(p, 2) && !is_has_collectible(p, 0x99) && !is_has_effect(p, 2)) {
+            d = d + 4.0f;
+            d = d + d;
+        } else {
+            d = d + 5.0f;
+        }
+    }
+    int pt = p->player_type;
+    if (pt <= 0x11 && !(pt == 5 && is_has_effect(p, 0x7a))) {
+        d = (IS_TAB(IS_PLAYER_DAMAGE_BASE)[pt] + 1.0f) * d;
+    }
+    if (pt == 9) {
+        d = d + p->type_damage;
+    }
+    float q = d + p->damage_add + (float)p->damage_up;
+    d = 0.5f <= q ? q : 0.5f;
+    if (is_has_collectible(p, 0x201)) {
+        d = d + 0.1f;
+    }
+    if (is_has_collectible(p, 0x45) && is_has_collectible(p, 0x14a)) {
+        d = d + 5.0f;
+    }
+    if (p->wflags.charger && is_has_collectible(p, 0x72)) {
+        d = d + 4.0f;
+    }
+    if (is_has_collectible(p, 0x105) || is_has_effect(p, 0x105)) {
+        d = d + d;
+    }
+    if (is_has_collectible(p, 0x19f) && is_has_effect(p, 0x19f)) {
+        d = d + d;
+    }
+    if (is_has_collectible(p, 0xb6)) {
+        d = d * 2.3f + 1.0f;
+    }
+    if (is_has_collectible(p, 0x98)) {
+        d = d * 0.65f;
+    }
+    if (is_has_collectible(p, 0x9d)) {
+        float cl = (float)p->bloody_lust / 3.0f;
+        cl = is_clamp(1.0f, 2.0f, cl);
+        float half = (float)p->bloody_lust * 0.5f;
+        if (3.0f <= half) {
+            half = 3.0f;
+        }
+        d = cl * d + half;
+    }
+    if (pt == 7) {
+        if (p->wflags.triple && !is_has_collectible(p, 0x76)
+                && is_has_collectible(p, 0x149)) {
+            d = d * 0.5f;
+        }
+    } else if (p->wflags.triple && is_has_collectible(p, 0x44)) {
+        d = d * 1.5f;
+    }
+    if (is_has_collectible(p, 0x213)) {
+        d = d * 1.3125f;
+    }
+    float poison = d;
+    if (is_has_collectible(p, 0x95)) {
+        if (!p->wflags.triple && !p->wflags.extra && !p->wflags.quad && !p->wflags.ludovico) {
+            d = d + 4.0f;
+        } else {
+            d = d + 40.0f;
+        }
+        poison = poison + 4.0f;
+    }
+    if (is_has_collectible(p, 4) || (is_has_effect(p, 0x22) && is_has_collectible(p, 7))
+            || is_has_collectible(p, 0xc) || is_has_effect(p, 0xc)) {
+        d = d * 1.5f;
+        poison = poison * 1.5f;
+    }
+    if (is_has_collectible(p, 0x136)) {
+        d = d + d;
+        poison = poison + poison;
+    }
+    if (is_has_collectible(p, 0x14a)) {
+        d = d * 0.2f;
+        poison = poison * 0.2f;
+    }
+    if (is_has_collectible(p, 0x175)) {
+        float m = (float)p->bloody_lust_2 * 0.125f + 1.0f;
+        d = d * m;
+        poison = m * poison;
+    }
+    assert(!is_has_collectible(p, 0x1a1));   // the familiar proximity multiplier
+    d = d * p->damage_mult;
+    poison = p->damage_mult * poison;
+    if ((g->debug_flags & 8) == 0) {
+        q = poison;
+    } else {
+        d = d + 40.0f;
+        q = poison + 40.0f;
+    }
+    float fd = 0.5f;
+    if (0.5f <= d) {
+        fd = d;
+    }
+    float fp = 0.5f;
+    if (0.5f <= q) {
+        fp = q;
+    }
+    p->damage = fd;
+    p->tear_poison_damage = fp;
+}
+
+// Entity_Player::EvaluateItems' shotspeed block (cache flag 4)
+IS_FN void is_evaluate_shotspeed(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_effect(p, 0x19f) && !is_has_effect(p, 0x1ba));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
+        && !is_has_trinket(g, p, 0x1b) && !is_has_trinket(g, p, 0x42)
+        && !is_has_trinket(g, p, 0x5c));
+    assert(g->ent[0].variant == 0);
+    int a = is_num_held(p, 0x8f);
+    int b49 = a != 0 || is_effect_num(p, 0x8f) != 0;
+    int b = is_num_held(p, 0xa5);
+    int c = is_num_held(p, 0xb0);
+    int e = is_num_held(p, 0xb7);
+    int f = is_num_held(p, 0x153);
+    int h = is_num_held(p, 0x155);
+    int i = is_num_held(p, 0x18d);
+    int j = is_num_held(p, 0xc2);
+    int k = is_num_held(p, 0x156);
+    int l = is_num_held(p, 0xb6);
+    int m = is_num_held(p, 0xd5);
+    int n = is_num_held(p, 0x136);
+    int o = is_effect_num(p, 0x19f);
+    int q = is_num_held(p, 0xff);
+    int r = is_num_held(p, 0x150);
+    int s = is_num_held(p, 0x14b);
+    float ss = (float)b49 * 0.2f + 1.0f + (float)b * 0.23f + (float)c * 0.16f
+        + (float)((e + f + h + i + j) - k) * 0.16f;
+    ss = ss - (float)l * 0.25f;
+    ss = ss - (float)m * 0.15f;
+    ss = ss - (float)n * 0.5f;
+    ss = ss - (float)o * 0.3f;
+    ss = ss + (float)q * 0.2f;
+    ss = ss - (float)r * 0.4f;
+    ss = ss - (float)s * 0.3f;
+    ss = ss + (float)p->shotspeed_up * 0.2f;
+    if (p->player_type == 6) {
+        ss = ss + 0.31f;
+    } else if (p->player_type == 9) {
+        ss = ss + p->type_shotspeed;
+    }
+    if (0 < p->shotspeed_up_2) {
+        ss = ss + 0.5f;
+    }
+    if (is_has_collectible(p, 5) || is_has_effect(p, 5)) {
+        ss = ss * 1.6f;
+    }
+    assert(g->challenge == 0);   // the challenge shot-speed table
+    if (ss < 0.6f) {
+        ss = 0.6f;
+    }
+    p->shot_speed = ss;
+}
+
+// Entity_Player::EvaluateItems' range block (cache flag 8): TearHeight, TearFallingSpeed
+// and TearFallingAcceleration from the held items and the player type
+IS_FN void is_evaluate_range(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
+    assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x19f)
+        && !is_has_effect(p, 5) && !is_has_effect(p, 0x6e) && !is_has_effect(p, 0x79)
+        && !is_has_effect(p, 0x1ba) && !is_has_effect(p, 0x29) && !is_has_effect(p, 0xd6));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
+        && !is_has_trinket(g, p, 0x1a) && !is_has_trinket(g, p, 0x42)
+        && !is_has_trinket(g, p, 0x60) && !is_has_trinket(g, p, 0x41)
+        && !is_has_trinket(g, p, 0x5c));
+    assert(g->ent[0].variant == 0);
+    assert(g->challenge == 0);
+    p->tear_height = -23.75f;
+    p->tear_falling_speed = 0.0f;
+    p->tear_falling_accel = 0.0f;
+    float h = -23.75f;
+    if (!is_has_collectible(p, 6) && !is_has_effect(p, 6)) {
+        if (is_has_collectible(p, 0x1b8)) {
+            h = h + 18.0f;
+            p->tear_falling_speed = p->tear_falling_speed + 2.0f;
+        } else {
+            int pt = p->player_type;
+            if (pt == 8 || pt == 2 || pt == 7) {
+                h = h + 6.0f;
+            } else if (pt == 6) {
+                h = h + 5.0f;
+            } else if (pt == 9) {
+                h = h + p->type_range;
+            }
+        }
+    } else {
+        h = h + 18.0f;
+        p->tear_falling_speed = p->tear_falling_speed + 0.76f;
+    }
+    int i7 = is_num_held(p, 0xc);
+    int i8 = is_effect_num(p, 0xc);
+    int i9 = is_num_held(p, 0x47);
+    int i10 = is_effect_num(p, 0x47);
+    int i11 = is_num_held(p, 0x1e);
+    int i12 = is_num_held(p, 0x1f);
+    int i13 = is_num_held(p, 0x18d);
+    int i14 = is_effect_num(p, 0x19f);
+    int i15 = is_num_held(p, 0x1d);
+    int i16 = is_num_held(p, 0x153);
+    int i17 = is_num_held(p, 0x159);
+    int i18 = is_num_held(p, 0xe);
+    int i19 = is_num_held(p, 0x172);
+    int i20 = is_num_held(p, 0x163);
+    int i21 = is_num_held(p, 0x150);
+    int i22 = is_num_held(p, 0x14b);
+    int i23 = is_num_held(p, 0x1c7);
+    int i24 = is_num_held(p, 5);
+    int i25 = is_effect_num(p, 5);
+    int i26 = is_num_held(p, 0x171);
+    int i28 = is_num_held(p, 0x18a);
+    int i32 = is_num_held(p, 0x1c5);
+    int i33 = is_num_held(p, 0x1ce);
+    int pill30 = 0, pill2c = 0;   // the +0x2908 pill-use counters (no pills modelled)
+    h = h - ((float)i33
+        + (((float)(((i7 + i8) - (i9 + i10)) + i11 + i12 + i13 + i14 + i15)
+            + (float)pill30 * 0.5f) - (float)pill2c * 0.4f
+        + (float)i16 + (float)i17 + (float)i18 + (float)i19) * 5.0f
+        + (float)i20 + (float)i21 * 0.5f + (float)i22 * 0.8f + (float)i23
+        + (float)i24 + (float)i25 + (float)i26 * 1.5f + (float)i28 * 3.0f
+        + (float)i32);
+    float fs = p->tear_falling_speed;
+    int j7 = is_num_held(p, 0xc);
+    int j29 = is_effect_num(p, 0xc);
+    int j27 = is_num_held(p, 0x1e);
+    int j8 = is_num_held(p, 0x1f);
+    int j9 = is_num_held(p, 0x172);
+    int j10 = is_num_held(p, 0x1d);
+    int j11 = is_num_held(p, 0x18d);
+    int j12 = is_effect_num(p, 0x19f);
+    int j13 = is_num_held(p, 0x47);
+    int j14 = is_effect_num(p, 0x47);
+    int j15 = is_num_held(p, 0x65);
+    int j16 = is_num_held(p, 0x6e);
+    int j17 = is_effect_num(p, 0x6e);
+    int j18 = is_num_held(p, 0x79);
+    int j19 = is_num_held(p, 0x159);
+    int j20 = is_num_held(p, 0xe);
+    int j21 = is_effect_num(p, 0x79);
+    int j22 = is_num_held(p, 0xb6);
+    int j23 = is_num_held(p, 0xc5);
+    int j24 = is_num_held(p, 0x153);
+    int j25 = is_num_held(p, 0x163);
+    int j26 = is_num_held(p, 0x150);
+    int j28 = is_num_held(p, 0x14b);
+    int j32 = is_num_held(p, 0xbd);
+    int j33 = is_num_held(p, 0x1c7);
+    int j34 = is_num_held(p, 5);
+    int j35 = is_effect_num(p, 5);
+    int j36 = is_num_held(p, 0x171);
+    int j37 = is_num_held(p, 0x18a);
+    int j38 = is_num_held(p, 0x1c5);
+    int j39 = is_num_held(p, 0x1ce);
+    fs = (float)j39
+        + (((float)(j12 + j7 + j29 + j27 + j8 + j9 + j10 + j11)
+            + (float)(j13 + j14) * 3.0f + (float)j15 + (float)j16 + (float)j17
+            + (float)j18 + (float)j19 + (float)j20 + (float)j21 + (float)j22 * 1.5f
+            + (float)j23 + (float)j24 + (float)j25) * 0.5f - (float)j26 * 0.5f)
+        + (float)j28 * 0.8f + (float)j32 + (float)j33 + (float)j34 + (float)j35
+        + (float)j36 * 1.5f + (float)j37 * 0.3f + (float)j38 + fs;
+    if (p->player_type == 7) {
+        fs = fs - 1.0f;
+    }
+    if (0 < p->shotspeed_up_2) {
+        h = h - 5.0f;
+        fs = fs + 0.5f;
+    }
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
+        assert(0);   // the Purity counter at +0x2b28
+    }
+    h = (h - (float)p->tear_range_modifier * 0.5f) - fs * 0.5f;
+    if (is_has_collectible(p, 0x95)) {
+        p->tear_falling_accel = 0.6f;
+        fs = 13.0f;
+    }
+    if (is_has_collectible(p, 0xe0)) {
+        h = h + 10.0f;
+    }
+    if (is_has_collectible(p, 0xe9)) {
+        fs = fs + 7.0f;
+        p->tear_falling_accel = p->tear_falling_accel * 0.01f;
+    }
+    if (is_has_collectible(p, 0x133)) {
+        h = h - 1.5f;
+    }
+    if (is_has_collectible(p, 0xd6) || is_has_effect(p, 0xd6)) {
+        h = h - 5.0f;
+    }
+    h = h * p->tear_height_mult;
+    if (-5.0f < h) {
+        h = -5.0f;
+    }
+    p->tear_height = h;
+    p->tear_falling_speed = fs;
+}
+
+// Entity_Player::EvaluateItems' speed block (cache flag 0x10)
+IS_FN void is_evaluate_speed(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_effect(p, 0x42) && !is_has_effect(p, 0xc) && !is_has_effect(p, 0x47)
+        && !is_has_effect(p, 0x7a) && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x8f)
+        && !is_has_effect(p, 0x79) && !is_has_effect(p, 0x4d) && !is_has_effect(p, 0x12a)
+        && !is_has_effect(p, 0x53) && !is_has_effect(p, 0x2a));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
+        && !is_has_trinket(g, p, 0x25) && !is_has_trinket(g, p, 0x5c));
+    assert(!is_has_collectible(p, 0x130));   // Libra
+    float m = 0.0f;
+    if (p->player_type < 0x12) {
+        m = IS_TAB(IS_PLAYER_SPEED_BASE)[p->player_type];
+    }
+    int a = is_num_held(p, 0x77);
+    int b = is_num_held(p, 0x1b);
+    int c = is_num_held(p, 0xe8);
+    int e = is_num_held(p, 0x1c);
+    int f = is_num_held(p, 0x154);
+    int h = is_num_held(p, 0xc);
+    int i = is_effect_num(p, 0xc);
+    int j = is_num_held(p, 0x47);
+    int k = is_effect_num(p, 0x47);
+    int l = is_num_held(p, 0x65);
+    int n = is_effect_num(p, 0x7a);
+    int o = is_num_held(p, 0x78);
+    int q = is_effect_num(p, 0x78);
+    int r = is_num_held(p, 0x8f);
+    int s = is_effect_num(p, 0x8f);
+    int t = is_num_held(p, 0xe);
+    int u = is_num_held(p, 0xd);
+    int v = is_num_held(p, 0x79);
+    int w = is_effect_num(p, 0x79);
+    int x = u + v + w;
+    if (0 < x) {
+        x = 1;
+    }
+    int y = is_num_held(p, 0x46);
+    int z = is_num_held(p, 0x4f);
+    int aa = is_num_held(p, 0x52);
+    int pill38 = 0, pill34 = 0;   // the +0x2908 pill-use counters (no pills modelled)
+    float sum = (float)(a + b + c + e) + (float)pill38 * 0.5f;
+    sum = sum - (float)pill34 * 0.4f;
+    sum = sum + (float)f + (float)h + (float)i + (float)j + (float)k + (float)l
+        + (float)n + (float)o + (float)q + (float)r + (float)s;
+    float g1 = sum * 0.3f + (t < 1 ? (float)t : 1.0f) * 0.6f;
+    g1 = g1 - (float)x * 0.1f;
+    g1 = g1 + m;
+    g1 = g1 + (float)y * 0.4f;
+    g1 = g1 + (float)z * 0.2f;
+    float f57 = (float)aa * 0.3f + g1;
+    float base = f57 < 1.0f ? f57 : 1.0f;   // the inlined min(f57, 1.0)
+    int b1 = is_num_held(p, 0x5a);
+    int b2 = is_num_held(p, 0x81);
+    int b3 = is_num_held(p, 0xbd);
+    int b4 = is_num_held(p, 0x1b8);
+    int b5 = is_num_held(p, 0x1bd);
+    float ms = (float)b5 * 0.1f
+        + ((((base + 1.0f) - (float)(b1 + b2) * 0.2f) + (float)b3 * 0.2f)
+            - (float)b4 * 0.2f)
+        + (float)p->speed_up * 0.2f;
+    if (0 < p->speed_up_2) {
+        ms = ms + 0.15f;
+    }
+    if (is_has_collectible(p, 0xe6)) {
+        ms = ms + 0.2f;
+    }
+    if (2 < p->damage_up_3) {
+        ms = ms + 0.15f;
+    }
+    if (2 < p->speed_up_3) {
+        ms = ms + 0.2f;
+    }
+    if (is_has_collectible(p, 0x82) || is_has_collectible(p, 0xb5)) {
+        ms = 1.5f < ms ? 1.5f : ms;
+    }
+    assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
+    if (is_has_collectible(p, 299)) {
+        ms = ms - 0.3f;
+    }
+    if (is_has_collectible(p, 300)) {
+        ms = ms + 0.25f;
+    }
+    if (is_has_collectible(p, 0x132)) {
+        ms = ms + 0.2f;
+    }
+    if (is_has_collectible(p, 0x133)) {
+        ms = ms + 0.1f;
+    }
+    if (is_has_collectible(p, 0x13a)) {
+        ms = ms - 0.4f;
+    }
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
+        assert(0);   // the Purity counter at +0x2b28
+    }
+    ms = ms * p->speed_mult;
+    if (g->challenge == 0x16) {
+        ms = ms * 1.75f;
+    }
+    if (g->lin.challenge_id == 0x2c) {
+        ms = ms - 1.0f;
+    }
+    if (2.0f <= ms) {
+        ms = 2.0f;
+    } else if (ms <= 0.1f) {
+        ms = 0.1f;
+    }
+    p->move_speed = ms;
+}
+
+// Entity_Player::EvaluateItems' tearflag block (cache flag 0x20)
+IS_FN void is_evaluate_tear_flags(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_effect(p, 3) && !is_has_effect(p, 0xc0) && !is_has_effect(p, 0xed)
+        && !is_has_effect(p, 5) && !is_has_effect(p, 0x73) && !is_has_effect(p, 0x166)
+        && !is_has_effect(p, 0x101) && !is_has_effect(p, 0x13d) && !is_has_effect(p, 0x105));
+    assert(!is_has_trinket(g, p, 10) && !is_has_trinket(g, p, 0x1a)
+        && !is_has_trinket(g, p, 9) && !is_has_trinket(g, p, 0x4d)
+        && !is_has_trinket(g, p, 0xb) && !is_has_trinket(g, p, 0xc)
+        && !is_has_trinket(g, p, 0x60));
+    assert(g->ent[0].variant == 0);
+    uint64_t f = 0;
+    if (is_has_collectible(p, 0xb6) || is_has_collectible(p, 3) || is_has_effect(p, 0xc0)
+            || is_has_effect(p, 3) || is_has_collectible(p, 0x14b)) {
+        f |= 4;   // homing
+    }
+    if (is_has_collectible(p, 0x84)) {
+        f |= 0x80;   // grow
+    }
+    if (is_has_collectible(p, 0x20c)) {
+        f |= 0x80000000000000ull;   // laser
+    }
+    if (is_has_collectible(p, 0x105) || is_has_effect(p, 0x105)) {
+        f |= 0x200000;   // shrink
+    }
+    if (is_has_collectible(p, 0xb9) || is_has_collectible(p, 0x73)
+            || is_has_collectible(p, 0x9f) || is_has_effect(p, 0x73)
+            || p->wflags.ipecac || is_has_collectible(p, 0x150)
+            || is_has_collectible(p, 0x17b) || is_has_collectible(p, 0x166)
+            || is_has_effect(p, 0x166) || p->player_type == 10 || p->player_type == 0x11) {
+        f |= 1;   // spectral
+    }
+    if (is_has_collectible(p, 0x30) || is_has_collectible(p, 0xed) || is_has_effect(p, 0xed)
+            || is_has_collectible(p, 0x132) || p->wflags.ipecac
+            || is_has_collectible(p, 0x150)) {
+        f |= 2;   // piercing
+    }
+    if (is_has_collectible(p, 0xa9)) {
+        f |= 0x200;   // persistent
+    }
+    if (is_has_collectible(p, 0x131)) {
+        f |= 0x10;   // poison
+    }
+    if (is_has_collectible(p, 0x68)) {
+        f |= 0x40;   // split
+    }
+    if (is_has_collectible(p, 5) || is_has_effect(p, 5)) {
+        f |= 0x100;   // boomerang
+    }
+    if (is_has_collectible(p, 0x95) && !is_has_collectible(p, 0x21c)) {
+        f |= 0x1010;   // poison + explosive
+    }
+    if (is_has_collectible(p, 0xe9)) {
+        f |= 0x10001;   // spectral + orbit
+    }
+    if (is_has_collectible(p, 0xde)) {
+        f |= 0x20000;   // wait
+    }
+    if (is_has_collectible(p, 0xe0)) {
+        f |= 0x40000;   // quad split
+    }
+    if (is_has_collectible(p, 0xdd)) {
+        f |= 0x80000;   // bounce
+    }
+    if (is_has_collectible(p, 0x13b)) {
+        f |= 0x800000;   // attractor
+    }
+    if (is_has_collectible(p, 0x135) || is_has_collectible(p, 0x167)) {
+        f |= 0x1000000;   // knockback
+    }
+    if (is_has_collectible(p, 0x14b)) {
+        f |= 0x100000000ull;   // glow
+    }
+    if (is_has_collectible(p, 0x171)) {
+        f |= 0x1000000001ull;   // spectral + continuum
+    }
+    if (is_has_collectible(p, 0x18d)) {
+        f |= 0x10000000000ull;   // tractor beam
+    }
+    if (is_has_collectible(p, 0x215)) {
+        f |= 0x400000000000000ull;   // laser shot
+    }
+    if (is_has_collectible(p, 0x101) || is_has_effect(p, 0x101)) {
+        f |= 0x400000;   // burn
+    }
+    if (is_has_collectible(p, 0x13d) || is_has_effect(p, 0x13d)) {
+        f |= 0x80000000000ull;   // mysterious liquid
+    }
+    if (is_has_collectible(p, 0x1c5)) {
+        f |= 0x2000000000000ull;   // bone
+    }
+    if (is_has_collectible(p, 0x1ce)) {
+        f |= 0x4000000000002ull;   // piercing + belial
+    }
+    if (is_has_collectible(p, 0x1ee)) {
+        f |= 0x20000000000000ull;   // jacob's ladder
+    }
+    if (is_has_collectible(p, 0x211)) {
+        f |= 0x100000000000000ull;   // pop
+    }
+    if (is_has_collectible(p, 0x21c)) {
+        f |= 0x800000000000000ull;   // flat stone
+    }
+    p->tear_flags = f;
+}
+
+// Entity_Player::EvaluateItems' flying block (cache flag 0x80)
+IS_FN void is_evaluate_flying(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_effect(p, 0x21) && !is_has_effect(p, 0x14) && !is_has_effect(p, 0x199)
+        && !is_has_effect(p, 0x76));
+    int n = is_num_held(p, 0x14) + is_num_held(p, 0x52) + is_num_held(p, 0x82)
+        + is_num_held(p, 0xb5) + is_num_held(p, 0xb8) + is_num_held(p, 0xb3)
+        + is_num_held(p, 0x9f) + is_num_held(p, 0xb9) + is_effect_num(p, 0x14);
+    int fly = n >= 1 || 3 <= p->fly_e4 || 3 <= p->fly_e8 || 3 <= p->fly_f0
+        || 3 <= p->fly_04 || 3 <= p->speed_up_3 || g->ent[0].variant == 1
+        || p->player_type == 10 || p->player_type == 7 || p->player_type == 0x11;
+    IsEnt* e = &g->ent[0];
+    if (!fly) {
+        p->can_fly = 0;
+        e->grid_coll = IS_EGC_GROUND;
+    } else {
+        p->can_fly = 1;
+        e->grid_coll = IS_EGC_WALLS;
+    }
+}
+
+// Entity_Player::EvaluateItems' luck block (cache flag 0x400)
+IS_FN void is_evaluate_luck(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_trinket(g, p, 0x2a) && !is_has_trinket(g, p, 0x65)
+        && !is_has_trinket(g, p, 100));
+    int i7 = is_num_held(p, 0xfd);
+    int i8 = is_num_held(p, 0x2e);
+    int i9 = is_num_held(p, 0x157);
+    int i10 = is_num_held(p, 0x163);
+    int i11 = is_num_held(p, 0x1b7);
+    float l = (float)i11 + (float)(p->luck_up + p->donate_luck + i7 + i8 + i9)
+        + p->luck_add + (float)i10;
+    if (p->player_type == 8) {
+        l = l - 1.0f;
+    } else if (p->player_type == 0xe) {
+        l = l - 2.0f;
+    }
+    if (0 < p->luck_up_2) {
+        l = l + 2.0f;
+    }
+    if (is_has_collectible(p, 0x1ec)) {
+        l = l + 1.0f;
+    }
+    if (g->lin.challenge_id == 0x17) {
+        l = l + 50.0f;
+    }
+    if (g->debug_flags & 0x100) {
+        l = l + 50.0f;
+    }
+    p->luck = l;
+}
+
+// Entity_Player::EvaluateItems' closing clamps and the dirty flag reset
+IS_FN void is_evaluate_tail(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_collectible(p, 0x130));   // Libra's rebalance
+    int fd = p->max_fire_delay;
+    float ms = 2.0f;
+    if (p->move_speed < 2.0f) {
+        ms = p->move_speed;
+        if (p->move_speed <= 0.1f) {
+            ms = 0.1f;
+        }
+    }
+    p->move_speed = ms;
+    if (p->shot_speed < 0.6f) {
+        p->shot_speed = 0.6f;
+    }
+    if (-5.0f < p->tear_height) {
+        p->tear_height = -5.0f;
+    }
+    if (p->damage < 0.5f) {
+        p->damage = 0.5f;
+    }
+    if (fd < 1) {
+        fd = 1;
+    }
+    p->max_fire_delay = fd;
+    p->dirty = 0;
+}
+
 // Entity_Player::InitPostLevelInitStats' EvaluateItems with the cache flags dirty: a fresh
-// player's stats come from its (empty) item list. The trace imports the item-derived stats
-// but not the item list, so the test runs the ported blocks once per trace.
+// player's stats come from its (empty) item list. The trace imports the item list but not
+// the item-derived stats, so the test runs the ported blocks once per trace.
 IS_FN void is_player_init_stats(IsGame* g) {
-    g->player.dirty = 2;
+    IsPlayer* p = &g->player;
+    p->damage_mult = 1.0f;          // Entity_Player::Init's +0x2b38..+0x2b44
+    p->speed_mult = 1.0f;
+    p->tear_height_mult = 1.0f;
+    p->tear_delay_mult = 1.0f;
+    // Init's dirty mask is all ones; the weapon, tear-color and familiar blocks (which
+    // set imported state) stay out, the ported stat blocks all run
+    p->dirty = 0x4bf;
     is_evaluate_items(g);
 }
 
 // Entity_Player::EvaluateItems: recomputes every stat from the held collectibles behind the
-// dirty cache flags. Only the firedelay block is ported; the others' stats are still the
-// values the trace imports, so a dirty flag other than 2 asserts.
+// dirty cache flags, in the game's block order. The weapon (0x100) and familiars (0x200)
+// blocks are unported and assert; tear color (0x40) is render-only and skipped.
 IS_FN void is_evaluate_items(IsGame* g) {
     IsPlayer* p = &g->player;
     uint32_t d = p->dirty;
+    assert(!(d & 0x100));   // the weapon-type flags at +0x2628
     if (d & 2) {
         is_evaluate_fire_delay(g);
     }
-    assert(!(d & ~2u));
-    p->dirty = 0;
+    if (d & 4) {
+        is_evaluate_shotspeed(g);
+    }
+    if (d & 1) {
+        is_evaluate_damage(g);
+    }
+    if (d & 8) {
+        is_evaluate_range(g);
+    }
+    if (d & 0x10) {
+        is_evaluate_speed(g);
+    }
+    if (d & 0x20) {
+        is_evaluate_tear_flags(g);
+    }
+    // the tear-color block (0x40) only writes the player's ColorMod (render-only)
+    if (d & 0x80) {
+        is_evaluate_flying(g);
+    }
+    assert(!(d & 0x200));   // familiars
+    if (d & 0x400) {
+        is_evaluate_luck(g);
+    }
+    assert(!(d & ~0x4ffu));
+    is_evaluate_tail(g);
 }
 
 // AddCollectible's per-item effect switch (spawns, transformations, level reveals, extra
