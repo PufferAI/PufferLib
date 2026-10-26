@@ -258,6 +258,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     if (is_enemy(e)) {
         IsNpc* n = &e->u.npc;
         n->state_frame = G(int, b, 0x740);
+        n->ed0 = G(int, b, 0xed0);
         n->state = G(uint32_t, b, 0xec8);
         n->saved_state = G(uint32_t, b, 0xecc);
         n->appear_frame = G(int, b, 0xed4);
@@ -271,6 +272,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         n->i1 = G(int, b, 0xefc);
         n->i2 = G(int, b, 0xf00);
         n->entity_ref = addr_slot(G(uint64_t, b, 0xf28));
+        n->ai_speed = G(float, b, 0xfd8);
         n->scale = G(float, b, 0xfdc);
         n->sprite_scale = G(float, b, 0x4e4);
         n->can_shut_doors = G(uint8_t, b, 0xfe0);
@@ -285,6 +287,22 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         n->regen = G(int, b, 0x1054);
         n->boss_color = G(int, b, 0x1058);
         n->group = G(int, b, 0x105c);
+        IsPf* pf = &n->pf;
+        pf->target = G(V2, b, 0x750);
+        pf->dir = G(V2, b, 0x758);
+        pf->axis = G(int, b, 0x760);
+        pf->axis_stuck = G(int, b, 0x764);
+        pf->frame = G(int, b, 0x768);
+        pf->grid = G(int, b, 0x76c);
+        pf->repath = G(int, b, 0x770);
+        pf->random = G(int, b, 0x774);
+        pf->direct = G(uint8_t, b, 0xe78);
+        pf->found = G(uint8_t, b, 0xe79);
+        pf->last = G(V2, b, 0xe7c);
+        pf->crush = G(uint8_t, b, 0xe84);
+        pf->evade = G(int, b, 0xe88);
+        pf->penalty = G(float, b, 0xe8c);
+        pf->fear = G(float, b, 0xe90);
     }
 }
 
@@ -385,6 +403,7 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
         if (g->tag == 2) {
             r->grid[g->addr].type = (int8_t)G(int, g->b, 0x8);
             r->grid[g->addr].coll = (int8_t)G(int, g->b, 0x40);
+            r->grid[g->addr].variant = (int8_t)G(int, g->b, 0xc);
         }
     }
     r->water = G(float, b, 0x41ac);
@@ -419,6 +438,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->debug_flags = G(uint32_t, gb, 20);
     g->room_loaded = G(uint8_t, rb, 0);
     g->room_first_visit = G(uint8_t, rb, 1);
+    g->room_flags = G(uint8_t, rb, 0x50);
+    g->room_plates = G(uint8_t, rb, 0x416d);
+    g->room_doors_closed = G(int, rb, 0x1598);
     g->room_start = G(int, rb, 0x159c);
     g->next_index = G(int, rb, 0x15c8);
     g->n_order = 0;
@@ -443,6 +465,8 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         g->order[g->n_order++] = slot[i];
     }
+    g->room_enemies = G(int, rb, 0x16b8);
+    g->room_enemies_new = G(int, rb, 0x16b4);
     return desc;
 }
 
@@ -510,6 +534,26 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_F(u.npc.v2.y);
         CMP_I(u.npc.i1);
         CMP_I(u.npc.i2);
+        CMP_I(u.npc.ed0);
+        CMP_F(u.npc.ai_speed);
+        CMP_F(u.npc.pf.target.x);
+        CMP_F(u.npc.pf.target.y);
+        CMP_F(u.npc.pf.dir.x);
+        CMP_F(u.npc.pf.dir.y);
+        CMP_I(u.npc.pf.axis);
+        CMP_I(u.npc.pf.axis_stuck);
+        CMP_I(u.npc.pf.frame);
+        CMP_I(u.npc.pf.grid);
+        CMP_I(u.npc.pf.repath);
+        CMP_I(u.npc.pf.random);
+        CMP_I(u.npc.pf.direct);
+        CMP_I(u.npc.pf.found);
+        CMP_F(u.npc.pf.last.x);
+        CMP_F(u.npc.pf.last.y);
+        CMP_I(u.npc.pf.crush);
+        CMP_I(u.npc.pf.evade);
+        CMP_F(u.npc.pf.penalty);
+        CMP_F(u.npc.pf.fear);
         CMP_I(u.npc.champion);
         CMP_I(sprite.base.anim);
         CMP_F(sprite.base.position);
@@ -781,6 +825,8 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
     is_player_collide_with_grid(g, &g->ent[0], 0);
     g->frame++;
     dr.isaac_frame = frame + 2;
+    // Room::Update's path weight decay, before EntityList::Update
+    is_room_path_decay(g);
     int n = g->n_order;
     is_player_update(g, held, 0);
     if (!(r = expect(&dr, 'P', g)) || r->kind != 'P' || r->isaac_frame != frame + 2) {
@@ -825,6 +871,17 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
         }
     }
     g->n_order = m;
+    // EntityList::Update's counters, before its collide: the enemies that survived this
+    // pass plus the ones spawned during it
+    {
+        int alive = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* e = &g->ent[g->order[k]];
+            alive += is_enemy(e);
+        }
+        g->room_enemies = alive;
+        g->room_enemies_new = 0;
+    }
     drain(&dr, g);
     is_collide_all(g);
     *normal = 1;
@@ -860,6 +917,10 @@ static int test_frames(int argc, char** argv) {
             }
             if (normal && G(uint64_t, rec_blob(r, 1)->b, 0x8) == desc) {
                 cmp_record(&d, &g, r);
+                cmp_i(&d, "room enemies", r->isaac_frame, g.room_enemies,
+                    G(int, rec_blob(r, 1)->b, 0x16b8));
+                cmp_i(&d, "room enemies new", r->isaac_frame, g.room_enemies_new,
+                    G(int, rec_blob(r, 1)->b, 0x16b4));
                 cmp_mt(&d, r->isaac_frame, "frame", &g.mt, r);
                 cmp_sounds(&d, &dr, r);
                 frames++;
