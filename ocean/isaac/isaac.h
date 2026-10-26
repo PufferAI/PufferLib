@@ -2133,34 +2133,77 @@ IS_FN void is_proj_init(IsGame* g, IsEnt* e) {
     p->wiggle_offset = 0;
 }
 
-// Entity_Projectile::Update for a plain shot (no ProjectileFlags): its sprite by size,
-// base movement (Entity::Update, velocity restored after), then the fall; a shot marked
-// dead (floor, wall) splashes on the next update
+// Game::SpawnParticles: each particle takes a seed and a unit direction, spawns its effect
+// (whose Init draws are its own) and is updated at once; all cosmetic, only the draws stay
+IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count) {
+    for (int i = 0; i < count; i++) {
+        is_mt_u32(&g->mt);
+        is_random_unit_vector(g);
+        is_cosmetic_effect(g, variant);
+        is_hook(g, 'U', variant);
+    }
+}
+
+// Entity_NPC::make_splat: a blood splat effect of the given size, updated at once (all
+// cosmetic, only the seed draw and the effect's own Init draws stay)
+IS_FN void is_make_splat(IsGame* g, V2 p, float size) {
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 7);
+    is_hook(g, 'U', 7);
+}
+
+// Entity_Projectile::Update: its sprite by variant and size, base movement (Entity::Update,
+// velocity restored after), the death splash or explosion, the flag motion, then the fall;
+// a shot marked dead (floor, wall) splashes on the next update
 IS_FN void is_proj_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsProj* p = &e->u.proj;
-    assert(!(e->flags & 0x20) && p->flags == 0);
+    assert(!(e->flags & 0x20) && !(p->flags & ~3ull));  // frozen; unported flags
     int v = e->variant;
-    assert(v == 0 || v == 3 || v == 4 || v == 6);
-    int k = (int)(p->scale * 3.0f + 3.0f);
-    if (0xc < k) {
-        k = 0xd;
-    }
-    if (p->anim_key != k) {
-        p->anim_key = k;  // ANM2::Play("RegularTear%d"): cosmetic
+    assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
+    if (v == 1) {
+        if (p->anim_key != 100) {
+            p->anim_key = 100;  // ANM2::Play("Move"): cosmetic
+        }
+    } else {
+        int k = (int)(p->scale * 3.0f + 3.0f);
+        if (0xc < k) {
+            k = 0xd;
+        }
+        if (p->anim_key != k) {
+            p->anim_key = k;  // ANM2::Play("RegularTear%d"): cosmetic
+        }
     }
     e->shadow = p->scale * IS_TAB(IS_CONFIGS)[e->config].shadow;
     V2 saved = e->vel;
     is_entity_update(g, e);
     e->vel = saved;
     if (e->dead) {
-        // the splash: seed, effect Init, its rotation, the sound
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, v == 4 ? 0xd : v == 6 ? 0x66 : 0xb);
-        is_random_n(&g->mt, 4);
-        is_sound(g, -5.0f < p->height ? 0x102 : 0x96, 2);
+        if (p->flags & 2) {
+            assert(0);  // the explosion: BombDamage comes with the bomb work
+        } else if (v == 1) {
+            // the psychic horf's shot bursts into eight shards
+            is_random(&g->mt);  // the shard speed factor
+            is_spawn_particles(g, e->pos, 0x23, 8);
+        } else {
+            // the splash: seed, effect Init, its rotation, the sound
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, v == 4 ? 0xd : v == 6 ? 0x66 : 0xb);
+            is_random_n(&g->mt, 4);
+            is_sound(g, -5.0f < p->height ? 0x102 : 0x96, 2);
+        }
         is_remove(e);
         return;
+    }
+    if (p->flags & 1) {
+        // SMART: home in on the first player, slower the stronger the homing
+        const IsEnt* t = &g->ent[0];
+        V2 to = v2_sub(v2_add(t->pos, v2_mul(t->vel, 0.5f)), e->pos);
+        if (v2_len(to) < 100.0f) {
+            V2 d = v2_norm(v2_sub(t->pos, e->pos));
+            e->vel = v2_add(e->vel, v2_mul(v2_mul(d, 1.4f), p->homing));
+            e->vel = v2_mul(e->vel, is_lerp(1.0f, 0.92f, p->homing));
+        }
     }
     p->falling_speed = p->falling_speed * 0.9f + 0.1f + p->falling_accel;
     p->height = p->height + p->falling_speed;
@@ -2426,20 +2469,66 @@ IS_FN int is_try_shoot(IsGame* g, int s, float range, int cooldown, int delay, i
 
 // ---- NPC AI ----
 
-// Entity_NPC::ai_fly for the black fly (13), the pooter (14) and the attack fly (18),
-// without Skatole or Beelzebub and not a ??? fly
+IS_FN void is_npc_update(IsGame* g, int s);  // a moter's flies are updated at once
+
+// Entity_NPC::ai_fly for the black fly (13), the pooter (14), the attack fly (18), the
+// sucker (61), the moter (80), the level-2 fly (214) and the full fly (249), without
+// Skatole or Guppy's player form and not one of ???'s flies
 IS_FN void is_ai_fly(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
+    int t = e->type;
     if (n->state == 0) {
         e->grid_coll = IS_EGC_WALLS;
         n->v2 = v2(0, 0);
         n->state = 3;
     }
-    if (e->type != 14 || n->state < 5) {
+    // Skatole (collectible 9) turns the flies friendly and gives them another steering;
+    // Guppy's player form turns 13/18/214/249 into blue flies
+    assert(t == 13 || t == 14 || t == 18 || t == 61 || t == 80 || t == 214 || t == 249);
+    if (e->dead) {
+        if (t == 61) {
+            // the sucker bursts into a ring of homing shots, the spit into one boss shot
+            if (e->variant == 0) {
+                int16_t out[IS_MAX_SHOTS];
+                IsParams q = is_params(g);
+                is_fire_projectiles(g, s, e->pos, v2(8, 0), 6, &q, out);
+            } else if (e->variant == 1) {
+                assert(0);  // the spit's boss projectile: with the explosion work
+            }
+        } else if (t == 80 && -20.0f < e->hp) {
+            // the moter splits into two attack flies thrown to either side
+            V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+            float len = v2_len(d);
+            V2 dir;
+            if (len <= 0.0f) {
+                dir = v2_mul(is_random_unit_vector(g), 10.0f);
+            } else {
+                dir = v2_mul(v2_div(d, len), 10.0f);
+                float x = -dir.y;
+                dir.y = dir.x;
+                dir.x = x;
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            int a = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, dir), dir, s, seed);
+            seed = is_mt_u32(&g->mt);
+            int b = is_spawn(g, 0x12, 0, 0, v2_sub(e->pos, dir), v2_sub(v2(0, 0), dir), s, seed);
+            g->ent[a].flags &= ~4ull;
+            g->ent[b].flags &= ~4ull;
+            is_npc_update(g, a);
+            is_npc_update(g, b);
+        }
+    }
+    if (t != 14 && t != 214 && t != 249) {
         is_sprite_play(&e->sprite, IS_AN_Fly, 0);
-    } else if (n->state == 8 && is_sprite_finished(&e->sprite, -1)) {
-        n->state = 4;
+    } else if (t == 14) {
+        if (n->state < 5) {
+            is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+        } else if (n->state == 8 && is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+    } else {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     }
     if (e->type == 13 && is_random_n(&g->mt, 1000) == 0) {
         // a fly over poop turns into a pooter
@@ -2464,8 +2553,28 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
         }
     }
     if (is_frame(g, e, 3, 0)) {
-        if (e->type == 18) {
-            assert(e->parent < 0);  // orbiting a parent
+        if ((t == 80 || t == 18 || t == 214 || t == 249) && e->parent >= 0) {
+            // a fly of a hive or a mulligan circles its parent
+            V2 d = v2_sub(g->ent[e->parent].pos, e->pos);
+            float len = v2_len(d);
+            if (len < 260.0f) {
+                float k = len - (is_sinf((float)g->frame * 0.02f) * 5.0f + 65.0f);
+                if (-5.0f < k) {
+                    if (5.0f <= k) {
+                        k = 5.0f;
+                    }
+                } else {
+                    k = -5.0f;
+                }
+                e->vel = v2_add(e->vel, v2_div(v2_div(v2_mul(v2_mul(d, k), 0.5f), len),
+                    e->friction));
+                float f = e->friction;
+                float sw = (d.x * 0.2f) / (fabsf(-k) + 2.0f) / f;
+                e->vel.y = sw / f + e->vel.y;
+                e->vel.x = e->vel.x - (((d.y * 0.2f) / (fabsf(-k) + 2.0f) / f) / f);
+            }
+        }
+        if (t == 61 || t == 18 || t == 80 || t == 214 || t == 249) {
             e->target_pos = is_calc_target_position(g, e);
         } else {
             float a = is_random(&g->mt), b = is_random(&g->mt);
@@ -2499,8 +2608,22 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
     }
     assert(!(e->flags & 0x1000800));  // fleeing
     if (!v2_is_zero(e->target_pos) && (g->frame & 1) == 0) {
-        float stop = n->sprite_scale <= 1.1f ? 25.0f : 15.0f;
+        float stop = 30.0f;
+        if (t == 80 || t == 18 || t == 214 || t == 249) {
+            stop = 25.0f;
+        }
+        if (t == 61) {
+            stop = 15.0f;
+        }
+        if (n->sprite_scale > 1.1f) {
+            stop = 15.0f;
+        }
         V2 d = v2_sub(e->target_pos, e->pos);
+        if (t == 214) {
+            d = v2_add(d, v2(-d.y, d.x));
+        } else if (t == 249) {
+            d = v2_add(d, v2(d.y, -d.x));
+        }
         d.y = d.y * 0.5f;
         float len = v2_len(d);
         if (0.0f < len) {
@@ -2509,12 +2632,32 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
         if (e->x54c) {
             e->friction = e->friction * 0.9f;
         }
+        if (!(t == 61 || t == 18 || t == 80 || t == 214 || t == 249)) {
+            n->v1 = v2_mul(n->v1, 0.7f);
+        }
         if (stop < len) {
             float k = (len - stop) * 0.08f;
             if (1.2f <= k) {
                 k = 1.2f;
             }
+            if (t == 214 || t == 249) {
+                k = k + k;
+            }
             e->vel = v2_add(e->vel, v2_div(v2_mul(d, k), e->friction));
+        }
+    }
+    if (t == 214 || t == 249) {
+        // after a wall hit the fly is nudged away from it for a few frames
+        if (e->grid_hit && is_random_n(&g->mt, 3) == 0) {
+            n->v2 = v2_resize(e->grid_normal, is_random(&g->mt) * -1.5f - 2.0f);
+        }
+        if (v2_len_sq(n->v2) <= 1.0f) {
+            n->v2 = v2(0, 0);
+        } else {
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(n->v2, e->friction));
+            }
+            n->v2 = v2_mul(n->v2, 0.9f);
         }
     }
     if (v2_is_zero(e->target_pos) && is_random_n(&g->mt, 5) == 0) {
@@ -2543,6 +2686,114 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
         e->vel = v2_add(e->vel, v2_div(v2_mul(n->v1, 2.0f), e->friction));
         e->friction = e->friction * 0.6f;
     }
+    if (t == 249 && e->dead) {
+        // the full fly bursts into a ring of fourteen shots
+        int16_t out[IS_MAX_SHOTS];
+        IsParams q = is_params(g);
+        is_fire_projectiles(g, s, e->pos, v2(8, 6), 9, &q, out);
+    }
+    if (t == 61 && e->variant == 2 && e->dead) {
+        // the soul sucker dissolves (effect 110, updated at once)
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x6e);
+        is_hook(g, 'U', 0x6e);
+    }
+}
+
+// Entity_NPC::ai_horf for the horf (12) and the psychic horf (248), which fires bigger
+// projectiles that vanish into a burst of shards
+IS_FN void is_ai_horf(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    e->friction = e->friction * 0.7f;
+    IsParams q = is_params(g);
+    q.flags = e->type == 248 ? 1 : 0;  // the psychic horf's shots home in
+    if (is_try_shoot(g, s, 200.0f, 4, 7, 0, 0, &q)) {
+        is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+    }
+    if (e->u.npc.projectile_delay == 0) {
+        is_sound(g, 0x92, 2);
+    }
+    // the firing animation holds until it finishes, then the horf shakes again
+    if (is_sprite_finished(&e->sprite, -1)) {
+        is_sprite_play(&e->sprite, IS_AN_Shake, 0);
+    }
+}
+
+// Entity_NPC::ai_dip for the dip (217): it sits still, then hops off in a random
+// direction, drifting to a stop; it leaves splats and squelches when hurt
+IS_FN void is_ai_dip(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    uint32_t st = n->state;
+    if (st == 0) {
+        n->state = 3;
+        return;
+    }
+    if (st == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        if (is_random_n(&g->mt, 10) == 0) {
+            n->state = 4;
+            assert(!(e->flags & 0x1000800));  // fleeing
+            float f = is_random(&g->mt);
+            V2 v = v2_mul(is_random_unit_vector(g), f * 5.0f + 5.0f);
+            if (e->variant == 1) {
+                v = v2_mul(v, 2.0f);
+            }
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v, e->friction));
+            }
+        }
+        e->friction = e->friction * 0.8f;
+    } else if (st == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Move, 0);
+        e->friction = e->friction * 0.95f;
+        if (v2_len_sq(e->vel) < 1.0f) {
+            n->state = 3;
+        }
+    }
+    int r = is_random_n(&g->mt, 10);
+    if (r == 0) {
+        float f = is_random(&g->mt);
+        is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+    }
+    if (0.0f < e->damage_taken && is_random_n(&g->mt, 2) == 0) {
+        is_sound(g, 0x3c, 0xf);  // the squish, at 0.8 pitch
+    }
+}
+
+// Entity_NPC::ai_dart_fly for the dart fly (256): it spirals in on where the player is
+// heading, and flies off at a fixed speed
+IS_FN void is_ai_dart_fly(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state_frame = 0;
+        n->state = 4;
+        float f = is_random(&g->mt);
+        n->v1.x = (f + f) * 3.1415927f;
+        return;
+    }
+    if (n->state == 4) {
+        // the spiral angle turns in double, rounded back to float
+        float a = (float)((double)n->v1.x + 0.18849556670552814);
+        if (6.283185307179586 <= (double)a) {
+            a = (float)((double)a - 6.283185307179586);
+        }
+        n->v1.x = a;
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        float len = v2_len(d);
+        V2 lead = v2_mul(v2_mul(v2_mul(g->ent[is_player_target(g, e)].vel, 2.0f), len), 0.25f);
+        V2 v = v2_mul(v2_mul(v2_norm(v2_add(d, lead)), 15.0f), 0.9f);
+        float x = v.x, y = v.y;
+        v.x = is_cosf(a * 0.5f) * 10.0f + x;
+        v.y = is_sinf(a) * 10.0f + y;
+        e->vel = v2_add(e->vel, v2_mul(v2_mul(v2_mul(v, 0.75f), 0.9f), 0.033333335f));
+        if (8.0f < v2_len(e->vel)) {
+            e->vel = v2_resize(e->vel, 8.0f);
+        }
+        e->friction = e->friction * 0.95f;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Fly, 0);
 }
 
 // ---- NPC AI: walking enemies ----
@@ -2553,9 +2804,23 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
 IS_FN void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'B', s);
     switch (g->ent[s].type) {
+    case 12:
+    case 248:
+        is_ai_horf(g, s);
+        break;
+    case 0xd9:
+        is_ai_dip(g, s);
+        break;
+    case 0x100:
+        is_ai_dart_fly(g, s);
+        break;
     case 13:
     case 14:
     case 18:
+    case 61:
+    case 80:
+    case 214:
+    case 249:
         is_ai_fly(g, s);
         break;
     default:
@@ -2787,7 +3052,9 @@ hit:
 // Entity_NPC::handle_collision's body (FUN_005aeec0) for plain enemies: contact damage to
 // the player when second in type order
 IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
-    assert(e->type == 13 || e->type == 14 || e->type == 18);
+    int t = e->type;
+    assert(t == 12 || t == 13 || t == 14 || t == 18 || t == 61 || t == 80 || t == 214
+        || t == 217 || t == 248 || t == 249 || t == 256);  // the ported flying AIs
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     if (!first && o->type == 9) {
         return 1;

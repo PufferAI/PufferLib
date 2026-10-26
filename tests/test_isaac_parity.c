@@ -406,6 +406,12 @@ static int modelled(int type) {
     return type == 1 || type == 2 || type == 9 || (uint32_t)(type - 10) < 0x3de;
 }
 
+// The game's update list of the frame in order: the modelled entities' slots and the
+// entities the sim does not model (effects), so their records are consumed where they are
+static int list_slot[MAX_ENTS], list_type[MAX_ENTS];
+static uint32_t list_seed[MAX_ENTS];
+static int n_list;
+
 static uint64_t import_game(IsGame* g, const Rec* r) {
     memset(g->ent, 0, sizeof(g->ent));
     uint64_t desc = import_room(&g->room, r);
@@ -424,6 +430,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->room_start = G(int, rb, 0x159c);
     g->next_index = G(int, rb, 0x15c8);
     g->n_order = 0;
+    n_list = 0;
     memset(slot_addr, 0, sizeof(slot_addr));
     int slot[MAX_ENTS];
     for (int i = 0, s = 1; i < r->n_ents; i++) {
@@ -432,6 +439,10 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
         }
+        list_slot[n_list] = slot[i];
+        list_type[n_list] = r->ents[i].type;
+        list_seed[n_list] = G(uint32_t, r->ents[i].b, 0x720);
+        n_list++;
     }
     for (int i = 0; i < r->n_ents; i++) {
         const Ent* e = &r->ents[i];
@@ -630,6 +641,7 @@ typedef struct Driver {
     // sim_frame's exit for frames the game left, and the record that ended them
     jmp_buf skip;
     const Rec* skip_r;
+    int cursor;     // the list position the frame's pass has reached (list_slot)
 } Driver;
 
 static Driver dr;
@@ -701,6 +713,37 @@ static void drain(Driver* dr, IsGame* g) {
     }
 }
 
+// The records of one list entity the sim does not model: the effect Inits it spawned and
+// its own update, which end with the 'U' record carrying its type and InitSeed. An entity
+// whose update leaves no record (a silent type, e.g. a bomb, or one removed early) has
+// none, which the lookahead tells apart from the next entity's records.
+static void gap(Driver* dr, IsGame* g, int type, uint32_t seed) {
+    static Rec r;
+    Trace t = dr->t;
+    int own = 0;
+    while (trace_next(&t, &r)) {
+        if (r.kind == 'U' && rec_type(&r) == type && rec_seed(&r) == seed) {
+            own = 1;
+            break;
+        }
+        if (r.kind == 'F' || r.kind == 'B' || r.kind == 'A') {
+            break;
+        }
+        if (r.kind == 'U' && u_modelled(rec_type(&r))) {
+            break;
+        }
+    }
+    if (!own) {
+        return;
+    }
+    while (next_rec(dr)) {
+        unmodelled(g, &dr->r);
+        if (dr->r.kind == 'U' && rec_type(&dr->r) == type && rec_seed(&dr->r) == seed) {
+            return;
+        }
+    }
+}
+
 // A frame the game left (room transition) or the trace ends in: back to sim_frame, which
 // skips to the next 'F' from the record r that ended it
 static void skip_frame(const Rec* r) {
@@ -709,11 +752,13 @@ static void skip_frame(const Rec* r) {
 }
 
 // The frame's sync points check the sim against the trace's record and take its MT: each
-// player update ('P'), each kept tear or projectile update ('E'); unmodelled updates
-// before an update or the collisions are drained ('D'). The points the sim skips for
-// visuals and audio: an effect's Init ('I') or synchronous update ('U') takes the game's
-// MT after it from the trace (after any unmodelled updates that came first); a sound
-// replays SoundEffects::Play's skip rule and sample draw on the game's sound state
+// player update ('P'), each kept tear or projectile update ('E'); before an update ('D')
+// the list entities the sim does not model that precede it in the game's list update at
+// their positions (gap), and before the collisions all remaining ones, then any trailing
+// unmodelled updates (drain). The points the sim skips for visuals and audio: an effect's
+// Init ('I') or synchronous update ('U') takes the game's MT after it from the trace (after
+// any unmodelled updates that came first); a sound replays SoundEffects::Play's skip rule
+// and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 'P') {
         // the player update of this 60 Hz frame
@@ -728,7 +773,17 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         return;
     }
     if (kind == 'D') {
-        drain(&dr, g);
+        // a spawn of this frame (not in the imported list) comes after the whole list
+        while (dr.cursor < n_list && (arg < 0 || list_slot[dr.cursor] != arg)) {
+            if (list_slot[dr.cursor] < 0) {
+                gap(&dr, g, list_type[dr.cursor], list_seed[dr.cursor]);
+            }
+            dr.cursor++;
+        }
+        dr.cursor += dr.cursor < n_list;
+        if (arg < 0) {
+            drain(&dr, g);
+        }
         return;
     }
     if (kind == 'E') {
@@ -811,6 +866,7 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     const Rec* r;
     *normal = 0;
     dr.isaac_frame = dr.r.isaac_frame + 1;
+    dr.cursor = 0;
     if (setjmp(dr.skip) == 0) {
         is_game_update(g, dr.r.held);
         *normal = 1;
@@ -818,6 +874,7 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     } else {
         r = dr.skip_r;
     }
+
     while (r && r->kind != 'F') {
         r = expect(&dr, 'F', g);
     }
