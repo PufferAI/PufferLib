@@ -398,6 +398,7 @@ typedef struct IsRoom {
     uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
+    float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
@@ -1719,6 +1720,8 @@ IS_FN int is_egc_blocked(const IsRoom* r, int mode, V2 p, int sampling) {
     return (uint32_t)(c - 4) < 2;
 }
 
+IS_FN void is_sound(IsGame* g, int id, int delay);
+
 IS_FN void is_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
     const IsRoom* r = &g->room;
     if (!probe) {
@@ -1812,6 +1815,8 @@ IS_FN void is_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
         e->pre_grid_vel = e->vel;
         float s = (d * 1.8f) - 0.1f;
         if (e->type == 99) {
+            // Gurdy Jr. hits the wall audibly (volume from the impact, Entity::CollideWithGrid)
+            is_sound(g, 0x1c, 2);
             s = s * 1.4f;
         } else if (e->type == 220 || e->type == 217) {
             s = s * 1.2f;
@@ -11196,6 +11201,55 @@ IS_FN V2 is_unit_vector_seed(uint32_t seed) {
     return v2(c, s);
 }
 
+// Room::update_ambient_sounds: the two looping ambients (0x10d and the fly swarm, 4). The
+// volume is the average of the room's stored volume and this frame's target (sums over the
+// enemies within QueryRadius's 450 box, so a corner enemy over 450 away still counts, with
+// a negative weight that squares positive); SetAmbientSound plays a sound when its volume
+// climbs above 0.01 and stops it at 0. The playing state is the stored volume of the last
+// frame (the stored volume is the game's own state, Room+0x3c28/+0x3c2c). The pitch only
+// reaches the mixer, so the fly direction dots are left out.
+IS_FN void is_set_ambient(IsGame* g, int i, int id, float target) {
+    float prev = g->room.amb_sfx[i];
+    float vol = (target - prev) * 0.5f + prev;
+    if (0.01f < vol) {
+        if (!(0.01f < prev)) {
+            is_sound(g, id, 2);
+        }
+    }
+    g->room.amb_sfx[i] = vol;
+}
+
+IS_FN void is_room_ambient_sounds(IsGame* g) {
+    V2 p = g->ent[0].pos;
+    float fly = 0.0f, leech = 0.0f;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (e->dead) {
+            continue;
+        }
+        int t = e->type;
+        int is_fly = t == 0x50 || t == 0x12 || (uint32_t)(t - 0xd) < 2 || t == 0x3d
+            || t == 0x19 || t == 0xf9 || t == 0x119 || t == 0x128 || t == 0x100 || t == 0xd6
+            || t == 0xde || t == 0x60;
+        if (!is_fly && t != 0x21) {
+            continue;
+        }
+        V2 d = v2_sub(e->pos, p);
+        if (!(fabsf(d.x) <= 450.0f) || !(fabsf(d.y) <= 450.0f)) {
+            continue;
+        }
+        float k1 = 1.0f - v2_len(d) / 450.0f;
+        if (is_fly) {
+            k1 = k1 * k1;
+            fly += t == 0x128 ? k1 * 0.05f : k1 * 0.35f;
+        } else {
+            leech += k1 * k1 * 0.6f;
+        }
+    }
+    is_set_ambient(g, 0, 0x10d, leech);
+    is_set_ambient(g, 1, 4, fly);
+}
+
 // Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. Outside a
 // boss room that is the one heart a non-zero SubType asks for (black for the skeleton
 // colors); the boss room's own two-heart drop, the subtype-0 collectible pedestal and the
@@ -11356,10 +11410,10 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s) {
             if (e->subtype == 1) {
                 n->state = 3;
             } else {
-                // one of the attacks not against the flag: 8 (slide) and, except for
+                // one of the attacks not against the flag: 6 (idle) and, except for
                 // subtype 2, 9 (ring) and, while fewer than six enemies are alive, 10
                 int k[3], m = 0;
-                k[m++] = 8;
+                k[m++] = 6;
                 if (e->subtype != 2) {
                     k[m++] = 9;
                 }
@@ -11399,13 +11453,19 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s) {
                 return;
             }
             if (n->i2 == 1) {
+                // the slide count only counts a slide that still moves
                 int i1 = n->i1;
-                n->i1 = i1 + 1;
-                if (v2_len_sq(e->vel) <= 4.0f || 9 < i1) {
+                if (v2_len_sq(e->vel) <= 4.0f) {
                     n->i2 = 2;
                     is_sprite_play(&e->sprite, IS_AN_Attack03End, 0);
                 } else {
-                    is_sprite_play(&e->sprite, IS_AN_Slide, 1);
+                    n->i1 = i1 + 1;
+                    if (9 < i1) {
+                        n->i2 = 2;
+                        is_sprite_play(&e->sprite, IS_AN_Attack03End, 0);
+                    } else {
+                        is_sprite_play(&e->sprite, IS_AN_Slide, 1);
+                    }
                 }
                 return;
             }
@@ -11539,7 +11599,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
-        || t == 0x56 || t == 0xf6 || t == 0x131);
+        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
@@ -11549,12 +11609,17 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         return 1;
     }
     if (!first && o->type == 1) {
+        assert(!is_has_collectible(&g->player, 0x179));
         if (0.0f < e->coll_damage) {
             is_player_take_damage(g, e->coll_damage, 0);
         }
         if (e->x54c) {
             is_kill(g, e);
         }
+    }
+    // Gurdy Jr.'s slide kills the pooters out of its back
+    if (t == 0x63 && o->type == 0xe && e->u.npc.state == 8) {
+        is_kill(g, o);
     }
     return 0;
 }
@@ -13247,6 +13312,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     is_collide_all(g);
     is_room_update_clear(g);
     is_room_check_enter_door(g);
+    is_room_ambient_sounds(g);
 }
 
 // Room::PreRenderShadows' Random() draws: every light source jitters (two draws each)

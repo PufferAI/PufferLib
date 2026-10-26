@@ -525,6 +525,8 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->right = G(float, b, 0x24);
     r->bottom = G(float, b, 0x28);
     r->clear_countdown = G(int, b, 0x1598);
+    r->amb_sfx[0] = G(float, b, 0x3c28);
+    r->amb_sfx[1] = G(float, b, 0x3c2c);
     r->greed_timer = -1;   // Room+0x41a8, -1 outside Greed mode
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
