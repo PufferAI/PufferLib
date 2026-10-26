@@ -107,6 +107,11 @@ IS_FN float is_inverse_lerp(float a, float b, float x) {
     return (x - a) / (b - a);
 }
 
+// KAGE::Math::Clamp(lo, hi, x)
+IS_FN float is_clamp(float lo, float hi, float x) {
+    return x < lo ? lo : hi < x ? hi : x;
+}
+
 // RNG class: xorshift with one of Marsaglia's 81 shift triplets
 IS_TABLE(uint8_t, IS_SHIFTS, [81][3], {{1, 3, 10}, {1, 5, 16}, {1, 5, 19}, {1, 9, 29},
     {1, 11, 6}, {1, 11, 16}, {1, 19, 3}, {1, 21, 20}, {1, 27, 27}, {2, 5, 15}, {2, 5, 21},
@@ -216,6 +221,9 @@ IS_FN void is_sincosf(float x, float* s, float* c) {
 // Rooms: grid cells are 40 units, cell (x, y) centred at (40 + 40x, 120 + 40y), the
 // outer ring is wall. Width/height include the ring: 15x9 for a 1x1 room, 28x16 max.
 #define IS_GRID_MAX 448
+// NPCAI_Pathfinder::EvadeTarget remembers at most ~8 cells per frame and forgets them
+// every 30 frames
+#define IS_MAX_PF_SEEN 256
 
 enum {  // GridCollisionClass of a cell
     IS_GC_NONE, IS_GC_PIT, IS_GC_OBJECT, IS_GC_SOLID, IS_GC_WALL, IS_GC_WALL_EXCEPT_PLAYER
@@ -238,6 +246,7 @@ enum {  // GridEntityType
 typedef struct IsGrid {
     int8_t type;        // GridEntity+0x8, IS_GRID_NULL when the cell has no grid entity
     int8_t coll;        // GridEntity+0x40 CollisionClass
+    int8_t variant;     // GridEntity+0xc Variant (poop: the crush rules look at it)
     int16_t path;       // Room+0xe98 grid path weight (collision fallback without entity)
 } IsGrid;
 
@@ -306,6 +315,15 @@ IS_FN V2 is_clamped_position(const IsRoom* r, V2 p) {
             p.y = by;
         }
     }
+    return p;
+}
+
+// Room::GetClampedPosition(pos, mx, my): the simple (non-L) room clamp with margins.
+// L rooms need the descriptor's shape, which the sim's rooms do not carry (always 1)
+IS_FN V2 is_clamped_margin(const IsRoom* r, V2 p, float mx, float my) {
+    assert(r->shape < 9);
+    p.x = p.x < r->left + mx ? r->left + mx : p.x > r->right - mx ? r->right - mx : p.x;
+    p.y = p.y < r->top + my ? r->top + my : p.y > r->bottom - my ? r->bottom - my : p.y;
     return p;
 }
 
@@ -380,11 +398,34 @@ typedef struct IsProj {
     V2 frozen_vel;                  // +0x788 velocity kept while frozen
 } IsProj;
 
+// NPCAI_Pathfinder (Entity_NPC+0x748). The A* cost grid the searches run over is a local
+// of FindGridPath, as in the game, and the search list too.
+typedef struct IsPf {
+    V2 target;                      // +0x08 MoveRandomly's destination
+    V2 dir;                         // +0x10 MoveRandomlyBoss's drift
+    int axis;                       // +0x18 MoveRandomlyAxisAligned's last axis
+    int axis_stuck;                 // +0x1c
+    int frame;                      // +0x20 game frame of the last axis-aligned move
+    int grid;                       // +0x24 the NPC's own cell
+    int repath;                     // +0x28 frames until the cell is re-read
+    int random;                     // +0x2c frames until the next random search
+    uint8_t direct;                 // +0x730 DirectPath (targat in plain sight)
+    uint8_t found;                  // +0x731 the last search reached the NPC
+    V2 last;                        // +0x734 the last target worth walking to
+    uint8_t crush;                  // +0x73c CanCrushRocks
+    int evade;                      // +0x740 EvadeMovementCountdown
+    float penalty;                  // +0x744 accumulated evade rejection
+    float fear;                     // +0x748 how frightened the NPC is
+    int n_seen;                     // +0x758 std::set<int> of evade cells tried
+    int16_t seen[IS_MAX_PF_SEEN];
+} IsPf;
+
 // Entity_NPC members
 typedef struct IsNpc {
     int state_frame;                // +0x740 StateFrame
     uint32_t state;                 // +0xec8 State (1 appearing, 0x11/0x12 dying)
     uint32_t saved_state;           // +0xecc state restored after appearing
+    int ed0;                        // +0xed0 (clotty's hop countdown)
     int appear_frame;               // +0xed4 frames spent appearing
     int ed8;                        // +0xed8 frames targeted by a decoy familiar (3.67)
     int projectile_cooldown;        // +0xedc ProjectileCooldown
@@ -394,6 +435,7 @@ typedef struct IsNpc {
     V2 v1, v2;                      // +0xeec V1, +0xef4 V2
     int i1, i2;                     // +0xefc I1, +0xf00 I2
     int entity_ref;                 // +0xf28 EntityRef (slot, -1 none)
+    float ai_speed;                 // +0xfd8 the walk speed an AI hands to FindGridPath
     float scale;                    // +0xfdc Scale
     float sprite_scale;             // +0x4e4 SpriteScale.x (Scale * scale_now, per update)
     uint8_t can_shut_doors;         // +0xfe0 from the config
@@ -407,6 +449,7 @@ typedef struct IsNpc {
     int boss_color;                 // +0x1058 BossColorIdx
     int group;                      // +0x105c GroupIdx
     int regen;                      // +0x1054 regenerating-champion frames (0 off)
+    IsPf pf;                        // +0x748 NPCAI_Pathfinder
 } IsNpc;
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
@@ -735,6 +778,18 @@ IS_FN int is_sprite_overlay_finished(const IsSprite* sp, int name) {
     return !sp->overlay.playing && is_anim_is(&sp->overlay, name);
 }
 
+// ANM2::SetOverlayFrame(name, n) / GetOverlayFrame(): the overlay selected, stopped on
+// frame n / its frame number (-1 without an overlay)
+IS_FN void is_sprite_set_overlay_frame(IsSprite* sp, int name, int n) {
+    if (is_anim_select(sp, &sp->overlay, name)) {
+        is_anim_set_position(&sp->overlay, (float)n);
+    }
+}
+
+IS_FN int is_sprite_overlay_frame(const IsSprite* sp) {
+    return sp->overlay.anim < 0 ? -1 : (int)sp->overlay.position;
+}
+
 // The file's EventId of an event name (first match), -1 when it has none
 IS_FN int is_sprite_event_id(const IsSprite* sp, int event) {
     const IsAnm2* f = &IS_TAB(IS_ANM2)[sp->file];
@@ -834,8 +889,13 @@ typedef struct IsGame {
     IsRoom room;
     uint8_t room_loaded;    // Room+0 set once Room::Init has placed the room's entities
     uint8_t room_first_visit;   // Room+1
+    uint8_t room_flags;     // RoomDescriptor+0x50 (bit 0: the room is cleared)
+    uint8_t room_plates;    // Room+0x416d HasTriggerPressurePlates
+    int room_doors_closed;  // Room+0x1598 KeepDoorsClosed countdown
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
     int next_index;         // Room+0x15c8, the next spawned entity's Index
+    int room_enemies;       // Room+0x16b8 EntityList's alive enemies (Room::GetAliveEnemiesCount)
+    int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     int n_order;
     int16_t order[IS_MAX_ENT];
     IsEnt ent[IS_MAX_ENT];
@@ -856,16 +916,10 @@ IS_FN int is_enemy(const IsEnt* e) {
     return (uint32_t)(e->type - 10) < 0x3de;
 }
 
-// Entity::Init with load_entity_config (base entity members, in the game's order); the
-// NPC part of load_entity_config follows in is_npc_init
-IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtype,
-        uint32_t seed) {
-    e->subtype = subtype;
-    e->init_seed = seed;
-    e->type = type;
-    e->variant = variant;
-    e->drop_rng = is_rng(seed, 30);
-    e->config = is_config(type, variant, subtype);
+// Entity::load_entity_config's config lookup: the members the config owns. Entity::Init
+// and every reload after a Morph go through it.
+IS_FN void is_entity_load_config(IsGame* g, IsEnt* e) {
+    e->config = is_config(e->type, e->variant, e->subtype);
     if (e->config < 0) {
         e->size = 1;
         e->size_multi = v2(1, 1);
@@ -876,25 +930,37 @@ IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtyp
         e->grid_coll = IS_EGC_WALLS;
         e->base_friction = 1;
         e->shadow = 1.0f * 0.015625f;
-    } else {
-        const IsConfig* c = &IS_TAB(IS_CONFIGS)[e->config];
-        e->shadow = c->shadow;
-        e->coll_damage = c->coll_damage;
-        e->mass = c->mass;
-        if (c->stage_hp <= 0.001f) {
-            e->max_hp = c->base_hp;
-        } else {
-            float stage = (float)(uint32_t)g->stage;
-            stage = stage < 10.0f ? stage : 10.0f;
-            e->max_hp = ((stage * (g->stage < 5 ? 1.0f : 0.8f)) * c->stage_hp) + c->base_hp;
-        }
-        e->size = 0;
-        e->size_multi = v2(0, 0);
-        is_set_size(e, c->size, v2(1, 1), c->n_points);
-        e->base_friction = c->friction;
-        e->grid_coll = c->grid_coll >= 0 ? c->grid_coll : c->n_points == 0 ? IS_EGC_WALLS
-            : IS_EGC_GROUND;
+        return;
     }
+    const IsConfig* c = &IS_TAB(IS_CONFIGS)[e->config];
+    e->shadow = c->shadow;
+    e->coll_damage = c->coll_damage;
+    e->mass = c->mass;
+    if (c->stage_hp <= 0.001f) {
+        e->max_hp = c->base_hp;
+    } else {
+        float stage = (float)(uint32_t)g->stage;
+        stage = stage < 10.0f ? stage : 10.0f;
+        e->max_hp = ((stage * (g->stage < 5 ? 1.0f : 0.8f)) * c->stage_hp) + c->base_hp;
+    }
+    e->size = 0;
+    e->size_multi = v2(0, 0);
+    is_set_size(e, c->size, v2(1, 1), c->n_points);
+    e->base_friction = c->friction;
+    e->grid_coll = c->grid_coll >= 0 ? c->grid_coll : c->n_points == 0 ? IS_EGC_WALLS
+        : IS_EGC_GROUND;
+}
+
+// Entity::Init with load_entity_config (base entity members, in the game's order); the
+// NPC part of load_entity_config follows in is_npc_init
+IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtype,
+        uint32_t seed) {
+    e->subtype = subtype;
+    e->init_seed = seed;
+    e->type = type;
+    e->variant = variant;
+    e->drop_rng = is_rng(seed, 30);
+    is_entity_load_config(g, e);
     e->sprite.file = -1;
     e->sprite.loaded = 0;
     e->sprite.speed = 1.0f;
@@ -1003,6 +1069,9 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
     }
     e->index = g->next_index++;
     g->order[g->n_order++] = s;
+    if (is_enemy(e)) {
+        g->room_enemies_new++;  // EntityList::Add -> CountEntity
+    }
     return s;
 }
 
@@ -1701,6 +1770,9 @@ IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags) {
 
 // ---- NPCs ----
 
+// NPCAI_Pathfinder::Reset, defined in the pathfinder section below (Entity_NPC::Init)
+IS_FN void is_pf_reset(IsNpc* n);
+
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
         && !(e->flags & 0x10);
@@ -1955,24 +2027,11 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
 }
 
 // Entity_NPC::load_entity_config's own part (after the base): the sprite stopped on the
-// default animation's first frame, then the champion roll on an RNG from InitSeed; and
-// Entity_NPC::Init
-IS_FN void is_npc_init(IsGame* g, IsEnt* e) {
+// default animation's first frame, then the champion roll on an RNG from InitSeed
+IS_FN void is_npc_load_config(IsGame* g, IsEnt* e) {
     IsNpc* n = &e->u.npc;
     const IsConfig* c = &IS_TAB(IS_CONFIGS)[e->config];
     IsRng rng = is_rng(e->init_seed, 1);
-    n->champion = 0;
-    n->champion_color = -1;
-    n->champ_timer = 0;
-    n->champ_phase = 0;
-    n->champ_alpha = 1.0f;
-    n->champion_friction = 1.0f;
-    n->boss_color = -1;
-    n->scale = 1.0f;
-    n->sprite_scale = 1.0f;
-    n->fe4 = 0;
-    n->regen = 0;
-    n->stuck = 0;
     is_sprite_load(&e->sprite, c->anm2);
     const IsAnm2* f = &IS_TAB(IS_ANM2)[c->anm2];
     if (f->default_anim >= 0) {
@@ -1990,6 +2049,7 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e) {
         chance = chance * 0.2f;
     }
     n->can_shut_doors = c->shutdoors;
+    n->boss = 0;
     n->boss = c->boss;
     if (!n->boss && c->champion && !n->champion && !g->room_loaded
             && g->room_first_visit && is_rng_float(&rng) < chance) {
@@ -2074,6 +2134,50 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e) {
             break;
         }
     }
+}
+
+// Entity_NPC::Morph: change into another enemy, re-reading its config (only the champion
+// path is left out: the sim has no champion enemies)
+IS_FN void is_npc_morph(IsGame* g, int s, int type, int variant, int subtype, int color) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(color < 0 && !n->champion);
+    if (e->type == type && e->variant == variant && e->subtype == subtype) {
+        return;
+    }
+    e->type = type;
+    e->variant = variant;
+    e->subtype = subtype;
+    n->champ_timer = 0;
+    n->champ_phase = 0;
+    n->champ_alpha = 1.0f;
+    n->champion_friction = 1.0f;
+    n->ee4 = 0;
+    n->regen = 0;
+    is_entity_load_config(g, e);
+    is_npc_load_config(g, e);
+    n->scale = 1.0f;
+    n->sprite_scale = n->scale * e->scale_now;
+    e->hp = e->max_hp < e->hp ? e->max_hp : e->hp;
+    is_pf_reset(n);
+}
+
+// Entity_NPC::Init
+IS_FN void is_npc_init(IsGame* g, IsEnt* e) {
+    IsNpc* n = &e->u.npc;
+    n->champion = 0;
+    n->champion_color = -1;
+    n->champ_timer = 0;
+    n->champ_phase = 0;
+    n->champ_alpha = 1.0f;
+    n->champion_friction = 1.0f;
+    n->boss_color = -1;
+    n->scale = 1.0f;
+    n->sprite_scale = 1.0f;
+    n->fe4 = 0;
+    n->regen = 0;
+    n->stuck = 0;
+    is_npc_load_config(g, e);
     // Entity::Init's remaining members already reset; Entity_NPC::Init:
     e->hp = e->max_hp;
     e->flags |= 4;
@@ -2092,6 +2196,9 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e) {
     n->projectile_cooldown = 0;
     n->projectile_delay = -1;
     n->ee4 = 0;
+    n->ed0 = 0;
+    n->ai_speed = 1.0f;
+    is_pf_reset(n);
 }
 
 // Entity_NPC::GetPlayerTarget for one player and an uncharmed NPC
@@ -2376,9 +2483,16 @@ IS_FN int is_fire_projectiles(IsGame* g, int npc, V2 at, V2 v, int mode, const I
     return m;
 }
 
-// Room::CheckLine: 10-unit steps from a towards b; mode 3 (shots) and 0 sample a 10x10
-// box, pits do not block shots; up to 8 steps over path-blocked cells pass
-IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit) {
+// Room grid helpers of the pathfinder section below (CheckLine needs them there)
+IS_FN int is_room_grid_path(const IsRoom* r, int i);
+IS_FN int is_grid_crushable(const IsRoom* r, int i);
+
+// Room::CheckLine: 10-unit steps from a towards b. Modes 0 (a wide line) and 3 (shots)
+// sample a 10x10 box and pits do not block shots; mode 1 samples the point and mode 2 the
+// cell's grid entity; up to 8 steps over path-blocked cells pass. Crushable grid entities
+// do not block when crush is set (mode 2 also lets walls through with walk_walls)
+IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
+        int crush) {
     V2 d = v2_sub(a, b);
     float len = v2_len(d);
     if (!(0.0f < len)) {
@@ -2406,13 +2520,44 @@ IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit) {
                 if (i == start) {
                     continue;
                 }
-                int w = (uint32_t)i < 0x1c0 ? r->grid[i].path : 0;
-                if (path_limit < w) {
+                if (is_room_grid_path(r, i) <= path_limit) {
+                    continue;
+                }
+                if (!crush || (uint32_t)i >= 0x1c0 || r->grid[i].type == IS_GRID_NULL
+                        || is_grid_crushable(r, i)) {
                     blocked++;
                 }
             }
         } else {
-            assert(0);  // walking lines
+            int i = is_grid_index(r, p);
+            int c = is_grid_collision(r, i);
+            if (mode == 1) {
+                if (c != IS_GC_NONE) {
+                    return 0;
+                }
+                if (i != start) {
+                    blocked += path_limit < is_room_grid_path(r, i);
+                }
+            } else {
+                assert(mode == 2);
+                int t = (uint32_t)i < 0x1c0 ? r->grid[i].type : IS_GRID_NULL;
+                int pass = c == IS_GC_NONE || c == IS_GC_PIT || c == IS_GC_OBJECT
+                    || c == IS_GC_SOLID;
+                if (t == IS_GRID_NULL) {
+                    if (!pass) {
+                        return 0;
+                    }
+                } else if (t == IS_GRID_ROCKB) {
+                    return 0;
+                } else if (t != IS_GRID_DOOR
+                        && (t != IS_GRID_WALL || !walk_walls)) {
+                    if (!pass) {
+                        return 0;
+                    }
+                } else if (is_grid_crushable(r, i) && crush) {
+                    return 0;
+                }
+            }
         }
         walked = walked + 10.0f;
         if (len <= walked) {
@@ -2436,7 +2581,7 @@ IS_FN int is_try_shoot(IsGame* g, int s, float range, int cooldown, int delay, i
     int next = n->projectile_delay;
     if (is_frame(g, e, 7, e->index)) {
         if (n->projectile_cooldown < 1) {
-            if (v2_len_sq(d) < range * range && (is_check_line(&g->room, e->pos, t->pos, 3, 0)
+            if (v2_len_sq(d) < range * range && (is_check_line(&g->room, e->pos, t->pos, 3, 0, 0, 0)
                     || n->champion_color == 8)) {
                 n->projectile_cooldown = cooldown;
                 n->projectile_delay = delay;
@@ -2460,6 +2605,723 @@ IS_FN int is_try_shoot(IsGame* g, int s, float range, int cooldown, int delay, i
 }
 
 // ---- Pathfinder (NPCAI_Pathfinder) ----
+
+// The room's path weights (Room+0xe98, 448 ints). Room::GetGridPath / SetGridPath
+IS_FN int is_room_grid_path(const IsRoom* r, int i) {
+    return (uint32_t)i < 0x1c0 ? r->grid[i].path : 0;
+}
+
+IS_FN void is_room_set_grid_path(IsRoom* r, int i, int w) {
+    if ((uint32_t)i < 0x1c0) {
+        r->grid[i].path = (int16_t)w;
+    }
+}
+
+// Room::GetGridPath(Vector2): 0 off the grid
+IS_FN int is_room_grid_path_at(const IsRoom* r, V2 p) {
+    int i = is_grid_index(r, p);
+    return i < 0 ? 0 : r->grid[i].path;
+}
+
+// Room::GetGridCollision(Vector2)
+IS_FN int is_grid_collision_at(const IsRoom* r, V2 p) {
+    return is_grid_collision(r, is_grid_index(r, p));
+}
+
+// Room::GetGridIndex(int x, int y)
+IS_FN int is_grid_xy(const IsRoom* r, int x, int y) {
+    if (x < 0 || y < 0 || r->w <= x || r->h <= y) {
+        return -1;
+    }
+    return x + y * r->w;
+}
+
+// Room::Update: every third game frame each weight in 1..900 drops by 100, so the paths
+// NPCs leave behind fade
+IS_FN void is_room_path_decay(IsGame* g) {
+    if (g->frame % 3 != 0) {
+        return;
+    }
+    for (int i = 0; i < g->room.w * g->room.h; i++) {
+        int w = g->room.grid[i].path;
+        if ((uint32_t)(w - 1) < 900) {
+            w -= 100;
+            g->room.grid[i].path = (int16_t)(w < 0 ? 0 : w);
+        }
+    }
+}
+
+// GridEntity::IsEasyCrushableOrWalkable: rocks, rock rubble and poop can be walked over
+// by an NPC with CanCrushRocks (golden poop cannot)
+IS_FN int is_grid_easy_crushable(const IsRoom* r, int i) {
+    if ((uint32_t)i >= 0x1c0 || r->grid[i].path < 1) {
+        return 1;
+    }
+    int t = r->grid[i].type;
+    if (t == IS_GRID_ROCK || t == IS_GRID_ROCK_ALT || t == IS_GRID_ROCKT
+            || t == IS_GRID_ROCK_SS) {
+        return 1;
+    }
+    if (t == IS_GRID_POOP) {
+        return r->grid[i].variant != 1;
+    }
+    return 0;
+}
+
+// GridEntity::IsDangerousCrushableOrWalkable: TNT and spikes (and golden poop) are
+// walkable at a heavy path cost
+IS_FN int is_grid_dangerous_crushable(const IsRoom* r, int i) {
+    if ((uint32_t)i >= 0x1c0 || r->grid[i].path <= 999) {
+        return 1;
+    }
+    int t = r->grid[i].type;
+    if (t == IS_GRID_ROCK_BOMB || t == IS_GRID_TNT || t == IS_GRID_SPIKES
+            || t == IS_GRID_SPIKES_ONOFF) {
+        return 1;
+    }
+    if (t == IS_GRID_POOP) {
+        return r->grid[i].variant == 1;
+    }
+    return 0;
+}
+
+IS_FN int is_grid_crushable(const IsRoom* r, int i) {
+    return is_grid_easy_crushable(r, i) || is_grid_dangerous_crushable(r, i);
+}
+
+// Room::FindFreePickupSpawnPosition(pos, radius, check_enemies): growing rings around
+// pos until a cell with weight < 600 whose centre is clear of entities is found; gives up
+// after 100 tries with the position clamped 20 units inside the room
+IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies) {
+    const IsRoom* r = &g->room;
+    IsRng rng = is_rng(0x441c1dfd, 3);
+    V2 at = v2(0, 0);
+    int idx = -1;
+    for (int tries = 100;;) {
+        V2 cur = at;
+        int c = is_grid_collision_at(r, cur);
+        int retry = c != IS_GC_NONE;
+        if (!retry) {
+            int i = is_grid_index(r, cur);
+            retry = i < 0 || (r->grid[i].type == IS_GRID_TRAPDOOR
+                || r->grid[i].type == IS_GRID_STAIRS
+                || r->grid[i].type == IS_GRID_PRESSURE_PLATE);
+        }
+        retry = retry || idx < 0 || 599 < r->grid[idx].path;
+        if (!retry) {
+            return cur;
+        }
+        if (--tries == -1) {
+            break;
+        }
+        radius = radius <= 500.0f ? radius + 5.0f : radius;
+        float deg = is_rng_float(&rng) * 360.0f;
+        float sn, cs;
+        is_sincosf(deg * 0.017453292f, &sn, &cs);
+        V2 cand = v2_add(pos, v2_mul(v2(cs, sn), radius));
+        at = cand;
+        V2 cl = is_clamped_margin(r, at, 0.0f, 0.0f);
+        if (cl.x != at.x || cl.y != at.y) {
+            continue;
+        }
+        idx = is_grid_index(r, at);
+        if (idx < 0 || 600 <= r->grid[idx].path) {
+            continue;
+        }
+        at = is_grid_pos(r, idx);
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* e = &g->ent[g->order[k]];
+            int t = e->type;
+            if (t == 5 || t == 4 || t == 6 || (enemies && (is_enemy(e) || t == 1))) {
+                if (v2_dist(e->pos, at) < 20.0f) {
+                    idx = -1;
+                }
+            }
+        }
+    }
+    V2 cl = is_clamped_margin(r, pos, 20.0f, 20.0f);
+    return is_grid_pos(r, is_grid_index(r, cl));
+}
+
+// NPCAI_Pathfinder::Reset (the evasion set is not touched)
+IS_FN void is_pf_reset(IsNpc* n) {
+    n->pf.grid = -1;
+    n->pf.repath = 0;
+    n->pf.random = 0;
+    n->pf.direct = 0;
+    n->pf.found = 0;
+    n->pf.last = v2(0, 0);
+    n->pf.evade = 0;
+    n->pf.penalty = 0.0f;
+    n->pf.fear = 0.0f;
+    n->pf.axis = -1;
+    n->pf.axis_stuck = 0;
+    n->pf.frame = -1;
+    n->pf.crush = 0;
+    n->pf.target = v2(0, 0);
+    n->pf.dir = v2(0, 0);
+}
+
+// NPCAI_Pathfinder::UpdateGridIndex
+IS_FN void is_pf_update_grid_index(const IsGame* g, const IsEnt* e) {
+    ((IsNpc*)&e->u.npc)->pf.grid = is_grid_index(&g->room, e->pos);
+}
+
+// NPCAI_Pathfinder::ResetMovementTarget
+IS_FN void is_pf_reset_movement_target(IsNpc* n) {
+    n->pf.target = v2(0, 0);
+    n->pf.dir = v2(0, 0);
+}
+
+// The A* open list (AstarIndex {Index, Cost}) with libstdc++'s push_heap / pop_heap: a
+// min-heap on cost, ties keeping the insertion order they ended up with
+typedef struct IsAstar {
+    int32_t idx;
+    int32_t cost;
+} IsAstar;
+
+IS_FN void is_astar_push(IsAstar* h, int hole) {
+    IsAstar v = h[hole];
+    while (hole > 0) {
+        int parent = (hole - 1) / 2;
+        if (h[parent].cost <= v.cost) {
+            break;
+        }
+        h[hole] = h[parent];
+        hole = parent;
+    }
+    h[hole] = v;
+}
+
+// std::__adjust_heap: the hole is filled with the larger child until the bottom row,
+// then the value sifts up
+IS_FN void is_astar_adjust(IsAstar* h, int hole, int len, IsAstar v) {
+    int child = hole;
+    while (child < (len - 1) / 2) {
+        child = 2 * (child + 1);
+        if (h[child].cost > h[child - 1].cost) {
+            child--;
+        }
+        h[hole] = h[child];
+        hole = child;
+    }
+    if ((len & 1) == 0 && child == (len - 2) / 2) {
+        child = 2 * (child + 1);
+        h[hole] = h[child - 1];
+        hole = child - 1;
+    }
+    is_astar_push(h, hole);
+}
+
+IS_FN void is_astar_pop(IsAstar* h, int* n) {
+    int len = *n - 1;
+    IsAstar v = h[len];
+    h[len] = h[0];
+    is_astar_adjust(h, 0, len, v);
+    *n = len;
+}
+
+IS_FN int is_pf_move_randomly(IsGame* g, int s, int ignore);  // the confusion branch
+
+// FindGridPath keeps the search grid right after two timers, so a -1 cell index (off the
+// grid) reads the second one
+#define IS_COST(costs_, n_, i_) \
+    ((uint32_t)(i_) < IS_GRID_MAX ? (costs_)[i_] : (n_)->pf.random)
+
+// NPCAI_Pathfinder::FindGridPath: walk straight at targets in plain sight (or big NPCs'
+// neighbours), otherwise A* over the room's path weights from the target's cell back to
+// the NPC's own: free cells cost 1, weighted ones 7, and the search gives up at half the
+// room's cell count
+IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int marker,
+        int use_direct) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsRoom* r = &g->room;
+    if ((e->flags & 0x200) && !(e->flags & 0x100)) {
+        // confused: a random move, then the chosen direction at speed
+        is_pf_move_randomly(g, s, 1);
+        V2 d = v2_mul(v2_norm(e->vel), speed);
+        e->vel = v2(0, 0);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(d, e->friction));
+        }
+    }
+    // the collision box's overhang past the cell its position is in
+    V2 dbl = v2_mul(v2_mul(e->size_multi, e->size), 2.0f);
+    V2 frac = v2(fmodf(dbl.x, 80.0f), fmodf(dbl.y, 80.0f));
+    V2 offset = v2(0, 0);
+    if (40.0f < frac.x) {
+        offset.x = offset.x + 19.960001f;
+    }
+    if (40.0f < frac.y) {
+        offset.y = offset.y + 19.960001f;
+    }
+    V2 pos = e->pos;
+    V2 base = v2_sub(pos, offset);
+    int tgrid = is_grid_index(r, target);
+    int tent = (uint32_t)tgrid < 0x1c0 && r->grid[tgrid].type != IS_GRID_NULL;
+    if (!n->pf.crush) {
+        if (tgrid >= 0 && (tgrid > 0x1bf || r->grid[tgrid].path < 1000)) {
+            n->pf.last = target;
+        } else if (!v2_is_zero(n->pf.last)) {
+            tgrid = is_grid_index(r, n->pf.last);
+        }
+    } else if (tent && !is_grid_crushable(r, tgrid)) {
+        n->pf.last = target;
+    } else if (!v2_is_zero(n->pf.last)) {
+        tgrid = is_grid_index(r, n->pf.last);
+    }
+    int cur = is_grid_index(r, base);
+    V2 curpos = is_grid_pos(r, cur);
+    if (cur != n->pf.grid) {
+        n->pf.repath -= 10;
+        if (n->pf.repath < 0) {
+            n->pf.grid = cur;
+            n->pf.repath = 0.2f < speed ? (int)(20.0f / speed) : 100;
+        }
+    }
+    // a slower step into cells an NPC recently walked through
+    float step = 1.0f;
+    if (is_frame(g, e, 3, 1)) {
+        V2 ahead = v2_add(base, v2_mul(v2_norm(e->vel), 40.0f));
+        int ai = is_grid_index(r, ahead);
+        if ((uint32_t)ai < 0x1c0 && (uint32_t)(r->grid[ai].path - 1) < 0x3b5) {
+            step = 0.7f;
+        }
+    }
+    if ((uint32_t)n->pf.grid < 0x1c0 && r->grid[n->pf.grid].path < 0x3b6) {
+        r->grid[n->pf.grid].path = (int16_t)marker;
+    }
+    int direct;
+    if (!is_frame(g, e, 10, e->index)) {
+        direct = n->pf.direct;
+    } else if (is_check_line(r, curpos, is_grid_pos(r, is_grid_index(r, target)), 0,
+            (e->flags & 0x100) ? 900 : 0, n->pf.crush, 0)) {
+        direct = 1;
+        n->pf.direct = 1;
+    } else {
+        direct = e->grid_coll == IS_EGC_WALLS;
+        n->pf.direct = (uint8_t)direct;
+    }
+    V2 move = v2(0, 0);
+    int big = 40.0f < dbl.x || 40.0f < dbl.y;
+    float threshold;
+    if (big) {
+        float a = e->size * e->size_multi.y, b = e->size * e->size_multi.x;
+        threshold = (a <= b ? b : a) + 70.0f;
+    } else {
+        threshold = use_direct ? 750.0f : 70.0f;
+    }
+    int astar = !direct || threshold <= v2_len(v2_sub(target, pos));
+    if (astar && n->pf.grid != tgrid) {
+        if ((uint32_t)n->pf.grid < 0x1c0 && r->grid[n->pf.grid].path == 1000) {
+            n->pf.random--;
+        } else if (0 < n->pf.random) {
+            n->pf.random--;
+        } else {
+            n->pf.random = (int)is_random_n(&g->mt, 10) + 10;
+            int costs[IS_GRID_MAX];
+            if (big) {
+                // sample the NPC's collision perimeter around every cell
+                V2 pts[IS_MAX_POINTS + 1];
+                int np = 0;
+                const IsUnit* u = is_unit(e->n_points);
+                pts[np++] = offset;
+                for (int k = 0; k < e->n_points; k++) {
+                    pts[np++] = v2_add(is_point(u, k, e->size, e->size_multi), offset);
+                }
+                memset(costs, 0, sizeof(costs));
+                for (int i = 0; i < r->w * r->h; i++) {
+                    V2 gp = is_grid_pos(r, i);
+                    for (int k = 0; k < np / 2; k++) {
+                        V2 q = v2_add(gp, pts[k]);
+                        int w = is_room_grid_path_at(r, q);
+                        int c = w;
+                        if (n->pf.crush) {
+                            int qi = is_grid_index(r, q);
+                            if (qi >= 0 && r->grid[qi].type != IS_GRID_NULL) {
+                                c = is_grid_easy_crushable(r, qi) ? 1 : w;
+                                if (is_grid_dangerous_crushable(r, qi)) {
+                                    c = 800;
+                                }
+                                if (w < c) {
+                                    c = w;
+                                }
+                            }
+                        }
+                        if (k == 0 || (900 < w && costs[i] < w)) {
+                            costs[i] = c;
+                        }
+                    }
+                }
+                int c0 = IS_COST(costs, n, tgrid);
+                if (900 < c0 && ((uint32_t)tgrid > 0x1bf || r->grid[tgrid].path < 0x385)) {
+                    V2 tp = is_grid_pos(r, is_grid_index(r, target));
+                    for (int k = 0; k < e->n_points / 2; k++) {
+                        const IsUnit* uu = is_unit(e->n_points);
+                        int qi = is_grid_index(r, v2_sub(tp,
+                            is_point(uu, k, e->size, e->size_multi)));
+                        if (IS_COST(costs, n, qi) < c0) {
+                            c0 = IS_COST(costs, n, qi);
+                            tgrid = qi;
+                        }
+                    }
+                }
+            } else {
+                for (int i = 0; i < 0x1c0; i++) {
+                    costs[i] = r->grid[i].path;
+                }
+            }
+            IsAstar open[IS_GRID_MAX];
+            int nopen = 0;
+            open[nopen].idx = tgrid;
+            open[nopen].cost = 0;
+            nopen++;
+            is_astar_push(open, nopen - 1);
+            n->pf.found = 0;
+            while (nopen > 0 && !n->pf.found) {
+                int cost = open[0].cost, idx = open[0].idx;
+                if (!(cost < (r->w * r->h) / 2)) {
+                    break;
+                }
+                is_astar_pop(open, &nopen);
+                int y = idx / r->w, x = idx % r->w;
+                int nb[4] = {is_grid_xy(r, x - 1, y), is_grid_xy(r, x, y - 1),
+                    is_grid_xy(r, x + 1, y), is_grid_xy(r, x, y + 1)};
+                for (int k = 0; k < 4; k++) {
+                    int j = nb[k];
+                    if (j < 0) {
+                        continue;
+                    }
+                    int c = costs[j];
+                    if (c < 0 || 0x3b6 <= c) {
+                        continue;
+                    }
+                    int stepc = (c == 0 || (e->flags & 0x100)) ? cost + 1 : cost + 7;
+                    costs[j] = -stepc;
+                    open[nopen].idx = j;
+                    open[nopen].cost = stepc;
+                    nopen++;
+                    is_astar_push(open, nopen - 1);
+                    if (j == n->pf.grid) {
+                        n->pf.found = 1;
+                    }
+                }
+            }
+            if (n->pf.found) {
+                // step from the NPC's cell to the neighbour nearest the target's cell
+                int gy = n->pf.grid / r->w, gx = n->pf.grid % r->w;
+                int nb[4] = {is_grid_xy(r, gx - 1, gy), is_grid_xy(r, gx, gy - 1),
+                    is_grid_xy(r, gx + 1, gy), is_grid_xy(r, gx, gy + 1)};
+                int best = n->pf.grid, bestc = -1000;
+                for (int k = 0; k < 4; k++) {
+                    int j = nb[k];
+                    if (j < 0) {
+                        continue;
+                    }
+                    if (r->type == 0x10 && k == 1 && (uint32_t)j < 0x1c0
+                            && r->grid[j].type == IS_GRID_GRAVITY) {
+                        continue;  // crawlspace ladders
+                    }
+                    int c = costs[j];
+                    if (c < 0 && bestc < c) {
+                        best = j;
+                        bestc = c;
+                    }
+                }
+                move = is_grid_pos(r, best);
+            }
+            goto done;
+        }
+    }
+    // walk straight at the target
+    move = v2_sub(target, offset);
+    n->pf.random -= 10;
+    n->pf.repath -= 0x32;
+done:;
+    if (v2_is_zero(move)) {
+        e->friction = e->friction * 0.85f;
+        return;
+    }
+    V2 d = v2_sub(move, base);
+    float len = v2_len(d);
+    if (len <= 1.0f) {
+        e->friction = e->friction * 0.5f;
+        return;
+    }
+    float k = len * 0.1f;
+    if (2.0f <= k) {
+        k = 2.0f;
+    }
+    k = step * speed * k;
+    e->friction = e->friction * 0.7f;
+    if (e->friction != 0.0f) {
+        d = v2_div(d, len);
+        e->vel = v2_add(e->vel, v2_div(v2_mul(d, k), e->friction));
+    }
+}
+#undef IS_COST
+
+IS_FN void is_pf_evade_target(IsGame* g, int s, V2 threat);  // MoveRandomly's flee
+
+// NPCAI_Pathfinder::MoveRandomly: walk to CalcTargetPosition (or away from the player
+// when afraid); otherwise wander to a random free point, returning 1 when the wander is
+// over
+IS_FN int is_pf_move_randomly(IsGame* g, int s, int ignore) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (!ignore) {
+        if (e->flags & 0x100) {
+            is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.5f, 0, 1);
+            return 1;
+        }
+        if (e->flags & 0x1000800) {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            return 1;
+        }
+    }
+    if (v2_is_zero(n->pf.target)) {
+        V2 cand = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 40.0f));
+        if (is_grid_collision_at(&g->room, cand) == IS_GC_NONE) {
+            n->pf.target = cand;
+        }
+    }
+    if (v2_is_zero(n->pf.target)) {
+        return 0;
+    }
+    V2 d = v2_sub(n->pf.target, e->pos);
+    float len = v2_len(d);
+    if (3.0f <= len && !e->grid_hit) {
+        if (0.1f <= v2_len_sq(e->vel) || is_random_n(&g->mt, 10) != 0) {
+            if (0.0f < len && e->friction != 0.0f) {
+                d = v2_div(d, len);
+                e->vel = v2_add(e->vel, v2_div(v2_mul(d, 0.5f), e->friction));
+            }
+            return 0;
+        }
+    }
+    n->pf.target = v2(0, 0);
+    return 1;
+}
+
+// NPCAI_Pathfinder::MoveRandomlyBoss: drift in one random direction, turning whenever
+// the way ahead is blocked
+IS_FN void is_pf_move_randomly_boss(IsGame* g, int s, int ignore) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    const IsRoom* r = &g->room;
+    if (!ignore) {
+        if (e->flags & 0x100) {
+            is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.5f, 0, 1);
+            return;
+        }
+        if (e->flags & 0x1000800) {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            return;
+        }
+    }
+    if (v2_is_zero(n->pf.dir)) {
+        n->pf.dir = is_random_unit_vector(g);
+    }
+    if (e->friction != 0.0f) {
+        e->vel = v2_add(e->vel, v2_div(v2_mul(n->pf.dir, 0.5f), e->friction));
+    }
+    if (is_grid_collision_at(r, e->pos) == IS_GC_NONE) {
+        if (is_random_n(&g->mt, 0x1e) == 0) {
+            n->pf.dir = v2_add(n->pf.dir, is_random_unit_vector(g));
+            n->pf.dir = v2_norm(n->pf.dir);
+        }
+        if (e->grid_hit && is_frame(g, e, 5, 0)) {
+            n->pf.dir = v2(-n->pf.dir.x, -n->pf.dir.y);
+        }
+        for (int i = 6;;) {
+            int c = is_grid_collision_at(r, v2_add(e->pos, v2_mul(n->pf.dir, 10.0f)));
+            if (c == IS_GC_NONE || --i == 0) {
+                break;
+            }
+            n->pf.dir = v2_norm(v2_add(v2(-n->pf.dir.x, -n->pf.dir.y),
+                is_random_unit_vector(g)));
+            e->vel = v2(0, 0);
+        }
+    } else if (is_random_n(&g->mt, 0x1e) == 0) {
+        V2 free = is_find_free_spawn(g, e->pos, 0.0f, 0);
+        n->pf.dir = v2_norm(v2_sub(free, e->pos));
+    }
+}
+
+// NPCAI_Pathfinder::EvadeTarget: away from the threat, trying axes aligned with its
+// offset first, up to 7 random cells a frame (cells already tried are skipped)
+IS_FN void is_pf_evade_target(IsGame* g, int s, V2 threat) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    const IsRoom* r = &g->room;
+    if (e->flags & 0x100) {
+        is_pf_find_grid_path(g, s, g->ent[is_player_target(g, e)].pos, 1.079f, 0, 1);
+        return;
+    }
+    V2 to = v2_sub(threat, e->pos);
+    float dist = v2_len(to);
+    int lim = (e->flags & 0x100) ? 900 : 0;
+    if (n->pf.fear <= 20.0f) {
+        n->pf.fear = 20.0f;
+    }
+    if (is_frame(g, e, 0xe, e->index)) {
+        int clear = is_check_line(r, e->pos, threat, 1, lim, 0, 0);
+        if ((clear ? 250.0f : 170.0f) <= dist) {
+            n->pf.evade--;
+        } else {
+            if (n->pf.evade < 1) {
+                n->pf.target = v2(0, 0);
+            }
+            n->pf.evade = 3;
+        }
+    }
+    if (is_frame(g, e, 0x1e, e->index)) {
+        n->pf.n_seen = 0;
+    }
+    if (n->pf.evade < 1) {
+        n->pf.penalty = 0.0f;
+        n->pf.fear = n->pf.fear * 0.9f;
+        is_pf_move_randomly(g, s, 1);
+        e->friction = e->friction * 0.9f;
+        return;
+    }
+    if (!v2_is_zero(n->pf.target) && !(20.0f < n->pf.fear)) {
+        goto check_target;
+    }
+    {
+        V2 away = v2(0, 0);
+        if (0.0f < dist) {
+            away = v2_div(to, -dist);
+        }
+        if (fabsf(fabsf(away.x) - fabsf(away.y)) < 0.25f) {
+            if (is_random_n(&g->mt, 2) == 0) {
+                away.x = away.x * 0.5f;
+            } else {
+                away.y = away.y * 0.5f;
+            }
+        }
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(v2_mul(away, 1.5f), e->friction));
+        }
+        V2 anchor = v2_add(e->pos, v2_mul(away, 30.0f));
+        float tried = 0.0f;
+        if (0.0f < 7.0f - n->pf.fear * 0.3f) {
+            for (;;) {
+                float rnd = is_random(&g->mt);
+                float rad = rnd * 450.0f + 30.0f;
+                V2 dir = is_random_unit_vector(g);
+                dir.y = dir.y * 0.5f;
+                V2 cand = v2_add(anchor, v2_mul(dir, rad));
+                int ci = is_grid_index(r, cand);
+                int seen = 0;
+                for (int k = 0; k < n->pf.n_seen; k++) {
+                    seen |= n->pf.seen[k] == ci;
+                }
+                if (!seen) {
+                    assert(n->pf.n_seen < IS_MAX_PF_SEEN);
+                    n->pf.seen[n->pf.n_seen++] = (int16_t)ci;
+                    cand = is_grid_pos(r, ci);
+                    if (is_grid_collision_at(r, cand) == IS_GC_NONE
+                            && is_check_line(r, e->pos, cand, 1, lim, n->pf.crush, 0)) {
+                        if (is_check_line(r, threat, e->pos, 1, lim, n->pf.crush, 0)
+                                && n->pf.fear < 20.0f) {
+                            n->pf.fear = n->pf.fear + 0.35f;
+                        } else {
+                            float d2 = v2_len(v2_sub(threat, cand));
+                            if ((dist + 100.0f + rad / 3.0f + n->pf.fear) - n->pf.penalty <= d2) {
+                                n->pf.target = cand;
+                                if (n->pf.fear < 20.0f) {
+                                    n->pf.fear = n->pf.fear * 0.5f;
+                                }
+                                goto check_target;
+                            }
+                            n->pf.penalty = n->pf.penalty + 10.0f;
+                        }
+                    }
+                } else {
+                    tried = tried - 0.7f;
+                }
+                tried = tried + 1.0f;
+                if (7.0f - n->pf.fear * 0.3f <= tried) {
+                    break;
+                }
+            }
+        }
+    }
+check_target:
+    if (v2_is_zero(n->pf.target)) {
+        return;
+    }
+    if (is_frame(g, e, 10, e->index)) {
+        int clear = is_check_line(r, threat, n->pf.target, 1, lim, n->pf.crush, 0);
+        if (clear && !(20.0f <= n->pf.fear)) {
+            n->pf.target = v2(0, 0);
+        } else {
+            V2 d = v2_sub(threat, n->pf.target);
+            if (!(40000.0f <= v2_len_sq(d) && 20.0f <= fabsf(d.x) && 20.0f <= fabsf(d.y))) {
+                n->pf.target = v2(0, 0);
+            }
+        }
+    }
+    if (!v2_is_zero(n->pf.target)) {
+        is_pf_find_grid_path(g, s, n->pf.target, 1.079f, 0, 1);
+    }
+}
+
+// NPCAI_Pathfinder::HasPathToPos: a breadth-first search from the position back to the
+// NPC's cell over a copy of the room's weights; pits (3000) only when ignore_pits
+IS_FN int is_pf_has_path_to_pos(const IsGame* g, int s, V2 target, int ignore_pits) {
+    const IsEnt* e = &g->ent[s];
+    const IsRoom* r = &g->room;
+    // a cell that is already 1000 (an NPC stands there) needs no search; every other
+    // cell, off the grid included, does
+    int start = is_grid_index(r, e->pos);
+    if ((uint32_t)start < 0x1c0 && r->grid[start].path == 1000) {
+        return 0;
+    }
+    int costs[IS_GRID_MAX];
+    for (int i = 0; i < 0x1c0; i++) {
+        costs[i] = r->grid[i].path;
+    }
+    IsAstar open[IS_GRID_MAX];
+    int nopen = 0;
+    open[nopen].idx = is_grid_index(r, target);
+    open[nopen].cost = 0;
+    nopen++;
+    is_astar_push(open, nopen - 1);
+    int found = 0;
+    while (nopen > 0 && !found) {
+        int cost = open[0].cost, idx = open[0].idx;
+        if (!(cost < (r->w * r->h) / 2)) {
+            break;
+        }
+        is_astar_pop(open, &nopen);
+        int y = idx / r->w, x = idx % r->w;
+        int nb[4] = {is_grid_xy(r, x - 1, y), is_grid_xy(r, x, y - 1),
+            is_grid_xy(r, x + 1, y), is_grid_xy(r, x, y + 1)};
+        for (int k = 0; k < 4; k++) {
+            int j = nb[k];
+            if (j < 0) {
+                continue;
+            }
+            int c = costs[j];
+            if (!(c < 0x3b6 || (ignore_pits && c == 0x5dc))) {
+                continue;
+            }
+            costs[j] = -(cost + 1);
+            open[nopen].idx = j;
+            open[nopen].cost = cost + 1;
+            nopen++;
+            is_astar_push(open, nopen - 1);
+            if (j == start) {
+                found = 1;
+            }
+        }
+    }
+    return found;
+}
+
 
 // ---- Grid entities ----
 
@@ -2798,6 +3660,446 @@ IS_FN void is_ai_dart_fly(IsGame* g, int s) {
 
 // ---- NPC AI: walking enemies ----
 
+// Entity_NPC::anim_walkframe: the walk animation for a moving NPC (`vert` when standing
+// still or moving mostly vertically), flipped; render-only
+IS_FN void is_anim_walkframe(IsNpc* n, const IsEnt* e, int hori, int vert, float speed) {
+    if (n->champion && n->champion_friction <= 1.0f && n->champion_friction != 1.0f) {
+        speed = speed * 0.5f;
+    }
+    float l2 = v2_len_sq(e->vel);
+    if (speed * speed <= l2) {
+        if (fabsf(e->vel.x) <= fabsf(e->vel.y)) {
+            is_sprite_play(&((IsEnt*)e)->sprite, vert, 0);
+        } else {
+            is_sprite_play(&((IsEnt*)e)->sprite, hori, 0);
+        }
+    } else {
+        is_sprite_set_frame_named(&((IsEnt*)e)->sprite, vert, 0);
+    }
+}
+
+// Entity_NPC::get_alive_enemy_count: the room's alive enemies for a plain NPC
+IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e) {
+    assert(!(e->flags & 0x20000000));  // bosses count their own lists
+    int n = g->room_enemies + g->room_enemies_new;
+    return n < 0 ? 0 : n;
+}
+
+IS_FN int is_cells_cover(const IsEnt* e, int cell);  // CellSpace::insert's test
+
+// EntityList::QueryRadius: the entities in the 80-unit cells the box (pos +- r) covers,
+// cells row by row, entities in update-list order, each once
+IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int16_t* out) {
+    int n = 0;
+    int x0 = (int)((pos.x - rad) / 80.0f), x1 = (int)((pos.x + rad) / 80.0f);
+    int y0 = (int)((pos.y - rad) / 80.0f), y1 = (int)((pos.y + rad) / 80.0f);
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            int cell = x + 15 * y;
+            if (cell < 0 || 135 <= cell) {
+                continue;
+            }
+            for (int k = 0; k < g->n_order; k++) {
+                int s = g->order[k];
+                if (!is_cells_cover(&g->ent[s], cell)) {
+                    continue;
+                }
+                int seen = 0;
+                for (int i = 0; i < n; i++) {
+                    seen |= out[i] == s;
+                }
+                if (!seen) {
+                    out[n++] = (int16_t)s;
+                }
+            }
+        }
+    }
+    return n;
+}
+
+// Game::ButterBeanFart: a 120-unit puff that pushes the player and vulnerable enemies
+// away (grids and TNT are not modelled: the sim has none yet)
+IS_FN void is_butter_bean_fart(IsGame* g, V2 pos, float radius, int spawner, int splash) {
+    if (splash) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x22);
+    }
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_radius(g, pos, radius, q);
+    int from_player = spawner >= 0 && g->ent[spawner].type == 1;
+    for (int i = 0; i < n; i++) {
+        IsEnt* o = &g->ent[q[i]];
+        if (o->type == 1 && spawner >= 0 && (g->ent[spawner].flags & 0x20000000)) {
+            continue;
+        }
+        int push = is_vulnerable_enemy(o) || (o->type == 9 && from_player)
+            || (!from_player && o->type == 1);
+        if (!push || q[i] == spawner || o->mass == 0.0f || (o->flags & 0x4000000)) {
+            continue;
+        }
+        V2 d = v2_sub(o->pos, pos);
+        float len = v2_len(d);
+        if (!(0.0f < len)) {
+            continue;
+        }
+        float reach = radius + o->size;
+        if (o->type == 9) {
+            float f = (float)(is_clamp(0.0, 0.8, len / reach));
+            o->vel = v2_resize(d, (1.0f - f) * v2_len(o->vel));
+        } else {
+            float r = reach - len;
+            float k = 14.0f;
+            if (r <= 7.0f) {
+                k = r + r;
+            }
+            if (20.0f < o->mass) {
+                k = k * 0.5f;
+            }
+            o->vel = v2_add(v2_mul(o->vel, 0.5f), v2_mul(v2_div(d, len), k));
+        }
+    }
+}
+
+// Entity_NPC::ThrowSpider: drop a spider at the target (or a free cell near it), marking
+// the cell so it cannot be walked through; the spider itself has no ported AI
+IS_FN void is_throw_spider(IsGame* g, int s, V2 at, V2 target, int big, float height) {
+    if (v2_is_zero(target)) {
+        target = is_find_free_spawn(g, at, 100.0f, 0);
+    }
+    int i = is_grid_index(&g->room, target);
+    is_room_set_grid_path(&g->room, i, 900);
+    uint32_t seed = is_mt_u32(&g->mt);
+    int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, at, v2(0, 0), s, seed);
+    assert(sp < 0);  // ai_spider is another slice's
+}
+
+// Entity_NPC::fire_boss_projectiles: n shots at a target (random directions for Zero),
+// each with a randomised fall and scale
+IS_FN void is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
+        const IsParams* q) {
+    IsEnt* ne = &g->ent[npc];
+    for (int i = 0; i < n; i++) {
+        V2 v;
+        if (v2_is_zero(target)) {
+            v = v2_mul(is_random_unit_vector(g), 7.0f);
+        } else {
+            V2 d = v2_sub(target, ne->pos);
+            V2 spread = v2_mul(is_random_unit_vector(g), is_random(&g->mt) * 3.5f);
+            v = v2_add(v2_mul(v2_norm(d), 7.0f), spread);
+        }
+        uint32_t seed = is_mt_u32(&g->mt);
+        int s = is_spawn(g, 9, q->variant, 0, v2_add(ne->pos, q->offset), v, npc, seed);
+        IsEnt* e = &g->ent[s];
+        IsProj* p = &e->u.proj;
+        p->falling_accel = speed * 0.1f + 0.32f;
+        p->falling_speed = (-is_random(&g->mt) * 30.0f * 0.8f + 5.0f) - speed;
+        uint32_t r2 = is_random_n(&g->mt, 2);
+        float r3 = is_random(&g->mt);
+        p->scale = ((float)r2 * 0.4f + 0.9f + r3 * 0.05f) * q->scale;
+        p->height = p->height + q->height_mod;
+        p->falling_accel = p->falling_accel + q->falling_accel_mod;
+        p->falling_speed = p->falling_speed + q->falling_speed_mod;
+        e->vel = v2_mul(e->vel, q->velocity_multi);
+        p->flags |= q->flags;
+        e->parent = npc;
+        if (ne->flags & 0x80) {
+            e->vel = v2_mul(e->vel, 0.5f);
+            p->flags |= 0x1000000;
+        }
+        if (ne->flags & 0x100) {
+            p->flags |= 0x80;
+            e->parent = npc;
+        }
+        if (ne->flags & 0x20000000) {
+            p->flags |= 0x80000000;
+        }
+        assert(!ne->u.npc.champion);
+    }
+}
+
+// Entity_NPC::ai_gaper: the gaper family (10, 208, 252, 257, 284, 302)
+IS_FN void is_ai_gaper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    // a gaper drops queued damage from an NPC of its own type; the sim's only damage
+    // source is the player's tears (type 2), which no NPC type can equal
+    if (n->state == 0) {
+        if (t == 0x12e) {
+            e->invincible = 1;
+            e->flags |= 1;
+            n->state = 4;
+            n->state_frame = 0;
+        } else {
+            n->state = 4;
+            n->state_frame = 0;
+            if (t != 0x101 && t != 0xd0) {
+                if (t == 10 && e->variant == 2) {
+                    is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
+                } else {
+                    is_sprite_set_overlay_frame(&e->sprite, IS_AN_Head, 0);
+                }
+            }
+        }
+        is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+        if (t == 0x12e) {
+            e->ent_coll = 2;
+            n->i1 = (int)is_random_n(&g->mt, 0x3c) + 0x5a;
+            if (e->variant == 10) {
+                is_sprite_play_overlay(&e->sprite, IS_AN_HeadIdle, 0);
+            }
+        }
+        return;
+    }
+    if (e->dead) {
+        if (e->hp <= -25.0f) {
+            return;
+        }
+        if (is_random_n(&g->mt, 2) != 0) {
+            return;
+        }
+        if (t == 10) {
+            int r = (int)is_random_n(&g->mt, 3);
+            is_npc_morph(g, s, 0xb, r == 0 && e->variant != 2, 0, -1);
+            e->dead = 0;
+            n->projectile_cooldown = (int)is_random_n(&g->mt, 0x14) + 0x14;
+            e->hp = e->max_hp;
+            return;
+        }
+        if (t == 0xd0) {
+            if (e->variant == 1) {
+                is_npc_morph(g, s, 0xd2, 0, 0, -1);
+                e->dead = 0;
+                e->hp = e->max_hp;
+            } else if (e->variant == 2) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0x33);
+            }
+            return;
+        }
+        if (t == 0x101 && e->variant == 0) {
+            is_npc_morph(g, s, 0xd0, 0, 0, -1);
+            e->dead = 0;
+            e->hp = e->max_hp;
+        }
+        return;
+    }
+    if (t == 0x101 || t == 0xd0) {
+        if (n->state == 4) {
+            if (n->state_frame < 100) {
+                n->state_frame++;
+            }
+            V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+            if (v2_len_sq(d) < 40000.0f && is_random_n(&g->mt, 0x78) == 0
+                    && 99 < n->state_frame) {
+                is_sound(g, 0xa7, 5);
+                float vx = e->vel.x, vy = e->vel.y;
+                n->state = 8;
+                n->state_frame = 0;
+                if (fabsf(vy) < fabsf(vx)) {
+                    is_sprite_play(&e->sprite, IS_AN_AttackHori, 0);
+                } else {
+                    is_sprite_play(&e->sprite, IS_AN_AttackVert, 0);
+                }
+                return;
+            }
+        } else if (n->state == 8) {
+            if (t == 0x101 && e->variant == 0) {
+                if (is_sprite_event(&e->sprite, IS_EV_Target)) {
+                    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+                    e->target_pos = v2_norm(d);
+                }
+                if (is_sprite_event_seen(&e->sprite, IS_EV_Shoot)
+                        && !is_sprite_event_seen(&e->sprite, IS_EV_Stop)) {
+                    int f = n->state_frame;
+                    if (f == 0) {
+                        is_sound(g, 0xd4, 2);
+                        is_sound(g, 0x25, 2);
+                    }
+                    V2 at = v2_add(e->pos, v2_mul(e->target_pos, (float)f * 25.0f));
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0x17);
+                    is_hook(g, 'U', 0x17);
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 2);
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 7);
+                    is_hook(g, 'U', 7);
+                    (void)at;
+                    n->state_frame++;
+                }
+            } else {
+                is_butter_bean_fart(g, e->pos, 120.0f, s, 1);
+                if (e->variant == 1) {
+                    IsParams q = is_params(g);
+                    q.scale = 1.5f;
+                    q.flags = 3;
+                    V2 v = v2_resize(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos), 7.0f);
+                    int16_t out[IS_MAX_SHOTS];
+                    is_fire_projectiles(g, s, e->pos, v, 0, &q, out);
+                }
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+            }
+            e->friction = e->friction * 0.4f;
+            return;
+        }
+    } else if (t == 0x11c) {
+        if (n->state == 8) {
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                IsParams q = is_params(g);
+                q.circle_angle = (float)((double)q.circle_angle * 3.141592653589793);
+                V2 v = v2_resize(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos), 7.0f);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v, 0, &q, out);
+            }
+            if (is_sprite_overlay_finished(&e->sprite, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+                is_sprite_set_overlay_frame(&e->sprite, IS_AN_Head, 0);
+            }
+            e->friction = e->friction * 0.4f;
+        }
+    }
+    if (t == 0x12e && n->state == 0x10) {
+        n->ai_speed = e->variant == 10 ? 0.48f : 0.6f;
+    } else {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        n->ai_speed = 0.6f;
+        if (t == 0x101 || t == 0xd0) {
+            n->ai_speed = t == 0xd0 && e->variant == 2 ? 0.33f : 0.3f;
+        } else if (t == 0x12e) {
+            n->ai_speed = 0.6f;
+        } else if (t == 0xfc) {
+            n->ai_speed = 0.9f;
+        } else if (e->variant == 1 || t == 0x11c) {
+            n->ai_speed = 0.498f;
+        } else if (e->variant == 2) {
+            n->ai_speed = 0.5478f;
+            is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
+        } else if (0 < is_sprite_overlay_frame(&e->sprite)) {
+            n->ai_speed = n->ai_speed * 1.2f;
+        }
+        if (t == 0x12e && e->variant == 10) {
+            n->ai_speed = 0.48f;
+        }
+    }
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), n->ai_speed,
+            t == 0x12e ? 100 : 900, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        float f = e->friction * 0.8f;
+        e->friction = f;
+        if ((t == 0x101 || t == 0xd0) && 0 < n->pf.evade) {
+            e->friction = f * 0.8f;
+        }
+    }
+    if (n->pf.direct == 0 || is_random_n(&g->mt, 3) != 0) {
+        t = e->type;
+        if (e->variant == 0 && n->pf.direct != 0) {
+            if (t == 0xd0 || t == 0x101) {
+                return;
+            }
+            if (t == 0x12e) {
+                goto disperse;
+            }
+            if (is_sprite_overlay_frame(&e->sprite) < 1) {
+                is_sprite_play_overlay(&e->sprite, IS_AN_Head, 1);
+            }
+            t = e->type;
+        }
+        if (t == 0x11c) {
+            if (is_frame(g, e, 7, e->index)) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0x16);
+                is_hook(g, 'U', 0x16);
+            }
+            if (n->pf.direct == 0 || n->state != 4) {
+                if (0 < n->projectile_cooldown) {
+                    n->projectile_cooldown--;
+                }
+            } else if (is_random_n(&g->mt, 0x1e) == 0) {
+                if (n->projectile_cooldown < 1) {
+                    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+                    if (v2_len_sq(d) < 40000.0f) {
+                        n->state = 8;
+                        n->projectile_cooldown = 0x3c;
+                        is_sprite_play_overlay(&e->sprite, IS_AN_Attack, 0);
+                    }
+                } else {
+                    n->projectile_cooldown--;
+                }
+            } else if (0 < n->projectile_cooldown) {
+                n->projectile_cooldown--;
+            }
+            t = e->type;
+        }
+        if (t != 0x12e) {
+            return;
+        }
+    } else {
+        t = e->type;
+        if (t == 0x101 || t == 0xd0) {
+            is_sound(g, 0x74, 0x3c);
+        } else if (t != 0x12e) {
+            is_sound(g, 0xa5, 0x28);
+        } else if (n->state == 0x10) {
+            goto disperse;
+        } else if (e->variant != 10) {
+            is_sound(g, 0xa5, 0x3c);
+        }
+    }
+disperse:
+    if (is_alive_enemy_count(g, e) < 1 && (!g->room_plates || g->room_doors_closed < 9)) {
+        if (n->state != 0x12) {
+            n->state = 0x12;
+            n->state_frame = 0;
+            e->ent_coll = 0;
+            if (e->variant == 10) {
+                is_sprite_remove_overlay(&e->sprite);
+            }
+        }
+    } else if (n->state == 4) {
+        if (e->variant != 10) {
+            int i = n->i1;
+            n->i1 = i - 1;
+            if (-1 < i) {
+                return;
+            }
+            n->state = 0x10;
+            is_sprite_play(&e->sprite, IS_AN_Pant, 0);
+            n->i1 = (int)is_random_n(&g->mt, 4) * 0x15 + 0x2a;
+        } else {
+            is_sprite_play_overlay(&e->sprite, n->i2 != 1 ? IS_AN_ShootAndRotate2
+                : IS_AN_ShootAndRotate1, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0x106, 0);
+                IsParams q = is_params(g);
+                q.height_mod = -15.0f;
+                q.falling_accel_mod = 0.3f;
+                V2 v = v2(10.0f, 0.0f);
+                V2 at = v2_add(e->pos, v2_mul(e->vel, 2.0f));
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, at, v, (n->i2 != 1) + 6, &q, out);
+            }
+            if (is_sprite_overlay_finished(&e->sprite, -1)) {
+                n->i2 = 1 - n->i2;
+            }
+        }
+    } else if (n->state == 0x10) {
+        e->vel = v2(0, 0);
+        int i = n->i1;
+        n->i1 = i - 1;
+        if (i < 1) {
+            n->state = 4;
+            n->i1 = (int)is_random_n(&g->mt, 0x3c) + 0x5a;
+        }
+    }
+}
+
 // ---- NPC AI: flying, stationary and other enemies ----
 
 // Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
@@ -2813,6 +4115,14 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x100:
         is_ai_dart_fly(g, s);
+        break;
+    case 10:
+    case 0xd0:
+    case 0xfc:
+    case 0x101:
+    case 0x11c:
+    case 0x12e:
+        is_ai_gaper(g, s);
         break;
     case 13:
     case 14:
@@ -2935,14 +4245,24 @@ IS_FN void is_npc_update(IsGame* g, int s) {
             is_npc_ai(g, s);
         }
         assert(n->champion_color < 0 && n->regen == 0);
-        // stuck check: every 60 room frames after 30 s, a ground enemy in a normal room
-        // that cannot reach the player is marked
+        // stuck check: every 60 room frames after 30 s, a ground enemy in an uncleared
+        // normal room with a non-flying player is marked stuck (then loses the doors) when
+        // no path to the player exists
         if (!e->dead) {
             assert(is_flying(e) || g->room.type != 0x10);  // crawlspace ladders
         }
         int rf = g->room_loaded ? g->frame - g->room_start : -1;
         if ((uint32_t)(e->index + rf) % 60 == 0 && !(rf < 0x385) && !e->dead) {
-            assert(is_flying(e) || g->room.type != 1);  // HasPathToPos: with walking enemies
+            if (!is_flying(e) && g->room.type == 1 && !(g->room_flags & 1)
+                    && !is_flying(&g->ent[0])) {
+                if (!is_pf_has_path_to_pos(g, s, g->ent[0].pos, 1)) {
+                    if (!n->stuck) {
+                        n->stuck = 1;
+                    } else {
+                        n->can_shut_doors = 0;
+                    }
+                }
+            }
         }
         if (e->dead && e->exists) {
             // killed: the blood burst (cosmetic), then removal
@@ -3052,9 +4372,13 @@ hit:
 // Entity_NPC::handle_collision's body (FUN_005aeec0) for plain enemies: contact damage to
 // the player when second in type order
 IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
+    // none of these NPC types has a special case in Entity_NPC::handle_collision before
+    // the contact damage
     int t = e->type;
-    assert(t == 12 || t == 13 || t == 14 || t == 18 || t == 61 || t == 80 || t == 214
-        || t == 217 || t == 248 || t == 249 || t == 256);  // the ported flying AIs
+    assert(t == 10 || t == 11 || t == 12 || t == 13 || t == 14 || t == 15 || t == 16
+        || t == 18 || t == 61 || t == 80 || t == 208 || t == 210 || t == 211 || t == 214
+        || t == 217 || t == 238 || t == 248 || t == 249 || t == 252 || t == 256 || t == 257
+        || t == 280 || t == 282 || t == 284 || t == 302);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     if (!first && o->type == 9) {
         return 1;
@@ -3220,6 +4544,19 @@ IS_FN void is_cells(const IsEnt* e, int* x0, int* x1, int* y0, int* y1) {
     *x1 = (int)((e->pos.x + h.x) / 80.0f);
     *y0 = (int)((e->pos.y - h.y) / 80.0f);
     *y1 = (int)((e->pos.y + h.y) / 80.0f);
+}
+
+// Does an entity's AABB (from its size) cover a cell? (CellSpace::insert's test)
+IS_FN int is_cells_cover(const IsEnt* e, int cell) {
+    int x0, x1, y0, y1;
+    is_cells(e, &x0, &x1, &y0, &y1);
+    for (int y = y0; y <= y1; y++) {
+        int x = cell - 15 * y;
+        if (x0 <= x && x <= x1) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 IS_FN void is_space_add(IsSpace* sp, const IsEnt* e, int slot) {
@@ -3398,14 +4735,16 @@ IS_FN void is_collide_all(IsGame* g) {
 
 // One logic frame (two 60 Hz manager frames): the odd frame only updates the player
 // (its interpolation update and grid collision); the even frame advances the frame
-// counter and runs EntityList::Update: the player, then every other entity of the update
-// list in order (entities spawned during the pass wait for the next frame), removal of
-// dead entities, then the collisions
+// counter and runs Room::Update: the path weight decay, then EntityList::Update: the
+// player, then every other entity of the update list in order (entities spawned during
+// the pass wait for the next frame), removal of dead entities, the alive-enemy counters
+// (the enemies that survived the pass plus the ones spawned during it), the collisions
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
     is_player_collide_with_grid(g, &g->ent[0], 0);
     g->frame++;
+    is_room_path_decay(g);
     int n = g->n_order;
     is_player_update(g, held, 0);
     is_hook(g, 'P', 0);
@@ -3434,6 +4773,12 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         }
     }
     g->n_order = m;
+    int alive = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        alive += is_enemy(&g->ent[g->order[k]]);
+    }
+    g->room_enemies = alive;
+    g->room_enemies_new = 0;
     is_hook(g, 'D', -1);
     is_collide_all(g);
 }

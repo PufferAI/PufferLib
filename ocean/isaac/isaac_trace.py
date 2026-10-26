@@ -186,20 +186,30 @@ def fliers(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
-def crawlers(g, t, frames, rng):
-    # dips (both variants) and dart flies around the start room: the dips hop and splat,
-    # the dart flies spiral in; "debug 3" keeps the run alive and the shooting kills them
-    # so their hurt reactions run too
+def rocks(g, cells):
+    # grid entities to path around: rocks (2) and pits (7) at grid (x, y) of a 1x1 room
+    for (cx, cy), kind in cells:
+        g.lua("Isaac.GridSpawn(%d, 0, Vector(%d, %d), true) return 1"
+            % (kind, 40 + 40 * cx, 120 + 40 * cy))
+
+
+def spawn(g, type, variant, x, y):
+    g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+        % (type, variant, x, y))
+
+
+def gapers(g, t, frames, rng):
+    # the gaper family around the start room: rocks and pits to path around
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    wave = [(217, 0), (217, 1), (256, 0), (217, 0), (256, 0), (217, 1)]
-    for i, (typ, var) in enumerate(wave):
-        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
-        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
-            % (typ, var, x, y))
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
+        ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)])
+    for i, (type, variant) in enumerate([(10, 0), (10, 1), (10, 2), (208, 0)]):
+        spawn(g, type, variant, 120 + 120 * i, 180 if i % 2 else 380)
     walk(g, t, frames, rng, True, 2 | 8)
 
 
 SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
+    "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "shoot": (shoot, ["--set-stage=1", "--set-stage-type=0"]),
     "flies": (flies, ["--set-stage=1", "--set-stage-type=0"]),
     "pooters": (pooters, ["--set-stage=1", "--set-stage-type=0"]),
