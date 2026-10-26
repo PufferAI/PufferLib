@@ -8176,6 +8176,7 @@ IS_FN void is_ai_host(IsGame* g, int s) {
     }
     e->friction = e->friction * 0.7f;
     float dx = g->ent[is_player_target(g, e)].pos.x - e->pos.x;
+    (void)is_random(&g->mt);   // the game draws once here and drops the value
     int mode = e->variant == 1 ? 3 : 2;
     if (n->state != 3) {
         if (n->state != 9) {
@@ -8424,13 +8425,12 @@ IS_FN void is_ai_black_maw(IsGame* g, int s) {
         float vx = e->flip_x ? -18.0f : 18.0f;
         e->vel.y = 0.0f;
         e->vel.x = vx;
-        if (n->state_frame < 1 || ((0.0f <= vx || e->pos.x <= e->target_pos.x)
-                && (vx <= 0.0f || e->target_pos.x <= e->pos.x))) {
-            // it keeps charging while the target is behind it
-        } else {
-            e->flip_x ^= 1;
-            n->state_frame++;
-            n->state = 9;
+        int skip = n->state_frame < 1 || ((0.0f <= vx || e->target_pos.x <= e->pos.x)
+            && (vx <= 0.0f || e->pos.x <= e->target_pos.x));
+        if (!skip) {
+            // the charge is over: it walks again
+            e->grid_coll = IS_EGC_WALLS;
+            n->state = 4;
         }
     } else if (n->state == 0xd) {
         if (is_sprite_finished(&e->sprite, -1)) {
@@ -8451,6 +8451,268 @@ IS_FN void is_ai_black_maw(IsGame* g, int s) {
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 1);
     }
+}
+
+// Entity_NPC::ai_hopper for the hopper (29), the trite (29 variant 1), the leaper (34),
+// the flaming hopper (54), the keeper (86), the ragling (246), the Rag Man's rag ling
+// (246 variant 1) and the ministro (305). A sum of fire damage turns a hopper into a
+// flaming hopper; state 3 picks the next jump, state 4 jumps, 6/7 are the leaper's big
+// jump and 8 shoots
+IS_FN void is_ai_hopper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    int v = e->variant;
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 3;
+        // the keeper's and the rag ling's colour tints are visual
+        return;   // only the rag ling (246 variant 1) continues, for another tint
+    }
+    for (int i = 0; i < e->n_damage; i++) {
+        if (!(e->damage[i].flags & 2)) {
+            continue;
+        }
+        if (t == 0x1d && v == 0) {
+            // the burning hopper becomes a flaming hopper with the same health fraction
+            float hp = e->hp;
+            float max = e->max_hp;
+            is_npc_morph(g, s, 0x36, 0, 0, -1);
+            e->hp = (hp / max) * e->max_hp;
+        } else if (t != 0x36) {
+            continue;
+        }
+        for (int k = i; k + 1 < e->n_damage; k++) {
+            e->damage[k] = e->damage[k + 1];
+        }
+        e->n_damage--;
+        i--;
+    }
+    int shoot_anim = t == 0x131 ? IS_AN_Attack : t == 0x56 ? IS_AN_ShootDown : -1;
+    int hop_anim = t == 0x56 ? IS_AN_JumpDown : IS_AN_Hop;
+    int idle_anim = t == 0x56 ? IS_AN_Down : IS_AN_Idle;
+    if (is_sprite_finished(&e->sprite, -1)) {
+        if (n->state == 6) {
+            is_sprite_play(&e->sprite, IS_AN_BigJumpUp, 0);
+        } else if (n->state == 7) {
+            is_sprite_play(&e->sprite, IS_AN_BigJumpDown, 0);
+        } else if (n->state == 3) {
+            is_sprite_play(&e->sprite, idle_anim, 0);
+        }
+    }
+    float jump_dist = 0.0f;
+    int sf_threshold = 0;
+    if ((t == 0x1d && v == 1) || t == 0xf6) {
+        float f = is_random(&g->mt);
+        jump_dist = f * 50.0f + jump_dist;
+        f = is_random(&g->mt);
+        jump_dist = f * 70.0f + jump_dist;
+        sf_threshold = 0xf;
+    } else if (t == 0x36) {
+        float f = is_random(&g->mt);
+        jump_dist = f * 50.0f + jump_dist;
+    }
+    V2 target = is_calc_target_position(g, e);
+    V2 d = v2_sub(target, e->pos);
+    if (n->state == 3 && v2_is_zero(e->target_pos) && (t == 0x131 || t == 0x56)
+            && !(e->flags & 0x1000a00)) {
+        if (n->projectile_cooldown < 1) {
+            if (v2_len_sq(d) < 40000.0f && is_check_line(&g->room, e->pos, target, 3, 0, 0, 0)) {
+                n->projectile_cooldown = 2;
+                n->projectile_delay = t == 0x131 ? 10 : 7;
+                n->state = 8;
+                assert(shoot_anim >= 0);
+                is_sprite_play(&e->sprite, shoot_anim, 1);
+                n->state_frame = 0;
+            }
+        } else {
+            n->projectile_cooldown--;
+        }
+    }
+    if (n->state == 8) {
+        if (t == 0xf6) {
+            if (10 < n->state_frame) {
+                n->state = 3;
+                n->state_frame = 0;
+                e->target_pos = v2(0, 0);
+            } else if (n->state_frame == 4) {
+                is_sound(g, 0xb2, 2);
+                IsParams q = is_params(g);
+                q.flags = 0x2800;
+                q.target = e->pos;
+                V2 v7 = v2_mul(v2_norm(d), 7.0f);
+                is_fire_projectiles(g, s, e->pos, v7, 0, &q, out);
+                is_fire_projectiles(g, s, e->pos, v2(-v7.x, -v7.y), 0, &q, out);
+            }
+        } else {
+            if (0x14 < n->state_frame) {
+                n->state = 3;
+                n->state_frame = 0;
+                e->target_pos = v2(0, 0);
+            } else {
+                int delay = n->projectile_delay - 1;
+                n->projectile_delay = delay;
+                if (delay == 0) {
+                    is_sound(g, 0xb2, 2);
+                    V2 dir = v2_norm(d);
+                    V2 shot = v2_mul(dir, 7.0f);
+                    if (t == 0x131) {
+                        // the ministro's boss shot comes from just ahead of it
+                        IsParams q = is_params(g);
+                        q.scale = 0.5f;
+                        is_fire_boss_projectiles(g, s, 5, v2_add(e->pos, shot), 10.0f, &q);
+                        e->flip_x = dir.x < 0.0f;
+                    } else {
+                        IsParams q = is_params(g);
+                        is_fire_projectiles(g, s, e->pos, shot, 1, &q, out);
+                    }
+                }
+            }
+        }
+    }
+    if (n->state == 6) {
+        e->friction = e->friction * 0.8f;
+        if (n->state_frame < 7) {
+            e->ent_coll = 4;
+            e->grid_coll = IS_EGC_GROUND;
+        } else {
+            float k = n->v1.x + 0.02f;
+            e->ent_coll = 0;
+            e->grid_coll = 0;
+            n->v1.x = k;
+            e->pos = v2_add(v2_mul(e->pos, 1.0f - k), v2_mul(e->target_pos, k));
+            if (0xd <= n->state_frame) {
+                n->state = 7;
+                n->state_frame = 0;
+            }
+        }
+    } else if (n->state == 7) {
+        int sf = n->state_frame;
+        if (0x11 < sf) {
+            e->ent_coll = 4;
+            e->grid_coll = IS_EGC_GROUND;
+            if (sf == 0x13) {
+                is_sound(g, 0x45, 2);
+                is_sound(g, 0xb2, 2);
+                IsParams q = is_params(g);
+                is_fire_projectiles(g, s, e->pos, v2(9, 0), 6, &q, out);
+            } else if (0x29 <= sf) {
+                n->state = 3;
+                n->state_frame = 0;
+                e->target_pos = v2(0, 0);
+            }
+        } else {
+            float k = n->v1.x + 0.02f;
+            e->ent_coll = 0;
+            e->grid_coll = 0;
+            n->v1.x = k;
+            e->pos = v2_add(v2_mul(e->pos, 1.0f - k), v2_mul(e->target_pos, k));
+        }
+    } else if (n->state == 3 && sf_threshold <= n->state_frame) {
+        if (v2_is_zero(e->target_pos)) {
+            // the next jump goes to a random spot far from the player, or towards it
+            float reach = jump_dist * 1.3f + 130.0f;
+            if (t == 0x1d && v == 1) {
+                reach = reach * 0.7f;
+            }
+            V2 jump = v2(0, 0);
+            if (reach * reach <= v2_len_sq(d)) {
+                jump = v2_add(e->pos, v2_mul(is_random_unit_vector(g), jump_dist + 95.0f));
+            } else {
+                jump = v2_add(target, v2_mul(d, jump_dist / 200.0f));
+                if (t == 0x36) {
+                    jump = v2_add(jump,
+                        v2_mul(g->ent[is_player_target(g, e)].vel, 5.0f));
+                }
+            }
+            jump = is_clamped_position_margins(&g->room, jump, 5.0f, 5.0f, 5.0f, 5.0f);
+            int coll = is_grid_collision_at(&g->room, jump);
+            if (is_random_n(&g->mt, 3) == 0 && t == 0xf6 && !(e->flags & 0x1000a00)) {
+                n->state = 8;
+                is_sprite_play(&e->sprite, IS_AN_Appear, 1);
+                n->state_frame = 0;
+            } else if (coll == IS_GC_NONE) {
+                int gi = is_grid_index(&g->room, jump);
+                if (0 <= gi) {
+                    e->target_pos = is_grid_pos(&g->room, gi);
+                    n->state = 4;
+                    is_sprite_play(&e->sprite, hop_anim, 1);
+                    n->state_frame = 0;
+                }
+            }
+        }
+    } else if (n->state == 4) {
+        if (n->state_frame == 0x13) {
+            is_sound(g, 0x45, 2);
+        }
+        V2 jd = v2_sub(e->target_pos, e->pos);
+        float len = v2_len(jd);
+        if (n->state_frame < 5) {
+            jd = v2_mul(jd, 0.1f);
+            e->grid_coll = IS_EGC_GROUND;
+        } else {
+            e->grid_coll = IS_EGC_WALLS;
+        }
+        if ((len < 10.0f || (v2_len(e->vel) < 0.75f && is_random_n(&g->mt, 10) == 0))
+                && 0x19 < n->state_frame) {
+            e->target_pos = v2(0, 0);
+            n->state = 3;
+            is_sprite_play(&e->sprite, idle_anim, 0);
+            n->state_frame = 0;
+        }
+        if (30.0f <= len) {
+            e->vel = v2_add(e->vel, v2_div(v2_mul(jd, 0.05f), e->friction));
+        } else {
+            e->vel = v2_add(e->vel, v2_div(v2_norm(jd), e->friction));
+        }
+        if (t == 0x131) {
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
+    }
+    if (n->state == 3) {
+        e->grid_coll = IS_EGC_GROUND;
+    }
+    if (t == 0x22) {
+        // the leaper's big jump: it shrinks towards the target and reappears above it
+        int r = 0;
+        if (!v2_is_zero(e->target_pos)) {
+            r = (int)is_random_n(&g->mt, 7);
+        }
+        if ((v2_is_zero(e->target_pos) || r == 0) && !(e->flags & 0x1000a00)) {
+            e->target_pos = target;
+            n->v1.x = 0.0f;
+            n->state_frame = 0;
+            n->state = 6;
+        }
+    }
+    if (t == 0xf6 && v != 1) {
+        // the ragling marks its cell so the Rag Man's other flies keep away
+        int gi = is_grid_index(&g->room, e->pos);
+        if (gi >= 0x1c0 || (0 <= gi && is_room_grid_path(&g->room, gi) < 500)) {
+            gi = is_grid_index(&g->room, e->pos);
+            if (gi < 0x1c0 && 0 <= gi) {
+                is_room_set_grid_path(&g->room, gi, 500);
+            }
+        }
+        if (n->state == 0x10) {
+            // revived: it poofs and the AI removes it
+            if (e->parent < 0) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0xf);
+                is_remove(e);
+            }
+        } else {
+            assert(!(e->dead && e->parent >= 0));   // the rag man's revive
+            if (n->state == 2 || n->state == 0x10) {
+                assert(0);   // the revive's Regen/Die animations
+            }
+        }
+    }
+    if (n->state == 3) {
+        e->target_pos = v2(0, 0);
+    }
+    n->state_frame++;
+    e->friction = e->friction * 0.7f;
 }
 
 // ---- NPC AI: walking enemies ----
@@ -9268,6 +9530,14 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0xe1:
         is_ai_black_maw(g, s);
         break;
+    case 0x1d:
+    case 0x22:
+    case 0x36:
+    case 0x56:
+    case 0xf6:
+    case 0x131:
+        is_ai_hopper(g, s);
+        break;
     default:
         assert(0);
     }
@@ -9529,7 +9799,8 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 217 || t == 220 || t == 238 || t == 248 || t == 249 || t == 252 || t == 256
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
-        || t == 0x114 || t == 0x119 || t == 0x121);
+        || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
+        || t == 0x56 || t == 0xf6 || t == 0x131);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
