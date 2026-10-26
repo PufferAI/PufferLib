@@ -404,6 +404,12 @@ static int modelled(int type) {
     return type == 1 || type == 2 || type == 9 || (uint32_t)(type - 10) < 0x3de;
 }
 
+// The game's update list of the frame in order: the modelled entities' slots and the
+// entities the sim does not model (effects), so their records are consumed where they are
+static int list_slot[MAX_ENTS], list_type[MAX_ENTS];
+static uint32_t list_seed[MAX_ENTS];
+static int n_list, n_order0;  // the list, and the sim's update list right after importing
+
 static uint64_t import_game(IsGame* g, const Rec* r) {
     memset(g->ent, 0, sizeof(g->ent));
     uint64_t desc = import_room(&g->room, r);
@@ -422,6 +428,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->room_start = G(int, rb, 0x159c);
     g->next_index = G(int, rb, 0x15c8);
     g->n_order = 0;
+    n_list = 0;
     memset(slot_addr, 0, sizeof(slot_addr));
     int slot[MAX_ENTS];
     for (int i = 0, s = 1; i < r->n_ents; i++) {
@@ -430,6 +437,10 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
         }
+        list_slot[n_list] = slot[i];
+        list_type[n_list] = r->ents[i].type;
+        list_seed[n_list] = G(uint32_t, r->ents[i].b, 0x720);
+        n_list++;
     }
     for (int i = 0; i < r->n_ents; i++) {
         const Ent* e = &r->ents[i];
@@ -443,6 +454,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         g->order[g->n_order++] = slot[i];
     }
+    n_order0 = g->n_order;
     return desc;
 }
 
@@ -747,6 +759,37 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     }
 }
 
+// The records of one list entity the sim does not model: the effect Inits it spawned and
+// its own update, which end with the 'U' record carrying its type and InitSeed. An entity
+// whose update leaves no record (a silent type, e.g. a bomb, or one removed early) has
+// none, which the lookahead tells apart from the next entity's records.
+static void gap(Driver* dr, IsGame* g, int type, uint32_t seed) {
+    static Rec r;
+    Trace t = dr->t;
+    int own = 0;
+    while (trace_next(&t, &r)) {
+        if (r.kind == 'U' && rec_type(&r) == type && rec_seed(&r) == seed) {
+            own = 1;
+            break;
+        }
+        if (r.kind == 'F' || r.kind == 'B' || r.kind == 'A') {
+            break;
+        }
+        if (r.kind == 'U' && u_modelled(rec_type(&r))) {
+            break;
+        }
+    }
+    if (!own) {
+        return;
+    }
+    while (next_rec(dr)) {
+        unmodelled(g, &dr->r);
+        if (dr->r.kind == 'U' && rec_type(&dr->r) == type && rec_seed(&dr->r) == seed) {
+            return;
+        }
+    }
+}
+
 // List updates of entities the sim does not model (effects) that come before the next
 // modelled update: their MT is the state that update starts from
 static void drain(Driver* dr, IsGame* g) {
@@ -757,6 +800,36 @@ static void drain(Driver* dr, IsGame* g) {
         }
         unmodelled(g, &dr->r);
     }
+}
+
+// One entity's update in the list pass and its record: 0 when the trace needs resyncing
+static int pass_one(IsGame* g, Diff* d, int s, int frame) {
+    const Rec* r;
+    if (is_enemy(&g->ent[s])) {
+        is_npc_update(g, s);
+        return 1;
+    }
+    int type = g->ent[s].type;
+    if (type != 2 && type != 9) {
+        return 1;
+    }
+    if (type == 2) {
+        is_tear_update(g, s);
+    } else {
+        is_proj_update(g, s);
+    }
+    if (!g->ent[s].exists) {
+        return 1;
+    }
+    if (!(r = expect(&dr, 'U', g)) || r->kind != 'U') {
+        cmp_i(d, "update record", frame + 2, 'U', r ? r->kind : 0);
+        return 0;
+    }
+    cmp_i(d, "update order", frame + 2, s, find_seed(g, rec_seed(r), rec_type(r)));
+    cmp_record(d, g, r);
+    cmp_mt(d, frame + 2, type == 2 ? "tear update" : "projectile update", &g->mt, r);
+    import_mt(&g->mt, r);
+    return 1;
 }
 
 // One game frame from the 'F' record that starts it, pairing every sync point with the
@@ -781,7 +854,7 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
     is_player_collide_with_grid(g, &g->ent[0], 0);
     g->frame++;
     dr.isaac_frame = frame + 2;
-    int n = g->n_order;
+    int n = n_list, n_extra = g->n_order;  // spawns of the odd update wait at the end
     is_player_update(g, held, 0);
     if (!(r = expect(&dr, 'P', g)) || r->kind != 'P' || r->isaac_frame != frame + 2) {
         goto skip;
@@ -789,34 +862,19 @@ static const Rec* sim_frame(IsGame* g, Diff* d, int* normal) {
     cmp_record(d, g, r);
     cmp_mt(d, frame + 2, "player update", &g->mt, r);
     import_mt(&g->mt, r);
-    for (int k = 1; k < n; k++) {
-        int s = g->order[k];
-        if (is_enemy(&g->ent[s])) {
-            drain(&dr, g);
-            is_npc_update(g, s);
+    for (int k = 0; k < n; k++) {
+        if (list_slot[k] < 0) {
+            gap(&dr, g, list_type[k], list_seed[k]);
             continue;
         }
-        int type = g->ent[s].type;
-        if (type != 2 && type != 9) {
-            continue;
-        }
-        drain(&dr, g);
-        if (type == 2) {
-            is_tear_update(g, s);
-        } else {
-            is_proj_update(g, s);
-        }
-        if (!g->ent[s].exists) {
-            continue;
-        }
-        if (!(r = expect(&dr, 'U', g)) || r->kind != 'U') {
-            cmp_i(d, "update record", frame + 2, 'U', r ? r->kind : 0);
+        if (!pass_one(g, d, list_slot[k], frame)) {
             goto skip;
         }
-        cmp_i(d, "update order", frame + 2, s, find_seed(g, rec_seed(r), rec_type(r)));
-        cmp_record(d, g, r);
-        cmp_mt(d, frame + 2, type == 2 ? "tear update" : "projectile update", &g->mt, r);
-        import_mt(&g->mt, r);
+    }
+    for (int k = n_order0; k < n_extra; k++) {
+        if (!pass_one(g, d, g->order[k], frame)) {
+            goto skip;
+        }
     }
     int m = 0;
     for (int k = 0; k < g->n_order; k++) {
