@@ -83,15 +83,19 @@ def sound_blob(g):
 def game_blob(g):
     # the Game fields the sim models, the current room descriptor's flags and seeds
     # (Room+0x8 -> RoomDescriptor), Level's current room index, and the light pass inputs
-    # (Manager+0xf0a8 lighting option, Game+0x1f5dd4 darkness, Level curses at Game+0xc)
+    # (Manager+0xf0a8 lighting option, Game+0x1f5dd4 darkness, Level curses at Game+0xc);
+    # then the clear branch's level state: the descriptor's ListIndex, Level's last boss
+    # room ListIndex (+0x99f8) and state flags (+0x9a70), Manager+0x228
     a = g.game()
     desc = g.ptr(g.room() + 8)
     m = g.ptr(G_MANAGER)
-    return (6, a, struct.pack("<5iI5iIfI", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
+    return (6, a, struct.pack("<5iI5iIfIiiQi", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
         g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
         g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
         g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
-        g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc)))
+        g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc),
+        g.i32(desc + 8) if desc else 0, g.i32(a + 0x99f8),
+        struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228)))
 
 
 def item_blob(g, ents):
@@ -351,6 +355,18 @@ def pedestal(g, t, frames, rng):
                 break
 
 
+def clear(g, t, frames, rng):
+    # the start room marked uncleared (Room:SetClear(false)) with four attack flies in it:
+    # shooting them dead clears the room again, so Room::Update's clear branch opens the doors, plays
+    # the clear sound and spawns the clear award; "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('Game():GetRoom():SetClear(false) return 1')
+    for i in range(4):
+        g.lua("Isaac.Spawn(18, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (160 + 80 * i, 200 + 80 * (i % 2)))
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def gushers(g, t, frames, rng):
     # the gusher family: blood shots in the direction of travel, splats, blubber's burst
     # and the black globin's body throwing spiders
@@ -570,7 +586,8 @@ def items(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2, items=list(ITEM_ADDS))
 
 
-SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
+SCENARIOS = {"clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
+    "walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),

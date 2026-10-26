@@ -525,6 +525,7 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->right = G(float, b, 0x24);
     r->bottom = G(float, b, 0x28);
     r->clear_countdown = G(int, b, 0x1598);
+    r->greed_timer = -1;   // Room+0x41a8, -1 outside Greed mode
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
     }
@@ -667,6 +668,18 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     }
     g->room_enemies = G(int, rb, 0x16b8);
     g->room_enemies_new = G(int, rb, 0x16b4);
+    // Room::Update's clear branch reads the level's descriptor indices, its state flags
+    // and Manager+0x228; traces recorded before those were added leave them zero
+    g->room.list_index = 0;
+    g->lev.last_boss = 0;
+    g->level_state = 0;
+    g->manager_228 = 0;
+    if (rec_blob(r, 6)->size >= 76) {
+        g->room.list_index = G(int, gb, 56);
+        g->lev.last_boss = G(int, gb, 60);
+        g->level_state = G(uint64_t, gb, 64);
+        g->manager_228 = G(int, gb, 72);
+    }
     return desc;
 }
 
