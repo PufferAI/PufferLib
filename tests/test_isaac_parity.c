@@ -660,7 +660,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
                 }
                 if (d != 0) {
                     g->player.dirty |= d;
-                    is_evaluate_items(&g);
+                    is_evaluate_items(g);
                 }
             }
         }

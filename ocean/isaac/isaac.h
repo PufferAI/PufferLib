@@ -868,7 +868,7 @@ typedef struct IsPool {
 // RoomConfig::Room's layout: inner size and its spawn stacks (build/isaac/isaac_data.h)
 typedef struct IsRoomLayout {
     uint8_t w, h;               // +0x3a, +0x3b the grid size without the wall ring (2 less)
-    uint8_t n_spawn;            // +0x38 the spawn stack count
+    uint16_t n_spawn;           // +0x38 the spawn stack count (up to 290)
     uint32_t first_spawn;       // index into IS_ROOMCFG_STACK
 } IsRoomLayout;
 
@@ -876,7 +876,6 @@ typedef struct IsRoomLayout {
 typedef struct IsRoomStack {
     int16_t x, y;               // the layout cell (tile = (x + 1) + (y + 1) * width)
     uint8_t n_entries;
-    uint8_t pad;
     uint32_t first_entry;       // index into IS_ROOMCFG_ENTRY
     float total;                // +0x14 the entries' weights, summed in file order
 } IsRoomStack;
@@ -9589,7 +9588,6 @@ IS_FN void is_ai_boomfly(IsGame* g, int s) {
 IS_FN void is_ai_host(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    int16_t out[IS_MAX_SHOTS];
     if (n->state == 0) {
         n->state = 3;
         n->state_frame = 0;
