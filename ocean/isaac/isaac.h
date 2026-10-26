@@ -401,6 +401,7 @@ typedef struct IsRoom {
     uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
+    float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
@@ -1423,12 +1424,9 @@ typedef struct IsGame {
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
     // SoundEffects::IsPlaying for the two ambient loops of Room::update_ambient_sounds
-    // (the SoundActors are Manager state and outlive a room change): 0 the drone (0x10d),
-    // 1 the insect swarm (4). A stopped loop restarts with Manager::PlaySound. The loops'
-    // eased volumes (Room+0x3c28, +0x3c2c) are Room::reset's zeroes but kept here: the
-    // parity driver re-imports the whole Room object every frame
+    // (the SoundActors are Manager state and outlive a room change, unlike the eased
+    // volumes Room::reset zeroes): 0 the fire loop (0x10d), 1 the insect swarm (4)
     uint8_t amb_playing[2];
-    float amb_vol[2];
     // Entity_Effect::Update: an effect spawned by the previous frame appends to the update
     // list and is first updated in this frame, at its append point (the frame's `ord`th
     // list entity); the explosion (variant 1) plays its blast sound there. Effects are
@@ -1741,6 +1739,8 @@ IS_FN int is_egc_blocked(const IsRoom* r, int mode, V2 p, int sampling) {
     return (uint32_t)(c - 4) < 2;
 }
 
+IS_FN void is_sound(IsGame* g, int id, int delay);
+
 IS_FN void is_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
     const IsRoom* r = &g->room;
     if (!probe) {
@@ -1834,6 +1834,8 @@ IS_FN void is_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
         e->pre_grid_vel = e->vel;
         float s = (d * 1.8f) - 0.1f;
         if (e->type == 99) {
+            // Gurdy Jr. hits the wall audibly (volume from the impact, Entity::CollideWithGrid)
+            is_sound(g, 0x1c, 2);
             s = s * 1.4f;
         } else if (e->type == 220 || e->type == 217) {
             s = s * 1.2f;
@@ -2491,6 +2493,7 @@ IS_FN int is_unlocked(const IsGame* g, int id);
 IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
+IS_FN void is_ai_monstro(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -10320,7 +10323,10 @@ IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float s
             v = v2_mul(is_random_unit_vector(g), 7.0f);
         } else {
             V2 d = v2_sub(target, ne->pos);
-            V2 spread = v2_mul(is_random_unit_vector(g), is_random(&g->mt) * 3.5f);
+            // the game draws Random() for the spread before the unit vector, then
+            // scales in two steps: (unit * r) * 3.5
+            float k = is_random(&g->mt);
+            V2 spread = v2_mul(v2_mul(is_random_unit_vector(g), k), 3.5f);
             v = v2_add(v2_mul(v2_norm(d), 7.0f), spread);
         }
         uint32_t seed = is_mt_u32(&g->mt);
@@ -11024,6 +11030,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x63:
         is_ai_gurdy_jr(g, s);
         break;
+    case 0x14:
+        is_ai_monstro(g, s);
+        break;
     default:
         assert(0);
     }
@@ -11209,15 +11218,7 @@ IS_FN void is_npc_update(IsGame* g, int s) {
     e->stop_pos = e->pos;
 }
 
-// Room::update_ambient_sounds: the fly-like enemies near the first player feed the two
-// ambient loops' target volumes; the swarm (4) from every fly type but the attack fly, the
-// monster drone (0x10d) from the attack flies (0x21) alone. Each loop's volume eases
-// toward its target with Lerp(stored, target, 0.5), and the eased volume drives the loop:
-// above 0.01 a stopped loop restarts with Manager::PlaySound (an Init-like draw of
-// Random(samples)), at 0.01 or below a playing one stops. The volume and pitch
-// adjustments of a running loop only reach the SoundActors. The query is the NPC entity
-// class within 450 plus the entity's size, and the pan (a sine of the game frame and the
-// player's velocity) has no draw
+// Room::update_ambient_sounds' fly-like enemies, which feed the insect swarm loop (4)
 IS_FN int is_ambient_fly(int type) {
     switch (type) {
     case 0x12: case 0xd: case 0xe: case 0x19: case 0x3d: case 0x50: case 0x60:
@@ -11225,40 +11226,6 @@ IS_FN int is_ambient_fly(int type) {
         return 1;
     default:
         return 0;
-    }
-}
-
-IS_FN void is_room_ambient_sounds(IsGame* g) {
-    V2 pp = g->ent[0].pos;
-    float fly = 0.0f, drone = 0.0f;
-    for (int k = 0; k < g->n_order; k++) {
-        const IsEnt* e = &g->ent[g->order[k]];
-        int t = e->type;
-        int is_fly = is_ambient_fly(t);
-        if (e->dead || (!is_fly && t != 0x21)) {
-            continue;
-        }
-        float f = 1.0f - v2_dist(e->pos, pp) / 450.0f;
-        f = f * f;
-        if (is_fly) {
-            fly = fly + f * (t == 0x128 ? 0.05f : 0.35f);
-        } else {
-            drone = drone + f * 0.6f;
-        }
-    }
-    g->amb_vol[0] = is_lerp(g->amb_vol[0], drone, 0.5f);
-    g->amb_vol[1] = is_lerp(g->amb_vol[1], fly, 0.5f);
-    const float* vol = g->amb_vol;
-    for (int i = 0; i < 2; i++) {
-        int id = i == 0 ? 0x10d : 4;
-        if (0.01f < vol[i]) {
-            if (!g->amb_playing[i]) {
-                is_sound(g, id, 2);
-                g->amb_playing[i] = 1;
-            }
-        } else if (g->amb_playing[i]) {
-            g->amb_playing[i] = 0;
-        }
     }
 }
 
@@ -11299,6 +11266,52 @@ IS_FN V2 is_unit_vector_seed(uint32_t seed) {
     float s, c;
     is_sincosf((float)(a + a), &s, &c);
     return v2(c, s);
+}
+
+
+// SoundEffects::SetAmbientSound for one of Room::update_ambient_sounds' loops: the volume
+// eases toward the target with Lerp(stored, target, 0.5) and is stored back in the Room
+// (+0x3c28, +0x3c2c); above 0.01 a loop that is not playing starts (Manager::PlaySound,
+// looped), at 0.01 or below a playing one stops. The volume and pitch adjustments of a
+// running loop only reach the SoundActors
+IS_FN void is_set_ambient(IsGame* g, int i, int id, float target) {
+    float vol = is_lerp(g->room.amb_sfx[i], target, 0.5f);
+    if (0.01f < vol) {
+        if (!g->amb_playing[i]) {
+            is_sound(g, id, 2);
+            g->amb_playing[i] = 1;
+        }
+    } else if (g->amb_playing[i]) {
+        g->amb_playing[i] = 0;
+    }
+    g->room.amb_sfx[i] = vol;
+}
+
+// Room::update_ambient_sounds: EntityList::QueryRadius(450) around the first player, in
+// the query's order; the fireplaces (0x21) feed the fire loop (0x10d), the fly-like
+// enemies the insect swarm (4), each with (1 - Distance / 450) squared. The swarm's pitch
+// (direction dots, a sine of the frame) only reaches the mixer
+IS_FN void is_room_ambient_sounds(IsGame* g) {
+    V2 pp = g->ent[0].pos;
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, pp, 450.0f, q);
+    float fly = 0.0f, fire = 0.0f;
+    for (int k = 0; k < nq; k++) {
+        const IsEnt* e = &g->ent[q[k]];
+        int t = e->type;
+        if (e->dead || (!is_ambient_fly(t) && t != 0x21)) {
+            continue;
+        }
+        float f = 1.0f - v2_dist(e->pos, pp) / 450.0f;
+        if (t == 0x21) {
+            fire = f * f * 0.6f + fire;
+        } else {
+            f = f * f;
+            fly = (t == 0x128 ? f * 0.05f : f * 0.35f) + fly;
+        }
+    }
+    is_set_ambient(g, 0, 0x10d, fire);
+    is_set_ambient(g, 1, 4, fly);
 }
 
 // Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. Outside a
@@ -11461,10 +11474,10 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s) {
             if (e->subtype == 1) {
                 n->state = 3;
             } else {
-                // one of the attacks not against the flag: 8 (slide) and, except for
+                // one of the attacks not against the flag: 6 (idle) and, except for
                 // subtype 2, 9 (ring) and, while fewer than six enemies are alive, 10
                 int k[3], m = 0;
-                k[m++] = 8;
+                k[m++] = 6;
                 if (e->subtype != 2) {
                     k[m++] = 9;
                 }
@@ -11504,13 +11517,19 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s) {
                 return;
             }
             if (n->i2 == 1) {
+                // the slide count only counts a slide that still moves
                 int i1 = n->i1;
-                n->i1 = i1 + 1;
-                if (v2_len_sq(e->vel) <= 4.0f || 9 < i1) {
+                if (v2_len_sq(e->vel) <= 4.0f) {
                     n->i2 = 2;
                     is_sprite_play(&e->sprite, IS_AN_Attack03End, 0);
                 } else {
-                    is_sprite_play(&e->sprite, IS_AN_Slide, 1);
+                    n->i1 = i1 + 1;
+                    if (9 < i1) {
+                        n->i2 = 2;
+                        is_sprite_play(&e->sprite, IS_AN_Attack03End, 0);
+                    } else {
+                        is_sprite_play(&e->sprite, IS_AN_Slide, 1);
+                    }
                 }
                 return;
             }
@@ -11550,6 +11569,173 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s) {
     if (is_sprite_finished(&e->sprite, -1)) {
         n->state = 3;
     }
+}
+
+// Entity_NPC::ai_monstro for Monstro (0x14): the walk toward CalcTargetPosition, the taunt's
+// aimed shot and the jump (jump up, then down onto a grid tile near the player, the landing
+// shockwave being render-only). Monstro II (0x2b) and Monstro's subtype-1 spawn are asserted.
+IS_FN void is_ai_monstro(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->friction = e->friction * 0.9f;
+    V2 target = is_calc_target_position(g, e);
+    assert(e->type == 0x14);
+    // Room::GetBrokenWatchState: the Broken Watch item's slow-motion state
+    assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+    if (n->state == 0) {
+        n->state = 3;
+        n->i1 = 0;
+        if (e->subtype == 1 && e->spawner_type != 0x14) {
+            assert(0);  // Monstro's subtype-1 partner spawn
+        }
+        assert(!(g->stage == 7 && g->stage_type == 3));   // the greed-mode jump-down
+        n->state_frame = n->state_frame + 1;
+        return;
+    }
+    if (n->state == 3) {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Walk, 0);
+        e->ent_coll = 4;
+        int k = is_random_n(&g->mt, 3);
+        if (k == 2 && e->subtype == 2) {
+            k = 1;
+        }
+        n->i2 = k;
+        if (k == 2) {
+            n->state = 6;
+            is_sound(g, 0xe, 2);
+            is_sprite_play(&e->sprite, IS_AN_JumpUp, 1);
+        } else if (k == 1) {
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Taunt, 1);
+        } else {
+            n->state = 4;
+            is_sound(g, 0xe, 2);
+            is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+        }
+        if (n->state == 8) {
+            e->flip_x = e->pos.x - g->ent[is_player_target(g, e)].pos.x < 0.0f;
+        }
+        n->state_frame = 1;
+        return;
+    }
+    if (n->state == 4) {
+        // the walk: the TargetPosition snap, then the frames the sprite advanced by
+        int frame = is_sprite_frame(&e->sprite);
+        int f;
+        do {
+            if (v2_is_zero(e->target_pos) && is_grid_collision(&g->room,
+                    is_grid_index(&g->room, target)) == IS_GC_NONE) {
+                e->target_pos = is_grid_pos(&g->room, is_grid_index(&g->room, target));
+            }
+            if (v2_is_zero(e->target_pos)) {
+                f = n->state_frame;
+                e->friction = e->friction * 0.8f;
+            } else {
+                e->ent_coll = (uint32_t)(n->state_frame - 8) < 0x10 ? 0 : 4;
+                if (is_sprite_frame(&e->sprite) == 0x17) {
+                    is_sound(g, 0x30, 2);
+                }
+                f = n->state_frame;
+                if (f < 0x18) {
+                    V2 d = v2_sub(e->target_pos, e->pos);
+                    float len = v2_len(d);
+                    float m = 1200.0f;
+                    if (len != 0.0f) {
+                        m = 1.2f / len;
+                    }
+                    e->vel = v2_add(e->vel, v2_div(v2_mul(d, m), e->friction));
+                    e->friction = e->friction * 0.9f;
+                    e->flip_x = 0.0f < e->vel.x;
+                } else if (f < 0x2d) {
+                    e->friction = e->friction * 0.8f;
+                } else {
+                    e->target_pos = v2(0, 0);
+                    n->state_frame = 0;
+                    if (is_random_n(&g->mt, 2) == 0) {
+                        n->state = 3;
+                        f = n->state_frame;
+                    } else {
+                        is_sound(g, 0xe, 2);
+                        is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+                        f = n->state_frame;
+                    }
+                }
+            }
+            f = f + 1;
+            n->state_frame = f;
+        } while (f < frame);
+        return;
+    }
+    if (n->state == 6) {
+        // the jump up: ten frames, then the target is picked on the way down
+        e->ent_coll = 4;
+        if (10 < n->state_frame) {
+            e->ent_coll = 0;
+            n->state_frame = 0;
+            n->state = 7;
+            e->target_pos = v2(0, 0);
+            is_sprite_play(&e->sprite, IS_AN_JumpDown, 1);
+            n->state_frame = n->state_frame + 1;
+        } else {
+            n->state_frame = n->state_frame + 1;
+        }
+        return;
+    }
+    if (n->state == 7) {
+        if (v2_is_zero(e->target_pos)) {
+            V2 at = target;
+            if (is_grid_collision(&g->room, is_grid_index(&g->room, at)) == IS_GC_NONE) {
+                e->target_pos = is_grid_pos(&g->room, is_grid_index(&g->room, at));
+            }
+        }
+        int f = n->state_frame;
+        if (v2_is_zero(e->target_pos) || 0x1f < f) {
+            e->friction = e->friction * 0.8f;
+        } else {
+            e->ent_coll = 0;
+            V2 d = v2_sub(e->target_pos, e->pos);
+            e->vel = v2_add(e->vel, v2_div(v2_add(v2_mul(v2_norm(d), 0.3f),
+                v2_mul(d, 0.006f)), e->friction));
+        }
+        if (0x49 < f) {
+            e->target_pos = v2(0, 0);
+            n->state_frame = 0;
+            n->state = 3;
+            n->state_frame = n->state_frame + 1;
+            return;
+        }
+        if (0x20 < f) {
+            e->ent_coll = 4;
+            if (f == 0x22) {
+                is_sound(g, 0x30, 2);
+                // the landing shockwave only draws (Room::Render reads the params)
+                IsParams q = is_params(g);
+                is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
+                n->state_frame = n->state_frame + 1;
+                return;
+            }
+        }
+        n->state_frame = n->state_frame + 1;
+        return;
+    }
+    if (n->state == 8) {
+        // the taunt: one aimed shot halfway through, then back to the walk
+        if (n->state_frame == 0x18) {
+            is_sound(g, 0x10, 2);
+            IsParams q = is_params(g);
+            is_fire_boss_projectiles(g, s, 0xd, g->ent[is_player_target(g, e)].pos, 0.0f, &q);
+            n->state_frame = n->state_frame + 1;
+            return;
+        }
+        if (0x43 < n->state_frame) {
+            n->state = 3;
+            n->state_frame = 1;
+            return;
+        }
+        n->state_frame = n->state_frame + 1;
+        return;
+    }
+    n->state_frame = n->state_frame + 1;
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----
@@ -11644,7 +11830,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
-        || t == 0x56 || t == 0xf6 || t == 0x131);
+        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
@@ -11663,12 +11849,17 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         return 1;
     }
     if (!first && o->type == 1) {
+        assert(!is_has_collectible(&g->player, 0x179));
         if (0.0f < e->coll_damage) {
             is_player_take_damage(g, e->coll_damage, 0);
         }
         if (e->x54c) {
             is_kill(g, e);
         }
+    }
+    // Gurdy Jr.'s slide kills the pooters out of its back
+    if (t == 0x63 && o->type == 0xe && e->u.npc.state == 8) {
+        is_kill(g, o);
     }
     return 0;
 }
@@ -13372,9 +13563,9 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     is_hook(g, 'D', -1);
     is_collide_all(g);
     is_room_update_clear(g);
-    // Room::Update's ambient loops after the clear branch (the drone's loop first)
-    is_room_ambient_sounds(g);
     is_room_check_enter_door(g);
+    // Room::Update's tail: update_ambient_sounds after the door check
+    is_room_ambient_sounds(g);
 }
 
 // Room::PreRenderShadows' Random() draws: every light source jitters (two draws each)
