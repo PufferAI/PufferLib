@@ -488,12 +488,13 @@ typedef struct Diff {
     int printed;
 } Diff;
 
+static int cmp_kind = -1;
 static void cmp_f(Diff* d, const char* what, int frame, float sim, float game) {
     d->checks++;
     if (memcmp(&sim, &game, 4) != 0) {
         d->bad++;
         if (d->printed++ < 30) {
-            printf("  frame %d %s: sim %a game %a\n", frame, what, sim, game);
+            printf("  frame %d type %d %s: sim %a game %a\n", frame, cmp_kind, what, sim, game);
         }
     }
 }
@@ -514,6 +515,7 @@ static void cmp_i(Diff* d, const char* what, int frame, long sim, long game) {
 static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     IsEnt g;
     import_ent(&g, b);
+    cmp_kind = s->type;
     CMP_F(pos.x);
     CMP_F(pos.y);
     CMP_F(vel.x);
