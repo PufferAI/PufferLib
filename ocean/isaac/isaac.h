@@ -371,6 +371,7 @@ typedef struct IsGrid {
     uint8_t reduced_spawn;  // poop +0x541
     uint8_t pose;           // poop/web +0x51c (random facing)
     uint8_t door;           // the room door slot of a door cell (0..7)
+    uint8_t blown;          // tnt: "Blown" was played (its frozen animation gates the fuse)
 } IsGrid;
 
 // GridEntity_Door's own state (Room+0xe30 slot): its slot, room types, target and the two
@@ -407,6 +408,7 @@ typedef struct IsRoom {
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
+    int dungeon_rock;       // Room+0xe94 the cell of the floor's dungeon rock, -1 none
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
     uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
@@ -4278,10 +4280,23 @@ IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
+IS_FN void is_pickup_update(IsGame* g, int s);
+IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
+IS_FN void is_add_coins(IsGame* g, int n);
+IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
+
+// Defined in the bombs section: a grid entity's blast
+IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
+        int source, uint64_t tear_flags, uint32_t dmg_flags, int friendly);
 
 // GridEntity::GetPosition / Room::GetGridPosition
 IS_FN V2 is_grid_entity_pos(const IsRoom* r, int i) {
     return is_grid_pos(r, i);
+}
+
+// The six GridEntity_Rock subclasses
+IS_FN int is_rock_type(int type) {
+    return (IS_GRID_ROCK <= type && type <= IS_GRID_ROCK_ALT) || type == IS_GRID_ROCK_SS;
 }
 
 // SetBigRockFrame: a big (tinted) rock's Variant is 1000 + frame; -1 rolls "normal"'s
@@ -4438,7 +4453,7 @@ IS_FN void is_rock_init(IsGame* g, int i) {
 // SetBigRockFrame(frame): frame < 0 rolls "normal" again, else Variant = 1000 + frame
 IS_FN void is_rock_set_big_frame(IsGame* g, int i, int frame) {
     IsGrid* e = &g->room.grid[i];
-    if (e->type != IS_GRID_ROCK) {
+    if (!is_rock_type(e->type)) {
         return;
     }
     if (frame < 0) {
@@ -4897,6 +4912,199 @@ IS_FN int is_poop_hurt(IsGame* g, IsGrid* e, int dmg) {
     return 1;
 }
 
+// GridEntity_Rock::Destroy's big-rock neighbours: a big rock is one frame of a 2x2
+// cluster, so its neighbour drops back to the "normal" frame (or to the cluster's other
+// big frame); the variant is 1000 + the big-rock frame
+IS_FN void is_rock_big_fixup(IsGame* g, int cell, int frame) {
+    if (cell >= 0 && is_rock_type(g->room.grid[cell].type)) {
+        is_rock_set_big_frame(g, cell, frame);
+    }
+}
+
+// GridEntity_Rock::Destroy's drop direction: up to ten unit vectors from the InitSeed RNG
+// (shift 3), the first whose 7-long path is clear; the velocity is 5 long (0.4 of that in
+// a challenge room)
+IS_FN V2 is_rock_drop_dir(IsGame* g, V2 pos, IsRng* rng3) {
+    V2 vel = v2(0, 0);
+    for (int t = 10; t > 0; t--) {
+        vel = v2_mul(is_random_unit_vector_seed(is_rng_next(rng3)), 5.0f);
+        if (g->room.type == IS_RT_CHALLENGE) {
+            vel = v2_mul(vel, 0.4f);
+        }
+        V2 at = v2_add(pos, v2_mul(vel, 7.0f));
+        if (is_check_line(&g->room, pos, at, 1, 0, 0, 0)) {
+            break;
+        }
+    }
+    return vel;
+}
+
+// GridEntity_Rock::Destroy's pickup burst (the tinted and super special rocks): a 1-in-10
+// item, then `base` pickups (+1 for trinket 0x2a) with a direction from the seed RNG
+IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng3) {
+    V2 pos = is_grid_pos(&g->room, i);
+    if (is_rng_int(rng, 10) == 0 && is_unlocked(g, 0xc)
+            && !is_has_collectible(&g->player, 0x5a)) {
+        int s = is_spawn(g, 5, 100, 0x5a, pos, v2(0, 0), 0, is_rng_next(rng));
+        is_pickup_update(g, s);
+        return;
+    }
+    int n = base;
+    if (is_rng_int(rng, 3) != 0) {
+        (void)is_rock_drop_dir(g, pos, rng3);
+        assert(!is_has_trinket(g, &g->player, 0x2d) && !is_has_trinket(g, &g->player, 0x2c)
+            && !is_has_trinket(g, &g->player, 0x24) && !is_has_trinket(g, &g->player, 0));
+        n += is_has_trinket(g, &g->player, 0x2a) ? 1 : 0;
+    }
+    for (int k = 0; k < n; k++) {
+        float f = is_rng_float(rng);
+        V2 vel = is_rock_drop_dir(g, pos, rng3);
+        int variant = 0x28;   // a nickel
+        if (f < 0.6f) {
+            assert(!is_has_trinket(g, &g->player, 0x16));
+            int s = is_spawn(g, 5, 10, 3, pos, vel, 0, is_rng_next(rng));
+            is_pickup_update(g, s);
+            if (is_rng_int(rng, 2) == 0) {
+                n--;
+            }
+            continue;
+        } else if (f < 0.7f) {
+            variant = 0x1e;   // a penny
+        } else if (k == 0 && f < 0.71f) {
+            variant = 0x32;   // a bomb
+        } else if (k == 0 && f < 0.9f) {
+            variant = 0x3c;   // a key
+        }
+        int s = is_spawn(g, 5, variant, 0, pos, vel, 0, is_rng_next(rng));
+        is_pickup_update(g, s);
+    }
+}
+
+// GridEntity_Rock::Destroy: a big rock's neighbours first, then the type's drop. The rock
+// is a "big" frame when its Variant is 1000 + frame.
+IS_FN int is_rock_destroy(IsGame* g, int i, int immediate) {
+    IsRoom* r = &g->room;
+    IsGrid* e = &r->grid[i];
+    int type = e->type;
+    if (type == IS_GRID_ROCKB) {
+        return 0;
+    }
+    IsRng rng = is_rng(e->init_seed, 0x23);
+    IsRng rng3 = is_rng(e->init_seed, 3);
+    V2 pos = is_grid_pos(r, i);
+    if (e->state == 1 && is_rng_int(&rng, 0x32) == 0 && type != IS_GRID_ROCK_ALT) {
+        // the 1-in-50 sparkle burst: effect 0x3f, each spawned and updated at once
+        int k = is_rng_int(&rng, 5);
+        int n = is_rng_int(&rng, k + 1);
+        for (int j = 0; j < n; j++) {
+            is_mt_u32(&g->mt);
+            (void)is_random_unit_vector(g);
+            is_cosmetic_effect(g, 0x3f);
+            is_hook(g, 'U', 0x3f);
+        }
+    }
+    if (type == IS_GRID_ROCK_BOMB) {
+        // a bomb rock cracks on the first destroy, its rubble countdown runs, then it
+        // explodes into a 40/62 BombDamage and the two explosion effects
+        if (immediate) {
+            goto drop;
+        }
+        if (e->state == 2) {
+            return 0;
+        }
+        if (e->state == 1 || 0 < e->timer) {
+            e->state = 3;
+            return 0;
+        }
+        if (e->state != 3) {
+            return 0;
+        }
+        e->state = 2;
+        e->coll = 0;
+        e->path = 900;
+        is_bomb_damage(g, pos, 40.0f, 62.0f, 1, 0, 0, 4, 0);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x12);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 1);
+        return 0;
+    }
+    if (type == IS_GRID_ROCK_SS && e->state != 4) {
+        if (e->state != 1) {
+            return 0;
+        }
+        e->state = 4;   // the broken superspecial rock ("ss_broken"), destroyed again
+        return 0;
+    }
+    if (e->state != 1 && type != IS_GRID_ROCK_SS) {
+        return 0;
+    }
+drop:
+    // the destruction sound: a rock's own for the alt-rock types, a crack otherwise
+    if (type == IS_GRID_ROCK_ALT) {
+        // the alt type's own crack sound (table DAT_00969350): 1 outside the late floors
+        assert(r->backdrop - 4 >= 0x14);
+        is_sound(g, 0x8a, 2);
+    } else if (r->backdrop - 10 < 4) {
+        is_sound(g, 0x4d, 2);
+    } else {
+        is_sound(g, 0x89, 2);
+    }
+    e->state = 2;
+    e->coll = 0;
+    e->path = 900;
+    int n = is_random_n(&g->mt, 2) + 2;
+    is_spawn_particles(g, pos, 4, n);
+    if (1000 <= e->variant) {
+        int w = r->w, x = i % w, y = i / w, h = r->h;
+        int left = x > 0 ? i - 1 : -1, right = x + 1 < w ? i + 1 : -1;
+        int up = y > 0 ? i - w : -1, down = y + 1 < h ? i + w : -1;
+        int ul = x > 0 && y > 0 ? i - w - 1 : -1;
+        int ur = x + 1 < w && y > 0 ? i - w + 1 : -1;
+        int dl = x > 0 && y + 1 < h ? i + w - 1 : -1;
+        int dr = x + 1 < w && y + 1 < h ? i + w + 1 : -1;
+        switch (e->variant) {
+        case 1001: is_rock_big_fixup(g, left, -1); break;
+        case 1002: is_rock_big_fixup(g, down, -1); break;
+        case 1003: is_rock_big_fixup(g, up, -1); break;
+        case 1004:
+            is_rock_big_fixup(g, dr, 1);
+            is_rock_big_fixup(g, down, 0);
+            is_rock_big_fixup(g, right, -1);
+            break;
+        case 1000: is_rock_big_fixup(g, right, -1); break;
+        case 1005:
+            is_rock_big_fixup(g, down, 1);
+            is_rock_big_fixup(g, dl, 0);
+            is_rock_big_fixup(g, left, -1);
+            break;
+        case 1006:
+            is_rock_big_fixup(g, right, 3);
+            is_rock_big_fixup(g, ur, 2);
+            is_rock_big_fixup(g, up, -1);
+            break;
+        case 1007:
+            is_rock_big_fixup(g, left, 3);
+            is_rock_big_fixup(g, ul, 2);
+            is_rock_big_fixup(g, up, -1);
+            break;
+        }
+    }
+    // the type's drop: the tinted and super special rocks burst into pickups, the alt
+    // rock drops by its backdrop's alt type, a plain rock only hides a trapdoor
+    if (type == IS_GRID_ROCK_SS || type == IS_GRID_ROCKT) {
+        is_rock_drop_burst(g, i, type == IS_GRID_ROCKT ? 2 : 4, &rng, &rng3);
+    } else if (type == IS_GRID_ROCK_ALT) {
+        assert(0);   // the alt rock's skeleton/spider drops (Entity_NPC::ThrowSpider)
+    } else {
+        assert(!is_has_trinket(g, &g->player, 0x4a));   // the dungeon-rock trinket
+        if (r->dungeon_rock == i) {
+            assert(0);   // Room::SpawnGridEntity(0x12): the dungeon rock's trapdoor
+        }
+    }
+    return 1;
+}
+
 // GridEntity::Hurt virtual
 IS_FN int is_grid_hurt(IsGame* g, int i, int dmg) {
     IsGrid* e = &g->room.grid[i];
@@ -4933,14 +5141,16 @@ IS_FN int is_grid_destroy(IsGame* g, int i, int bomb) {
         e->timer = -1;
         return 1;
     }
-    case IS_GRID_STATUE:
-    case IS_GRID_DOOR:
     case IS_GRID_ROCK:
     case IS_GRID_ROCKB:
     case IS_GRID_ROCKT:
     case IS_GRID_ROCK_BOMB:
     case IS_GRID_ROCK_ALT:
     case IS_GRID_ROCK_SS:
+        return is_rock_destroy(g, i, bomb);
+    case IS_GRID_DOOR:
+        return is_door_try_blow_open(g, i, bomb);
+    case IS_GRID_STATUE:
         assert(0);  // their Destroy (drops, blow-open) is unported
     default:
         return is_grid_hurt(g, i, 4);   // GridEntity::Destroy -> Hurt(4)
@@ -5125,16 +5335,43 @@ IS_FN void is_poop_update(IsGame* g, int i) {
     }
 }
 
-// GridEntity_TNT::Update
+// GridEntity_TNT::Update's state 4: "Blown" (played by Destroy or by the exploding update)
+// never finishes in the game (GridEntity_TNT::Update does not advance its ANM2), so its
+// presence is the Blown flag; the fuse counts down only while it is not playing
 IS_FN void is_tnt_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     e->coll = e->state < 4 ? IS_GC_OBJECT : IS_GC_NONE;
-    if (e->state == 4) {
+    if (e->state != 4) {
+        return;
+    }
+    if (!e->blown) {
         int old = e->timer;
         e->timer = old - 1;
         if (old - 1 < 1) {
-            assert(0);  // the explosion (BombDamage, trinket drops) is unported
+            e->blown = 1;
+            if (e->timer != 0) {
+                return;
+            }
+            // the blast: effect 1 and the saved crater 0x12, BombDamage (60, 75, no line
+            // check, flags 0x1004), the dust burst and the trinket drop
+            V2 pos = is_grid_pos(&g->room, e->index);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 1);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0x12);
+            is_bomb_damage(g, pos, 60.0f, 75.0f, 0, 0, 0, 0x1004, 0);
+            (void)is_random(&g->mt);   // the dust burst's speed
+            int n = is_random_n(&g->mt, 3) + 2;
+            is_spawn_particles(g, pos, 0x1b, n);
+            IsRng rng = is_rng(e->init_seed, 1);
+            if (is_rng_int(&rng, 100) == 0) {
+                (void)is_rng_int(&rng, 2);
+                assert(0);   // ItemPool::RemoveTrinket(0x32/0x29): the items slice
+            }
+            e->path = 900;
         }
+    } else if (e->timer < 1) {
+        return;
     }
 }
 
@@ -5542,6 +5779,161 @@ IS_FN void is_door_bar(IsGame* g, int i) {
         is_door_load_anims(g, i);
     }
     is_door_play_animation(g, i);
+}
+
+// GridEntity_Door::IsLocked: only the four locked/unlocked door variants count
+IS_FN int is_door_is_locked(IsGrid* e) {
+    int v = e->variant;
+    return v == 4 || v == 1 || v == 3 || v == 2 || v == 5;
+}
+
+// GridEntity_Door::SetLocked
+IS_FN void is_door_set_locked(IsGame* g, int i, int locked) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->variant == 4) {
+        if (!locked) {
+            return;
+        }
+        e->variant = 1;
+    } else {
+        e->variant = locked ? 1 : 8;
+    }
+    is_door_play_animation(g, i);
+}
+
+// GridEntity_Door::SpawnDust: three to six dust effects along the door's axis, each
+// spawned with its own seed and four speed draws and updated at once
+IS_FN void is_door_spawn_dust(IsGame* g, int i) {
+    int n = is_random_n(&g->mt, 4) + 3;
+    for (int k = 0; k < n; k++) {
+        is_mt_u32(&g->mt);
+        (void)is_random(&g->mt);   // lateral speed
+        (void)is_random(&g->mt);   // speed along the door's axis
+        (void)is_random(&g->mt);   // spread
+        (void)is_random_unit_vector(g);
+        (void)is_random(&g->mt);   // sprite speed
+        (void)is_random_n(&g->mt, 0xf);   // frame
+        is_cosmetic_effect(g, 0x3b);
+        is_hook(g, 'U', 0x3b);
+    }
+}
+
+// GridEntity_Door::CanBlowOpen: a secret (or supersecret) door, a devil/angel door, and
+// the door out of a boss room on a finished floor can be blown open; an ordinary door
+// cannot
+IS_FN int is_door_can_blow_open(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
+    if (g->stage_type != 3 && (g->stage == 0xb || g->stage == 0xc)
+            && (g->room.desc_flags & 1) == 0) {
+        return 0;   // the devil/angel floors need the room cleared
+    }
+    int tgt = d->tgt_type, cur = d->cur_type, var = e->variant;
+    if (tgt == 0 || e->state == 2) {
+        return 0;
+    }
+    if (cur == IS_RT_DEFAULT && tgt == IS_RT_DEFAULT) {
+        return var != 4 && var != 1 && var != 2 && var != 5;
+    }
+    if (cur != IS_RT_SECRET) {
+        if (tgt != IS_RT_SECRET) {
+            if (cur == IS_RT_SUPERSECRET) {
+                goto tail;
+            }
+            if (tgt != IS_RT_SUPERSECRET) {
+                return var == 3;
+            }
+        }
+        if (cur == IS_RT_BOSS) {
+            return var == 3;
+        }
+    }
+tail:
+    // a secret room's hole in the wall, a devil/angel door, or a door of a cleared room
+    if (tgt != IS_RT_BOSS
+            && (((g->room.desc_flags & 0x10) == 0 && cur != IS_RT_MINIBOSS)
+                || (g->room.desc_flags & 1) != 0)) {
+        if (cur != IS_RT_CHALLENGE) {
+            return 1;
+        }
+        if ((g->room.desc_flags & 8) != 0) {
+            return 1;
+        }
+    }
+    return var == 3;
+}
+
+// GridEntity_Door::TryBlowOpen(from_explosion): a blast on a blow-openable door opens it
+// (a hole in the wall that Level::UncoverHiddenDoor reveals), on any other unlocked door it
+// only swaps the door kind (8 open, 4 barred while the room is not cleared, 6 miniboss)
+IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
+    IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
+    if (e->variant == 0 || e->variant == 7) {
+        assert(0);   // Level::UncoverHiddenDoor (the minimap hole) and the discovery music
+    }
+    if (!is_door_can_blow_open(g, i)) {
+        if (e->variant != 0 && e->variant != 7) {
+            return 0;
+        }
+        e->variant = d->cur_type == IS_RT_MINIBOSS || (g->room.desc_flags & 0x10) != 0
+            ? 4 : 8;
+        if (from_explosion) {
+            is_door_spawn_dust(g, i);
+        }
+        is_door_play_animation(g, i);
+        return 0;
+    }
+    assert(0);   // the blown-open door ("Opened"/"Break", Level::UncoverHiddenDoor)
+}
+
+// GridEntity_Door::TryUnlock(force): spends a key (or a coin for an arcade door, or
+// nothing with the golden key / trinket 0x53) and opens the door; a variant-2 double lock
+// switches to its cracking state first and opens on the second try
+IS_FN int is_door_try_unlock(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    IsDoor* d = is_door_state(&g->room, i);
+    int force = 0;   // Room::check_player_enter_door's call
+    if (!force) {
+        if (e->state == 2 || (uint32_t)(e->variant - 1) > 1) {
+            return 0;
+        }
+        if (d->extra_visible && e->state == 3
+                && (is_sprite_playing(&d->extra, IS_AN_GoldenKeyOpenChain1)
+                    || is_sprite_playing(&d->extra, IS_AN_KeyOpenChain1))) {
+            return 0;
+        }
+        int arcade = is_door_target_arcade(g, d);
+        if (arcade && 0 < g->player.num_coins) {
+            goto unlock;
+        }
+        if (!arcade && d->tgt_type == IS_RT_SHOP && is_has_trinket(g, &g->player, 0x53)) {
+            goto unlock;
+        }
+        if (d->tgt_type == IS_RT_BOSS && g->stage == 9) {
+            goto unlock;   // the Hush door
+        }
+        if (is_door_target_arcade(g, d)) {
+            return 0;
+        }
+        if (!is_try_use_key(g)) {
+            return 0;
+        }
+    }
+unlock:
+    if (is_door_target_arcade(g, d) && !force) {
+        is_add_coins(g, -1);
+    }
+    if (e->variant != 2 || e->state == 3 || force) {
+        e->state = 2;
+        is_door_play_animation(g, i);
+        e->variant = 8;
+        is_sound(g, d->tgt_type == IS_RT_BOSS && g->stage == 9 ? 0xe : 0x9c, 2);
+        return 1;
+    }
+    e->state = 3;
+    is_door_play_animation(g, i);
+    return 0;
 }
 
 // GridEntity_Door::Update: the collision class, the closing animation's sound (frame 2 of
@@ -13146,6 +13538,7 @@ static void is_room_init(IsGame* g, int room_idx) {
     r->type = cfg->type;
     g->room_start = g->frame;      // Room+0x159c
     g->room_plates = 0;
+    r->dungeon_rock = -1;          // Room::Init's dungeon-rock roll (no trace has one)
     d->poop_count = 0;
     d->pits_count = 0;
     d->n_saved = 0;
