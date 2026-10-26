@@ -530,6 +530,24 @@ typedef struct IsNpc {
     IsPf pf;                        // +0x748 NPCAI_Pathfinder
 } IsNpc;
 
+// Entity_Pickup members (+0xc28..); the price display is a second ANM2 at +0x740 that
+// only draws, so it is not kept
+typedef struct IsPickup {
+    int charge;                     // +0xc28 Charge
+    uint8_t touched;                // +0xc2c Touched
+    uint8_t options;                // +0xc2d TheresOptionsPickup
+    uint8_t c2e;                    // +0xc2e
+    uint8_t auto_update_price;      // +0xc34 AutoUpdatePrice
+    int price;                      // +0xc30 Price
+    int shop_item_id;               // +0xc38 ShopItemId
+    int timeout;                    // +0xc3c Timeout
+    int wait;                       // +0xc40 Wait
+    int c44;                        // +0xc44 closed chest re-close countdown
+    int delay;                      // +0xc48 touched-pickup delay
+    int magnet;                     // +0xc4c 1 grid pull, 2 retarget
+    int anim_state;                 // +0xc7c item/bed pickup animation step
+} IsPickup;
+
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
 #define IS_MAX_DAMAGE 16
 typedef struct IsDamage {
@@ -583,6 +601,7 @@ typedef struct IsEnt {
         IsTear tear;
         IsNpc npc;
         IsProj proj;
+        IsPickup pickup;
     } u;
 } IsEnt;
 
@@ -634,6 +653,23 @@ typedef struct IsPlayer {
     uint8_t can_shoot;              // +0x2a25 CanShoot
     int shots;                      // +0x2aec tears fired
     int shoot_frames;               // +0x2af0 frames the shoot keys were held
+    // pickups and pocket items (the item animation's own ANM2 is at +0x750)
+    IsSprite item_sprite;           // +0x750 item/pickup animation copy
+    int pocket_id[2];               // +0x29b8, +0x29c0 pocket item ids
+    uint8_t pocket_card[2];         // +0x29bc, +0x29c4 1 card, 0 pill
+    int trinkets[2];                // +0x28b8 Trinket1, +0x28bc Trinket2
+    int queue_kind;                 // ItemQueueEmpty: 1/3/4 collectible, 2 trinket
+    int queue_id;                   // +0x29d4 the queued item id
+    int queue_charge;               // +0x29d8
+    uint8_t queue_touched;          // +0x29dc
+    uint8_t held_visible;           // +0x29e0 IsHeldItemVisible from the last update
+    int golden_slots;               // +0x2b4c health slots golden hearts track
+    int bone_mask;                  // +0x38fc bone heart bitmask
+    uint8_t golden_key;             // +0x25d4
+    uint8_t golden_bomb;            // +0x25d5
+    uint32_t dirty;                 // +0x27f0 EvaluateItems dirty flags
+    int donate_luck;                // +0x27c0 luck added by DonateLuck
+    int trinket_timer[2];           // +0x2adc, +0x2ae0 trinkets 0x18/0x13 timers
 } IsPlayer;
 
 // EntityConfig::Entity, one per entities2.xml <entity> (build/isaac/isaac_data.h)
@@ -673,8 +709,8 @@ typedef struct IsTrigger {
 
 #include "isaac_data.h"
 
-// EntityConfig::GetEntity: exact (type, variant, subtype); -1 when the game has none
-IS_FN int is_config(int type, int variant, int subtype) {
+// EntityConfig::GetEntity's tree lookup for one exact key
+IS_FN int is_config_exact(int type, int variant, int subtype) {
     int lo = 0, hi = IS_N_CONFIGS - 1;
     while (lo <= hi) {
         int mid = (lo + hi) / 2;
@@ -691,6 +727,18 @@ IS_FN int is_config(int type, int variant, int subtype) {
         }
     }
     return -1;
+}
+
+// EntityConfig::GetEntity: the exact key, then subtype 0, then variant 0
+IS_FN int is_config(int type, int variant, int subtype) {
+    int c = is_config_exact(type, variant, subtype);
+    if (c < 0 && subtype != 0) {
+        c = is_config_exact(type, variant, 0);
+    }
+    if (c < 0 && variant != 0) {
+        c = is_config_exact(type, 0, 0);
+    }
+    return c;
 }
 
 // ANM2 playback, the gameplay half: the clock, event latches and finish state an AI reads
@@ -916,13 +964,21 @@ IS_FN void is_sprite_load(IsSprite* sp, int file) {
     sp->loaded = 1;
 }
 
-// ANM2::Reset
+// ANM2::Reset: no data, both states unselected and stopped at position -1
 IS_FN void is_sprite_reset(IsSprite* sp) {
     sp->file = -1;
-    is_anim_clear(&sp->base);
-    is_anim_clear(&sp->overlay);
     sp->loaded = 0;
     sp->speed = 1.0f;
+    sp->base.anim = -1;
+    sp->overlay.anim = -1;
+    sp->base.position = -1.0f;
+    sp->overlay.position = -1.0f;
+    sp->base.playing = 0;
+    sp->overlay.playing = 0;
+    sp->base.events_now = 0;
+    sp->base.events_seen = 0;
+    sp->overlay.events_now = 0;
+    sp->overlay.events_seen = 0;
 }
 
 // Grid collision sample tables for every numGridCollisionPoints in use, filled by
@@ -971,6 +1027,8 @@ typedef struct IsGame {
     uint8_t room_plates;    // Room+0x416d HasTriggerPressurePlates
     int room_doors_closed;  // Room+0x1598 KeepDoorsClosed countdown
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
+    uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed (Room::SpawnClearAward)
+    uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
     int room_enemies;       // Room+0x16b8 EntityList's alive enemies (Room::GetAliveEnemiesCount)
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
@@ -1118,6 +1176,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
+IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
 
 // Game::Spawn: a free slot, Init, then position/velocity, spawner, Room::AddEntity
 // (appended to the update list, so this frame's update pass does not reach it)
@@ -1136,6 +1195,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_tear_init(g, e);
     } else if (type == 9) {
         is_proj_init(g, e);
+    } else if (type == 5) {
+        is_pickup_init(g, e);
     } else if (is_enemy(e)) {
         is_npc_init(g, e);
     }
@@ -1669,10 +1730,11 @@ IS_FN void is_player_control_shooting(IsGame* g, uint32_t held, int interp) {
     IsPlayer* p = &g->player;
     V2 shoot = v2(0, 0);
     int any = 0, opposite = 0;
-    // the item-lift sprite (+0x750) is not modelled: no items, so it is always reset and
-    // its IsFinished("LiftItem") false while an extra animation plays
-    assert(!p->extra_item);
-    if (p->controls_enabled && p->controls_cooldown < 1 && !p->extra_anim) {
+    // an item/hit animation blocks the shooting input unless the item animation finished
+    // its "LiftItem"
+    int read = !((p->extra_anim || p->extra_item)
+        && !is_sprite_finished(&p->item_sprite, IS_AN_LiftItem));
+    if (p->controls_enabled && p->controls_cooldown < 1 && read) {
         int l = (held & IS_BTN_SHOOTLEFT) != 0, r = (held & IS_BTN_SHOOTRIGHT) != 0;
         int u = (held & IS_BTN_SHOOTUP) != 0, d = (held & IS_BTN_SHOOTDOWN) != 0;
         any = l || r || u || d;
@@ -1720,7 +1782,8 @@ IS_FN void is_player_control_shooting(IsGame* g, uint32_t held, int interp) {
     if (1.0f < v2_len_sq(shoot)) {
         shoot = v2_norm(shoot);
     }
-    if (can && p->controls_enabled && p->controls_cooldown < 1) {
+    if (can && p->controls_enabled && p->controls_cooldown < 1 && !p->extra_anim
+            && !p->extra_item) {
         is_player_fire(g, shoot, any);
     }
     if (!any && p->head_frame_delay < 0) {
@@ -1736,16 +1799,27 @@ IS_FN void is_player_control_shooting(IsGame* g, uint32_t held, int interp) {
     }
 }
 
+IS_FN void is_flush_queue_item(IsGame* g);
+IS_FN void is_update_golden_hearts(IsGame* g);
+IS_FN int is_holding_item(const IsPlayer* p);
+IS_FN int is_item_visible(const IsPlayer* p);
+
 // Entity_Player::Update (Isaac, no items): movement and shooting
 IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
     if (!interp) {
         is_sprite_update(&e->sprite);
+        is_sprite_update(&p->item_sprite);
     }
     is_entity_integrate(e);
     if (p->extra_anim && is_sprite_finished(&e->sprite, -1)) {
         p->extra_anim = 0;
+    }
+    if (p->extra_item && is_sprite_finished(&p->item_sprite, -1)
+            && !is_sprite_finished(&p->item_sprite, IS_AN_LiftItem)) {
+        p->extra_item = 0;
+        is_sprite_reset(&p->item_sprite);
     }
     p->ice_frames = (e->flags & 0x8000000) ? 60 : p->ice_frames - 1 < 0 ? 0 : p->ice_frames - 1;
     p->last_action_triggers = 0;
@@ -1763,6 +1837,18 @@ IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
         p->shooting_cooldown -= p->shooting_cooldown > 0;
         p->item_hold_cooldown -= p->item_hold_cooldown > 0;
     }
+    if (!interp) {
+        is_update_golden_hearts(g);  // Entity_Player::update_effects
+    }
+    // the item queue flushes when the item animation finishes or when the held item's
+    // null frame stops being visible (the game flushes at the 36->37 "Pickup" step)
+    int vis = is_item_visible(p);
+    if (!interp && ((!p->extra_anim && !p->extra_item) || is_holding_item(p))) {
+        if ((vis == 0 && p->held_visible) || (!p->extra_anim && !p->extra_item)) {
+            is_flush_queue_item(g);
+        }
+    }
+    p->held_visible = vis;
     // Entity_Player::UpdateFootEffects: every 6th frame (IsFrame skips flagged updates)
     // a moving player leaves a footprint, and splashes in rooms with water (cosmetic)
     if (!interp && e->variant == 0 && (g->frame % 6) == 0 && !p->can_fly
@@ -2606,35 +2692,32 @@ IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, i
                     blocked++;
                 }
             }
+        } else if (mode == 1) {
+            int i = is_grid_index(r, p);
+            if (is_grid_collision(r, i) != IS_GC_NONE) {
+                return 0;
+            }
+            if (i != start) {
+                blocked += path_limit < is_room_grid_path(r, i);
+            }
         } else {
+            assert(mode == 2);
             int i = is_grid_index(r, p);
             int c = is_grid_collision(r, i);
-            if (mode == 1) {
-                if (c != IS_GC_NONE) {
+            int t = (uint32_t)i < 0x1c0 ? r->grid[i].type : IS_GRID_NULL;
+            int pass = c == IS_GC_NONE || c == IS_GC_PIT || c == IS_GC_OBJECT || c == IS_GC_SOLID;
+            if (t == IS_GRID_NULL) {
+                if (!pass) {
                     return 0;
                 }
-                if (i != start) {
-                    blocked += path_limit < is_room_grid_path(r, i);
-                }
-            } else {
-                assert(mode == 2);
-                int t = (uint32_t)i < 0x1c0 ? r->grid[i].type : IS_GRID_NULL;
-                int pass = c == IS_GC_NONE || c == IS_GC_PIT || c == IS_GC_OBJECT
-                    || c == IS_GC_SOLID;
-                if (t == IS_GRID_NULL) {
-                    if (!pass) {
-                        return 0;
-                    }
-                } else if (t == IS_GRID_ROCKB) {
-                    return 0;
-                } else if (t != IS_GRID_DOOR
-                        && (t != IS_GRID_WALL || !walk_walls)) {
-                    if (!pass) {
-                        return 0;
-                    }
-                } else if (is_grid_crushable(r, i) && crush) {
+            } else if (t == IS_GRID_ROCKB) {
+                return 0;
+            } else if (t != IS_GRID_DOOR && (t != IS_GRID_WALL || !walk_walls)) {
+                if (!pass) {
                     return 0;
                 }
+            } else if (is_grid_crushable(r, i) && crush) {
+                return 0;
             }
         }
         walked = walked + 10.0f;
@@ -3404,6 +3487,1939 @@ IS_FN int is_pf_has_path_to_pos(const IsGame* g, int s, V2 target, int ignore_pi
 // ---- Grid entities ----
 
 // ---- Pickups ----
+
+// Entity_Player item queries. Collectibles, costumes and temporary effects are a later
+// slice: the sim's inventory holds none, so those queries are exact zeros. The trinket
+// slots and pocket items are modelled because pickups fill them.
+IS_FN int is_has_collectible(const IsPlayer* p, int id) {
+    (void)p;
+    (void)id;
+    return 0;
+}
+
+// PersistentGameData::Unlocked: the recorder's save is a fresh sandbox (no achievements)
+IS_FN int is_unlocked(const IsGame* g, int id) {
+    (void)g;
+    (void)id;
+    return 0;
+}
+
+// Game+0x2160cc is written only by StartDailyChallenge; the traces are normal runs
+IS_FN int is_daily(const IsGame* g) {
+    (void)g;
+    return 0;
+}
+
+// Game::HasSeedEffect: random run seeds carry no seed effects
+IS_FN int is_seed_effect(const IsGame* g, int id) {
+    (void)g;
+    (void)id;
+    return 0;
+}
+
+IS_FN int is_max_trinkets(const IsPlayer* p) {
+    return is_has_collectible(p, 0x8b) || is_has_collectible(p, 0x1ca) ? 2 : 1;
+}
+
+// Entity_Player::HasTrinket. The rewrites for trinkets 0x15/0x40/0x4b only matter when
+// those trinkets are held, which the traces do not do.
+IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id) {
+    if (g->challenge == 0x1c) {
+        static const int8_t k[10] = {0x1a, 0xc, 0x60, 0x42, 9, 0xb, 0x40, 0x1b, 0x41, 10};
+        for (int i = 0; i < 10; i++) {
+            if (k[i] == id) {
+                return 1;
+            }
+        }
+    }
+    if (id != 0x40 && id != 0x15) {
+        if (id == 0x4b) {
+            goto slots;
+        }
+        if (is_has_trinket(g, p, 0x15)) {
+            int f = g->frame % 4;
+            if (id == 0x30 && f == 2) {
+                return 1;
+            }
+            if (id == 0x17 && f == 3) {
+                return 1;
+            }
+        }
+        if (is_has_trinket(g, p, 0x40)) {
+            static const int8_t k[8] = {9, 0xb, 0x41, 0x1b, 10, 0xc, 0x1a, 0x42};
+            if (id == k[(g->frame / 0x5a) % 8]) {
+                return 1;
+            }
+        }
+        if (is_has_trinket(g, p, 0x4b)) {
+            assert(0);  // trinket 0x4b reads the room descriptor's SpawnSeed
+        }
+    }
+    if (id == 0x18) {
+        if (0 < p->trinket_timer[0]) {
+            return 1;
+        }
+    } else if (id == 0x13) {
+        if (0 < p->trinket_timer[1]) {
+            return 1;
+        }
+    }
+slots:
+    if (is_max_trinkets(p) == 0) {
+        assert(0);  // the trinket bitfield / item queue path
+    }
+    for (int i = 0; i < 2; i++) {
+        if (p->trinkets[i] == id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Entity_Player::IsBlackHeart
+IS_FN int is_black_heart(const IsPlayer* p, int n) {
+    if (0 < n && n <= p->soul_hearts && (n & 1)) {
+        return (p->black_hearts >> (((n - 1) >> 1) & 0x1f)) & 1;
+    }
+    return 0;
+}
+
+// Entity_Player::AdjustBlackHearts: the mask follows soul hearts from the top
+IS_FN void is_adjust_black_hearts(IsPlayer* p) {
+    int soul = p->soul_hearts;
+    if (soul == 0) {
+        p->black_hearts = 0;
+        return;
+    }
+    int n = (soul + 1) / 2;
+    if (n < 0x20) {
+        int acc = 0, kept = 0;
+        do {
+            if (((uint32_t)p->black_hearts >> (n & 0x1f) & 1) != 0) {
+                kept++;
+                acc |= 1 << (n & 0x1f);
+            }
+            n++;
+        } while (n != 0x20);
+        p->black_hearts = ~acc & p->black_hearts;
+        for (; 0 < kept; kept--) {
+            for (;;) {
+                if (soul < 1) {
+                    return;
+                }
+                if ((soul & 1) && !is_black_heart(p, soul)) {
+                    break;
+                }
+                soul--;
+                if (kept < 1) {
+                    return;
+                }
+            }
+            p->black_hearts |= 1 << ((soul >> 1) & 0x1f);
+            soul--;
+        }
+    }
+}
+
+// Entity_Player::update_red_hearts: only collectible 0x1ed's dirty flags
+IS_FN void is_update_red_hearts(IsPlayer* p) {
+    if (is_has_collectible(p, 0x1ed)) {
+        assert(0);  // EvaluateItems is the items slice
+    }
+}
+
+// Entity_Player::update_golden_hearts: golden hearts crumble when the health slot count
+// drops (the coin/particle burst belongs to the damage slice)
+IS_FN void is_update_golden_hearts(IsGame* g) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    if (e->dead == 0 && 0 < p->golden_hearts) {
+        int h = p->max_hearts <= p->hearts ? p->max_hearts : p->hearts;
+        int slots = (h + 1) / 2 + (p->soul_hearts + 1) / 2 + p->bone_hearts;
+        if (slots < p->golden_slots) {
+            assert(0);  // golden hearts crumble (damage slice)
+        }
+        p->golden_slots = slots;
+    }
+}
+
+// Entity_Player::update_bone_hearts
+IS_FN void is_update_bone_hearts(IsGame* g) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    int lim = 6;
+    if (e->variant != 1 && p->player_type != 0x10 && p->player_type != 0x11) {
+        lim = 0xc;
+    }
+    lim = lim - ((p->max_hearts + p->soul_hearts + 1) >> 1);
+    if (p->bone_hearts < lim) {
+        lim = p->bone_hearts;
+    }
+    p->bone_hearts = lim;
+    if (lim < 1) {
+        p->bone_hearts = 0;
+        p->bone_mask = 0;
+        return;
+    }
+    int n = (p->soul_hearts + 1) / 2 + lim;
+    int mask = (int)(0xffffffffu >> ((0x20u - (unsigned)n) & 0x1f)) & p->bone_mask;
+    p->bone_mask = mask;
+    if (0 < n) {
+        int i = 0;
+        do {
+            lim = lim - 1 + ((1 << (i & 0x1f) & mask) == 0);
+            i++;
+        } while (i != n);
+    }
+    n = n - 1;
+    if (0 < lim && -1 < n) {
+        for (;;) {
+            int bit = 1 << (n & 0x1f);
+            if ((bit & mask) == 0) {
+                lim--;
+                p->bone_mask = bit | mask;
+            }
+            n--;
+            if (lim < 1 || n < 0) {
+                break;
+            }
+            mask = p->bone_mask;
+        }
+    }
+}
+
+IS_FN int is_get_effective_max_hearts(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    assert(p->player_type != 4 && p->player_type != 10 && p->player_type != 0x11);
+    return p->max_hearts + p->bone_hearts * 2;
+}
+
+IS_FN int is_get_heart_limit(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    return g->ent[0].variant != 1 && p->player_type != 0x10 && p->player_type != 0x11
+        ? 0x18 : 0xc;
+}
+
+IS_FN int is_can_pick_red_hearts(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    assert(p->player_type != 0x11);
+    return p->hearts < is_get_effective_max_hearts(g);
+}
+
+IS_FN int is_can_pick_soul_hearts(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    assert(p->player_type != 0x10 && p->player_type != 0x11);
+    int lim = g->ent[0].variant != 1 ? 0x18 : 0xc;
+    return p->max_hearts + p->bone_hearts * 2 + p->soul_hearts < lim;
+}
+
+IS_FN int is_can_pick_black_hearts(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    assert(p->player_type != 0x10);
+    if (is_can_pick_soul_hearts(g)) {
+        return 1;
+    }
+    int soul = p->soul_hearts;
+    if (1 < soul) {
+        int i = 1;
+        while (is_black_heart(p, i)) {
+            i += 2;
+            if (soul <= i) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+
+IS_FN int is_can_pick_golden_hearts(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    int h = p->max_hearts <= p->hearts ? p->max_hearts : p->hearts;
+    int slots = (p->soul_hearts + 1) / 2 + (h + 1) / 2 + p->bone_hearts;
+    return p->golden_hearts < slots;
+}
+
+IS_FN int is_can_pick_bone_hearts(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    assert(p->player_type != 0x11 && p->player_type != 10);
+    int lim = g->ent[0].variant != 1 && p->player_type != 0x10 ? 0xc : 6;
+    return (p->max_hearts + p->bone_hearts * 2 + p->soul_hearts + 1) >> 1 < lim;
+}
+
+// Entity_Player::AddMaxHearts (Isaac: no Keeper/Forgotten/Bone paths)
+IS_FN void is_add_max_hearts(IsGame* g, int n, int fill) {
+    IsPlayer* p = &g->player;
+    assert(p->player_type != 10 && p->player_type != 0x11 && p->player_type != 4
+        && p->player_type != 0x10 && p->player_type != 0xe);
+    int lim = g->ent[0].variant != 1 ? 0x18 : 0xc;
+    int m = n + p->max_hearts;
+    if (lim <= m) {
+        m = lim;
+    }
+    if (m < 0) {
+        m = 0;
+    }
+    p->max_hearts = m;
+    int eff = is_get_effective_max_hearts(g);
+    if (lim < p->soul_hearts + eff) {
+        int s = lim - eff;
+        p->soul_hearts = s < 0 ? 0 : s;
+    }
+    if (eff < p->hearts) {
+        p->hearts = eff;
+    }
+    (void)fill;
+    is_adjust_black_hearts(p);
+    is_update_red_hearts(p);
+    is_update_golden_hearts(g);
+    is_update_bone_hearts(g);
+}
+
+// Entity_Player::AddHearts
+IS_FN void is_add_hearts(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    assert(p->player_type != 4 && p->player_type != 10 && p->player_type != 0x11
+        && p->player_type != 0xe);
+    int h = n + p->hearts;
+    int cap = p->max_hearts + p->bone_hearts * 2;
+    if (cap < h) {
+        h = cap;
+    }
+    p->hearts = h > -1 ? h : 0;
+    is_update_red_hearts(p);
+    is_update_golden_hearts(g);
+    is_update_bone_hearts(g);
+}
+
+// Entity_Player::AddSoulHearts
+IS_FN void is_add_soul_hearts(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    assert(p->player_type != 10 && p->player_type != 0xe && p->player_type != 0x10
+        && p->player_type != 0x11);
+    int s = n + p->soul_hearts;
+    if (s < 0) {
+        s = 0;
+    }
+    int lim = g->ent[0].variant != 1 ? 0x18 : 0xc;
+    p->soul_hearts = s;
+    int cap = p->max_hearts + p->bone_hearts * 2;
+    if (lim < cap + s) {
+        s = lim - cap;
+        p->soul_hearts = s;
+    }
+    is_adjust_black_hearts(p);
+    is_update_golden_hearts(g);
+    is_update_bone_hearts(g);
+}
+
+// Entity_Player::AddBlackHearts
+IS_FN void is_add_black_hearts(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    assert(p->player_type != 10 && p->player_type != 0x10 && p->player_type != 0xe
+        && p->player_type != 0x11);
+    int soul = p->soul_hearts;
+    int odd = n & 1;
+    int back = 0;
+    if (soul & 1) {
+        soul = soul + 1;
+        odd = 0;
+        back = -(n & 1);
+    }
+    int lim = g->ent[0].variant != 1 ? 0x17 : 0xb;
+    if (soul + p->bone_hearts * 2 + p->max_hearts < lim) {
+        int a = (back + soul) / 2;
+        int b = (soul + odd + n) / 2;
+        for (; a < b; a++) {
+            p->black_hearts |= 1 << (a & 0x1f);
+        }
+    } else {
+        int i = soul - 1;
+        if (0 < i && 0 < n) {
+            int got = 0;
+            do {
+                if (!is_black_heart(p, i)) {
+                    got += 2;
+                    p->black_hearts |= 1 << ((i >> 1) & 0x1f);
+                }
+                i -= 2;
+            } while (0 < i && got < n);
+        }
+    }
+    is_add_soul_hearts(g, n);
+    is_update_golden_hearts(g);
+    is_update_bone_hearts(g);
+}
+
+// Entity_Player::AddGoldenHearts
+IS_FN void is_add_golden_hearts(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    int h = p->max_hearts <= p->hearts ? p->max_hearts : p->hearts;
+    int slots = (p->soul_hearts + 1) / 2 + (h + 1) / 2 + p->bone_hearts;
+    int v = n + p->golden_hearts;
+    if (slots <= v) {
+        v = slots;
+    }
+    p->golden_hearts = v;
+    is_update_golden_hearts(g);
+}
+
+// Entity_Player::AddBoneHearts (the positive path)
+IS_FN void is_add_bone_hearts(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    assert(p->player_type != 10 && p->player_type != 0xe && p->player_type != 0x11);
+    assert(0 <= n);
+    int lim = g->ent[0].variant != 1 && p->player_type != 0x10 ? 0xc : 6;
+    int old = p->bone_hearts;
+    lim = lim - ((p->soul_hearts + old * 2 + p->max_hearts + 1) >> 1);
+    if (lim <= n) {
+        n = lim;
+    }
+    if (n < 1) {
+        return;
+    }
+    p->bone_hearts = old + n;
+    int mask = p->bone_mask;
+    for (int i = 0; i < n; i++) {
+        mask |= 1 << ((i + ((p->soul_hearts + 1) >> 1) + old) & 0x1f);
+    }
+    p->bone_mask = mask;
+}
+
+// Entity_Player::AddEternalHearts
+IS_FN void is_add_eternal_hearts(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    assert(p->player_type != 10 && p->player_type != 0xe);
+    int v = n + p->eternal_hearts;
+    if (v < 1) {
+        p->eternal_hearts = 0;
+        return;
+    }
+    p->eternal_hearts = v;
+    if (v != 1) {
+        int even = (v - (v >> 31)) & ~1;
+        is_add_max_hearts(g, even, 0);
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, even);
+        }
+        p->eternal_hearts = v % 2;
+    }
+}
+
+// Entity_Player::AddCoins
+IS_FN void is_add_coins(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    assert(!(0 < n && p->player_type == 0xe));
+    int c = n + p->num_coins;
+    p->num_coins = c < 99 ? (c < 1 ? 0 : c) : 99;
+    if (is_has_collectible(p, 0x6d)) {
+        assert(0);  // EvaluateItems
+    }
+    if (is_has_collectible(p, 0x1f5)) {
+        assert(0);  // Keeper's sack thresholds
+    }
+}
+
+IS_FN void is_add_keys(IsPlayer* p, int n) {
+    int k = n + p->num_keys;
+    p->num_keys = k < 99 ? (k < 1 ? 0 : k) : 99;
+}
+
+IS_FN void is_add_bombs(IsPlayer* p, int n) {
+    int b = n + p->num_bombs;
+    p->num_bombs = b < 99 ? (b < 1 ? 0 : b) : 99;
+}
+
+IS_FN void is_add_golden_key(IsPlayer* p) {
+    p->golden_key = 1;
+}
+
+IS_FN void is_add_golden_bomb(IsPlayer* p) {
+    p->golden_bomb = 1;
+}
+
+// Entity_Player::TriggerHeartPickedUp: only collectible 0x19d's pregnancy counter
+IS_FN void is_trigger_heart_picked_up(IsGame* g) {
+    if (is_has_collectible(&g->player, 0x19d)) {
+        assert(0);  // Isaac's Heart pregnancy counter
+    }
+}
+
+IS_FN int is_get_max_pocket(const IsPlayer* p) {
+    assert(!is_has_collectible(p, 0xfb) && !is_has_collectible(p, 0xfc)
+        && !is_has_collectible(p, 0x1a0) && !is_has_collectible(p, 0x1c6));
+    return 1;
+}
+
+// Entity_Player::AddCard / AddPill: one pocket slot, spilling the old item in front
+IS_FN void is_add_pocket(IsGame* g, int id, int card) {
+    IsPlayer* p = &g->player;
+    int last = is_get_max_pocket(p) - 1;
+    if (p->pocket_id[last] != 0) {
+        int s = is_spawn(g, 5, p->pocket_card[last] ? 300 : 70, p->pocket_id[last],
+            g->ent[0].pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+        if (s >= 0) {
+            g->ent[s].u.pickup.delay = 4;
+        }
+    }
+    if (p->pocket_id[last] == 0 && last != 0) {
+        for (int i = 0; i < last; i++) {
+            p->pocket_id[i + 1] = p->pocket_id[i];
+            p->pocket_card[i + 1] = p->pocket_card[i];
+        }
+    }
+    p->pocket_id[0] = id;
+    p->pocket_card[0] = card ? 1 : 0;
+}
+
+// Entity_Player::TryUseKey
+IS_FN int is_try_use_key(IsGame* g) {
+    IsPlayer* p = &g->player;
+    if (p->golden_key) {
+        return 1;
+    }
+    if (p->num_keys < 1) {
+        return 0;
+    }
+    p->num_keys = p->num_keys - 1;
+    if (is_has_trinket(g, p, 0x57)) {
+        assert(0);  // Mom's Key spawns a heart pickup
+    }
+    return 1;
+}
+
+// Entity_Player::FullCharge with no active item (items are a later slice)
+IS_FN int is_full_charge(IsGame* g) {
+    (void)g;
+    return 0;
+}
+
+// Entity_Player::TryHoldTrinket
+IS_FN int is_try_hold_trinket(IsGame* g, int id) {
+    IsPlayer* p = &g->player;
+    int max = is_max_trinkets(p);
+    int ok = 1;
+    if (max < 2) {
+        if (id != 0x29) {
+            ok = 0;
+            if (p->trinkets[0] != 0x35) {
+                if (p->trinkets[0] == 0x40) {
+                    ok = g->challenge != 0x1c;
+                } else {
+                    ok = 1;
+                    if (p->trinkets[0] == 0x10) {
+                        ok = !is_daily(g);
+                    }
+                }
+            }
+        }
+    }
+    return ok;
+}
+
+// Entity_Player::AddTrinket. The trace's trinket (1, Swallowed Penny) has no cache flags
+// in items.xml, so EvaluateItems is not reached (items are a later slice).
+IS_FN void is_add_trinket(IsGame* g, int id) {
+    IsPlayer* p = &g->player;
+    assert(id == 1);
+    int max = is_max_trinkets(p);
+    if (max == 0) {
+        assert(0);  // the trinket bitfield path
+    }
+    int slot = 0;
+    if (p->trinkets[0] != 0) {
+        for (;;) {
+            slot++;
+            if (slot == max) {
+                assert(p->dirty == 0);  // no free slot: the game writes nothing
+                return;
+            }
+            if (p->trinkets[slot] == 0) {
+                break;
+            }
+        }
+    }
+    p->trinkets[slot] = id;
+    assert(p->dirty == 0);  // EvaluateItems
+}
+
+// Entity_Player::DropTrinket for the sim's single normal trinket: the held one becomes a
+// pickup at pos (a global MT draw for its seed)
+IS_FN void is_drop_trinket(IsGame* g, V2 pos) {
+    IsPlayer* p = &g->player;
+    is_flush_queue_item(g);
+    int id = p->trinkets[0];
+    assert(p->trinkets[1] == 0);
+    assert(id != 0x35 && id != 0x40 && id != 0x10);
+    p->trinkets[0] = 0;
+    if (id != 0) {
+        assert(p->dirty == 0);  // trinket cache flags / EvaluateItems
+        int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+        if (s >= 0) {
+            g->ent[s].u.pickup.delay = 4;
+        }
+    }
+}
+
+// Entity_Player::IsHoldingItem: the item animation (+0x750) plays one of these
+IS_FN int is_holding_item(const IsPlayer* p) {
+    const IsAnimState* s = &p->item_sprite.base;
+    if (s->anim < 0) {
+        return 0;
+    }
+    int n = IS_TAB(IS_ANIMS)[s->anim].name;
+    return n == IS_AN_Pickup || n == IS_AN_LiftItem || n == IS_AN_HideItem
+        || n == IS_AN_UseItem;
+}
+
+// Entity_Player::IsHeldItemVisible: the item animation's null-0 frame "visible" byte
+// (the player anm2's null frames; the item queue flushes when it goes 1 -> 0)
+IS_FN int is_item_visible(const IsPlayer* p) {
+    if (!is_holding_item(p)) {
+        return 0;
+    }
+    const IsSprite* sp = &p->item_sprite;
+    int n = sp->base.anim < 0 ? -1 : IS_TAB(IS_ANIMS)[sp->base.anim].name;
+    static const float pickup_at[9] = {0, 2, 4, 6, 8, 35, 37, 39, 41};
+    static const uint8_t pickup_v[9] = {0, 1, 1, 1, 1, 1, 0, 0, 0};
+    static const float use_at[6] = {0, 2, 11, 13, 15, 17};
+    static const uint8_t use_v[6] = {0, 1, 1, 0, 0, 0};
+    static const float lift_at[5] = {0, 2, 4, 6, 8};
+    static const uint8_t lift_v[5] = {0, 1, 1, 1, 1};
+    const float* at;
+    const uint8_t* v;
+    int nf;
+    if (n == IS_AN_Pickup) {
+        at = pickup_at;
+        v = pickup_v;
+        nf = 9;
+    } else if (n == IS_AN_UseItem) {
+        at = use_at;
+        v = use_v;
+        nf = 6;
+    } else if (n == IS_AN_LiftItem) {
+        at = lift_at;
+        v = lift_v;
+        nf = 5;
+    } else {
+        assert(0);  // HideItem / other item animations
+        return 0;
+    }
+    int i = 0;
+    while (i + 1 < nf && at[i + 1] <= sp->base.position) {
+        i++;
+    }
+    return v[i];
+}
+
+// Entity_Player::CanPickupItem
+IS_FN int is_can_pickup_item(IsGame* g) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    int n = e->sprite.base.anim < 0 ? -1 : IS_TAB(IS_ANIMS)[e->sprite.base.anim].name;
+    if (p->extra_anim || p->extra_item) {
+        if (n != IS_AN_Hit && !is_holding_item(p)) {
+            return 0;
+        }
+    }
+    if (e->dead) {
+        return 0;
+    }
+    return n != IS_AN_Death;  // the item action timer +0x2af4 is 0 with no items
+}
+
+// Entity_Player::PlayItemNullAnimation + AnimatePickup(ANM2 const&, bool): the item
+// animation is a copy of the player's ANM2 with the pickup animation forced
+IS_FN void is_player_animate_pickup(IsGame* g, int anim) {
+    IsPlayer* p = &g->player;
+    p->item_sprite = g->ent[0].sprite;
+    p->item_sprite.speed = 1.0f;
+    is_sprite_play(&p->item_sprite, anim, 1);
+    p->extra_item = 1;
+    p->extra_anim = 0;
+}
+
+// Entity_Player::FlushQueueItem
+IS_FN void is_flush_queue_item(IsGame* g) {
+    IsPlayer* p = &g->player;
+    if (p->queue_kind == 0) {
+        return;
+    }
+    if (p->queue_kind == 2) {
+        is_add_trinket(g, p->queue_id);
+    } else {
+        assert(0);  // AddCollectible is the items slice
+    }
+    p->queue_kind = 0;
+    p->queue_charge = 0;
+    p->queue_touched = 0;
+}
+
+// Room::GetFrameCount
+IS_FN int is_room_frame_count(const IsGame* g) {
+    return g->room_loaded ? g->frame - g->room_start : -1;
+}
+
+// KAGE::Math::Vector2::FromAngle
+IS_FN V2 is_from_angle(float deg) {
+    float s, c;
+    is_sincosf(deg * 0.017453292f, &s, &c);
+    return v2(c, s);
+}
+
+// RandomUnitVector(unsigned int): RNG(seed, 0x12) then one float through 2*pi
+IS_FN V2 is_random_unit_vector_seed(uint32_t seed) {
+    IsRng r = is_rng(seed, 0x12);
+    double a = (double)is_rng_float(&r) * 3.141592653589793;
+    float s, c;
+    is_sincosf((float)(a + a), &s, &c);
+    return v2(c, s);
+}
+
+// Room::GetClampedPosition with margins (the L-room corner boundaries are the
+// zero-margin ones; no trace uses an L room)
+IS_FN V2 is_clamped_position_margin(const IsRoom* r, V2 p, float l, float t, float rr,
+        float b) {
+    p.x = p.x < r->left + l ? r->left + l : p.x > r->right - rr ? r->right - rr : p.x;
+    p.y = p.y < r->top + t ? r->top + t : p.y > r->bottom - b ? r->bottom - b : p.y;
+    assert(r->shape < 9);
+    return p;
+}
+
+// Room::GetShopItemPrice (no items: NumCollectibleHeld(0x40) is 0, so the count is 1)
+IS_FN int is_room_get_shop_item_price(const IsGame* g, int variant, int subtype) {
+    int price = 5;
+    if (variant == 100) {
+        assert(0);  // devil/black market collectible pricing
+    } else if (variant == 10) {
+        price = ((unsigned)(subtype - 1) < 2 ? -2 : 0) + 5;
+    }
+    if (g->room.type == 2 && is_has_trinket(g, &g->player, 0xd)) {
+        return -1000;
+    }
+    int held = 0;  // NumCollectibleHeld(0x40) + 1 - TemporaryEffects::HasEffect(0x40)
+    if (held < 2 || price < 1) {
+        if (0 < held) {
+            if (price < 6) {
+                if (price < 1) {
+                    return price;
+                }
+                price = price + 1;
+            }
+            price = price >> 1;
+        }
+        return price;
+    }
+    return -1000;
+}
+
+// Room::TryGetShopDiscount
+IS_FN int is_room_try_get_shop_discount(const IsGame* g, int shop_id, int price) {
+    if (0 < price && (int)g->shop_discount == shop_id) {
+        if (5 < price) {
+            return price >> 1;
+        }
+        price = (price + 1) >> 1;
+    }
+    return price;
+}
+
+// Room::FindFreePickupSpawnPosition: random points on a growing circle around p
+IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players) {
+    const IsRoom* room = &g->room;
+    IsRng rng = is_rng(0x441c1dfd, 3);
+    int tries = 100, idx = -1;
+    V2 cur = v2(0, 0);
+    for (;;) {
+        int c = is_grid_collision(room, is_grid_index(room, cur));
+        int bad = c != 0;
+        if (!bad) {
+            int i = is_grid_index(room, cur);
+            if (i > -1 && room->grid[i].type != IS_GRID_NULL
+                    && (room->grid[i].type == 0x11 || room->grid[i].type == 0x12
+                    || room->grid[i].type == 0x14)) {
+                bad = 1;
+            } else if (idx < 0) {
+                bad = 1;
+            } else if (599 < room->grid[idx].path) {
+                bad = 1;
+            }
+        }
+        if (!bad) {
+            break;
+        }
+        tries--;
+        if (tries == -1) {
+            V2 cl = is_clamped_position_margin(room, p, 20.0f, 20.0f, 20.0f, 20.0f);
+            return is_grid_pos(room, is_grid_index(room, cl));
+        }
+        radius = radius <= 500.0f ? radius + 5.0f : 5.0f;
+        V2 dir = is_from_angle(is_rng_float(&rng) * 360.0f);
+        V2 np = v2_add(p, v2_mul(dir, radius));
+        cur = np;
+        V2 cl = is_clamped_position(room, cur);
+        if (cl.x != cur.x || cl.y != cur.y) {
+            continue;
+        }
+        idx = is_grid_index(room, cur);
+        if (idx < 0 || 600 <= room->grid[idx].path) {
+            continue;
+        }
+        cur = is_grid_pos(room, idx);
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* e = &g->ent[g->order[k]];
+            int t = e->type;
+            if (t != 5 && t != 4 && t != 6 && !(players && (is_enemy(e) || t == 1))) {
+                continue;
+            }
+            if (v2_dist(e->pos, cur) < 20.0f) {
+                idx = -1;
+            }
+        }
+    }
+    return cur;
+}
+
+// Entity_Pickup::PlayDropSound
+IS_FN void is_pickup_drop_sound(IsGame* g, const IsEnt* e) {
+    int v = e->variant, st = e->subtype;
+    if (v == 10) {
+        is_sound(g, st == 7 ? 0x1d2 : st == 0xb ? 0x1d3 : 0x44, 2);
+    } else if (v == 0x14) {
+        if (st == 5 || st == 1 || st == 4) {
+            is_sound(g, 0xe9, 2);
+        } else if (st == 6 || st == 2) {
+            is_sound(g, 0xe7, 2);
+        } else if (st == 3) {
+            is_sound(g, 0xc6, 2);
+        }
+    } else if (v == 0x1e) {
+        is_sound(g, 0x3b, 2);
+    } else if (v == 0x28) {
+        is_sound(g, st != 4 ? 0x28 : 0x1d2, 2);
+    } else if (v == 0x45 || v == 0x46) {
+        is_sound(g, 0x26, 2);
+    } else if (v == 0x3c || v == 0x32 || v == 0x168 || v == 0x33 || v == 0x35 || v == 0x34
+            || v == 0x36) {
+        is_sound(g, 0x15, 2);
+    } else if (v == 0x15e || v == 300) {
+        is_sound(g, 0xf9, 2);
+    } else if (v == 0x6e) {
+        is_sound(g, 0x1cf, 2);
+    }
+}
+
+// Entity_Pickup::PlayPickupSound
+IS_FN void is_pickup_pickup_sound(IsGame* g, const IsEnt* e) {
+    int v = e->variant, st = e->subtype;
+    if (v == 10) {
+        if (st == 4) {
+            is_sound(g, 0x10a, 2);
+        } else if (st == 8 || st == 3) {
+            is_sound(g, 0x36, 2);
+        } else if (st == 6) {
+            is_sound(g, 0x1d4, 2);
+        } else if (st == 7) {
+            is_sound(g, 0x1d1, 2);
+        } else if (st == 0xb) {
+            is_sound(g, 0x1cd, 2);
+        } else if (st != 10) {
+            is_sound(g, 0xb9, 2);
+        }
+    } else if (v == 0x14) {
+        if (st == 4 || st == 1 || st == 5) {
+            is_sound(g, 0xea, 2);
+        } else if (st == 6 || st == 2) {
+            is_sound(g, 0xe8, 2);
+        } else if (st == 3) {
+            is_sound(g, 199, 2);
+        }
+    } else if (v == 0x1e) {
+        if (st == 3 || st == 1 || st == 4) {
+            is_sound(g, 0x3a, 2);
+        } else if (st == 2) {
+            is_sound(g, 0xcc, 2);
+        }
+    } else if (v == 0x28) {
+        if (st != 4) {
+            is_sound(g, 0xc9, 2);
+        } else {
+            is_sound(g, 0x1d6, 2);
+        }
+    } else if (v == 0x15e || v == 0x46 || v == 0x45) {
+        is_sound(g, 0xfc, 2);
+    } else if (v == 300) {
+        int type = e->subtype < 0x17 ? 1 : e->subtype < 0x20 ? 2 : e->subtype < 0x24 ? 3
+            : e->subtype < 0x29 ? 4 : e->subtype == 0x29 ? 7 : e->subtype == 0x31 ? 6
+            : e->subtype == 0x32 ? 5
+            : (e->subtype == 0x34 || e->subtype == 0x2a || e->subtype == 0x36
+                || e->subtype == 0x35) ? 8 : e->subtype == 0x2d ? 9 : e->subtype == 0x2b ? 10
+            : e->subtype == 0x33 ? 0xb : e->subtype == 0x2f ? 0xc : 2;
+        is_sound(g, (1 < (unsigned)(type - 3) && type != 6 && type != 7) ? 8 : 0xfc, 2);
+    } else if (v == 100) {
+        unsigned k = (unsigned)(st - 0xb);
+        if (k < 0x3d && ((0x1000000000000003ull >> (k & 0x3f)) & 1) != 0) {
+            is_sound(g, 1, 0x1e);
+        } else {
+            int rt = g->room.type;
+            if (rt == 5 || rt == 6) {
+                is_sound(g, 0x81, 2);
+            } else if (rt == 0xc || rt == 4) {
+                is_sound(g, 0x80, 2);
+            } else if (rt == 2) {
+                is_sound(g, 0x82, 2);
+            } else if (rt == 0xe) {
+                is_sound(g, 0x13c, 2);
+            } else {
+                is_sound(g, 0x17, 2);
+            }
+        }
+    }
+}
+
+// Entity_Pickup::SetPrice: the price sprite (+0x740) only draws; the main animation and
+// the collision class are gameplay
+IS_FN void is_pickup_set_price(IsGame* g, IsEnt* e, int price) {
+    IsPickup* k = &e->u.pickup;
+    k->price = price;
+    if (price == 0) {
+        if (e->variant == 100 && g->room.type != 0x10) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        return;
+    }
+    if (e->variant == 100) {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_ShopIdle, 0);
+    } else {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Idle, 0);
+    }
+    e->ent_coll = 1;
+}
+
+// ItemConfig::Card::Type by card id (LoadPocketItems): 1 tarot, 2 suit, 3 rune, ...
+IS_FN int is_card_type(int id) {
+    if (id < 0x17) {
+        return 1;
+    }
+    if (id < 0x20) {
+        return 2;
+    }
+    if (id < 0x24) {
+        return 3;
+    }
+    if (id < 0x29) {
+        return 4;
+    }
+    if (id == 0x29) {
+        return 7;
+    }
+    if (id == 0x31) {
+        return 6;
+    }
+    if (id == 0x32) {
+        return 5;
+    }
+    if (id == 0x34 || id == 0x2a || id == 0x36 || id == 0x35) {
+        return 8;
+    }
+    if (id == 0x2d) {
+        return 9;
+    }
+    if (id == 0x2b) {
+        return 10;
+    }
+    if (id == 0x33) {
+        return 0xb;
+    }
+    return id == 0x2f ? 0xc : 2;
+}
+
+// Entity_Pickup::Init: the variant/subtype resolution from a local RNG(InitSeed, 0x23),
+// then Entity::Init with the resolved pair, the sprite and the price
+IS_FN void is_pickup_init(IsGame* g, IsEnt* e) {
+    IsPickup* k = &e->u.pickup;
+    IsPlayer* p = &g->player;
+    k->charge = 0;
+    k->price = 0;
+    k->shop_item_id = 0;
+    k->timeout = -1;
+    k->wait = 0;
+    k->c44 = 0;
+    k->touched = 0;
+    k->c2e = 0;
+    k->delay = 0;
+    k->magnet = 0;
+    k->anim_state = 0;
+    k->auto_update_price = 1;
+    k->options = 0;
+    IsRng rng = is_rng(e->init_seed, 0x23);
+    int variant = e->variant, subtype = e->subtype;
+    if (variant == 0) {
+        assert(0);  // random pickup variants (room contents/drops) are not ported
+    }
+    if (variant == 10) {
+        if (subtype == 0) {
+            subtype = 1;
+            if (is_rng_int(&rng, 2) == 0) {
+                subtype = 2;
+            }
+            if (is_rng_int(&rng, 0x28) == 0) {
+                subtype = 9;
+            }
+            if (is_rng_int(&rng, 100) == 0) {
+                subtype = 10;
+            }
+            if (is_rng_int(&rng, 0x32) == 0) {
+                subtype = 4;
+            } else {
+                if (is_has_trinket(g, p, 0x12)) {
+                    assert(0);  // trinket multiplier roll
+                }
+                if (is_has_collectible(p, 0xee) && is_rng_int(&rng, 0x28) == 0) {
+                    subtype = 4;
+                }
+                if (is_has_collectible(p, 0xef) && is_rng_int(&rng, 0x28) == 0) {
+                    subtype = 4;
+                }
+            }
+            if (is_rng_int(&rng, 10) == 0) {
+three:
+                subtype = 3;
+                if (is_rng_int(&rng, 4) == 0 && is_unlocked(g, 0x148)) {
+                    subtype = 8;
+                }
+                if (is_rng_int(&rng, 0x14) == 0 && is_unlocked(g, 0x187)) {
+                    subtype = 0xb;
+                }
+                if (is_rng_int(&rng, 0x14) == 0) {
+                    subtype = 6;
+                } else if (is_has_trinket(g, p, 0)) {
+                    assert(0);  // trinket multiplier roll
+                }
+                if (is_rng_int(&rng, 5) == 0
+                        && (p->player_type == 0x10 || p->player_type == 0x11)) {
+                    subtype = 0xb;
+                }
+            } else {
+                if (is_has_collectible(p, 0xad) && is_rng_int(&rng, 2) == 0) {
+                    goto three;
+                }
+                if (is_has_trinket(g, p, 0x26)) {
+                    assert(0);  // trinket multiplier roll
+                }
+                if (p->player_type == 5 && is_rng_int(&rng, 0x10) == 0) {
+                    goto three;
+                }
+            }
+            if (is_rng_int(&rng, 0xa0) == 0 && is_unlocked(g, 0xe0)) {
+                subtype = 7;
+            }
+            if (is_has_trinket(g, p, 0x16)) {
+                if (g->room.type != 8) {
+                    subtype = 6;
+                    goto heart_done;
+                }
+            }
+            if (g->room.type == 8) {
+                assert(0);  // room-config based heart subtypes
+            }
+            if (subtype == 2 && is_has_trinket(g, p, 0x57)) {
+                subtype = 1;
+            }
+heart_done:;
+        }
+    } else if (variant == 0x14) {
+        if (subtype == 0) {
+            subtype = 1;
+            if (is_rng_int(&rng, 0x14) == 0) {
+                subtype = 2;
+                if (is_rng_int(&rng, 0x14) == 0 && is_unlocked(g, 0xf0)) {
+                    subtype = 6;
+                }
+            }
+            if (is_rng_int(&rng, 100) != 0) {
+                if (subtype == 1 && is_rng_int(&rng, 0x32) == 0 && is_unlocked(g, 0xf2)) {
+                    subtype = 5;
+                }
+            } else {
+                subtype = 3;
+            }
+            if (subtype == 2 && is_daily(g) == 7) {
+                subtype = 6;
+            }
+        }
+    } else if (variant == 0x1e) {
+        if (subtype == 0) {
+            subtype = 1;
+            if (is_rng_int(&rng, 0x32) == 0) {
+                subtype = 2;
+            } else if (is_rng_int(&rng, 0x32) == 0 && is_unlocked(g, 0x14d)) {
+                subtype = 4;
+            }
+        }
+    } else if (variant == 0x28) {
+        if (subtype == 0) {
+            subtype = 1;
+            if (is_rng_int(&rng, 7) == 0) {
+                subtype = 2;
+            }
+            if (is_rng_int(&rng, 100) == 0 && is_unlocked(g, 0xe2)) {
+                subtype = 4;
+            }
+            if (is_rng_int(&rng, 0x32) == 0) {
+                subtype = 5;
+            }
+            if (is_rng_int(&rng, 10) == 0) {
+                subtype = 3;
+            }
+        }
+    } else if (variant == 0x32) {
+        int r = is_rng_int(&rng, 0x28);
+        if (r == 0) {
+            variant = 0x36;
+        } else {
+            r = is_rng_int(&rng, 0x14);
+            if (r == 0) {
+                variant = 0x168;
+            } else {
+                r = is_rng_int(&rng, 0x32);
+                if (r == 0) {
+                    variant = 0x33;
+                } else {
+                    r = is_rng_int(&rng, 0x50);
+                    if (r == 0) {
+                        variant = 0x34;
+                    } else if (is_rng_int(&rng, 100) == 0) {
+                        variant = 0x45;
+                        goto resolved;
+                    }
+                }
+            }
+        }
+        if (is_rng_int(&rng, 0x640) == 0) {
+            variant = 0x35;
+        }
+        subtype = 1;
+    } else if (variant == 0x3c) {
+        if (is_rng_int(&rng, 0x640) == 0) {
+            variant = 0x35;
+        }
+        subtype = 1;
+    } else if (variant == 0x33 || variant == 0x34 || variant == 0x35 || variant == 0x36
+            || variant == 0x168) {
+        subtype = 1;
+    } else if (variant == 0x46) {
+        if (subtype == 0) {
+            subtype = (int)(is_rng_next(&rng) % 13) + 1;  // ItemPool::GetPill
+        }
+    } else if (variant == 300) {
+        assert(subtype != 0);  // ItemPool::GetCard needs the card pool
+    } else if (variant == 0x15e) {
+        assert(subtype != 0);  // ItemPool::GetTrinket needs the trinket pool
+    } else if (variant == 100) {
+        assert(subtype != 0);  // Room::GetSeededCollectible needs the item pool
+        assert(subtype == 1);  // the traces' pedestal: passive collectible, charge 0
+        k->charge = 0;
+        (void)is_rng_int(&rng, 10);  // the donated-item reroll draw
+        k->wait = 0x14;
+    } else if (variant == 0x96) {
+        assert(0);  // Room::MakeShopItem (shop stock) is not ported
+    } else if (variant == 0x6e) {
+        assert(0);  // the Broken Shovel pickup
+    }
+resolved:
+    if (g->challenge == 0x19 && variant == 10) {
+        if ((unsigned)(subtype - 1) < 2 || subtype == 5) {
+            variant = 0x14;
+            if (subtype == 1) {
+                subtype = 4;
+            } else if (subtype == 5) {
+                subtype = 2;
+            } else {
+                variant = 0x14;
+                subtype = 1;
+            }
+        } else if (subtype == 9) {
+            variant = 0x14;
+            subtype = 1;
+        }
+    }
+    if (variant == 300) {
+        int type = is_card_type(subtype);
+        is_entity_init(g, e, e->type, 300, type, e->init_seed);
+        e->variant = 300;
+        e->subtype = subtype;
+    } else {
+        is_entity_init(g, e, e->type, variant, subtype, e->init_seed);
+    }
+    if (e->config >= 0) {
+        is_sprite_load(&e->sprite, IS_TAB(IS_CONFIGS)[e->config].anm2);
+    }
+    if (variant == 0x154 || variant == 0x172 || variant == 0x17c || variant == 100
+            || variant == 0x96) {
+        e->flags |= 0x4000000;
+    }
+    if (variant == 0x17c) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    } else if (variant == 100) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        e->ent_coll = 4;  // SetOverlayFrame("Alternates",0) is render-only
+    } else if (e->sprite.loaded == 0) {
+        assert(0);  // no sprite for this variant
+    } else if (g->room_first_visit == 0 && is_room_frame_count(g) < 1) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        e->ent_coll = 4;
+    } else {
+        is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+        e->ent_coll = 0;
+    }
+    is_pickup_set_price(g, e, k->price);
+    if (variant == 10 && g->challenge == 0x22) {
+        is_remove(e);
+    }
+    if (variant == 0x172 && g->challenge == 0x1f) {
+        assert(0);  // challenge 31 removes the bed
+    }
+}
+
+// Entity_Pickup::update_magnet_effect: without the Magnet item/trinket only the grid
+// class reset runs (the attraction and duplicate spawns are item paths)
+IS_FN void is_pickup_magnet(IsGame* g, IsEnt* e) {
+    IsPlayer* p = &g->player;
+    if (is_has_collectible(p, 0x35) || is_has_trinket(g, p, 0x44)
+            || is_has_trinket(g, p, 6)) {
+        assert(0);
+    }
+    if (e->grid_coll == IS_EGC_WALLS) {
+        e->grid_coll = IS_EGC_GROUND;
+    }
+}
+
+// Entity_Pickup::Update
+IS_FN void is_pickup_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsPickup* k = &e->u.pickup;
+    IsPlayer* p = &g->player;
+    if (k->price == 0 && e->variant == 10 && p->player_type == 0xe) {
+        assert(0);  // Keeper's coin hearts
+    }
+    if (is_has_collectible(p, 0x1a8) && k->price == 0) {
+        assert(0);  // the Magnet item's duplicate-pickup logic
+    }
+    if (e->variant == 0x28) {
+        if (e->subtype == 3 || e->subtype == 5) {
+            assert(0);  // troll bombs spawn bomb entities
+        }
+        if (e->spawner_type == 4 && (unsigned)(e->spawner_variant - 3) < 2
+                && is_sprite_playing(&e->sprite, IS_AN_Appear)) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            e->ent_coll = 4;
+        }
+    }
+    if (is_has_trinket(g, p, 0x67)) {
+        assert(0);  // Swallowed Penny's duplicate spawns
+    }
+    if (e->target_pos.x == 0.0f && e->target_pos.y == 0.0f) {
+        e->target_pos = e->pos;
+        if (e->variant == 100) {
+            int i = is_grid_index(&g->room, e->pos);
+            assert(i < 0 || g->room.grid[i].type == IS_GRID_NULL);  // grid destroys
+        }
+    }
+    assert(k->magnet == 0);  // grid pull / swallowed item retarget
+    if (e->variant == 100 || k->price != 0 || e->variant == 0x17c
+            || (e->variant == 0x14 && e->subtype == 6)) {
+        e->vel = v2_sub(e->target_pos, e->pos);
+    }
+    if (e->variant == 0x17c) {
+        e->size = 30.0f;
+        e->size_multi = v2(1.0f, 1.6f);
+    }
+    if (e->variant == 10 && e->subtype == 9 && k->price == 0 && !e->dead) {
+        V2 d = v2_sub(g->ent[0].pos, e->pos);
+        float l2 = v2_len_sq(d);
+        if (l2 < 2500.0f) {
+            V2 r = v2_resize(d, (l2 * 3.0f) / 2500.0f);
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2(-r.x, -r.y), e->friction));
+            }
+        }
+    } else if (e->variant == 100 && e->subtype == 0x226 && k->touched
+            && is_room_frame_count(g) == 4) {
+        assert(0);  // the swallowed-item pickup
+    }
+    is_entity_update(g, e);
+    int chest = e->variant == 0x3c || e->variant == 0x32 || e->variant == 0x168
+        || e->variant == 0x33 || e->variant == 0x35 || e->variant == 0x34
+        || e->variant == 0x36;
+    if (chest) {
+        e->vel = v2_mul(e->vel, 0.8f);
+    } else if (e->variant == 0x172 || e->variant == 0x154) {
+        e->vel = v2_mul(e->vel, 0.6f);
+        e->vel = v2_sub(e->target_pos, e->pos);
+        e->size_multi = v2(2.0f, 1.0f);
+    }
+    if (e->variant == 100) {
+        e->mass = 8.0f;
+        e->friction = e->friction * 0.8f;
+    } else {
+        e->friction = e->friction * 0.965f;
+    }
+    is_pickup_magnet(g, e);
+    if (k->auto_update_price && k->price != 0) {
+        int q = is_room_get_shop_item_price(g, e->variant, e->subtype);
+        q = is_room_try_get_shop_discount(g, k->shop_item_id, q);
+        if (q != k->price) {
+            int r = is_room_get_shop_item_price(g, e->variant, e->subtype);
+            k->price = r;
+            r = is_room_try_get_shop_discount(g, k->shop_item_id, r);
+            k->price = r;
+            is_pickup_set_price(g, e, r);
+        }
+    }
+    if (!e->dead || !is_sprite_finished(&e->sprite, -1)) {
+        if (!is_sprite_finished(&e->sprite, IS_AN_Appear)
+                && !is_sprite_finished(&e->sprite, IS_AN_AppearFast)) {
+            if (is_sprite_event(&e->sprite, IS_EV_DropSound)) {
+                is_pickup_drop_sound(g, e);
+                if (!chest && (is_sprite_playing(&e->sprite, IS_AN_Appear)
+                        || is_sprite_playing(&e->sprite, IS_AN_AppearFast))) {
+                    e->ent_coll = 4;
+                }
+            }
+        } else if (chest && e->subtype == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Opened, 0);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            e->ent_coll = 4;
+        }
+    } else {
+        is_remove(e);
+    }
+    if (0 < k->timeout) {
+        k->timeout = k->timeout - 1;
+        if (k->timeout == 0) {
+            is_remove(e);
+        }
+    }
+    if (0 < k->wait) {
+        k->wait = k->wait - 1;
+    }
+    if (0 < k->c44) {
+        k->c44 = k->c44 - 1;
+        if (k->c44 == 0 && e->variant == 0x35) {
+            e->subtype = 1;
+            is_sprite_play(&e->sprite, IS_AN_Close, 0);
+            is_sound(g, 0x15, 2);
+            k->wait = 0x1e;
+        }
+    }
+    if (g->room.type == 0x10) {
+        assert(0);  // shop-room gravity
+    }
+    if (is_seed_effect(g, 72)) {
+        assert(0);  // pickups time out
+    }
+    if (e->variant == 0x14 && e->subtype == 6
+            && is_sprite_finished(&e->sprite, IS_AN_Touched)) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    }
+    if (0 < k->delay && !is_sprite_playing(&e->sprite, IS_AN_Appear)
+            && !is_sprite_playing(&e->sprite, IS_AN_AppearFast)) {
+        k->delay = k->delay - 1;
+    }
+    if (e->variant == 0x154 || e->variant == 0x172) {
+        assert(0);  // the bed's stage transition
+    }
+    if (e->variant == 0x36 && e->subtype == 1 && k->delay < 1 && e->ent_coll != 0) {
+        assert(0);  // the mimic chest morph
+    }
+}
+
+// A random direction whose 7-unit step stays in the room (10 tries), used by the chest
+// contents; draws come from the chest's position RNG
+IS_FN V2 is_chest_dir(IsGame* g, const IsEnt* e, IsRng* rng) {
+    V2 dir = v2(0, 0);
+    int tries = 10;
+    for (;;) {
+        dir = v2_mul(is_random_unit_vector_seed(is_rng_next(rng)), 5.0f);
+        if (g->room.type == 0xb) {
+            dir = v2_mul(dir, 0.4f);
+        }
+        if (is_check_line(&g->room, e->pos, v2_add(e->pos, v2_mul(dir, 7.0f)), 1, 0, 0, 0)) {
+            break;
+        }
+        if (--tries == 0) {
+            break;
+        }
+    }
+    return dir;
+}
+
+// Entity_Pickup::TryOpenChest for the normal chest (variant 50): the contents spawn from
+// the chest's drop RNG; the item-pool and trinket-effect branches are not ported
+IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
+    IsRng pos_rng = is_rng(e->drop_rng.seed, 4);
+    if (e->subtype == 0) {
+        return 0;
+    }
+    e->subtype = 0;
+    is_sprite_play(&e->sprite, IS_AN_Open, 1);
+    is_sound(g, 0x16, 2);
+    assert(e->variant == 0x32);  // other chest variants are other slices
+    if (is_rng_int(&e->drop_rng, 5) == 0) {
+        V2 dir = is_chest_dir(g, e, &pos_rng);
+        int v = is_rng_int(&e->drop_rng, 2) != 0 ? 0x46 : 0x15e;
+        is_spawn(g, 5, v, 0, e->pos, v2_mul(dir, 0.4f), -1, is_rng_next(&e->drop_rng));
+        return 1;
+    }
+    float f = is_rng_float(&e->drop_rng);
+    if (f < 0.01f || (is_daily(g) == 7 && (e->drop_rng.seed & 1) == 0)) {
+        is_spawn(g, 5, 0x32, 0, v2_add(e->pos, v2(0, 10)), v2(0, 0), -1,
+            is_rng_next(&e->drop_rng));
+        return 1;
+    }
+    f = is_rng_float(&e->drop_rng);
+    if (f < 0.01f || (is_daily(g) == 7 && (e->drop_rng.seed & 1) == 0)) {
+        is_spawn(g, 5, 0x3c, 0, v2_add(e->pos, v2(0, 10)), v2(0, 0), -1,
+            is_rng_next(&e->drop_rng));
+        return 1;
+    }
+    int n = is_rng_int(&e->drop_rng, 4);
+    int r3 = is_rng_int(&e->drop_rng, 3);
+    int cnt = n < 2 ? 2 : n;
+    if (r3 != 0) {
+        (void)is_chest_dir(g, e, &pos_rng);
+        cnt = (cnt + 1) - 1;  // no trinket 0x2a
+    }
+    for (int i = 0; i < cnt; i++) {
+        float f2 = is_rng_float(&e->drop_rng);
+        if (f2 < 0.35f) {
+            int m = is_rng_int(&e->drop_rng, 3);
+            for (int j = 0; j < m + 1; j++) {
+                V2 dir = is_chest_dir(g, e, &pos_rng);
+                is_spawn(g, 5, 0x14, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+            }
+        } else if (f2 < 0.55f) {
+            V2 dir = is_chest_dir(g, e, &pos_rng);
+            is_spawn(g, 5, 10, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+            if (is_rng_int(&e->drop_rng, 2) == 0) {
+                cnt--;
+            }
+        } else if (f2 < 0.7f) {
+            V2 dir = is_chest_dir(g, e, &pos_rng);
+            is_spawn(g, 5, 0x1e, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+        } else {
+            V2 dir = is_chest_dir(g, e, &pos_rng);
+            is_spawn(g, 5, 0x28, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+        }
+    }
+    return 1;
+}
+
+// LAB_0064fc4a: whether the pickup handler suppresses the shared physical response
+IS_FN int is_pickup_response(const IsGame* g, const IsEnt* e, const IsEnt* o, int c5,
+        int b30) {
+    if (b30 && (g->room.type == 0xb || g->room.type == 0x11)) {
+        assert(0);  // Ambush::StartChallenge
+    }
+    int u = 1;
+    if (g->room.type != 0x10 && (o->type != 0x196 || e->variant != 0x154)
+            && (c5 == 0 || e->variant == 100)) {
+        u = 0;  // (uVar10 = 0, this_06 != NULL) sets the flag before the test
+        if (e->u.pickup.price != 0) {
+            u = 1;
+        } else if (o->type == 1) {
+            u = g->ent[0].variant == 1;
+        }
+    }
+    return u;
+}
+
+// Entity_Pickup::handle_collision for the player and pickup pairs
+IS_FN int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
+    IsPickup* k = &e->u.pickup;
+    IsPlayer* p = &g->player;
+    IsEnt* pe = &g->ent[0];
+    int slot = (int)(e - g->ent);
+    if (o->type == 1) {
+        if (0 < k->delay) {
+            k->delay = 10;
+            return 1;
+        }
+        if (is_seed_effect(g, 72)) {
+            is_remove(e);
+        }
+    }
+    if (e->variant == 0x14 && e->subtype == 6) {
+        if (o->type == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Touched, 0);
+            k->delay = 10;
+            is_sound(g, 0xe7, 2);
+        }
+        return 1;
+    }
+    (void)first;
+    int price = k->price;
+    int c5 = 0, b30 = 0, b4 = 0;
+    if (o->type != 1) {
+        // pickup vs pickup: no acquisition; the response predicate still decides the push
+        goto tail;
+    }
+    if (!is_can_pickup_item(g)) {
+        int v = e->variant;
+        int go = 0;
+        if (v == 10) {
+            if (e->subtype == 4) {
+                go = 1;
+            }
+        } else if (v != 0x14) {
+            if (v == 0x28) {
+                if (e->subtype == 5 || e->subtype == 3) {
+                    go = 1;
+                }
+            } else if (v != 0x45 && v != 0x1e) {
+                go = 1;
+            }
+        }
+        if (!go && !pe->dead) {
+            return price != 0;
+        }
+    }
+    assert(pe->variant == 0);  // coop babies
+    if (0 < k->wait) {
+        goto tail;
+    }
+    if (price != 0) {
+        if (is_holding_item(p)) {
+            return 1;
+        }
+        int need = price;
+        int effects = 0;
+        if (need < 1) {
+            if (need == -3) {
+                need = p->soul_hearts;
+                effects = 1;
+            }
+        } else {
+            if (p->num_coins < need) {
+                return 1;
+            }
+            effects = 1;
+        }
+        if (!effects) {
+            if (1 < (unsigned)(need + 2)) {
+                effects = 1;
+            } else {
+                need = p->max_hearts;
+            }
+        }
+        if (!effects && need < 1) {
+            return 1;
+        }
+    }
+    int v = e->variant;
+    if (v == 10) {
+        int st = e->subtype;
+        if (st == 1 || st == 2 || st == 5 || st == 9) {
+            int n = st == 2 ? 1 : st == 5 ? 4 : 2;
+            if (is_has_collectible(p, 0x138)) {
+                n = n * 2;
+            }
+            if (!is_can_pick_red_hearts(g)) {
+                goto bounce;
+            }
+            int room = is_get_effective_max_hearts(g) - p->hearts;
+            int here = n;
+            if (room < n) {
+                here = room;
+            }
+            is_add_hearts(g, here);
+            is_trigger_heart_picked_up(g);
+            goto success;
+        }
+        if (st == 8 || st == 3) {
+            if (!is_can_pick_soul_hearts(g)) {
+                goto bounce;
+            }
+            is_add_soul_hearts(g, (st == 3) + 1);
+            is_trigger_heart_picked_up(g);
+            goto success;
+        }
+        if (st == 4) {
+            if (!(p->max_hearts < is_get_heart_limit(g) || p->eternal_hearts == 0)) {
+                goto bounce;
+            }
+            is_add_eternal_hearts(g, 1);
+            is_trigger_heart_picked_up(g);
+            goto success;
+        }
+        if (st == 6) {
+            if (!is_can_pick_black_hearts(g)) {
+                goto bounce;
+            }
+            is_add_black_hearts(g, 2);
+            is_trigger_heart_picked_up(g);
+            goto success;
+        }
+        if (st == 7) {
+            if (!is_can_pick_golden_hearts(g)) {
+                goto bounce;
+            }
+            is_add_golden_hearts(g, 1);
+            goto success;
+        }
+        if (st == 10) {
+            if (is_can_pick_red_hearts(g)) {
+                is_add_hearts(g, 1);
+                if (is_can_pick_red_hearts(g)) {
+                    is_add_hearts(g, 1);
+                    is_sound(g, 0xb9, 2);
+                } else {
+                    b30 = 1;
+                    if (is_can_pick_soul_hearts(g)) {
+                        b4 = 1;
+                        is_add_soul_hearts(g, 1);
+                        is_sound(g, 0xb9, 2);
+                        is_sound(g, 0x36, 2);
+                    } else {
+                        is_sound(g, 0xb9, 2);
+                    }
+                }
+            } else {
+                if (!is_can_pick_soul_hearts(g)) {
+                    goto bounce;
+                }
+                b4 = 1;
+                is_add_soul_hearts(g, 2);
+                is_sound(g, 0x36, 2);
+            }
+            c5 = 1;
+            b30 = 0;
+            goto tail;
+        }
+        if (st == 11) {
+            if (!is_can_pick_bone_hearts(g)) {
+                goto bounce;
+            }
+            is_add_bone_hearts(g, 1);
+            is_trigger_heart_picked_up(g);
+            goto success;
+        }
+        goto bounce;
+    }
+    if (v == 0x14) {
+        if (g->challenge == 0x20) {
+            assert(0);  // the greed challenge's random resources
+        }
+        static const int8_t coin[11] = {1, 5, 10, 2, 1, 5, 0, 0, 0, 0, 0};
+        is_add_coins(g, coin[e->subtype - 1]);
+        if (is_has_trinket(g, p, 0x32) || is_has_trinket(g, p, 0x33)
+                || is_has_trinket(g, p, 0x31) || is_has_trinket(g, p, 0x34)
+                || is_has_trinket(g, p, 0x18) || is_has_trinket(g, p, 0x7e)) {
+            assert(0);  // coin trinket effects
+        }
+        if (e->subtype == 5) {
+            assert(0);  // DonateLuck + EvaluateItems
+        }
+        goto success;
+    }
+    if (v == 0x1e) {
+        if (e->subtype == 1) {
+            is_add_keys(p, 1);
+        } else if (e->subtype == 3) {
+            is_add_keys(p, 2);
+        } else if (e->subtype == 4) {
+            is_add_keys(p, 1);
+            (void)is_full_charge(g);
+        } else if (e->subtype == 2) {
+            is_add_golden_key(p);
+        } else {
+            goto bounce;
+        }
+        goto success;
+    }
+    if (v == 0x28) {
+        if (e->subtype == 1) {
+            is_add_bombs(p, 1);
+        } else if (e->subtype == 2) {
+            is_add_bombs(p, 2);
+        } else if (e->subtype == 4) {
+            is_add_golden_bomb(p);
+        } else {
+            goto bounce;
+        }
+        goto success;
+    }
+    if (v == 0x5a) {
+        if (is_full_charge(g)) {
+            b30 = 0;
+            b4 = 0;
+            goto success;
+        }
+        goto tail;
+    }
+    if (v == 0x32 || v == 0x168 || v == 0x34 || v == 0x36) {
+        if (v != 0x32) {
+            assert(0);  // red/spiked/mimic chests are other slices
+        }
+        (void)is_try_open_chest(g, e);
+        b30 = 1;
+        c5 = 0;
+        goto tail;
+    }
+    if (v == 0x3c || v == 0x35) {
+        assert(0);  // locked/eternal chests are other slices
+    }
+    if (v == 0x6e || v == 100) {
+        if (v == 0x6e) {
+            assert(0);  // the Broken Shovel pickup
+        }
+        if (e->subtype != 0) {
+            c5 = is_holding_item(p);
+            if (c5 == 0 && p->item_hold_cooldown == 0 && k->wait < 1 && k->timeout < 0) {
+                int id = e->subtype;
+                int charge = k->charge;
+                // ItemPool::RemoveCollectible(id) is the item pool slice
+                is_pickup_pickup_sound(g, e);
+                assert(id == 1);  // ItemConfig data; the traces' pedestal is passive
+                is_sprite_remove_overlay(&e->sprite);
+                is_sprite_play(&e->sprite, IS_AN_PlayerPickupSparkle, 0);
+                is_player_animate_pickup(g, IS_AN_Pickup);
+                b4 = 0;
+                p->queue_kind = 1;
+                p->queue_id = id;
+                p->queue_charge = charge;
+                p->queue_touched = k->touched;
+                e->subtype = 0;
+                if (k->price != 0) {
+                    is_remove(e);
+                } else {
+                    is_sprite_set_frame_named(&e->sprite, IS_AN_Empty, 0);
+                }
+                c5 = 1;
+                b30 = 1;
+                b4 = 1;
+                goto tail;
+            }
+        }
+    }
+    if (v == 0x46 || v == 300) {
+        c5 = is_holding_item(p);
+        if (c5 == 0) {
+            is_add_pocket(g, e->subtype, v == 300);
+            is_player_animate_pickup(g, IS_AN_UseItem);
+            goto success;
+        }
+    }
+    if (v == 0x15e) {
+        c5 = is_holding_item(p);
+        if (c5 == 0) {
+            b30 = 0;
+            int st = e->subtype;
+            int max = is_max_trinkets(p);
+            for (int i = 0; i < max; i++) {
+                if (b30) {
+                    goto bounce;
+                }
+                b30 = st == p->trinkets[i];
+            }
+            if (b30) {
+                goto bounce;
+            }
+            c5 = is_try_hold_trinket(g, st);
+            b30 = 0;
+            if (c5) {
+                if (p->trinkets[0] != 0) {
+                    is_drop_trinket(g, pe->pos);
+                }
+                p->queue_kind = 2;
+                p->queue_id = st;
+                p->queue_charge = 0;
+                p->queue_touched = 0;
+                goto success;
+            }
+            goto bounce;
+        }
+    }
+    if (v == 0x45) {
+        int n = is_rng_int(&e->drop_rng, 2) + 2;
+        IsRng dir_rng = is_rng(e->init_seed, 0x17);
+        for (int i = 0; i < n; i++) {
+            IsRng pick = is_rng(is_rng_next(&e->drop_rng), 0x23);
+            int r = is_rng_int(&pick, 58);
+            int out = r < 15 ? 0x28 : r < 35 ? 0x1e : r < 50 ? 0x14 : r < 54 ? 0x5a : 300;
+            int seed = is_rng_next(&e->drop_rng);
+            float speed = is_random(&g->mt) * 3.0f + 2.0f;
+            V2 dir = is_random_unit_vector_seed(is_rng_next(&dir_rng));
+            is_spawn(g, 5, out, 0, e->pos, v2_mul(dir, speed), slot, seed);
+        }
+        c5 = 1;
+        b30 = 1;
+        b4 = 0;
+        goto tail;
+    }
+    goto bounce;
+bounce:
+    b30 = 0;
+    c5 = 0;
+    b4 = 0;
+    if (e->dead == 0 && e->variant != 0x172 && e->variant != 0x17c && e->variant != 0x154
+            && e->variant != 100 && e->grid_hit) {
+        e->vel = v2_add(e->vel, v2_mul(v2(e->grid_normal.y, -e->grid_normal.x), 0.1f));
+    }
+    goto tail;
+success:
+    c5 = 1;
+    b30 = 0;
+    b4 = 0;
+tail:
+    if (price == -1000) {
+        if (c5 != 0) {
+            assert(0);  // TryRemoveTrinket(0xd)
+        }
+        return is_pickup_response(g, e, o, 0, b30);
+    }
+    if (c5 == 0) {
+        return is_pickup_response(g, e, o, 0, b30);
+    }
+    if (!b4) {
+        is_pickup_pickup_sound(g, e);
+    }
+    int vv = e->variant;
+    if (price == 0) {
+        if (vv == 0x15e) {
+            is_sprite_play(&e->sprite, IS_AN_PlayerPickupSparkle, 0);
+            goto animate_remove;
+        }
+        if (vv == 100) {
+            return is_pickup_response(g, e, o, 1, b30);
+        }
+        e->vel = v2(0, 0);
+        e->ent_coll = 0;
+        e->grid_coll = IS_EGC_WALLS;
+        is_sprite_play(&e->sprite, IS_AN_Collect, 0);
+        e->dead = 1;
+        goto collected;
+    }
+    if (vv == 0x15e) {
+        is_sprite_play(&e->sprite, IS_AN_PlayerPickupSparkle, 0);
+    }
+animate_remove:
+    if (vv != 100) {
+        is_player_animate_pickup(g, IS_AN_Pickup);
+    }
+    if (price != 0) {
+        if (price < 1) {
+            assert(0);  // devil-deal prices
+        } else {
+            is_add_coins(g, -price);
+        }
+    }
+    if (vv != 100) {
+        is_remove(e);
+        goto collected;
+    }
+    return is_pickup_response(g, e, o, 1, b30);
+collected:
+    return is_pickup_response(g, e, o, 1, b30);
+}
+
+// Room::SpawnClearAward: the normal-room award roll from the room's AwardSeed, which is
+// written back after the draws
+IS_FN void is_room_spawn_clear_award(IsGame* g) {
+    IsRng rng = is_rng(g->award_seed, 0x23);
+    int w = g->room.w, h = g->room.h;
+    int center = -1;
+    int hw = w / 2;
+    if (-1 < hw) {
+        if (h - (h >> 31) < 0 || w <= hw) {
+            center = -1;
+        } else if (h / 2 < h) {
+            center = hw + w * (h / 2);
+        }
+    }
+    V2 pos = is_grid_pos(&g->room, center);
+    if (g->room.type == 0xb || g->room.type == 0xc || g->room.type == 9
+            || g->room.type == 10) {
+        assert(0);  // special clear-award centers
+    }
+    int variant = 0, count = 1;
+    if (g->difficulty == 2 || g->difficulty == 3) {
+        assert(0);  // greed mode clear awards
+    }
+    if (g->room.type == 5 || g->room.type == 0x11 || g->room.type == 0x10) {
+        assert(0);  // boss/angel/shop clear awards
+    }
+    float f = is_rng_float(&rng);
+    float f2 = is_rng_float(&rng);
+    f = f2 * 0.0f * 0.1f + f;  // luck is 0 and no 0x2e/0x2a
+    if (f <= 0.22f) {
+        variant = 0;
+    } else {
+        if (f < 0.3f) {
+            int r = is_rng_int(&rng, 3);
+            variant = 300;
+            if (r != 0) {
+                int q = is_rng_int(&rng, 2);
+                variant = (-(q == 0) & 0x118) + 0x46;
+            }
+        } else if (f < 0.45f) {
+            variant = 0x14;
+        } else {
+            if (f < 0.5f && is_has_trinket(g, &g->player, 0x54)) {
+                variant = 0x14;
+                goto draws;
+            }
+            if (f < 0.6f) {
+                if (is_has_trinket(g, &g->player, 0x16)) {
+                    if (is_rng_int(&rng, 5) == 0) {
+                        variant = 10;
+                        goto draws;
+                    }
+                } else {
+                    variant = 10;
+                    goto draws;
+                }
+            }
+            variant = 0x1e;
+            if (0.8f <= f) {
+                variant = 0x32;
+                if (f < 0.95f) {
+                    variant = 0x28;
+                }
+            }
+        }
+draws:;
+        int r = is_rng_int(&rng, 0x14);
+        if (r == 0) {
+            variant = 0x5a;
+        } else {
+            r = is_rng_int(&rng, 0xf);
+            if (r == 0 && is_has_trinket(g, &g->player, 0x48)) {
+                variant = 0x5a;
+            }
+        }
+        if (is_rng_int(&rng, 0x32) == 0) {
+            variant = 0x45;
+        }
+        // trinket 0x2d/0x2c/0x29/0/0x24 and collectibles 0x1df/0x86/0xf1/0x202: no items
+        if (g->difficulty == 1 && variant == 10 && 0x22 < (int)is_rng_int(&rng, 100)) {
+            count = 0;
+        }
+    }
+    if (0 < count) {
+        int subtype = 0;
+        for (int i = 0; i < count; i++) {
+            if (variant != 0) {
+                V2 at = is_find_free_pickup_spawn(g, pos, 0.0f, 0);
+                int s = is_spawn(g, 5, variant, subtype, at, v2(0, 0), -1, is_rng_next(&rng));
+                subtype = g->ent[s].subtype;
+            }
+        }
+    }
+    g->award_seed = rng.seed;
+}
 
 // ---- Bombs and explosions ----
 
@@ -4594,6 +6610,9 @@ IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
         }
         return is_tear_hit(g, a, b);
     }
+    if (a->type == 5) {
+        return is_pickup_collision(g, a, b, first);
+    }
     if (is_enemy(a)) {
         return is_npc_contact(g, a, b, first);
     }
@@ -4868,7 +6887,7 @@ IS_FN void is_collide_all(IsGame* g) {
     for (int i = 0; i < (pr.n_ord * pr.n_ord + 31) / 32; i++) {
         pr.tested[i] = 0;
     }
-    assert(sf.n == 0 && sk.n == 0);
+    assert(sf.n == 0);
     is_space_collide(g, &pr, &sf, &sp);
     is_space_collide(g, &pr, &sf, &sn);
     is_space_collide_ent(g, &pr, &sf, 0);
@@ -4902,8 +6921,9 @@ IS_FN void is_collide_all(IsGame* g) {
 // (its interpolation update and grid collision); the even frame advances the frame
 // counter and runs Room::Update: the path weight decay, then EntityList::Update: the
 // player, then every other entity of the update list in order (entities spawned during
-// the pass wait for the next frame), removal of dead entities, the alive-enemy counters
-// (the enemies that survived the pass plus the ones spawned during it), the collisions
+// the pass wait for the next frame; one already removed, Entity+0x54a clear, is skipped),
+// removal of dead entities, the alive-enemy counters (the enemies that survived the pass
+// plus the ones spawned during it), the collisions
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
@@ -4916,9 +6936,18 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     for (int k = 1; k < n; k++) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
+        if (!e->exists) {
+            continue;
+        }
         is_hook(g, 'D', s);
         if (is_enemy(e)) {
             is_npc_update(g, s);
+            continue;
+        }
+        if (e->type == 5) {
+            // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
+            is_pickup_update(g, s);
+            is_hook(g, 'E', s);
             continue;
         }
         assert(e->type == 2 || e->type == 9);

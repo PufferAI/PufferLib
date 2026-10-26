@@ -65,6 +65,13 @@ def room_blobs(g):
     return blobs
 
 
+def desc_blob(g):
+    # RoomDescriptor+0x6c AwardSeed and +0x10c ShopItemDiscountIdx
+    room = g.room()
+    desc = g.ptr(room + 8)
+    return (7, desc, struct.pack("<II", g.u32(desc + 0x6c), g.u32(desc + 0x10c)))
+
+
 def sound_blob(g):
     frame, until, samples = g.sounds()
     return (3, frame, struct.pack("<%di" % (2 * len(until)), *until, *samples))
@@ -85,6 +92,15 @@ def damage_blobs(g, ents):
     return out
 
 
+def spawn_clear_award(g, t, held):
+    # Room:SpawnClearAward through Lua while the game waits at an 'F' sync; the 'C'
+    # record carries the state right after the call
+    frame = g.sounds()[0]
+    g.lua("Game():GetRoom():SpawnClearAward() return 1")
+    ents = g.entities()
+    t.record(g, "C", [frame, g.i32(g.game() + 0x1f5db4)], held, ents, [desc_blob(g)])
+
+
 def typed(ents, *types):
     return [e for e in ents if struct.unpack_from("<i", e[1], 0x30)[0] in types]
 
@@ -96,8 +112,8 @@ def seeded(ents, seed):
 def record_sync(g, t, kind, args, held):
     ents = g.entities()
     if kind == "F":
-        t.record(g, kind, args, held, ents, room_blobs(g) + [sound_blob(g), game_blob(g)]
-            + damage_blobs(g, ents))
+        t.record(g, kind, args, held, ents, room_blobs(g) + [desc_blob(g), sound_blob(g),
+            game_blob(g)] + damage_blobs(g, ents))
     elif kind == "P":
         t.record(g, kind, args, held, typed(ents, 1, 2))
     elif kind == "I":
@@ -110,9 +126,10 @@ def record_sync(g, t, kind, args, held):
 DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
 
 
-def walk(g, t, frames, rng, shoot=False, bits=0):
+def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
-    # turned back near doors so the run stays in it
+    # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
+    # called once on the first recorded frame; stop(g) ends the trace after a frame
     g.reply(["sync %d" % (1 | 16 | 1024 | (4 if shoot else 0) | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
@@ -130,7 +147,12 @@ def walk(g, t, frames, rng, shoot=False, bits=0):
                 if abs(x - dx) < 70 and abs(y - dy) < 70:
                     held, left = (held & ~15) | back, 10
         record_sync(g, t, kind, args, held)
+        if kind == "F" and award:
+            award = False
+            spawn_clear_award(g, t, held)
         g.reply(["held %d" % held])
+        if kind == "F" and stop is not None and stop(g):
+            break
 
 
 def shoot(g, t, frames, rng):
@@ -221,8 +243,79 @@ def squirts(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+PICKUPS = [(10, 1), (10, 2), (10, 3), (10, 4), (10, 5), (10, 6), (10, 7), (10, 8),
+    (10, 9), (10, 10), (10, 11), (20, 1), (20, 2), (20, 3), (20, 4), (20, 6), (30, 1),
+    (30, 2), (30, 3), (30, 4), (40, 1), (40, 2), (40, 4), (70, 1), (300, 1), (350, 1),
+    (90, 1), (69, 0), (50, 1)]
+
+
+def pickups(g, t, frames, rng):
+    # a pickup of every kind on a grid in the start room, plus a priced coin (shop item);
+    # the room-clear award is called on the first recorded frame. Two red hearts of room
+    # and 10 coins let the red-heart and shop-item pickups happen.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddHearts(-4) return 1")
+    g.lua("Isaac.GetPlayer(0):AddCoins(10) return 1")
+    for i, (v, st) in enumerate(PICKUPS):
+        x, y = 120 + 80 * (i % 6), 160 + 40 * (i // 6)
+        g.lua("Isaac.Spawn(5, %d, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (v, st, x, y))
+    g.lua("local e = Isaac.Spawn(5, 20, 1, Vector(120, 360), Vector(0, 0), nil) "
+        "e:ToPickup().Price = 3 return 1")
+    walk(g, t, frames, rng, bits=32, award=True)
+
+
+PILE = [(10, 1), (10, 2), (10, 3), (10, 4), (10, 5), (10, 6), (10, 7), (10, 8), (10, 9),
+    (10, 10), (10, 11), (20, 1), (20, 2), (20, 3), (20, 4), (20, 6), (30, 1), (30, 2),
+    (30, 3), (30, 4), (40, 1), (40, 2), (40, 4), (70, 1), (300, 1), (300, 2), (300, 3),
+    (350, 1), (90, 1), (69, 0), (50, 1)]
+
+
+def pile(g, t, frames, rng):
+    # every pickup kind stacked on the standing player: all acquisition paths run in list
+    # order (the pedestal is left to its own trace)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddHearts(-4) return 1")
+    g.lua("Isaac.GetPlayer(0):AddCoins(10) return 1")
+    for v, st in PILE:
+        g.lua("Isaac.Spawn(5, %d, %d, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) return 1"
+            % (v, st))
+    g.lua("local e = Isaac.Spawn(5, 20, 1, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) "
+        "e:ToPickup().Price = 3 return 1")
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
+def pedestal(g, t, frames, rng):
+    # the collectible pedestal at the standing player: the trace stops a few frames after
+    # the item is queued (AddCollectible is the items slice)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.Spawn(5, 100, 1, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) return 1")
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024)])
+    n = extra = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+        if kind == "F" and struct.unpack_from("<B", typed(g.entities(), 1)[0][1], 0x2605)[0]:
+            extra += 1
+            if extra == 5:
+                break
+
+
 SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
+    "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
+    "pile": (pile, ["--set-stage=1", "--set-stage-type=0"]),
     "shoot": (shoot, ["--set-stage=1", "--set-stage-type=0"]),
     "flies": (flies, ["--set-stage=1", "--set-stage-type=0"]),
     "pooters": (pooters, ["--set-stage=1", "--set-stage-type=0"]),
