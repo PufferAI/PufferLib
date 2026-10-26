@@ -703,6 +703,22 @@ typedef struct IsPlayer {
     int bone_mask;                  // +0x38fc bone heart bitmask
     uint8_t golden_key;             // +0x25d4
     uint8_t golden_bomb;            // +0x25d5
+    // the weapon-type flags of the +0x2628 block and the item counters EvaluateItems
+    // reads; only the tears weapon (0x2629) is imported, the rest stay 0 because the items
+    // that set them are asserted
+    struct {
+        int8_t triple;              // +0x262a
+        int8_t quad;                // +0x262d
+        int8_t extra;               // +0x262f
+        int8_t ludovico;            // +0x2631
+        int8_t charger;             // +0x2632
+    } wflags;
+    int tears_up;                   // +0x27ac the pill/card tears modifier
+    int tears_frames;               // +0x2a00
+    int tear_delay_frames;          // +0x2ac4
+    int16_t tear_delay_short;       // +0x2a90
+    int8_t ludovico_hold;           // +0x3900
+    int delay_frames;               // +0x2af8 / +0x2afc
     uint32_t dirty;                 // +0x27f0 EvaluateItems dirty flags
     int16_t n_collectible[IS_MAX_COLLECTIBLE];  // +0x28d8 the held count of each collectible
     int donate_luck;                // +0x27c0 luck added by DonateLuck
@@ -7315,13 +7331,227 @@ IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed) {
     return is_item_pool_get_collectible(g, p, 1, seed);
 }
 
-// Entity_Player::EvaluateItems: the game recomputes every stat from the held collectibles
-// behind the cache flags here (and spawns the familiars they grant). The trace imports all
-// of those fields at each 'F' record, so the sim only clears the flags; a cache flag whose
-// in-frame effect a trace could observe (a same-frame shot with new stats) would need the
-// stat loop ported.
+// TemporaryEffects::GetEffectNum / HasEffect: the sim models no temporary effects, and every
+// item that adds one is in AddCollectible's effect switch (asserted there), so 0 is exact
+IS_FN int is_effect_num(const IsPlayer* p, int id) {
+    (void)p;
+    (void)id;
+    return 0;
+}
+
+IS_FN int is_has_effect(const IsPlayer* p, int id) {
+    (void)p;
+    (void)id;
+    return 0;
+}
+
+// Entity_Player::NumCollectibleHeld: an active item and the temporary-effect collectibles
+// (Zodiac 0x188, 0x19c, 0x19d) count differently; the sim holds neither
+IS_FN int is_num_held(const IsPlayer* p, int id) {
+    assert(id != 0x188 && id != 0x19c && id != 0x19d);
+    const IsItemCfg* c = is_item_config(id);
+    return c != NULL && c->type == 3 ? 0 : p->n_collectible[id];
+}
+
+// Entity_Player::EvaluateItems' firedelay block (cache flag 2): the tears stat from the held
+// collectibles, the delay formula (16 - sqrt(tears * 1.3 + 1) * 6, floored at 5), the items'
+// multipliers and adds, then the truncation and the TearDelayMultiplier divisor.
+IS_FN void is_evaluate_fire_delay(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_collectible(p, 0x130));   // 20/20 forces the tear statistics dirty
+    int a, b, c, d, e, f, h, i, j, k, l, m, n, o, q, r, s, t, u, v, w, x, y, z;
+    a = is_effect_num(p, 6) + is_num_held(p, 6);
+    b = is_num_held(p, 0x20);
+    c = is_num_held(p, 0x50);
+    d = is_num_held(p, 0x17d);
+    e = is_num_held(p, 1);
+    f = is_effect_num(p, 1);
+    h = is_num_held(p, 0x172);
+    i = is_num_held(p, 0x78);
+    j = is_effect_num(p, 0x78);
+    k = is_num_held(p, 0x155);
+    l = is_num_held(p, 0x156);
+    m = is_num_held(p, 0xb7);
+    n = is_num_held(p, 0x223);
+    o = is_num_held(p, 0xc4);
+    q = is_has_trinket(g, p, 10) ? 1 : 0;
+    r = is_num_held(p, 0xb6);
+    s = is_num_held(p, 0x65);
+    t = is_num_held(p, 0x5a);
+    u = is_num_held(p, 0xbd);
+    v = is_num_held(p, 0xed);
+    w = is_effect_num(p, 0xed);
+    x = is_num_held(p, 0xff);
+    y = is_num_held(p, 0x14b);
+    z = is_num_held(p, 0x18d);
+    // the +0x2908 statistics struct's Talisman-like fields: 0 without items
+    int stats40 = 0, stats3c = 0;
+    float f57 = (float)a * 1.5f;
+    f57 = f57 + ((float)n + (((float)b + (float)stats40 * 0.5f) - (float)stats3c * 0.4f)
+        + (float)c + (float)d + (float)e + (float)f + (float)h + (float)i + (float)j
+        + (float)k + (float)l + (float)m) * 0.7f;
+    f57 = f57 + (float)((q + o) - r) * 0.4f;
+    f57 = f57 + (float)(s + t + u) * 0.2f;
+    f57 = f57 - (float)(v + w) * 0.3f;
+    f57 = f57 + (float)x * 0.5f;
+    f57 = f57 - (float)y * 0.3f;
+    f57 = f57 + (float)z * 0.5f;
+    f57 = f57 + (float)is_num_held(p, 0x18a) * 0.7f;
+    f57 = f57 + (float)is_num_held(p, 0x1b6) * 0.75f;
+    f57 = f57 + (float)is_num_held(p, 0x1bb) * 0.3f;
+    f57 = f57 + (float)is_num_held(p, 0x1d1) * 0.35f;
+    f57 = f57 + (float)p->tears_up * 0.5f;
+    if (is_has_collectible(p, 0x78) || is_has_effect(p, 0x78)) {
+        f57 = f57 + 1.0f;
+    }
+    float f140 = 1.0f;
+    // trinkets 0x65/100 read the active item and its charge, which the sim holds never
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
+    if (is_has_effect(p, 0x1ba)) {
+        f57 = f57 + 0.75f;
+    }
+    int pt = p->player_type;
+    if (pt == 6) {
+        f57 = f57 - 0.1f;
+    } else if (pt == 7) {
+        f57 = f57 + 0.5f;
+    } else if (pt == 9) {
+        assert(0);  // the 0x27cc tears modifier
+    } else if (pt == 0xe) {
+        f57 = f57 - 2.0f;
+    }
+    assert(p->tears_frames <= 2);   // +0x2a00
+    assert(p->tear_delay_frames < 1);   // +0x2ac4
+    f57 = (float)p->tear_delay_short * 0.5f + f57;   // +0x2a90 (int16)
+    float f52 = f57 * 1.3f + 1.0f;
+    f52 = 0.0f < f52 ? f52 : 0.0f;
+    float f53 = (float)sqrt((double)f52);
+    f52 = 0.0f;
+    if (f57 <= 0.0f) {
+        f52 = f57 * 6.0f;
+    }
+    f52 = (16.0f - f53 * 6.0f) - f52;
+    f57 = 5.0f < f52 ? f52 : 5.0f;
+    if (is_has_collectible(p, 0x45)) {
+        if (!p->weapon_tears || is_has_collectible(p, 0x14a)) {
+            f57 = f57 * 0.8f;
+        } else {
+            f57 = f57 * 2.5f;
+        }
+    }
+    if (is_has_collectible(p, 2) || is_has_collectible(p, 0x99)
+            || is_has_collectible(p, 0xa9) || is_has_effect(p, 2)) {
+        f57 = f57 * 2.1f + 3.0f;
+    }
+    if (is_has_trinket(g, p, 0x27)) {
+        assert(0);  // Ouroboros Worm's 0x27fc active-item test
+    }
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
+        assert(0);  // +0x2b28 (an active use counter)
+    }
+    if (is_has_collectible(p, 0x95) && p->weapon_tears) {
+        f57 = f57 + f57 + 10.0f;
+    }
+    if (is_has_collectible(p, 0x213)) {
+        if (!is_has_collectible(p, 0x95) && p->weapon_tears) {
+            f57 = f57 + f57;
+        }
+        f52 = 0.0f;
+        if (is_has_collectible(p, 0x76)) {
+            f52 = 20.0f;
+        } else if (is_has_collectible(p, 0x34)) {
+            f52 = 10.0f;
+        }
+        if (p->wflags.extra) {   // +0x262f
+            f52 = f52 * 0.5f;
+        }
+        f57 = f57 + 10.0f + f52;
+    }
+    if (!p->wflags.triple) {        // +0x262a
+        if (p->wflags.quad) {       // +0x262d
+            f57 = f57 * 2.5f;
+        } else if (p->wflags.charger) {     // +0x2632
+            f57 = f57 + f57;
+        }
+    } else {
+        f57 = f57 * 3.0f;
+        if (p->player_type == 7 && !is_has_collectible(p, 0x76)) {
+            f57 = f57 * 1.25f;
+        }
+    }
+    if (is_has_collectible(p, 0xce) || is_has_effect(p, 0xce)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0xde)) {
+        f57 = f57 - 2.0f;
+    }
+    if (is_has_collectible(p, 0xe0)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0xe4)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0x133)) {
+        f57 = f57 - 1.0f;
+    }
+    if (is_has_collectible(p, 0x135)) {
+        f57 = f57 - 1.0f;
+    }
+    assert(!is_has_effect(p, 0x1b4));   // its +8 counter
+    if (is_has_collectible(p, 0x136)) {
+        f57 = f57 + f57;
+    }
+    if (!p->wflags.extra) {
+        if (p->wflags.ludovico && is_has_collectible(p, 0xe5)) {   // +0x2631
+            f57 = f57 * 3.1f;
+        }
+    } else {
+        f57 = f57 * 4.3f;
+    }
+    f52 = f57;
+    if (is_has_collectible(p, 0x14a)) {
+        if (!p->wflags.quad) {
+            f52 = (f57 - 6.0f) * 0.25f;
+        } else if (!is_has_collectible(p, 0x95)) {
+            f52 = f140;
+        }
+    }
+    assert(!p->ludovico_hold);   // +0x3900
+    if (is_has_trinket(g, p, 0x5c)) {
+        assert(0);  // Cancer's TrinketMultiplier loop
+    }
+    if (is_has_collectible(p, 0x170)) {
+        assert(0);  // +0x2aa4 / the Wavy Cap timer
+    }
+    assert(p->delay_frames <= 0);   // +0x2af8 / +0x2afc
+    assert(g->ent[0].variant == 0);  // a co-op baby's own delay caps assert below
+    p->max_fire_delay = (int)f52;
+    int v2 = (int)((float)p->max_fire_delay / 1.0f);   // +0x2b44 TearDelayMultiplier
+    if (v2 < 1) {
+        v2 = 1;
+    }
+    p->max_fire_delay = v2;
+}
+
+// Entity_Player::InitPostLevelInitStats' EvaluateItems with the cache flags dirty: a fresh
+// player's stats come from its (empty) item list. The trace imports the item-derived stats
+// but not the item list, so the test runs the ported blocks once per trace.
+IS_FN void is_player_init_stats(IsGame* g) {
+    g->player.dirty = 2;
+    is_evaluate_items(g);
+}
+
+// Entity_Player::EvaluateItems: recomputes every stat from the held collectibles behind the
+// dirty cache flags. Only the firedelay block is ported; the others' stats are still the
+// values the trace imports, so a dirty flag other than 2 asserts.
 IS_FN void is_evaluate_items(IsGame* g) {
-    g->player.dirty = 0;
+    IsPlayer* p = &g->player;
+    uint32_t d = p->dirty;
+    if (d & 2) {
+        is_evaluate_fire_delay(g);
+    }
+    assert(!(d & ~2u));
+    p->dirty = 0;
 }
 
 // AddCollectible's per-item effect switch (spawns, transformations, level reveals, extra

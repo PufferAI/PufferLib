@@ -356,7 +356,6 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->last_action_triggers = G(uint32_t, b, 0x25ec);
     p->weapon_tears = G(uint8_t, b, 0x2629);
     p->fire_delay = G(int, b, 0x26dc);
-    p->max_fire_delay = G(int, b, 0x26e0);
     p->shot_speed = G(float, b, 0x26e4);
     p->tear_counter = G(int, b, 0x26ec);
     p->damage = G(float, b, 0x26f0);
@@ -840,6 +839,8 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b) 
     CMP_I(fire_direction);
     CMP_I(head_direction);
     CMP_I(fire_delay);
+    // the item-derived stats are computed, not imported: compare the trace's value
+    cmp_i(d, "max_fire_delay", frame, s->max_fire_delay, G(int, b, 0x26e0));
     CMP_I(head_frame_delay);
     CMP_I(controls_cooldown);
     CMP_I(ice_frames);
@@ -1527,6 +1528,9 @@ static int test_frames(int argc, char** argv) {
         dr.pushed = 0;
         const Rec* r = expect(&dr, 'F', &g);
         uint64_t desc = r ? import_game(&g, r) : 0;
+        // the sim has no player creation: evaluate the ported stat blocks once, from the
+        // imported item list (empty) and player type
+        is_player_init_stats(&g);
         while (r) {
             import_sounds(&dr, r);
             int normal;
