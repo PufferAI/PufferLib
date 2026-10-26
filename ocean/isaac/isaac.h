@@ -9054,8 +9054,8 @@ IS_FN void is_player_init_stats(IsGame* g) {
 }
 
 // Entity_Player::EvaluateItems: recomputes every stat from the held collectibles behind the
-// dirty cache flags, in the game's block order. The weapon (0x100), tearcolor (0x40) and
-// familiars (0x200) blocks are cosmetic/familiar-state and only assert.
+// dirty cache flags, in the game's block order. The weapon (0x100) and familiars (0x200)
+// blocks are unported and assert; tear color (0x40) is render-only and skipped.
 IS_FN void is_evaluate_items(IsGame* g) {
     IsPlayer* p = &g->player;
     uint32_t d = p->dirty;
@@ -9078,7 +9078,7 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x20) {
         is_evaluate_tear_flags(g);
     }
-    assert(!(d & 0x40));    // tear color
+    // the tear-color block (0x40) only writes the player's ColorMod (render-only)
     if (d & 0x80) {
         is_evaluate_flying(g);
     }
@@ -9086,7 +9086,7 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x400) {
         is_evaluate_luck(g);
     }
-    assert(!(d & ~0x4bfu));
+    assert(!(d & ~0x4ffu));
     is_evaluate_tail(g);
 }
 
