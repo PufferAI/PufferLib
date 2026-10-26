@@ -94,6 +94,19 @@ def game_blob(g):
         g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc)))
 
 
+def item_blob(g, ents):
+    # the player's collectible count vector (Entity_Player+0x28d8, ItemConfig-sized): a Lua
+    # or pickup AddCollectible between frames changes it, and every stat follows from it
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] != 1:
+            continue
+        begin, end = struct.unpack_from("<QQ", b, 0x28d8)
+        # ItemConfig-sized (553 ids); anything else is not the count vector
+        assert end > begin and end - begin <= 4 * 600, (hex(begin), hex(end))
+        return [(8, addr, g.read(begin, end - begin))]
+    return []
+
+
 def damage_blobs(g, ents):
     out = []
     for addr, b in ents:
@@ -124,7 +137,7 @@ def record_sync(g, t, kind, args, held):
     ents = g.entities()
     if kind == "F":
         t.record(g, kind, args, held, ents, room_blobs(g) + [desc_blob(g), sound_blob(g),
-            game_blob(g)] + damage_blobs(g, ents))
+            game_blob(g)] + item_blob(g, ents) + damage_blobs(g, ents))
     elif kind == "P":
         t.record(g, kind, args, held, typed(ents, 1, 2))
     elif kind in ("I", "R"):
@@ -137,7 +150,7 @@ def record_sync(g, t, kind, args, held):
 DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
 
 
-def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None):
+def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, items=None):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
     # called once on the first recorded frame; stop(g) ends the trace after a frame
@@ -145,6 +158,19 @@ def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None):
     held, left, n = 0, 0, 0
     while n < frames:
         kind, args = g.sync()
+        # the game waits in its command loop here: the items that are due become pedestals
+        # at the player (negative ids), so the pickup happens inside a simulated frame
+        if kind == "F":
+            while items and items[0][0] <= n:
+                # only on a free cell: a pedestal over a grid entity destroys it, which is
+                # another slice
+                ok = g.lua("local p = Isaac.GetPlayer(0); local r = Game():GetRoom(); "
+                    "if r:GetGridEntity(r:GetGridIndex(p.Position)) == nil then "
+                    "Isaac.Spawn(5, 100, %d, p.Position, Vector(0, 0), nil); return 1 end; "
+                    "return 0" % -items[0][1])
+                if ok != "1":
+                    break
+                items.pop(0)
         if kind == "F":
             n += 1
             if left <= 0:
@@ -495,6 +521,20 @@ def levels(g, t, frames, rng):
         assert kind == "F", (kind, args)
 
 
+ITEM_ADDS = [(100, -1), (200, -32), (300, -196)]   # the tears-up items, on pedestals
+
+
+def items(g, t, frames, rng):
+    # tears-up items picked up from pedestals (EvaluateItems' firedelay block runs inside a
+    # simulated frame) while walking and shooting among flies; "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (13 if i % 2 else 18, x, y))
+    walk(g, t, frames, rng, True, 2, items=list(ITEM_ADDS))
+
+
 SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
@@ -509,6 +549,7 @@ SCENARIOS = {"walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "pooters": (pooters, ["--set-stage=1", "--set-stage-type=0"]),
     "fliers": (fliers, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
+    "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
     "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"])}
 
