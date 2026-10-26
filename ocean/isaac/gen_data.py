@@ -330,6 +330,22 @@ def f32_add(a, b):
     return struct.unpack("<f", struct.pack("<f", a + b))[0]
 
 
+def backdrops(data):
+    # backdrops.xml: the per-backdrop `walls` count Backdrop::LoadConfig stores at
+    # entry+0x28 (indexed by eBackdrop). Room::Init reads it to decide whether the room's
+    # first-visit flies spawn.
+    rows = {}
+    for e in data["backdrops"]["children"]:
+        a = e["attributes"]
+        rows[a["id"]] = a.get("walls", 0)
+    n = max(rows) + 1
+    assert 0 not in rows
+    return ["#define IS_N_BACKDROPS %d" % n,
+        "// Backdrop::LoadConfig's walls count, per eBackdrop id (0: none)",
+        "IS_TABLE(uint8_t, IS_BACKDROP_WALLS, [IS_N_BACKDROPS], {%s})"
+        % ", ".join(str(rows.get(i, 0)) for i in range(n))]
+
+
 def room_layouts(data):
     # Every RoomConfig::Room's layout, in the IS_ROOMCFG row order: the .stb's inner size
     # and its spawn stacks (cell + weighted entity entries). Room::Init walks the stacks in
@@ -352,15 +368,15 @@ def room_layouts(data):
     out = ["#define IS_N_ROOMCFG_STACKS %d" % len(stacks),
         "#define IS_N_ROOMCFG_ENTRIES %d" % len(entries),
         "// Room layouts: inner width/height, spawn count, first spawn stack (IS_ROOMCFG order)"]
-    out += ["static const IsRoomLayout IS_ROOMCFG_ROOM[] = {"]
+    out += ["IS_TABLE(IsRoomLayout, IS_ROOMCFG_ROOM, [%d], {" % len(rooms)]
     out += ["    " + ", ".join(rooms[i:i + 6]) + "," for i in range(0, len(rooms), 6)]
-    out += ["};", "// one layout spawn: cell, entry count, first entry, total weight"]
-    out += ["static const IsRoomStack IS_ROOMCFG_STACK[] = {"]
+    out += ["})", "// one layout spawn: cell, entry count, first entry, total weight"]
+    out += ["IS_TABLE(IsRoomStack, IS_ROOMCFG_STACK, [%d], {" % len(stacks)]
     out += ["    " + ", ".join(stacks[i:i + 4]) + "," for i in range(0, len(stacks), 4)]
-    out += ["};", "// one weighted entry: entity type, variant, subtype, weight"]
-    out += ["static const IsRoomEntry IS_ROOMCFG_ENTRY[] = {"]
+    out += ["})", "// one weighted entry: entity type, variant, subtype, weight"]
+    out += ["IS_TABLE(IsRoomEntry, IS_ROOMCFG_ENTRY, [%d], {" % len(entries)]
     out += ["    " + ", ".join(entries[i:i + 4]) + "," for i in range(0, len(entries), 4)]
-    out += ["};"]
+    out += ["})"]
     return out
 
 
@@ -377,6 +393,7 @@ def main():
     lines += item_cfgs(data)
     lines += item_pools(data)
     lines += cards(data)
+    lines += backdrops(data)
     lines += room_layouts(data)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write("\n".join(lines) + "\n")

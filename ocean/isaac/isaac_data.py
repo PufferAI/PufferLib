@@ -132,7 +132,7 @@ def load(res_dir):
     result['entity_attributes'] = sorted(attributes)
     for section in ('items', 'itempools', 'stages', 'players', 'pocketitems',
         'bosscolors', 'minibosses', 'ambush', 'challenges', 'curses',
-        'achievements', 'costumes'):
+        'achievements', 'costumes', 'backdrops'):
         filename = 'costumes2' if section == 'costumes' else section
         path = res_dir / (filename + '.xml')
         if section == 'ambush':

@@ -392,6 +392,9 @@ typedef struct IsRoom {
     float water;        // Room+0x41ac, Room::HasWater when > 0
     int backdrop;       // Room+0x2a08 Room::GetBackdropType (the stage's backdrop)
     int random_tile;    // Room+0xe90 GetRandomTileIndex(SpawnRNG.Next()), -1 none
+    int dungeon_rock;   // Room+0xe94 GetDungeonRockIdx (the crawlspace rock), -1 none
+    int music_id;       // Room+0x24b0 the boss room's EntityConfig music id (0 elsewhere)
+    int music_id2;      // Room+0x24b4 a second, differing music id of the boss room
     uint32_t desc_flags;    // RoomDescriptor+0x50 (bit 0 clear, bit 1 spikes summoned)
     uint32_t deco_seed;     // RoomDescriptor+0x64 DecorationSeed
     uint32_t spawn_seed;    // RoomDescriptor+0x68 SpawnSeed
@@ -12097,7 +12100,7 @@ IS_FN int is_room_random_tile(IsGame* g, uint32_t seed) {
 
 // RoomConfig::Spawn::PickEntry(f)
 static const IsRoomEntry* is_pick_entry(const IsRoomStack* sp, float f) {
-    const IsRoomEntry* e = &IS_ROOMCFG_ENTRY[sp->first_entry];
+    const IsRoomEntry* e = &IS_TAB(IS_ROOMCFG_ENTRY)[sp->first_entry];
     float acc = e->weight;
     int i = 0;
     while (acc <= f * sp->total) {
@@ -13016,7 +13019,7 @@ static void is_room_init(IsGame* g, int room_idx) {
     IsDesc* d = is_desc(g, room_idx);
     assert(d->data >= 0 && d->data < IS_N_ROOMCFG);
     const IsRoomCfg* cfg = &IS_ROOMCFG[d->data];
-    const IsRoomLayout* lay = &IS_ROOMCFG_ROOM[d->data];
+    const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
     int shape = cfg->shape;
     is_room_reset(g);
     r->shape = shape;
@@ -13086,7 +13089,7 @@ static void is_room_init(IsGame* g, int room_idx) {
         uint32_t v = is_rng_next(&sr);
         r->random_tile = is_room_random_tile(g, v);
         for (int k = 0; k < lay->n_spawn; k++) {
-            const IsRoomStack* sp = &IS_ROOMCFG_STACK[lay->first_spawn + k];
+            const IsRoomStack* sp = &IS_TAB(IS_ROOMCFG_STACK)[lay->first_spawn + k];
             float f = is_rng_float(&sr);
             if (sp->n_entries == 0) {
                 continue;

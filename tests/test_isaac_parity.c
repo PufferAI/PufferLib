@@ -1683,13 +1683,14 @@ static int test_frames(int argc, char** argv) {
         dr.ok = 1;
         dr.pushed = 0;
         const Rec* r = expect(&dr, 'F', &g);
-        int desc = r ? (int)G(int, rec_blob(r, 6)->b, 40) : -1;
         if (r) {
             import_game(&g, r);
         }
         // the sim has no player creation: evaluate the ported stat blocks once, from the
-        // imported item list (empty) and player type
+        // imported item list (empty) and player type, and the run's item pools (their
+        // weights follow from the stage's itempools.xml, not from any recorded state)
         is_player_init_stats(&g);
+        is_item_pool_init(&g);
         while (r) {
             import_sounds(&dr, r);
             int normal;
@@ -1701,8 +1702,6 @@ static int test_frames(int argc, char** argv) {
                 // transition that the sim missed or walked wrong shows up here
                 cmp_i(&d, "room index", r->isaac_frame, g.room_index,
                     (long)G(int, rec_blob(r, 6)->b, 40));
-            }
-            if (normal && (int)G(int, rec_blob(r, 6)->b, 40) == desc) {
                 cmp_record(&d, &g, r);
                 cmp_i(&d, "room enemies", r->isaac_frame, g.room_enemies,
                     G(int, rec_blob(r, 1)->b, 0x16b8));
@@ -1715,12 +1714,11 @@ static int test_frames(int argc, char** argv) {
             } else {
                 skipped++;
             }
-            desc = (int)G(int, rec_blob(r, 6)->b, 40);
             import_game(&g, r);
         }
     }
-    printf("frames: %ld frames, %ld skipped (room transitions), %ld checks, %ld differ, "
-        "%ld unexpected records\n", frames, skipped, d.checks, d.bad, dr.skipped);
+    printf("frames: %ld frames, %ld skipped (the sync stream left the frame), %ld checks, "
+        "%ld differ, %ld unexpected records\n", frames, skipped, d.checks, d.bad, dr.skipped);
     return d.bad != 0;
 }
 
