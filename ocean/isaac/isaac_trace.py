@@ -83,15 +83,19 @@ def sound_blob(g):
 def game_blob(g):
     # the Game fields the sim models, the current room descriptor's flags and seeds
     # (Room+0x8 -> RoomDescriptor), Level's current room index, and the light pass inputs
-    # (Manager+0xf0a8 lighting option, Game+0x1f5dd4 darkness, Level curses at Game+0xc)
+    # (Manager+0xf0a8 lighting option, Game+0x1f5dd4 darkness, Level curses at Game+0xc);
+    # then the clear branch's level state: the descriptor's ListIndex, Level's last boss
+    # room ListIndex (+0x99f8) and state flags (+0x9a70), Manager+0x228
     a = g.game()
     desc = g.ptr(g.room() + 8)
     m = g.ptr(G_MANAGER)
-    return (6, a, struct.pack("<5iI5iIfI", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
+    return (6, a, struct.pack("<5iI5iIfIiiQi", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
         g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
         g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
         g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
-        g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc)))
+        g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc),
+        g.i32(desc + 8) if desc else 0, g.i32(a + 0x99f8),
+        struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228)))
 
 
 def damage_blobs(g, ents):

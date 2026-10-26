@@ -75,9 +75,11 @@ def configs(data, anm2_index):
 
 
 def anm2s(data):
-    # every anm2 an entity config names, in a stable order; animation names and event
+    # every anm2 an entity config names, plus the grid door sprites (GridEntity_Door's own
+    # ANM2s, which no entity config names), in a stable order; animation names and event
     # names become global ids (IS_AN_*, IS_EV_*) the sim's code refers to
-    files = sorted({anm2_file(e, data) for e in data["entities"]} & set(data["anm2"]))
+    files = sorted(({anm2_file(e, data) for e in data["entities"]}
+        | {f for f in data["anm2"] if f.startswith("grid/door")}) & set(data["anm2"]))
     anim_names = {a["name"] for f in files for a in data["anm2"][f]["animations"]}
     event_names = {n for f in files for n in data["anm2"][f]["events"].values()}
     an, ev = ident("IS_AN_", anim_names), ident("IS_EV_", event_names)
@@ -103,6 +105,11 @@ def anm2s(data):
                 len(trows), len(x["triggers"])))
             trows += ["{%d, %d}" % t for t in x["triggers"]]
     index = {f: i for i, f in enumerate(files)}
+    doors = [f for f in files if f.startswith("grid/door")]
+    anm2_id = ident("IS_ANM2_", doors)
+    out += ["enum {  // the grid door sprites GridEntity_Door::load_animation_file loads"]
+    out += ["    %s = %d," % (anm2_id[f], index[f]) for f in doors]
+    out += ["};"]
     out += ["#define IS_N_ANM2 %d" % len(files), "#define IS_N_ANIMS %d" % len(arows),
         "#define IS_N_TRIGGERS %d" % len(trows), "#define IS_N_ANM2_EVENTS %d" % len(erows)]
     out += ["IS_TABLE(IsAnm2, IS_ANM2, [IS_N_ANM2], {"] + ["    %s" % r for r in frows] + ["})"]
