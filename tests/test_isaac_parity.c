@@ -1225,6 +1225,287 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     return r;
 }
 
+// ---- level generation parity ('L' records, ocean/isaac/isaac_trace.py levels) ----
+// The blob is the recorder's little-endian dump: the run's inputs, the level's own
+// fields, the 13x13 grid, the player facts and all 137 RoomDescriptors (plus the
+// RoomConfig weights on a run's first floor).
+
+typedef struct LevelIn {
+    uint32_t start_seed, stage_seed;
+    int stage, stage_type, difficulty, victory_laps, challenge, challenge_id;
+    int daily, d_c0, d_c8, d_c9;
+    int manager_mode, manager_1f0, ea5, f84, f88, f8c;
+    uint64_t flags;
+    uint32_t curses;
+    int n_room, start_room, current_room, prev_room, last_boss, boss_grid;
+    uint32_t placement_seed, has_weights;
+    int grid[IS_LEVEL_CELLS];
+    int hearts, soul, eternal, max_hearts, eff_max, coins, keys;
+    int t52, t66, t6e, t6f, t70, c104, c226, tmult;
+    uint8_t unlocked[IS_MAX_UNLOCKED];
+} LevelIn;
+
+typedef struct DescDump {
+    int grid_index, safe_index, list_index;
+    uint32_t pool, idx;
+    uint64_t doors;
+    int neighbor[8];
+    uint32_t flags;
+    int visited;
+    uint32_t deco, spawn, award;
+    int delirium;
+    int ctype, cvar, csub, cshape, cdiff;
+    uint32_t cdoors;
+    float cweight;
+} DescDump;
+
+#define LR(T) (p += sizeof(T), *(const T*)(p - sizeof(T)))
+
+static void parse_level(const Blob* b, LevelIn* in, DescDump* d, const uint8_t** w,
+        uint32_t* nw) {
+    const uint8_t* p = b->b;
+    in->start_seed = LR(uint32_t);
+    in->stage_seed = LR(uint32_t);
+    in->stage = LR(int32_t);
+    in->stage_type = LR(int32_t);
+    in->difficulty = LR(int32_t);
+    in->victory_laps = LR(int32_t);
+    in->challenge = LR(int32_t);
+    in->challenge_id = LR(int32_t);
+    in->daily = LR(int32_t);
+    in->d_c0 = LR(int32_t);
+    in->d_c8 = LR(int32_t);
+    in->d_c9 = LR(int32_t);
+    in->manager_mode = LR(int32_t);
+    in->manager_1f0 = LR(int32_t);
+    in->ea5 = LR(int32_t);
+    in->f84 = LR(int32_t);
+    in->f88 = LR(int32_t);
+    in->f8c = LR(int32_t);
+    in->flags = LR(uint64_t);
+    in->curses = LR(uint32_t);
+    in->n_room = LR(int32_t);
+    in->start_room = LR(int32_t);
+    in->current_room = LR(int32_t);
+    in->prev_room = LR(int32_t);
+    in->last_boss = LR(int32_t);
+    in->boss_grid = LR(int32_t);
+    in->placement_seed = LR(uint32_t);
+    in->has_weights = LR(uint32_t);
+    LR(uint32_t);   // pad
+    for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+        in->grid[i] = LR(int32_t);
+    }
+    in->hearts = LR(int32_t);
+    in->soul = LR(int32_t);
+    in->eternal = LR(int32_t);
+    in->max_hearts = LR(int32_t);
+    in->eff_max = LR(int32_t);
+    in->coins = LR(int32_t);
+    in->keys = LR(int32_t);
+    in->t52 = LR(int32_t);
+    in->t66 = LR(int32_t);
+    in->t6e = LR(int32_t);
+    in->t6f = LR(int32_t);
+    in->t70 = LR(int32_t);
+    in->c104 = LR(int32_t);
+    in->c226 = LR(int32_t);
+    in->tmult = LR(int32_t);
+    memcpy(in->unlocked, p, IS_MAX_UNLOCKED);
+    p += IS_MAX_UNLOCKED;
+    for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
+        DescDump* e = &d[i];
+        e->grid_index = LR(int32_t);
+        e->safe_index = LR(int32_t);
+        e->list_index = LR(int32_t);
+        e->pool = LR(uint32_t);
+        e->idx = LR(uint32_t);
+        e->doors = LR(uint64_t);
+        for (int k = 0; k < 8; k++) {
+            e->neighbor[k] = LR(int32_t);
+        }
+        e->flags = LR(uint32_t);
+        e->visited = LR(int32_t);
+        e->deco = LR(uint32_t);
+        e->spawn = LR(uint32_t);
+        e->award = LR(uint32_t);
+        e->delirium = LR(int32_t);
+        e->ctype = LR(int32_t);
+        e->cvar = LR(int32_t);
+        e->csub = LR(int32_t);
+        e->cshape = LR(int32_t);
+        e->cdiff = LR(int32_t);
+        e->cdoors = LR(uint32_t);
+        e->cweight = LR(float);
+    }
+    *nw = 0;
+    *w = p;
+    if (in->has_weights) {
+        *w = p;
+        *nw = b->size - (uint32_t)(p - b->b);
+        p = b->b + b->size;
+    }
+    assert(p == b->b + b->size);
+}
+
+static void import_level(IsGame* g, const LevelIn* in) {
+    g->stage = in->stage;
+    g->stage_type = in->stage_type;
+    g->difficulty = in->difficulty;
+    g->victory_laps = in->victory_laps;
+    g->challenge = in->challenge;
+    g->lin.challenge_id = in->challenge_id;
+    g->lin.daily = in->daily;
+    g->lin.d_c0 = in->d_c0;
+    g->lin.d_c8 = in->d_c8;
+    g->lin.d_c9 = in->d_c9;
+    g->lin.manager_mode = in->manager_mode;
+    g->lin.manager_1f0 = in->manager_1f0;
+    g->lin.ea5 = in->ea5;
+    g->lin.f84 = in->f84;
+    g->lin.f88 = in->f88;
+    g->lin.f8c = in->f8c;
+    g->lin.flags = in->flags;
+    g->lin.daily_layout = 0;
+    g->lin.ch_a9 = g->lin.ch_70 = g->lin.ch_bc = g->lin.ch_c0 = 0;
+    g->lin.ch_types = 0;
+    memcpy(g->lin.unlocked, in->unlocked, IS_MAX_UNLOCKED);
+    g->lin.trinket_52 = (uint8_t)in->t52;
+    g->lin.trinket_66 = (uint8_t)in->t66;
+    g->lin.trinket_6e = (uint8_t)in->t6e;
+    g->lin.trinket_6f = (uint8_t)in->t6f;
+    g->lin.trinket_70 = (uint8_t)in->t70;
+    g->lin.coll_104 = (uint8_t)in->c104;
+    g->lin.coll_226 = (uint8_t)in->c226;
+    g->lin.trinket_mult = in->tmult;
+    g->lin.hearts = in->hearts;
+    g->lin.soul = in->soul;
+    g->lin.eternal = in->eternal;
+    g->lin.max_hearts = in->max_hearts;
+    g->lin.eff_max_hearts = in->eff_max;
+    g->lin.coins = in->coins;
+    g->lin.keys = in->keys;
+}
+
+static int test_levels(int argc, char** argv) {
+    static IsGame g;
+    static LevelIn in;
+    static DescDump dd[IS_LEVEL_ROOMS];
+    long levels = 0, checks = 0, bad = 0, printed = 0, skipped = 0;
+    uint32_t run_seed = 0;
+    memset(&g, 0, sizeof(g));
+    for (int a = 0; a < argc; a++) {
+        Trace t = trace_open(argv[a]);
+        static Rec r;
+        while (trace_next(&t, &r)) {
+            if (r.kind != 'L') {
+                continue;
+            }
+            if (r.isaac_frame == 9) {
+                skipped++;
+                continue;
+            }
+            const Blob* b = rec_blob(&r, 7);
+            assert(b && b->tag == 7);
+            const uint8_t* w;
+            uint32_t nw;
+            parse_level(b, &in, dd, &w, &nw);
+            if (in.start_seed != run_seed) {
+                is_level_start(&g, in.start_seed);
+                run_seed = in.start_seed;
+            }
+            if (in.has_weights) {
+                // sparse: how many loaded Stage pools follow, then each pool's count
+                const uint8_t* q = w;
+                uint32_t n_loaded = *(const uint32_t*)q;
+                q += 4;
+                for (uint32_t k = 0; k < n_loaded; k++) {
+                    uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
+                    q += 8;
+                    assert(st < IS_N_ROOMCFG_STAGES);
+                    assert(cnt == IS_ROOMCFG_RANGE[st][1]);
+                    memcpy(&g.lev.weight[IS_ROOMCFG_RANGE[st][0]], q, cnt * 4);
+                    q += cnt * 4;
+                }
+                assert((uint32_t)(q - w) == nw);
+            }
+            import_level(&g, &in);
+            if (getenv("IS_LG_TRACE")) {
+                fprintf(stderr, "level: seed %u stage %d type %d\n", in.start_seed,
+                    in.stage, in.stage_type);
+            }
+            is_level_init(&g);
+            levels++;
+#define LCMP(what, sim, game) do { \
+                checks++; \
+                if ((long)(sim) != (long)(game)) { \
+                    bad++; \
+                    if (printed++ < 40) { \
+                        printf("  seed %u stage %d type %d: %s sim %ld game %ld\n", \
+                            in.start_seed, in.stage, in.stage_type, what, (long)(sim), \
+                            (long)(game)); \
+                    } \
+                } \
+            } while (0)
+            LCMP("stage seed", g.seeds.stage[in.stage < 13 ? in.stage : 0], in.stage_seed);
+            LCMP("curses", g.lev.curses, in.curses);
+            LCMP("room count", g.lev.n_room, in.n_room);
+            LCMP("start room", g.lev.start_room, in.start_room);
+            LCMP("last boss", g.lev.last_boss, in.last_boss);
+            LCMP("boss room grid", g.lev.boss_room_grid, in.boss_grid);
+            LCMP("placement seed", g.lev.placement_seed, in.placement_seed);
+            for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+                LCMP("grid", g.lev.grid[i], in.grid[i]);
+            }
+            for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
+                const DescDump* e = &dd[i];
+                const IsDesc* s = &g.lev.desc[i];
+                LCMP("desc list index", s->list_index, e->list_index);
+                LCMP("desc grid index", s->grid_index, e->grid_index);
+                LCMP("desc safe index", s->safe_index, e->safe_index);
+                uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
+                if (e->pool != 0xffff) {
+                    LCMP("desc pool", di == 0xffff ? 0xffff
+                        : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
+                } else {
+                    LCMP("desc data", di, 0xffff);
+                }
+                if (e->pool == 0xffff || s->data < 0) {
+                    continue;
+                }
+                const IsRoomCfg* c = &IS_ROOMCFG[s->data];
+                LCMP("cfg type", c->type, e->ctype);
+                LCMP("cfg variant", c->variant, e->cvar);
+                LCMP("cfg subtype", c->subtype, e->csub);
+                LCMP("cfg shape", c->shape, e->cshape);
+                LCMP("cfg difficulty", c->diff, e->cdiff);
+                LCMP("cfg doors", c->doors, e->cdoors);
+                checks++;
+                if (memcmp(&g.lev.weight[s->data], &e->cweight, 4) != 0) {
+                    bad++;
+                    if (printed++ < 40) {
+                        printf("  seed %u stage %d type %d room %d: weight sim %a game %a\n",
+                            in.start_seed, in.stage, in.stage_type, i,
+                            g.lev.weight[s->data], e->cweight);
+                    }
+                }
+                LCMP("desc doors", s->doors, e->doors);
+                for (int k = 0; k < 8; k++) {
+                    LCMP("desc neighbor", s->neighbor[k], e->neighbor[k]);
+                }
+                LCMP("desc flags", s->flags & ~1u, e->flags & ~1u);
+                LCMP("desc deco seed", s->deco_seed, e->deco);
+                LCMP("desc spawn seed", s->spawn_seed, e->spawn);
+                LCMP("desc award seed", s->award_seed, e->award);
+                LCMP("desc delirium", s->delirium, e->delirium);
+            }
+        }
+    }
+    printf("levels: %ld floors, %ld checks, %ld differ (%ld stage-9 floors skipped: "
+        "Level::generate_blue_womb is not ported)\n", levels, checks, bad, skipped);
+    return bad != 0;
+}
+
 // Every frame of the traces through sim_frame; each 'F' resyncs the sim, so a
 // difference never outlives its frame
 static int test_frames(int argc, char** argv) {
@@ -1301,7 +1582,7 @@ int main(int argc, char** argv) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }
     if (argc < 3) {
-        fprintf(stderr, "usage: %s mt|frames TRACE... | states TRACE... OUT\n", argv[0]);
+        fprintf(stderr, "usage: %s mt|frames|levels TRACE... | states TRACE... OUT\n", argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "mt") == 0) {
@@ -1312,6 +1593,9 @@ int main(int argc, char** argv) {
     }
     if (strcmp(argv[1], "states") == 0) {
         return test_states(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "levels") == 0) {
+        return test_levels(argc - 2, argv + 2);
     }
     fprintf(stderr, "unknown test %s\n", argv[1]);
     return 2;

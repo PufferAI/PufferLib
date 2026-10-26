@@ -115,6 +115,75 @@ def anm2s(data):
     return out, index
 
 
+def door_mask(room):
+    # RoomConfig::read_room's door-type -> DoorSlot mapping (0x851130..0x8521f0); the room's
+    # own shape picks the second-door variant of a door
+    m, shape = 0, room["shape"]
+    for typ, var, exists in room["doors"]:
+        typ, var = typ & 0xffff, var & 0xffff     # isaac_data parses them signed
+        if not exists:
+            continue
+        if typ in (12, 0xffff):
+            if var == 3:
+                m |= 1
+            elif var == 10:
+                m |= 0x10
+            continue
+        if typ == 6:
+            if var == 0xffff:
+                m |= 2
+            elif var == 0xe:
+                m |= 2 if shape == 11 else 8
+            elif var == 6:
+                if shape == 9:
+                    m |= 2
+            elif var in (0xe, 7):
+                m |= 8
+            continue
+        if typ == 0x13:
+            if var == 0xffff:
+                m |= 0x20
+            elif var == 0xe:
+                m |= 0x20 if shape == 12 else 0x80
+            elif var == 6:
+                if shape == 10:
+                    m |= 0x20
+            elif var in (0xe, 7):
+                m |= 0x80
+            continue
+        if typ in (0x1a, 0xd):
+            if var == 3:
+                m |= 4
+            elif var == 10:
+                m |= 0x40
+    return m
+
+
+def room_cfgs(data):
+    # RoomConfig::Room as level generation reads it: the .stb records of the 27 stage files
+    # in file order (the pools' order decides the weighted choice), stage id in the name
+    stages = sorted(data["rooms"])
+    rows, ranges, names = [], [], []
+    for stage, fname in enumerate(stages):
+        pool = data["rooms"][fname]
+        ranges.append((len(rows), len(pool)))
+        for r in pool:
+            assert 0 <= r["shape"] < 13 and r["type"] < 24 and r["variant"] < 0x10000
+            assert r["subtype"] < 0x10000 and r["difficulty"] < 0x100
+            rows.append("{%d, %d, %d, %d, %d, %d, %s}" % (r["variant"], r["subtype"],
+                r["type"], r["shape"], r["difficulty"], door_mask(r), f32(r["weight"])))
+            names.append(r["name"])
+        assert int(fname.split(".")[0]) == stage, (fname, stage)
+    out = ["#define IS_N_ROOMCFG %d" % len(rows), "#define IS_N_ROOMCFG_STAGES %d" % len(stages),
+        "// RoomConfig::Room: variant, subtype, type, shape, difficulty, AllowedDoors, base weight"]
+    out += ["static const IsRoomCfg IS_ROOMCFG[] = {"]
+    out += ["    " + ", ".join(rows[i:i + 4]) + "," for i in range(0, len(rows), 4)]
+    out += ["};", "static const uint16_t IS_ROOMCFG_RANGE[%d][2] = {" % len(stages)]
+    out += ["    {%d, %d}," % r for r in ranges]
+    out += ["};"]
+    return out
+
+
 def main():
     res = sys.argv[1] if len(sys.argv) > 1 else RES
     out = sys.argv[2] if len(sys.argv) > 2 else "build/isaac/isaac_data.h"
@@ -124,6 +193,7 @@ def main():
     anm2_lines, anm2_index = anm2s(data)
     lines += anm2_lines
     lines += configs(data, anm2_index)
+    lines += room_cfgs(data)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write("\n".join(lines) + "\n")
     print("wrote", out)
