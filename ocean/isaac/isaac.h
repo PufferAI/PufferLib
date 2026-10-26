@@ -519,6 +519,7 @@ typedef struct IsPf {
     int grid;                       // +0x24 the NPC's own cell
     int repath;                     // +0x28 frames until the cell is re-read
     int random;                     // +0x2c frames until the next random search
+    int32_t costs[IS_GRID_MAX];     // +0x30 the last search's cell costs, negative = visited
     uint8_t direct;                 // +0x730 DirectPath (targat in plain sight)
     uint8_t found;                  // +0x731 the last search reached the NPC
     V2 last;                        // +0x734 the last target worth walking to
@@ -1794,10 +1795,21 @@ IS_FN void is_sound(IsGame* g, int id, int delay) {
     is_hook(g, 'S', id << 8 | delay);
 }
 
+// Manager::PlaySound from inside an effect's Init: the replay draw belongs to the Init,
+// whose MT the 'I' hook takes, so only the sound's replay delay is recorded ('s')
+IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
+    is_hook(g, 's', id << 8 | delay);
+}
+
 // Game::Spawn of a cosmetic effect, after the spawner's seed draw: Room::AddEntity still
 // gives it the next entity Index
 IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
     g->next_index++;
+    if (variant == 0x22) {
+        // Entity_Effect::Init of the fart plays its sound (its replay draw is part of the
+        // Init, whose MT the 'I' hook takes)
+        is_sound_in_init(g, 0x25, 0x14);
+    }
     is_hook(g, 'I', variant);
 }
 
@@ -3175,8 +3187,8 @@ IS_FN void is_pf_reset_movement_target(IsNpc* n) {
     n->pf.dir = v2(0, 0);
 }
 
-IS_FN void is_astar_push(IsAstar* h, int hole) {
-    IsAstar v = h[hole];
+// std::__push_heap: v sifts up from hole (the heap keeps the smallest cost on top)
+IS_FN void is_astar_push_v(IsAstar* h, int hole, IsAstar v) {
     while (hole > 0) {
         int parent = (hole - 1) / 2;
         if (h[parent].cost <= v.cost) {
@@ -3188,8 +3200,12 @@ IS_FN void is_astar_push(IsAstar* h, int hole) {
     h[hole] = v;
 }
 
-// std::__adjust_heap: the hole is filled with the larger child until the bottom row,
-// then the value sifts up
+IS_FN void is_astar_push(IsAstar* h, int hole) {
+    is_astar_push_v(h, hole, h[hole]);
+}
+
+// std::__adjust_heap: the hole is filled with the smaller child until the bottom row,
+// then the saved value sifts up
 IS_FN void is_astar_adjust(IsAstar* h, int hole, int len, IsAstar v) {
     int child = hole;
     while (child < (len - 1) / 2) {
@@ -3205,7 +3221,7 @@ IS_FN void is_astar_adjust(IsAstar* h, int hole, int len, IsAstar v) {
         h[hole] = h[child - 1];
         hole = child - 1;
     }
-    is_astar_push(h, hole);
+    is_astar_push_v(h, hole, v);
 }
 
 IS_FN void is_astar_pop(IsAstar* h, int* n) {
@@ -3308,14 +3324,22 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
         threshold = use_direct ? 750.0f : 70.0f;
     }
     int astar = !direct || threshold <= v2_len(v2_sub(target, pos));
-    if (astar && n->pf.grid != tgrid) {
+    // the straight walk is the direct path, and also the answer when the NPC already
+    // stands on the target's cell
+    if (!astar || n->pf.grid == tgrid) {
+        move = v2_sub(target, offset);
+        n->pf.random -= 10;
+        n->pf.repath -= 0x32;
+        goto done;
+    }
+    {
+        int* costs = n->pf.costs;
         if ((uint32_t)n->pf.grid < 0x1c0 && r->grid[n->pf.grid].path == 1000) {
             n->pf.random--;
         } else if (0 < n->pf.random) {
             n->pf.random--;
         } else {
             n->pf.random = (int)is_random_n(&g->mt, 10) + 10;
-            int* costs = g->scratch.path.costs;
             if (big) {
                 // sample the NPC's collision perimeter around every cell
                 V2 pts[IS_MAX_POINTS + 1];
@@ -3325,7 +3349,7 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
                 for (int k = 0; k < e->n_points; k++) {
                     pts[np++] = v2_add(is_point(u, k, e->size, e->size_multi), offset);
                 }
-                memset(costs, 0, sizeof(g->scratch.path.costs));
+                memset(costs, 0, sizeof(n->pf.costs));
                 for (int i = 0; i < r->w * r->h; i++) {
                     V2 gp = is_grid_pos(r, i);
                     for (int k = 0; k < np / 2; k++) {
@@ -3403,36 +3427,33 @@ IS_FN void is_pf_find_grid_path(IsGame* g, int s, V2 target, float speed, int ma
                     }
                 }
             }
-            if (n->pf.found) {
-                // step from the NPC's cell to the neighbour nearest the target's cell
-                int gy = n->pf.grid / r->w, gx = n->pf.grid % r->w;
-                int nb[4] = {is_grid_xy(r, gx - 1, gy), is_grid_xy(r, gx, gy - 1),
-                    is_grid_xy(r, gx + 1, gy), is_grid_xy(r, gx, gy + 1)};
-                int best = n->pf.grid, bestc = -1000;
-                for (int k = 0; k < 4; k++) {
-                    int j = nb[k];
-                    if (j < 0) {
-                        continue;
-                    }
-                    if (r->type == 0x10 && k == 1 && (uint32_t)j < 0x1c0
-                            && r->grid[j].type == IS_GRID_GRAVITY) {
-                        continue;  // crawlspace ladders
-                    }
-                    int c = costs[j];
-                    if (c < 0 && bestc < c) {
-                        best = j;
-                        bestc = c;
-                    }
+        }
+        // the neighbour step follows the costs of the last search even on the frames that
+        // only count the random timer down (the game keeps them in the pathfinder)
+        if (n->pf.found) {
+            // step from the NPC's cell to the neighbour nearest the target's cell
+            int gy = n->pf.grid / r->w, gx = n->pf.grid % r->w;
+            int nb[4] = {is_grid_xy(r, gx - 1, gy), is_grid_xy(r, gx, gy - 1),
+                is_grid_xy(r, gx + 1, gy), is_grid_xy(r, gx, gy + 1)};
+            int best = n->pf.grid, bestc = -1000;
+            for (int k = 0; k < 4; k++) {
+                int j = nb[k];
+                if (j < 0) {
+                    continue;
                 }
-                move = is_grid_pos(r, best);
+                if (r->type == 0x10 && k == 1 && (uint32_t)j < 0x1c0
+                        && r->grid[j].type == IS_GRID_GRAVITY) {
+                    continue;  // crawlspace ladders
+                }
+                int c = costs[j];
+                if (c < 0 && bestc < c) {
+                    best = j;
+                    bestc = c;
+                }
             }
-            goto done;
+            move = is_grid_pos(r, best);
         }
     }
-    // walk straight at the target
-    move = v2_sub(target, offset);
-    n->pf.random -= 10;
-    n->pf.repath -= 0x32;
 done:;
     if (v2_is_zero(move)) {
         e->friction = e->friction * 0.85f;
@@ -7618,7 +7639,9 @@ IS_FN void is_ai_gaper(IsGame* g, int s) {
                     (void)at;
                     n->state_frame++;
                 }
-            } else {
+            } else if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                // 0x101 with a variant fires its own 0xd5 burst; the plain gapers puff
+                assert(t != 0x101);
                 is_butter_bean_fart(g, e->pos, 120.0f, s, 1);
                 if (e->variant == 1) {
                     IsParams q = is_params(g);
@@ -7687,7 +7710,21 @@ IS_FN void is_ai_gaper(IsGame* g, int s) {
             e->friction = f * 0.8f;
         }
     }
-    if (n->pf.direct == 0 || is_random_n(&g->mt, 3) != 0) {
+    // when the target is in plain sight the NPC mostly just walks on; the occasional roll
+    // plays its sound, and both arms meet again at the "Head"/0x11c block below
+    if (n->pf.direct != 0 && is_random_n(&g->mt, 3) == 0) {
+        t = e->type;
+        if (t == 0x101 || t == 0xd0) {
+            is_sound(g, 0x74, 0x3c);
+        } else if (t != 0x12e) {
+            is_sound(g, 0xa5, 0x28);
+        } else if (n->state == 0x10) {
+            goto disperse;
+        } else if (e->variant != 10) {
+            is_sound(g, 0xa5, 0x3c);
+        }
+    }
+    {
         t = e->type;
         if (e->variant == 0 && n->pf.direct != 0) {
             if (t == 0xd0 || t == 0x101) {
@@ -7729,17 +7766,6 @@ IS_FN void is_ai_gaper(IsGame* g, int s) {
         }
         if (t != 0x12e) {
             return;
-        }
-    } else {
-        t = e->type;
-        if (t == 0x101 || t == 0xd0) {
-            is_sound(g, 0x74, 0x3c);
-        } else if (t != 0x12e) {
-            is_sound(g, 0xa5, 0x28);
-        } else if (n->state == 0x10) {
-            goto disperse;
-        } else if (e->variant != 10) {
-            is_sound(g, 0xa5, 0x3c);
         }
     }
 disperse:

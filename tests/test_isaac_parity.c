@@ -329,6 +329,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         pf->evade = G(int, b, 0xe88);
         pf->penalty = G(float, b, 0xe8c);
         pf->fear = G(float, b, 0xe90);
+        // FindGridPath's cost cells: the game keeps them in the pathfinder between searches
+        // and their negative visited marks steer the follow-up steps, so import them too
+        memcpy(pf->costs, b + 0x778, sizeof(pf->costs));
     }
 }
 
@@ -1143,6 +1146,26 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         cmp_record(dr.d, g, r);
         cmp_mt(dr.d, dr.isaac_frame, kind == 'B' ? "npc before ai" : "npc ai", &g->mt, r);
         import_mt(&g->mt, r);
+        return;
+    }
+    if (kind == 's') {
+        // a sound played inside an effect's Init: the Init's MT resync took its draw, only
+        // the replay delay is recorded
+        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        assert(id < dr.n_sounds);
+        if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
+            dr.until[id] = now + (arg & 0xff);
+        }
+        return;
+    }
+    if (kind == 's') {
+        // a sound played inside an effect's Init: the Init's MT resync took its draw, only
+        // the replay delay is recorded
+        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        assert(id < dr.n_sounds);
+        if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
+            dr.until[id] = now + (arg & 0xff);
+        }
         return;
     }
     if (kind == 'S') {
