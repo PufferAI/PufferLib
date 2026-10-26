@@ -199,3 +199,6 @@ resources/trailer/shots/*.mp4
 vendor/fast-nle/
 
 vendor/glibc/
+
+# local symlink to the glibc sources (ocean/isaac/gen_libm.py)
+vendor/glibc
