@@ -1710,6 +1710,7 @@ typedef struct IsGame {
     int trans_target;       // +0x14 the room index entered
     int trans_anim;         // +0x18 RoomTransition::eAnimation
     int enter_slot;         // Game+0x99fc the door slot the player entered
+    int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
     // working memory of the functions with large locals (off the CUDA stack, where every
     // thread would reserve it), dead between calls: EntityList::collide's cell spaces, the
     // pathfinder's A* grid (apart, since collision handlers reach far), Level::Init's
@@ -3165,7 +3166,7 @@ IS_FN int is_boss(const IsEnt* e) {
 
 // Entity::IsFrame (never on the flagged interpolation updates)
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off) {
-    return !(e->flags & 0x4000) && (off + g->frame) % n == 0;
+    return !g->paused && !(e->flags & 0x4000) && (off + g->frame) % n == 0;
 }
 
 IS_FN int is_frame_count(const IsGame* g, const IsEnt* e) {
@@ -22946,6 +22947,7 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
 // door entry check). `pdelta` is the number of 60 Hz frames since the previous player
 // update ('P').
 IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int paused) {
+    g->paused = paused;   // Game::IsPaused while the transition does the update
     is_hook(g, 'G', 0);  // the even manager frame has begun before grid updates
     is_room_update_grids(g);
     is_room_path_decay(g);
@@ -23273,6 +23275,7 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
 // changes the room and runs the new room's Level::Update, 7 frames fade, and the tenth
 // ends the walk with one player update
 IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
+    g->paused = 1;   // RoomTransition is active: Game::IsPaused holds for the whole walk
     if (g->trans_state == 1) {
         g->trans_timer = 0;
         g->ent[0].visible = 0;
@@ -23296,6 +23299,7 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     g->player.controls_enabled = 1;
     g->trans_state = 0;
     g->trans_fade = 0.0f;
+    g->paused = 0;   // RoomTransition::IsActive is over
 }
 
 // ---- Level generation ----
