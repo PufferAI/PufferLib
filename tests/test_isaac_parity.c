@@ -964,6 +964,10 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         assert(slot[i] < IS_MAX_ENT);
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
+            // the list in the trace's order, built before the entities are imported: a
+            // spawn from the import (EvaluateItems' familiars) appends after them, and
+            // the spawn's own free-slot search cannot take a slot the trace still needs
+            g->order[g->n_order++] = slot[i];
         }
         list_slot[n_list] = slot[i];
         list_type[n_list] = r->ents[i].type;
@@ -1006,29 +1010,29 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
                     g->player.item_rng[k].s2 = G(uint32_t, rng->b, 16 * k + 12);
                 }
             }
-            // the item list: AddCollectible outside the sim (a Lua call between frames, or
-            // a pickup path the sim does not drive) reaches it here, and each newly added
-            // item's cache flags re-run the stat blocks
-            const Blob* ib = items_of(r);
-            if (ib != NULL) {
-                int n = (int)(ib->size / 4);
-                assert(n <= IS_MAX_COLLECTIBLE);
-                uint32_t d = 0;
-                for (int k = 0; k < n; k++) {
-                    int v = G(int, ib->b, 4 * k);
-                    if (v != g->player.n_collectible[k]) {
-                        const IsItemCfg* c = is_item_config(k);
-                        d |= c != NULL ? c->cache : 0;
-                        g->player.n_collectible[k] = (int16_t)v;
-                    }
-                }
-                if (d != 0) {
-                    g->player.dirty |= d;
-                    is_evaluate_items(g);
-                }
+        }
+    }
+    // the item list: AddCollectible outside the sim (a Lua call between frames, or a
+    // pickup path the sim does not drive) reaches it here, and each newly added item's
+    // cache flags re-run the stat blocks. It runs after every imported slot is filled:
+    // EvaluateItems' check_familiar must see the room's own familiars before it spawns
+    const Blob* ib = items_of(r);
+    if (ib != NULL) {
+        int n = (int)(ib->size / 4);
+        assert(n <= IS_MAX_COLLECTIBLE);
+        uint32_t d = 0;
+        for (int k = 0; k < n; k++) {
+            int v = G(int, ib->b, 4 * k);
+            if (v != g->player.n_collectible[k]) {
+                const IsItemCfg* c = is_item_config(k);
+                d |= c != NULL ? c->cache : 0;
+                g->player.n_collectible[k] = (int16_t)v;
             }
         }
-        g->order[g->n_order++] = slot[i];
+        if (d != 0) {
+            g->player.dirty |= d;
+            is_evaluate_items(g);
+        }
     }
     import_door_anims(g, r);   // after the player's items: the arcade door check reads them
     // the falling ambient drips (effect variant 0x29) already in the room: their landing

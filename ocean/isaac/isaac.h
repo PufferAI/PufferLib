@@ -353,6 +353,9 @@ IS_FN double is_atan2(double y, double x) {
 #define IS_SAVED_MAX 2048
 // Entity slots of one room (the update list and everything indexing it)
 #define IS_MAX_ENT 128
+// Entity_Familiar's +0x1100 set of the enemies its contact damage already hit (it is
+// cleared by ClearReferences, so it holds one room's enemies)
+#define IS_FAMILIAR_HITS 64
 // NPCAI_Pathfinder's cell costs are one grid per NPC that runs FindGridPath (the game has
 // them in the pathfinder, so they survive between searches): the sim keeps a pool of them
 // in IsGame instead of a grid in every entity slot
@@ -742,6 +745,8 @@ typedef struct IsFamiliar {
     int room_clear_count;           // +0x10ec
     V2 f_10f0;                      // +0x10f0 trinket 0x6d's orbit offset
     int f_10f8;                     // +0x10f8
+    int32_t hit[IS_FAMILIAR_HITS];  // +0x1100 the std::set<int> of Entity::Index the
+    int n_hit;                      //        familiar already damaged by contact
     int spawn_countdown;            // +0x1130 frames until Visible after a spawn
     int64_t f_1138;                 // +0x1138 the blue fly a variant 9/0x36 spawned
     int64_t f_1140;                 // +0x1140
@@ -22053,7 +22058,7 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
         f->fire_cooldown--;
     }
     assert(e->variant != 0x4a);   // the mongo baby's subtype weapon
-    int dir = p->head_direction;
+    int dir = p->fire_direction;   // the familiar reads FireDirection, not HeadDirection
     if (dir == -1) {
         if (f->head_frame_delay < 0) {
             return;
@@ -22168,7 +22173,7 @@ IS_FN void is_ai_chubby(IsGame* g, int s) {
     assert(e->subtype == 0 && e->variant != 0x82);   // the chubby's "appear" sub-state
     e->visible = 1;
     f->state = 0;
-    int dir = p->head_direction;
+    int dir = p->fire_direction;
     if (f->fire_cooldown < 0) {
         if (abs((int)e->vel.y) < abs((int)e->vel.x)) {
             if (e->variant == 0x68 || e->variant == 3) {
@@ -22320,6 +22325,70 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     if (e->dead) {
         assert(0);   // Entity_Familiar::Remove's spawns (the effects slice)
     }
+}
+
+// Entity_Familiar::handle_collision's body (FUN_0057e680) for the plain familiars: the
+// BFFS! size multiplier, the contact damage dealt once per enemy Index (the +0x1100 set)
+// and the variants' exceptions. Every path this port reaches returns 1: a familiar is
+// never pushed by what it hits, and only some variants hurt by contact at all
+IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
+    IsFamiliar* f = &e->u.familiar;
+    int v = e->variant;
+    assert(v != 0x2b && v != 0x49);   // the locusts' HasCollectible(0xf8) gate
+    float mult = is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f;
+    assert(v != 0x57);   // Lil Delirium scales the damage by its own speed
+    assert(v != 0x7f);   // the trinket contact effects
+    assert(v != 0x5d);   // the bum friend's collide animation and gift
+    if (!first) {
+        return 1;
+    }
+    if (is_vulnerable_enemy(o) && (0.0f < e->coll_damage || v == 0x21 || v == 0x7e)) {
+        int seen = 0;
+        for (int i = 0; i < f->n_hit; i++) {
+            seen |= f->hit[i] == o->index;
+        }
+        if (!seen && (v != 0x10 || e->ent_coll == 3 || e->ent_coll == 4)) {
+            assert(f->n_hit < IS_FAMILIAR_HITS);
+            f->hit[f->n_hit++] = o->index;
+            int done = 0;
+            switch (v) {
+            case 0x3c: case 0x21: case 0xf: case 0xe: case 0x4f: case 0x4d: case 3:
+            case 0x68: case 0x2c: case 0x2d: case 0x2e: case 0x2f: case 0x20:
+            case 0x53: case 0x79: case 0x7e:
+                // these remove the guts, gushers and friends outright, without damage
+                if (o->type == 0xd || o->type == 0xe || o->type == 0x12 || o->type == 0x50
+                        || o->type == 0xde || o->type == 0x100 || o->type == 0x128) {
+                    is_kill(g, o);
+                    done = 1;
+                }
+                break;
+            default:
+                assert(v != 0x82);   // the super bum's FireCooldown gate
+                break;
+            }
+            if (!done) {
+                if (v != 0x75 && v != 0x21) {
+                    assert(v != 0x2a && v != 0x38 && v != 0x3a && v != 0x3b);
+                    is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, (int)(e - g->ent));
+                    assert(v != 0x6a && v != 0x79 && v != 0x80);
+                }
+                assert(v != 0x3f);   // the d10's fear
+            }
+        }
+    }
+    // an enemy shot: only the variants with a "hit" answer react to it
+    if (o->type == 9 && !(o->u.proj.flags & 0x80000000)) {
+        switch (v) {
+        case 0x2c: case 0x23: case 0x33: case 0x5f: case 0x2d: case 0x21: case 0x41:
+        case 0x20: case 0x2a: case 0x11: case 0x4b: case 0x32: case 0x44: case 0x43:
+        case 0x53: case 0x45: case 0x46: case 0x67: case 0x68: case 0x6b: case 0x79:
+        case 0x80: case 0x82: case 900: case 0x7e:
+            assert(0);   // the deflect / "Hit" variants
+        default:
+            break;
+        }
+    }
+    return 1;
 }
 
 // Entity_Familiar::Init: the members' defaults, the follower/orbit attachment and the
@@ -24727,10 +24796,12 @@ IS_FN int is_can_be_damaged_from_velocity(const IsEnt* e, V2 v) {
 }
 
 // Entity_Tear::handle_collision's body (FUN_006cf790) for a plain tear and enemy: the hit
-// once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
+// once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push).
+// Variant 1 (the Demon Baby's tear) has no branch of its own in the body either
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x803d7ull));
+    assert((t->variant == 0 || t->variant == 1 || t->variant == 11)
+        && !(tr->tear_flags & ~0x803d7ull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -25065,6 +25136,9 @@ IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
     }
     if (a->type == 4) {
         return is_bomb_collision(g, a, b, first);
+    }
+    if (a->type == 3) {
+        return is_familiar_collision(g, a, b, first);
     }
     if (is_enemy(a)) {
         return is_npc_contact(g, a, b, first);
@@ -25525,7 +25599,6 @@ IS_FN void is_collide_all(IsGame* g) {
     for (int i = 0; i < (pr->n_ord * pr->n_ord + 31) / 32; i++) {
         pr->tested[i] = 0;
     }
-    assert(sf->n == 0);
     is_space_collide(g, pr, sf, sp);
     is_space_collide(g, pr, sf, sn);
     is_space_collide_ent(g, pr, sf, 0);
