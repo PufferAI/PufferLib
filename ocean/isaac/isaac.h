@@ -14990,12 +14990,12 @@ IS_FN IsDesc* is_desc(IsGame* g, int idx);
 static int is_get_target_slot(IsGame* g, int cell, int dir);
 static int is_render_lights_on(const IsGame* g);
 static int is_light_source(int type, int variant, uint64_t flags, float hp);
-static void is_room_check_enter_door(IsGame* g);
+IS_FN void is_room_check_enter_door(IsGame* g);
 
 // Room+0x2a08 the backdrop (eRoomBackdrop) of the floor, measured per (Game stage, stage
 // type); only the water and rock gates below read it
-static int is_backdrop_type(IsGame* g) {
-    static const uint8_t bd[13][3] = {{0, 0, 0}, {1, 2, 3}, {1, 2, 3}, {4, 5, 6}, {4, 5, 6},
+IS_FN int is_backdrop_type(IsGame* g) {
+    const uint8_t bd[13][3] = {{0, 0, 0}, {1, 2, 3}, {1, 2, 3}, {4, 5, 6}, {4, 5, 6},
         {7, 8, 9}, {7, 8, 9}, {10, 11, 12}, {10, 11, 12}, {13, 13, 13}, {14, 15, 16},
         {16, 17, 1}, {10, 16, 0}};
     int st = g->stage < 13 ? g->stage : 0;
@@ -15005,7 +15005,7 @@ static int is_backdrop_type(IsGame* g) {
 }
 
 // The stage id of a RoomConfig row (RoomConfig::Room's first field, the .stb file's)
-static int is_cfg_stage(int cfg) {
+IS_FN int is_cfg_stage(int cfg) {
     for (int s = 0; s < IS_N_ROOMCFG_STAGES; s++) {
         if (cfg >= IS_ROOMCFG_RANGE[s][0]
                 && cfg < IS_ROOMCFG_RANGE[s][0] + IS_ROOMCFG_RANGE[s][1]) {
@@ -15078,8 +15078,8 @@ IS_FN int is_door_grid_index(int slot, int w, int h, int shape) {
 }
 
 // Room::GetLRoomTileDesc: the room's two interior rectangles (x0, y0, x1, y1) each
-static void is_lroom_rects(int shape, int w, int h, int* r) {
-    static const int8_t t[4][8] = {{14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
+IS_FN void is_lroom_rects(int shape, int w, int h, int* r) {
+    const int8_t t[4][8] = {{14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
         {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14}};
     if (shape >= IS_SHAPE_LTL) {
         for (int i = 0; i < 8; i++) {
@@ -15131,7 +15131,7 @@ IS_FN int is_room_random_tile(IsGame* g, uint32_t seed) {
 }
 
 // RoomConfig::Spawn::PickEntry(f)
-static const IsRoomEntry* is_pick_entry(const IsRoomStack* sp, float f) {
+IS_FN const IsRoomEntry* is_pick_entry(const IsRoomStack* sp, float f) {
     const IsRoomEntry* e = &IS_TAB(IS_ROOMCFG_ENTRY)[sp->first_entry];
     float acc = e->weight;
     int i = 0;
@@ -15146,7 +15146,7 @@ static const IsRoomEntry* is_pick_entry(const IsRoomStack* sp, float f) {
 }
 
 // Room::ShouldSaveEntity(type, variant, spawner type, room is clear)
-static int is_should_save(int type, int variant, int spawner, int cleared) {
+IS_FN int is_should_save(int type, int variant, int spawner, int cleared) {
     if ((uint32_t)(type - 4) < 3) {
         return 1;
     }
@@ -15170,7 +15170,7 @@ static int is_should_save(int type, int variant, int spawner, int cleared) {
 
 // Entity_NPC::Redirect: the eRoomConfig stage picks a stage-appropriate variant of the
 // WOTL "alternate" enemies (types 231 and 300..306); no draws
-static void is_npc_redirect(IsGame* g, IsRoomEntry* e) {
+IS_FN void is_npc_redirect(IsGame* g, IsRoomEntry* e) {
     int hard = 1;   // Game+0xa5a1e: 0xff in every traced run, so the hard branches run
     int cfg = is_desc(g, g->room_index)->data;
     int stage = cfg < 0 ? 0 : is_cfg_stage(cfg);
@@ -15330,23 +15330,23 @@ static void is_npc_redirect(IsGame* g, IsRoomEntry* e) {
 
 // The three eChampionAchvement flag tables fix_spawn_entry reads (0x9a53e0, 0x9a5440,
 // 0x9a54a0), indexed by Type - 14
-static const uint8_t IS_CHAMPION_A[0x4b] = {1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1};
-static const uint8_t IS_CHAMPION_B[0x4b] = {
+IS_TABLE(uint8_t, IS_CHAMPION_A, [0x4b], {1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1})
+IS_TABLE(uint8_t, IS_CHAMPION_B, [0x4b], {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static const uint8_t IS_CHAMPION_C[0x4b] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+IS_TABLE(uint8_t, IS_CHAMPION_C, [0x4b], {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
     1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1})
 
 // Room::fix_spawn_entry: the champion roll and the room/stage dependent variant fixups
 // (RNG(seed, 7); LuaEngine::PreRoomEntitySpawn is a no-op without mods)
-static void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, uint32_t seed) {
+IS_FN void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, uint32_t seed) {
     IsRng r = is_rng(seed, 7);
     if (e->type == 0x578) {
         e->type = 0x21;
@@ -15607,9 +15607,9 @@ after_pickup:;
             {
                 int cA = 0, cB = 0, cC = 0;
                 if (variant == 0 && (uint32_t)(type - 0xe) < 0x4b) {
-                    cA = IS_CHAMPION_A[type - 0xe];
-                    cB = IS_CHAMPION_B[type - 0xe];
-                    cC = IS_CHAMPION_C[type - 0xe];
+                    cA = IS_TAB(IS_CHAMPION_A)[type - 0xe];
+                    cB = IS_TAB(IS_CHAMPION_B)[type - 0xe];
+                    cC = IS_TAB(IS_CHAMPION_C)[type - 0xe];
                 }
                 if (type == 0x1e || (0xe < type && (type < 0x11 || type == 0x1a))
                         || type == 0x37 || type == 0x58 || type == 0x27) {
@@ -15649,7 +15649,7 @@ after_pickup:;
 
 // Room::spawn_entity(tile, entry, seed): the weighted layout entry at a cell, a grid
 // entity for the layout types above 999
-static int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed) {
+IS_FN int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
     IsRng rng = is_rng(seed, 0x23);
@@ -15744,7 +15744,7 @@ static int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed
 }
 
 // Room::restore_entity_from_state: a saved GridEntity::Desc back into its cell
-static void is_room_restore_entity(IsGame* g, int i, const uint8_t* st) {
+IS_FN void is_room_restore_entity(IsGame* g, int i, const uint8_t* st) {
     int type = (int)(st[0] | st[1] << 8 | st[2] << 16 | (uint32_t)st[3] << 24);
     if (type == 0) {
         return;
@@ -15770,7 +15770,7 @@ static void is_room_restore_entity(IsGame* g, int i, const uint8_t* st) {
 
 // GridEntity::Desc: the 32 bytes a cell's saved state holds (type, variant, state, spawn
 // count, InitSeed, VarData, initialised, SpawnSeed)
-static void is_grid_state_write(uint8_t* st, const IsGrid* e) {
+IS_FN void is_grid_state_write(uint8_t* st, const IsGrid* e) {
     memset(st, 0, 0x20);
     st[0] = (uint8_t)(e->type & 0xff);
     st[1] = (uint8_t)((uint32_t)e->type >> 8);
@@ -15791,7 +15791,7 @@ static void is_grid_state_write(uint8_t* st, const IsGrid* e) {
 }
 
 // Room::RestoreState: the entities a cleared room keeps spawn again
-static void is_room_restore_state(IsGame* g) {
+IS_FN void is_room_restore_state(IsGame* g) {
     IsDesc* d = is_desc(g, g->room_index);
     for (int k = 0; k < d->n_saved; k++) {
         IsSavedEnt* s = &d->saved[k];
@@ -15841,7 +15841,7 @@ static void is_room_restore_state(IsGame* g) {
 
 // Room::SaveState: the per-cell grid state, the entities that outlive the room, and the
 // clear award when the room was cleared as the player left
-static void is_room_save_state(IsGame* g) {
+IS_FN void is_room_save_state(IsGame* g) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
     if (g->room_index == -3) {
@@ -15902,7 +15902,7 @@ static void is_room_save_state(IsGame* g) {
 }
 
 // Room::make_door(slot): CreateGridEntity(DOOR) in the slot's wall cell, then its Init
-static int is_room_make_door(IsGame* g, int slot) {
+IS_FN int is_room_make_door(IsGame* g, int slot) {
     IsRoom* r = &g->room;
     if (r->door_cell[slot] >= 0 && r->grid[r->door_cell[slot]].type == IS_GRID_DOOR) {
         return 0;
@@ -15920,7 +15920,7 @@ static int is_room_make_door(IsGame* g, int slot) {
 }
 
 // Room::make_wall(x, y): a wall cell where the room has none
-static int is_room_make_wall(IsGame* g, int x, int y) {
+IS_FN int is_room_make_wall(IsGame* g, int x, int y) {
     IsRoom* r = &g->room;
     int i = r->w * y + x;
     if (i < 0 || i >= r->w * r->h) {
@@ -15937,7 +15937,7 @@ static int is_room_make_wall(IsGame* g, int x, int y) {
 }
 
 // Room::make_walls: the ring of walls, which for the L and I shapes follows the shape
-static void is_room_make_walls(IsGame* g) {
+IS_FN void is_room_make_walls(IsGame* g) {
     IsRoom* r = &g->room;
     int w = r->w, h = r->h, shape = r->shape;
     if (shape == IS_SHAPE_LBL) {          // 11
@@ -16040,7 +16040,7 @@ static void is_room_make_walls(IsGame* g) {
 }
 
 // The Room object's reset at the top of Room::Init
-static void is_room_reset(IsGame* g) {
+IS_FN void is_room_reset(IsGame* g) {
     IsRoom* r = &g->room;
     IsGrid grid[IS_GRID_MAX];
     memset(grid, 0, sizeof(grid));
@@ -16056,7 +16056,7 @@ static void is_room_reset(IsGame* g) {
 
 // Room::TrySpawnMegaSatanRoomDoor: the start room's door to the Mega Satan room (stage 11
 // with the unlock behind it; the daily/challenge gates pick the layout)
-static void is_room_try_mega_satan_door(IsGame* g) {
+IS_FN void is_room_try_mega_satan_door(IsGame* g) {
     int chall = g->challenge, daily = g->lin.daily, b;
     if (g->lin.daily_layout == 0 || chall == 0) {
         b = g->lin.d_c9 != 0 && daily != 0;
@@ -16081,7 +16081,7 @@ static void is_room_try_mega_satan_door(IsGame* g) {
 // Room::Init's dungeon rock (Room+0xe94): RNG(Level::placement_seed, 0x23) picks a room by
 // grid index (the shop, boss, miniboss and null descriptors are rejected), and when it is
 // this room up to ten Random(w*h) draws look for a cell that holds a non-wall grid entity
-static void is_room_dungeon_rock(IsGame* g) {
+IS_FN void is_room_dungeon_rock(IsGame* g) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
     r->dungeon_rock = -1;
@@ -16119,7 +16119,7 @@ static void is_room_dungeon_rock(IsGame* g) {
 }
 
 // Room::RemoveDoor(slot): the door's grid entity is destroyed and its cell becomes a wall
-static void is_room_remove_door(IsGame* g, int slot) {
+IS_FN void is_room_remove_door(IsGame* g, int slot) {
     IsRoom* r = &g->room;
     int i = r->door_cell[slot];
     if (i < 0 || r->grid[i].type != IS_GRID_DOOR) {
@@ -16131,7 +16131,7 @@ static void is_room_remove_door(IsGame* g, int slot) {
 }
 
 // Room::Init's no-door rooms: all eight slots lose their doors
-static void is_room_remove_doors(IsGame* g) {
+IS_FN void is_room_remove_doors(IsGame* g) {
     for (int slot = 0; slot < 8; slot++) {
         is_room_remove_door(g, slot);
     }
@@ -16139,7 +16139,7 @@ static void is_room_remove_doors(IsGame* g) {
 
 // A cosmetic effect at a random point of the room's bounds (the two Random() draws and the
 // spawn seed; the position only moves the sprite)
-static void is_room_effect_at_random(IsGame* g, int variant) {
+IS_FN void is_room_effect_at_random(IsGame* g, int variant) {
     is_random(&g->mt);
     is_random(&g->mt);
     is_mt_u32(&g->mt);
@@ -16148,7 +16148,7 @@ static void is_room_effect_at_random(IsGame* g, int variant) {
 }
 
 // Entity_Player::GetCollectibleCount: the sum of the held counts
-static int is_collectible_count(const IsPlayer* p) {
+IS_FN int is_collectible_count(const IsPlayer* p) {
     int n = 0;
     for (int i = 0; i < IS_MAX_COLLECTIBLE; i++) {
         n += p->n_collectible[i];
@@ -16158,7 +16158,7 @@ static int is_collectible_count(const IsPlayer* p) {
 
 // Room::Init's first-visit block (Room+1): the room type's own effect, then the decoration
 // dust, flies and poofs the DecorationSeed-gated Random(2) turns on
-static void is_room_first_visit_spawns(IsGame* g, const IsRoomCfg* cfg) {
+IS_FN void is_room_first_visit_spawns(IsGame* g, const IsRoomCfg* cfg) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
     if (d->visited != 0) {
@@ -16267,7 +16267,7 @@ static void is_room_first_visit_spawns(IsGame* g, const IsRoomCfg* cfg) {
 
 // Room::Init's boss room music ids (Room+0x24b0, +0x24b4): the layout's heaviest entry per
 // spawn stack, and its EntityConfig bossID when nonzero
-static void is_room_boss_ids(IsGame* g) {
+IS_FN void is_room_boss_ids(IsGame* g) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
     const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
@@ -16302,7 +16302,7 @@ static void is_room_boss_ids(IsGame* g) {
 
 // Room::Init(RoomConfig::Room const*, RoomDescriptor*): the room's grid, its layout
 // spawns, doors and walls, the saved entities and the first-visit decorations
-static void is_room_init(IsGame* g, int room_idx) {
+IS_FN void is_room_init(IsGame* g, int room_idx) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, room_idx);
     assert(d->data >= 0 && d->data < IS_N_ROOMCFG);
@@ -16430,7 +16430,9 @@ static void is_room_init(IsGame* g, int room_idx) {
         }
     } else if (r->backdrop != 0x12 && r->backdrop != 0x10) {
         // the decorations: n cells of them, each attempt on an empty cell counts double
-        IsRng rr = is_rng(((d->deco_seed & 0x7fffffffu) + (uint32_t)d->grid_index), 0x23);
+        // (RNG(DecorationSeed & 0x7fffffff + ListIndex, 0x23): the game reads the
+        // descriptor's +0x08 ListIndex, not its GridIndex)
+        IsRng rr = is_rng(((d->deco_seed & 0x7fffffffu) + (uint32_t)d->list_index), 0x23);
         int n = (int)is_rng_int(&rr, 4) + (int)is_rng_int(&rr, 5);
         if ((lay->h > 7) != (lay->w > 13)) {
             n += (int)is_rng_int(&rr, 9);
@@ -16760,9 +16762,9 @@ IS_FN void is_render_light_draws(IsGame* g) {
 
 // Entity_Player::TriggerNewRoom: the player is placed 40 units inside the door it came
 // through (the furniture and trinket paths are item code)
-static void is_player_trigger_new_room(IsGame* g) {
+IS_FN void is_player_trigger_new_room(IsGame* g) {
     IsEnt* e = &g->ent[0];
-    int slot = g->enter_slot;
+    int slot = g->lev.enter_slot;
     assert(slot >= 0);          // the off-grid rooms pick a random slot (Random(7) each)
     V2 p = v2(0, 0);
     if ((unsigned)(slot + 1) < 9 && g->room.door_cell[slot] >= 0) {
@@ -16781,7 +16783,7 @@ static void is_player_trigger_new_room(IsGame* g) {
 }
 
 // Level::load_room's cleared-room doors (the same four Room::Update calls after the clear)
-static void is_room_try_cleared_doors(IsGame* g) {
+IS_FN void is_room_try_cleared_doors(IsGame* g) {
     if (!(is_desc(g, g->room_index)->flags & 1)) {
         return;
     }
@@ -16794,7 +16796,7 @@ static void is_room_try_cleared_doors(IsGame* g) {
 }
 
 // Level::load_room: Room::Init of the new room, the doors' targets and the placement
-static void is_room_load(IsGame* g) {
+IS_FN void is_room_load(IsGame* g) {
     IsDesc* d = is_desc(g, g->room_index);
     assert(!is_has_trinket(g, &g->player, 0x54));   // the "compass" flag clear
     assert(!is_has_collectible(&g->player, 0x19e)); // the boss-room reroll
@@ -16821,7 +16823,7 @@ static void is_room_load(IsGame* g) {
 }
 
 // Level::ChangeRoom + the gameplay half of RoomTransition::change_room
-static void is_change_room(IsGame* g, int target, uint32_t held) {
+IS_FN void is_change_room(IsGame* g, int target, uint32_t held) {
     IsLevel* L = &g->lev;
     is_room_save_state(g);
     int cur = g->room_index;
@@ -16864,6 +16866,9 @@ static void is_change_room(IsGame* g, int target, uint32_t held) {
         int pc = is_desc(g, L->prev_room)->data;
         prev_type = pc >= 0 ? IS_ROOMCFG[pc].type : 0;
     }
+    // Game::ChangeRoom runs the new room's first update with the player's controls on
+    // (change_room sets ControlsEnabled before it and clears it again after)
+    g->player.controls_enabled = 1;
     is_room_load(g);
     // the entry door: a new room's door stays shut while the room is not cleared, and a
     // door back into a visited room locks
@@ -16891,6 +16896,11 @@ static void is_change_room(IsGame* g, int target, uint32_t held) {
     // Game::ChangeRoom's Level::Update: the new room's first update in the same frame
     // (its player update is the 'P' two 60 Hz frames after the walk started)
     is_level_update(g, held, 2);
+    // change_room after Game::ChangeRoom: the player's velocity is zeroed and its
+    // controls stay off until the walk ends; the walk's anim 0 shows the player again
+    g->ent[0].vel = v2(0, 0);
+    g->player.controls_enabled = 0;
+    g->ent[0].visible = 1;
     // Room::PlayMusic: the treasure room's first visit rolls its jingle variant
     if (g->room.type == IS_RT_TREASURE && g->room_first_visit) {
         is_random_n(&g->mt, 4);
@@ -16900,8 +16910,8 @@ static void is_change_room(IsGame* g, int target, uint32_t held) {
 }
 
 // Room::check_player_enter_door: the player standing in an open door starts the walk
-static void is_room_check_enter_door(IsGame* g) {
-    static const float off[4][2] = {{-18.0f, 0.0f}, {0.0f, -18.0f}, {18.0f, 0.0f},
+IS_FN void is_room_check_enter_door(IsGame* g) {
+    const float off[4][2] = {{-18.0f, 0.0f}, {0.0f, -18.0f}, {18.0f, 0.0f},
         {0.0f, 18.0f}};
     V2 pp = g->ent[0].pos;
     for (int slot = 0; slot < 8; slot++) {
@@ -16918,7 +16928,9 @@ static void is_room_check_enter_door(IsGame* g) {
         if (e->state != 2 || 25.0f <= dist) {
             if ((e->variant == 1 || e->variant == 2 || e->variant == 3 || e->variant == 4
                     || e->variant == 5) && (g->room.desc_flags & 1) && dist < 60.0f) {
-                assert((uint32_t)k != (uint32_t)g->player.movement_direction + 0u);
+                if ((uint32_t)k == (uint32_t)g->player.movement_direction) {
+                    is_door_try_unlock(g, i);
+                }
             }
             continue;
         }
@@ -16934,6 +16946,7 @@ static void is_room_check_enter_door(IsGame* g) {
         g->trans_target = target;
         g->trans_dir = target == g->room_index ? -1 : k;
         g->ent[0].vel = v2(0, 0);
+        g->player.controls_enabled = 0;
         g->trans_dur = g->trans_dir != -1 ? 7 : 3;
         g->trans_fade = 0.0f;
         return;
@@ -16944,7 +16957,7 @@ static void is_room_check_enter_door(IsGame* g) {
 // RoomTransition::Update for the walk through a door (animation 0): the first frame
 // changes the room and runs the new room's Level::Update, 7 frames fade, and the tenth
 // ends the walk with one player update
-static void is_transition_frame(IsGame* g, uint32_t held) {
+IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     if (g->trans_state == 1) {
         g->trans_timer = 0;
         g->ent[0].visible = 0;
@@ -16965,6 +16978,7 @@ static void is_transition_frame(IsGame* g, uint32_t held) {
     is_player_update(g, held, 0);
     is_hook(g, 'P', 16);
     g->ent[0].visible = 1;
+    g->player.controls_enabled = 1;
     g->trans_state = 0;
     g->trans_fade = 0.0f;
 }
@@ -19707,9 +19721,11 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->pressed = held & ~g->held;   // Manager::IsActionTriggered's rising edges
     g->held = held;
     while (g->trans_state) {
+        // the odd 60 Hz frame renders and only interpolates (no player update while the
+        // walk runs), the even one renders and then updates the transition
+        is_render(g);
         is_render(g);
         is_transition_frame(g, held);
-        is_render(g);
     }
     // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
     // overlay advances and the game renders (two 60 Hz frames per game frame); the call
