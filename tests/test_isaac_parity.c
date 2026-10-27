@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <math.h>
 #include <setjmp.h>
+#include <unistd.h>
 #include "isaac.h"
 
 typedef struct Ent {
@@ -46,6 +47,8 @@ typedef struct Trace {
     const uint8_t* end;
 } Trace;
 
+// A trace file, raw or zstd-compressed (isaac_trace.py compresses a trace in place when its
+// recording ends; the records are highly repetitive, ~300x)
 static Trace trace_open(const char* path) {
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
@@ -54,9 +57,31 @@ static Trace trace_open(const char* path) {
     }
     struct stat st;
     fstat(fd, &st);
-    const uint8_t* m = mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    size_t size = st.st_size;
+    const uint8_t* m = mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (size >= 4 && memcmp(m, "\x28\xb5\x2f\xfd", 4) == 0) {
+        munmap((void*)m, size);
+        assert(strchr(path, '\'') == NULL);
+        char cmd[4096];
+        snprintf(cmd, sizeof(cmd), "zstd -dcq -- '%s'", path);
+        FILE* z = popen(cmd, "r");
+        assert(z);
+        size_t cap = (size_t)1 << 26, n = 0, k;
+        uint8_t* buf = malloc(cap);
+        while ((k = fread(buf + n, 1, cap - n, z)) > 0) {
+            n += k;
+            if (n == cap) {
+                cap *= 2;
+                buf = realloc(buf, cap);
+            }
+        }
+        assert(pclose(z) == 0);
+        m = buf;
+        size = n;
+    }
     assert(memcmp(m, "ISTR", 4) == 0);
-    Trace t = {m + 8, m + st.st_size};
+    Trace t = {m + 8, m + size};
     return t;
 }
 

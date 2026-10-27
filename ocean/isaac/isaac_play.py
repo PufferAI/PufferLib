@@ -106,6 +106,7 @@ def episode(lib, path, rng, open_doors):
         g.reply(["held %d" % held])
     g.reply()
     g.close()
+    t.close()
     return {"result": result, "steps": steps, "frames": frames, "wave": wave,
         "hurt": start - status[1], "records": t.n}
 

@@ -27,7 +27,7 @@
 #              ShopItemDiscountIdx, 8 the player's collectible counts, 9 a fireplace's
 #              ember vector (address = its grid slot), 10 the floor's generation state
 #              (level_blob: run facts, the 13x13 grid, the 137 RoomDescriptors)
-import argparse, random, struct
+import argparse, os, random, struct, subprocess
 from isaac_game import IsaacGame, G_MANAGER
 
 ROOM_SIZE = 0x4220
@@ -37,9 +37,18 @@ MOVES = [0, 1, 2, 4, 8, 1 | 4, 1 | 8, 2 | 4, 2 | 8, 1 | 2, 4 | 8, 15]
 
 class Trace:
     def __init__(self, path):
+        self.path = path
         self.f = open(path, "wb")
         self.f.write(b"ISTR" + struct.pack("<I", 1))
         self.n = 0
+
+    def close(self):
+        # compressed in place (zstd, ~300x: the records repeat almost everything); the parity
+        # test reads raw and compressed traces alike
+        self.f.close()
+        subprocess.run(["zstd", "-3", "-q", "-f", self.path, "-o", self.path + ".zst"],
+            check=True)
+        os.replace(self.path + ".zst", self.path)
 
     def build(self, g, kind, args, held, ents, blobs=()):
         # one record's bytes (the held mask sits at offset 9: HELD_AT)
@@ -1323,4 +1332,5 @@ if __name__ == "__main__":
     fn(g, t, a.frames, random.Random(a.seed))
     g.reply()
     g.close()
+    t.close()
     print("%d records -> %s" % (t.n, a.out))
