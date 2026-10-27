@@ -1519,6 +1519,7 @@ typedef struct IsDesc {
     int shop_idx, shop_disc;    // +0x108 the next shop slot, +0x10c the discount slot
     int shop_slot[8];           // +0xe8..+0x104 the shuffled shop item kinds
     int delirium;               // +0x110 DeliriumDistance
+    int8_t cfg_shape;           // +0x3c of the descriptor's RoomConfig::Room
     // +0x70 the per-cell GridEntity::Desc Room::SaveState keeps (type, variant, state,
     // spawn count, InitSeed, VarData, initialized, SpawnSeed): the game allocates all 448
     // cells per descriptor (137 x 14 KB); the cells a room reads back are its own w*h, so
@@ -10387,7 +10388,7 @@ collected:
 
 // Room::IsCurrentRoomLastBoss: the current descriptor is the floor's last boss room
 IS_FN int is_room_current_last_boss(IsGame* g) {
-    return is_desc(g, g->room_index)->list_index == g->lev.last_boss;
+    return g->room.list_index == g->lev.last_boss;
 }
 
 // Room::fix_award_pos(int&) / (Vector2&): the award cell's grid entity is destroyed (the
@@ -10428,15 +10429,16 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
         }
     }
     V2 pos = is_grid_pos(&g->room, center);
-    // the special rooms put the award at a fixed cell instead of the room's centre
-    if (g->room.type == 0xb) {
-        pos = is_grid_pos(&g->room, 0x84);      // challenge
-    } else if (g->room.type == 0xc) {
-        pos = is_grid_pos(&g->room, 0x77);      // library
-    } else if (g->room.type == 9) {
-        pos = is_grid_pos(&g->room, 0x148);     // arcade
-    } else if (g->room.type == 10) {
-        pos = is_grid_pos(&g->room, 0x13b);     // curse room
+    // an L-shaped room puts the award at a fixed cell of its arm, not at the centre
+    int shape = is_desc(g, g->room_index)->cfg_shape;
+    if (shape == 0xb) {
+        pos = is_grid_pos(&g->room, 0x84);
+    } else if (shape == 0xc) {
+        pos = is_grid_pos(&g->room, 0x77);
+    } else if (shape == 9) {
+        pos = is_grid_pos(&g->room, 0x148);
+    } else if (shape == 10) {
+        pos = is_grid_pos(&g->room, 0x13b);
     }
     int cell = is_grid_index(&g->room, v2_add(pos, v2(0, -80)));
     V2 below = v2_add(pos, v2(0, 80));
@@ -23352,6 +23354,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[d->data];
     const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
     int shape = cfg->shape;
+    d->cfg_shape = cfg->shape;
     is_room_reset(g);
     r->shape = shape;
     r->type = cfg->type;

@@ -114,17 +114,20 @@ def game_blob(g):
     # (Room+0x8 -> RoomDescriptor), Level's current room index, and the light pass inputs
     # (Manager+0xf0a8 lighting option, Game+0x1f5dd4 darkness, Level curses at Game+0xc);
     # then the clear branch's level state: the descriptor's ListIndex, Level's last boss
-    # room ListIndex (+0x99f8) and state flags (+0x9a70), Manager+0x228
+    # room ListIndex (+0x99f8) and state flags (+0x9a70), Manager+0x228, and the clear
+    # award's L-room test (the descriptor's RoomConfig::Room Shape, +0x3c)
     a = g.game()
     desc = g.ptr(g.room() + 8)
+    cfg = g.ptr(desc + 0x10) if desc else 0
     m = g.ptr(G_MANAGER)
-    return (6, a, struct.pack("<5iI5iIfIiiQi", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
+    return (6, a, struct.pack("<5iI5iIfIiiQii", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
         g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
         g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
         g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
         g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc),
         g.i32(desc + 8) if desc else 0, g.i32(a + 0x99f8),
-        struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228)))
+        struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228),
+        g.i32(cfg + 0x3c) if cfg else 0))
 
 
 def item_blob(g, ents):
@@ -828,6 +831,65 @@ def pickups_v0(g, t, frames, rng):
                 extra = [(10, g.game(), level_blob(g, False, pre))]
         record_sync(g, t, kind, args, held, extra)
         g.reply(["held %d" % held])
+
+
+def award_room(g, t, frames, rng, room_type, boss_id, at=3):
+    # Room::SpawnClearAward driven through Lua between frames, one room type per trace.
+    # Room+0x10 is the room type, Room+0x24b0 the boss id (the room's EntityConfig's music
+    # id) and Level+0x99f8 the floor's last-boss ListIndex; they are written while the
+    # game still waits at the pre-record syncs, so every recorded frame has them and the
+    # sim sees them from its first 'F' record. The award itself is called between frames
+    # and its 'C' record carries the state right after the call.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    room = g.room()
+    g.write(room + 0x10, struct.pack("<i", room_type))
+    g.write(room + 0x24b0, struct.pack("<i", boss_id))
+    g.write(g.game() + 0x99f8, struct.pack("<i", g.i32(g.ptr(room + 8) + 8)))
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n = 0, 0
+    while True:
+        kind, args = g.sync()
+        if kind != "F":
+            record_sync(g, t, kind, args, held)
+            g.reply(["held %d" % held])
+            continue
+        n += 1
+        record_sync(g, t, kind, args, held)
+        if n == frames:
+            break
+        if n == at:
+            spawn_clear_award(g, t, held)
+        g.reply(["held %d" % held])
+
+
+def award_special(g, t, frames, rng, room_type):
+    award_room(g, t, frames, rng, room_type, 0)
+
+
+def award_arcade(g, t, frames, rng):
+    award_special(g, t, frames, rng, 9)
+
+
+def award_curse(g, t, frames, rng):
+    award_special(g, t, frames, rng, 10)
+
+
+def award_challenge(g, t, frames, rng):
+    award_special(g, t, frames, rng, 0xb)
+
+
+def award_library(g, t, frames, rng):
+    award_special(g, t, frames, rng, 0xc)
+
+
+def award_boss(g, t, frames, rng):
+    # the boss room's last-boss award: the grid trapdoor and the boss pool's pedestal item
+    award_room(g, t, frames, rng, 5, 6)
+
+
+def award_angel(g, t, frames, rng):
+    # the angel room: the same last-boss branch with the angel pool's item
+    award_room(g, t, frames, rng, 0x11, 0)
 
 
 def boss_award(g, t, frames, rng):
@@ -2026,6 +2088,12 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups_v0": (pickups_v0, ["--set-stage=1", "--set-stage-type=0"]),
     "boss_award": (boss_award, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_arcade": (award_arcade, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_curse": (award_curse, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_challenge": (award_challenge, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_library": (award_library, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_boss": (award_boss, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_angel": (award_angel, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
