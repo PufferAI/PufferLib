@@ -1472,6 +1472,17 @@ def npc_fireplaces(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def bonys(g, t, frames, rng):
+    # Bony (226 variants 0 and 1) and Bony2 (227): the walk, the Shoot-event bone, the
+    # drowned bony's death (the Bony2 morph and the attack-fly burst), the wandering bony
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(226, 0), (226, 1), (227, 0), (226, 0), (226, 1),
+            (227, 0)]):
+        spawn(g, typ, var, 100 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
@@ -1565,7 +1576,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "mobilehosts": (mobilehosts, ["--set-stage=1", "--set-stage-type=0"]),
     "chargervariants": (chargervariants, ["--set-stage=1", "--set-stage-type=0"]),
     "jumpingspiders": (jumpingspiders, ["--set-stage=1", "--set-stage-type=0"]),
-    "laser": (laser, ["--set-stage=1", "--set-stage-type=0"])}
+    "laser": (laser, ["--set-stage=1", "--set-stage-type=0"]),
+    "bonys": (bonys, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
