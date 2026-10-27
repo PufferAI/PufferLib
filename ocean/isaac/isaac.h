@@ -3752,6 +3752,16 @@ IS_FN int is_player_target(const IsGame* g, const IsEnt* e) {
     return 0;
 }
 
+// Game::GetRandomPlayer: a shuffled copy of the player list, the first player within
+// `range` of pos, else the last entry. With the sim's single player the shuffle draws
+// nothing and either branch ends on that player
+IS_FN int is_get_random_player(const IsGame* g, V2 pos, float range) {
+    (void)g;
+    (void)pos;
+    (void)range;
+    return 0;
+}
+
 // Entity_NPC::CalcTargetPosition (unconfused, unafraid): the target player's position
 IS_FN V2 is_calc_target_position(const IsGame* g, const IsEnt* e) {
     assert(!(e->flags & 0x1000a00));
@@ -20146,6 +20156,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x53:
         is_ai_headless_horseman(g, s);
         break;
+    case 0x195:
+        is_ai_rag_man(g, s);
+        break;
     case 0x21:
         is_ai_fireplace(g, s);
         break;
@@ -23714,6 +23727,389 @@ IS_FN IS_NOINLINE void is_ai_blastocyst(IsGame* g, int s) {
         assert(e->type == 0x4c);
         is_ai_blastocyst_small(g, s, d);
     }
+}
+
+// Entity_NPC::ai_rag_man: Rag Man (405 variant 0) and the rolling head it throws (405
+// variant 1). The body paths at the player; when it holds fewer heads than its phases
+// want it throws another one out (state 0xd, whose Spawn trigger drops the 0x195 variant 1
+// 57 px to its side), spits a homing shot on its cooldown, fires a one/three/five-shot
+// spread (state 8) and at 0xe revives the children within 100 px; SubType 2 fires three
+// boss projectiles and spawns spiders instead of raglings, SubType 1 never shoots.
+IS_FN IS_NOINLINE void is_ai_rag_man(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    if (e->variant != 0) {
+        assert(e->variant == 1);
+        if (n->state == 0) {
+            n->state = 4;
+            n->state_frame = 0;
+            n->i1 = (int)(is_random(&g->mt) * 45.0f) + 0x3c;
+            return;     // the colour is cosmetic
+        }
+        int i1 = n->i1;
+        // the game hands the head's pending damage to its Parent here; Entity::Update has
+        // already applied and cleared the vector by now, so the loop never runs
+        assert(e->n_damage == 0);
+        int sf = n->state_frame + 1;
+        n->state_frame = sf;
+        int roll = (e->flags & 0x100) != 0 || n->state == 4;
+        if ((e->flags & 0x100) != 0) {
+            // charmed: the head rolls from scratch every update
+            n->state_frame = 0;
+            n->state = 4;
+            sf = 0;
+        }
+        if (!roll) {
+            if (n->state != 3 && !e->dead) {
+                goto spin;
+            }
+        } else {
+            int endf = (int)((float)i1 - 15.0f);
+            float sp = is_map_to_range((float)sf, (float)(int)((float)i1 - 75.0f),
+                (float)endf, 10.0f, 2.0f, 1);
+            V2 tgt = is_calc_target_position(g, e);
+            V2 nv = e->vel;
+            nv = v2_add(nv, v2_mul(v2_mul(v2_norm(v2_sub(tgt, e->pos)), sp), 0.15f));
+            nv = v2_add(nv, v2_mul(v2_mul(v2_norm(e->vel), sp), 0.15f));
+            nv = v2_resize(nv, sp);
+            e->vel = v2_add(e->vel, v2_mul(v2_sub(nv, e->vel), 0.2f));
+            int dir = is_direction(e->vel);
+            if (dir == 1) {
+                is_sprite_play(&e->sprite, IS_AN_RollUp, 0);
+            } else if (dir == 2) {
+                is_sprite_play(&e->sprite, IS_AN_RollRight, 0);
+            } else if (dir == 0) {
+                is_sprite_play(&e->sprite, IS_AN_RollLeft, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_RollDown, 0);
+            }
+            sf = n->state_frame;
+            if (sf <= endf) {
+                if (n->state != 3 && !e->dead) {
+                    goto spin;
+                }
+            } else {
+                n->state = 3;
+            }
+        }
+        // spent: it leaves a ragling (one or two spiders for a subtype-2 head)
+        if (i1 < sf || e->dead) {
+            if (e->subtype == 2) {
+                int k = (int)is_random_n(&g->mt, 2);
+                for (int i = 0; i < k + 1; i++) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int w = is_spawn(g, 0x55, 0, 0, e->pos, v2(0, 0), s, seed);
+                    g->ent[w].parent = e->parent;
+                }
+            } else {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 0xf6, 1, 0, e->pos, e->vel, s, seed);
+                IsEnt* c = &g->ent[w];
+                c->parent = e->parent;
+                if (!e->dead) {
+                    c->hp = is_map_to_range(e->hp, 0.0f, e->max_hp, c->max_hp * 0.5f,
+                        c->max_hp, 1);
+                } else if (e->parent < 0) {
+                    is_remove(c);
+                } else {
+                    // a dead head's ragling is spawned, puffed and updated once (its
+                    // hopper AI runs) before it dies too
+                    (void)is_spawn(g, 1000, 0xf, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+                    c->flags &= ~4ull;
+                    is_npc_update(g, w);
+                    c->dead = 1;
+                }
+            }
+            is_remove(e);
+            return;
+        }
+spin:
+        // the roll's speed follows its velocity (the anm2 clock)
+        e->sprite.speed = is_map_to_range(v2_len(e->vel), 0.0f, 10.0f, 0.0f, 2.0f, 1);
+        e->friction = e->friction * 0.8f;
+        return;
+    }
+    int alt = e->subtype == 2;
+    int smash = e->subtype == 1;
+    const IsEnt* pl = &g->ent[is_player_target(g, e)];
+    V2 pp = pl->pos;
+    float px = fabsf(pp.x), py = fabsf(pp.y);
+    int left = pp.x - e->pos.x < 0.0f;
+    int near_left = g->room.left + 80.0f <= e->pos.x;
+    int near_right = g->room.right - 80.0f < e->pos.x;
+    int to_left = near_right || (near_left && left);
+    // the health phases: how many heads may be gone (lim) and how many it wants (want)
+    int lim = e->hp < e->max_hp;
+    int want = lim;
+    if (e->hp < e->max_hp * 0.75f) {
+        want = 2;
+    }
+    int phases = 3;
+    if (e->max_hp * 0.55f <= e->hp) {
+        phases = want;
+    }
+    if (e->hp < e->max_hp * 0.35f) {
+        phases = 4;
+    }
+    if (e->hp < e->max_hp * 0.6f) {
+        lim = 2;
+    }
+    if (smash) {
+        lim = 4;
+    }
+    want = smash ? 4 : phases;
+    if (n->state == 0) {
+        n->state = 4;
+        n->i1 = 0;
+        return;     // the colour is cosmetic
+    }
+    // the lists the game queries: its heads (0x195 variant 1) and the raglings (0xf6
+    // variant 1), each counted once its Parent is this body (the 0x55 spiders too for
+    // SubType 2)
+    int heads = 0;
+    int raglings = 0, dying = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* c = &g->ent[g->order[k]];
+        if (c->type == 0x195) {
+            if (c->variant == 1) {
+                heads += c->parent == s;
+            }
+        } else if (c->type == 0xf6 && c->variant == 1) {
+            raglings += c->parent == s;
+            dying += c->u.npc.state == 0x10;
+        } else if (c->type == 0x55 && alt) {
+            raglings += c->parent == s;
+        }
+    }
+    // the ragling it walks at: the nearest one (a dying one once enough are gone and I1 is
+    // past 0x77), standing 60 px short of it on the player's side
+    V2 best = v2(9999999.0f, 9999999.0f);
+    V2 tgt = best, dead_pos = best;
+    int has = 0;
+    if (raglings || dying) {
+        float bd = 9999999.0f;
+        int got = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* c = &g->ent[g->order[k]];
+            if (c->type != 0xf6 || c->variant != 1) {
+                continue;
+            }
+            float dist = v2_len(v2_sub(c->pos, e->pos));
+            if (c->u.npc.state == 0x10) {
+                if ((!got || dist < bd) && 0x77 < n->i1 && raglings - dying < lim) {
+                    best = c->pos;
+                    tgt = best;
+                    dead_pos = best;
+                    got = 1;
+                    has = 1;
+                    bd = dist;
+                }
+            } else if (!(bd <= dist || got)) {
+                best = c->pos;
+                V2 q = v2_add(v2_mul(v2_norm(v2_sub(best, pp)), 60.0f), best);
+                tgt = is_clamped_position_margins(&g->room, q, 60.0f, 60.0f, 60.0f, 60.0f);
+                has = 1;
+                bd = dist;
+            }
+        }
+    }
+    if (raglings - dying < lim) {
+        n->i1++;
+    } else {
+        n->i1 = 0;
+    }
+    if (0 < n->projectile_cooldown) {
+        n->projectile_cooldown--;
+    }
+    if (n->state == 4) {
+        V2 target = is_calc_target_position(g, e);
+        if (has && !(e->flags & 0x1000b00)) {
+            target = tgt;
+        }
+        is_pf_reset_movement_target(n);
+        is_pf_find_grid_path(g, s, target, 1.05f, 900, 1);
+        e->flip_x = 0;
+        float sp = v2_len(e->vel);
+        if (sp <= 1.0f) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        } else {
+            int dir = is_direction(e->vel);
+            if (dir == 0) {
+                is_sprite_play(&e->sprite, IS_AN_WalkLeft, 0);
+            } else if (dir == 2) {
+                is_sprite_play(&e->sprite, IS_AN_WalkRight, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_WalkVert, 0);
+            }
+        }
+        if (n->i1 < 0x78 && !smash) {
+            // the plain walk branch
+        } else if (want <= raglings || lim <= raglings - dying) {
+            if (n->i1 < 0x78
+                    || 70.0f <= v2_len(v2_sub(dead_pos, e->pos))) {
+                // still healthy enough for the walk branch
+            } else {
+                n->state = 0xe;
+            }
+        } else {
+            n->state = 0xd;
+            is_sound(g, 0x18a, 2);
+        }
+        if (alt && is_random_n(&g->mt, 100) == 0) {
+            n->state = 0xe;
+        } else if (is_frame(g, e, 0xf, e->index)) {
+            int r = (int)is_random_n(&g->mt, 100);
+            if (r < 0x14 && py < px && n->projectile_cooldown < 1 && !smash) {
+                n->state = 8;
+                e->flip_x = left;
+            }
+        }
+    } else if (n->state == 0xd) {
+        if (!is_sprite_playing(&e->sprite, IS_AN_HeadThrowLeft)
+                && !is_sprite_playing(&e->sprite, IS_AN_HeadThrowRight)
+                && !is_sprite_finished(&e->sprite, IS_AN_HeadThrowLeft)
+                && !is_sprite_finished(&e->sprite, IS_AN_HeadThrowRight)) {
+            if (to_left) {
+                is_sprite_play(&e->sprite, IS_AN_HeadThrowLeft, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_HeadThrowRight, 0);
+            }
+        } else {
+            to_left = is_sprite_playing(&e->sprite, IS_AN_HeadThrowLeft);
+        }
+        if (is_sprite_event(&e->sprite, IS_EV_Spawn)) {
+            float vx = to_left ? -10.0f : 10.0f;
+            uint32_t seed = is_mt_u32(&g->mt);
+            float dx = to_left ? -57.0f : 57.0f;
+            int w = is_spawn(g, 0x195, 1, e->subtype, v2_add(e->pos, v2(dx, 0.0f)),
+                v2(vx, 0.0f), s, seed);
+            g->ent[w].parent = s;
+            g->ent[w].flags &= ~4ull;
+        }
+        // the game re-applies the body's own pending damage here (Entity_NPC::TakeDamage
+        // with a negative amount, a no-op at this point of the update)
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->projectile_cooldown = (int)is_random_n(&g->mt, 0x14) + 0x28;
+        }
+    } else if (n->state == 3) {
+        e->friction = e->friction * 0.75f;
+        if (!is_sprite_finished(&e->sprite, IS_AN_HeadPop)) {
+            if (!is_sprite_playing(&e->sprite, IS_AN_HeadPop)) {
+                if (!(e->flags & 0x1000800)) {
+                    is_pf_move_randomly(g, s, 0);
+                    e->vel = v2_mul(e->vel, 1.1f);
+                } else {
+                    is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+                    if (0 < n->pf.evade) {
+                        e->friction = e->friction * 0.8f;
+                    }
+                }
+                int dir = is_direction(e->vel);
+                if (dir == 0) {
+                    is_sprite_play(&e->sprite, IS_AN_WalkNoHeadLeft, 0);
+                } else if (dir == 2) {
+                    is_sprite_play(&e->sprite, IS_AN_WalkNoHeadRight, 0);
+                } else {
+                    is_sprite_play(&e->sprite, IS_AN_WalkNoHeadVert, 0);
+                }
+                if (n->projectile_cooldown < 1 && !(e->flags & 0x1000a00) && !smash) {
+                    n->projectile_cooldown = (int)is_random_n(&g->mt, 0x14) + 0x28;
+                    IsParams q = is_params(g);
+                    q.falling_speed_mod = -5.0f;
+                    q.falling_accel_mod = 0.3f;
+                    q.flags = 1;
+                    is_fire_projectiles(g, s, e->pos,
+                        v2_mul(v2_norm(e->vel), 5.0f), 0, &q, out);
+                    is_sound(g, 0xb2, 2);
+                }
+                if (heads == 0) {
+                    is_sprite_play(&e->sprite, IS_AN_HeadPop, 0);
+                }
+            }
+        } else {
+            n->state = 4;
+            n->state_frame = 0;
+            n->projectile_cooldown = 0;
+        }
+        return;     // the game's goto skips the closing Friction *0.8 for this state
+    } else if (n->state == 8) {
+        if (!is_sprite_playing(&e->sprite, IS_AN_Shooting1)
+                && !is_sprite_playing(&e->sprite, IS_AN_Shooting3)
+                && !is_sprite_playing(&e->sprite, IS_AN_Shooting5)
+                && !is_sprite_finished(&e->sprite, IS_AN_Shooting1)
+                && !is_sprite_finished(&e->sprite, IS_AN_Shooting3)
+                && !is_sprite_finished(&e->sprite, IS_AN_Shooting5)) {
+            int k = (int)is_random_n(&g->mt, 3);
+            if ((e->max_hp + e->max_hp) / 3.0f < e->hp) {
+                k--;
+            }
+            if (e->hp < e->max_hp / 3.0f) {
+                k++;
+            }
+            switch (k) {
+            case 1:
+                is_sprite_play(&e->sprite, IS_AN_Shooting3, 0);
+                is_sound(g, 0x18b, 2);
+                break;
+            case 2:
+            case 3:
+                is_sprite_play(&e->sprite, IS_AN_Shooting5, 0);
+                is_sound(g, 0x189, 2);
+                break;
+            default:
+                is_sprite_play(&e->sprite, IS_AN_Shooting1, 0);
+                is_sound(g, 0x188, 2);
+                break;
+            }
+        }
+        int flip = e->flip_x;
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            is_sound(g, 0xb2, 2);
+            V2 d = v2_norm(v2_sub(pp, e->pos));
+            IsParams q = is_params(g);
+            q.flags = 1;
+            is_fire_projectiles(g, s,
+                v2_add(e->pos, v2(flip ? -16.0f : 16.0f, 0.0f)), v2_mul(d, 7.0f), 0, &q, out);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->projectile_cooldown = 0x5a;
+            n->state = 4;
+        }
+    } else if (n->state == 0xe) {
+        is_sprite_play(&e->sprite, IS_AN_Rebirth, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Revive)) {
+            is_sound(g, 0x109, 2);
+            is_sound(g, 0x189, 2);
+            if (alt) {
+                IsParams q = is_params(g);
+                is_fire_boss_projectiles(g, s, 3,
+                    g->ent[is_get_random_player(g, e->pos, 9999999.0f)].pos, 10.0f, &q);
+            } else {
+                for (int k = 0; k < g->n_order; k++) {
+                    IsEnt* c = &g->ent[g->order[k]];
+                    if (c->type != 0x195) {
+                        continue;
+                    }
+                    if (v2_len(v2_sub(c->pos, e->pos)) < 100.0f) {
+                        if (c->u.npc.state == 0x10) {
+                            c->u.npc.state = 2;
+                        } else {
+                            float hp = c->max_hp * 0.25f + c->hp;
+                            c->hp = hp <= c->max_hp ? hp : c->max_hp;
+                        }
+                    }
+                }
+            }
+            e->hp = e->max_hp * 0.05f + e->hp;
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->i1 = 0;
+            n->state = 4;
+        }
+    }
+    e->friction = e->friction * 0.8f;
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----
