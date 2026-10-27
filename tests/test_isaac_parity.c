@@ -178,6 +178,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
     e->pos = G(V2, b, 0x660);
+    e->pos_offset = G(V2, b, 0x670);
     e->vel = G(V2, b, 0x684);
     e->base_friction = G(float, b, 0x68c);
     e->friction = G(float, b, 0x690);
@@ -294,7 +295,6 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c770 = G(int, b, 0x770);
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
-        bb->offset = G(V2, b, 0x670);
     }
     // the AIs that steer by the sprite's facing
     if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
@@ -905,8 +905,8 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(u.bomb.is_fetus);
         CMP_F(u.bomb.radius_mult);
         CMP_I(u.bomb.follow);
-        CMP_F(u.bomb.offset.x);
-        CMP_F(u.bomb.offset.y);
+        CMP_F(pos_offset.x);
+        CMP_F(pos_offset.y);
         CMP_I(sprite.base.anim);
         CMP_F(sprite.base.position);
         CMP_I(sprite.base.playing);

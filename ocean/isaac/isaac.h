@@ -650,7 +650,6 @@ typedef struct IsBomb {
     int follow;                     // +0x768 the entity a carried bomb tracks
     int c770;                       // +0x770 the player's bomb counter entry
     uint8_t c774, c775;             // +0x774, +0x775
-    V2 offset;                      // +0x670 PositionOffset (the bomb's own arc)
 } IsBomb;
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
@@ -689,7 +688,9 @@ typedef struct IsEnt {
     int birth_frame;                // +0x644 Game frame at Init (FrameCount = now - this)
     int config;                     // +0x650 entity config (index into IS_CONFIGS)
     V2 target_pos;                  // +0x658 TargetPosition
-    V2 pos;                         // +0x660 Position (PositionOffset +0x670: render only)
+    V2 pos;                         // +0x660 Position
+    V2 pos_offset;                  // +0x670 PositionOffset (a bomb's arc, a thrown NPC's
+                                    // fall height: logic, not render)
     V2 vel;                         // +0x684 Velocity
     float base_friction, friction;  // +0x68c (from config, restored every update), +0x690
     float size;                     // +0x694 collision radius
@@ -10225,7 +10226,7 @@ IS_FN void is_bomb_init(IsGame* g, IsEnt* e) {
     b->arc_vel = 0;
     b->radius_mult = 1.0f;
     b->follow = -1;
-    b->offset = v2(0, 0);
+    e->pos_offset = v2(0, 0);
     if (e->config >= 0) {
         is_sprite_load(&e->sprite, IS_TAB(IS_CONFIGS)[e->config].anm2);
     }
@@ -10249,11 +10250,11 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
     }
     // UpdatePitfallState only acts inside a pit (the pitfall state is not modelled)
     if (e->visible && !e->dead) {
-        float y = b->offset.y;
+        float y = e->pos_offset.y;
         float vy = b->arc_vel;
         if (y < 0.0f || vy < 0.0f) {
             y = y + vy;
-            b->offset.y = y;
+            e->pos_offset.y = y;
             b->arc_vel = vy + 0.8f;
             if (-26.0f <= y) {
                 e->grid_coll = y < -3.0f || b->is_fetus ? IS_EGC_NOPITS : IS_EGC_GROUND;
@@ -10262,7 +10263,7 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
             }
             if (0.0f <= y) {
                 // the bomb lands: the dust poof is spawned and updated at once
-                b->offset.y = 0.0f;
+                e->pos_offset.y = 0.0f;
                 b->arc_vel = 0.0f;
                 e->coll_damage = 0.0f;
                 is_sound(g, 0x28, 2);
@@ -11951,7 +11952,8 @@ IS_FN void is_butter_bean_fart(IsGame* g, V2 pos, float radius, int spawner, int
 }
 
 // Entity_NPC::ThrowSpider: drop a spider at the target (or a free cell near it), marking
-// the cell so it cannot be walked through; the spider itself has no ported AI
+// the cell so it cannot be walked through; the spider starts airborne (state 6) with the
+// arc's velocity in V1 and the fall speed in V2
 IS_FN void is_throw_spider(IsGame* g, int s, V2 at, V2 target, int big, float height) {
     if (v2_is_zero(target)) {
         target = is_find_free_spawn(g, at, 100.0f, 0);
@@ -11960,7 +11962,14 @@ IS_FN void is_throw_spider(IsGame* g, int s, V2 at, V2 target, int big, float he
     is_room_set_grid_path(&g->room, i, 900);
     uint32_t seed = is_mt_u32(&g->mt);
     int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, at, v2(0, 0), s, seed);
-    assert(sp < 0);  // ai_spider is another slice's
+    IsEnt* e = &g->ent[sp];
+    e->u.npc.state = 6;
+    e->target_pos = target;
+    e->vel = v2_mul(v2_sub(e->target_pos, e->pos), 0.04f);
+    e->u.npc.v1 = e->vel;
+    e->u.npc.v2.y = -8.0f;
+    e->pos_offset.y = height;
+    e->ent_coll = 0;
 }
 
 // Entity_NPC::fire_boss_projectiles: n shots at a target (random directions for Zero),
@@ -13946,7 +13955,7 @@ IS_FN int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsBomb* b = &e->u.bomb;
     int ot = o->type;
     if (ot == 2 || ot == 4) {
-        if (b->offset.y <= -3.0f) {
+        if (e->pos_offset.y <= -3.0f) {
             return 1;   // a falling bomb passes through tears and bombs
         }
     }
