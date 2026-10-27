@@ -11024,6 +11024,8 @@ IS_FN void is_slot_init(IsGame* g, IsEnt* e) {
     if ((g->difficulty == 2 || g->difficulty == 3) && e->variant == 2) {
         e->variant = 5;   // Game::IsGreedMode changes the blood donation machine
     }
+    // the bomb bum (variant 9) is not exact yet: bomb_bum-pickups1 is at 86 differences
+    assert(e->variant != 9);
     e->target_pos = v2(0, 0);
     e->pos_offset = v2(0, 0);
     e->size_multi = v2(1, 1);
