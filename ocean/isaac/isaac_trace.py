@@ -274,6 +274,21 @@ def worms(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def waves(g, t, frames, rng):
+    # Entity_Effect's 0x3d wave (the roundy's ring): its BombDamage rays (10 damage in a
+    # radius of 20) and the 0x3e ground breaks, spawned around the room with enemies and
+    # the player standing in them
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(13, 0), (10, 0), (0xf, 0), (244, 0)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 140 + 100 * i, 180 + 120 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    for x, y in ((200, 220), (440, 220), (200, 400), (440, 400), (320, 300)):
+        g.lua("Isaac.Spawn(1000, 61, 0, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def swarms(g, t, frames, rng):
     # the swarm, the ring fly (its fly ring and the burst into flies on death) and the fat
     # bat's dive, around the start room
@@ -1024,6 +1039,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"]),
     "worms": (worms, ["--set-stage=1", "--set-stage-type=0"]),
     "swarms": (swarms, ["--set-stage=1", "--set-stage-type=0"]),
+    "waves": (waves, ["--set-stage=1", "--set-stage-type=0"]),
     "hoppers": (hoppers, ["--set-stage=1", "--set-stage-type=0"]),
     "boomflies": (boomflies, ["--set-stage=1", "--set-stage-type=0"]),
     "hosts": (hosts, ["--set-stage=1", "--set-stage-type=0"]),

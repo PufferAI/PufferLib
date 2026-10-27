@@ -697,6 +697,7 @@ typedef struct IsEnt {
     // +0x604 flag-0x40 cooldown, +0x608 freeze, +0x60c poison, +0x610 slow, +0x614 charm,
     // +0x618 confusion, +0x61c midas, +0x620 fear, +0x624 burn, +0x628, +0x62c shrink
     int status[12];
+    float slow_speed;               // +0x6b0 the slow effect's speed factor (0.9 default)
     V2 stop_pos;                    // +0x630 held position while stopped; last position
     int stop_timer;                 // +0x638
     int birth_frame;                // +0x644 Game frame at Init (FrameCount = now - this)
@@ -897,16 +898,14 @@ typedef struct IsTrigger {
 } IsTrigger;
 
 // An effect sprite's frame geometry for ANM2::GetTexel, the contact test of the creeps
-// (Entity_Effect::Update): one entry per animation of the five creep sprites, whose frame
-// keys share their geometry (only the tints animate). The texels' alpha is a bitmap in
-// IS_EFFECT_ALPHA, one bit per texel of the sheet cell (the test's threshold is 0.5).
+// (Entity_Effect::Update): one entry per animation of the five creep sprites (their frame
+// keys share their geometry; only the tints animate, and the alpha tint is 255 on every
+// key). The texels' alpha is IS_EFFECT_ALPHA, one bit per texel of the shared sheet.
 typedef struct IsEffectFrame {
     int16_t crop_x, crop_y;     // Frame XCrop/YCrop (+0x00/+0x04): the cell in the sheet
     int16_t w, h;               // Frame Width/Height (+0x08/+0x0c)
     float xpos, ypos;           // +0x10 XPosition/YPosition
     float xpiv, ypiv;           // +0x20 XPivot/YPivot
-    float xscale, yscale;       // +0x18 XScale/YScale (the XML's percent / 100)
-    int32_t bits;               // first bit in IS_EFFECT_ALPHA: bit k = texel (k%w, k/w)
 } IsEffectFrame;
 
 // RoomConfig::Room, the fields level generation reads (build/isaac/isaac_data.h)
@@ -1678,6 +1677,7 @@ IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtyp
     for (int i = 0; i < 12; i++) {
         e->status[i] = 0;
     }
+    e->slow_speed = 0.9f;
     e->flags = 0;
     e->spawner_type = 0;
     e->spawner_variant = 0;
@@ -1743,6 +1743,7 @@ IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed);
 IS_FN void is_item_pool_remove_collectible(IsGame* g, int id);
 IS_FN void is_bomb_init(IsGame* g, IsEnt* e);
+IS_FN void is_effect_init(IsGame* g, IsEnt* e);
 IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
     int source, uint64_t tear_flags, uint32_t dmg_flags, int friendly);
 
@@ -1788,6 +1789,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_pickup_init(g, e);
     } else if (type == 4) {
         is_bomb_init(g, e);
+    } else if (type == 1000) {
+        is_effect_init(g, e);
     } else if (is_enemy(e)) {
         is_npc_init(g, e);
     }
@@ -10357,6 +10360,305 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
     }
 }
 
+// ---- Effects (gameplay Entity_Effect) ----
+
+// KAGE::Math::MapToRange: InverseLerp then an optional clamp, all float; an equal input
+// pair logs and yields 0
+IS_FN float is_map_to_range(float in, float in_min, float in_max, float out_min, float out_max,
+        int clamp) {
+    float t = in_min == in_max ? 0.0f : (in - in_min) / (in_max - in_min);
+    if (clamp) {
+        t = 0.0f <= t ? (t <= 1.0f ? t : 1.0f) : 0.0f;
+    }
+    return (out_max - out_min) * t + out_min;
+}
+
+// Entity_Effect::IsPlayerCreep: the variants a charmed spawner's creeps become
+IS_FN int is_player_creep(int variant) {
+    switch (variant) {
+    case 0x2d: case 0x36: case 0x2e: case 0x5c: case 0x25: case 0x2c:
+    case 0x20: case 0x35: case 0x5a: case 0x4e: case 0x5d:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+// Entity_Effect::Init for the variants this slice models. The rest are visual and spawn
+// through is_cosmetic_effect (their Init's draws come back from the 'I' record).
+IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
+    IsEffect* f = &e->u.eff;
+    e->max_hp = 0;
+    const IsConfig* c = &IS_TAB(IS_CONFIGS)[e->config];
+    if (c->anm2 >= 0) {
+        is_sprite_load(&e->sprite, c->anm2);
+        const IsAnm2* a = &IS_TAB(IS_ANM2)[c->anm2];
+        if (a->default_anim >= 0) {
+            is_sprite_play(&e->sprite,
+                IS_TAB(IS_ANIMS)[a->first_anim + a->default_anim].name, 0);
+        }
+    }
+    f->state = 0;
+    f->timeout = -1;
+    f->lifespan = 1;
+    f->follow_offset = v2(0, 0);
+    f->rotation = 0.0f;
+    f->is_following = 0;
+    f->scale = 1.0f;
+    f->min_radius = 0.0f;
+    f->max_radius = 0.0f;
+    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20) {
+        // the creeps: no collision of their own, gone after 0x7d frames unless the spawner
+        // lengthens it (the mega clotty does), and they reach the tail's Mass/ent_coll
+        e->grid_coll = IS_EGC_NONE;
+        f->timeout = 0x7d;
+        assert(e->variant == 0x16 || e->variant == 0x17 || e->variant == 0x18
+            || e->variant == 0x19 || e->variant == 0x1a);  // 0x20 is the lost-contact creep
+        assert(!is_has_trinket(g, &g->player, 0x6a));   // its creeps are 1.75x bigger
+        e->mass = 1.0f;
+        e->ent_coll = 4;
+        is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
+        return;
+    }
+    if (e->variant == 0x3d || e->variant == 0x43) {
+        // the roundy's wave: invisible, radius 20..95 over 0x14 frames (0x43: 45..320)
+        e->visible = 0;
+        f->timeout = e->variant == 0x3d ? 0x14 : 0x32;
+        f->min_radius = e->variant == 0x3d ? 20.0f : 45.0f;
+        f->max_radius = e->variant == 0x3d ? 95.0f : 320.0f;
+        e->mass = 1.0f;
+        e->ent_coll = 4;
+        is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
+        return;
+    }
+    assert(0);   // a gameplay effect variant this slice does not model
+}
+
+// GetRenderPosition(v, true): the room position -> screen point of the 480x270 rig
+// (WIDTH, HEIGHT, POINTSCALE 2 and DISPLAYPIXELSPERPOINT 1 measured from the running
+// game), rounded to half pixels; the camera shake (Game+0x1f5dc8) stays 0 here because
+// only a blast of strength 100 shakes it
+IS_FN V2 is_effect_screen_pos(V2 v) {
+    float f = 2.0f;   // POINTSCALE * DISPLAYPIXELSPERPOINT
+    V2 p = v2((v.x - 60.0f) * 0.65f + (480.0f - 338.0f) * 0.5f,
+        (270.0f - 182.0f) * 0.5f + (v.y - 140.0f) * 0.65f);
+    p.x = is_floorf(p.x * f + 0.5f) / f;
+    p.y = is_floorf(p.y * f + 0.5f) / f;
+    return p;
+}
+
+// Image::GetTexel's alpha test: white (opaque) outside the sheet, else the texel's alpha
+// bit. The creep sprites' cell sizes are 32, 48 and 96, all inside the 448x192 sheet.
+IS_FN int is_effect_texel_alpha(int x, int y) {
+    if ((uint32_t)x >= IS_EFFECT_SHEET_W || (uint32_t)y >= IS_EFFECT_SHEET_H) {
+        return 1;
+    }
+    int k = x + y * IS_EFFECT_SHEET_W;
+    return (IS_TAB(IS_EFFECT_ALPHA)[k >> 3] >> (k & 7)) & 1;
+}
+
+// ANM2::GetTexel's contact test of a creep: the query point (a player's screen position)
+// against the current animation's layer rect, then the source texel it maps to. Creeps
+// never scale, rotate or flip their sprite, so the rect is the frame's XPosition/XPosition
+// offset by the pivot, and the sheet coords are the rect mapped onto the frame's crop.
+IS_FN int is_effect_texel(const IsEnt* e, V2 q, V2 base) {
+    const IsSprite* sp = &e->sprite;
+    if (sp->file < 0 || sp->base.anim < 0) {
+        return 0;
+    }
+    const IsAnm2* file = &IS_TAB(IS_ANM2)[sp->file];
+    int a = sp->base.anim - file->first_anim;
+    assert((uint32_t)a < IS_N_EFFECT_ANIMS);
+    const IsEffectFrame* fr = &IS_TAB(IS_EFFECT_ANIMS)[a];
+    float x0 = (base.x + fr->xpos) - fr->xpiv;
+    float y0 = (base.y + fr->ypos) - fr->ypiv;
+    float x1 = x0 + (float)fr->w;
+    float y1 = y0 + (float)fr->h;
+    if (!(x0 < q.x && q.x < x1 && y0 < q.y && q.y < y1)) {
+        return 0;
+    }
+    float sx = is_map_to_range(q.x, x0, x1, (float)fr->crop_x, (float)(fr->crop_x + fr->w), 1);
+    float sy = is_map_to_range(q.y, y0, y1, (float)fr->crop_y, (float)(fr->crop_y + fr->h), 1);
+    return is_effect_texel_alpha((int)sx, (int)sy);
+}
+
+// The creeps' size classes: the pooled blood animations 1..6 (the game builds the name with
+// snprintf from Random(6) + 1) in the order Small, Blood, Big, Biggest
+IS_TABLE(int16_t, IS_EFFECT_BLOOD_ANIMS, [4][6], {
+    {IS_AN_SmallBlood01, IS_AN_SmallBlood02, IS_AN_SmallBlood03, IS_AN_SmallBlood04,
+        IS_AN_SmallBlood05, IS_AN_SmallBlood06},
+    {IS_AN_Blood01, IS_AN_Blood02, IS_AN_Blood03, IS_AN_Blood04, IS_AN_Blood05,
+        IS_AN_Blood06},
+    {IS_AN_BigBlood01, IS_AN_BigBlood02, IS_AN_BigBlood03, IS_AN_BigBlood04,
+        IS_AN_BigBlood05, IS_AN_BigBlood06},
+    {IS_AN_BiggestBlood01, IS_AN_BiggestBlood02, IS_AN_BiggestBlood03,
+        IS_AN_BiggestBlood04, IS_AN_BiggestBlood05, IS_AN_BiggestBlood06},
+})
+
+// A creep's first update: the spawner's SpriteScale picks the pooled blood sprite and the
+// collision radius, the sprite scale becomes the entity's own, and the animation starts at
+// the game frame
+IS_FN void is_effect_creep_first(IsGame* g, IsEnt* e) {
+    IsEffect* f = &e->u.eff;
+    float sx = f->sprite_scale.x;
+    f->state = 1;
+    int row;
+    if (sx < 0.99f) {
+        row = 0;
+    } else if (sx < 1.3f) {
+        row = 1;
+    } else if (2.1f <= sx) {
+        row = 3;
+    } else {
+        row = 2;
+    }
+    int anim = IS_TAB(IS_EFFECT_BLOOD_ANIMS)[row][is_random_n(&g->mt, 6)];
+    e->size = sx * 20.0f * f->scale;
+    f->sprite_scale = v2(f->scale, f->scale);
+    is_sprite_play(&e->sprite, anim, 0);
+    is_sprite_set_frame(&e->sprite,
+        g->frame % IS_TAB(IS_ANIMS)[e->sprite.base.anim].frame_num);
+}
+
+// Entity_Effect::Update for the wave: an expanding ring of BombDamage rays (10 damage in a
+// radius of 20, flags 4) with a cosmetic ground break each, every 5th Timeout value, and
+// the 0x43 variant's rays limited to a window around the top of the ring
+IS_FN void is_effect_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsEffect* f = &e->u.eff;
+    // Entity_Effect::Update's stopped-entity gate, then Entity::Update
+    if (e->stop_timer != 0) {
+        if (v2_is_zero(e->stop_pos)) {
+            e->stop_pos = e->pos;
+        }
+        if (0 < e->stop_timer) {
+            e->stop_timer--;
+        }
+        e->pos = e->stop_pos;
+        e->vel = v2_mul(e->vel, 0.6f);
+        uint64_t flags = e->flags;
+        uint8_t dead = e->dead;
+        e->flags = flags | 0x100000000ull;
+        is_entity_update(g, e);
+        e->flags = flags;
+        if (e->dead == dead) {
+            return;
+        }
+    }
+    is_entity_update(g, e);
+    if (e->parent >= 0 && f->is_following) {
+        const IsEnt* p = &g->ent[e->parent];
+        e->pos = v2_add(v2_add(p->pos, p->vel), f->follow_offset);
+    }
+    int timeout = f->timeout;
+    if (e->variant == 0x3d || e->variant == 0x43) {
+        int st = f->state;
+        if (st < timeout) {
+            f->state = timeout;
+            st = timeout;
+        }
+        float r = is_map_to_range((float)timeout, (float)st, 0.0f, f->min_radius,
+            f->max_radius, 1);
+        float win = is_map_to_range((float)timeout * (float)timeout, (float)(st * st), 0.0f,
+            1.5707964f, 0.15707964f, 1);
+        if (timeout == (timeout / 5) * 5) {
+            int n = (int)((r * 3.1415927f + r * 3.1415927f) / 30.0f);
+            for (int i = 0; i < n; i++) {
+                // the step is a double multiply (the game's cvtps2pd/mulsd)
+                float ang = (float)(((double)((float)i / (float)n)) * 6.283185307179586);
+                if (e->variant != 0x3d
+                        && !(fabsf((float)((double)ang - 1.5707963267948966)) < win)) {
+                    continue;
+                }
+                V2 dir = v2(is_cosf(ang), is_sinf(ang));
+                float rad = is_random(&g->mt) * 15.0f + r;
+                dir = v2_add(v2_mul(dir, rad), e->pos);
+                int cell = is_grid_index(&g->room, dir);
+                int gt = cell >= 0 ? g->room.grid[cell].type : IS_GRID_NULL;
+                V2 clamped = is_clamped_position(&g->room, dir);
+                if (dir.x == clamped.x && dir.y == clamped.y
+                        && (gt == IS_GRID_NULL || (gt != IS_GRID_PIT && gt != IS_GRID_WALL))) {
+                    (void)is_mt_u32(&g->mt);       // the ground break's InitSeed
+                    is_cosmetic_effect(g, 0x3e);
+                    is_bomb_damage(g, dir, 10.0f, 20.0f, 0, e->parent, 0, 4, 0);
+                }
+            }
+            is_sound(g, 0x89, 2);
+        }
+        if (e->dead) {
+            is_remove(e);
+        }
+        timeout = f->timeout;
+    } else {
+        // the creeps: 0x16..0x1a
+        assert((uint32_t)(e->variant - 0x16) < 5);
+        if (f->state == 0) {
+            is_effect_creep_first(g, e);
+        }
+        if (e->dead) {
+            // a dead creep shrinks away, its scale 0.98 per update, then is removed
+            f->sprite_scale = v2_mul(f->sprite_scale, 0.98f);
+            f->state++;
+            if (0x28 < f->state) {
+                is_remove(e);
+            }
+        } else if (e->variant <= 0x18) {
+            const IsEnt* pl = &g->ent[0];
+            V2 d = v2_sub(pl->pos, e->pos);
+            float reach = e->size * f->sprite_scale.x + pl->size;
+            if (v2_len(d) < reach) {
+                V2 q = is_effect_screen_pos(pl->pos);
+                if (is_effect_texel(e, q, is_effect_screen_pos(e->pos))) {
+                    if (pl->dead || pl->ent_coll == 0 || pl->grid_coll != IS_EGC_GROUND
+                            || is_has_trinket(g, &g->player, 0xe)) {
+                        return;   // a whole Update return: the tail is skipped
+                    }
+                    if (v2_len(d) < reach) {
+                        is_player_take_damage(g, 1.0f, 0x10);
+                    }
+                }
+            }
+        } else {
+            // the slowing creeps: Entity::AddSlowing with a -1 count sets the two-frame
+            // slow and flag 0x80, and the factor the player's friction takes the root of
+            if (e->variant != 0x19 && e->variant != 0x1a) {
+                assert(e->variant == 0x38);
+            }
+            if (f->timeout == 0 && e->parent < 0) {
+                f->timeout = (int)is_random_n(&g->mt, 0x1e);
+            }
+            const IsEnt* pl = &g->ent[0];
+            if (!pl->dead && pl->ent_coll != 0 && pl->grid_coll == IS_EGC_GROUND
+                    && !is_has_trinket(g, &g->player, 0xe)) {
+                V2 d = v2_sub(pl->pos, e->pos);
+                if (v2_len(d) < e->size * f->sprite_scale.x + pl->size) {
+                    V2 q = is_effect_screen_pos(pl->pos);
+                    if (is_effect_texel(e, q, is_effect_screen_pos(e->pos))) {
+                        if (!(g->ent[0].flags & 1)) {
+                            g->ent[0].status[4] = 2;
+                            g->ent[0].flags |= 0x80;
+                        }
+                        g->ent[0].slow_speed = e->variant == 0x38 ? 0.8f : 0.9f;
+                    }
+                }
+            }
+        }
+        // they only survive while the room still has enemies and is not cleared yet
+        if (!(e->flags & 0x20000000) && (g->room.desc_flags & 1)
+                && g->room_enemies + g->room_enemies_new < 1) {
+            e->dead = 1;
+        }
+    }
+    timeout = f->timeout;
+    if (0 < timeout) {
+        f->timeout = timeout - 1;
+        if (timeout - 1 == 0) {
+            e->dead = 1;
+        }
+    }
+    e->stop_pos = e->pos;
+}
+
 // ---- NPC AI ----
 
 IS_FN void is_npc_update(IsGame* g, int s);  // a moter's flies are updated at once
@@ -11054,9 +11356,17 @@ IS_FN void is_ai_round_worm(IsGame* g, int s) {
             }
         }
         if (e->type == 0x114 && e->sprite.base.position == 0.0f) {
-            // the roundy's own effect at the start of an animation
-            is_mt_u32(&g->mt);
-            is_cosmetic_effect(g, 0x3d);
+            // the roundy's wave (Entity_Effect's 0x3d): it overrides the effect's own
+            // radii and 20-frame timeout with the roundy's size and five frames, and its
+            // damage source is the roundy
+            uint32_t seed = is_mt_u32(&g->mt);
+            int w = is_spawn(g, 1000, 0x3d, 0, e->pos, v2(0, 0), s, seed);
+            IsEffect* wf = &g->ent[w].u.eff;
+            g->ent[w].parent = s;
+            wf->min_radius = e->size;
+            wf->max_radius = 50.0f;
+            wf->timeout = 5;
+            wf->lifespan = 5;
             is_sound(g, 0x34, 2);
         }
     }
@@ -13259,7 +13569,7 @@ IS_FN int is_ambient_fly(int type) {
 // position it was appended at (the frame's `ord`th list entity) and drops out when the
 // pass reaches it. The machines (spawners 0x199 and 0x43) spawn it silently; no modelled
 // spawner is one of them
-IS_FN void is_effect_update(IsGame* g, int ord) {
+IS_FN void is_cosmetic_effect_update(IsGame* g, int ord) {
     for (int i = 0; i < g->n_effect; i++) {
         int due = g->effect[i].frame;
         if (g->frame < due || (g->frame == due && ord < g->effect[i].ord)) {
@@ -15966,7 +16276,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     float boss_hp_max = 0.0f;
     for (int k = 1; k < n; k++) {
         // the effects appended at this point of the list update before the entity here
-        is_effect_update(g, k);
+        is_cosmetic_effect_update(g, k);
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
         if (!e->exists) {
@@ -15982,6 +16292,10 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
                 is_hook(g, 'E', s);
             } else if (e->type == 4) {
                 is_bomb_update(g, s);
+                is_hook(g, 'E', s);
+            } else if (e->type == 1000) {
+                // an effect that removes itself still reaches its MC_POST_EFFECT_UPDATE
+                is_effect_update(g, s);
                 is_hook(g, 'E', s);
             } else {
                 assert(e->type == 2 || e->type == 9);
@@ -16008,7 +16322,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
             }
         }
     }
-    is_effect_update(g, n);
+    is_cosmetic_effect_update(g, n);
     int m = 0;
     for (int k = 0; k < g->n_order; k++) {
         if (g->ent[g->order[k]].exists) {
