@@ -13305,8 +13305,13 @@ static void is_room_init(IsGame* g, int room_idx) {
         // the first-visit flags: the darkness (0x20) and the lit-room (0x40) rolls
         IsRng ar = is_rng(d->deco_seed, 0x23);
         int q = (int)is_rng_int(&ar, 2);
-        if (q == 0 && (((uint32_t)(g->stage - 3) < 2 && g->stage_type != 2) || g->stage == 8
-                || g->stage == 7)) {
+        // the burnt floors (stage type 2) are dark whatever the roll, the other stages only
+        // on a zero; Manager+0xf0ae gates the burnt Depths
+        int burnt = g->stage_type == 2;
+        if ((q == 0 && (((uint32_t)(g->stage - 3) < 2 && !burnt) || g->stage == 8
+                || g->stage == 7))
+                || (burnt && ((uint32_t)(g->stage - 7) < 2
+                || ((uint32_t)(g->stage - 3) < 2 && g->lin.manager_f0ae == 0)))) {
             d->flags |= 0x20;
         }
         q = (int)is_rng_int(&ar, 2);
