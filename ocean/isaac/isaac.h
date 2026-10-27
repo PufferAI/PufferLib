@@ -2020,9 +2020,9 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
     while (s < IS_MAX_ENT && !is_slot_free(g, s)) {
         s++;
     }
-    if (s == IS_MAX_ENT) {
-        return -1;
-    }
+    // the game's EntityList grows without a bound; the sim cannot follow it past its
+    // IS_MAX_ENT slots (the most a real trace has held is 89)
+    assert(s < IS_MAX_ENT);
     IsEnt* e = &g->ent[s];
     is_pf_free_costs(g, s);   // the slot's old NPC hands its cell costs back
     memset(e, 0, sizeof(*e));
@@ -9127,9 +9127,7 @@ IS_FN void is_add_pocket(IsGame* g, int id, int card) {
     if (p->pocket_id[last] != 0) {
         int s = is_spawn(g, 5, p->pocket_card[last] ? 300 : 70, p->pocket_id[last],
             g->ent[0].pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-        if (s >= 0) {
-            g->ent[s].u.pickup.delay = 4;
-        }
+        g->ent[s].u.pickup.delay = 4;
     }
     if (p->pocket_id[last] == 0 && last != 0) {
         for (int i = 0; i < last; i++) {
@@ -9234,9 +9232,7 @@ IS_FN void is_drop_trinket(IsGame* g, V2 pos) {
             is_evaluate_items(g);
         }
         int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-        if (s >= 0) {
-            g->ent[s].u.pickup.delay = 4;
-        }
+        g->ent[s].u.pickup.delay = 4;
     }
 }
 
@@ -26009,9 +26005,6 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
     V2 pos = is_grid_pos(r, tile);
     uint32_t eseed = is_rng_next(&rng);
     int s = is_spawn(g, type, variant, entry.subtype, pos, v2(0, 0), -1, eseed);
-    if (s < 0) {
-        return 0;
-    }
     if (g->ent[s].type == 5) {
         g->ent[s].u.pickup.wait = 0;
     }
@@ -26092,9 +26085,6 @@ IS_FN void is_room_restore_state(IsGame* g) {
         V2 pos = v2(s->px, s->py);
         int sl = is_spawn(g, s->type, s->variant, s->subtype, pos, v2(0, 0), -1,
             s->init_seed);
-        if (sl < 0) {
-            continue;
-        }
         IsEnt* e = &g->ent[sl];
         e->drop_rng = is_rng(s->drop_seed, 0x1e);
         if (s->type == 5) {
