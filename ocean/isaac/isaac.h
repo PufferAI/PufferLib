@@ -5886,7 +5886,10 @@ IS_FN void is_pit_init(IsGame* g, int i) {
         e->path = 0;
     }
     if (is_desc(g, g->room_index)->flags & 0x20) {
-        assert(0);  // water pits: highlights frame from grid_pit_water.anm2
+        // the water pit's "highlights" overlay frame: grid_pit_water.anm2 has 165 frames
+        // (the stage 5/10/11 blood/acid spritesheet pick draws from the descriptor's own
+        // RNG, which Basement to Necropolis never reaches)
+        (void)is_random_n(&g->mt, 165);
     }
 }
 
@@ -7535,8 +7538,8 @@ IS_FN void is_door_open(IsGame* g, int i) {
         return;
     }
     if (d->tgt_type == IS_RT_CHALLENGE) {
-        if (!is_level_can_open_challenge_room(g, d->target_index)) {
-            assert(0);   // TemporaryEffects::HasEffect(0xaf) would let it open
+        if (!is_level_can_open_challenge_room(g, d->target_index)
+                && !is_has_effect(&g->player, 0xaf)) {
             return;
         }
     } else if (d->cur_type == IS_RT_CHALLENGE) {
@@ -7791,8 +7794,9 @@ IS_FN void is_door_update(IsGame* g, int i) {
     // a challenge room that can no longer be opened shuts its door again
     if (d->tgt_type == IS_RT_CHALLENGE && d->cur_type != IS_RT_SECRET
             && d->cur_type != IS_RT_SUPERSECRET && e->variant != 8
-            && !is_level_can_open_challenge_room(g, d->target_index)) {
-        assert(0);   // TemporaryEffects::HasEffect(0xaf) would keep it open
+            && !is_level_can_open_challenge_room(g, d->target_index)
+            && !is_has_effect(&g->player, 0xaf)) {
+        is_door_close(g, i, 0);
     }
     is_sprite_update(&d->sprite);
     is_sprite_update(&d->extra);
@@ -25638,6 +25642,15 @@ IS_FN void is_generate_blue_womb(IsGame* g) {
     }
 }
 
+// Level::Init's Level+8 roll (its own RNG's first draw): a zero makes the floor "alt";
+// the Depths, Womb and Necropolis halves always are, the eighth stage only on a zero
+IS_FN int is_level_alt_roll(IsRng* r, int stage) {
+    if (is_rng_int(r, 1) != 0) {
+        return 0;
+    }
+    return (stage != 4 && stage != 2 && stage != 6) ? (stage == 8) : 1;
+}
+
 // Level::Init
 IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     IsLevel* L = &g->lev;
@@ -25646,8 +25659,7 @@ IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     L->rng = is_rng(seed, 0x23);
     L->rng2 = is_rng(seed, 2);
     is_reset_room_list(g);
-    // Level+8: only the second Womb half reports as "alt"
-    L->is_alt = is_rng_int(&L->rng, 1) == 0 ? (uint8_t)(stage == 8) : 0;
+    L->is_alt = (uint8_t)is_level_alt_roll(&L->rng, stage);
     L->heart_picked = 0;
     L->n_room = 0;
     L->start_room = 0x54;
