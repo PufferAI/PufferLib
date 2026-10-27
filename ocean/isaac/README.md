@@ -102,3 +102,15 @@ Each episode is a fresh run with the env's arena wave; every frame is imported i
 `IsGame` with the parity test's import, observed with `is_observe` and acted on by the
 checkpoint's network (puffercpu). Every episode is recorded, so the parity test can check
 that the sim reproduced the real game under the policy's own inputs.
+
+To watch a checkpoint play, in a window on your desktop at the game's own speed:
+
+```
+python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin              # arena waves
+python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin --mode run   # whole runs
+```
+
+It uses its own save and mod sandbox (`~/.cache/isaac-decomp/xdg-watch`, only the puffer
+mod enabled; your game and mods are untouched), `ISAAC_DISPLAY` (default `:0`) and one sync
+per logic frame (under 1 ms of work per frame). `ISAAC_SOUND=1` turns the sound on; `--size`
+sets the window.

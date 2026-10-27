@@ -6,7 +6,9 @@
 #
 # Several instances can run at once: each takes its own port, X display and save/mod
 # sandbox from ISAAC_PORT, ISAAC_DISPLAY and ISAAC_XDG (a new sandbox starts as a copy of
-# the base one, its workshop mods disabled).
+# the base one, its workshop mods disabled). A display that already has an X server (your
+# desktop's :0, for isaac_watch.py) shows the game's window instead of a headless one;
+# ISAAC_SOUND=1 lets it play sound (the traces are all recorded muted).
 #
 #   g = IsaacGame(["--set-stage=1", "--set-stage-type=0"])
 #   kind, args = g.sync()          # e.g. ("F", [gameframe, isaacframe])
@@ -20,6 +22,7 @@ BASE_XDG = os.path.expanduser("~/.cache/isaac-decomp/xdg")
 XDG = os.environ.get("ISAAC_XDG", BASE_XDG)
 PORT = int(os.environ.get("ISAAC_PORT", "47100"))
 DISPLAY = os.environ.get("ISAAC_DISPLAY", ":77")
+SOUND = os.environ.get("ISAAC_SOUND") == "1"
 SCOUT = os.path.expanduser("~/.local/share/Steam/ubuntu12_32/steam-runtime/run.sh")
 MOD_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mod")
 MODS = os.path.join(XDG, "binding of isaac afterbirth+ mods")
@@ -55,7 +58,7 @@ def install():
 class IsaacGame:
     def __init__(self, args=(), port=PORT, display=DISPLAY, log=None):
         install()
-        if subprocess.run(["pgrep", "-f", "Xvfb %s " % display], capture_output=True).returncode:
+        if not os.path.exists("/tmp/.X11-unix/X%s" % display.lstrip(":").split(".")[0]):
             subprocess.Popen(["Xvfb", display, "-screen", "0", "1280x800x24", "-nolisten", "tcp"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(1)
@@ -64,9 +67,14 @@ class IsaacGame:
         self.srv.bind(("127.0.0.1", port))
         self.srv.listen(4)
         self.srv.settimeout(120)
-        env = dict(os.environ, DISPLAY=display, XDG_DATA_HOME=XDG, ALSOFT_DRIVERS="null",
-            SteamAppId="250900", SteamGameId="250900", PUFFER_PORT=str(port),
-            LD_LIBRARY_PATH="lib64")
+        env = dict(os.environ, DISPLAY=display, XDG_DATA_HOME=XDG, SteamAppId="250900",
+            SteamGameId="250900", PUFFER_PORT=str(port), LD_LIBRARY_PATH="lib64")
+        if not SOUND:
+            env["ALSOFT_DRIVERS"] = "null"
+        env.setdefault("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+        xauth = os.path.expanduser("~/.Xauthority")
+        if "XAUTHORITY" not in env and os.path.exists(xauth):
+            env["XAUTHORITY"] = xauth
         self.proc = subprocess.Popen(["steam-run", SCOUT, "./isaac.x64", "--luadebug"] + list(args),
             cwd=GAME_DIR, env=env, stdout=log or subprocess.DEVNULL, stderr=subprocess.STDOUT)
         self.conn = None

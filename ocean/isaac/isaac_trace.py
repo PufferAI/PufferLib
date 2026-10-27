@@ -35,6 +35,23 @@ GRID_SIZE = 0xa40
 MOVES = [0, 1, 2, 4, 8, 1 | 4, 1 | 8, 2 | 4, 2 | 8, 1 | 2, 4 | 8, 15]
 
 
+def build_record(g, kind, args, held, ents, blobs=()):
+    # one record's bytes (the held mask sits at offset 9: HELD_AT)
+    a0 = args[1] if kind == "F" else args[0]
+    a1 = args[0] if kind == "F" else args[1] if len(args) > 1 else -1
+    if a0 >= 1 << 31:
+        a0 -= 1 << 32
+    mt, idx = g.mt()
+    out = [struct.pack("<BiiII", ord(kind), a0, a1, held, idx),
+        struct.pack("<624I", *mt), struct.pack("<H", len(ents))]
+    for addr, b in ents:
+        out.append(struct.pack("<QiI", addr, struct.unpack_from("<i", b, 0x30)[0], len(b)) + b)
+    out.append(struct.pack("<H", len(blobs)))
+    for tag, addr, b in blobs:
+        out.append(struct.pack("<IQI", tag, addr, len(b)) + b)
+    return b"".join(out)
+
+
 class Trace:
     def __init__(self, path):
         self.path = path
@@ -51,20 +68,7 @@ class Trace:
         os.replace(self.path + ".zst", self.path)
 
     def build(self, g, kind, args, held, ents, blobs=()):
-        # one record's bytes (the held mask sits at offset 9: HELD_AT)
-        a0 = args[1] if kind == "F" else args[0]
-        a1 = args[0] if kind == "F" else args[1] if len(args) > 1 else -1
-        if a0 >= 1 << 31:
-            a0 -= 1 << 32
-        mt, idx = g.mt()
-        out = [struct.pack("<BiiII", ord(kind), a0, a1, held, idx),
-            struct.pack("<624I", *mt), struct.pack("<H", len(ents))]
-        for addr, b in ents:
-            out.append(struct.pack("<QiI", addr, struct.unpack_from("<i", b, 0x30)[0], len(b)) + b)
-        out.append(struct.pack("<H", len(blobs)))
-        for tag, addr, b in blobs:
-            out.append(struct.pack("<IQI", tag, addr, len(b)) + b)
-        return b"".join(out)
+        return build_record(g, kind, args, held, ents, blobs)
 
     def write(self, data):
         self.f.write(data)
