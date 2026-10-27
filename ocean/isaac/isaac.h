@@ -1922,6 +1922,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 }
 
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
+IS_FN void is_effect_update(IsGame* g, int s);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
@@ -3813,8 +3814,9 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     assert(!(e->flags & 0x20));   // frozen
     // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
     // enemy shot never does (its collision target is the player); the shot keeps them.
-    // The eternal fire's shot (0x8000) only clears the grid collision class below
-    assert(!(p->flags & ~0xa803ull));
+    // The eternal fire's shot (0x8000) only clears the grid collision class below. 0x100
+    // is the trail effect a dead shot leaves (handled below with 0x104)
+    assert(!(p->flags & ~0xa903ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
     if (v == 1) {
@@ -3851,6 +3853,20 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
             is_cosmetic_effect(g, v == 4 ? 0xd : v == 6 ? 0x66 : 0xb);
             is_random_n(&g->mt, 4);
             is_sound(g, -5.0f < p->height ? 0x102 : 0x96, 2);
+        }
+        if (p->flags & 0x104) {
+            // the dead shot's trail: the real creep 0x16 (0x17 with flag 4, which the mask
+            // above leaves out) whose SpriteScale is 3, updated at once, then a blood
+            // splat of scale Random()+0.8 (cosmetic: the 'I'/'U' hooks take its draws)
+            int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[w].spawner_type = e->spawner_type;
+            g->ent[w].spawner_variant = e->spawner_variant;
+            g->ent[w].u.eff.sprite_scale = v2(3.0f, 3.0f);
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 7);
+            is_hook(g, 'U', 7);
         }
         is_remove(e);
         return;
@@ -20121,6 +20137,15 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x31:
         is_ai_vis_gluttony(g, s);
         break;
+    case 0x4a:
+    case 0x4b:
+    case 0x4c:
+        is_ai_blastocyst(g, s);
+        break;
+    case 0x52:
+    case 0x53:
+        is_ai_headless_horseman(g, s);
+        break;
     case 0x21:
         is_ai_fireplace(g, s);
         break;
@@ -23138,6 +23163,557 @@ IS_FN void is_ai_vis_gluttony(IsGame* g, int s) {
         n->state_frame = sf + 1;
     }
     e->friction = e->friction * 0.8f;
+}
+
+// Entity_NPC::ai_headless_horseman: the Headless Horseman's head (0x52) and its body
+// (0x53). The head wanders and fires one charged shot that falls to the floor; the body
+// ignores damage from its own head, charges across the room (wrapping around three times
+// at most) and fires a three-shot spread when the player gets close.
+IS_FN IS_NOINLINE void is_ai_headless_horseman(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    if (e->type == 0x52) {
+        e->friction = e->friction * 0.8f;
+        uint32_t st = n->state;
+        if (st == 4) {
+            is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+            is_anim_walkframe(n, e, IS_AN_Walk, IS_AN_Walk, 3.0f);
+            if (is_random_n(&g->mt, 0x28) != 0) {
+                return;
+            }
+            n->state = 8;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            return;
+        }
+        if (st != 8) {
+            return;
+        }
+        int sf = n->state_frame;
+        int next = sf + 1;
+        n->state_frame = next;
+        if (sf == 9) {
+            is_sound(g, 0xd5, 2);
+            IsParams q = is_params(g);
+            int p = is_fire_boss_projectiles(g, s, 1,
+                g->ent[is_player_target(g, e)].pos, 10.0f, &q);
+            IsEnt* pe = &g->ent[p];
+            pe->u.proj.flags |= 0x102;
+            pe->u.proj.scale = 1.6f;
+            pe->u.proj.falling_accel = pe->u.proj.falling_accel - 0.3f;
+            pe->u.proj.falling_speed = pe->u.proj.falling_speed * 0.7f - 13.0f;
+            pe->u.proj.height = pe->u.proj.height - 27.0f;
+            pe->vel = v2_mul(pe->vel, 0.55f);
+            pe->pos = v2_add(pe->pos, v2(e->flip_x ? -10.0f : 10.0f, 0.0f));
+            // the shot's own update runs at once (the game calls its vtable's Update)
+            is_proj_update(g, p);
+            is_hook(g, 'E', p);
+            return;
+        }
+        if (next < 0x1f) {
+            return;
+        }
+        n->state = 4;
+        return;
+    }
+    assert(e->type == 0x53);
+    if (0.0f < e->damage_taken) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].src_type == 0x52) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    e->grid_coll = IS_EGC_WALLS_Y;
+    e->friction = e->friction * 0.8f;
+    const IsRoom* r = &g->room;
+    if (n->state == 8) {
+        if (is_sprite_finished(&e->sprite, IS_AN_Charge)) {
+            is_sprite_play(&e->sprite, IS_AN_Charge_Shake, 0);
+        }
+        if (!is_sprite_playing(&e->sprite, IS_AN_Charge_Shake)) {
+            return;
+        }
+        int wrapped = 0;
+        if (!e->flip_x) {
+            e->vel.x = 18.0f;
+            if (r->right + 200.0f < e->pos.x) {
+                n->state_frame--;
+                e->pos.x = r->left - 200.0f;
+                wrapped = 1;
+            }
+        } else {
+            e->vel.x = -18.0f;
+            float lim = r->left - 200.0f;
+            if (e->pos.x <= lim && lim != e->pos.x) {
+                n->state_frame--;
+                e->pos.x = r->right + 200.0f;
+                wrapped = 1;
+            }
+        }
+        if (wrapped) {
+            float dy = (r->bottom - r->top) * 0.3f;
+            float y = e->pos.y + dy;
+            e->pos.y = y;
+            if (r->bottom - 40.0f < y) {
+                e->pos.y = y - dy * 3.0f;
+            }
+        }
+        int sf = n->state_frame;
+        if (0 < sf
+                || ((0.0f <= e->vel.x || e->target_pos.x <= e->pos.x)
+                    && (e->vel.x <= 0.0f || e->pos.x <= e->target_pos.x))) {
+            return;
+        }
+        n->state = 4;
+        return;
+    }
+    e->grid_coll = IS_EGC_WALLS;
+    if (n->state == 4) {
+        is_pf_move_randomly_boss(g, s, 0);
+        is_anim_walkframe(n, e, IS_AN_Walk, IS_AN_Walk, 2.0f);
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        float len = v2_len(d);
+        if (is_random_n(&g->mt, 0x1e) == 0 && len < 200.0f) {
+            n->state = 9;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            return;
+        }
+        int charge = 0;
+        if (is_random_n(&g->mt, 0x78) == 0) {
+            charge = 1;
+        } else if (fabsf(d.y) < 20.0f && is_random_n(&g->mt, 0x50) == 0) {
+            charge = 1;
+        }
+        if (!charge || (e->flags & 0x1000a00)) {
+            return;
+        }
+        is_sound(g, 0x77, 2);
+        n->state = 8;
+        e->flip_x = d.x < 0.0f;
+        e->target_pos = e->pos;
+        is_sprite_play(&e->sprite, IS_AN_Charge, 1);
+        n->state_frame = is_random_n(&g->mt, 3) + 1;
+        return;
+    }
+    if (n->state != 9) {
+        return;
+    }
+    int sf2 = n->state_frame;
+    int nxt = sf2 + 1;
+    n->state_frame = nxt;
+    if (sf2 == 0xd) {
+        is_sound(g, 0x6c, 2);
+        const IsEnt* pl = &g->ent[is_player_target(g, e)];
+        V2 d = v2_sub(v2_add(pl->pos, v2_mul(pl->vel, 10.0f)), e->pos);
+        V2 vel = v2_mul(v2_norm(d), 9.2f);
+        IsParams q = is_params(g);
+        is_fire_projectiles(g, s, e->pos, vel, 2, &q, out);
+        return;
+    }
+    if (nxt < 0x1f) {
+        return;
+    }
+    n->state = 4;
+}
+
+// Entity_NPC::ai_blastocyst's big body (0x4a): it idles, walks at the player or jumps
+// after it, splitting into two mediums when it dies; while the split animation plays it is
+// invincible (the jump lands with a shockwave and a ring of twelve shots, the attack fires
+// eight).
+IS_FN IS_NOINLINE void is_ai_blastocyst_big(IsGame* g, int s, V2 d) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    int sf = n->state_frame;
+    int st = (int)n->state;
+    float k;
+    e->friction = e->friction * 0.9f;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        if (e->dead) {
+            goto dead;
+        }
+    } else {
+        if (n->state == 6) {
+            n->state = 7;
+            n->state_frame = 1;
+            st = 7;
+            if (e->dead) {
+                goto dead;
+            }
+            goto run;
+        }
+        if (n->state != 0x10) {
+            n->state = 3;
+            st = 3;
+            if (e->dead) {
+                goto dead;
+            }
+            goto run;
+        }
+        is_sound(g, 0x1e, 2);
+        {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0x4b, 0, 0, e->pos, v2(-12.0f, 0.0f), s, seed);
+            seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0x4b, 0, 0, e->pos, v2(12.0f, 0.0f), s, seed);
+        }
+        e->dead = 1;
+        st = (int)n->state;
+        goto dead;
+    }
+run:
+    // every case of the game's switch starts by reading StateFrame again
+    switch (st) {
+    case 3:
+        sf = n->state_frame;
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        n->state_frame = 0;
+        k = 0.0f;
+        {
+            float l2 = v2_len_sq(d);
+            if (l2 < 32400.0f || (l2 < 62500.0f && is_random_n(&g->mt, 5) != 0)) {
+                if (is_random_n(&g->mt, 2) == 0) {
+                    k = 0.4f;
+                    n->state = 8;
+                } else {
+                    k = 1.5f;
+                    n->state = 4;
+                }
+            } else {
+                k = 3.0f;
+                n->state = 6;
+            }
+            n->v1 = v2_mul(v2_norm(d), k);
+        }
+        break;
+    case 4:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+        }
+        if (sf == 0x16) {
+            is_sound(g, 0x30, 2);
+        }
+        break;
+    case 6:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_JumpUp, 1);
+        }
+        if (sf < 10) {
+            e->friction = e->friction * 0.6f;
+        } else if (0x11 <= sf) {
+            e->ent_coll = 0;
+        }
+        break;
+    case 7:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_JumpDown, 1);
+        }
+        if (sf < 0x17) {
+            e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+            sf = n->state_frame;
+            if (sf < 0x17) {
+                e->ent_coll = 0;
+                goto tail;
+            }
+        }
+        e->ent_coll = 4;
+        if (sf == 0x17) {
+            int wave = is_room_next_shockwave_id(&g->room);
+            is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.04f, 0.025f, 0, 0xd);
+            is_sound(g, 0x30, 2);
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, v2_add(e->pos, v2(0.0f, 25.0f)), v2(10.0f, 12.0f),
+                9, &q, out);
+        }
+        break;
+    case 8:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+        }
+        if (sf == 0x17) {
+            is_sound(g, 0x30, 2);
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, v2_add(e->pos, v2(0.0f, 25.0f)), v2(10.0f, 0.0f), 8,
+                &q, out);
+        }
+        break;
+    case 0x10:
+        goto split_anim;
+    default:
+        break;
+    }
+    st = (int)n->state;
+    sf = n->state_frame;
+    goto tail;
+dead:
+    if (st != 0x10) {
+        e->flags |= 1;
+        e->dead = 0;
+        e->ent_coll = 0;
+        n->state = 0x10;
+        n->state_frame = 1;
+        e->invincible = 1;
+    }
+split_anim:
+    sf = n->state_frame;
+    if (sf == 1) {
+        is_sprite_play(&e->sprite, IS_AN_Split, 1);
+    }
+    st = (int)n->state;
+tail:
+    if (st == 7 || st == 3 || st == 0x10 || 0x16 < sf || sf < 5) {
+        goto end;
+    }
+    if (!v2_is_zero(n->v1)) {
+        if (n->state != 6 || 10 < n->state_frame) {
+            e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+            sf = n->state_frame;
+        }
+    }
+end:
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_blastocyst's medium body (0x4b): the same loop without the jump, and two
+// small ones (0x4c) on death; its attack is a nine-shot ring at (10,6).
+IS_FN IS_NOINLINE void is_ai_blastocyst_med(IsGame* g, int s, V2 d) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    int sf = n->state_frame;
+    int st = (int)n->state;
+    float k;
+    e->friction = e->friction * 0.9f;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        if (e->dead) {
+            goto dead;
+        }
+        goto run;
+    }
+    if (n->state != 0x10) {
+        n->state = 3;
+        st = 3;
+        if (e->dead) {
+            goto dead;
+        }
+        goto run;
+    }
+    is_sound(g, 0x1e, 2);
+    {
+        uint32_t seed = is_mt_u32(&g->mt);
+        is_spawn(g, 0x4c, 0, 0, e->pos, v2(-8.0f, 0.0f), s, seed);
+        seed = is_mt_u32(&g->mt);
+        is_spawn(g, 0x4c, 0, 0, e->pos, v2(8.0f, 0.0f), s, seed);
+    }
+    e->dead = 1;
+    st = (int)n->state;
+dead:
+    if (st != 0x10) {
+        e->flags |= 1;
+        e->dead = 0;
+        e->ent_coll = 0;
+        n->state = 0x10;
+        n->state_frame = 1;
+        e->invincible = 1;
+    }
+    if (n->state_frame == 1) {
+        is_sprite_play(&e->sprite, IS_AN_Split, 1);
+    }
+    st = (int)n->state;
+    goto tail;
+run:
+    if (st == 4) {
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+        }
+        if (sf == 0x16) {
+            is_sound(g, 0x30, 2);
+        }
+        goto tail;
+    }
+    if (4 < st) {
+        if (st == 8) {
+            sf = n->state_frame;
+            if (sf == 1) {
+                is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            }
+            if (sf == 0x17) {
+                is_sound(g, 0x30, 2);
+                IsParams q = is_params(g);
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 6.0f), 9, &q, out);
+            }
+            goto tail;
+        }
+        if (st != 0x10) {
+            goto tail;
+        }
+        if (n->state_frame == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Split, 1);
+        }
+        st = (int)n->state;
+        goto tail;
+    }
+    if (st != 3) {
+        goto tail;
+    }
+    sf = n->state_frame;
+    n->state_frame = 0;
+    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    if (v2_len(d) < 250.0f) {
+        if (is_random_n(&g->mt, 2) == 0) {
+            k = 0.4f;
+            n->state = 8;
+        } else {
+            k = 1.5f;
+            n->state = 4;
+        }
+        n->v1 = v2_mul(v2_norm(d), k);
+    } else {
+        n->v1 = v2_mul(is_random_unit_vector(g), 1.5f);
+        n->state = 4;
+    }
+    st = (int)n->state;
+    sf = n->state_frame;
+tail:
+    if (st == 0x10 || st == 3) {
+        goto end;
+    }
+    if (0x16 < sf || sf < 5) {
+        goto end;
+    }
+    if (!v2_is_zero(n->v1)) {
+        e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+        sf = n->state_frame;
+    }
+end:
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_blastocyst's small body (0x4c): it hops after the player and fires an
+// eight-way ring; its last split leaves an embryo (0x4d).
+IS_FN IS_NOINLINE void is_ai_blastocyst_small(IsGame* g, int s, V2 d) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    int sf = n->state_frame;
+    int st = (int)n->state;
+    (void)d;
+    e->friction = e->friction * 0.9f;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        st = (int)n->state;
+    } else if (n->state == 0x10) {
+        is_sound(g, 0x1e, 2);
+        e->dead = 1;
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 0x4d, 0, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[c].flags &= ~4ull;
+        st = (int)n->state;
+    } else {
+        n->state = 3;
+        st = 3;
+    }
+    if (!e->dead) {
+        if (st == 4) {
+            sf = n->state_frame;
+            if (sf == 1) {
+                is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            }
+            if (sf == 0x12) {
+                is_sound(g, 0x30, 2);
+            }
+            if (0x14 <= sf) {
+                n->state_frame = sf;
+                e->friction = e->friction * 0.6f;
+            }
+        } else if (4 < st) {
+            if (st == 8) {
+                sf = n->state_frame;
+                if (sf == 1) {
+                    is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+                }
+                if (sf == 0x15) {
+                    is_sound(g, 0xd5, 2);
+                    IsParams q = is_params(g);
+                    is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 6, &q, out);
+                }
+                e->vel = v2(0, 0);
+            } else if (st == 0x10) {
+                if (n->state_frame == 1) {
+                    is_sprite_play(&e->sprite, IS_AN_Death, 1);
+                }
+            }
+        } else if (st == 3) {
+            sf = n->state_frame;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            if (is_random_n(&g->mt, 2) == 0) {
+                n->state = 4;
+                is_pf_reset_movement_target(n);
+            } else {
+                n->state = 8;
+            }
+        }
+    } else {
+        if (st != 0x10) {
+            e->flags |= 1;
+            e->dead = 0;
+            e->ent_coll = 0;
+            n->state = 0x10;
+            n->state_frame = 1;
+            e->invincible = 1;
+        }
+        if (n->state_frame == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Death, 1);
+        }
+    }
+    st = (int)n->state;
+    if (st != 8) {
+        is_pf_move_randomly(g, s, 0);
+    }
+    sf = n->state_frame;
+    if (0x1d < sf) {
+        e->friction = e->friction * 0.6f;
+    }
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_blastocyst: the big body (0x4a), the mediums (0x4b) and the small ones
+// (0x4c). The shared prologue faces the walk and picks the target vector.
+IS_FN IS_NOINLINE void is_ai_blastocyst(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        if (e->type != 0x4a) {
+            e->flags &= ~4ull;
+        }
+        n->state = 3;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+        e->flip_x = e->vel.x < 0.0f;
+    }
+    if (e->type == 0x4a) {
+        is_ai_blastocyst_big(g, s, d);
+    } else if (e->type == 0x4b) {
+        is_ai_blastocyst_med(g, s, d);
+    } else {
+        assert(e->type == 0x4c);
+        is_ai_blastocyst_small(g, s, d);
+    }
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----

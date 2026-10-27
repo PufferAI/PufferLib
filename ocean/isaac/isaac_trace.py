@@ -1671,6 +1671,26 @@ def gluttony_bosses(g, t, frames, rng):
         hp=60, variants=(0, 1), bits=2 | 8 | 256)
 
 
+def horseman_bosses(g, t, frames, rng):
+    # The Headless Horseman: the body (83) and its head (82), the head's wander and its
+    # charged falling shot, the body's charge across the room (with the wrap) and its
+    # three-shot spread
+    boss_fight(g, t, frames, rng, [(82, 0, 0, 260, 160), (83, 0, 0, 260, 280)], (82, 83),
+        hp=60)
+
+
+def blastocyst_bosses(g, t, frames, rng):
+    # Blastocyst: the big body (74) and the two mediums (75) and smalls (76) it splits
+    # into; the jump, the shockwave and the ring attacks
+    boss_fight(g, t, frames, rng, [(74, 0, 0, 320, 200)], (74, 75, 76), hp=60)
+
+
+def ragman_bosses(g, t, frames, rng):
+    # Rag Man (405 variant 0) with its rolling head (405 variant 1) and the raglings it
+    # spits out; the head's roll, the body's hops and the respawn
+    boss_fight(g, t, frames, rng, [(405, 0, 0, 320, 180)], (405,), hp=60, variants=(0,))
+
+
 def littlehorn_bosses(g, t, frames, rng):
     # Little Horn: the charge, the dark balls and the hole it drops the player into
     boss_fight(g, t, frames, rng, [(404, 0, 0, 320, 200)], (404,), hp=60, variants=(0,))
@@ -2350,6 +2370,9 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "envy-bosses": (envy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "sloth-bosses": (sloth_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gluttony-bosses": (gluttony_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "horseman-bosses": (horseman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "blastocyst-bosses": (blastocyst_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "ragman-bosses": (ragman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
