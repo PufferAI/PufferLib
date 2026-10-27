@@ -792,7 +792,8 @@ typedef struct IsPlayer {
         int8_t ipecac;              // +0x2630 Ipecac's lobbed tears
     } wflags;
     int tears_up;                   // +0x27ac the pill/card tears modifier
-    int tears_frames;               // +0x2a00
+    int conjoined;                  // +0x2a00 the familiar-items transformation counter
+    int bookworm_count;             // +0x2a0c the book-items transformation counter
     int tear_delay_frames;          // +0x2ac4
     int16_t tear_delay_short;       // +0x2a90
     int8_t ludovico_hold;           // +0x3900
@@ -830,6 +831,19 @@ typedef struct IsPlayer {
     int luck_up_2;                  // +0x2ad0
     int bloody_lust_2;              // +0x2ab0
 } IsPlayer;
+
+// Entity_Player::GetMultiShotParams' output: the volley's shot counts and spread angles
+typedef struct IsMultiShot {
+    int count;      // +0x00 TotalCount (clamped to 16, then rounded up to whole rows)
+    int per_row;    // +0x04 the shots of one row
+    float ang_a;    // +0x08 the volley's spread angle in degrees
+    float ang_b;    // +0x0c
+    float ang_a2;   // +0x10 ang_a * 2.4 (the other weapons' spread)
+    float ang_b2;   // +0x14 ang_b * 2.14
+    int rows;       // +0x18
+    float lateral;  // +0x1c the rows' lateral angle
+    int last;       // +0x20 the volley's last two shots turn aside by 45 degrees
+} IsMultiShot;
 
 // EntityConfig::Entity, one per entities2.xml <entity> (build/isaac/isaac_data.h)
 typedef struct IsConfig {
@@ -1967,6 +1981,7 @@ IS_FN V2 is_player_movement_input(uint32_t held) {
 IS_FN void is_sound(IsGame* g, int id, int delay);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_has_effect(const IsPlayer* p, int id);
+IS_FN int is_num_held(const IsPlayer* p, int id);
 
 // Entity_Player::control_bombs: a triggered bomb button drops a bomb of the player's
 // variant with GetBombFlags (both item-based, so 0 and 0) and starts the 30-frame cooldown
@@ -2490,6 +2505,166 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     return s;
 }
 
+IS_FN V2 is_from_angle(float deg);
+
+// KAGE::Math::MapToRange: value mapped from [from_min, from_max] onto [to_min, to_max],
+// clamped on both ends when asked (InverseLerp's same-start log case is unreachable here)
+IS_FN float is_map_to_range(float v, float from_min, float from_max, float to_min, float to_max,
+        int clamp) {
+    float t = (v - from_min) / (from_max - from_min);
+    if (clamp) {
+        t = 0.0f <= t ? (t <= 1.0f ? t : 1.0f) : 0.0f;
+    }
+    return (to_max - to_min) * t + to_min;
+}
+
+// KAGE::Math::Vector2::GetAngleDegrees
+IS_FN float is_angle_degrees(V2 v) {
+    return is_atan2f(v.y, v.x) * 57.29578f;
+}
+
+// Entity_Player::GetMultiShotParams: the volley's shot counts and spread angles from the
+// multishot collectibles, their temporary effects and ???'s player type (0xe)
+IS_FN void is_get_multishot_params(IsGame* g, IsMultiShot* o) {
+    IsPlayer* p = &g->player;
+    o->count = 0;
+    o->per_row = 0;
+    o->ang_a = 0.0f;
+    o->ang_b = 0.0f;
+    o->ang_a2 = 0.0f;
+    o->ang_b2 = 0.0f;
+    o->rows = 1;
+    o->lateral = 0.0f;
+    o->last = 0;
+    // the seven one-shot items (Mutant Spider 0x99 and 0x76's kin) share one counter
+    static const int16_t one[] = {0x76, 0x44, 0x72, 0x34, 0xa8, 0x149, 0x18b};
+    int t = 0;
+    for (int i = 0; i < 7; i++) {
+        int n = is_num_held(p, one[i]) - 1;
+        t += n < 0 ? 0 : n;
+    }
+    if (t != 0) {
+        o->count = t + 1;
+        o->ang_a = (float)t * 2.167f;
+        o->ang_b = (float)t * 2.333f;
+    }
+    int i = is_num_held(p, 0xe5) - 1;
+    if (0 <= i && i != 0) {
+        o->count += i * 5;
+        o->ang_a = (float)i * 2.4f + o->ang_a;
+        o->ang_b = (float)i * 2.7f + o->ang_b;
+    }
+    int j = is_num_held(p, 0x99);
+    if (j != 0) {
+        o->count += j * 4;
+        o->ang_a = (float)j * 6.5f + o->ang_a;
+        o->ang_b = (float)j * 7.0f + o->ang_b;
+    }
+    // The Inner Eye (2) is the tears weapon's own multishot
+    int k = is_num_held(p, 2) + is_has_effect(p, 2) + (p->player_type == 0xe);
+    if (k != 0) {
+        o->count += k * 3;
+        o->ang_a = (float)k * 6.5f + o->ang_a;
+        o->ang_b = (float)k * 7.0f + o->ang_b;
+    }
+    int l = is_num_held(p, 0xf5) + is_has_effect(p, 0xf5);
+    if (2 < p->bookworm_count) {
+        l += is_random_n(&g->mt, 4) == 0;
+    }
+    if (l != 0) {
+        o->count += l * 2;
+        o->ang_a = o->ang_a * 0.4f;
+        o->ang_b = (float)l + (float)l + o->ang_b;
+    }
+    int m = is_num_held(p, 0x166) + is_has_effect(p, 0x166);
+    i = o->count;
+    if (m != 0) {
+        o->rows = m * 2;
+        o->ang_b = (float)m * 3.0f + o->ang_b;
+        int rows = o->rows < 8 ? o->rows : 8;
+        o->rows = rows;
+        int count = m * 2 + o->count;
+        if (count % rows != 0) {
+            count += rows - count % rows;
+        }
+        o->count = count;
+        float f = (float)m * 45.0f;
+        o->lateral = 55.0f < f ? 55.0f : f;
+        i = count;
+    }
+
+    if (i <= 0) {
+        return;   // no multishot: the single shot path fires
+    }
+    if (p->conjoined < 3) {
+        o->last = 0;
+    } else {
+        i = i + 2;
+        o->count = i;
+        o->last = m == 0;
+    }
+    if (0x10 < i) {
+        i = 0x10;
+    }
+    o->per_row = i / o->rows;
+    o->ang_a2 = o->ang_a * 2.4f;
+    o->ang_b2 = o->ang_b * 2.14f;
+    o->count = o->per_row * o->rows;
+    if (90.0f < o->ang_a) {
+        o->ang_a = 90.0f;
+    }
+    if (90.0f < o->ang_b) {
+        o->ang_b = 90.0f;
+    }
+    if (90.0f < o->ang_a2) {
+        o->ang_a2 = 90.0f;
+    }
+}
+
+// Entity_Player::GetMultiShotPositionVelocity: one shot of the volley: its position offset
+// from the muzzle and its velocity (the rows' lateral spread and the per-row angle)
+IS_FN void is_multishot_shot(V2 dir, float speed, int i, int weapon, const IsMultiShot* m,
+        V2* off, V2* vel) {
+    float spread = m->ang_a;
+    if ((unsigned)(weapon - 2) < 2) {
+        spread = m->ang_b;
+    } else if (weapon == 9) {
+        spread = m->ang_a2;
+    } else if (weapon == 4) {
+        spread = m->ang_b2;
+    } else if (weapon == 10) {
+        spread = m->ang_b2 * 3.0f;
+    }
+    *off = v2(0, 0);
+    if (!m->last || i < m->count - 2) {
+        float a = 0.0f;
+        if (1 < m->rows) {
+            a = is_map_to_range((float)(i % m->rows), 0.0f, (float)m->rows - 1.0f, -m->lateral,
+                m->lateral, 1);
+        }
+        V2 d = v2_rotated(dir, a);
+        *vel = v2_mul(d, speed);
+        if (1 < m->per_row) {
+            if (weapon == 9 || weapon == 1 || weapon == 5) {
+                float ang = is_map_to_range((float)(i / m->rows), 0.0f, (float)m->per_row - 1.0f,
+                    -90.0f, 90.0f, 1);
+                float len = v2_len(d);
+                V2 o = is_from_angle(ang);
+                o = v2(o.x * 1.15f, o.y * 0.8f);
+                o = v2_mul(o, len);
+                *off = v2_rotated(o, is_angle_degrees(d));
+            }
+            float a2 = is_map_to_range((float)(i / m->rows), 0.0f, (float)m->per_row - 1.0f,
+                -spread, spread, 1);
+            *vel = v2_rotated(*vel, a2);
+        }
+    } else if (i == m->count - 1) {
+        *vel = v2_mul(v2_rotated(dir, 45.0f), speed);
+    } else {
+        *vel = v2_mul(v2_rotated(dir, -45.0f), speed);
+    }
+}
+
 // Entity_Player::fire, tears weapon, no items: a shot whenever FireDelay is below zero
 IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
     IsEnt* e = &g->ent[0];
@@ -2522,7 +2697,17 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                     p->head_frame_delay = 16;
                 }
             }
-            is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed));
+            IsMultiShot ms;
+            is_get_multishot_params(g, &ms);
+            if (0 < ms.per_row) {
+                for (int i = 0; i < ms.per_row; i++) {
+                    V2 off, vel;
+                    is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
+                    is_player_fire_tear(g, v2_add(at, off), vel);
+                }
+            } else {
+                is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed));
+            }
         }
     }
     p->fire_delay = fire_delay;
@@ -9203,7 +9388,9 @@ IS_FN void is_evaluate_fire_delay(IsGame* g) {
     } else if (pt == 0xe) {
         f57 = f57 - 2.0f;
     }
-    assert(p->tears_frames <= 2);   // +0x2a00
+    if (2 < p->conjoined) {
+        f57 = f57 - 0.3f;
+    }
     assert(p->tear_delay_frames < 1);   // +0x2ac4
     f57 = (float)p->tear_delay_short * 0.5f + f57;   // +0x2a90 (int16)
     float f52 = f57 * 1.3f + 1.0f;
@@ -9349,7 +9536,7 @@ IS_FN void is_evaluate_damage(IsGame* g) {
     if (2 < p->damage_up_3) {
         d = d + 2.0f;
     }
-    if (2 < p->tears_frames) {
+    if (2 < p->conjoined) {
         d = d - 0.3f;
     }
     if (is_has_collectible(p, 0x6d)) {
