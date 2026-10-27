@@ -457,6 +457,8 @@ typedef struct IsRoom {
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
+    V2 shockwave_pos[2];                      // Room+0x3c30/4c
+    float shockwave_strength[2];              // Room+0x3c3c/58
     float ambient_value[2], ambient_delta[2];  // Room+0x3c38/40 and +0x3c54/5c
     int ambient_frame[2], ambient_duration[2]; // Room+0x3c44/48 and +0x3c60/64
     int shockwave_next;                       // Room+0x3c68
@@ -702,6 +704,9 @@ typedef struct IsEffect {
     uint8_t is_following;           // +0x79c IsFollowing
     V2 follow_offset;               // +0x7a0 Position - Parent->Position
     float rotation, scale;          // +0x7ac Rotation, +0x7b0 Scale
+    // the mutable layer 0's Y offset (ANM2+0x468 LayerState +0x34, Reset to 0): the fly
+    // effect's death spiral reads it as its animation clock
+    float layer_off;
 } IsEffect;
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
@@ -2375,6 +2380,8 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg);
 IS_FN int is_vulnerable_enemy(const IsEnt* e);
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
+IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr,
+    float b);
 IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
     int crush);
 IS_FN void is_tear_update(IsGame* g, int s);
@@ -6924,6 +6931,22 @@ IS_FN V2 is_room_center_pos(const IsRoom* r) {
     V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
     return v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
 }
+// Room::GetNextShockwaveId and Room::SetShockwaveParam.
+IS_FN int is_room_next_shockwave_id(IsRoom* r) {
+    return ++r->shockwave_next % 2;
+}
+
+IS_FN void is_room_set_shockwave(IsRoom* r, int id, V2 pos, float value, float strength,
+        float delta, int frame, int duration) {
+    assert((uint32_t)id < 2);
+    r->shockwave_pos[id] = pos;
+    r->ambient_value[id] = value;
+    r->shockwave_strength[id] = strength;
+    r->ambient_delta[id] = delta;
+    r->ambient_frame[id] = frame;
+    r->ambient_duration[id] = duration;
+}
+
 
 IS_FN void is_plate_reward(IsGame* g, int i);
 
@@ -11493,6 +11516,11 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
             tf |= g->ent[source].u.bomb.flags;
         }
         assert(tf == 0);   // BombTearflagEffects and the status effects are item-based
+        if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
+                || e->variant == 0x3f || e->variant == 0x40)) {
+            e->dead = 1;
+            continue;
+        }
         if (0.0f < dist && !(e->flags & 0x4000000) && !(t == 1 && e->mass == 1000.0f)) {
             float knock = (e->size + radius) - dist;
             knock = knock <= 15.0f ? knock : 15.0f;
@@ -11787,7 +11815,6 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     f->min_radius = 0.0f;
     f->max_radius = 0.0f;
     f->sprite_scale = v2(1, 1);
-    f->sprite_scale = v2(1, 1);
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
     if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20) {
@@ -11809,7 +11836,18 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
-    assert(0);   // a gameplay effect variant this slice does not model
+    // the room's ambient dust (0x15), the Duke of Flies' fly (0x21), the gaper's blood
+    // explosion (0x33) and the dark fire (0x42): Init sets nothing the sim reads past the
+    // defaults (the 0x21's "White" animation is a stage-id sprite swap, the 0x15 sets
+    // field_0x680, which nothing reads, and the 0x42's State/Timeout are drawn by its
+    // first update; the 0x33's spawner passes SubType 1 for its player damage)
+    assert(e->variant == 0x15 || e->variant == 0x21 || e->variant == 0x33
+        || e->variant == 0x42);
+    if (e->variant == 0x15 || e->variant == 0x21) {
+        e->mass = 1.0f;
+        e->ent_coll = 4;
+    }
+    is_hook(g, 'i', (int)(e - g->ent));                // MC_POST_EFFECT_INIT
 }
 
 // GetRenderPosition(v, true): the room position -> screen point of the 480x270 rig
@@ -11898,6 +11936,97 @@ IS_FN void is_effect_creep_first(IsGame* g, IsEnt* e) {
         g->frame % IS_TAB(IS_ANIMS)[e->sprite.base.anim].frame_num);
 }
 
+// FUN_00555f70: Velocity += v / Friction (a zero friction adds nothing)
+IS_FN void is_effect_add_vel(IsEnt* e, V2 v) {
+    if (e->friction != 0.0f) {
+        e->vel = v2_add(e->vel, v2_div(v, e->friction));
+    }
+}
+
+// The fly's burst (Entity_Effect::Update's case 0x21): the fly dies, leaves a blood poof
+// 16 units above itself (spawned and updated at once) and stops its animation
+IS_FN void is_effect_fly_burst(IsGame* g, IsEnt* e) {
+    e->dead = 1;
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 2);
+    is_hook(g, 'U', 2);
+    is_sprite_stop(&e->sprite);
+}
+
+// Entity_Effect::Update's case 0x15: the room's ambient dust. It drifts along its rotation
+// while its burst counter lasts and re-bursts at random (with a smaller nudge), is shoved
+// away from a player within 100 units, bounces off the pit it floats over, and dies when a
+// moving player touches it or a dead tear lands on it
+IS_FN void is_effect_dust_update(IsGame* g, IsEnt* e) {
+    IsEffect* f = &e->u.eff;
+    e->friction = e->friction * 0.8f;
+    if (f->state <= 0) {
+        if (is_random_n(&g->mt, 0x1e) == 0) {
+            f->state = (int)is_random_n(&g->mt, 0x78) + 0xf;
+        } else if (is_random_n(&g->mt, 5) == 0) {
+            float k = is_random(&g->mt) * 0.5f;
+            is_effect_add_vel(e, v2_mul(is_from_angle(f->rotation), k));
+        }
+    } else {
+        float k = is_random(&g->mt) * 0.5f + 0.5f;
+        is_effect_add_vel(e, v2_mul(is_from_angle(f->rotation), k));
+        f->state--;
+    }
+    const IsEnt* pl = &g->ent[0];
+    float distsq = v2_dist_sq(pl->pos, e->pos);
+    if (distsq < 10000.0f && is_random_n(&g->mt, 3) == 0) {
+        float k = 1.0f - distsq / 10000.0f;
+        k = k + k;
+        is_effect_add_vel(e, v2_mul(v2_norm(v2_sub(e->pos, pl->pos)), k));
+        f->state = (int)is_random_n(&g->mt, 0x64) + 0x1e;
+    }
+    f->rotation = is_normalize_angle(is_random(&g->mt) * 50.0f + f->rotation - 25.0f);
+    e->pos = is_clamped_position_margins(&g->room, e->pos, -2, -2, -2, -2);
+    int cell = is_grid_index(&g->room, e->pos);
+    if (is_grid_collision(&g->room, cell) != IS_GC_NONE) {
+        // Room::GetGridEntity/GetGridPosition: the mote snaps to the cell edge it leans
+        // over (gpos - pos picks the side) and loses nine tenths of that axis' speed; the
+        // cell's own type decides whether it bounces back to its last TargetPosition
+        // (pits do)
+        const IsGrid* gp = cell >= 0 ? &g->room.grid[cell] : 0;
+        V2 gpos = is_grid_pos(&g->room, is_grid_index(&g->room, e->pos));
+        V2 delta = v2_sub(gpos, e->pos);
+        if (fabsf(delta.x) > fabsf(delta.y)) {
+            e->pos.x = delta.x > 0.0f ? gpos.x - 20.0f : 20.0f + gpos.x;
+            e->vel.x = e->vel.x * 0.1f;
+        } else {
+            e->pos.y = delta.y > 0.0f ? gpos.y - 20.0f : 20.0f + gpos.y;
+            e->vel.y = e->vel.y * 0.1f;
+        }
+        if (gp != 0 && gp->type == IS_GRID_PIT
+                && is_grid_collision(&g->room, is_grid_index(&g->room, e->pos)) != IS_GC_NONE) {
+            e->pos = e->target_pos;
+            f->rotation = is_normalize_angle(is_random(&g->mt) * 360.0f);
+            if (is_grid_collision(&g->room, is_grid_index(&g->room, e->pos)) == IS_GC_PIT) {
+                e->pos = v2_add(e->pos, is_random_unit_vector(g));
+            }
+        }
+    }
+    e->target_pos = e->pos;
+    if (e->dead) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 7);
+        is_hook(g, 'U', 7);
+        is_remove(e);
+    }
+    if (distsq < 100.0f && 1.0f < v2_len_sq(pl->vel) && !is_flying(pl)) {
+        e->dead = 1;
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, e->pos, 1.0f, 4, q);   // tears
+    for (int i = 0; i < nq && !e->dead; i++) {
+        const IsEnt* o = &g->ent[q[i]];
+        if (o->type == 2 && o->dead && v2_dist_sq(o->pos, e->pos) < 400.0f) {
+            e->dead = 1;
+        }
+    }
+}
+
 // Entity_Effect::Update for the wave: an expanding ring of BombDamage rays (10 damage in a
 // radius of 20, flags 4) with a cosmetic ground break each, every 5th Timeout value, and
 // the 0x43 variant's rays limited to a window around the top of the ring
@@ -11963,6 +12092,126 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             }
             is_sound(g, 0x89, 2);
         }
+        if (e->dead) {
+            is_remove(e);
+        }
+        timeout = f->timeout;
+    } else if (e->variant == 0x21) {
+        // the Duke of Flies' fly (and the room's ambient ones): it drifts after the
+        // nearest player, nudged by random bursts, pulled when the player is close, and
+        // bursts when a tear, a knife or a fireplace touches it; a dead fly spirals down
+        // its animation's Y offset and leaves a poof once that offset passes 16
+        V2 d = v2_sub(g->ent[0].pos, e->pos);
+        float len = v2_len(d);
+        V2 dir = len == 0.0f ? v2_div(d, 0.01f) : v2_div(d, len);
+        e->friction = e->friction * 0.98f;
+        if (!e->dead) {
+            if (is_random_n(&g->mt, 5) == 0) {
+                if (e->parent < 0) {
+                    is_effect_add_vel(e, v2_mul(dir, is_random(&g->mt) * 0.5f));
+                } else {
+                    const IsEnt* par = &g->ent[e->parent];
+                    V2 pd = v2_sub(par->pos, e->pos);
+                    pd = v2_resize(pd, v2_len(pd) - par->size);
+                    V2 v = v2_mul(v2_norm(pd), is_random(&g->mt) * 0.5f);
+                    is_effect_add_vel(e, v);
+                }
+            }
+            if (is_frame(g, e, 5, e->index)) {
+                // Random() first, then the unit vector (the caller's argument order)
+                float k = is_random(&g->mt) * 0.9f;
+                is_effect_add_vel(e, v2_mul(is_random_unit_vector(g), k));
+            }
+            if (len < 60.0f) {
+                float k = (1.0f - (len * len) / 3600.0f) * -0.2f;
+                is_effect_add_vel(e, v2_mul(dir, k));
+            }
+            int16_t q[IS_MAX_ENT];
+            int burst = 0;
+            int nq = is_query_radius(g, e->pos, 0.5f, 4, q);   // tears
+            for (int i = 0; i < nq && !burst; i++) {
+                burst = g->ent[q[i]].type == 2;
+            }
+            for (int i = 0; !burst && i < g->n_order; i++) {   // knives
+                const IsEnt* o = &g->ent[g->order[i]];
+                float reach = o->size * 1.5f;
+                burst = o->type == 8 && v2_dist_sq(o->pos, e->pos) < reach * reach;
+            }
+            for (int i = 0; !burst && i < g->n_order; i++) {   // fireplaces
+                const IsEnt* o = &g->ent[g->order[i]];
+                float reach = o->size + 2.0f;
+                burst = o->type == 0x21 && v2_dist_sq(o->pos, e->pos) < reach * reach;
+            }
+            if (burst) {
+                is_effect_fly_burst(g, e);
+            }
+        } else {
+            // dead: the layer's Y offset is the shrink's clock (0.25 a frame up to 16)
+            // and the flight drifts along a spiral that winds up with it
+            if (f->layer_off <= 16.0f) {
+                f->layer_off = f->layer_off + 0.25f;
+                float sign = (float)(e->index & 1) * 2.0f - 1.0f;
+                V2 v = is_from_angle((float)g->frame * 15.0f * sign);
+                v = v2_mul(v, fabsf(f->layer_off) * 0.0625f);
+                e->pos = v2_add(e->pos, v2_mul(v, 3.0f));
+                e->friction = e->friction * 0.8f;
+            } else {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 7);
+                is_hook(g, 'U', 7);
+                is_remove(e);       // Entity::Kill: the fly is already dead
+            }
+        }
+        e->flip_x = e->pos.x - e->target_pos.x < 0.0f;
+        e->pos = is_clamped_position_margins(&g->room, e->pos, 2, 2, 2, 2);
+        e->target_pos = e->pos;
+        timeout = f->timeout;
+    } else if (e->variant == 0x15) {
+        is_effect_dust_update(g, e);
+        timeout = f->timeout;
+    } else if (e->variant == 0x33) {
+        // the gaper's blood explosion: alive it hits the vulnerable enemies in its radius
+        // (its CollisionDamage, 0 for this config, with damage flags 2); dead it removes
+        // itself but still runs that pass, and SubType 1 (the gaper's own spawn) damages
+        // the player for one heart within its Size + the player's + 10
+        if (e->dead) {
+            is_remove(e);
+        }
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, e->size, 8, q);    // enemies
+        for (int i = 0; i < nq; i++) {
+            IsEnt* o = &g->ent[q[i]];
+            if (is_vulnerable_enemy(o)) {
+                (void)is_take_damage(g, o, e->coll_damage, 2, 0x1e, s);
+            }
+        }
+        if (e->subtype == 1) {
+            const IsEnt* pl = &g->ent[0];
+            float reach = e->size + pl->size + 10.0f;
+            if (v2_dist_sq(pl->pos, e->pos) < reach * reach) {
+                (void)is_player_take_damage(g, 1.0f, 2);
+            }
+        }
+        timeout = f->timeout;
+    } else if (e->variant == 0x42) {
+        // the dark fire's ember (the Crispy, a burning fireplace): its drift and its
+        // sprite frame run on the Timeout/State pair its first update draws, the frame
+        // walking the animation by Timeout/State
+        if (f->state == 0) {
+            int r = (int)is_random_n(&g->mt, 0x1e);
+            f->timeout = r + 1;
+            f->state = r + 2;
+        }
+        float ry = is_random(&g->mt);
+        float rx = is_random(&g->mt);
+        e->vel.x = e->vel.x + (rx * 0.4f - 0.2f);
+        e->vel.y = e->vel.y + (ry * 0.1f - 0.05f);
+        e->vel.x = e->vel.x * 0.98f;
+        e->vel.y = e->vel.y * 0.97f;
+        int frames = e->sprite.base.anim < 0 ? 0
+            : IS_TAB(IS_ANIMS)[e->sprite.base.anim].frame_num;
+        is_sprite_set_frame(&e->sprite, (int)((float)frames
+            * ((float)f->timeout / (float)f->state)));
         if (e->dead) {
             is_remove(e);
         }
@@ -12391,12 +12640,43 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
     }
 }
 
-// Room::GetClampedPosition with margins (the L-room quadrant clamp is not ported)
+IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
+    {14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
+    {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14},
+})
+
+// Room::GetClampedPosition, including the missing quadrant of L-shaped rooms.
 IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr, float b) {
-    assert(r->shape < 9);
-    p.x = p.x < r->left + l ? r->left + l : p.x > r->right - rr ? r->right - rr : p.x;
-    p.y = p.y < r->top + t ? r->top + t : p.y > r->bottom - b ? r->bottom - b : p.y;
-    return p;
+    V2 q = p;
+    q.x = q.x < r->left + l ? r->left + l : q.x > r->right - rr ? r->right - rr : q.x;
+    q.y = q.y < r->top + t ? r->top + t : q.y > r->bottom - b ? r->bottom - b : q.y;
+    if ((uint32_t)(r->shape - 9) < 4) {
+        const int8_t* a = IS_TAB(IS_L_ROOM_TILES)[r->shape - 9];
+        V2 p0 = is_grid_pos(r, a[0] + a[1] * r->w);
+        V2 p1 = is_grid_pos(r, a[2] + a[3] * r->w);
+        V2 p2 = is_grid_pos(r, a[4] + a[5] * r->w);
+        V2 p3 = is_grid_pos(r, a[6] + a[7] * r->w);
+        float left0 = p0.x - 20.0f + l, right0 = p1.x + 20.0f - rr;
+        float bottom0 = p1.y + 20.0f - b;
+        float left1 = p2.x - 20.0f + l, top1 = p2.y - 20.0f + t;
+        float right1 = p3.x + 20.0f - rr;
+        if (right1 - left1 <= right0 - left0) {
+            top1 = bottom0;
+        }
+        float edge = r->shape == 9 ? left0 : r->shape == 10 ? right0
+            : r->shape == 11 ? left1 : right1;
+        int inside_x = (r->shape == 9 || r->shape == 11) ? q.x < edge : q.x > edge;
+        int inside_y = r->shape < 11 ? q.y < top1 : q.y > top1;
+        if (inside_x && inside_y) {
+            float dx = fabsf(q.x - edge), dy = fabsf(q.y - top1);
+            if (dx < dy) {
+                q.x = edge;
+            } else {
+                q.y = top1;
+            }
+        }
+    }
+    return q;
 }
 
 // Entity_NPC::ai_maw for the maw (26) and the red maw (variant 1, whose death bursts into
@@ -12531,10 +12811,16 @@ IS_FN IS_NOINLINE void is_ai_squirt(IsGame* g, int s) {
     e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     if (e->variant == 1 && is_frame(g, e, 3, 0) && (n->state == 4
             || (n->state == 8 && is_sprite_event_seen(&e->sprite, IS_EV_Slide)))) {
-        // the squirt's own trail effect, spawned and updated at once
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x1a);
-        is_hook(g, 'U', 0x1a);
+        // the squirt's own slowing trail: it follows the squirt, 60 frames, updated at once
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 1000, 0x1a, 0, e->pos, v2(0, 0), s, seed);
+        IsEffect* cf = &g->ent[c].u.eff;
+        g->ent[c].parent = s;
+        cf->sprite_scale = v2(1, 1);      // Vector2::One * 1.0
+        cf->timeout = 0x3c;
+        cf->lifespan = 0x3c;
+        is_effect_update(g, c);
+        is_hook(g, 'E', c);
     }
 }
 
@@ -13608,9 +13894,8 @@ IS_FN int is_find_index(const IsGame* g, int32_t index) {
 // EntityList::QueryRadius(pos, radius, mask): the last EntityList::collide pass's cell
 // spaces the mask selects, in the order QueryRadius queries them (familiars 1, tears 4,
 // enemies 8, projectiles 2, pickups 0x10), cells row by row with the cell's entries in
-// insertion order, each entity once per space; then the players (0x20), then the circle
-// test on all of them, then the effects list (0x40, whose updates are unmodelled: it
-// holds no entity the sim could test).
+// insertion order, each entity once per space; then the players (0x20), the circle test,
+// and finally the effects list (0x40) with its own circle test.
 // The spaces hold only entities with a nonzero EntityCollisionClass, and the players are
 // in no space at all: an enemy AI's query for enemies alone never sees the player
 IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out) {
@@ -13667,6 +13952,16 @@ IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t*
         float reach = rad + o->size;
         if (v2_dist_sq(o->pos, pos) < reach * reach) {
             out[m++] = out[i];
+        }
+    }
+    if (mask & 0x40) {
+        for (int i = 0; i < g->n_order; i++) {
+            int s = g->order[i];
+            const IsEnt* e = &g->ent[s];
+            float reach = rad + e->size;
+            if (e->exists && e->type == 1000 && v2_dist_sq(e->pos, pos) < reach * reach) {
+                out[m++] = s;
+            }
         }
     }
     return m;
@@ -13841,8 +14136,12 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
                 e->dead = 0;
                 e->hp = e->max_hp;
             } else if (e->variant == 2) {
-                is_mt_u32(&g->mt);
-                is_cosmetic_effect(g, 0x33);
+                // the blood explosion: SubType 1 (it damages the player) for 150 frames
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 1000, 0x33, 1, e->pos, v2(0, 0), s, seed);
+                IsEffect* cf = &g->ent[c].u.eff;
+                cf->timeout = 0x96;
+                cf->lifespan = 0x96;
             }
             return;
         }
@@ -13887,15 +14186,24 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
                         is_sound(g, 0x25, 2);
                     }
                     V2 at = v2_add(e->pos, v2_mul(e->target_pos, (float)f * 25.0f));
-                    is_mt_u32(&g->mt);
-                    is_cosmetic_effect(g, 0x17);
-                    is_hook(g, 'U', 0x17);
+                    // the attack's red creep: 15 frames, its scale from the attack's frame
+                    uint32_t cseed = is_mt_u32(&g->mt);
+                    int c = is_spawn(g, 1000, 0x17, 0, at, v2(0, 0), s, cseed);
+                    IsEffect* cf = &g->ent[c].u.eff;
+                    float fs = (float)n->state_frame * 0.07f + 0.9f;
+                    cf->sprite_scale = v2(fs, fs);
+                    cf->timeout = 0xf;
+                    cf->lifespan = 0xf;
+                    is_effect_update(g, c);
+                    is_hook(g, 'E', c);
+                    // its poof (rotated and dropped) and the stain under it
                     is_mt_u32(&g->mt);
                     is_cosmetic_effect(g, 2);
+                    (void)is_random(&g->mt);    // SpriteRotation = Random() * 360
+                    (void)is_random(&g->mt);    // PositionOffset.Y = -16 * Random()
                     is_mt_u32(&g->mt);
                     is_cosmetic_effect(g, 7);
                     is_hook(g, 'U', 7);
-                    (void)at;
                     n->state_frame++;
                 }
             } else if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
@@ -13999,9 +14307,17 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
         }
         if (t == 0x11c) {
             if (is_frame(g, e, 7, e->index)) {
-                is_mt_u32(&g->mt);
-                is_cosmetic_effect(g, 0x16);
-                is_hook(g, 'U', 0x16);
+                // the head gaper's red creep: sized after the spawn (it reads the scale on
+                // its first update) with a 20-frame life, then updated at once
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+                IsEffect* cf = &g->ent[c].u.eff;
+                float f = is_random(&g->mt) * 0.3f + 0.2f;
+                cf->sprite_scale = v2(f, f);
+                cf->timeout = 0x14;
+                cf->lifespan = 0x14;
+                is_effect_update(g, c);
+                is_hook(g, 'E', c);
             }
             if (n->pf.direct == 0 || n->state != 4) {
                 if (0 < n->projectile_cooldown) {
@@ -16631,20 +16947,68 @@ IS_FN IS_NOINLINE void is_ai_fireplace(IsGame* g, int s) {
         n->projectile_cooldown--;
     }
     if (n->state == 8 && is_random_n(&g->mt, 7) == 0) {
-        // an ember: its offset and velocity take four Random() draws, then the spawn's seed
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x42);
+        float py = is_random(&g->mt);
+        float px = is_random(&g->mt);
+        V2 pos = v2_add(e->pos, v2(px * 16.0f - 8.0f,
+            (-15.0f - (e->hp * 15.0f) / 6.0f) - py * 15.0f));
+        float vy = is_random(&g->mt);
+        float vx = is_random(&g->mt);
+        V2 vel = v2(vx * 0.4f - 0.2f, vy * -1.6f - 0.8f);
+        uint32_t seed = is_mt_u32(&g->mt);
+        (void)is_spawn(g, 1000, 0x42, 0, pos, vel, s, seed);
     }
     if (n->state == 3 && is_grid_collision_at(&g->room, e->pos) != 0) {
         is_remove(e);
     }
 }
 
-// Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
+// Entity_NPC::ai_crispy: the burning bony sheds embers as its HP falls.
+IS_FN void is_ai_crispy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
+        return;
+    }
+    float burn = is_map_to_range(e->hp, e->max_hp * 0.4f, e->max_hp * 0.9f, 1.0f, 0.0f, 1);
+    if (n->state == 4) {
+        if (is_frame(g, e, 20, e->index) && is_random_n(&g->mt, 3) == 0) {
+            is_sound(g, 0xa7, 0x78);
+        }
+        V2 target = is_calc_target_position(g, e);
+        V2 d = v2_sub(v2_add(target, v2_mul(g->ent[is_player_target(g, e)].vel, 10.0f)),
+            e->pos);
+        if (!is_check_line(&g->room, e->pos, target, 0, 0, 0, 0)) {
+            is_pf_find_grid_path(g, s, is_calc_target_position(g, e), burn * 0.5f + 0.6f,
+                900, 1);
+        } else {
+            e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 0.65f));
+        }
+        if (is_random(&g->mt) < burn * 0.2f) {
+            float py = is_random(&g->mt);
+            float px = is_random(&g->mt);
+            V2 pos = v2_add(e->pos, v2(px * 16.0f - 8.0f, -15.0f - py * 15.0f));
+            float vy = is_random(&g->mt);
+            float vx = is_random(&g->mt);
+            V2 vel = v2(vx * 0.4f - 0.2f, vy * -1.6f - 0.8f);
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, 1000, 0x42, 0, pos, vel, s, seed);
+        }
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        if (is_frame(g, e, 2, e->index) && is_random_n(&g->mt, 5) == 0) {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.4f + 0.4f);
+        }
+    }
+    if (is_frame(g, e, 30, e->init_seed % 30)) {
+        (void)is_take_damage(g, e, 1.0f, 0, 30, -1);
+    }
+    if (burn > 0.3f && e->grid_hit) {
+        e->vel = v2_mul(v2_norm(e->vel), v2_len(e->pre_grid_vel));
+    }
+    e->friction = (burn * 0.15f + 0.8f) * e->friction;
+}
+
 // Entity_NPC::ai_bony_skinny: Bony (0xe2: the walking bones that shoot) and Bony2 (0xe3,
 // which plays the same walk), the Drowned/Burning Bony variants. The 0xe2 walks at the
 // player, fires a variant-1 bone when its Attack animation's Shoot event fires and, on
@@ -16779,6 +17143,7 @@ IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
 }
 
 
+// Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
 IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'B', s);
 
@@ -16910,7 +17275,11 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xe2:
     case 0xe3:
-        is_ai_bony_skinny(g, s);
+        if (g->ent[s].type == 0xe2 && g->ent[s].variant == 2) {
+            is_ai_crispy(g, s);
+        } else {
+            is_ai_bony_skinny(g, s);
+        }
         break;
     case 0xf0:
     case 0xf2:
@@ -17725,11 +18094,8 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
             e->ent_coll = 4;
             if (f == 0x22) {
                 is_sound(g, 0x30, 2);
-                int wave = ++g->room.shockwave_next % 2;
-                g->room.ambient_value[wave] = 0.0f;
-                g->room.ambient_delta[wave] = 0.025f;
-                g->room.ambient_frame[wave] = 0;
-                g->room.ambient_duration[wave] = 10;
+                int wave = is_room_next_shockwave_id(&g->room);
+                is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.035f, 0.025f, 0, 10);
                 IsParams q = is_params(g);
                 is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
                 n->state_frame = n->state_frame + 1;
@@ -20638,14 +21004,21 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
     IsRoom* r = &g->room;
-    // Room::Room's constants survive Room::Init: the ambient animation's delta/duration
-    // (0.1 and 5) and the two loop volumes the last room left in the Room object
+    // Room::Init preserves the shockwave parameters and ambient sound volumes.
+    V2 pos[2] = {r->shockwave_pos[0], r->shockwave_pos[1]};
     float sfx[2] = {r->amb_sfx[0], r->amb_sfx[1]};
+    float value[2] = {r->ambient_value[0], r->ambient_value[1]};
+    float strength[2] = {r->shockwave_strength[0], r->shockwave_strength[1]};
+    float delta[2] = {r->ambient_delta[0], r->ambient_delta[1]};
+    int duration[2] = {r->ambient_duration[0], r->ambient_duration[1]};
     memset(r, 0, sizeof(*r));
     for (int i = 0; i < 2; i++) {
         r->amb_sfx[i] = sfx[i];
-        r->ambient_delta[i] = 0.1f;
-        r->ambient_duration[i] = 5;
+        r->shockwave_pos[i] = pos[i];
+        r->ambient_value[i] = value[i];
+        r->shockwave_strength[i] = strength[i];
+        r->ambient_delta[i] = delta[i];
+        r->ambient_duration[i] = duration[i];
     }
     r->random_tile = -1;
     g->n_order = 0;
@@ -20741,12 +21114,27 @@ IS_FN void is_room_remove_doors(IsGame* g) {
     }
 }
 
+// Room::Init's decoration position (not GetRandomPosition: no margin, and the first draw
+// scales Y, the second X)
+IS_FN V2 is_room_deco_position(IsGame* g) {
+    const IsRoom* r = &g->room;
+    float ry = is_random(&g->mt);
+    float rx = is_random(&g->mt);
+    return v2(rx * (r->right - r->left) + r->left, (r->bottom - r->top) * ry + r->top);
+}
+
 // A cosmetic effect at a random point of the room's bounds (the two Random() draws and the
-// spawn seed; the position only moves the sprite)
+// spawn seed; the position only moves the sprite). The ambient dust (0x15) and flies (0x21)
+// are gameplay effects: they are real entities and the game updates them at once
 IS_FN void is_room_effect_at_random(IsGame* g, int variant) {
-    is_random(&g->mt);
-    is_random(&g->mt);
-    is_mt_u32(&g->mt);
+    V2 p = is_room_deco_position(g);
+    uint32_t seed = is_mt_u32(&g->mt);
+    if (variant == 0x15 || variant == 0x21) {
+        int s = is_spawn(g, 1000, variant, 0, p, v2(0, 0), -1, seed);
+        is_effect_update(g, s);
+        is_hook(g, 'E', s);
+        return;
+    }
     is_cosmetic_effect(g, variant);
     is_hook(g, 'U', variant);
 }
