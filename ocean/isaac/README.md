@@ -1,0 +1,85 @@
+# The Binding of Isaac: Afterbirth+ (simulator and RL env)
+
+A bit-exact C port of the gameplay logic of the native Linux build of Afterbirth+ (v1.06.T1,
+Steam app 250900): the same float/double operations in the game's order, the same MT19937
+and RNG-class draws (including those of cosmetic effects, sounds and rendering), the same
+update and collision order. It runs on the host and, unchanged, on the GPU as a PufferLib
+env. A policy trained in the sim plays the real game through a Lua mod, from observations
+built from the game's own memory.
+
+No game data is in the repository: the tables are generated from your installed copy.
+
+## Files
+
+- `isaac.h`: the simulator (`IsGame` is one environment; `is_game_update` is one logic
+  frame) and the observation builder `is_observe`. C99-style, every function `IS_FN`
+  (host and device), every table `IS_TABLE`.
+- `gen_data.py`, `isaac_data.py`: read the game's resources (entities2.xml, anm2, rooms,
+  items, ...) into `build/isaac/isaac_data.h`. `gen_libm.py` writes the device ports of
+  the glibc math functions the game calls (`build/isaac/isaac_libm_lgpl.h`, needs the
+  glibc sources in `vendor/glibc`).
+- `isaac.cu`: the CUDA env (one thread per env; config in `config/isaac.ini`).
+- `isaac_game.py`, `mod/`: drive the real game headless (Xvfb, sandboxed saves, the mod's
+  lockstep sync protocol over TCP; see the header of `mod/main.lua`).
+- `isaac_trace.py`: records real-game traces (the game's memory at every sync point).
+- `isaac_play.py`, `isaac_play.c`: run a trained policy in the real game.
+- `tests/test_isaac_parity.c`: sim vs traces; `tests/test_isaac_gpu.cu`: device vs host.
+
+## Build and test
+
+```
+python3 ocean/isaac/gen_data.py && python3 ocean/isaac/gen_libm.py
+clang -O2 -ffp-contract=off -Wall -Iocean/isaac -Ibuild/isaac tests/test_isaac_parity.c \
+    -lm -o build/isaac/test_isaac_parity
+build/isaac/test_isaac_parity frames build/isaac/traces/walk1.trace   # 0 differ
+build/isaac/test_isaac_parity levels build/isaac/traces/levelsgen2.trace
+```
+
+`frames` steps the sim through every recorded frame, compares every modelled field of
+every entity, the room, the grid, the sounds and the MT state with the game's, then
+re-imports the game's state so a difference never outlives its frame (`ISAAC_DIFFS=N`
+prints more). Host builds need `-ffp-contract=off`, device builds `--fmad=false`: FMA
+contraction changes results.
+
+Device vs host: `build/isaac/test_isaac_parity states TRACES... OUT.bin`, then
+`nvcc -std=c++17 -arch=native --fmad=false -Xcompiler -ffp-contract=off -Iocean/isaac
+-Ibuild/isaac tests/test_isaac_gpu.cu -o build/isaac/test_isaac_gpu` and run it on
+`OUT.bin` (single frames and 300-frame free-running chains must match).
+
+## Traces
+
+```
+ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead \
+    python3 ocean/isaac/isaac_trace.py SCENARIO build/isaac/traces/NAME.trace --frames N --seed S
+```
+
+Scenarios (in `SCENARIOS`) spawn enemies, grid entities, items or walk through doors, then
+play random inputs. Each instance needs its own port, display and save sandbox.
+
+## Training
+
+```
+./build.sh isaac
+./puffer train          # config/isaac.ini
+```
+
+The env (until room loading and level generation run on the device) is an arena: the start
+room of a real run (a state imported from a trace: `[env] state_file`) with 1..6 flies,
+attack flies and pooters; rewards for damage, kills and clearing, penalties for damage taken
+and death. Train synchronously (`async = 0`): the async actor/learner pipeline turns the
+losses NaN on this env once the policy learns.
+
+## Playing the real game
+
+```
+clang -O2 -ffp-contract=off -shared -fPIC -Wall -Wno-unused-function -Iocean/isaac \
+    -Ibuild/isaac -Isrc ocean/isaac/isaac_play.c -lm -o build/isaac/libisaac_play.so
+ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead \
+    python3 ocean/isaac/isaac_play.py checkpoints/isaac/RUN/STEPS.bin build/isaac/play/eval \
+    --episodes 30
+```
+
+Each episode is a fresh run with the env's arena wave; every frame is imported into an
+`IsGame` with the parity test's import, observed with `is_observe` and acted on by the
+checkpoint's network (puffercpu). Every episode is recorded, so the parity test can check
+that the sim reproduced the real game under the policy's own inputs.
