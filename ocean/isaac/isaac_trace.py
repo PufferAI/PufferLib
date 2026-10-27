@@ -1558,6 +1558,20 @@ def ovum_bosses(g, t, frames, rng):
         cap_children=False)
 
 
+def darkone_bosses(g, t, frames, rng):
+    # Dark One: the jumps, the eight-way shot and the charge
+    boss_fight(g, t, frames, rng, [(267, 0, 0, 320, 200)], (267,), hp=60)
+
+
+def megamaw_bosses(g, t, frames, rng):
+    # Mega Maw: the charge with its open mouth and the spit
+    boss_fight(g, t, frames, rng, [(262, 0, 0, 320, 200)], (262,), hp=60)
+
+
+def polycephalus_bosses(g, t, frames, rng):
+    # Polycephalus: the two heads and the segments they spawn
+    boss_fight(g, t, frames, rng, [(269, 0, 0, 320, 200)], (269,), hp=60)
+
 def duke_bosses(g, t, frames, rng):
     # The Duke of Flies: the vertical bob, the fly spawns and the head's charge
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60)
@@ -2218,6 +2232,9 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "darkone-bosses": (darkone_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "megamaw-bosses": (megamaw_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "polycephalus-bosses": (polycephalus_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "hollow-bosses": (hollow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ovum-bosses": (ovum_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
