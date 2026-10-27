@@ -688,6 +688,21 @@ typedef struct IsPickup {
     int anim_state;                 // +0xc7c item/bed pickup animation step
 } IsPickup;
 
+// Entity_Slot members (+0x740..): the state machine (0 appear, 1 idle, 2 paying, 3 death,
+// 4 teleport, 5 the shell game's cup pick), the prize (the slot machine's wheel result, the
+// shell game's payout, a beggar's payment count), the shell cup, the pay timer, the
+// beggars' paid-ins count, the restock machine's insert count and the coin-jam clock
+typedef struct IsSlot {
+    int state;              // +0x740
+    int prize;              // +0x744
+    int16_t cup;            // +0x748 the shell game's picked cup (0 left, 1 middle, 2 right)
+    int16_t timer;          // +0x74a
+    int paid;               // +0x74c
+    int inserts;            // +0x750
+    int16_t jam;            // +0x754 the coin-jam countdown
+    int16_t jam_count;      // +0x756 frames since the last touch
+} IsSlot;
+
 // Entity_Bomb members (+0x740..)
 typedef struct IsBomb {
     int countdown;                  // +0x740 ExplosionCountdown
@@ -821,6 +836,7 @@ typedef struct IsEnt {
         IsNpc npc;
         IsProj proj;
         IsPickup pickup;
+        IsSlot slot;
         IsBomb bomb;
         IsEffect eff;
         IsLaser laser;
@@ -1726,6 +1742,8 @@ typedef struct IsGame {
     int last_pool;          // +0x758 the pool GetCollectible last used
     float pool_mult;        // +0x77c the special-item multiplier pick_collectible decays
     IsRng trinket_rng;      // +0x76c the trinket pool's RNG
+    IsRng fortunes_rng;     // Game+0xbb78 the Fortunes RNG (seed 0x23, Game::Start's
+                            // RNG::Next of the Seeds' RNG): show_random/ShowSeed draw it
     int trinket_n;          // +0x8a8 trinkets left in the pool
     uint8_t trinket_state[IS_N_TRINKETCFG];  // 0 no entry, 1 gated/used, 2 in the pool
     // RoomTransition (Game+0xa9e8): the door walk in progress, and the room whose door
@@ -1907,6 +1925,7 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
+IS_FN void is_slot_init(IsGame* g, IsEnt* e);
 IS_FN const IsItemCfg* is_item_config(int id);
 IS_FN const IsItemCfg* is_trinket_config(int id);
 IS_FN void is_evaluate_items(IsGame* g);
@@ -1963,6 +1982,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_proj_init(g, e);
     } else if (type == 5) {
         is_pickup_init(g, e);
+    } else if (type == 6) {
+        is_slot_init(g, e);
     } else if (type == 4) {
         is_bomb_init(g, e);
     } else if (type == 1000) {
@@ -2411,6 +2432,8 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
 
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg);
 IS_FN int is_vulnerable_enemy(const IsEnt* e);
+IS_FN int is_slot_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
+        int src);
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
 IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr,
     float b);
@@ -3292,6 +3315,10 @@ IS_FN V2 is_random_unit_vector(IsGame* g) {
 // with the entry (-1: a null ref). Returns whether it was taken.
 IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
         int src) {
+    if (e->type == 6) {
+        // Entity_Slot::TakeDamage only reacts to a blast
+        return is_slot_take_damage(g, e, amount, flags, countdown, src);
+    }
     if (flags & 2) {
         if (e->status[0] > 0) {
             return 0;
@@ -5681,7 +5708,7 @@ IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
-IS_FN void is_pickup_update(IsGame* g, int s);
+IS_FN int is_pickup_update(IsGame* g, int s);
 IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
@@ -9980,7 +10007,7 @@ IS_FN void is_pickup_magnet(IsGame* g, IsEnt* e) {
 }
 
 // Entity_Pickup::Update
-IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
+IS_FN IS_NOINLINE int is_pickup_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsPickup* k = &e->u.pickup;
     IsPlayer* p = &g->player;
@@ -9997,7 +10024,7 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
             uint32_t seed = is_mt_u32(&g->mt);
             is_spawn(g, 4, e->subtype == 3 ? 3 : 4, 0, e->pos, v2(0, 0), -1, seed);
             is_remove(e);
-            return;
+            return 0;   // Entity_Pickup::Update returns before PostPickupUpdate
         }
         if (e->spawner_type == 4 && (unsigned)(e->spawner_variant - 3) < 2
                 && is_sprite_playing(&e->sprite, IS_AN_Appear)) {
@@ -10130,6 +10157,7 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
     if (e->variant == 0x36 && e->subtype == 1 && k->delay < 1 && e->ent_coll != 0) {
         assert(0);  // the mimic chest morph
     }
+    return 1;
 }
 
 // A random direction whose 7-unit step stays in the room (10 tries), used by the chest
@@ -10796,6 +10824,1076 @@ draws:;
         }
     }
     g->room.award_seed = rng.seed;
+}
+
+// ---- Slots (Entity_Slot, type 6) ----
+
+// Game::AchievementUnlocksDisallowed: every recorded run is launched with --set-stage,
+// i.e. Game::StartDebug, which sets Seeds+0 (the special-seed byte). Seeds::
+// AchievementUnlocksDisallowed then answers 1, so the persistent game data was made
+// read-only: PersistentGameData::IncreaseEventCounter does nothing and ::TryUnlock always
+// fails. (Checked live: Game+0xbc40 is 1 and PersistentGameData+1 is 1.)
+IS_FN int is_achievements_disallowed(const IsGame* g) {
+    (void)g;
+    return 1;
+}
+
+// Entity_Player::PlayExtraAnimation ("Happy"/"Sad"), after the sound AnimateHappy or
+// AnimateSad plays
+IS_FN void is_player_extra_animation(IsGame* g, int anim, int sound) {
+    IsEnt* p = &g->ent[0];
+    is_sound(g, sound, 2);
+    g->player.extra_item = 0;
+    is_sprite_reset(&g->player.item_sprite);
+    p->sprite.speed = 1.0f;
+    is_sprite_remove_overlay(&p->sprite);
+    is_sprite_play(&p->sprite, anim, 1);
+    g->player.extra_anim = 1;
+}
+
+// Entity_Slot::RandomCoinJamAnim: Random(4) picks one of the four coin jams
+IS_FN int is_slot_coinjam(IsGame* g) {
+    switch (is_random_n(&g->mt, 4)) {
+    case 0: return IS_AN_CoinJam;
+    case 1: return IS_AN_CoinJam2;
+    case 2: return IS_AN_CoinJam3;
+    default: return IS_AN_CoinJam4;
+    }
+}
+
+// The selected animation's AnimationData::Loop (+0x38), read by the state-3 and payment
+// gates
+IS_FN int is_slot_anim_loop(const IsEnt* e) {
+    int a = e->sprite.base.anim;
+    return a >= 0 && IS_TAB(IS_ANIMS)[a].loop;
+}
+
+// The velocity a slot's spawned pickup gets: up to ten tries of a unit vector times 5
+// whose launch point (7x, after y*0.2+3) Room::CheckLine can see
+IS_FN V2 is_slot_scatter(IsGame* g, const IsEnt* e, IsRng* rng) {
+    V2 vel = v2(0, 0);
+    for (int i = 0; i < 10; i++) {
+        V2 u = is_random_unit_vector_seed(is_rng_next(rng));
+        vel = v2_mul(u, 5.0f);
+        vel.y = vel.y * 0.2f + 3.0f;
+        V2 at = v2_add(e->pos, v2_mul(vel, 7.0f));
+        if (is_check_line(&g->room, e->pos, at, 1, 0, 0, 0)) {
+            break;
+        }
+    }
+    return vel;
+}
+
+// Entity_Slot::get_collectible_spawn_pos: the first free cell above the slot (up to two),
+// else Room::FindFreePickupSpawnPosition, then away from a door within 50 units
+IS_FN V2 is_slot_collectible_pos(IsGame* g, const IsEnt* e) {
+    IsRoom* r = &g->room;
+    V2 out = e->pos;
+    int moved = 0;
+    for (int i = 1; i < 3; i++) {
+        V2 p = v2(e->pos.x, e->pos.y + (float)i * 40.0f);
+        int cell = is_grid_index(r, p);
+        int solid = 0;
+        if (cell >= 0 && r->grid[cell].type != IS_GRID_NULL) {
+            const IsGrid* q = &r->grid[cell];
+            solid = q->coll != 0 || q->type == IS_GRID_SPIKES
+                || q->type == IS_GRID_SPIKES_ONOFF || q->type == IS_GRID_TRAPDOOR
+                || q->type == IS_GRID_STAIRS;
+        }
+        if (solid) {
+            break;
+        }
+        out = p;
+        moved = 1;
+    }
+    if (!moved) {
+        out = is_find_free_pickup_spawn(g, out, 0.0f, 0);
+    }
+    for (int k = 0; k < 8; k++) {
+        if (r->door_cell[k] < 0) {
+            continue;
+        }
+        V2 dp = is_grid_pos(r, r->door_cell[k]);
+        if (v2_dist_sq(dp, out) < 2500.0f) {
+            out = is_find_free_pickup_spawn(g, out, 40.0f, 0);
+            return out;
+        }
+    }
+    return out;
+}
+
+// Entity_Slot::CreateDropsFromExplosion: a destroyed slot's drops, from its drop RNG and
+// the position RNG (its InitSeed, shift 3)
+IS_FN IS_NOINLINE void is_slot_create_drops(IsGame* g, IsEnt* e) {
+    IsPlayer* p = &g->player;
+    int v = e->variant;
+    IsRng pos_rng = is_rng(e->init_seed, 3);
+    if (v == 10) {
+        int n = is_rng_int(&e->drop_rng, 4);
+        for (int i = 0; i < n; i++) {
+            V2 vel = is_slot_scatter(g, e, &pos_rng);
+            (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+        }
+        return;
+    }
+    if (v == 2) {
+        int n = is_rng_int(&e->drop_rng, 2);
+        int k = 1;
+        while (k != n + 2) {
+            int r = is_rng_int(&e->drop_rng, 2);
+            if (r != 0) {
+                assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG vector
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                k++;
+                continue;
+            }
+            int m = is_rng_int(&e->drop_rng, 4);
+            for (int i = 0; i < m + 1; i++) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            }
+            k++;
+        }
+        return;
+    }
+    assert(v != 12);   // Mom's dressing table's own drop branch
+    if (g->stage == 0xb) {
+        // on the Womb's stage an exploded slot drops one collectible and removes itself
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        int id = (int)is_item_pool_get_collectible(g, 0, 1, is_rng_next(&e->drop_rng));
+        (void)is_spawn(g, 5, 100, id, e->pos, v2(0, 0), -1, seed);
+        is_remove(e);
+        return;
+    }
+    int r = is_rng_int(&e->drop_rng, 5);
+    if (r == 0) {
+        V2 vel = is_slot_scatter(g, e, &pos_rng);
+        int var = is_rng_int(&e->drop_rng, 2) == 0 ? 0x15e : 0x46;
+        (void)is_spawn(g, 5, var, 0, e->pos, v2_mul(vel, 0.4f), -1,
+            is_rng_next(&e->drop_rng));
+        return;
+    }
+    if (is_rng_float(&e->drop_rng) < 0.01f) {
+        (void)is_spawn(g, 5, 0x32, 0, e->pos, v2(0, 0), -1, is_rng_next(&e->drop_rng));
+        return;
+    }
+    if (is_rng_float(&e->drop_rng) < 0.01f) {
+        (void)is_spawn(g, 5, 0x3c, 0, e->pos, v2(0, 0), -1, is_rng_next(&e->drop_rng));
+        return;
+    }
+    int count = is_rng_int(&e->drop_rng, 4);
+    int have = is_rng_int(&e->drop_rng, 3);
+    if (count < 2) {
+        count = 2;
+    }
+    if (have != 0) {
+        V2 vel = is_slot_scatter(g, e, &pos_rng);
+        // the drop table's bonus pickups all roll on the per-trinket RNG vector
+        assert(!is_has_trinket(g, p, 0x2d) && !is_has_trinket(g, p, 0x2c)
+            && !is_has_trinket(g, p, 0x29) && !is_has_trinket(g, p, 0x22)
+            && !is_has_trinket(g, p, 0x24) && !is_has_trinket(g, p, 0x16));
+        (void)vel;
+        count = (count + 1) - !is_has_trinket(g, p, 0x2a);
+    }
+    for (int i = 0; i < count; i++) {
+        float f = is_rng_float(&e->drop_rng);
+        if (f < 0.35f) {
+            int n = is_rng_int(&e->drop_rng, 3);
+            for (int k = 0; k < n + 1; k++) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            }
+        } else if (f < 0.55f) {
+            assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG vector
+            V2 vel = is_slot_scatter(g, e, &pos_rng);
+            (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            count -= is_rng_int(&e->drop_rng, 2) == 0;
+        } else {
+            V2 vel = is_slot_scatter(g, e, &pos_rng);
+            (void)is_spawn(g, 5, 0.7f <= f ? 0x28 : 0x1e, 0, e->pos, vel, -1,
+                is_rng_next(&e->drop_rng));
+        }
+    }
+}
+
+// Entity_Slot::Init: the per-variant size/offset table, the flags, and the donation
+// machines' removal (achievements are disallowed in the recorded debug runs)
+IS_FN void is_slot_init(IsGame* g, IsEnt* e) {
+    IsSlot* sl = &e->u.slot;
+    if ((g->difficulty == 2 || g->difficulty == 3) && e->variant == 2) {
+        e->variant = 5;   // Game::IsGreedMode changes the blood donation machine
+    }
+    e->target_pos = v2(0, 0);
+    e->pos_offset = v2(0, 0);
+    e->size_multi = v2(1, 1);
+    sl->paid = 0;
+    sl->inserts = 0;
+    sl->jam = 0;
+    sl->jam_count = 0;
+    sl->state = 1;
+    int file = IS_TAB(IS_CONFIGS)[e->config].anm2;
+    is_sprite_load(&e->sprite, file);
+    const IsAnm2* a = &IS_TAB(IS_ANM2)[file];
+    is_sprite_play(&e->sprite, a->default_anim >= 0
+        ? IS_TAB(IS_ANIMS)[a->first_anim + a->default_anim].name : -1, 0);
+    int v = e->variant;
+    if (1 <= v && v <= 3) {
+        e->pos_offset.y = -8.0f;
+        e->size_multi = v2(1.5f, 0.75f);
+        if (v == 2) {
+            e->pos_offset.x = -5.0f;
+        }
+    } else if (v == 6) {
+        e->pos_offset.y = -8.0f;
+        e->size_multi = v2(3.0f, 0.75f);
+    } else if (v == 4 || v == 5 || v == 7 || v == 9) {
+        e->pos_offset.y = 8.0f;
+    } else if (v == 11) {
+        assert(0);   // the greed donation machine: greed mode is not ported
+    } else if (v == 12) {
+        e->size_multi = v2(1.5f, 0.75f);
+        if (g->room_first_visit) {
+            is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+            e->visible = 0;
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+    } else {
+        // 8 (the donation machine) and 10 (the shop's restock machine)
+        assert(v == 8 || v == 10);
+        e->pos_offset.y = -8.0f;
+        e->size_multi = v2(1.5f, 0.75f);
+        if (v == 8) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_Prize, 0);
+            // Game+0x215e6a's bits 17/18 (Game::SetStateFlag)
+            if ((g->lin.flags & (1ull << 17)) != 0 || is_achievements_disallowed(g)) {
+                is_remove(e);
+            }
+            if ((g->lin.flags & (1ull << 18)) != 0) {
+                is_sprite_play(&e->sprite, is_slot_coinjam(g), 0);
+                sl->state = 3;
+            }
+        }
+        e->flags |= 0x4000000;
+    }
+    e->grid_coll = IS_EGC_NONE;
+    sl->timer = 0;
+}
+
+// Entity_Slot::TakeDamage: only a blast (damage flag 4) starts the death, the blood
+// explosion and the drops
+IS_FN int is_slot_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
+        int src) {
+    IsSlot* sl = &e->u.slot;
+    int v = e->variant;
+    (void)amount;
+    (void)countdown;
+    (void)src;
+    if (!(flags & 4)) {
+        return 0;
+    }
+    if (v == 8) {
+        assert(0);   // the donation machine's payout counter path
+    }
+    if (v == 11) {
+        return 0;
+    }
+    if (v == 10) {
+        if (sl->state == 3) {
+            return 0;
+        }
+        is_sprite_play(&e->sprite, IS_AN_WiggleEnd, 0);
+        return 0;
+    }
+    if (sl->state == 3) {
+        return 0;
+    }
+    sl->state = 3;
+    // variant 1: PersistentGameData::IncreaseEventCounter(0x12, 1): the data is read-only
+    if (v == 4 || v == 5 || v == 6 || v == 7 || v == 9) {
+        (void)is_mt_u32(&g->mt);   // Game::Spawn(1000, 2)'s seed
+        is_cosmetic_effect(g, 2);
+        is_blood_explode(g, e);
+        is_remove(e);
+        if (v == 4) {
+            g->level_state |= 1;
+        } else if (v == 5) {
+            g->level_state |= 2;
+        }
+    }
+    if (v == 12) {
+        is_sprite_play(&e->sprite, IS_AN_Broken, 0);
+        sl->state = 3;
+    }
+    is_slot_create_drops(g, e);
+    return 1;
+}
+
+// Fortunes::show_random: a draw from the Fortunes RNG (Game+0xbb78) picks a fortunes.txt
+// entry and HUD::ShowFortuneText shows it: Text for one string, Text2 for two, Text3 for
+// three (the string texts themselves are only drawn)
+IS_FN void is_fortunes_show_random(IsGame* g) {
+    int lines = IS_TAB(IS_FORTUNE_LINES)[is_rng_int(&g->fortunes_rng, IS_N_FORTUNE)];
+    is_hud_show_fortune(g, 2 < lines ? IS_AN_Text3 : lines == 2 ? IS_AN_Text2 : IS_AN_Text);
+}
+
+// Fortunes::ShowSeed: the same with seeds.txt loaded fresh (its entries hold one string
+// each), so the paper always plays Text
+IS_FN void is_fortunes_show_seed(IsGame* g) {
+    (void)is_rng_int(&g->fortunes_rng, IS_N_SEED);
+    is_hud_show_fortune(g, IS_AN_Text);
+}
+
+// Entity_Slot::Update
+IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsSlot* sl = &e->u.slot;
+    int v = e->variant;
+    if (v == 12 && 1 < is_frame_count(g, e)) {
+        e->visible = 1;
+        if (is_sprite_event(&e->sprite, IS_EV_Ground)) {
+            is_sound(g, 0x15, 2);
+        }
+    }
+    if (e->flags & 4) {
+        // "appear again": the poof state, then the appear animation (variant 11 only)
+        sl->state = 0;
+        sl->timer = 0;
+        e->flags &= ~4ull;
+        if (v == 11) {
+            is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+            e->visible = 1;
+        }
+    }
+    if (sl->state == 0) {
+        // through the EntityFlags block above or, for every other variant, the poof over
+        // three frames (the Init left state 1)
+        if (is_anim_is(&e->sprite.base, IS_AN_Appear)) {
+            is_sprite_update(&e->sprite);
+            if (!is_sprite_finished(&e->sprite, -1)) {
+                return;
+            }
+            sl->state = 1;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_Prize, 0);
+            return;
+        }
+        if (sl->timer == 0) {
+            (void)is_mt_u32(&g->mt);   // the poof's seed
+            is_cosmetic_effect(g, 0xf);
+        }
+        sl->timer = sl->timer + 1;
+        if (sl->timer < 3) {
+            return;
+        }
+        e->visible = 1;
+        sl->state = 1;
+        return;
+    }
+    if (e->target_pos.x == 0.0f && e->target_pos.y == 0.0f) {
+        e->target_pos = e->pos;
+        e->vel = v2(0, 0);
+    }
+    if (sl->state == 3 && v != 6 && v != 8 && v != 11) {
+        e->friction *= 0.8f;
+        e->grid_coll = IS_EGC_GROUND;
+    } else {
+        e->vel = v2_sub(e->target_pos, e->pos);
+        v = e->variant;
+        e->friction *= 0.8f;
+        if (sl->state == 3) {
+            e->grid_coll = IS_EGC_GROUND;
+        }
+    }
+    if (v == 10 && is_sprite_finished(&e->sprite, IS_AN_WiggleEnd)) {
+        assert(0);   // Room::ShopRestockFull (the shop's item pools)
+    }
+    // The think timer: the payment anims count it down; at zero the slot machine (1) rolls
+    // its prize wheel first (the WiggleEnd animation has run out) and every variant runs
+    // the state machine below
+    int roll = 0;
+    if (sl->timer < 1) {
+        if (sl->timer == 0) {
+            roll = 1;
+        }
+    } else {
+        sl->timer = sl->timer - 1;
+        if (sl->timer == 0) {
+            if (sl->state == 2 && v == 1) {
+                is_sprite_play(&e->sprite, IS_AN_WiggleEnd, 0);
+            }
+            roll = 1;
+        }
+    }
+    if (roll && v == 1 && is_sprite_finished(&e->sprite, IS_AN_WiggleEnd)) {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Prize, 0);
+        if (is_rng_int(&e->drop_rng, 0x32) == 0) {
+            (void)is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 1);
+            is_slot_create_drops(g, e);
+            sl->state = 3;
+            is_sprite_play(&e->sprite, IS_AN_Death, 0);
+        } else {
+            IsPlayer* pl = &g->player;
+            int prize;
+            if (!is_has_collectible(pl, 0x2e)) {
+                prize = (int)is_rng_int(&e->drop_rng, 0x15) + 3;
+            } else {
+                prize = (int)is_rng_int(&e->drop_rng, 0xf) + 3;
+            }
+            if (8 < prize && is_rng_int(&e->drop_rng, 10) != 0) {
+                prize++;
+            }
+            if (prize == 7 && is_rng_int(&e->drop_rng, 3) == 0) {
+                prize = 10;
+            }
+            if (prize == 5 || prize == 6) {
+                // with Lucky Toe the game redraws on the per-trinket RNG vector
+                assert(!is_has_trinket(g, pl, 0x16));
+            }
+            sl->prize = prize;
+            // the layer frames are the wheel's digits: not modelled (rendering only), but
+            // the random wheel below draws from the drop RNG
+            int wheel = prize < 3 || 12 < prize;
+            if (g->difficulty == 1 && is_rng_int(&e->drop_rng, 2) == 0) {
+                sl->prize = 0;
+                wheel = 1;
+            }
+            if (wheel) {
+                int a, b, c;
+                do {
+                    a = (int)is_rng_int(&e->drop_rng, 7);
+                    b = (int)is_rng_int(&e->drop_rng, 7);
+                    c = (int)is_rng_int(&e->drop_rng, 7);
+                    if (b != c) {
+                        break;
+                    }
+                } while (a == b);
+                (void)a;
+                (void)b;
+                (void)c;
+                is_sound(g, 0xf9, 2);
+            }
+        }
+    }
+    // The state machine: state 2 with the pay timer run out is the payout switch; the
+    // shell game (6) pays from its cup animation in state 5 only
+    int pay = 0;
+    if (sl->state == 5 && v == 6) {
+        pay = 1;
+    } else if (sl->state == 2) {
+        if (sl->timer != 0) {
+            if ((v == 1 || v == 2 || v == 3) && is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Wiggle, 0);
+            }
+        } else if (v == 6) {
+            // the cup pick happens in Entity_Slot::handle_collision
+        } else if ((v == 4 || v == 5 || v == 7 || v == 9)
+                && is_sprite_playing(&e->sprite, IS_AN_PayPrize)
+                && !is_sprite_finished(&e->sprite, -1)) {
+            // the payment animation is still playing
+        } else {
+            pay = 1;
+        }
+    } else if (sl->state == 3) {
+        if ((v == 1 || v == 2 || v == 3)
+                && (is_slot_anim_loop(e) || is_sprite_finished(&e->sprite, -1))) {
+            is_sprite_play(&e->sprite, IS_AN_Broken, 0);
+        }
+    } else if (sl->state == 4) {
+        e->ent_coll = 0;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_remove(e);
+        }
+    }
+    if (pay) {
+        IsPlayer* p = &g->player;
+        IsRng pos_rng = is_rng(e->drop_rng.seed, 3);
+        switch (v) {
+        case 1:
+            if (!is_anim_is(&e->sprite.base, IS_AN_Prize)) {
+                break;
+            }
+            switch (sl->prize) {
+            case 3:
+                if (is_rng_int(&e->drop_rng, 3) == 0) {
+                    assert(0);   // Entity_Player::AddPrettyFly (the familiars slice)
+                }
+                {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 0xd, 0, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                    is_player_extra_animation(g, IS_AN_Sad, 0x10b);
+                }
+                break;
+            case 4: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x28, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 5:
+            case 6: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 7: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x1e, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 8: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x46, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 9: {
+                V2 d;
+                float len;
+                is_sound(g, 0xff, 2);
+                d = v2_sub(e->pos, g->ent[0].pos);
+                len = v2_len(d);
+                if (len < 9.0f) {
+                    V2 push = v2_mul(d, ((9.0f - len) / len) * 0.4f);
+                    g->ent[0].vel = v2_mul(v2_sub(g->ent[0].vel, push), 0.5f);
+                }
+                is_remove(e);
+                (void)is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 1);
+                {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int s2 = is_spawn(g, 5, 100, 0x12, e->pos, v2(0, 0), -1, seed);
+                    is_sprite_set_overlay_frame(&g->ent[s2].sprite, IS_AN_Alternates, 3);
+                    is_pickup_update(g, s2);
+                }
+                break;
+            }
+            case 10:
+            case 11:
+            case 12: {
+                is_sound(g, 0xff, 2);
+                int n = is_rng_int(&e->drop_rng, 3);
+                n = n != 0 ? n : 1;
+                for (int i = 0; i < n; i++) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                }
+                break;
+            }
+            default:
+                break;
+            }
+            sl->state = 1;
+            break;
+        case 2:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if (is_rng_int(&e->drop_rng, 100) == 0) {
+                if (is_item_pool_remove_trinket(g, 0x22)) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x15e, 0x22, e->pos, vel, -1, is_mt_u32(&g->mt));
+                }
+                break;
+            }
+            if (is_rng_int(&e->drop_rng, 0xf) == 0) {
+                // History::HasCollectible(0x87) and PersistentGameData::Unlocked(0x93) are
+                // save state no trace carries: the recording sandbox's save has neither, so
+                // the rare 0x77 never replaces 0x87
+                int item;
+                (void)is_rng_int(&e->drop_rng, 2);
+                assert(!is_unlocked(g, 0x93));
+                item = 0x87;
+                is_remove(e);
+                (void)is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 1);
+                {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int s2 = is_spawn(g, 5, 100, item, e->pos, v2(0, 0), -1, seed);
+                    is_sprite_set_overlay_frame(&g->ent[s2].sprite, IS_AN_Alternates, 2);
+                    is_pickup_update(g, s2);
+                }
+                break;
+            }
+            is_sound(g, 0xaf, 2);
+            {
+                int n = g->difficulty == 1 ? is_rng_int(&e->drop_rng, 2)
+                    : is_rng_int(&e->drop_rng, 3);
+                if (n < 2) {
+                    n = 1;
+                }
+                if (is_has_collectible(p, 0x4b)) {
+                    n++;
+                }
+                for (int i = 0; i < n; i++) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                }
+            }
+            break;
+        case 3:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            {
+                float chance = g->difficulty == 1 ? 0.85f : 0.65f;
+                float r;
+                if (is_has_collectible(p, 0x2e)) {
+                    chance = chance * 0.46f;
+                }
+                r = is_rng_float(&e->drop_rng);
+                if (chance <= r) {
+                    is_sound(g, 0xff, 2);
+                    if (is_rng_int(&e->drop_rng, 0x14) == 0) {
+                        (void)is_mt_u32(&g->mt);
+                        is_cosmetic_effect(g, 1);
+                        is_slot_create_drops(g, e);
+                        is_sprite_play(&e->sprite, IS_AN_Death, 0);
+                        sl->state = 3;
+                        break;
+                    }
+                    if (is_rng_int(&e->drop_rng, 0x1e) != 0) {
+                        int r = is_rng_int(&e->drop_rng, 3);
+                        if (r == 0) {
+                            V2 vel = is_slot_scatter(g, e, &pos_rng);
+                            (void)is_spawn(g, 5, 300, 0, e->pos, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        } else if (is_rng_int(&e->drop_rng, 3) == 0) {
+                            assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG
+                            V2 vel = is_slot_scatter(g, e, &pos_rng);
+                            (void)is_spawn(g, 5, 10, 3, e->pos, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        } else {
+                            V2 vel = is_slot_scatter(g, e, &pos_rng);
+                            (void)is_spawn(g, 5, 0x15e, 0, e->pos, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        }
+                    } else {
+                        is_remove(e);
+                        (void)is_mt_u32(&g->mt);
+                        is_cosmetic_effect(g, 1);
+                        {
+                            uint32_t seed = is_rng_next(&e->drop_rng);
+                            int s2 = is_spawn(g, 5, 100, 0x9e, e->pos, v2(0, 0), -1, seed);
+                            is_sprite_set_overlay_frame(&g->ent[s2].sprite,
+                                IS_AN_Alternates, 1);
+                            is_pickup_update(g, s2);
+                        }
+                    }
+                } else if (0.002f <= r) {
+                    // no prize: the machine prints a fortune (seeds.txt on a 0.2% roll)
+                    is_fortunes_show_random(g);
+                } else {
+                    is_fortunes_show_seed(g);
+                }
+            }
+            break;
+        case 4:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if (is_rng_int(&e->drop_rng, 2) == 0) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                if (is_rng_int(&e->drop_rng, 3) == 0) {
+                    assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG
+                    (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                    break;
+                }
+                int var2 = is_rng_int(&e->drop_rng, 2) == 0 ? 0x1e : 0x28;
+                (void)is_spawn(g, 5, var2, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            } else if (is_rng_int(&e->drop_rng, 2) == 0) {
+                if (is_rng_int(&e->drop_rng, 2) != 0) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 300, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                } else {
+                    int sub = is_rng_int(&e->drop_rng, 5) + 0x16;
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    V2 at = is_slot_collectible_pos(g, e);
+                    (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                }
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                g->level_state |= 1ull << 3;
+            } else {
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int sub = (int)is_item_pool_get_collectible(g, 10, 1,
+                    is_rng_next(&e->drop_rng));
+                V2 at = is_slot_collectible_pos(g, e);
+                (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                g->level_state |= 1ull << 3;
+            }
+            break;
+        case 5:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                if (is_rng_int(&e->drop_rng, 2) == 0) {
+                    int var2 = is_rng_int(&e->drop_rng, 2) == 0 ? 0x46 : 300;
+                    (void)is_spawn(g, 5, var2, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                } else if (is_rng_int(&e->drop_rng, 4) == 0) {
+                    (void)is_spawn(g, 5, 0x15e, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                } else {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int sub = (int)is_item_pool_get_collectible(g, 0xb, 1,
+                        is_rng_next(&e->drop_rng));
+                    V2 at = is_slot_collectible_pos(g, e);
+                    (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                    sl->state = 4;
+                    is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                    g->level_state |= 1ull << 4;
+                }
+            }
+            break;
+        case 6: {
+            int anim = sl->cup == 0 ? IS_AN_Shell1Prize
+                : sl->cup == 1 ? IS_AN_Shell2Prize : IS_AN_Shell3Prize;
+            is_sprite_play(&e->sprite, anim, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                int fly = is_rng_int(&e->drop_rng, 3) != 0;
+                if (fly && is_has_collectible(p, 0x2e)) {
+                    assert(0);   // the per-trinket RNG vector
+                }
+                if (fly) {
+                    V2 vel;
+                    V2 at = v2_add(e->pos, v2((float)(sl->cup - 1) * 37.0f, 5.0f));
+                    is_sound(g, 0xbb, 2);
+                    {
+                        V2 u = is_random_unit_vector(g);
+                        vel = v2_add(v2((float)(sl->cup - 1) * 4.0f, 4.0f), v2_mul(u, 2.0f));
+                    }
+                    (void)is_spawn(g, 0x12, 0, 0, at, vel, -1, is_rng_next(&e->drop_rng));
+                } else {
+                    int n = 0;
+                    is_sound(g, 0xff, 2);
+                    if (sl->prize == 0x14) {
+                        n = is_rng_int(&e->drop_rng, 2) + 2;
+                    } else if (sl->prize != 100) {
+                        n = is_rng_int(&e->drop_rng, 3);
+                        n = n > 1 ? n : 2;
+                    }
+                    if (sl->prize != 100) {
+                        for (int i = 0; i < n; i++) {
+                            V2 base = v2((float)(sl->cup - 1) * 37.0f, 5.0f);
+                            V2 start = v2_add(e->pos, base);
+                            V2 vel = v2((float)(sl->cup - 1) * 4.0f, 4.0f);
+                            for (int k = 0; k < 10; k++) {
+                                V2 u = is_random_unit_vector(g);
+                                vel = v2_add(v2((float)(sl->cup - 1) * 4.0f, 4.0f),
+                                    v2_mul(u, 2.0f));
+                                if (is_check_line(&g->room, start, v2_add(e->pos,
+                                        v2_mul(vel, 7.0f)), 1, 0, 0, 0)) {
+                                    break;
+                                }
+                            }
+                            (void)is_spawn(g, 5, sl->prize, 0, start, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        }
+                    } else {
+                        uint32_t seed = is_rng_next(&e->drop_rng);
+                        V2 at = is_slot_collectible_pos(g, e);
+                        (void)is_spawn(g, 5, 100, 9, at, v2(0, 0), -1, seed);
+                        sl->state = 4;
+                        is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                    }
+                }
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                sl->state = 1;
+                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            }
+            break;
+        }
+        case 7:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if (is_rng_int(&e->drop_rng, 8) == 0) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                if (is_rng_int(&e->drop_rng, 2) == 0
+                        && is_item_pool_remove_trinket(g, 0x13)) {
+                    (void)is_spawn(g, 5, 0x15e, 0x13, e->pos, vel, s,
+                        is_rng_next(&e->drop_rng));
+                } else {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int sub = (int)is_item_pool_get_collectible(g, 0xd, 1,
+                        is_rng_next(&e->drop_rng));
+                    V2 at = is_find_free_pickup_spawn(g, v2_add(e->pos, v2(0, 80)), 0.0f, 0);
+                    (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                }
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+            } else {
+                V2 vel = v2_mul(is_slot_scatter(g, e, &pos_rng), 5.0f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int kind = is_rng_int(&e->drop_rng, 3);
+                int var = kind == 0 ? 0x32 : kind == 1 ? 0x3c : 0x168;
+                (void)is_spawn(g, 5, var, 0, e->pos, vel, -1, seed);
+            }
+            break;
+        case 8:
+        case 11:
+            assert(0);   // the donation machines' counters (both remove themselves at Init)
+            break;
+        case 9:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if ((uint32_t)(sl->prize - 1) < 2) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x28, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                if (sl->prize == 1) {
+                    V2 vel2 = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x28, 0, e->pos, vel2, -1,
+                        is_rng_next(&e->drop_rng));
+                }
+            } else {
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int sub = (int)is_item_pool_get_collectible(g, 0x19, 1,
+                    is_rng_next(&e->drop_rng));
+                V2 at = is_slot_collectible_pos(g, e);
+                (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+            }
+            break;
+        case 10:
+            if (is_sprite_overlay_event(&e->sprite, IS_EV_CoinInsert)) {
+                int paid = sl->paid;
+                int ok;
+                sl->state = 1;
+                if (paid == 1) {
+                    ok = is_rng_int(&e->drop_rng, 3) == 0;
+                } else if (paid == 0) {
+                    ok = is_rng_int(&e->drop_rng, 4) == 0;
+                } else if (paid == 2) {
+                    ok = is_rng_int(&e->drop_rng, 2) == 0;
+                } else {
+                    ok = is_rng_int(&e->drop_rng, 4) != 0;
+                }
+                if (ok) {
+                    assert(0);   // Room::ShopRestockFull (the shop's item pools)
+                } else {
+                    sl->paid++;
+                }
+                sl->timer = 0xf;
+                is_sound(g, 0x18, 2);
+            }
+            break;
+        default:
+            assert(v == 12);   // Mom's dressing table pays through dress_player
+            break;
+        }
+    }
+    if (sl->state == 2 && is_sprite_finished(&e->sprite, -1) && v != 1 && v != 8
+            && v != 10 && v != 11) {
+        sl->state = 1;
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    }
+    // the shell game's shuffle sound: two global Random() draws (volume, pitch)
+    if (v == 6 && is_sprite_playing(&e->sprite, IS_AN_PayShuffle)
+            && is_sprite_event(&e->sprite, IS_EV_Shuffle)) {
+        (void)is_random(&g->mt);
+        (void)is_random(&g->mt);
+        is_sound(g, 0xfc, 2);
+    }
+    if (sl->jam == 0) {
+        sl->jam_count = 0;
+    } else {
+        sl->jam_count = sl->jam_count + 1;
+        sl->jam = sl->jam - 1;
+    }
+    is_entity_update(g, e);
+}
+
+// Entity_Slot::handle_collision: a player touch buys, pays, picks a shell cup or (the
+// dressing table) dresses the player. Returns whether the other entity is type 0x196.
+IS_FN IS_NOINLINE int is_slot_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
+    IsSlot* sl = &e->u.slot;
+    IsPlayer* p = &g->player;
+    int v = e->variant;
+    (void)first;
+    if (o->type != 1) {
+        assert(v != 12);   // dress_player also runs for a non-player collider
+        return o->type == 0x196;
+    }
+    if (v == 12) {
+        assert(0);   // Entity_Slot::dress_player (the items slice)
+    }
+    int state = sl->state;
+    int path;   // 0 interact (26cf), 1 pay (2890), 2 shell (2b60), 3 end (2640), 4 checks
+    if (state == 1 && sl->timer < 1) {
+        if ((v == 4 || v == 5 || v == 7 || v == 9) && !is_slot_anim_loop(e)
+                && !is_sprite_finished(&e->sprite, -1)) {
+            path = 3;
+        } else if (v == 1 || v == 3 || v == 4 || v == 8 || v == 10) {
+            path = 1;
+        } else {
+            path = 0;
+        }
+    } else {
+        path = state == 2 && v == 6 ? 2 : 3;
+    }
+    if (path == 0) {
+        if (v == 11) {
+            path = 1;
+        } else if (v != 6) {
+            path = 4;
+        } else if (state != 2) {
+            path = 1;
+        } else {
+            path = 2;
+        }
+    }
+    if (path == 1) {
+        if (p->num_coins < 1) {
+            goto jam;
+        }
+        path = 4;
+    }
+    if (path == 4) {
+        if (v == 7 && p->num_keys < 1) {
+            goto jam;
+        }
+        if (v == 9 && p->num_bombs < 1) {
+            goto jam;
+        }
+        if ((v == 2 || v == 5) && o->variant == 1 && 0 < p->damage_cooldown) {
+            return 0;
+        }
+        if (v == 3 || v == 4 || v == 1 || v == 8 || v == 10 || v == 11) {
+            is_add_coins(g, -1);
+        } else if (v == 2 || v == 5) {
+            (void)is_player_take_damage(g, 1.0f, g->challenge == 0x1e ? 0x820 : 0x20);
+            // variant 2: PersistentGameData::IncreaseEventCounter(0x11, 1): read-only
+        } else if (v == 7) {
+            is_add_keys(p, -1);
+        } else if (v == 9) {
+            is_add_bombs(p, -1);
+        } else if (v == 6) {
+            if (state == 1) {
+                is_add_coins(g, -1);
+            }
+            path = 2;
+        }
+    }
+    if (path == 2) {
+        if (state == 1) {
+            int r = is_rng_int(&e->drop_rng, 4);
+            sl->prize = (r + 1) * 10;
+            r = is_rng_int(&e->drop_rng, 0xd);
+            if (r == 0 && !is_has_collectible(p, 9)) {
+                sl->prize = 100;
+            } else if (sl->prize == 10) {
+                assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG vector
+            }
+            is_sprite_play(&e->sprite, IS_AN_PayShuffle, 0);
+            is_sprite_play_overlay(&e->sprite, IS_AN_Prizes, 1);
+            sl->state = 2;
+            is_sound(g, 0xf9, 2);
+        } else if (sl->state == 2 && is_sprite_finished(&e->sprite, -1)) {
+            float x = e->pos.x;
+            if (x - 20.0f <= g->ent[0].pos.x) {
+                sl->cup = (int16_t)((x + 20.0f < g->ent[0].pos.x) + 1);
+            } else {
+                sl->cup = 0;
+            }
+            sl->state = 5;
+        }
+    } else if (path == 4) {
+        // LAB_006c2748: the payment dispatch
+        if (v == 9) {
+            int lit = is_rng_int(&e->drop_rng, 100);
+            is_sound(g, 0xf9, 2);
+            sl->prize = lit < 0x19 ? 1 : lit < 0x23 ? 2 : lit < 0x28 ? 3 : 0;
+            if (sl->prize == 0) {
+                is_sprite_play(&e->sprite, IS_AN_PayNothing, 1);
+                goto jam;
+            }
+            sl->state = 2;
+            is_sprite_play(&e->sprite, IS_AN_PayPrize, 1);
+            goto jam;
+        }
+        if (v == 10 || v == 8 || v == 11) {
+            int anim = IS_AN_CoinInsert;
+            if (v == 11) {
+                anim = IS_AN_CoinInsert3;
+            } else if (v == 8) {
+                if (sl->jam_count > 0x78) {
+                    anim = IS_AN_CoinInsert3;
+                } else if (sl->jam_count > 0x3c) {
+                    anim = IS_AN_CoinInsert2;
+                }
+            }
+            is_sprite_play_overlay(&e->sprite, anim, 1);
+            sl->state = 2;
+            goto jam;
+        }
+        if (v == 1 || v == 2 || v == 3) {
+            is_sound(g, 0x18, 2);
+            sl->state = 2;
+            sl->timer = 0x1e;
+            is_sprite_play(&e->sprite, IS_AN_Initiate, 0);
+            goto jam;
+        }
+        // the beggars' payment roll (4, 5, 7)
+        {
+            int a, b, c, sum;
+            if (v == 7) {
+                is_sound(g, 0x3b, 2);
+            } else if (v == 4) {
+                is_sound(g, 0xf9, 2);
+            } else {
+                is_sound(g, 0x96, 2);
+            }
+            sl->paid++;
+            a = is_rng_int(&e->drop_rng, 2);
+            b = is_rng_int(&e->drop_rng, 4);
+            c = is_rng_int(&e->drop_rng, 4);
+            sum = a + b + c;
+            if (g->difficulty == 1 && sum < 5) {
+                sum = 5;
+            }
+            if (sum < sl->paid) {
+                sl->paid = is_rng_int(&e->drop_rng, 2) + 2;
+                if (is_has_collectible(p, 0x2e)) {
+                    sl->paid++;
+                }
+                sl->state = 2;
+                is_sprite_play(&e->sprite, IS_AN_PayPrize, 1);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_PayNothing, 1);
+            }
+        }
+    }
+jam:
+    // every player touch restarts the coin-jam clock of a live slot (the "broke" returns
+    // above reach it too: the game returns through LAB_006c2577)
+    if (o->variant == 0 && sl->state != 3) {
+        sl->jam = 4;
+    }
+    return o->type == 0x196;
 }
 
 // ---- Items ----
@@ -22439,6 +23537,9 @@ IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
     if (a->type == 5) {
         return is_pickup_collision(g, a, b, first);
     }
+    if (a->type == 6) {
+        return is_slot_collision(g, a, b, first);
+    }
     if (a->type == 4) {
         return is_bomb_collision(g, a, b, first);
     }
@@ -24762,9 +25863,11 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int
             if (is_enemy(e)) {
                 is_npc_update(g, s);
             } else if (e->type == 5) {
-                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
-                is_pickup_update(g, s);
-                is_hook(g, 'E', s);
+                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE, a
+                // live troll bomb key (which returns early) does not
+                if (is_pickup_update(g, s)) {
+                    is_hook(g, 'E', s);
+                }
             } else if (e->type == 4) {
                 is_bomb_update(g, s);
                 is_hook(g, 'E', s);
@@ -24772,6 +25875,8 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int
                 // an effect that removes itself still reaches its MC_POST_EFFECT_UPDATE
                 is_effect_update(g, s);
                 is_hook(g, 'E', s);
+            } else if (e->type == 6) {
+                is_slot_update(g, s);   // slots have no sync bit
             } else if (e->type == 7) {
                 is_laser_update(g, s);   // it emits its own MC_POST_LASER_UPDATE record
             } else {

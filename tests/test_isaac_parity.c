@@ -319,6 +319,23 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         k->magnet = G(int, b, 0xc4c);
         k->anim_state = G(int, b, 0xc7c);
     }
+    if (e->type == 6) {
+        int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
+        e->sprite.file = f;
+        e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
+        e->sprite.speed = G(float, b, 0x48 + 0x4d8);
+        import_anim(&e->sprite.base, b, 0x48, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
+        import_anim(&e->sprite.overlay, b, 0x48, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
+        IsSlot* sl = &e->u.slot;
+        sl->state = G(int, b, 0x740);
+        sl->prize = G(int, b, 0x744);
+        sl->cup = G(int16_t, b, 0x748);
+        sl->timer = G(int16_t, b, 0x74a);
+        sl->paid = G(int, b, 0x74c);
+        sl->inserts = G(int, b, 0x750);
+        sl->jam = G(int16_t, b, 0x754);
+        sl->jam_count = G(int16_t, b, 0x756);
+    }
     if (e->type == 1000) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -778,8 +795,8 @@ static int modelled(int type, int variant) {
     if (type == 1000) {
         return effect_modelled(variant);
     }
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9
-        || (uint32_t)(type - 10) < 0x3de;
+    return type == 1 || type == 2 || type == 4 || type == 5 || type == 6 || type == 7
+        || type == 9 || (uint32_t)(type - 10) < 0x3de;
 }
 
 // The game's update list of the frame in order: the modelled entities' slots and the
@@ -986,6 +1003,15 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     keep_seen(g);
     g->room_enemies = G(int, rb, 0x16b8);
     g->room_enemies_new = G(int, rb, 0x16b4);
+    // Game+0xbb78 the Fortunes RNG (blob 13; traces recorded before it do not reach the
+    // fortune paper, so a missing blob leaves it zero)
+    if (rec_blob(r, 13) != NULL) {
+        const uint8_t *fb = rec_blob(r, 13)->b;
+        g->fortunes_rng.seed = G(uint32_t, fb, 0);
+        g->fortunes_rng.s0 = G(uint32_t, fb, 4);
+        g->fortunes_rng.s1 = G(uint32_t, fb, 8);
+        g->fortunes_rng.s2 = G(uint32_t, fb, 12);
+    }
     // Room::Update's clear branch reads the level's descriptor indices, its state flags
     // and Manager+0x228; traces recorded before those were added leave them zero
     g->room.list_index = 0;
@@ -1096,6 +1122,34 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_F(u.npc.pf.penalty);
         CMP_F(u.npc.pf.fear);
         CMP_I(u.npc.champion);
+        CMP_I(sprite.base.anim);
+        CMP_F(sprite.base.position);
+        CMP_I(sprite.base.playing);
+        CMP_I(sprite.base.events_now);
+        CMP_I(sprite.base.events_seen);
+    }
+    if (s->type == 6) {
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(visible);
+        CMP_I(subtype);
+        CMP_F(friction);
+        CMP_F(mass);
+        CMP_F(shadow);
+        CMP_F(size_multi.x);
+        CMP_F(size_multi.y);
+        CMP_F(pos_offset.x);
+        CMP_F(pos_offset.y);
+        CMP_F(target_pos.x);
+        CMP_F(target_pos.y);
+        CMP_I(u.slot.state);
+        CMP_I(u.slot.prize);
+        CMP_I(u.slot.cup);
+        CMP_I(u.slot.timer);
+        CMP_I(u.slot.paid);
+        CMP_I(u.slot.inserts);
+        CMP_I(u.slot.jam);
+        CMP_I(u.slot.jam_count);
         CMP_I(sprite.base.anim);
         CMP_F(sprite.base.position);
         CMP_I(sprite.base.playing);
