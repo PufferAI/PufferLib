@@ -1744,6 +1744,11 @@ static void skip_frame(const Rec* r) {
 // and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 'G') {
+        // a Game::Update's grid work has begun: arg 60 Hz frames ran before it (a room
+        // transition frame is a whole paused Game::Update of the walk, 0 on an active
+        // frame whose odd player update the 'P' hook already counted); the +1 lands the
+        // frame counter on the even manager frame the game's logic runs on
+        dr.isaac_frame += arg;
         dr.grid_phase = 1;
         return;
     }
@@ -2306,6 +2311,18 @@ static int test_frames(int argc, char** argv) {
     for (int a = 0; a < argc; a++) {
         g.lev.n_room = 0;
         g.hud_fortune.loaded = 0;   // a trace starts a run: its HUD is fresh
+        // a trace starts a run: the previous trace's level is gone. A trace without a floor
+        // dump (blob 10) keeps its descriptors from the import, so none may claim a pool
+        // region the new run's level never allocated (the first room save allocates it)
+        for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
+            g.lev.desc[i].grid_off = -1;
+            g.lev.desc[i].saved_off = -1;
+            g.lev.desc[i].grid_cells = 0;
+            g.lev.desc[i].saved_cap = 0;
+            g.lev.desc[i].n_saved = 0;
+        }
+        g.lev.grid_used = 0;
+        g.lev.saved_used = 0;
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;
