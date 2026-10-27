@@ -1559,8 +1559,9 @@ def ovum_bosses(g, t, frames, rng):
 
 
 def darkone_bosses(g, t, frames, rng):
-    # Dark One: the jumps, the eight-way shot and the charge
-    boss_fight(g, t, frames, rng, [(267, 0, 0, 320, 200)], (267,), hp=60)
+    # Dark One: the jumps, the eight-way shot, the beam and the charge
+    boss_fight(g, t, frames, rng, [(267, 0, 0, 320, 200)], (267,), hp=60,
+        bits=2 | 8 | 256)
 
 
 def megamaw_bosses(g, t, frames, rng):
