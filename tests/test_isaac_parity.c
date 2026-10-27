@@ -2079,6 +2079,7 @@ static void import_level_state(IsGame* g, const Blob* b) {
     g->lev.boss_room_grid = in.boss_grid;
     g->lev.placement_seed = in.placement_seed;
     g->lev.grid_used = 0;
+    g->lev.saved_used = 0;
     for (int i = 0; i < IS_LEVEL_CELLS; i++) {
         g->lev.grid[i] = (int16_t)in.grid[i];
     }
@@ -2087,6 +2088,7 @@ static void import_level_state(IsGame* g, const Blob* b) {
         IsDesc* d = &g->lev.desc[i];
         memset(d, 0, sizeof(*d));
         d->grid_off = -1;   // no room has been left yet: the pool starts empty
+        d->saved_off = -1;  // ditto the saved-entity pool
         d->grid_index = e->grid_index;
         d->safe_index = e->safe_index;
         d->list_index = e->list_index;
