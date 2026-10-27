@@ -3151,6 +3151,7 @@ IS_FN void is_ai_famine(IsGame* g, int s);
 IS_FN void is_ai_gemini(IsGame* g, int s);
 IS_FN void is_ai_larryjr(IsGame* g, int s);
 IS_FN void is_ai_dingle(IsGame* g, int s);
+IS_FN void is_ai_duke(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -18422,6 +18423,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x2b:
         is_ai_monstro(g, s);
         break;
+    case 0x43:
+        is_ai_duke(g, s);
+        break;
     case 0x60:
         is_ai_eternalfly(g, s);
         break;
@@ -20239,6 +20243,136 @@ IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
     return n;
 }
 
+// Entity_NPC::ai_duke: the Duke's drifting body and its orbiting and ambient flies
+IS_FN void is_ai_duke(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant == 0 && (e->subtype == 0 || e->subtype == 2));
+    e->grid_coll = IS_EGC_WALLS;
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 40, 0, 0);
+    if (e->pos.x == g->room.right) e->vel.x = -1.0f;
+    if (e->pos.x == g->room.left) e->vel.x = 1.0f;
+    if (e->pos.y == g->room.bottom) e->vel.y = -1.0f;
+    if (e->pos.y == g->room.top + 40.0f) e->vel.y = 1.0f;
+    e->friction = e->friction * 0.8f;
+    if (!(e->flags & 0x200) || (e->flags & 0x100)) {
+        V2 d = v2(e->vel.x > 0.0f ? 1.0f : -1.0f, e->vel.y >= 0.1f ? 1.0f : -1.0f);
+        e->vel = v2_add(e->vel, v2_div(v2_mul(d, 0.4f), e->friction));
+        if (e->subtype == 2) e->friction = e->friction * 0.9f;
+        if (e->flags & 0x1000800) {
+            V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+            float k = (180.0f - v2_len(d)) * 0.02f;
+            k = k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k;
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_resize(d, k), e->friction));
+            }
+        }
+    } else {
+        if (e->subtype == 2) e->friction = e->friction * 0.9f;
+        is_pf_move_randomly(g, s, 0);
+    }
+    int16_t group[IS_MAX_ENT];
+    int ng = is_query_group(g, e->index, group);
+    int count = is_room_alive_count(g);
+    int state = n->state;
+    if (state == 0) {
+        n->state = 4;
+    } else if (state == 4) {
+        if (is_random_n(&g->mt, 0x28) == 0 && count + ng < 9) {
+            n->state = 0xd;
+            is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+        } else if (is_random_n(&g->mt, 0x46) == 0 && count - ng < 10) {
+            n->state = 0xe;
+            is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
+        } else if (is_random_n(&g->mt, 0x2d) == 0 && ng >= 5 && count - ng <= 4) {
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Attack03, 1);
+        } else {
+            (void)is_random_n(&g->mt, 0x46);
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        }
+        n->state_frame = 1;
+    } else if (state == 8 && n->state_frame == 0x11) {
+        is_sound(g, 0x70, 2);
+        for (int j = 0; j < ng; j++) {
+            IsEnt* f = &g->ent[group[j]];
+            f->parent = -1;
+            f->u.npc.group = -1;
+            V2 d = v2_sub(f->pos, e->pos);
+            if (0.01f < v2_len_sq(d) && f->friction != 0.0f) {
+                f->vel = v2_add(f->vel, v2_div(v2_resize(d, 18.0f), f->friction));
+            }
+        }
+        int16_t flies[IS_MAX_ENT];
+        int nf = is_query_type(g, 1000, 0x21, flies);
+        for (int j = 0; j < nf; j++) {
+            IsEnt* f = &g->ent[flies[j]];
+            V2 d = v2_sub(f->pos, e->pos);
+            if (0.01f < v2_len_sq(d) && f->friction != 0.0f) {
+                f->vel = v2_add(f->vel, v2_div(v2_resize(d, 3.0f), f->friction));
+            }
+        }
+    } else if (state == 0xd && n->state_frame == 0x14) {
+        is_sound(g, 0x6c, 2);
+        for (int j = 0; j < 2; j++) {
+            is_mt_u32(&g->mt);
+            // Duke-spawned explosion effects omit their normal blast sound.
+            g->next_index++;
+            is_hook(g, 'I', 1);
+            is_hook(g, 'U', 1);
+        }
+        for (int j = 0; j < 3; j++) {
+            V2 p = v2_add(e->pos, v2(j == 0 ? 0.0f : j == 1 ? 10.0f : -10.0f, 20.0f));
+            int f = is_spawn(g, 0x12, 0, 0, p, v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[f].u.npc.group = e->index;
+            g->ent[f].parent = s;
+            g->ent[f].x54c = 1;
+            g->ent[f].flags &= ~4ull;
+        }
+        int16_t flies[IS_MAX_ENT];
+        if (is_query_type(g, 1000, 0x21, flies) < 25) {
+            int count = is_random_n(&g->mt, 5) + 1;
+            for (int j = 0; j < count; j++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 vel = is_random_unit_vector(g);
+                float r = is_random(&g->mt) * 40.0f;
+                V2 pos = v2_add(v2_add(e->pos, v2(0, 20)), v2_mul(is_random_unit_vector(g), r));
+                int f = is_spawn(g, 1000, 0x21, 0, pos, vel, s, seed);
+                g->ent[f].parent = s;
+                g->ent[f].flags &= ~4ull;
+                is_effect_update(g, f);
+                is_hook(g, 'E', f);
+            }
+        }
+    } else if (state == 0xe && n->state_frame == 0x12) {
+        is_sound(g, 0x6a, 2);
+        int f = is_spawn(g, e->subtype == 2 ? 0x3d : 0x50, 0, 0,
+            v2_add(e->pos, v2(0, 20)), v2(0, 0), s,
+            is_mt_u32(&g->mt));
+        IsEnt* child = &g->ent[f];
+        child->flags &= ~4ull;
+        child->x54c = 1;
+        if (e->subtype == 0) {
+            child->u.npc.scale *= 1.25f;
+            child->u.npc.sprite_scale = child->u.npc.scale * child->scale_now;
+            child->max_hp *= 1.8f;
+            child->hp *= 1.8f;
+        }
+    }
+    if (state != 4) {
+        n->state_frame++;
+        if (n->state_frame > 0x27) n->state = 4;
+    }
+    if (e->dead) {
+        for (int j = 0; j < is_random_n(&g->mt, 10) + 5; j++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            float r = is_random(&g->mt) * 50.0f;
+            V2 pos = v2_add(e->pos, v2_mul(is_random_unit_vector(g), r));
+            is_spawn(g, 1000, 0x21, 0, pos, v2(0, 0), s, seed);
+        }
+    }
+}
+
 // ai_larryjr's trail push_front (both trails are pushed at the same sites)
 IS_FN void is_larryjr_trail_push(IsNpc* n, V2 pos, V2 vel) {
     for (int i = IS_TRAIL - 1; i > 0; i--) {
@@ -20347,11 +20481,12 @@ IS_FN IS_NOINLINE V2 is_larryjr_head(IsGame* g, int s) {
             if ((e->pos.x == x0 && e->vel.x < 0.0f) || (x1 == e->pos.x && 0.0f < e->vel.x)) {
                 e->vel.x = -e->vel.x;
             }
-            int up = 0.0f < e->vel.y;
-            if (((e->pos.y == y0) || (y1 == e->pos.y)) && 0.0f < e->vel.y) {
+            // the steer bounces off both horizontal edges (the game's y0 case flips while
+            // the head moves up, its y1 case while it moves down)
+            if ((e->pos.y == y0 && e->vel.y < 0.0f) || (y1 == e->pos.y && 0.0f < e->vel.y)) {
                 e->vel.y = -e->vel.y;
-                up = 0.0f < e->vel.y;
             }
+            int up = 0.0f < e->vel.y;
             dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, up ? 1.0f : -1.0f);
         }
         int reroll = v2_is_zero(n->v1) || (moved && is_random_n(&g->mt, 10) == 0);
@@ -20464,7 +20599,8 @@ IS_FN IS_NOINLINE V2 is_larryjr_body(IsGame* g, int s) {
     if (10.0f <= len) {
         e->pos = v2_add(e->pos, v2_mul(v2_norm(d), 15.0f));
     } else {
-        assert(!(e->variant == 1 && (e->pos.x != tp.x || e->pos.y != tp.y)));
+        // The Hollow (variant 1) also sets its body layer's offset to +-15 by the
+        // quadrant (ANM2 layer +0x2c): the layer offsets are render-only here.
         e->pos = tp;
         e->vel = tv;
     }
@@ -21010,7 +21146,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xca || t == 0x12c || t == 0x137 || t == 0x28 || t == 0xda || t == 0x27
         || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd
         || t == 0x124 || t == 0x30 || t == 0xd9 || t == 0x105 || t == 0x24 || t == 0x64
-        || t == 0x34 || t == 0x2b);
+        || t == 0x34 || t == 0x2b || t == 0x43);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {

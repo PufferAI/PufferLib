@@ -1274,6 +1274,20 @@ def gemini_bosses(g, t, frames, rng):
         hp=30, variants=(0, 1), cap_children=False)
 
 
+def hollow_bosses(g, t, frames, rng):
+    # The Hollow (Larry Jr. variant 1): the same chain, its dark tint and the fart
+    cells = [(250, 200), (290, 200), (330, 200), (370, 200), (150, 360), (190, 360),
+        (230, 360), (270, 360)]
+    boss_fight(g, t, frames, rng, [(19, 1, 0, x, y) for x, y in cells], (19,),
+        hp=10, variants=(1,))
+
+
+def ovum_bosses(g, t, frames, rng):
+    # The Blighted Ovum (Gemini variant 2): the charge and its own baby
+    boss_fight(g, t, frames, rng, [(79, 2, 0, 320, 200)], (79,), hp=40, variants=(2,),
+        cap_children=False)
+
+
 def duke_bosses(g, t, frames, rng):
     # The Duke of Flies: the vertical bob, the fly spawns and the head's charge
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60)
@@ -1921,6 +1935,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "hollow-bosses": (hollow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "ovum-bosses": (ovum_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gemini-bosses": (gemini_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke-bosses": (duke_bosses, ["--set-stage=1", "--set-stage-type=0"]),
