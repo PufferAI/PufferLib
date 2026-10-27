@@ -4067,8 +4067,13 @@ IS_FN void is_pf_move_randomly_axis_aligned(IsGame* g, int s, float speed, int i
                 }
             }
             V2 at = v2_add(e->pos, v2_mul(ax, (float)dist));
-            int side1 = is_grid_index(r, v2_add(at, v2_mul(is_axis_dir((i + 3) & 3), 40.0f)));
-            int open1 = (uint32_t)side1 < 0x1c0 && r->grid[side1].path < 200;
+            // Native signed (i - 1) % 4 indexes before the vector array for i == 0:
+            // that stack slot contains the previous frame bits and the speed argument.
+            union { int i; float f; } prev_bits;
+            prev_bits.i = prev;
+            V2 side = i == 0 ? v2(prev_bits.f, speed) : is_axis_dir(i - 1);
+            int side1 = is_grid_index(r, v2_add(at, v2_mul(side, 40.0f)));
+            int open1 = (uint32_t)side1 >= 0x1c0 || r->grid[side1].path < 200;
             int side2 = is_grid_index(r, v2_add(at, v2_mul(is_axis_dir((i + 1) & 3), 40.0f)));
             int blocked2 = (uint32_t)side2 >= 0x1c0 || r->grid[side2].path < 200;
             if (blocked2 || open1 || is_random_n(&g->mt, 10) == 0) {
@@ -12318,6 +12323,39 @@ IS_FN void is_ai_mulligan(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_maggot_leech: the maggot's axis-aligned movement.
+IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0x15);
+    for (int i = 0; i < g->n_order; i++) {
+        assert(g->ent[g->order[i]].type != 0x191);  // the climbable host
+    }
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    e->sprite_rotation = 0.0f;
+    int gi = is_grid_index(&g->room, e->pos);
+    if ((uint32_t)gi < 0x1c0) {
+        is_room_set_grid_path(&g->room, gi, 900);
+    }
+    int anim;
+    if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+        anim = IS_AN_Move_Hori;
+        e->flip_x = e->vel.x < 0.0f;
+    } else {
+        anim = e->vel.y < 0.0f ? IS_AN_Move_Up : IS_AN_Move_Down;
+    }
+    assert(n->state == 4);
+    is_sprite_play(&e->sprite, anim, 0);
+    is_pf_move_randomly_axis_aligned(g, s, 0.75f, 0);
+    e->friction = e->friction * 0.85f;
+    e->vel.y = e->vel.y * 0.9647058f;
+    n->state_frame++;
+}
+
+
 // Entity_NPC::ai_spider: spiders and the big spider that splits on death.
 IS_FN void is_ai_spider(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -12428,6 +12466,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x11c:
     case 0x12e:
         is_ai_gaper(g, s);
+        break;
+    case 0x15:
+        is_ai_maggot_leech(g, s);
         break;
     case 0x55:
     case 0x5e:
@@ -13282,8 +13323,7 @@ hit:
 // Entity_NPC::handle_collision's body (FUN_005aeec0) for plain enemies: contact damage to
 // the player when second in type order
 IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
-    // none of these NPC types has a special case in Entity_NPC::handle_collision before
-    // the contact damage
+    // Special pair exclusions precede ordinary contact damage.
     int t = e->type;
     assert(t == 10 || t == 11 || t == 12 || t == 13 || t == 14 || t == 15 || t == 16
         || t == 18 || t == 26 || t == 61 || t == 80 || t == 208 || t == 210 || t == 211 || t == 214
@@ -13292,9 +13332,13 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14
-        || t == 0x55 || t == 0x5e);
+        || t == 0x55 || t == 0x5e || t == 0x15);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
+    if (t == 0x15 && (o->type == 0x15 || o->type == 0x17 || o->type == 0x1f
+            || o->type == 0x37 || o->type == 0xf3)) {
+        return 1;
+    }
     if (!first && o->type == 9) {
         return 1;
     }

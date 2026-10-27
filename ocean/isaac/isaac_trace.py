@@ -330,6 +330,15 @@ def gapers(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def maggot(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2),
+        ((6, 4), 2), ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7)])
+    for i in range(4):
+        spawn(g, 21, 0, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def maggots(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2),
@@ -764,6 +773,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "leapers": (leapers, ["--set-stage=1", "--set-stage-type=0"]),
     "spiders": (spiders, ["--set-stage=1", "--set-stage-type=0"]),
     "maggots": (maggots, ["--set-stage=1", "--set-stage-type=0"]),
+    "maggot": (maggot, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
     "pile": (pile, ["--set-stage=1", "--set-stage-type=0"]),
