@@ -14866,6 +14866,101 @@ IS_FN void is_ai_poky(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_baby_long_legs: Baby Long Legs (206) and Crazy Long Legs (207). The baby
+// walks at the player and lays an egg: variant 0 throws a spider (a second one one time in
+// twenty, the other way), variant 1 drops a black boil and a slowing creep. The crazy one
+// charges the player instead. Each opens its attack with a wide shot.
+IS_FN void is_ai_baby_long_legs(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0xce || e->type == 0xcf);
+    int friendly = is_has_collectible(&g->player, 0x179);
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    if (n->state != 4) {
+        if (n->state != 8) {
+            return;
+        }
+        if (e->type == 0xce) {
+            is_sprite_play(&e->sprite, IS_AN_Lay_Egg, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Lay)) {
+                is_sound(g, 0x9f, 2);
+                if (e->variant == 0) {
+                    V2 v = is_random_unit_vector(g);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    is_spawn(g, 0x55, 0, 0, e->pos, v, s, seed);
+                    if (is_random_n(&g->mt, 0x14) == 0) {
+                        seed = is_mt_u32(&g->mt);
+                        is_spawn(g, 0x55, 0, 0, e->pos, v2(-v.x, -v.y), s, seed);
+                    }
+                } else if (e->variant == 1) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    is_spawn(g, 0x1e, 2, 0, e->pos, v2(0, 0), s, seed);
+                    seed = is_mt_u32(&g->mt);
+                    is_spawn(g, 1000, 0x19, 0, e->pos, v2(0, 0), s, seed);
+                }
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0xb2, 2);
+                IsParams q = is_params(g);
+                q.height_mod = 10.0f;
+                q.falling_speed_mod = -10.0f;
+                q.falling_accel_mod = 0.5f;
+                float r = is_random(&g->mt);
+                V2 v = v2(r + r + 8.0f, 0.0f);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v, e->variant == 0 ? 8 : 7, &q, out);
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        e->friction = e->friction * 0.5f;
+        return;
+    }
+    if (e->type == 0xce) {
+        int walk = 0;
+        if ((e->flags & 0x200) || friendly) {
+            is_pf_move_randomly(g, s, 0);
+        } else {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            int limit = e->variant == 1 ? 200 : 100;
+            if (5 < is_alive_enemy_count(g, e)) {
+                walk = 1;
+            } else if (((0 < n->pf.evade || is_random_n(&g->mt, limit >> 1) != 0)
+                    && is_random_n(&g->mt, limit) != 0) || (e->flags & 0x1000800)) {
+                walk = 1;
+            }
+        }
+        if (!walk) {
+            n->state = 8;
+        }
+    } else {
+        int walk = 0;
+        if (e->flags & 0x1000800) {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            walk = 1;
+        } else if ((e->flags & 0x200) || friendly) {
+            is_pf_move_randomly(g, s, 0);
+            walk = 1;
+        } else {
+            is_pf_find_grid_path(g, s, g->ent[is_player_target(g, e)].pos, 0.65f, 900, 1);
+            if (!n->pf.direct || is_random_n(&g->mt, 0x32) != 0) {
+                walk = 1;
+            }
+        }
+        if (!walk) {
+            n->state = 8;
+        }
+    }
+    is_anim_walkframe(n, e, IS_AN_Walk, IS_AN_Walk, 0.1f);
+    e->friction = 0.8f;
+}
+
 // the boil family's shared Shoot frame, defined with ai_boil below
 IS_FN void is_boil_shoot(IsGame* g, int s, float len, float drop);
 
@@ -15562,6 +15657,10 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x58:
         is_ai_walking_boil(g, s);
+        break;
+    case 0xce:
+    case 0xcf:
+        is_ai_baby_long_legs(g, s);
         break;
     case 0x20:
     case 0x117:
