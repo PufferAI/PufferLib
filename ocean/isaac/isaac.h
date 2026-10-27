@@ -11000,6 +11000,7 @@ IS_FN void is_ai_round_worm(IsGame* g, int s) {
                         pj->u.proj.flags |= 2;
                         V2 pv = v2(pj->vel.x, pj->vel.y);
                         pj->u.proj.height = pj->u.proj.height - 20.0f;
+                        pj->u.proj.scale = 1.6f;   // 0x3fcccccd, then the colour tint
                         pj->vel = v2_mul(pv, 0.55f);
                     } else if (e->type == 0x121) {
                         if (is_pos_visible(g, e->pos)) {
