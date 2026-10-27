@@ -3938,14 +3938,17 @@ typedef struct IsParams {
     int variant;
 } IsParams;
 
-IS_FN IsParams is_params(IsGame* g) {
+// Entity_NPC::InitParams' defaults with the caller's circle angle (the field the game's
+// hand-filled structs take from a Random() the spawner rolled itself: Random() * pi, in
+// double)
+IS_FN IsParams is_params_angle(float angle) {
     IsParams q;
     q.height_mod = 0.0f;
     q.falling_speed_mod = 0.0f;
     q.falling_accel_mod = 0.0f;
     q.velocity_multi = 1.0f;
     q.scale = 1.0f;
-    q.circle_angle = (float)((double)is_random(&g->mt) * 3.141592653589793);
+    q.circle_angle = (float)((double)angle * 3.141592653589793);
     q.homing = 1.0f;
     q.curving = 0.005f;
     q.accel = 1.01f;
@@ -3961,6 +3964,10 @@ IS_FN IsParams is_params(IsGame* g) {
     q.change_timeout = 0x1e;
     q.variant = 0;
     return q;
+}
+
+IS_FN IsParams is_params(IsGame* g) {
+    return is_params_angle(is_random(&g->mt));
 }
 
 // Entity_NPC::fire_projectiles: the mode's shots (seed, then Init), then each one tuned by
@@ -15797,10 +15804,12 @@ IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out); 
 
 // The slot of the entity with this Entity::Index in the current update list, -1 when it
 // is gone: the cell spaces carry the previous pass's slots, which the frame's import has
-// renumbered since
+// renumbered since. A room's reset leaves its entities' slots behind with their Index and
+// the next room counts its own from 0 again, so the search only accepts a live slot (the
+// game's space holds entity pointers, and a removed entity's pointer is no longer in it)
 IS_FN int is_find_index(const IsGame* g, int32_t index) {
     for (int s = 1; s < IS_MAX_ENT; s++) {
-        if (g->ent[s].index == index) {
+        if (g->ent[s].exists && g->ent[s].index == index) {
             return s;
         }
     }
@@ -21594,6 +21603,8 @@ IS_FN IS_NOINLINE void is_ai_famine(IsGame* g, int s) {
         e->grid_coll = IS_EGC_WALLS;
         float size = is_random(&g->mt);
         is_make_splat(g, e->pos, size * 0.6f + 0.6f);
+        // the shot params' circle angle, rolled before either subtype's branch
+        float angle = is_random(&g->mt);
         if (e->subtype == 1) {
             if (is_frame(g, e, 7, e->index)) {
                 if (n->projectile_cooldown < 1) {
@@ -21621,7 +21632,7 @@ IS_FN IS_NOINLINE void is_ai_famine(IsGame* g, int s) {
                 n->projectile_delay--;
             }
         } else {
-            IsParams q = is_params(g);   // its Random() is the shots' circle angle
+            IsParams q = is_params_angle(angle);
             q.velocity_multi = 1.3f;
             q.variant = 1;
             if (!is_try_shoot(g, s, 300.0f, 8, 0x13, 0, 2, &q)) {
@@ -25807,16 +25818,17 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
     IsRoom* r = &g->room;
-    // Room::Init preserves the shockwave parameters and ambient sound volumes.
+    // Room::reset zeroes the two ambient sound volumes (+0x3c28/+0x3c2c) and leaves the
+    // shockwave parameters where they were, so a room change stops both ambient loops on
+    // the new room's first update (their volume eases from 0 with the game paused) and
+    // starts the one it needs again at the next unpaused update.
     V2 pos[2] = {r->shockwave_pos[0], r->shockwave_pos[1]};
-    float sfx[2] = {r->amb_sfx[0], r->amb_sfx[1]};
     float value[2] = {r->ambient_value[0], r->ambient_value[1]};
     float strength[2] = {r->shockwave_strength[0], r->shockwave_strength[1]};
     float delta[2] = {r->ambient_delta[0], r->ambient_delta[1]};
     int duration[2] = {r->ambient_duration[0], r->ambient_duration[1]};
     memset(r, 0, sizeof(*r));
     for (int i = 0; i < 2; i++) {
-        r->amb_sfx[i] = sfx[i];
         r->shockwave_pos[i] = pos[i];
         r->ambient_value[i] = value[i];
         r->shockwave_strength[i] = strength[i];
@@ -25825,6 +25837,12 @@ IS_FN void is_room_reset(IsGame* g) {
     }
     r->random_tile = -1;
     g->n_order = 0;
+    // Room::reset's EntityList::Reset destroys the room's entities: their slots go with
+    // them (the player, slot 0, is not part of the list). The room's entities then count
+    // their Index from 0 again
+    for (int s = 1; s < IS_MAX_ENT; s++) {
+        g->ent[s].exists = 0;
+    }
     // the room's update list is emptied and the player is put back first without taking a
     // spawn index (its Index stays what it was; the room's entities count from 0)
     g->order[g->n_order++] = 0;
@@ -26095,6 +26113,42 @@ IS_FN void is_room_boss_ids(IsGame* g) {
     }
 }
 
+// Room::LoadBackdropGraphics' Backdrop::LoadGraphics: the room's backdrop is rendered to
+// its own images when the room loads. The floor pass (pre_render_floor) rolls the
+// backdrop's own RNG two times for a boss room (the type-5 art), then the walls pass
+// (pre_render_walls) sprays blood splats over a boss room of the Basement backdrop: one
+// Random(2) per grid cell of the room and, for every cell that rolls it whose centre is
+// inside the room's bounds minus 20 on each side (Vector2::Clamped leaves it unchanged), a
+// splat spawned at that cell's position (its RandomU32 seed, and one Random() for the
+// scale) and updated at once. The splats are cosmetic: only the seed draw and the record
+// sequence stay (their Init and update draws come from the trace). The RNG is seeded from
+// the descriptor's DecorationSeed (Backdrop::SetSeed). No other backdrop or room type
+// spawns or draws anything the sim keeps.
+IS_FN void is_room_backdrop_graphics(IsGame* g) {
+    const IsRoom* r = &g->room;
+    if (r->backdrop != 1 || r->type != IS_RT_BOSS) {
+        return;
+    }
+    IsRng bd = is_rng(r->deco_seed, 0x23);
+    (void)is_rng_int(&bd, 2);   // pre_render_floor's two rolls for the boss room's art
+    (void)is_rng_int(&bd, 2);
+    for (int i = 0; i < r->w * r->h; i++) {
+        if (is_rng_int(&bd, 2) == 0) {
+            continue;
+        }
+        V2 p = is_grid_pos(r, i);
+        float x = is_clamp(r->left + 20.0f, r->right - 20.0f, p.x);
+        float y = is_clamp(r->top + 20.0f, r->bottom - 20.0f, p.y);
+        if (x != p.x || y != p.y) {
+            continue;
+        }
+        is_mt_u32(&g->mt);          // the splat's spawn seed
+        is_cosmetic_effect(g, 7);   // Blood Splat
+        (void)is_rng_float(&bd);    // its scale
+        is_hook(g, 'U', 7);         // updated at once
+    }
+}
+
 // Room::LoadBackdropGraphics -> FXLayers::Init (fxlayers.xml): one Random() per fxRay node
 // (the sixteen of the stock file, in every rayGroup: the group's `stages` attribute only
 // picks which one renders) and one Random(2) per vein slot (ten). The sacrifice room and
@@ -26162,6 +26216,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             r->bottom = b.y + 20.0f;
         }
     }
+    is_room_backdrop_graphics(g);
     is_room_fx_layers_init(g);
     for (int i = 0; i < 2; i++) {
         r->ambient_frame[i] = r->ambient_duration[i];     // Room+0x3c44 = +0x3c48
@@ -26831,8 +26886,9 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
         }
     }
     // Game::ChangeRoom's Level::Update: the new room's first update in the same frame
-    // (its player update is the 'P' two 60 Hz frames after the walk started)
-    is_level_update(g, held, 2, 1);   // the room transition keeps the game paused
+    // (its player update is the 'P' of this transition frame, which the 'G' hook has
+    // already put the frame counter on)
+    is_level_update(g, held, 0, 1);   // the room transition keeps the game paused
     // change_room after Game::ChangeRoom: the player's velocity is zeroed and its
     // controls stay off until the walk ends; the walk's anim 0 shows the player again
     g->ent[0].vel = v2(0, 0);
@@ -26951,7 +27007,7 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     // tail); the teleport/pickup animations animate the player instead
     assert((g->trans_anim == 0 || g->trans_anim == 4) && g->trans_dir != -1);
     is_player_update(g, held, 0);
-    is_hook(g, 'P', 16);
+    is_hook(g, 'P', 0);   // this transition frame's own player update
     g->ent[0].visible = 1;
     g->player.controls_enabled = 1;
     g->trans_state = 0;
@@ -29934,9 +29990,12 @@ IS_FN void is_hud_show_fortune(IsGame* g, int anim) {
 
 // HUD::Update, in the part that draws from the global MT: the fortune paper's clock and
 // its SlideIn/SlideOut sound. HUD::Update runs once per game frame, first thing in
-// Game::Update (HUD::LoadGraphics has loaded the paper before the first of them)
-IS_FN void is_hud_update(IsGame* g) {
-    is_hook(g, 'G', 0);  // the even manager frame has begun (before grid updates)
+// Game::Update (HUD::LoadGraphics has loaded the paper before the first of them).
+// `advanced` is the 'G' hook's arg: the 60 Hz frames this Game::Update ran before its
+// grid pass. Gameplay frames report 0 (the hook already sits on the frame's second
+// manager frame), a room transition's frames 2 (a whole paused Game::Update of the walk)
+IS_FN void is_hud_update(IsGame* g, int advanced) {
+    is_hook(g, 'G', advanced);
     if (!g->hud_fortune.loaded) {
         is_sprite_reset(&g->hud_fortune);
         is_sprite_load(&g->hud_fortune, IS_ANM2_ui_ui_fortunepaper_anm2);
@@ -29983,10 +30042,11 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     while (g->trans_state) {
         // the odd 60 Hz frame renders and only interpolates (no player update while the
         // walk runs), the even one renders and then updates the transition (its
-        // Game::Update starts with HUD::Update)
+        // Game::Update starts with HUD::Update). Each pass is one whole paused
+        // Game::Update, so the manager runs two 60 Hz frames before its grid work
         is_render(g);
         is_render(g);
-        is_hud_update(g);
+        is_hud_update(g, 2);
         is_transition_frame(g, held);
         is_minimap_update(g);
     }
@@ -29997,7 +30057,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     while (g->overlay_state == 2) {
         is_render(g);
         is_render(g);
-        is_hud_update(g);
+        is_hud_update(g, 0);
         if (g->overlay_frame < 34) {
             g->overlay_frame++;     // ItemOverlay::Update's frame of the animation
             continue;
@@ -30023,7 +30083,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         }
     }
     is_render(g);
-    is_hud_update(g);
+    is_hud_update(g, 0);
     is_minimap_update(g);
     g->frame++;
     is_level_update(g, held, 1, 0);

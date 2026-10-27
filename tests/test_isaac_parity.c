@@ -1744,6 +1744,11 @@ static void skip_frame(const Rec* r) {
 // and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 'G') {
+        // a Game::Update's grid work has begun: arg 60 Hz frames ran before it (a room
+        // transition frame is a whole paused Game::Update of the walk, 0 on an active
+        // frame whose odd player update the 'P' hook already counted); the +1 lands the
+        // frame counter on the even manager frame the game's logic runs on
+        dr.isaac_frame += arg;
         dr.grid_phase = 1;
         return;
     }
