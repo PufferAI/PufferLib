@@ -1892,6 +1892,7 @@ IS_FN const IsItemCfg* is_trinket_config(int id);
 IS_FN void is_evaluate_items(IsGame* g);
 IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched);
 IS_FN int is_item_pool_get_trinket(IsGame* g);
+IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes,
     int only_runes);
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed);
@@ -6176,8 +6177,9 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
         float f = is_rng_float(&rng);
         if (thr <= f || (f = is_rng_float(&rng), 0.01f <= f && e->reduced_spawn != 0)) {
             assert(!is_has_collectible(&g->player, 0xec));   // the "collected" drop
-        } else if (is_rng_int(&rng, 0x14) == 0) {
-            assert(0);   // ItemPool::RemoveTrinket(2): the item pool is the items slice
+        } else if (is_rng_int(&rng, 0x14) == 0 && is_item_pool_remove_trinket(g, 2)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 5, 0x15e, 2, pos, v2(0, 0), 0, seed);
         } else if (is_rng_float(&rng) < 0.25f) {
             assert(!is_has_trinket(g, &g->player, 0x16));   // Swallowed Penny's coins
             assert(!is_has_trinket(g, &g->player, 0x18));
@@ -9761,8 +9763,13 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
         assert(0);  // the Magnet item's duplicate-pickup logic
     }
     if (e->variant == 0x28) {
+        // a live troll bomb pickup spawns the bomb entity at once and removes itself (the
+        // bomb's own Update then runs it)
         if (e->subtype == 3 || e->subtype == 5) {
-            assert(0);  // troll bombs spawn bomb entities
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 4, e->subtype == 3 ? 3 : 4, 0, e->pos, v2(0, 0), 0, seed);
+            is_remove(e);
+            return;
         }
         if (e->spawner_type == 4 && (unsigned)(e->spawner_variant - 3) < 2
                 && is_sprite_playing(&e->sprite, IS_AN_Appear)) {

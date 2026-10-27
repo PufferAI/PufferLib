@@ -924,6 +924,35 @@ def boss_award(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def trollbombs(g, t, frames, rng):
+    # live troll bomb pickups (5, 0x28) of subtype 3 and 5: each spawns its bomb entity
+    # (type 4 variant 3 / 4) at once and removes itself
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i, sub in enumerate((3, 5)):
+        g.lua("Isaac.Spawn(5, 40, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (sub, 220 + 160 * i, 260))
+    walk(g, t, frames, rng, bits=2 | 8 | 128)
+
+
+def poops_trinket(g, t, frames, rng):
+    # poops shot by the player's tears: the drop branch's trinket needs Random() < 0.1 and
+    # Random(0x14) == 0, then ItemPool::RemoveTrinket(2) spawns the trinket pickup 0x15e.
+    # The InitSeeds are picked so the poop's own RNG (shift 1) rolls it; the poops behind
+    # roll the coin and the bomb pickups
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    seeds = (12, 38, 55, 63, 64)
+    grid_cells(g, [(8 + k, 4, 14, 0, seeds[k], 0) for k in range(5)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 32)
+        g.reply(["held 32"])
+
+
 def gapers(g, t, frames, rng):
     # the gaper family around the start room: rocks and pits to path around
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -2178,7 +2207,9 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "embryos": (embryos, ["--set-stage=1", "--set-stage-type=0"]),
     "dukies": (dukies, ["--set-stage=1", "--set-stage-type=0"]),
     "oneteeth": (oneteeth, ["--set-stage=1", "--set-stage-type=0"]),
-    "mushrooms": (mushrooms, ["--set-stage=1", "--set-stage-type=0"])}
+    "mushrooms": (mushrooms, ["--set-stage=1", "--set-stage-type=0"]),
+    "trollbombs": (trollbombs, ["--set-stage=1", "--set-stage-type=0"]),
+    "poops_trinket": (poops_trinket, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
