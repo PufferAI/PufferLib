@@ -12323,11 +12323,11 @@ IS_FN void is_ai_mulligan(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::ai_maggot_leech: the maggot's axis-aligned movement.
+// Entity_NPC::ai_maggot_leech: axis-aligned movement and charger attacks.
 IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(e->type == 0x15);
+    assert(e->type == 0x15 || (e->type == 0x17 && e->variant == 0));
     for (int i = 0; i < g->n_order; i++) {
         assert(g->ent[g->order[i]].type != 0x191);  // the climbable host
     }
@@ -12347,11 +12347,51 @@ IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
     } else {
         anim = e->vel.y < 0.0f ? IS_AN_Move_Up : IS_AN_Move_Down;
     }
-    assert(n->state == 4);
-    is_sprite_play(&e->sprite, anim, 0);
-    is_pf_move_randomly_axis_aligned(g, s, 0.75f, 0);
-    e->friction = e->friction * 0.85f;
-    e->vel.y = e->vel.y * 0.9647058f;
+    if (n->state == 8) {
+        assert(e->type == 0x17);
+        if (e->grid_hit || (e->flags & 0x1000a00)
+                || ((e->flags & 0x80) && v2_len(e->vel) < 3.0f)) {
+            is_pf_reset_movement_target(n);
+            n->state = 4;
+            n->state_frame++;
+            return;
+        }
+        e->friction = e->friction * 0.8f;
+        e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+        V2 cell = is_grid_pos(&g->room, gi);
+        if (fabsf(e->vel.y) <= fabsf(e->vel.x)) {
+            e->pos.y = e->pos.y * 0.9f + cell.y * 0.1f;
+        } else {
+            e->pos.x = e->pos.x * 0.9f + cell.x * 0.1f;
+        }
+        int attack = anim == IS_AN_Move_Hori ? IS_AN_Attack_Hori
+            : anim == IS_AN_Move_Up ? IS_AN_Attack_Up : IS_AN_Attack_Down;
+        is_sprite_play(&e->sprite, attack, 0);
+    } else {
+        assert(n->state == 4);
+        is_sprite_play(&e->sprite, anim, 0);
+        is_pf_move_randomly_axis_aligned(g, s, e->type == 0x15 ? 0.75f : 0.6f, 0);
+        e->friction = e->friction * 0.85f;
+        e->vel.y = e->vel.y * 0.9647058f;
+        if (e->type == 0x17 && is_frame(g, e, 4, e->index)) {
+            V2 cell = is_grid_pos(&g->room, gi);
+            float random = is_random(&g->mt);
+            int player = is_player_target(g, e);
+            V2 lead = v2_mul(v2_mul(g->ent[player].vel, random), 16.0f);
+            V2 target = v2_add(is_calc_target_position(g, e), lead);
+            target = is_clamped_position_margins(&g->room, target, 20, 20, 20, 20);
+            V2 d = v2_sub(target, cell);
+            if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f)
+                    && v2_len_sq(d) < 40000.0f
+                    && is_check_line(&g->room, cell, target, 0, 0, 0, 0)
+                    && !(e->flags & 0x1000a00)) {
+                is_sound(g, 0xe0, 20);
+                n->v1 = v2_mul(is_axis_unit(d), 1.3f);
+                n->state = 8;
+                n->state_frame = 0;
+            }
+        }
+    }
     n->state_frame++;
 }
 
@@ -12468,6 +12508,7 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         is_ai_gaper(g, s);
         break;
     case 0x15:
+    case 0x17:
         is_ai_maggot_leech(g, s);
         break;
     case 0x55:
@@ -13332,10 +13373,10 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14
-        || t == 0x55 || t == 0x5e || t == 0x15);
+        || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
-    if (t == 0x15 && (o->type == 0x15 || o->type == 0x17 || o->type == 0x1f
+    if ((t == 0x15 || t == 0x17) && (o->type == 0x15 || o->type == 0x17 || o->type == 0x1f
             || o->type == 0x37 || o->type == 0xf3)) {
         return 1;
     }
