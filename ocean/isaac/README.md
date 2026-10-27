@@ -73,10 +73,13 @@ and compressed traces alike.
 ./puffer train          # config/isaac.ini
 ```
 
-The env (until room loading and level generation run on the device) is an arena: the start
-room of a real run (a state imported from a trace: `[env] state_file`) with 1..6 flies,
-attack flies and pooters; rewards for damage, kills and clearing, penalties for damage taken
-and death. Train synchronously (`async = 0`): the async actor/learner pipeline turns the
+The env (until room loading and level generation run on the device) is an arena: the
+settled start room of a real run (a state imported from a trace: `[env] state_file`), shut
+at every reset exactly as `isaac_play.py` shuts it in the real game (`ARENA_LUA`:
+`Room:SetClear(false)`, `Door:Close(true)` on every door), with 1..6 flies, attack flies and
+pooters; rewards for damage, kills and clearing, penalties for damage taken and death. An
+episode ends on a clear, a death, a timeout or a walk into a door (`left`: the state carries
+no floor). Train synchronously (`async = 0`): the async actor/learner pipeline turns the
 losses NaN on this env once the policy learns.
 
 ## Playing the real game
