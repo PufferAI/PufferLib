@@ -479,6 +479,27 @@ static void import_damage(IsEnt* e, const Rec* r, uint64_t addr) {
     }
 }
 
+// ai_larryjr's two Vector2 deques (blob 11 of 'F' records): the real size, which decides
+// whether a segment follows and how deep a body reads, and the top IS_TRAIL entries (the
+// deque itself lives on the heap, so the entity blob does not carry it)
+static void import_trail(IsEnt* e, const Rec* r, uint64_t addr) {
+    for (int i = 0; i < r->n_blobs; i++) {
+        const Blob* bl = &r->blobs[i];
+        if (bl->tag != 11 || bl->addr != addr) {
+            continue;
+        }
+        int n = (int)G(uint32_t, bl->b, 0);
+        int k = n < IS_TRAIL ? n : IS_TRAIL;
+        assert(bl->size == 4 + 16 * k);
+        e->u.npc.n_trail = n;
+        for (int j = 0; j < k; j++) {
+            e->u.npc.trail_pos[j] = G(V2, bl->b, 4 + 16 * j);
+            e->u.npc.trail_vel[j] = G(V2, bl->b, 12 + 16 * j);
+        }
+        return;
+    }
+}
+
 static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->controls_enabled = G(uint8_t, b, 0x740);
     p->controls_cooldown = G(int, b, 0x744);
@@ -897,6 +918,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             }
         }
         import_damage(&g->ent[slot[i]], r, e->addr);
+        if (e->type == 0x13 || e->type == 0x59 || e->type == 0xef) {
+            import_trail(&g->ent[slot[i]], r, e->addr);
+        }
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
             // the item list: AddCollectible outside the sim (a Lua call between frames, or
@@ -1419,7 +1443,21 @@ static int find_seed(const IsGame* g, uint32_t seed, int type) {
     return -1;
 }
 
-// Every modelled entity of a record against the sim, matched by InitSeed
+// The nth entity of that type and InitSeed in the sim's update list. The game can give
+// several entities one seed (ai_larryjr's state 0 copies the head's InitSeed onto every
+// segment of its type), so the seed alone does not identify an entity there
+static int find_seed_nth(const IsGame* g, uint32_t seed, int type, int nth) {
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (e->type == type && e->init_seed == seed && nth-- == 0) {
+            return g->order[k];
+        }
+    }
+    return -1;
+}
+
+// Every modelled entity of a record against the sim, matched by InitSeed and, where the
+// game gave several entities one seed, by their order in the list
 static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
     int frame = r->isaac_frame;
     for (int i = 0; i < r->n_ents; i++) {
@@ -1428,11 +1466,29 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
             cmp_ent(d, frame, &g->ent[0], e->b);
             cmp_player(d, frame, &g->player, e->b, items_of(r));
         } else if (modelled(e->type, G(int, e->b, 0x34))) {
-            int s = find_seed(g, G(uint32_t, e->b, 0x720), e->type);
+            uint32_t seed = G(uint32_t, e->b, 0x720);
+            int nth = 0;
+            for (int j = 0; j < i; j++) {
+                nth += r->ents[j].type == e->type && G(uint32_t, r->ents[j].b, 0x720) == seed;
+            }
+            int s = find_seed_nth(g, seed, e->type, nth);
+            if (getenv("ISDBG") && e->type == 19) {
+                printf("  DBG B/A idx sim %d game %d simpos %a %a gamepos %a %a\n",
+                    s >= 0 ? g->ent[s].index : -1, G(int, e->b, 0x28),
+                    s >= 0 ? (double)g->ent[s].pos.x : 0.0, s >= 0 ? (double)g->ent[s].pos.y : 0.0,
+                    (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
+            }
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
             if (s >= 0) {
+                long b0 = d->bad;
                 cmp_ent(d, frame, &g->ent[s], e->b);
+                if (d->bad != b0 && getenv("ISDBG")) {
+                    printf("  DIFF ist %d gameidx %d iframe %d sim %a %a game %a %a\n",
+                        s, G(int, e->b, 0x28), frame,
+                        (double)g->ent[s].pos.x, (double)g->ent[s].pos.y,
+                        (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
+                }
             }
         }
     }

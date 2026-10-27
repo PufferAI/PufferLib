@@ -16615,9 +16615,31 @@ IS_FN void is_npc_death_anim(IsGame* g, int s) {
     e->friction = e->friction * 0.01f;
     assert(n->state != 0x11);  // the Flush states of the fly/sucker family
     if (sf == 0) {
-        assert(is_sprite_find(sp, IS_AN_Death) >= 0);  // the per-type DeathHead etc.
-        assert(e->type != 0x19b && e->type != 0x1c && e->type != 0x13 && e->type != 0x3e);
-        is_sprite_play(sp, IS_AN_Death, 0);
+        if (is_sprite_find(sp, IS_AN_Death) < 0) {
+            // the per-type deaths: Larry Jr.'s segments and Pin's body parts have no
+            // "Death" animation (their head and body corpses do), the Hanger's variant
+            // picks its corpse from I1, anything else explodes and is removed at once
+            if (e->type == 0x1c) {
+                is_sprite_play(sp, n->i1 == 1 ? IS_AN_DeathBody01
+                    : n->i1 == 2 ? IS_AN_DeathBody02 : IS_AN_DeathHead, 0);
+                if (is_sprite_frame(sp) == 3) {
+                    is_sound(g, 0x74, 2);
+                }
+            } else if (e->type == 0x13 || e->type == 0x3e) {
+                is_sprite_play(sp, e->parent < 0 ? IS_AN_DeathHead : IS_AN_DeathBody01, 0);
+            } else if ((uint32_t)(e->type - 0x4a) > 2) {
+                is_blood_explode(g, e);
+                is_npc_trigger_death_remove(g, s);
+            } else {
+                n->state_frame = sf + 1;   // 0x4a..0x4c: no animation, no removal
+            }
+        } else if (e->type == 0x19b && e->variant == 2) {
+            e->visible = 0;
+        } else if (e->type == 0x19b) {
+            assert(0);   // Great Gideon's "HandDeath"/"SmallHoleClose" by the Bomb layer
+        } else {
+            is_sprite_play(sp, IS_AN_Death, 0);
+        }
     }
     n->state_frame = sf + 1;
     if (e->type == 0x66 && e->variant != 2 && sf + 1 == 0x11) {
@@ -17754,8 +17776,11 @@ IS_FN IS_NOINLINE V2 is_larryjr_body(IsGame* g, int s) {
             && e->subtype != 2) {
         int i = is_grid_index(&g->room, e->pos);
         assert(i >= 0 && i < IS_GRID_MAX);   // SpawnGridEntity(-1) reads outside the grid
+        // the game reads the cell's GridEntity pointer and its type: nothing there, a
+        // decoration, a poop or a spider web all take the poop
         int t = g->room.grid[i].type;
-        if (t == IS_GRID_POOP || t == IS_GRID_ROCK || t == IS_GRID_SPIDERWEB) {
+        if (t == IS_GRID_NULL || t == IS_GRID_DECORATION || t == IS_GRID_POOP
+                || t == IS_GRID_SPIDERWEB) {
             is_grid_spawn(g, i, IS_GRID_POOP, 0, is_rng_next(&e->drop_rng), 0);
             if (g->room.grid[i].type == IS_GRID_POOP) {
                 g->room.grid[i].reduced_spawn = 1;
@@ -17887,10 +17912,12 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
         }
     }
     V2 vel = e->parent < 0 ? is_larryjr_head(g, s) : is_larryjr_body(g, s);
-    if (n->n_trail == 0) {
-        assert(0);   // "Larry: PositionTrail is empty" would fault in the game
-    }
-    if (3.0f < v2_len(v2_sub(n->trail_pos[0], e->pos))) {
+    // "Larry: PositionTrail is empty": the game logs it and still subtracts the deque's
+    // first Vector2, which is the untouched base of the deque's node (pushes fill the node
+    // from its end). That memory comes from operator new; as floats it is a denormal pair
+    // (1e-40 .. 1e-13 measured on the game's nodes), which is zero for this comparison
+    V2 head = n->n_trail == 0 ? v2(0, 0) : n->trail_pos[0];
+    if (3.0f < v2_len(v2_sub(head, e->pos))) {
         is_larryjr_trail_push(n, e->pos, vel);
     }
     e->friction = e->friction * 0.8f;
