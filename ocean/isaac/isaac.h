@@ -17192,7 +17192,9 @@ IS_FN int is_lg_pos_free(IsLevelGen* gen, int x, int y, int shape) {
 }
 
 // LevelGenerator::is_placement_valid: every door of the placed shape must meet a door of
-// the neighbouring room pointing back at it
+// the neighbouring room pointing back at it. The target query passes alt = 1 (741d0b:
+// `mov $0x1,%r8d`), so an L room's corner slots 4-7 count here even though has_shape_slot
+// rejects them for alt = 0; the neighbour's slots are queried with alt = 0 (741da0).
 IS_FN int is_lg_placement_valid(IsLevelGen* gen, int x, int y, int shape) {
     for (int slot = 0; slot < 8; slot++) {
         int sx, sy, tx, ty;

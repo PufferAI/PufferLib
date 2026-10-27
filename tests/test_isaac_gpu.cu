@@ -62,7 +62,10 @@ static int test_gpu_levels(int argc, char** argv) {
     IsGame* input = (IsGame*)malloc(BATCH * sizeof(IsGame));
     IsLevel* expected = (IsLevel*)malloc(BATCH * sizeof(IsLevel));
     IsGame* device;
-    CUDA_OK(cudaDeviceSetLimit(cudaLimitStackSize, 131072));
+    // level_kernel's frame is 54 KB (is_level_init keeps the generator and the candidate
+    // arrays); the driver refuses 131072 on this device (it reserves the size per
+    // resident thread), 65536 fits
+    CUDA_OK(cudaDeviceSetLimit(cudaLimitStackSize, 65536));
     CUDA_OK(cudaMalloc(&device, BATCH * sizeof(IsGame)));
     uint32_t run_seed = 0;
     int n = 0, floors = 0, bad = 0;
