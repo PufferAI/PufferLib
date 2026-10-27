@@ -1953,6 +1953,7 @@ IS_FN V2 is_player_movement_input(uint32_t held) {
 
 IS_FN void is_sound(IsGame* g, int id, int delay);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
+IS_FN int is_has_effect(const IsPlayer* p, int id);
 
 // Entity_Player::control_bombs: a triggered bomb button drops a bomb of the player's
 // variant with GetBombFlags (both item-based, so 0 and 0) and starts the 30-frame cooldown
@@ -2170,6 +2171,12 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
     is_hook(g, 'I', variant);
 }
 
+IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg);
+IS_FN int is_vulnerable_enemy(const IsEnt* e);
+IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
+IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
+    int crush);
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
@@ -2203,6 +2210,47 @@ IS_FN void is_tear_update(IsGame* g, int s) {
         e->exists = 0;
         return;
     }
+    if (t->tear_flags & 4) {
+        if (e->target < 0) {
+            for (int j = 0; j < g->n_order; j++) {
+                int k = g->order[j];
+                IsEnt* o = &g->ent[k];
+                if (!is_vulnerable_enemy(o) || (o->flags & 0x20000000)) {
+                    continue;
+                }
+                V2 d = v2_sub(v2_add(e->pos, v2_mul(e->vel, 5.0f)), o->pos);
+                if (is_random_n(&g->mt, 2) != 0 && is_frame(g, e, 5, e->index)
+                        && is_check_line(&g->room, e->pos, o->pos, 3, 0, 0, 0)
+                        && v2_len_sq(d) < 10000.0f) {
+                    int hit = 0;
+                    for (int i = 0; i < t->n_hit; i++) {
+                        hit |= t->hit[i] == o->index;
+                    }
+                    if (!hit) {
+                        e->target = k;
+                    }
+                }
+            }
+        } else if (is_random_n(&g->mt, 2) == 0) {
+            V2 d = v2_norm(v2_sub(e->pos, g->ent[e->target].pos));
+            e->vel = v2_mul(v2_sub(e->vel, v2_mul(d, 2.0f)), t->homing_friction);
+        }
+    }
+    assert(!(t->tear_flags & 0x80) || !(t->tear_flags & 0x1000000000000000ull));
+    if ((t->tear_flags & 0x80) && t->wait_frames < 1) {
+        e->coll_damage = v2_len(t->displacement) * 0.014f + e->coll_damage;
+        t->base_scale = t->base_scale + 0.01f;
+    }
+    if (t->tear_flags & 1) {
+        e->grid_coll = IS_EGC_NONE;
+        if (is_random_n(&g->mt, 4) == 0) {
+            int i = is_grid_index(&g->room, e->pos);
+            if (i >= 0) {
+                is_room_damage_grid(g, i, 1);
+                assert(g->room.grid[i].type != 3);  // spectral tear grid trigger (grid slice)
+            }
+        }
+    }
     const IsRoom* r = &g->room;
     float h = t->height;
     if (h <= -5.0f) {
@@ -2210,7 +2258,8 @@ IS_FN void is_tear_update(IsGame* g, int s) {
         int c = is_grid_collision(r, i);
         int wall = c == IS_GC_WALL || c == IS_GC_WALL_EXCEPT_PLAYER;
         int pit_path = c == IS_GC_WALL_EXCEPT_PLAYER && i >= 0 && r->grid[i].path == 3000;
-        if (e->grid_hit && (-60.0f < h || c == IS_GC_WALL || (wall && !pit_path))) {
+        if (e->grid_hit && ((-60.0f < h && !(t->tear_flags & 1))
+                || c == IS_GC_WALL || (wall && !pit_path))) {
             t->death_reason |= 1;
             e->dead = 1;
             if (wall) {
@@ -2329,6 +2378,16 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             V2 at;
             at.y = (float)p->eye * v.x * f + e->pos.y;
             at.x = e->pos.x - v.y * (float)p->eye * f;
+            if (is_has_collectible(p, 0xa9) || is_has_collectible(p, 0x95)) {
+                at = e->pos;
+            }
+            if (is_has_collectible(p, 6) || is_has_effect(p, 6)
+                    || is_has_collectible(p, 0x1b8)) {
+                at = e->pos;
+                if (p->head_frame_delay < 16) {
+                    p->head_frame_delay = 16;
+                }
+            }
             is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed));
         }
     }
@@ -13150,7 +13209,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant == 0 && tr->tear_flags == 0);
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x87ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
@@ -13174,6 +13233,9 @@ IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     }
     for (int i = 0; i < tr->n_hit; i++) {
         if (tr->hit[i] == o->index) {
+            if (tr->tear_flags & 3) {
+                return 1;
+            }
             goto hit;  // piercing tears skip enemies they hit; plain ones hit again
         }
     }
@@ -13187,8 +13249,11 @@ hit:
         is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e);
         tr->can_trigger_streak_end = 0;
     }
-    if (ot == 0xe || ot == 0x12) {
+    if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 2)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
+    }
+    if (tr->tear_flags & 2) {
+        return 1;
     }
     t->pos = v2_add(t->pos, v2_mul(o->vel, 0.8f));
     tr->death_reason |= 8;
