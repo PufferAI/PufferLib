@@ -14674,7 +14674,7 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
     } else if (n->state == 5) {
         e->friction = e->friction * 0.8f;
         if (is_sprite_overlay_finished(&e->sprite, -1)) {
-            assert(0);  // Game::BombDamage (bombs slice)
+            is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 1);
             is_mt_u32(&g->mt);
@@ -14687,7 +14687,7 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
     }
     if (e->dead) {
         if (e->variant == 2) {
-            assert(0);  // Game::BombDamage (bombs slice)
+            is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 1);
             is_mt_u32(&g->mt);
@@ -17322,6 +17322,97 @@ IS_FN IS_NOINLINE void is_ai_guts(IsGame* g, int s) {
     }
 }
 
+IS_FN int is_cfg_stage(int cfg);
+
+// Entity_NPC::ai_portal's stage and monster tables.
+IS_TABLE(uint8_t, IS_PORTAL_STAGE, [8], {0, 0, 1, 1, 2, 2, 3, 3})
+IS_TABLE(uint8_t, IS_PORTAL_GREED_STAGE, [6], {0, 1, 2, 3, 5, 4})
+IS_TABLE(uint16_t, IS_PORTAL_MONSTERS, [6][7], {
+    {10, 217, 85, 244, 16, 29, 18},
+    {25, 61, 26, 234, 258, 208, 23},
+    {24, 41, 34, 227, 212, 229, 32},
+    {32, 15, 58, 56, 59, 55, 204},
+    {38, 55, 86, 90, 260, 219, 86},
+    {259, 252, 225, 55, 278, 258, 55},
+})
+
+IS_FN IS_NOINLINE void is_ai_portal(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 3;
+        e->ent_coll = 2;
+        e->target_pos = e->pos;
+        e->pos_offset = v2(0, -30);
+        n->i1 = (int)is_rng_int(&e->drop_rng, 5) + 1;
+        n->i2 = 0;
+        return;
+    }
+    if ((g->stage > 10 && g->stage != 12) || g->stage == 9) {
+        is_remove(e);
+    }
+    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    if (n->state == 3) {
+        int count = 0;
+        for (int i = 0; i < g->n_order; i++) {
+            const IsEnt* o = &g->ent[g->order[i]];
+            count += is_enemy(o) && o->spawner_ent == s;
+        }
+        if (n->i2 < 1) {
+            if (count < 3) {
+                n->state = 8;
+                n->i2 = is_random_n(&g->mt, 60) + 90;
+            } else {
+                n->i2 = is_random_n(&g->mt, 30) + 60;
+            }
+        }
+    } else if (n->state == 8) {
+        int stage = g->stage - 1;
+        if (g->stage == 12) {
+            int cfg = is_desc(g, g->room_index)->data;
+            int st = cfg < 0 ? 0 : is_cfg_stage(cfg);
+            stage = (uint32_t)(st - 1) < 3 ? 0 : (uint32_t)(st - 4) < 3 ? 2
+                : (uint32_t)(st - 7) < 3 ? 4 : (uint32_t)(st - 10) < 3 ? 6
+                : st == 15 ? 9 : 0;
+        }
+        int row = 4;
+        if (g->difficulty < 2) {
+            if ((uint32_t)stage < 8) {
+                row = IS_TAB(IS_PORTAL_STAGE)[stage];
+            }
+        } else if ((uint32_t)stage < 6) {
+            row = IS_TAB(IS_PORTAL_GREED_STAGE)[stage];
+        }
+        int type = IS_TAB(IS_PORTAL_MONSTERS)[row][is_rng_int(&e->drop_rng, 7)];
+        int variant = type == 0x37 ? (row == 4 ? 2 : row == 5)
+            : type == 0xd0 ? 1 : type == 0x104 ? 10 : 0;
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        int child = is_spawn(g, type, variant, 0, e->pos, v2(0, 0), s, seed);
+        assert(child >= 0);
+        IsEnt* o = &g->ent[child];
+        assert(!n->champion && !(e->flags & 0x100));
+        if (o->hp > o->max_hp) {
+            o->hp = o->max_hp;
+        }
+        o->spawner_ent = s;
+        is_npc_update(g, child);
+        is_sound(g, 0x1c, 2);
+        n->i1--;
+        int wave = is_room_next_shockwave_id(&g->room);
+        is_room_set_shockwave(&g->room, wave, v2_add(e->pos, e->pos_offset),
+            0.0f, 0.03f, 0.015f, 0, 10);
+        n->state = 3;
+    }
+    if (n->i2 > 0) {
+        n->i2--;
+    }
+    if (n->i1 < 1) {
+        is_remove(e);
+    }
+    e->pos = e->target_pos;
+    e->friction *= 0.7f;
+}
+
 // Entity_NPC::ai_gurgle.
 IS_FN IS_NOINLINE void is_ai_gurgle(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -17812,6 +17903,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x57:
         is_ai_gurgle(g, s);
+        break;
+    case 0x132:
+        is_ai_portal(g, s);
         break;
     case 0xce:
     case 0xcf:

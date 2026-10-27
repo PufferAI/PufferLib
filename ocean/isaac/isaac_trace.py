@@ -444,6 +444,15 @@ def gurgles(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def portals(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(306, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def flies(g, t, frames, rng):
     # black and attack flies spawned around the start room (while the game waits in the
     # pending 'F' sync), then walking and shooting among them; "debug 3" (infinite HP)
@@ -1737,6 +1746,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "guts": (guts, ["--set-stage=1", "--set-stage-type=0"]),
     "stoneheads": (stoneheads, ["--set-stage=1", "--set-stage-type=0"]),
     "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
+    "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
     "effectflies": (effectflies, ["--set-stage=1", "--set-stage-type=0"]),
     "crispies": (crispies, ["--set-stage=1", "--set-stage-type=0"]),
