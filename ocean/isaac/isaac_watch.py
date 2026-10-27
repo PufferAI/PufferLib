@@ -25,7 +25,7 @@ os.environ.setdefault("ISAAC_XDG", os.path.expanduser("~/.cache/isaac-decomp/xdg
 import ctypes
 from isaac_game import IsaacGame, SOUND, XDG, install
 from isaac_play import FRAMESKIP, MAX_STEPS, RT_BOSS, STATUS, arena, load_lib
-from isaac_trace import ARENA_LUA, build_record, sync_contents
+from isaac_trace import ARENA_LUA, build_record, level_blob, level_inputs, sync_contents
 
 
 def window(width, height):
@@ -52,16 +52,24 @@ class Watch:
             "../../build/isaac/watch-game.log"), "w")
         self.g = IsaacGame(["--set-stage=1", "--set-stage-type=0"], log=log)
         self.status = (ctypes.c_int * STATUS)()
-        self.frames, self.busy = 0, 0.0
+        self.frames, self.busy, self.room = 0, 0.0, None
         self.g.sync()
 
     def step(self, held):
-        # answers the current 'F' and imports the next one; returns isaac_play_status's ints
+        # answers the current 'F' and imports the next one; returns isaac_play_status's ints.
+        # The floor's state (blob 10: the view's doors and minimap) comes along on a run's
+        # first frame and at every room change (Level+0x99f0); in between only the current
+        # room's clear bit changes, and blob 6 carries it every frame
         self.g.reply(["held %d" % held])
         kind, args = self.g.sync()
         t0 = time.perf_counter()
         assert kind == "F", kind
-        ents, blobs = sync_contents(self.g, kind, args)
+        extra = []
+        room = self.g.i32(self.g.game() + 0x99f0)
+        if room != self.room:
+            extra = [(10, self.g.game(), level_blob(self.g, False, level_inputs(self.g, False)))]
+            self.room = room
+        ents, blobs = sync_contents(self.g, kind, args, extra)
         data = build_record(self.g, kind, args, 0, ents, blobs)
         self.lib.isaac_play_import(data, len(data))
         self.lib.isaac_play_status(self.status)
@@ -73,6 +81,7 @@ class Watch:
         # a fresh run from its start room, after the room's fade-in (the recorder's 30
         # settle frames)
         self.g.lua('Isaac.ExecuteCommand("restart") return 1')
+        self.room = None
         for _ in range(30):
             self.step(0)
 

@@ -26768,9 +26768,16 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 //         blocks walking, pit, hazard, destructible, door; cells outside the room block
 //   enemies: the IS_OBS_N_ENEMY nearest live enemies, IS_OBS_ENEMY features each
 //   projectiles: the IS_OBS_N_PROJ nearest live projectiles, IS_OBS_PROJ features each
+//   doors: per door slot, the door and the room behind it as the minimap shows it
+//          (IS_OBS_DOOR features; a hidden door is absent until it is open)
+//   minimap: IS_OBS_MAP x IS_OBS_MAP cells of the floor's grid around the current room,
+//            IS_OBS_MAPC channels each: a room shows once visited or next to a visited room
+//            (secret rooms once visited)
+//   pickups: the IS_OBS_N_PICKUP nearest pickups, IS_OBS_PICKUP features each
 // Positions of records are relative to the player in units of 400 (10 cells), records
 // are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
 // the stored element type (the CUDA env defines it as bf16 before including this file).
+// Room types are eRoomType: 2 shop, 4 treasure, 5 boss, 7 secret, 8 super secret.
 #ifndef IS_OBS_T
 #define IS_OBS_T float
 #define IS_OBS_SET(p, v) (*(p) = (v))
@@ -26784,10 +26791,18 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 #define IS_OBS_ENEMY 13
 #define IS_OBS_N_PROJ 24
 #define IS_OBS_PROJ 9
+#define IS_OBS_DOOR 10
+#define IS_OBS_MAP 7
+#define IS_OBS_MAPC 8
+#define IS_OBS_N_PICKUP 12
+#define IS_OBS_PICKUP 12
 #define IS_OBS_GRID_AT (IS_OBS_SELF + IS_OBS_ROOM)
 #define IS_OBS_ENEMY_AT (IS_OBS_GRID_AT + IS_OBS_W * IS_OBS_H * IS_OBS_CELL)
 #define IS_OBS_PROJ_AT (IS_OBS_ENEMY_AT + IS_OBS_N_ENEMY * IS_OBS_ENEMY)
-#define IS_OBS_SIZE (IS_OBS_PROJ_AT + IS_OBS_N_PROJ * IS_OBS_PROJ)
+#define IS_OBS_DOOR_AT (IS_OBS_PROJ_AT + IS_OBS_N_PROJ * IS_OBS_PROJ)
+#define IS_OBS_MAP_AT (IS_OBS_DOOR_AT + 8 * IS_OBS_DOOR)
+#define IS_OBS_PICKUP_AT (IS_OBS_MAP_AT + IS_OBS_MAP * IS_OBS_MAP * IS_OBS_MAPC)
+#define IS_OBS_SIZE (IS_OBS_PICKUP_AT + IS_OBS_N_PICKUP * IS_OBS_PICKUP)
 
 IS_FN float is_obs_clamp(float v, float lo, float hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -26806,7 +26821,12 @@ IS_FN int is_obs_live_proj(const IsEnt* e) {
     return e->exists && !e->dead && e->type == 9;
 }
 
-// The k (<= 32) nearest update-list entities of a kind (0 enemies, 1 projectiles)
+// A pickup the player can still take (an empty pedestal, collectible 0, is none)
+IS_FN int is_obs_live_pickup(const IsEnt* e) {
+    return e->exists && !e->dead && e->type == 5 && !(e->variant == 100 && e->subtype == 0);
+}
+
+// The k (<= 32) nearest update-list entities of a kind (0 enemies, 1 projectiles, 2 pickups)
 IS_FN int is_obs_nearest(const IsGame* g, int kind, int* out, int k) {
     float d[32];
     int n = 0;
@@ -26814,7 +26834,8 @@ IS_FN int is_obs_nearest(const IsGame* g, int kind, int* out, int k) {
     for (int j = 1; j < g->n_order; j++) {
         int s = g->order[j];
         const IsEnt* e = &g->ent[s];
-        if (!(kind == 0 ? is_obs_live_enemy(e) : is_obs_live_proj(e))) {
+        if (!(kind == 0 ? is_obs_live_enemy(e) : kind == 1 ? is_obs_live_proj(e)
+                : is_obs_live_pickup(e))) {
             continue;
         }
         float dd = v2_dist_sq(e->pos, at);
@@ -26858,6 +26879,47 @@ IS_FN void is_obs_cell(const IsRoom* r, int x, int y, IS_OBS_T* o, int* i) {
         || t == IS_GRID_ROCK_ALT || t == IS_GRID_ROCK_SS || t == IS_GRID_TNT
         || t == IS_GRID_POOP);
     is_obs_put(o, i, t == IS_GRID_DOOR);
+}
+
+// Level::GetRoomByIdx for the view: the room at a cell or special index, NULL for none
+IS_FN const IsDesc* is_obs_desc(const IsGame* g, int idx) {
+    if (idx < 0) {
+        return idx >= -9 ? &g->lev.desc[0x7f - idx] : NULL;
+    }
+    int k = idx < IS_LEVEL_CELLS ? g->lev.grid[idx] : -1;
+    return k < 0 ? NULL : &g->lev.desc[k];
+}
+
+IS_FN int is_obs_room_type(const IsDesc* d) {
+    return d != NULL && d->data >= 0 ? IS_TAB(IS_ROOMCFG)[d->data].type : 0;
+}
+
+// The room kinds the view tells apart: boss, treasure, shop, any other special room
+IS_FN void is_obs_room_kind(int type, IS_OBS_T* o, int* i) {
+    is_obs_put(o, i, type == 5);
+    is_obs_put(o, i, type == 4);
+    is_obs_put(o, i, type == 2);
+    is_obs_put(o, i, type > 1 && type != 5 && type != 4 && type != 2);
+}
+
+// A minimap cell: shown once its room is visited or has a door to a visited room (the
+// descriptor's door mask, +0x20: neighbor[] is each slot's cell whether or not a door is
+// there), secret rooms only once visited
+IS_FN int is_obs_room_shown(const IsGame* g, const IsDesc* d) {
+    if (d->visited > 0) {
+        return 1;
+    }
+    int t = is_obs_room_type(d);
+    if (t == 7 || t == 8) {
+        return 0;
+    }
+    for (int s = 0; s < 8; s++) {
+        const IsDesc* n = (d->doors >> s) & 1 ? is_obs_desc(g, d->neighbor[s]) : NULL;
+        if (n != NULL && n->visited > 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
@@ -26958,6 +27020,77 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
         is_obs_put(o, &i, e->u.proj.falling_speed / 10.0f);
         is_obs_put(o, &i, e->size / 40.0f);
         is_obs_put(o, &i, e->u.proj.scale);
+    }
+    // doors
+    for (int s = 0; s < 8; s++) {
+        int c = r->door_cell[s];
+        const IsGrid* e = c >= 0 && r->grid[c].type == IS_GRID_DOOR ? &r->grid[c] : NULL;
+        if (e == NULL || (e->variant == 7 && e->state != 2)) {
+            for (int k = 0; k < IS_OBS_DOOR; k++) {
+                is_obs_put(o, &i, 0.0f);
+            }
+            continue;
+        }
+        const IsDoor* d = &r->door[e->door];
+        const IsDesc* t = is_obs_desc(g, d->target_index);
+        is_obs_put(o, &i, 1.0f);
+        is_obs_put(o, &i, e->state == 2);
+        is_obs_put(o, &i, e->variant >= 1 && e->variant <= 5);
+        is_obs_put(o, &i, t != NULL && t->visited > 0);
+        is_obs_put(o, &i, t != NULL && (t->flags & 1));
+        is_obs_put(o, &i, d->tgt_type == 5);
+        is_obs_put(o, &i, d->tgt_type == 4);
+        is_obs_put(o, &i, d->tgt_type == 2);
+        is_obs_put(o, &i, d->tgt_type == 7 || d->tgt_type == 8);
+        is_obs_put(o, &i, d->tgt_type > 1 && d->tgt_type != 5 && d->tgt_type != 4
+            && d->tgt_type != 2 && d->tgt_type != 7 && d->tgt_type != 8);
+    }
+    // minimap
+    const IsDesc* cur = is_obs_desc(g, g->room_index);
+    int cx = cur != NULL && g->room_index >= 0 ? cur->grid_index % 13 : -100;
+    int cy = cur != NULL && g->room_index >= 0 ? cur->grid_index / 13 : -100;
+    for (int dy = -IS_OBS_MAP / 2; dy <= IS_OBS_MAP / 2; dy++) {
+        for (int dx = -IS_OBS_MAP / 2; dx <= IS_OBS_MAP / 2; dx++) {
+            int x = cx + dx, y = cy + dy;
+            const IsDesc* d = x >= 0 && x < 13 && y >= 0 && y < 13
+                ? is_obs_desc(g, x + 13 * y) : NULL;
+            if (d == NULL || !is_obs_room_shown(g, d)) {
+                for (int k = 0; k < IS_OBS_MAPC; k++) {
+                    is_obs_put(o, &i, 0.0f);
+                }
+                continue;
+            }
+            is_obs_put(o, &i, 1.0f);
+            is_obs_put(o, &i, d->visited > 0);
+            is_obs_put(o, &i, d->flags & 1);
+            is_obs_put(o, &i, d == cur);
+            is_obs_room_kind(is_obs_room_type(d), o, &i);
+        }
+    }
+    // pickups
+    n = is_obs_nearest(g, 2, near, IS_OBS_N_PICKUP);
+    for (int k = 0; k < IS_OBS_N_PICKUP; k++) {
+        if (k >= n) {
+            for (int c = 0; c < IS_OBS_PICKUP; c++) {
+                is_obs_put(o, &i, 0.0f);
+            }
+            continue;
+        }
+        const IsEnt* e = &g->ent[near[k]];
+        int v = e->variant;
+        int chest = (v >= 50 && v <= 69) || v == 340 || v == 360;
+        is_obs_put(o, &i, 1.0f);
+        is_obs_put(o, &i, (e->pos.x - pe->pos.x) / 400.0f);
+        is_obs_put(o, &i, (e->pos.y - pe->pos.y) / 400.0f);
+        is_obs_put(o, &i, v == 10);
+        is_obs_put(o, &i, v == 20);
+        is_obs_put(o, &i, v == 30);
+        is_obs_put(o, &i, v == 40);
+        is_obs_put(o, &i, chest);
+        is_obs_put(o, &i, v == 100);
+        is_obs_put(o, &i, v != 10 && v != 20 && v != 30 && v != 40 && !chest && v != 100);
+        is_obs_put(o, &i, e->u.pickup.price > 0 ? e->u.pickup.price / 15.0f : 0.0f);
+        is_obs_put(o, &i, e->u.pickup.price < 0);
     }
     assert(i == IS_OBS_SIZE);
 }
