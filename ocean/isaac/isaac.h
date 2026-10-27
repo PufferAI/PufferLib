@@ -842,6 +842,8 @@ typedef struct IsPlayer {
     uint8_t extra_item;             // +0x2605 an item lift animation holds the body
     uint8_t controls_enabled;       // +0x740 ControlsEnabled
     int controls_cooldown;          // +0x744 ControlsCooldown
+    int pit_state;                  // +0x730 PitfallState (0 none, 1 falling, 2 in, 3 out)
+    int pit_timer;                  // +0x734 the pitfall's frame counter
     int shooting_cooldown;          // +0x748
     int head_frame_delay;           // +0x25b0 HeadFrameDelay
     int damage_cooldown;            // +0x2614 DamageCooldown (i-frames, 60 Hz)
@@ -3003,6 +3005,67 @@ IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
+IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags);
+
+// Entity_Player::PlayExtraAnimation: the body animation holds the player (extraAnimation
+// set, itemAnimation cleared and the item's animation reset)
+IS_FN void is_player_play_extra(IsEnt* e, IsPlayer* p, int anim) {
+    p->extra_item = 0;
+    is_sprite_reset(&p->item_sprite);
+    e->sprite.speed = 1.0f;
+    is_sprite_remove_overlay(&e->sprite);
+    is_sprite_play(&e->sprite, anim, 1);
+    p->extra_anim = 1;
+}
+
+// Entity_Player::AnimatePitfallIn: a pit has swallowed the player
+IS_FN void is_player_animate_pitfall_in(IsEnt* e, IsPlayer* p) {
+    is_player_play_extra(e, p, IS_AN_FallIn);
+    p->controls_enabled = 0;
+    e->ent_coll = 0;
+    p->pit_state = 1;
+    p->pit_timer = 0;
+}
+
+// Entity_Player::AnimatePitfallOut
+IS_FN void is_player_animate_pitfall_out(IsEnt* e, IsPlayer* p) {
+    p->pit_state = 3;
+    is_player_play_extra(e, p, IS_AN_JumpOut);
+}
+
+// Entity_Player::UpdatePitfallState (both update calls): the fall-in hurts once it
+// finishes, four movement buttons or a 120-frame wait climb out, and the jump-out's end
+// hands the controls back. The pit's own timer runs one frame per call
+IS_FN void is_player_update_pitfall_state(IsGame* g, uint32_t held) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    if (p->pit_state == 0 || e->dead) {
+        return;
+    }
+    if (is_sprite_finished(&e->sprite, IS_AN_FallIn) && p->pit_state == 1) {
+        p->pit_state = 2;
+        is_player_take_damage(g, 1.0f, 0x80000);
+    }
+    if (p->pit_state == 2) {
+        p->pit_timer++;
+        if (0x28 <= p->pit_timer) {
+            uint32_t move = IS_BTN_LEFT | IS_BTN_RIGHT | IS_BTN_UP | IS_BTN_DOWN;
+            if ((held & move) != 0 || 0x77 < p->pit_timer) {
+                is_player_animate_pitfall_out(e, p);
+                p->damage_cooldown = 0x78;
+            }
+        }
+    }
+    if (p->pit_state == 3 && is_sprite_finished(&e->sprite, -1)) {
+        p->extra_anim = 0;
+        p->pit_timer = 0;
+        p->pit_state = 0;
+        p->controls_enabled = 1;
+        e->ent_coll = 4;
+        return;
+    }
+    p->extra_anim = 1;
+}
 
 // Entity_Player::Update (Isaac, no items): movement and shooting
 IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
@@ -3026,6 +3089,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         p->extra_item = 0;
         is_sprite_reset(&p->item_sprite);
     }
+    is_player_update_pitfall_state(g, held);
     p->ice_frames = (e->flags & 0x8000000) ? 60 : p->ice_frames - 1 < 0 ? 0 : p->ice_frames - 1;
     p->last_action_triggers = 0;
     if (!e->dead) {
@@ -3174,6 +3238,17 @@ IS_FN void is_ai_larryjr(IsGame* g, int s);
 IS_FN void is_ai_dingle(IsGame* g, int s);
 IS_FN void is_ai_duke(IsGame* g, int s);
 IS_FN void is_ai_dark_one(IsGame* g, int s);
+IS_FN void is_ai_lust(IsGame* g, int s);
+IS_FN void is_ai_envy(IsGame* g, int s);
+IS_FN void is_ai_sloth(IsGame* g, int s);
+IS_FN void is_ai_vis_gluttony(IsGame* g, int s);
+IS_FN void is_ai_blastocyst(IsGame* g, int s);
+IS_FN void is_ai_headless_horseman(IsGame* g, int s);
+IS_FN void is_ai_rag_man(IsGame* g, int s);
+IS_FN void is_ai_pitfall(IsGame* g, int s);
+IS_FN void is_ai_little_horn(IsGame* g, int s);
+IS_FN void is_ai_pin(IsGame* g, int s);
+IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -7098,6 +7173,18 @@ IS_FN V2 is_room_center_pos(const IsRoom* r) {
     V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
     return v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
 }
+// Room::GetRandomPosition: a point between the room's bounds (Random() feeds X, then Y,
+// through Lerp), clamped by the margin. The 2x2 rooms' area walk stays unported
+IS_FN V2 is_room_get_random_position(IsGame* g, float margin) {
+    const IsRoom* r = &g->room;
+    assert(r->shape < 9);
+    float fx = is_random(&g->mt);
+    float fy = is_random(&g->mt);
+    float y = is_lerp(r->top, r->bottom, fy);
+    float x = is_lerp(r->left, r->right, fx);
+    return is_clamped_position_margins(r, v2(x, y), margin, margin, margin, margin);
+}
+
 // Room::GetNextShockwaveId and Room::SetShockwaveParam.
 IS_FN int is_room_next_shockwave_id(IsRoom* r) {
     return ++r->shockwave_next % 2;
@@ -18921,6 +19008,19 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x105:
         is_ai_dingle(g, s);
         break;
+    case 0x2e:
+        is_ai_sloth(g, s);
+        break;
+    case 0x2f:
+        is_ai_lust(g, s);
+        break;
+    case 0x33:
+        is_ai_envy(g, s);
+        break;
+    case 0x27:
+    case 0x31:
+        is_ai_vis_gluttony(g, s);
+        break;
     case 0x21:
         is_ai_fireplace(g, s);
         break;
@@ -21592,6 +21692,354 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
     }
 }
 
+// KAGE::Math::RadiansToDegrees: the angle is scaled in double, rounded back to float
+IS_FN float is_radians_to_degrees(float rad) {
+    return (float)((double)rad * 57.29577951308232);
+}
+
+// Entity_NPC::ai_lust: Lust (0x2f) walks at the player; Super Lust (variant 1) drops a
+// creep every seventh frame, and the walk speeds up while the player is in plain sight
+IS_FN void is_ai_lust(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->friction = e->friction * 0.95f;
+    if (is_frame(g, e, 7, 0) && e->variant == 1) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+        is_effect_update(g, c);
+        is_hook(g, 'E', c);
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    const IsEnt* pl = &g->ent[is_player_target(g, e)];
+    V2 d = v2_sub(v2_add(is_calc_target_position(g, e), v2_mul(pl->vel, 10.0f)), e->pos);
+    if (is_check_line(&g->room, e->pos, is_calc_target_position(g, e), 0, 0, 0, 0)) {
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.65f), e->friction));
+        return;
+    }
+    is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.996f, 900, 1);
+}
+
+// Entity_NPC::ai_envy: Envy (0x33). On its death it splits into two (Super Envy: three)
+// smaller Envies ten variants further, each updated at once; every body bounces off the
+// room's walls and drifts in its own size class's direction. The variant classes 0x1e and
+// above are the halves/quarters.
+IS_FN void is_ai_envy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state != 0) {
+        if (e->dead && e->variant < 0x1e) {
+            V2 off = v2_mul(is_random_unit_vector(g), 10.0f);
+            for (int i = 0; i < 2; i++) {
+                V2 o = i == 0 ? off : v2(-off.x, -off.y);
+                V2 vel = i == 0 ? v2_mul(off, 0.4f) : v2_mul(off, -0.4f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int c = is_spawn(g, e->type, e->variant % 10, 0, v2_add(e->pos, o), vel, s,
+                    seed);
+                g->ent[c].flags &= ~4ull;
+                g->ent[c].variant = e->variant + 10;
+                is_npc_update(g, c);
+            }
+            if (e->variant % 10 == 1 && (uint32_t)(e->variant / 10)
+                    < (uint32_t)is_random_n(&g->mt, 2) + 1u) {
+                V2 vel3 = v2(off.y * 0.4f, -off.x * 0.4f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int c = is_spawn(g, e->type, e->variant % 10, 0,
+                    v2_sub(e->pos, off), vel3, s, seed);
+                g->ent[c].flags &= ~4ull;
+                g->ent[c].variant = e->variant + 10;
+                is_npc_update(g, c);
+            }
+        }
+        if (g->room.music_id == 0x37 && e->pos.y < 320.0f) {
+            e->vel = v2(e->vel.x, -e->vel.y);
+            e->pos.y = 320.0f;
+        }
+        e->friction = e->friction * 0.9f;
+        if (e->flags & 0x200) {
+            is_pf_move_randomly(g, s, 0);
+            return;
+        }
+        V2 unit = v2(1, 1);
+        uint32_t v = e->variant;
+        float k = v < 10 ? 0.25f : v < 0x14 ? 0.35f : v < 0x1e ? 0.45f : 0.35f;
+        unit = v2_mul(unit, k);
+        if (e->vel.x < 0.0f) {
+            unit.x = -unit.x;
+        }
+        if (e->vel.y < 0.0f) {
+            unit.y = -unit.y;
+        }
+        e->vel = v2_add(e->vel, v2_div(unit, e->friction));
+        e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        if (!(e->flags & 0x1000800)) {
+            return;
+        }
+        const IsEnt* pl = &g->ent[is_player_target(g, e)];
+        V2 d = v2_sub(e->pos, pl->pos);
+        float len = v2_len(d);
+        float t = is_clamp(0.0f, 1.0f, (120.0f - len) * 0.02f);
+        V2 push = v2_resize(d, t);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(push, e->friction));
+        }
+        return;
+    }
+    uint32_t v = e->variant;
+    if (v < 0x1e) {
+        if (0x13 < v) {
+            is_sprite_play(&e->sprite, v % 10 != 1 ? IS_AN_Walk2 : IS_AN_Walk3, 0);
+            e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow * 0.8f;
+            e->hp = e->hp * 0.25f;
+            e->max_hp = e->max_hp * 0.25f;
+        } else if (v < 10) {
+            is_sprite_play(&e->sprite, IS_AN_Walk0, 0);
+        } else {
+            is_sprite_play(&e->sprite, v % 10 != 1 ? IS_AN_Walk1 : IS_AN_Walk2, 0);
+            e->hp = e->hp / 3.0f;
+            e->max_hp = e->max_hp / 3.0f;
+        }
+    } else {
+        is_sprite_play(&e->sprite, v % 10 != 1 ? IS_AN_Walk3 : IS_AN_Walk4, 0);
+        e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow * 0.6f;
+        e->hp = e->hp / 5.0f;
+        e->max_hp = e->max_hp / 5.0f;
+    }
+    e->grid_coll = IS_EGC_WALLS;
+    n->state = 4;
+    e->vel = is_random_unit_vector(g);
+}
+
+// Entity_NPC::ai_sloth: Sloth (0x2e) wanders; every 50th frame it rolls a 1-in-2 (with
+// fewer than four enemies alive) for an attack: Sloth spits a charged shot at the player,
+// Super Sloth spits two and throws two spiders, Ultra Pride (variant 2) fires a three-shot
+// spread and leaves a wiggling creep trail while it dives.
+IS_FN void is_ai_sloth(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    e->friction = e->friction * 0.75f;
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    uint32_t st = n->state;
+    int sf;
+    if (st == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+        if (is_random_n(&g->mt, 0x32) == 0 && !(e->flags & 0x200)
+                && (!(e->flags & 0x1000800) || is_random_n(&g->mt, 10) == 0)) {
+            n->state_frame = 0;
+            e->flip_x = d.x < 0.0f;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            int enemies = g->room_enemies + g->room_enemies_new;
+            if ((is_random_n(&g->mt, 2) == 0 && enemies < 4)
+                    || (60.0f < fabsf(d.y) && e->variant == 2)) {
+                n->state = 8;
+            } else {
+                n->state = 9;
+            }
+        }
+        sf = n->state_frame;
+    } else if (st == 8) {
+        sf = n->state_frame;
+        if (sf == 5) {
+            if (e->variant == 2) {
+                is_sound(g, 0xd5, 2);
+                IsParams q = is_params(g);
+                q.scale = 1.2f;
+                q.flags = 1;
+                is_fire_boss_projectiles(g, s, 3, g->ent[is_player_target(g, e)].pos,
+                    10.0f, &q);
+            } else if (e->variant == 1) {
+                for (int i = 0; i < 2; i++) {
+                    V2 mid = v2_add(v2_mul(e->pos, 0.5f),
+                        v2_mul(g->ent[is_player_target(g, e)].pos, 0.5f));
+                    V2 at = is_find_free_pickup_spawn(g, mid, 70.0f, 0);
+                    is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                }
+            } else {
+                is_sound(g, 0x109, 2);
+                is_sound(g, 0x6c, 2);
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = v2_add(e->pos, v2(e->flip_x ? -30.0f : 30.0f, 0.0f));
+                int c = is_spawn(g, 0x17, 0, 0, at, v2(0, 0), s, seed);
+                IsEnt* ce = &g->ent[c];
+                ce->u.npc.state = 8;
+                ce->u.npc.v1 = v2(e->flip_x ? -1.0f : 1.0f, 0.0f);
+                e->ent_coll = 2;
+            }
+        }
+    } else if (st == 9) {
+        sf = n->state_frame;
+        if (e->variant == 2) {
+            if (6 <= sf && sf < 0xf) {
+                float dir = d.x < 0.0f ? -1.0f : 1.0f;
+                float k = dir * (float)(sf - 5);
+                V2 at = v2_add(e->pos, v2(k * 25.0f, 0.0f));
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 1000, 0x17, 0, at, v2(0, 0), s, seed);
+                float sc = k * 0.07f + 1.6f;
+                g->ent[c].u.eff.sprite_scale = v2(sc, sc);
+                is_effect_update(g, c);
+                is_hook(g, 'E', c);
+            }
+        } else if (sf == 5) {
+            is_sound(g, 0xd5, 2);
+            int count = (e->variant == 1) + 1;
+            for (int i = 0; i < count; i++) {
+                IsParams q = is_params(g);
+                int p = is_fire_boss_projectiles(g, s, 1, g->ent[is_player_target(g, e)].pos,
+                    10.0f, &q);
+                IsEnt* pe = &g->ent[p];
+                pe->u.proj.falling_accel = pe->u.proj.falling_accel - 0.3f;
+                pe->u.proj.falling_speed = pe->u.proj.falling_speed * 0.7f - 13.0f;
+                pe->u.proj.flags |= 2;
+                pe->u.proj.scale = 1.6f;
+                pe->vel = v2_mul(pe->vel, 0.55f);
+                pe->parent = s;
+            }
+        }
+    } else {
+        sf = n->state_frame;
+    }
+    if (0x1d < sf) {
+        n->state = 4;
+    }
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_vis_gluttony: Gluttony (0x31) and Vis (0x27). It wanders around its cell
+// (weighted 900) and, when the player is lined up on an axis within 400 units, fires one
+// of its three attack animations: Gluttony's FatAttack (an eight-way ring, Super Gluttony
+// adding a five-shot boss spread) or a laser along the axis (Super Gluttony's is a second
+// beam); Vis adds the wider rings. Variant 0x16 is Vis's own chubber projectile.
+IS_FN void is_ai_vis_gluttony(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant != 0x16);   // Vis's Chubber projectile (ai_chubber_projectile)
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    int gi = is_grid_index(&g->room, e->pos);
+    if ((uint32_t)gi < 0x1c0) {
+        g->room.grid[gi].path = 900;
+    }
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    uint32_t st = n->state;
+    int sf = n->state_frame;
+    if (st == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_pf_move_randomly_axis_aligned(g, s, 0.7f, 0);
+        if (!is_frame(g, e, 3, e->index)) {
+            n->state_frame = sf + 1;
+            e->friction = e->friction * 0.8f;
+            return;
+        }
+        int go = 0;
+        if (e->type == 0x31) {
+            int r10 = is_random_n(&g->mt, 10);
+            int r7 = is_random_n(&g->mt, 7);
+            if (r7 == 0) {
+                float len = v2_len(d);
+                float r = is_random(&g->mt);
+                if (r * 130.0f + 70.0f <= len) {
+                    go = 1;
+                } else {
+                    n->state = 8;
+                    n->state_frame = 0;
+                }
+            } else if (r10 == 0) {
+                go = 1;
+            }
+        } else {
+            go = 1;
+        }
+        if (go && (fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f) && v2_len(d) < 400.0f
+                && !(e->flags & 0x200) && is_pos_visible(g, e->pos)) {
+            n->v1 = is_axis_unit(d);
+            n->state = (e->variant == 2) + 9;
+            n->state_frame = 1;
+            e->friction = e->friction * 0.8f;
+            return;
+        }
+        n->state_frame = n->state_frame + 1;
+    } else if (st == 8) {
+        is_sprite_play(&e->sprite, IS_AN_FatAttack, 0);
+        if (sf == 0xe) {
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 8, &q, out);
+            if (e->variant == 1) {
+                IsParams q2 = is_params(g);
+                is_fire_boss_projectiles(g, s, 5, g->ent[is_player_target(g, e)].pos, 0.0f,
+                    &q2);
+            }
+            n->state_frame = sf + 1;
+        } else if (0x2c < sf) {
+            n->state = 4;
+            n->state_frame = sf + 1;
+        } else {
+            n->state_frame = sf + 1;
+        }
+    } else if (st == 9) {
+        if (sf == 1) {
+            int ax = fabsf(n->v1.x) > 0.0f ? 2 : (0.0f <= n->v1.y ? 1 : 0);
+            static const int16_t up[2] = {IS_AN_Attack01Up, IS_AN_Attack02Up};
+            static const int16_t down[2] = {IS_AN_Attack01Down, IS_AN_Attack02Down};
+            static const int16_t horiz[2] = {IS_AN_Attack01Horiz, IS_AN_Attack02Horiz};
+            int vi = e->variant == 1 ? 1 : 0;
+            is_sprite_play(&e->sprite, ax == 2 ? horiz[vi] : ax == 1 ? down[vi] : up[vi], 0);
+            if (ax == 2) {
+                e->flip_x = n->v1.x <= 0.0f && n->v1.x != 0.0f;
+            }
+        }
+        if (sf == 0x1e) {
+            // the beam's DepthOffset is 3000 (in front) or -10 (behind) from the side of
+            // the axis the player is on
+            float a = (float)is_atan2((double)n->v1.y, (double)n->v1.x);
+            V2 at = v2_add(e->pos, v2(n->v1.x * 6.0f, 0.0f));
+            int l = is_laser_shoot_angle(g, 1, at, is_radians_to_degrees(a), 0x20,
+                v2(0.0f, -20.0f), s);
+            g->ent[l].u.laser.depth = n->v1.y < -0.5f ? -10.0f : 3000.0f;
+            is_laser_update(g, l);
+            if ((e->type == 0x27 && (e->variant == 3 || e->variant == 1))
+                    || (e->type == 0x31 && e->variant == 1)) {
+                float b = (float)is_atan2((double)-n->v1.y, (double)-n->v1.x);
+                V2 at2 = v2_add(e->pos, v2(-n->v1.x * 6.0f, 0.0f));
+                int l2 = is_laser_shoot_angle(g, 1, at2, is_radians_to_degrees(b), 0x20,
+                    v2(0.0f, -20.0f), s);
+                g->ent[l2].u.laser.depth = n->v1.y < -0.5f ? 3000.0f : -10.0f;
+                is_laser_update(g, l2);
+            }
+            if (e->type == 0x27 && e->variant == 3) {
+                float c = (float)is_atan2((double)-n->v1.x, (double)n->v1.y);
+                V2 at3 = v2_add(e->pos, v2(-n->v1.y * 6.0f, 0.0f));
+                int l3 = is_laser_shoot_angle(g, 1, at3, is_radians_to_degrees(c), 0x20,
+                    v2(0.0f, -20.0f), s);
+                g->ent[l3].u.laser.depth = n->v1.y >= -0.5f
+                    ? (0.5f < n->v1.x ? -10.0f : 3000.0f) : -10.0f;
+                is_laser_update(g, l3);
+                float dd = (float)is_atan2((double)n->v1.x, (double)-n->v1.y);
+                V2 at4 = v2_add(e->pos, v2(n->v1.y * 6.0f, 0.0f));
+                int l4 = is_laser_shoot_angle(g, 1, at4, is_radians_to_degrees(dd), 0x20,
+                    v2(0.0f, -20.0f), s);
+                g->ent[l4].u.laser.depth = n->v1.y >= -0.5f
+                    ? (n->v1.x < -0.5f ? -10.0f : 3000.0f) : -10.0f;
+                is_laser_update(g, l4);
+            }
+        }
+        if (0x4f < sf) {
+            n->state = 4;
+        }
+        n->state_frame = sf + 1;
+    } else {
+        n->state_frame = sf + 1;
+    }
+    e->friction = e->friction * 0.8f;
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -21780,11 +22228,22 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd
         || t == 0x124 || t == 0x30 || t == 0xd9 || t == 0x105 || t == 0x24 || t == 0x64
         || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
-        || t == 0x10b);
+        || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
+        || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
+        || t == 0x195 || t == 0x3e);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
         e->u.npc.i1 = 0;
+        return 1;
+    }
+    // a pitfall (0x123) collides with nothing but itself, and Vis's chubber projectile
+    // (variant 0x16) passes through active enemies
+    if ((t == 0x123) != (o->type == 0x123)) {
+        return 1;
+    }
+    if (t == 0x27 && e->variant == 0x16 && is_active_enemy(o)
+            && !(e->flags & 0x20000000)) {
         return 1;
     }
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,

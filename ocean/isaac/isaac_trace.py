@@ -1609,6 +1609,34 @@ def dingle_bosses(g, t, frames, rng):
         bits=2 | 8 | 128 | 256)
 
 
+def lust_bosses(g, t, frames, rng):
+    # Lust and Super Lust: the walk at the player, the plain sight speed-up and the
+    # super variant's creep trail
+    boss_fight(g, t, frames, rng, [(47, 0, 0, 260, 200), (47, 1, 0, 380, 260)], (47,),
+        hp=60, variants=(0, 1))
+
+
+def envy_bosses(g, t, frames, rng):
+    # Envy: the bounce, the wall drift and the death split into two (three for Super
+    # Envy) smaller ones; the halves split no further
+    boss_fight(g, t, frames, rng, [(51, 0, 0, 260, 200), (51, 1, 0, 380, 260)], (51,),
+        hp=60, variants=(0, 1))
+
+
+def sloth_bosses(g, t, frames, rng):
+    # Sloth, Super Sloth and Ultra Pride: the charged shot, the two thrown spiders, the
+    # three-shot spread and the creep trail
+    boss_fight(g, t, frames, rng, [(46, 0, 0, 240, 200), (46, 1, 0, 320, 300),
+        (46, 2, 0, 400, 200)], (46,), hp=60, variants=(0, 1, 2))
+
+
+def gluttony_bosses(g, t, frames, rng):
+    # Gluttony and Super Gluttony: the eight-way ring, the super's five-shot spread and
+    # the laser attacks (bit 256 records the beams' own updates)
+    boss_fight(g, t, frames, rng, [(49, 0, 0, 260, 200), (49, 1, 0, 380, 260)], (49,),
+        hp=60, variants=(0, 1), bits=2 | 8 | 256)
+
+
 def littlehorn_bosses(g, t, frames, rng):
     # Little Horn: the charge, the dark balls and the hole it drops the player into
     boss_fight(g, t, frames, rng, [(404, 0, 0, 320, 200)], (404,), hp=60, variants=(0,))
@@ -2284,6 +2312,10 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-bosses": (dingle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "lust-bosses": (lust_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "envy-bosses": (envy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "sloth-bosses": (sloth_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "gluttony-bosses": (gluttony_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
