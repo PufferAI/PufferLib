@@ -1148,6 +1148,29 @@ def spikescontact(g, t, frames, rng):
         g.reply(["held 0"])
 
 
+def spikescontact2(g, t, frames, rng):
+    # the same spike cell and gaper with the player walking and shooting: the contact and
+    # spike damage now land at different phases of the DamageCooldown
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0), (6, 4, 8, 0, 7301, 0), (8, 4, 8, 0, 7302, 0)])
+    spawn(g, 10, 0, 360, 280)
+    spawn(g, 16, 0, 280, 240)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def shootprojgrid(g, t, frames, rng):
+    # horfs shooting across a row of rocks: their projectiles (grid collision class
+    # BULLET) hit the rocks, splash and are removed
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(400, 280) return 1")
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((6, 2), 2), ((4, 6), 2), ((5, 6), 2),
+        ((7, 4), 2), ((9, 2), 2), ((9, 6), 2)])
+    spawn(g, 12, 0, 160, 280)
+    spawn(g, 12, 0, 200, 380)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def spikesgrid(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
@@ -1194,6 +1217,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "spikescontact": (spikescontact, ["--set-stage=1", "--set-stage-type=0"]),
+    "spikescontact2": (spikescontact2, ["--set-stage=1", "--set-stage-type=0"]),
+    "shootprojgrid": (shootprojgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "plates": (plates, ["--set-stage=1", "--set-stage-type=0"]),
     "plates2": (plates2, ["--set-stage=1", "--set-stage-type=0"]),
     "fireplaces": (fireplaces, ["--set-stage=1", "--set-stage-type=0"]),
