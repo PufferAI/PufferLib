@@ -4,7 +4,11 @@
 // game's operation order and types: build with -ffp-contract=off (host) and
 // -fmad=false (device) and it is bit-exact.
 #pragma once
+// the CUDA env (ocean/isaac/isaac.cu) defines its own assert: a failed one ends that env's
+// episode, not the training run
+#ifndef IS_OWN_ASSERT
 #include <assert.h>
+#endif
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
