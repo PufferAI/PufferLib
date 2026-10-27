@@ -652,6 +652,36 @@ typedef struct IsBomb {
     uint8_t c774, c775;             // +0x774, +0x775
 } IsBomb;
 
+// Entity_Familiar members (+0x740..). The layout's named members end at RoomClearCount;
+// the offsets in between are the game's unnamed fields (the orbit distance vector, the
+// spawn countdown, the delirium flag and move_delayed's ring index)
+typedef struct IsFamiliar {
+    int player;                     // +0x740 Player (slot)
+    int fire_cooldown;              // +0x10b0 FireCooldown (negative while charging)
+    int head_frame_delay;           // +0x10b4 HeadFrameDelay
+    int move_direction;             // +0x10b8 MoveDirection
+    int shoot_direction;            // +0x10bc ShootDirection
+    int last_direction;             // +0x10c0 LastDirection
+    float orbit_angle_offset;       // +0x10c4 OrbitAngleOffset
+    V2 orbit_dist;                  // +0x10c8 the layer's orbit distance vector
+    float orbit_speed;              // +0x10d0 OrbitSpeed
+    int orbit_layer;                // +0x10d4 OrbitLayer (-1: not in an orbit)
+    uint8_t is_follower;            // +0x10d8
+    uint8_t is_delayed;             // +0x10d9
+    int coins;                      // +0x10dc
+    int hearts;                     // +0x10e0
+    int keys;                       // +0x10e4
+    int state;                      // +0x10e8
+    int room_clear_count;           // +0x10ec
+    V2 f_10f0;                      // +0x10f0 trinket 0x6d's orbit offset
+    int f_10f8;                     // +0x10f8
+    int spawn_countdown;            // +0x1130 frames until Visible after a spawn
+    int64_t f_1138;                 // +0x1138 the blue fly a variant 9/0x36 spawned
+    int64_t f_1140;                 // +0x1140
+    uint8_t delirium;               // +0x114c SetDelirium
+    int delayed_idx;                // +0x928 move_delayed's position in the cycle
+} IsFamiliar;
+
 // Entity_Effect members (+0x740..). The creeps (variants 0x16..0x1a) and the roundy's
 // wave (0x3d) are gameplay effects: the rest spawn through is_cosmetic_effect.
 typedef struct IsEffect {
@@ -731,6 +761,7 @@ typedef struct IsEnt {
         IsPickup pickup;
         IsBomb bomb;
         IsEffect eff;
+        IsFamiliar familiar;
     } u;
 } IsEnt;
 
@@ -788,6 +819,20 @@ typedef struct IsPlayer {
     int pocket_id[2];               // +0x29b8, +0x29c0 pocket item ids
     uint8_t pocket_card[2];         // +0x29bc, +0x29c4 1 card, 0 pill
     int trinkets[2];                // +0x28b8 Trinket1, +0x28bc Trinket2
+    // Entity_Player::Init's per-collectible RNG vector (+0x2958, one IsRng of 16 bytes
+    // per collectible id): its seeds come from the spawn seed, not the entity's InitSeed,
+    // so the trace imports the states (blob 11) at every 'F'
+    IsRng item_rng[IS_MAX_COLLECTIBLE];
+    int active_item;                // +0x27fc the active item id (the dump's
+                                    // TrinketMultiplier)
+    int active_charge;              // +0x2800 ActiveCharge
+    int active_sub_charge;          // +0x2804 ActiveSubCharge
+    int item_state_timer;           // +0x280c
+    int battery_charge;             // +0x2818 BatteryCharge
+    uint8_t active_busy;            // +0x38f4 set while SetActiveCharge runs
+    int canned_item;                // +0x38e8 the second active item (swap state)
+    int canned_charge;              // +0x38ec
+    int canned_battery;             // +0x38f0
     int queue_kind;                 // ItemQueueEmpty: 1/3/4 collectible, 2 trinket
     int queue_id;                   // +0x29d4 the queued item id
     int queue_charge;               // +0x29d8
@@ -1747,6 +1792,8 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
+IS_FN void is_familiar_init(IsGame* g, IsEnt* e);
+IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng);
 IS_FN const IsItemCfg* is_item_config(int id);
 IS_FN const IsItemCfg* is_trinket_config(int id);
 IS_FN void is_evaluate_items(IsGame* g);
@@ -1802,6 +1849,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_pickup_init(g, e);
     } else if (type == 4) {
         is_bomb_init(g, e);
+    } else if (type == 3) {
+        is_familiar_init(g, e);
     } else if (is_enemy(e)) {
         is_npc_init(g, e);
     }
@@ -14319,6 +14368,29 @@ IS_FN void is_ai_famine(IsGame* g, int s) {
         n->state_frame = n->state_frame + 1;
         return;
     }
+}
+
+// ---- Familiars ----
+
+// Entity_Familiar (type 3) is not ported yet. The pieces this slice established, ready to
+// be filled in, are in the report: the collectible -> familiar-variant map of
+// EvaluateItems' familiar block (0x200), the per-collectible RNG vector the spawn seeds
+// come from (+0x2958, imported as trace blob 11) and the orbit tables. Nothing in the sim
+// spawns a familiar, so both entry points assert.
+IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
+    (void)g;
+    (void)e;
+    assert(0);   // Entity_Familiar::Init
+}
+
+// Entity_Player::check_familiar(familiar variant, count, RNG): removes the extras and
+// spawns the missing ones (Init + GetSpawnPos + one Update)
+IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng) {
+    (void)g;
+    (void)variant;
+    (void)count;
+    (void)rng;
+    assert(0);
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----
