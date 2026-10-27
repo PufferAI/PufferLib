@@ -153,18 +153,22 @@ def record_sync(g, t, kind, args, held, extra=()):
     elif kind in ("I", "R"):
         t.record(g, kind, args, held, [])
     else:
-        t.record(g, kind, args, held, seeded(ents, args[0]) + typed(ents, 1))
+        # only the NPC/tear/projectile the sync is about: the player's own state is
+        # recorded at every player update and every 'F' frame, and its 0x3918-byte copy in
+        # each of these records was most of a boss fight's file size
+        t.record(g, kind, args, held, seeded(ents, args[0]))
 
 
 # the start room's door centers (1x1 room) and the move that heads back inside from each
 DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
 
 
-def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0):
+def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
     # called once on the first recorded frame; every `bomb` frames the bomb button is held
-    # so its rising edge drops one; stop(g) ends the trace after a frame
+    # so its rising edge drops one; each(g) runs (through Lua) on every 'F' frame while the
+    # game waits at the sync; stop(g) ends the trace after a frame
     g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | (4 if shoot else 0) | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
@@ -187,6 +191,8 @@ def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0)
         if kind == "F" and award:
             award = False
             spawn_clear_award(g, t, held)
+        if kind == "F" and each is not None:
+            each(g)
         g.reply(["held %d" % held])
         if kind == "F" and stop is not None and stop(g):
             break
@@ -659,6 +665,113 @@ def fistula_zero_bosses(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32, stop=stop)
 
 
+def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None):
+    # spawn the given (type, variant, subtype, x, y) at once (as a boss room's layout
+    # does), then walk and shoot until every boss of the family is gone for 30 frames.
+    # `hp` caps each boss's MaxHitPoints (a shorter fight keeps the trace small; only the
+    # AI's HP-ratio phases care), `variants` selects the family members that are bosses
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for typ, var, sub, x, y in spawns:
+        code = ("local e = Isaac.Spawn(%d, %d, %d, Vector(%d, %d), Vector(0, 0), nil)"
+            % (typ, var, sub, x, y))
+        if hp:
+            code += " e.MaxHitPoints = %d e.HitPoints = %d" % (hp, hp)
+        g.lua(code + " return 1")
+    cleared, calls = 0, 0
+    clamp = ("for _, e in ipairs(Isaac.GetRoomEntities()) do if e:IsBoss() then "
+        "e.MaxHitPoints = %d e.HitPoints = math.min(e.HitPoints, %d) end end return 1"
+        % (hp, hp))
+
+    def each(g):
+        nonlocal calls
+        calls += 1
+        if hp and calls % 60 == 0:
+            g.lua(clamp)   # the children a boss spawns get the same cap
+
+    def alive(g):
+        return [e for e in typed(g.entities(), *types)
+            if variants is None or struct.unpack_from("<i", e[1], 0x34)[0] in variants]
+
+    def stop(g):
+        nonlocal cleared
+        cleared = 0 if alive(g) else cleared + 1
+        return cleared == 30
+
+    walk(g, t, frames, rng, True, bits, stop=stop, each=each if hp else None)
+
+
+def larryjr_bosses(g, t, frames, rng):
+    # Larry Jr.: the boss room's eight type-19 segments (the layout's cells, 40 px apart so
+    # the state-0 proximity check links them into a chain); it weaves, spits and each dead
+    # segment leaves a DeathHead/DeathBody01 corpse
+    cells = [(250, 200), (290, 200), (330, 200), (370, 200), (150, 360), (190, 360),
+        (230, 360), (270, 360)]
+    boss_fight(g, t, frames, rng, [(19, 0, 0, x, y) for x, y in cells], (19,), hp=10)
+
+
+def gemini_bosses(g, t, frames, rng):
+    # Gemini (variant 0, whose baby is the variant-10 Gemini Baby) and Steven (variant 1,
+    # the variant-11 Steven Baby): the two-part chase and the dash
+    boss_fight(g, t, frames, rng, [(79, 0, 0, 250, 200), (79, 1, 0, 390, 360)], (79,),
+        hp=30, variants=(0, 1, 2, 10, 11, 12))
+
+
+def duke_bosses(g, t, frames, rng):
+    # The Duke of Flies: the vertical bob, the fly spawns and the head's charge
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60)
+
+
+def famine_bosses(g, t, frames, rng):
+    # Famine: the gallop, the jump and the four-shot spread
+    boss_fight(g, t, frames, rng, [(63, 0, 0, 320, 200)], (63,), hp=60)
+
+
+def widow_bosses(g, t, frames, rng):
+    # Widow: the charge across the room and the spiders/flies it lets out
+    boss_fight(g, t, frames, rng, [(100, 0, 0, 320, 200)], (100,), hp=60)
+
+
+def pin_bosses(g, t, frames, rng):
+    # Pin: the burrow and the jump out of the floor (the variants' own segments are not
+    # spawned here)
+    boss_fight(g, t, frames, rng, [(62, 0, 0, 320, 200)], (62,), hp=60)
+
+
+def dingle_bosses(g, t, frames, rng):
+    # Dingle: the charges, the four Dingle flies and the poop spray
+    boss_fight(g, t, frames, rng, [(261, 0, 0, 320, 200)], (261,), hp=60)
+
+
+def littlehorn_bosses(g, t, frames, rng):
+    # Little Horn: the charge, the dark balls and the hole it drops the player into
+    boss_fight(g, t, frames, rng, [(404, 0, 0, 320, 200)], (404,), hp=60, variants=(0,))
+
+
+def gurdy_bosses(g, t, frames, rng):
+    # Gurdy: the pooter spawns from her back, the fly swarms and the triple shot
+    boss_fight(g, t, frames, rng, [(36, 0, 0, 320, 190)], (36,), hp=60)
+
+
+def peep_bosses(g, t, frames, rng):
+    # Peep: the hops, the four eye shots and the two eyes that come out of him
+    boss_fight(g, t, frames, rng, [(68, 0, 0, 320, 200)], (68,), hp=60, variants=(0,))
+
+
+def chub_bosses(g, t, frames, rng):
+    # Chub: the charge and the segmented body that follows him
+    boss_fight(g, t, frames, rng, [(28, 0, 0, 320, 200)], (28,), hp=60, variants=(0,))
+
+
+def haunt_bosses(g, t, frames, rng):
+    # The Haunt: the three phases (the floating body, the charge and the little haunts)
+    boss_fight(g, t, frames, rng, [(260, 0, 0, 320, 200)], (260,), hp=60, variants=(0,))
+
+
+def monstro2_bosses(g, t, frames, rng):
+    # Monstro II: the hop, the brimstone laser and the nine-shot spread
+    boss_fight(g, t, frames, rng, [(43, 0, 0, 320, 200)], (43,), hp=60)
+
+
 def maws(g, t, frames, rng):
     # maws and red maws around the start room: they track the player, spit, and the red
     # ones burst into a ring of shots when killed; "debug 3" keeps the run alive
@@ -981,6 +1094,19 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "gemini-bosses": (gemini_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "duke-bosses": (duke_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "famine-bosses": (famine_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "dingle-bosses": (dingle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "chub-bosses": (chub_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "haunt-bosses": (haunt_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "monstro2-bosses": (monstro2_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"]),
     "worms": (worms, ["--set-stage=1", "--set-stage-type=0"]),
