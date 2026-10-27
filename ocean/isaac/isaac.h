@@ -1490,12 +1490,14 @@ typedef struct IsGame {
     uint8_t amb_playing[2];
     // Entity_Effect::Update: an effect spawned by the previous frame appends to the update
     // list and is first updated in this frame, at its append point (the frame's `ord`th
-    // list entity); the explosion (variant 1) plays its blast sound there. Effects are
-    // not entities here, so only those with something to do are kept
+    // list entity); the explosion (variant 1) plays its blast sound there and a falling
+    // drip (variant 0x29) its splash on the frame its target height is reached. Effects
+    // are not entities here, so only those with something to do are kept
     int n_effect;
     struct {
-        int frame, ord;
-    } effect[8];
+        int frame, ord, sound;
+        uint32_t seed;      // the drip's InitSeed, to adopt it once from an import
+    } effect[32];
     int room_enemies;       // Room+0x16b8 EntityList's alive enemies
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     uint32_t held;          // the button mask of this game frame
@@ -2176,9 +2178,11 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
     }
     if (variant == 1) {
         // the explosion's first update (next game frame) plays its blast sound
-        assert(g->n_effect < 8);
+        assert(g->n_effect < 32);
         g->effect[g->n_effect].frame = g->frame + 1;
         g->effect[g->n_effect].ord = g->n_order;
+        g->effect[g->n_effect].sound = 0xb6;
+        g->effect[g->n_effect].seed = 0;
         g->n_effect++;
     }
     is_hook(g, 'I', variant);
@@ -13117,7 +13121,7 @@ IS_FN void is_effect_update(IsGame* g, int ord) {
             continue;
         }
         if (g->frame == due) {
-            is_sound(g, 0xb6, 2);
+            is_sound(g, g->effect[i].sound, 2);
         }
         for (int j = i; j + 1 < g->n_effect; j++) {
             g->effect[j] = g->effect[j + 1];
@@ -15265,6 +15269,7 @@ static void is_room_reset(IsGame* g) {
     memcpy(r->grid, grid, sizeof(grid));
     r->random_tile = -1;
     g->n_order = 0;
+    g->n_effect = 0;
     g->room_enemies = g->room_enemies_new = 0;
     g->next_index = 0;
     g->room_loaded = 1;
@@ -15749,6 +15754,57 @@ static void is_room_init(IsGame* g, int room_idx) {
     }
 }
 
+// Entity_Effect::Update's falling drip (variant 0x29) from Room::Update: Entity::Update
+// scales the velocity by the friction (0.98 while it falls) and moves the position, then
+// the case adds 1.0 and lands where Position.Y + Velocity.Y reaches the target Y the first
+// update draws between the room's top and bottom; landing in water plays the drip's sound
+IS_FN int is_drip_land_update(float target) {
+    float p = -10.0f, v = 0.0f;
+    for (int n = 1; n < 400; n++) {
+        v = v * 0.98f;
+        p = p + v;
+        v = v + 1.0f;
+        float s = p + v;
+        if (target <= s && s != target) {
+            return n;
+        }
+    }
+    assert(0);      // a drip target above the room's own bounds: not a room Y
+    return 0;
+}
+
+// A falling drip of that kind the room already holds when its state is imported (before
+// the trace's first frame): the remaining updates until it lands follow from the state the
+// import carries, and its landing sound is scheduled from there. Drips whose landing is
+// already scheduled (by their spawn) or past (Position == TargetPosition) are left alone
+IS_FN void is_drip_adopt(IsGame* g, uint32_t seed, float y, float vy, float target) {
+    if (!(0.0f < g->room.water) || y == target) {
+        return;
+    }
+    for (int i = 0; i < g->n_effect; i++) {
+        if (g->effect[i].seed == seed) {
+            return;
+        }
+    }
+    int n = 1;
+    while (1) {
+        vy = vy * 0.98f;
+        y = y + vy;
+        vy = vy + 1.0f;
+        float s = y + vy;
+        if (target <= s && s != target) {
+            break;
+        }
+        n++;
+    }
+    assert(g->n_effect < 32);
+    g->effect[g->n_effect].frame = g->frame + n;
+    g->effect[g->n_effect].ord = g->n_order;
+    g->effect[g->n_effect].sound = 0x18d;
+    g->effect[g->n_effect].seed = seed;
+    g->n_effect++;
+}
+
 // Room::Update's falling ambient effects, before update_ambient_sounds.
 IS_FN void is_room_falling_ambient(IsGame* g) {
     int stage = g->stage, type = g->stage_type, variant = 0;
@@ -15768,9 +15824,26 @@ IS_FN void is_room_falling_ambient(IsGame* g) {
         }
     }
     if (variant) {
-        (void)is_mt_u32(&g->mt);
+        uint32_t seed = is_mt_u32(&g->mt);
         (void)is_random(&g->mt);
         is_cosmetic_effect(g, variant);
+        if (variant == 0x29 && 0.0f < g->room.water) {
+            // the first update's TargetPosition (its only draw) and the update its fall
+            // reaches it on; the landing splash's sound is scheduled like the explosion's
+            float t = g->room.top
+                + is_random(&g->mt) * (g->room.bottom - g->room.top);
+            int n = is_drip_land_update(t);
+            if (n == 1) {
+                is_sound(g, 0x18d, 2);
+            } else {
+                assert(g->n_effect < 32);
+                g->effect[g->n_effect].frame = g->frame + n - 1;
+                g->effect[g->n_effect].ord = g->n_order;
+                g->effect[g->n_effect].sound = 0x18d;
+                g->effect[g->n_effect].seed = seed;
+                g->n_effect++;
+            }
+        }
         is_hook(g, 'U', variant);
     }
     IsRoom* r = &g->room;
