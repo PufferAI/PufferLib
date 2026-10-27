@@ -66,6 +66,10 @@ play random inputs. Each instance needs its own port, display and save sandbox. 
 zstd-compressed in place when its recording ends (about 300x); the parity test reads raw
 and compressed traces alike.
 
+The `effectflies`, `darkfire`, and `crispies` scenarios exercise ambient fly lifecycles,
+dark fire embers, and the Crispy's ember spawning respectively. `monstros` exercises the
+room shockwave parameters as Monstro lands.
+
 ## Training
 
 ```

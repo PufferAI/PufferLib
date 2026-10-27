@@ -1490,6 +1490,29 @@ def darkfire(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 16)
 
 
+def crispies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i in range(5):
+        spawn(g, 226, 2, 100 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def effectflies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(12):
+        spawn(g, 1000, 33, 120 + 40 * (i % 6), 200 + 120 * (i // 6))
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def parentflies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('local p=Isaac.Spawn(33, 0, 0, Vector(320, 300), Vector(0, 0), nil) '
+        'for i=1,8 do local e=Isaac.Spawn(1000, 33, 0, '
+        'Vector(280+i*10, 320), Vector(0, 0), p); e.Parent=p end return 1')
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
 def wallcreeps(g, t, frames, rng):
     # wall creeps (240) and wall huggers (242): the wall snap and the 1.8 SizeMulti that
     # makes their collisions capsules, the slide along the wall, the creep's frame
@@ -1541,6 +1564,9 @@ def mushrooms(g, t, frames, rng):
 
 
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
+    "effectflies": (effectflies, ["--set-stage=1", "--set-stage-type=0"]),
+    "crispies": (crispies, ["--set-stage=1", "--set-stage-type=0"]),
     "darkfire": (darkfire, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),

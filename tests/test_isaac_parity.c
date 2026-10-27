@@ -692,6 +692,8 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->amb_sfx[1] = G(float, b, 0x3c2c);
     for (int i = 0; i < 2; i++) {
         int off = 0x3c38 + i * 0x1c;
+        r->shockwave_pos[i] = v2(G(float, b, off - 8), G(float, b, off - 4));
+        r->shockwave_strength[i] = G(float, b, off + 4);
         r->ambient_value[i] = G(float, b, off);
         r->ambient_delta[i] = G(float, b, off + 8);
         r->ambient_frame[i] = G(int, b, off + 12);
@@ -877,6 +879,12 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         // Room+8 is the level's descriptor of the room it is in; its flags (clear bit,
         // spikes summoned, the first-visit rolls) are the only copy the game has
         is_desc(g, g->room_index)->flags = (uint32_t)G(int, gb, 24);
+        if (g->lev.n_room > 0) {
+            int data = is_desc(g, g->room_index)->data;
+            if (0 <= data && data < IS_N_ROOMCFG) {
+                g->room.shape = IS_TAB(IS_ROOMCFG)[data].shape;
+            }
+        }
     }
     // traces before the light pass inputs were recorded on the game's default options
     // (lighting on) in unlit, uncursed rooms
@@ -1333,6 +1341,11 @@ static void cmp_room(Diff* d, int frame, const IsGame* gg, const IsRoom* s, cons
     CMP_I(clear_countdown);
     for (int i = 0; i < 2; i++) {
         cmp_f(d, "ambient_value", frame, s->ambient_value[i], g.ambient_value[i]);
+        cmp_f(d, "shockwave_pos.x", frame, s->shockwave_pos[i].x, g.shockwave_pos[i].x);
+        cmp_f(d, "shockwave_pos.y", frame, s->shockwave_pos[i].y, g.shockwave_pos[i].y);
+        cmp_f(d, "shockwave_strength", frame, s->shockwave_strength[i], g.shockwave_strength[i]);
+        cmp_f(d, "ambient_delta", frame, s->ambient_delta[i], g.ambient_delta[i]);
+        cmp_i(d, "ambient_duration", frame, s->ambient_duration[i], g.ambient_duration[i]);
         cmp_i(d, "ambient_frame", frame, s->ambient_frame[i], g.ambient_frame[i]);
     }
     CMP_I(perimeter_time);
@@ -1483,6 +1496,17 @@ static int find_seed_nth(const IsGame* g, uint32_t seed, int type, int nth) {
 // game gave several entities one seed, by their order in the list
 static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
     int frame = r->isaac_frame;
+    if (r->kind == 'F') {
+        int sim_flies = 0, game_flies = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* e = &g->ent[g->order[k]];
+            sim_flies += e->type == 1000 && e->variant == 0x21;
+        }
+        for (int k = 0; k < r->n_ents; k++) {
+            game_flies += r->ents[k].type == 1000 && G(int, r->ents[k].b, 0x34) == 0x21;
+        }
+        cmp_i(d, "effect fly count", frame, sim_flies, game_flies);
+    }
     for (int i = 0; i < r->n_ents; i++) {
         const Ent* e = &r->ents[i];
         if (e->type == 1) {
@@ -2211,6 +2235,7 @@ static int test_frames(int argc, char** argv) {
     dr.g = &g;
     dr.d = &d;
     for (int a = 0; a < argc; a++) {
+        g.lev.n_room = 0;
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;

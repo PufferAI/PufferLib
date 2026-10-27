@@ -457,6 +457,8 @@ typedef struct IsRoom {
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
+    V2 shockwave_pos[2];                      // Room+0x3c30/4c
+    float shockwave_strength[2];              // Room+0x3c3c/58
     float ambient_value[2], ambient_delta[2];  // Room+0x3c38/40 and +0x3c54/5c
     int ambient_frame[2], ambient_duration[2]; // Room+0x3c44/48 and +0x3c60/64
     int shockwave_next;                       // Room+0x3c68
@@ -6929,6 +6931,22 @@ IS_FN V2 is_room_center_pos(const IsRoom* r) {
     V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
     return v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
 }
+// Room::GetNextShockwaveId and Room::SetShockwaveParam.
+IS_FN int is_room_next_shockwave_id(IsRoom* r) {
+    return ++r->shockwave_next % 2;
+}
+
+IS_FN void is_room_set_shockwave(IsRoom* r, int id, V2 pos, float value, float strength,
+        float delta, int frame, int duration) {
+    assert((uint32_t)id < 2);
+    r->shockwave_pos[id] = pos;
+    r->ambient_value[id] = value;
+    r->shockwave_strength[id] = strength;
+    r->ambient_delta[id] = delta;
+    r->ambient_frame[id] = frame;
+    r->ambient_duration[id] = duration;
+}
+
 
 IS_FN void is_plate_reward(IsGame* g, int i);
 
@@ -12622,12 +12640,43 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
     }
 }
 
-// Room::GetClampedPosition with margins (the L-room quadrant clamp is not ported)
+IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
+    {14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
+    {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14},
+})
+
+// Room::GetClampedPosition, including the missing quadrant of L-shaped rooms.
 IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr, float b) {
-    assert(r->shape < 9);
-    p.x = p.x < r->left + l ? r->left + l : p.x > r->right - rr ? r->right - rr : p.x;
-    p.y = p.y < r->top + t ? r->top + t : p.y > r->bottom - b ? r->bottom - b : p.y;
-    return p;
+    V2 q = p;
+    q.x = q.x < r->left + l ? r->left + l : q.x > r->right - rr ? r->right - rr : q.x;
+    q.y = q.y < r->top + t ? r->top + t : q.y > r->bottom - b ? r->bottom - b : q.y;
+    if ((uint32_t)(r->shape - 9) < 4) {
+        const int8_t* a = IS_TAB(IS_L_ROOM_TILES)[r->shape - 9];
+        V2 p0 = is_grid_pos(r, a[0] + a[1] * r->w);
+        V2 p1 = is_grid_pos(r, a[2] + a[3] * r->w);
+        V2 p2 = is_grid_pos(r, a[4] + a[5] * r->w);
+        V2 p3 = is_grid_pos(r, a[6] + a[7] * r->w);
+        float left0 = p0.x - 20.0f + l, right0 = p1.x + 20.0f - rr;
+        float bottom0 = p1.y + 20.0f - b;
+        float left1 = p2.x - 20.0f + l, top1 = p2.y - 20.0f + t;
+        float right1 = p3.x + 20.0f - rr;
+        if (right1 - left1 <= right0 - left0) {
+            top1 = bottom0;
+        }
+        float edge = r->shape == 9 ? left0 : r->shape == 10 ? right0
+            : r->shape == 11 ? left1 : right1;
+        int inside_x = (r->shape == 9 || r->shape == 11) ? q.x < edge : q.x > edge;
+        int inside_y = r->shape < 11 ? q.y < top1 : q.y > top1;
+        if (inside_x && inside_y) {
+            float dx = fabsf(q.x - edge), dy = fabsf(q.y - top1);
+            if (dx < dy) {
+                q.x = edge;
+            } else {
+                q.y = top1;
+            }
+        }
+    }
+    return q;
 }
 
 // Entity_NPC::ai_maw for the maw (26) and the red maw (variant 1, whose death bursts into
@@ -16913,7 +16962,53 @@ IS_FN IS_NOINLINE void is_ai_fireplace(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
+// Entity_NPC::ai_crispy: the burning bony sheds embers as its HP falls.
+IS_FN void is_ai_crispy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
+        return;
+    }
+    float burn = is_map_to_range(e->hp, e->max_hp * 0.4f, e->max_hp * 0.9f, 1.0f, 0.0f, 1);
+    if (n->state == 4) {
+        if (is_frame(g, e, 20, e->index) && is_random_n(&g->mt, 3) == 0) {
+            is_sound(g, 0xa7, 0x78);
+        }
+        V2 target = is_calc_target_position(g, e);
+        V2 d = v2_sub(v2_add(target, v2_mul(g->ent[is_player_target(g, e)].vel, 10.0f)),
+            e->pos);
+        if (!is_check_line(&g->room, e->pos, target, 0, 0, 0, 0)) {
+            is_pf_find_grid_path(g, s, is_calc_target_position(g, e), burn * 0.5f + 0.6f,
+                900, 1);
+        } else {
+            e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 0.65f));
+        }
+        if (is_random(&g->mt) < burn * 0.2f) {
+            float py = is_random(&g->mt);
+            float px = is_random(&g->mt);
+            V2 pos = v2_add(e->pos, v2(px * 16.0f - 8.0f, -15.0f - py * 15.0f));
+            float vy = is_random(&g->mt);
+            float vx = is_random(&g->mt);
+            V2 vel = v2(vx * 0.4f - 0.2f, vy * -1.6f - 0.8f);
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, 1000, 0x42, 0, pos, vel, s, seed);
+        }
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        if (is_frame(g, e, 2, e->index) && is_random_n(&g->mt, 5) == 0) {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.4f + 0.4f);
+        }
+    }
+    if (is_frame(g, e, 30, e->init_seed % 30)) {
+        (void)is_take_damage(g, e, 1.0f, 0, 30, -1);
+    }
+    if (burn > 0.3f && e->grid_hit) {
+        e->vel = v2_mul(v2_norm(e->vel), v2_len(e->pre_grid_vel));
+    }
+    e->friction = (burn * 0.15f + 0.8f) * e->friction;
+}
+
 // Entity_NPC::ai_bony_skinny: Bony (0xe2: the walking bones that shoot) and Bony2 (0xe3,
 // which plays the same walk), the Drowned/Burning Bony variants. The 0xe2 walks at the
 // player, fires a variant-1 bone when its Attack animation's Shoot event fires and, on
@@ -17048,6 +17143,7 @@ IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
 }
 
 
+// Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
 IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'B', s);
 
@@ -17179,7 +17275,11 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xe2:
     case 0xe3:
-        is_ai_bony_skinny(g, s);
+        if (g->ent[s].type == 0xe2 && g->ent[s].variant == 2) {
+            is_ai_crispy(g, s);
+        } else {
+            is_ai_bony_skinny(g, s);
+        }
         break;
     case 0xf0:
     case 0xf2:
@@ -17994,11 +18094,8 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
             e->ent_coll = 4;
             if (f == 0x22) {
                 is_sound(g, 0x30, 2);
-                int wave = ++g->room.shockwave_next % 2;
-                g->room.ambient_value[wave] = 0.0f;
-                g->room.ambient_delta[wave] = 0.025f;
-                g->room.ambient_frame[wave] = 0;
-                g->room.ambient_duration[wave] = 10;
+                int wave = is_room_next_shockwave_id(&g->room);
+                is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.035f, 0.025f, 0, 10);
                 IsParams q = is_params(g);
                 is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
                 n->state_frame = n->state_frame + 1;
@@ -20907,14 +21004,21 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
     IsRoom* r = &g->room;
-    // Room::Room's constants survive Room::Init: the ambient animation's delta/duration
-    // (0.1 and 5) and the two loop volumes the last room left in the Room object
+    // Room::Init preserves the shockwave parameters and ambient sound volumes.
+    V2 pos[2] = {r->shockwave_pos[0], r->shockwave_pos[1]};
     float sfx[2] = {r->amb_sfx[0], r->amb_sfx[1]};
+    float value[2] = {r->ambient_value[0], r->ambient_value[1]};
+    float strength[2] = {r->shockwave_strength[0], r->shockwave_strength[1]};
+    float delta[2] = {r->ambient_delta[0], r->ambient_delta[1]};
+    int duration[2] = {r->ambient_duration[0], r->ambient_duration[1]};
     memset(r, 0, sizeof(*r));
     for (int i = 0; i < 2; i++) {
         r->amb_sfx[i] = sfx[i];
-        r->ambient_delta[i] = 0.1f;
-        r->ambient_duration[i] = 5;
+        r->shockwave_pos[i] = pos[i];
+        r->ambient_value[i] = value[i];
+        r->shockwave_strength[i] = strength[i];
+        r->ambient_delta[i] = delta[i];
+        r->ambient_duration[i] = duration[i];
     }
     r->random_tile = -1;
     g->n_order = 0;
