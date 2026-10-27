@@ -395,9 +395,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
     }
-    // the AIs that steer by the sprite's rotation
-    if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
-            || e->type == 242 || e->type == 304 || e->type == 281) {
+    // Lasers and the AIs that steer by the sprite's rotation
+    if (e->type == 7 || e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240
+            || e->type == 241 || e->type == 242 || e->type == 304 || e->type == 281) {
         e->sprite_rotation = G(float, b, 0x4ec);
     }
     if (e->type == 1 || is_enemy(e)) {

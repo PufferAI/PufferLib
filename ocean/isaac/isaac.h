@@ -4323,7 +4323,7 @@ IS_FN void is_laser_damage(IsGame* g, int s) {
 // jitter, the endpoint along the room's clamp, the max distance and the beam length, the
 // parent's death, the shrink, then the damage, the timeout and the active rotation. The
 // sampled beams (HomingLaser) are player-only and stay asserted.
-IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s, int interpolated) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
     assert(!l->sample);
@@ -4387,10 +4387,11 @@ IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s) {
             }
         }
     }
-    if (e->variant != 7 && !e->dead && is_frame(g, e, 2, 0) && 0 < is_frame_count(g, e)) {
+    if (!interpolated && e->variant != 7 && !e->dead
+            && is_frame(g, e, 2, 0) && 0 < is_frame_count(g, e)) {
         is_laser_damage(g, s);
     }
-    if (0 < l->timeout && l->timeout-- == 1) {
+    if (!interpolated && 0 < l->timeout && l->timeout-- == 1) {
         if (v == 9 || v == 1 || v == 3 || (v == 6 && e->spawner_type == 1)) {
             l->shrink = 1;
         } else {
@@ -4527,7 +4528,7 @@ IS_FN IS_NOINLINE void is_laser_init_laser(IsGame* g, int s) {
         }
     }
     e->sprite_rotation = l->angle - 90.0f;
-    is_laser_update_laser(g, s);
+    is_laser_update_laser(g, s, 0);
 }
 
 // Entity_Laser::ShootAngle: a beam of the variant at the position, angled and timed; a
@@ -4584,7 +4585,7 @@ IS_FN void is_laser_update(IsGame* g, int s) {
         is_laser_init_laser(g, s);
         l->first_update = 0;
     } else {
-        is_laser_update_laser(g, s);
+        is_laser_update_laser(g, s, 0);
         is_entity_update(g, e);
     }
     is_hook(g, 'E', s);
@@ -25496,6 +25497,17 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
     is_player_collide_with_grid(g, &g->ent[0], 0);
+    // Entity_Laser::Interpolate runs update_laser on the odd manager frame. Position is
+    // reverted before the next logic update, but fade and rotation changes persist.
+    for (int k = 1; k < g->n_order; k++) {
+        int s = g->order[k];
+        IsEnt* e = &g->ent[s];
+        if (e->exists && e->type == 7 && !e->u.laser.first_update) {
+            V2 pos = e->pos;
+            is_laser_update_laser(g, s, 1);
+            e->pos = pos;
+        }
+    }
     is_render(g);
     g->frame++;
     is_level_update(g, held, 1, 0);
