@@ -2189,6 +2189,51 @@ IS_FN int is_vulnerable_enemy(const IsEnt* e);
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
 IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
     int crush);
+IS_FN void is_tear_update(IsGame* g, int s);
+
+// Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
+// perpendicular to it, offset one velocity step back and updated at once. A tear dying by
+// its own splash (0x800000000000000) splits only while it still falls. The other split
+// flags are not ported: 0x2000000000000 spawns two tears in random directions,
+// 0x20000000000000 fires three lasers.
+IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
+    IsTear* t = &e->u.tear;
+    int splash = e->dead && (t->tear_flags & 0x800000000000000)
+        && !(0.0f < t->falling_speed || t->falling_speed == 0.0f);
+    if ((t->tear_flags & 0x40) && 1.0f < e->coll_damage
+            && (t->height < -5.0f || splash)) {
+        V2 perp = v2(e->vel.y, -e->vel.x);
+        for (int i = 0; i < 2; i++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int s = is_spawn(g, 2, 0, 0, v2_sub(e->pos, e->vel), perp, e->parent, seed);
+            IsEnt* c = &g->ent[s];
+            uint64_t flags;
+            if (splash) {
+                c->u.tear.height = -5.1f;
+                c->u.tear.falling_accel = 2.0f;
+                c->u.tear.falling_speed = t->falling_speed;
+                c->coll_damage = e->coll_damage * 0.25f;
+                c->u.tear.base_damage = c->coll_damage;
+                is_tear_set_scale(c, t->scale * 0.5f);
+                flags = t->tear_flags & 0xe5ffffffffffefffull;
+            } else {
+                c->u.tear.height = t->height / 1.5f;
+                c->u.tear.falling_speed = t->falling_speed;
+                c->coll_damage = e->coll_damage * 0.5f;
+                c->u.tear.base_damage = c->coll_damage;
+                is_tear_set_scale(c, t->scale * 0.5f);
+                flags = t->tear_flags & 0xe5ffffffffffffffull;
+            }
+            c->u.tear.tear_flags = flags;
+            c->parent = e->parent;
+            is_tear_update(g, s);
+            is_hook(g, 'E', s);   // the child's own update, inside the parent's
+            perp = v2(-perp.x, -perp.y);
+        }
+    }
+    assert(!(t->tear_flags & 0x2000000000000));    // paired split tears
+    assert(!(t->tear_flags & 0x20000000000000));   // split lasers
+}
 
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
@@ -2319,6 +2364,7 @@ IS_FN void is_tear_update(IsGame* g, int s) {
             if (wall) {
                 t->death_reason |= 2;
             }
+            is_tear_trigger_collision(g, e);
             // Entity_Tear::Update samples the centre and four neighbouring points in order.
             const V2 offsets[5] = {{0, 0}, {10, 0}, {0, 10}, {-10, 0}, {0, -10}};
             for (int j = 0; j < 5; j++) {
@@ -2331,6 +2377,7 @@ IS_FN void is_tear_update(IsGame* g, int s) {
     } else {
         t->death_reason |= 4;
         e->dead = 1;
+        is_tear_trigger_collision(g, e);
     }
     float sc = 1.0f * t->base_scale;
     t->scale = 0.01f < sc ? sc : 0.01f;
@@ -13742,7 +13789,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x97ull));
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x802d7ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
@@ -13795,7 +13842,44 @@ hit:
             o->status[10] = 240;
         }
     }
-    if (tr->tear_flags & 2) {
+    is_tear_trigger_collision(g, t);
+    // Rubber Cement (0x80000) throws the tear back off the target; a piercing one rolls the
+    // four-in-one chance
+    if ((tr->tear_flags & 0x80000) && (!(tr->tear_flags & 2) || is_random_n(&g->mt, 4) == 0)) {
+        t->vel = v2_mul(is_random_unit_vector(g), v2_len(t->vel));
+        tr->can_trigger_streak_end = 0;
+        tr->tear_flags &= ~0x100000000000000ull;
+        return 1;
+    }
+    // Polyphemus (0x200, not piercing, not spectral): the hit spends the tear's damage and
+    // it flies on, shrinking to the fraction left
+    if ((tr->tear_flags & 0x1000000000000202ull) == 0x200
+            && (!(tr->tear_flags & 1) || o->type != 0x12e)) {
+        float dmg = t->coll_damage;
+        if (dmg <= o->hp) {
+            t->dead = 1;
+            tr->death_reason |= 8;
+        } else {
+            if (is_enemy(o)) {
+                assert(ot != 0x61 && ot != 0x29 && ot != 0xfe && ot != 0x11b);  // armoured
+            }
+            float left = dmg - o->hp;
+            t->coll_damage = left;
+            is_tear_set_scale(t, left * t->u.tear.base_scale / dmg);
+            tr->can_trigger_streak_end = 0;
+        }
+        assert(!is_has_collectible(&g->player, 0x175));   // AddDeadEyeCharge
+        return 1;
+    }
+    // spectral/continuum, the Stone Grimace-like 0x12e, and the sticking variant 9 tears
+    // survive the hit
+    if (tr->tear_flags & 0x1000000000000002ull) {
+        return 1;
+    }
+    if ((tr->tear_flags & 1) && o->type == 0x12e) {
+        return 1;
+    }
+    if (t->variant == 9) {
         return 1;
     }
     t->pos = v2_add(t->pos, v2_mul(o->vel, 0.8f));
