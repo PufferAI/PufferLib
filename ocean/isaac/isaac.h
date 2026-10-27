@@ -1656,6 +1656,8 @@ typedef struct IsGame {
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
+    int head_cycle;         // the AI's static head-animation counter (DAT_00dbab30,
+                            // ai_greed_gaper's Head1..Head4 cycle)
     // ItemOverlay (Game+0xbe08): 'state' 2 while a delay-less overlay is shown, which
     // pauses Game::Update (only the overlay advances), and the frames it has played since
     int overlay_state, overlay_frame;
@@ -5585,6 +5587,7 @@ IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
 IS_FN void is_pickup_update(IsGame* g, int s);
+IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
@@ -6173,8 +6176,10 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
         float f = is_rng_float(&rng);
         if (thr <= f || (f = is_rng_float(&rng), 0.01f <= f && e->reduced_spawn != 0)) {
             assert(!is_has_collectible(&g->player, 0xec));   // the "collected" drop
-        } else if (is_rng_int(&rng, 0x14) == 0) {
-            assert(0);   // ItemPool::RemoveTrinket(2): the item pool is the items slice
+        } else if (is_rng_int(&rng, 0x14) == 0 && is_item_pool_remove_trinket(g, 2)) {
+            // the trinket it dropped (a 0x15e pickup of subtype 2) with a global seed
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, 5, 0x15e, 2, pos, v2(0, 0), -1, seed);
         } else if (is_rng_float(&rng) < 0.25f) {
             assert(!is_has_trinket(g, &g->player, 0x16));   // Swallowed Penny's coins
             assert(!is_has_trinket(g, &g->player, 0x18));
@@ -6185,8 +6190,8 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
     } else if (v == 1) {
         e->timer = 0x78;   // a red poop respawns
     } else if (v == 3) {
-        if (is_rng_int(&rng, 3) == 0) {
-            assert(0);   // ItemPool::RemoveTrinket(0x34): the item pool is the items slice
+        if (is_rng_int(&rng, 3) == 0 && is_item_pool_remove_trinket(g, 0x34)) {
+            (void)is_spawn(g, 5, 0x15e, 0x34, pos, v2(0, 0), -1, is_rng_next(&rng));
         } else {
             int n = is_rng_int(&rng, 3) + 5;
             for (int k = 0; k < n; k++) {
@@ -12768,9 +12773,13 @@ IS_FN IS_NOINLINE void is_ai_fly(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     }
     if (e->type == 13 && is_random_n(&g->mt, 1000) == 0) {
-        // a fly over poop turns into a pooter
+        // a fly over poop breaks the poop and turns into a pooter
         int i = is_grid_index(&g->room, e->pos);
-        assert(i < 0 || g->room.grid[i].type != IS_GRID_POOP);
+        if (i >= 0 && i < IS_GRID_MAX && g->room.grid[i].type == IS_GRID_POOP) {
+            is_grid_hurt(g, i, 1);
+            is_npc_morph(g, s, 0xe, 0, 0, -1);
+            e->hp = e->max_hp;
+        }
     }
     if (e->type == 14) {
         // the pooter shoots at the player in range: the attack animation, the shot when
@@ -14751,6 +14760,91 @@ disperse:
     }
 }
 
+// The four head overlays ai_greed_gaper cycles through (the game's string table at
+// 0x9618e0)
+IS_TABLE(int16_t, IS_GREED_HEADS, [4], {IS_AN_Head1, IS_AN_Head2, IS_AN_Head3, IS_AN_Head4})
+
+// Entity_NPC::ai_greed_gaper: the Greed Gaper (299) of a normal room: a gaper with the
+// room-frame-dependent spawn poser, a head overlay its static counter cycles and a walk
+// along the target path; hits whose source a Greed Gaper spawned are dropped
+IS_FN IS_NOINLINE void is_ai_greed_gaper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (0.0f < e->damage_taken) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].src_spawner == e->type) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    if (n->state == 0) {
+        int k = g->head_cycle++ & 3;    // the game's static DAT_00dbab30
+        if (is_room_frame_count(g) == 0) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_play_overlay(&e->sprite, IS_TAB(IS_GREED_HEADS)[k], 0);
+            n->state = 4;
+        } else {
+            is_sprite_play_overlay(&e->sprite, IS_TAB(IS_GREED_HEADS)[k], 0);
+            e->flags &= ~4ull;
+            e->ent_coll = 4;
+            n->state = 4;
+        }
+    } else if (n->state != 4) {
+        return;
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    n->ai_speed = 0.6f;
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.6f, 900, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        e->friction = e->friction * 0.8f;
+    }
+    if (n->pf.direct != 0 && is_random_n(&g->mt, 0x1e) == 0) {
+        is_sound(g, 0xa5, 0x78);
+    }
+}
+
+// Entity_NPC::ai_dummy: the Nerve Ending (231): it never leaves its spawn (its velocity
+// is the way back to TargetPosition); variant 1 swings at a player beside it and hits on
+// the swing's Hit event
+IS_FN IS_NOINLINE void is_ai_dummy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0xe7);
+    if (n->state == 0) {
+        n->state = 3;
+        e->target_pos = e->pos;
+        return;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    e->friction = e->friction * 0.5f;
+    if (e->variant == 0) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        return;
+    }
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    int near = fabsf(d.y) < 20.0f && fabsf(d.x) < 80.0f;
+    if (near) {
+        // the swing is replayed only once the previous one finished (sampled play)
+        int done = is_sprite_finished(&e->sprite, -1);
+        if (d.x <= 0.0f) {
+            is_sprite_play(&e->sprite, IS_AN_SwingLeft, done);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_SwingRight, done);
+        }
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Hit)) {
+        is_sound(g, 0xf9, 2);
+        is_sound(g, 0x102, 2);
+        if (near) {
+            (void)is_player_take_damage(g, e->coll_damage, 0);
+        }
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    }
+}
 
 // Entity_NPC::ai_gusher: the gusher family (11, 210, 211, 238, 280): a blood shot in the
 // direction of travel, splats behind, and a body that throws spiders
@@ -15033,9 +15127,9 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
             IsParams q = is_params(g);
             int16_t out[IS_MAX_SHOTS];
             is_fire_projectiles(g, s, e->pos, v2(7.0f, 0.0f), 7, &q, out);
+            // the bomb it leaves: Entity::Kill right after is a no-op (Dead is set)
             uint32_t seed = is_mt_u32(&g->mt);
-            (void)seed;
-            assert(0);  // the bomb it leaves (type 4)
+            (void)is_spawn(g, 4, 3, 0, e->pos, v2(0, 0), s, seed);
         } else if (-10.0f < e->hp) {
             for (int i = 4; i != 0; i--) {
                 int type = 0x12;
@@ -18249,6 +18343,12 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x12e:
         is_ai_gaper(g, s);
         break;
+    case 0x12b:
+        is_ai_greed_gaper(g, s);
+        break;
+    case 0xe7:
+        is_ai_dummy(g, s);
+        break;
     case 0x15:
     case 0x17:
     case 0x37:
@@ -21146,7 +21246,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xca || t == 0x12c || t == 0x137 || t == 0x28 || t == 0xda || t == 0x27
         || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd
         || t == 0x124 || t == 0x30 || t == 0xd9 || t == 0x105 || t == 0x24 || t == 0x64
-        || t == 0x34 || t == 0x2b || t == 0x43);
+        || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
