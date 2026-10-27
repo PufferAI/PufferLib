@@ -15454,11 +15454,6 @@ static void is_build_secret_blacklist(IsGame* g, uint8_t* black) {
     }
 }
 
-static IsRoomCfg* is_room_cfg(IsGame* g, int idx) {
-    (void)g;
-    return idx < 0 ? NULL : (IsRoomCfg*)&IS_ROOMCFG[idx];
-}
-
 static IsDesc* is_desc(IsGame* g, int idx) {
     // Level::GetRoomByIdx: -1..-9 are the special descriptors 128..136, the rest are the
     // room index of the cell
@@ -15473,12 +15468,6 @@ static IsDesc* is_desc(IsGame* g, int idx) {
 static const IsRoomCfg* is_desc_cfg(IsGame* g, int idx) {
     IsDesc* d = is_desc(g, idx);
     return d->data < 0 ? NULL : &IS_ROOMCFG[d->data];
-}
-
-// LevelGenerator::index (the room index of a cell)
-static int is_lg_index(IsLevelGen* gen, int x, int y) {
-    int c = is_lg_cell(x, y);
-    return c < 0 ? -1 : gen->map[c];
 }
 
 // LevelGenerator::is_pos_free
