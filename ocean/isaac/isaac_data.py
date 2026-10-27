@@ -87,7 +87,16 @@ def anm2(path):
         for n in animation.findall('NullAnimations/NullAnimation'):
             if n.findall('Frame'):
                 null_frames[int(n.attrib['NullId'])] = 1
+        # frames: every visual layer's frame keys (the geometry ANM2::GetTexel reads)
+        frames = []
+        for layer in animation.findall('LayerAnimations/LayerAnimation'):
+            for f in layer.findall('Frame'):
+                frames.append((layer.attrib['LayerId'], {k: f.attrib.get(k) for k in
+                    ('XPosition', 'YPosition', 'XPivot', 'YPivot', 'XCrop', 'YCrop',
+                        'Width', 'Height', 'XScale', 'YScale', 'Delay', 'Visible',
+                        'AlphaTint', 'Rotation', 'Interpolated')}))
         result.append({
+            'frames': frames,
             'name': animation.attrib['Name'],
             'frame_num': int(animation.attrib.get('FrameNum', 0)),
             'loop': animation.attrib.get('Loop', 'false').lower() == 'true',
@@ -100,6 +109,7 @@ def anm2(path):
     return {
         'fps': number(root.find('Info').attrib['Fps']),
         'default_animation': animations.attrib['DefaultAnimation'],
+        'sheets': [s.attrib['Path'] for s in root.findall('Content/Spritesheets/Spritesheet')],
         'animations': result, 'events': events, 'nulls': nulls,
     }
 
