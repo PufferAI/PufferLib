@@ -838,6 +838,7 @@ typedef struct IsConfig {
     int16_t gib_amount;     // +0x50 <gibs amount>
     uint8_t gib_flags;      // +0x58 1 blood 2 bone 4 gut 8 eye 0x10 large 0x20 poop 0x40 worm 0x80 rock
     int16_t anm2;           // +0x80 its anm2 (index into IS_ANM2), -1 none
+    int16_t boss_id;        // +0x24 bossID (entities2.xml): the boss room's music id
 } IsConfig;
 
 // EntityConfig::BossColor (a <color> of bosscolors.xml) and the per-config list of them
@@ -1492,6 +1493,7 @@ typedef struct IsGame {
     uint32_t pressed;       // the mask's rising edges: Manager::IsActionTriggered
     int room_bosses;        // Room+0x4168 bosses left (Room::Update recomputes it)
     int room_bosses_new;    // EntityList+0xec bosses added since the last EntityList::Update
+    int treasure_visits;    // Game+0x215e78 treasure rooms visited this run
     int el_bosses;          // EntityList+0xf0 the last recount's alive bosses
     int boss_hp_max;        // EntityList+0xf4 the boss health bar's total MaxHitPoints
     int n_order;
@@ -14785,6 +14787,252 @@ static void is_room_reset(IsGame* g) {
     g->room_loaded = 1;
 }
 
+// Room::TrySpawnMegaSatanRoomDoor: the start room's door to the Mega Satan room (stage 11
+// with the unlock behind it; the daily/challenge gates pick the layout)
+static void is_room_try_mega_satan_door(IsGame* g) {
+    int chall = g->challenge, daily = g->lin.daily, b;
+    if (g->lin.daily_layout == 0 || chall == 0) {
+        b = g->lin.d_c9 != 0 && daily != 0;
+        if (g->room_index != g->lev.start_room) {
+            return;
+        }
+    } else if (g->room_index != g->lev.start_room) {
+        return;
+    }
+    if (g->stage != 11 || !is_unlocked(g, 0x9b) || !((chall == 0 && daily == 0) || b)) {
+        return;
+    }
+    if (g->room.door_cell[1] >= 0 && g->room.grid[g->room.door_cell[1]].type == IS_GRID_DOOR) {
+        return;                     // "no space for Mega Satan door"
+    }
+    is_room_make_door(g, 1);
+    int i = g->room.door_cell[1];
+    g->room.door[1].target_index = -7;
+    is_door_set_room_types(g, i, g->room.type, 5);
+}
+
+// Room::Init's dungeon rock (Room+0xe94): RNG(Level::placement_seed, 0x23) picks a room by
+// grid index (the shop, boss, miniboss and null descriptors are rejected), and when it is
+// this room up to ten Random(w*h) draws look for a cell that holds a non-wall grid entity
+static void is_room_dungeon_rock(IsGame* g) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, g->room_index);
+    r->dungeon_rock = -1;
+    IsRng pr = is_rng(g->lev.placement_seed, 0x23);
+    int picked = 0;
+    for (int k = 0;; k++) {
+        uint32_t v = is_rng_int(&pr, (uint32_t)g->lev.n_room);
+        int ct = g->lev.desc[v].data < 0 ? -1 : IS_ROOMCFG[g->lev.desc[v].data].type;
+        picked = (int)v;
+        if (g->lev.desc[v].data < 0 || (ct != IS_RT_CHALLENGE && ct != IS_RT_BOSS
+                && ct != IS_RT_MINIBOSS)) {
+            if (!(v >> 31)) {
+                break;
+            }
+        } else {
+            picked = -1;
+        }
+        if (k + 1 >= 3) {
+            break;
+        }
+    }
+    if (d->grid_index != picked) {
+        return;
+    }
+    for (int k = 0; k < 10; k++) {
+        if (0 <= r->dungeon_rock) {
+            break;
+        }
+        uint32_t v = is_rng_int(&pr, (uint32_t)(r->w * r->h));
+        r->dungeon_rock = (int)v;
+        if (0x1bf < v || r->grid[v].type == IS_GRID_NULL || r->grid[v].type == IS_GRID_WALL) {
+            r->dungeon_rock = -1;
+        }
+    }
+}
+
+// Room::RemoveDoor(slot): the door's grid entity is destroyed and its cell becomes a wall
+static void is_room_remove_door(IsGame* g, int slot) {
+    IsRoom* r = &g->room;
+    int i = r->door_cell[slot];
+    if (i < 0 || r->grid[i].type != IS_GRID_DOOR) {
+        return;
+    }
+    is_grid_create(g, i, IS_GRID_WALL);
+    uint32_t seed = is_mt_u32(&g->mt);
+    is_grid_init(g, i, seed);
+}
+
+// Room::Init's no-door rooms: all eight slots lose their doors
+static void is_room_remove_doors(IsGame* g) {
+    for (int slot = 0; slot < 8; slot++) {
+        is_room_remove_door(g, slot);
+    }
+}
+
+// A cosmetic effect at a random point of the room's bounds (the two Random() draws and the
+// spawn seed; the position only moves the sprite)
+static void is_room_effect_at_random(IsGame* g, int variant) {
+    is_random(&g->mt);
+    is_random(&g->mt);
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, variant);
+    is_hook(g, 'U', variant);
+}
+
+// Entity_Player::GetCollectibleCount: the sum of the held counts
+static int is_collectible_count(const IsPlayer* p) {
+    int n = 0;
+    for (int i = 0; i < IS_MAX_COLLECTIBLE; i++) {
+        n += p->n_collectible[i];
+    }
+    return n;
+}
+
+// Room::Init's first-visit block (Room+1): the room type's own effect, then the decoration
+// dust, flies and poofs the DecorationSeed-gated Random(2) turns on
+static void is_room_first_visit_spawns(IsGame* g, const IsRoomCfg* cfg) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, g->room_index);
+    if (d->visited != 0) {
+        return;
+    }
+    int type = cfg->type;
+    if (type == IS_RT_BOSS) {
+        is_sound(g, 0xbe, 2);
+    } else if (type == IS_RT_ARCADE) {
+        // PersistentGameData::IncreaseEventCounter(9, 1): nothing the sim reads
+    } else if (type == IS_RT_ISAACS || type == IS_RT_BARREN) {
+        is_room_effect_at_random(g, 0x4a);
+    } else if (type == IS_RT_DICE) {
+        IsRng pr = is_rng(d->deco_seed, 0x23);
+        is_mt_u32(&g->mt);
+        (void)is_rng_int(&pr, 6);   // the poof's spawner variant
+        is_cosmetic_effect(g, 0x4c);
+        is_hook(g, 'U', 0x4c);
+    }
+    IsRng dr = is_rng(d->spawn_seed, 0x23);
+    int q = (int)is_rng_int(&dr, 2);
+    if (!(q == 0 || g->stage == 9) || r->music_id == 0x37 || r->type == IS_RT_DUNGEON) {
+        return;
+    }
+    // the two "more decoration" items (0x94, 0xea) raise the counts and the poof range
+    int base = 0xf, nmax = 1, second = 0;
+    if (is_has_collectible(&g->player, 0x94) || is_has_collectible(&g->player, 0xea)) {
+        base = 0x1e;
+        nmax = 2;
+        second = 1;
+    }
+    int per = (d->grid_index == g->lev.start_room) + 1;
+    int a = (int)is_rng_int(&dr, (uint32_t)base);
+    int dust = (int)is_rng_int(&dr, (uint32_t)(a + 1));
+    int b = (int)is_rng_int(&dr, (uint32_t)(nmax * 10));
+    int flies = (int)is_rng_int(&dr, (uint32_t)(b + 1));
+    int c = (int)is_rng_int(&dr, (uint32_t)(nmax * 10));
+    int poofs = (int)is_rng_int(&dr, (uint32_t)(c + 1));
+    int e = (int)is_rng_int(&dr, (uint32_t)(second * 10 + 0x14));
+    int f = (int)is_rng_int(&dr, (uint32_t)(e + 1));
+    (void)is_rng_int(&dr, (uint32_t)(f + 1));
+    int n_poof = IS_TAB(IS_BACKDROP_WALLS)[r->backdrop] != 0 ? poofs / per : 0;
+    int n_flies = flies / per;
+    if (g->stage == 9 && n_flies < 5) {
+        n_flies = 5;
+    }
+    for (int k = 0; k < dust / per; k++) {
+        is_room_effect_at_random(g, 0x15);
+    }
+    for (int k = 0; k < n_flies; k++) {
+        is_room_effect_at_random(g, 0x21);
+    }
+    for (int k = 0; k < n_poof; k++) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x44);
+        is_hook(g, 'U', 0x44);
+    }
+    // the stage specific crowds: the Womb's and the later floors' spawners
+    int st = g->stage, ty = g->stage_type;
+    if (st == 3 || st == 7 || st == 8 || st == 9) {
+        int g1 = (int)is_rng_int(&dr, (uint32_t)base);
+        int g2 = (int)is_rng_int(&dr, (uint32_t)(g1 + 1));
+        int n = g2 / per;
+        if (st == 9 && n < 5) {
+            n = 5;
+        }
+        for (int k = 0; k < n; k++) {
+            is_random(&g->mt);   // the position's two draws
+            is_random(&g->mt);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0x3f);
+            is_hook(g, 'U', 0x3f);
+        }
+    }
+    if (st == 10 && ty == 0) {
+        int g1 = (int)is_rng_int(&dr, (uint32_t)base);
+        int g2 = (int)is_rng_int(&dr, (uint32_t)(g1 + 1));
+        for (int k = 0; k < g2 / per; k++) {
+            is_random(&g->mt);
+            is_random(&g->mt);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0x3f);
+            is_hook(g, 'U', 0x3f);
+        }
+    }
+    int dark = 0;
+    if (st == 3 || st == 5 || st == 6) {
+        int g1 = (int)is_rng_int(&dr, (uint32_t)base);
+        int g2 = (int)is_rng_int(&dr, (uint32_t)(g1 + 1));
+        for (int k = 0; k < g2 / per; k++) {
+            is_room_effect_at_random(g, 0x40);
+        }
+        dark = st == 11;
+    } else if (st == 11 && ty == 0) {
+        dark = 1;
+    }
+    if (!dark && !(cfg->type == IS_RT_SECRET || (g->curses & 1))) {
+        return;
+    }
+    int h1 = (int)is_rng_int(&dr, (uint32_t)(second * 0x14 + 0x32));
+    int h2 = (int)is_rng_int(&dr, (uint32_t)(h1 + 1));
+    for (int k = 0; k < h2 / per; k++) {
+        is_room_effect_at_random(g, 0x41);
+    }
+}
+
+// Room::Init's boss room music ids (Room+0x24b0, +0x24b4): the layout's heaviest entry per
+// spawn stack, and its EntityConfig bossID when nonzero
+static void is_room_boss_ids(IsGame* g) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, g->room_index);
+    const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
+    r->music_id = r->music_id2 = 0;
+    if (r->type != IS_RT_BOSS) {
+        return;
+    }
+    for (int k = (int)lay->n_spawn - 1; k >= 0; k--) {
+        const IsRoomStack* sp = &IS_TAB(IS_ROOMCFG_STACK)[lay->first_spawn + k];
+        // a stack without entries reads the table slot before its first (the game's -0xc)
+        const IsRoomEntry* en = &IS_TAB(IS_ROOMCFG_ENTRY)[sp->first_entry
+            - (sp->n_entries == 0)];
+        int best = -1;
+        float w = 0.0f;
+        for (int i = 0; i < sp->n_entries; i++) {
+            if (w < en[i].weight) {
+                w = en[i].weight;
+                best = i;
+            }
+        }
+        int c = best < 0 ? -1 : is_config(en[best].type, en[best].variant, en[best].subtype);
+        int id = c < 0 ? 0 : IS_TAB(IS_CONFIGS)[c].boss_id;
+        if (id != 0) {
+            if (r->music_id == 0) {
+                r->music_id = id;
+            } else if (id != r->music_id) {
+                r->music_id2 = id;
+            }
+        }
+    }
+}
+
 // Room::Init(RoomConfig::Room const*, RoomDescriptor*): the room's grid, its layout
 // spawns, doors and walls, the saved entities and the first-visit decorations
 static void is_room_init(IsGame* g, int room_idx) {
@@ -14800,19 +15048,15 @@ static void is_room_init(IsGame* g, int room_idx) {
     r->w = lay->w + 2;
     r->h = lay->h + 2;
     r->backdrop = is_backdrop_type(g);
-    r->type = cfg->type;
     g->room_start = g->frame;      // Room+0x159c
-    g->room_plates = 0;
-    r->dungeon_rock = -1;          // Room::Init's dungeon-rock roll (no trace has one)
+    g->room_plates = 0;            // Room+0x416d
     for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
         r->anim[k].cell = -1;
     }
-    d->poop_count = 0;
-    d->pits_count = 0;
-    d->n_saved = 0;
     for (int slot = 0; slot < 8; slot++) {
         r->door_cell[slot] = (int16_t)is_door_grid_index(slot, r->w, r->h, shape);
     }
+    is_room_boss_ids(g);
     {
         int i = (r->w > 1 && r->h > 1) ? r->w + 1 : -1;
         V2 p = is_grid_pos(r, i);
@@ -14837,8 +15081,13 @@ static void is_room_init(IsGame* g, int room_idx) {
         // the first-visit flags: the darkness (0x20) and the lit-room (0x40) rolls
         IsRng ar = is_rng(d->deco_seed, 0x23);
         int q = (int)is_rng_int(&ar, 2);
-        if (q == 0 && (((uint32_t)(g->stage - 3) < 2 && g->stage_type != 2) || g->stage == 8
-                || g->stage == 7)) {
+        // the burnt floors (stage type 2) are dark whatever the roll, the other stages only
+        // on a zero; Manager+0xf0ae gates the burnt Depths
+        int burnt = g->stage_type == 2;
+        if ((q == 0 && (((uint32_t)(g->stage - 3) < 2 && !burnt) || g->stage == 8
+                || g->stage == 7))
+                || (burnt && ((uint32_t)(g->stage - 7) < 2
+                || ((uint32_t)(g->stage - 3) < 2 && g->lin.manager_f0ae == 0)))) {
             d->flags |= 0x20;
         }
         q = (int)is_rng_int(&ar, 2);
@@ -14851,6 +15100,12 @@ static void is_room_init(IsGame* g, int room_idx) {
             assert(0);   // Game::AddShopVisits (the shop visit counter, item 0x1a5)
         }
     }
+    // the descriptor's counts: Room::Init clears them right before the grid restore loop
+    // (the loop counts the pits and poops it brings back), and the saved-entity list is
+    // emptied every Init
+    d->poop_count = 0;
+    d->pits_count = 0;
+    d->n_saved = 0;
     // the grid state the descriptor kept from an earlier visit
     for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
         is_room_restore_entity(g, i, d->grid_state[i]);
@@ -14879,7 +15134,8 @@ static void is_room_init(IsGame* g, int room_idx) {
             if (d->saved_tile[tile]) {
                 continue;
             }
-            is_spawn_entity(g, tile, *en, d->spawn_seed);
+            // the seed is the spawn RNG's own, advanced by this stack's Random()
+            is_spawn_entity(g, tile, *en, sr.seed);
         }
     }
     for (int slot = 0; slot < 8; slot++) {
@@ -14887,32 +15143,45 @@ static void is_room_init(IsGame* g, int room_idx) {
             is_room_make_door(g, slot);
         }
     }
+    is_room_try_mega_satan_door(g);
     is_room_make_walls(g);
-    // the rocks (all but the Chest and the off-grid rooms; not in challenge rooms)
-    if (r->type != IS_RT_ISAACS && r->type != 0x10 && r->backdrop != 0x12
-            && r->backdrop != 0x10) {
-        IsRng rr = is_rng(((d->spawn_seed & 0x7fffffffu) + (uint32_t)d->grid_index), 0x23);
+    is_room_dungeon_rock(g);
+    if (r->type == IS_RT_DUNGEON) {
+        // the dungeon room: its variant-100 pickups move to the room's centre and every
+        // empty cell gets a gravity field
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* e = &g->ent[g->order[k]];
+            if (e->type == 5 && e->variant == 100) {
+                e->pos = v2(e->pos.x + 10.0f, e->pos.y + 30.0f);
+            }
+        }
+        for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
+            if (r->grid[i].type == IS_GRID_NULL) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_grid_spawn(g, i, IS_GRID_GRAVITY, 0, seed, 0);
+            }
+        }
+    } else if (r->backdrop != 0x12 && r->backdrop != 0x10) {
+        // the decorations: n cells of them, each attempt on an empty cell counts double
+        IsRng rr = is_rng(((d->deco_seed & 0x7fffffffu) + (uint32_t)d->grid_index), 0x23);
         int n = (int)is_rng_int(&rr, 4) + (int)is_rng_int(&rr, 5);
-        if ((r->h > 7) != (r->w > 13)) {
+        if ((lay->h > 7) != (lay->w > 13)) {
             n += (int)is_rng_int(&rr, 9);
         }
-        if (r->w > 13 && r->h > 7) {
+        if (lay->w > 13 && lay->h > 7) {
             n += (int)is_rng_int(&rr, 9) + (int)is_rng_int(&rr, 0x12);
         }
         int want = n * 2, got = 0;
         while (got < want) {
             uint32_t v = is_rng_next(&rr);
             int tile = is_room_random_tile(g, v);
-            if (tile >= 0 && tile < IS_GRID_MAX && r->grid[tile].type != IS_GRID_NULL) {
+            assert(tile >= 0);      // the L rooms' rects are inside the grid
+            if (r->grid[tile].type != IS_GRID_NULL) {
                 got++;
                 continue;
             }
-            if (tile < 0) {
-                got += 2;
-                continue;
-            }
             uint32_t seed = is_mt_u32(&g->mt);
-            is_grid_spawn(g, tile, IS_GRID_ROCK, 0, seed, 0);
+            is_grid_spawn(g, tile, IS_GRID_DECORATION, 0, seed, 0);
             got += 2;
         }
     }
@@ -14922,6 +15191,70 @@ static void is_room_init(IsGame* g, int room_idx) {
         }
     }
     is_room_restore_state(g);
+    // the devil room's doorway flag, the treasure room visit counter and the dungeon
+    // room's black rocks (Room::Init's per-type block; the spirit-shovel poof above it is
+    // only reachable in the first floor's start room with the quest begun)
+    assert(!(g->stage == 1 && (g->level_state & 0x10000)
+            && g->room_index == g->lev.start_room));   // the shovel quest poof
+    if (r->type == IS_RT_DEVIL) {
+        g->lin.flags |= 0x40;
+    } else if (r->type == IS_RT_TREASURE && d->visited == 0) {
+        g->treasure_visits++;       // Game+0x215e78
+    } else if (r->type == IS_RT_DUNGEON && d->visited == 0) {
+        // the black rocks of the dungeon room become walls
+        for (int y = 1; y < r->h - 1; y++) {
+            for (int x = 1; x < r->w - 1; x++) {
+                int i = x + y * r->w;
+                if (i >= IS_GRID_MAX || r->grid[i].type != IS_GRID_ROCKB) {
+                    continue;
+                }
+                r->grid[i].path = 0;
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_grid_spawn(g, i, IS_GRID_WALL, 0, seed, 0);
+                is_grid_post_init(g, i);
+            }
+        }
+    }
+    // Room+0x24b0: Mom's, Mega Satan's and Ultra Greed's rooms lose their doors
+    // (Game+0xbc98's entity-type set, which gates the last boss room's removal, is not
+    // modelled: it is written outside the ported slices and empty in every traced run)
+    if (r->music_id == 6) {
+        if (!(g->challenge == 0x1f && (d->flags & 1))) {
+            is_room_remove_doors(g);
+        }
+    } else if (r->music_id == 0x37) {
+        if (g->challenge != 0x1f) {
+            is_room_remove_doors(g);
+        }
+    } else if (r->music_id == 0x3e) {
+        is_room_remove_doors(g);
+    }
+    d->visited = d->visited + 1;
+    // the burning basement's (stage 1-2, type 2) ten poofs around the room
+    if ((uint32_t)(g->stage - 1) < 2 && g->stage_type == 2) {
+        for (int k = 0; k < 10; k++) {
+            is_mt_u32(&g->mt);
+            is_random(&g->mt);
+            is_random(&g->mt);
+            is_cosmetic_effect(g, 0x57);
+            is_hook(g, 'U', 0x57);
+        }
+    }
+    // the start room's slot machine when the player starts the floor with 9+ items (the
+    // room was only just entered, so it is still a first visit)
+    if (!(d->flags & 1) && g->room_index == g->lev.start_room
+            && is_collectible_count(&g->player) >= 9 && g->room_first_visit) {
+        assert(0);   // Game::Spawn(6, 0xc) at cell 0x1a (slots)
+    }
+    is_room_first_visit_spawns(g, cfg);
+    // the room starts clear when it has no enemies (no award, no reward)
+    {
+        int n = g->room_enemies_new + g->room_enemies;
+        if (n < 1 && r->clear_countdown == 0) {
+            d->flags |= 1;
+        }
+    }
+    r->clear_countdown = 0;
     // the water: the flooded caves are flooded, the scarred womb rolls its water
     if (r->backdrop == 6) {
         r->water = 1.0f;
@@ -14931,21 +15264,6 @@ static void is_room_init(IsGame* g, int room_idx) {
     } else {
         r->water = 0.0f;
     }
-    if (r->type == IS_RT_DEVIL) {
-        g->lin.flags |= 0x40;
-    }
-    if (r->type == IS_RT_TREASURE && d->visited == 0) {
-        assert(0);   // the treasure-room counter (Game+0x215e78)
-    }
-    d->visited = d->visited + 1;
-    {
-        // the room starts clear when it has no enemies (no award, no reward)
-        int n = g->room_enemies_new + g->room_enemies;
-        if (n < 1 && r->clear_countdown == 0) {
-            d->flags |= 1;
-        }
-    }
-    r->clear_countdown = 0;
 }
 
 // Level::Update (== Room::Update): the grid pass and the path decay, EntityList::Update
@@ -15069,7 +15387,20 @@ static void is_player_trigger_new_room(IsGame* g) {
     }
     e->pos = p;
     e->vel = v2(0, 0);
-    assert(!is_has_trinket(g, &g->player, 0));   // EvaluateItems' trinket reroll
+    assert(!is_has_trinket(g, &g->player, 0x4b));   // EvaluateItems' trinket reroll
+}
+
+// Level::load_room's cleared-room doors (the same four Room::Update calls after the clear)
+static void is_room_try_cleared_doors(IsGame* g) {
+    if (!(is_desc(g, g->room_index)->flags & 1)) {
+        return;
+    }
+    if (!((uint32_t)(g->difficulty - 2) < 2)) {   // Game::IsGreedMode
+        is_room_try_spawn_devil_door(g, 0);
+        is_room_try_spawn_boss_rush_door(g, 0);
+        is_room_try_spawn_the_void_door(g);
+    }
+    is_room_try_spawn_blue_womb_door(g, 0, 0);
 }
 
 // Level::load_room: Room::Init of the new room, the doors' targets and the placement
@@ -15095,9 +15426,7 @@ static void is_room_load(IsGame* g) {
         is_door_set_room_types(g, i, cur_type, IS_ROOMCFG[nd->data].type);
         is_door_state(&g->room, i)->slot = slot;
     }
-    if (d->flags & 1) {
-        assert(0);   // TrySpawnDevilRoomDoor / BossRush / The Void / Blue Womb doors
-    }
+    is_room_try_cleared_doors(g);
     is_player_trigger_new_room(g);
 }
 

@@ -58,14 +58,15 @@ def configs(data, anm2_index):
     for e in data["entities"]:
         gc = {"none": 0, "walls": 3, "ground": 5}.get(e.get("gridCollision", ""), -1)
         rows.append((e["id"], e.get("variant", 0), e.get("subtype", 0),
-            "{%d, %d, %d, %s, %s, %s, %s, %s, %s, %s, %d, %d, %d, %d, %d, %d, %d, %d}" % (
+            "{%d, %d, %d, %s, %s, %s, %s, %s, %s, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d}" % (
             e["id"], e.get("variant", 0), e.get("subtype", 0), shadow(e),
             f32(e.get("collisionDamage", 0)), f32(e.get("collisionRadius", 0)),
             f32(e.get("collisionMass", 0)), f32(e.get("friction", 1)), f32(e.get("baseHP", 0)),
             f32(e.get("stageHP", 0)), e.get("numGridCollisionPoints", 0), gc,
             int(e.get("boss", 0) or 0), int(e.get("champion", 0) or 0),
             {"true": 1, "false": 0}.get(str(e.get("shutdoors", "")), 1),
-            *gibs(e), anm2_index.get(anm2_file(e, data), -1))))
+            *gibs(e), anm2_index.get(anm2_file(e, data), -1),
+            int(e.get("bossID", 0) or 0))))
     rows.sort(key=lambda r: r[:3])
     out = ["#define IS_N_CONFIGS %d" % len(rows),
         "IS_TABLE(IsConfig, IS_CONFIGS, [IS_N_CONFIGS], {"]

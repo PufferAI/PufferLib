@@ -24,7 +24,9 @@
 #              stage type, difficulty, victory laps, challenge, u32 debug flags; the room
 #              descriptor's i32 flags, decoration, spawn and award seeds, i32 room index;
 #              u32 lighting option, f32 darkness, u32 curses), 7 AwardSeed and
-#              ShopItemDiscountIdx
+#              ShopItemDiscountIdx, 8 the player's collectible counts, 9 a fireplace's
+#              ember vector (address = its grid slot), 10 the floor's generation state
+#              (level_blob: run facts, the 13x13 grid, the 137 RoomDescriptors)
 import argparse, random, struct
 from isaac_game import IsaacGame, G_MANAGER
 
@@ -137,11 +139,11 @@ def seeded(ents, seed):
     return [e for e in ents if struct.unpack_from("<I", e[1], 0x720)[0] == seed]
 
 
-def record_sync(g, t, kind, args, held):
+def record_sync(g, t, kind, args, held, extra=()):
     ents = g.entities()
     if kind == "F":
         t.record(g, kind, args, held, ents, room_blobs(g) + [desc_blob(g), sound_blob(g),
-            game_blob(g)] + item_blob(g, ents) + damage_blobs(g, ents))
+            game_blob(g)] + item_blob(g, ents) + damage_blobs(g, ents) + list(extra))
     elif kind == "P":
         t.record(g, kind, args, held, typed(ents, 1, 2))
     elif kind in ("I", "R"):
@@ -371,6 +373,7 @@ def doorway(g, t, frames, rng):
     held, n, rooms, desc, target = 0, 0, 0, None, None
     while n < frames:
         kind, args = g.sync()
+        extra = []
         if kind == "F":
             n += 1
             d = g.ptr(g.room() + 8)
@@ -384,7 +387,13 @@ def doorway(g, t, frames, rng):
                 held = steer(x, y, target[0], target[1]) or held
             else:
                 held = rng.choice(MOVES)
-        record_sync(g, t, kind, args, held)
+            if n == 1:
+                # the floor's generation state (the 137 RoomDescriptors, the grid and the
+                # run facts): the simulator's Room::Init needs it to build the rooms it
+                # walks into; the biases follow only a run's first floor (has_weights)
+                pre = level_inputs(g, False)
+                extra = [(10, g.game(), level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, held, extra)
         g.reply(["held %d" % held])
 
 
