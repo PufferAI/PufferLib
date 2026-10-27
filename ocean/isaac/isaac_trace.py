@@ -260,7 +260,7 @@ def enemies(g):
     return out
 
 
-def walkthrough(g, t, frames, rng):
+def walkthrough(g, t, frames, rng, descend=False):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -278,17 +278,26 @@ def walkthrough(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua('Isaac.ExecuteCommand("debug 4") return 1')
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
-    held, n, cell, prev, target = 0, 0, -1, -1, None
-    lastx, lasty, stuck = 0.0, 0.0, 0
+    held, n, cell, target = 0, 0, -1, None
+    parents = {}
+    lastx, lasty, stuck, fight, wander = 0.0, 0.0, 0, 0, 0
+    pre, floor = None, stage
     while n < frames:
         kind, args = g.sync()
         extra = []
         if kind == "F":
             n += 1
             a = g.game()
+            new_floor = g.i32(a)
+            if new_floor != floor:
+                extra = [(10, a, level_blob(g, False, pre))]
+                floor, cell, parents = new_floor, -1, {}
             c = g.i32(a + 0x99f0)
             if c != cell:
                 prev, cell = cell, c
+                if cell not in parents:
+                    parents[cell] = prev
+                fight = 0
                 slot = g.i32(a + 0x9708 + 4 * c)
                 cur = a + DESC_BASE + slot * DESC_STRIDE
                 best = None
@@ -299,11 +308,12 @@ def walkthrough(g, t, frames, rng):
                     nb = g.i32(cur + 0x28 + 4 * s)
                     if nb < 0:
                         continue
-                    nslot = g.i32(a + 0x9708 + 4 * nb)
-                    vis = g.i32(a + DESC_BASE + nslot * DESC_STRIDE + 0x4c) \
-                        if nslot >= 0 else 1
-                    # an unvisited neighbour first, then any other, the way back last
-                    score = (0 if vis == 0 else 1) + (2 if nb == prev else 0)
+                    if nb not in parents:
+                        score = 0
+                    elif nb == parents[cell]:
+                        score = 1
+                    else:
+                        continue
                     if best is None or score < best[0]:
                         best = (score, s, pos)
                 target = None
@@ -315,15 +325,33 @@ def walkthrough(g, t, frames, rng):
             es = enemies(g)
             if es:
                 ex, ey = min(es, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
-                # stand and shoot unless the enemy is far, then close in; the tears die
-                # inside a wall (the player's head in a wall), so keep off the bounds
-                held = shoot_at(x, y, ex, ey)
+                # Aim along one axis and move onto its line of fire. After a long fight,
+                # walk around obstacles instead of repeatedly shooting the same rock.
+                fight += 1
+                dx, dy = ex - x, ey - y
+                if abs(dx) >= abs(dy):
+                    held = (32 if dx > 0 else 16) | (8 if dy > 6 else 4 if dy < -6 else 0)
+                else:
+                    held = (128 if dy > 0 else 64) | (2 if dx > 6 else 1 if dx < -6 else 0)
                 left, top, right, bottom = struct.unpack("<ffff",
                     g.read(g.room() + 0x1c, 16))
-                if x - left < 70 or right - x < 70 or y - top < 70 or bottom - y < 70:
-                    held |= steer(x, y, (left + right) / 2, (top + bottom) / 2)
-                elif (ex - x) ** 2 + (ey - y) ** 2 > 100 ** 2:
-                    held |= steer(x, y, ex, ey)
+                if fight > 90 and (fight // 60) % 2:
+                    if fight % 30 == 0:
+                        wander = rng.choice(MOVES)
+                    held = (held & ~15) | wander
+                elif x - left < 70 or right - x < 70 or y - top < 70 or bottom - y < 70:
+                    held = (held & ~15) | steer(x, y, (left + right) / 2, (top + bottom) / 2)
+            elif descend and floor == stage and g.i32(g.room() + 0x10) == 5:
+                room = g.room()
+                w, h = struct.unpack("<ii", g.read(room + 0x14, 8))
+                rb = g.read(room, 0x30 + 8 * w * h)
+                trap = None
+                for i in range(w * h):
+                    ptr = struct.unpack_from("<Q", rb, 0x30 + 8 * i)[0]
+                    if ptr and g.i32(ptr + 8) == 17:
+                        trap = (40 + 40 * (i % w), 120 + 40 * (i // w))
+                        break
+                held = steer(x, y, *trap) if trap else 0
             elif target is not None:
                 # the door's own direction once the walk reaches its entry point
                 held = steer(x, y, target[0], target[1]) or target[2]
@@ -342,8 +370,14 @@ def walkthrough(g, t, frames, rng):
             if n == 1:
                 pre = level_inputs(g, False)
                 extra = [(10, g.game(), level_blob(g, False, pre))]
+            elif descend:
+                pre = level_inputs(g, False)
         record_sync(g, t, kind, args, held, extra)
         g.reply(["held %d" % held])
+
+
+def floor_transition(g, t, frames, rng):
+    walkthrough(g, t, frames, rng, descend=True)
 
 
 def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None):
@@ -1773,6 +1807,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
     "walkthrough5": (walkthrough, ["--set-stage=5", "--set-stage-type=0"]),
     "walkthrough6": (walkthrough, ["--set-stage=6", "--set-stage-type=0"]),
+    "floor-transition": (floor_transition, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "hives": (hives, ["--set-stage=1", "--set-stage-type=0"]),
     "leapers": (leapers, ["--set-stage=1", "--set-stage-type=0"]),
