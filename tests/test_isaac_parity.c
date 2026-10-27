@@ -58,7 +58,7 @@ static Trace trace_open(const char* path) {
     struct stat st;
     fstat(fd, &st);
     size_t size = st.st_size;
-    const uint8_t* m = mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    const uint8_t* m = (const uint8_t*)mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (size >= 4 && memcmp(m, "\x28\xb5\x2f\xfd", 4) == 0) {
         munmap((void*)m, size);
@@ -68,12 +68,12 @@ static Trace trace_open(const char* path) {
         FILE* z = popen(cmd, "r");
         assert(z);
         size_t cap = (size_t)1 << 26, n = 0, k;
-        uint8_t* buf = malloc(cap);
+        uint8_t* buf = (uint8_t*)malloc(cap);
         while ((k = fread(buf + n, 1, cap - n, z)) > 0) {
             n += k;
             if (n == cap) {
                 cap *= 2;
-                buf = realloc(buf, cap);
+                buf = (uint8_t*)realloc(buf, cap);
             }
         }
         assert(pclose(z) == 0);
@@ -1974,7 +1974,8 @@ static void import_level_state(IsGame* g, const Blob* b) {
         d->grid_index = e->grid_index;
         d->safe_index = e->safe_index;
         d->list_index = e->list_index;
-        d->data = e->pool == 0xffff ? -1 : (int)IS_ROOMCFG_RANGE[e->pool][0] + (int)e->idx;
+        d->data = e->pool == 0xffff ? -1
+            : (int)IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0] + (int)e->idx;
         d->doors = e->doors;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = (int16_t)e->neighbor[k];
@@ -2021,8 +2022,8 @@ static int test_levels(int argc, char** argv) {
                     uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
                     q += 8;
                     assert(st < IS_N_ROOMCFG_STAGES);
-                    assert(cnt == IS_ROOMCFG_RANGE[st][1]);
-                    memcpy(&g.lev.weight[IS_ROOMCFG_RANGE[st][0]], q, cnt * 4);
+                    assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
+                    memcpy(&g.lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
                     q += cnt * 4;
                 }
                 assert((uint32_t)(q - w) == nw);
@@ -2076,14 +2077,14 @@ static int test_levels(int argc, char** argv) {
                 uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
                 if (e->pool != 0xffff) {
                     LCD("desc pool", di == 0xffff ? 0xffff
-                        : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
+                        : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
                 } else {
                     LCD("desc data", di, 0xffff);
                 }
                 if (e->pool == 0xffff || s->data < 0) {
                     continue;
                 }
-                const IsRoomCfg* c = &IS_ROOMCFG[s->data];
+                const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
                 LCD("cfg type", c->type, e->ctype);
                 LCD("cfg variant", c->variant, e->cvar);
                 LCD("cfg subtype", c->subtype, e->csub);
