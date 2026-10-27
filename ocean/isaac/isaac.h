@@ -1477,8 +1477,11 @@ typedef struct IsDesc {
     int shop_idx, shop_disc;    // +0x108, +0x10c
     int delirium;               // +0x110 DeliriumDistance
     // +0x70 the per-cell GridEntity::Desc Room::SaveState keeps (type, variant, state,
-    // spawn count, InitSeed, VarData, initialized, SpawnSeed) and +0x88 its saved entities
-    uint8_t grid_state[IS_GRID_MAX][0x20];
+    // spawn count, InitSeed, VarData, initialized, SpawnSeed): the game allocates all 448
+    // cells per descriptor (137 x 14 KB); the cells a room reads back are its own w*h, so
+    // they live in the level's pool at this offset (-1: the room was never left), and
+    // +0x88 holds its saved entities
+    int grid_off, grid_cells;
     uint8_t saved_tile[IS_GRID_MAX];    // +0xa0 the tiles a saved spawn already took
     int n_saved;
     IsSavedEnt saved[16];
@@ -1570,6 +1573,13 @@ typedef struct IsLevel {
     int boss_room_grid;         // +0x9a14
     int enter_slot;             // +0x9a00 the door slot the new room is entered by
     float weight[IS_N_ROOMCFG]; // RoomConfig::Room +0x20, the generator's mutable weights
+    // Room::SaveState's per-cell grid state of the rooms left on this floor, in the order
+    // they were left: a room takes its own w*h cells (see IsDesc.grid_off). A floor's rooms
+    // cover at most the level's 169 grid cells, 135 cells each for a 1x1 room (15 x 9), and
+    // the nine special descriptors behind the negative room indices take at most the
+    // biggest room's 448 cells
+    uint8_t grid_state[169 * 135 + 9 * IS_GRID_MAX][0x20];
+    int grid_used;
 } IsLevel;
 
 // One environment: the current room and its entities. ent[0] is the player, whose
@@ -17768,6 +17778,13 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
     return 1;
 }
 
+// The descriptor's saved cell i (Room::SaveState's +0x70 array); the pool entry is taken
+// when the room is first left, since only that room's own w*h cells are ever read back
+IS_FN uint8_t* is_desc_grid_state(IsGame* g, IsDesc* d, int i) {
+    assert(d->grid_off >= 0 && i >= 0 && i < d->grid_cells);
+    return g->lev.grid_state[d->grid_off + i];
+}
+
 // Room::restore_entity_from_state: a saved GridEntity::Desc back into its cell
 IS_FN void is_room_restore_entity(IsGame* g, int i, const uint8_t* st) {
     int type = (int)(st[0] | st[1] << 8 | st[2] << 16 | (uint32_t)st[3] << 24);
@@ -17881,13 +17898,22 @@ IS_FN void is_room_save_state(IsGame* g) {
         assert(0);
     }
     d->n_saved = 0;
+    if (d->grid_off < 0) {
+        // the room's cells are saved the first time it is left: everything the restore
+        // loop of Room::Init reads back
+        d->grid_cells = r->w * r->h;
+        d->grid_off = g->lev.grid_used;
+        g->lev.grid_used += d->grid_cells;
+        assert(g->lev.grid_used <= (int)(sizeof(g->lev.grid_state)
+            / sizeof(g->lev.grid_state[0])));
+    }
     for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
         if (r->grid[i].type != IS_GRID_NULL) {
-            is_grid_state_write(d->grid_state[i], &r->grid[i]);
+            is_grid_state_write(is_desc_grid_state(g, d, i), &r->grid[i]);
         } else {
             is_mt_u32(&g->mt);
             is_mt_u32(&g->mt);
-            memset(d->grid_state[i], 0, 0x20);
+            memset(is_desc_grid_state(g, d, i), 0, 0x20);
         }
     }
     for (int k = 0; k < g->n_order; k++) {
@@ -18395,13 +18421,17 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     d->poop_count = 0;
     d->pits_count = 0;
     d->n_saved = 0;
-    // the grid state the descriptor kept from an earlier visit
-    for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
-        is_room_restore_entity(g, i, d->grid_state[i]);
-        if (r->grid[i].type == IS_GRID_PIT) {
-            d->pits_count++;
-        } else if (r->grid[i].type == IS_GRID_POOP) {
-            d->poop_count++;
+    // the grid state the descriptor kept from an earlier visit (a room that was never
+    // left has none: its cells start out empty, as the game's zeroed descriptor array)
+    if (d->grid_off >= 0) {
+        assert(d->grid_cells >= r->w * r->h);
+        for (int i = 0; i < r->w * r->h && i < IS_GRID_MAX; i++) {
+            is_room_restore_entity(g, i, is_desc_grid_state(g, d, i));
+            if (r->grid[i].type == IS_GRID_PIT) {
+                d->pits_count++;
+            } else if (r->grid[i].type == IS_GRID_POOP) {
+                d->poop_count++;
+            }
         }
     }
     // the layout: one Random() per spawn stack picks the weighted entry
@@ -21243,6 +21273,7 @@ IS_FN void is_level_start(IsGame* g, uint32_t start_seed) {
 IS_FN void is_reset_room_list(IsGame* g) {
     IsLevel* L = &g->lev;
     is_rng_next(&L->rng);
+    L->grid_used = 0;
     for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
         IsDesc* d = &L->desc[i];
         memset(d, 0, sizeof(*d));
@@ -21250,6 +21281,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
         d->safe_index = -1;
         d->list_index = i;
         d->data = -1;
+        d->grid_off = -1;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = -1;
         }
