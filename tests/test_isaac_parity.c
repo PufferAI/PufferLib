@@ -523,6 +523,16 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->clear_countdown = G(int, b, 0x1598);
     r->amb_sfx[0] = G(float, b, 0x3c28);
     r->amb_sfx[1] = G(float, b, 0x3c2c);
+    for (int i = 0; i < 2; i++) {
+        int off = 0x3c38 + i * 0x1c;
+        r->ambient_value[i] = G(float, b, off);
+        r->ambient_delta[i] = G(float, b, off + 8);
+        r->ambient_frame[i] = G(int, b, off + 12);
+        r->ambient_duration[i] = G(int, b, off + 16);
+    }
+    r->perimeter_time = G(int, b, 0x4158);
+    r->perimeter_count = G(int, b, 0x415c);
+    r->room_timer = G(int, b, 0x4170);
     r->greed_timer = -1;   // Room+0x41a8, -1 outside Greed mode
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
@@ -971,6 +981,12 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
     CMP_F(bottom);
     CMP_F(water);
     CMP_I(clear_countdown);
+    for (int i = 0; i < 2; i++) {
+        cmp_f(d, "ambient_value", frame, s->ambient_value[i], g.ambient_value[i]);
+        cmp_i(d, "ambient_frame", frame, s->ambient_frame[i], g.ambient_frame[i]);
+    }
+    CMP_I(perimeter_time);
+    CMP_I(room_timer);
     if (rec_blob(r, 6)->size >= 44) {
         CMP_I(desc_flags);
     }

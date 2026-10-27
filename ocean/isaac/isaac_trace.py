@@ -711,6 +711,28 @@ def grids(g, t, frames, rng):
     walk(g, t, frames, rng, bits=2 | 8 | 128, bomb=40)
 
 
+def shootpoopgrid(g, t, frames, rng):
+    grid_cells(g, [(9, 4, 14, 0, 7200, 0)])
+    g.reply(["sync %d" % (1 | 4 | 16 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 32)
+        g.reply(["held 32"])
+
+
+def shootgrid(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    cells = [(9, 4, 14, 0, 7100, 0)]
+    cells += [(3 + k * 2, 2, 14, v, 7101 + k, 0)
+        for k, v in enumerate((1, 2, 3, 4, 5))]
+    cells.append((9, 6, 12, 0, 7110, 0))
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def rocksgrid(g, t, frames, rng):
     # rocks of every kind (arranged in 2x2 clusters for the big frames) and player bombs
     # every 40 frames, so the blast's grid pass destroys them
@@ -726,6 +748,11 @@ def rocksgrid(g, t, frames, rng):
 
 
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
+    "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),
+    "basementaltgrid": (walk, ["--set-stage=1", "--set-stage-type=2"]),
     "rocksgrid": (rocksgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
     "walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),

@@ -420,6 +420,10 @@ typedef struct IsRoom {
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
+    float ambient_value[2], ambient_delta[2];  // Room+0x3c38/40 and +0x3c54/5c
+    int ambient_frame[2], ambient_duration[2]; // Room+0x3c44/48 and +0x3c60/64
+    int perimeter_time, perimeter_count;      // Room+0x4158/5c
+    int room_timer;                           // Room+0x4170
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
@@ -2170,6 +2174,8 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
     is_hook(g, 'I', variant);
 }
 
+IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg);
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
@@ -2215,6 +2221,14 @@ IS_FN void is_tear_update(IsGame* g, int s) {
             e->dead = 1;
             if (wall) {
                 t->death_reason |= 2;
+            }
+            // Entity_Tear::Update samples the centre and four neighbouring points in order.
+            const V2 offsets[5] = {{0, 0}, {10, 0}, {0, 10}, {-10, 0}, {0, -10}};
+            for (int j = 0; j < 5; j++) {
+                int cell = is_grid_index(r, v2_add(e->pos, offsets[j]));
+                if (cell >= 0 && is_room_damage_grid(g, cell, 1 + (e->coll_damage > 10.0f))) {
+                    break;
+                }
             }
         }
     } else {
@@ -14864,6 +14878,53 @@ static void is_room_init(IsGame* g, int room_idx) {
     r->clear_countdown = 0;
 }
 
+// Room::Update's falling ambient effects, before update_ambient_sounds.
+IS_FN void is_room_falling_ambient(IsGame* g) {
+    int stage = g->stage, type = g->stage_type, variant = 0;
+    assert(g->difficulty < 2);  // greed stage conversion is not modelled
+    if (((uint32_t)(stage - 3) < 2 && type == 0) || stage == 7 || stage == 8
+            || ((uint32_t)(stage - 5) < 2 && type == 2)) {
+        if (is_random_n(&g->mt, 30) == 0) {
+            variant = 0x29;
+        }
+    }
+    if (!variant && type == 2) {
+        if (((uint32_t)(stage - 3) < 2 && is_random_n(&g->mt, 6) == 0)
+                || ((uint32_t)(stage - 7) < 2 && is_random_n(&g->mt, 8) == 0)) {
+            variant = 0x29;
+        } else if ((uint32_t)(stage - 1) < 2 && is_random_n(&g->mt, 20) == 0) {
+            variant = 0x57;
+        }
+    }
+    if (variant) {
+        (void)is_mt_u32(&g->mt);
+        (void)is_random(&g->mt);
+        is_cosmetic_effect(g, variant);
+        is_hook(g, 'U', variant);
+    }
+    IsRoom* r = &g->room;
+    for (int i = 0; i < 2; i++) {
+        if (r->ambient_frame[i] < r->ambient_duration[i]) {
+            r->ambient_frame[i]++;
+            r->ambient_value[i] += r->ambient_delta[i];
+        }
+    }
+    if (r->perimeter_time > 0) {
+        r->perimeter_time--;
+        int count = r->perimeter_count < 32 ? r->perimeter_count : 32;
+        for (int i = 0; i < count; i++) {
+            (void)is_random(&g->mt);
+            (void)is_mt_u32(&g->mt);
+            (void)is_random_unit_vector(g);
+            is_cosmetic_effect(g, 5);
+            is_hook(g, 'U', 5);
+        }
+    }
+    if (r->room_timer > 0) {
+        r->room_timer--;
+    }
+}
+
 // Level::Update (== Room::Update): the grid pass and the path decay, EntityList::Update
 // (the player first, then the list's entities in order), the removal and the enemy
 // counters, the collisions, then the room's tail (the clear countdown and the doors, the
@@ -14948,7 +15009,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     is_collide_all(g);
     is_room_update_clear(g);
     is_room_check_enter_door(g);
-    // Room::Update's tail: update_ambient_sounds after the door check
+    is_room_falling_ambient(g);
     is_room_ambient_sounds(g);
 }
 
