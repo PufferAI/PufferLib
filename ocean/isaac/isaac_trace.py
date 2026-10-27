@@ -582,6 +582,26 @@ def clear(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32)
 
 
+ARENA_LUA = ("local r = Game():GetRoom() r:SetClear(false) for i = 0, 7 do "
+    "local d = r:GetDoor(i) if d then d:Close(true) end end return 1")
+
+
+def arena(g, t, frames, rng):
+    # the CUDA env's arena room (ocean/isaac/isaac.cu): the start room marked uncleared
+    # with its doors shut, so the enemies the env spawns keep them shut until the room is
+    # cleared again; standing still, its first 'F' is the env's base state
+    g.lua(ARENA_LUA)
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 4 | 2 | 8)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
+
 def gushers(g, t, frames, rng):
     # the gusher family: blood shots in the direction of travel, splats, blubber's burst
     # and the black globin's body throwing spiders
@@ -946,6 +966,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),
     "basementaltgrid": (walk, ["--set-stage=1", "--set-stage-type=2"]),
     "rocksgrid": (rocksgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "arena": (arena, ["--set-stage=1", "--set-stage-type=0"]),
     "clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
     "walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),

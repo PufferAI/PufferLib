@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # Plays a trained policy in the real game, in the CUDA env's arena (ocean/isaac/isaac.cu):
-# the start room of a fresh run, 1..6 flies, attack flies and pooters on free cells at least
-# 120 units from the player, one decision per env.frameskip logic frames, until they are all
-# dead (cleared), the player's health is gone, or env.max_steps decisions. Each episode is
-# one game launch and one trace, which tests/test_isaac_parity.c then checks: the sim must
-# follow the game under the policy's own inputs.
+# the start room of a fresh run, marked uncleared with its doors shut (isaac_trace.py's
+# `arena` scenario records the env's base state the same way), 1..6 flies, attack flies and
+# pooters on free cells at least 120 units from the player, one decision per env.frameskip
+# logic frames, until they are all dead (cleared), the player's health is gone, or
+# env.max_steps decisions. --open-doors keeps the start room as the run left it (policies
+# trained on the first arena, which had its doors open; walking out ends the episode as
+# "left"). Each episode is one game launch and one trace, which tests/test_isaac_parity.c
+# then checks: the sim must follow the game under the policy's own inputs.
 #
 #   python3 ocean/isaac/isaac_play.py CHECKPOINT.bin OUT_PREFIX [--episodes N] [--seed S]
 #
@@ -12,7 +15,7 @@
 # is_observe, and the policy runs on the CPU (build/isaac/libisaac_play.so, isaac_play.c).
 import argparse, ctypes, math, os, random
 from isaac_game import IsaacGame
-from isaac_trace import HELD_AT, Trace, record_sync, sync_contents
+from isaac_trace import ARENA_LUA, HELD_AT, Trace, record_sync, sync_contents
 
 FRAMESKIP = 2       # config/isaac.ini [env]
 MAX_STEPS = 900
@@ -56,12 +59,14 @@ def arena(g, rng):
     return wave
 
 
-def episode(lib, path, rng):
+def episode(lib, path, rng, open_doors):
     g = IsaacGame(["--set-stage=1", "--set-stage-type=0"])
     g.sync()
     for _ in range(30):     # the recorder's settle frames (room fade-in)
         g.reply()
         g.sync()
+    if not open_doors:
+        g.lua(ARENA_LUA)
     wave = arena(g, rng)
     t = Trace(path)
     g.reply(["sync %d" % SYNC])
@@ -113,13 +118,14 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--hidden", type=int, default=256)
     ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--open-doors", action="store_true")
     a = ap.parse_args()
     lib = load_lib()
     assert lib.isaac_play_init(a.checkpoint.encode(), a.hidden, a.layers, a.seed)
     rng = random.Random(a.seed)
     out = []
     for k in range(a.episodes):
-        r = episode(lib, "%s-ep%d.trace" % (a.out_prefix, k), rng)
+        r = episode(lib, "%s-ep%d.trace" % (a.out_prefix, k), rng, a.open_doors)
         out.append(r)
         print("episode %d: %s after %d steps (%d frames), wave %s, health lost %d"
             % (k, r["result"], r["steps"], r["frames"], r["wave"], r["hurt"]), flush=True)
