@@ -774,6 +774,15 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         g->order[g->n_order++] = slot[i];
     }
+    // the falling ambient drips (effect variant 0x29) already in the room: their landing
+    // sound follows from the state the import carries (the sim schedules its own spawns)
+    for (int i = 0; i < r->n_ents; i++) {
+        const Ent* e = &r->ents[i];
+        if (e->type == 1000 && G(int, e->b, 0x34) == 0x29) {
+            is_drip_adopt(g, G(uint32_t, e->b, 0x720), G(float, e->b, 0x664),
+                G(float, e->b, 0x688), G(float, e->b, 0x65c));
+        }
+    }
     keep_seen(g);
     g->room_enemies = G(int, rb, 0x16b8);
     g->room_enemies_new = G(int, rb, 0x16b4);
