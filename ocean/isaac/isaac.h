@@ -2565,15 +2565,15 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
 
 IS_FN V2 is_from_angle(float deg);
 
-// KAGE::Math::MapToRange: value mapped from [from_min, from_max] onto [to_min, to_max],
-// clamped on both ends when asked (InverseLerp's same-start log case is unreachable here)
-IS_FN float is_map_to_range(float v, float from_min, float from_max, float to_min, float to_max,
+// KAGE::Math::MapToRange: InverseLerp then an optional clamp, all float; an equal input
+// pair logs and yields 0
+IS_FN float is_map_to_range(float in, float in_min, float in_max, float out_min, float out_max,
         int clamp) {
-    float t = (v - from_min) / (from_max - from_min);
+    float t = in_min == in_max ? 0.0f : (in - in_min) / (in_max - in_min);
     if (clamp) {
         t = 0.0f <= t ? (t <= 1.0f ? t : 1.0f) : 0.0f;
     }
-    return (to_max - to_min) * t + to_min;
+    return (out_max - out_min) * t + out_min;
 }
 
 // KAGE::Math::Vector2::GetAngleDegrees
@@ -10710,17 +10710,6 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
 }
 
 // ---- Effects (gameplay Entity_Effect) ----
-
-// KAGE::Math::MapToRange: InverseLerp then an optional clamp, all float; an equal input
-// pair logs and yields 0
-IS_FN float is_map_to_range(float in, float in_min, float in_max, float out_min, float out_max,
-        int clamp) {
-    float t = in_min == in_max ? 0.0f : (in - in_min) / (in_max - in_min);
-    if (clamp) {
-        t = 0.0f <= t ? (t <= 1.0f ? t : 1.0f) : 0.0f;
-    }
-    return (out_max - out_min) * t + out_min;
-}
 
 // Entity_Effect::IsPlayerCreep: the variants a charmed spawner's creeps become
 IS_FN int is_player_creep(int variant) {
