@@ -159,11 +159,12 @@ def deque_size(g, a, off):
 
 
 def deque_at(g, a, off, i):
-    # element i's address (libstdc++ deque iterator arithmetic over its node map)
+    # element i's address (libstdc++ deque iterator arithmetic over its node map): the
+    # first (size - i) entries of the current node follow cur, then the previous node's
     cur, first, last, node = struct.unpack("<4Q", g.read(a + off + 0x10, 0x20))
     k = (cur - first) // 8 + i
     if k < (last - first) // 8:
-        return cur + 8 * k
+        return cur + 8 * i
     base = struct.unpack("<Q", g.read(node + 8 * (k // DEQUE_BUF), 8))[0]
     return base + 8 * (k % DEQUE_BUF)
 
