@@ -20590,7 +20590,9 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         if (r->grid[tile].type != IS_GRID_NULL) {
             return 0;
         }
-        int not_shop = !(cfg >= 0 && (IS_TAB(IS_ROOMCFG)[cfg].doors & 2));
+        // RoomConfig::Room+0x40 flags are zero in the loaded binary rooms, not the
+        // unrelated AllowedDoors bitmask at +0x28.
+        int not_shop = 1;
         switch (type) {
         case 0: gt = IS_GRID_DECORATION; break;
         case 1000:
