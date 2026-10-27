@@ -238,6 +238,11 @@ IS_FN void is_sincosf(float x, float* s, float* c) {
 #endif
 }
 
+// KAGE::Math::DegreesToRadians: the angle is scaled in double (mulsd, then cvtpd2ps)
+IS_FN float is_degrees_to_radians(float deg) {
+    return (float)((double)deg * 0.017453292519943295);
+}
+
 IS_FN float is_atan2f(float y, float x) {
 #ifdef __CUDA_ARCH__
     return is_ff_atan2f(y, x);
@@ -1326,6 +1331,8 @@ IS_FN const IsUnit* is_unit(int n) {
 typedef struct IsSpace {
     int n;
     int16_t ent[IS_MAX_ENT];
+    int32_t idx[IS_MAX_ENT];   // the entry's Entity::Index: the slot is renumbered by the
+                               // next frame's import, the identity is what QueryRadius sees
     int8_t x0[IS_MAX_ENT], x1[IS_MAX_ENT], y0[IS_MAX_ENT], y1[IS_MAX_ENT];
 } IsSpace;
 
@@ -2456,9 +2463,10 @@ IS_FN void is_tear_update(IsGame* g, int s) {
     }
 }
 
+// KAGE::Math::Vector2::Rotated
 IS_FN V2 v2_rotated(V2 v, float deg) {
     float s, c;
-    is_sincosf(deg * 0.017453292f, &s, &c);
+    is_sincosf(is_degrees_to_radians(deg), &s, &c);
     return v2(v.x * c - v.y * s, s * v.x + c * v.y);
 }
 
@@ -3968,7 +3976,7 @@ IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies) 
         radius = radius <= 500.0f ? radius + 5.0f : radius;
         float deg = is_rng_float(&rng) * 360.0f;
         float sn, cs;
-        is_sincosf(deg * 0.017453292f, &sn, &cs);
+        is_sincosf(is_degrees_to_radians(deg), &sn, &cs);
         V2 cand = v2_add(pos, v2_mul(v2(cs, sn), radius));
         at = cand;
         V2 cl = is_clamped_margin(r, at, 0.0f, 0.0f);
@@ -7712,7 +7720,7 @@ IS_FN int is_room_frame_count(const IsGame* g) {
 // KAGE::Math::Vector2::FromAngle
 IS_FN V2 is_from_angle(float deg) {
     float s, c;
-    is_sincosf(deg * 0.017453292f, &s, &c);
+    is_sincosf(is_degrees_to_radians(deg), &s, &c);
     return v2(c, s);
 }
 
@@ -10343,7 +10351,7 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
 // ---- Bombs and explosions ----
 
 // EntityList::QueryRadius (defined with the other list queries below)
-IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int16_t* out);
+IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out);
 
 // Room::TryMakeBridge: a pit bridges when it is not walled in by pits on both axes
 IS_FN int is_room_try_make_bridge(IsGame* g, int i) {
@@ -10377,7 +10385,7 @@ IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int l
         (void)is_random_n(&g->mt, 7);   // ShakeScreen(Random(7) + 7): a camera effect
     }
     int16_t q[IS_MAX_ENT];
-    int n = is_query_radius(g, pos, radius, q);
+    int n = is_query_radius(g, pos, radius, -1, q);
     for (int k = 0; k < n; k++) {
         int s = q[k];
         IsEnt* e = &g->ent[s];
@@ -11328,6 +11336,7 @@ IS_FN void is_ai_round_worm(IsGame* g, int s) {
                         pj->u.proj.flags |= 2;
                         V2 pv = v2(pj->vel.x, pj->vel.y);
                         pj->u.proj.height = pj->u.proj.height - 20.0f;
+                        pj->u.proj.scale = 1.6f;   // 0x3fcccccd, then the colour tint
                         pj->vel = v2_mul(pv, 0.55f);
                     } else if (e->type == 0x121) {
                         if (is_pos_visible(g, e->pos)) {
@@ -11414,12 +11423,10 @@ IS_FN void is_ai_swarm(IsGame* g, int s) {
             float sign = (e->index & 1) ? -1.0f : 1.0f;
             float k = is_random(&g->mt) * 0.8f;
             float ang = (float)is_frame_count(g, e) * sign * 5.0f + (float)e->index * 25.0f;
-            float sn, cs;
-            is_sincosf(ang * 0.017453292f, &sn, &cs);
-            V2 wob = v2_mul(v2(cs, sn), k);
+            V2 wob = v2_mul(is_from_angle(ang), k);
             n->v1 = v2_add(v2_mul(v2_sub(tgt, e->pos), 0.03f), wob);
             int16_t q[IS_MAX_ENT];
-            int nq = is_query_radius(g, e->pos, 50.0f, q);
+            int nq = is_query_radius(g, e->pos, 50.0f, 8, q);
             for (int i = 0; i < nq; i++) {
                 IsEnt* o = &g->ent[q[i]];
                 if ((uint32_t)o->index < (uint32_t)e->index) {
@@ -11630,7 +11637,7 @@ IS_FN void is_ai_host(IsGame* g, int s) {
     e->friction = e->friction * 0.7f;
     float dx = g->ent[is_player_target(g, e)].pos.x - e->pos.x;
     (void)is_random(&g->mt);   // the game draws once here and drops the value
-    int mode = e->variant == 1 ? 3 : 2;
+    int mode = e->variant == 1 ? 5 : 2;
     if (n->state != 3) {
         if (n->state != 9) {
             if (e->variant == 0) {
@@ -11741,7 +11748,7 @@ IS_FN void is_ai_fat_bat(IsGame* g, int s) {
         e->vel = v2_add(e->vel, v2_resize(
             v2_sub(v2_add(tgt, v2_mul(perp, 0.8f)), e->pos), 0.45f));
         int16_t q[IS_MAX_ENT];
-        int nq = is_query_radius(g, e->pos, 100.0f, q);
+        int nq = is_query_radius(g, e->pos, 100.0f, 4, q);
         if (0 < nq) {
             float k = is_clamp(0.0f, 10000.0f, v2_len_sq(d));
             V2 push = v2(0, 0);
@@ -12194,38 +12201,76 @@ IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e) {
     return n < 0 ? 0 : n;
 }
 
-IS_FN int is_cells_cover(const IsEnt* e, int cell);  // CellSpace::insert's test
+IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out);  // in Entity collision
+IS_FN int is_space_covers(const IsSpace* sp, int k, int cell);
 
-// EntityList::QueryRadius: the entities in the 80-unit cells the box (pos +- r) covers,
-// cells row by row, entities in update-list order, each once
-IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int16_t* out) {
+// The slot of the entity with this Entity::Index in the current update list, -1 when it
+// is gone: the cell spaces carry the previous pass's slots, which the frame's import has
+// renumbered since
+IS_FN int is_find_index(const IsGame* g, int32_t index) {
+    for (int s = 1; s < IS_MAX_ENT; s++) {
+        if (g->ent[s].index == index) {
+            return s;
+        }
+    }
+    return -1;
+}
+
+// EntityList::QueryRadius(pos, radius, mask): the last EntityList::collide pass's cell
+// spaces the mask selects, in the order QueryRadius queries them (familiars 1, tears 4,
+// enemies 8, projectiles 2, pickups 0x10), cells row by row with the cell's entries in
+// insertion order, each entity once per space; then the players (0x20), then the circle
+// test on all of them, then the effects list (0x40, whose updates are unmodelled: it
+// holds no entity the sim could test).
+// The spaces hold only entities with a nonzero EntityCollisionClass, and the players are
+// in no space at all: an enemy AI's query for enemies alone never sees the player
+IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out) {
+    static const int bit[5] = {1, 4, 8, 2, 0x10};
+    const IsSpace* sp[5] = {&g->scratch.collide.f, &g->scratch.collide.t,
+        &g->scratch.collide.n, &g->scratch.collide.p, &g->scratch.collide.k};
+    int16_t at[IS_MAX_ENT];
     int n = 0;
     int x0 = (int)((pos.x - rad) / 80.0f), x1 = (int)((pos.x + rad) / 80.0f);
     int y0 = (int)((pos.y - rad) / 80.0f), y1 = (int)((pos.y + rad) / 80.0f);
-    for (int y = y0; y <= y1; y++) {
-        for (int x = x0; x <= x1; x++) {
-            int cell = x + 15 * y;
-            if (cell < 0 || 135 <= cell) {
-                continue;
-            }
-            for (int k = 0; k < g->n_order; k++) {
-                int s = g->order[k];
-                if (!is_cells_cover(&g->ent[s], cell)) {
+    for (int k = 0; k < 5; k++) {
+        if (!(mask & bit[k])) {
+            continue;
+        }
+        const IsSpace* s = sp[k];
+        for (int j = 0; j < s->n; j++) {
+            at[j] = (int16_t)is_find_index(g, s->idx[j]);
+        }
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int cell = x + 15 * y;
+                if (cell < 0 || 135 <= cell) {
                     continue;
                 }
-                int seen = 0;
-                for (int i = 0; i < n; i++) {
-                    seen |= out[i] == s;
-                }
-                if (!seen) {
-                    out[n++] = (int16_t)s;
+                int m = 0;
+                for (int j = 0; j < s->n && m < 40; j++) {
+                    if (!is_space_covers(s, j, cell)) {
+                        continue;
+                    }
+                    m++;
+                    if (at[j] < 0) {
+                        continue;   // it left the room since the pass built this space
+                    }
+                    int seen = 0;
+                    for (int i = 0; i < n; i++) {
+                        seen |= out[i] == at[j];
+                    }
+                    if (!seen) {
+                        out[n++] = at[j];
+                    }
                 }
             }
         }
     }
-    // EntityList::QueryRadius then drops the entities outside the circle (the cell query
-    // is only a box): kept while dist^2 < (radius + the entity's own Size)^2, in the same
-    // order (the players and effects lists it appends are filtered with them)
+    if (mask & 0x20) {
+        out[n++] = 0;   // the players, in player order (one)
+    }
+    // then the entities outside the circle are dropped (the cell query is only a box):
+    // kept while dist^2 < (radius + the entity's own Size)^2, in the same order
     int m = 0;
     for (int i = 0; i < n; i++) {
         const IsEnt* o = &g->ent[out[i]];
@@ -12245,7 +12290,7 @@ IS_FN void is_butter_bean_fart(IsGame* g, V2 pos, float radius, int spawner, int
         is_cosmetic_effect(g, 0x22);
     }
     int16_t q[IS_MAX_ENT];
-    int n = is_query_radius(g, pos, radius, q);
+    int n = is_query_radius(g, pos, radius, -1, q);
     int from_player = spawner >= 0 && g->ent[spawner].type == 1;
     for (int i = 0; i < n; i++) {
         IsEnt* o = &g->ent[q[i]];
@@ -13678,7 +13723,7 @@ IS_FN void is_set_ambient(IsGame* g, int i, int id, float target) {
 IS_FN void is_room_ambient_sounds(IsGame* g) {
     V2 pp = g->ent[0].pos;
     int16_t q[IS_MAX_ENT];
-    int nq = is_query_radius(g, pp, 450.0f, q);
+    int nq = is_query_radius(g, pp, 450.0f, 8, q);
     float fly = 0.0f, fire = 0.0f;
     for (int k = 0; k < nq; k++) {
         const IsEnt* e = &g->ent[q[k]];
@@ -14471,6 +14516,14 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xcd || t == 0x3f);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
+    // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
+    // 0x119 and 0x104 cases is asserted away above); 0x1e ignores the 0x1c that hits it
+    int ot2 = o->type;
+    if ((ot2 == 0x28 && t == 0x28) || (ot2 == 0xda && t == 0xda)
+            || (ot2 == 0x3e && t == 0x3e) || (ot2 == 0x119 && t == 0x119)
+            || (ot2 == 0x104 && t == 0x104) || (ot2 == 0x1c && t == 0x1e)) {
+        return 1;
+    }
     if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
             && (o->type == 0x15 || o->type == 0x17 || o->type == 0x1f
             || o->type == 0x37 || o->type == 0xf3)) {
@@ -14489,6 +14542,10 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         }
     }
     if ((g->room.type == 0xb || g->room.type == 0x11) && e->u.npc.state == 1) {
+        return 1;
+    }
+    // two ring-of-flies bodies ignore each other (its pair rule, past the 0x15 group)
+    if (t == 0xde && ot2 == 0xde) {
         return 1;
     }
     if (!first && o->type == 1) {
@@ -14727,24 +14784,12 @@ IS_FN void is_cells(const IsEnt* e, int* x0, int* x1, int* y0, int* y1) {
     *y1 = (int)((e->pos.y + h.y) / 80.0f);
 }
 
-// Does an entity's AABB (from its size) cover a cell? (CellSpace::insert's test)
-IS_FN int is_cells_cover(const IsEnt* e, int cell) {
-    int x0, x1, y0, y1;
-    is_cells(e, &x0, &x1, &y0, &y1);
-    for (int y = y0; y <= y1; y++) {
-        int x = cell - 15 * y;
-        if (x0 <= x && x <= x1) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 IS_FN void is_space_add(IsSpace* sp, const IsEnt* e, int slot) {
     int x0, x1, y0, y1;
     is_cells(e, &x0, &x1, &y0, &y1);
     int k = sp->n++;
     sp->ent[k] = slot;
+    sp->idx[k] = e->index;
     sp->x0[k] = x0;
     sp->x1[k] = x1;
     sp->y0[k] = y0;
