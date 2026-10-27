@@ -1098,6 +1098,39 @@ def plates2(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def fireplaces(g, t, frames, rng):
+    # an eternal fireplace (variant 1) shooting fire projectiles at the player and dropping
+    # embers, four plain fireplaces shot apart for the hurt/drop rolls (and their Init's
+    # 1-in-40 eternal roll), and a corn poop whose Eternal Fly morphs into an attack fly
+    # when the poop breaks
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(5, 4, 13, 1, 7500, 0),
+        (8, 2, 13, 0, 7501, 0), (10, 2, 13, 0, 7502, 0),
+        (8, 6, 13, 0, 7503, 0), (10, 6, 13, 0, 7504, 0),
+        (11, 4, 14, 2, 7505, 0)])
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def fireplaces2(g, t, frames, rng):
+    # a corn poop and three fireplaces in a line east of the player, shot apart with a
+    # held fire button: the corn poop's Eternal Fly morphs into an attack fly when the poop
+    # breaks, and the fireplaces climb to state 4 through their hurt rolls and drop a
+    # penny or a nickel; an eternal fire west of the player shoots at it
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(8, 4, 14, 2, 7602, 0), (10, 4, 13, 0, 7600, 0),
+        (11, 4, 13, 0, 7601, 0), (12, 4, 13, 0, 7603, 0), (5, 4, 13, 1, 7604, 0)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 32)
+        g.reply(["held 32"])
+
+
 def spikesgrid(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
@@ -1145,6 +1178,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "plates": (plates, ["--set-stage=1", "--set-stage-type=0"]),
     "plates2": (plates2, ["--set-stage=1", "--set-stage-type=0"]),
+    "fireplaces": (fireplaces, ["--set-stage=1", "--set-stage-type=0"]),
+    "fireplaces2": (fireplaces2, ["--set-stage=1", "--set-stage-type=0"]),
     "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),

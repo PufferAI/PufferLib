@@ -3542,8 +3542,9 @@ IS_FN void is_proj_update(IsGame* g, int s) {
     IsProj* p = &e->u.proj;
     assert(!(e->flags & 0x20));   // frozen
     // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
-    // enemy shot never does (its collision target is the player); the shot keeps them
-    assert(!(p->flags & ~0x2803ull));
+    // enemy shot never does (its collision target is the player); the shot keeps them.
+    // The eternal fire's shot (0x8000) only clears the grid collision class below
+    assert(!(p->flags & ~0xa803ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
     if (v == 1) {
@@ -5857,7 +5858,9 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
                 return;
             }
         } else if (e->type == 1) {
-            assert(0);  // TemporaryEffects::HasEffect(0x53) (item-granted immunity)
+            if (is_has_effect(&g->player, 0x53)) {   // the fire-immunity effect
+                return;
+            }
         }
     }
     if ((flags & 0x200) && e->type == 0x1c && e->variant == 2) {
