@@ -464,6 +464,7 @@ typedef struct IsRoom {
     int shockwave_next;                       // Room+0x3c68
     int perimeter_time, perimeter_count;      // Room+0x4158/5c
     int room_timer;                           // Room+0x4170
+    int shop_level;         // Room+0x3b80 Room::GetShopLevel (the shop's item count)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
@@ -1029,6 +1030,7 @@ typedef struct IsItemCfg {
     int16_t maxcharges;         // +0x44
     int16_t cooldown;           // +0x48
     uint32_t cache;             // +0x24 EvaluateItems cache flags
+    uint8_t devilprice;         // +0x50 DevilPrice (items.xml, 1 when unset)
 } IsItemCfg;
 
 // ItemPool::PoolItem (itempools.xml): the selection weight and its mutable copy both
@@ -1510,7 +1512,8 @@ typedef struct IsDesc {
     uint32_t deco_seed;         // +0x64 DecorationSeed
     uint32_t spawn_seed;        // +0x68 SpawnSeed
     uint32_t award_seed;        // +0x6c AwardSeed
-    int shop_idx, shop_disc;    // +0x108, +0x10c
+    int shop_idx, shop_disc;    // +0x108 the next shop slot, +0x10c the discount slot
+    int shop_slot[8];           // +0xe8..+0x104 the shuffled shop item kinds
     int delirium;               // +0x110 DeliriumDistance
     // +0x70 the per-cell GridEntity::Desc Room::SaveState keeps (type, variant, state,
     // spawn count, InitSeed, VarData, initialized, SpawnSeed): the game allocates all 448
@@ -1886,6 +1889,7 @@ IS_FN int is_item_pool_get_trinket(IsGame* g);
 IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes,
     int only_runes);
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed);
+IS_FN uint32_t is_item_pool_get_collectible(IsGame* g, int pool, int decrease, uint32_t seed);
 IS_FN void is_item_pool_remove_collectible(IsGame* g, int id);
 IS_FN void is_bomb_init(IsGame* g, IsEnt* e);
 IS_FN void is_effect_init(IsGame* g, IsEnt* e);
@@ -8857,15 +8861,35 @@ IS_FN V2 is_clamped_position_margin(const IsRoom* r, V2 p, float l, float t, flo
     return p;
 }
 
-// Room::GetShopItemPrice (no items: NumCollectibleHeld(0x40) is 0, so the count is 1)
+// Room::GetShopItemPrice: 5 for most wares, 3 for the half hearts, 15 for a collectible
+// outside a devil room and heart prices inside one (-1 one heart, -2 two, -3 soul hearts
+// when the player has none). No items: NumCollectibleHeld(0x40) is 0, so the count is 1.
 IS_FN int is_room_get_shop_item_price(const IsGame* g, int variant, int subtype) {
+    IsRng r = is_rng((uint32_t)(subtype + variant)
+        | (is_desc((IsGame*)g, g->room_index)->award_seed & 0xfffff800u), 0x23);
+    int has38 = is_has_trinket(g, &g->player, 0x38);   // the "Discount" trinket
     int price = 5;
     if (variant == 100) {
-        assert(0);  // devil/black market collectible pricing
+        if (g->room.type == IS_RT_DEVIL || g->room.type == IS_RT_BLACK_MARKET) {
+            if (g->player.max_hearts < 1) {
+                price = -3;
+            } else if (has38) {
+                price = -1;
+            } else {
+                const IsItemCfg* c = is_item_config(subtype);
+                if (c == NULL) {
+                    price = is_rng_int(&r, 2) == 0 ? -1 : -2;
+                } else {
+                    price = (c->devilprice < 2) - 2;
+                }
+            }
+        } else {
+            price = 0xf;
+        }
     } else if (variant == 10) {
         price = ((unsigned)(subtype - 1) < 2 ? -2 : 0) + 5;
     }
-    if (g->room.type == 2 && is_has_trinket(g, &g->player, 0xd)) {
+    if (g->room.type == IS_RT_SHOP && is_has_trinket(g, &g->player, 0xd)) {
         return -1000;
     }
     int held = 0;  // NumCollectibleHeld(0x40) + 1 - TemporaryEffects::HasEffect(0x40)
@@ -9105,6 +9129,174 @@ IS_FN int is_card_type(int id) {
     return id == 0x2f ? 0xc : 2;
 }
 
+// Entity_Player::GetTrinketMultiplier: 2 while the active item is collectible 0x1b7 (the
+// trinket doubler), 1 otherwise. The sim models no active item, so the slot is empty.
+IS_FN int is_trinket_multiplier(const IsPlayer* p) {
+    (void)p;
+    return 1;
+}
+
+// Manager+0x642: the Butter Bean easter egg that turns its pedestal into collectible
+// 0x1e4. No gameplay code writes the byte (it comes from the save's boot path) and the
+// recorder's sandboxed saves have it clear.
+IS_FN int is_wait_what(const IsGame* g) {
+    (void)g;
+    return 0;
+}
+
+// Entity_Pickup::Init's chest type chain: LAB_0064765e for a plain chest, LAB_00647694 for
+// a locked one and LAB_006476af for the rest (a mimic/elemental chest only rerolls into a
+// red one when The Left Hand is held). 0x45 is the grab bag, which the caller handles.
+IS_FN int is_pickup_chest_roll(IsGame* g, IsRng* rng, int variant) {
+    if (variant == 0x32) {
+        if (is_rng_int(rng, 0x28) == 0) {
+            variant = 0x36;
+        } else if (is_rng_int(rng, 0x14) == 0) {
+            variant = 0x168;
+        } else if (is_rng_int(rng, 0x32) == 0) {
+            variant = 0x33;
+        } else if (is_rng_int(rng, 0x50) == 0) {
+            variant = 0x34;
+        } else if (is_rng_int(rng, 100) == 0) {
+            return 0x45;
+        }
+    }
+    if (variant == 0x32 || variant == 0x3c) {
+        if (is_rng_int(rng, 0x640) == 0) {
+            variant = 0x35;
+        }
+    }
+    if (is_has_trinket(g, &g->player, 0x3d)) {   // The Left Hand
+        variant = 0x168;
+    }
+    return variant;
+}
+
+// RandomShuffle (0x73f960): the swap loop from the top down, one Random(i+1) each
+IS_FN void is_random_shuffle(int* v, int n, IsRng* rng) {
+    for (int i = n - 1; i > 0; i--) {
+        int j = (int)is_rng_int(rng, (uint32_t)(i + 1));
+        int t = v[i];
+        v[i] = v[j];
+        v[j] = t;
+    }
+}
+
+// Room::init_shop: the descriptor's eight shop item kinds, shuffled from its AwardSeed,
+// one of the first three replaced by kind 7 (a pedestal); a devil room's or black market's
+// slots are all 7. The RNG's advanced seed is written back to the descriptor.
+IS_FN void is_room_init_shop(IsGame* g) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, g->room_index);
+    IsRng rng = is_rng(d->award_seed, 0x23);
+    if (r->type == IS_RT_DEVIL || r->type == IS_RT_BLACK_MARKET) {
+        for (int i = 0; i < 8; i++) {
+            d->shop_slot[i] = 7;
+        }
+        d->award_seed = rng.seed;
+        return;
+    }
+    assert((uint32_t)(g->difficulty - 2) >= 2);   // greed mode's fixed shop
+    int v[8], n = 0;
+    for (int i = 0; i < 7; i++) {
+        v[n++] = i;
+    }
+    if (3 < r->shop_level) {
+        v[n++] = 7;
+    }
+    is_random_shuffle(v, n, &rng);
+    for (int i = 0; i < n; i++) {
+        d->shop_slot[i] = v[i];
+    }
+    d->shop_slot[is_rng_int(&rng, 3)] = 7;
+    d->shop_idx = 0;
+    d->shop_disc = is_rng_int(&rng, 3) == 0 ? -1 : (int)is_rng_int(&rng, 6);
+    d->award_seed = rng.seed;
+}
+
+// Room::GetShopItem: the slot's kind selects the ware and its subtype; kind 7 and 9 are a
+// room-pool collectible, 8 the boss pool (greed mode's 0x11) and 10 a trinket
+IS_FN void is_room_get_shop_item(IsGame* g, int slot, int* variant, int* subtype,
+        uint32_t seed) {
+    if (slot > 7) {
+        slot = 8;
+    }
+    if (slot < 0) {
+        slot = 0;
+    }
+    int greed = (uint32_t)(g->difficulty - 2) < 2;
+    switch (is_desc(g, g->room_index)->shop_slot[slot]) {
+    case 0:
+        *variant = 10;
+        *subtype = 1;
+        break;
+    case 1:
+        *variant = 0x28;
+        *subtype = 1;
+        break;
+    case 2:
+        *variant = 0x46;
+        *subtype = (int)(seed % 13) + 1;   // ItemPool::GetPill
+        break;
+    case 3:
+        *variant = 0x1e;
+        *subtype = 1;
+        break;
+    case 4:
+        *variant = 10;
+        *subtype = 3;
+        break;
+    case 5:
+        *variant = 0x5a;
+        break;
+    case 6:
+        *variant = 300;
+        *subtype = is_item_pool_get_card(g, seed, 1, 0, 0);
+        break;
+    case 7:
+        *variant = 100;
+        *subtype = (int)is_room_get_seeded_collectible(g, seed);
+        break;
+    case 8:
+        *variant = 100;
+        *subtype = (int)is_item_pool_get_collectible(g, greed ? 0x11 : 2, 1, seed);
+        break;
+    case 9:
+        *variant = 100;
+        *subtype = (int)is_item_pool_get_collectible(g, greed ? 0x10 : 0, 1, seed);
+        break;
+    case 10:
+        *variant = 0x15e;
+        *subtype = is_item_pool_get_trinket(g);
+        break;
+    default:
+        assert(0);   // a shop kind above 10
+    }
+}
+
+// Room::MakeShopItem: the next slot's ware, priced by GetShopItemPrice with the sale
+// discount of the descriptor's discount slot; the descriptor's counter wraps at 8 and the
+// slot's index is returned as the pickup's ShopItemId
+IS_FN int is_room_make_shop_item(IsGame* g, int* variant, int* subtype, int* price_out,
+        uint32_t seed) {
+    IsDesc* d = is_desc(g, g->room_index);
+    if (d->shop_idx < 0) {
+        is_room_init_shop(g);
+    }
+    is_room_get_shop_item(g, d->shop_idx, variant, subtype, seed);
+    int price = is_room_get_shop_item_price(g, *variant, *subtype);
+    *price_out = price;
+    if (0 < price && d->shop_idx == d->shop_disc) {
+        if (price < 6) {
+            price++;
+        }
+        *price_out = price >> 1;
+    }
+    int slot = d->shop_idx;
+    d->shop_idx = (slot + 1) & 7;
+    return slot;
+}
+
 // Entity_Pickup::Init: the variant/subtype resolution from a local RNG(InitSeed, 0x23),
 // then Entity::Init with the resolved pair, the sprite and the price
 IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
@@ -9125,10 +9317,131 @@ IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
     k->options = 0;
     IsRng rng = is_rng(e->init_seed, 0x23);
     int variant = e->variant, subtype = e->subtype;
+    int rolled = 0;            // the variant-0 roll already picked a chest's type
+    int hint = subtype;        // the roll's table selector
     if (variant == 0) {
-        assert(0);  // random pickup variants (room contents/drops) are not ported
+        // the "random pickup" roll: one float over the table its SubType names picks the
+        // variant (the layouts' random pickup entries and most drops pass SubType 0)
+        assert((unsigned)subtype < 5);
+        float f = is_rng_float(&rng);
+        subtype = 0;
+        if (hint == 1) {  // a room's contents: no hearts
+            if (f < 0.2f) {
+                variant = 0x14;
+            } else if (f < 0.3f && is_has_trinket(g, p, 0x54)) {
+                variant = 0x14;
+            } else if (f < 0.35f) {
+                variant = 0x1e;
+            } else if (f < 0.5f) {
+                variant = 0x28;
+            } else if (f < 0.55f) {
+                variant = 0x5a;
+            } else if (f < 0.65f) {
+                variant = 0x46;
+            } else if (f < 0.7f) {
+                variant = 300;
+            } else if (f < 0.72f) {
+                variant = 0x15e;
+            } else {
+                variant = 10;
+            }
+        } else if (hint == 2) {
+            if (f < 0.15f || (f < 0.2f && is_has_trinket(g, p, 0))) {
+                variant = 0x14;
+            } else if (f < 0.35f) {
+                variant = 0x1e;
+            } else if (f < 0.5f) {
+                variant = 0x28;
+            } else if (f < 0.55f) {
+                variant = 0x32;
+            } else if (f < 0.6f) {
+                variant = 0x3c;
+            } else if (f < 0.65f) {
+                variant = 0x33;
+            } else if (f < 0.75f || (f < 0.77f && is_has_trinket(g, p, 0x48))) {
+                variant = 0x5a;   // Watch Battery: 1/2 of the hearts stay batteries
+            } else if (f < 0.79f) {
+                variant = 0x46;
+            } else if (f < 0.83f) {
+                variant = 300;
+            } else if (f < 0.84f) {
+                variant = 0x15e;
+            } else {
+                variant = 10;
+            }
+        } else if (hint == 3) {
+            if (f < 0.2f) {
+                variant = 0x1e;
+            } else if (f < 0.5f) {
+                variant = 0x28;
+            } else if (f < 0.55f) {
+                variant = 0x5a;
+            } else if (f < 0.65f) {
+                variant = 0x46;
+            } else if (f < 0.7f) {
+                variant = 300;
+            } else if (f < 0.72f) {
+                variant = 0x15e;
+            } else {
+                variant = 10;
+            }
+        } else if (hint == 4) {
+            if (f < 0.2f || (f < 0.3f && is_has_trinket(g, p, 0x54))) {
+                variant = 0x14;
+            } else if (f < 0.35f) {
+                variant = 0x1e;
+            } else if (f < 0.55f) {
+                variant = 0x28;
+            } else if (f < 0.6f) {
+                variant = 0x5a;
+            } else if (f < 0.7f) {
+                variant = 0x46;
+            } else if (f < 0.75f) {
+                variant = 300;
+            } else {
+                variant = 10;
+            }
+        } else {
+            // SubType 0: the widest table, the one the layouts and the clear award use
+            if (f < 0.15f) {
+                variant = 10;
+            } else if (f < 0.3f || (f < 0.35f && is_has_trinket(g, p, 0))) {
+                variant = 0x14;
+            } else if (f < 0.5f) {
+                variant = 0x1e;
+            } else if (f < 0.65f) {
+                variant = 0x28;
+            } else if (f < 0.7f) {
+                variant = is_pickup_chest_roll(g, &rng, 0x32);
+                rolled = 1;
+            } else if (f < 0.75f) {
+                variant = is_pickup_chest_roll(g, &rng, 0x3c);
+                rolled = 1;
+            } else if (f < 0.8f) {
+                variant = is_pickup_chest_roll(g, &rng, 0x33);
+                rolled = 1;
+            } else if (f < 0.9f) {
+                variant = 0x5a;
+            } else if (f < 0.92f && is_has_trinket(g, p, 0x48)) {
+                variant = 0x5a;
+            } else if (f < 0.94f) {
+                variant = 0x46;
+            } else if (f < 0.98f) {
+                variant = 300;
+            } else if (f < 0.99f) {
+                variant = 0x15e;
+            } else {
+                variant = 100;
+            }
+        }
     }
-    if (variant == 10) {
+    if (rolled) {
+        // a chest's chain above already fixed the variant and wrote SubType 1 (the grab bag
+        // keeps 0) and the game skips the per-variant resolution here
+        if (variant != 0x45) {
+            subtype = 1;
+        }
+    } else if (variant == 10) {
         if (subtype == 0) {
             subtype = 1;
             if (is_rng_int(&rng, 2) == 0) {
@@ -9143,8 +9456,10 @@ IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
             if (is_rng_int(&rng, 0x32) == 0) {
                 subtype = 4;
             } else {
-                if (is_has_trinket(g, p, 0x12)) {
-                    assert(0);  // trinket multiplier roll
+                if (is_has_trinket(g, p, 0x12)
+                        && is_rng_int(&rng, (uint32_t)(0x1e / is_trinket_multiplier(p)))
+                            == 0) {
+                    subtype = 4;
                 }
                 if (is_has_collectible(p, 0xee) && is_rng_int(&rng, 0x28) == 0) {
                     subtype = 4;
@@ -9164,8 +9479,10 @@ three:
                 }
                 if (is_rng_int(&rng, 0x14) == 0) {
                     subtype = 6;
-                } else if (is_has_trinket(g, p, 0)) {
-                    assert(0);  // trinket multiplier roll
+                } else if (is_has_trinket(g, p, 0)
+                        && is_rng_int(&rng, (uint32_t)(10 / is_trinket_multiplier(p)))
+                            == 0) {
+                    subtype = 6;
                 }
                 if (is_rng_int(&rng, 5) == 0
                         && (p->player_type == 0x10 || p->player_type == 0x11)) {
@@ -9175,8 +9492,10 @@ three:
                 if (is_has_collectible(p, 0xad) && is_rng_int(&rng, 2) == 0) {
                     goto three;
                 }
-                if (is_has_trinket(g, p, 0x26)) {
-                    assert(0);  // trinket multiplier roll
+                if (is_has_trinket(g, p, 0x26)
+                        && is_rng_int(&rng, (uint32_t)(10 / is_trinket_multiplier(p)))
+                            == 0) {
+                    goto three;
                 }
                 if (p->player_type == 5 && is_rng_int(&rng, 0x10) == 0) {
                     goto three;
@@ -9244,48 +9563,28 @@ heart_done:;
                 subtype = 3;
             }
         }
-    } else if (variant == 0x32) {
-        int r = is_rng_int(&rng, 0x28);
-        if (r == 0) {
-            variant = 0x36;
-        } else {
-            r = is_rng_int(&rng, 0x14);
-            if (r == 0) {
-                variant = 0x168;
-            } else {
-                r = is_rng_int(&rng, 0x32);
-                if (r == 0) {
-                    variant = 0x33;
-                } else {
-                    r = is_rng_int(&rng, 0x50);
-                    if (r == 0) {
-                        variant = 0x34;
-                    } else if (is_rng_int(&rng, 100) == 0) {
-                        variant = 0x45;
-                        goto resolved;
-                    }
-                }
+    } else if (variant == 0x32 || variant == 0x3c || variant == 0x33 || variant == 0x34
+            || variant == 0x35 || variant == 0x36) {
+        variant = is_pickup_chest_roll(g, &rng, variant);
+        if (variant != 0x45) {
+            subtype = 1;   // a grab bag keeps SubType 0
+        }
+    } else if (variant == 0x168) {
+        subtype = 1;
+    } else if (variant == 0x46 || variant == 300) {
+        // Starter Deck turns pills into cards, Little Baggy the cards into pills
+        if (variant == 0x46) {
+            if (is_has_collectible(p, 0xfb)) {
+                variant = 300;
+                subtype = 0;
             }
+        } else if (is_has_collectible(p, 0xfc) && !is_has_collectible(p, 0xfb)) {
+            variant = 0x46;
+            subtype = 0;
         }
-        if (is_rng_int(&rng, 0x640) == 0) {
-            variant = 0x35;
-        }
-        subtype = 1;
-    } else if (variant == 0x3c) {
-        if (is_rng_int(&rng, 0x640) == 0) {
-            variant = 0x35;
-        }
-        subtype = 1;
-    } else if (variant == 0x33 || variant == 0x34 || variant == 0x35 || variant == 0x36
-            || variant == 0x168) {
-        subtype = 1;
-    } else if (variant == 0x46) {
         if (subtype == 0) {
-            subtype = (int)(is_rng_next(&rng) % 13) + 1;  // ItemPool::GetPill
-        }
-    } else if (variant == 300) {
-        if (subtype == 0) {
-            subtype = is_item_pool_get_card(g, is_rng_next(&rng), 1, 1, 0);
+            subtype = variant == 300 ? is_item_pool_get_card(g, is_rng_next(&rng), 1, 1, 0)
+                : (int)(is_rng_next(&rng) % 13) + 1;  // ItemPool::GetPill
         }
     } else if (variant == 0x15e) {
         if (subtype == 0) {
@@ -9304,19 +9603,49 @@ heart_done:;
             assert(c != NULL);
         }
         k->charge = c->maxcharges;
-        if (is_rng_int(&rng, 10) == 0 && subtype == 0x126) {
-            assert(0);  // the hidden-item substitution
+        if (is_rng_int(&rng, 10) == 0 && subtype == 0x126 && is_wait_what(g)) {
+            subtype = 0x1e4;   // Butter Bean's easter egg: "Wait What?"
+            k->charge = is_item_config(subtype)->maxcharges;
         }
         if (c->discharged) {
             k->charge = 0;
         }
         k->wait = 0x14;
     } else if (variant == 0x96) {
-        assert(0);  // Room::MakeShopItem (shop stock) is not ported
+        uint32_t seed = is_rng_next(&rng);
+        k->shop_item_id = is_room_make_shop_item(g, &variant, &subtype, &k->price, seed);
+        if (is_has_collectible(p, 0xfb) && variant == 0x46) {
+            variant = 300;
+            subtype = is_item_pool_get_card(g, seed, 1, 0, 0);
+        }
+        if (p->player_type == 0xe && variant == 10) {
+            assert(0);  // the Keeper's shop hearts
+        }
+        if (variant == 100) {
+            k->charge = is_item_config(subtype)->maxcharges;
+        }
     } else if (variant == 0x6e) {
-        assert(0);  // the Broken Shovel pickup
+        subtype = 0x226;   // the Broken Shovel's own collectible
+        k->charge = is_item_config(subtype)->maxcharges;
     }
-resolved:
+    // Humbleing Bundle and BOGO Bombs double the pickups this one spawns
+    if (is_has_collectible(p, 0xcb) || (variant == 0x28 && is_has_collectible(p, 0xfa))) {
+        if (variant == 10) {
+            if (subtype == 9 || subtype == 1) {
+                subtype = 5;
+            }
+        } else if (variant == 0x14) {
+            if (subtype == 1) {
+                subtype = 4;
+            }
+        } else if (variant == 0x1e) {
+            if (subtype == 1) {
+                subtype = 3;
+            }
+        } else if (variant == 0x28 && subtype == 1) {
+            subtype = 2;
+        }
+    }
     if (g->challenge == 0x19 && variant == 10) {
         if ((unsigned)(subtype - 1) < 2 || subtype == 5) {
             variant = 0x14;
@@ -9411,8 +9740,11 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
     if (e->target_pos.x == 0.0f && e->target_pos.y == 0.0f) {
         e->target_pos = e->pos;
         if (e->variant == 100) {
+            // a pedestal destroys the grid entity it stands on
             int i = is_grid_index(&g->room, e->pos);
-            assert(i < 0 || g->room.grid[i].type == IS_GRID_NULL);  // grid destroys
+            if (-1 < i) {
+                is_grid_destroy(g, i, 0);
+            }
         }
     }
     assert(k->magnet == 0);  // grid pull / swallowed item retarget
@@ -21723,7 +22055,9 @@ IS_FN IS_NOINLINE void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, u
         e->variant = 1;
     }
     if (e->type == 5 && e->variant == 0x12d) {
-        assert(0);   // ItemPool::GetCard: the item-pool slice
+        // the "random rune" entry becomes a card pickup with a rune from GetCard
+        e->variant = 300;
+        e->subtype = (uint16_t)is_item_pool_get_card(g, is_rng_next(&r), 0, 1, 1);
     }
     if (e->type == 5) {
         uint32_t u = is_rng_next(&r);
@@ -21756,8 +22090,11 @@ IS_FN IS_NOINLINE void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, u
             }
             goto after_pickup;
         } else {
-            if (e->variant == 300 && e->subtype != 0) {
-                assert(0);   // card unlocks: ItemConfig/ItemPool (the item slice)
+            if (e->variant == 300 && e->subtype != 0 && e->subtype < IS_N_CARDS
+                    && 0 <= IS_TAB(IS_CARDS)[e->subtype].achievement
+                    && !is_unlocked(g, IS_TAB(IS_CARDS)[e->subtype].achievement)) {
+                // a locked card is replaced by an unlocked one
+                e->subtype = (uint16_t)is_item_pool_get_card(g, u, 1, 1, 0);
             }
             goto after_pickup;
         }
