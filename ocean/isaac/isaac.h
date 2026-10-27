@@ -3112,6 +3112,7 @@ IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
 IS_FN void is_ai_gemini(IsGame* g, int s);
 IS_FN void is_ai_larryjr(IsGame* g, int s);
+IS_FN void is_ai_dingle(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -16211,6 +16212,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0xef:
         is_ai_larryjr(g, s);
         break;
+    case 0x105:
+        is_ai_dingle(g, s);
+        break;
     case 0x21:
         is_ai_fireplace(g, s);
         break;
@@ -17924,6 +17928,195 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
     is_larryjr_death_spawn(g, s);
 }
 
+// Entity_NPC::ai_dingle: Dingle (0x105). It idles a random while, then picks a slide at the
+// player (each slide can leave a poop behind; after two of them it tires), a spit shot or a
+// whistle that spawns dips. A whistle only adds more while more than four enemies are alive
+// (the spawn cap counts the room's enemies); the dips go to a free pickup cell 60 px away.
+// The variant-1 body (its tint, the fart, its fly spawn and the offset dip spawn) is not
+// reached by a trace and stays asserted.
+IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant == 0 && e->subtype != 2);
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        // ColorMod: reset, tint 0,0,0 and offset 0x41,0x29,0x23 (rendering only)
+        n->i1 = 0;
+        n->i2 = 0;
+        return;
+    }
+    e->flip_x = 0;
+    uint32_t st = n->state;
+    if (st == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        int sf = n->state_frame;
+        n->state_frame = sf + 1;
+        if (0x1e < sf) {
+            int go = is_random_n(&g->mt, 0x14) == 0;
+            if (!go && 0.0f < e->damage_taken) {
+                go = is_random_n(&g->mt, 10) == 0;
+            }
+            if (go) {
+                int k = is_random_n(&g->mt, 3);
+                if (k == 0) {
+                    n->state = 9;
+                } else if (is_random_n(&g->mt, 2) == 0 && !(e->flags & 0x1000a00)) {
+                    n->state = 0xb;
+                } else {
+                    n->state = 10;
+                }
+            }
+        }
+    } else if (st == 8) {
+        // the spit: one aimed shot (the "Shoot" event), the facing set at its end
+        is_sprite_play(&e->sprite, IS_AN_Spit, 0);
+        V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(d), 10.0f), 2, &q, out);
+            is_sound(g, 0x12f, 2);
+        }
+        if (is_sprite_event_seen(&e->sprite, IS_EV_Shoot)) {
+            e->flip_x = 0.0f < d.x;
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (st == 4) {
+        if (n->state_frame == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Slide, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Slide)) {
+                V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+                e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 10.0f));
+                is_sound(g, 0x12d, 0x1e);
+                if (n->i1 == 0 && is_random_n(&g->mt, 5) == 0) {
+                    int i = is_grid_index(&g->room, e->pos);
+                    assert(0 <= i && i < IS_GRID_MAX);  // SpawnGridEntity(-1) reports it
+                    int t = g->room.grid[i].type;
+                    if ((t == IS_GRID_NULL || t == IS_GRID_DECORATION
+                            || t == IS_GRID_SPIDERWEB) && g->room.type != 0x10) {
+                        is_grid_spawn(g, i, IS_GRID_POOP, 0, is_rng_next(&e->drop_rng), 0);
+                    }
+                    is_sound(g, 0x25, 2);
+                }
+            }
+            e->friction = e->friction * 0.98f;
+            if (is_sprite_event_seen(&e->sprite, IS_EV_Slide)) {
+                V2 r = v2_resize(e->vel, 1.0f);
+                if (e->friction != 0.0f) {
+                    e->vel = v2_add(e->vel, v2_div(r, e->friction));
+                }
+            }
+            e->flip_x = 0.0f < e->vel.x;
+            if (is_frame(g, e, 2, e->index)) {
+                float f = is_random(&g->mt);
+                is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+            }
+            if (is_sprite_finished(&e->sprite, -1) || (e->flags & 0x1000a00)) {
+                if (n->i1 < (e->subtype == 1 ? 3 : 2)) {
+                    int k = is_random_n(&g->mt, 4);
+                    n->i1++;
+                    n->state_frame = k + 0xc;
+                } else {
+                    n->state = 0x10;
+                    n->state_frame = 0;
+                    n->i1 = 0;
+                }
+            }
+            if (e->grid_hit) {
+                // it hit a wall: it teleports to a random cell, and a bigger splat is put on
+                // a wall or door cell in the direction it came in from (cosmetic; the
+                // effect's second update is a recorded one)
+                e->target_pos = is_room_random_position(g, 0.0f);
+                is_sound(g, 0x48, 2);
+                float f = is_random(&g->mt);
+                float m = f * 40.0f * -0.6f;
+                V2 p = v2_add(e->pos, v2_mul(e->grid_normal, 200.0f));
+                V2 cl = is_clamped_position_margins(&g->room, p, m, m, m, m);
+                int i = is_grid_index(&g->room, cl);
+                if (i >= 0 && i < IS_GRID_MAX) {
+                    int t = g->room.grid[i].type;
+                    if (t == IS_GRID_WALL || t == IS_GRID_DOOR) {
+                        f = is_random(&g->mt);
+                        is_make_splat(g, e->pos, f + f + 1.0f);
+                        is_hook(g, 'U', 7);
+                    }
+                }
+            }
+        } else {
+            n->state_frame--;
+            e->friction = e->friction * 0.9f;
+            if (n->state_frame == 0) {
+                is_sprite_play(&e->sprite, IS_AN_Slide, 1);
+            }
+        }
+    } else if (st == 9) {
+        is_sprite_play(&e->sprite, IS_AN_Whistle, 0);
+        is_sound(g, 0x13b, 0x3c);
+        // the spawn cap: more than four enemies alive and six already out (subtype 1
+        // always takes it); subtype 0 lets dips out, subtype 1 drops a poop
+        if (is_sprite_event(&e->sprite, IS_EV_Spawn)
+                && !((4 < is_room_alive_count(g) || e->subtype == 1) && 5 < n->i2)) {
+            if (e->subtype == 0) {
+                int k = is_random_n(&g->mt, 2);
+                for (int i = 0; i < k + 1; i++) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                    is_spawn(g, 0xd9, 0, 0, at, v2(0, 0), s, seed);
+                }
+            } else if (e->subtype == 1) {
+                V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                int i = is_grid_index(&g->room, at);
+                assert(0 <= i && i < IS_GRID_MAX);
+                int t = g->room.grid[i].type;
+                if ((t == IS_GRID_NULL || t == IS_GRID_DECORATION || t == IS_GRID_SPIDERWEB)
+                        && g->room.type != 0x10) {
+                    is_grid_spawn(g, i, IS_GRID_POOP, 1, is_rng_next(&e->drop_rng), 0);
+                    n->i2++;
+                }
+            }
+            is_sound(g, 0x48, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 8;
+            n->state_frame = 0;
+        }
+    } else if (st == 10) {
+        is_sprite_play(&e->sprite, IS_AN_Dance, 0);
+        is_sound(g, 0x48, 0x3c);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 8;
+            n->state_frame = 0;
+        }
+    } else if (st == 0xb) {
+        is_sprite_play(&e->sprite, IS_AN_BeforeSlide, 0);
+        is_sound(g, 0x48, 0x3c);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->state_frame = 0;
+        }
+    } else if (st == 0x10) {
+        is_sprite_play(&e->sprite, IS_AN_Tired, 0);
+        int wait = is_random_n(&g->mt, 0x1e) + 0x3c;
+        int sf = n->state_frame;
+        n->state_frame = sf + 1;
+        if (wait < sf) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    }
+    if (is_frame(g, e, 5, e->index)) {
+        float f = is_random(&g->mt);
+        is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+    }
+    if (n->state != 4) {
+        e->friction = e->friction * 0.7f;
+    }
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -18115,7 +18308,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x20 || t == 0x29 || t == 0x2c || t == 0x3a || t == 0x3b || t == 0x58
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
-        || t == 0x59 || t == 0xef || t == 0x21);
+        || t == 0x59 || t == 0xef || t == 0x21 || t == 0xd9 || t == 0x105);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
