@@ -15686,8 +15686,27 @@ IS_FN int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed)
         case 1002: gt = IS_GRID_ROCK_ALT; break;
         case 1300: gt = IS_GRID_TNT; break;
         case 1410: gt = IS_GRID_FIREPLACE; gv = 1; break;
-        case 1500: case 1490: case 1494: case 1495: case 1496: case 1497: case 1498:
-            assert(0);   // the poop variant rolls (this layout type is unported)
+        case 1490: case 1494: case 1495: case 1496: case 1497: case 1498: case 1500: {
+            // the poop types: 1500 rolls a variant (0/2/3/4), the preset types keep theirs
+            // and only variant 2 rerolls; the Petrified Poop trinket (0x5b) makes it 5
+            gt = IS_GRID_POOP;
+            gv = type == 1490 ? 1 : type == 1494 ? 4 : type == 1495 ? 2 : type == 1496 ? 3
+                : type == 1497 ? 5 : type == 1498 ? 6 : 0;
+            if (not_shop) {
+                if (gv == 2 || (gv == 0 && is_rng_int(&rng, 0x28) == 0)) {
+                    uint32_t u = is_rng_int(&rng, 0x28);
+                    gv = u <= 2 ? 2 : u <= 7 ? 3 : 4;
+                }
+                if (is_has_trinket(g, &g->player, 0x5b)) {
+                    IsRng tr = is_rng(rng.seed, 0xd);
+                    if (is_rng_int(&tr, 100) < 0x21) {
+                        gv = 5;
+                    }
+                }
+                d->poop_count++;
+            }
+            break;
+        }
         case 1900: gt = IS_GRID_ROCKB; break;
         case 1930: gt = IS_GRID_SPIKES; break;
         case 1931: gt = IS_GRID_SPIKES_ONOFF; break;

@@ -396,7 +396,7 @@ def doorway(g, t, frames, rng):
     # room: Room::check_player_enter_door, Game::ChangeRoom / Level::ChangeRoom with
     # Room::Init, and the new room's first updates
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    g.reply(["sync %d" % (1 | 16 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
     held, n, rooms, desc, target = 0, 0, 0, None, None
     while n < frames:
         kind, args = g.sync()
