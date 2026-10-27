@@ -15632,7 +15632,9 @@ IS_FN void is_room_init(IsGame* g, int room_idx) {
         }
     } else if (r->backdrop != 0x12 && r->backdrop != 0x10) {
         // the decorations: n cells of them, each attempt on an empty cell counts double
-        IsRng rr = is_rng(((d->deco_seed & 0x7fffffffu) + (uint32_t)d->grid_index), 0x23);
+        // (RNG(DecorationSeed & 0x7fffffff + ListIndex, 0x23): the game reads the
+        // descriptor's +0x08 ListIndex, not its GridIndex)
+        IsRng rr = is_rng(((d->deco_seed & 0x7fffffffu) + (uint32_t)d->list_index), 0x23);
         int n = (int)is_rng_int(&rr, 4) + (int)is_rng_int(&rr, 5);
         if ((lay->h > 7) != (lay->w > 13)) {
             n += (int)is_rng_int(&rr, 9);
@@ -15998,6 +16000,9 @@ IS_FN void is_change_room(IsGame* g, int target, uint32_t held) {
         int pc = is_desc(g, L->prev_room)->data;
         prev_type = pc >= 0 ? IS_ROOMCFG[pc].type : 0;
     }
+    // Game::ChangeRoom runs the new room's first update with the player's controls on
+    // (change_room sets ControlsEnabled before it and clears it again after)
+    g->player.controls_enabled = 1;
     is_room_load(g);
     // the entry door: a new room's door stays shut while the room is not cleared, and a
     // door back into a visited room locks
@@ -16025,6 +16030,11 @@ IS_FN void is_change_room(IsGame* g, int target, uint32_t held) {
     // Game::ChangeRoom's Level::Update: the new room's first update in the same frame
     // (its player update is the 'P' two 60 Hz frames after the walk started)
     is_level_update(g, held, 2);
+    // change_room after Game::ChangeRoom: the player's velocity is zeroed and its
+    // controls stay off until the walk ends; the walk's anim 0 shows the player again
+    g->ent[0].vel = v2(0, 0);
+    g->player.controls_enabled = 0;
+    g->ent[0].visible = 1;
     // Room::PlayMusic: the treasure room's first visit rolls its jingle variant
     if (g->room.type == IS_RT_TREASURE && g->room_first_visit) {
         is_random_n(&g->mt, 4);
@@ -16070,6 +16080,7 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
         g->trans_target = target;
         g->trans_dir = target == g->room_index ? -1 : k;
         g->ent[0].vel = v2(0, 0);
+        g->player.controls_enabled = 0;
         g->trans_dur = g->trans_dir != -1 ? 7 : 3;
         g->trans_fade = 0.0f;
         return;
@@ -16101,6 +16112,7 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     is_player_update(g, held, 0);
     is_hook(g, 'P', 16);
     g->ent[0].visible = 1;
+    g->player.controls_enabled = 1;
     g->trans_state = 0;
     g->trans_fade = 0.0f;
 }
@@ -18843,9 +18855,11 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->pressed = held & ~g->held;   // Manager::IsActionTriggered's rising edges
     g->held = held;
     while (g->trans_state) {
+        // the odd 60 Hz frame renders and only interpolates (no player update while the
+        // walk runs), the even one renders and then updates the transition
+        is_render(g);
         is_render(g);
         is_transition_frame(g, held);
-        is_render(g);
     }
     is_render(g);
     is_player_update(g, held, 1);
