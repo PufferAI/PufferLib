@@ -526,6 +526,38 @@ static void import_door(IsDoor* d, const uint8_t* b) {
     d->extra_visible = G(uint8_t, b, 0xa28);
 }
 
+// A door's ANM2 playback state: the base ANM2 at GridEntity_Door+0x48 and the ExtraSprite
+// at +0x540. The file and the four animation names follow from the room's types, stage and
+// the player's collectibles (load_animation_file), so replay it and then restore the
+// imported clock; a door already closing at the trace's first 'F' otherwise never reaches
+// frame 2 of "Close" and its sound (0x23) is never played.
+static void import_door_anims(IsGame* g, const Rec* r) {
+    for (int i = 0; i < r->n_blobs; i++) {
+        const Blob* b = &r->blobs[i];
+        if (b->tag != 2 || G(int, b->b, 0x8) != IS_GRID_DOOR) {
+            continue;
+        }
+        IsGrid* e = &g->room.grid[b->addr];
+        IsDoor* d = &g->room.door[e->door];
+        is_door_load_anims(g, b->addr);
+        import_anim(&d->sprite.base, b->b, 0x48, 0x10,
+            IS_TAB(IS_ANM2)[d->sprite.file].first_anim);
+        import_anim(&d->sprite.overlay, b->b, 0x48, 0x230,
+            IS_TAB(IS_ANM2)[d->sprite.file].first_anim);
+        d->sprite.loaded = G(uint8_t, b->b, 0x48 + 0x4dd);
+        d->sprite.speed = G(float, b->b, 0x48 + 0x4d8);
+        if (d->extra.loaded) {
+            import_anim(&d->extra.base, b->b, 0x540, 0x10,
+                IS_TAB(IS_ANM2)[d->extra.file].first_anim);
+            import_anim(&d->extra.overlay, b->b, 0x540, 0x230,
+                IS_TAB(IS_ANM2)[d->extra.file].first_anim);
+            d->extra.loaded = G(uint8_t, b->b, 0x540 + 0x4dd);
+            d->extra.speed = G(float, b->b, 0x540 + 0x4d8);
+        }
+        d->extra_visible = G(uint8_t, b->b, 0xa28);   // load_animation_file cleared it
+    }
+}
+
 static uint64_t import_room(IsRoom* r, const Rec* rec) {
     const uint8_t* b = rec_blob(rec, 1)->b;
     memset(r, 0, sizeof(*r));
@@ -774,6 +806,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         g->order[g->n_order++] = slot[i];
     }
+    import_door_anims(g, r);   // after the player's items: the arcade door check reads them
     // the falling ambient drips (effect variant 0x29) already in the room: their landing
     // sound follows from the state the import carries (the sim schedules its own spawns)
     for (int i = 0; i < r->n_ents; i++) {
