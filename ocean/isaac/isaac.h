@@ -12317,6 +12317,87 @@ IS_FN void is_ai_mulligan(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_spider: spiders and the big spider that splits on death.
+IS_FN void is_ai_spider(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(!is_has_collectible(&g->player, 0x179));
+    if (n->state == 0) {
+        n->state = 4;
+        n->state_frame = 0;
+        return;
+    }
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 20, 0, 10);
+    assert(n->state != 6);  // Jumping spiders use the airborne path.
+    e->ent_coll = 4;
+    if (e->dead && e->type == 0x5e && -20.0f < e->hp) {
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        float len = v2_len(d);
+        V2 v;
+        if (len <= 0.0f) {
+            v = v2_mul(is_random_unit_vector(g), 10.0f);
+        } else {
+            v = v2_mul(v2_div(d, len), 10.0f);
+            float x = -v.y;
+            v.y = v.x;
+            v.x = x;
+        }
+        uint32_t seed = is_mt_u32(&g->mt);
+        int a = is_spawn(g, 0x55, 0, 0, v2_add(e->pos, v), v, s, seed);
+        seed = is_mt_u32(&g->mt);
+        int b = is_spawn(g, 0x55, 0, 0, v2_sub(e->pos, v), v2(-v.x, -v.y), s, seed);
+        g->ent[a].flags &= ~4ull;
+        g->ent[b].flags &= ~4ull;
+    } else if (n->state == 4) {
+        V2 target = is_calc_target_position(g, e);
+        V2 d = v2_sub(target, e->pos);
+        if (!v2_is_zero(e->target_pos)) {
+            n->state_frame--;
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            V2 delta = v2_sub(e->target_pos, e->pos);
+            float len = v2_len(delta);
+            if (len < 14.0f || (v2_len(e->vel) < 3.0f && n->state_frame < 0)) {
+                e->target_pos = v2(0, 0);
+                n->state_frame = 0;
+            }
+            e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(delta), 6.0f), e->friction));
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            int sf = n->state_frame++;
+            if (13 < sf) {
+                float len = v2_len(d);
+                float r = is_random(&g->mt);
+                if (len < r * 100.0f + 100.0f
+                        && (is_check_line(&g->room, e->pos, target, 1, 0, 0, 0)
+                            || e->grid_coll == IS_EGC_WALLS)) {
+                    V2 p = v2_add(target, v2_mul(g->ent[is_player_target(g, e)].vel, 10.0f));
+                    e->target_pos = is_clamped_position_margins(&g->room, p, e->size, e->size,
+                        e->size, e->size);
+                } else {
+                    float radius = is_random(&g->mt) * 40.0f + 70.0f;
+                    V2 p = v2_add(e->pos, v2_mul(is_random_unit_vector(g), radius));
+                    p = is_clamped_position_margins(&g->room, p, 60, 70, 40, 60);
+                    if (is_grid_collision_at(&g->room, p) == IS_GC_NONE) {
+                        int clear = is_check_line(&g->room, p, e->pos, 0, 0, 0, 0);
+                        if (!clear && is_random_n(&g->mt, 20) == 0) {
+                            V2 a = v2_add(v2_mul(p, 0.9f), v2_mul(e->pos, 0.1f));
+                            V2 b = v2_add(v2_mul(e->pos, 0.9f), v2_mul(p, 0.1f));
+                            clear = is_check_line(&g->room, a, b, 1, 0, 0, 0);
+                        }
+                        if (clear) {
+                            e->target_pos = p;
+                            n->state_frame = 15;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    e->friction = e->friction * 0.6f;
+}
+
+
 // ---- NPC AI: flying, stationary and other enemies ----
 
 // Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
@@ -12346,6 +12427,10 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x11c:
     case 0x12e:
         is_ai_gaper(g, s);
+        break;
+    case 0x55:
+    case 0x5e:
+        is_ai_spider(g, s);
         break;
     case 0xb:
     case 0xd2:
@@ -13205,7 +13290,8 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
-        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14);
+        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14
+        || t == 0x55 || t == 0x5e);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
