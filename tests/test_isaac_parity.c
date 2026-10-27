@@ -914,6 +914,9 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     if (s->type == 2) {
         CMP_F(u.tear.height);
         CMP_F(u.tear.falling_speed);
+        CMP_F(u.tear.homing_friction);
+        CMP_I(u.tear.tear_flags);
+        CMP_I(target);
         CMP_F(u.tear.scale);
         CMP_I(u.tear.death_reason);
         CMP_I(u.tear.tear_index);

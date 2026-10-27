@@ -2172,6 +2172,10 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
 }
 
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg);
+IS_FN int is_vulnerable_enemy(const IsEnt* e);
+IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
+IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
+    int crush);
 
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
@@ -2205,6 +2209,32 @@ IS_FN void is_tear_update(IsGame* g, int s) {
         }
         e->exists = 0;
         return;
+    }
+    if (t->tear_flags & 4) {
+        if (e->target < 0) {
+            for (int j = 0; j < g->n_order; j++) {
+                int k = g->order[j];
+                IsEnt* o = &g->ent[k];
+                if (!is_vulnerable_enemy(o) || (o->flags & 0x20000000)) {
+                    continue;
+                }
+                V2 d = v2_sub(v2_add(e->pos, v2_mul(e->vel, 5.0f)), o->pos);
+                if (is_random_n(&g->mt, 2) != 0 && is_frame(g, e, 5, e->index)
+                        && is_check_line(&g->room, e->pos, o->pos, 3, 0, 0, 0)
+                        && v2_len_sq(d) < 10000.0f) {
+                    int hit = 0;
+                    for (int i = 0; i < t->n_hit; i++) {
+                        hit |= t->hit[i] == o->index;
+                    }
+                    if (!hit) {
+                        e->target = k;
+                    }
+                }
+            }
+        } else if (is_random_n(&g->mt, 2) == 0) {
+            V2 d = v2_norm(v2_sub(e->pos, g->ent[e->target].pos));
+            e->vel = v2_mul(v2_sub(e->vel, v2_mul(d, 2.0f)), t->homing_friction);
+        }
     }
     if (t->tear_flags & 1) {
         e->grid_coll = IS_EGC_NONE;
@@ -13174,7 +13204,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~3ull));
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~7ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
