@@ -360,6 +360,7 @@ IS_FN double is_atan2(double y, double x) {
 // recorded floors' peak is ~100). Like the grid-state pool, it lives in the level so the
 // per-env state stays small.
 #define IS_SAVED_MAX 2048
+#define IS_SAVED_EFF_MAX 512
 // Entity slots of one room (the update list and everything indexing it)
 #define IS_MAX_ENT 128
 // NPCAI_Pathfinder's cell costs are one grid per NPC that runs FindGridPath (the game has
@@ -863,6 +864,7 @@ typedef struct IsPlayer {
     int num_keys, num_bombs, num_coins;  // +0x25d0 +0x25d8 +0x25dc
     int total_damage_taken;         // +0x28b4
     uint32_t last_damage_flags;     // +0x28b0
+    int target_trapdoor;            // +0x2ea8 the trapdoor the descent started on (-1 none)
     uint8_t extra_anim;             // +0x2604 an extra animation ("Hit") holds the body
     uint8_t extra_item;             // +0x2605 an item lift animation holds the body
     uint8_t controls_enabled;       // +0x740 ControlsEnabled
@@ -1536,6 +1538,13 @@ typedef struct IsSavedEnt {
     uint8_t f54;                    // +0x54
 } IsSavedEnt;
 
+// One entry of a RoomDescriptor's saved-effect vector (+0xd0, Room::SaveEffect: the
+// effects a bomb blast or a bomb rock leaves for the room to replay on its next init)
+typedef struct IsSavedEff {
+    int32_t variant;
+    uint32_t init_seed;
+} IsSavedEff;
+
 // RoomDescriptor (+0x118 stride, the fields level generation writes)
 typedef struct IsDesc {
     int grid_index;             // +0x00 GridIndex
@@ -1566,6 +1575,10 @@ typedef struct IsDesc {
     // unbounded; a room's list is at most its update list). saved_cap is the region's
     // size, kept across a save/restore pair like the game's vector capacity.
     int saved_off, saved_cap, n_saved;
+    // +0xd0 Room::SaveEffect's vector: the effects the room replays at Room::Init (kept in
+    // the level's pool like the saved entities; the vector is never cleared, so every init
+    // replays it again)
+    int eff_off, eff_cap, n_eff;
 } IsDesc;
 
 
@@ -1667,6 +1680,8 @@ typedef struct IsLevel {
     int grid_used;
     IsSavedEnt saved[IS_SAVED_MAX];  // the descriptors' saved-entity lists (Room::SaveState)
     int saved_used;
+    IsSavedEff eff[IS_SAVED_EFF_MAX];   // the descriptors' saved effects (Room::SaveEffect)
+    int eff_used;
 } IsLevel;
 
 // glibc's rand() state: the game's only C RNG (Level::ChangeRoom's room shuffle and
@@ -1782,6 +1797,13 @@ typedef struct IsGame {
     int trans_target;       // +0x14 the room index entered
     int trans_anim;         // +0x18 RoomTransition::eAnimation
     uint8_t trans_scene;    // +0x608 the versus screen plays (state 2's ANM2 path)
+    // StageTransition (Game+0xbb60): the floor descent Game::StartStageTransition starts;
+    // while it is active Game::Update runs only its own update (HUD and the minimap)
+    int st_state;           // +0x0 0 inactive, 1 the player's exit animation, 2 the
+                            // 50-frame fade, 3 the new floor's room, 4 the player appears
+    int st_frame;           // +0x4
+    int st_mode;            // +0x10 (bool) the ascent's own stage pick
+    int st_anim;            // +0x14 probed StageTransition::eAnimation
     int minimap_shake;      // Minimap+0x214c8 the maze shake's frames left
     int enter_slot;         // Game+0x99fc the door slot the player entered
     int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
@@ -5931,6 +5953,8 @@ IS_FN int is_grid_hurt(IsGame* g, int i, int dmg);
 IS_FN int is_grid_destroy(IsGame* g, int i, int bomb);
 IS_FN void is_trapdoor_init(IsGame* g, int i);
 IS_FN void is_trapdoor_update(IsGame* g, int i);
+IS_FN void is_stage_transition_start(IsGame* g, int mode, int anim);
+IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out);
 
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg) {
     if (is_grid_entity(&g->room, i) == 0) {
@@ -6540,6 +6564,26 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
     }
 }
 
+// Room::SaveEffect: appends to the descriptor's vector (the game's std::vector doubles its
+// capacity there; the entry count is what Room::Init replays)
+IS_FN void is_save_effect(IsGame* g, int variant, uint32_t seed) {
+    IsDesc* d = is_desc(g, g->room_index);
+    if (d->eff_off < 0 || d->eff_cap <= d->n_eff) {
+        int cap = d->eff_cap < 4 ? 4 : d->eff_cap * 2;
+        int off = g->lev.eff_used;
+        assert(off + cap <= IS_SAVED_EFF_MAX);
+        for (int k = 0; k < d->n_eff; k++) {
+            g->lev.eff[off + k] = g->lev.eff[d->eff_off + k];
+        }
+        g->lev.eff_used = off + cap;
+        d->eff_off = off;
+        d->eff_cap = cap;
+    }
+    g->lev.eff[d->eff_off + d->n_eff].variant = variant;
+    g->lev.eff[d->eff_off + d->n_eff].init_seed = seed;
+    d->n_eff++;
+}
+
 // GridEntity_Rock::Destroy: a big rock's neighbours first, then the type's drop. The rock
 // is a "big" frame when its Variant is 1000 + frame.
 IS_FN IS_NOINLINE int is_rock_destroy(IsGame* g, int i, int immediate) {
@@ -6583,7 +6627,7 @@ IS_FN IS_NOINLINE int is_rock_destroy(IsGame* g, int i, int immediate) {
         e->coll = 0;
         e->path = 900;
         is_bomb_damage(g, pos, 40.0f, 62.0f, 1, 0, 0, 4, 0);
-        is_mt_u32(&g->mt);
+        is_save_effect(g, 0x12, is_mt_u32(&g->mt));
         is_cosmetic_effect(g, 0x12);
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 1);
@@ -8026,8 +8070,6 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         // queued music comes back afterwards (audio only)
     }
     if (e->variant == 0 || e->variant == 7) {
-        // ported (Rooms17) but no trace at 0 yet (secretbomb): ends the episode until then
-        assert(0);
         is_uncover_hidden_door(g, g->room_index, d->slot);
     }
     if (!is_door_can_blow_open(g, i)) {
@@ -8043,9 +8085,7 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         return 0;
     }
     // the blow-open: its "Opened" (a plain door) or "Break" (a secret room's wall) look,
-    // the particle burst of a blast, and the variant/state of the opened door. Ported
-    // (Rooms17) but no trace at 0 yet (secretbomb): ends the episode until then
-    assert(0);
+    // the particle burst of a blast, and the variant/state of the opened door
     int cur = d->cur_type, tgt = d->tgt_type;
     if (cur == IS_RT_DEFAULT && tgt == IS_RT_DEFAULT && e->variant != 3) {
         d->open_anim = IS_AN_Opened;
@@ -8239,21 +8279,69 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     }
 }
 
-// GridEntity_TrapDoor::InitSubclass: the sprite choice (Void/Womb hole/plain) is visual;
-// the state starts closed and the "Closed" animation plays
+// GridEntity_TrapDoor::InitSubclass: the sprite choice is visual (the Void's and the Womb's
+// own holes are other files, asserted); the state starts closed and "Closed" plays
 IS_FN void is_trapdoor_init(IsGame* g, int i) {
-    g->room.grid[i].state = 0;
+    IsGrid* e = &g->room.grid[i];
+    assert(e->vardata != 1);   // the Void's trapdoor
+    assert(!(g->stage == 9 && g->lev.current_room == -9));   // the Void's own hole
+    assert(g->lev.current_room != -8);                       // the Blue Womb's hole
+    assert(!((uint32_t)(g->stage - 6) < 2 && g->stage_type != 3));
+    assert(!(g->stage == 3 && g->stage_type == 3));
+    e->state = 0;
 }
 
-// GridEntity_TrapDoor::Update: the closed lid animates only. Its proximity gate (50 units
-// starts the open animation, 21 units then takes the player down) and the stage transition
-// are the rooms slice's.
+// GridEntity_TrapDoor::Update: the lid opens while no player is within 50 units of it (a
+// familiar with variant 900 within 20 units also holds it shut), and a player within 21
+// units of an open lid starts the stage transition. The Void's trapdoor's shockwave is the
+// other branch, asserted. Greed mode closes a lid whose room's clear award bit is unset.
 IS_FN void is_trapdoor_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
-    assert(e->state == 0);       // the open animation's state machine
-    assert(g->stage_type != 3);  // the Womb's own trapdoor path
-    float d = v2_len(v2_sub(is_grid_pos(&g->room, i), g->ent[0].pos));
-    assert(50.0f < d);
+    V2 pos = is_grid_pos(&g->room, i);
+    float d = v2_len(v2_sub(pos, g->ent[0].pos));
+    int shut = d < 50.0f;
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, pos, 20.0f, 1, q);
+    if (nq != 0 && !shut) {
+        for (int k = 0; k < nq; k++) {
+            const IsEnt* o = &g->ent[q[k]];
+            shut = o->type == 3 && o->variant == 900;
+            if (shut) {
+                break;
+            }
+        }
+    }
+    assert(g->stage_type != 3);   // the Womb's own trapdoor path
+    assert(!is_has_collectible(&g->player, 0x226));
+    IsSprite* sp = is_grid_sprite(&g->room, i, IS_ANM2_grid_door_11_trapdoor_anm2, 0);
+    if (shut && e->state == 0) {
+        is_sprite_play(sp, IS_AN_Closed, 0);
+    } else if (e->state != 1 && g->stage != 0x1f) {
+        is_sprite_play(sp, IS_AN_Open_Animation, 0);
+        if (is_sprite_finished(sp, -1)) {
+            e->state = 1;
+        }
+    }
+    if (g->difficulty >= 2 && !(is_desc(g, g->room_index)->flags & 1)) {
+        is_sprite_play(sp, IS_AN_Closed, 0);
+        e->state = 0;
+    } else if (e->state == 1) {
+        is_sprite_play(sp, IS_AN_Opened, 0);
+    }
+    if (d < 21.0f && e->state == 1) {
+        // Entity_Player::IsExtraAnimationFinished holds the descent until the player's
+        // own animation ends
+        if (!g->player.extra_anim && !g->player.extra_item) {
+            // Game::StartStageTransition: the special seed effects set is empty in the
+            // recorded runs (it would pick the Void's and the ascent's own stages)
+            is_stage_transition_start(g, 0, e->vardata == 1 ? 3 : 0);
+            is_player_play_extra(&g->ent[0], &g->player, IS_AN_Trapdoor);
+            g->player.target_trapdoor = i;
+        }
+    }
+    assert(!(is_room_frame_count(g) % 15 == 0
+        && ((g->stage == 9 && g->lev.current_room == -9) || e->vardata == 1)));
+    is_sprite_update(sp);
 }
 
 // A cell's InitSubclass (vtable+0x48)
@@ -10851,13 +10939,27 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
             uint32_t seed = is_mt_u32(&g->mt);
             (void)is_grid_spawn(g, cell, IS_GRID_TRAPDOOR, 0, seed, 0);
         }
-        // Room::GetBossID's substitutions (they only fire for the late bosses' ids: the
-        // save's History is empty in the recorder's sandbox, and the item pools the boss
-        // room uses hold no 0xf9)
+        // Room::GetBossID's substitutions (the History and item-pool lookups below only
+        // fire for the late bosses' ids: the save's History is empty in the recorder's
+        // sandbox, and the item pools the boss room uses hold no 0xf9)
         int id = g->room.music_id;
         assert(id != 0x26 && id != 0x16 && id != 0x15 && id != 0x13 && id != 0x14);
-        assert((uint32_t)(id - 9) >= 4);
-        id = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+        if ((uint32_t)(id - 9) < 4) {
+            // the Basement's bosses: a Random(2) picks 0x149 or 0xcf, and a player who
+            // already owns that collectible gets it again instead
+            id = is_rng_int(&rng, 2) == 0 ? 0x149 : 0xcf;
+            if (is_has_collectible(&g->player, 0x49)) {
+                id = 0x49;
+            } else if (is_has_collectible(&g->player, 0xcf)) {
+                id = 0xcf;
+            }
+            is_item_pool_remove_collectible(g, id);
+        } else if (g->room.type == 0x11 && is_has_collectible(&g->player, 0x226)) {
+            id = 0x227;
+            is_item_pool_remove_collectible(g, id);
+        } else {
+            id = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+        }
         V2 at = is_has_collectible(&g->player, 0xf9) ? left : below;
         at = is_room_fix_award_pos(g, at);
         uint32_t seed = is_rng_next(&rng);
@@ -13561,8 +13663,11 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
 // The two effects of a blast: 0x12 (the saved crater) then 1 (the explosion itself).
 // Their scales and colours are visual; Room::SaveEffect and TrySpawnBrokenShovel (The
 // Forgotten only) draw nothing
+// Game::BombExplosionEffects: the crater 0x12, which it also hands to Room::SaveEffect,
+// and the explosion 1
 IS_FN void is_spawn_explosion(IsGame* g) {
-    is_mt_u32(&g->mt);
+    uint32_t seed = is_mt_u32(&g->mt);
+    is_save_effect(g, 0x12, seed);
     is_cosmetic_effect(g, 0x12);
     is_mt_u32(&g->mt);
     is_cosmetic_effect(g, 1);
@@ -15525,9 +15630,9 @@ IS_FN IS_NOINLINE void is_ai_black_maw(IsGame* g, int s) {
         }
     }
     if (e->dead) {
-        // the maw's own blast, then the explosion effects
+        // the maw's own blast, then the explosion effects (its crater is saved)
         is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
-        is_mt_u32(&g->mt);
+        is_save_effect(g, 0x12, is_mt_u32(&g->mt));
         is_cosmetic_effect(g, 0x12);
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 1);
@@ -18498,7 +18603,7 @@ IS_FN IS_NOINLINE void is_ai_spider(IsGame* g, int s) {
     // the big spider's death blast: a 40/60 BombDamage, then its crater and explosion
     if (e->dead && e->type == 0xfa) {
         is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
-        is_mt_u32(&g->mt);
+        is_save_effect(g, 0x12, is_mt_u32(&g->mt));
         is_cosmetic_effect(g, 0x12);
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 1);
@@ -20616,11 +20721,12 @@ IS_FN void is_room_ambient_sounds(IsGame* g, int paused) {
     is_set_ambient(g, 1, 4, fly);
 }
 
-// Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. Outside a
-// boss room that is the one heart a non-zero SubType asks for (black for the skeleton
-// colors); the boss room's own two-heart drop, the subtype-0 collectible pedestal and the
-// 0x10f/0x110 (The Lamb / ???) spawns are still asserted. PersistentGameData::AddBoss only
-// writes unlock bytes.
+// Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. In a boss
+// room that is the room's own heart drop (one heart per cleared boss room, two while the
+// room-clear unlock is missing; the 0x11 rooms roll their count from Random(2) once
+// unlocked), plus the one heart a non-zero SubType asks for (black for the skeleton
+// colors). The subtype-0 collectible pedestal and the 0x10f/0x110 (The Lamb / ???) spawns
+// are still asserted. PersistentGameData::AddBoss only writes unlock bytes.
 IS_FN void is_boss_deathspawn(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
@@ -20642,7 +20748,23 @@ IS_FN void is_boss_deathspawn(IsGame* g, int s) {
             || (variant == 2 && type == 0x26)) {
         assert(0);  // the deadly sins' own deathspawn
     }
-    assert(g->room.type != 0x11 && g->room.type != 5);  // the boss room's heart drop
+    if ((g->room.type == 0x11 || g->room.type == 5) && g->difficulty != 1) {
+        int n_hearts = is_unlocked(g, 0x21) ? 1 : 2;
+        if (g->room.type == 0x11) {
+            uint32_t r = is_random_n(&g->mt, 2);
+            n_hearts = is_unlocked(g, 0x21) ? (int)r : 1;
+        }
+        IsRng drng = is_rng(e->init_seed, 0x1a);
+        for (int i = 0; i < n_hearts; i++) {
+            // Moms Pearl rolls each drop and keeps it only on a Random(5) of 0; the player
+            // carries no trinkets in the recorded runs
+            assert(!is_has_trinket(g, &g->player, 0x16));
+            uint32_t seed = is_rng_next(&rng);
+            V2 vel = v2_mul(is_unit_vector_seed(is_rng_next(&drng)), 7.0f);
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+            is_spawn(g, 5, 10, 0, at, vel, s, seed);
+        }
+    }
     if (e->subtype != 0) {
         assert(!is_has_trinket(g, &g->player, 0x16));
         int sub = n->boss_color == 6 || n->boss_color == 3 ? 3 : 0;
@@ -25868,6 +25990,16 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         is_grid_init(g, tile, seed);      // GridEntity::Init(seed): InitSubclass, counters
         return 1;
     }
+    // a cleared room does not spawn its layout entities again: only the Adam/angel key
+    // effects, the finger (0x2c variant 0), the Gut and what Room::SaveState would keep
+    // get through
+    if ((d->flags & 1) && type != 0x2a && type != 0xeb && type != 0xec && type != 0xca
+            && type != 0xcb) {
+        int check = type == 0x2c ? variant == 0 : type != 0xda;
+        if (check && !is_should_save(type, variant, 0, 1)) {
+            return 0;
+        }
+    }
     // a normal entity: Game::Spawn at the cell's centre with the RNG's next draw
     if (tile < IS_GRID_MAX && r->grid[tile].type != IS_GRID_NULL) {
         is_grid_destroy(g, tile, 0);
@@ -25999,6 +26131,20 @@ IS_FN void is_room_restore_state(IsGame* g) {
         }
     }
     d->n_saved = 0;
+}
+
+// Room::Init's replay of the descriptor's saved-effect vector, right after RestoreState:
+// each entry spawns with its saved InitSeed (no seed draw) and runs Entity_Effect::Init's
+// own global draws (0x12's alpha jitter). The vector is never cleared, so a room replays
+// its effects on every init
+IS_FN void is_room_restore_effects(IsGame* g) {
+    IsDesc* d = is_desc(g, g->room_index);
+    for (int k = 0; k < d->n_eff; k++) {
+        const IsSavedEff* s = &g->lev.eff[d->eff_off + k];
+        assert(s->variant == 0x12);   // only the crater is saved by a ported spawner
+        (void)is_random(&g->mt);
+        is_cosmetic_effect(g, s->variant);
+    }
 }
 
 // Room::SaveState: the per-cell grid state, the entities that outlive the room, and the
@@ -26767,6 +26913,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
         }
     }
     is_room_restore_state(g);
+    is_room_restore_effects(g);
     // the devil room's doorway flag, the treasure room visit counter and the dungeon
     // room's black rocks (Room::Init's per-type block; the spirit-shovel poof above it is
     // only reachable in the first floor's start room with the quest begun)
@@ -27299,8 +27446,7 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
             // GridEntity_Door::SetLocked(false): (-(uint)!lock & 7) + 1, so an unlocked
             // door takes the open look (8); a barred (4) door keeps it
             if (door->variant != 4) {
-                door->variant = 8;
-                assert(door->state == 1);   // play_animation only animates
+                door->variant = 8;   // play_animation only animates
             }
         }
     }
@@ -29904,6 +30050,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
     is_rng_next(&L->rng);
     L->grid_used = 0;
     L->saved_used = 0;
+    L->eff_used = 0;
     for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
         IsDesc* d = &L->desc[i];
         memset(d, 0, sizeof(*d));
@@ -29913,6 +30060,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
         d->data = -1;
         d->grid_off = -1;
         d->saved_off = -1;
+        d->eff_off = -1;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = -1;
         }
@@ -30413,6 +30561,14 @@ IS_FN void is_hud_show_fortune(IsGame* g, int anim) {
 // `advanced` is the 'G' hook's arg: the 60 Hz frames this Game::Update ran before its
 // grid pass. Gameplay frames report 0 (the hook already sits on the frame's second
 // manager frame), a room transition's frames 2 (a whole paused Game::Update of the walk)
+// Game::StartStageTransition: the descent's own machine (StageTransition::Update, the next
+// floor's Level::Init) is the rooms slice's next step
+IS_FN void is_stage_transition_start(IsGame* g, int mode, int anim) {
+    (void)mode;
+    (void)anim;
+    assert(0);   // the floor transition
+}
+
 IS_FN void is_hud_update(IsGame* g, int advanced) {
     is_hook(g, 'G', advanced);
     if (!g->hud_fortune.loaded) {
