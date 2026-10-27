@@ -259,8 +259,8 @@ static const char* isaac_str(Dict* kwargs, const char* key, const char* def) {
 }
 
 // The base state: record state_index of a test_isaac_parity "states" file (build.sh writes
-// it from the arena trace), with the run's item pools set up as ItemPool::Init does at run
-// start (traces do not record them; the parity driver initialises them the same way)
+// it from the arena trace; the dump sets the trace up as the parity driver does, with the
+// player's stat blocks and the run's item pools)
 static void isaac_load_base(IsGame* out, const char* path, int index) {
     FILE* f = fopen(path, "rb");
     if (!f) {
@@ -273,7 +273,6 @@ static void isaac_load_base(IsGame* out, const char* path, int index) {
     fseek(f, 12 + (long)index * (4 + sizeof(IsGame)) + 4, SEEK_SET);
     assert(fread(out, sizeof(IsGame), 1, f) == 1);
     fclose(f);
-    is_item_pool_init(out);
 }
 
 Env* puf_vec_create(int n, Dict* kwargs, obs_t* observations, float* actions, float* rewards,

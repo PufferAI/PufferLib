@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <math.h>
@@ -48,8 +49,20 @@ typedef struct Trace {
 } Trace;
 
 // A trace file, raw or zstd-compressed (isaac_trace.py compresses a trace in place when its
-// recording ends; the records are highly repetitive, ~300x)
+// recording ends; the records are highly repetitive, ~300x). The drivers read one trace at
+// a time, so opening one releases the previous one (a decompressed trace is GBs of heap)
 static Trace trace_open(const char* path) {
+    static const uint8_t* open_mem;
+    static size_t open_len;
+    static int open_heap;
+    if (open_mem) {
+        if (open_heap) {
+            free((void*)open_mem);
+        } else {
+            munmap((void*)open_mem, open_len);
+        }
+        open_mem = NULL;
+    }
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
         perror(path);
@@ -58,29 +71,34 @@ static Trace trace_open(const char* path) {
     struct stat st;
     fstat(fd, &st);
     size_t size = st.st_size;
-    const uint8_t* m = mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    const uint8_t* m = (const uint8_t*)mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
+    open_heap = 0;
     if (size >= 4 && memcmp(m, "\x28\xb5\x2f\xfd", 4) == 0) {
         munmap((void*)m, size);
         assert(strchr(path, '\'') == NULL);
         char cmd[4096];
-        snprintf(cmd, sizeof(cmd), "zstd -dcq -- '%s'", path);
+        // -f: zstd skips symbolic links otherwise, and the slices' traces are symlinks
+        snprintf(cmd, sizeof(cmd), "zstd -dcqf -- '%s'", path);
         FILE* z = popen(cmd, "r");
         assert(z);
         size_t cap = (size_t)1 << 26, n = 0, k;
-        uint8_t* buf = malloc(cap);
+        uint8_t* buf = (uint8_t*)malloc(cap);
         while ((k = fread(buf + n, 1, cap - n, z)) > 0) {
             n += k;
             if (n == cap) {
                 cap *= 2;
-                buf = realloc(buf, cap);
+                buf = (uint8_t*)realloc(buf, cap);
             }
         }
         assert(pclose(z) == 0);
         m = buf;
         size = n;
+        open_heap = 1;
     }
     assert(memcmp(m, "ISTR", 4) == 0);
+    open_mem = m;
+    open_len = size;
     Trace t = {m + 8, m + size};
     return t;
 }
@@ -203,6 +221,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->pre_grid_vel = G(V2, b, 0x578);
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
+    e->spawn_grid = G(int, b, 0x648);
     e->pos = G(V2, b, 0x660);
     e->pos_offset = G(V2, b, 0x670);
     e->vel = G(V2, b, 0x684);
@@ -741,9 +760,9 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the roundy's wave; the creeps 0x16..0x1a are ported but their spawn sites still route
-    // through is_cosmetic_effect, so their records are not compared yet
-    return variant == 0x3d;
+    // the roundy's wave and the creeps 0x16..0x1a (the brain's trail spawns them for real;
+    // their other spawn sites still route through is_cosmetic_effect)
+    return variant == 0x3d || (uint32_t)(variant - 0x16) < 5;
 }
 
 static int modelled(int type, int variant) {
@@ -2020,6 +2039,7 @@ static void import_level_state(IsGame* g, const Blob* b) {
     g->lev.last_boss = in.last_boss;
     g->lev.boss_room_grid = in.boss_grid;
     g->lev.placement_seed = in.placement_seed;
+    g->lev.grid_used = 0;
     for (int i = 0; i < IS_LEVEL_CELLS; i++) {
         g->lev.grid[i] = (int16_t)in.grid[i];
     }
@@ -2027,10 +2047,12 @@ static void import_level_state(IsGame* g, const Blob* b) {
         const DescDump* e = &dd[i];
         IsDesc* d = &g->lev.desc[i];
         memset(d, 0, sizeof(*d));
+        d->grid_off = -1;   // no room has been left yet: the pool starts empty
         d->grid_index = e->grid_index;
         d->safe_index = e->safe_index;
         d->list_index = e->list_index;
-        d->data = e->pool == 0xffff ? -1 : (int)IS_ROOMCFG_RANGE[e->pool][0] + (int)e->idx;
+        d->data = e->pool == 0xffff ? -1
+            : (int)IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0] + (int)e->idx;
         d->doors = e->doors;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = (int16_t)e->neighbor[k];
@@ -2077,8 +2099,8 @@ static int test_levels(int argc, char** argv) {
                     uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
                     q += 8;
                     assert(st < IS_N_ROOMCFG_STAGES);
-                    assert(cnt == IS_ROOMCFG_RANGE[st][1]);
-                    memcpy(&g.lev.weight[IS_ROOMCFG_RANGE[st][0]], q, cnt * 4);
+                    assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
+                    memcpy(&g.lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
                     q += cnt * 4;
                 }
                 assert((uint32_t)(q - w) == nw);
@@ -2132,14 +2154,14 @@ static int test_levels(int argc, char** argv) {
                 uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
                 if (e->pool != 0xffff) {
                     LCD("desc pool", di == 0xffff ? 0xffff
-                        : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
+                        : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
                 } else {
                     LCD("desc data", di, 0xffff);
                 }
                 if (e->pool == 0xffff || s->data < 0) {
                     continue;
                 }
-                const IsRoomCfg* c = &IS_ROOMCFG[s->data];
+                const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
                 LCD("cfg type", c->type, e->ctype);
                 LCD("cfg variant", c->variant, e->cvar);
                 LCD("cfg subtype", c->subtype, e->csub);
@@ -2228,25 +2250,37 @@ static int test_frames(int argc, char** argv) {
     return d.bad != 0;
 }
 
-// The imported state and input of every 'F' record, for the device-vs-host test
-// (tests/test_isaac_gpu.cu): "ISST", sizeof(IsGame), count, then count x (held, IsGame)
+// The imported state and input of every 'F' record (every ISAAC_STATES_EVERY-th one when
+// set: a state is a whole IsGame), for the device-vs-host test (tests/test_isaac_gpu.cu):
+// "ISST", sizeof(IsGame), count, then count x (held, IsGame)
 static int test_states(int argc, char** argv) {
     static IsGame g;
+    long every = getenv("ISAAC_STATES_EVERY") ? atol(getenv("ISAAC_STATES_EVERY")) : 1;
+    assert(every >= 1);
     FILE* f = fopen(argv[argc - 1], "wb");
     assert(f);
     uint32_t hdr[3] = {0x54535349, sizeof(IsGame), 0};
     fwrite(hdr, 4, 3, f);
+    long seen = 0;
+    is_init_units();
     for (int a = 0; a < argc - 1; a++) {
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;
         while (next_rec(&dr)) {
-            if (dr.r.kind == 'F') {
-                import_game(&g, &dr.r);
-                fwrite(&dr.r.held, 4, 1, f);
-                fwrite(&g, sizeof(g), 1, f);
-                hdr[2]++;
+            if (dr.r.kind != 'F' || seen++ % every != 0) {
+                continue;
             }
+            // each state is set up as test_frames sets a trace up: imported into a zeroed
+            // IsGame (the sim-only state of earlier frames, e.g. adopted drips, is not
+            // carried over), then the stat blocks and the run's item pools
+            memset(&g, 0, sizeof(g));
+            import_game(&g, &dr.r);
+            is_player_init_stats(&g);
+            is_item_pool_init(&g);
+            fwrite(&dr.r.held, 4, 1, f);
+            fwrite(&g, sizeof(g), 1, f);
+            hdr[2]++;
         }
     }
     fseek(f, 0, SEEK_SET);
@@ -2272,10 +2306,18 @@ static int test_pathfinder(void) {
     return 0;
 }
 
+// A failed check aborts through assert; its core dump (the trace and every IsGame, GBs that
+// systemd-coredump compresses) is never read, and hundreds of them loaded the machine
+static void no_core_dumps(void) {
+    struct rlimit none = {0, 0};
+    setrlimit(RLIMIT_CORE, &none);
+}
+
 // ocean/isaac/isaac_play.c (the real-game policy runner) includes this file for its trace
 // import and defines ISAAC_IMPORT_ONLY to leave the tests out
 #ifndef ISAAC_IMPORT_ONLY
 int main(int argc, char** argv) {
+    no_core_dumps();
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }
