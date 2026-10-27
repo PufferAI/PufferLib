@@ -14706,8 +14706,8 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
                 if (r < 8) {
                     type = (r == 7) + 0xd;
                 }
-                float a = (float)((double)is_random(&g->mt) * 3.141592653589793
-                    + (double)is_random(&g->mt) * 3.141592653589793);
+                double r1 = (double)is_random(&g->mt);
+                float a = (float)(r1 * 3.141592653589793 + r1 * 3.141592653589793);
                 float r2 = is_random(&g->mt);
                 float sn = is_sinf(a), cs = is_cosf(a);
                 V2 off = v2(cs * r2 * 6.0f, sn * r2 * 6.0f);
@@ -17376,7 +17376,7 @@ IS_FN IS_NOINLINE void is_ai_portal(IsGame* g, int s) {
                 : st == 15 ? 9 : 0;
         }
         int row = 4;
-        if (g->difficulty < 2) {
+        if ((uint32_t)(g->difficulty - 2) >= 2) {   // !Game::IsGreedMode
             if ((uint32_t)stage < 8) {
                 row = IS_TAB(IS_PORTAL_STAGE)[stage];
             }
