@@ -650,7 +650,6 @@ typedef struct IsBomb {
     int follow;                     // +0x768 the entity a carried bomb tracks
     int c770;                       // +0x770 the player's bomb counter entry
     uint8_t c774, c775;             // +0x774, +0x775
-    V2 offset;                      // +0x670 PositionOffset (the bomb's own arc)
 } IsBomb;
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
@@ -662,6 +661,7 @@ typedef struct IsBomb {
 typedef struct IsDamage {
     float amount;
     uint32_t flags;
+    int src_type, src_spawner;      // +0x8 +0x10 the source EntityRef's Type, SpawnerType
 } IsDamage;
 
 // Entity (base class). Comments give the game's member offsets.
@@ -688,7 +688,9 @@ typedef struct IsEnt {
     int birth_frame;                // +0x644 Game frame at Init (FrameCount = now - this)
     int config;                     // +0x650 entity config (index into IS_CONFIGS)
     V2 target_pos;                  // +0x658 TargetPosition
-    V2 pos;                         // +0x660 Position (PositionOffset +0x670: render only)
+    V2 pos;                         // +0x660 Position
+    V2 pos_offset;                  // +0x670 PositionOffset (a bomb's arc, a thrown NPC's
+                                    // fall height: logic, not render)
     V2 vel;                         // +0x684 Velocity
     float base_friction, friction;  // +0x68c (from config, restored every update), +0x690
     float size;                     // +0x694 collision radius
@@ -2677,8 +2679,10 @@ IS_FN V2 is_random_unit_vector(IsGame* g) {
 }
 
 // Entity::TakeDamage (and Entity_NPC::TakeDamage around it): the damage is queued for the
-// entity's next Entity::Update. Returns whether it was taken.
-IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown) {
+// entity's next Entity::Update. `src` is the slot of the entity whose EntityRef is stored
+// with the entry (-1: a null ref). Returns whether it was taken.
+IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
+        int src) {
     if (flags & 2) {
         if (e->status[0] > 0) {
             return 0;
@@ -2695,8 +2699,11 @@ IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int 
         return 0;
     }
     assert(e->n_damage < IS_MAX_DAMAGE);
-    e->damage[e->n_damage].amount = amount;
-    e->damage[e->n_damage].flags = flags;
+    IsDamage* d = &e->damage[e->n_damage];
+    d->amount = amount;
+    d->flags = flags;
+    d->src_type = src >= 0 ? g->ent[src].type : 0;
+    d->src_spawner = src >= 0 ? g->ent[src].spawner_type : 0;
     e->n_damage++;
     e->damage_flags |= flags;
     e->damage_taken = amount + e->damage_taken;
@@ -2892,7 +2899,7 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
     e->damage_flags = 0;
     if (!(e->flags & 0x4000) && (e->flags & 0x40) && e->status[3] % 20 == 1) {
         // The two-frame poison tint is cosmetic; TakeDamage queues the next update's damage.
-        is_take_damage(g, e, g->player.tear_poison_damage, 0x8000, 30);
+        is_take_damage(g, e, g->player.tear_poison_damage, 0x8000, 30, -1);
     }
 }
 
@@ -5499,7 +5506,7 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
         return;
     }
     int taken = e->type == 1 ? is_player_take_damage(g, damage, flags)
-        : is_take_damage(g, e, damage, flags, 0x1e);
+        : is_take_damage(g, e, damage, flags, 0x1e, -1);
     if (!taken) {
         return;
     }
@@ -10094,7 +10101,7 @@ IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int l
             is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags);
         } else if (t != 1000) {
             assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs' split damage
-            is_take_damage(g, e, strength, dmg_flags, 30);
+            is_take_damage(g, e, strength, dmg_flags, 30, source);
         } else {
             assert(0);   // the effect variants' blast cases (bomb rocks, spike rocks)
         }
@@ -10219,7 +10226,7 @@ IS_FN void is_bomb_init(IsGame* g, IsEnt* e) {
     b->arc_vel = 0;
     b->radius_mult = 1.0f;
     b->follow = -1;
-    b->offset = v2(0, 0);
+    e->pos_offset = v2(0, 0);
     if (e->config >= 0) {
         is_sprite_load(&e->sprite, IS_TAB(IS_CONFIGS)[e->config].anm2);
     }
@@ -10243,11 +10250,11 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
     }
     // UpdatePitfallState only acts inside a pit (the pitfall state is not modelled)
     if (e->visible && !e->dead) {
-        float y = b->offset.y;
+        float y = e->pos_offset.y;
         float vy = b->arc_vel;
         if (y < 0.0f || vy < 0.0f) {
             y = y + vy;
-            b->offset.y = y;
+            e->pos_offset.y = y;
             b->arc_vel = vy + 0.8f;
             if (-26.0f <= y) {
                 e->grid_coll = y < -3.0f || b->is_fetus ? IS_EGC_NOPITS : IS_EGC_GROUND;
@@ -10256,7 +10263,7 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
             }
             if (0.0f <= y) {
                 // the bomb lands: the dust poof is spawned and updated at once
-                b->offset.y = 0.0f;
+                e->pos_offset.y = 0.0f;
                 b->arc_vel = 0.0f;
                 e->coll_damage = 0.0f;
                 is_sound(g, 0x28, 2);
@@ -11945,7 +11952,8 @@ IS_FN void is_butter_bean_fart(IsGame* g, V2 pos, float radius, int spawner, int
 }
 
 // Entity_NPC::ThrowSpider: drop a spider at the target (or a free cell near it), marking
-// the cell so it cannot be walked through; the spider itself has no ported AI
+// the cell so it cannot be walked through; the spider starts airborne (state 6) with the
+// arc's velocity in V1 and the fall speed in V2
 IS_FN void is_throw_spider(IsGame* g, int s, V2 at, V2 target, int big, float height) {
     if (v2_is_zero(target)) {
         target = is_find_free_spawn(g, at, 100.0f, 0);
@@ -11954,7 +11962,14 @@ IS_FN void is_throw_spider(IsGame* g, int s, V2 at, V2 target, int big, float he
     is_room_set_grid_path(&g->room, i, 900);
     uint32_t seed = is_mt_u32(&g->mt);
     int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, at, v2(0, 0), s, seed);
-    assert(sp < 0);  // ai_spider is another slice's
+    IsEnt* e = &g->ent[sp];
+    e->u.npc.state = 6;
+    e->target_pos = target;
+    e->vel = v2_mul(v2_sub(e->target_pos, e->pos), 0.04f);
+    e->u.npc.v1 = e->vel;
+    e->u.npc.v2.y = -8.0f;
+    e->pos_offset.y = height;
+    e->ent_coll = 0;
 }
 
 // Entity_NPC::fire_boss_projectiles: n shots at a target (random directions for Zero),
@@ -12700,6 +12715,122 @@ IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
 }
 
 
+// Entity_NPC::ai_hive for the hive (22) and the small hive (205): wanders while the
+// player is close (with the head overlay walking), shoots a fly (a spider for the small
+// hive) at a player in sight, and bursts into flies on death (into spiders and a hopper
+// for the small hive). Variant 1 is the black hive that spawns leeches.
+IS_FN void is_ai_hive(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    assert(t == 0x16 || t == 0xcd);
+    if (n->state == 0) {
+        n->state = 4;
+        n->projectile_cooldown = 0;
+        return;
+    }
+    if (n->state == 4) {
+        is_pf_evade_target(g, s, is_calc_target_position(g, e));
+        if (0 < n->pf.evade) {
+            is_sound(g, 0x8f, is_random_n(&g->mt, 100) + 0x2d);
+        }
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        if (!is_sprite_playing(&e->sprite, -1)) {
+            is_sprite_set_overlay_frame(&e->sprite, IS_AN_HeadWalk, 0);
+        } else {
+            is_sprite_play_overlay(&e->sprite, IS_AN_HeadWalk, 0);
+        }
+        e->friction = e->friction * 0.8f;
+        if (t == 0x16 && e->variant == 1) {
+            e->friction = e->friction * 0.95f;
+        }
+    } else if (is_sprite_overlay_finished(&e->sprite, -1)) {
+        n->state = 4;
+    }
+    if (n->projectile_cooldown < 2) {
+        int r = is_random_n(&g->mt, 5);
+        if (r + 3 < is_alive_enemy_count(g, e)) {
+            n->projectile_cooldown = n->projectile_cooldown + 0x14 + is_random_n(&g->mt, 0x32);
+        }
+    }
+    if (n->pf.evade < 1) {
+        goto death;
+    }
+    if (0 < n->projectile_cooldown) {
+        n->projectile_cooldown--;
+        goto death;
+    }
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    float len = v2_len(d);
+    if (300.0f <= len || (e->flags & 0x1000a00)) {
+        n->projectile_cooldown = 3;
+        goto death;
+    }
+    if (!is_check_line(&g->room, g->ent[is_player_target(g, e)].pos, e->pos, 2, 0, 0, 0)) {
+        n->projectile_cooldown = 7;
+        goto death;
+    }
+    if (t == 0x16) {
+        is_sound(g, 0x9e, 2);
+        n->projectile_cooldown = 0x4b;
+    } else {
+        is_sound(g, 0x9f, 2);
+        n->projectile_cooldown = is_random_n(&g->mt, 0x14) + 0x82;
+    }
+    is_sprite_play_overlay(&e->sprite, IS_AN_HeadAttack, 1);
+    n->state = 8;
+    e->flip_x = d.x < 0.0f;
+    if (t == 0x16 && e->variant == 1) {
+        // the black hive spits a leech that is not appearing
+        uint32_t seed = is_mt_u32(&g->mt);
+        int sp = is_spawn(g, 0x17, 1, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[sp].flags &= ~4ull;
+    } else {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int sp = is_spawn(g, t != 0x16 ? 0x55 : 0x12, 0, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[sp].x54c = 1;
+        g->ent[sp].flags &= ~4ull;
+    }
+death:
+    if (e->dead && -20.0f < e->hp) {
+        int alive = is_alive_enemy_count(g, e);
+        int cnt = (int)ceilf(4.0f / ((float)alive * 0.2f + 1.0f));
+        if (t == 0x16 && e->variant == 1) {
+            int r = is_random_n(&g->mt, 3);
+            if (cnt <= r) {
+                cnt = r;
+            }
+        }
+        if (cnt != 0) {
+            if (t == 0x16) {
+                for (int i = 0; i < cnt; i++) {
+                    int r = is_random_n(&g->mt, 0xb);
+                    int type = r < 8 ? 13 + (r == 7) : 0x12;
+                    if (e->variant == 1) {
+                        type = 0x17;
+                    }
+                    // (float)((double)Random() * pi * 2): the game doubles the product
+                    float ang = (float)((double)is_random(&g->mt) * 3.141592653589793 * 2.0);
+                    float spd = is_random(&g->mt) * 6.0f;
+                    if (!(2.0f < spd)) {
+                        spd = 2.0f;
+                    }
+                    V2 off = v2(is_cosf(ang) * spd, is_sinf(ang) * spd);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int sp = is_spawn(g, type, e->variant == 1, 0, v2_add(e->pos, off),
+                        v2(0, 0), s, seed);
+                    g->ent[sp].flags &= ~4ull;
+                }
+            } else {
+                int r = is_random_n(&g->mt, 2);
+                uint32_t seed = is_mt_u32(&g->mt);
+                int sp = is_spawn(g, r == 0 ? 0x5e : 0x1d, r != 0, 0, e->pos, v2(0, 0), s, seed);
+                g->ent[sp].flags &= ~4ull;
+            }
+        }
+    }
+}
+
 // Entity_NPC::ai_spider: spiders and the big spider that splits on death.
 IS_FN void is_ai_spider(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -12821,6 +12952,10 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x55:
     case 0x5e:
         is_ai_spider(g, s);
+        break;
+    case 0x16:
+    case 0xcd:
+        is_ai_hive(g, s);
         break;
     case 0xb:
     case 0xd2:
@@ -13730,7 +13865,7 @@ hit:
         assert(ot != 0x61 && ot != 0x29 && ot != 0xfe && ot != 0x11b);  // armoured
     }
     if (is_enemy(o)) {
-        is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e);
+        is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e, t->index);
         tr->can_trigger_streak_end = 0;
     }
     if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 2)) {
@@ -13758,7 +13893,8 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14
         || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
-        || t == 0x1f || t == 0xf3 || t == 0x47 || t == 0x48 || t == 0x49);
+        || t == 0x1f || t == 0xf3 || t == 0x47 || t == 0x48 || t == 0x49 || t == 0x16
+        || t == 0xcd);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
@@ -13819,7 +13955,7 @@ IS_FN int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsBomb* b = &e->u.bomb;
     int ot = o->type;
     if (ot == 2 || ot == 4) {
-        if (b->offset.y <= -3.0f) {
+        if (e->pos_offset.y <= -3.0f) {
             return 1;   // a falling bomb passes through tears and bombs
         }
     }
