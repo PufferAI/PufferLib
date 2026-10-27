@@ -2350,6 +2350,23 @@ IS_FN void is_tear_update(IsGame* g, int s) {
             }
         }
     }
+    // My Reflection (0x100): the tear is pulled back toward the player, and its fall
+    // acceleration turns negative so it floats home
+    if ((t->tear_flags & 0x100) && e->parent >= 0
+            && !(t->tear_flags & 0x1000000000000000ull)) {
+        assert(g->challenge == 0);   // a challenge's params +0xb8 variant pulls weaker
+        V2 target = v2_add(g->ent[e->parent].pos, v2(0.0f, 2.0f));
+        V2 d = v2_sub(e->pos, target);
+        if (e->target_pos.x != 0.0f || e->target_pos.y != 0.0f) {
+            d = v2_sub(e->pos, v2_sub(e->target_pos, v2(0.0f, 2.0f)));
+        }
+        e->vel = v2_mul(v2_sub(e->vel, v2_mul(v2_norm(d), 0.6f)), 0.98f);
+        if (!(t->tear_flags & 0x800000000000000ull)) {
+            t->falling_accel = (t->tear_flags & 0x1000) ? 0.15f : -0.045f;
+        } else if (g->frame - e->birth_frame == 0) {
+            t->falling_speed = t->falling_speed * 1.5f;
+        }
+    }
     const IsRoom* r = &g->room;
     float h = t->height;
     if (h <= -5.0f) {
@@ -12882,6 +12899,7 @@ IS_FN void is_ai_spider(IsGame* g, int s) {
 // Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
 IS_FN void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'B', s);
+
     switch (g->ent[s].type) {
     case 12:
     case 248:
@@ -13789,7 +13807,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x802d7ull));
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x803d7ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
@@ -13829,7 +13847,7 @@ hit:
         is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e);
         tr->can_trigger_streak_end = 0;
     }
-    if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 2)) {
+    if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
     }
     // ApplyTearFlagEffects / Entity::AddPoison.
