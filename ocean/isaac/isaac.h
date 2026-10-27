@@ -11040,8 +11040,6 @@ IS_FN void is_slot_init(IsGame* g, IsEnt* e) {
     if ((g->difficulty == 2 || g->difficulty == 3) && e->variant == 2) {
         e->variant = 5;   // Game::IsGreedMode changes the blood donation machine
     }
-    // the bomb bum (variant 9) is not exact yet: bomb_bum-pickups1 is at 86 differences
-    assert(e->variant != 9);
     e->target_pos = v2(0, 0);
     e->pos_offset = v2(0, 0);
     e->size_multi = v2(1, 1);
@@ -11385,7 +11383,10 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                     uint32_t seed = is_rng_next(&e->drop_rng);
                     int s2 = is_spawn(g, 5, 100, 0x12, e->pos, v2(0, 0), -1, seed);
                     is_sprite_set_overlay_frame(&g->ent[s2].sprite, IS_AN_Alternates, 3);
-                    is_pickup_update(g, s2);
+                    // the collectible's own update, run at once, inside the slot's
+                    if (is_pickup_update(g, s2)) {
+                        is_hook(g, 'E', s2);
+                    }
                 }
                 break;
             }
@@ -11435,7 +11436,10 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                     uint32_t seed = is_rng_next(&e->drop_rng);
                     int s2 = is_spawn(g, 5, 100, item, e->pos, v2(0, 0), -1, seed);
                     is_sprite_set_overlay_frame(&g->ent[s2].sprite, IS_AN_Alternates, 2);
-                    is_pickup_update(g, s2);
+                    // the collectible's own update, run at once, inside the slot's
+                    if (is_pickup_update(g, s2)) {
+                        is_hook(g, 'E', s2);
+                    }
                 }
                 break;
             }
@@ -11502,7 +11506,10 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                             int s2 = is_spawn(g, 5, 100, 0x9e, e->pos, v2(0, 0), -1, seed);
                             is_sprite_set_overlay_frame(&g->ent[s2].sprite,
                                 IS_AN_Alternates, 1);
-                            is_pickup_update(g, s2);
+                            // the collectible's own update, run at once, inside the slot's
+                            if (is_pickup_update(g, s2)) {
+                                is_hook(g, 'E', s2);
+                            }
                         }
                     }
                 } else if (0.002f <= r) {
