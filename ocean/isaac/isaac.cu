@@ -30,7 +30,9 @@ typedef __nv_bfloat16 obs_t;
 #define OBS_SIZE IS_OBS_SIZE
 #define NUM_ATNS 2
 #define ACT_SIZES {9, 5}
-#define ISAAC_BLOCK 64
+// One warp per block: the envs' state (IsGame) bounds their count far below the GPU's warp
+// slots, so the step is latency-bound and the warps are best spread over every SM
+#define ISAAC_BLOCK 32
 
 struct Log {
     float perf;             // rooms cleared per episode
