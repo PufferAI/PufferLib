@@ -9908,7 +9908,7 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
         // bomb's own Update then runs it)
         if (e->subtype == 3 || e->subtype == 5) {
             uint32_t seed = is_mt_u32(&g->mt);
-            is_spawn(g, 4, e->subtype == 3 ? 3 : 4, 0, e->pos, v2(0, 0), 0, seed);
+            is_spawn(g, 4, e->subtype == 3 ? 3 : 4, 0, e->pos, v2(0, 0), -1, seed);
             is_remove(e);
             return;
         }
@@ -10623,13 +10623,13 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
         V2 at = is_has_collectible(&g->player, 0xf9) ? left : below;
         at = is_room_fix_award_pos(g, at);
         uint32_t seed = is_rng_next(&rng);
-        int s = is_spawn(g, 5, 100, id, at, v2(0, 0), 0, seed);
+        int s = is_spawn(g, 5, 100, id, at, v2(0, 0), -1, seed);
         if (is_has_collectible(&g->player, 0xf9)) {
             // There's Options: a second pedestal to the other side of the centre
             int id2 = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
             is_item_pool_remove_collectible(g, id2);
             at = is_room_fix_award_pos(g, right);
-            int s2 = is_spawn(g, 5, 100, id2, at, v2(0, 0), 0, is_rng_next(&rng));
+            int s2 = is_spawn(g, 5, 100, id2, at, v2(0, 0), -1, is_rng_next(&rng));
             g->ent[s].u.pickup.options = 1;
             g->ent[s2].u.pickup.options = 1;
         }
