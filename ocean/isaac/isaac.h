@@ -1645,6 +1645,8 @@ IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed);
 IS_FN void is_item_pool_remove_collectible(IsGame* g, int id);
 IS_FN void is_bomb_init(IsGame* g, IsEnt* e);
+IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
+    int source, uint64_t tear_flags, uint32_t dmg_flags, int friendly);
 
 // A slot is free once its entity is gone and EntityList::Update's removal pass has also
 // dropped it from the update list (until then the removed entity still holds the slot)
@@ -3016,7 +3018,10 @@ IS_FN void is_make_splat(IsGame* g, V2 p, float size) {
 IS_FN void is_proj_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsProj* p = &e->u.proj;
-    assert(!(e->flags & 0x20) && !(p->flags & ~3ull));  // frozen; unported flags
+    assert(!(e->flags & 0x20));   // frozen
+    // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
+    // enemy shot never does (its collision target is the player); the shot keeps them
+    assert(!(p->flags & ~0x2803ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
     if (v == 1) {
@@ -3038,7 +3043,11 @@ IS_FN void is_proj_update(IsGame* g, int s) {
     e->vel = saved;
     if (e->dead) {
         if (p->flags & 2) {
-            assert(0);  // the explosion: BombDamage comes with the bomb work
+            // EXPLOSIVE: an effect at once, then the blast (BombDamage) and the flag cleared
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 1);
+            is_bomb_damage(g, e->pos, 50.0f, 60.0f, 1, 0 <= e->parent ? e->parent : s, 0, 4, 0);
+            p->flags &= ~2ull;
         } else if (v == 1) {
             // the psychic horf's shot bursts into eight shards
             is_random(&g->mt);  // the shard speed factor
