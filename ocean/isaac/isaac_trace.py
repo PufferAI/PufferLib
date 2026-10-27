@@ -1135,6 +1135,16 @@ ROCK_CELLS = [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), 
     ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)]
 
 
+def shopkeepers(g, t, frames, rng):
+    # the shop keeper (17): variants 0 (shop), 1 (Guy) and 2 (Idle) set their SubType from
+    # InitSeed, hold TargetPosition and, killed, drop collectibles, trinkets, coins or
+    # thrown spiders from a 0x23 RNG on InitSeed (variants 3/4 would spawn Greed)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for variant, x, y in ((0, 240, 300), (1, 320, 360), (2, 400, 300)):
+        spawn(g, 17, variant, x, y)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def greedgapers(g, t, frames, rng):
     # the Greed Gaper (299): a gaper whose head overlay its static counter cycles and that
     # walks the target path; four of them around the start room
@@ -2029,6 +2039,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
+    "shopkeepers": (shopkeepers, ["--set-stage=1", "--set-stage-type=0"]),
     "greedgapers": (greedgapers, ["--set-stage=1", "--set-stage-type=0"]),
     "nerveendings": (nerveendings, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligoons": (mulligoons, ["--set-stage=1", "--set-stage-type=0"]),
