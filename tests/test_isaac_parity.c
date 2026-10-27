@@ -302,6 +302,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         e->flip_x = G(uint8_t, b, 0x51c);
         e->sprite_rotation = G(float, b, 0x4ec);
     }
+    if (e->type == 0x1f || e->type == 0xf3) {
+        e->flip_x = G(uint8_t, b, 0x51c);
+    }
     if (e->type == 1 || is_enemy(e)) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -912,6 +915,9 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
             || s->type == 242 || s->type == 304 || s->type == 281) {
         CMP_I(flip_x);
         CMP_F(sprite_rotation);
+    }
+    if (s->type == 0x1f || s->type == 0xf3) {
+        CMP_I(flip_x);
     }
     if (s->type == 5) {
         CMP_I(ent_coll);
@@ -1941,12 +1947,32 @@ static int test_states(int argc, char** argv) {
     return 0;
 }
 
+static int test_pathfinder(void) {
+    static IsGame g;
+    g.room.w = 15;
+    g.room.h = 9;
+    g.ent[1].pos = is_grid_pos(&g.room, 100);
+    V2 target = is_grid_pos(&g.room, 20);
+    g.room.grid[100].path = 1001;
+    assert(!is_pf_has_path_to_pos(&g, 1, target, 0));
+    g.room.grid[100].path = 0;
+    assert(is_pf_has_path_to_pos(&g, 1, target, 0));
+    g.room.grid[100].path = 1000;
+    assert(!is_pf_has_path_to_pos(&g, 1, target, 0));
+    puts("pathfinder: passed");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }
+    if (argc == 2 && strcmp(argv[1], "pathfinder") == 0) {
+        return test_pathfinder();
+    }
     if (argc < 3) {
-        fprintf(stderr, "usage: %s mt|frames|levels TRACE... | states TRACE... OUT\n", argv[0]);
+        fprintf(stderr, "usage: %s pathfinder | mt|frames|levels TRACE... | states TRACE... OUT\n",
+            argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "mt") == 0) {
