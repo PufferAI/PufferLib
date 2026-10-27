@@ -1717,6 +1717,7 @@ typedef struct IsGame {
     int trans_target;       // +0x14 the room index entered
     int trans_anim;         // +0x18 RoomTransition::eAnimation
     int enter_slot;         // Game+0x99fc the door slot the player entered
+    int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
     // working memory of the functions with large locals (off the CUDA stack, where every
     // thread would reserve it), dead between calls: EntityList::collide's cell spaces, the
     // pathfinder's A* grid (apart, since collision handlers reach far), Level::Init's
@@ -3173,7 +3174,7 @@ IS_FN int is_boss(const IsEnt* e) {
 
 // Entity::IsFrame (never on the flagged interpolation updates)
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off) {
-    return !(e->flags & 0x4000) && (off + g->frame) % n == 0;
+    return !g->paused && !(e->flags & 0x4000) && (off + g->frame) % n == 0;
 }
 
 IS_FN int is_frame_count(const IsGame* g, const IsEnt* e) {
@@ -5888,7 +5889,10 @@ IS_FN void is_pit_init(IsGame* g, int i) {
         e->path = 0;
     }
     if (is_desc(g, g->room_index)->flags & 0x20) {
-        assert(0);  // water pits: highlights frame from grid_pit_water.anm2
+        // the water pit's "highlights" overlay frame: grid_pit_water.anm2 has 165 frames
+        // (the stage 5/10/11 blood/acid spritesheet pick draws from the descriptor's own
+        // RNG, which Basement to Necropolis never reaches)
+        (void)is_random_n(&g->mt, 165);
     }
 }
 
@@ -7537,8 +7541,8 @@ IS_FN void is_door_open(IsGame* g, int i) {
         return;
     }
     if (d->tgt_type == IS_RT_CHALLENGE) {
-        if (!is_level_can_open_challenge_room(g, d->target_index)) {
-            assert(0);   // TemporaryEffects::HasEffect(0xaf) would let it open
+        if (!is_level_can_open_challenge_room(g, d->target_index)
+                && !is_has_effect(&g->player, 0xaf)) {
             return;
         }
     } else if (d->cur_type == IS_RT_CHALLENGE) {
@@ -7793,8 +7797,9 @@ IS_FN void is_door_update(IsGame* g, int i) {
     // a challenge room that can no longer be opened shuts its door again
     if (d->tgt_type == IS_RT_CHALLENGE && d->cur_type != IS_RT_SECRET
             && d->cur_type != IS_RT_SUPERSECRET && e->variant != 8
-            && !is_level_can_open_challenge_room(g, d->target_index)) {
-        assert(0);   // TemporaryEffects::HasEffect(0xaf) would keep it open
+            && !is_level_can_open_challenge_room(g, d->target_index)
+            && !is_has_effect(&g->player, 0xaf)) {
+        is_door_close(g, i, 0);
     }
     is_sprite_update(&d->sprite);
     is_sprite_update(&d->extra);
@@ -23471,6 +23476,7 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
 // door entry check). `pdelta` is the number of 60 Hz frames since the previous player
 // update ('P').
 IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int paused) {
+    g->paused = paused;   // Game::IsPaused while the transition does the update
     is_hook(g, 'G', 0);  // the even manager frame has begun before grid updates
     is_room_update_grids(g);
     is_room_path_decay(g);
@@ -23798,6 +23804,7 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
 // changes the room and runs the new room's Level::Update, 7 frames fade, and the tenth
 // ends the walk with one player update
 IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
+    g->paused = 1;   // RoomTransition is active: Game::IsPaused holds for the whole walk
     if (g->trans_state == 1) {
         g->trans_timer = 0;
         g->ent[0].visible = 0;
@@ -23821,6 +23828,7 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     g->player.controls_enabled = 1;
     g->trans_state = 0;
     g->trans_fade = 0.0f;
+    g->paused = 0;   // RoomTransition::IsActive is over
 }
 
 // ---- Level generation ----
@@ -26159,6 +26167,15 @@ IS_FN void is_generate_blue_womb(IsGame* g) {
     }
 }
 
+// Level::Init's Level+8 roll (its own RNG's first draw): a zero makes the floor "alt";
+// the Depths, Womb and Necropolis halves always are, the eighth stage only on a zero
+IS_FN int is_level_alt_roll(IsRng* r, int stage) {
+    if (is_rng_int(r, 1) != 0) {
+        return 0;
+    }
+    return (stage != 4 && stage != 2 && stage != 6) ? (stage == 8) : 1;
+}
+
 // Level::Init
 IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     IsLevel* L = &g->lev;
@@ -26167,8 +26184,7 @@ IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     L->rng = is_rng(seed, 0x23);
     L->rng2 = is_rng(seed, 2);
     is_reset_room_list(g);
-    // Level+8: only the second Womb half reports as "alt"
-    L->is_alt = is_rng_int(&L->rng, 1) == 0 ? (uint8_t)(stage == 8) : 0;
+    L->is_alt = (uint8_t)is_level_alt_roll(&L->rng, stage);
     L->heart_picked = 0;
     L->n_room = 0;
     L->start_room = 0x54;

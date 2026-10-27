@@ -2059,6 +2059,11 @@ static void import_level_state(IsGame* g, const Blob* b) {
     parse_level(b, &in, dd, &w, &nw);
     assert(!in.has_weights);      // a doorway trace starts on a fresh floor
     import_level(g, &in);
+    // Level+8 is not in the dump: Level::Init's roll can be replayed from its own RNG
+    {
+        IsRng r = is_rng(in.stage_seed, 0x23);
+        g->lev.is_alt = (uint8_t)is_level_alt_roll(&r, g->stage);
+    }
     g->lev.curses = in.curses;
     g->lev.n_room = in.n_room;
     g->lev.start_room = in.start_room;
