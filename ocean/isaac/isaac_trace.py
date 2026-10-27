@@ -2434,6 +2434,68 @@ def mushrooms(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+# Entity_NPC::MakeChampion's colour roll (its RNG(seed, 0x21)); on the recorder's stage 1
+# every stage check passes, so the colour is the RNG's first float and one table index
+def champ_color(seed):
+    x = seed & 0xffffffff
+
+    def step():
+        nonlocal x
+        x ^= x >> 5
+        x = ((x << 3) & 0xffffffff) ^ x
+        x ^= x >> 21
+        x &= 0xffffffff
+        return x
+
+    def f32(v):
+        return struct.unpack("<f", struct.pack("<f", v))[0]
+
+    r = f32(f32(step()) * f32(2.3283062e-10))
+    if r < 0.15:
+        return (3, 4, 12)[step() % 3]
+    if 0.3 <= r:
+        return (0, 1, 2, 5, 7, 10, 13)[step() % 7]
+    return 14 + step() % 6
+
+
+CHAMP_SEEDS = {}
+for _k in range(1, 8000):
+    _s = (_k * 2654435761) & 0xffffffff
+    CHAMP_SEEDS.setdefault(champ_color(_s), _s)
+
+
+def champ(g, dtype, colour, x, y, variant=0):
+    # an enemy spawned and made a champion of that colour through the Lua API (the seed is
+    # the lowest whose RNG(seed, 0x21) roll gives the colour); the colour is read back so a
+    # wrong seed fails here and not as a trace difference
+    col = g.lua("local e = Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) "
+        "local n = e:ToNPC() n:MakeChampion(%d) return n:GetChampionColorIdx()"
+        % (dtype, variant, x, y, CHAMP_SEEDS[colour]))
+    assert int(col) == colour, (dtype, colour, col)
+
+
+def champions_ab(g, t, frames, rng):
+    # gaper champions of the colours that only change their stats (0, 1, 7), the blood
+    # splatter (2) and the shot along the velocity (10): no shooting, so the deaths and
+    # their drops stay out of the trace
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for (colour, x, y) in ((0, 160, 200), (1, 320, 200), (7, 160, 380), (2, 320, 380)):
+        champ(g, 10, colour, x, y)
+    walk(g, t, frames, rng, False, 2 | 8)
+
+
+def champions_fade(g, t, frames, rng):
+    # the fading cycle: a Frowning Gaper (252) fades whether it is a champion or not, and
+    # the colour-16 and colour-15 champions pulse (16 pushes the tears around it)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    spawn(g, 252, 0, 160, 200)
+    champ(g, 10, 15, 320, 200)
+    champ(g, 10, 16, 240, 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
@@ -2613,7 +2675,9 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "slotmachine_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 1, coins=0,
         explode=70), ["--set-stage=1", "--set-stage-type=0"]),
     "beggar_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 4, coins=0,
-        explode=70), ["--set-stage=1", "--set-stage-type=0"])}
+        explode=70), ["--set-stage=1", "--set-stage-type=0"]),
+    "championsab": (champions_ab, ["--set-stage=1", "--set-stage-type=0"]),
+    "championsfade": (champions_fade, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

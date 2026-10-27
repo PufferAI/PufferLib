@@ -3590,6 +3590,9 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
     }
 }
 
+// Entity_NPC::Redirect (defined with Room::SpawnEntity's entry fixups)
+IS_FN void is_npc_redirect(IsGame* g, IsRoomEntry* e);
+
 // Entity_NPC::load_entity_config's own part (after the base): the sprite stopped on the
 // default animation's first frame, then the champion roll on an RNG from InitSeed
 IS_FN IS_NOINLINE void is_npc_load_config(IsGame* g, IsEnt* e) {
@@ -3729,28 +3732,44 @@ IS_FN IS_NOINLINE void is_npc_load_config(IsGame* g, IsEnt* e) {
     }
 }
 
-// Entity_NPC::Morph: change into another enemy, re-reading its config (only the champion
-// path is left out: the sim has no champion enemies)
+// Entity_NPC::Morph: change into another enemy, re-reading its config. A colour >= 0 makes
+// the new enemy a champion of it (the morphing AIs pass the champion colour they had)
 IS_FN void is_npc_morph(IsGame* g, int s, int type, int variant, int subtype, int color) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(color < 0 && !n->champion);
-    if (e->type == type && e->variant == variant && e->subtype == subtype) {
+    IsRoomEntry r = {type, (uint16_t)variant, (uint16_t)subtype, 0.0f};
+    is_npc_redirect(g, &r);
+    type = r.type;
+    variant = r.variant;
+    int same = e->type == type && e->variant == variant && e->subtype == subtype;
+    if (same && (color < 0 || n->champion_color == color)) {
         return;
     }
-    e->type = type;
-    e->variant = variant;
-    e->subtype = subtype;
+    if (!same) {
+        e->type = type;
+        e->variant = variant;
+        e->subtype = subtype;
+    }
+    if (color >= 0) {
+        n->champion_color = color;
+        n->champion = 1;
+    }
+    // the new config's own champion flag: an enemy that cannot be a champion loses it
+    int cfg = is_config(type, variant, subtype);
+    if (cfg >= 0 && !IS_TAB(IS_CONFIGS)[cfg].champion) {
+        n->champion_color = -1;
+        n->champion = 0;
+    }
     n->champ_timer = 0;
     n->champ_phase = 0;
     n->champ_alpha = 1.0f;
     n->champion_friction = 1.0f;
     n->ee4 = 0;
     n->regen = 0;
-    is_entity_load_config(g, e);
-    is_npc_load_config(g, e);
     n->scale = 1.0f;
     n->sprite_scale = n->scale * e->scale_now;
+    is_entity_load_config(g, e);
+    is_npc_load_config(g, e);
     e->hp = e->max_hp < e->hp ? e->max_hp : e->hp;
     is_pf_reset(n);
 }
@@ -3875,8 +3894,10 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
     // enemy shot never does (its collision target is the player); the shot keeps them.
     // The eternal fire's shot (0x8000) only clears the grid collision class below. 0x100
-    // is the trail effect a dead shot leaves (handled below with 0x104)
-    assert(!(p->flags & ~0xa903ull));
+    // is the trail effect a dead shot leaves (handled below with 0x104). GHOST (0x10) makes
+    // the shot pass the walls and GREED (0x200) is the colour-3 champion's coin theft
+    // (is_proj_hit)
+    assert(!(p->flags & ~0xab13ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
     if (v == 1) {
@@ -4125,7 +4146,23 @@ IS_FN IS_NOINLINE int is_fire_projectiles(IsGame* g, int npc, V2 at, V2 v, int m
         p->change_flags |= q->change_flags;
         p->change_velocity = q->change_velocity;
         p->change_timeout = q->change_timeout;
-        assert(!(ne->flags & 0x20000180) && !ne->u.npc.champion);  // slowed, charmed, friendly
+        assert(!(ne->flags & 0x20000180));  // slowed, charmed, friendly
+    }
+    if (ne->u.npc.champion) {
+        // a champion's shots are 1.4 times the params' scale (a full heart of contact
+        // damage), colour 3's GREED (they steal coins) and colour 8's GHOST (through walls)
+        for (int i = 0; i < m; i++) {
+            IsProj* p = &g->ent[out[i]].u.proj;
+            p->scale = q->scale * 1.4f;
+        }
+        for (int i = 0; i < m; i++) {
+            IsProj* p = &g->ent[out[i]].u.proj;
+            if (ne->u.npc.champion_color == 3) {
+                p->flags |= 0x200;
+            } else if (ne->u.npc.champion_color == 8) {
+                p->flags |= 0x10;
+            }
+        }
     }
     return m;
 }
@@ -16309,7 +16346,7 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
         } else if (t == 0x12e) {
             n->ai_speed = 0.6f;
         } else if (t == 0xfc) {
-            n->ai_speed = 0.9f;
+            n->ai_speed = (float)0.9;   // the game's 0x3f666667
         } else if (e->variant == 1 || t == 0x11c) {
             n->ai_speed = 0.498f;
         } else if (e->variant == 2) {
@@ -20401,12 +20438,221 @@ IS_FN void is_npc_trigger_death_remove(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::Update's champion block, after the AI: the colour's own behaviour. The
+// colours 0, 1, 3, 4, 5, 7, 13, 14, 17, 18 and 19 only change the stats in
+// load_entity_config (and the drops in deathspawn_champion); 3's shots get the coin-stealing
+// flag in fire_projectiles; 14 and 15 tint the sprite from the background image's pixel
+// (ColorMod only, no draws). The fading cycle runs for colour 9 and for every Frowning
+// Gaper (0xfc), champion or not
+IS_FN IS_NOINLINE void is_npc_champion_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int col = n->champion_color;
+    if (col == 2) {
+        if (is_frame(g, e, 7, 0)) {
+            // a pooled blood splat (variant 0x17) at the champion, 30 frames long, updated
+            // at once: one RandomU32 for its seed
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 1000, 0x17, 0, e->pos, v2(0, 0), s, seed);
+            IsEffect* f = &g->ent[c].u.eff;
+            f->timeout = 0x1e;
+            f->lifespan = 0x1e;
+            is_effect_update(g, c);
+            is_hook(g, 'E', c);
+            return;
+        }
+    }
+    if (col == 6) {
+        // invincible while an enemy that can shut the doors and is not a colour-6
+        // champion is in the room
+        e->flags &= ~1ull;
+        e->invincible = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* o = &g->ent[g->order[k]];
+            if (is_can_shut_doors(o) && !(o->u.npc.champion && o->u.npc.champion_color == 6)) {
+                e->invincible = 1;
+                e->flags |= 1;
+            }
+        }
+        return;
+    }
+    if (col == 9 || e->type == 0xfc) {
+        // the fade cycle: alpha down to 0, invisible for 60-90 frames, alpha back up
+        int ph = n->champ_phase;
+        if (ph == 1) {
+            if (n->champ_alpha <= 0.0f) {
+                n->champ_phase = 3;
+                n->champ_timer = is_random_n(&g->mt, 0x1e) + 0x3c;
+            } else {
+                n->champ_alpha = n->champ_alpha - 0.05f;
+            }
+        } else if (ph < 2) {
+            int t = n->champ_timer;
+            n->champ_timer = t - 1;
+            if (!(-1 < t)) {
+                n->champ_phase = 1;
+            }
+        } else if (ph == 2) {
+            if (1.0f <= n->champ_alpha) {
+                n->champ_phase = 0;
+                n->champ_timer = is_random_n(&g->mt, 0x1e) + 0x3c;
+            } else {
+                n->champ_alpha = n->champ_alpha + 0.05f;
+            }
+        } else if (ph == 3) {
+            int t = n->champ_timer;
+            e->visible = 0;
+            n->champ_timer = t - 1;
+            if (t < 0) {
+                e->visible = 1;
+                n->champ_phase = 2;
+            }
+        }
+    } else if (col == 8) {
+        e->grid_coll = IS_EGC_WALLS;
+    } else if (col == 10) {
+        // every 40-60 frames a shot along the champion's velocity (one shot, no spread)
+        if (0 < --n->ee4) {
+            return;
+        }
+        float len = v2_len(e->vel);
+        if (len <= 0.0f) {
+            return;
+        }
+        V2 v = v2_mul(v2_div(e->vel, len), 5.0f);
+        n->ee4 = is_random_n(&g->mt, 0x14) + 0x28;
+        IsParams q = is_params(g);
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, e->pos, v, 0, &q, out);
+        is_sound(g, 0xb2, 2);
+    } else if (col == 11) {
+        // push every player and tear away from the champion, stronger up close
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* o = &g->ent[g->order[k]];
+            if (o->type != 1 && o->type != 2) {
+                continue;
+            }
+            V2 d = v2_norm(v2_sub(e->pos, o->pos));
+            float speed = o->type == 1 ? 0.8f : 0.9f;
+            float f = ((300.0f - v2_len(v2_sub(e->pos, o->pos))) * speed) / 300.0f;
+            if (f <= 0.0f) {
+                f = 0.0f;
+            }
+            if (speed <= f) {
+                f = speed;
+            }
+            d = v2_mul(d, f);
+            if (!(o->friction == 0.0f)) {
+                o->vel = v2_add(o->vel, v2_div(d, o->friction));
+            }
+        }
+    } else if (col != 12) {
+        if (col == 0xe) {
+            // the tint of the background pixel under the champion (ColorMod only)
+        } else if (col == 0xf || col == 0x10) {
+            // a pulsing alpha tint; colour 16 also pushes the tears around it
+            if (col == 0x10) {
+                float a = (float)(is_sin((double)((float)is_room_frame_count(g) * 0.1f)) + 0.5);
+                a = is_clamp(0.0f, 1.0f, a);
+                if (a < 0.4f) {
+                    a = is_map_to_range(a, 0.2f, 0.4f, 1.0f, 0.0f, 1);
+                    int16_t q[IS_MAX_ENT];
+                    int nq = is_query_radius(g, e->pos, 100.0f, 4, q);
+                    for (int i = 0; i < nq; i++) {
+                        IsEnt* o = &g->ent[q[i]];
+                        if (o->type != 2) {
+                            continue;
+                        }
+                        V2 d = v2_sub(o->pos, e->pos);
+                        float f = 1.0f - v2_len_sq(d) / 10000.0f;
+                        V2 push = v2_resize(d, (f + f) * a);
+                        if (!(o->friction == 0.0f)) {
+                            o->vel = v2_add(o->vel, v2_div(push, o->friction));
+                        }
+                    }
+                }
+            }
+        } else if (col == 0x14) {
+            // every 30th frame every other active enemy heals 20 (not other colour 20s)
+            if (is_frame(g, e, 0x1e, e->index)) {
+                for (int k = 0; k < g->n_order; k++) {
+                    IsEnt* o = &g->ent[g->order[k]];
+                    if (!is_active_enemy(o) || o == e) {
+                        continue;
+                    }
+                    if (o->u.npc.champion_color == 0x14) {
+                        continue;
+                    }
+                    float hp = o->hp + 20.0f;
+                    if (o->max_hp <= hp) {
+                        hp = o->max_hp;
+                    }
+                    o->hp = hp;
+                }
+            }
+        } else if (col == 0x16) {
+            // every 30th frame every other enemy becomes a colour-1 champion (without the
+            // colour's stat changes: only reset_color runs)
+            if (is_frame(g, e, 0x1e, e->index)) {
+                for (int k = 0; k < g->n_order; k++) {
+                    IsEnt* o = &g->ent[g->order[k]];
+                    if (!is_active_enemy(o) || is_boss(o) || o == e || o->u.npc.champion) {
+                        continue;
+                    }
+                    o->u.npc.champion = 1;
+                    o->u.npc.champion_color = 1;
+                }
+            }
+        } else if (col == 0x15 && 0 < n->ee4) {
+            // a colour-21 champion's damage shield counts down (TakeDamage spawns a fly)
+            n->ee4--;
+        }
+    } else {
+        // colour 12, the regen cycle (always the Globin's, whatever the enemy is): the dead
+        // champion revives at 10 HP, shrinks for five frames, then grows back until frame 90
+        int rg = n->regen;
+        if (e->dead) {
+            if (rg == 0) {
+                n->regen = 1;
+                e->dead = 0;
+                e->hp = 10.0f;
+                return;
+            }
+        }
+        if (rg == 0) {
+            return;
+        }
+        n->regen = rg + 1;
+        e->friction = e->friction * 0.8f;
+        if ((uint32_t)(rg - 0x50) < 5 || rg + 1 < 6) {
+            n->scale = n->scale * 0.5f;
+            if (rg + 1 == 5) {
+                // the Globin's own sprite and its ReGenChamp animation
+                is_sprite_load(&e->sprite, 293);   // gfx/024.000_globin.anm2
+                is_sprite_play(&e->sprite, IS_AN_ReGenChamp, 1);
+            }
+        } else if (0x4b < (uint32_t)(rg - 9)) {
+            n->scale = n->scale + n->scale;
+            if (rg + 1 == 0x5a) {
+                is_sprite_load(&e->sprite, IS_TAB(IS_CONFIGS)[e->config].anm2);
+                n->regen = 0;
+                n->state = 1;
+                e->friction = e->base_friction;
+                int t = e->type;
+                if (t == 0x56 || t == 0x22 || t == 0x36 || t == 0xf6 || t == 0x1d) {
+                    e->target_pos = v2(0, 0);
+                }
+                is_pf_reset(n);
+            }
+        }
+    }
+}
+
 // Entity_NPC::Update for a plain (non-boss, non-champion) enemy: appearing, the AI, the
-// death of a killed enemy, then Entity::Update
+// champion colour's behaviour, the death of a killed enemy, then Entity::Update
 IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(!n->champion);
     uint64_t f0 = e->flags;
     if (e->stop_timer != 0) {
         if (v2_is_zero(e->stop_pos)) {
@@ -20500,7 +20746,7 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         if (n->regen == 0) {
             is_npc_ai(g, s);
         }
-        assert(n->champion_color < 0 && n->regen == 0);
+        is_npc_champion_update(g, s);
         // stuck check: every 60 room frames after 30 s, a ground enemy in an uncleared
         // normal room with a non-flying player is marked stuck (then loses the doors) when
         // no path to the player exists
@@ -20552,6 +20798,10 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
     }
     if (e->flags & 0x80) {
         e->friction = e->friction * 0.7f;
+    }
+    if (n->champion) {
+        // a champion's speed is its friction scaled by the colour's own factor (0xee8)
+        e->vel = v2_mul(e->vel, 1.0f - (1.0f - e->friction) * (1.0f - n->champion_friction));
     }
     if (is_sprite_event(&e->sprite, IS_EV_poof02)) {
         is_mt_u32(&g->mt);
@@ -24643,7 +24893,8 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
 }
 
 // Entity_Projectile::handle_collision's body (FUN_006b9d70) for a plain enemy shot: it dies
-// on the player and hurts by a half heart (a full one when large)
+// on the player and hurts by a half heart (a full one when large); a GREED shot (a
+// colour-3 champion's) steals a coin and scatters the player's coins around
 IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
     assert(!(p->flags & 0x80000080));  // can't-hit-player, hit-enemies
@@ -24652,9 +24903,24 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         return 0;
     }
     e->dead = 1;
+    int hurt = 0;
     if (!(p->flags & 2)) {
         uint32_t flags = (uint32_t)((((int)p->flags << 16) >> 31) & 2);
-        is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags);
+        assert(!is_has_collectible(&g->player, 0xf2));   // its damage roll
+        hurt = is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags);
+    }
+    if ((p->flags & 0x200) && hurt && 1 <= g->player.num_coins) {
+        is_add_coins(g, -1);
+        int n = is_random_n(&g->mt, 3) + 1;
+        if (g->player.num_coins < n) {
+            n = g->player.num_coins;
+        }
+        for (int i = 0; i < n; i++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            float speed = (float)is_random(&g->mt) * 5.0f + 2.0f;
+            is_spawn(g, 5, 0x14, 1, e->pos, v2_mul(is_random_unit_vector(g), speed), -1, seed);
+        }
+        is_add_coins(g, -n);
     }
     return 0;
 }
