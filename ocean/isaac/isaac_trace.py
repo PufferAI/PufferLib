@@ -412,6 +412,15 @@ def wrath(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128)
 
 
+def guts(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i, (typ, variant) in enumerate([(218, 0), (218, 0), (40, 0), (40, 1)]):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, variant, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def flies(g, t, frames, rng):
     # black and attack flies spawned around the start room (while the game waits in the
     # pending 'F' sync), then walking and shooting among them; "debug 3" (infinite HP)
@@ -1701,6 +1710,7 @@ def mushrooms(g, t, frames, rng):
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
+    "guts": (guts, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
     "effectflies": (effectflies, ["--set-stage=1", "--set-stage-type=0"]),
     "crispies": (crispies, ["--set-stage=1", "--set-stage-type=0"]),

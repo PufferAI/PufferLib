@@ -17153,6 +17153,156 @@ IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
 }
 
 
+// Entity_NPC::ai_guts: the four directions in DAT_009613e0.
+IS_TABLE(int8_t, IS_GUTS_DIR, [4][2], {{0, 1}, {1, 0}, {0, -1}, {-1, 0}})
+
+IS_FN int is_guts_fireplace_cell(const IsGame* g, const int16_t* q, int nq, int cell) {
+    for (int i = 0; i < nq; i++) {
+        const IsEnt* o = &g->ent[q[i]];
+        if (o->type == 0x21 && is_grid_index(&g->room, o->pos) == cell) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+IS_FN IS_NOINLINE void is_ai_guts(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int enabled = !(is_desc(g, g->room_index)->flags & 2);
+    int active = e->type == 0xda ? enabled : 1;
+    if (e->type == 0xda && e->dead && e->spawn_grid >= 0) {
+        assert(e->spawn_grid < IS_GRID_MAX);
+        is_desc(g, g->room_index)->saved_tile[e->spawn_grid] = 1;
+    }
+    if (n->state == 0) {
+        n->i1 = -1;
+        n->i2 = 0;
+        e->target_pos = v2(0, 0);
+        e->flip_x = 1;
+        n->state = 4;
+        if (e->type == 0xda) {
+            e->invincible = 1;
+            e->flags = (e->flags & ~4ull) | 1;
+        }
+        if (e->subtype != 0) {
+            n->i1 = 4 - (e->subtype < 4 ? e->subtype : 4);
+        }
+        n->v1 = v2(0, 0);
+        return;
+    }
+    if (e->type == 0x28) {
+        is_sprite_play(&e->sprite, IS_AN_Roll, 0);
+    } else if (e->type == 0xda) {
+        int fc = is_frame_count(g, e);
+        if (fc < 30 || !enabled) {
+            is_sprite_play(&e->sprite, IS_AN_No_Spikes, 0);
+            e->coll_damage = 0.0f;
+        } else {
+            if (fc == 30) {
+                is_sound(g, 0xcd, 2);
+                e->coll_damage = IS_TAB(IS_CONFIGS)[e->config].coll_damage;
+            }
+            is_sprite_play(&e->sprite, IS_AN_Spikes, 0);
+        }
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, e->pos, 80.0f, 8, q);
+    if (n->i1 < 0 && active) {
+        n->i1 = 0;
+        while (n->i1 < 4) {
+            int dx = IS_TAB(IS_GUTS_DIR)[n->i1][0];
+            int dy = IS_TAB(IS_GUTS_DIR)[n->i1][1];
+            V2 p = v2(e->pos.x + (float)(dx * 40), e->pos.y + (float)(dy * 40));
+            if (is_grid_collision_at(&g->room, p) != 0
+                    || is_guts_fireplace_cell(g, q, nq, is_grid_index(&g->room, p))) {
+                break;
+            }
+            n->i1++;
+        }
+        if (n->i1 == 4) {
+            n->i1 = is_random_n(&g->mt, 4);
+        }
+    }
+    if (n->i1 < 0 || !active) {
+        e->grid_coll = 5;
+        e->friction *= 0.9f;
+    } else {
+        e->friction *= 0.6f;
+    }
+    if (v2_is_zero(e->target_pos) && active) {
+        int dx = IS_TAB(IS_GUTS_DIR)[n->i1][0];
+        int dy = IS_TAB(IS_GUTS_DIR)[n->i1][1];
+        V2 diag = v2(e->pos.x + (float)((-dy - dx) * 40),
+            e->pos.y + (float)((dx - dy) * 40));
+        V2 side = v2(e->pos.x - (float)(dy * 40), e->pos.y + (float)(dx * 40));
+        int dc = is_grid_collision_at(&g->room, diag);
+        int sc = is_grid_collision_at(&g->room, side);
+        int di = is_grid_index(&g->room, diag), si = is_grid_index(&g->room, side);
+        if (is_guts_fireplace_cell(g, q, nq, di)) {
+            dc = 3;
+        }
+        if (is_guts_fireplace_cell(g, q, nq, si)) {
+            sc = 3;
+        }
+        if (sc == 0 && dc != 0 && n->i2 == 0) {
+            n->i2 = 1;
+            n->i1--;
+        } else {
+            V2 next = v2(e->pos.x + (float)(dx * 40), e->pos.y + (float)(dy * 40));
+            int i = is_grid_index(&g->room, next);
+            if (is_grid_collision(&g->room, i) == 0
+                    && !is_guts_fireplace_cell(g, q, nq, i)) {
+                e->target_pos = is_grid_pos(&g->room, i);
+                n->i2 = 0;
+            } else {
+                n->i1++;
+            }
+        }
+    }
+    if (n->i1 >= 4) {
+        n->i1 -= 4;
+    } else if (n->i1 < 0) {
+        n->i1 += 4;
+    }
+    if (!v2_is_zero(e->target_pos) && active) {
+        V2 d = v2_sub(e->pos, e->target_pos);
+        float len = v2_len(d);
+        if (len < 10.0f) {
+            e->target_pos = v2(0, 0);
+        } else if (len - n->v1.x >= 2.0f || len - n->v1.x <= -2.0f) {
+            n->v1.y = 0.0f;
+            n->v1.x = len;
+        } else {
+            n->v1.y += 0.033333335f;
+            if (n->v1.y >= 0.25f) {
+                e->target_pos = v2(0, 0);
+            }
+        }
+        float speed = e->type == 0x28 && e->variant == 1 ? 3.3f : 3.0f;
+        e->vel = v2_sub(e->vel, v2_div(v2_mul(d, speed / len), e->friction));
+        if (!v2_is_zero(e->target_pos)) {
+            if (fabsf(d.y) <= fabsf(d.x)) {
+                e->vel.y = e->vel.y * 0.6f + (e->target_pos.y - e->pos.y) * 0.4f;
+            } else {
+                e->vel.x = e->vel.x * 0.6f + (e->target_pos.x - e->pos.x) * 0.4f;
+            }
+        }
+    }
+    if (e->type == 0x28 && is_frame(g, e, e->variant == 1 ? 2 : 5, e->index)) {
+        if (e->variant == 1) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int effect = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+            g->ent[effect].u.eff.sprite_scale = v2(0.1f, 0.1f);
+            g->ent[effect].u.eff.scale = 0.75f;
+            g->ent[effect].u.eff.timeout = 20;
+            g->ent[effect].u.eff.lifespan = 20;
+        } else {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.7f);
+        }
+    }
+}
+
 // Entity_NPC::ai_wrath.
 IS_FN IS_NOINLINE void is_ai_wrath(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -17449,6 +17599,10 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x58:
         is_ai_walking_boil(g, s);
+        break;
+    case 0x28:
+    case 0xda:
+        is_ai_guts(g, s);
         break;
     case 0xce:
     case 0xcf:
