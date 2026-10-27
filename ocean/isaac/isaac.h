@@ -11028,7 +11028,14 @@ IS_FN void is_ai_round_worm(IsGame* g, int s) {
             }
         }
         if (e->type == 0x114 && e->sprite.base.position == 0.0f) {
-            // the roundy's own effect at the start of an animation
+            // The roundy's wave: a gameplay Entity_Effect (variant 0x3d), so only its
+            // seed, the sound and the Init draws are modelled here; its ray damage is the
+            // effects slice's (Effects2): Spawn(1000, 0x3d, pos, Zero, this, 0, seed), then
+            // SetParent(roundy) and MinRadius = roundy Size, MaxRadius = 50, Timeout = 5,
+            // LifeSpan = 5 over Init's 20/95/0x14. Every Timeout%5 == 0 update it samples
+            // n = (int)((r*pi + r*pi)/30) rays at Random()*15 + r around itself and calls
+            // BombDamage(point, 10.0f, 20.0f, 0, parent, 0, 4, 0) (plus sound 0x89), which
+            // is what worms-fliers3's remaining 40 differences are.
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 0x3d);
             is_sound(g, 0x34, 2);
