@@ -4303,7 +4303,7 @@ check_target:
 }
 
 // NPCAI_Pathfinder::HasPathToPos: a breadth-first search from the position back to the
-// NPC's cell over a copy of the room's weights; pits (3000) only when ignore_pits
+// NPC's cell over a copy of the room's weights; pits (1500) only when ignore_pits
 IS_FN int is_pf_has_path_to_pos(IsGame* g, int s, V2 target, int ignore_pits) {
     const IsEnt* e = &g->ent[s];
     const IsRoom* r = &g->room;
@@ -4339,17 +4339,18 @@ IS_FN int is_pf_has_path_to_pos(IsGame* g, int s, V2 target, int ignore_pits) {
                 continue;
             }
             int c = costs[j];
-            if (!(c < 0x3b6 || (ignore_pits && c == 0x5dc))) {
+            if (!((uint32_t)c < 0x3b6 || (ignore_pits && c == 0x5dc))) {
                 continue;
             }
             costs[j] = -(cost + 1);
+            if (j == start) {
+                found = 1;
+                break;
+            }
             open[nopen].idx = j;
             open[nopen].cost = cost + 1;
             nopen++;
             is_astar_push(open, nopen - 1);
-            if (j == start) {
-                found = 1;
-            }
         }
     }
     return found;

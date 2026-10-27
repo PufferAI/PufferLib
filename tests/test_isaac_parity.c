@@ -1817,12 +1817,32 @@ static int test_states(int argc, char** argv) {
     return 0;
 }
 
+static int test_pathfinder(void) {
+    static IsGame g;
+    g.room.w = 15;
+    g.room.h = 9;
+    g.ent[1].pos = is_grid_pos(&g.room, 100);
+    V2 target = is_grid_pos(&g.room, 20);
+    g.room.grid[100].path = 1001;
+    assert(!is_pf_has_path_to_pos(&g, 1, target, 0));
+    g.room.grid[100].path = 0;
+    assert(is_pf_has_path_to_pos(&g, 1, target, 0));
+    g.room.grid[100].path = 1000;
+    assert(!is_pf_has_path_to_pos(&g, 1, target, 0));
+    puts("pathfinder: passed");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }
+    if (argc == 2 && strcmp(argv[1], "pathfinder") == 0) {
+        return test_pathfinder();
+    }
     if (argc < 3) {
-        fprintf(stderr, "usage: %s mt|frames|levels TRACE... | states TRACE... OUT\n", argv[0]);
+        fprintf(stderr, "usage: %s pathfinder | mt|frames|levels TRACE... | states TRACE... OUT\n",
+            argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "mt") == 0) {
