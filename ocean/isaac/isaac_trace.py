@@ -1119,23 +1119,24 @@ def slot_variant(g, t, frames, rng, variant, coins=40, keys=4, bombs=4, explode=
     # states run: the payouts spawn coins, hearts, keys, trinkets, chests or a collectible,
     # which the player walking over them picks up. A beggar teleports away when it pays a
     # collectible; steering at the slot's cell keeps the player in the room after that.
-    # With explode, a bomb is placed beside the slot after `explode` frames so the blast
-    # starts the death and the drops.
+    # With explode, the player drops one of its bombs beside the slot after `explode`
+    # frames (through the bomb button, which the sim models) so the blast starts the
+    # death and the drops.
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("local p = Isaac.GetPlayer(0) p:AddCoins(%d) p:AddKeys(%d) p:AddBombs(%d) "
         "return 1" % (coins, keys, bombs))
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 400) return 1")
     spawn(g, 6, variant, 320, 300)
-    g.reply(["sync %d" % (1 | 2 | 16 | 32 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 16 | 32 | 128 | 1024 | 2048)])
     held, n = 4, 0
     while n < frames:
         kind, args = g.sync()
         if kind == "F":
             n += 1
-            if explode and n == explode:
-                spawn(g, 4, 0, 260, 300)
             x, y = player_xy(g)
             held = steer(x, y, 320, 300)
+            if explode and explode <= n < explode + 3:
+                held |= 256   # the bomb button's rising edge drops a bomb
         record_sync(g, t, kind, args, held)
         g.reply(["held %d" % held])
 
@@ -2407,10 +2408,10 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "restockmachine": (lambda g, t, f, r: slot_variant(g, t, f, r, 10),
         ["--set-stage=1", "--set-stage-type=0"]),
-    "slotmachine_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 1, explode=40),
-        ["--set-stage=1", "--set-stage-type=0"]),
-    "beggar_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 4, explode=40),
-        ["--set-stage=1", "--set-stage-type=0"])}
+    "slotmachine_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 1, coins=0,
+        explode=70), ["--set-stage=1", "--set-stage-type=0"]),
+    "beggar_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 4, coins=0,
+        explode=70), ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
