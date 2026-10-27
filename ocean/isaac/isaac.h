@@ -20182,6 +20182,23 @@ IS_FN void is_room_boss_ids(IsGame* g) {
     }
 }
 
+// Room::LoadBackdropGraphics -> FXLayers::Init (fxlayers.xml): one Random() per fxRay node
+// (the sixteen of the stock file, in every rayGroup: the group's `stages` attribute only
+// picks which one renders) and one Random(2) per vein slot (ten). The sacrifice room and
+// Mega Satan's room (music 0x37) run FXLayers::Unload instead.
+IS_FN void is_room_fx_layers_init(IsGame* g) {
+    IsRoom* r = &g->room;
+    if (r->type == IS_RT_DUNGEON || r->music_id == 0x37) {
+        return;
+    }
+    for (int i = 0; i < 16; i++) {
+        is_random(&g->mt);
+    }
+    for (int i = 0; i < 10; i++) {
+        is_random_n(&g->mt, 2);
+    }
+}
+
 // Room::Init(RoomConfig::Room const*, RoomDescriptor*): the room's grid, its layout
 // spawns, doors and walls, the saved entities and the first-visit decorations
 IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
@@ -20225,6 +20242,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             r->bottom = b.y + 20.0f;
         }
     }
+    is_room_fx_layers_init(g);
     g->room_first_visit = d->visited == 0;
     if (d->visited == 0) {
         // the first-visit flags: the darkness (0x20) and the lit-room (0x40) rolls
