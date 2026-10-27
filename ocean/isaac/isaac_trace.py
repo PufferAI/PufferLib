@@ -1867,8 +1867,10 @@ def ragman_bosses(g, t, frames, rng):
 
 
 def littlehorn_bosses(g, t, frames, rng):
-    # Little Horn: the charge, the dark balls and the hole it drops the player into
-    boss_fight(g, t, frames, rng, [(404, 0, 0, 320, 200)], (404,), hp=60, variants=(0,))
+    # Little Horn: the charge, the dark balls and the hole it drops the player into (bit
+    # 128 records the bombs a boss color turns the dark balls into)
+    boss_fight(g, t, frames, rng, [(404, 0, 0, 320, 200)], (404,), hp=60, variants=(0,),
+        bits=2 | 8 | 128)
 
 
 def gurdy_bosses(g, t, frames, rng):

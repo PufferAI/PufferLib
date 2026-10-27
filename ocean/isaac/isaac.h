@@ -13606,7 +13606,8 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
         if (source >= 0 && g->ent[source].type == 4) {
             tf |= g->ent[source].u.bomb.flags;
         }
-        assert(tf == 0);   // BombTearflagEffects and the status effects are item-based
+        assert(!(tf & ~0x400000ull));   // the status effects of the other tear flags are
+                                        // item-based (0x400000 is the orange bombs' fire)
         if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
                 || e->variant == 0x3f || e->variant == 0x40)) {
             e->dead = 1;
@@ -13741,7 +13742,21 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
     is_bomb_damage(g, pos, damage, radius * radius_mult, line_check, source, tear_flags, 4,
         friendly);
     is_spawn_explosion(g);
-    assert(tear_flags == 0);   // BombTearflagEffects is item-based
+    if (tear_flags & 0x400000) {
+        // the orange bombs' fire: a Fire effect at the blast, SubType 1 (it burns the
+        // player) unless the bomb was the player's own or a familiar's
+        int sub = 0;
+        if (source >= 0) {
+            const IsEnt* b = &g->ent[source];
+            sub = b->type != 1 && b->spawner_type != 1 && b->type != 3
+                && b->spawner_type != 3;
+        }
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x33, sub, pos, v2(0, 0), source, seed);
+        g->ent[w].u.eff.timeout = 300;
+        g->ent[w].u.eff.lifespan = 300;
+    }
+    assert(!(tear_flags & ~0x400000ull));   // the other tear flags are item-based
 }
 
 // Entity_Bomb::Init: the fuse (45 frames, longer for troll bombs), the blast damage and
@@ -13782,6 +13797,14 @@ IS_FN void is_bomb_init(IsGame* g, IsEnt* e) {
     }
 }
 
+// Entity_Bomb::SetTearFlags(0x400000) and Entity::SetCollisionDamage(1): the orange bombs
+// Little Horn's boss colors spit (their blast leaves fire, their touch burns once; the
+// orange tint is a color mod, cosmetic and skipped)
+IS_FN void is_bomb_make_hot(IsEnt* e) {
+    e->u.bomb.flags = 0x400000;
+    e->coll_damage = 1.0f;
+}
+
 // Entity_Bomb::Update for the plain bomb: the animation, the fall arc (PositionOffset.Y
 // with its bounce), the fuse, the blast, the velocity damping and the collision classes
 IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
@@ -13818,6 +13841,30 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
     }
     assert(!b->is_fetus);   // Dr. Fetus's bombs
     assert(!(e->flags & 0x400000));   // the glitter bomb's pickup magnet
+    if (b->flags & 0x400000) {
+        // an orange bomb's touch burns the other side of the fight every update: a
+        // player's bomb the enemies in its reach, an enemy's one the player
+        if (e->spawner_type == 1) {
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_radius(g, e->pos, e->size, 8, q);
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (!is_vulnerable_enemy(o)) {
+                    continue;
+                }
+                float reach = e->size + o->size;
+                if (v2_dist_sq(e->pos, o->pos) < reach * reach) {
+                    (void)is_take_damage(g, o, e->coll_damage, 2, 0x1e, s);
+                }
+            }
+        } else {
+            IsEnt* pl = &g->ent[0];
+            float reach = e->size + pl->size + 1.5f;
+            if (v2_dist_sq(e->pos, pl->pos) < reach * reach) {
+                (void)is_player_take_damage(g, e->coll_damage, 2);
+            }
+        }
+    }
     is_entity_update(g, e);
     assert(!(e->spawner_type == 1 && (e->flags & 4)));   // Bobby bomb's target seeking
     assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x47)));
@@ -24615,13 +24662,14 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
                 e->vel = v2_add(e->vel, v2_div(v2_mul(dd, 0.01f), e->friction));
             }
         }
-        // three dark puffs off its tail, each with its own seed; the effect only renders
-        // (its Init plays a random animation and flip: RandomU32 and Random(2))
+        // three dark puffs off its tail, each with its own seed, speed and direction; the
+        // effect only renders (its Init's random animation and flip come back from the 'I'
+        // record, so its two draws are not reproduced here)
         for (int i = 0; i < 3; i++) {
             (void)is_mt_u32(&g->mt);            // the effect's InitSeed
-            (void)is_mt_u32(&g->mt);            // PlayRandom
-            (void)is_random_n(&g->mt, 2);       // FlipX
             is_cosmetic_effect(g, 0x58);
+            (void)is_random(&g->mt);            // the puff's speed
+            (void)is_random_unit_vector(g);     // ...and its direction
         }
         return;
     }
@@ -24727,16 +24775,23 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
                 } else {
                     summon = np == 1 && is_random_n(&g->mt, 100) < 10;
                 }
-                if (summon && g->player.pit_state == 0 && e->subtype == 0) {
-                    // near (0xd) or far (0xe) from the player
-                    float dist = v2_dist(e->pos, g->ent[is_player_target(g, e)].pos);
-                    n->state_frame = 0;
-                    n->state = (140.0f <= dist) + 0xd;
-                } else if (!summon || g->player.pit_state != 0) {
-                    if (e->subtype != 2) {
+                // a live pit under the player blocks the summon; a boss-colored boss
+                // (SubType 1) never summons and SubType 2 skips the bombs
+                int bomb = 1;
+                if (summon && g->player.pit_state == 0 && e->subtype != 2) {
+                    if (e->subtype != 1) {
+                        // near (0xd) or far (0xe) from the player
+                        float dist = v2_dist(e->pos, g->ent[is_player_target(g, e)].pos);
                         n->state_frame = 0;
-                        n->state = 0x4a < is_random_n(&g->mt, 100) ? 0xa : 9;
+                        n->state = (140.0f <= dist) + 0xd;
+                        bomb = 0;
                     }
+                } else if (summon && g->player.pit_state == 0) {
+                    bomb = 0;
+                }
+                if (bomb && e->subtype != 2) {
+                    n->state_frame = 0;
+                    n->state = 0x4a < is_random_n(&g->mt, 100) ? (e->subtype != 1) + 9 : 9;
                 }
             }
         }
@@ -24745,14 +24800,24 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
         if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
             (void)is_random(&g->mt);
             is_sound(g, 0x19e, 2);
-            assert(e->subtype == 0);   // subtype 1's orange bomb
-            uint32_t seed = is_mt_u32(&g->mt);
-            int w = is_spawn(g, 0x194, 1, 0, e->pos, v2(0, 0), s, seed);
-            IsEnt* c = &g->ent[w];
-            c->vel = v2(0.0f, 4.0f);
-            c->flags &= ~4ull;
-            if (e->friction != 0.0f) {
-                e->vel = v2_add(e->vel, v2_div(v2(0.0f, -3.5f), e->friction));
+            if (e->subtype == 1) {
+                // a boss-colored Little Horn spits an orange bomb at the player instead of
+                // the dark ball; TearFlags 0x400000 is the fire its blast leaves behind and
+                // CollisionDamage 1 is the burn of its touch
+                V2 d = v2_norm(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos));
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = v2_add(e->pos, v2_mul(d, 5.0f));
+                int w = is_spawn(g, 4, 3, 0, at, v2_mul(d, 15.0f), s, seed);
+                is_bomb_make_hot(&g->ent[w]);
+            } else {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 0x194, 1, 0, e->pos, v2(0, 0), s, seed);
+                IsEnt* c = &g->ent[w];
+                c->vel = v2(0.0f, 4.0f);
+                c->flags &= ~4ull;
+                if (e->friction != 0.0f) {
+                    e->vel = v2_add(e->vel, v2_div(v2(0.0f, -3.5f), e->friction));
+                }
             }
         }
         if (is_sprite_finished(&e->sprite, -1)) {
@@ -24766,14 +24831,18 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
             (void)is_random(&g->mt);
             is_sound(g, 0x1a0, 2);
             V2 at = is_find_free_pickup_spawn(g, is_calc_target_position(g, e), 40.0f, 0);
-            assert(e->subtype == 0);   // subtype 1's orange bombs
-            (void)is_spawn(g, 4, var, 1, at, v2(0, 0), s, 1);
+            int w = is_spawn(g, 4, var, 1, at, v2(0, 0), s, 1);
+            if (e->subtype == 1) {
+                is_bomb_make_hot(&g->ent[w]);   // the orange bombs' fire and burn
+            }
         }
         if (e->dead && !is_sprite_event_seen(&e->sprite, IS_EV_Bomb)) {
-            assert(e->subtype == 0);
             uint32_t seed = is_mt_u32(&g->mt);
-            (void)is_spawn(g, 4, var, 0, v2_add(e->pos, v2(0.0f, 5.0f)), v2(0.0f, 3.0f), s,
+            int w = is_spawn(g, 4, var, 0, v2_add(e->pos, v2(0.0f, 5.0f)), v2(0.0f, 3.0f), s,
                 seed);
+            if (e->subtype == 1) {
+                is_bomb_make_hot(&g->ent[w]);
+            }
         }
         if (is_sprite_finished(&e->sprite, -1)) {
             n->state = 3;
@@ -24787,10 +24856,9 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
                 e->ent_coll = 0;
             }
             if (is_sprite_finished(&e->sprite, -1)) {
-                if (n->state == 0x10) {
-                    assert(e->subtype != 2);
+                if (n->state == 0x10 && e->subtype != 2) {
                     uint32_t seed = is_mt_u32(&g->mt);
-                    (void)is_spawn(g, 4, 3, 0, e->pos, v2(0, 0), s, seed);
+                    (void)is_spawn(g, 4, 3, 1, e->pos, v2(0, 0), s, seed);
                 }
                 n->state_frame = 1;
                 e->vel = v2(0, 0);
@@ -25213,7 +25281,12 @@ IS_FN IS_NOINLINE int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
         }
         assert(!(b->flags & 0x800000000ull));   // the "sticky bomb" target lock
         if (!(b->flags & 0x800001000ull) && vuln && !o->dead && 0.0f < e->coll_damage) {
-            assert(0);   // a bomb with collision damage (fire/poison bombs)
+            // a bomb with collision damage (the orange bombs) burns once, then is spent
+            (void)is_take_damage(g, o, e->coll_damage, 0, 0x1e, (int)(e - g->ent));
+            if (is_mortal_damage(o)) {
+                return 1;
+            }
+            e->coll_damage = 0.0f;
         }
     }
     if (ot == 0x194 && o->spawner_type == 0x19b) {
