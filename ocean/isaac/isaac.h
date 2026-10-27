@@ -14866,6 +14866,68 @@ IS_FN void is_ai_poky(IsGame* g, int s) {
     }
 }
 
+// the boil family's shared Shoot frame, defined with ai_boil below
+IS_FN void is_boil_shoot(IsGame* g, int s, float len, float drop);
+
+// Entity_NPC::ai_walking_boil: the Walking Boil (88/0), Walking Gut (88/1) and Walking Sack
+// (88/2). It walks at the player, and every 50th frame (when it is close, or one time in
+// four) it stops and fires the boil family's shot; the sack only does so in a crowded room.
+IS_FN void is_ai_walking_boil(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0x58);
+    if (n->state == 0) {
+        n->state = 4;
+        // the variants' tints are cosmetic
+        return;
+    }
+    if (0.0f < e->damage_taken) {
+        (void)is_drop_refused_damage(e);
+    }
+    e->friction = e->friction * 0.75f;
+    float len = v2_len(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos));
+    if (n->state != 4) {
+        is_sprite_play(&e->sprite, IS_AN_Shoot, 0);
+        int cd = n->projectile_cooldown;
+        n->projectile_cooldown = cd + 1;
+        if (cd == 10) {
+            is_boil_shoot(g, s, len, 30.0f);
+        }
+        if (!is_sprite_finished(&e->sprite, -1)) {
+            return;
+        }
+        n->state = 4;
+        return;
+    }
+    if (!(e->flags & 0x1000800)) {
+        is_pf_move_randomly(g, s, 0);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        e->friction = e->friction * 0.8f;
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    if (is_random_n(&g->mt, 0x32) != 0 || (e->flags & 0x1000a00)) {
+        n->projectile_cooldown = 0;
+        return;
+    }
+    if (230.0f <= len && is_random_n(&g->mt, 4) != 0) {
+        n->projectile_cooldown = 0;
+        return;
+    }
+    if (e->variant == 2) {
+        if (7 < is_alive_enemy_count(g, e)) {
+            n->projectile_cooldown = 0;
+            return;
+        }
+        if (is_random_n(&g->mt, is_alive_enemy_count(g, e)) != 0) {
+            n->projectile_cooldown = 0;
+            return;
+        }
+    }
+    n->state = 8;
+    n->projectile_cooldown = 0;
+}
+
 // Entity_NPC::ai_para_bite: the Para-Bite (58/0) and the Scarred Para-Bite (58/1). It walks
 // at the player and every 30th frame dives into the ground ("DigIn"), comes up at a random
 // free spot near him ("DigOut") and walks on; the scarred one spits a shot while it walks.
@@ -14976,6 +15038,67 @@ IS_FN void is_ai_para_bite(IsGame* g, int s) {
     }
 }
 
+// The boil family's Shoot frame (ai_boil, ai_walking_boil): the fan of 3-4 boss projectiles,
+// the single big arced shot, or the thrown spider dropped `drop` below the thrower. Only a
+// player within 250 minus a random 20 is aimed at.
+IS_FN void is_boil_shoot(IsGame* g, int s, float len, float drop) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    float r = is_random(&g->mt);
+    int near = len < 250.0f - r * 20.0f && e->spawner_type != 0x24;
+    if (e->variant == 0) {
+        is_sound(g, 0xb2, 2);
+        // the params' +0 byte is not the projectile variant (+0x94, 0 here): the fan is a
+        // plain blood tear
+        IsParams q = is_params(g);
+        V2 target = near ? g->ent[is_player_target(g, e)].pos : v2(0, 0);
+        is_fire_boss_projectiles(g, s, is_random_n(&g->mt, 2) + 3, target, 10.0f, &q);
+    } else if (e->variant == 1) {
+        is_sound(g, 0xd5, 2);
+        n->projectile_cooldown = -0x32;
+        IsParams q = is_params(g);
+        V2 target = near ? v2(0, 0) : g->ent[is_player_target(g, e)].pos;
+        int p = is_fire_boss_projectiles(g, s, 1, target, 10.0f, &q);
+        IsEnt* pe = &g->ent[p];
+        pe->u.proj.flags |= 2;
+        V2 vel = pe->vel;
+        pe->u.proj.scale = 1.6f;
+        vel = v2_mul(vel, 0.55f);
+        if (near) {
+            float m = is_random(&g->mt) + 0.6f;
+            vel = v2_mul(vel, m);
+        }
+        pe->vel = vel;
+        pe->u.proj.falling_accel = pe->u.proj.falling_accel - 0.3f;
+        pe->u.proj.falling_speed = pe->u.proj.falling_speed * 0.7f - 13.0f;
+        // the black variant's colour (cosmetic)
+    } else {
+        is_sound(g, 0xb5, 2);
+        V2 at;
+        if (near) {
+            V2 mid = v2_mul(v2_add(e->pos, g->ent[is_player_target(g, e)].pos), 0.5f);
+            at = is_find_free_pickup_spawn(g, mid, 70.0f, 0);
+        } else {
+            at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+        }
+        uint32_t seed = is_mt_u32(&g->mt);
+        int sp = is_spawn(g, 0x55, 0, 0, at, v2(0, 0), s, seed);
+        IsEnt* se = &g->ent[sp];
+        int gi = is_grid_index(&g->room, at);
+        if ((uint32_t)gi < 0x1c0) {
+            is_room_set_grid_path(&g->room, gi, 900);
+        }
+        se->target_pos = se->pos;
+        se->pos = e->pos;
+        se->u.npc.state = 6;
+        se->pos_offset.y = se->pos_offset.y - drop;
+        se->vel = v2_mul(v2_sub(se->target_pos, se->pos), 0.04f);
+        se->u.npc.v1 = se->vel;
+        se->u.npc.v2.y = -8.0f;
+        n->projectile_cooldown = -100;
+    }
+}
+
 // Entity_NPC::ai_boil: the Boil family (30): it starts at 7 HP and stays put in state 3
 // while it regenerates (healing 1.2x its growth per frame, the sprite's "Shrink" frame
 // showing the growth); a full one waits for the player to come close (state 8: shoot; 9:
@@ -15060,60 +15183,7 @@ IS_FN void is_ai_boil(IsGame* g, int s) {
         int cd = n->projectile_cooldown;
         n->projectile_cooldown = cd + 1;
         if (cd == 10) {
-            // the shot only reaches a player within 250 minus a random 20
-            float r = is_random(&g->mt);
-            int near = len < 250.0f - r * 20.0f && e->spawner_type != 0x24;
-            if (e->variant == 0) {
-                is_sound(g, 0xb2, 2);
-                // the params' +0 byte is not the projectile variant (+0x94, 0 here): the
-                // boil's fan is a plain blood tear
-                IsParams q = is_params(g);
-                V2 target = near ? g->ent[is_player_target(g, e)].pos : v2(0, 0);
-                is_fire_boss_projectiles(g, s, is_random_n(&g->mt, 2) + 3, target, 10.0f, &q);
-            } else if (e->variant == 1) {
-                is_sound(g, 0xd5, 2);
-                n->projectile_cooldown = -0x32;
-                IsParams q = is_params(g);
-                V2 target = near ? v2(0, 0) : g->ent[is_player_target(g, e)].pos;
-                int p = is_fire_boss_projectiles(g, s, 1, target, 10.0f, &q);
-                IsEnt* pe = &g->ent[p];
-                pe->u.proj.flags |= 2;
-                V2 vel = pe->vel;
-                pe->u.proj.scale = 1.6f;
-                vel = v2_mul(vel, 0.55f);
-                if (near) {
-                    float m = is_random(&g->mt) + 0.6f;
-                    vel = v2_mul(vel, m);
-                }
-                pe->vel = vel;
-                pe->u.proj.falling_accel = pe->u.proj.falling_accel - 0.3f;
-                pe->u.proj.falling_speed = pe->u.proj.falling_speed * 0.7f - 13.0f;
-                // the black boil's colour (cosmetic)
-            } else {
-                is_sound(g, 0xb5, 2);
-                V2 at;
-                if (near) {
-                    V2 mid = v2_mul(v2_add(e->pos, g->ent[is_player_target(g, e)].pos), 0.5f);
-                    at = is_find_free_pickup_spawn(g, mid, 70.0f, 0);
-                } else {
-                    at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
-                }
-                uint32_t seed = is_mt_u32(&g->mt);
-                int sp = is_spawn(g, 0x55, 0, 0, at, v2(0, 0), s, seed);
-                IsEnt* se = &g->ent[sp];
-                int gi = is_grid_index(&g->room, at);
-                if ((uint32_t)gi < 0x1c0) {
-                    is_room_set_grid_path(&g->room, gi, 900);
-                }
-                se->target_pos = se->pos;
-                se->pos = e->pos;
-                se->u.npc.state = 6;
-                se->pos_offset.y = se->pos_offset.y - 10.0f;
-                se->vel = v2_mul(v2_sub(se->target_pos, se->pos), 0.04f);
-                se->u.npc.v1 = se->vel;
-                se->u.npc.v2.y = -8.0f;
-                n->projectile_cooldown = -100;
-            }
+            is_boil_shoot(g, s, len, 10.0f);
         }
         if (is_sprite_finished(&e->sprite, -1)) {
             n->state = 3;
@@ -15489,6 +15559,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x3a:
         is_ai_para_bite(g, s);
+        break;
+    case 0x58:
+        is_ai_walking_boil(g, s);
         break;
     case 0x20:
     case 0x117:
