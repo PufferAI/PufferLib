@@ -577,12 +577,18 @@ static uint32_t list_seed[MAX_ENTS];
 static uint8_t list_light[MAX_ENTS];
 static int n_list;
 
+// the floor's generation state (blob 9), parsed below: see import_level_state
+static void import_level_state(IsGame* g, const Blob* b);
+
 static uint64_t import_game(IsGame* g, const Rec* r) {
     memset(g->ent, 0, sizeof(g->ent));
     uint64_t desc = import_room(&g->room, r);
     import_mt(&g->mt, r);
     const uint8_t* rb = rec_blob(r, 1)->b;
     const uint8_t* gb = rec_blob(r, 6)->b;
+    if (rec_blob(r, 9) != NULL) {
+        import_level_state(g, rec_blob(r, 9));   // the doorway traces' floor dump
+    }
     g->frame = r->game_frame;
     g->stage = G(int, gb, 0);
     g->stage_type = G(int, gb, 4);
@@ -1531,6 +1537,51 @@ static void import_level(IsGame* g, const LevelIn* in) {
     g->lin.eff_max_hearts = in->eff_max;
     g->lin.coins = in->coins;
     g->lin.keys = in->keys;
+}
+
+// The floor a frames trace was recorded on (blob 9 on its first 'F'): the run facts
+// Level generation reads and the 137 RoomDescriptors it placed. The sim's Room::Init
+// builds the rooms the player walks into from these, exactly like the game's does; the
+// fields the dump does not carry (the per-cell saved grid state, the saved entities, the
+// poop/pit counts) are the sim's own bookkeeping from Room::SaveState.
+static void import_level_state(IsGame* g, const Blob* b) {
+    static LevelIn in;
+    static DescDump dd[IS_LEVEL_ROOMS];
+    const uint8_t* w;
+    uint32_t nw;
+    parse_level(b, &in, dd, &w, &nw);
+    assert(!in.has_weights);      // a doorway trace starts on a fresh floor
+    import_level(g, &in);
+    g->lev.curses = in.curses;
+    g->lev.n_room = in.n_room;
+    g->lev.start_room = in.start_room;
+    g->lev.current_room = in.current_room;
+    g->lev.prev_room = in.prev_room;
+    g->lev.last_boss = in.last_boss;
+    g->lev.boss_room_grid = in.boss_grid;
+    g->lev.placement_seed = in.placement_seed;
+    for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+        g->lev.grid[i] = (int16_t)in.grid[i];
+    }
+    for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
+        const DescDump* e = &dd[i];
+        IsDesc* d = &g->lev.desc[i];
+        memset(d, 0, sizeof(*d));
+        d->grid_index = e->grid_index;
+        d->safe_index = e->safe_index;
+        d->list_index = e->list_index;
+        d->data = e->pool == 0xffff ? -1 : (int)IS_ROOMCFG_RANGE[e->pool][0] + (int)e->idx;
+        d->doors = e->doors;
+        for (int k = 0; k < 8; k++) {
+            d->neighbor[k] = (int16_t)e->neighbor[k];
+        }
+        d->flags = e->flags;
+        d->visited = e->visited;
+        d->deco_seed = e->deco;
+        d->spawn_seed = e->spawn;
+        d->award_seed = e->award;
+        d->delirium = e->delirium;
+    }
 }
 
 static int test_levels(int argc, char** argv) {
