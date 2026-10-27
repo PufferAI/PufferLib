@@ -898,10 +898,6 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->shop_discount = db ? G(uint32_t, db->b, 4) : 0;
     g->n_order = 0;
     n_list = 0;
-    if (getenv("ISDBG")) {
-        printf("  CHK %d %d %d\n", effect_modelled(0x15), modelled(1000, 0x15),
-            effect_modelled(0x21));
-    }
     memset(slot_addr, 0, sizeof(slot_addr));
     int slot[MAX_ENTS];
     for (int i = 0, s = 1; i < r->n_ents; i++) {
@@ -910,11 +906,6 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         assert(slot[i] < IS_MAX_ENT);
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
-        }
-        if (getenv("ISDBG") && r->ents[i].type == 1000) {
-            int v = G(int, r->ents[i].b, 0x34), ty = r->ents[i].type;
-            printf("  LOOP %d type %x var %x em %d mod %d slot %d\n", i, ty, v,
-                effect_modelled(v), modelled(ty, v), slot[i]);
         }
         list_slot[n_list] = slot[i];
         list_type[n_list] = r->ents[i].type;
@@ -1493,23 +1484,10 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
                 nth += r->ents[j].type == e->type && G(uint32_t, r->ents[j].b, 0x720) == seed;
             }
             int s = find_seed_nth(g, seed, e->type, nth);
-            if (getenv("ISDBG") && e->type == 19) {
-                printf("  DBG B/A idx sim %d game %d simpos %a %a gamepos %a %a\n",
-                    s >= 0 ? g->ent[s].index : -1, G(int, e->b, 0x28),
-                    s >= 0 ? (double)g->ent[s].pos.x : 0.0, s >= 0 ? (double)g->ent[s].pos.y : 0.0,
-                    (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
-            }
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
             if (s >= 0) {
-                long b0 = d->bad;
                 cmp_ent(d, frame, &g->ent[s], e->b);
-                if (d->bad != b0 && getenv("ISDBG")) {
-                    printf("  DIFF ist %d gameidx %d iframe %d sim %a %a game %a %a\n",
-                        s, G(int, e->b, 0x28), frame,
-                        (double)g->ent[s].pos.x, (double)g->ent[s].pos.y,
-                        (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
-                }
             }
         }
     }
@@ -1788,16 +1766,6 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         }
         return;
     }
-    if (kind == 's') {
-        // a sound played inside an effect's Init: the Init's MT resync took its draw, only
-        // the replay delay is recorded
-        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
-        assert(id < dr.n_sounds);
-        if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
-            dr.until[id] = now + (arg & 0xff);
-        }
-        return;
-    }
     if (kind == 'S') {
         int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
@@ -1866,45 +1834,7 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     dr.grid_phase = 0;
     dr.cursor = 0;
     if (setjmp(dr.skip) == 0) {
-        if (getenv("ISDBG")) {
-            printf("  DBG frame %d room %.1f %.1f %.1f %.1f\n", frame,
-                (double)g->room.left, (double)g->room.top, (double)g->room.right,
-                (double)g->room.bottom);
-            for (int k = 0; k < n_list; k++) {
-                printf("  LST %d type %d var %d slot %d seed %u\n", k, list_type[k],
-                    list_var[k], list_slot[k], list_seed[k]);
-            }
-            for (int k = 0; k < g->n_order; k++) {
-                const IsEnt* de = &g->ent[g->order[k]];
-                if (de->type != 1000) {
-                    continue;
-                }
-                printf("  SIM eff iframe %d idx %d var %d pos %.3f %.3f vel %.4f %.4f"
-                    " state %d tmo %d fr %.4f loff %.2f dead %d tgt %.3f %.3f rot %.3f\n",
-                    frame, de->index, de->variant, (double)de->pos.x, (double)de->pos.y,
-                    (double)de->vel.x, (double)de->vel.y, de->u.eff.state, de->u.eff.timeout,
-                    (double)de->friction, (double)de->u.eff.layer_off, de->dead,
-                    (double)de->target_pos.x, (double)de->target_pos.y,
-                    (double)de->u.eff.rotation);
-            }
-        }
         is_game_update(g, held);
-        if (getenv("ISDBG")) {
-            for (int k = 0; k < g->n_order; k++) {
-                const IsEnt* de = &g->ent[g->order[k]];
-                if (de->type != 1000) {
-                    continue;
-                }
-                printf("  END eff iframe %d idx %d var %d pos %.4f %.4f vel %.4f %.4f"
-                    " state %d tmo %d fr %.4f dead %d tgt %.4f %.4f rot %.4f cell %d gt %d\n",
-                    frame, de->index, de->variant, (double)de->pos.x, (double)de->pos.y,
-                    (double)de->vel.x, (double)de->vel.y, de->u.eff.state, de->u.eff.timeout,
-                    (double)de->friction, de->dead, (double)de->target_pos.x,
-                    (double)de->target_pos.y, (double)de->u.eff.rotation,
-                    is_grid_index(&g->room, de->pos),
-                    is_grid_collision(&g->room, is_grid_index(&g->room, de->pos)));
-            }
-        }
         *normal = 1;
         r = expect(&dr, 'F', g);
     } else {

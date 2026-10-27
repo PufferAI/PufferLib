@@ -1483,7 +1483,15 @@ def bonys(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def darkfire(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for x, y in ((220, 220), (320, 300), (420, 380)):
+        g.lua("Isaac.Spawn(1000, 66, 0, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "darkfire": (darkfire, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
         ["--set-stage=1", "--set-stage-type=0"]),

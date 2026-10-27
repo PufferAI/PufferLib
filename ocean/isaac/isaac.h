@@ -11483,6 +11483,11 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
             tf |= g->ent[source].u.bomb.flags;
         }
         assert(tf == 0);   // BombTearflagEffects and the status effects are item-based
+        if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
+                || e->variant == 0x3f || e->variant == 0x40)) {
+            e->dead = 1;
+            continue;
+        }
         if (0.0f < dist && !(e->flags & 0x4000000) && !(t == 1 && e->mass == 1000.0f)) {
             float knock = (e->size + radius) - dist;
             knock = knock <= 15.0f ? knock : 15.0f;
@@ -11805,6 +11810,10 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     // first update; the 0x33's spawner passes SubType 1 for its player damage)
     assert(e->variant == 0x15 || e->variant == 0x21 || e->variant == 0x33
         || e->variant == 0x42);
+    if (e->variant == 0x15 || e->variant == 0x21) {
+        e->mass = 1.0f;
+        e->ent_coll = 4;
+    }
     is_hook(g, 'i', (int)(e - g->ent));                // MC_POST_EFFECT_INIT
 }
 
@@ -11957,10 +11966,10 @@ IS_FN void is_effect_dust_update(IsGame* g, IsEnt* e) {
             e->vel.y = e->vel.y * 0.1f;
         }
         if (gp != 0 && gp->type == IS_GRID_PIT
-                && is_grid_collision(&g->room, cell) != IS_GC_NONE) {
+                && is_grid_collision(&g->room, is_grid_index(&g->room, e->pos)) != IS_GC_NONE) {
             e->pos = e->target_pos;
             f->rotation = is_normalize_angle(is_random(&g->mt) * 360.0f);
-            if (is_grid_collision(&g->room, cell) == IS_GC_PIT) {
+            if (is_grid_collision(&g->room, is_grid_index(&g->room, e->pos)) == IS_GC_PIT) {
                 e->pos = v2_add(e->pos, is_random_unit_vector(g));
             }
         }
@@ -12160,10 +12169,10 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             f->timeout = r + 1;
             f->state = r + 2;
         }
-        float rx = is_random(&g->mt);
         float ry = is_random(&g->mt);
-        e->vel.x = e->vel.x + (rx * 0.1f - 0.05f);
-        e->vel.y = e->vel.y + (ry * 0.4f - 0.2f);
+        float rx = is_random(&g->mt);
+        e->vel.x = e->vel.x + (rx * 0.4f - 0.2f);
+        e->vel.y = e->vel.y + (ry * 0.1f - 0.05f);
         e->vel.x = e->vel.x * 0.98f;
         e->vel.y = e->vel.y * 0.97f;
         int frames = e->sprite.base.anim < 0 ? 0
@@ -13819,9 +13828,8 @@ IS_FN int is_find_index(const IsGame* g, int32_t index) {
 // EntityList::QueryRadius(pos, radius, mask): the last EntityList::collide pass's cell
 // spaces the mask selects, in the order QueryRadius queries them (familiars 1, tears 4,
 // enemies 8, projectiles 2, pickups 0x10), cells row by row with the cell's entries in
-// insertion order, each entity once per space; then the players (0x20), then the circle
-// test on all of them, then the effects list (0x40, whose updates are unmodelled: it
-// holds no entity the sim could test).
+// insertion order, each entity once per space; then the players (0x20), the circle test,
+// and finally the effects list (0x40) with its own circle test.
 // The spaces hold only entities with a nonzero EntityCollisionClass, and the players are
 // in no space at all: an enemy AI's query for enemies alone never sees the player
 IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out) {
@@ -13878,6 +13886,16 @@ IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t*
         float reach = rad + o->size;
         if (v2_dist_sq(o->pos, pos) < reach * reach) {
             out[m++] = out[i];
+        }
+    }
+    if (mask & 0x40) {
+        for (int i = 0; i < g->n_order; i++) {
+            int s = g->order[i];
+            const IsEnt* e = &g->ent[s];
+            float reach = rad + e->size;
+            if (e->exists && e->type == 1000 && v2_dist_sq(e->pos, pos) < reach * reach) {
+                out[m++] = s;
+            }
         }
     }
     return m;
@@ -16413,13 +16431,15 @@ IS_FN IS_NOINLINE void is_ai_fireplace(IsGame* g, int s) {
         n->projectile_cooldown--;
     }
     if (n->state == 8 && is_random_n(&g->mt, 7) == 0) {
-        // an ember: its offset and velocity take four Random() draws, then the spawn's seed
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x42);
+        float py = is_random(&g->mt);
+        float px = is_random(&g->mt);
+        V2 pos = v2_add(e->pos, v2(px * 16.0f - 8.0f,
+            (-15.0f - (e->hp * 15.0f) / 6.0f) - py * 15.0f));
+        float vy = is_random(&g->mt);
+        float vx = is_random(&g->mt);
+        V2 vel = v2(vx * 0.4f - 0.2f, vy * -1.6f - 0.8f);
+        uint32_t seed = is_mt_u32(&g->mt);
+        (void)is_spawn(g, 1000, 0x42, 0, pos, vel, s, seed);
     }
     if (n->state == 3 && is_grid_collision_at(&g->room, e->pos) != 0) {
         is_remove(e);
