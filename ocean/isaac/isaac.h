@@ -2537,6 +2537,11 @@ IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
         is_sprite_update(&p->item_sprite);
     }
     is_entity_integrate(e);
+    if (e->flags & 0x80) {
+        // Entity_Player::Update: the slow effect scales the next frame's friction by the
+        // root of its speed factor (Entity::AddSlowing's, 0.9 by default)
+        e->friction = e->friction * sqrtf(e->slow_speed);
+    }
     if (p->extra_anim && is_sprite_finished(&e->sprite, -1)) {
         p->extra_anim = 0;
     }
@@ -12822,12 +12827,19 @@ IS_FN void is_ai_clotty(IsGame* g, int s) {
                             is_spawn(g, 0xf, 0, 0, at, v2(0, 0), s, seed);
                         }
                     } else {
+                        // the mega clotty's four creeps, each sized by a fresh scale the
+                        // spawner sets after the spawn (so the first update takes it)
                         for (int i = 4; i != 0; i--) {
-                            is_mt_u32(&g->mt);
-                            is_random(&g->mt);
-                            is_random_unit_vector(g);
-                            is_cosmetic_effect(g, 0x16);
-                            is_random(&g->mt);
+                            uint32_t seed = is_mt_u32(&g->mt);
+                            float dist = is_random(&g->mt) * 40.0f;
+                            V2 at = v2_add(e->pos,
+                                v2_mul(is_random_unit_vector(g), dist));
+                            int c = is_spawn(g, 1000, 0x16, 0, at, v2(0, 0), s, seed);
+                            IsEffect* cf = &g->ent[c].u.eff;
+                            float sc = is_random(&g->mt) * 0.5f + 1.0f;
+                            cf->sprite_scale = v2(sc, sc);   // Vector2::One * sc
+                            cf->timeout = 0xd2;
+                            cf->lifespan = 0xd2;
                         }
                     }
                 }

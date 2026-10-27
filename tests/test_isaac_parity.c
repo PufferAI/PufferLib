@@ -328,6 +328,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         e->flip_x = G(uint8_t, b, 0x51c);
     }
     if (e->type == 1 || is_enemy(e)) {
+        e->slow_speed = G(float, b, 0x6b0);
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
         e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
