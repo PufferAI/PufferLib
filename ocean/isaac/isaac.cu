@@ -2,11 +2,12 @@
 // the real game on the host (tests/test_isaac_parity.c) and device-equal to the host
 // (tests/test_isaac_gpu.cu); build with --fmad=false (build.sh does for isaac).
 //
-// Episodes (arena, until room loading and level generation land): the start room of a
-// real run (a state imported from a trace: env.state_file, env.state_index) with
-// 1..env.max_enemies flies and pooters spawned away from the player; the
-// episode ends when they are all dead (cleared), the player dies, or after
-// env.max_steps steps. One thread per env runs env.frameskip logic frames per step.
+// Episodes (arena, until room loading and level generation run on the device): the start
+// room of a real run marked uncleared with its doors shut (a state imported from the arena
+// trace: env.state_file, env.state_index) with 1..env.max_enemies flies and pooters spawned
+// away from the player; the episode ends when they are all dead (cleared), the player
+// dies, or after env.max_steps steps. One thread per env runs env.frameskip logic frames per
+// step. ocean/isaac/isaac_play.py plays the same arena in the real game.
 #ifndef PUFFER_ISAAC_GPU_CU
 #define PUFFER_ISAAC_GPU_CU
 
@@ -257,11 +258,13 @@ static const char* isaac_str(Dict* kwargs, const char* key, const char* def) {
     return item && item->str && item->str[0] && strcmp(item->str, "None") != 0 ? item->str : def;
 }
 
-// The base state: record state_index of a test_isaac_parity "states" file
+// The base state: record state_index of a test_isaac_parity "states" file (build.sh writes
+// it from the arena trace), with the run's item pools set up as ItemPool::Init does at run
+// start (traces do not record them; the parity driver initialises them the same way)
 static void isaac_load_base(IsGame* out, const char* path, int index) {
     FILE* f = fopen(path, "rb");
     if (!f) {
-        fprintf(stderr, "isaac: cannot open %s (make it with test_isaac_parity states)\n", path);
+        fprintf(stderr, "isaac: cannot open %s (build.sh writes it)\n", path);
         exit(1);
     }
     uint32_t hdr[3];
@@ -270,6 +273,7 @@ static void isaac_load_base(IsGame* out, const char* path, int index) {
     fseek(f, 12 + (long)index * (4 + sizeof(IsGame)) + 4, SEEK_SET);
     assert(fread(out, sizeof(IsGame), 1, f) == 1);
     fclose(f);
+    is_item_pool_init(out);
 }
 
 Env* puf_vec_create(int n, Dict* kwargs, obs_t* observations, float* actions, float* rewards,
@@ -288,11 +292,11 @@ Env* puf_vec_create(int n, Dict* kwargs, obs_t* observations, float* actions, fl
 
     is_init_units();
     cudaMemcpyToSymbol(is_units_d, is_units_h, sizeof(is_units_h));
-    // the deepest frame (EntityList::collide's cell spaces) needs ~6.5 KB of stack
-    cudaDeviceSetLimit(cudaLimitStackSize, 8192);
+    // the scratch spaces live in IsGame, so the frames are small (ptxas: under 1 KB)
+    cudaDeviceSetLimit(cudaLimitStackSize, 2048);
 
     static IsGame base;
-    isaac_load_base(&base, isaac_str(kwargs, "state_file", "build/isaac/states.bin"),
+    isaac_load_base(&base, isaac_str(kwargs, "state_file", "build/isaac/arena_states.bin"),
         (int)dict_get(kwargs, "state_index"));
     cudaMalloc((void**)&g_isaac.base, sizeof(IsGame));
     cudaMemcpy(g_isaac.base, &base, sizeof(IsGame), cudaMemcpyHostToDevice);

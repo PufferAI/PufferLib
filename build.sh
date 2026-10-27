@@ -156,10 +156,16 @@ if [ "$ENV" = "clifford" ]; then
 fi
 
 # The Isaac sim is bit-exact only without FMA contraction (env and trainer are one
-# translation unit). Its tables are generated from the game's data and glibc's sources.
+# translation unit). Its tables are generated from the game's data and glibc's sources, and
+# the arena's base state ([env] state_file) is imported from a recorded trace with this
+# build's IsGame layout (ocean/isaac/isaac_trace.py arena build/isaac/traces/arena-lead1.trace)
 if [ "$ENV" = "isaac" ]; then
-    [ -f build/isaac/isaac_data.h ] || python3 ocean/isaac/gen_data.py
+    python3 ocean/isaac/gen_data.py > /dev/null
     [ -f build/isaac/isaac_libm_lgpl.h ] || python3 ocean/isaac/gen_libm.py
+    clang -O2 -ffp-contract=off -Iocean/isaac -Ibuild/isaac tests/test_isaac_parity.c -lm \
+        -o build/isaac/test_isaac_parity
+    build/isaac/test_isaac_parity states build/isaac/traces/arena-lead1.trace \
+        build/isaac/arena_states.bin > /dev/null
     EXTRA_CFLAGS+=(--fmad=false -Ibuild/isaac)
 fi
 
