@@ -3136,6 +3136,10 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
 }
 
 IS_FN void is_flush_queue_item(IsGame* g);
+IS_FN void is_queue_item(IsGame* g, int id, int charge, int touched);
+IS_FN void is_remove_collectible(IsGame* g, int id);
+IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype);
+IS_FN void is_reset_item_state(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
@@ -3230,6 +3234,10 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     if (!e->dead) {
         is_player_control_movement(e, p, held);
         is_player_control_bombs(g, interp ? g->pressed : 0, interp);
+        // Entity_Player::control_active_item: using the held active item (the item button
+        // pressed or held) is not ported, so it asserts instead of leaving the use out
+        assert(p->active_item == 0 || !(held & IS_BTN_ITEM)
+            && !(interp && (g->pressed & IS_BTN_ITEM)));
         is_player_control_shooting(g, held, interp);
         if (p->movement_direction != -1) {
             p->last_action_triggers |= 2;
@@ -9453,6 +9461,45 @@ IS_FN void is_flush_queue_item(IsGame* g) {
     p->queue_touched = 0;
 }
 
+// Entity_Player::QueueItem: any pending item flushes first, then the config and the
+// pickup's charge and touched flag wait for the item animation
+IS_FN void is_queue_item(IsGame* g, int id, int charge, int touched) {
+    IsPlayer* p = &g->player;
+    is_flush_queue_item(g);
+    p->queue_kind = 1;
+    p->queue_id = id;
+    p->queue_charge = charge;
+    p->queue_touched = (uint8_t)touched;
+}
+
+// Entity_Player::RemoveCollectible: the count drops, a removed active item clears the slot
+// (its battery, its state animation and the timers) and the second slot, the item's cache
+// flags re-evaluate. Costumes and the temporary effects it removes are cosmetic/item paths
+IS_FN void is_remove_collectible(IsGame* g, int id) {
+    IsPlayer* p = &g->player;
+    if (id == 0) {
+        return;
+    }
+    assert(g->ent[0].variant == 0);
+    if (p->n_collectible[id] > 0) {
+        p->n_collectible[id]--;
+    }
+    if (id == p->active_item) {
+        p->battery_charge = 0;
+        p->active_item = 0;
+        assert(id != 0x122);   // the jar's UseActiveItem
+        is_reset_item_state(g);
+        p->item_state_timer = 0;
+        // swap_active_item: the Schoolbag's second item moves into the slot (no second
+        // slot exists without item 0x216, which asserts at pickup)
+        assert(p->canned_item == 0);
+    } else if (id == p->canned_item) {
+        assert(0);  // the Schoolbag's second slot
+    }
+    p->dirty |= is_item_config(id)->cache;
+    is_evaluate_items(g);
+}
+
 // Room::GetFrameCount
 IS_FN int is_room_frame_count(const IsGame* g) {
     return g->room_loaded ? g->frame - g->room_start : -1;
@@ -10323,6 +10370,42 @@ heart_done:;
     }
 }
 
+// Entity_Pickup::Morph: the pickup re-inits as another variant/subtype from a fresh
+// InitSeed (its own RNG class 7, no global draw) and takes its position, targets, flags,
+// shop id and price back; a collectible pedestal's charge follows the item's MaxCharge.
+// The Wait the init sets stays (Morph does not restore it), which is what keeps a swapped
+// pedestal from being picked up again at once
+IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype) {
+    IsPickup* k = &e->u.pickup;
+    IsRng rng = is_rng(e->init_seed, 7);
+    uint32_t seed = is_rng_next(&rng);
+    V2 target = e->target_pos, pos = e->pos, vel = e->vel;
+    int parent = e->parent, child = e->child, target_ent = e->target;
+    int shop = k->shop_item_id, timeout = k->timeout;
+    uint8_t touched = k->touched, c2e = k->c2e, options = k->options;
+    e->variant = variant;
+    e->subtype = subtype;
+    e->init_seed = seed;
+    is_pickup_init(g, e);   // Entity_Pickup::Init: the config, the sprite and the wait
+    e->target_pos = target;
+    e->pos = pos;
+    e->vel = vel;
+    k->charge = 0;
+    k->anim_state = 0;
+    e->parent = parent;
+    e->child = child;
+    e->target = target_ent;
+    k->touched = touched;
+    k->c2e = c2e;
+    k->options = options;
+    k->timeout = timeout;
+    if (variant == 100 && subtype != 0 && is_item_config(subtype)->type == 3) {
+        k->charge = is_item_config(subtype)->maxcharges;
+    }
+    k->shop_item_id = shop;
+    is_pickup_set_price(g, e, 0);   // Morph's SetPrice with its keep-price flag clear
+}
+
 // Entity_Pickup::update_magnet_effect: without the Magnet item/trinket only the grid
 // class reset runs (the attraction and duplicate spawns are item paths)
 IS_FN void is_pickup_magnet(IsGame* g, IsEnt* e) {
@@ -10375,10 +10458,31 @@ IS_FN IS_NOINLINE int is_pickup_update(IsGame* g, int s) {
             }
         }
     }
-    assert(k->magnet == 0);  // grid pull / swallowed item retarget
+    if (k->magnet == 2) {
+        e->target_pos = e->pos;
+        k->magnet = 0;
+    }
     if (e->variant == 100 || k->price != 0 || e->variant == 0x17c
             || (e->variant == 0x14 && e->subtype == 6)) {
         e->vel = v2_sub(e->target_pos, e->pos);
+    }
+    if (k->magnet == 1) {
+        // the swapped-out pedestal is pulled to the door it was swapped next to and away
+        // from the player; it retargets itself on the next update
+        V2 pp = g->ent[0].pos;
+        for (int slot = 0; slot < 8; slot++) {
+            IsGrid* d = is_room_get_door(&g->room, slot);
+            if (d == NULL) {
+                continue;
+            }
+            V2 dp = is_grid_pos(&g->room, d->index);
+            if (v2_len_sq(v2_sub(dp, pp)) < 4900.0f) {
+                e->vel = v2_add(e->vel, v2_add(v2_resize(v2_sub(e->pos, dp), 5.0f),
+                    v2_resize(v2_sub(e->pos, pp), 3.0f)));
+                break;
+            }
+        }
+        k->magnet = 2;
     }
     if (e->variant == 0x17c) {
         e->size = 30.0f;
@@ -10833,23 +10937,56 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
             c5 = is_holding_item(p);
             if (c5 == 0 && p->item_hold_cooldown == 0 && k->wait < 1 && k->timeout < 0) {
                 int id = e->subtype;
+                int price = k->price;
                 int charge = k->charge;
+                const IsItemCfg* c = is_item_config(id);
+                int swapped = 0;
                 is_item_pool_remove_collectible(g, id);
                 is_pickup_pickup_sound(g, e);
                 assert(id != 0x227);  // The Battery's swap for the active item
                 is_sprite_remove_overlay(&e->sprite);
                 is_sprite_play(&e->sprite, IS_AN_PlayerPickupSparkle, 0);
                 is_player_animate_pickup(g, IS_AN_Pickup);
-                b4 = 0;
-                p->queue_kind = 1;
-                p->queue_id = id;
-                p->queue_charge = charge;
-                p->queue_touched = k->touched;
-                e->subtype = 0;
-                if (k->price != 0) {
-                    is_remove(e);
+                // an active item taken while another is held: the pickup flushes the
+                // queue, becomes the held item (its charge is the old one's plus the
+                // battery's), and the new item is queued after it
+                if (c->type == 3) {
+                    is_flush_queue_item(g);
+                    if (p->active_item != 0 && !(is_has_collectible(p, 0x216)
+                            && p->canned_item == 0)) {
+                        int old = p->active_item;
+                        int chg = p->active_charge + p->battery_charge;
+                        e->subtype = old;
+                        is_remove_collectible(g, old);
+                        is_pickup_morph(g, e, e->variant, old);
+                        k->charge = chg;
+                        // a swapped pedestal next to a door is pulled to it
+                        V2 pp = g->ent[0].pos;
+                        for (int slot = 0; slot < 8; slot++) {
+                            IsGrid* d = is_room_get_door(&g->room, slot);
+                            if (d != NULL && v2_len_sq(v2_sub(is_grid_pos(&g->room,
+                                    d->index), pp)) < 4900.0f) {
+                                k->magnet = 1;
+                                break;
+                            }
+                        }
+                        swapped = 1;
+                    }
+                    // SetOverlayFrame("Alternates", the item's frame) is render-only
+                    is_queue_item(g, id, charge, k->touched);
                 } else {
-                    is_sprite_set_frame_named(&e->sprite, IS_AN_Empty, 0);
+                    is_queue_item(g, id, charge, k->touched);
+                }
+                if (swapped) {
+                    k->touched = 1;
+                    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+                } else {
+                    e->subtype = 0;
+                    if (price != 0) {
+                        is_remove(e);
+                    } else {
+                        is_sprite_set_frame_named(&e->sprite, IS_AN_Empty, 0);
+                    }
                 }
                 c5 = 1;
                 b30 = 1;
@@ -13588,8 +13725,79 @@ IS_FN void is_add_transformation(IsPlayer* p, int id) {
     }
 }
 
+// Entity_Player::IsItemTimed: the active items whose charge fills on its own, which the
+// item's use path (Entity_Player::control_active_item) drives; that path is not ported, so
+// picking one up asserts
+IS_FN int is_item_timed(int id) {
+    return id == 0x121 || id == 0xa4 || id == 0x152 || id == 0x126 || id == 0x1e4
+        || id == 0x160 || id == 0x1fb || id == 0x1f8;
+}
+
+// Entity_Player::SetActiveCharge: the charge clamps to the item's MaxCharge; growing it
+// flashes the bar (render-only) and plays the charge sounds unless the item is timed.
+// The Battery's overflow (item 0x3f) fills BatteryCharge through its own effect, and the
+// charge trinkets (0x65, 100) re-evaluate every stat: both unported
+IS_FN void is_set_active_charge(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    int old = p->active_charge;
+    if (p->active_item != 0) {
+        const IsItemCfg* c = is_item_config(p->active_item);
+        int max = c->maxcharges;
+        int target = n < max ? n : max;
+        if (p->active_charge < target && !is_item_timed(p->active_item)) {
+            is_sound(g, n < max ? 0xab : 0xda, 2);
+        }
+        p->active_charge = target;
+        assert(!is_has_collectible(p, 0x3f));   // The Battery's overflow charge
+        assert(old == p->active_charge || (!is_has_trinket(g, p, 0x65)
+            && !is_has_trinket(g, p, 100)));    // the charge trinkets' EvaluateItems
+    }
+    // the second active item (the Schoolbag's, +0x38e8) only exists with item 0x216
+    assert(p->canned_item == 0);
+    // HUD::SetSecondScreenRefresh(1) is render-only, and SoundEffects::Stop(0xaa/0xab)
+    // leaves the recorded replay state alone
+}
+
+// Entity_Player::ResetItemState: the item-state special cases and the reset. The costumes
+// of states 0x31/0x152 are cosmetic; 0x2f (an item whose state changes the tears) makes
+// EvaluateItems rerun its weapon block. A use in progress (state != 0) would restart the
+// item's "HideItem" animation, but the use path is not ported, so other states assert
+IS_FN void is_reset_item_state(IsGame* g) {
+    IsPlayer* p = &g->player;
+    int st = p->item_state;
+    if (st == 0x2f) {
+        p->dirty |= 0x100;
+        is_evaluate_items(g);
+    }
+    assert(st == 0 || st == 0x2f);   // the costumes and the "HideItem" restart
+    p->item_state = 0;
+}
+
+// AddCollectible's active-item slot (LAB_006a1d29): the held active item is replaced (its
+// count clears), the new one takes the pickup's charge, and the sub-charge and the item
+// animation cooldown reset. Only the three dirty-flag items set their cache here: an
+// active item's stats come from the slot, not from the pickup
+IS_FN void is_active_item_slot(IsGame* g, const IsItemCfg* c, int id, int charge) {
+    IsPlayer* p = &g->player;
+    assert(!is_item_timed(id));
+    // the Schoolbag's second slot: item 0x216 is unported (it asserts at pickup)
+    assert(p->canned_item == 0 && !is_has_collectible(p, 0x216));
+    p->battery_charge = 0;
+    p->n_collectible[p->active_item] = 0;
+    p->active_item = id;
+    p->active_busy = 1;
+    is_set_active_charge(g, charge);
+    p->active_busy = 0;
+    is_reset_item_state(g);
+    p->active_sub_charge = 0;
+    p->item_hold_cooldown = 0x1e;   // the use's +0x2a26 byte stays 0 (no use is ported)
+    if (id == 0xb5 || id == 0x82 || id == 0x1b7) {
+        p->dirty |= c->cache;
+    }
+}
+
 // Entity_Player::AddCollectible: the config's consumable and health grants, the held count,
-// the active-item swap and the cache flags, then EvaluateItems. Costumes and the persistent
+// the active-item slot and the cache flags, then EvaluateItems. Costumes and the persistent
 // collection are cosmetic/save state; param_4 is the queue's "not touched".
 IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
     IsPlayer* p = &g->player;
@@ -13603,21 +13811,23 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
     assert(g->ent[0].variant == 0);
     p->n_collectible[id]++;
     if (c->type == 3 && !touched) {
-        assert(0);  // the active-item slot, its charges and ResetItemState
+        is_active_item_slot(g, c, id, charge);
+    } else {
+        is_add_bombs(p, c->bombs);
+        is_add_keys(p, c->keys);
+        is_add_coins(g, c->coins);
+        is_add_max_hearts(g, c->maxhearts, 0);
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, c->hearts);
+        }
+        is_add_soul_hearts(g, c->soulhearts);
+        is_add_black_hearts(g, c->blackhearts);
+        if (c->type == 3) {
+            is_active_item_slot(g, c, id, charge);
+        } else {
+            p->dirty |= c->cache;
+        }
     }
-    is_add_bombs(p, c->bombs);
-    is_add_keys(p, c->keys);
-    is_add_coins(g, c->coins);
-    is_add_max_hearts(g, c->maxhearts, 0);
-    if (g->challenge != 0x19) {
-        is_add_hearts(g, c->hearts);
-    }
-    is_add_soul_hearts(g, c->soulhearts);
-    is_add_black_hearts(g, c->blackhearts);
-    if (c->type == 3) {
-        assert(0);  // the active-item slot (LAB_006a1d29)
-    }
-    p->dirty |= c->cache;
     is_add_transformation(p, id);
     assert(!is_item_unported(id));
     is_evaluate_items(g);

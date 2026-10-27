@@ -2119,6 +2119,16 @@ def familiars(g, t, frames, rng):
     items_walk(g, t, frames, rng, FAMILIARS, 64)
 
 
+# the active items the slot port covers: the run starts with the D6 (Isaac's starting
+# active item, collectible 105, in every recorded run), so picking the Bible (33) up swaps
+# the slot and picking the D6 again swaps it back
+ITEM_ACTIVE = [33, 105]
+
+
+def items_active(g, t, frames, rng):
+    items_walk(g, t, frames, rng, ITEM_ACTIVE)
+
+
 def itemptr(name):
     # one tear-flag item's own trace (registered below as "items-<name>")
     def run(g, t, frames, rng):
@@ -2552,6 +2562,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "fliers": (fliers, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-active": (items_active, ["--set-stage=1", "--set-stage-type=0"]),
     "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-homing": (itemptr("homing"), ["--set-stage=1", "--set-stage-type=0"]),
