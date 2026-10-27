@@ -3108,6 +3108,7 @@ IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
 IS_FN void is_ai_gurdy(IsGame* g, int s);
+IS_FN void is_ai_widow(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
@@ -16460,6 +16461,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x24:
         is_ai_gurdy(g, s);
         break;
+    case 0x64:
+        is_ai_widow(g, s);
+        break;
     case 0x14:
         is_ai_monstro(g, s);
         break;
@@ -17257,6 +17261,196 @@ IS_FN IS_NOINLINE void is_ai_gurdy(IsGame* g, int s) {
     n->state = 8;
     is_sprite_play(&e->sprite, IS_TAB(IS_GURDY_ATTACK)[atk], 0);
     n->i1 = atk;
+}
+
+// Entity_NPC::ai_widow: Widow (0x64) keeps her own EntityCollisionClass at 2 and picks
+// between three attacks once her Idle has finished: state 6 is the hop (the velocity in
+// V1 for 17 frames, then a 100-damage landing blast on every enemy within 60 px), state 8
+// is the web (eight 0x19/0x1a effects thrown out from her with a growing scale, then a
+// spider: 0x1e for the plain subtypes, 0x5e for subtype 1, never more than two children)
+// and state 9 the second attack: a thrown-away 0x1d hopper, two or one thrown spiders, two
+// 0x12 pooters for subtype 2, or a single 9-mode shot for subtype 1. Variant 1 has its own
+// ring shot in state 8.
+IS_FN IS_NOINLINE void is_ai_widow(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state != 0) {
+        e->friction = e->friction * 0.8f;
+        V2 to = v2_sub(is_calc_target_position(g, e), e->pos);
+        int target = is_player_target(g, e);
+        V2 pv = v2_sub(g->ent[target].pos, e->pos);
+        uint32_t state = n->state;
+        e->ent_coll = 2;
+        if (state == 4) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            int r = is_random_n(&g->mt, 3);
+            int enemies = g->room_enemies + g->room_enemies_new;
+            if ((r == 0 && 100.0f < v2_len(to))
+                    || (e->variant == 0 && 0 < enemies && 5 < enemies) || 0 < n->i1) {
+                n->i1 = 0;
+                n->state_frame = 0;
+                n->state = 6;
+                e->friction = e->friction * 0.7f;
+                n->v1 = v2_mul(v2_norm(to), 4.0f);
+                return;
+            }
+            // the candidates are always the idle and the hop, the web only until she has
+            // six enemies alive (or always for variant 0)
+            int cand[3] = {4, 8, 9};
+            int nc = (enemies < 6 || e->variant == 0) ? 3 : 2;
+            n->state_frame = 0;
+            n->state = (uint32_t)cand[is_random_n(&g->mt, nc)];
+            return;
+        }
+        if (state == 6) {
+            is_sprite_play(&e->sprite, IS_AN_Jump, 0);
+            int f = ++n->state_frame;
+            if (f == 7) {
+                is_sound(g, 0xe, 2);
+            } else if (f == 0x17) {
+                is_sound(g, 0x30, 2);
+            }
+            if ((uint32_t)(f - 6) < 0x11) {
+                e->ent_coll = 0;
+                e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+            } else if (f == 0x17) {
+                // the landing blast (EntityList::QueryRadius(60)): 100 damage to every
+                // enemy but another Widow
+                for (int k = 0; k < g->n_order; k++) {
+                    IsEnt* o = &g->ent[g->order[k]];
+                    if (o->type <= 9 || o->type == e->type) {
+                        continue;
+                    }
+                    float rr = 60.0f + o->size;
+                    if (v2_len_sq(v2_sub(o->pos, e->pos)) < rr * rr) {
+                        is_take_damage(g, o, 100.0f, 0, 0x1e, s);
+                    }
+                }
+            } else if (0x29 < f) {
+                n->state = 4;
+            }
+            e->friction = e->friction * 0.9f;
+            return;
+        }
+        if (state == 8) {
+            is_sprite_play(&e->sprite, IS_AN_Attack01, 0);
+            int f0 = n->state_frame;
+            int f = ++n->state_frame;
+            if ((uint32_t)(f0 - 0x12) < 8 && (f0 - 0x11 < 8 || e->variant == 1)) {
+                // the web is a real creep (0x19, 0x1a for subtype 1), scaled by its
+                // index in the throw and updated at once by the spawner
+                float k = (float)(f0 - 0x11);
+                V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), k * 3.0f));
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 1000, 0x19 + (e->subtype == 1), 0, at, v2(0, 0), s, seed);
+                float sc = k * 0.2f + 1.0f;
+                g->ent[w].u.eff.sprite_scale = v2(sc, sc);
+                is_effect_update(g, w);
+                is_hook(g, 'E', w);               // its update, run at once
+                is_sound(g, 0xb9, 2);
+                f = n->state_frame;
+            }
+            if (f == 0x12) {
+                if (e->variant == 1) {
+                    IsParams q = is_params(g);
+                    int16_t out[IS_MAX_SHOTS];
+                    is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+                    return;
+                }
+                int typ = 0x1e, var = 0;
+                if (e->subtype != 2) {
+                    var = (e->subtype != 1) * 2;
+                    if (e->subtype == 1) {
+                        typ = 0x5e;
+                    }
+                }
+                // query_npcs_spawnertype(this->Type) without a type filter: every entity
+                // she spawned, creeps included, keeps the spider away
+                int kids = 0;
+                for (int k = 0; k < g->n_order; k++) {
+                    if (g->ent[g->order[k]].spawner_type == e->type) {
+                        kids++;
+                    }
+                }
+                if (kids < 2) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int sp = is_spawn(g, typ, var, 0, v2_add(e->pos, v2(0.0f, 30.0f)),
+                        v2(0, 0), s, seed);
+                    g->ent[sp].hp = 10.0f;
+                    n->i1 = n->i1 + 1;
+                }
+                return;
+            }
+            if (f < 0x2e) {
+                return;
+            }
+        } else if (state == 9) {
+            is_sprite_play(&e->sprite, IS_AN_Attack02, 0);
+            int f = ++n->state_frame;
+            if (f == 3) {
+                is_sound(g, 0x9e, 2);
+            }
+            if (f == 9) {
+                int enemies = g->room_enemies + g->room_enemies_new;
+                if (e->variant == 1) {
+                    if (is_random_n(&g->mt, 3) == 0) {
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int sp = is_spawn(g, 0x1d, 1, 0, e->pos, v2(0, 0), s, seed);
+                        IsEnt* o = &g->ent[sp];
+                        o->target_pos = is_find_free_pickup_spawn(g, g->ent[target].pos,
+                            50.0f, 0);
+                        o->u.npc.state = 4;
+                        o->u.npc.state_frame = 5;
+                        is_sprite_play(&o->sprite, IS_AN_Hop, 1);
+                        is_sprite_set_frame_named(&o->sprite, IS_AN_Hop, 5);
+                        return;
+                    }
+                    if (is_random_n(&g->mt, 2) == 0 && enemies < 5) {
+                        for (int i = 0; i < 2; i++) {
+                            V2 at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                            is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                        }
+                        return;
+                    }
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                    is_throw_spider(g, s, e->pos, at, 1, -30.0f);
+                    return;
+                }
+                if (e->subtype == 2) {
+                    // two pooters thrown out in the player's direction at +-37 degrees
+                    V2 d = v2_mul(v2_norm(pv), 13.0f);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int a = is_spawn(g, 0x12, 0, 0, e->pos,
+                        v2(d.y * 0.4f + d.x, d.x * 0.4f + d.y), s, seed);
+                    g->ent[a].flags = g->ent[a].flags & ~4ull;
+                    g->ent[a].x54c = 1;
+                    seed = is_mt_u32(&g->mt);
+                    int b = is_spawn(g, 0x12, 0, 0, e->pos,
+                        v2(d.x - d.y * 0.4f, d.x * -0.4f + d.y), s, seed);
+                    g->ent[b].x54c = 1;
+                    g->ent[b].flags = g->ent[b].flags & ~4ull;
+                    return;
+                }
+                if (e->subtype != 1) {
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                    is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                    return;
+                }
+                is_sound(g, 0xb2, 2);
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, v2_add(e->pos, v2(0.0f, -15.0f)), v2(8.0f, 6.0f), 9,
+                    &q, out);
+                return;
+            }
+            if (f < 0x1f) {
+                return;
+            }
+        } else {
+            return;
+        }
+    }
+    n->state = 4;
 }
 
 // Entity_NPC::ai_monstro for Monstro (0x14): the walk toward CalcTargetPosition, the taunt's
@@ -18732,7 +18926,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
         || t == 0x59 || t == 0xef || t == 0x21 || t == 0xd9 || t == 0x105 || t == 0xe2
-        || t == 0xe3 || t == 0x24);
+        || t == 0xe3 || t == 0x24 || t == 0x64);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
