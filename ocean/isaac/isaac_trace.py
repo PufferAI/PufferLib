@@ -229,6 +229,119 @@ def record_sync(g, t, kind, args, held, extra=()):
 DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
 
 
+def shoot_at(x, y, tx, ty):
+    # the shoot buttons (16 left, 32 right, 64 up, 128 down) towards (tx, ty)
+    m = 0
+    if tx < x - 6:
+        m |= 16
+    elif tx > x + 6:
+        m |= 32
+    if ty < y - 6:
+        m |= 64
+    elif ty > y + 6:
+        m |= 128
+    return m
+
+
+def enemies(g):
+    # [(x, y)] of the room's active enemies (Entity:IsActiveEnemy), through Lua
+    s = g.lua('local o={} for _,e in ipairs(Isaac.GetRoomEntities()) do '
+        'if e:IsActiveEnemy(false) then o[#o+1]=string.format("%.0f,%.0f", e.Position.X, '
+        'e.Position.Y) end end return table.concat(o, ";")')
+    out = []
+    for e in s.split(";"):
+        if e:
+            x, y = e.split(",")
+            out.append((float(x), float(y)))
+    return out
+
+
+def walkthrough(g, t, frames, rng):
+    # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
+    # at every room the walk picks a door whose target was never visited yet (a
+    # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
+    # debug 3 keeps the run alive) and walks into the door. The player stands still and
+    # shoots while an enemy is alive: the doors are shut until the room is cleared
+    # the floor is generated from the run's start seed, so the same --seed gives the same
+    # floor: Seeds::SetStartSeed's stage seeds, then "stage N" = Level::SetStage + Init
+    seed = rng.getrandbits(32) or 1
+    g.set_start_seed(seed)
+    stage = g.i32(g.game())
+    g.reply(["exec stage %d" % stage])
+    kind, args = g.sync()
+    assert kind == "F", (kind, args)
+    print("start seed %08x, stage %d" % (seed, stage))
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, cell, prev, target = 0, 0, -1, -1, None
+    lastx, lasty, stuck = 0.0, 0.0, 0
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            a = g.game()
+            c = g.i32(a + 0x99f0)
+            if c != cell:
+                prev, cell = cell, c
+                slot = g.i32(a + 0x9708 + 4 * c)
+                cur = a + DESC_BASE + slot * DESC_STRIDE
+                best = None
+                for s, pos, var, state in doors_of(g):
+                    # hidden (0/7) and locked (2) doors are not walkable
+                    if var not in (1, 8):
+                        continue
+                    nb = g.i32(cur + 0x28 + 4 * s)
+                    if nb < 0:
+                        continue
+                    nslot = g.i32(a + 0x9708 + 4 * nb)
+                    vis = g.i32(a + DESC_BASE + nslot * DESC_STRIDE + 0x4c) \
+                        if nslot >= 0 else 1
+                    # an unvisited neighbour first, then any other, the way back last
+                    score = (0 if vis == 0 else 1) + (2 if nb == prev else 0)
+                    if best is None or score < best[0]:
+                        best = (score, s, pos)
+                target = None
+                if best is not None:
+                    s, pos = best[1], best[2]
+                    target = (pos[0] + DOOR_OFFSETS[s % 4][0],
+                        pos[1] + DOOR_OFFSETS[s % 4][1], DOOR_MOVES[s % 4])
+            x, y = player_xy(g)
+            es = enemies(g)
+            if es:
+                ex, ey = min(es, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
+                # stand and shoot unless the enemy is far, then close in; the tears die
+                # inside a wall (the player's head in a wall), so keep off the bounds
+                held = shoot_at(x, y, ex, ey)
+                left, top, right, bottom = struct.unpack("<ffff",
+                    g.read(g.room() + 0x1c, 16))
+                if x - left < 70 or right - x < 70 or y - top < 70 or bottom - y < 70:
+                    held |= steer(x, y, (left + right) / 2, (top + bottom) / 2)
+                elif (ex - x) ** 2 + (ey - y) ** 2 > 100 ** 2:
+                    held |= steer(x, y, ex, ey)
+            elif target is not None:
+                # the door's own direction once the walk reaches its entry point
+                held = steer(x, y, target[0], target[1]) or target[2]
+            else:
+                held = rng.choice(MOVES)
+            # a rock or pit between the player and where he is walking: wander a little
+            if (x - lastx) ** 2 + (y - lasty) ** 2 < 4:
+                stuck += 1
+            else:
+                stuck = 0
+            lastx, lasty = x, y
+            if stuck > 12:
+                held = (held & ~15) | rng.choice(MOVES)
+                if stuck > 40:
+                    stuck = 0
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, g.game(), level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
 def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
@@ -414,12 +527,15 @@ def spawn(g, type, variant, x, y):
         % (type, variant, x, y))
 
 
-# The door slots' entry offsets: Room::check_player_enter_door's per-slot Vector2
-DOOR_OFFSETS = ((18, 0), (0, 18), (-18, 0), (0, -18))
+# The door slots' entry offsets: Room::check_player_enter_door's per-slot Vector2, i.e.
+# eDoorSlot = 0 left, 1 up, 2 right, 3 down, and the move that walks out through each
+DOOR_OFFSETS = ((-18, 0), (0, -18), (18, 0), (0, 18))
+DOOR_MOVES = (1, 4, 2, 8)
 
 
 def doors_of(g):
-    # [(slot, position)] of the room's door grid entities (GridEntity_Door: slot +0x530)
+    # [(slot, position, variant, state)] of the room's door grid entities
+    # (GridEntity_Door: slot +0x530, variant +0xc, state +0x10)
     room = g.room()
     w, h = struct.unpack("<ii", g.read(room + 0x14, 8))
     rb = g.read(room, 0xe98)
@@ -431,8 +547,9 @@ def doors_of(g):
         b = g.read(p, 0xa40)
         if struct.unpack_from("<i", b, 0x8)[0] != 16:
             continue
-        slot = struct.unpack_from("<i", b, 0x530)[0]
-        out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w))))
+        slot, var, state = struct.unpack_from("<iii", b, 0x530)[0], \
+            struct.unpack_from("<i", b, 0xc)[0], struct.unpack_from("<i", b, 0x10)[0]
+        out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w)), var, state))
     return out
 
 
@@ -473,7 +590,7 @@ def doorway(g, t, frames, rng):
             if d != desc:
                 desc, rooms = d, rooms + 1
                 doors = doors_of(g)
-                slot, pos = doors[0]
+                slot, pos, var, state = doors[0]
                 target = (pos[0] + DOOR_OFFSETS[slot % 4][0], pos[1] + DOOR_OFFSETS[slot % 4][1])
             if rooms <= 2:
                 x, y = player_xy(g)
@@ -1484,7 +1601,91 @@ def bonys(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def darkfire(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for x, y in ((220, 220), (320, 300), (420, 380)):
+        g.lua("Isaac.Spawn(1000, 66, 0, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def crispies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i in range(5):
+        spawn(g, 226, 2, 100 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def effectflies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(12):
+        spawn(g, 1000, 33, 120 + 40 * (i % 6), 200 + 120 * (i // 6))
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def parentflies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('local p=Isaac.Spawn(33, 0, 0, Vector(320, 300), Vector(0, 0), nil) '
+        'for i=1,8 do local e=Isaac.Spawn(1000, 33, 0, '
+        'Vector(280+i*10, 320), Vector(0, 0), p); e.Parent=p end return 1')
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def wallcreeps(g, t, frames, rng):
+    # wall creeps (240) and wall huggers (242): the wall snap and the 1.8 SizeMulti that
+    # makes their collisions capsules, the slide along the wall, the creep's frame
+    # 10/13/16 spit and the hugger's frame-10 one
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, x, y) in enumerate([(240, 100, 100), (240, 400, 120), (240, 200, 400),
+            (242, 500, 250), (242, 120, 300)]):
+        spawn(g, typ, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def embryos(g, t, frames, rng):
+    # Embryos (77): the wander/flee, "Walk Sad", the landing slowdown
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (x, y) in enumerate([(140, 200), (300, 180), (420, 300), (200, 340)]):
+        spawn(g, 77, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def dukies(g, t, frames, rng):
+    # Dukies (288): the drift, the cough's attack-fly spawns (a second one on Random(3))
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (x, y) in enumerate([(150, 200), (300, 170), (420, 320), (250, 380)]):
+        spawn(g, 288, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def oneteeth(g, t, frames, rng):
+    # one teeth (232/234): the walk to the player, the random V1 turns and the dash along
+    # V2 when the player is in its 80..160 range on a diagonal
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for x, y in [(150, 210), (320, 170), (420, 330), (240, 380)]:
+        spawn(g, 234, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def mushrooms(g, t, frames, rng):
+    # mushrooms (300): blocking (the quarter damage), the Reveal shots (modes 6 and 7),
+    # the hide/revealed cycle
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for x, y in [(150, 200), (320, 180), (430, 320), (230, 370)]:
+        spawn(g, 300, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
+    "effectflies": (effectflies, ["--set-stage=1", "--set-stage-type=0"]),
+    "crispies": (crispies, ["--set-stage=1", "--set-stage-type=0"]),
+    "darkfire": (darkfire, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
         ["--set-stage=1", "--set-stage-type=0"]),
@@ -1511,6 +1712,12 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
+    "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
+    "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
+    "walkthrough5": (walkthrough, ["--set-stage=5", "--set-stage-type=0"]),
+    "walkthrough6": (walkthrough, ["--set-stage=6", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "hives": (hives, ["--set-stage=1", "--set-stage-type=0"]),
     "leapers": (leapers, ["--set-stage=1", "--set-stage-type=0"]),
@@ -1578,7 +1785,12 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "chargervariants": (chargervariants, ["--set-stage=1", "--set-stage-type=0"]),
     "jumpingspiders": (jumpingspiders, ["--set-stage=1", "--set-stage-type=0"]),
     "laser": (laser, ["--set-stage=1", "--set-stage-type=0"]),
-    "bonys": (bonys, ["--set-stage=1", "--set-stage-type=0"])}
+    "bonys": (bonys, ["--set-stage=1", "--set-stage-type=0"]),
+    "wallcreeps": (wallcreeps, ["--set-stage=1", "--set-stage-type=0"]),
+    "embryos": (embryos, ["--set-stage=1", "--set-stage-type=0"]),
+    "dukies": (dukies, ["--set-stage=1", "--set-stage-type=0"]),
+    "oneteeth": (oneteeth, ["--set-stage=1", "--set-stage-type=0"]),
+    "mushrooms": (mushrooms, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

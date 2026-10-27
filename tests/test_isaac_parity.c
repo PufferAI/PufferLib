@@ -692,6 +692,8 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->amb_sfx[1] = G(float, b, 0x3c2c);
     for (int i = 0; i < 2; i++) {
         int off = 0x3c38 + i * 0x1c;
+        r->shockwave_pos[i] = v2(G(float, b, off - 8), G(float, b, off - 4));
+        r->shockwave_strength[i] = G(float, b, off + 4);
         r->ambient_value[i] = G(float, b, off);
         r->ambient_delta[i] = G(float, b, off + 8);
         r->ambient_frame[i] = G(int, b, off + 12);
@@ -746,7 +748,8 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->shape = 1;
     const Blob* gb = rec_blob(rec, 6);
     if (gb->size >= 44) {
-        r->desc_flags = (uint32_t)G(int, gb->b, 24);
+        // the current descriptor's flags (Room+8 -> RoomDescriptor+0x50) go into
+        // is_desc(g, room_index): import_game sets them once room_index is known
         r->deco_seed = G(uint32_t, gb->b, 28);
         r->spawn_seed = G(uint32_t, gb->b, 32);
         r->award_seed = G(uint32_t, gb->b, 36);
@@ -762,9 +765,11 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the roundy's wave and the creeps 0x16..0x1a (the brain's trail spawns them for real;
-    // their other spawn sites still route through is_cosmetic_effect)
-    return variant == 0x3d || (uint32_t)(variant - 0x16) < 5;
+    // the creeps (0x16..0x1a), the roundy's waves (0x3d, 0x43), the ambient dust (0x15),
+    // the Duke of Flies' fly (0x21), the gaper's blood explosion (0x33) and the dark
+    // fire's ember (0x42)
+    return (uint32_t)(variant - 0x16) < 5 || variant == 0x3d || variant == 0x43
+        || variant == 0x15 || variant == 0x21 || variant == 0x33 || variant == 0x42;
 }
 
 static int modelled(int type, int variant) {
@@ -793,6 +798,7 @@ typedef struct SeenState {
     int n_hit;
     int hit[IS_MAX_ENT];
     uint64_t seen[8];
+    float layer_off;
 } SeenState;
 static SeenState seen_state[IS_MAX_ENT];
 
@@ -802,6 +808,7 @@ static void save_seen(const IsGame* g) {
         seen_state[s].seed = g->ent[s].init_seed;
         seen_state[s].type = g->ent[s].type;
         seen_state[s].index = g->ent[s].index;
+        seen_state[s].layer_off = g->ent[s].u.eff.layer_off;
         if (g->ent[s].type == 2) {
             seen_state[s].n_hit = g->ent[s].u.tear.n_hit;
             memcpy(seen_state[s].hit, g->ent[s].u.tear.hit, sizeof(seen_state[s].hit));
@@ -822,6 +829,13 @@ static void keep_seen(IsGame* g) {
                 g->ent[s].u.tear.n_hit = seen_state[k].n_hit;
                 memcpy(g->ent[s].u.tear.hit, seen_state[k].hit, sizeof(seen_state[k].hit));
             }
+            // an effect's layer offset (ANM2 LayerState, heap) drives the fly's death
+            // spiral and no entity dump carries it
+            if (g->ent[s].type == 1000 && seen_state[k].type == 1000
+                    && seen_state[k].seed == g->ent[s].init_seed
+                    && seen_state[k].index == g->ent[s].index) {
+                g->ent[s].u.eff.layer_off = seen_state[k].layer_off;
+            }
             if (seen_state[k].addr == slot_addr[s]
                     && seen_state[k].seed == g->ent[s].init_seed) {
                 memcpy(g->ent[s].u.npc.pf.seen, seen_state[k].seen,
@@ -831,7 +845,7 @@ static void keep_seen(IsGame* g) {
     }
 }
 
-static int list_slot[MAX_ENTS], list_type[MAX_ENTS];
+static int list_slot[MAX_ENTS], list_type[MAX_ENTS], list_var[MAX_ENTS];
 static uint32_t list_seed[MAX_ENTS];
 static uint8_t list_light[MAX_ENTS];
 static int n_list;
@@ -862,6 +876,15 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->debug_flags = G(uint32_t, gb, 20);
     if (rec_blob(r, 6)->size >= 44) {
         g->room_index = G(int, gb, 40);
+        // Room+8 is the level's descriptor of the room it is in; its flags (clear bit,
+        // spikes summoned, the first-visit rolls) are the only copy the game has
+        is_desc(g, g->room_index)->flags = (uint32_t)G(int, gb, 24);
+        if (g->lev.n_room > 0) {
+            int data = is_desc(g, g->room_index)->data;
+            if (0 <= data && data < IS_N_ROOMCFG) {
+                g->room.shape = IS_TAB(IS_ROOMCFG)[data].shape;
+            }
+        }
     }
     // traces before the light pass inputs were recorded on the game's default options
     // (lighting on) in unlit, uncursed rooms
@@ -898,6 +921,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         list_slot[n_list] = slot[i];
         list_type[n_list] = r->ents[i].type;
+        list_var[n_list] = G(int, r->ents[i].b, 0x34);
         list_seed[n_list] = G(uint32_t, r->ents[i].b, 0x720);
         list_light[n_list] = slot[i] < 0 && is_light_source(r->ents[i].type,
             G(int, r->ents[i].b, 0x34), G(uint64_t, r->ents[i].b, 0x540),
@@ -1244,9 +1268,13 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
     CMP_I(rng.s1);
     CMP_I(rng.s2);
     if (s->type == IS_GRID_TNT || s->type == IS_GRID_SPIKES
-            || s->type == IS_GRID_SPIKES_ONOFF || s->type == IS_GRID_POOP
-            || (IS_GRID_ROCK <= s->type && s->type <= IS_GRID_ROCK_ALT)
-            || s->type == IS_GRID_ROCK_SS) {
+            || s->type == IS_GRID_SPIKES_ONOFF || s->type == IS_GRID_POOP) {
+        CMP_I(timer);
+    } else if (is_rock_type(s->type)
+            && (s->type == IS_GRID_ROCK_BOMB || s->state == 3)) {
+        // GridEntity_Rock+0x558 is uninitialized for the other rocks: InitSubclass writes
+        // it only for the bomb rock and Update/Destroy read it only when the state is the
+        // rubble's 3
         CMP_I(timer);
     }
     if (s->type == IS_GRID_FIREPLACE) {
@@ -1298,7 +1326,7 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
 }
 
 // The Room and its grid entities at an 'F' record
-static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
+static void cmp_room(Diff* d, int frame, const IsGame* gg, const IsRoom* s, const Rec* r) {
     const uint8_t* b = rec_blob(r, 1)->b;
     IsRoom g;
     import_room(&g, r);
@@ -1313,13 +1341,21 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
     CMP_I(clear_countdown);
     for (int i = 0; i < 2; i++) {
         cmp_f(d, "ambient_value", frame, s->ambient_value[i], g.ambient_value[i]);
+        cmp_f(d, "shockwave_pos.x", frame, s->shockwave_pos[i].x, g.shockwave_pos[i].x);
+        cmp_f(d, "shockwave_pos.y", frame, s->shockwave_pos[i].y, g.shockwave_pos[i].y);
+        cmp_f(d, "shockwave_strength", frame, s->shockwave_strength[i], g.shockwave_strength[i]);
+        cmp_f(d, "ambient_delta", frame, s->ambient_delta[i], g.ambient_delta[i]);
+        cmp_i(d, "ambient_duration", frame, s->ambient_duration[i], g.ambient_duration[i]);
         cmp_i(d, "ambient_frame", frame, s->ambient_frame[i], g.ambient_frame[i]);
     }
     CMP_I(perimeter_time);
     CMP_I(room_timer);
     CMP_I(shockwave_next);
     if (rec_blob(r, 6)->size >= 44) {
-        CMP_I(desc_flags);
+        // Room+8's descriptor flags against the trace's copy
+        cmp_i(d, "descriptor flags", frame,
+            is_desc((IsGame*)gg, gg->room_index)->flags,
+            (long)G(int, rec_blob(r, 6)->b, 24));
     }
     for (int i = 0; i < s->w * s->h; i++) {
         const Blob* gb = 0;
@@ -1460,6 +1496,17 @@ static int find_seed_nth(const IsGame* g, uint32_t seed, int type, int nth) {
 // game gave several entities one seed, by their order in the list
 static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
     int frame = r->isaac_frame;
+    if (r->kind == 'F') {
+        int sim_flies = 0, game_flies = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* e = &g->ent[g->order[k]];
+            sim_flies += e->type == 1000 && e->variant == 0x21;
+        }
+        for (int k = 0; k < r->n_ents; k++) {
+            game_flies += r->ents[k].type == 1000 && G(int, r->ents[k].b, 0x34) == 0x21;
+        }
+        cmp_i(d, "effect fly count", frame, sim_flies, game_flies);
+    }
     for (int i = 0; i < r->n_ents; i++) {
         const Ent* e = &r->ents[i];
         if (e->type == 1) {
@@ -1472,23 +1519,10 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
                 nth += r->ents[j].type == e->type && G(uint32_t, r->ents[j].b, 0x720) == seed;
             }
             int s = find_seed_nth(g, seed, e->type, nth);
-            if (getenv("ISDBG") && e->type == 19) {
-                printf("  DBG B/A idx sim %d game %d simpos %a %a gamepos %a %a\n",
-                    s >= 0 ? g->ent[s].index : -1, G(int, e->b, 0x28),
-                    s >= 0 ? (double)g->ent[s].pos.x : 0.0, s >= 0 ? (double)g->ent[s].pos.y : 0.0,
-                    (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
-            }
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
             if (s >= 0) {
-                long b0 = d->bad;
                 cmp_ent(d, frame, &g->ent[s], e->b);
-                if (d->bad != b0 && getenv("ISDBG")) {
-                    printf("  DIFF ist %d gameidx %d iframe %d sim %a %a game %a %a\n",
-                        s, G(int, e->b, 0x28), frame,
-                        (double)g->ent[s].pos.x, (double)g->ent[s].pos.y,
-                        (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
-                }
             }
         }
     }
@@ -1755,16 +1789,6 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         cmp_record(dr.d, g, r);
         cmp_mt(dr.d, dr.isaac_frame, kind == 'B' ? "npc before ai" : "npc ai", &g->mt, r);
         import_mt(&g->mt, r);
-        return;
-    }
-    if (kind == 's') {
-        // a sound played inside an effect's Init: the Init's MT resync took its draw, only
-        // the replay delay is recorded
-        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
-        assert(id < dr.n_sounds);
-        if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
-            dr.until[id] = now + (arg & 0xff);
-        }
         return;
     }
     if (kind == 's') {
@@ -2211,6 +2235,7 @@ static int test_frames(int argc, char** argv) {
     dr.g = &g;
     dr.d = &d;
     for (int a = 0; a < argc; a++) {
+        g.lev.n_room = 0;
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;
@@ -2239,7 +2264,7 @@ static int test_frames(int argc, char** argv) {
                     G(int, rec_blob(r, 1)->b, 0x16b8));
                 cmp_i(&d, "room enemies new", r->isaac_frame, g.room_enemies_new,
                     G(int, rec_blob(r, 1)->b, 0x16b4));
-                cmp_room(&d, r->isaac_frame, &g.room, r);
+                cmp_room(&d, r->isaac_frame, &g, &g.room, r);
                 cmp_mt(&d, r->isaac_frame, "frame", &g.mt, r);
                 cmp_sounds(&d, &dr, r);
                 frames++;
