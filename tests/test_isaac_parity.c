@@ -65,7 +65,7 @@ static Trace trace_open(const char* path) {
         munmap((void*)m, size);
         assert(strchr(path, '\'') == NULL);
         char cmd[4096];
-        snprintf(cmd, sizeof(cmd), "zstd -dcq -- '%s'", path);
+        snprintf(cmd, sizeof(cmd), "zstd -dcqf -- '%s'", path);
         FILE* z = popen(cmd, "r");
         assert(z);
         size_t cap = (size_t)1 << 26, n = 0, k;
