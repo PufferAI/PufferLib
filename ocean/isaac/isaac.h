@@ -2637,6 +2637,7 @@ IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
+IS_FN void is_ai_fistula(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -12872,6 +12873,11 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x131:
         is_ai_hopper(g, s);
         break;
+    case 0x47:
+    case 0x48:
+    case 0x49:
+        is_ai_fistula(g, s);
+        break;
     case 0x63:
         is_ai_gurdy_jr(g, s);
         break;
@@ -13104,6 +13110,62 @@ IS_FN void is_effect_update(IsGame* g, int ord) {
 }
 
 // ---- NPC AI: bosses ----
+
+// Entity_NPC::ai_fistula: the large mass splits into four, the medium masses into two.
+IS_FN void is_ai_fistula(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        e->grid_coll = IS_EGC_WALLS;
+        return;
+    }
+    if (e->subtype == 1) {
+        e->friction = e->friction * 0.9f;
+    }
+    e->friction = e->friction * 0.9f;
+    if (e->flags & 0x200) {
+        is_pf_move_randomly(g, s, 0);
+    } else {
+        float speed = e->type == 0x48 ? 0.38f : e->type == 0x49 ? 0.56f : 0.2f;
+        speed = speed / e->friction;
+        e->vel.x = e->vel.x > 0.0f ? e->vel.x + speed : e->vel.x - speed;
+        e->vel.y = e->vel.y > 0.0f ? e->vel.y + speed : e->vel.y - speed;
+        assert(!(e->flags & 0x1000800));  // status-effect evasion
+    }
+    if (!e->dead) {
+        return;
+    }
+    V2 d = v2_mul(is_random_unit_vector(g), 20.0f);
+    if (e->type == 0x49) {
+        is_sound(g, 0x109, 2);
+        is_pf_update_grid_index(g, e);
+        int idx = n->pf.grid;
+        if ((uint32_t)idx < 0x1c0 && g->room.grid[idx].path == 3000 && e->variant != 1) {
+            return;
+        }
+        assert(e->variant != 1);  // variant 1 spawns two walkers
+        int type = e->subtype == 1 ? 25 : 23;
+        if (type != 25 && is_grid_collision_at(&g->room, e->pos) != 0) {
+            return;
+        }
+        assert(type != 23);  // ai_maggot_leech is the walkers slice
+        int child = is_spawn(g, type, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+        g->ent[child].flags &= ~4ull;
+        g->ent[child].hp *= 0.75f;
+        return;
+    }
+    int type = e->type == 0x47 ? 0x48 : 0x49;
+    int count = e->type == 0x47 ? (e->subtype == 1 || e->variant == 1 ? 3 : 4) : 2;
+    for (int i = 0; i < count; i++) {
+        V2 off = i == 0 ? d : i == 1 ? v2(-d.x, -d.y)
+            : i == 2 ? v2(d.x, -d.y) : v2(-d.x, d.y);
+        V2 vel = i == 2 && count == 3 ? v2(0, 0) : v2_mul(off, 0.2f);
+        int child = is_spawn(g, type, e->variant, e->subtype, v2_add(e->pos, off), vel, s,
+            is_mt_u32(&g->mt));
+        g->ent[child].flags = (g->ent[child].flags & ~4ull) | (e->flags & 0x80000000ull);
+    }
+}
 
 // Entity_Player item/has queries, defined with the pickups below (the deathspawn)
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
@@ -13692,7 +13754,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14
         || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
-        || t == 0x1f || t == 0xf3);
+        || t == 0x1f || t == 0xf3 || t == 0x47 || t == 0x48 || t == 0x49);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
@@ -15784,6 +15846,13 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
         if (g->ent[g->order[k]].exists) {
             g->order[m++] = g->order[k];
         } else {
+            // Effects are omitted from order[]; keep their insertion points aligned as
+            // removed entities before them disappear from the next frame's list.
+            for (int i = 0; i < g->n_effect; i++) {
+                if (g->effect[i].ord > m) {
+                    g->effect[i].ord--;
+                }
+            }
             is_pf_free_costs(g, g->order[k]);
         }
     }
