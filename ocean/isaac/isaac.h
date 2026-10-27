@@ -15802,12 +15802,15 @@ IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e) {
 
 IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out);  // collision
 
-// The slot of the entity with this Entity::Index in the current update list, -1 when it
-// is gone: the cell spaces carry the previous pass's slots, which the frame's import has
-// renumbered since. A room's reset leaves its entities' slots behind with their Index and
-// the next room counts its own from 0 again, so the search only accepts a live slot (the
-// game's space holds entity pointers, and a removed entity's pointer is no longer in it)
-IS_FN int is_find_index(const IsGame* g, int32_t index) {
+// The slot of the entity a cell space recorded, -1 when it is gone. The spaces hold entity
+// pointers, so an entity that died earlier in the same pass is still in them (its slot
+// keeps its Index); the frame's import renumbers the slots under a space built before it,
+// and a room's reset empties them, so the recorded slot is only good while it still holds
+// that Index and the lookup otherwise goes by Index among the live slots
+IS_FN int is_find_index(const IsGame* g, int32_t index, int slot) {
+    if (0 < slot && slot < IS_MAX_ENT && g->ent[slot].index == index) {
+        return slot;
+    }
     for (int s = 1; s < IS_MAX_ENT; s++) {
         if (g->ent[s].exists && g->ent[s].index == index) {
             return s;
@@ -15837,7 +15840,7 @@ IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t*
         }
         const IsSpace* s = sp[k];
         for (int j = 0; j < s->n; j++) {
-            at[j] = (int16_t)is_find_index(g, s->idx[j]);
+            at[j] = (int16_t)is_find_index(g, s->idx[j], s->ent[j]);
         }
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
@@ -25838,10 +25841,12 @@ IS_FN void is_room_reset(IsGame* g) {
     r->random_tile = -1;
     g->n_order = 0;
     // Room::reset's EntityList::Reset destroys the room's entities: their slots go with
-    // them (the player, slot 0, is not part of the list). The room's entities then count
+    // them (the player, slot 0, is not part of the list), Index included, so a cell space
+    // built before the reset no longer resolves to them. The room's entities then count
     // their Index from 0 again
     for (int s = 1; s < IS_MAX_ENT; s++) {
         g->ent[s].exists = 0;
+        g->ent[s].index = -1;
     }
     // the room's update list is emptied and the player is put back first without taking a
     // spawn index (its Index stays what it was; the room's entities count from 0)
