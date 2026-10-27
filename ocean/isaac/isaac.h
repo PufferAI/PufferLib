@@ -2967,6 +2967,7 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
+IS_FN void is_ai_gemini(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -13369,6 +13370,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x3f:
         is_ai_famine(g, s);
         break;
+    case 0x4f:
+        is_ai_gemini(g, s);
+        break;
     case 0xed:
         assert(0);  // ai_maggot_leech and gameplay creep belong to walkers and effects slices
         break;
@@ -14331,6 +14335,294 @@ IS_FN void is_ai_famine(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_gemini for the Gemini family (79). Variants 0..2 are the big forms (the
+// main AI), 10..19 their babies and 20 the umbilical cord, which only drops its dead flag.
+IS_FN void is_ai_gemini_main(IsGame* g, int s);
+IS_FN void is_ai_gemini_baby(IsGame* g, int s);
+
+IS_FN void is_ai_gemini(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    float f = e->friction * 0.8f;
+    e->friction = f;
+    if (e->subtype != 0) {
+        e->friction = f * 0.92f;
+    }
+    int v = e->variant;
+    if (e->dead && (v == 1 || v == 0xb)) {
+        // a dying Steven or Steven baby bursts into eight shots out of its side
+        IsParams q = is_params(g);
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+        v = e->variant;
+    }
+    if (9 < v) {
+        if (v < 0x14) {
+            is_ai_gemini_baby(g, s);
+            return;
+        }
+        e->flags = (e->flags & ~4ull) | 0x40000;
+        return;
+    }
+    is_ai_gemini_main(g, s);
+}
+
+// Entity_NPC::ai_gemini_main: Gemini (variant 0), Steven (1) and the Blighted Ovum (2) walk
+// at the player; its first update spawns the baby at its side (variant + 10) and, for
+// Gemini, the eighteen umbilical cords of variant 20 that trail behind it. State 8 is the
+// rage that follows the baby's death.
+IS_FN void is_ai_gemini_main(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->variant == 2 && is_frame(g, e, 7, 0)) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x16);
+    }
+    if (n->state == 3) {
+        is_sprite_remove_overlay(&e->sprite);
+        is_sprite_play(&e->sprite, IS_AN_Pant, 0);
+        n->ai_speed = 0.0f;
+        n->state_frame = n->state_frame + 1;
+        if (100 < n->state_frame) {
+            n->state = 4;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_set_overlay_frame(&e->sprite, IS_AN_IdleHead, 0);
+        }
+    } else if (n->state < 4) {
+        if (n->state == 0) {
+            int c = is_spawn(g, e->type, e->variant + 10, 0, v2_add(e->pos, v2(0.0f, -8.0f)),
+                v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[c].parent = s;
+            e->child = c;
+            is_npc_update(g, c);
+            if (e->variant != 0) {
+                n->state = 4;   // its own colour is render-only
+            } else {
+                if (e->subtype != 1) {
+                    for (int i = 1;; i++) {
+                        int q = is_spawn(g, e->type, 0x14, 0, e->pos, v2(0, 0), s,
+                            is_mt_u32(&g->mt));
+                        if (i != 10) {
+                            g->ent[q].flags &= ~4ull;
+                        }
+                        g->ent[q].parent = s;
+                        g->ent[q].ent_coll = 0;
+                        g->ent[q].visible = 0;
+                        if (i != 10 && i == 0x12) {
+                            break;
+                        }
+                    }
+                }
+                n->state = 4;
+            }
+        }
+    } else if (n->state == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        float speed = e->variant == 2 ? 1.6f : 1.4f;
+        n->ai_speed = speed;
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), speed * 0.83f, 900, 1);
+        is_sprite_set_overlay_frame(&e->sprite, IS_AN_IdleHead, 0);
+        if (is_random_n(&g->mt, 0x3c) == 0
+                && (e->variant != 2 || is_random_n(&g->mt, 4) == 0)) {
+            is_sound(g, 0x7a, 2);
+            n->state_frame = 0;
+            n->state = 8;
+        }
+    } else if (n->state == 8) {
+        float speed = (n->ai_speed + 0.04f) * 0.98f;
+        n->ai_speed = speed;
+        if (e->variant == 2) {
+            speed = speed + 0.2f;
+        }
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), speed * 0.83f, 900, 1);
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_sprite_play_overlay(&e->sprite, IS_AN_RageBody, 0);
+        n->state_frame = n->state_frame + 1;
+        if (100 < n->state_frame) {
+            n->state_frame = 0;
+            n->state = (e->variant == 2) + 3;
+        }
+    }
+    // a child that lost its parent link is forgotten
+    if (e->child >= 0 && g->ent[e->child].parent < 0) {
+        e->child = -1;
+    }
+    if (e->subtype == 1) {
+        return;
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = e->variant == 0 ? is_query_type(g, 0x4f, -1, q) : 0;
+    if (e->child < 0 || e->dead) {
+        // the cords go with the baby
+        if (e->variant == 0) {
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (o->variant == 0x14 && o->parent == s) {
+                    is_remove(o);
+                }
+            }
+        }
+        return;
+    }
+    IsEnt* c = &g->ent[e->child];
+    V2 d = v2_sub(e->pos, c->pos);
+    float len = v2_len(d);
+    if (e->variant == 1) {
+        if (len <= 0.0f) {
+            return;
+        }
+        if (c->parent == s && c->friction != 0.0f) {
+            V2 v = v2_div(v2_mul(v2_mul(d, len - 26.0f), 0.1f), len);
+            c->vel = v2_add(c->vel, v2_div(v, c->friction));
+        }
+    } else if (76.0f < len) {
+        if (c->friction != 0.0f) {
+            V2 v = v2_div(v2_mul(v2_mul(d, len - 76.0f), 0.01f), len);
+            c->vel = v2_add(c->vel, v2_div(v, c->friction));
+        }
+    }
+    if (e->variant == 0) {
+        // the cords hang behind Gemini in a row that sags with its distance to the baby
+        float i = 0.0f;
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o->variant != 0x14 || o->parent != s) {
+                continue;
+            }
+            float a = (16.0f - i) / 18.0f;
+            float b = fabsf(i - 9.0f) * 0.5f;
+            float t = 196.0f - len <= 0.0f ? 0.0f : (196.0f - len) / 196.0f;
+            o->pos.x = (e->pos.x - d.x * a) - 6.0f;
+            o->pos.y = ((e->pos.y - a * d.y) - 20.0f) + (16.0f - b * b) * t * 1.5f + i * 0.8f;
+            o->visible = 1;
+            i = i + 1.0f;
+        }
+    }
+}
+
+// Entity_NPC::ai_gemini_baby: the babies follow their main form and shoot; a baby without
+// its parent rages (and a Steven baby turns at a third of its parent's health). The
+// Blighted Ovum's baby (variant 0xc) is not a boss and fires a laser line once it has
+// lined itself up with the player.
+IS_FN void is_ai_gemini_baby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        if (e->variant == 0xc) {
+            e->flags |= 1;
+            e->invincible = 1;
+            n->boss = 0;
+            if (e->parent >= 0) {
+                g->ent[e->parent].child = -1;
+            }
+            return;
+        }
+        return;
+    }
+    e->grid_coll = IS_EGC_WALLS;
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    V2 dtp = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    if (e->variant != 0xc) {
+        int rage = e->parent < 0;
+        if (!rage && e->variant == 0xb) {
+            float hp = g->ent[e->parent].hp;
+            rage = hp <= 60.0f && hp != 60.0f;
+        }
+        if (!rage) {
+            e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.25f), e->friction));
+            IsParams q = is_params(g);
+            if (n->projectile_delay == 0) {
+                is_sound(g, 0x13e, 2);
+                is_sound(g, 0xb2, 2);
+            }
+            q.height_mod = -15.0f;
+            q.falling_speed_mod = 3.0f;
+            q.velocity_multi = 1.2f;
+            if (is_try_shoot(g, s, 300.0f, 5, 0x11, 1, 0, &q)) {
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+            } else if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Walk01, 0);
+            }
+            if (fabsf(d.x) <= fabsf(d.y)) {
+                return;
+            }
+            e->flip_x = d.x < 0.0f;
+            return;
+        }
+        if (!is_sprite_finished(&e->sprite, IS_AN_Rage)) {
+            if (!is_sprite_playing(&e->sprite, IS_AN_Walk02)
+                    && !is_sprite_playing(&e->sprite, IS_AN_Rage)) {
+                is_sound(g, 0x19, 2);
+                is_sprite_play(&e->sprite, IS_AN_Rage, 1);
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Walk02, 0);
+        }
+        e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+        e->parent = -1;
+        e->vel = v2_div(e->vel, 0.85f);
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.5f), e->friction));
+        e->mass = 8.0f;
+        if (fabsf(d.x) <= fabsf(d.y)) {
+            return;
+        }
+        e->flip_x = d.x < 0.0f;
+        return;
+    }
+    if (e->parent < 0 || g->ent[e->parent].dead) {
+        is_kill(g, e);
+    }
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+    int sf = n->state_frame;
+    if (n->state == 4) {
+        if (sf < 0xa0) {
+            if (v2_len(d) < 300.0f) {
+                V2 v = v2_mul(v2_norm(d), 0.65f);
+                v.y = v.y * 0.9f;
+                e->vel = v2_add(e->vel, v2_div(v, e->friction));
+            }
+        } else {
+            float k = d.y * 0.01f;
+            float c = 0.2f <= k ? 0.2f : (-0.2f < k ? k : -0.2f);
+            e->vel.y = c / e->friction + e->vel.y;
+        }
+        if (is_random_n(&g->mt, 0x1e) == 0 && 0x3c < sf && sf < 0xa0) {
+            sf = 0xa0;
+        } else if (is_random_n(&g->mt, 0x28) == 0 && 0xf0 < sf) {
+            sf = 0;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Walk01, 0);
+        e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        int lined = 0;
+        if (0x28 < sf && (fabsf(dtp.x) < 20.0f || fabsf(dtp.y) < 20.0f)
+                && v2_len(dtp) < 300.0f && is_pos_visible(g, e->pos)) {
+            n->v1 = is_axis_unit(dtp);
+            lined = 1;
+            if (fabsf(n->v1.x) <= 0.0f) {
+                n->v1 = v2(0, 0);
+            } else {
+                n->state = 8;
+                n->state_frame = 0;
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+                e->flip_x = n->v1.x <= 0.0f && n->v1.x != 0.0f;
+            }
+        }
+        n->state_frame = lined ? n->state_frame + 1 : sf + 1;
+        return;
+    }
+    if (n->state == 8) {
+        if (sf == 0xf) {
+            assert(0);   // Entity_Laser::ShootAngle along the aim (the fliers slice)
+        }
+        if (0x37 < sf) {
+            n->state = 4;
+            n->state_frame = 1;
+            return;
+        }
+    }
+    n->state_frame = sf + 1;
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -14478,7 +14770,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14
         || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
         || t == 0x1f || t == 0xf3 || t == 0x47 || t == 0x48 || t == 0x49 || t == 0x16
-        || t == 0xcd || t == 0x3f);
+        || t == 0xcd || t == 0x3f || t == 0x4f);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
