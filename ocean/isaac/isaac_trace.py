@@ -26,7 +26,10 @@
 #              u32 lighting option, f32 darkness, u32 curses), 7 AwardSeed and
 #              ShopItemDiscountIdx, 8 the player's collectible counts, 9 a fireplace's
 #              ember vector (address = its grid slot), 10 the floor's generation state
-#              (level_blob: run facts, the 13x13 grid, the 137 RoomDescriptors)
+#              (level_blob: run facts, the 13x13 grid, the 137 RoomDescriptors),
+#              11 the player's per-collectible RNG vector (Entity_Player+0x2958: 16-byte
+#              RNG states, one per collectible id; the seeds come from the spawn seed, so
+#              they cannot be recomputed from the recorded InitSeed)
 import argparse, random, struct
 from isaac_game import IsaacGame, G_MANAGER
 
@@ -127,6 +130,19 @@ def item_blob(g, ents):
     return []
 
 
+def item_rng_blob(g, ents):
+    # the per-collectible RNG states (Entity_Player+0x2958): Entity_Player::Init seeds them
+    # from the spawn seed, and check_familiar draws each new familiar's spawn seed from the
+    # item's entry, so the sim has to import them like the counts
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] != 1:
+            continue
+        begin, end = struct.unpack_from("<QQ", b, 0x2958)
+        assert end > begin and end - begin <= 16 * 600, (hex(begin), hex(end))
+        return [(11, addr, g.read(begin, end - begin))]
+    return []
+
+
 def damage_blobs(g, ents):
     out = []
     for addr, b in ents:
@@ -158,7 +174,8 @@ def sync_contents(g, kind, args, extra=()):
     ents = g.entities()
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
-            + item_blob(g, ents) + damage_blobs(g, ents) + list(extra))
+            + item_blob(g, ents) + item_rng_blob(g, ents) + damage_blobs(g, ents)
+            + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):

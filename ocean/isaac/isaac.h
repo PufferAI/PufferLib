@@ -888,6 +888,11 @@ typedef struct IsPlayer {
     int speed_up_2;                 // +0x2ac8
     int speed_up_3;                 // +0x2a1c
     int fly_e4, fly_e8, fly_f0, fly_04;  // +0x29e4 +0x29e8 +0x29f0 +0x2a04 flying counters
+    int bob_count;                  // +0x29f4 the Bob transformation counter
+    int yes_mother_count;           // +0x29fc the "Yes Mother?" transformation counter
+    int funguy_count;               // +0x29ec the Fun Guy transformation counter
+    int oh_crap_count;              // +0x2a08 the Oh Crap transformation counter
+    int spider_count;               // +0x2a14 the spider-baby transformation counter
     int damage_up_2;                // +0x2ac0
     int shotspeed_up_2;             // +0x2acc
     int luck_up_2;                  // +0x2ad0
@@ -1793,7 +1798,9 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
 IS_FN void is_familiar_init(IsGame* g, IsEnt* e);
+IS_FN void is_familiar_update(IsGame* g, int s);
 IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng);
+IS_FN void is_evaluate_familiars(IsGame* g);
 IS_FN const IsItemCfg* is_item_config(int id);
 IS_FN const IsItemCfg* is_trinket_config(int id);
 IS_FN void is_evaluate_items(IsGame* g);
@@ -10326,7 +10333,9 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x80) {
         is_evaluate_flying(g);
     }
-    assert(!(d & 0x200));   // familiars
+    if ((d & 0x200) && g->ent[0].variant == 0) {
+        is_evaluate_familiars(g);
+    }
     if (d & 0x400) {
         is_evaluate_luck(g);
     }
@@ -10334,25 +10343,53 @@ IS_FN void is_evaluate_items(IsGame* g) {
     is_evaluate_tail(g);
 }
 
-// AddCollectible's per-item effect switch (spawns, transformations, level reveals, extra
-// hearts, per-item RNGs): none of it is ported, so reaching one of these ids asserts
+// AddCollectible's per-item effect switch (spawns, level reveals, extra hearts, per-item
+// RNGs): none of it is ported, so reaching one of these ids asserts. The ids of the
+// transformation-counter sets are not here: is_add_transformation counts those
 IS_FN int is_item_has_effect(int id) {
     static const int16_t k[] = {
-        8, 9, 10, 11, 12, 29, 30, 31, 33, 34, 35, 36, 39, 41, 42, 51, 54, 55, 57, 58,
-        65, 67, 70, 71, 72, 76, 78, 79, 80, 81, 83, 89, 91, 97, 100, 101, 102, 110, 112,
-        114, 116, 118, 120, 121, 123, 128, 133, 134, 139, 140, 141, 143, 145, 148, 149,
-        151, 153, 155, 159, 167, 171, 173, 184, 185, 187, 192, 194, 195, 196, 199, 200,
-        211, 212, 217, 221, 228, 230, 236, 240, 246, 248, 251, 252, 254, 258, 264, 268,
-        269, 272, 273, 274, 279, 282, 287, 288, 291, 292, 302, 313, 320, 322, 342, 343,
-        344, 345, 354, 355, 363, 364, 365, 370, 376, 392, 398, 399, 402, 403, 407, 412,
-        424, 425, 426, 430, 434, 451, 454, 458, 493, 496, 508, 511, 537, 541, 545, 549,
-        551};
+        54, 70, 76, 91, 116, 141, 143, 155, 194, 196, 221, 240, 246, 251, 252, 254, 258,
+        302, 343, 344, 345, 354, 370, 376, 392, 402, 407, 412, 424, 425, 451, 454, 458,
+        493, 496, 537, 541, 549, 551};
     for (int i = 0; i < (int)(sizeof(k) / sizeof(k[0])); i++) {
         if (k[i] == id) {
             return 1;
         }
     }
     return 0;
+}
+
+// AddCollectible's transformation-counter block: the items of each set count toward its
+// transformation, whose third item adds the costume and its effect (unported, so the
+// counters are ported and their thresholds assert)
+IS_FN void is_add_transformation(IsPlayer* p, int id) {
+    static const int16_t sets[11][18] = {
+        {145, 187, 134, 133, 81, 212, -1},                             // Guppy, +0x29e4
+        {10, 151, 57, 128, 320, 248, 9, 279, 272, 148, 264, 274, 365, 364, 430, 426, 511,
+            434},                                                      // Beelzebub, +0x29e8
+        {140, 273, 149, 42, -1},                                       // Bob, +0x29f4
+        {31, 39, 41, 30, 195, 102, 199, 200, 228, 114, 29, 139, 355, 217, 110, 55, 508,
+            -1},                                                       // Yes Mother, +0x29fc
+        {71, 12, 120, 121, 342, 11, 398, -1},                          // Fun Guy, +0x29ec
+        {67, 8, 269, 167, 268, 100, 322, -1},                          // Conjoined, +0x2a00
+        {118, 230, 399, 83, 51, 79, 80, 159, -1},                      // Leviathan, +0x2a04
+        {72, 33, 101, 173, 313, 112, 185, 184, 363, -1},               // Seraphim, +0x29f0
+        {236, 36, 291, -1},                                            // Oh Crap, +0x2a08
+        {287, 34, 97, 58, 65, 78, 282, 192, 35, 33, 123, 292, 545, -1}, // Bookworm, +0x2a0c
+        {171, 89, 211, 403, 288, 153, -1},                             // Spider Baby, +0x2a14
+    };
+    int* counts[11] = {&p->fly_e4, &p->fly_e8, &p->bob_count, &p->yes_mother_count,
+        &p->funguy_count, &p->conjoined, &p->fly_04, &p->fly_f0, &p->oh_crap_count,
+        &p->bookworm_count, &p->spider_count};
+    for (int s = 0; s < 11; s++) {
+        for (int k = 0; k < 18 && sets[s][k] >= 0; k++) {
+            if (sets[s][k] == id) {
+                int before = *counts[s];
+                *counts[s] = before + 1;
+                assert(before < 2);   // the transformation's costume and effect
+            }
+        }
+    }
 }
 
 // Entity_Player::AddCollectible: the config's consumable and health grants, the held count,
@@ -10385,6 +10422,7 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         assert(0);  // the active-item slot (LAB_006a1d29)
     }
     p->dirty |= c->cache;
+    is_add_transformation(p, id);
     assert(!is_item_has_effect(id));
     is_evaluate_items(g);
 }
@@ -14372,25 +14410,853 @@ IS_FN void is_ai_famine(IsGame* g, int s) {
 
 // ---- Familiars ----
 
-// Entity_Familiar (type 3) is not ported yet. The pieces this slice established, ready to
-// be filled in, are in the report: the collectible -> familiar-variant map of
-// EvaluateItems' familiar block (0x200), the per-collectible RNG vector the spawn seeds
-// come from (+0x2958, imported as trace blob 11) and the orbit tables. Nothing in the sim
-// spawns a familiar, so both entry points assert.
+// Entity_Familiar's orbit tables, read from the binary: the layer's distance ellipse, the
+// orbit speed without and with collectible 0x70, and the angle offset added to the orbit
+// angle before its sine/cosine
+IS_TABLE(float, IS_ORBIT_DIST, [5][2],
+    {{25.0f, 20.0f}, {35.0f, 30.0f}, {60.0f, 45.0f}, {110.0f, 90.0f}, {85.0f, 67.5f}});
+IS_TABLE(float, IS_ORBIT_SPEED, [5], {0.029999999329447746f, 0.029999999329447746f,
+    -0.019999999552965164f, 0.013000000268220901f, 0.014999999664723873f});
+IS_TABLE(float, IS_ORBIT_SPEED_UP, [5], {0.05999999865889549f, 0.04500000178813934f,
+    -0.029999999329447746f, 0.019999999552965164f, 0.019999999552965164f});
+IS_TABLE(float, IS_ORBIT_ANGLE, [5],
+    {1.5f, 0.5f, 2.0f, 1.2000000476837158f, 0.800000011920929f});
+
+// Entity_Familiar::remove_from_followers: the chain closes over the removed familiar
+IS_FN void is_familiar_unlink(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    if (f->is_follower) {
+        if (e->parent >= 0) {
+            g->ent[e->parent].child = e->child;
+        }
+        if (e->child >= 0) {
+            g->ent[e->child].parent = e->parent;
+        }
+        e->parent = -1;
+        e->child = -1;
+    }
+    f->is_follower = 0;
+}
+
+// Entity_Familiar::Init's IsFollower list: the familiars that trail the player instead of
+// orbiting it
+IS_FN int is_familiar_default_follower(int v) {
+    switch (v) {
+    case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 9: case 10:
+    case 0xb: case 0xc: case 0x14: case 0x15: case 0x16: case 0x17: case 0x19:
+    case 0x1a: case 0x1b: case 0x1c: case 0x28: case 0x29: case 0x33: case 0x34:
+    case 0x36: case 0x37: case 0x39: case 0x3b: case 0x3d: case 0x4a: case 0x50:
+    case 0x51: case 0x52: case 0x56: case 0x59: case 0x5b: case 0x5c: case 0x5f:
+    case 0x61: case 0x67: case 0x68: case 0x69: case 0x6c: case 0x6d: case 0x70:
+    case 0x72: case 0x77: case 0x7c: case 0x7d: case 0x81: case 0x82: case 100:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+// Entity_Familiar::Init's orbit layer of the non-followers (-1: none)
+IS_FN int is_familiar_default_orbit(int v) {
+    switch (v) {
+    case 0x1e: case 0x3c:
+        return 3;
+    case 0x1f:
+        return 2;
+    case 0x20: case 0x21: case 0x23: case 0x2c: case 0x2d: case 0x32: case 0x45:
+    case 0x46: case 0x53: case 0x7e:
+        return 0;
+    case 0x2b: case 0x41: case 0x44: case 0x74: case 0x75: case 0x79: case 0x80:
+        return 1;
+    case 0x54: case 0x7b:
+        return 4;
+    default:
+        return -1;
+    }
+}
+
+// Entity_Familiar::recalc_orbit_layer_offsets: the layer's members split the full turn
+// evenly and share the layer's orbit speed (the slow, then faster, table; ×1/3 with
+// collectible 0x117, ×3 for the variant-0x3c fly)
+IS_FN void is_familiar_recalc_orbit(IsGame* g, IsEnt* e, int layer, int include_self) {
+    if (layer == -1) {
+        return;
+    }
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, -1, q);
+    int list[IS_MAX_ENT];
+    int m = 0;
+    for (int k = 0; k < n; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        if (o == e || !o->exists || o->u.familiar.orbit_layer != layer
+                || o->u.familiar.player != e->u.familiar.player) {
+            continue;
+        }
+        list[m++] = q[k];
+    }
+    float mult = is_has_collectible(&g->player, 0x117) ? 0.33333334f : 1.0f;
+    if (include_self) {
+        list[m++] = (int)(e - g->ent);
+    }
+    int up = is_has_collectible(&g->player, 0x70);
+    for (int i = 0; i < m; i++) {
+        IsEnt* o = &g->ent[list[i]];
+        o->u.familiar.orbit_angle_offset = ((float)i * 6.2831855f) / (float)m;
+        o->u.familiar.orbit_speed = mult * (up ? IS_TAB(IS_ORBIT_SPEED_UP)[layer]
+            : IS_TAB(IS_ORBIT_SPEED)[layer]);
+        if (o->variant == 0x3c) {
+            o->u.familiar.orbit_speed = o->u.familiar.orbit_speed * 3.0f;
+        }
+    }
+}
+
+IS_FN void is_familiar_remove_from_orbit(IsGame* g, IsEnt* e) {
+    if (e->u.familiar.orbit_layer >= 0) {
+        is_familiar_recalc_orbit(g, e, e->u.familiar.orbit_layer, 0);
+        e->u.familiar.orbit_layer = -1;
+    }
+}
+
+IS_FN void is_familiar_add_to_orbit(IsGame* g, IsEnt* e, int layer) {
+    if (e->u.familiar.orbit_layer >= 0) {
+        is_familiar_remove_from_orbit(g, e);
+    }
+    e->u.familiar.orbit_layer = layer;
+    e->u.familiar.orbit_dist = v2(IS_TAB(IS_ORBIT_DIST)[layer][0],
+        IS_TAB(IS_ORBIT_DIST)[layer][1]);
+    is_familiar_recalc_orbit(g, e, layer, 1);
+}
+
+// Entity_Familiar::get_orbit_position: p plus the layer's ellipse point at the frame's
+// orbit angle. The angle is a double: -(speed * (float)frame) * pi * 0.5 + angle offset,
+// fmod 2pi (the 60 Hz frame's parity term is 0 during the even frame's EntityList pass)
+IS_FN V2 is_familiar_orbit_pos(IsGame* g, const IsEnt* e, V2 p) {
+    const IsFamiliar* f = &e->u.familiar;
+    assert(!is_has_trinket(g, &g->player, 0x6d));   // the taped worm's stored offset
+    assert(0 <= f->orbit_layer && f->orbit_layer < 5);
+    double t = (double)(-f->orbit_speed * (float)g->frame) * 3.141592653589793 * 0.5
+        + (double)f->orbit_angle_offset;
+    float a = (float)fmod(t, 6.283185307179586);
+    float sn, cs;
+    is_sincosf(a + IS_TAB(IS_ORBIT_ANGLE)[f->orbit_layer], &sn, &cs);
+    return v2_add(p, v2(f->orbit_dist.x * cs, f->orbit_dist.y * sn));
+}
+
+// Entity_Familiar::GetSpawnPos: the orbit point, or the player's position plus a random
+// 20-unit offset (clamped 20 into the room)
+IS_FN V2 is_familiar_spawn_pos(IsGame* g, IsEnt* e, int randomize) {
+    V2 p = g->ent[0].pos;
+    if (0 <= e->u.familiar.orbit_layer) {
+        return is_familiar_orbit_pos(g, e, p);
+    }
+    if (e->variant == 0x78) {
+        return is_find_free_pickup_spawn(g, p, 0.0f, 0);
+    }
+    if (e->variant == 900) {
+        return p;
+    }
+    if (randomize) {
+        p = v2_add(p, v2_mul(is_random_unit_vector(g), 20.0f));
+    }
+    return is_clamped_position_margins(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f);
+}
+
+// Entity_Familiar::add_to_followers: the new familiar becomes the last link of its
+// player's follower chain (the first follower without a child takes it)
+IS_FN void is_familiar_add_to_followers(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    int s = (int)(e - g->ent);
+    if (f->is_follower && e->parent >= 0) {
+        IsEnt* p = &g->ent[e->parent];
+        if (p->type == 3 && p->u.familiar.is_follower && f->player == p->u.familiar.player) {
+            return;   // "[warn] Tried to add familiar %d to followers again!"
+        }
+        if (p->type == 1 && e->parent == f->player) {
+            return;
+        }
+    }
+    f->is_follower = 1;
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, e->variant == 0x6d ? 0x6d : -1, q);
+    for (int k = 0; k < n; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        if (o->type == 3 && o->child < 0 && o->u.familiar.is_follower
+                && o->u.familiar.player == f->player && o != e) {
+            o->child = s;
+            e->parent = q[k];
+            break;
+        }
+    }
+}
+
+// Entity_Familiar::follow_parent: steer toward the nearest non-familiar ancestor (else the
+// player), trailing 20 units behind it (5 with trinket 0x59)
+IS_FN void is_familiar_follow_parent(IsGame* g, IsEnt* e) {
+    assert(!is_has_trinket(g, &g->player, 0x6d));   // move_taped
+    int target = -1;
+    for (int s = e->parent; s >= 0; s = g->ent[s].parent) {
+        const IsEnt* o = &g->ent[s];
+        int t = o->type;
+        int skip = 0;
+        if (t == 3 || t == 0x3b) {
+            skip = o->u.familiar.fire_cooldown != 0;
+        } else if (t == 0x19 || t == 100) {
+            skip = o->subtype == 1;
+        } else if (t == 0x68) {
+            skip = o->u.familiar.fire_cooldown != 0;
+        } else if (t == 0x7c || t == 0x81) {
+            skip = !o->visible;
+        } else if (t == 0x82) {
+            skip = o->u.familiar.fire_cooldown < 0;
+        }
+        if (!skip) {
+            target = s;
+            break;
+        }
+    }
+    if (target < 0) {
+        // the tail of a 0x6d chain follows that chain from the parent's own follower
+        if (e->variant != 0x6d) {
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_type(g, 3, 0x6d, q);
+            int p = e->parent;
+            for (int k = 0; k < n; k++) {
+                if (p >= 0 && g->ent[q[k]].parent == p) {
+                    target = q[k];
+                    break;
+                }
+            }
+        }
+    }
+    V2 at = target >= 0 ? g->ent[target].pos : g->ent[0].pos;
+    float dist = is_has_trinket(g, &g->player, 0x59) ? 5.0f : 20.0f;
+    V2 want = v2_add(at, v2_resize(v2_sub(e->pos, at), dist));
+    float d = v2_dist(e->pos, at);
+    if (dist < d) {
+        e->vel = v2_mul(v2_sub(want, e->pos), (d - dist) / d * 0.2f);
+    }
+    e->friction = e->friction * 0.8f;
+}
+
+// Entity_Familiar::play_float_anim / play_shoot_anim: the animation names only drive the
+// render, so only the two flags they write are modelled
+IS_FN void is_familiar_play_shoot_anim(IsEnt* e, int dir) {
+    e->flip_x = 0;
+    if (e->variant == 0x4c) {
+        return;
+    }
+    if ((e->variant == 0x35 || e->variant == 6) && dir < 2) {
+        return;
+    }
+    if (e->variant == 0x58) {
+        e->flip_x = dir == 0;
+        return;
+    }
+    if (dir == 0) {
+        e->flip_x = 1;
+    }
+}
+
+IS_FN void is_familiar_play_float_anim(IsEnt* e, int dir) {
+    if (e->variant == 0x58) {
+        return;
+    }
+    e->flip_x = 0;
+    if (dir == 0) {
+        e->flip_x = 1;
+    }
+}
+
+// Entity_Familiar::fire_projectiles' tear properties for the plain shooting familiars:
+// the subtype, flags, damage, falling speed/acceleration and scale of the variant's tear
+IS_FN void is_familiar_tear_params(int variant, int *subtype, uint64_t *flags, float *dmg,
+        float *fall_speed, float *fall_accel, float *scale) {
+    *subtype = 0;
+    *flags = 0;
+    *dmg = 3.5f;
+    *fall_speed = 0.0f;
+    *fall_accel = 0.0f;
+    *scale = 0.8f;
+    if (variant == 0xc) {
+        *flags = 2;
+    } else if (variant == 9) {
+        *flags = 1;
+    } else if (variant == 10) {
+        *subtype = 1;
+        *dmg = 4.0f;
+        *scale = 0.71999997f;
+    } else if (variant == 6) {
+        *dmg = 5.0f;
+        *scale = 0.848f;
+    } else if (variant == 4) {
+        *flags = 0x200000008ull;
+    } else if (variant == 5) {
+        *flags = 4;
+        *fall_speed = -3.0f;
+    } else if (variant == 0xd) {
+        *flags = 5;
+        *fall_speed = -3.0f;
+    } else if (variant == 0x2d) {
+        *subtype = 1;
+    } else if (variant == 0x48) {
+        *flags = 0x2000 | 0x8000;
+    } else if (variant >= 0x46 && variant <= 0x48) {
+        *flags = 0x2000;
+    } else if (variant == 7) {
+        // the red tint is render-only
+    } else {
+        assert(variant == 1 || variant == 0x36 || variant == 0x51 || variant == 0x5c
+            || variant == 0x61 || variant == 0x4b);
+    }
+}
+
+// Entity_Familiar::fire_projectiles(Vector2 dir, bool): one tear 10 units ahead (plus
+// 1.2x the player's velocity), falling, damage 3.5 (x2 with BFFS!), parent the familiar.
+// The random tear index and the RandomU32 seed are the spawner's draws.
+IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir, int two) {
+    IsPlayer* p = &g->player;
+    if (g->ent[0].dead) {
+        return -1;
+    }
+    assert(!two);   // the two-tear spread (variants 10/0x3f/0x48/0x4a)
+    V2 v = v2_mul(dir, 10.0f);
+    v = v2_add(v, v2_mul(v2_mul(p->prev_vel, 0.6f), 2.0f));
+    if (v2_len_sq(v) < 100.0f && e->variant != 0x6c) {
+        v = v2_mul(v2_norm(v), 10.0f);
+    }
+    float mult = is_has_collectible(p, 0xf7) ? 2.0f : 1.0f;
+    if (e->variant == 0x4a) {
+        mult = mult + mult;
+    }
+    int subtype;
+    uint64_t flags;
+    float dmg, fall, accel, scale;
+    is_familiar_tear_params(e->variant, &subtype, &flags, &dmg, &fall, &accel, &scale);
+    assert(!is_has_trinket(g, p, 0x7f));   // the purple tint adds flag 4
+    uint32_t seed = is_mt_u32(&g->mt);
+    int s = is_spawn(g, 2, subtype, 0, e->pos, v, (int)(e - g->ent), seed);
+    IsEnt* t = &g->ent[s];
+    t->u.tear.falling_speed = is_random(&g->mt) * 0.2f + fall;
+    t->u.tear.falling_accel = accel;
+    t->coll_damage = dmg * mult;
+    t->u.tear.base_damage = dmg * mult;
+    t->u.tear.tear_flags = flags;
+    is_tear_set_scale(t, scale);
+    t->u.tear.tear_index = (uint32_t)is_random_n(&g->mt, 2);
+    return s;
+}
+
+// Entity_Familiar::shoot: the familiar fires along the player's head direction, half a
+// second apart (0x1e frames, 0x3c for variant 0x51)
+IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    IsPlayer* p = &g->player;
+    if (g->ent[0].dead) {
+        return;
+    }
+    if (0 < f->fire_cooldown) {
+        f->fire_cooldown--;
+    }
+    assert(e->variant != 0x4a);   // the mongo baby's subtype weapon
+    int dir = p->head_direction;
+    if (dir == -1) {
+        if (f->head_frame_delay < 0) {
+            return;
+        }
+        if (--f->head_frame_delay != -1) {
+            return;
+        }
+        is_familiar_play_float_anim(e, 3);
+        return;
+    }
+    V2 aim = v2_sub(g->ent[0].pos, e->pos);
+    if (e->variant == 8) {
+        dir = is_direction(aim);
+    }
+    e->flip_x = dir == 0;
+    if (0 < f->fire_cooldown) {
+        if (f->head_frame_delay < 9) {
+            is_familiar_play_float_anim(e, dir);
+            f->head_frame_delay = 8;
+        } else {
+            is_familiar_play_shoot_anim(e, dir);
+            f->head_frame_delay--;
+        }
+        return;
+    }
+    if (e->variant == 0x50) {
+        assert(0);   // the multi-shot baby (GetMultiShotParams)
+    } else if (e->variant == 4 || e->variant == 6) {
+        assert(0);   // fire_laser: Entity_Laser (fliers slice)
+    } else if (e->variant == 9 || e->variant == 0x36) {
+        assert(0);   // AddBlueFlies / pick_enemy_target
+    } else if (e->variant == 0x61) {
+        for (int k = 0; k < 4; k++) {
+            is_familiar_fire(g, e, is_axis_dir((k + dir) % 4), 0);
+        }
+    } else if (e->variant == 8) {
+        is_familiar_fire(g, e, v2_norm(aim), 0);
+    } else {
+        is_familiar_fire(g, e, is_axis_dir(dir), 0);
+    }
+    f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
+    if (e->variant == 0x4a) {
+        f->fire_cooldown = 0xf;
+    }
+    f->head_frame_delay = 0x12;
+}
+
+// Entity_Familiar::ai_demonbaby: keeps following the player and, every 10th frame, fires a
+// variant-1 tear at the last vulnerable enemy in 150 units with a clear line
+IS_FN void is_ai_demonbaby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    is_familiar_follow_parent(g, e);
+    if (is_frame(g, e, 10, 0)) {
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_radius(g, e->pos, 150.0f, q);
+        int target = -1;
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (is_vulnerable_enemy(o) && !(o->flags & 0x20000000)
+                    && is_check_line(&g->room, e->pos, o->pos, 3, 0, 0, 0)) {
+                target = q[k];
+            }
+        }
+        if (target >= 0) {
+            V2 d = v2_sub(g->ent[target].pos, e->pos);
+            f->head_frame_delay = 0xc;
+            is_familiar_play_shoot_anim(e, is_direction(d));
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 v = v2_mul(v2_norm(d), 8.0f);
+            int t = is_spawn(g, 2, 1, 0, e->pos, v, s, seed);
+            IsEnt* tear = &g->ent[t];
+            tear->u.tear.falling_speed = 1.2f;
+            float mult = is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f;
+            if (e->variant == 0x4a) {
+                mult = mult + mult;
+            }
+            tear->coll_damage = mult * 3.0f;
+            tear->u.tear.base_damage = mult * 3.0f;
+            is_tear_set_scale(tear, 0.9f);
+            assert(!is_has_trinket(g, &g->player, 0x7f));
+        }
+        assert(e->variant != 0x4a);   // increase_mongo_idx
+    }
+    if (0 < f->head_frame_delay) {
+        f->head_frame_delay--;
+        return;
+    }
+    is_familiar_play_float_anim(e, 3);
+}
+
+// Room::IsPositionInRoom: the L/2x2 shapes test the clamped position, the rest the box
+IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m) {
+    if ((uint32_t)(r->shape - 9) < 4) {
+        assert(r->shape < 9);
+        V2 c = is_clamped_position_margins(r, p, m, m, m, m);
+        return c.x == p.x && c.y == p.y;
+    }
+    if (p.x < r->left + m || r->right - m < p.x || p.y < r->top + m) {
+        return 0;
+    }
+    return p.y <= r->bottom - m;
+}
+
+// Entity_Familiar::ai_chubby: Little Chubby follows the player and charges along the shoot
+// direction when the button is held (GridCollisionClass 4 while charging, the grid under it
+// damaged, the velocity halved until it stops)
+IS_FN void is_ai_chubby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    IsPlayer* p = &g->player;
+    assert(e->subtype == 0 && e->variant != 0x82);   // the chubby's "appear" sub-state
+    e->visible = 1;
+    f->state = 0;
+    int dir = p->head_direction;
+    if (f->fire_cooldown < 0) {
+        if (abs((int)e->vel.y) < abs((int)e->vel.x)) {
+            if (e->variant == 0x68 || e->variant == 3) {
+                e->flip_x = e->vel.x < 0.0f;
+            }
+        }
+        if (e->grid_hit || f->fire_cooldown < -1
+                || !is_position_in_room(&g->room, e->pos, -100.0f)) {
+            e->grid_coll = 0;
+            int i = is_grid_index(&g->room, e->pos);
+            is_room_damage_grid(g, i, 1);
+            e->vel = v2_mul(e->vel, 0.5f);
+            int next = f->fire_cooldown - 1;
+            f->fire_cooldown = -0xb < next ? next : 0x1e;
+        }
+        e->ent_coll = 3 + (e->variant == 0x68);
+        return;
+    }
+    is_familiar_follow_parent(g, e);
+    if (f->fire_cooldown > 0) {
+        f->fire_cooldown--;
+    }
+    if (dir == -1) {
+        e->ent_coll = 4;
+        return;
+    }
+    e->flip_x = dir == 0;
+    if (0 < f->fire_cooldown) {
+        e->ent_coll = 4;
+        return;
+    }
+    float speed = e->variant == 0x68 ? 3.0f : 10.0f;
+    f->fire_cooldown = -1;
+    e->grid_coll = e->variant == 0x68 ? 4 : 3;
+    e->vel = v2_mul(is_axis_dir(dir), speed);
+    // the charge keeps only the player's velocity along its axis
+    V2 pv = (dir == 2 || dir == 0) ? v2(0.0f, p->prev_vel.y) : v2(p->prev_vel.x, 0.0f);
+    V2 pvel = e->variant == 0x68 ? v2_mul(v2_mul(pv, 0.2f), 2.0f)
+        : v2_mul(v2_mul(pv, 0.6f), 2.0f);
+    e->vel = v2_add(e->vel, pvel);
+    if (v2_len_sq(e->vel) < speed * speed) {
+        e->vel = v2_mul(v2_norm(e->vel), speed);
+    }
+    e->friction = 1.0f;
+    e->ent_coll = 0;
+}
+
+// Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
+IS_FN void is_familiar_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    if (is_frame_count(g, e) < 2) {
+        if (e->variant == 0x62 || e->variant == 0x63 || e->variant == 0x65
+                || e->variant == 0x6a) {
+            e->pos = g->ent[0].pos;
+        }
+        if (f->orbit_layer == 0) {
+            // more than three orbitals of one player: the newest 0x21 (and then any other)
+            // is removed
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_type(g, 3, -1, q);
+            int count = 0, halo = -1;
+            for (int k = 0; k < n; k++) {
+                IsEnt* o = &g->ent[q[k]];
+                if (o->u.familiar.player == f->player && o->exists
+                        && o->u.familiar.orbit_layer == 0) {
+                    count++;
+                    if (halo < 0 && o->variant == 0x21) {
+                        halo = q[k];
+                    }
+                }
+            }
+            if (3 < count) {
+                if (e->variant == 0x21) {
+                    e->exists = 0;
+                } else if (halo >= 0) {
+                    g->ent[halo].exists = 0;
+                }
+            }
+            if (!e->exists) {
+                is_entity_update(g, e);
+                return;
+            }
+        }
+    }
+    if (0 < f->spawn_countdown && (e->flags & 4)) {
+        f->spawn_countdown--;
+        if (f->spawn_countdown == 3) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xf);
+            is_hook(g, 'U', 0xf);
+            (void)seed;
+        }
+        e->visible = f->spawn_countdown == 0;
+        is_entity_update(g, e);
+        return;
+    }
+    assert(!f->delirium);   // delirium_morph every 300 frames
+    switch (e->variant) {
+    case 1:
+    case 5:
+    case 7:
+    case 9:
+    case 10:
+    case 0xb:
+    case 0xc:
+    case 0x36:
+    case 0x51:
+    case 0x5c:
+    case 0x61:
+        is_familiar_follow_parent(g, e);
+        is_familiar_shoot(g, e);
+        break;
+    case 4:
+    case 6:
+        assert(0);   // fire_laser: Entity_Laser (fliers slice)
+        break;
+    case 2:
+        is_ai_demonbaby(g, s);
+        break;
+    case 3:
+    case 0x3b:
+    case 0x68:
+        is_ai_chubby(g, s);
+        break;
+    case 0x1e:
+    case 0x1f:
+    case 0x20:
+    case 0x21:
+    case 0x23:
+    case 0x2c:
+    case 0x3c:
+    case 0x45:
+    case 0x54:
+    case 0x75:
+    case 0x79:
+    case 0x7e:
+        e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[0].pos), e->pos);
+        break;
+    case 0x2d:
+    case 0x46:
+        e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[0].pos), e->pos);
+        is_familiar_shoot(g, e);
+        break;
+    default:
+        assert(0);   // the other familiars' AIs
+    }
+    is_entity_update(g, e);
+    if (e->dead) {
+        assert(0);   // Entity_Familiar::Remove's spawns (the effects slice)
+    }
+}
+
+// Entity_Familiar::Init: the members' defaults, the follower/orbit attachment and the
+// variant's extra setup
 IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
-    (void)g;
-    (void)e;
-    assert(0);   // Entity_Familiar::Init
+    IsFamiliar* f = &e->u.familiar;
+    f->player = 0;
+    f->fire_cooldown = 0;
+    f->head_frame_delay = 0;
+    f->orbit_angle_offset = 0.0f;
+    f->orbit_dist = v2(0, 0);
+    f->orbit_speed = 0.0f;
+    f->orbit_layer = -1;
+    f->delirium = 0;
+    f->is_follower = is_familiar_default_follower(e->variant);
+    f->is_delayed = e->variant == 0x62 || e->variant == 0x65 || e->variant == 0x6a;
+    f->move_direction = -1;
+    f->shoot_direction = -1;
+    f->last_direction = -1;
+    f->f_10f8 = 0;
+    f->state = 0;
+    f->spawn_countdown = 5;
+    if (e->variant != 0x5d && e->variant != 0x11 && e->variant != 0x60) {
+        e->flags |= 4;
+    }
+    f->coins = 0;
+    f->hearts = 0;
+    f->keys = 0;
+    f->room_clear_count = 0;
+    f->f_10f0 = v2(0, 0);
+    f->f_1138 = 0;
+    f->f_1140 = 0;
+    f->delayed_idx = -1;
+    if (e->variant == 0x2e || e->variant == 0x2f || e->variant == 0x47 || e->variant == 0x30
+            || e->variant == 0x48 || e->variant == 0x49 || e->variant == 0x38) {
+        e->grid_coll = 5;
+    } else if (e->variant == 0x4b) {
+        e->grid_coll = 6;
+    } else if (e->variant == 0x57) {
+        e->grid_coll = 3;
+    } else if (e->variant == 0x71 || e->variant == 0x5e) {
+        e->grid_coll = 5;
+        e->ent_coll = 3;
+    } else {
+        e->grid_coll = 0;
+    }
+    if (f->is_follower) {
+        is_familiar_add_to_followers(g, e);
+    } else if (!f->is_delayed) {
+        int layer = is_familiar_default_orbit(e->variant);
+        if (layer >= 0) {
+            f->orbit_layer = layer;
+            if (e->exists) {
+                is_familiar_recalc_orbit(g, e, layer, 1);
+                f->orbit_dist = v2(IS_TAB(IS_ORBIT_DIST)[layer][0],
+                    IS_TAB(IS_ORBIT_DIST)[layer][1]);
+            }
+        }
+    } else {
+        assert(0);   // add_to_delayed
+    }
+    // the variant's extra Init: its own counters, pickups and sub-spawns, not ported
+    switch (e->variant) {
+    case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x39: case 0x40:
+    case 0x52: case 0x5a: case 0x5b: case 0x66: case 0x72:
+        break;
+    case 0x49: case 0x23: case 0x3a: case 0x43: case 0x55: case 0x73: case 0x74:
+    case 0x76: case 0x77: case 0x78: case 0x79: case 0x7a: case 0x7d: case 0x7e:
+    case 0x80: case 900:
+        assert(0);
+        break;
+    default:
+        break;
+    }
+    if (e->variant == 0x2b || e->variant == 0x49) {
+        return;   // the locusts stop before the friendly flag
+    }
+    e->flags |= 0x200000;
+    if (e->variant == 0x3e || e->variant == 0x4b) {
+        e->ent_coll = 4;
+    }
+}
+
+// EvaluateItems' familiar block (cache flag 0x200): one check_familiar per collectible
+// whose familiar count follows it, in the game's order. The count forms: 0 held plus its
+// temporary effects, 1 held only, 2 HasEffect (0 or 1)
+IS_TABLE(int16_t, IS_FAMILY_TABLE, [][3], {
+    {1, 8, 0}, {2, 113, 0}, {3, 88, 0}, {4, 99, 0}, {5, 100, 0}, {6, 95, 0},
+    {7, 67, 0}, {8, 188, 0}, {9, 163, 0}, {10, 167, 0}, {11, 174, 0}, {20, 131, 0},
+    {21, 94, 0}, {22, 96, 0}, {23, 98, 0}, {30, 128, 0}, {31, 57, 0}, {32, 112, 0},
+    {17, 155, 0}, {16, 170, 0}, {25, 178, 0}, {41, 11, 0}, {42, 187, 0}, {35, 172, 0},
+    {50, 264, 0}, {53, 267, 0}, {68, 206, 0}, {51, 265, 0}, {52, 266, 0}, {54, 268, 0},
+    {75, 321, 0}, {57, 271, 0}, {56, 270, 0}, {76, 319, 0}, {77, 320, 0}, {65, 279, 0},
+    {55, 269, 0}, {58, 272, 0}, {59, 273, 0}, {66, 280, 0}, {67, 281, 0}, {74, 322, 0},
+    {62, 276, 1}, {79, 318, 0}, {63, 277, 0}, {61, 275, 0}, {80, 360, 0}, {81, 361, 0},
+    {82, 362, 0}, {83, 363, 0}, {84, 364, 0}, {85, 365, 0}, {86, 372, 0}, {87, 384, 0},
+    {88, 385, 0}, {92, 390, 0}, {89, 387, 0}, {96, 417, 0}, {91, 389, 0}, {93, 405, 0},
+    {94, 403, 0}, {95, 404, 0}, {97, 435, 0}, {98, 426, 0}, {99, 430, 0}, {101, 431, 0},
+    {103, 474, 0}, {104, 473, 0}, {105, 469, 0}, {106, 468, 0}, {107, 470, 0},
+    {108, 471, 0}, {109, 472, 0}, {110, 467, 0}, {111, 492, 0}, {112, 491, 0},
+    {116, 509, 0}, {117, 508, 0}, {118, 511, 0}, {119, 518, 0}, {122, 526, 0},
+    {123, 528, 0}, {124, 539, 0}, {125, 537, 0}, {126, 542, 0}, {127, 544, 0},
+    {129, 543, 0}, {130, 548, 0}, {100, 436, 1}, {33, 10, 1}, {14, 117, 2},
+    {60, 274, 2}, {48, 107, 1}, {78, 325, 1}, {115, 504, 1}, {120, 516, 1},
+    {26, 238, 0}, {27, 239, 0}, {90, 388, 0}, {64, 278, 0}, {24, 144, 0}});
+
+// Entity_Player::EvaluateItems' familiar block: check_familiar per familiar item, then the
+// "same item, different variant" groups (spirit hearts, their fairies; the key pieces; the
+// book/bum sets), the delirium body, and the trinket-granted flies
+IS_FN void is_evaluate_familiars(IsGame* g) {
+    IsPlayer* p = &g->player;
+    int n = (int)(sizeof(IS_TAB(IS_FAMILY_TABLE)) / sizeof(IS_TAB(IS_FAMILY_TABLE)[0]));
+    for (int i = 0; i < n; i++) {
+        int variant = IS_TAB(IS_FAMILY_TABLE)[i][0], item = IS_TAB(IS_FAMILY_TABLE)[i][1];
+        int form = IS_TAB(IS_FAMILY_TABLE)[i][2];
+        int count = form == 2 ? is_has_effect(p, item)
+            : is_num_held(p, item) + (form == 0 ? is_effect_num(p, item) : 0);
+        is_familiar_check(g, variant, count, &p->item_rng[item]);
+    }
+    assert(!is_has_collectible(p, 0x20d));   // +0x25f8's counter drives the variant 0x79
+    is_familiar_check(g, 100, is_num_held(p, 0x1b4), &p->item_rng[0x1b4]);
+    int halo = is_num_held(p, 10);
+    is_familiar_check(g, 0x21, halo < 10 ? halo : 10, &p->item_rng[10]);
+    is_familiar_check(g, 0x28, (is_num_held(p, 0x51) + 8) / 9, &p->item_rng[0x51]);
+    is_familiar_check(g, 0xe, is_has_effect(p, 0x75), &p->item_rng[0x75]);
+    is_familiar_check(g, 0x3c, is_has_effect(p, 0x112), &p->item_rng[0x112]);
+    // the four-stage groups: spirit hearts (0x49) and the bums (0xcf) pick the variant from
+    // the count's remainder and spawn one per four
+    static const int16_t groups[2][5] = {{0x49, 0x2c, 0x2d, 0x2e, 0x2f},
+        {0xcf, 0x45, 0x46, 0x47, 0x48}};
+    for (int k = 0; k < 2; k++) {
+        int item = groups[k][0];
+        int c = is_num_held(p, item) + is_effect_num(p, item);
+        int q = c < 0 ? (c + 3) >> 2 : c >> 2;
+        int r = c % 4;
+        IsRng* rng = &p->item_rng[item];
+        is_familiar_check(g, groups[k][1], r == 1, rng);
+        is_familiar_check(g, groups[k][2], r == 2, rng);
+        is_familiar_check(g, groups[k][3], r == 3, rng);
+        is_familiar_check(g, groups[k][4], q, rng);
+        assert(!(0 < q));   // PersistentGameData::TryUnlock (save state)
+    }
+    is_familiar_check(g, 0x30, is_effect_num(p, 0x6b), &p->item_rng[0x6b]);
+    is_familiar_check(g, 0x4e, is_effect_num(p, 0x145), &p->item_rng[0x145]);
+    is_familiar_check(g, 0x73, is_effect_num(p, 0x1f8), &p->item_rng[0x1f8]);
+    is_familiar_check(g, 0x78, is_effect_num(p, 0x204), &p->item_rng[0x204]);
+    // the two key pieces become the third familiar while both are held
+    if (is_has_collectible(p, 0xee) && is_has_collectible(p, 0xef)) {
+        is_familiar_check(g, 0x1a, 0, &p->item_rng[0xee]);
+        is_familiar_check(g, 0x1b, 0, &p->item_rng[0xef]);
+        is_familiar_check(g, 0x1c, 1, &p->item_rng[0xee]);
+        // PersistentGameData::TryUnlock(0x3a, 0x172)
+    } else {
+        is_familiar_check(g, 0x1c, 0, &p->item_rng[0xee]);
+        is_familiar_check(g, 0x1a, is_num_held(p, 0xee) + is_effect_num(p, 0xee),
+            &p->item_rng[0xee]);
+        is_familiar_check(g, 0x1b, is_num_held(p, 0xef) + is_effect_num(p, 0xef),
+            &p->item_rng[0xef]);
+    }
+    // the three "bum friends" become the super bum while all three are held
+    if (is_has_collectible(p, 0x184) && is_has_collectible(p, 0x116)
+            && is_has_collectible(p, 0x90)) {
+        is_familiar_check(g, 0x66, 1, &p->item_rng[0x90]);
+        is_familiar_check(g, 0x5a, 0, &p->item_rng[0x184]);
+        is_familiar_check(g, 0x40, 0, &p->item_rng[0x116]);
+        is_familiar_check(g, 0x18, 0, &p->item_rng[0x90]);
+    } else {
+        is_familiar_check(g, 0x66, 0, &p->item_rng[0x90]);
+        is_familiar_check(g, 0x5a, is_num_held(p, 0x184) + is_effect_num(p, 0x184),
+            &p->item_rng[0x184]);
+        is_familiar_check(g, 0x40, is_num_held(p, 0x116) + is_effect_num(p, 0x116),
+            &p->item_rng[0x116]);
+        is_familiar_check(g, 0x18, is_num_held(p, 0x90) + is_effect_num(p, 0x90),
+            &p->item_rng[0x90]);
+    }
+    // Lil Delirium's bodies: the count is the item plus its effects, each spawned at a
+    // random 20-unit offset and set to delirium (its morph is the bosses slice)
+    int dl = is_num_held(p, 0x207) + is_effect_num(p, 0x207);
+    if (dl < 0) {
+        dl = 0;
+    }
+    int16_t q[IS_MAX_ENT];
+    int m = is_query_type(g, 3, -1, q), have = 0;
+    for (int k = 0; k < m; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        if (!o->u.familiar.delirium) {
+            continue;
+        }
+        if (have < dl) {
+            have++;
+        } else {
+            o->exists = 0;
+        }
+    }
+    if (have < dl) {
+        assert(0);   // Game::Spawn(3, 0x33) + SetDelirium + one Update
+    }
+    assert(!(2 < p->spider_count));   // variant 0x71: the spider-baby transformation
+    // the trinket-granted flies: their own RNG vector is not modelled, and no trace holds
+    // these trinkets, so their count is 0 (check_familiar draws nothing for a 0 count)
+    assert(!is_has_trinket(g, p, 0x36));
+    assert(!is_has_trinket(g, p, 0x39));
+    assert(!is_has_effect(p, 0x3c));
 }
 
 // Entity_Player::check_familiar(familiar variant, count, RNG): removes the extras and
 // spawns the missing ones (Init + GetSpawnPos + one Update)
 IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng) {
-    (void)g;
-    (void)variant;
-    (void)count;
-    (void)rng;
-    assert(0);
+    int want = 0 < count ? count : 0;
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, variant, q);
+    int have = 0;
+    for (int k = 0; k < n; k++) {
+        IsEnt* e = &g->ent[q[k]];
+        if (e->u.familiar.delirium || !e->exists) {
+            continue;
+        }
+        if (variant == 0x21 && e->u.familiar.player != 0) {
+            continue;
+        }
+        if (have < want) {
+            have++;
+        } else {
+            e->exists = 0;
+        }
+    }
+    for (; have < want; have++) {
+        uint32_t seed = is_rng_next(rng);
+        int s = is_spawn(g, 3, variant, 0, g->ent[0].pos, v2(0, 0), 0, seed);
+        assert(s >= 0);
+        g->ent[s].pos = is_familiar_spawn_pos(g, &g->ent[s], 1);
+        is_familiar_update(g, s);
+    }
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----
@@ -16601,6 +17467,11 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
             is_hook(g, 'D', s);
             if (is_enemy(e)) {
                 is_npc_update(g, s);
+            } else if (e->type == 3) {
+                is_familiar_update(g, s);
+                if (e->exists) {
+                    is_hook(g, 'U', s);
+                }
             } else if (e->type == 5) {
                 // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
                 is_pickup_update(g, s);

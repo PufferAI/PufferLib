@@ -296,6 +296,33 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
     }
+    if (e->type == 3) {
+        IsFamiliar* f = &e->u.familiar;
+        f->player = addr_slot(G(uint64_t, b, 0x740));
+        f->fire_cooldown = G(int, b, 0x10b0);
+        f->head_frame_delay = G(int, b, 0x10b4);
+        f->move_direction = G(int, b, 0x10b8);
+        f->shoot_direction = G(int, b, 0x10bc);
+        f->last_direction = G(int, b, 0x10c0);
+        f->orbit_angle_offset = G(float, b, 0x10c4);
+        f->orbit_dist = G(V2, b, 0x10c8);
+        f->orbit_speed = G(float, b, 0x10d0);
+        f->orbit_layer = G(int, b, 0x10d4);
+        f->is_follower = G(uint8_t, b, 0x10d8);
+        f->is_delayed = G(uint8_t, b, 0x10d9);
+        f->coins = G(int, b, 0x10dc);
+        f->hearts = G(int, b, 0x10e0);
+        f->keys = G(int, b, 0x10e4);
+        f->state = G(int, b, 0x10e8);
+        f->room_clear_count = G(int, b, 0x10ec);
+        f->f_10f0 = G(V2, b, 0x10f0);
+        f->f_10f8 = G(int, b, 0x10f8);
+        f->spawn_countdown = G(int, b, 0x1130);
+        f->f_1138 = G(uint64_t, b, 0x1138);
+        f->f_1140 = G(uint64_t, b, 0x1140);
+        f->delirium = G(uint8_t, b, 0x114c);
+        f->delayed_idx = G(int, b, 0x928);
+    }
     // the AIs that steer by the sprite's facing
     if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
             || e->type == 242 || e->type == 304 || e->type == 281) {
@@ -602,7 +629,7 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int modelled(int type) {
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9
+    return type == 1 || type == 2 || type == 3 || type == 4 || type == 5 || type == 9
         || (uint32_t)(type - 10) < 0x3de;
 }
 
@@ -750,6 +777,19 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         import_damage(&g->ent[slot[i]], r, e->addr);
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
+            const Blob* rng = rec_blob(r, 11);
+            if (rng != NULL) {
+                // the per-collectible RNG vector (blob 11): its seeds come from the spawn
+                // seed, so the sim imports them like the collectible counts
+                int n = (int)(rng->size / 16);
+                assert(n <= IS_MAX_COLLECTIBLE);
+                for (int k = 0; k < n; k++) {
+                    g->player.item_rng[k].seed = G(uint32_t, rng->b, 16 * k);
+                    g->player.item_rng[k].s0 = G(uint32_t, rng->b, 16 * k + 4);
+                    g->player.item_rng[k].s1 = G(uint32_t, rng->b, 16 * k + 8);
+                    g->player.item_rng[k].s2 = G(uint32_t, rng->b, 16 * k + 12);
+                }
+            }
             // the item list: AddCollectible outside the sim (a Lua call between frames, or
             // a pickup path the sim does not drive) reaches it here, and each newly added
             // item's cache flags re-run the stat blocks
@@ -887,6 +927,40 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(sprite.base.playing);
         CMP_I(sprite.base.events_now);
         CMP_I(sprite.base.events_seen);
+    }
+    if (s->type == 3) {
+        CMP_I(parent);
+        CMP_I(child);
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(visible);
+        CMP_I(flags);
+        CMP_F(friction);
+        CMP_I(u.familiar.fire_cooldown);
+        CMP_I(u.familiar.head_frame_delay);
+        CMP_I(u.familiar.move_direction);
+        CMP_I(u.familiar.shoot_direction);
+        CMP_I(u.familiar.last_direction);
+        CMP_F(u.familiar.orbit_angle_offset);
+        CMP_F(u.familiar.orbit_dist.x);
+        CMP_F(u.familiar.orbit_dist.y);
+        CMP_F(u.familiar.orbit_speed);
+        CMP_I(u.familiar.orbit_layer);
+        CMP_I(u.familiar.is_follower);
+        CMP_I(u.familiar.is_delayed);
+        CMP_I(u.familiar.coins);
+        CMP_I(u.familiar.hearts);
+        CMP_I(u.familiar.keys);
+        CMP_I(u.familiar.state);
+        CMP_I(u.familiar.room_clear_count);
+        CMP_F(u.familiar.f_10f0.x);
+        CMP_F(u.familiar.f_10f0.y);
+        CMP_I(u.familiar.f_10f8);
+        CMP_I(u.familiar.spawn_countdown);
+        CMP_I(u.familiar.f_1138);
+        CMP_I(u.familiar.f_1140);
+        CMP_I(u.familiar.delirium);
+        CMP_I(u.familiar.delayed_idx);
     }
     if (s->type == 4) {
         CMP_I(ent_coll);
@@ -1258,7 +1332,7 @@ static void unmodelled(IsGame* g, const Rec* r) {
 // there means the sim missed a spawn, which the MT check then reports.
 // Entity types whose updates the sim runs and the trace brackets with 'U'
 static int u_modelled(int type) {
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9;
+    return type == 1 || type == 2 || type == 3 || type == 4 || type == 5 || type == 9;
 }
 
 static const Rec* expect(Driver* dr, char kind, IsGame* g) {
