@@ -3107,6 +3107,7 @@ IS_FN int is_unlocked(const IsGame* g, int id);
 IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
+IS_FN void is_ai_gurdy(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
@@ -15658,7 +15659,13 @@ IS_FN void is_ai_boil(IsGame* g, int s) {
     if (n->state == 0) {
         e->hp = 7.0f;
         if (e->spawner_type == 0x24) {
-            assert(0);  // the boil sibling sweep (a boil spawned by a boil)
+            // a boil of Gurdy's kills its siblings: every boil within 20 px of it
+            for (int k = 0; k < g->n_order; k++) {
+                IsEnt* o = &g->ent[g->order[k]];
+                if (o != e && o->type == 0x1e && v2_len_sq(v2_sub(o->pos, e->pos)) < 400.0f) {
+                    is_kill(g, o);
+                }
+            }
         }
         n->v1 = v2(0, 0);
         e->target_pos = e->pos;
@@ -16450,6 +16457,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x63:
         is_ai_gurdy_jr(g, s);
         break;
+    case 0x24:
+        is_ai_gurdy(g, s);
+        break;
     case 0x14:
         is_ai_monstro(g, s);
         break;
@@ -17089,6 +17099,164 @@ IS_FN IS_NOINLINE void is_ai_gurdy_jr(IsGame* g, int s) {
     if (is_sprite_finished(&e->sprite, -1)) {
         n->state = 3;
     }
+}
+
+// The attack animations ai_gurdy's "Attack%d" name selects
+IS_TABLE(int, IS_GURDY_ATTACK, [7], {0, IS_AN_Attack1, IS_AN_Attack2, IS_AN_Attack3,
+    IS_AN_Attack4, IS_AN_Attack5, IS_AN_Attack6});
+// ai_gurdy's three cheap attacks, picked by Random(3)
+IS_TABLE(int, IS_GURDY_PICKS, [3], {3, 1, 6});
+
+// Entity_NPC::ai_gurdy: Gurdy (0x24) slides onto her TargetPosition (her state-0 spot) and
+// pushes the children she spawned out of her body (within 80 px). State 3 rolls one of the
+// Idle animations (Idle2 when the player's HP just dropped) and, once it has finished, picks
+// an attack: two boils (0x1e), two pooters (0x12, 2 HP each), an attack fly (0xe), or the
+// two-shot spit whose origin and velocity are two Random() draws, aimed by which side of
+// the player she is on. No attack is picked while she has more than 13 enemies alive.
+IS_FN IS_NOINLINE void is_ai_gurdy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int target = is_player_target(g, e);
+    if (n->state == 0) {
+        // the boss room's entry moves the players out of her cell; a spawn without a cell
+        // (SpawnGridIndex -1, e.g. from Lua) has nothing to clear
+        assert(e->spawn_grid < 0);
+        e->pos.y = e->pos.y + 25.0f;
+        e->target_pos = e->pos;
+        n->state = 3;
+        return;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    e->friction = e->friction * 0.8f;
+    // query_npcs_spawnertype(this->Type): the children whose spawner is a Gurdy are pushed
+    // away from her (the boils are left alone, the cast skips every non-NPC)
+    for (int k = 0; k < g->n_order; k++) {
+        IsEnt* c = &g->ent[g->order[k]];
+        if (!is_enemy(c) || c->spawner_type != e->type) {
+            continue;
+        }
+        if (c == e || c->type == 0x1e) {
+            continue;
+        }
+        V2 d = v2_sub(c->pos, e->pos);
+        float len = v2_len(d);
+        if (len <= 0.01f || 80.0f <= len) {
+            continue;
+        }
+        float m = (80.0f - len) * 0.03f / len;
+        c->vel = v2_add(c->vel, v2_div(v2_mul(d, m), e->friction));
+    }
+    if (n->state != 3) {
+        if (n->state == 8) {
+            if (!is_sprite_finished(&e->sprite, -1)) {
+                n->state_frame++;
+                IsParams q = is_params(g);   // its Random() is the shots' circle angle
+                int f = n->state_frame;
+                if (n->i1 == 3) {
+                    if (f == 9) {
+                        is_sound(g, 0x109, 2);
+                        is_sound(g, 9, 2);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        is_spawn(g, 0xe, 0, 0, v2_add(e->pos, v2(60.0f, -25.0f)),
+                            v2(10.0f, 0.0f), s, seed);
+                    }
+                } else if (n->i1 == 1) {
+                    if (f == 0x10) {
+                        is_sound(g, 0x109, 2);
+                        is_sound(g, 0xd, 2);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int a = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v2(40.0f, -65.0f)),
+                            v2(0.0f, -20.0f), s, seed);
+                        seed = is_mt_u32(&g->mt);
+                        int b = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v2(-40.0f, -65.0f)),
+                            v2(0.0f, -20.0f), s, seed);
+                        g->ent[a].x54c = 1;
+                        g->ent[b].x54c = 1;
+                        g->ent[a].hp = g->ent[a].hp - 2.0f;
+                        g->ent[b].hp = g->ent[b].hp - 2.0f;
+                    }
+                } else if (n->i1 == 6) {
+                    if (f == 0x10) {
+                        is_sound(g, 0x109, 2);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        is_spawn(g, 0x1e, 0, 0, v2_add(e->pos, v2(42.0f, 45.0f)), v2(0, 0),
+                            s, seed);
+                        seed = is_mt_u32(&g->mt);
+                        is_spawn(g, 0x1e, 0, 0, v2_add(e->pos, v2(-42.0f, 45.0f)), v2(0, 0),
+                            s, seed);
+                    }
+                } else if (n->i1 == 2) {
+                    if (f == 0xf) {
+                        is_sound(g, 0xc, 2);
+                        float r = is_random(&g->mt);
+                        V2 at = v2_add(e->pos, v2(r * 30.0f - 15.0f, -20.0f));
+                        r = is_random(&g->mt);
+                        V2 vel = v2(r * 3.0f - 1.5f, 10.0f);
+                        int16_t out[IS_MAX_SHOTS];
+                        is_fire_projectiles(g, s, at, vel, 5, &q, out);
+                    }
+                } else if (n->i1 == 4) {
+                    if (f == 0xf) {
+                        is_sound(g, 0xb, 2);
+                        float r = is_random(&g->mt);
+                        V2 at = v2_add(e->pos, v2(13.0f, -18.0f - (r * 30.0f - 15.0f)));
+                        r = is_random(&g->mt);
+                        V2 vel = v2(-10.0f, r * 3.0f + 1.0f - 1.5f);
+                        int16_t out[IS_MAX_SHOTS];
+                        is_fire_projectiles(g, s, at, vel, 5, &q, out);
+                    }
+                } else if (n->i1 == 5) {
+                    if (f == 0x10) {
+                        is_sound(g, 0xb, 2);
+                        float r = is_random(&g->mt);
+                        V2 at = v2_add(e->pos, v2(-13.0f, -18.0f - (r * 30.0f - 15.0f)));
+                        r = is_random(&g->mt);
+                        V2 vel = v2(10.0f, r * 3.0f + 1.0f - 1.5f);
+                        int16_t out[IS_MAX_SHOTS];
+                        is_fire_projectiles(g, s, at, vel, 5, &q, out);
+                    }
+                }
+            } else {
+                n->state_frame = 0;
+                n->state = 3;
+            }
+        }
+        return;
+    }
+    if (n->state_frame == 0) {
+        int idle = is_random_n(&g->mt, 2) == 0 ? 1 : 3;
+        float hp = g->ent[target].hp;
+        if (hp <= n->v1.x && n->v1.x != hp) {
+            idle = 2;
+            n->v1.x = hp;
+        }
+        is_sprite_play(&e->sprite, idle == 1 ? IS_AN_Idle1
+            : idle == 2 ? IS_AN_Idle2 : IS_AN_Idle3, 1);
+        n->state_frame++;
+        return;
+    }
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        return;
+    }
+    int enemies = g->room_enemies + g->room_enemies_new;
+    int k = is_random_n(&g->mt, 3);
+    int atk;
+    if (k == 0 || g->ent[target].pos.y <= 200.0f || e->subtype == 1
+            || (0 < enemies && 7 < enemies)) {
+        // the room's alive-enemy count gates the cheap attacks (13 or more: nothing)
+        if (0 < enemies && 0xd < enemies) {
+            n->state_frame = 0;
+            return;
+        }
+        atk = IS_TAB(IS_GURDY_PICKS)[is_random_n(&g->mt, 3)];
+    } else {
+        V2 d = v2_sub(e->pos, g->ent[target].pos);
+        atk = (fabsf(d.y) < fabsf(d.x) || 0.0f < d.y) ? (d.x <= 0.0f) + 4 : 2;
+    }
+    n->state_frame = 0;
+    n->state = 8;
+    is_sprite_play(&e->sprite, IS_TAB(IS_GURDY_ATTACK)[atk], 0);
+    n->i1 = atk;
 }
 
 // Entity_NPC::ai_monstro for Monstro (0x14): the walk toward CalcTargetPosition, the taunt's
@@ -18564,7 +18732,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
         || t == 0x59 || t == 0xef || t == 0x21 || t == 0xd9 || t == 0x105 || t == 0xe2
-        || t == 0xe3);
+        || t == 0xe3 || t == 0x24);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
@@ -18617,6 +18785,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     if (!first && t == 0x1e && o->type == 0x1e) {
         is_remove(o);   // two boils meeting: the second is removed
+    }
+    // Gurdy lets the children she spawned pass through her body
+    if (!first && t == 0x24 && o->spawner_type == 0x24) {
+        return 1;
     }
     // two ring-of-flies bodies ignore each other (its pair rule, past the 0x15 group)
     if (t == 0xde && ot2 == 0xde) {
