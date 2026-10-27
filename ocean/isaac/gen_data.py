@@ -483,6 +483,30 @@ def room_layouts(data):
     return out
 
 
+def fortunes(res):
+    # Fortunes::load_txt("fortunes.txt"/"seeds.txt"): the vector starts with one entry, a
+    # blank line starts another, and a text line fills the entry's next string (three at
+    # most). HUD::ShowFortuneText picks its animation by which strings are empty, so only
+    # the per-entry string count matters
+    def entries(name):
+        text = open(os.path.join(res, name), "rb").read()
+        out = [0]
+        for line in text.split(b"\n")[:-1]:
+            if line.strip(b"\r") == b"":
+                out.append(0)
+            elif out[-1] < 3:
+                out[-1] += 1
+        return out
+    f = entries("fortunes.txt")
+    s = entries("seeds.txt")
+    out = ["#define IS_N_FORTUNE %d" % len(f), "#define IS_N_SEED %d" % len(s),
+        "// Fortunes::Entry string counts per fortunes.txt / seeds.txt entry"]
+    out += ["IS_TABLE(uint8_t, IS_FORTUNE_LINES, [IS_N_FORTUNE], {"]
+    out += ["    " + ", ".join("%d" % v for v in f[i:i + 16]) + "," for i in range(0, len(f), 16)]
+    out += ["})"]
+    return out
+
+
 def main():
     res = sys.argv[1] if len(sys.argv) > 1 else RES
     out = sys.argv[2] if len(sys.argv) > 2 else "build/isaac/isaac_data.h"
@@ -499,6 +523,7 @@ def main():
     lines += backdrops(data)
     lines += room_layouts(data)
     lines += effects(data, res)
+    lines += fortunes(res)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write("\n".join(lines) + "\n")
     print("wrote", out)

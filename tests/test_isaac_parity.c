@@ -1003,6 +1003,15 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     keep_seen(g);
     g->room_enemies = G(int, rb, 0x16b8);
     g->room_enemies_new = G(int, rb, 0x16b4);
+    // Game+0xbb78 the Fortunes RNG (blob 13; traces recorded before it do not reach the
+    // fortune paper, so a missing blob leaves it zero)
+    if (rec_blob(r, 13) != NULL) {
+        const uint8_t *fb = rec_blob(r, 13)->b;
+        g->fortunes_rng.seed = G(uint32_t, fb, 0);
+        g->fortunes_rng.s0 = G(uint32_t, fb, 4);
+        g->fortunes_rng.s1 = G(uint32_t, fb, 8);
+        g->fortunes_rng.s2 = G(uint32_t, fb, 12);
+    }
     // Room::Update's clear branch reads the level's descriptor indices, its state flags
     // and Manager+0x228; traces recorded before those were added leave them zero
     g->room.list_index = 0;

@@ -1740,6 +1740,8 @@ typedef struct IsGame {
     int last_pool;          // +0x758 the pool GetCollectible last used
     float pool_mult;        // +0x77c the special-item multiplier pick_collectible decays
     IsRng trinket_rng;      // +0x76c the trinket pool's RNG
+    IsRng fortunes_rng;     // Game+0xbb78 the Fortunes RNG (seed 0x23, Game::Start's
+                            // RNG::Next of the Seeds' RNG): show_random/ShowSeed draw it
     int trinket_n;          // +0x8a8 trinkets left in the pool
     uint8_t trinket_state[IS_N_TRINKETCFG];  // 0 no entry, 1 gated/used, 2 in the pool
     // RoomTransition (Game+0xa9e8): the door walk in progress, and the room whose door
@@ -5631,7 +5633,7 @@ IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
-IS_FN void is_pickup_update(IsGame* g, int s);
+IS_FN int is_pickup_update(IsGame* g, int s);
 IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
@@ -9918,7 +9920,7 @@ IS_FN void is_pickup_magnet(IsGame* g, IsEnt* e) {
 }
 
 // Entity_Pickup::Update
-IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
+IS_FN IS_NOINLINE int is_pickup_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsPickup* k = &e->u.pickup;
     IsPlayer* p = &g->player;
@@ -9935,7 +9937,7 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
             uint32_t seed = is_mt_u32(&g->mt);
             is_spawn(g, 4, e->subtype == 3 ? 3 : 4, 0, e->pos, v2(0, 0), -1, seed);
             is_remove(e);
-            return;
+            return 0;   // Entity_Pickup::Update returns before PostPickupUpdate
         }
         if (e->spawner_type == 4 && (unsigned)(e->spawner_variant - 3) < 2
                 && is_sprite_playing(&e->sprite, IS_AN_Appear)) {
@@ -10068,6 +10070,7 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
     if (e->variant == 0x36 && e->subtype == 1 && k->delay < 1 && e->ent_coll != 0) {
         assert(0);  // the mimic chest morph
     }
+    return 1;
 }
 
 // A random direction whose 7-unit step stays in the room (10 tries), used by the chest
@@ -11040,6 +11043,21 @@ IS_FN int is_slot_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags,
     return 1;
 }
 
+// Fortunes::show_random: a draw from the Fortunes RNG (Game+0xbb78) picks a fortunes.txt
+// entry and HUD::ShowFortuneText shows it: Text for one string, Text2 for two, Text3 for
+// three (the string texts themselves are only drawn)
+IS_FN void is_fortunes_show_random(IsGame* g) {
+    int lines = IS_TAB(IS_FORTUNE_LINES)[is_rng_int(&g->fortunes_rng, IS_N_FORTUNE)];
+    is_hud_show_fortune(g, 2 < lines ? IS_AN_Text3 : lines == 2 ? IS_AN_Text2 : IS_AN_Text);
+}
+
+// Fortunes::ShowSeed: the same with seeds.txt loaded fresh (its entries hold one string
+// each), so the paper always plays Text
+IS_FN void is_fortunes_show_seed(IsGame* g) {
+    (void)is_rng_int(&g->fortunes_rng, IS_N_SEED);
+    is_hud_show_fortune(g, IS_AN_Text);
+}
+
 // Entity_Slot::Update
 IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -11142,9 +11160,9 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             if (prize == 7 && is_rng_int(&e->drop_rng, 3) == 0) {
                 prize = 10;
             }
-            if ((prize == 5 || prize == 6) && is_has_trinket(g, pl, 0x16)
-                    && is_rng_int(&g->trinket_rng, 5) != 0) {
-                prize = 10;
+            if (prize == 5 || prize == 6) {
+                // with Lucky Toe the game redraws on the per-trinket RNG vector
+                assert(!is_has_trinket(g, pl, 0x16));
             }
             sl->prize = prize;
             // the layer frames are the wheel's digits: not modelled (rendering only), but
@@ -11298,7 +11316,13 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                 break;
             }
             if (is_rng_int(&e->drop_rng, 0xf) == 0) {
-                int item = is_rng_int(&e->drop_rng, 2) == 0 ? 0x77 : 0x87;
+                // History::HasCollectible(0x87) and PersistentGameData::Unlocked(0x93) are
+                // save state no trace carries: the recording sandbox's save has neither, so
+                // the rare 0x77 never replaces 0x87
+                int item;
+                (void)is_rng_int(&e->drop_rng, 2);
+                assert(!is_unlocked(g, 0x93));
+                item = 0x87;
                 is_remove(e);
                 (void)is_mt_u32(&g->mt);
                 is_cosmetic_effect(g, 1);
@@ -11333,10 +11357,12 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             }
             {
                 float chance = g->difficulty == 1 ? 0.85f : 0.65f;
+                float r;
                 if (is_has_collectible(p, 0x2e)) {
                     chance = chance * 0.46f;
                 }
-                if (chance <= is_rng_float(&e->drop_rng)) {
+                r = is_rng_float(&e->drop_rng);
+                if (chance <= r) {
                     is_sound(g, 0xff, 2);
                     if (is_rng_int(&e->drop_rng, 0x14) == 0) {
                         (void)is_mt_u32(&g->mt);
@@ -11352,8 +11378,8 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                             V2 vel = is_slot_scatter(g, e, &pos_rng);
                             (void)is_spawn(g, 5, 300, 0, e->pos, vel, -1,
                                 is_rng_next(&e->drop_rng));
-                        } else if (is_rng_int(&e->drop_rng, 3) == 0
-                                && !is_has_trinket(g, p, 0x16)) {
+                        } else if (is_rng_int(&e->drop_rng, 3) == 0) {
+                            assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG
                             V2 vel = is_slot_scatter(g, e, &pos_rng);
                             (void)is_spawn(g, 5, 10, 3, e->pos, vel, -1,
                                 is_rng_next(&e->drop_rng));
@@ -11374,6 +11400,11 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                             is_pickup_update(g, s2);
                         }
                     }
+                } else if (0.002f <= r) {
+                    // no prize: the machine prints a fortune (seeds.txt on a 0.2% roll)
+                    is_fortunes_show_random(g);
+                } else {
+                    is_fortunes_show_seed(g);
                 }
             }
             break;
@@ -11385,7 +11416,8 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             is_sound(g, 0xff, 2);
             if (is_rng_int(&e->drop_rng, 2) == 0) {
                 V2 vel = is_slot_scatter(g, e, &pos_rng);
-                if (is_rng_int(&e->drop_rng, 3) == 0 && !is_has_trinket(g, p, 0x16)) {
+                if (is_rng_int(&e->drop_rng, 3) == 0) {
+                    assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG
                     (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
                     break;
                 }
@@ -11512,7 +11544,8 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                 V2 vel = is_slot_scatter(g, e, &pos_rng);
                 if (is_rng_int(&e->drop_rng, 2) == 0
                         && is_item_pool_remove_trinket(g, 0x13)) {
-                    (void)is_spawn(g, 5, 0x15e, 0x13, e->pos, vel, s, 0);
+                    (void)is_spawn(g, 5, 0x15e, 0x13, e->pos, vel, s,
+                        is_rng_next(&e->drop_rng));
                 } else {
                     uint32_t seed = is_rng_next(&e->drop_rng);
                     int sub = (int)is_item_pool_get_collectible(g, 0xd, 1,
@@ -11524,9 +11557,10 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                 is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
             } else {
                 V2 vel = v2_mul(is_slot_scatter(g, e, &pos_rng), 5.0f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
                 int kind = is_rng_int(&e->drop_rng, 3);
                 int var = kind == 0 ? 0x32 : kind == 1 ? 0x3c : 0x168;
-                (void)is_spawn(g, 5, var, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                (void)is_spawn(g, 5, var, 0, e->pos, vel, -1, seed);
             }
             break;
         case 8:
@@ -11647,16 +11681,16 @@ IS_FN IS_NOINLINE int is_slot_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
     }
     if (path == 1) {
         if (p->num_coins < 1) {
-            return o->type == 0x196;
+            goto jam;
         }
         path = 4;
     }
     if (path == 4) {
         if (v == 7 && p->num_keys < 1) {
-            return o->type == 0x196;
+            goto jam;
         }
         if (v == 9 && p->num_bombs < 1) {
-            return o->type == 0x196;
+            goto jam;
         }
         if ((v == 2 || v == 5) && o->variant == 1 && 0 < p->damage_cooldown) {
             return 0;
@@ -11767,7 +11801,8 @@ IS_FN IS_NOINLINE int is_slot_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
         }
     }
 jam:
-    // every player touch restarts the coin-jam clock of a live slot
+    // every player touch restarts the coin-jam clock of a live slot (the "broke" returns
+    // above reach it too: the game returns through LAB_006c2577)
     if (o->variant == 0 && sl->state != 3) {
         sl->jam = 4;
     }
@@ -25369,9 +25404,11 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int
             if (is_enemy(e)) {
                 is_npc_update(g, s);
             } else if (e->type == 5) {
-                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
-                is_pickup_update(g, s);
-                is_hook(g, 'E', s);
+                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE, a
+                // live troll bomb key (which returns early) does not
+                if (is_pickup_update(g, s)) {
+                    is_hook(g, 'E', s);
+                }
             } else if (e->type == 4) {
                 is_bomb_update(g, s);
                 is_hook(g, 'E', s);

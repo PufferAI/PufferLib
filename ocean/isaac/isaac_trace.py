@@ -130,6 +130,13 @@ def game_blob(g):
         g.i32(cfg + 0x3c) if cfg else 0))
 
 
+def fortunes_blob(g):
+    # Game+0xbb78 the Fortunes RNG (Seed, Shift0..2): show_random/ShowSeed draw it, and its
+    # seed comes from Game::Start's Seeds RNG, which is not in the trace otherwise
+    a = g.game() + 0xbb78
+    return (13, a, g.read(a, 16))
+
+
 def item_blob(g, ents):
     # the player's collectible count vector (Entity_Player+0x28d8, ItemConfig-sized): a Lua
     # or pickup AddCollectible between frames changes it, and every stat follows from it
@@ -216,7 +223,7 @@ def sync_contents(g, kind, args, extra=()):
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + damage_blobs(g, ents) + trail_blobs(g, ents)
-            + list(extra))
+            + [fortunes_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):
@@ -1106,28 +1113,31 @@ def pickups(g, t, frames, rng):
     walk(g, t, frames, rng, bits=32, award=True)
 
 
-def slot_variant(g, t, frames, rng, variant, coins=40, keys=4, bombs=4, explode=0,
-        move=4):
-    # a slot (6) of one variant in the start room. The player stands below it and holds up
-    # into it, so every contact buys (coins, keys or bombs) and the payment states run:
-    # the payouts spawn coins, hearts, keys, trinkets, chests or a collectible, which the
-    # player walking over them picks up. With explode, a bomb is placed beside the slot
-    # after `explode` frames so the blast starts the death and the drops.
+def slot_variant(g, t, frames, rng, variant, coins=40, keys=4, bombs=4, explode=0):
+    # a slot (6) of one variant in the middle of the start room. The player starts below it
+    # and steers into it, so every contact buys (coins, keys or bombs) and the payment
+    # states run: the payouts spawn coins, hearts, keys, trinkets, chests or a collectible,
+    # which the player walking over them picks up. A beggar teleports away when it pays a
+    # collectible; steering at the slot's cell keeps the player in the room after that.
+    # With explode, a bomb is placed beside the slot after `explode` frames so the blast
+    # starts the death and the drops.
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("local p = Isaac.GetPlayer(0) p:AddCoins(%d) p:AddKeys(%d) p:AddBombs(%d) "
         "return 1" % (coins, keys, bombs))
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 400) return 1")
     spawn(g, 6, variant, 320, 300)
     g.reply(["sync %d" % (1 | 2 | 16 | 32 | 1024 | 2048)])
-    n = 0
+    held, n = 4, 0
     while n < frames:
         kind, args = g.sync()
         if kind == "F":
             n += 1
             if explode and n == explode:
                 spawn(g, 4, 0, 260, 300)
-        record_sync(g, t, kind, args, move)
-        g.reply(["held %d" % move])
+            x, y = player_xy(g)
+            held = steer(x, y, 320, 300)
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
 
 
 PILE = [(10, 1), (10, 2), (10, 3), (10, 4), (10, 5), (10, 6), (10, 7), (10, 8), (10, 9),
