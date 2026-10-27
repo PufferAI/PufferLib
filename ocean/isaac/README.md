@@ -77,7 +77,7 @@ room shockwave parameters as Monstro lands.
 ```
 ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead \
     python3 ocean/isaac/isaac_trace.py floors1 build/isaac/floors/NAME.trace --frames 512 --seed S
-./build.sh isaac
+./build.sh isaac       # the CPU env; ./build.sh isaac --cu builds the CUDA env
 ./puffer train          # config/isaac.ini
 ```
 
@@ -89,12 +89,22 @@ decisions pass. Rewards: damage dealt, kills, each room cleared, each room enter
 first time, the bosses; damage taken and death subtract. build.sh turns every trace in
 `build/isaac/floors` into `build/isaac/floor_states.bin` with the build's `IsGame` layout.
 
-A branch the sim has not ported yet ends only its own episode (`faults`): in the env a
-failed assert records its `isaac.h` line and stops that env's thread; at exit the trainer
-prints the lines by the number of episodes they ended, the content training needs next.
-`mode = 0` is the old arena (one shut start room with a wave of flies and pooters), kept as
-a quick test. Train synchronously (`async = 0`): the async actor/learner pipeline turns the
-losses NaN on this env once the policy learns.
+The episodes are `isaac_env.h`, run by two backends. The CPU env (`isaac_cpu.h`, the
+default) steps each env on the trainer's threads with the host sim: 358K SPS at 4096 envs
+with 12 threads and two buffers. The CUDA env (`isaac.cu`, one thread per env) is slower on
+this workload (each env walks its own 1.1 MB `IsGame`, and the warps diverge) and its
+device compile of the sim needs more than 20 GB. The CPU build compiles the sim host-only
+inside nvcc's translation unit (`IS_HOST_ONLY`, gcc as the host compiler), with
+`-ffp-contract=off` and without the host compiler's folding of libm calls; the parity test
+built the same way (nvcc, `-DIS_HOST_ONLY`, those flags) is at 0 on every trace.
+
+A branch the sim has not ported yet ends only its own episode (`faults`): its failed assert
+records its `isaac.h` line and ends the step (CPU: a longjmp back into the env's step; CUDA:
+the line in a fault slot and a PTX exit); at exit the trainer prints the lines by the number
+of episodes they ended, the content training needs next. `mode = 0` is the old arena (one
+shut start room with a wave of flies and pooters), kept as a quick test. Train
+synchronously (`async = 0`): the async actor/learner pipeline turned the losses NaN on the
+CUDA env once the policy learned.
 
 ## Playing the real game
 

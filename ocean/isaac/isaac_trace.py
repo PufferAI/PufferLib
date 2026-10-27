@@ -288,7 +288,7 @@ def enemies(g):
     return out
 
 
-def walkthrough(g, t, frames, rng, descend=False):
+def walkthrough(g, t, frames, rng, descend=False, curse=0):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -307,7 +307,7 @@ def walkthrough(g, t, frames, rng, descend=False):
     g.lua('Isaac.ExecuteCommand("debug 4") return 1')
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
     held, n, cell, target = 0, 0, -1, None
-    parents = {}
+    parents, visits = {}, {}
     lastx, lasty, stuck, fight, wander = 0.0, 0.0, 0, 0, 0
     pre, floor = None, stage
     while n < frames:
@@ -315,36 +315,42 @@ def walkthrough(g, t, frames, rng, descend=False):
         extra = []
         if kind == "F":
             n += 1
+            if curse and n == 1:
+                a0 = g.game()
+                g.write(a0 + 0xc, struct.pack("<I", g.u32(a0 + 0xc) | curse))
             a = g.game()
             new_floor = g.i32(a)
             if new_floor != floor:
                 extra = [(10, a, level_blob(g, False, pre))]
-                floor, cell, parents = new_floor, -1, {}
+                floor, cell, parents, visits = new_floor, -1, {}, {}
             c = g.i32(a + 0x99f0)
             if c != cell:
                 prev, cell = cell, c
                 if cell not in parents:
                     parents[cell] = prev
+                visits[cell] = visits.get(cell, 0) + 1
                 fight = 0
-                slot = g.i32(a + 0x9708 + 4 * c)
-                cur = a + DESC_BASE + slot * DESC_STRIDE
+                target = None
+            # the depth-first walk wants an unvisited room behind the door, then the room
+            # it came from, and otherwise the least visited one, so a walk on a floor whose
+            # rooms were all seen (or one a Curse of the Maze reroll moved the player
+            # across) keeps walking instead of standing still. The pick is redone while it
+            # found nothing: a room whose doors are still shut opens them when it clears
+            if target is None:
                 best = None
-                for s, pos, var, state in doors_of(g):
-                    # hidden (0/7) and locked (2) doors are not walkable
-                    if var not in (1, 8):
-                        continue
-                    nb = g.i32(cur + 0x28 + 4 * s)
-                    if nb < 0:
+                for s, pos, var, state, nb in doors_of(g):
+                    # only a door that is open (state 2) is walkable: a hidden (0/7),
+                    # locked (1/2/3/5, shut) or barred (4) door is a wall to the walk
+                    if state != 2 or var not in (1, 8) or nb < 0:
                         continue
                     if nb not in parents:
                         score = 0
                     elif nb == parents[cell]:
                         score = 1
                     else:
-                        continue
+                        score = 2 + visits.get(nb, 0)
                     if best is None or score < best[0]:
                         best = (score, s, pos)
-                target = None
                 if best is not None:
                     s, pos = best[1], best[2]
                     target = (pos[0] + DOOR_OFFSETS[s % 4][0],
@@ -401,6 +407,171 @@ def walkthrough(g, t, frames, rng, descend=False):
             elif descend:
                 pre = level_inputs(g, False)
         record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
+def player_addr(g):
+    for a, b in g.entities():
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            return a
+    raise RuntimeError("no player")
+
+
+def maze(g, t, frames, rng):
+    # the curse of the maze (Level curses bit 0x20): the player is put into an open door of
+    # the current room whenever no room transition runs, so every walk changes rooms and
+    # every Level::ChangeRoom rolls the curse's 1-in-10 room reroll (and its 1-in-5
+    # room swap). The rooms ping-pong, so the room entered is a visited one and its doors
+    # stay open without fighting
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            a = g.game()
+            if n == 1:
+                g.write(a + 0xc, struct.pack("<I", g.u32(a + 0xc) | 0x20))
+            if g.i32(a + 0xa9e8) == 0:
+                doors = [d for d in doors_of(g) if d[2] in (1, 8) and d[3] == 2]
+                if doors:
+                    slot, pos = doors[0][0], doors[0][1]
+                    off = DOOR_OFFSETS[slot % 4]
+                    g.lua("Isaac.GetPlayer(0).Position = Vector(%d, %d) return 1"
+                        % (pos[0] + off[0], pos[1] + off[1]))
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, a, level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, 0, extra)
+        g.reply(["held 0"])
+
+
+def secretbomb(g, t, frames, rng):
+    # a bomb on a secret room's wall: the blast destroys the hidden door grid entity
+    # (GridEntity_Door::Destroy -> TryBlowOpen(true), the "Break" animation and its
+    # particle burst, Level::UncoverHiddenDoor), then the walk through the hole into the
+    # secret room and back out (Level::ChangeRoom's TryBlowOpen of the entry door and the
+    # Close of an uncleared room). The floor seed is searched for a start room next to a
+    # secret/supersecret room (its hidden door is a variant 0/7 door whose target type is
+    # the secret room's)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddBombs(30) return 1")
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 128 | 1024 | 2048)])
+    stage = g.i32(g.game())
+    seed, wall = None, None
+    for attempt in range(120):
+        seed = rng.getrandbits(32) or 1
+        g.set_start_seed(seed)
+        g.reply(["exec stage %d" % stage])
+        for i in range(4):
+            kind, args = g.sync()
+            while kind != "F":   # the render records of sync bit 2048
+                g.reply()
+                kind, args = g.sync()
+            wall = [d for d in doors_of(g) if d[2] == 7 and d[4] != -1]
+            wall = wall[0] if wall else None
+            if wall is not None or i == 3:
+                break
+            g.reply(["held 0"])
+        if wall is not None:
+            break
+    assert wall is not None, "no secret door next to a start room in 120 floors"
+    print("secretbomb: start seed %08x, hidden door slot %d" % (seed, wall[0]))
+    start = g.i32(g.game() + 0x99f0)
+    held, n, phase, wait, pb = 0, 0, 0, 0, 0
+    pre = None
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            a = g.game()
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, a, level_blob(g, False, pre))]
+            cell = g.i32(a + 0x99f0)
+            doors = doors_of(g)
+            hidden = [d for d in doors if d[2] in (0, 7) and d[4] != -1]
+            won = [d for d in doors if d[2] == 8 and d[3] == 2]
+            x, y = player_xy(g)
+            held = 0
+            if phase == 0 and cell == start:
+                # walk onto the wall and drop a bomb next to it
+                if hidden:
+                    slot, pos = hidden[0][0], hidden[0][1]
+                    tx, ty = pos[0] + DOOR_OFFSETS[slot % 4][0], pos[1] + DOOR_OFFSETS[slot % 4][1]
+                    if (x - tx) ** 2 + (y - ty) ** 2 < 55 ** 2:
+                        pb += 1
+                        if pb <= 3:
+                            held = 256   # a rising bomb edge drops one
+                        else:
+                            pb, phase, wait = 0, 1, 0
+                    else:
+                        held = steer(x, y, tx, ty)
+                else:
+                    phase = 2
+            elif phase == 1:
+                # wait for the blast, then walk into the hole it made
+                wait += 1
+                if hidden:
+                    if wait > 40:
+                        phase = 0   # the bomb missed the door: try again
+                elif won:
+                    phase = 2
+                elif wait > 150:
+                    phase = 0
+            elif phase == 2:
+                # the hole in the wall (the door keeps its target room)
+                if cell != start:
+                    phase = 3
+                elif won:
+                    slot, pos = won[0][0], won[0][1]
+                    held = steer(x, y, pos[0] + DOOR_OFFSETS[slot % 4][0],
+                        pos[1] + DOOR_OFFSETS[slot % 4][1])
+            elif phase == 3:
+                # back out through the door the walk came in by
+                if cell == start:
+                    phase = 4
+                else:
+                    back = [d for d in doors if d[3] == 2 and d[4] == start]
+                    if back:
+                        slot, pos = back[0][0], back[0][1]
+                        held = steer(x, y, pos[0] + DOOR_OFFSETS[slot % 4][0],
+                            pos[1] + DOOR_OFFSETS[slot % 4][1])
+        record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
+def doorblast(g, t, frames, rng):
+    # an explosion at a normal door, from a bomb the run does not own: a TNT block beside
+    # the room's first door and a bomb rock beside the second, both shot dead by the
+    # player's tears. Each blast's grid pass reaches the door cell
+    # (GridEntity_Door::Destroy -> TryBlowOpen(true)); CanBlowOpen refuses a plain door, so
+    # TryBlowOpen only hands it back
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    doors = sorted(doors_of(g))[:2]
+    assert len(doors) == 2, doors
+    inward = {0: (40, 0), 1: (0, 40), 2: (-40, 0), 3: (0, -40)}
+    cells = []
+    for k, door in enumerate(doors):
+        dx, dy = inward[door[0]]
+        cells.append(((door[1][0] + dx - 40) // 40, (door[1][1] + dy - 120) // 40,
+            12 if k == 0 else 5, 0, 6100 + k, 0))
+    grid_cells(g, cells)
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    targets = [(40 + 40 * cx, 120 + 40 * cy) for cx, cy, _, _, _, _ in cells]
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 128 | 1024 | 2048)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            x, y = player_xy(g)
+            tx, ty = targets[0 if n < frames // 2 else 1]
+            held = shoot_at(x, y, tx, ty)
+        record_sync(g, t, kind, args, held)
         g.reply(["held %d" % held])
 
 
@@ -686,8 +857,10 @@ DOOR_MOVES = (1, 4, 2, 8)
 
 
 def doors_of(g):
-    # [(slot, position, variant, state)] of the room's door grid entities
-    # (GridEntity_Door: slot +0x530, variant +0xc, state +0x10)
+    # [(slot, position, variant, state, target)] of the room's door grid entities
+    # (GridEntity_Door: slot +0x530, variant +0xc, state +0x10, target room +0xa2c; the
+    # target is the room the walk enters, which a Curse of the Maze room swap changes
+    # under the descriptor's neighbour)
     room = g.room()
     w, h = struct.unpack("<ii", g.read(room + 0x14, 8))
     rb = g.read(room, 0xe98)
@@ -701,7 +874,8 @@ def doors_of(g):
             continue
         slot, var, state = struct.unpack_from("<iii", b, 0x530)[0], \
             struct.unpack_from("<i", b, 0xc)[0], struct.unpack_from("<i", b, 0x10)[0]
-        out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w)), var, state))
+        target = struct.unpack_from("<i", b, 0xa2c)[0]
+        out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w)), var, state, target))
     return out
 
 
@@ -742,7 +916,7 @@ def doorway(g, t, frames, rng):
             if d != desc:
                 desc, rooms = d, rooms + 1
                 doors = doors_of(g)
-                slot, pos, var, state = doors[0]
+                slot, pos, var, state, _ = doors[0]
                 target = (pos[0] + DOOR_OFFSETS[slot % 4][0], pos[1] + DOOR_OFFSETS[slot % 4][1])
             if rooms <= 2:
                 x, y = player_xy(g)
@@ -819,7 +993,7 @@ def pickups_v0(g, t, frames, rng):
         # non-zero: a bailing start room spawns no dust/flies/poofs into the trace
         if rng_int(sp, 0x23, 2) == 0:
             continue
-        for slot, pos, var, state in doors_of(g):
+        for slot, pos, var, state, _ in doors_of(g):
             if var not in (1, 8) or slot >= 8 or nb[slot] < 0:
                 continue
             p2, i2, _, sp2 = room_desc(g, nb[slot])
@@ -2346,6 +2520,11 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "award_angel": (award_angel, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
+    "maze": (maze, ["--set-stage=1", "--set-stage-type=0"]),
+    "mazewalk": (lambda g, t, f, r: walkthrough(g, t, f, r, curse=0x20),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "secretbomb": (secretbomb, ["--set-stage=1", "--set-stage-type=0"]),
+    "doorblast": (doorblast, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
     "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
     "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
