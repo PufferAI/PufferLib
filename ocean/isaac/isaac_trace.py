@@ -1397,6 +1397,39 @@ def rocksgrid(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=40)
 
 
+def npc_fireplaces(g, t, frames, rng):
+    # the fireplace NPCs (33) in a 7x4 grid (80 units apart, so no two touch), all spawned
+    # before the recording starts with 2 HP: one burned damage entry (1-3 HP, Random(3))
+    # extinguishes each, so the extinguish path of the 0/1 variants runs (Dissapear and the
+    # DropSeed pickup roll) as the player walks the middle line shooting up on the way east
+    # and down on the way west. The red (1) and purple (3) ones shoot fire projectiles at
+    # the player, and every lit one puffs embers (the 2/3 extinguish needs fire damage and
+    # is not reached here)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    k = 0
+    for y in (160, 240, 320, 400):
+        for x in range(80, 640, 80):
+            g.lua("local e = Isaac.Spawn(33, %d, %d, Vector(%d, %d), Vector(0, 0), nil) "
+                "e.HitPoints = 2 return 1" % (k % 4, (k + 1) % 3, x, y))
+            k += 1
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, right = 0, 0, 1
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            x, y = player_xy(g)
+            if x > 540:
+                right = 0
+            elif x < 90:
+                right = 1
+            # walk the middle line and shoot at the rows above (east) or below (west)
+            held = (2 if right else 1) | (64 if right else 128)
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
@@ -1411,6 +1444,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "plates2": (plates2, ["--set-stage=1", "--set-stage-type=0"]),
     "fireplaces": (fireplaces, ["--set-stage=1", "--set-stage-type=0"]),
     "fireplaces2": (fireplaces2, ["--set-stage=1", "--set-stage-type=0"]),
+    "npcfireplaces": (npc_fireplaces, ["--set-stage=1", "--set-stage-type=0"]),
     "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),

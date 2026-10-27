@@ -15891,6 +15891,163 @@ IS_FN IS_NOINLINE void is_ai_spider(IsGame* g, int s) {
 
 // ---- NPC AI: flying, stationary and other enemies ----
 
+// The fireplace's animation names are three per subtype, in the game's PTR_s_Flickering,
+// PTR_s_NoFire and PTR_s_Dissapear tables (NoFire, NoFire2, NoFire3 for subtypes 0..2)
+IS_FN int is_fireplace_anim(int name, int subtype) {
+    assert((uint32_t)subtype < 3);
+    return name + subtype;
+}
+
+// Entity_NPC::ai_fireplace: the fireplaces (33). An unlit one (HitPoints <= 1.5) sits in
+// State 3 with the "NoFire" animation and a 900 path weight, a lit one in State 8 (950)
+// and "Flickering"; the subtype (0..2) picks the animation variant and is rolled at the
+// room's first frame, where a blue fireplace (2) lights up into the purple one (3) one
+// time in a hundred. Damage never lands: the queued entries burn 1-3 HP each and are
+// dropped. A drained pool or fire damage extinguishes it (2/3 poof with a trinket roll).
+// The red (1) and purple (3) ones shoot a fire ball every ProjectileCooldown frames when
+// the player is within 160 units in plain sight, and a lit one puffs embers.
+IS_FN IS_NOINLINE void is_ai_fireplace(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        e->flags |= 0x40000;
+        IsRng rng = is_rng(e->init_seed, 0x23);
+        if (is_room_frame_count(g) == 0) {
+            if (e->variant == 2 && is_rng_int(&rng, 100) == 0) {
+                is_npc_morph(g, s, e->type, 3, e->subtype, -1);
+            }
+            e->subtype = (int)is_rng_int(&rng, 3);
+        }
+        e->target_pos = e->pos;
+        n->projectile_cooldown = (int)is_random_n(&g->mt, 0x1e) + 0x3c;
+        e->flags = (e->flags & ~4ull) | 0x42050011ull;
+        int gi = is_grid_index(&g->room, e->pos);
+        if (e->hp <= 1.5f) {
+            is_room_set_grid_path(&g->room, gi, 900);
+            n->state = 3;
+            e->ent_coll = 0;
+            e->grid_coll = 0;
+            is_sprite_play(&e->sprite, is_fireplace_anim(IS_AN_NoFire, e->subtype), 0);
+        } else {
+            is_room_set_grid_path(&g->room, gi, 0x3b6);
+            n->state = 8;
+            is_sprite_play(&e->sprite, is_fireplace_anim(IS_AN_Flickering, e->subtype), 0);
+        }
+        return;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    if (0.0f < e->damage_taken || e->dead) {
+        // the game's LAB_005a48a5: a dead-but-unremoved fireplace comes back with 1 HP
+        int reset = 1;
+        int fire = (e->damage_flags & 4) != 0;
+        if ((uint32_t)e->variant < 2) {
+            if (n->state == 8) {
+                float hp = e->hp;
+                int nd = e->n_damage;
+                for (int i = 0; i < nd; i++) {
+                    float a = e->damage[i].amount;
+                    if (10.0f < a) {
+                        hp = hp - (is_random_n(&g->mt, 3) == 0 ? 3.0f : 2.0f);
+                        e->hp = hp;
+                    } else if (0.0f < a) {
+                        hp = hp - (is_random_n(&g->mt, 3) == 0 ? 2.0f : 1.0f);
+                        e->hp = hp;
+                    }
+                }
+                e->hp = hp <= 1.0f ? 1.0f : hp;
+                if (e->hp < 1.5f || e->dead || fire) {
+                    is_room_set_grid_path(&g->room, is_grid_index(&g->room, e->pos), 900);
+                    e->hp = 1.0f;
+                    n->state = 3;
+                    e->ent_coll = 0;
+                    e->grid_coll = 0;
+                    is_sprite_play(&e->sprite, is_fireplace_anim(IS_AN_NoFire, e->subtype), 0);
+                    is_sound(g, 0x105, 2);
+                    is_sprite_play(&e->sprite,
+                        is_fireplace_anim(IS_AN_Dissapear, e->subtype), 0);
+                    // DropSeed: one time in ten a pickup, one in four of those a trinket
+                    if (is_rng_float(&e->drop_rng) < 0.1f) {
+                        int variant = 0x14;
+                        if (is_rng_float(&e->drop_rng) < 0.25f) {
+                            assert(!is_has_trinket(g, &g->player, 0x16));
+                            variant = 10;
+                        }
+                        uint32_t seed = is_rng_next(&e->drop_rng);
+                        (void)is_spawn(g, 5, variant, 0, e->pos, v2(0, 0), s, seed);
+                    }
+                }
+            }
+        } else if ((uint32_t)(e->variant - 2) < 2) {
+            int hit = e->dead || fire;
+            if (n->state == 8) {
+                if (hit) {
+                    // 2 and 3 extinguish with a poof and their own trinket roll
+                    is_room_set_grid_path(&g->room, is_grid_index(&g->room, e->pos), 900);
+                    e->hp = 1.0f;
+                    n->state = 3;
+                    e->ent_coll = 0;
+                    e->grid_coll = 0;
+                    is_sprite_play(&e->sprite, is_fireplace_anim(IS_AN_NoFire, e->subtype), 0);
+                    is_sound(g, 0x105, 2);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0xf);
+                    if (is_rng_int(&e->drop_rng, 4) == 0) {
+                        assert(!is_has_trinket(g, &g->player, 0x16));
+                        seed = is_rng_next(&e->drop_rng);
+                        (void)is_spawn(g, 5, 10, 3, e->pos, v2(0, 0), s, seed);
+                    }
+                } else {
+                    reset = 0;   // straight to the tail, no Dead reset
+                }
+            }
+        }
+        if (reset && e->dead) {
+            e->hp = 1.0f;
+            e->dead = 0;
+        }
+    }
+    e->damage_taken = 0.0f;
+    e->damage_flags = 0;
+    e->n_damage = 0;
+    if (e->variant == 1 || e->variant == 3) {
+        if (0 < n->projectile_cooldown) {
+            n->projectile_cooldown--;
+        } else if (n->state == 8 && is_random_n(&g->mt, 5) == 0) {
+            V2 d8 = v2_add(e->pos, v2(0.0f, -15.0f));
+            V2 pl = g->ent[0].pos;
+            V2 a = v2_sub(pl, d8);
+            d8 = v2_add(d8, v2_mul(v2_norm(a), 25.0f));
+            if (v2_len(a) < 160.0f && is_check_line(&g->room, d8, pl, 3, 0, 0, 0)
+                    && is_random_n(&g->mt, 0xf) == 0) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int p = is_spawn(g, 9, 0, 0, d8, v2_mul(v2_norm(a), 5.0f), s, seed);
+                IsProj* pr = &g->ent[p].u.proj;
+                uint64_t f = pr->flags | 0x8000ull;   // ProjectileFlags::FIRE
+                pr->flags = f;
+                if (e->variant == 3) {
+                    pr->scale = 1.5f;
+                    pr->flags = f | 1ull;             // ProjectileFlags::SMART
+                }
+                n->projectile_cooldown = 0x54;
+            }
+        }
+    } else if (0 < n->projectile_cooldown) {
+        n->projectile_cooldown--;
+    }
+    if (n->state == 8 && is_random_n(&g->mt, 7) == 0) {
+        // an ember: its offset and velocity take four Random() draws, then the spawn's seed
+        is_random(&g->mt);
+        is_random(&g->mt);
+        is_random(&g->mt);
+        is_random(&g->mt);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x42);
+    }
+    if (n->state == 3 && is_grid_collision_at(&g->room, e->pos) != 0) {
+        is_remove(e);
+    }
+}
+
 // Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
 IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'B', s);
@@ -16053,6 +16210,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x59:
     case 0xef:
         is_ai_larryjr(g, s);
+        break;
+    case 0x21:
+        is_ai_fireplace(g, s);
         break;
     case 0xed:
         assert(0);  // ai_maggot_leech and gameplay creep belong to walkers and effects slices
@@ -17928,7 +18088,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x20 || t == 0x29 || t == 0x2c || t == 0x3a || t == 0x3b || t == 0x58
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
-        || t == 0x59 || t == 0xef);
+        || t == 0x59 || t == 0xef || t == 0x21);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
@@ -17998,6 +18158,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     // Gurdy Jr.'s slide kills the pooters out of its back
     if (t == 0x63 && o->type == 0xe && e->u.npc.state == 8) {
         is_kill(g, o);
+    }
+    // a fireplace burns whatever enemy touches it (another fireplace included)
+    if (t == 0x21 && is_enemy(o)) {
+        is_take_damage(g, o, 16.0f, 2, 0x1e, (int)(e - g->ent));
     }
     // Famine's dash runs enemies over for 10 damage
     if (!first && is_enemy(o) && t == 0x3f) {
