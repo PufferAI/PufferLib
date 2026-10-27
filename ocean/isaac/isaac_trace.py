@@ -64,7 +64,11 @@ def room_blobs(g):
     for i in range(w * h):
         p = struct.unpack_from("<Q", rb, 0x30 + 8 * i)[0]
         if p:
-            blobs.append((2, i, g.read(p, GRID_SIZE)))
+            b = g.read(p, GRID_SIZE)
+            blobs.append((2, i, b))
+            if struct.unpack_from("<i", b, 8)[0] == 13:
+                start, end = struct.unpack_from("<QQ", b, 0xa20)
+                blobs.append((9, i, g.read(start, end - start) if end != start else b""))
     return blobs
 
 
@@ -765,6 +769,8 @@ def rocksgrid(g, t, frames, rng):
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "shootfiregrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 13),
         ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),

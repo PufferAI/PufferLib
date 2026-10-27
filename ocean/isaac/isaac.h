@@ -373,6 +373,10 @@ typedef struct IsGrid {
     uint8_t pose;           // poop/web +0x51c (random facing)
     uint8_t door;           // the room door slot of a door cell (0..7)
     uint8_t blown;          // tnt: "Blown" was played (its frozen animation gates the fuse)
+    int32_t fire_cooldown;  // fireplace +0xa18
+    uint8_t fire_frame;     // fireplace +0xa1c
+    uint8_t n_embers;
+    uint8_t ember_age[5], ember_life[5];
 } IsGrid;
 
 // GridEntity_Door's own state (Room+0xe30 slot): its slot, room types, target and the two
@@ -5286,6 +5290,35 @@ drop:
     return 1;
 }
 
+// GridEntity_Fire::Hurt
+IS_FN int is_fire_hurt(IsGame* g, IsGrid* e, int damage) {
+    if (is_random_n(&g->mt, 3) == 0 && ++damage > 3) {
+        damage = 4;
+    } else if (damage < 1) {
+        return 0;
+    }
+    if (e->state >= 4) {
+        return 0;
+    }
+    e->state += damage;
+    if (e->state < 4) {
+        return 1;
+    }
+    e->state = 4;
+    is_sound(g, 0x105, 2);
+    (void)is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 0xf);
+    e->path = 900;
+    if (is_random(&g->mt) < 0.1f) {
+        float kind = is_random(&g->mt);
+        assert(!is_has_trinket(g, &g->player, 0x16));
+        uint32_t seed = is_mt_u32(&g->mt);
+        (void)is_spawn(g, 5, kind < 0.25f ? 10 : 20, 0,
+            is_grid_pos(&g->room, e->index), v2(0, 0), -1, seed);
+    }
+    return 1;
+}
+
 // GridEntity::Hurt virtual
 IS_FN int is_grid_hurt(IsGame* g, int i, int dmg) {
     IsGrid* e = &g->room.grid[i];
@@ -5295,7 +5328,7 @@ IS_FN int is_grid_hurt(IsGame* g, int i, int dmg) {
     case IS_GRID_POOP:
         return is_poop_hurt(g, e, dmg);
     case IS_GRID_FIREPLACE:
-        assert(0);  // GridEntity_Fire::Hurt (dousing by tears)
+        return is_fire_hurt(g, e, dmg);
     default:
         return 0;
     }
@@ -5417,6 +5450,67 @@ IS_FN void is_grid_hurt_surroundings_rect(IsGame* g, int i, float w, float h, fl
         float dx = e->pos.x - gp.x, dy = e->pos.y - gp.y;
         if (fabsf(dx) < w * 0.5f + e->size && fabsf(dy) < h * 0.5f + e->size) {
             is_grid_hurt_func(g, i, e, damage, dmg, flags, ignore_flying);
+        }
+    }
+}
+
+// GridEntity_Fire::InitSubclass and Update
+IS_FN void is_fire_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->spawn_count < 2 && e->variant == 0 && is_random_n(&g->mt, 40) == 0) {
+        e->variant = 1;
+    }
+    e->path = 1400;
+    e->fire_cooldown = 0;
+    e->fire_frame = (uint8_t)is_random_n(&g->mt, 3);
+    e->n_embers = 0;
+}
+
+IS_FN void is_fire_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state < 4) {
+        is_grid_hurt_surroundings(g, i, 38.0f, 38.0f, 16.0f, 1, 2, 1);
+        e->coll = IS_GC_OBJECT;
+    } else {
+        e->coll = IS_GC_NONE;
+    }
+    if (e->variant == 1 && e->fire_cooldown < 1) {
+        if (e->state < 4 && is_random_n(&g->mt, 5) == 0
+                && g->frame - g->room_start > 60) {
+            V2 pos = is_grid_pos(&g->room, i);
+            V2 delta = v2_sub(g->ent[0].pos, pos);
+            V2 unit = v2_norm(delta);
+            V2 from = v2_add(pos, v2_mul(unit, 25.0f));
+            if (v2_len(delta) < 160.0f && is_check_line(&g->room, from, g->ent[0].pos,
+                    3, 0, 0, 0) && is_random_n(&g->mt, 15) == 0) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int shot = is_spawn(g, 9, 0, 0, from, v2_mul(unit, 5.0f), -1, seed);
+                g->ent[shot].u.proj.flags |= 0x8000;
+                e->fire_cooldown = 84;
+            }
+        }
+    } else if (e->fire_cooldown > 0) {
+        e->fire_cooldown--;
+    }
+    if (is_random_n(&g->mt, 7) == 0 && e->n_embers < 5) {
+        int n = e->n_embers++;
+        e->ember_age[n] = 0;
+        e->ember_life[n] = (uint8_t)is_random_n(&g->mt, 30);
+        for (int k = 0; k < 4; k++) {
+            (void)is_random(&g->mt);
+        }
+    }
+    for (int k = 0; k < e->n_embers;) {
+        (void)is_random(&g->mt);
+        (void)is_random(&g->mt);
+        if (++e->ember_age[k] >= e->ember_life[k]) {
+            e->n_embers--;
+            for (int j = k; j < e->n_embers; j++) {
+                e->ember_age[j] = e->ember_age[j + 1];
+                e->ember_life[j] = e->ember_life[j + 1];
+            }
+        } else {
+            k++;
         }
     }
 }
@@ -6199,6 +6293,9 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     case IS_GRID_TNT:
         is_tnt_update(g, i);
         break;
+    case IS_GRID_FIREPLACE:
+        is_fire_update(g, i);
+        break;
     case IS_GRID_POOP:
         is_poop_update(g, i);
         break;
@@ -6239,6 +6336,9 @@ IS_FN void is_grid_init_subclass(IsGame* g, int i) {
         break;
     case IS_GRID_TNT:
         is_tnt_init(g, i);
+        break;
+    case IS_GRID_FIREPLACE:
+        is_fire_init(g, i);
         break;
     case IS_GRID_POOP:
         is_poop_init(g, i);

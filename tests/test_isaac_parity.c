@@ -490,6 +490,10 @@ static void import_grid(IsGrid* e, const uint8_t* b) {
         e->blown = anim.anim >= 0 && anim.playing
             && IS_TAB(IS_ANIMS)[anim.anim].name == IS_AN_Blown;
     }
+    if (e->type == IS_GRID_FIREPLACE) {
+        e->fire_cooldown = G(int, b, 0xa18);
+        e->fire_frame = (uint8_t)G(int, b, 0xa1c);
+    }
     if (e->type == IS_GRID_POOP) {
         e->under_player = G(uint8_t, b, 0x540);
         e->reduced_spawn = G(uint8_t, b, 0x541);
@@ -561,6 +565,14 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
                     r->door_cell[slot] = (int16_t)g->addr;
                     import_door(&r->door[slot], g->b);
                 }
+            }
+        } else if (g->tag == 9) {
+            IsGrid* e = &r->grid[g->addr];
+            assert(g->size % 24 == 0 && g->size / 24 <= 5);
+            e->n_embers = g->size / 24;
+            for (int j = 0; j < e->n_embers; j++) {
+                e->ember_age[j] = (uint8_t)G(int, g->b, j * 24 + 16);
+                e->ember_life[j] = (uint8_t)G(int, g->b, j * 24 + 20);
             }
         }
     }
@@ -953,6 +965,10 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
             || s->type == IS_GRID_ROCK_SS) {
         CMP_I(timer);
     }
+    if (s->type == IS_GRID_FIREPLACE) {
+        CMP_I(fire_cooldown);
+        CMP_I(fire_frame);
+    }
     if (s->type == IS_GRID_POOP) {
         CMP_I(under_player);
         CMP_I(reduced_spawn);
@@ -1010,6 +1026,15 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
         cmp_i(d, "grid entity present", frame, have, gb != 0);
         if (have && gb) {
             cmp_grid(d, frame, s, i, gb->b);
+            if (s->grid[i].type == IS_GRID_FIREPLACE) {
+                const IsGrid* a = &s->grid[i];
+                const IsGrid* z = &g.grid[i];
+                cmp_i(d, "ember count", frame, a->n_embers, z->n_embers);
+                for (int j = 0; j < a->n_embers && j < z->n_embers; j++) {
+                    cmp_i(d, "ember age", frame, a->ember_age[j], z->ember_age[j]);
+                    cmp_i(d, "ember life", frame, a->ember_life[j], z->ember_life[j]);
+                }
+            }
         }
         cmp_i(d, "grid path", frame, s->grid[i].path, G(int, b, 0xe98 + 4 * i));
     }
