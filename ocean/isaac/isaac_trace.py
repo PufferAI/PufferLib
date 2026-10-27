@@ -731,6 +731,105 @@ def doorway(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+# The basement (IS_ROOMCFG pool 1, 01.basement.stb) layouts that hold a {5, 0, 0} spawn
+# entry: Room::Init's layout spawn then runs Entity_Pickup::Init's random variant roll.
+V0_LAYOUTS = (16, 19, 21, 24, 25, 26, 27, 28, 29, 30, 138, 140, 142, 143, 144, 146, 148,
+    149, 151, 152, 154, 156, 158, 160, 173, 174, 175, 176, 178, 180, 223, 238, 241, 242,
+    245, 334, 344, 355, 385, 906, 916, 921, 934, 996, 1006, 1008, 1009)
+
+
+def rng_int(seed, shift, n):
+    # IsRng (the xorshift) draw: Random(n) over the shift table's triplet
+    s0, s1, s2 = {0x23: (5, 9, 7)}[shift]
+    x = seed & 0xffffffff
+    x ^= x >> s0
+    x ^= (x << s1) & 0xffffffff
+    x ^= x >> s2
+    return x % n if n else 0
+
+
+def room_desc(g, grid):
+    # the RoomDescriptor of a grid index: its data pointer's (stage pool, index) at
+    # Game+0x18 + list * 0x118 (+0x10), its 8 door-slot neighbours (+0x28) and its
+    # SpawnSeed (+0x68)
+    a = g.game()
+    for i in range(137):
+        d = a + 0x18 + i * 0x118
+        if g.i32(d) != grid:
+            continue
+        data = g.ptr(d + 0x10)
+        pool, idx = 0xffff, 0
+        if data:
+            for st in range(26):
+                base = g.ptr(a + ROOMCONFIG + st * 0x38 + 0x28)
+                cnt = g.i32(a + ROOMCONFIG + st * 0x38 + 0x30)
+                if base and base <= data < base + cnt * 0x48:
+                    pool, idx = st, (data - base) // 0x48
+                    break
+        return pool, idx, [g.i32(d + 0x28 + 4 * k) for k in range(8)], g.i32(d + 0x68)
+    return 0xffff, 0, [-1] * 8, 0
+
+
+def pickups_v0(g, t, frames, rng):
+    # the random pickup roll (is_pickup_init's variant 0): floors are generated until the
+    # start room has an open door into a basement layout with a {5, 0, 0} entry (the floor
+    # the recorder launches is not a fresh run's, so its mutable layout weights differ per
+    # launch: the search makes the trace independent of them); walking in runs Room::Init's
+    # layout spawn and the pickup's roll, and the next 'F' compares the rolled pickup
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    target = None
+    for seed in range(1, 401):
+        g.set_start_seed(seed)
+        g.reply(["exec stage 1"])
+        kind, args = g.sync()
+        assert kind == "F", (kind, args)
+        if g.i32(g.game() + 0xc) & 0x20:
+            continue    # the Curse of the Maze (Level's curses)
+        cell = g.i32(g.game() + 0x99f0)
+        pool, idx, nb, sp = room_desc(g, cell)
+        # Room::Init's first-visit block draws Random(2) from the SpawnSeed and bails on a
+        # non-zero: a bailing start room spawns no dust/flies/poofs into the trace
+        if rng_int(sp, 0x23, 2) == 0:
+            continue
+        for slot, pos, var, state in doors_of(g):
+            if var not in (1, 8) or slot >= 8 or nb[slot] < 0:
+                continue
+            p2, i2, _, sp2 = room_desc(g, nb[slot])
+            if (p2 == 1 and i2 in V0_LAYOUTS and (pool, idx) != (1, i2)
+                    and rng_int(sp2, 0x23, 2) != 0):
+                target = (pos[0] + DOOR_OFFSETS[slot % 4][0],
+                    pos[1] + DOOR_OFFSETS[slot % 4][1])
+                break
+        if target is not None:
+            print("pickups_v0: floor seed %d, room behind door slot %d (start layout %d/%d, "
+                "target %d/%d)" % (seed, slot, pool, idx, p2, i2))
+            break
+    assert target is not None
+    # let the floors the search generated leave the room: their first-visit effects (the
+    # ambient fireflies) would otherwise be part of the imported state
+    for _ in range(120):
+        g.reply()
+        g.sync()
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            c = g.i32(g.game() + 0x99f0)
+            if c == cell:
+                x, y = player_xy(g)
+                held = steer(x, y, target[0], target[1]) or held
+            else:
+                held = 0
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, g.game(), level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
 def gapers(g, t, frames, rng):
     # the gaper family around the start room: rocks and pits to path around
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -1893,6 +1992,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups_v0": (pickups_v0, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
