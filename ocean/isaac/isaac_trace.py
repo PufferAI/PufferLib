@@ -1483,6 +1483,18 @@ def bonys(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def wallcreeps(g, t, frames, rng):
+    # wall creeps (240) and wall huggers (242): the wall snap and the 1.8 SizeMulti that
+    # makes their collisions capsules, the slide along the wall, the creep's frame
+    # 10/13/16 spit and the hugger's frame-10 one
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, x, y) in enumerate([(240, 100, 100), (240, 400, 120), (240, 200, 400),
+            (242, 500, 250), (242, 120, 300)]):
+        spawn(g, typ, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
@@ -1577,7 +1589,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "chargervariants": (chargervariants, ["--set-stage=1", "--set-stage-type=0"]),
     "jumpingspiders": (jumpingspiders, ["--set-stage=1", "--set-stage-type=0"]),
     "laser": (laser, ["--set-stage=1", "--set-stage-type=0"]),
-    "bonys": (bonys, ["--set-stage=1", "--set-stage-type=0"])}
+    "bonys": (bonys, ["--set-stage=1", "--set-stage-type=0"]),
+    "wallcreeps": (wallcreeps, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
