@@ -1606,11 +1606,13 @@ typedef struct IsLevel {
     int enter_slot;             // +0x9a00 the door slot the new room is entered by
     float weight[IS_N_ROOMCFG]; // RoomConfig::Room +0x20, the generator's mutable weights
     // Room::SaveState's per-cell grid state of the rooms left on this floor, in the order
-    // they were left: a room takes its own w*h cells (see IsDesc.grid_off). A floor's rooms
-    // cover at most the level's 169 grid cells, 135 cells each for a 1x1 room (15 x 9), and
-    // the nine special descriptors behind the negative room indices take at most the
-    // biggest room's 448 cells
-    uint8_t grid_state[169 * 135 + 9 * IS_GRID_MAX][0x20];
+    // they were left: a room takes its own w*h cells once (see IsDesc.grid_off). A floor's
+    // rooms could in principle cover all 169 grid cells (135 cells each), but the generated
+    // floors take far less: 11,910 cells at most over 3,089 recorded floors (a Void floor
+    // of 61 rooms; 8,128 over stages 1-6), and the nine special descriptors behind the
+    // negative room indices take at most the biggest room's 448 cells each (4,032). The
+    // pool's overflow asserts (is_room_save_state)
+    uint8_t grid_state[16384][0x20];
     int grid_used;
 } IsLevel;
 
