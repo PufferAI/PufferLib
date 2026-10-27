@@ -1293,6 +1293,18 @@ IS_FN int is_sprite_event_seen(const IsSprite* sp, int event) {
     return id >= 0 && (sp->base.events_seen & (1u << (id & 31))) != 0;
 }
 
+// the overlay state's IsEventTriggered / WasEventTriggered (the mobile host's shell reads
+// its own events: Destructible, Invincible, Poof)
+IS_FN int is_sprite_overlay_event(const IsSprite* sp, int event) {
+    int id = sp->overlay.anim < 0 ? -1 : is_sprite_event_id(sp, event);
+    return id >= 0 && (sp->overlay.events_now & (1u << (id & 31))) != 0;
+}
+
+IS_FN int is_sprite_overlay_event_seen(const IsSprite* sp, int event) {
+    int id = sp->overlay.anim < 0 ? -1 : is_sprite_event_id(sp, event);
+    return id >= 0 && (sp->overlay.events_seen & (1u << (id & 31))) != 0;
+}
+
 // ANM2::GetNullFrame != NULL: the animation has frames for a null of that name
 IS_FN int is_sprite_null(const IsSprite* sp, int name) {
     if (sp->file < 0 || sp->base.anim < 0) {
@@ -14961,6 +14973,140 @@ IS_FN void is_ai_baby_long_legs(IsGame* g, int s) {
     e->friction = 0.8f;
 }
 
+// Entity_NPC::ai_mobile_host: the Mobile Host (0xcc) and the Flesh Mobile Host (0xf7). The
+// 0xcc's shell (its overlay animation) is invincible until the "Destructible" event and soaks
+// the damage queued on it into its StateFrame (ten at most, the "Bombed" shell past 20); it
+// walks at the player, one time in three shoots (the 0xf7 with the wide mode), and its
+// "Poof" shell event puffs an effect out.
+IS_FN void is_ai_mobile_host(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0xcc || e->type == 0xf7);
+    if (n->state == 0) {
+        n->state = 4;
+        n->state_frame = 0;
+        if (e->type != 0xcc) {
+            return;
+        }
+        e->invincible = 1;
+        return;
+    }
+    e->invincible = 0;
+    if (e->sprite.overlay.anim < 0) {
+        is_sprite_play_overlay(&e->sprite, IS_AN_Idle, 0);
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    if (e->type == 0xcc) {
+        // the shell takes the queued damage over (entries flagged 0x8000 pass through);
+        // the count it keeps is half the frame's total
+        float absorbed = 0.0f;
+        int absorb = 1;
+        if (n->state == 8) {
+            // its "Destructible" shell frame lets the damage through
+            absorb = !is_sprite_overlay_event_seen(&e->sprite, IS_EV_Destructible);
+        } else if (n->state != 4) {
+            absorb = 0;
+        }
+        if (absorb) {
+            for (int i = 0; i < e->n_damage; i++) {
+                IsDamage* d = &e->damage[i];
+                if (!(d->flags & 0x8000)) {
+                    if (!(d->flags & 0x400000)) {
+                        absorbed = absorbed + d->amount;
+                    }
+                    d->amount = 0.0f;
+                }
+            }
+        }
+        if (n->state == 4 && 0.0f < absorbed) {
+            int sf = (int)(e->damage_taken + 0.5f) / 2 + n->state_frame;
+            if (9 < sf) {
+                sf = 10;
+            }
+            n->state_frame = sf;
+            if (20.0f < absorbed) {
+                is_sprite_play_overlay(&e->sprite, IS_AN_Bombed, 0);
+            }
+        }
+    }
+    if (n->state != 4) {
+        int st = n->state;
+        if (st != 9 && st != 8) {
+            return;
+        }
+        int sf = n->state_frame;
+        if (sf == 6) {
+            is_sound(g, 0xa6, 2);
+            sf = n->state_frame;
+        }
+        n->state_frame = sf + 1;
+        if (e->type == 0xcc) {
+            e->flags &= ~0x10ull;
+        }
+        is_sprite_play_overlay(&e->sprite, IS_AN_Shoot, 0);
+        V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+        e->flip_x = d.x < 0.0f;
+        if (st == 8) {
+            IsParams q = is_params(g);
+            // the shell's shots: the mobile host's fan, the flesh one's wide spread
+            if (!is_try_shoot(g, s, 1000.0f, 10, 0x19, 0, e->type == 0xcc ? 2 : 5, &q)) {
+                // nothing to shoot at: the host stays in its shoot animation
+            }
+            if (is_sprite_overlay_event(&e->sprite, IS_EV_Poof)) {
+                is_sound(g, 0xb2, 2);
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 2);   // at Position + the shell's PoofPos null frame
+            }
+        }
+        if (is_sprite_overlay_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->state_frame = 0;
+            is_sprite_play_overlay(&e->sprite, IS_AN_Idle, 0);
+        }
+        e->friction = e->friction * 0.5f;
+        return;
+    }
+    if (e->type == 0xcc) {
+        e->flags |= 0x10ull;
+    }
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, g->ent[is_player_target(g, e)].pos, 0.5f, 300, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        if (0 < n->pf.evade) {
+            e->friction = e->friction * 0.8f;
+        }
+    }
+    int done = 0;
+    if (n->state_frame < 1) {
+        is_sprite_play_overlay(&e->sprite, IS_AN_Idle, 0);
+        if (n->state_frame < 1) {
+            int wait = 0;
+            if (e->flags & 0x1000a00) {
+                if (is_random_n(&g->mt, 0x32) == 0) {
+                    // the frightened skitter
+                    n->state = 9;
+                    n->state_frame = 0;
+                } else if (0 < n->state_frame) {
+                    wait = 1;
+                }
+            }
+            if (!wait && is_random_n(&g->mt, 3) == 0) {
+                IsParams q = is_params(g);
+                if (is_try_shoot(g, s, 1000.0f, 10, 0x19, 0, 2, &q)) {
+                    n->state = 8;
+                    n->state_frame = 0;
+                    done = 1;
+                }
+            }
+        }
+    }
+    if (!done && is_frame(g, e, 7, e->index) && 0 < n->state_frame) {
+        n->state_frame--;
+    }
+    e->friction = e->friction * 0.8f;
+}
+
 // the boil family's shared Shoot frame, defined with ai_boil below
 IS_FN void is_boil_shoot(IsGame* g, int s, float len, float drop);
 
@@ -15661,6 +15807,10 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0xce:
     case 0xcf:
         is_ai_baby_long_legs(g, s);
+        break;
+    case 0xcc:
+    case 0xf7:
+        is_ai_mobile_host(g, s);
         break;
     case 0x20:
     case 0x117:
