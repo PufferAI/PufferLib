@@ -291,8 +291,9 @@ Env* puf_vec_create(int n, Dict* kwargs, obs_t* observations, float* actions, fl
 
     is_init_units();
     cudaMemcpyToSymbol(is_units_d, is_units_h, sizeof(is_units_h));
-    // the scratch spaces live in IsGame, so the frames are small (ptxas: under 1 KB)
-    cudaDeviceSetLimit(cudaLimitStackSize, 2048);
+    // the large routines are real calls on the device (IS_NOINLINE), so a frame chain is a
+    // few KB (the device test runs the same is_game_update at this limit)
+    cudaDeviceSetLimit(cudaLimitStackSize, 8192);
 
     static IsGame base;
     isaac_load_base(&base, isaac_str(kwargs, "state_file", "build/isaac/arena_states.bin"),
