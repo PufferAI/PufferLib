@@ -5781,18 +5781,19 @@ IS_FN void is_rock_post_init(IsGame* g, int i) {
             mask = 7 - is_rng_int(&rng, 7);
         }
     }
-    if (mask < 8) {
-        if ((mask & 0x4c) != 0) {
+    int bit = 1 << mask;    // the game's uVar5 = 1 << mask
+    {
+        if ((bit & 0x4c) != 0) {
             is_rock_set_big_frame(g, i, 2);
             if (found[1] >= 0) {
                 is_rock_set_big_frame(g, found[1], 3);
             }
-        } else if ((mask & 0x22) != 0) {
+        } else if ((bit & 0x22) != 0) {
             is_rock_set_big_frame(g, i, 0);
             if (found[0] >= 0) {
                 is_rock_set_big_frame(g, found[0], 1);
             }
-        } else if ((mask & 0x80) != 0) {
+        } else if ((bit & 0x80) != 0) {
             is_rock_set_big_frame(g, i, 4);
             if (found[0] >= 0) {
                 is_rock_set_big_frame(g, found[0], 5);
@@ -8053,8 +8054,10 @@ IS_FN void is_room_update_clear(IsGame* g) {
         if (r->clear_countdown < 1) {
             // Manager+0xefe8 (the room-clear music flag) is not modelled
             for (int s = 0; s < 8; s++) {
-                if (r->door_cell[s] >= 0) {
-                    is_door_open(g, r->door_cell[s]);
+                // the game walks Room's door array (+0xe30), which only holds real doors
+                int c = r->door_cell[s];
+                if (c >= 0 && r->grid[c].type == IS_GRID_DOOR) {
+                    is_door_open(g, c);
                 }
             }
             if ((r->desc_flags & 1) == 0) {
@@ -14036,7 +14039,7 @@ disperse:
             }
         }
     } else if (n->state == 0x10) {
-        e->vel = v2(0, 0);
+        e->vel = v2_mul(e->vel, 0.0f);   // Vector2 *= 0.0: signed zeros survive
         int i = n->i1;
         n->i1 = i - 1;
         if (i < 1) {
@@ -16785,7 +16788,7 @@ IS_FN void is_set_ambient(IsGame* g, int i, int id, float target) {
 // the query's order; the fireplaces (0x21) feed the fire loop (0x10d), the fly-like
 // enemies the insect swarm (4), each with (1 - Distance / 450) squared. The swarm's pitch
 // (direction dots, a sine of the frame) only reaches the mixer
-IS_FN void is_room_ambient_sounds(IsGame* g) {
+IS_FN void is_room_ambient_sounds(IsGame* g, int paused) {
     V2 pp = g->ent[0].pos;
     int16_t q[IS_MAX_ENT];
     int nq = is_query_radius(g, pp, 450.0f, 8, q);
@@ -16803,6 +16806,11 @@ IS_FN void is_room_ambient_sounds(IsGame* g) {
             f = f * f;
             fly = (t == 0x128 ? f * 0.05f : f * 0.35f) + fly;
         }
+    }
+    if (paused) {
+        // Game::IsPaused (a room transition, an overlay, the pause screen): both targets 0
+        fire = 0.0f;
+        fly = 0.0f;
     }
     is_set_ambient(g, 0, 0x10d, fire);
     is_set_ambient(g, 1, 4, fly);
@@ -19924,7 +19932,15 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
     IsRoom* r = &g->room;
+    // Room::Room's constants survive Room::Init: the ambient animation's delta/duration
+    // (0.1 and 5) and the two loop volumes the last room left in the Room object
+    float sfx[2] = {r->amb_sfx[0], r->amb_sfx[1]};
     memset(r, 0, sizeof(*r));
+    for (int i = 0; i < 2; i++) {
+        r->amb_sfx[i] = sfx[i];
+        r->ambient_delta[i] = 0.1f;
+        r->ambient_duration[i] = 5;
+    }
     r->random_tile = -1;
     g->n_order = 0;
     // the room's update list is emptied and the player is put back first without taking a
@@ -20214,6 +20230,12 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     r->w = lay->w + 2;
     r->h = lay->h + 2;
     r->backdrop = is_backdrop_type(g);
+    // the game reads the descriptor through Room+8; the sim keeps its fields in the Room
+    r->desc_flags = d->flags;
+    r->deco_seed = d->deco_seed;
+    r->spawn_seed = d->spawn_seed;
+    r->award_seed = d->award_seed;
+    r->list_index = d->list_index;
     g->room_start = g->frame;      // Room+0x159c
     g->room_plates = 0;            // Room+0x416d
     for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
@@ -20243,6 +20265,9 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
         }
     }
     is_room_fx_layers_init(g);
+    for (int i = 0; i < 2; i++) {
+        r->ambient_frame[i] = r->ambient_duration[i];     // Room+0x3c44 = +0x3c48
+    }
     g->room_first_visit = d->visited == 0;
     if (d->visited == 0) {
         // the first-visit flags: the darkness (0x20) and the lit-room (0x40) rolls
@@ -20266,6 +20291,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
         if (r->type == IS_RT_SHOP) {
             assert(0);   // Game::AddShopVisits (the shop visit counter, item 0x1a5)
         }
+        r->desc_flags = d->flags;
     }
     // the descriptor's counts: Room::Init clears them right before the grid restore loop
     // (the loop counts the pits and poops it brings back), and the saved-entity list is
@@ -20402,6 +20428,8 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     } else if (r->music_id == 0x3e) {
         is_room_remove_doors(g);
     }
+    // the first-visit block, before Room::Init's VisitedCount increment
+    is_room_first_visit_spawns(g, cfg);
     d->visited = d->visited + 1;
     // the burning basement's (stage 1-2, type 2) ten poofs around the room
     if ((uint32_t)(g->stage - 1) < 2 && g->stage_type == 2) {
@@ -20419,7 +20447,6 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             && is_collectible_count(&g->player) >= 9 && g->room_first_visit) {
         assert(0);   // Game::Spawn(6, 0xc) at cell 0x1a (slots)
     }
-    is_room_first_visit_spawns(g, cfg);
     // the room starts clear when it has no enemies (no award, no reward)
     {
         int n = g->room_enemies_new + g->room_enemies;
@@ -20559,7 +20586,7 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
 // counters, the collisions, then the room's tail (the clear countdown and the doors, the
 // door entry check). `pdelta` is the number of 60 Hz frames since the previous player
 // update ('P').
-IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta) {
+IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int paused) {
     is_hook(g, 'G', 0);  // the even manager frame has begun before grid updates
     is_room_update_grids(g);
     is_room_path_decay(g);
@@ -20654,7 +20681,7 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     is_room_update_clear(g);
     is_room_check_enter_door(g);
     is_room_falling_ambient(g);
-    is_room_ambient_sounds(g);
+    is_room_ambient_sounds(g, paused);
 }
 
 // Room::PreRenderShadows' Random() draws: every light source jitters (two draws each)
@@ -20814,16 +20841,17 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
             assert(0);   // GridEntity_Door::TryBlowOpen (the secret room's door)
         }
         if (nd->visited != 0 && dd->target_index == L->prev_room) {
-            // GridEntity_Door::SetLocked(false)
+            // GridEntity_Door::SetLocked(false): (-(uint)!lock & 7) + 1, so an unlocked
+            // door takes the open look (8); a barred (4) door keeps it
             if (door->variant != 4) {
-                door->variant = 1;
+                door->variant = 8;
                 assert(door->state == 1);   // play_animation only animates
             }
         }
     }
     // Game::ChangeRoom's Level::Update: the new room's first update in the same frame
     // (its player update is the 'P' two 60 Hz frames after the walk started)
-    is_level_update(g, held, 2);
+    is_level_update(g, held, 2, 1);   // the room transition keeps the game paused
     // change_room after Game::ChangeRoom: the player's velocity is zeroed and its
     // controls stay off until the walk ends; the walk's anim 0 shows the player again
     g->ent[0].vel = v2(0, 0);
@@ -23671,7 +23699,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         }
         g->overlay_state = 0;
         g->frame++;
-        is_level_update(g, held, 2 * (g->overlay_frame + 1));
+        is_level_update(g, held, 2 * (g->overlay_frame + 1), 0);
         return;
     }
     is_render(g);
@@ -23680,7 +23708,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     is_player_collide_with_grid(g, &g->ent[0], 0);
     is_render(g);
     g->frame++;
-    is_level_update(g, held, 1);
+    is_level_update(g, held, 1, 0);
 }
 
 // ---- Env: observations ----
