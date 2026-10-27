@@ -12595,7 +12595,9 @@ IS_FN IS_NOINLINE void is_ai_round_worm(IsGame* g, int s) {
         n->state = 6;
         e->target_pos = e->pos;
         // swap_ground_sprites only swaps the spritesheets (visual)
-    } else if (st == 6) {
+        return;   // the velocity/friction tail below is the game's else: not for state 0
+    }
+    if (st == 6) {
         is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
         if (is_sprite_finished(&e->sprite, -1)) {
             if (!is_mortal_damage(e)) {
@@ -19267,9 +19269,10 @@ after_pickup:;
         int cfg_var = cfg < 0 ? 0 : IS_TAB(IS_ROOMCFG)[cfg].variant;
         int type = e->type;
         int variant = e->variant;
-        if (cfg >= 0 && (IS_TAB(IS_ROOMCFG)[cfg].doors & 1)) {
-            return;   // no variant or champion rolls in that room
-        }
+        // the game's "no variant or champion rolls in that room" gate tests bit 0 of
+        // RoomConfig::Room+0x40, the XML rooms' `flags` attribute: only mod rooms set it,
+        // the .stb rooms carry 0 there (LoadStageBinary sets bits 2 and 3, read_room clears
+        // the field), so the rolls below always run
         if (type == 9000) {
             // the trapdoor (Level::IsNextStageAvailable and the womb special case)
             assert(0);
