@@ -742,10 +742,10 @@ def shootgrid(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     cells = [(9, 4, 14, 0, 7100, 0)]
     cells += [(3 + k * 2, 2, 14, v, 7101 + k, 0)
-        for k, v in enumerate((2, 3, 4, 5))]
+        for k, v in enumerate((1, 2, 3, 4, 5))]
     cells.append((9, 6, 12, 0, 7110, 0))
     grid_cells(g, cells)
-    walk(g, t, frames, rng, True, 2 | 8)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
 
 
 def rocksgrid(g, t, frames, rng):

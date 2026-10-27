@@ -5027,7 +5027,12 @@ IS_FN void is_poop_destroy(IsGame* g, IsGrid* e) {
     } else if (v == 4) {
         is_player_set_full_hearts(g);
     } else if (v == 5) {
-        assert(0);   // the black poop's confusion burst (status effects, CC)
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* target = &g->ent[g->order[k]];
+            assert(!target->exists || !is_vulnerable_enemy(target));
+            // Vulnerable enemies take 10 damage and confusion; status effects are unported.
+        }
+        assert(!is_has_trinket(g, &g->player, 0x5b));
     }
     if (v != 1) {
         assert(!is_has_trinket(g, &g->player, 0x56));
@@ -5416,7 +5421,7 @@ IS_FN void is_grid_hurt_surroundings_rect(IsGame* g, int i, float w, float h, fl
     }
 }
 
-// GridEntity_Poop::InitSubclass for the variants that spawn nothing
+// GridEntity_Poop::InitSubclass
 IS_FN void is_poop_init(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     e->reduced_spawn = 0;
@@ -5434,6 +5439,11 @@ IS_FN void is_poop_init(IsGame* g, int i) {
         e->path = 0;
         return;
     }
+    if (v == 2) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int fly = is_spawn(g, 0x60, 0, 0, is_grid_pos(&g->room, i), v2(0, 0), -1, seed);
+        g->ent[fly].u.npc.state = 0;
+    }
     if (v == 1) {
         if (3 < e->state) {
             e->state = 0;
@@ -5447,9 +5457,6 @@ IS_FN void is_poop_init(IsGame* g, int i) {
         }
     }
     e->path = 0x5dc;
-    if (v == 2) {
-        assert(0);  // corn poop spawns an NPC (type 0x60)
-    }
     IsRng rng = is_rng(e->init_seed, 35);
     if (v == 0 || v == 1 || v == 6) {
         (void)is_rng_int(&rng, 3);   // spritesheet
@@ -10129,6 +10136,61 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
 
 IS_FN void is_npc_update(IsGame* g, int s);  // a moter's flies are updated at once
 
+// Entity_NPC::ai_eternalfly: the corn-poop fly orbits its target until it disappears.
+IS_FN void is_ai_eternalfly(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        e->flags |= 1;
+        e->ent_coll = 2;
+        e->grid_coll = 0;
+        e->invincible = 1;
+        n->state = 4;
+        n->state_frame = is_random_n(&g->mt, 10);
+        e->target_pos = e->pos;
+        e->flags &= ~4ull;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+    int dead = 0, parent_type = -1;
+    if (e->parent < 0) {
+        int cell = is_grid_index(&g->room, e->target_pos);
+        if (cell >= 0) {
+            const IsGrid* grid = &g->room.grid[cell];
+            dead = grid->type != IS_GRID_POOP || grid->coll == 0;
+        }
+    } else {
+        IsEnt* parent = &g->ent[e->parent];
+        e->target_pos = parent->pos;
+        parent_type = parent->type;
+        dead = parent->dead;
+    }
+    if (dead) {
+        e->grid_coll = 3;
+        is_npc_morph(g, s, 0x12, 0, 0, -1);
+        e->invincible = 0;
+        e->flags &= ~1ull;
+        e->ent_coll = 4;
+        return;
+    }
+    int wide = e->parent < 0 || parent_type == 0x5a;
+    float rate = wide ? 0.02f : 0.04f;
+    float angle = (float)((double)((float)g->frame * rate) * 3.141592653589793
+        + (double)n->state_frame * 3.141592653589793 / 10.0);
+    if (!(n->state_frame & 1)) {
+        angle = -angle;
+    }
+    float sn, cs;
+    is_sincosf(angle, &sn, &cs);
+    int max = e->parent >= 0 && parent_type == 0x5a ? 30 : 90;
+    int age = is_frame_count(g, e);
+    float scale = (float)(age < max ? age : max) / (float)max;
+    V2 orbit = v2((cs * (wide ? 60.0f : 25.0f)) * scale,
+        (sn * (wide ? 50.0f : 20.0f)) * scale);
+    float speed = parent_type == 0x66 ? 1.0f : 0.5f;
+    e->pos = v2_add(e->pos, v2_mul(v2_sub(v2_add(e->target_pos, orbit), e->pos), speed));
+    e->friction *= 0.9f;
+}
+
 // Entity_NPC::ai_fly for the black fly (13), the pooter (14), the attack fly (18), the
 // sucker (61), the moter (80), the level-2 fly (214) and the full fly (249), without
 // Skatole or Guppy's player form and not one of ???'s flies
@@ -12429,7 +12491,7 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         is_ai_monstro(g, s);
         break;
     case 0x60:
-        assert(0);  // type 96's AI belongs to the fliers slice
+        is_ai_eternalfly(g, s);
         break;
     default:
         assert(0);
@@ -13232,7 +13294,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
-        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14);
+        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
