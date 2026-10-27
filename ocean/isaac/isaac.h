@@ -1403,14 +1403,26 @@ IS_FN const IsUnit* is_unit(int n) {
 }
 
 // CellSpace: 80-unit cells, 15 x 9, at most 40 entities each, filled in update-list order
-// with each entity's AABB cells as they were when the pass began
+// with each entity's AABB cells as they were when the pass began. Bit k of cell[c] is set
+// when entry k covers cell c, so a cell's entries in insertion order are its ascending bits;
+// bit c of used is set when cell c has an entry
 typedef struct IsSpace {
     int n;
     int16_t ent[IS_MAX_ENT];
     int32_t idx[IS_MAX_ENT];   // the entry's Entity::Index: the slot is renumbered by the
                                // next frame's import, the identity is what QueryRadius sees
-    int8_t x0[IS_MAX_ENT], x1[IS_MAX_ENT], y0[IS_MAX_ENT], y1[IS_MAX_ENT];
+    uint32_t cell[135][IS_MAX_ENT / 32];
+    uint32_t used[5];
 } IsSpace;
+
+// The lowest set bit of a nonzero word
+IS_FN int is_ctz(uint32_t x) {
+#ifdef __CUDA_ARCH__
+    return __ffs((int)x) - 1;
+#else
+    return __builtin_ctz(x);
+#endif
+}
 
 typedef struct IsPairs {
     int n_ord;
@@ -13563,7 +13575,6 @@ IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e) {
 }
 
 IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out);  // in Entity collision
-IS_FN int is_space_covers(const IsSpace* sp, int k, int cell);
 
 // The slot of the entity with this Entity::Index in the current update list, -1 when it
 // is gone: the cell spaces carry the previous pass's slots, which the frame's import has
@@ -13607,21 +13618,22 @@ IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t*
                 if (cell < 0 || 135 <= cell) {
                     continue;
                 }
+                // the cell's first 40 entries, in insertion order
                 int m = 0;
-                for (int j = 0; j < s->n && m < 40; j++) {
-                    if (!is_space_covers(s, j, cell)) {
-                        continue;
-                    }
-                    m++;
-                    if (at[j] < 0) {
-                        continue;   // it left the room since the pass built this space
-                    }
-                    int seen = 0;
-                    for (int i = 0; i < n; i++) {
-                        seen |= out[i] == at[j];
-                    }
-                    if (!seen) {
-                        out[n++] = at[j];
+                for (int w = 0; w < IS_MAX_ENT / 32 && m < 40; w++) {
+                    for (uint32_t b = s->cell[cell][w]; b != 0 && m < 40; b &= b - 1) {
+                        int j = 32 * w + is_ctz(b);
+                        m++;
+                        if (at[j] < 0) {
+                            continue;   // it left the room since the pass built this space
+                        }
+                        int seen = 0;
+                        for (int i = 0; i < n; i++) {
+                            seen |= out[i] == at[j];
+                        }
+                        if (!seen) {
+                            out[n++] = at[j];
+                        }
                     }
                 }
             }
@@ -18668,34 +18680,45 @@ IS_FN void is_cells(const IsEnt* e, int* x0, int* x1, int* y0, int* y1) {
     *y1 = (int)((e->pos.y + h.y) / 80.0f);
 }
 
+// The entry covers the cells x + 15 * y of its box (an x outside 0..14 lands in the next or
+// the previous row, as in the game's cell index)
 IS_FN void is_space_add(IsSpace* sp, const IsEnt* e, int slot) {
     int x0, x1, y0, y1;
     is_cells(e, &x0, &x1, &y0, &y1);
     int k = sp->n++;
     sp->ent[k] = slot;
     sp->idx[k] = e->index;
-    sp->x0[k] = x0;
-    sp->x1[k] = x1;
-    sp->y0[k] = y0;
-    sp->y1[k] = y1;
-}
-
-IS_FN int is_space_covers(const IsSpace* sp, int k, int cell) {
-    for (int y = sp->y0[k]; y <= sp->y1[k]; y++) {
-        int x = cell - 15 * y;
-        if (sp->x0[k] <= x && x <= sp->x1[k]) {
-            return 1;
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            int c = x + 15 * y;
+            if (0 <= c && c < 135) {
+                sp->cell[c][k >> 5] |= 1u << (k & 31);
+                sp->used[c >> 5] |= 1u << (c & 31);
+            }
         }
     }
-    return 0;
+}
+
+// An emptied space (only the cells its entries set are cleared)
+IS_FN void is_space_clear(IsSpace* sp) {
+    for (int w = 0; w < 5; w++) {
+        for (uint32_t u = sp->used[w]; u != 0; u &= u - 1) {
+            int c = 32 * w + is_ctz(u);
+            for (int i = 0; i < IS_MAX_ENT / 32; i++) {
+                sp->cell[c][i] = 0;
+            }
+        }
+        sp->used[w] = 0;
+    }
+    sp->n = 0;
 }
 
 // The entries of one cell, in insertion order, up to its 40
 IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
     int m = 0;
-    for (int k = 0; k < sp->n && m < 40; k++) {
-        if (is_space_covers(sp, k, cell)) {
-            out[m++] = sp->ent[k];
+    for (int w = 0; w < IS_MAX_ENT / 32 && m < 40; w++) {
+        for (uint32_t b = sp->cell[cell][w]; b != 0 && m < 40; b &= b - 1) {
+            out[m++] = sp->ent[32 * w + is_ctz(b)];
         }
     }
     return m;
@@ -18716,19 +18739,20 @@ IS_FN void is_pair_mark(IsPairs* pr, int a, int b) {
     is_pair_new(pr, a, b, 1);
 }
 
-// CellSpace::collide(other): cells ascending, this space's entries then the other's
+// CellSpace::collide(other): cells ascending (those this space has entries in), this
+// space's entries then the other's
 IS_FN void is_space_collide(IsGame* g, IsPairs* pr, const IsSpace* sa, const IsSpace* sb) {
     int16_t ca[40], cb[40];
-    for (int cell = 0; cell < 135; cell++) {
-        int na = is_space_cell(sa, cell, ca);
-        if (na == 0) {
-            continue;
-        }
-        int nb = is_space_cell(sb, cell, cb);
-        for (int i = 0; i < na; i++) {
-            for (int j = 0; j < nb; j++) {
-                if (ca[i] != cb[j] && is_pair_new(pr, ca[i], cb[j], 1)) {
-                    is_collide(g, &g->ent[ca[i]], &g->ent[cb[j]]);
+    for (int w = 0; w < 5; w++) {
+        for (uint32_t u = sa->used[w]; u != 0; u &= u - 1) {
+            int cell = 32 * w + is_ctz(u);
+            int na = is_space_cell(sa, cell, ca);
+            int nb = is_space_cell(sb, cell, cb);
+            for (int i = 0; i < na; i++) {
+                for (int j = 0; j < nb; j++) {
+                    if (ca[i] != cb[j] && is_pair_new(pr, ca[i], cb[j], 1)) {
+                        is_collide(g, &g->ent[ca[i]], &g->ent[cb[j]]);
+                    }
                 }
             }
         }
@@ -18737,12 +18761,14 @@ IS_FN void is_space_collide(IsGame* g, IsPairs* pr, const IsSpace* sa, const IsS
 
 IS_FN void is_space_collide_self(IsGame* g, IsPairs* pr, const IsSpace* sp) {
     int16_t c[40];
-    for (int cell = 0; cell < 135; cell++) {
-        int n = is_space_cell(sp, cell, c);
-        for (int i = 0; i < n; i++) {
-            for (int j = i + 1; j < n; j++) {
-                if (c[i] != c[j] && is_pair_new(pr, c[i], c[j], 1)) {
-                    is_collide(g, &g->ent[c[i]], &g->ent[c[j]]);
+    for (int w = 0; w < 5; w++) {
+        for (uint32_t u = sp->used[w]; u != 0; u &= u - 1) {
+            int n = is_space_cell(sp, 32 * w + is_ctz(u), c);
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 1; j < n; j++) {
+                    if (c[i] != c[j] && is_pair_new(pr, c[i], c[j], 1)) {
+                        is_collide(g, &g->ent[c[i]], &g->ent[c[j]]);
+                    }
                 }
             }
         }
@@ -18780,7 +18806,11 @@ IS_FN void is_collide_all(IsGame* g) {
     IsSpace *sn = &g->scratch.collide.n, *sp = &g->scratch.collide.p;
     IsSpace* sk = &g->scratch.collide.k;
     IsPairs* pr = &g->scratch.collide.pr;
-    sf->n = st->n = sn->n = sp->n = sk->n = 0;
+    is_space_clear(sf);
+    is_space_clear(st);
+    is_space_clear(sn);
+    is_space_clear(sp);
+    is_space_clear(sk);
     pr->n_ord = 0;
     for (int k = 0; k < g->n_order; k++) {
         int s = g->order[k];
