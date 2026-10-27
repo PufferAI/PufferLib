@@ -65,8 +65,8 @@ def episode(lib, path, rng):
     wave = arena(g, rng)
     t = Trace(path)
     g.reply(["sync %d" % SYNC])
-    status = (ctypes.c_int * 2)()
-    held, frames, steps, start, result = 0, 0, 0, None, "timeout"
+    status = (ctypes.c_int * 3)()
+    held, frames, steps, start, room, result = 0, 0, 0, None, None, "timeout"
     while True:
         kind, args = g.sync()
         if kind != "F":
@@ -78,9 +78,11 @@ def episode(lib, path, rng):
         lib.isaac_play_import(bytes(data), len(data))
         lib.isaac_play_status(status)
         if start is None:
-            start = status[1]
+            start, room = status[1], status[2]
         done = None
-        if frames > 0 and status[1] <= 0:
+        if status[2] != room:
+            done = "left"           # out through an open door (the arena has no rooms)
+        elif frames > 0 and status[1] <= 0:
             done = "died"
         elif frames > 0 and status[0] == 0:
             done = "cleared"
@@ -122,7 +124,7 @@ if __name__ == "__main__":
         print("episode %d: %s after %d steps (%d frames), wave %s, health lost %d"
             % (k, r["result"], r["steps"], r["frames"], r["wave"], r["hurt"]), flush=True)
     n = len(out)
-    print("%d episodes: cleared %d, died %d, timeouts %d, mean steps %.1f, mean health lost %.2f"
-        % (n, sum(r["result"] == "cleared" for r in out), sum(r["result"] == "died" for r in out),
-        sum(r["result"] == "timeout" for r in out), sum(r["steps"] for r in out) / n,
-        sum(r["hurt"] for r in out) / n))
+    count = {k: sum(r["result"] == k for r in out) for k in ("cleared", "died", "left", "timeout")}
+    print("%d episodes: cleared %d, died %d, left %d, timeouts %d, mean steps %.1f, "
+        "mean health lost %.2f" % (n, count["cleared"], count["died"], count["left"],
+        count["timeout"], sum(r["steps"] for r in out) / n, sum(r["hurt"] for r in out) / n))

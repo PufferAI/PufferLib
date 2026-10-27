@@ -53,7 +53,8 @@ uint32_t isaac_play_act(int first) {
 }
 
 // The env's episode bookkeeping on the imported state: live enemies (is_obs_live_enemy, as
-// isaac_enemies counts them) and the player's health (isaac_health: red, soul, eternal)
+// isaac_enemies counts them), the player's health (isaac_health: red, soul, eternal) and
+// the room index (the arena has no room transitions: walking out ends the episode)
 void isaac_play_status(int* out) {
     int n = 0;
     for (int k = 1; k < play_g.n_order; k++) {
@@ -62,6 +63,7 @@ void isaac_play_status(int* out) {
     const IsPlayer* p = &play_g.player;
     out[0] = n;
     out[1] = p->hearts + p->soul_hearts + p->eternal_hearts;
+    out[2] = play_g.room_index;
 }
 
 const float* isaac_play_obs(void) {
