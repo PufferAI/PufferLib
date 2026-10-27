@@ -489,6 +489,12 @@ def monstros(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def fistula_bosses(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.Spawn(71, 0, 0, Vector(320, 180), Vector(0, 0), nil) return 1")
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def maws(g, t, frames, rng):
     # maws and red maws around the start room: they track the player, spit, and the red
     # ones burst into a ring of shots when killed; "debug 3" keeps the run alive
@@ -755,6 +761,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
+    "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"])}
 
