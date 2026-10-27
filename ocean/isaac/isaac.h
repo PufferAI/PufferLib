@@ -11294,7 +11294,7 @@ IS_FN void is_ai_host(IsGame* g, int s) {
     e->friction = e->friction * 0.7f;
     float dx = g->ent[is_player_target(g, e)].pos.x - e->pos.x;
     (void)is_random(&g->mt);   // the game draws once here and drops the value
-    int mode = e->variant == 1 ? 3 : 2;
+    int mode = e->variant == 1 ? 5 : 2;
     if (n->state != 3) {
         if (n->state != 9) {
             if (e->variant == 0) {
