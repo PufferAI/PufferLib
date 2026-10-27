@@ -491,8 +491,15 @@ def monstros(g, t, frames, rng):
 
 def fistula_bosses(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    g.lua("Isaac.Spawn(71, 0, 0, Vector(320, 180), Vector(0, 0), nil) return 1")
-    walk(g, t, frames, rng, True, 2 | 8)
+    g.lua("Isaac.Spawn(71, 0, 1, Vector(320, 180), Vector(0, 0), nil) return 1")
+    cleared = 0
+
+    def stop(g):
+        nonlocal cleared
+        cleared = 0 if typed(g.entities(), 71, 72, 73) else cleared + 1
+        return cleared == 30
+
+    walk(g, t, frames, rng, True, 2 | 8 | 32, stop=stop)
 
 
 def maws(g, t, frames, rng):

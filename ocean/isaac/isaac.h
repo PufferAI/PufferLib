@@ -12676,6 +12676,7 @@ IS_FN void is_ai_fistula(IsGame* g, int s) {
         if (type != 25 && is_grid_collision_at(&g->room, e->pos) != 0) {
             return;
         }
+        assert(type != 23);  // ai_maggot_leech is the walkers slice
         int child = is_spawn(g, type, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
         g->ent[child].flags &= ~4ull;
         g->ent[child].hp *= 0.75f;
@@ -14993,6 +14994,13 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
         if (g->ent[g->order[k]].exists) {
             g->order[m++] = g->order[k];
         } else {
+            // Effects are omitted from order[]; keep their insertion points aligned as
+            // removed entities before them disappear from the next frame's list.
+            for (int i = 0; i < g->n_effect; i++) {
+                if (g->effect[i].ord > m) {
+                    g->effect[i].ord--;
+                }
+            }
             is_pf_free_costs(g, g->order[k]);
         }
     }
