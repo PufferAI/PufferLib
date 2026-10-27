@@ -1258,6 +1258,54 @@ ROCK_CELLS = [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), 
     ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)]
 
 
+def shopkeepers(g, t, frames, rng):
+    # the shop keeper (17): variants 0 (shop), 1 (Guy) and 2 (Idle) set their SubType from
+    # InitSeed, hold TargetPosition and, killed, drop collectibles, trinkets, coins or
+    # thrown spiders from a 0x23 RNG on InitSeed (variants 3/4 would spawn Greed)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for variant, x, y in ((0, 240, 300), (1, 320, 360), (2, 400, 300)):
+        spawn(g, 17, variant, x, y)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def greedgapers(g, t, frames, rng):
+    # the Greed Gaper (299): a gaper whose head overlay its static counter cycles and that
+    # walks the target path; four of them around the start room
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i in range(4):
+        spawn(g, 299, 0, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def nerveendings(g, t, frames, rng):
+    # the Nerve Ending (231): variant 0 idles, variant 1 swings at a player beside it and
+    # hits on the swing's Hit event
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 300) return 1")
+    for variant, x, y in ((0, 240, 300), (1, 320, 316), (1, 400, 290)):
+        spawn(g, 231, variant, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def mulligoons(g, t, frames, rng):
+    # the Mulligoon (16 variant 1) dying: its spread of shots and the bomb it leaves
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    spawn(g, 16, 1, 320, 300)
+    walk(g, t, frames, rng, True, 2 | 8 | 128)
+
+
+def flypoop(g, t, frames, rng):
+    # a fly (13) that rolls 0 over a poop cell: the poop breaks and the fly becomes a
+    # pooter (14), which then shoots at the player
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    grid_cells(g, [(cx, cy, 14, 0, 7300 + k, 0) for k, (cx, cy) in
+        enumerate([(3, 3), (5, 3), (7, 3), (9, 3), (4, 5), (6, 5), (8, 5)])])
+    for i in range(8):
+        spawn(g, 13, 0, 120 + 60 * i, 200 + 30 * (i % 3))
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def globins(g, t, frames, rng):
     # Globin, Gazing Globin, Dank Globin and the Black Globin around rocks and pits while
     # the player walks and shoots: the walk, the black globin's spider throw every 5 HP of
@@ -2114,6 +2162,11 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
+    "shopkeepers": (shopkeepers, ["--set-stage=1", "--set-stage-type=0"]),
+    "greedgapers": (greedgapers, ["--set-stage=1", "--set-stage-type=0"]),
+    "nerveendings": (nerveendings, ["--set-stage=1", "--set-stage-type=0"]),
+    "mulligoons": (mulligoons, ["--set-stage=1", "--set-stage-type=0"]),
+    "flypoop": (flypoop, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups_v0": (pickups_v0, ["--set-stage=1", "--set-stage-type=0"]),
     "boss_award": (boss_award, ["--set-stage=1", "--set-stage-type=0"]),

@@ -1667,6 +1667,8 @@ typedef struct IsGame {
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
+    int head_cycle;         // the AI's static head-animation counter (DAT_00dbab30,
+                            // ai_greed_gaper's Head1..Head4 cycle)
     // ItemOverlay (Game+0xbe08): 'state' 2 while a delay-less overlay is shown, which
     // pauses Game::Update (only the overlay advances), and the frames it has played since
     int overlay_state, overlay_frame;
@@ -1907,7 +1909,7 @@ IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes
     int only_runes);
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed);
 IS_FN uint32_t is_item_pool_get_collectible(IsGame* g, int pool, int decrease, uint32_t seed);
-IS_FN void is_item_pool_remove_collectible(IsGame* g, int id);
+IS_FN int is_item_pool_remove_collectible(IsGame* g, int id);
 IS_FN void is_bomb_init(IsGame* g, IsEnt* e);
 IS_FN void is_effect_init(IsGame* g, IsEnt* e);
 IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
@@ -5597,6 +5599,7 @@ IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
 IS_FN void is_pickup_update(IsGame* g, int s);
+IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
@@ -6188,8 +6191,9 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
         if (thr <= f || (f = is_rng_float(&rng), 0.01f <= f && e->reduced_spawn != 0)) {
             assert(!is_has_collectible(&g->player, 0xec));   // the "collected" drop
         } else if (is_rng_int(&rng, 0x14) == 0 && is_item_pool_remove_trinket(g, 2)) {
+            // the trinket it dropped (a 0x15e pickup of subtype 2) with a global seed
             uint32_t seed = is_mt_u32(&g->mt);
-            is_spawn(g, 5, 0x15e, 2, pos, v2(0, 0), 0, seed);
+            (void)is_spawn(g, 5, 0x15e, 2, pos, v2(0, 0), -1, seed);
         } else if (is_rng_float(&rng) < 0.25f) {
             assert(!is_has_trinket(g, &g->player, 0x16));   // Swallowed Penny's coins
             assert(!is_has_trinket(g, &g->player, 0x18));
@@ -6200,8 +6204,8 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
     } else if (v == 1) {
         e->timer = 0x78;   // a red poop respawns
     } else if (v == 3) {
-        if (is_rng_int(&rng, 3) == 0) {
-            assert(0);   // ItemPool::RemoveTrinket(0x34): the item pool is the items slice
+        if (is_rng_int(&rng, 3) == 0 && is_item_pool_remove_trinket(g, 0x34)) {
+            (void)is_spawn(g, 5, 0x15e, 0x34, pos, v2(0, 0), -1, is_rng_next(&rng));
         } else {
             int n = is_rng_int(&rng, 3) + 5;
             for (int k = 0; k < n; k++) {
@@ -10602,10 +10606,14 @@ IS_FN const IsItemCfg* is_trinket_config(int id) {
 IS_TABLE(int8_t, IS_POOL_FOR_ROOM, [24], {-1, -1, 1, -1, 0, 2, -1, 5, -1, -1, 12, 0, 6,
     -1, 3, 4, 0, 0, 0, 0, 8, 0, 1, -1})
 
-// ItemPool::RemoveCollectible: the pool's "decreased away" bit (+0x780)
-IS_FN void is_item_pool_remove_collectible(IsGame* g, int id) {
+// ItemPool::RemoveCollectible: the pool's "decreased away" bit (+0x780); the game's
+// return says whether the pool still handed it out (the bit was clear)
+IS_FN int is_item_pool_remove_collectible(IsGame* g, int id) {
     assert(0 <= id && id < IS_MAX_COLLECTIBLE);
-    g->pool_removed[id >> 6] |= 1ull << (id & 0x3f);
+    uint64_t bit = 1ull << (id & 0x3f);
+    int was = (g->pool_removed[id >> 6] & bit) == 0;
+    g->pool_removed[id >> 6] |= bit;
+    return was;
 }
 
 // ItemPool::ResetTrinkets: every trinket items.xml defines and the save has unlocked is
@@ -12898,9 +12906,13 @@ IS_FN IS_NOINLINE void is_ai_fly(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     }
     if (e->type == 13 && is_random_n(&g->mt, 1000) == 0) {
-        // a fly over poop turns into a pooter
+        // a fly over poop breaks the poop and turns into a pooter
         int i = is_grid_index(&g->room, e->pos);
-        assert(i < 0 || g->room.grid[i].type != IS_GRID_POOP);
+        if (i >= 0 && i < IS_GRID_MAX && g->room.grid[i].type == IS_GRID_POOP) {
+            is_grid_hurt(g, i, 1);
+            is_npc_morph(g, s, 0xe, 0, 0, -1);
+            e->hp = e->max_hp;
+        }
     }
     if (e->type == 14) {
         // the pooter shoots at the player in range: the attack animation, the shot when
@@ -14881,6 +14893,203 @@ disperse:
     }
 }
 
+// The four head overlays ai_greed_gaper cycles through (the game's string table at
+// 0x9618e0)
+IS_TABLE(int16_t, IS_GREED_HEADS, [4], {IS_AN_Head1, IS_AN_Head2, IS_AN_Head3, IS_AN_Head4})
+
+// Entity_NPC::ai_greed_gaper: the Greed Gaper (299) of a normal room: a gaper with the
+// room-frame-dependent spawn poser, a head overlay its static counter cycles and a walk
+// along the target path; hits whose source a Greed Gaper spawned are dropped
+IS_FN IS_NOINLINE void is_ai_greed_gaper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (0.0f < e->damage_taken) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].src_spawner == e->type) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    if (n->state == 0) {
+        int k = g->head_cycle++ & 3;    // the game's static DAT_00dbab30
+        if (is_room_frame_count(g) == 0) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_play_overlay(&e->sprite, IS_TAB(IS_GREED_HEADS)[k], 0);
+            n->state = 4;
+        } else {
+            is_sprite_play_overlay(&e->sprite, IS_TAB(IS_GREED_HEADS)[k], 0);
+            e->flags &= ~4ull;
+            e->ent_coll = 4;
+            n->state = 4;
+        }
+    } else if (n->state != 4) {
+        return;
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    n->ai_speed = 0.6f;
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.6f, 900, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        e->friction = e->friction * 0.8f;
+    }
+    if (n->pf.direct != 0 && is_random_n(&g->mt, 0x1e) == 0) {
+        is_sound(g, 0xa5, 0x78);
+    }
+}
+
+// Entity_NPC::ai_dummy: the Nerve Ending (231): it never leaves its spawn (its velocity
+// is the way back to TargetPosition); variant 1 swings at a player beside it and hits on
+// the swing's Hit event
+IS_FN IS_NOINLINE void is_ai_dummy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0xe7);
+    if (n->state == 0) {
+        n->state = 3;
+        e->target_pos = e->pos;
+        return;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    e->friction = e->friction * 0.5f;
+    if (e->variant == 0) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        return;
+    }
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    int near = fabsf(d.y) < 20.0f && fabsf(d.x) < 80.0f;
+    if (near) {
+        // the swing is replayed only once the previous one finished (sampled play)
+        int done = is_sprite_finished(&e->sprite, -1);
+        if (d.x <= 0.0f) {
+            is_sprite_play(&e->sprite, IS_AN_SwingLeft, done);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_SwingRight, done);
+        }
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Hit)) {
+        is_sound(g, 0xf9, 2);
+        is_sound(g, 0x102, 2);
+        if (near) {
+            (void)is_player_take_damage(g, e->coll_damage, 0);
+        }
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    }
+}
+
+// Entity_NPC::ThrowSpider: a spider thrown to `at` (Zero picks a free cell), its cell
+// weighted 900, state 6 and the thrown velocity TargetPosition - Position times 0.04
+IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
+    IsEnt* e = &g->ent[s];
+    if (v2_is_zero(at)) {
+        at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+    }
+    int i = is_grid_index(&g->room, at);
+    if (i >= 0 && i < IS_GRID_MAX) {
+        g->room.grid[i].path = 900;
+    }
+    uint32_t seed = is_mt_u32(&g->mt);
+    int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, e->pos, v2(0, 0), s, seed);
+    IsEnt* q = &g->ent[sp];
+    IsNpc* qn = &q->u.npc;
+    qn->state = 6;
+    q->target_pos = at;
+    q->vel = v2_mul(v2_sub(q->target_pos, q->pos), 0.04f);
+    qn->v1 = q->vel;
+    qn->v2.y = -8.0f;
+    q->pos_offset.y = z;
+    q->ent_coll = 0;
+}
+
+// the shopkeeper and Guy overlays by SubType (the game's "Shopkeeper %u" / "Guy%u")
+IS_TABLE(int16_t, IS_SHOP_ANIMS, [9], {IS_AN_Shopkeeper_1, IS_AN_Shopkeeper_2,
+    IS_AN_Shopkeeper_3, IS_AN_Shopkeeper_4, IS_AN_Shopkeeper_5, IS_AN_Shopkeeper_6,
+    IS_AN_Shopkeeper_7, IS_AN_Shopkeeper_8, IS_AN_Shopkeeper_9})
+IS_TABLE(int16_t, IS_GUY_ANIMS, [9], {IS_AN_Guy1, IS_AN_Guy2, IS_AN_Guy3, IS_AN_Guy4,
+    IS_AN_Guy5, IS_AN_Guy6, IS_AN_Guy7, IS_AN_Guy8, IS_AN_Guy9})
+// the trinkets the Guy's death drops (the game's six-way switch over Random(6))
+IS_TABLE(int16_t, IS_SHOP_TRINKETS, [6], {1, 0x18, 0x31, 0x32, 0x33, 0x34})
+
+// Entity_NPC::ai_shopkeeper: the shop keeper (17) is a statue: it sets its SubType from
+// InitSeed for the overlay, pins itself to TargetPosition and, once dead, drops its wares
+// from an RNG on InitSeed -- a Guy (variants 3/4) instead fights as Greed or hands out
+// trinkets. The game also tints the corpse and counts the kill (cosmetic / persistent
+// data the sim does not read)
+IS_FN IS_NOINLINE void is_ai_shopkeeper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0x11);
+    if (n->state == 0) {
+        e->ent_coll = 1;
+        e->grid_coll = 0;
+        e->flags = (e->flags & ~4ull) | 0x11;
+        e->subtype = (int)(e->init_seed % 9) + 1;
+        int k = e->subtype - 1;
+        if (e->variant == 0 || e->variant == 3) {
+            is_sprite_play(&e->sprite, IS_TAB(IS_SHOP_ANIMS)[k], 0);
+        } else if (e->variant == 1 || e->variant == 4) {
+            is_sprite_play(&e->sprite, IS_TAB(IS_GUY_ANIMS)[k], 0);
+        } else if (e->variant == 2) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        e->target_pos = e->pos;
+        n->state = 3;
+    }
+    e->pos = e->target_pos;
+    e->friction = e->friction * 0.8f;
+    if (!e->dead) {
+        return;
+    }
+    g->level_state |= 0x40;     // Level+0x9a70: a shop fight happened
+    IsRng rng = is_rng(e->init_seed, 0x23);
+    if (e->variant == 3 || e->variant == 4) {
+        if (is_rng_int(&rng, 0x80) == 0 && g->room.type != 5) {
+            // Greed turns up and the doors shut on it (is_ai_greed is the bosses slice)
+            int sp = is_spawn(g, 0x32, 0, 0, e->pos, v2(0, 0), s, is_rng_next(&rng));
+            is_npc_update(g, sp);   // the game updates it at once
+            for (int k = 0; k < 8; k++) {
+                if (g->room.door_cell[k] >= 0) {
+                    is_door_close(g, g->room.door_cell[k], 0);
+                }
+            }
+            is_desc(g, g->room_index)->flags &= ~1u;
+        } else if (is_rng_int(&rng, 0x20) == 0) {
+            for (int k = 3; k != 0; k--) {
+                int id = IS_TAB(IS_SHOP_TRINKETS)[is_rng_int(&rng, 6)];
+                if (is_item_pool_remove_trinket(g, id) && id != 0) {
+                    (void)is_spawn(g, 5, 0x15e, id, e->pos, v2(0, 0), s,
+                        is_rng_next(&rng));
+                    break;
+                }
+            }
+        } else if (is_rng_int(&rng, 3) != 0) {
+            (void)is_spawn(g, 5, 0x14, 2, e->pos, v2(0, 0), s, is_rng_next(&rng));
+        }
+    } else if (is_rng_int(&rng, 100) == 0
+            && is_item_pool_remove_collectible(g, 0x40)) {
+        (void)is_spawn(g, 5, 100, 0x40, e->pos, v2(0, 0), s, is_rng_next(&rng));
+    } else if (is_rng_int(&rng, 100) == 0
+            && is_item_pool_remove_collectible(g, 0x1ad)) {
+        (void)is_spawn(g, 5, 100, 0x1ad, e->pos, v2(0, 0), s, is_rng_next(&rng));
+    } else if (is_rng_int(&rng, 100) != 0 || !is_unlocked(g, 0x16c)
+            || !is_item_pool_remove_collectible(g, 0x209)) {
+        int r = is_rng_int(&rng, 3);
+        if (r == 1) {
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 70.0f, 0);
+            is_npc_throw_spider(g, s, at, 0, -30.0f);
+            is_npc_throw_spider(g, s, v2(0, 0), 0, -30.0f);
+        } else if (r == 2) {
+            V2 v = v2_mul(is_random_unit_vector(g), 2.0f);
+            (void)is_spawn(g, 5, 0x14, 0, e->pos, v, s, is_rng_next(&rng));
+            (void)is_spawn(g, 5, 0x14, 0, e->pos, v2(v.y, -v.x), s,
+                is_rng_next(&rng));
+        }
+    } else {
+        (void)is_spawn(g, 5, 100, 0x209, e->pos, v2(0, 0), s, is_rng_next(&rng));
+    }
+}
 
 // Entity_NPC::ai_gusher: the gusher family (11, 210, 211, 238, 280): a blood shot in the
 // direction of travel, splats behind, and a body that throws spiders
@@ -15163,9 +15372,9 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
             IsParams q = is_params(g);
             int16_t out[IS_MAX_SHOTS];
             is_fire_projectiles(g, s, e->pos, v2(7.0f, 0.0f), 7, &q, out);
+            // the bomb it leaves: Entity::Kill right after is a no-op (Dead is set)
             uint32_t seed = is_mt_u32(&g->mt);
-            (void)seed;
-            assert(0);  // the bomb it leaves (type 4)
+            (void)is_spawn(g, 4, 3, 0, e->pos, v2(0, 0), s, seed);
         } else if (-10.0f < e->hp) {
             for (int i = 4; i != 0; i--) {
                 int type = 0x12;
@@ -18379,6 +18588,15 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x12e:
         is_ai_gaper(g, s);
         break;
+    case 0x12b:
+        is_ai_greed_gaper(g, s);
+        break;
+    case 0xe7:
+        is_ai_dummy(g, s);
+        break;
+    case 0x11:
+        is_ai_shopkeeper(g, s);
+        break;
     case 0x15:
     case 0x17:
     case 0x37:
@@ -21276,7 +21494,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xca || t == 0x12c || t == 0x137 || t == 0x28 || t == 0xda || t == 0x27
         || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd
         || t == 0x124 || t == 0x30 || t == 0xd9 || t == 0x105 || t == 0x24 || t == 0x64
-        || t == 0x34 || t == 0x2b || t == 0x43);
+        || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
@@ -21333,6 +21551,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     if (!first && t == 0x1e && o->type == 0x1e) {
         is_remove(o);   // two boils meeting: the second is removed
+    }
+    // the shop keeper is a statue: neither side is pushed and nothing is damaged
+    if (!first && t == 0x11) {
+        return 1;
     }
     // Gurdy lets the children she spawned pass through her body
     if (!first && t == 0x24 && o->spawner_type == 0x24) {
