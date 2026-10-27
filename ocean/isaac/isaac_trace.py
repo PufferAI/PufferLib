@@ -438,6 +438,15 @@ def wrath(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128)
 
 
+def prides(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(52, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (i % 2, x, y))
+    walk(g, t, frames, rng, True, 2 | 8 | 128 | 256)
+
+
 def guts(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for i, (typ, variant) in enumerate([(218, 0), (218, 0), (40, 0), (40, 1)]):
@@ -462,6 +471,15 @@ def gurgles(g, t, frames, rng):
     for i in range(6):
         x, y = 120 + 80 * i, 180 + 160 * (i % 2)
         g.lua("Isaac.Spawn(87, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def portals(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(306, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (x, y))
     walk(g, t, frames, rng, True, 2 | 8)
 
@@ -1756,9 +1774,11 @@ def mushrooms(g, t, frames, rng):
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
+    "prides": (prides, ["--set-stage=1", "--set-stage-type=0"]),
     "guts": (guts, ["--set-stage=1", "--set-stage-type=0"]),
     "stoneheads": (stoneheads, ["--set-stage=1", "--set-stage-type=0"]),
     "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
+    "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
     "effectflies": (effectflies, ["--set-stage=1", "--set-stage-type=0"]),
     "crispies": (crispies, ["--set-stage=1", "--set-stage-type=0"]),
