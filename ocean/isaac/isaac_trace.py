@@ -1558,6 +1558,30 @@ def ovum_bosses(g, t, frames, rng):
         cap_children=False)
 
 
+def darkone_bosses(g, t, frames, rng):
+    # Dark One: the jumps, the eight-way shot, the beam and the charge
+    boss_fight(g, t, frames, rng, [(267, 0, 0, 320, 200)], (267,), hp=60,
+        bits=2 | 8 | 256)
+
+
+def megamaw_bosses(g, t, frames, rng):
+    # Mega Maw: the charge with its open mouth and the spit
+    boss_fight(g, t, frames, rng, [(262, 0, 0, 320, 200)], (262,), hp=60)
+
+
+def polycephalus_bosses(g, t, frames, rng):
+    # Polycephalus: the two heads and the segments they spawn
+    boss_fight(g, t, frames, rng, [(269, 0, 0, 320, 200)], (269,), hp=60)
+
+def dinglepoop_bosses(g, t, frames, rng):
+    # a dirty poop (variant 1) 40 px from the Dingle: is_poop_update's hurt_surroundings
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('local e = Isaac.Spawn(261, 0, 0, Vector(320, 240), Vector(0, 0), nil) '
+        'e.MaxHitPoints = 60 e.HitPoints = 60 return 1')
+    g.lua('Isaac.GridSpawn(GridEntityType.GRID_POOP, 1, Vector(320, 280), true) return 1')
+    walk(g, t, frames, rng, False, 2 | 8)
+
+
 def duke_bosses(g, t, frames, rng):
     # The Duke of Flies: the vertical bob, the fly spawns and the head's charge
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60)
@@ -1580,8 +1604,9 @@ def pin_bosses(g, t, frames, rng):
 
 
 def dingle_bosses(g, t, frames, rng):
-    # Dingle: the charges, the four Dingle flies and the poop spray
-    boss_fight(g, t, frames, rng, [(261, 0, 0, 320, 200)], (261,), hp=60)
+    # Dingle: the charges, the four Dingle flies, the poop spray and its bombs
+    boss_fight(g, t, frames, rng, [(261, 0, 0, 320, 200)], (261,), hp=60,
+        bits=2 | 8 | 128 | 256)
 
 
 def littlehorn_bosses(g, t, frames, rng):
@@ -2246,10 +2271,14 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "darkone-bosses": (darkone_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "megamaw-bosses": (megamaw_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "polycephalus-bosses": (polycephalus_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "hollow-bosses": (hollow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ovum-bosses": (ovum_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gemini-bosses": (gemini_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "dinglepoop-bosses": (dinglepoop_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke-bosses": (duke_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "famine-bosses": (famine_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),

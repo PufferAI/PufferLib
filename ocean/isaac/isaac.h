@@ -3173,6 +3173,7 @@ IS_FN void is_ai_gemini(IsGame* g, int s);
 IS_FN void is_ai_larryjr(IsGame* g, int s);
 IS_FN void is_ai_dingle(IsGame* g, int s);
 IS_FN void is_ai_duke(IsGame* g, int s);
+IS_FN void is_ai_dark_one(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -18900,6 +18901,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x43:
         is_ai_duke(g, s);
         break;
+    case 0x10b:
+        is_ai_dark_one(g, s);
+        break;
     case 0x60:
         is_ai_eternalfly(g, s);
         break;
@@ -18915,11 +18919,6 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         is_ai_larryjr(g, s);
         break;
     case 0x105:
-        // is_ai_dingle is ported in full, but dingle-bosses9 (the bosses worktree) still
-        // differs at 7 frames: the game drops a queued 16-damage poop hit (flags 0x200)
-        // unapplied where the sim applies it, though Invincible is never set and forced
-        // hits apply exactly; it stays off here until that trace is at 0
-        assert(0);
         is_ai_dingle(g, s);
         break;
     case 0x21:
@@ -20425,8 +20424,8 @@ IS_FN IS_NOINLINE void is_ai_gemini_main(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (e->variant == 2 && is_frame(g, e, 7, 0)) {
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x16);
+        // the Blighted Ovum drops a trail of the real creep effect (0x16)
+        is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
     }
     if (n->state == 3) {
         is_sprite_remove_overlay(&e->sprite);
@@ -20663,7 +20662,15 @@ IS_FN IS_NOINLINE void is_ai_gemini_baby(IsGame* g, int s) {
     }
     if (n->state == 8) {
         if (sf == 0xf) {
-            assert(0);   // Entity_Laser::ShootAngle along the aim (the fliers slice)
+            // Entity_Laser::ShootAngle along the lined-up aim: variant 1, 0x23 frames,
+            // the angle atan2 of the axis unit vector (in double, RadiansToDegrees) and
+            // the beam's SpriteScale.X 0.8; DepthOffset 3000 is render-only
+            double rad = atan2((double)n->v1.y, (double)n->v1.x);
+            float deg = (float)((double)(float)rad * 57.29577951308232);
+            int ls = is_laser_shoot_angle(g, 1,
+                v2_add(e->pos, v2(n->v1.x * 10.0f, -20.0f)), deg, 0x23, v2(0, -20.0f), s);
+            g->ent[ls].u.laser.sprite_scale = 0.8f;
+            is_laser_update(g, ls);
         }
         if (0x37 < sf) {
             n->state = 4;
@@ -20844,6 +20851,158 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
             V2 pos = v2_add(e->pos, v2_mul(is_random_unit_vector(g), r));
             is_spawn(g, 1000, 0x21, 0, pos, v2(0, 0), s, seed);
         }
+    }
+}
+
+
+// Entity_NPC::ai_dark_one: a walker that sometimes charges (state 10) across the room,
+// bounces its wrap clamp off the walls 100 px outside them, fires a nine-way spread
+// (state 8, mode 9 at 9,12 with the -17 height and 1.3 falling mods) or a downward
+// beam (state 9, variant 1 at 90 degrees) and, once the room is dark enough, blinks
+// into its Darkness animation (state 0x10) which turns the room's darkness back on.
+// Game+0x1f5dd0/0x1f5dd8 (the darkness countdown and its first phase) are written in
+// state 0x10; nothing the sim computes reads them (darkness itself is imported).
+IS_FN IS_NOINLINE void is_ai_dark_one(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->grid_coll = IS_EGC_WALLS_Y;
+    int16_t out[IS_MAX_SHOTS];
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    float dy = d.y, dx = d.x;
+    if (n->state == 0) {
+        n->state = 4;
+        n->state_frame = 0;
+        return;
+    }
+    e->friction = 0.8f;
+    if (n->state == 10) {
+        if (is_sprite_event(&e->sprite, IS_EV_Charge)) {
+            n->state_frame = 1;
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Charge_Shake, 0);
+        }
+        int b;
+        float vx;
+        if (n->state_frame < 1) {
+            vx = e->vel.x;
+            b = 0.0f < vx;
+        } else {
+            b = e->flip_x == 0;
+            vx = b ? 22.0f : -22.0f;
+            e->vel.x = vx;
+            float k = -dy / 100.0f;
+            if (k <= 0.4f) {
+                if (-0.4f <= k) {
+                    e->vel.y = e->vel.y - k / e->friction;
+                } else {
+                    e->vel.y = 0.4f / e->friction + e->vel.y;
+                }
+            } else {
+                e->vel.y = e->vel.y - 0.4f / e->friction;
+            }
+        }
+        // the wrap: a charge that leaves the room by 100 px re-enters on the other side
+        float left = g->room.left, right = g->room.right;
+        if (!b || e->pos.x <= right + 100.0f) {
+            if (!(0.0f <= vx) && left - 100.0f > e->pos.x) {
+                e->pos.x = right + 100.0f;
+                n->state_frame = n->state_frame + 1;
+            }
+        } else {
+            e->pos.x = left - 100.0f;
+            n->state_frame = n->state_frame + 1;
+        }
+        if (2 < n->state_frame) {
+            if ((e->vel.x < 0.0f && e->pos.x < e->target_pos.x)
+                    || (0.0f < e->vel.x && e->target_pos.x < e->pos.x)) {
+                n->state = 4;
+                n->state_frame = 0;
+            }
+        }
+        goto end;
+    } else {
+        // Room::GetClampedPosition(pos, Size, Size, Size, Size)
+        float sz = e->size;
+        e->pos = is_clamped_position_margins(&g->room, e->pos, sz, sz, sz, sz);
+        if (n->state == 8) {
+            n->state_frame = n->state_frame + 1;
+            is_sprite_play(&e->sprite, IS_AN_Attack1, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0x73, 2);
+                IsParams q = is_params(g);
+                q.height_mod = -17.0f;
+                q.falling_speed_mod = 1.3f;
+                is_fire_projectiles(g, s, e->pos, v2(9.0f, 12.0f), 9, &q, out);
+            }
+        } else if (n->state == 9) {
+            n->state_frame = n->state_frame + 1;
+            is_sprite_play(&e->sprite, IS_AN_Attack2, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                int ls = is_laser_shoot_angle(g, 1, v2_add(e->pos, v2(0, 5.0f)), 90.0f, 10,
+                    v2(0, -20.0f), s);
+                is_laser_update(g, ls);
+            }
+        } else if (n->state == 0x10) {
+            is_sprite_play(&e->sprite, IS_AN_Darkness, 0);
+            n->state_frame = n->state_frame + 1;
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+                // Game+0x1f5dd8 = 1.0 and Game+0x1f5dd0 = 0xb4 (the dark room's timer)
+            }
+            return;
+        } else if (n->state == 4) {
+            n->state_frame = n->state_frame + 1;
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            is_pf_move_randomly_boss(g, s, 0);
+            int roll = 0;
+            if (is_frame(g, e, 0x3c, e->index)) {
+                roll = is_random_n(&g->mt, 4) < 3;
+            }
+            if (((e->flags & 0x1000800) || roll) && g->darkness <= 0.0f) {
+                n->state = 0x10;
+                n->state_frame = 0;
+                is_sound(g, 0x68, 2);
+                goto end;
+            }
+            if (is_frame(g, e, 10, e->index) && is_random_n(&g->mt, 6) == 0) {
+                n->state = 8;
+                n->state_frame = 0;
+                goto end;
+            }
+            goto tail;
+        }
+        if (n->state == 8 || n->state == 9) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+            }
+        }
+        return;
+    }
+tail:
+    if ((fabsf(dy) < 20.0f && is_frame(g, e, 10, e->index) && is_random_n(&g->mt, 2) == 0)
+            || (0.0f < g->darkness && is_frame(g, e, 10, e->index)
+                && is_random_n(&g->mt, 5) == 0)) {
+        if (!(e->flags & 0x1000a00)) {
+            is_sound(g, 0x77, 2);
+            e->flip_x = dx < 0.0f;
+            is_sprite_play(&e->sprite, IS_AN_Charge, 1);
+            e->target_pos = e->pos;
+            n->state = 10;
+            n->state_frame = 0;
+            goto end;
+        }
+    }
+    if (fabsf(dx) < 40.0f && 0.0f < dy && is_frame(g, e, 10, e->index)
+            && is_random_n(&g->mt, 2) == 0) {
+        n->state = 9;
+        n->state_frame = 0;
+    }
+end:
+    if (g->room.music_id == 0x37 && e->pos.y <= 320.0f) {
+        e->pos.y = 320.0f;
     }
 }
 
@@ -21620,7 +21779,8 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xca || t == 0x12c || t == 0x137 || t == 0x28 || t == 0xda || t == 0x27
         || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd
         || t == 0x124 || t == 0x30 || t == 0xd9 || t == 0x105 || t == 0x24 || t == 0x64
-        || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11);
+        || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
+        || t == 0x10b);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {

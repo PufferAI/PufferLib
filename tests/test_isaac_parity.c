@@ -1525,6 +1525,8 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
                 nth += r->ents[j].type == e->type && G(uint32_t, r->ents[j].b, 0x720) == seed;
             }
             int s = find_seed_nth(g, seed, e->type, nth);
+            if (s < 0) printf("DBG f%d missing type %d var %d sub %d seed %#x\n", frame,
+                e->type, G(int, e->b, 0x34), G(int, e->b, 0x38), seed);
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
             if (s >= 0) {
