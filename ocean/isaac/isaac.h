@@ -13162,6 +13162,8 @@ IS_FN void is_ai_hive(IsGame* g, int s) {
             n->projectile_cooldown = n->projectile_cooldown + 0x14 + is_random_n(&g->mt, 0x32);
         }
     }
+    V2 d;           // declared before the gotos (C++ forbids jumping over initializations)
+    float len;
     if (n->pf.evade < 1) {
         goto death;
     }
@@ -13169,8 +13171,8 @@ IS_FN void is_ai_hive(IsGame* g, int s) {
         n->projectile_cooldown--;
         goto death;
     }
-    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
-    float len = v2_len(d);
+    d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    len = v2_len(d);
     if (300.0f <= len || (e->flags & 0x1000a00)) {
         n->projectile_cooldown = 3;
         goto death;
