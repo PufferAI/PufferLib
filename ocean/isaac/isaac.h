@@ -14866,6 +14866,116 @@ IS_FN void is_ai_poky(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_para_bite: the Para-Bite (58/0) and the Scarred Para-Bite (58/1). It walks
+// at the player and every 30th frame dives into the ground ("DigIn"), comes up at a random
+// free spot near him ("DigOut") and walks on; the scarred one spits a shot while it walks.
+IS_FN void is_ai_para_bite(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0x3a);
+    uint32_t old = n->state;
+    if (old == 0) {
+        // swap_ground_sprites only swaps the sprite sheet (no state, no draws)
+        int i = (int)is_rng_int(&e->drop_rng, 0x14);
+        n->state = 4;
+        n->projectile_cooldown = i + 5;
+        return;
+    }
+    uint32_t st;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        st = n->state;
+        if (st == 6) {
+            // pick the cell to come up on: a free cell near the player
+            is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
+            V2 p = is_room_random_position(g, 20.0f);
+            V2 d = v2_sub(p, g->ent[is_player_target(g, e)].pos);
+            float d2 = v2_len_sq(d);
+            if (16900.0f < d2 && d2 < 1e+06f) {
+                int gi = is_grid_index(&g->room, p);
+                if (0x1bf < gi || is_room_grid_path(&g->room, gi) < 500) {
+                    e->target_pos = is_grid_pos(&g->room, gi);
+                }
+            }
+        }
+    } else {
+        st = 4;
+        n->state = 4;
+        if (old == 6 && !v2_is_zero(e->target_pos)) {
+            // the dig ends: it appears on the cell it picked
+            e->pos = e->target_pos;
+            n->state = 0x10;
+            is_sprite_play(&e->sprite, IS_AN_DigOut, 0);
+            e->target_pos = v2(0, 0);
+        }
+        st = n->state;
+    }
+    // the collision class by the dig's animation frames (6: in the ground once past
+    // frame 7; 0x10: until frame 2)
+    int coll = 4;
+    if (st == 0x10) {
+        coll = 2 < is_sprite_frame(&e->sprite) ? 4 : 0;
+    } else if (st == 6) {
+        coll = 7 < is_sprite_frame(&e->sprite) ? 0 : 4;
+    }
+    e->ent_coll = coll;
+    if ((st == 0x10 && is_sprite_frame(&e->sprite) == 3)
+            || (st == 6 && is_sprite_frame(&e->sprite) == 7)) {
+        is_sound(g, 0x48, 2);
+    }
+    st = n->state;
+    if (st == 4) {
+        if (is_random_n(&g->mt, 10) == 0) {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.5f + 0.2f);
+        }
+        if (!(e->flags & 0x200)) {
+            if (!(e->flags & 0x1000800)) {
+                is_pf_find_grid_path(g, s, g->ent[is_player_target(g, e)].pos, 0.8f, 0, 1);
+                if (e->variant == 1) {
+                    if (n->projectile_cooldown < 1) {
+                        float len = v2_len(e->vel);
+                        if (0.0f < len) {
+                            V2 dir = v2_div(e->vel, len);
+                            n->projectile_cooldown = (int)is_random_n(&g->mt, 0x14) + 0x28;
+                            IsParams q = is_params(g);
+                            q.height_mod = 5.0f;
+                            q.falling_speed_mod = -5.0f;
+                            q.falling_accel_mod = 0.3f;
+                            V2 v = v2_mul(dir, 7.0f);
+                            int16_t out[IS_MAX_SHOTS];
+                            is_fire_projectiles(g, s, v2_add(e->pos, e->vel), v, 0, &q, out);
+                            is_sound(g, 0xb2, 2);
+                        }
+                    } else {
+                        n->projectile_cooldown--;
+                    }
+                }
+            } else {
+                is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+                e->friction = e->friction * 0.8f;
+            }
+            if (v2_len_sq(e->vel) <= 1.0f) {
+                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            }
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+            if (is_random_n(&g->mt, 0x1e) == 0 && !n->pf.direct) {
+                n->state = 6;
+            }
+        } else {
+            is_pf_move_randomly(g, s, 0);
+            if (v2_len_sq(e->vel) <= 1.0f) {
+                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            }
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
+    } else {
+        e->friction = e->friction * 0.7f;
+    }
+}
+
 // Entity_NPC::ai_boil: the Boil family (30): it starts at 7 HP and stays put in state 3
 // while it regenerates (healing 1.2x its growth per frame, the sprite's "Shrink" frame
 // showing the growth); a full one waits for the player to come close (state 8: shoot; 9:
@@ -15376,6 +15486,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x2c:
         is_ai_poky(g, s);
+        break;
+    case 0x3a:
+        is_ai_para_bite(g, s);
         break;
     case 0x20:
     case 0x117:
