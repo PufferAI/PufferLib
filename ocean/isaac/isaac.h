@@ -345,6 +345,12 @@ IS_FN double is_atan2(double y, double x) {
 // Rooms: grid cells are 40 units, cell (x, y) centred at (40 + 40x, 120 + 40y), the
 // outer ring is wall. Width/height include the ring: 15x9 for a 1x1 room, 28x16 max.
 #define IS_GRID_MAX 448
+// Room::SaveState's saved-entity vectors (RoomDescriptor+0x88) are unbounded in the game;
+// a room's list cannot exceed the sim's update list (IS_MAX_ENT), and the per-floor pool
+// holds every room's list at once (a Void floor's 61 rooms take far less than this: the
+// recorded floors' peak is ~100). Like the grid-state pool, it lives in the level so the
+// per-env state stays small.
+#define IS_SAVED_MAX 2048
 // Entity slots of one room (the update list and everything indexing it)
 #define IS_MAX_ENT 128
 // NPCAI_Pathfinder's cell costs are one grid per NPC that runs FindGridPath (the game has
@@ -1526,8 +1532,10 @@ typedef struct IsDesc {
     // +0x88 holds its saved entities
     int grid_off, grid_cells;
     uint8_t saved_tile[IS_GRID_MAX];    // +0xa0 the tiles a saved spawn already took
-    int n_saved;
-    IsSavedEnt saved[16];
+    // +0x88 the saved entities: the level's pool holds them (the game's vector is
+    // unbounded; a room's list is at most its update list). saved_cap is the region's
+    // size, kept across a save/restore pair like the game's vector capacity.
+    int saved_off, saved_cap, n_saved;
 } IsDesc;
 
 
@@ -1626,6 +1634,8 @@ typedef struct IsLevel {
     // pool's overflow asserts (is_room_save_state)
     uint8_t grid_state[16384][0x20];
     int grid_used;
+    IsSavedEnt saved[IS_SAVED_MAX];  // the descriptors' saved-entity lists (Room::SaveState)
+    int saved_used;
 } IsLevel;
 
 // One environment: the current room and its entities. ent[0] is the player, whose
@@ -22670,7 +22680,7 @@ IS_FN void is_grid_state_write(uint8_t* st, const IsGrid* e) {
 IS_FN void is_room_restore_state(IsGame* g) {
     IsDesc* d = is_desc(g, g->room_index);
     for (int k = 0; k < d->n_saved; k++) {
-        IsSavedEnt* s = &d->saved[k];
+        IsSavedEnt* s = &g->lev.saved[d->saved_off + k];
         V2 pos = v2(s->px, s->py);
         int sl = is_spawn(g, s->type, s->variant, s->subtype, pos, v2(0, 0), -1,
             s->init_seed);
@@ -22750,6 +22760,21 @@ IS_FN void is_room_save_state(IsGame* g) {
             memset(is_desc_grid_state(g, d, i), 0, 0x20);
         }
     }
+    // the descriptor's vector is cleared at the top (end = begin, capacity kept): the
+    // pool region is reused when it fits and a fresh one is taken otherwise
+    int n_save = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (!e->dead && is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
+            n_save++;
+        }
+    }
+    if (d->saved_off < 0 || d->saved_cap < n_save) {
+        d->saved_off = g->lev.saved_used;
+        d->saved_cap = n_save;
+        g->lev.saved_used += n_save;
+        assert(g->lev.saved_used <= IS_SAVED_MAX);
+    }
     for (int k = 0; k < g->n_order; k++) {
         const IsEnt* e = &g->ent[g->order[k]];
         if (e->dead) {
@@ -22758,8 +22783,7 @@ IS_FN void is_room_save_state(IsGame* g) {
         if (!is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
             continue;
         }
-        assert(d->n_saved < (int)(sizeof(d->saved) / sizeof(d->saved[0])));
-        IsSavedEnt* s = &d->saved[d->n_saved++];
+        IsSavedEnt* s = &g->lev.saved[d->saved_off + d->n_saved++];
         memset(s, 0, sizeof(*s));
         s->type = e->type;
         s->variant = e->variant;
@@ -26199,6 +26223,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
     IsLevel* L = &g->lev;
     is_rng_next(&L->rng);
     L->grid_used = 0;
+    L->saved_used = 0;
     for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
         IsDesc* d = &L->desc[i];
         memset(d, 0, sizeof(*d));
@@ -26207,6 +26232,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
         d->list_index = i;
         d->data = -1;
         d->grid_off = -1;
+        d->saved_off = -1;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = -1;
         }
