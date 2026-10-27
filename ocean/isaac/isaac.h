@@ -18793,11 +18793,6 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         is_ai_larryjr(g, s);
         break;
     case 0x105:
-        // is_ai_dingle is ported in full, but dingle-bosses9 (the bosses worktree) still
-        // differs at 7 frames: the game drops a queued 16-damage poop hit (flags 0x200)
-        // unapplied where the sim applies it, though Invincible is never set and forced
-        // hits apply exactly; it stays off here until that trace is at 0
-        assert(0);
         is_ai_dingle(g, s);
         break;
     case 0x21:
