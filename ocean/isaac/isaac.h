@@ -4111,16 +4111,19 @@ IS_FN void is_laser_spawn_impact(IsGame* g, int s) {
     }
 }
 
-// Entity_Laser::CalculateEndPoint: the beam's far end along its direction, clamped to the
-// room grown by the offset and the margin
+// Entity_Laser::CalculateEndPoint: the beam's far end. The start is clamped a unit inside
+// the room grown by the margin; the 1200-unit ray from it is then cut along its own line at
+// the first boundary of that box it crosses (so an angled beam ends where it leaves the box,
+// not at the corner its clamped coordinates would give), and the result is clamped
 IS_FN V2 is_laser_end_point(const IsGame* g, V2 start, V2 dir, V2 off, float margin) {
     const IsRoom* r = &g->room;
+    assert((uint32_t)(r->shape - 9) > 3);   // an L-shaped room cuts its notches as well
     // the players' clip is challenge 30's (Pitch Black)
     assert(g->challenge != 0x1e);
-    float maxx = margin + (r->right - off.x);
     float minx = (r->left - off.x) - margin;
-    float maxy = margin + (r->bottom - off.y);
     float miny = (r->top - off.y) - margin;
+    float maxx = margin + (r->right - off.x);
+    float maxy = margin + (r->bottom - off.y);
     V2 p;
     p.x = maxx - 1.0f <= start.x ? maxx - 1.0f : start.x;
     p.y = maxy - 1.0f <= start.y ? maxy - 1.0f : start.y;
@@ -4130,9 +4133,34 @@ IS_FN V2 is_laser_end_point(const IsGame* g, V2 start, V2 dir, V2 off, float mar
     if (miny + 1.0f >= p.y) {
         p.y = miny + 1.0f;
     }
-    V2 end = v2_add(p, v2_mul(dir, 1200.0f));
-    return is_clamped_position_margins(r, end, -margin - off.x, -margin - off.y,
-        off.x - margin, off.y - margin);
+    V2 a = v2_add(p, v2_mul(dir, 1200.0f));
+    float ay;
+    if (minx <= a.x) {
+        ay = a.y;
+        if (maxx < a.x) {
+            ay = (a.y - p.y) * (maxx - p.x) / (a.x - p.x) + p.y;
+            a.y = ay;
+            a.x = maxx;
+        }
+    } else {
+        a.y = (a.y - p.y) * (minx - p.x) / (a.x - p.x) + p.y;
+        a.x = minx;
+        ay = a.y;
+    }
+    if (miny <= ay) {
+        if (maxy < ay) {
+            a.y = maxy;
+            a.x = (a.x - p.x) * (maxy - p.y) / (ay - p.y) + p.x;
+        }
+    } else {
+        a.y = miny;
+        a.x = (a.x - p.x) * (miny - p.y) / (ay - p.y) + p.x;
+    }
+    a.x = maxx <= a.x ? maxx : a.x;
+    a.x = a.x <= minx ? minx : a.x;
+    a.y = maxy <= a.y ? maxy : a.y;
+    a.y = a.y <= miny ? miny : a.y;
+    return a;
 }
 
 // Entity_Laser::do_damage: the player always takes a point of damage per hit (flags 8, 30
@@ -4249,7 +4277,7 @@ IS_FN void is_laser_update_laser(IsGame* g, int s) {
         if (e->grid_coll == 6) {
             assert(0);   // Room::GetLaserTarget (the Vis sisters' beams)
         } else if (e->grid_coll == IS_EGC_WALLS) {
-            l->end = is_laser_end_point(g, start, dir, l->offset, 20.0f);
+            l->end = is_laser_end_point(g, start, dir, v2(0.0f, 0.0f), 20.0f);
         } else {
             l->end = v2_add(start, v2_mul(dir, 1000.0f));
         }
@@ -4391,7 +4419,8 @@ IS_FN void is_laser_init_laser(IsGame* g, int s) {
     if (e->grid_coll == 6) {
         assert(0);   // Room::GetLaserTarget (the Vis sisters' beams)
     } else if (e->grid_coll == IS_EGC_WALLS) {
-        l->end = is_laser_end_point(g, start, dir, l->offset, 20.0f);
+        // init_laser passes the offset and re-adds it to the end; an update passes Zero
+        l->end = v2_add(is_laser_end_point(g, start, dir, l->offset, 20.0f), l->offset);
     } else {
         l->end = v2_add(start, v2_mul(dir, 1000.0f));
     }
