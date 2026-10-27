@@ -762,10 +762,11 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the creeps (0x16..0x1a), the roundy's waves (0x3d, 0x43), the gaper's blood
-    // explosion (0x33) and the Duke of Flies' fly (0x21)
+    // the creeps (0x16..0x1a), the roundy's waves (0x3d, 0x43), the ambient dust (0x15),
+    // the Duke of Flies' fly (0x21), the gaper's blood explosion (0x33) and the dark
+    // fire's ember (0x42)
     return (uint32_t)(variant - 0x16) < 5 || variant == 0x3d || variant == 0x43
-        || variant == 0x21 || variant == 0x33;
+        || variant == 0x15 || variant == 0x21 || variant == 0x33 || variant == 0x42;
 }
 
 static int modelled(int type, int variant) {
@@ -841,7 +842,7 @@ static void keep_seen(IsGame* g) {
     }
 }
 
-static int list_slot[MAX_ENTS], list_type[MAX_ENTS];
+static int list_slot[MAX_ENTS], list_type[MAX_ENTS], list_var[MAX_ENTS];
 static uint32_t list_seed[MAX_ENTS];
 static uint8_t list_light[MAX_ENTS];
 static int n_list;
@@ -897,6 +898,10 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->shop_discount = db ? G(uint32_t, db->b, 4) : 0;
     g->n_order = 0;
     n_list = 0;
+    if (getenv("ISDBG")) {
+        printf("  CHK %d %d %d\n", effect_modelled(0x15), modelled(1000, 0x15),
+            effect_modelled(0x21));
+    }
     memset(slot_addr, 0, sizeof(slot_addr));
     int slot[MAX_ENTS];
     for (int i = 0, s = 1; i < r->n_ents; i++) {
@@ -906,8 +911,14 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
         }
+        if (getenv("ISDBG") && r->ents[i].type == 1000) {
+            int v = G(int, r->ents[i].b, 0x34), ty = r->ents[i].type;
+            printf("  LOOP %d type %x var %x em %d mod %d slot %d\n", i, ty, v,
+                effect_modelled(v), modelled(ty, v), slot[i]);
+        }
         list_slot[n_list] = slot[i];
         list_type[n_list] = r->ents[i].type;
+        list_var[n_list] = G(int, r->ents[i].b, 0x34);
         list_seed[n_list] = G(uint32_t, r->ents[i].b, 0x720);
         list_light[n_list] = slot[i] < 0 && is_light_source(r->ents[i].type,
             G(int, r->ents[i].b, 0x34), G(uint64_t, r->ents[i].b, 0x540),
@@ -1855,7 +1866,45 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     dr.grid_phase = 0;
     dr.cursor = 0;
     if (setjmp(dr.skip) == 0) {
+        if (getenv("ISDBG")) {
+            printf("  DBG frame %d room %.1f %.1f %.1f %.1f\n", frame,
+                (double)g->room.left, (double)g->room.top, (double)g->room.right,
+                (double)g->room.bottom);
+            for (int k = 0; k < n_list; k++) {
+                printf("  LST %d type %d var %d slot %d seed %u\n", k, list_type[k],
+                    list_var[k], list_slot[k], list_seed[k]);
+            }
+            for (int k = 0; k < g->n_order; k++) {
+                const IsEnt* de = &g->ent[g->order[k]];
+                if (de->type != 1000) {
+                    continue;
+                }
+                printf("  SIM eff iframe %d idx %d var %d pos %.3f %.3f vel %.4f %.4f"
+                    " state %d tmo %d fr %.4f loff %.2f dead %d tgt %.3f %.3f rot %.3f\n",
+                    frame, de->index, de->variant, (double)de->pos.x, (double)de->pos.y,
+                    (double)de->vel.x, (double)de->vel.y, de->u.eff.state, de->u.eff.timeout,
+                    (double)de->friction, (double)de->u.eff.layer_off, de->dead,
+                    (double)de->target_pos.x, (double)de->target_pos.y,
+                    (double)de->u.eff.rotation);
+            }
+        }
         is_game_update(g, held);
+        if (getenv("ISDBG")) {
+            for (int k = 0; k < g->n_order; k++) {
+                const IsEnt* de = &g->ent[g->order[k]];
+                if (de->type != 1000) {
+                    continue;
+                }
+                printf("  END eff iframe %d idx %d var %d pos %.4f %.4f vel %.4f %.4f"
+                    " state %d tmo %d fr %.4f dead %d tgt %.4f %.4f rot %.4f cell %d gt %d\n",
+                    frame, de->index, de->variant, (double)de->pos.x, (double)de->pos.y,
+                    (double)de->vel.x, (double)de->vel.y, de->u.eff.state, de->u.eff.timeout,
+                    (double)de->friction, de->dead, (double)de->target_pos.x,
+                    (double)de->target_pos.y, (double)de->u.eff.rotation,
+                    is_grid_index(&g->room, de->pos),
+                    is_grid_collision(&g->room, is_grid_index(&g->room, de->pos)));
+            }
+        }
         *normal = 1;
         r = expect(&dr, 'F', g);
     } else {
