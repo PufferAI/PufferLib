@@ -12618,6 +12618,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x14:
         is_ai_monstro(g, s);
         break;
+    case 0xed:
+        assert(0);  // ai_maggot_leech and gameplay creep belong to walkers and effects slices
+        break;
     default:
         assert(0);
     }
