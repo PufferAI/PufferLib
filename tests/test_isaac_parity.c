@@ -49,8 +49,20 @@ typedef struct Trace {
 } Trace;
 
 // A trace file, raw or zstd-compressed (isaac_trace.py compresses a trace in place when its
-// recording ends; the records are highly repetitive, ~300x)
+// recording ends; the records are highly repetitive, ~300x). The drivers read one trace at
+// a time, so opening one releases the previous one (a decompressed trace is GBs of heap)
 static Trace trace_open(const char* path) {
+    static const uint8_t* open_mem;
+    static size_t open_len;
+    static int open_heap;
+    if (open_mem) {
+        if (open_heap) {
+            free((void*)open_mem);
+        } else {
+            munmap((void*)open_mem, open_len);
+        }
+        open_mem = NULL;
+    }
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
         perror(path);
@@ -61,11 +73,13 @@ static Trace trace_open(const char* path) {
     size_t size = st.st_size;
     const uint8_t* m = (const uint8_t*)mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
+    open_heap = 0;
     if (size >= 4 && memcmp(m, "\x28\xb5\x2f\xfd", 4) == 0) {
         munmap((void*)m, size);
         assert(strchr(path, '\'') == NULL);
         char cmd[4096];
-        snprintf(cmd, sizeof(cmd), "zstd -dcq -- '%s'", path);
+        // -f: zstd skips symbolic links otherwise, and the slices' traces are symlinks
+        snprintf(cmd, sizeof(cmd), "zstd -dcqf -- '%s'", path);
         FILE* z = popen(cmd, "r");
         assert(z);
         size_t cap = (size_t)1 << 26, n = 0, k;
@@ -80,8 +94,11 @@ static Trace trace_open(const char* path) {
         assert(pclose(z) == 0);
         m = buf;
         size = n;
+        open_heap = 1;
     }
     assert(memcmp(m, "ISTR", 4) == 0);
+    open_mem = m;
+    open_len = size;
     Trace t = {m + 8, m + size};
     return t;
 }
@@ -2174,25 +2191,37 @@ static int test_frames(int argc, char** argv) {
     return d.bad != 0;
 }
 
-// The imported state and input of every 'F' record, for the device-vs-host test
-// (tests/test_isaac_gpu.cu): "ISST", sizeof(IsGame), count, then count x (held, IsGame)
+// The imported state and input of every 'F' record (every ISAAC_STATES_EVERY-th one when
+// set: a state is a whole IsGame), for the device-vs-host test (tests/test_isaac_gpu.cu):
+// "ISST", sizeof(IsGame), count, then count x (held, IsGame)
 static int test_states(int argc, char** argv) {
     static IsGame g;
+    long every = getenv("ISAAC_STATES_EVERY") ? atol(getenv("ISAAC_STATES_EVERY")) : 1;
+    assert(every >= 1);
     FILE* f = fopen(argv[argc - 1], "wb");
     assert(f);
     uint32_t hdr[3] = {0x54535349, sizeof(IsGame), 0};
     fwrite(hdr, 4, 3, f);
+    long seen = 0;
+    is_init_units();
     for (int a = 0; a < argc - 1; a++) {
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;
         while (next_rec(&dr)) {
-            if (dr.r.kind == 'F') {
-                import_game(&g, &dr.r);
-                fwrite(&dr.r.held, 4, 1, f);
-                fwrite(&g, sizeof(g), 1, f);
-                hdr[2]++;
+            if (dr.r.kind != 'F' || seen++ % every != 0) {
+                continue;
             }
+            // each state is set up as test_frames sets a trace up: imported into a zeroed
+            // IsGame (the sim-only state of earlier frames, e.g. adopted drips, is not
+            // carried over), then the stat blocks and the run's item pools
+            memset(&g, 0, sizeof(g));
+            import_game(&g, &dr.r);
+            is_player_init_stats(&g);
+            is_item_pool_init(&g);
+            fwrite(&dr.r.held, 4, 1, f);
+            fwrite(&g, sizeof(g), 1, f);
+            hdr[2]++;
         }
     }
     fseek(f, 0, SEEK_SET);
