@@ -2496,6 +2496,48 @@ def champions_fade(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def champ_at(g, colour, dx, dy, dtype=13):
+    # a champion spawned relative to the player (MakeChampion's seed is the colour's own,
+    # read back so a wrong seed fails here and not as a trace difference)
+    col = g.lua("local p = Isaac.GetPlayer(0) "
+        "local e = Isaac.Spawn(%d, 0, 0, p.Position + Vector(%d, %d), Vector(0, 0), nil) "
+        "local n = e:ToNPC() n:MakeChampion(%d) return n:GetChampionColorIdx()"
+        % (dtype, dx, dy, CHAMP_SEEDS[colour]))
+    assert int(col) == colour, (dtype, colour, col)
+
+
+def champions_die(g, t, frames, rng):
+    # Entity_NPC::deathspawn_champion for every colour a stage 1-2 floor rolls: flies (their
+    # doubled 3 HP dies to two tears) so all the deathspawns fit in one trace. Colour 5 must
+    # die young (under 31 frames) and near the player, so it is spawned last, on top of him,
+    # and killed first: its key drop instead of the bomb. Colour 13 is the far one the shots
+    # fire over. Colour 12's regen revives it, so it never reaches the deathspawn, and
+    # colour 10 drops nothing. Colour 12 is not here: its regen revives it, so it never
+    # reaches the deathspawn (verifying that revive needs a sprite-file compare the test's
+    # anim index mapping cannot express when the game reloads another anm2). The player aims
+    # at the nearest enemy every frame.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for colour, dx, dy in ((13, 230, 60), (0, -60, 40), (1, 60, -40), (2, -40, -60),
+            (3, 80, 40), (7, -80, 0), (10, 0, -80), (14, 100, 0),
+            (15, -100, -40), (16, 40, 100), (5, 16, 0)):
+        champ_at(g, colour, dx, dy)
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = int(g.lua('local p=Isaac.GetPlayer(0) local b,d=1e9,0 '
+                'for _,e in ipairs(Isaac.GetRoomEntities()) do '
+                'if e:IsActiveEnemy(false) then local dx,dy=e.Position.X-p.Position.X,'
+                'e.Position.Y-p.Position.Y local q=dx*dx+dy*dy if q<b then b=q '
+                'd=(dx>6 and 32 or dx<-6 and 16 or 0)+(dy>6 and 128 or dy<-6 and 64 or 0) '
+                'end end end return d'))
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
@@ -2677,7 +2719,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "beggar_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 4, coins=0,
         explode=70), ["--set-stage=1", "--set-stage-type=0"]),
     "championsab": (champions_ab, ["--set-stage=1", "--set-stage-type=0"]),
-    "championsfade": (champions_fade, ["--set-stage=1", "--set-stage-type=0"])}
+    "championsfade": (champions_fade, ["--set-stage=1", "--set-stage-type=0"]),
+    "championsdie": (champions_die, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

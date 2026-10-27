@@ -20423,9 +20423,133 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'A', s);
 }
 
-// Entity_NPC::trigger_death_remove for a plain enemy: removed (no item effects)
+// Entity_NPC::deathspawn_champion: the dying champion's drop. The DropSeed RNG (class
+// 0x1e) rolls the "drop allowed" gate first, then the colour's own pickups: the first
+// floors' colours (0,1,2,3,5,7,10,12,13,14,15,16,17,18,19) are the ones the stage < 5
+// roll makes; 4 (blue flies), 17 (the bomb radius effect), 18/19 (pills) and the stage-5
+// colours stay asserted (familiars, the effects slice and the ItemPool pill RNG +0x75c are
+// not in the sim). Colour 12 never gets here (its regen cycle revives it).
+IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int variant = 0, subtype = 0, count = 0;
+    // a hard-mode champion drops only on a Random(3) of 0; Greed mode, challenge 0x22, a
+    // victory lap and a spawner of type 0x132 never drop
+    int gate = is_rng_int(&e->drop_rng, 3) != 0 && g->difficulty == 1 ? 0 : 1;
+    int allow = e->spawner_type != 0x132 && gate && g->challenge != 0x22
+        && g->victory_laps < 1 && !((uint32_t)(g->difficulty - 2) < 2);
+    if (g->stage == 0xc) {
+        allow = is_rng_int(&e->drop_rng, 0x14) == 0 && allow;
+    }
+    float d2 = v2_dist_sq(g->ent[0].pos, e->pos);
+    switch (n->champion_color) {
+    case 0:
+    case 0x14:
+        variant = 10;
+        subtype = 1;
+        count = 1;
+        break;
+    case 1:
+        variant = 0x5a;
+        count = 1;
+        break;
+    case 2:
+        variant = 0x46;
+        count = 1;
+        break;
+    case 3:
+        count = is_random_n(&g->mt, 3) + 1;
+        variant = 0x14;
+        break;
+    case 4:
+        assert(0);   // AddBlueFlies: type-3 familiars are not modelled by the sim
+        return;
+    case 5:
+        variant = 0x28;
+        count = 1;
+        if (is_frame_count(g, e) < 0x1f && d2 <= 6400.0f) {
+            break;
+        }
+        assert(0);   // BombDamage and the BombRadius effect 0x12 (the effects slice)
+        break;
+    case 7:
+        variant = 0x1e;
+        count = 1;
+        break;
+    case 0xc:
+        variant = 10;
+        subtype = 5;
+        count = 1;
+        break;
+    case 0xd:
+        variant = 10;
+        subtype = 2;
+        count = 1;
+        if (is_frame_count(g, e) < 0x1f && d2 <= 6400.0f) {
+            break;
+        }
+        {
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(7.0f, 0.0f), 8, &q, out);
+        }
+        break;
+    case 0xe:
+        variant = 300;
+        count = 1;
+        subtype = is_item_pool_get_card(g, is_rng_next(&e->drop_rng), 0, 1, 1);
+        break;
+    case 0xf:
+        count = 2;
+        for (int i = 0; i < count; i++) {
+            uint32_t seed = is_rng_next(&e->drop_rng);
+            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 14.0f));
+            is_spawn(g, e->type, e->variant, 0, at, v2(0, 0), s, seed);
+        }
+        break;
+    case 0x10:
+        variant = 0;
+        subtype = 1;
+        count = 1;
+        break;
+    case 0x11:
+        assert(0);   // the Attack Fly (NPC 0x12) spawn: is_ai_fly is the fliers slice
+        break;
+    case 0x12:
+    case 0x13:
+        assert(0);   // ForceAddPillEffect: the ItemPool's pill RNG (+0x75c) is unported
+        return;
+    case 0x15:
+        assert(0);   // AddBlueFlies
+        return;
+    case 0x16:
+        assert(0);   // Random pickups; not reachable from the stages the env plays
+        return;
+    case 0x17:
+        assert(0);   // UseActiveItem
+        return;
+    default:
+        return;   // colour 10 (and the unreachable 6, 8, 9, 11, 20-23) drop nothing here
+    }
+    if (allow && count != 0) {
+        for (int i = 0; i < count; i++) {
+            assert(!is_has_collectible(&g->player, 0x1d0));   // glyph_of_balance_drop
+            if (variant != 0) {
+                V2 at = is_find_free_tile(&g->room, e->pos, 40.0f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                is_spawn(g, 5, variant, subtype, at, v2(0, 0), s, seed);
+            }
+        }
+    }
+}
+
+// Entity_NPC::trigger_death_remove for a plain enemy: a champion's deathspawn, then the
+// removal (no item effects)
 IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
-    assert(!e->u.npc.boss && !e->u.npc.champion);
+    assert(!e->u.npc.boss);
+    if (e->u.npc.champion) {
+        is_npc_champion_deathspawn(g, (int)(e - g->ent));
+    }
     is_remove(e);
 }
 
@@ -20522,6 +20646,8 @@ IS_FN IS_NOINLINE void is_npc_champion_update(IsGame* g, int s) {
         V2 v = v2_mul(v2_div(e->vel, len), 5.0f);
         n->ee4 = is_random_n(&g->mt, 0x14) + 0x28;
         IsParams q = is_params(g);
+        q.falling_speed_mod = -5.0f;   // the game's hand-filled params
+        q.falling_accel_mod = 0.3f;
         int16_t out[IS_MAX_SHOTS];
         is_fire_projectiles(g, s, e->pos, v, 0, &q, out);
         is_sound(g, 0xb2, 2);
