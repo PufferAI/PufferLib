@@ -11051,10 +11051,19 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             is_sound(g, 0x15, 2);
         }
     }
-    assert(!(e->flags & 4));   // only Entity_NPC/Familiar::Init set it
+    if (e->flags & 4) {
+        // "appear again": the poof state, then the appear animation (variant 11 only)
+        sl->state = 0;
+        sl->timer = 0;
+        e->flags &= ~4ull;
+        if (v == 11) {
+            is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+            e->visible = 1;
+        }
+    }
     if (sl->state == 0) {
-        // only through the EntityFlags block above: the appear animation, then the poof
-        // over three frames
+        // through the EntityFlags block above or, for every other variant, the poof over
+        // three frames (the Init left state 1)
         if (is_anim_is(&e->sprite.base, IS_AN_Appear)) {
             is_sprite_update(&e->sprite);
             if (!is_sprite_finished(&e->sprite, -1)) {
@@ -11093,6 +11102,74 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
     }
     if (v == 10 && is_sprite_finished(&e->sprite, IS_AN_WiggleEnd)) {
         assert(0);   // Room::ShopRestockFull (the shop's item pools)
+    }
+    // The think timer: the payment anims count it down; at zero the slot machine (1) rolls
+    // its prize wheel first (the WiggleEnd animation has run out) and every variant runs
+    // the state machine below
+    int roll = 0;
+    if (sl->timer < 1) {
+        if (sl->timer == 0) {
+            roll = 1;
+        }
+    } else {
+        sl->timer = sl->timer - 1;
+        if (sl->timer == 0) {
+            if (sl->state == 2 && v == 1) {
+                is_sprite_play(&e->sprite, IS_AN_WiggleEnd, 0);
+            }
+            roll = 1;
+        }
+    }
+    if (roll && v == 1 && is_sprite_finished(&e->sprite, IS_AN_WiggleEnd)) {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Prize, 0);
+        if (is_rng_int(&e->drop_rng, 0x32) == 0) {
+            (void)is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 1);
+            is_slot_create_drops(g, e);
+            sl->state = 3;
+            is_sprite_play(&e->sprite, IS_AN_Death, 0);
+        } else {
+            IsPlayer* pl = &g->player;
+            int prize;
+            if (!is_has_collectible(pl, 0x2e)) {
+                prize = (int)is_rng_int(&e->drop_rng, 0x15) + 3;
+            } else {
+                prize = (int)is_rng_int(&e->drop_rng, 0xf) + 3;
+            }
+            if (8 < prize && is_rng_int(&e->drop_rng, 10) != 0) {
+                prize++;
+            }
+            if (prize == 7 && is_rng_int(&e->drop_rng, 3) == 0) {
+                prize = 10;
+            }
+            if ((prize == 5 || prize == 6) && is_has_trinket(g, pl, 0x16)
+                    && is_rng_int(&g->trinket_rng, 5) != 0) {
+                prize = 10;
+            }
+            sl->prize = prize;
+            // the layer frames are the wheel's digits: not modelled (rendering only), but
+            // the random wheel below draws from the drop RNG
+            int wheel = prize < 3 || 12 < prize;
+            if (g->difficulty == 1 && is_rng_int(&e->drop_rng, 2) == 0) {
+                sl->prize = 0;
+                wheel = 1;
+            }
+            if (wheel) {
+                int a, b, c;
+                do {
+                    a = (int)is_rng_int(&e->drop_rng, 7);
+                    b = (int)is_rng_int(&e->drop_rng, 7);
+                    c = (int)is_rng_int(&e->drop_rng, 7);
+                    if (b != c) {
+                        break;
+                    }
+                } while (a == b);
+                (void)a;
+                (void)b;
+                (void)c;
+                is_sound(g, 0xf9, 2);
+            }
+        }
     }
     // The state machine: state 2 with the pay timer run out is the payout switch; the
     // shell game (6) pays from its cup animation in state 5 only
@@ -11507,11 +11584,11 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             assert(v == 12);   // Mom's dressing table pays through dress_player
             break;
         }
-        if (sl->state == 2 && is_sprite_finished(&e->sprite, -1) && v != 1 && v != 8
-                && v != 10 && v != 11) {
-            sl->state = 1;
-            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
-        }
+    }
+    if (sl->state == 2 && is_sprite_finished(&e->sprite, -1) && v != 1 && v != 8
+            && v != 10 && v != 11) {
+        sl->state = 1;
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     }
     // the shell game's shuffle sound: two global Random() draws (volume, pitch)
     if (v == 6 && is_sprite_playing(&e->sprite, IS_AN_PayShuffle)

@@ -1106,6 +1106,30 @@ def pickups(g, t, frames, rng):
     walk(g, t, frames, rng, bits=32, award=True)
 
 
+def slot_variant(g, t, frames, rng, variant, coins=40, keys=4, bombs=4, explode=0,
+        move=4):
+    # a slot (6) of one variant in the start room. The player stands below it and holds up
+    # into it, so every contact buys (coins, keys or bombs) and the payment states run:
+    # the payouts spawn coins, hearts, keys, trinkets, chests or a collectible, which the
+    # player walking over them picks up. With explode, a bomb is placed beside the slot
+    # after `explode` frames so the blast starts the death and the drops.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCoins(%d) p:AddKeys(%d) p:AddBombs(%d) "
+        "return 1" % (coins, keys, bombs))
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 400) return 1")
+    spawn(g, 6, variant, 320, 300)
+    g.reply(["sync %d" % (1 | 2 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if explode and n == explode:
+                spawn(g, 4, 0, 260, 300)
+        record_sync(g, t, kind, args, move)
+        g.reply(["held %d" % move])
+
+
 PILE = [(10, 1), (10, 2), (10, 3), (10, 4), (10, 5), (10, 6), (10, 7), (10, 8), (10, 9),
     (10, 10), (10, 11), (20, 1), (20, 2), (20, 3), (20, 4), (20, 6), (30, 1), (30, 2),
     (30, 3), (30, 4), (40, 1), (40, 2), (40, 4), (70, 1), (300, 1), (300, 2), (300, 3),
@@ -2319,7 +2343,32 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "oneteeth": (oneteeth, ["--set-stage=1", "--set-stage-type=0"]),
     "mushrooms": (mushrooms, ["--set-stage=1", "--set-stage-type=0"]),
     "trollbombs": (trollbombs, ["--set-stage=1", "--set-stage-type=0"]),
-    "poops_trinket": (poops_trinket, ["--set-stage=1", "--set-stage-type=0"])}
+    "poops_trinket": (poops_trinket, ["--set-stage=1", "--set-stage-type=0"]),
+    # Entity_Slot (6) variants 1-10, then the same with an exploded slot
+    "slotmachine": (lambda g, t, f, r: slot_variant(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "blooddonation": (lambda g, t, f, r: slot_variant(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "fortuneteller": (lambda g, t, f, r: slot_variant(g, t, f, r, 3),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "beggar": (lambda g, t, f, r: slot_variant(g, t, f, r, 4),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "devilbeggar": (lambda g, t, f, r: slot_variant(g, t, f, r, 5),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "shellgame": (lambda g, t, f, r: slot_variant(g, t, f, r, 6),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "keymaster": (lambda g, t, f, r: slot_variant(g, t, f, r, 7),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "donationmachine": (lambda g, t, f, r: slot_variant(g, t, f, r, 8),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "bomb_bum": (lambda g, t, f, r: slot_variant(g, t, f, r, 9),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "restockmachine": (lambda g, t, f, r: slot_variant(g, t, f, r, 10),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "slotmachine_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 1, explode=40),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "beggar_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 4, explode=40),
+        ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
