@@ -41,10 +41,18 @@ re-imports the game's state so a difference never outlives its frame (`ISAAC_DIF
 prints more). Host builds need `-ffp-contract=off`, device builds `--fmad=false`: FMA
 contraction changes results.
 
-Device vs host: `build/isaac/test_isaac_parity states TRACES... OUT.bin`, then
-`nvcc -std=c++17 -arch=native --fmad=false -Xcompiler -ffp-contract=off -Iocean/isaac
--Ibuild/isaac tests/test_isaac_gpu.cu -o build/isaac/test_isaac_gpu` and run it on
-`OUT.bin` (single frames and 300-frame free-running chains must match).
+Device vs host: `ISAAC_STATES_EVERY=97 build/isaac/test_isaac_parity states TRACES... OUT.bin`
+(every 97th frame; a state is a whole `IsGame`), then
+`ISAAC_MEM=20G ocean/isaac/capped.sh nvcc -std=c++17 -arch=native --fmad=false -Xcompiler
+-ffp-contract=off -Iocean/isaac -Ibuild/isaac tests/test_isaac_gpu.cu -o build/isaac/test_isaac_gpu`
+and run it on `OUT.bin` (single frames and 300-frame free-running chains must match;
+`test_isaac_gpu levels TRACE...` generates the recorded floors on the device).
+
+The device build needs about 16 GB of RAM (ptxas) and 10 minutes, even with the large
+routines compiled as separate functions (`IS_NOINLINE`): run it, the recorder and long
+parity runs through `ocean/isaac/capped.sh`, which puts the command in a memory-capped
+cgroup (`ISAAC_MEM`, default 8G) so a runaway kills itself rather than the machine. Never run
+several device builds at once.
 
 ## Traces
 
@@ -54,7 +62,9 @@ ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead 
 ```
 
 Scenarios (in `SCENARIOS`) spawn enemies, grid entities, items or walk through doors, then
-play random inputs. Each instance needs its own port, display and save sandbox.
+play random inputs. Each instance needs its own port, display and save sandbox. A trace is
+zstd-compressed in place when its recording ends (about 300x); the parity test reads raw
+and compressed traces alike.
 
 ## Training
 

@@ -8,10 +8,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <math.h>
 #include <setjmp.h>
+#include <unistd.h>
 #include "isaac.h"
 
 typedef struct Ent {
@@ -46,7 +48,21 @@ typedef struct Trace {
     const uint8_t* end;
 } Trace;
 
+// A trace file, raw or zstd-compressed (isaac_trace.py compresses a trace in place when its
+// recording ends; the records are highly repetitive, ~300x). The drivers read one trace at
+// a time, so opening one releases the previous one (a decompressed trace is GBs of heap)
 static Trace trace_open(const char* path) {
+    static const uint8_t* open_mem;
+    static size_t open_len;
+    static int open_heap;
+    if (open_mem) {
+        if (open_heap) {
+            free((void*)open_mem);
+        } else {
+            munmap((void*)open_mem, open_len);
+        }
+        open_mem = NULL;
+    }
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
         perror(path);
@@ -54,9 +70,36 @@ static Trace trace_open(const char* path) {
     }
     struct stat st;
     fstat(fd, &st);
-    const uint8_t* m = mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    size_t size = st.st_size;
+    const uint8_t* m = (const uint8_t*)mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    open_heap = 0;
+    if (size >= 4 && memcmp(m, "\x28\xb5\x2f\xfd", 4) == 0) {
+        munmap((void*)m, size);
+        assert(strchr(path, '\'') == NULL);
+        char cmd[4096];
+        // -f: zstd skips symbolic links otherwise, and the slices' traces are symlinks
+        snprintf(cmd, sizeof(cmd), "zstd -dcqf -- '%s'", path);
+        FILE* z = popen(cmd, "r");
+        assert(z);
+        size_t cap = (size_t)1 << 26, n = 0, k;
+        uint8_t* buf = (uint8_t*)malloc(cap);
+        while ((k = fread(buf + n, 1, cap - n, z)) > 0) {
+            n += k;
+            if (n == cap) {
+                cap *= 2;
+                buf = (uint8_t*)realloc(buf, cap);
+            }
+        }
+        assert(pclose(z) == 0);
+        m = buf;
+        size = n;
+        open_heap = 1;
+    }
     assert(memcmp(m, "ISTR", 4) == 0);
-    Trace t = {m + 8, m + st.st_size};
+    open_mem = m;
+    open_len = size;
+    Trace t = {m + 8, m + size};
     return t;
 }
 
@@ -174,9 +217,11 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->ent_coll = G(int, b, 0x56c);
     e->ent_hit = G(uint8_t, b, 0x570);
     e->grid_hit = G(uint8_t, b, 0x574);
+    e->flip_x = G(uint8_t, b, 0x51c);
     e->pre_grid_vel = G(V2, b, 0x578);
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
+    e->spawn_grid = G(int, b, 0x648);
     e->pos = G(V2, b, 0x660);
     e->pos_offset = G(V2, b, 0x670);
     e->vel = G(V2, b, 0x684);
@@ -296,6 +341,38 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         ef->rotation = G(float, b, 0x7ac);
         ef->scale = G(float, b, 0x7b0);
     }
+    if (e->type == 7) {
+        IsLaser* l = &e->u.laser;
+        l->offset = G(V2, b, 0x670);
+        l->depth = G(float, b, 0x67c);
+        l->sprite_scale = G(float, b, 0x4e4);
+        l->parent_offset = G(V2, b, 0x740);
+        l->start_angle = G(float, b, 0x748);
+        l->angle = G(float, b, 0x74c);
+        l->last_angle = G(float, b, 0x750);
+        l->tear_flags = G(uint64_t, b, 0x758);
+        l->timeout = G(int, b, 0x760);
+        l->first_update = G(uint8_t, b, 0x764);
+        l->sample = G(uint8_t, b, 0x765);
+        l->shrink = G(uint8_t, b, 0x766);
+        l->length = G(float, b, 0x768);
+        l->curve = G(float, b, 0x7f8);
+        l->radius = G(float, b, 0x7fc);
+        l->rotating = G(uint8_t, b, 0x800);
+        l->rot_delay = G(int, b, 0x804);
+        l->rot_degrees = G(float, b, 0x808);
+        l->rot_speed = G(float, b, 0x80c);
+        l->max_distance = G(float, b, 0x810);
+        l->homing_type = G(int, b, 0x814);
+        l->end = G(V2, b, 0x818);
+        l->no_follow = G(uint8_t, b, 0x820);
+        l->black_hp_chance = G(float, b, 0x83c);
+        l->multidim = G(uint8_t, b, 0x850);
+        l->c878 = G(uint8_t, b, 0x878);
+        l->one_hit = G(uint8_t, b, 0x879);
+        l->grid_hit = G(uint8_t, b, 0x87a);
+        l->c87b = G(uint8_t, b, 0x87b);
+    }
     if (e->type == 4) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -318,14 +395,10 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
     }
-    // the AIs that steer by the sprite's facing
+    // the AIs that steer by the sprite's rotation
     if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
             || e->type == 242 || e->type == 304 || e->type == 281) {
-        e->flip_x = G(uint8_t, b, 0x51c);
         e->sprite_rotation = G(float, b, 0x4ec);
-    }
-    if (e->type == 0x1f || e->type == 0xf3) {
-        e->flip_x = G(uint8_t, b, 0x51c);
     }
     if (e->type == 1 || is_enemy(e)) {
         e->slow_speed = G(float, b, 0x6b0);
@@ -403,6 +476,27 @@ static void import_damage(IsEnt* e, const Rec* r, uint64_t addr) {
                 e->damage[k].src_spawner = G(int, bl->b, 0x38 * k + 0x10);
             }
         }
+    }
+}
+
+// ai_larryjr's two Vector2 deques (blob 11 of 'F' records): the real size, which decides
+// whether a segment follows and how deep a body reads, and the top IS_TRAIL entries (the
+// deque itself lives on the heap, so the entity blob does not carry it)
+static void import_trail(IsEnt* e, const Rec* r, uint64_t addr) {
+    for (int i = 0; i < r->n_blobs; i++) {
+        const Blob* bl = &r->blobs[i];
+        if (bl->tag != 11 || bl->addr != addr) {
+            continue;
+        }
+        int n = (int)G(uint32_t, bl->b, 0);
+        int k = n < IS_TRAIL ? n : IS_TRAIL;
+        assert(bl->size == 4 + 16 * k);
+        e->u.npc.n_trail = n;
+        for (int j = 0; j < k; j++) {
+            e->u.npc.trail_pos[j] = G(V2, bl->b, 4 + 16 * j);
+            e->u.npc.trail_vel[j] = G(V2, bl->b, 12 + 16 * j);
+        }
+        return;
     }
 }
 
@@ -545,8 +639,42 @@ static void import_door(IsDoor* d, const uint8_t* b) {
     d->tgt_type = G(int, b, 0x538);
     d->direction = G(int, b, 0x53c);
     d->target_index = G(int, b, 0xa2c);
+    d->prev_state = G(int, b, 0xa30);
+    d->prev_variant = G(int, b, 0xa34);
     d->busted = G(uint8_t, b, 0xa29);
     d->extra_visible = G(uint8_t, b, 0xa28);
+}
+
+// A door's ANM2 playback state: the base ANM2 at GridEntity_Door+0x48 and the ExtraSprite
+// at +0x540. The file and the four animation names follow from the room's types, stage and
+// the player's collectibles (load_animation_file), so replay it and then restore the
+// imported clock; a door already closing at the trace's first 'F' otherwise never reaches
+// frame 2 of "Close" and its sound (0x23) is never played.
+static void import_door_anims(IsGame* g, const Rec* r) {
+    for (int i = 0; i < r->n_blobs; i++) {
+        const Blob* b = &r->blobs[i];
+        if (b->tag != 2 || G(int, b->b, 0x8) != IS_GRID_DOOR) {
+            continue;
+        }
+        IsGrid* e = &g->room.grid[b->addr];
+        IsDoor* d = &g->room.door[e->door];
+        is_door_load_anims(g, b->addr);
+        import_anim(&d->sprite.base, b->b, 0x48, 0x10,
+            IS_TAB(IS_ANM2)[d->sprite.file].first_anim);
+        import_anim(&d->sprite.overlay, b->b, 0x48, 0x230,
+            IS_TAB(IS_ANM2)[d->sprite.file].first_anim);
+        d->sprite.loaded = G(uint8_t, b->b, 0x48 + 0x4dd);
+        d->sprite.speed = G(float, b->b, 0x48 + 0x4d8);
+        if (d->extra.loaded) {
+            import_anim(&d->extra.base, b->b, 0x540, 0x10,
+                IS_TAB(IS_ANM2)[d->extra.file].first_anim);
+            import_anim(&d->extra.overlay, b->b, 0x540, 0x230,
+                IS_TAB(IS_ANM2)[d->extra.file].first_anim);
+            d->extra.loaded = G(uint8_t, b->b, 0x540 + 0x4dd);
+            d->extra.speed = G(float, b->b, 0x540 + 0x4d8);
+        }
+        d->extra_visible = G(uint8_t, b->b, 0xa28);   // load_animation_file cleared it
+    }
 }
 
 static uint64_t import_room(IsRoom* r, const Rec* rec) {
@@ -593,6 +721,15 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
                     r->door_cell[slot] = (int16_t)g->addr;
                     import_door(&r->door[slot], g->b);
                 }
+            } else if (r->grid[g->addr].type == IS_GRID_PRESSURE_PLATE) {
+                // the plate's "Off"/"Switched"/"On" clock is gameplay
+                int file = IS_ANM2_grid_grid_pressureplate_anm2;
+                IsSprite* sp = is_grid_sprite(r, g->addr, file, 1);
+                import_anim(&sp->base, g->b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+                import_anim(&sp->overlay, g->b, 0x48, 0x230,
+                    IS_TAB(IS_ANM2)[file].first_anim);
+                sp->loaded = G(uint8_t, g->b, 0x48 + 0x4dd);
+                sp->speed = G(float, g->b, 0x48 + 0x4d8);
             }
         } else if (g->tag == 9) {
             IsGrid* e = &r->grid[g->addr];
@@ -635,7 +772,7 @@ static int modelled(int type, int variant) {
     if (type == 1000) {
         return effect_modelled(variant);
     }
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9
+    return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9
         || (uint32_t)(type - 10) < 0x3de;
 }
 
@@ -791,6 +928,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             }
         }
         import_damage(&g->ent[slot[i]], r, e->addr);
+        if (e->type == 0x13 || e->type == 0x59 || e->type == 0xef) {
+            import_trail(&g->ent[slot[i]], r, e->addr);
+        }
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
             // the item list: AddCollectible outside the sim (a Lua call between frames, or
@@ -817,6 +957,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         g->order[g->n_order++] = slot[i];
     }
+    import_door_anims(g, r);   // after the player's items: the arcade door check reads them
     // the falling ambient drips (effect variant 0x29) already in the room: their landing
     // sound follows from the state the import carries (the sim schedules its own spawns)
     for (int i = 0; i < r->n_ents; i++) {
@@ -884,6 +1025,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     CMP_F(vel.x);
     CMP_F(vel.y);
     CMP_I(grid_hit);
+    CMP_I(flip_x);
     CMP_I(dead);
     CMP_F(size);
     CMP_F(coll_damage);
@@ -993,11 +1135,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     }
     if (s->type == 0x19 || s->type == 27 || s->type == 225 || s->type == 240 || s->type == 241
             || s->type == 242 || s->type == 304 || s->type == 281) {
-        CMP_I(flip_x);
         CMP_F(sprite_rotation);
-    }
-    if (s->type == 0x1f || s->type == 0xf3) {
-        CMP_I(flip_x);
     }
     if (s->type == 5) {
         CMP_I(ent_coll);
@@ -1021,6 +1159,48 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_F(friction);
         CMP_F(mass);
         CMP_F(shadow);
+    }
+    if (s->type == 7) {
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(visible);
+        CMP_I(subtype);
+        CMP_F(u.laser.offset.x);
+        CMP_F(u.laser.offset.y);
+        CMP_F(u.laser.depth);
+        CMP_F(u.laser.sprite_scale);
+        CMP_F(u.laser.parent_offset.x);
+        CMP_F(u.laser.parent_offset.y);
+        CMP_F(u.laser.start_angle);
+        CMP_F(u.laser.angle);
+        CMP_F(u.laser.last_angle);
+        CMP_I(u.laser.tear_flags);
+        CMP_I(u.laser.timeout);
+        CMP_I(u.laser.first_update);
+        CMP_I(u.laser.sample);
+        CMP_I(u.laser.shrink);
+        CMP_F(u.laser.length);
+        CMP_F(u.laser.curve);
+        CMP_F(u.laser.radius);
+        CMP_I(u.laser.rotating);
+        CMP_I(u.laser.rot_delay);
+        CMP_F(u.laser.rot_degrees);
+        CMP_F(u.laser.rot_speed);
+        CMP_F(u.laser.max_distance);
+        CMP_I(u.laser.homing_type);
+        CMP_F(u.laser.end.x);
+        CMP_F(u.laser.end.y);
+        CMP_I(u.laser.no_follow);
+        CMP_F(u.laser.black_hp_chance);
+        CMP_I(u.laser.multidim);
+        CMP_I(u.laser.c878);
+        CMP_I(u.laser.one_hit);
+        CMP_I(u.laser.grid_hit);
+        CMP_I(u.laser.c87b);
+        CMP_F(sprite_rotation);
+        CMP_I(parent);
+        CMP_F(target_pos.x);
+        CMP_F(target_pos.y);
     }
     if (s->type == 9) {
         CMP_F(u.proj.height);
@@ -1100,8 +1280,30 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
         cmp_i(d, "tgt_type", frame, sd->tgt_type, gd.tgt_type);
         cmp_i(d, "direction", frame, sd->direction, gd.direction);
         cmp_i(d, "target_index", frame, sd->target_index, gd.target_index);
+        cmp_i(d, "prev_state", frame, sd->prev_state, gd.prev_state);
+        cmp_i(d, "prev_variant", frame, sd->prev_variant, gd.prev_variant);
         cmp_i(d, "busted", frame, sd->busted, gd.busted);
         cmp_i(d, "extra_visible", frame, sd->extra_visible, gd.extra_visible);
+    }
+    if (s->type == IS_GRID_PRESSURE_PLATE) {
+        // the plate's "Off"/"Switched"/"On" clock (Room's IsGridAnim pool by cell)
+        IsAnimState ga;
+        int file = IS_ANM2_grid_grid_pressureplate_anm2;
+        import_anim(&ga, b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+        const IsSprite* sp = 0;
+        for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
+            if (r->anim[k].cell == i) {
+                sp = &r->anim[k].sprite;
+            }
+        }
+        assert(sp != 0);
+        cmp_i(d, "plate anim", frame, sp->base.anim, ga.anim);
+        cmp_f(d, "plate position", frame, sp->base.position, ga.position);
+        cmp_i(d, "plate playing", frame, sp->base.playing, ga.playing);
+        cmp_i(d, "plate events_now", frame, (long)sp->base.events_now,
+            (long)ga.events_now);
+        cmp_i(d, "plate events_seen", frame, (long)sp->base.events_seen,
+            (long)ga.events_seen);
     }
 }
 
@@ -1251,7 +1453,21 @@ static int find_seed(const IsGame* g, uint32_t seed, int type) {
     return -1;
 }
 
-// Every modelled entity of a record against the sim, matched by InitSeed
+// The nth entity of that type and InitSeed in the sim's update list. The game can give
+// several entities one seed (ai_larryjr's state 0 copies the head's InitSeed onto every
+// segment of its type), so the seed alone does not identify an entity there
+static int find_seed_nth(const IsGame* g, uint32_t seed, int type, int nth) {
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (e->type == type && e->init_seed == seed && nth-- == 0) {
+            return g->order[k];
+        }
+    }
+    return -1;
+}
+
+// Every modelled entity of a record against the sim, matched by InitSeed and, where the
+// game gave several entities one seed, by their order in the list
 static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
     int frame = r->isaac_frame;
     for (int i = 0; i < r->n_ents; i++) {
@@ -1260,11 +1476,29 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
             cmp_ent(d, frame, &g->ent[0], e->b);
             cmp_player(d, frame, &g->player, e->b, items_of(r));
         } else if (modelled(e->type, G(int, e->b, 0x34))) {
-            int s = find_seed(g, G(uint32_t, e->b, 0x720), e->type);
+            uint32_t seed = G(uint32_t, e->b, 0x720);
+            int nth = 0;
+            for (int j = 0; j < i; j++) {
+                nth += r->ents[j].type == e->type && G(uint32_t, r->ents[j].b, 0x720) == seed;
+            }
+            int s = find_seed_nth(g, seed, e->type, nth);
+            if (getenv("ISDBG") && e->type == 19) {
+                printf("  DBG B/A idx sim %d game %d simpos %a %a gamepos %a %a\n",
+                    s >= 0 ? g->ent[s].index : -1, G(int, e->b, 0x28),
+                    s >= 0 ? (double)g->ent[s].pos.x : 0.0, s >= 0 ? (double)g->ent[s].pos.y : 0.0,
+                    (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
+            }
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
             if (s >= 0) {
+                long b0 = d->bad;
                 cmp_ent(d, frame, &g->ent[s], e->b);
+                if (d->bad != b0 && getenv("ISDBG")) {
+                    printf("  DIFF ist %d gameidx %d iframe %d sim %a %a game %a %a\n",
+                        s, G(int, e->b, 0x28), frame,
+                        (double)g->ent[s].pos.x, (double)g->ent[s].pos.y,
+                        (double)G(float, e->b, 0x660), (double)G(float, e->b, 0x664));
+                }
             }
         }
     }
@@ -1340,7 +1574,7 @@ static void unmodelled(IsGame* g, const Rec* r) {
 static int u_modelled(const IsGame* g, const Rec* r) {
     int type = rec_type(r);
     if (type != 1000) {
-        return type == 1 || type == 2 || type == 4 || type == 5 || type == 9;
+        return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9;
     }
     for (int s = 0; s < IS_MAX_ENT; s++) {
         if (g->ent[s].type == 1000 && g->ent[s].init_seed == rec_seed(r)) {
@@ -1819,6 +2053,7 @@ static void import_level_state(IsGame* g, const Blob* b) {
     g->lev.last_boss = in.last_boss;
     g->lev.boss_room_grid = in.boss_grid;
     g->lev.placement_seed = in.placement_seed;
+    g->lev.grid_used = 0;
     for (int i = 0; i < IS_LEVEL_CELLS; i++) {
         g->lev.grid[i] = (int16_t)in.grid[i];
     }
@@ -1826,10 +2061,12 @@ static void import_level_state(IsGame* g, const Blob* b) {
         const DescDump* e = &dd[i];
         IsDesc* d = &g->lev.desc[i];
         memset(d, 0, sizeof(*d));
+        d->grid_off = -1;   // no room has been left yet: the pool starts empty
         d->grid_index = e->grid_index;
         d->safe_index = e->safe_index;
         d->list_index = e->list_index;
-        d->data = e->pool == 0xffff ? -1 : (int)IS_ROOMCFG_RANGE[e->pool][0] + (int)e->idx;
+        d->data = e->pool == 0xffff ? -1
+            : (int)IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0] + (int)e->idx;
         d->doors = e->doors;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = (int16_t)e->neighbor[k];
@@ -1876,8 +2113,8 @@ static int test_levels(int argc, char** argv) {
                     uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
                     q += 8;
                     assert(st < IS_N_ROOMCFG_STAGES);
-                    assert(cnt == IS_ROOMCFG_RANGE[st][1]);
-                    memcpy(&g.lev.weight[IS_ROOMCFG_RANGE[st][0]], q, cnt * 4);
+                    assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
+                    memcpy(&g.lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
                     q += cnt * 4;
                 }
                 assert((uint32_t)(q - w) == nw);
@@ -1931,14 +2168,14 @@ static int test_levels(int argc, char** argv) {
                 uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
                 if (e->pool != 0xffff) {
                     LCD("desc pool", di == 0xffff ? 0xffff
-                        : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
+                        : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
                 } else {
                     LCD("desc data", di, 0xffff);
                 }
                 if (e->pool == 0xffff || s->data < 0) {
                     continue;
                 }
-                const IsRoomCfg* c = &IS_ROOMCFG[s->data];
+                const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
                 LCD("cfg type", c->type, e->ctype);
                 LCD("cfg variant", c->variant, e->cvar);
                 LCD("cfg subtype", c->subtype, e->csub);
@@ -2027,25 +2264,37 @@ static int test_frames(int argc, char** argv) {
     return d.bad != 0;
 }
 
-// The imported state and input of every 'F' record, for the device-vs-host test
-// (tests/test_isaac_gpu.cu): "ISST", sizeof(IsGame), count, then count x (held, IsGame)
+// The imported state and input of every 'F' record (every ISAAC_STATES_EVERY-th one when
+// set: a state is a whole IsGame), for the device-vs-host test (tests/test_isaac_gpu.cu):
+// "ISST", sizeof(IsGame), count, then count x (held, IsGame)
 static int test_states(int argc, char** argv) {
     static IsGame g;
+    long every = getenv("ISAAC_STATES_EVERY") ? atol(getenv("ISAAC_STATES_EVERY")) : 1;
+    assert(every >= 1);
     FILE* f = fopen(argv[argc - 1], "wb");
     assert(f);
     uint32_t hdr[3] = {0x54535349, sizeof(IsGame), 0};
     fwrite(hdr, 4, 3, f);
+    long seen = 0;
+    is_init_units();
     for (int a = 0; a < argc - 1; a++) {
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;
         while (next_rec(&dr)) {
-            if (dr.r.kind == 'F') {
-                import_game(&g, &dr.r);
-                fwrite(&dr.r.held, 4, 1, f);
-                fwrite(&g, sizeof(g), 1, f);
-                hdr[2]++;
+            if (dr.r.kind != 'F' || seen++ % every != 0) {
+                continue;
             }
+            // each state is set up as test_frames sets a trace up: imported into a zeroed
+            // IsGame (the sim-only state of earlier frames, e.g. adopted drips, is not
+            // carried over), then the stat blocks and the run's item pools
+            memset(&g, 0, sizeof(g));
+            import_game(&g, &dr.r);
+            is_player_init_stats(&g);
+            is_item_pool_init(&g);
+            fwrite(&dr.r.held, 4, 1, f);
+            fwrite(&g, sizeof(g), 1, f);
+            hdr[2]++;
         }
     }
     fseek(f, 0, SEEK_SET);
@@ -2071,10 +2320,18 @@ static int test_pathfinder(void) {
     return 0;
 }
 
+// A failed check aborts through assert; its core dump (the trace and every IsGame, GBs that
+// systemd-coredump compresses) is never read, and hundreds of them loaded the machine
+static void no_core_dumps(void) {
+    struct rlimit none = {0, 0};
+    setrlimit(RLIMIT_CORE, &none);
+}
+
 // ocean/isaac/isaac_play.c (the real-game policy runner) includes this file for its trace
 // import and defines ISAAC_IMPORT_ONLY to leave the tests out
 #ifndef ISAAC_IMPORT_ONLY
 int main(int argc, char** argv) {
+    no_core_dumps();
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }

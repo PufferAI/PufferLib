@@ -2,12 +2,14 @@
 // the real game on the host (tests/test_isaac_parity.c) and device-equal to the host
 // (tests/test_isaac_gpu.cu); build with --fmad=false (build.sh does for isaac).
 //
-// Episodes (arena, until room loading and level generation run on the device): the start
-// room of a real run marked uncleared with its doors shut (a state imported from the arena
-// trace: env.state_file, env.state_index) with 1..env.max_enemies flies and pooters spawned
-// away from the player; the episode ends when they are all dead (cleared), the player
-// dies, or after env.max_steps steps. One thread per env runs env.frameskip logic frames per
-// step. ocean/isaac/isaac_play.py plays the same arena in the real game.
+// Episodes (arena, until room loading and level generation run on the device): the settled
+// start room of a real run (a state imported from the arena trace: env.state_file,
+// env.state_index), shut at every reset as ocean/isaac/isaac_play.py shuts it in the real
+// game (ARENA_LUA: Room:SetClear(false), then Door:Close(true) on every door), with
+// 1..env.max_enemies flies and pooters spawned away from the player. The episode ends when
+// they are all dead (cleared), the player dies, the player starts walking out through a door
+// (left; the state carries no floor to walk into), or after env.max_steps steps. One thread
+// per env runs env.frameskip logic frames per step.
 #ifndef PUFFER_ISAAC_GPU_CU
 #define PUFFER_ISAAC_GPU_CU
 
@@ -38,6 +40,7 @@ struct Log {
     float damage_taken;     // half hearts
     float deaths;
     float timeouts;
+    float left;             // walked out through a door (the room opened with enemies alive)
     float n;
 };
 
@@ -49,6 +52,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "damage_taken", log->damage_taken);
     dict_set(out, "deaths", log->deaths);
     dict_set(out, "timeouts", log->timeouts);
+    dict_set(out, "left", log->left);
     dict_set(out, "n", log->n);
 }
 
@@ -134,13 +138,20 @@ __device__ static int isaac_enemies(const IsGame* g) {
     return n;
 }
 
-// A new arena from the base state: a fresh MT and the enemies (Fly 13, Attack Fly 18,
-// Pooter 14 of both variants) on free cells at least 120 units away. The base room is
-// cleared, so its doors stay open, but without room transitions the player stays inside.
+// A new arena from the base state: a fresh MT, the room shut as isaac_play.py's ARENA_LUA
+// shuts it, then the enemies (Fly 13, Attack Fly 18, Pooter 14 of both variants) on free
+// cells at least 120 units away, spawned before the first frame as isaac_play.py spawns them
 __device__ static void isaac_reset(Env* env, const IsGame* base) {
     IsGame* g = &env->g;
     *g = *base;
     is_mt_seed(&g->mt, isaac_rand(env));
+    is_room_set_clear(g, 0);
+    for (int s = 0; s < 8; s++) {
+        // Room:GetDoor(s) is the door pointer of slot s (Room+0xe30)
+        if (g->room.door_cell[s] >= 0) {
+            is_door_close(g, g->room.door_cell[s], 1);
+        }
+    }
     int n = 1 + (int)(isaac_rand(env) % (uint32_t)d_icfg.max_enemies);
     V2 at = g->ent[0].pos;
     for (int k = 0; k < n; k++) {
@@ -197,7 +208,7 @@ __global__ void isaac_step_kernel(Env* envs, const IsGame* base, const float* ac
     const IsaacConfig* c = &d_icfg;
     uint32_t held = isaac_held(actions + (long)i * NUM_ATNS);
     float reward = 0.0f;
-    int done = 0, cleared = 0;
+    int done = 0, cleared = 0, left = 0;
     for (int f = 0; f < c->frameskip && !done; f++) {
         isaac_snapshot(env);
         int health = isaac_health(&g->player);
@@ -218,6 +229,10 @@ __global__ void isaac_step_kernel(Env* envs, const IsGame* base, const float* ac
             reward += c->reward_clear;
             cleared = 1;
             done = 1;
+        } else if (g->trans_state != 0) {
+            // Room::check_player_enter_door started the walk (isaac_play.py's "left")
+            left = 1;
+            done = 1;
         }
     }
     env->steps++;
@@ -232,6 +247,7 @@ __global__ void isaac_step_kernel(Env* envs, const IsGame* base, const float* ac
         l->damage_taken += env->hurt;
         l->deaths += g->player_dead;
         l->timeouts += timeout;
+        l->left += left;
         l->n += 1.0f;
         isaac_reset(env, base);
     }
@@ -259,8 +275,8 @@ static const char* isaac_str(Dict* kwargs, const char* key, const char* def) {
 }
 
 // The base state: record state_index of a test_isaac_parity "states" file (build.sh writes
-// it from the arena trace), with the run's item pools set up as ItemPool::Init does at run
-// start (traces do not record them; the parity driver initialises them the same way)
+// it from the arena trace; the dump sets the trace up as the parity driver does, with the
+// player's stat blocks and the run's item pools)
 static void isaac_load_base(IsGame* out, const char* path, int index) {
     FILE* f = fopen(path, "rb");
     if (!f) {
@@ -273,7 +289,6 @@ static void isaac_load_base(IsGame* out, const char* path, int index) {
     fseek(f, 12 + (long)index * (4 + sizeof(IsGame)) + 4, SEEK_SET);
     assert(fread(out, sizeof(IsGame), 1, f) == 1);
     fclose(f);
-    is_item_pool_init(out);
 }
 
 Env* puf_vec_create(int n, Dict* kwargs, obs_t* observations, float* actions, float* rewards,
@@ -292,8 +307,9 @@ Env* puf_vec_create(int n, Dict* kwargs, obs_t* observations, float* actions, fl
 
     is_init_units();
     cudaMemcpyToSymbol(is_units_d, is_units_h, sizeof(is_units_h));
-    // the scratch spaces live in IsGame, so the frames are small (ptxas: under 1 KB)
-    cudaDeviceSetLimit(cudaLimitStackSize, 2048);
+    // the large routines are real calls on the device (IS_NOINLINE), so a frame chain is a
+    // few KB (the device test runs the same is_game_update at this limit)
+    cudaDeviceSetLimit(cudaLimitStackSize, 8192);
 
     static IsGame base;
     isaac_load_base(&base, isaac_str(kwargs, "state_file", "build/isaac/arena_states.bin"),
