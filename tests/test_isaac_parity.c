@@ -376,6 +376,8 @@ static void import_damage(IsEnt* e, const Rec* r, uint64_t addr) {
             for (int k = 0; k < e->n_damage; k++) {
                 e->damage[k].amount = G(float, bl->b, 0x38 * k);
                 e->damage[k].flags = G(uint32_t, bl->b, 0x38 * k + 4);
+                e->damage[k].src_type = G(int, bl->b, 0x38 * k + 8);
+                e->damage[k].src_spawner = G(int, bl->b, 0x38 * k + 0x10);
             }
         }
     }

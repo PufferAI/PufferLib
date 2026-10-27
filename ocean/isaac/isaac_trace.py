@@ -163,8 +163,10 @@ DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
 def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
-    # called once on the first recorded frame; every `bomb` frames the bomb button is held
-    # so its rising edge drops one; stop(g) ends the trace after a frame
+    # called once on the first recorded frame; with bomb, the bomb button is held for the
+    # first frames of every `bomb`-frame window so its rising edge drops one (independent
+    # of the movement refresh, which would otherwise swallow most presses); stop(g) ends
+    # the trace after a frame
     g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | (4 if shoot else 0) | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
@@ -175,10 +177,10 @@ def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0)
                 held = rng.choice(MOVES)
                 if shoot and rng.random() < 0.7:
                     held |= rng.choice([16, 32, 64, 128])
-                if bomb and n % bomb == 0:
-                    held |= 256
                 left = rng.randint(1, 30)
             left -= 1
+            if bomb and n % bomb < 3:
+                held |= 256
             x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
             for (dx, dy), back in DOORS:
                 if abs(x - dx) < 70 and abs(y - dy) < 70:
@@ -453,6 +455,20 @@ def maggots(g, t, frames, rng):
         ((6, 4), 2), ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7)])
     for i, typ in enumerate((21, 23, 31, 55, 237, 243)):
         spawn(g, typ, 0, 120 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def hives(g, t, frames, rng):
+    # hives and small hives walking, shooting fly and spider spawns at the player and
+    # bursting into flies, spiders and a hopper on death; "debug 3" keeps the run alive.
+    # Only variant 0: the black hive's variant-1 leech needs the variants trace below
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
+        ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)])
+    # debug 4: the tears kill in one hit, so the death bursts run
+    g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    for i, type in enumerate([22, 22, 205, 205]):
+        spawn(g, type, 0, 120 + 120 * i, 180 if i % 2 else 380)
     walk(g, t, frames, rng, True, 2 | 8)
 
 
@@ -938,6 +954,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
+    "hives": (hives, ["--set-stage=1", "--set-stage-type=0"]),
     "leapers": (leapers, ["--set-stage=1", "--set-stage-type=0"]),
     "spiders": (spiders, ["--set-stage=1", "--set-stage-type=0"]),
     "maggots": (maggots, ["--set-stage=1", "--set-stage-type=0"]),
