@@ -445,7 +445,6 @@ typedef struct IsRoom {
     int dungeon_rock;   // Room+0xe94 GetDungeonRockIdx (the crawlspace rock), -1 none
     int music_id;       // Room+0x24b0 the boss room's EntityConfig music id (0 elsewhere)
     int music_id2;      // Room+0x24b4 a second, differing music id of the boss room
-    uint32_t desc_flags;    // RoomDescriptor+0x50 (bit 0 clear, bit 1 spikes summoned)
     uint32_t deco_seed;     // RoomDescriptor+0x64 DecorationSeed
     uint32_t spawn_seed;    // RoomDescriptor+0x68 SpawnSeed
     uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed
@@ -1500,6 +1499,7 @@ typedef struct IsDesc {
     int n_saved;
     IsSavedEnt saved[16];
 } IsDesc;
+
 
 // The game state level generation reads besides the level itself (stage, difficulty, ...):
 // imported from a trace, or kept in step by the simulator
@@ -5497,6 +5497,10 @@ IS_FN int is_pf_has_path_to_pos(IsGame* g, int s, V2 target, int ignore_pits) {
 
 // ---- Grid entities ----
 
+// Level::GetRoomByIdx (the level generation section): grid entities read the room's own
+// descriptor flags (Room+8 -> RoomDescriptor+0x50)
+IS_FN IsDesc* is_desc(IsGame* g, int idx);
+
 // The cell's grid entity, or NULL for an empty cell (Room::GetGridEntity)
 IS_FN IsGrid* is_grid_entity(IsRoom* r, int i) {
     return (uint32_t)i < (uint32_t)(r->w * r->h) && r->grid[i].type != IS_GRID_NULL
@@ -5840,7 +5844,7 @@ IS_FN void is_pit_init(IsGame* g, int i) {
         e->coll = IS_GC_NONE;
         e->path = 0;
     }
-    if (g->room.desc_flags & 0x20) {
+    if (is_desc(g, g->room_index)->flags & 0x20) {
         assert(0);  // water pits: highlights frame from grid_pit_water.anm2
     }
 }
@@ -5917,7 +5921,7 @@ IS_FN void is_spikes_init(IsGame* g, int i) {
     e->rng = is_rng(e->spawn_seed, 35);
     e->timer = 0x1e;
     e->state = 0;
-    if (g->room.desc_flags & 2) {
+    if (is_desc(g, g->room_index)->flags & 2) {
         e->state = 1;
     }
 }
@@ -5932,7 +5936,7 @@ IS_FN void is_spikes_update(IsGame* g, int i) {
     } else {
         e->path = 600;
     }
-    if (!(g->room.desc_flags & 2)) {
+    if (!(is_desc(g, g->room_index)->flags & 2)) {
         if (e->type == IS_GRID_SPIKES_ONOFF) {
             int t = e->timer - 1;
             e->timer = t;
@@ -6550,7 +6554,7 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
         return;
     }
     if (e->type == 1 || e->type == 3) {
-        if ((flags & 0x80) && g->room.type == 0xd && !(g->room.desc_flags & 4)) {
+        if ((flags & 0x80) && g->room.type == 0xd && !(is_desc(g, g->room_index)->flags & 4)) {
             assert(0);  // the sacrifice room's spike rewards
         }
     }
@@ -6695,7 +6699,7 @@ IS_FN void is_poop_init(IsGame* g, int i) {
 // GridEntity_Poop::Update
 IS_FN void is_poop_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
-    if (e->variant == 1 && (g->room.desc_flags & 2)) {
+    if (e->variant == 1 && (is_desc(g, g->room_index)->flags & 2)) {
         uint8_t pose = e->pose;
         e->timer = 0;
         e->variant = 0;
@@ -6940,7 +6944,7 @@ tail:
         int fc = is_room_frame_count(g);
         if (fc == 4) {
             is_plate_reward(g, i);
-        } else if (4 < fc && (r->desc_flags & 1) != 0) {
+        } else if (4 < fc && (is_desc(g, g->room_index)->flags & 1) != 0) {
             e->state = 3;
         }
     }
@@ -7035,12 +7039,12 @@ IS_FN IS_NOINLINE void is_plate_reward(IsGame* g, int i) {
                     is_door_close(g, r->door_cell[s], 0);
                 }
             }
-            if (r->desc_flags & 1) {
-                r->desc_flags |= 0x80;
+            if (is_desc(g, g->room_index)->flags & 1) {
+                is_desc(g, g->room_index)->flags |= 0x80;
             }
-            r->desc_flags &= ~1u;
+            is_desc(g, g->room_index)->flags &= ~1u;
         }
-        if ((r->desc_flags & 1) == 0) {
+        if ((is_desc(g, g->room_index)->flags & 1) == 0) {
             e->state = 4;
         }
         return;
@@ -7445,8 +7449,8 @@ normal:
         goto off_grid;
     }
     // an uncleared miniboss room bars its doors
-    if ((g->room.desc_flags & 0x10) != 0 || (g->room.desc_flags & 1) == 0) {
-        if ((g->room.desc_flags & 1) == 0 && tgt != IS_RT_SECRET
+    if ((is_desc(g, g->room_index)->flags & 0x10) != 0 || (is_desc(g, g->room_index)->flags & 1) == 0) {
+        if ((is_desc(g, g->room_index)->flags & 1) == 0 && tgt != IS_RT_SECRET
                 && tgt != IS_RT_SUPERSECRET) {
             e->variant = 4;
             goto load;
@@ -7579,7 +7583,7 @@ IS_FN int is_door_can_blow_open(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     IsDoor* d = is_door_state(&g->room, i);
     if (g->stage_type != 3 && (g->stage == 0xb || g->stage == 0xc)
-            && (g->room.desc_flags & 1) == 0) {
+            && (is_desc(g, g->room_index)->flags & 1) == 0) {
         return 0;   // the devil/angel floors need the room cleared
     }
     int tgt = d->tgt_type, cur = d->cur_type, var = e->variant;
@@ -7605,12 +7609,12 @@ IS_FN int is_door_can_blow_open(IsGame* g, int i) {
 tail:
     // a secret room's hole in the wall, a devil/angel door, or a door of a cleared room
     if (tgt != IS_RT_BOSS
-            && (((g->room.desc_flags & 0x10) == 0 && cur != IS_RT_MINIBOSS)
-                || (g->room.desc_flags & 1) != 0)) {
+            && (((is_desc(g, g->room_index)->flags & 0x10) == 0 && cur != IS_RT_MINIBOSS)
+                || (is_desc(g, g->room_index)->flags & 1) != 0)) {
         if (cur != IS_RT_CHALLENGE) {
             return 1;
         }
-        if ((g->room.desc_flags & 8) != 0) {
+        if ((is_desc(g, g->room_index)->flags & 8) != 0) {
             return 1;
         }
     }
@@ -7630,7 +7634,7 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         if (e->variant != 0 && e->variant != 7) {
             return 0;
         }
-        e->variant = d->cur_type == IS_RT_MINIBOSS || (g->room.desc_flags & 0x10) != 0
+        e->variant = d->cur_type == IS_RT_MINIBOSS || (is_desc(g, g->room_index)->flags & 0x10) != 0
             ? 4 : 8;
         if (from_explosion) {
             is_door_spawn_dust(g, i);
@@ -8010,7 +8014,7 @@ IS_FN void is_player_manager_trigger_room_clear(IsGame* g) {
 // Room::check_player_enter_door that follows it belongs to the rooms slice.
 IS_FN void is_room_check_pressure_plates(IsGame* g) {
     IsRoom* r = &g->room;
-    if (r->desc_flags & 2) {
+    if (is_desc(g, g->room_index)->flags & 2) {
         return;
     }
     int plates = 0, unpressed = 0;
@@ -8025,7 +8029,7 @@ IS_FN void is_room_check_pressure_plates(IsGame* g) {
     if (plates == 0 || unpressed != 0) {
         return;
     }
-    r->desc_flags |= 2;
+    is_desc(g, g->room_index)->flags |= 2;
     for (int k = 0; k < g->n_order; k++) {
         const IsEnt* e = &g->ent[g->order[k]];
         if (is_enemy(e) && e->type == 0x21 && (e->variant == 1 || e->variant == 3)) {
@@ -8037,9 +8041,9 @@ IS_FN void is_room_check_pressure_plates(IsGame* g) {
 // Room::SetClear (Lua Room:SetClear): the current RoomDescriptor's clear bit
 IS_FN void is_room_set_clear(IsGame* g, int clear) {
     if (clear) {
-        g->room.desc_flags |= 1;
+        is_desc(g, g->room_index)->flags |= 1;
     } else {
-        g->room.desc_flags &= ~1u;
+        is_desc(g, g->room_index)->flags &= ~1u;
     }
 }
 
@@ -8060,8 +8064,8 @@ IS_FN void is_room_update_clear(IsGame* g) {
                     is_door_open(g, c);
                 }
             }
-            if ((r->desc_flags & 1) == 0) {
-                r->desc_flags |= 1;
+            if ((is_desc(g, g->room_index)->flags & 1) == 0) {
+                is_desc(g, g->room_index)->flags |= 1;
                 // the descriptor's ClearCount and ScoreSheet::AddClearedRoom are score only
                 if (g->challenge == 0x1f && r->list_index == g->lev.last_boss
                         && g->stage + 1 - ((g->curses & 2) == 0) == 6) {
@@ -8073,7 +8077,7 @@ IS_FN void is_room_update_clear(IsGame* g) {
                 is_room_try_spawn_blue_womb_door(g, 1, 0);
                 is_room_try_spawn_the_void_door(g);
                 is_room_try_trigger_shovel_quest(g);
-                if ((r->desc_flags & 0x80) == 0) {
+                if ((is_desc(g, g->room_index)->flags & 0x80) == 0) {
                     is_player_manager_trigger_room_clear(g);
                     is_room_spawn_clear_award(g);
                 }
@@ -11998,7 +12002,7 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             }
         }
         // they only survive while the room still has enemies and is not cleared yet
-        if (!(e->flags & 0x20000000) && (g->room.desc_flags & 1)
+        if (!(e->flags & 0x20000000) && (is_desc(g, g->room_index)->flags & 1)
                 && g->room_enemies + g->room_enemies_new < 1) {
             e->dead = 1;
         }
@@ -16606,7 +16610,7 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         }
         int rf = g->room_loaded ? g->frame - g->room_start : -1;
         if ((uint32_t)(e->index + rf) % 60 == 0 && !(rf < 0x385) && !e->dead && !n->boss) {
-            if (!is_flying(e) && g->room.type == 1 && !(g->room.desc_flags & 1)
+            if (!is_flying(e) && g->room.type == 1 && !(is_desc(g, g->room_index)->flags & 1)
                     && !is_flying(&g->ent[0])) {
                 if (!is_pf_has_path_to_pos(g, s, g->ent[0].pos, 1)) {
                     if (!n->stuck) {
@@ -20233,8 +20237,8 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     r->w = lay->w + 2;
     r->h = lay->h + 2;
     r->backdrop = is_backdrop_type(g);
-    // the game reads the descriptor through Room+8; the sim keeps its fields in the Room
-    r->desc_flags = d->flags;
+    // the game reads the descriptor through Room+8: its flags stay in the level's
+    // descriptor, which every write below goes through
     r->deco_seed = d->deco_seed;
     r->spawn_seed = d->spawn_seed;
     r->award_seed = d->award_seed;
@@ -20294,7 +20298,6 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
         if (r->type == IS_RT_SHOP) {
             assert(0);   // Game::AddShopVisits (the shop visit counter, item 0x1a5)
         }
-        r->desc_flags = d->flags;
     }
     // the descriptor's counts: Room::Init clears them right before the grid restore loop
     // (the loop counts the pits and poops it brings back), and the saved-entity list is
@@ -20886,7 +20889,7 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
         float dist = sqrtf(dx * dx + dy * dy);
         if (e->state != 2 || 25.0f <= dist) {
             if ((e->variant == 1 || e->variant == 2 || e->variant == 3 || e->variant == 4
-                    || e->variant == 5) && (g->room.desc_flags & 1) && dist < 60.0f) {
+                    || e->variant == 5) && (is_desc(g, g->room_index)->flags & 1) && dist < 60.0f) {
                 if ((uint32_t)k == (uint32_t)g->player.movement_direction) {
                     is_door_try_unlock(g, i);
                 }
