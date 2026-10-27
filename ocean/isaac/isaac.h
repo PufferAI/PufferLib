@@ -14351,7 +14351,6 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::ai_maggot_leech: axis-aligned movement and charger attacks.
 // Entity_NPC::ai_maggot_leech: the Maggot (0x15), the Charger and its Drowned (0x17/1) and
 // Dank (0x17/2) variants, the 0x37 chargers, the Spitty (0x1f) and the Holy Leech (0xf3).
 // A dead 0x37 with a variant explodes (BombDamage 40/60, line-checked, flags 4) into an
@@ -16167,6 +16166,140 @@ IS_FN IS_NOINLINE void is_ai_fireplace(IsGame* g, int s) {
 }
 
 // Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
+// Entity_NPC::ai_bony_skinny: Bony (0xe2: the walking bones that shoot) and Bony2 (0xe3,
+// which plays the same walk), the Drowned/Burning Bony variants. The 0xe2 walks at the
+// player, fires a variant-1 bone when its Attack animation's Shoot event fires and, on
+// death, either morphs into 0xe3 or bursts into attack flies. The Crispy (0xe2 variant 2)
+// is ai_crispy. 0x115 (the scarred bony) is not on floors 1-6 and stays asserted.
+IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    assert(t == 0xe2 || t == 0xe3);
+    assert(!(t == 0xe2 && e->variant == 2));   // ai_crispy's dark fire: the effects slice
+    if (n->state == 0) {
+        n->state = 4;
+        if (t == 0xe2) {
+            is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
+        }
+        if (t == 0xe3) {
+            e->flags |= 0x10000;
+        }
+        return;
+    }
+    if (n->state == 4) {
+        if (t == 0xe2) {
+            if (is_frame(g, e, 0x14, e->index) && is_random_n(&g->mt, 3) == 0) {
+                is_sound(g, (e->variant == 0 ? 2 : 0) + 0xa5, 0x78);
+            }
+            if (!(e->flags & 0x1000800)) {
+                is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.5f, 900, 1);
+            } else {
+                is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+                if (0 < n->pf.evade) {
+                    e->friction = e->friction * 0.8f;
+                }
+            }
+            is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+            if (is_frame(g, e, 7, e->index)) {
+                // a small blood creep, 0.1 sprite scale, 0.5 scale, 0x1e frames
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+                IsEffect* wf = &g->ent[w].u.eff;
+                wf->sprite_scale = v2(0.1f, 0.1f);
+                wf->scale = 0.5f;
+                wf->timeout = 0x1e;
+                wf->lifespan = 0x1e;
+            }
+        } else if (t == 0xe3) {
+            if (is_frame(g, e, 0x1e, e->index) && is_random_n(&g->mt, 3) == 0) {
+                is_sound(g, 0x74, 0x78);
+            }
+            int gi = is_grid_index(&g->room, e->pos);
+            if ((uint32_t)gi < 0x1c0) {
+                is_room_set_grid_path(&g->room, gi, 900);
+            }
+            is_pf_update_grid_index(g, e);
+            is_pf_move_randomly_axis_aligned(g, s, 1.25f, 0);
+            if (v2_len_sq(e->vel) < 1.0f) {
+                is_sprite_set_frame_named(&e->sprite, IS_AN_WalkDown, 0);
+            } else if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+                is_sprite_play(&e->sprite, IS_AN_WalkHori, 0);
+                e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+            } else if (e->vel.y <= 0.0f) {
+                is_sprite_play(&e->sprite, IS_AN_WalkUp, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_WalkDown, 0);
+            }
+            if (is_frame(g, e, 3, e->index) && !(e->flags & 0x200)
+                    && !(e->flags & 0x1000800)
+                    && (!(e->flags & 0x20000000)
+                        || g->ent[is_player_target(g, e)].type != 1)) {
+                float r = is_random(&g->mt) * 16.0f;
+                int player = is_player_target(g, e);
+                V2 target = v2_add(g->ent[player].pos, v2_mul(g->ent[player].vel, r));
+                target = is_clamped_position_margins(&g->room, target, 20, 20, 20, 20);
+                V2 cell = is_grid_pos(&g->room, n->pf.grid);
+                V2 d = v2_sub(cell, target);
+                if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f)
+                        && v2_len(d) < 200.0f
+                        && is_check_line(&g->room, cell, target, 3, 0, 0, 0)) {
+                    n->state = 8;
+                    n->state_frame = 0;
+                    V2 to = v2_sub(target, e->pos);
+                    if (fabsf(to.y) < fabsf(to.x)) {
+                        is_sprite_play(&e->sprite, IS_AN_AttackHori, 0);
+                        e->flip_x = to.x < 0.0f;
+                    } else if (to.y <= 0.0f) {
+                        is_sprite_play(&e->sprite, IS_AN_AttackUp, 0);
+                    } else {
+                        is_sprite_play(&e->sprite, IS_AN_AttackDown, 0);
+                    }
+                }
+            }
+        }
+    } else if (n->state == 8) {
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            IsParams q = is_params(g);
+            q.variant = 1;   // the bone
+            is_sound(g, 0xf9, 2);
+            V2 shot = v2_mul(v2_norm(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos)),
+                10.0f);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, shot, 0, &q, out);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            if (t == 0x115 && n->state_frame < 2) {
+                assert(0);   // the scarred bony replays its animation twice
+            } else {
+                n->state = 4;
+            }
+        }
+        e->friction = e->friction * 0.3f;
+    }
+    if (e->dead && t == 0xe2 && e->variant == 1) {
+        // the drowned bony morphs into Bony2 or bursts into attack flies
+        if (is_random_n(&g->mt, 2) == 0) {
+            is_sound(g, 0x73, 2);
+            is_npc_morph(g, s, 0xe3, 0, 0, -1);
+            e->dead = 0;
+            e->hp = e->max_hp;
+        } else {
+            V2 v = v2_mul(is_random_unit_vector(g), 2.0f);
+            uint32_t seed = is_mt_u32(&g->mt);
+            int fly = is_spawn(g, 0x12, 0, 0, e->pos, v, s, seed);
+            g->ent[fly].flags &= ~4ull;
+            if (is_random_n(&g->mt, 2) == 0) {
+                seed = is_mt_u32(&g->mt);
+                fly = is_spawn(g, 0x12, 0, 0, e->pos, v2(-v.x, -v.y), s, seed);
+                g->ent[fly].flags &= ~4ull;
+            }
+        }
+    }
+    e->friction = e->friction * 0.8f;
+}
+
+
 IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'B', s);
 
@@ -16295,6 +16428,10 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xe1:
         is_ai_black_maw(g, s);
+        break;
+    case 0xe2:
+    case 0xe3:
+        is_ai_bony_skinny(g, s);
         break;
     case 0x1d:
     case 0x22:
@@ -18233,7 +18370,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x20 || t == 0x29 || t == 0x2c || t == 0x3a || t == 0x3b || t == 0x58
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
-        || t == 0x59 || t == 0xef || t == 0x21);
+        || t == 0x59 || t == 0xef || t == 0x21 || t == 0xe2 || t == 0xe3);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
