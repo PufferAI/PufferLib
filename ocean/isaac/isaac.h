@@ -19472,6 +19472,9 @@ IS_FN void is_room_reset(IsGame* g) {
     memset(r, 0, sizeof(*r));
     r->random_tile = -1;
     g->n_order = 0;
+    // the room's update list is emptied and the player is put back first without taking a
+    // spawn index (its Index stays what it was; the room's entities count from 0)
+    g->order[g->n_order++] = 0;
     g->n_effect = 0;
     g->room_enemies = g->room_enemies_new = 0;
     g->next_index = 0;
@@ -20257,10 +20260,27 @@ IS_FN void is_room_load(IsGame* g) {
     is_player_trigger_new_room(g);
 }
 
+// Game::ChangeRoom's StoreGlowingHourGlassState -> Game::SaveState -> GameState::Clear: the
+// clear loop runs the floor's 137 room save states, each filling its 448 EntitySaveState
+// slots with two RandomU32 placeholder seeds (InitSeed, SpawnSeed) that the room's own
+// writes overwrite, and GameStatePlayer::Init then draws one more. Game::ChangeRoom skips it
+// only for a type-0xc transition, which no room's doors start.
+IS_FN void is_game_state_clear_draws(IsGame* g) {
+    for (int i = 0; i < 137 * 448 * 2 + 1; i++) {
+        is_mt_u32(&g->mt);
+    }
+}
+
 // Level::ChangeRoom + the gameplay half of RoomTransition::change_room
 IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     IsLevel* L = &g->lev;
-    is_room_save_state(g);
+    // Game::ChangeRoom's StoreGlowingHourGlassState -> Game::SaveState clears the state
+    // (GameState::Clear's draws) and saves the room; Level::ChangeRoom then saves the same
+    // room once more at its top, after it has read the current index
+    is_game_state_clear_draws(g);
+    for (int k = 0; k < 2; k++) {
+        is_room_save_state(g);
+    }
     int cur = g->room_index;
     if (cur == target) {
         return;
