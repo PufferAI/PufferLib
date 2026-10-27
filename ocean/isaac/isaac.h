@@ -854,6 +854,7 @@ typedef struct IsPlayer {
     int num_keys, num_bombs, num_coins;  // +0x25d0 +0x25d8 +0x25dc
     int total_damage_taken;         // +0x28b4
     uint32_t last_damage_flags;     // +0x28b0
+    int target_trapdoor;            // +0x2ea8 the trapdoor the descent started on (-1 none)
     uint8_t extra_anim;             // +0x2604 an extra animation ("Hit") holds the body
     uint8_t extra_item;             // +0x2605 an item lift animation holds the body
     uint8_t controls_enabled;       // +0x740 ControlsEnabled
@@ -1773,6 +1774,13 @@ typedef struct IsGame {
     int trans_target;       // +0x14 the room index entered
     int trans_anim;         // +0x18 RoomTransition::eAnimation
     uint8_t trans_scene;    // +0x608 the versus screen plays (state 2's ANM2 path)
+    // StageTransition (Game+0xbb60): the floor descent Game::StartStageTransition starts;
+    // while it is active Game::Update runs only its own update (HUD and the minimap)
+    int st_state;           // +0x0 0 inactive, 1 the player's exit animation, 2 the
+                            // 50-frame fade, 3 the new floor's room, 4 the player appears
+    int st_frame;           // +0x4
+    int st_mode;            // +0x10 (bool) the ascent's own stage pick
+    int st_anim;            // +0x14 probed StageTransition::eAnimation
     int minimap_shake;      // Minimap+0x214c8 the maze shake's frames left
     int enter_slot;         // Game+0x99fc the door slot the player entered
     int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
@@ -5922,6 +5930,8 @@ IS_FN int is_grid_hurt(IsGame* g, int i, int dmg);
 IS_FN int is_grid_destroy(IsGame* g, int i, int bomb);
 IS_FN void is_trapdoor_init(IsGame* g, int i);
 IS_FN void is_trapdoor_update(IsGame* g, int i);
+IS_FN void is_stage_transition_start(IsGame* g, int mode, int anim);
+IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out);
 
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg) {
     if (is_grid_entity(&g->room, i) == 0) {
@@ -8230,21 +8240,69 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     }
 }
 
-// GridEntity_TrapDoor::InitSubclass: the sprite choice (Void/Womb hole/plain) is visual;
-// the state starts closed and the "Closed" animation plays
+// GridEntity_TrapDoor::InitSubclass: the sprite choice is visual (the Void's and the Womb's
+// own holes are other files, asserted); the state starts closed and "Closed" plays
 IS_FN void is_trapdoor_init(IsGame* g, int i) {
-    g->room.grid[i].state = 0;
+    IsGrid* e = &g->room.grid[i];
+    assert(e->vardata != 1);   // the Void's trapdoor
+    assert(!(g->stage == 9 && g->lev.current_room == -9));   // the Void's own hole
+    assert(g->lev.current_room != -8);                       // the Blue Womb's hole
+    assert(!((uint32_t)(g->stage - 6) < 2 && g->stage_type != 3));
+    assert(!(g->stage == 3 && g->stage_type == 3));
+    e->state = 0;
 }
 
-// GridEntity_TrapDoor::Update: the closed lid animates only. Its proximity gate (50 units
-// starts the open animation, 21 units then takes the player down) and the stage transition
-// are the rooms slice's.
+// GridEntity_TrapDoor::Update: the lid opens while no player is within 50 units of it (a
+// familiar with variant 900 within 20 units also holds it shut), and a player within 21
+// units of an open lid starts the stage transition. The Void's trapdoor's shockwave is the
+// other branch, asserted. Greed mode closes a lid whose room's clear award bit is unset.
 IS_FN void is_trapdoor_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
-    assert(e->state == 0);       // the open animation's state machine
-    assert(g->stage_type != 3);  // the Womb's own trapdoor path
-    float d = v2_len(v2_sub(is_grid_pos(&g->room, i), g->ent[0].pos));
-    assert(50.0f < d);
+    V2 pos = is_grid_pos(&g->room, i);
+    float d = v2_len(v2_sub(pos, g->ent[0].pos));
+    int shut = d < 50.0f;
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, pos, 20.0f, 1, q);
+    if (nq != 0 && !shut) {
+        for (int k = 0; k < nq; k++) {
+            const IsEnt* o = &g->ent[q[k]];
+            shut = o->type == 3 && o->variant == 900;
+            if (shut) {
+                break;
+            }
+        }
+    }
+    assert(g->stage_type != 3);   // the Womb's own trapdoor path
+    assert(!is_has_collectible(&g->player, 0x226));
+    IsSprite* sp = is_grid_sprite(&g->room, i, IS_ANM2_grid_door_11_trapdoor_anm2, 0);
+    if (shut && e->state == 0) {
+        is_sprite_play(sp, IS_AN_Closed, 0);
+    } else if (e->state != 1 && g->stage != 0x1f) {
+        is_sprite_play(sp, IS_AN_Open_Animation, 0);
+        if (is_sprite_finished(sp, -1)) {
+            e->state = 1;
+        }
+    }
+    if (g->difficulty >= 2 && !(is_desc(g, g->room_index)->flags & 1)) {
+        is_sprite_play(sp, IS_AN_Closed, 0);
+        e->state = 0;
+    } else if (e->state == 1) {
+        is_sprite_play(sp, IS_AN_Opened, 0);
+    }
+    if (d < 21.0f && e->state == 1) {
+        // Entity_Player::IsExtraAnimationFinished holds the descent until the player's
+        // own animation ends
+        if (!g->player.extra_anim && !g->player.extra_item) {
+            // Game::StartStageTransition: the special seed effects set is empty in the
+            // recorded runs (it would pick the Void's and the ascent's own stages)
+            is_stage_transition_start(g, 0, e->vardata == 1 ? 3 : 0);
+            is_player_play_extra(&g->ent[0], &g->player, IS_AN_Trapdoor);
+            g->player.target_trapdoor = i;
+        }
+    }
+    assert(!(is_room_frame_count(g) % 15 == 0
+        && ((g->stage == 9 && g->lev.current_room == -9) || e->vardata == 1)));
+    is_sprite_update(sp);
 }
 
 // A cell's InitSubclass (vtable+0x48)
@@ -10842,13 +10900,27 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
             uint32_t seed = is_mt_u32(&g->mt);
             (void)is_grid_spawn(g, cell, IS_GRID_TRAPDOOR, 0, seed, 0);
         }
-        // Room::GetBossID's substitutions (they only fire for the late bosses' ids: the
-        // save's History is empty in the recorder's sandbox, and the item pools the boss
-        // room uses hold no 0xf9)
+        // Room::GetBossID's substitutions (the History and item-pool lookups below only
+        // fire for the late bosses' ids: the save's History is empty in the recorder's
+        // sandbox, and the item pools the boss room uses hold no 0xf9)
         int id = g->room.music_id;
         assert(id != 0x26 && id != 0x16 && id != 0x15 && id != 0x13 && id != 0x14);
-        assert((uint32_t)(id - 9) >= 4);
-        id = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+        if ((uint32_t)(id - 9) < 4) {
+            // the Basement's bosses: a Random(2) picks 0x149 or 0xcf, and a player who
+            // already owns that collectible gets it again instead
+            id = is_rng_int(&rng, 2) == 0 ? 0x149 : 0xcf;
+            if (is_has_collectible(&g->player, 0x49)) {
+                id = 0x49;
+            } else if (is_has_collectible(&g->player, 0xcf)) {
+                id = 0xcf;
+            }
+            is_item_pool_remove_collectible(g, id);
+        } else if (g->room.type == 0x11 && is_has_collectible(&g->player, 0x226)) {
+            id = 0x227;
+            is_item_pool_remove_collectible(g, id);
+        } else {
+            id = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+        }
         V2 at = is_has_collectible(&g->player, 0xf9) ? left : below;
         at = is_room_fix_award_pos(g, at);
         uint32_t seed = is_rng_next(&rng);
@@ -20607,11 +20679,12 @@ IS_FN void is_room_ambient_sounds(IsGame* g, int paused) {
     is_set_ambient(g, 1, 4, fly);
 }
 
-// Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. Outside a
-// boss room that is the one heart a non-zero SubType asks for (black for the skeleton
-// colors); the boss room's own two-heart drop, the subtype-0 collectible pedestal and the
-// 0x10f/0x110 (The Lamb / ???) spawns are still asserted. PersistentGameData::AddBoss only
-// writes unlock bytes.
+// Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. In a boss
+// room that is the room's own heart drop (one heart per cleared boss room, two while the
+// room-clear unlock is missing; the 0x11 rooms roll their count from Random(2) once
+// unlocked), plus the one heart a non-zero SubType asks for (black for the skeleton
+// colors). The subtype-0 collectible pedestal and the 0x10f/0x110 (The Lamb / ???) spawns
+// are still asserted. PersistentGameData::AddBoss only writes unlock bytes.
 IS_FN void is_boss_deathspawn(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
@@ -20633,7 +20706,23 @@ IS_FN void is_boss_deathspawn(IsGame* g, int s) {
             || (variant == 2 && type == 0x26)) {
         assert(0);  // the deadly sins' own deathspawn
     }
-    assert(g->room.type != 0x11 && g->room.type != 5);  // the boss room's heart drop
+    if ((g->room.type == 0x11 || g->room.type == 5) && g->difficulty != 1) {
+        int n_hearts = is_unlocked(g, 0x21) ? 1 : 2;
+        if (g->room.type == 0x11) {
+            uint32_t r = is_random_n(&g->mt, 2);
+            n_hearts = is_unlocked(g, 0x21) ? (int)r : 1;
+        }
+        IsRng drng = is_rng(e->init_seed, 0x1a);
+        for (int i = 0; i < n_hearts; i++) {
+            // Moms Pearl rolls each drop and keeps it only on a Random(5) of 0; the player
+            // carries no trinkets in the recorded runs
+            assert(!is_has_trinket(g, &g->player, 0x16));
+            uint32_t seed = is_rng_next(&rng);
+            V2 vel = v2_mul(is_unit_vector_seed(is_rng_next(&drng)), 7.0f);
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+            is_spawn(g, 5, 10, 0, at, vel, s, seed);
+        }
+    }
     if (e->subtype != 0) {
         assert(!is_has_trinket(g, &g->player, 0x16));
         int sub = n->boss_color == 6 || n->boss_color == 3 ? 3 : 0;
@@ -30404,6 +30493,14 @@ IS_FN void is_hud_show_fortune(IsGame* g, int anim) {
 // `advanced` is the 'G' hook's arg: the 60 Hz frames this Game::Update ran before its
 // grid pass. Gameplay frames report 0 (the hook already sits on the frame's second
 // manager frame), a room transition's frames 2 (a whole paused Game::Update of the walk)
+// Game::StartStageTransition: the descent's own machine (StageTransition::Update, the next
+// floor's Level::Init) is the rooms slice's next step
+IS_FN void is_stage_transition_start(IsGame* g, int mode, int anim) {
+    (void)mode;
+    (void)anim;
+    assert(0);   // the floor transition
+}
+
 IS_FN void is_hud_update(IsGame* g, int advanced) {
     is_hook(g, 'G', advanced);
     if (!g->hud_fortune.loaded) {
