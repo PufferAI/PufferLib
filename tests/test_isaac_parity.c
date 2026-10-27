@@ -54,7 +54,7 @@ static Trace trace_open(const char* path) {
     }
     struct stat st;
     fstat(fd, &st);
-    const uint8_t* m = mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    const uint8_t* m = (const uint8_t*)mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     assert(memcmp(m, "ISTR", 4) == 0);
     Trace t = {m + 8, m + st.st_size};
     return t;
@@ -1633,8 +1633,8 @@ static int test_levels(int argc, char** argv) {
                     uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
                     q += 8;
                     assert(st < IS_N_ROOMCFG_STAGES);
-                    assert(cnt == IS_ROOMCFG_RANGE[st][1]);
-                    memcpy(&g.lev.weight[IS_ROOMCFG_RANGE[st][0]], q, cnt * 4);
+                    assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
+                    memcpy(&g.lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
                     q += cnt * 4;
                 }
                 assert((uint32_t)(q - w) == nw);
@@ -1688,14 +1688,14 @@ static int test_levels(int argc, char** argv) {
                 uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
                 if (e->pool != 0xffff) {
                     LCD("desc pool", di == 0xffff ? 0xffff
-                        : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
+                        : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
                 } else {
                     LCD("desc data", di, 0xffff);
                 }
                 if (e->pool == 0xffff || s->data < 0) {
                     continue;
                 }
-                const IsRoomCfg* c = &IS_ROOMCFG[s->data];
+                const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
                 LCD("cfg type", c->type, e->ctype);
                 LCD("cfg variant", c->variant, e->cvar);
                 LCD("cfg subtype", c->subtype, e->csub);

@@ -226,11 +226,11 @@ def room_cfgs(data):
         assert int(fname.split(".")[0]) == stage, (fname, stage)
     out = ["#define IS_N_ROOMCFG %d" % len(rows), "#define IS_N_ROOMCFG_STAGES %d" % len(stages),
         "// RoomConfig::Room: variant, subtype, type, shape, difficulty, AllowedDoors, base weight"]
-    out += ["static const IsRoomCfg IS_ROOMCFG[] = {"]
+    out += ["IS_TABLE(IsRoomCfg, IS_ROOMCFG, [IS_N_ROOMCFG], {"]
     out += ["    " + ", ".join(rows[i:i + 4]) + "," for i in range(0, len(rows), 4)]
-    out += ["};", "static const uint16_t IS_ROOMCFG_RANGE[%d][2] = {" % len(stages)]
+    out += ["})", "IS_TABLE(uint16_t, IS_ROOMCFG_RANGE, [%d][2], {" % len(stages)]
     out += ["    {%d, %d}," % r for r in ranges]
-    out += ["};"]
+    out += ["})"]
     return out
 
 
