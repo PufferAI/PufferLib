@@ -3072,6 +3072,17 @@ IS_FN void is_proj_update(IsGame* g, int s) {
             e->vel = v2_mul(e->vel, is_lerp(1.0f, 0.92f, p->homing));
         }
     }
+    if (p->flags & 0x1800) {
+        // ORBIT_CW/CCW: the shot circles its target at the speed it already has (both
+        // flags lean counter-clockwise)
+        V2 r = v2_sub(e->pos, e->target_pos);
+        V2 t = v2(-r.y, r.x);
+        if (p->flags & 0x1000) {
+            t = v2(-t.x, -t.y);
+        }
+        float speed = v2_len(e->vel);
+        e->vel = v2_mul(v2_norm(v2_add(v2_mul(r, 0.5f), t)), speed);
+    }
     p->falling_speed = p->falling_speed * 0.9f + 0.1f + p->falling_accel;
     p->height = p->height + p->falling_speed;
     if (-50.0f <= p->height) {
@@ -10156,24 +10167,23 @@ IS_FN void is_ai_hopper(IsGame* g, int s) {
             e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
         }
     }
-    if (n->state == 3) {
-        e->grid_coll = IS_EGC_GROUND;
-    }
-    if (t == 0x22) {
-        // the leaper's big jump: it shrinks towards the target and reappears above it
-        int r = 0;
-        if (!v2_is_zero(e->target_pos)) {
-            r = (int)is_random_n(&g->mt, 7);
-        }
-        if ((v2_is_zero(e->target_pos) || r == 0) && !(e->flags & 0x1000a00)) {
+    if (t == 0x22 && v2_is_zero(e->target_pos)) {
+        // the leaper's big jump: at rest it sometimes shrinks towards the target and
+        // reappears above it
+        int r = (int)is_random_n(&g->mt, 7);
+        if (r == 0 && !(e->flags & 0x1000a00)) {
             e->target_pos = target;
             n->v1.x = 0.0f;
             n->state_frame = 0;
             n->state = 6;
         }
     }
-    if (t == 0xf6 && v != 1) {
-        // the ragling marks its cell so the Rag Man's other flies keep away
+    if (n->state == 3) {
+        // after the leaper's jump start, so a jump picked this frame keeps its class
+        e->grid_coll = IS_EGC_GROUND;
+    }
+    if (t == 0xf6 && v == 1) {
+        // the Rag Man's rag ling marks its cell so its other flies keep away
         int gi = is_grid_index(&g->room, e->pos);
         if (gi >= 0x1c0 || (0 <= gi && is_room_grid_path(&g->room, gi) < 500)) {
             gi = is_grid_index(&g->room, e->pos);
@@ -10329,7 +10339,10 @@ IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float s
             v = v2_mul(is_random_unit_vector(g), 7.0f);
         } else {
             V2 d = v2_sub(target, ne->pos);
-            V2 spread = v2_mul(is_random_unit_vector(g), is_random(&g->mt) * 3.5f);
+            // the jitter: the random magnitude is drawn first, then a unit direction, and
+            // the two multiplications stay separate (the order is bit-exact)
+            float mag = is_random(&g->mt);
+            V2 spread = v2_mul(v2_mul(is_random_unit_vector(g), mag), 3.5f);
             v = v2_add(v2_mul(v2_norm(d), 7.0f), spread);
         }
         uint32_t seed = is_mt_u32(&g->mt);
