@@ -1904,6 +1904,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 }
 
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
+IS_FN void is_effect_update(IsGame* g, int s);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
@@ -3786,8 +3787,9 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     assert(!(e->flags & 0x20));   // frozen
     // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
     // enemy shot never does (its collision target is the player); the shot keeps them.
-    // The eternal fire's shot (0x8000) only clears the grid collision class below
-    assert(!(p->flags & ~0xa803ull));
+    // The eternal fire's shot (0x8000) only clears the grid collision class below. 0x100
+    // is the trail effect a dead shot leaves (handled below with 0x104)
+    assert(!(p->flags & ~0xa903ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
     if (v == 1) {
@@ -3824,6 +3826,20 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
             is_cosmetic_effect(g, v == 4 ? 0xd : v == 6 ? 0x66 : 0xb);
             is_random_n(&g->mt, 4);
             is_sound(g, -5.0f < p->height ? 0x102 : 0x96, 2);
+        }
+        if (p->flags & 0x104) {
+            // the dead shot's trail: the real creep 0x16 (0x17 with flag 4, which the mask
+            // above leaves out) whose SpriteScale is 3, updated at once, then a blood
+            // splat of scale Random()+0.8 (cosmetic: the 'I'/'U' hooks take its draws)
+            int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[w].spawner_type = e->spawner_type;
+            g->ent[w].spawner_variant = e->spawner_variant;
+            g->ent[w].u.eff.sprite_scale = v2(3.0f, 3.0f);
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 7);
+            is_hook(g, 'U', 7);
         }
         is_remove(e);
         return;
@@ -22094,6 +22110,9 @@ IS_FN IS_NOINLINE void is_ai_headless_horseman(IsGame* g, int s) {
             pe->u.proj.height = pe->u.proj.height - 27.0f;
             pe->vel = v2_mul(pe->vel, 0.55f);
             pe->pos = v2_add(pe->pos, v2(e->flip_x ? -10.0f : 10.0f, 0.0f));
+            // the shot's own update runs at once (the game calls its vtable's Update)
+            is_proj_update(g, p);
+            is_hook(g, 'E', p);
             return;
         }
         if (next < 0x1f) {
@@ -22250,8 +22269,10 @@ IS_FN IS_NOINLINE void is_ai_blastocyst_big(IsGame* g, int s, V2 d) {
         goto dead;
     }
 run:
+    // every case of the game's switch starts by reading StateFrame again
     switch (st) {
     case 3:
+        sf = n->state_frame;
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
         n->state_frame = 0;
         k = 0.0f;
@@ -22273,6 +22294,7 @@ run:
         }
         break;
     case 4:
+        sf = n->state_frame;
         if (sf == 1) {
             is_sprite_play(&e->sprite, IS_AN_Walk, 1);
         }
@@ -22281,6 +22303,7 @@ run:
         }
         break;
     case 6:
+        sf = n->state_frame;
         if (sf == 1) {
             is_sprite_play(&e->sprite, IS_AN_JumpUp, 1);
         }
@@ -22291,6 +22314,7 @@ run:
         }
         break;
     case 7:
+        sf = n->state_frame;
         if (sf == 1) {
             is_sprite_play(&e->sprite, IS_AN_JumpDown, 1);
         }
@@ -22313,6 +22337,7 @@ run:
         }
         break;
     case 8:
+        sf = n->state_frame;
         if (sf == 1) {
             is_sprite_play(&e->sprite, IS_AN_Attack, 1);
         }
@@ -22409,6 +22434,7 @@ dead:
     goto tail;
 run:
     if (st == 4) {
+        sf = n->state_frame;
         if (sf == 1) {
             is_sprite_play(&e->sprite, IS_AN_Walk, 1);
         }
@@ -22419,6 +22445,7 @@ run:
     }
     if (4 < st) {
         if (st == 8) {
+            sf = n->state_frame;
             if (sf == 1) {
                 is_sprite_play(&e->sprite, IS_AN_Attack, 1);
             }
@@ -22441,6 +22468,7 @@ run:
     if (st != 3) {
         goto tail;
     }
+    sf = n->state_frame;
     n->state_frame = 0;
     is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     if (v2_len(d) < 250.0f) {
@@ -22498,6 +22526,7 @@ IS_FN IS_NOINLINE void is_ai_blastocyst_small(IsGame* g, int s, V2 d) {
     }
     if (!e->dead) {
         if (st == 4) {
+            sf = n->state_frame;
             if (sf == 1) {
                 is_sprite_play(&e->sprite, IS_AN_Walk, 0);
             }
@@ -22510,6 +22539,7 @@ IS_FN IS_NOINLINE void is_ai_blastocyst_small(IsGame* g, int s, V2 d) {
             }
         } else if (4 < st) {
             if (st == 8) {
+                sf = n->state_frame;
                 if (sf == 1) {
                     is_sprite_play(&e->sprite, IS_AN_Attack, 1);
                 }
@@ -22525,6 +22555,7 @@ IS_FN IS_NOINLINE void is_ai_blastocyst_small(IsGame* g, int s, V2 d) {
                 }
             }
         } else if (st == 3) {
+            sf = n->state_frame;
             n->state_frame = 0;
             is_sprite_play(&e->sprite, IS_AN_Idle, 0);
             if (is_random_n(&g->mt, 2) == 0) {
