@@ -4058,20 +4058,15 @@ IS_FN int is_laser_is_player(const IsGame* g, const IsEnt* e) {
 // reaches across teams; a familiar of variant 0x3e/0x43 is always hit
 IS_FN int is_laser_can_damage(const IsGame* g, const IsEnt* e, int os) {
     const IsEnt* o = &g->ent[os];
-    int own = 0, same = 0;
+    int own = 0, cross = 0;
     if (0 <= e->parent) {
         own = g->ent[e->parent].type;
-        same = 1;
-        if (g->ent[e->parent].flags & 0x100) {
-            own = o->type;   // a charmed spawner: no team check
-        }
+        cross = (g->ent[e->parent].flags & 0x100) != 0;   // a charmed spawner: no team check
     }
     int t = o->type;
     int special = 0;
-    int cross = same;
     if (t == 3) {
         special = 1;
-        cross = same;
         if (o->variant != 0x3e) {
             special = o->variant == 0x43;
         }
@@ -17697,6 +17692,98 @@ IS_FN IS_NOINLINE void is_ai_wrath(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_pride (0x34, the sin miniboss like Wrath).
+IS_FN IS_NOINLINE void is_ai_pride(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    // the AI drops every queued hit whose source was spawned by a Pride (its own beams)
+    int keep = 0;
+    for (int i = 0; i < e->n_damage; i++) {
+        if (e->damage[i].src_spawner != e->type) {
+            e->damage[keep++] = e->damage[i];
+        }
+    }
+    e->n_damage = keep;
+    e->friction *= 0.75f;
+    if (n->state == 4) {
+        if (v2_len(e->vel) < 1.0f) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkDown, 0);
+        } else if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+            is_sprite_play(&e->sprite, IS_AN_WalkHori, 0);
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        } else if (0.0f < e->vel.y) {
+            is_sprite_play(&e->sprite, IS_AN_WalkDown, 0);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_WalkUp, 0);
+        }
+        is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+        if (is_random_n(&g->mt, 0x32) == 0) {
+            n->state_frame = 0;
+            if (is_random_n(&g->mt, 2) != 0) {
+                n->state = 9;
+                is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
+            } else {
+                n->state = 8;
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+            }
+        }
+    } else if (n->state == 8) {
+        if (e->variant == 1 && n->state_frame == 0x14) {
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, v2_sub(e->pos, v2(0, -20.0f)), v2(8.0f, 6.0f), 9, &q, out);
+        }
+        if (n->state_frame == 0xc) {
+            is_sound(g, 0xd, 2);
+        }
+        if (n->state_frame == 0x14) {
+            for (int i = 0; i < 4; i++) {
+                int ls = is_laser_shoot_angle(g, 4, v2_add(e->pos, v2(0, -10.0f)),
+                    (float)i * 90.0f + 45.0f, 0x11, v2(0, -20.0f), s);
+                is_laser_update(g, ls);
+            }
+        }
+    } else if (n->state == 9) {
+        int t = (int)n->state_frame - 6;
+        if (t == 1) {
+            is_sound(g, 0x134, 2);
+        } else if (0 <= t && t == (t / 5) * 5) {
+            int var = t / 5;
+            int bvar = -1;
+            if (e->variant == 1) {
+                if (var < 2) {
+                    bvar = 4;
+                }
+            } else if (var < 4 && e->variant == 0) {
+                bvar = 3;
+            }
+            if (bvar >= 0) {
+                // Room::FindFreePickupSpawnPosition(): a random point of the room's bounds
+                float r = is_random(&g->mt);
+                V2 d = v2_sub(v2(g->room.right, g->room.bottom),
+                    v2(g->room.left, g->room.top));
+                float m = d.y <= d.x ? d.x : d.y;
+                V2 c = v2_add(v2(g->room.left, g->room.top), v2_mul(d, 0.5f));
+                V2 at = is_find_free_pickup_spawn(g, c, r * m, 0);
+                int cell = is_grid_index(&g->room, at);
+                if ((uint32_t)cell < 0x1c0) {
+                    g->room.grid[cell].path = 900;
+                }
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_spawn(g, 4, bvar, 0, at, v2(0, 0), s, seed);
+            }
+        }
+    }
+    if ((n->state == 8 || n->state == 9) && 0x2d < n->state_frame) {
+        n->state = 4;
+    }
+    n->state_frame++;
+}
+
 // Entity_Pickup::get_random_pickup_velocity, airborne pickup type.
 IS_FN V2 is_airborne_pickup_velocity(IsGame* g, V2 pos) {
     V2 v = v2(0, 0);
@@ -17933,6 +18020,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x30:
         is_ai_wrath(g, s);
+        break;
+    case 0x34:
+        is_ai_pride(g, s);
         break;
     case 0x102:
         is_ai_fat_bat(g, s);
@@ -20579,7 +20669,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xca || t == 0x12c || t == 0x137 || t == 0x28 || t == 0xda || t == 0x27
         || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd
         || t == 0x124 || t == 0x30 || t == 0xd9 || t == 0x105 || t == 0x24 || t == 0x64
-        || t == 0x2b);
+        || t == 0x34 || t == 0x2b);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
