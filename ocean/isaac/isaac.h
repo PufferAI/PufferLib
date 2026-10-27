@@ -13174,7 +13174,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant == 0 && !(tr->tear_flags & ~1ull));
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~3ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
@@ -13198,6 +13198,9 @@ IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     }
     for (int i = 0; i < tr->n_hit; i++) {
         if (tr->hit[i] == o->index) {
+            if (tr->tear_flags & 3) {
+                return 1;
+            }
             goto hit;  // piercing tears skip enemies they hit; plain ones hit again
         }
     }
@@ -13211,8 +13214,11 @@ hit:
         is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e);
         tr->can_trigger_streak_end = 0;
     }
-    if (ot == 0xe || ot == 0x12) {
+    if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 2)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
+    }
+    if (tr->tear_flags & 2) {
+        return 1;
     }
     t->pos = v2_add(t->pos, v2_mul(o->vel, 0.8f));
     tr->death_reason |= 8;
