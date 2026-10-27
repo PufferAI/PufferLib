@@ -22,6 +22,9 @@ MAX_STEPS = 900
 # the syncs of the flies/pooters traces (walk(..., shoot=True, bits=2 | 8))
 SYNC = 1 | 2 | 4 | 8 | 16 | 1024 | 2048
 WAVE = [(13, 0), (18, 0), (14, 0), (14, 1)]     # isaac_reset's r % 4
+# isaac_play_status's ints: enemies, health, room index, room type, bosses, stage, cleared
+STATUS = 7
+RT_BOSS = 5         # eRoomType ROOM_BOSS
 
 
 def load_lib():
@@ -70,7 +73,7 @@ def episode(lib, path, rng, open_doors):
     wave = arena(g, rng)
     t = Trace(path)
     g.reply(["sync %d" % SYNC])
-    status = (ctypes.c_int * 3)()
+    status = (ctypes.c_int * STATUS)()
     held, frames, steps, start, room, result = 0, 0, 0, None, None, "timeout"
     while True:
         kind, args = g.sync()

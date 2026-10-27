@@ -24,7 +24,7 @@ os.environ.setdefault("ISAAC_XDG", os.path.expanduser("~/.cache/isaac-decomp/xdg
 
 import ctypes
 from isaac_game import IsaacGame, SOUND, XDG, install
-from isaac_play import FRAMESKIP, MAX_STEPS, arena, load_lib
+from isaac_play import FRAMESKIP, MAX_STEPS, RT_BOSS, STATUS, arena, load_lib
 from isaac_trace import ARENA_LUA, build_record, sync_contents
 
 
@@ -51,12 +51,12 @@ class Watch:
         log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
             "../../build/isaac/watch-game.log"), "w")
         self.g = IsaacGame(["--set-stage=1", "--set-stage-type=0"], log=log)
-        self.status = (ctypes.c_int * 3)()
+        self.status = (ctypes.c_int * STATUS)()
         self.frames, self.busy = 0, 0.0
         self.g.sync()
 
     def step(self, held):
-        # answers the current 'F' and imports the next one; returns (enemies, health, room)
+        # answers the current 'F' and imports the next one; returns isaac_play_status's ints
         self.g.reply(["held %d" % held])
         kind, args = self.g.sync()
         t0 = time.perf_counter()
@@ -80,36 +80,46 @@ class Watch:
         # the arena: isaac_play.py's episode in this window
         self.g.lua(ARENA_LUA)
         wave = arena(self.g, rng)
-        enemies, health, room = self.step(0)
-        start, first_room = health, room
+        s = self.step(0)
+        start, first_room = s[1], s[2]
         held, steps, frames = 0, 0, 0
         while True:
-            if room != first_room:
-                return "left", steps, wave, start - health
-            if frames > 0 and health <= 0:
-                return "died", steps, wave, start - health
-            if frames > 0 and enemies == 0:
-                return "cleared", steps, wave, start - health
+            if s[2] != first_room:
+                return "left", steps, wave, start - s[1]
+            if frames > 0 and s[1] <= 0:
+                return "died", steps, wave, start - s[1]
+            if frames > 0 and s[0] == 0:
+                return "cleared", steps, wave, start - s[1]
             if frames % FRAMESKIP == 0:
                 if steps == MAX_STEPS:
-                    return "timeout", steps, wave, start - health
+                    return "timeout", steps, wave, start - s[1]
                 held = self.lib.isaac_play_act(1 if steps == 0 else 0)
                 steps += 1
             frames += 1
-            enemies, health, room = self.step(held)
+            s = self.step(held)
 
     def run(self):
-        # a whole run, until the player dies
-        enemies, health, room = self.step(0)
-        held, steps, frames, rooms = 0, 0, 0, {room}
-        while frames == 0 or health > 0:
+        # a whole run, until the player dies: the rooms it entered (per stage), the rooms it
+        # cleared (the room's clear bit set while it was in it), the bosses it beat (a boss
+        # room's bosses gone after it saw them alive) and the stage it reached
+        s = self.step(0)
+        held, steps, frames = 0, 0, 0
+        rooms, cleared, bosses, boss_seen = {(s[5], s[2])}, 0, 0, False
+        while frames == 0 or s[1] > 0:
             if frames % FRAMESKIP == 0:
                 held = self.lib.isaac_play_act(1 if steps == 0 else 0)
                 steps += 1
             frames += 1
-            enemies, health, room = self.step(held)
-            rooms.add(room)
-        return steps, len(rooms)
+            prev, s = s, self.step(held)
+            rooms.add((s[5], s[2]))
+            if s[2] == prev[2] and not prev[6] and s[6]:
+                cleared += 1
+            if s[3] == RT_BOSS and s[4] > 0:
+                boss_seen = True
+            elif s[3] == RT_BOSS and boss_seen:
+                bosses += 1
+                boss_seen = False
+        return steps, len(rooms), cleared, bosses, s[5]
 
 
 if __name__ == "__main__":
@@ -137,9 +147,10 @@ if __name__ == "__main__":
                 print("episode %d: %s after %d steps, wave %s, health lost %d"
                     % (k, result, steps, wave, lost), flush=True)
             else:
-                steps, rooms = w.run()
+                steps, rooms, cleared, bosses, stage = w.run()
                 result = "died"
-                print("run %d: died after %d steps in %d rooms" % (k, steps, rooms), flush=True)
+                print("run %d: died after %d steps: %d rooms entered, %d cleared, %d bosses "
+                    "beaten, stage %d" % (k, steps, rooms, cleared, bosses, stage), flush=True)
             count[result] = count.get(result, 0) + 1
             k += 1
             print("  %s | %.1f ms of work per game frame" % (", ".join("%s %d" % kv
