@@ -1131,6 +1131,23 @@ def fireplaces2(g, t, frames, rng):
         g.reply(["held 32"])
 
 
+def spikescontact(g, t, frames, rng):
+    # the player standing still on a spike cell with a gaper walking into it: the contact
+    # damage and the spikes' damage take turns on the player's DamageCooldown
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    spawn(g, 10, 0, 360, 280)
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
 def spikesgrid(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
@@ -1176,6 +1193,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootfiregrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 13),
         ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "spikescontact": (spikescontact, ["--set-stage=1", "--set-stage-type=0"]),
     "plates": (plates, ["--set-stage=1", "--set-stage-type=0"]),
     "plates2": (plates2, ["--set-stage=1", "--set-stage-type=0"]),
     "fireplaces": (fireplaces, ["--set-stage=1", "--set-stage-type=0"]),
