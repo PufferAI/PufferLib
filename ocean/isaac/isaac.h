@@ -2890,6 +2890,10 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
     e->n_damage = 0;
     e->damage_taken = 0;
     e->damage_flags = 0;
+    if (!(e->flags & 0x4000) && (e->flags & 0x40) && e->status[3] % 20 == 1) {
+        // The two-frame poison tint is cosmetic; TakeDamage queues the next update's damage.
+        is_take_damage(g, e, g->player.tear_poison_damage, 0x8000, 30);
+    }
 }
 
 // Entity_NPC::load_entity_config's own part (after the base): the sprite stopped on the
