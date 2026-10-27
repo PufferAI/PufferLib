@@ -11517,21 +11517,18 @@ IS_FN void is_ai_hopper(IsGame* g, int s) {
             e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
         }
     }
-    if (n->state == 3) {
-        e->grid_coll = IS_EGC_GROUND;
-    }
     if (t == 0x22) {
         // the leaper's big jump: it shrinks towards the target and reappears above it
-        int r = 0;
-        if (!v2_is_zero(e->target_pos)) {
-            r = (int)is_random_n(&g->mt, 7);
-        }
-        if ((v2_is_zero(e->target_pos) || r == 0) && !(e->flags & 0x1000a00)) {
+        if (v2_is_zero(e->target_pos) && is_random_n(&g->mt, 7) == 0
+                && !(e->flags & 0x1000a00)) {
             e->target_pos = target;
             n->v1.x = 0.0f;
             n->state_frame = 0;
             n->state = 6;
         }
+    }
+    if (n->state == 3) {
+        e->grid_coll = IS_EGC_GROUND;
     }
     if (t == 0xf6 && v != 1) {
         // the ragling marks its cell so the Rag Man's other flies keep away
