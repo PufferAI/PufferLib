@@ -963,10 +963,9 @@ def levels(g, t, frames, rng):
 
 
 # the collectibles the item traces place on pedestals, by effect: the treasure and boss
-# pools' stat items (EvaluateItems' blocks), then one tear-flag item per trace
-# The Inner Eye (2) is left out: its triple shot lives in Entity_Player::fire's multi-shot
-# loop, which is not ported (the fire path fires one tear).
-ITEM_STATS = [6, 4, 7, 14, 165, 176, 183, 255, 339, 341, 397, 197, 46, 253, 20]
+# pools' stat items (EvaluateItems' blocks), then one tear-flag item per trace.
+# The Inner Eye (2) is the tears weapon's own multishot (GetMultiShotParams).
+ITEM_STATS = [6, 4, 7, 14, 165, 176, 183, 255, 339, 341, 397, 197, 46, 253, 20, 2]
 ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
     "split": [104], "bounce": [5], "persist": [169], "grow": [132]}
 

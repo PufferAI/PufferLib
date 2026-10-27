@@ -809,7 +809,8 @@ typedef struct IsPlayer {
         int8_t ipecac;              // +0x2630 Ipecac's lobbed tears
     } wflags;
     int tears_up;                   // +0x27ac the pill/card tears modifier
-    int tears_frames;               // +0x2a00
+    int conjoined;                  // +0x2a00 the familiar-items transformation counter
+    int bookworm_count;             // +0x2a0c the book-items transformation counter
     int tear_delay_frames;          // +0x2ac4
     int16_t tear_delay_short;       // +0x2a90
     int8_t ludovico_hold;           // +0x3900
@@ -847,6 +848,19 @@ typedef struct IsPlayer {
     int luck_up_2;                  // +0x2ad0
     int bloody_lust_2;              // +0x2ab0
 } IsPlayer;
+
+// Entity_Player::GetMultiShotParams' output: the volley's shot counts and spread angles
+typedef struct IsMultiShot {
+    int count;      // +0x00 TotalCount (clamped to 16, then rounded up to whole rows)
+    int per_row;    // +0x04 the shots of one row
+    float ang_a;    // +0x08 the volley's spread angle in degrees
+    float ang_b;    // +0x0c
+    float ang_a2;   // +0x10 ang_a * 2.4 (the other weapons' spread)
+    float ang_b2;   // +0x14 ang_b * 2.14
+    int rows;       // +0x18
+    float lateral;  // +0x1c the rows' lateral angle
+    int last;       // +0x20 the volley's last two shots turn aside by 45 degrees
+} IsMultiShot;
 
 // EntityConfig::Entity, one per entities2.xml <entity> (build/isaac/isaac_data.h)
 typedef struct IsConfig {
@@ -1997,6 +2011,7 @@ IS_FN V2 is_player_movement_input(uint32_t held) {
 IS_FN void is_sound(IsGame* g, int id, int delay);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_has_effect(const IsPlayer* p, int id);
+IS_FN int is_num_held(const IsPlayer* p, int id);
 
 // Entity_Player::control_bombs: a triggered bomb button drops a bomb of the player's
 // variant with GetBombFlags (both item-based, so 0 and 0) and starts the 30-frame cooldown
@@ -2219,6 +2234,51 @@ IS_FN int is_vulnerable_enemy(const IsEnt* e);
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
 IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
     int crush);
+IS_FN void is_tear_update(IsGame* g, int s);
+
+// Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
+// perpendicular to it, offset one velocity step back and updated at once. A tear dying by
+// its own splash (0x800000000000000) splits only while it still falls. The other split
+// flags are not ported: 0x2000000000000 spawns two tears in random directions,
+// 0x20000000000000 fires three lasers.
+IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
+    IsTear* t = &e->u.tear;
+    int splash = e->dead && (t->tear_flags & 0x800000000000000)
+        && !(0.0f < t->falling_speed || t->falling_speed == 0.0f);
+    if ((t->tear_flags & 0x40) && 1.0f < e->coll_damage
+            && (t->height < -5.0f || splash)) {
+        V2 perp = v2(e->vel.y, -e->vel.x);
+        for (int i = 0; i < 2; i++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int s = is_spawn(g, 2, 0, 0, v2_sub(e->pos, e->vel), perp, e->parent, seed);
+            IsEnt* c = &g->ent[s];
+            uint64_t flags;
+            if (splash) {
+                c->u.tear.height = -5.1f;
+                c->u.tear.falling_accel = 2.0f;
+                c->u.tear.falling_speed = t->falling_speed;
+                c->coll_damage = e->coll_damage * 0.25f;
+                c->u.tear.base_damage = c->coll_damage;
+                is_tear_set_scale(c, t->scale * 0.5f);
+                flags = t->tear_flags & 0xe5ffffffffffefffull;
+            } else {
+                c->u.tear.height = t->height / 1.5f;
+                c->u.tear.falling_speed = t->falling_speed;
+                c->coll_damage = e->coll_damage * 0.5f;
+                c->u.tear.base_damage = c->coll_damage;
+                is_tear_set_scale(c, t->scale * 0.5f);
+                flags = t->tear_flags & 0xe5ffffffffffffffull;
+            }
+            c->u.tear.tear_flags = flags;
+            c->parent = e->parent;
+            is_tear_update(g, s);
+            is_hook(g, 'E', s);   // the child's own update, inside the parent's
+            perp = v2(-perp.x, -perp.y);
+        }
+    }
+    assert(!(t->tear_flags & 0x2000000000000));    // paired split tears
+    assert(!(t->tear_flags & 0x20000000000000));   // split lasers
+}
 
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
@@ -2230,23 +2290,64 @@ IS_FN void is_tear_update(IsGame* g, int s) {
         is_sound(g, 0x99, 2);
     }
     if (e->dead) {
-        // impact sound, the splash (cosmetic): seed, Init, and at full size the sprite
-        // rotation
-        int v = t->scale < 0.4f ? 80 : t->scale < 0.8f ? 79 : t->height <= -5.0f ? 12 : 13;
-        is_sound(g, v == 12 ? 0x96 : 0x102, 2);
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, v);
-        if (v == 12 || v == 13) {
-            is_random_n(&g->mt, 4);
+        // the death splash: the switch on Variant picks the impact sound and the effect
+        // variant (0x50/0x4f for a small tear, 0xc on the floor), then RandomU32 seeds the
+        // spawn and a full-size splash gets its sprite rotation from Random(4)
+        int snd, v;
+        switch (e->variant) {
+        case 0: case 3: case 5: case 6: case 7: case 10: case 0xb: case 0xe: case 0x10:
+        case 0x13: case 0x15: case 0x18: case 0x1a: case 0x1b: case 0x1f: case 0x20:
+        case 0x24:
+            if (t->scale < 0.4f) {
+                snd = 0x102;
+                v = 0x50;
+            } else if (t->scale < 0.8f) {
+                snd = 0x102;
+                v = 0x4f;
+            } else if (t->height <= -5.0f) {
+                snd = 0x96;
+                v = 0xc;
+            } else {
+                snd = 0x102;
+                v = 0xd;
+            }
+            break;
+        case 1: case 0xc: case 0xf: case 0x11: case 0x19: case 0x21: case 0x22: case 0x23:
+        case 0x25: case 0x26:
+            snd = 0x96;
+            v = 0xb;
+            break;
+        default:
+            // variants 2, 4, 8, 0xd, 0x12, 0x14, 0x17, 0x1c, 0x1d and 0x1e splash with
+            // Game::SpawnParticles bursts instead of an effect entity
+            assert(0);
+            snd = 0;
+            v = 0;
+        }
+        if (snd != 0) {
+            is_sound(g, snd, 2);
+        }
+        if (v != 0) {
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, v);
+            if (v != 0x4f && v != 1 && v != 0x50) {
+                is_random_n(&g->mt, 4);
+            }
         }
         // then up to four droplets around it, each updated at once
-        if (e->variant == 0) {
+        if (e->variant == 0x18 || e->variant == 0 || e->variant == 0x10 || e->variant == 0x1b
+                || (0x21 <= e->variant && e->variant <= 0x26)) {
             int k = is_random_n(&g->mt, 5);
+            if (e->variant == 0x1b && k < 3) {
+                k = 3;
+            }
             for (int i = 0; i < k; i++) {
                 is_mt_u32(&g->mt);
                 is_random(&g->mt);
                 is_random(&g->mt);
                 is_cosmetic_effect(g, 7);
+                // the Evil Eye's (0x136) droplet tint draws a Random() of its own
+                assert(!is_has_collectible(&g->player, 0x136));
                 is_hook(g, 'U', 7);
             }
         }
@@ -2294,6 +2395,23 @@ IS_FN void is_tear_update(IsGame* g, int s) {
             }
         }
     }
+    // My Reflection (0x100): the tear is pulled back toward the player, and its fall
+    // acceleration turns negative so it floats home
+    if ((t->tear_flags & 0x100) && e->parent >= 0
+            && !(t->tear_flags & 0x1000000000000000ull)) {
+        assert(g->challenge == 0);   // a challenge's params +0xb8 variant pulls weaker
+        V2 target = v2_add(g->ent[e->parent].pos, v2(0.0f, 2.0f));
+        V2 d = v2_sub(e->pos, target);
+        if (e->target_pos.x != 0.0f || e->target_pos.y != 0.0f) {
+            d = v2_sub(e->pos, v2_sub(e->target_pos, v2(0.0f, 2.0f)));
+        }
+        e->vel = v2_mul(v2_sub(e->vel, v2_mul(v2_norm(d), 0.6f)), 0.98f);
+        if (!(t->tear_flags & 0x800000000000000ull)) {
+            t->falling_accel = (t->tear_flags & 0x1000) ? 0.15f : -0.045f;
+        } else if (g->frame - e->birth_frame == 0) {
+            t->falling_speed = t->falling_speed * 1.5f;
+        }
+    }
     const IsRoom* r = &g->room;
     float h = t->height;
     if (h <= -5.0f) {
@@ -2308,6 +2426,7 @@ IS_FN void is_tear_update(IsGame* g, int s) {
             if (wall) {
                 t->death_reason |= 2;
             }
+            is_tear_trigger_collision(g, e);
             // Entity_Tear::Update samples the centre and four neighbouring points in order.
             const V2 offsets[5] = {{0, 0}, {10, 0}, {0, 10}, {-10, 0}, {0, -10}};
             for (int j = 0; j < 5; j++) {
@@ -2320,6 +2439,7 @@ IS_FN void is_tear_update(IsGame* g, int s) {
     } else {
         t->death_reason |= 4;
         e->dead = 1;
+        is_tear_trigger_collision(g, e);
     }
     float sc = 1.0f * t->base_scale;
     t->scale = 0.01f < sc ? sc : 0.01f;
@@ -2385,18 +2505,26 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     float dmg = p->damage;
     float scale = (float)((double)(dmg * 0.04f * 1.0f + 0.6f)
         + sqrt((double)(1.0f * dmg)) * 0.15000000596046448);
+    uint64_t flags = p->tear_flags;
+    // GetTearHitParams: The Common Cold rolls separately for each tear.
+    if (is_has_collectible(p, 0x67)) {
+        int n = 4 - (int)(p->luck * 0.25f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x10;
+        }
+    }
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 2, 0, 0, v2_add(at, vel), vel, 0, seed);
     IsEnt* e = &g->ent[s];
     e->u.tear.height = p->tear_height;
-    if (!(p->tear_flags & 0x100000000000000ull)) {
+    if (!(flags & 0x100000000000000ull)) {
         e->u.tear.falling_speed = is_random(&g->mt) * 0.2f - p->tear_falling_speed;
     } else {
         e->u.tear.falling_speed = p->tear_falling_speed;
     }
     e->coll_damage = dmg;
     e->u.tear.base_damage = dmg;
-    e->u.tear.tear_flags = p->tear_flags;
+    e->u.tear.tear_flags = flags;
     is_tear_set_scale(e, scale);
     e->u.tear.falling_accel = p->tear_falling_accel;
     e->parent = 0;
@@ -2405,6 +2533,166 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     e->pos = v2_sub(e->pos, e->vel);
     p->shots++;
     return s;
+}
+
+IS_FN V2 is_from_angle(float deg);
+
+// KAGE::Math::MapToRange: value mapped from [from_min, from_max] onto [to_min, to_max],
+// clamped on both ends when asked (InverseLerp's same-start log case is unreachable here)
+IS_FN float is_map_to_range(float v, float from_min, float from_max, float to_min, float to_max,
+        int clamp) {
+    float t = (v - from_min) / (from_max - from_min);
+    if (clamp) {
+        t = 0.0f <= t ? (t <= 1.0f ? t : 1.0f) : 0.0f;
+    }
+    return (to_max - to_min) * t + to_min;
+}
+
+// KAGE::Math::Vector2::GetAngleDegrees
+IS_FN float is_angle_degrees(V2 v) {
+    return is_atan2f(v.y, v.x) * 57.29578f;
+}
+
+// Entity_Player::GetMultiShotParams: the volley's shot counts and spread angles from the
+// multishot collectibles, their temporary effects and ???'s player type (0xe)
+IS_FN void is_get_multishot_params(IsGame* g, IsMultiShot* o) {
+    IsPlayer* p = &g->player;
+    o->count = 0;
+    o->per_row = 0;
+    o->ang_a = 0.0f;
+    o->ang_b = 0.0f;
+    o->ang_a2 = 0.0f;
+    o->ang_b2 = 0.0f;
+    o->rows = 1;
+    o->lateral = 0.0f;
+    o->last = 0;
+    // the seven one-shot items (Mutant Spider 0x99 and 0x76's kin) share one counter
+    static const int16_t one[] = {0x76, 0x44, 0x72, 0x34, 0xa8, 0x149, 0x18b};
+    int t = 0;
+    for (int i = 0; i < 7; i++) {
+        int n = is_num_held(p, one[i]) - 1;
+        t += n < 0 ? 0 : n;
+    }
+    if (t != 0) {
+        o->count = t + 1;
+        o->ang_a = (float)t * 2.167f;
+        o->ang_b = (float)t * 2.333f;
+    }
+    int i = is_num_held(p, 0xe5) - 1;
+    if (0 <= i && i != 0) {
+        o->count += i * 5;
+        o->ang_a = (float)i * 2.4f + o->ang_a;
+        o->ang_b = (float)i * 2.7f + o->ang_b;
+    }
+    int j = is_num_held(p, 0x99);
+    if (j != 0) {
+        o->count += j * 4;
+        o->ang_a = (float)j * 6.5f + o->ang_a;
+        o->ang_b = (float)j * 7.0f + o->ang_b;
+    }
+    // The Inner Eye (2) is the tears weapon's own multishot
+    int k = is_num_held(p, 2) + is_has_effect(p, 2) + (p->player_type == 0xe);
+    if (k != 0) {
+        o->count += k * 3;
+        o->ang_a = (float)k * 6.5f + o->ang_a;
+        o->ang_b = (float)k * 7.0f + o->ang_b;
+    }
+    int l = is_num_held(p, 0xf5) + is_has_effect(p, 0xf5);
+    if (2 < p->bookworm_count) {
+        l += is_random_n(&g->mt, 4) == 0;
+    }
+    if (l != 0) {
+        o->count += l * 2;
+        o->ang_a = o->ang_a * 0.4f;
+        o->ang_b = (float)l + (float)l + o->ang_b;
+    }
+    int m = is_num_held(p, 0x166) + is_has_effect(p, 0x166);
+    i = o->count;
+    if (m != 0) {
+        o->rows = m * 2;
+        o->ang_b = (float)m * 3.0f + o->ang_b;
+        int rows = o->rows < 8 ? o->rows : 8;
+        o->rows = rows;
+        int count = m * 2 + o->count;
+        if (count % rows != 0) {
+            count += rows - count % rows;
+        }
+        o->count = count;
+        float f = (float)m * 45.0f;
+        o->lateral = 55.0f < f ? 55.0f : f;
+        i = count;
+    }
+
+    if (i <= 0) {
+        return;   // no multishot: the single shot path fires
+    }
+    if (p->conjoined < 3) {
+        o->last = 0;
+    } else {
+        i = i + 2;
+        o->count = i;
+        o->last = m == 0;
+    }
+    if (0x10 < i) {
+        i = 0x10;
+    }
+    o->per_row = i / o->rows;
+    o->ang_a2 = o->ang_a * 2.4f;
+    o->ang_b2 = o->ang_b * 2.14f;
+    o->count = o->per_row * o->rows;
+    if (90.0f < o->ang_a) {
+        o->ang_a = 90.0f;
+    }
+    if (90.0f < o->ang_b) {
+        o->ang_b = 90.0f;
+    }
+    if (90.0f < o->ang_a2) {
+        o->ang_a2 = 90.0f;
+    }
+}
+
+// Entity_Player::GetMultiShotPositionVelocity: one shot of the volley: its position offset
+// from the muzzle and its velocity (the rows' lateral spread and the per-row angle)
+IS_FN void is_multishot_shot(V2 dir, float speed, int i, int weapon, const IsMultiShot* m,
+        V2* off, V2* vel) {
+    float spread = m->ang_a;
+    if ((unsigned)(weapon - 2) < 2) {
+        spread = m->ang_b;
+    } else if (weapon == 9) {
+        spread = m->ang_a2;
+    } else if (weapon == 4) {
+        spread = m->ang_b2;
+    } else if (weapon == 10) {
+        spread = m->ang_b2 * 3.0f;
+    }
+    *off = v2(0, 0);
+    if (!m->last || i < m->count - 2) {
+        float a = 0.0f;
+        if (1 < m->rows) {
+            a = is_map_to_range((float)(i % m->rows), 0.0f, (float)m->rows - 1.0f, -m->lateral,
+                m->lateral, 1);
+        }
+        V2 d = v2_rotated(dir, a);
+        *vel = v2_mul(d, speed);
+        if (1 < m->per_row) {
+            if (weapon == 9 || weapon == 1 || weapon == 5) {
+                float ang = is_map_to_range((float)(i / m->rows), 0.0f, (float)m->per_row - 1.0f,
+                    -90.0f, 90.0f, 1);
+                float len = v2_len(d);
+                V2 o = is_from_angle(ang);
+                o = v2(o.x * 1.15f, o.y * 0.8f);
+                o = v2_mul(o, len);
+                *off = v2_rotated(o, is_angle_degrees(d));
+            }
+            float a2 = is_map_to_range((float)(i / m->rows), 0.0f, (float)m->per_row - 1.0f,
+                -spread, spread, 1);
+            *vel = v2_rotated(*vel, a2);
+        }
+    } else if (i == m->count - 1) {
+        *vel = v2_mul(v2_rotated(dir, 45.0f), speed);
+    } else {
+        *vel = v2_mul(v2_rotated(dir, -45.0f), speed);
+    }
 }
 
 // Entity_Player::fire, tears weapon, no items: a shot whenever FireDelay is below zero
@@ -2439,7 +2727,17 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                     p->head_frame_delay = 16;
                 }
             }
-            is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed));
+            IsMultiShot ms;
+            is_get_multishot_params(g, &ms);
+            if (0 < ms.per_row) {
+                for (int i = 0; i < ms.per_row; i++) {
+                    V2 off, vel;
+                    is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
+                    is_player_fire_tear(g, v2_add(at, off), vel);
+                }
+            } else {
+                is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed));
+            }
         }
     }
     p->fire_delay = fire_delay;
@@ -9126,7 +9424,9 @@ IS_FN void is_evaluate_fire_delay(IsGame* g) {
     } else if (pt == 0xe) {
         f57 = f57 - 2.0f;
     }
-    assert(p->tears_frames <= 2);   // +0x2a00
+    if (2 < p->conjoined) {
+        f57 = f57 - 0.3f;
+    }
     assert(p->tear_delay_frames < 1);   // +0x2ac4
     f57 = (float)p->tear_delay_short * 0.5f + f57;   // +0x2a90 (int16)
     float f52 = f57 * 1.3f + 1.0f;
@@ -9272,7 +9572,7 @@ IS_FN void is_evaluate_damage(IsGame* g) {
     if (2 < p->damage_up_3) {
         d = d + 2.0f;
     }
-    if (2 < p->tears_frames) {
+    if (2 < p->conjoined) {
         d = d - 0.3f;
     }
     if (is_has_collectible(p, 0x6d)) {
@@ -12946,6 +13246,7 @@ IS_FN void is_ai_spider(IsGame* g, int s) {
 // Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
 IS_FN void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'B', s);
+
     switch (g->ent[s].type) {
     case 12:
     case 248:
@@ -14054,7 +14355,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x87ull));
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x803d7ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
@@ -14094,10 +14395,57 @@ hit:
         is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e, t->index);
         tr->can_trigger_streak_end = 0;
     }
-    if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 2)) {
+    if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
     }
-    if (tr->tear_flags & 2) {
+    // ApplyTearFlagEffects / Entity::AddPoison.
+    if ((tr->tear_flags & 0x10) && is_enemy(o) && !(o->flags & 1)
+            && o->status[10] < 1) {
+        int duration = o->status[3] + 40;
+        o->status[3] = duration < 120 ? duration : 120;
+        o->flags |= 0x40;
+        if (is_boss(o)) {
+            o->status[10] = 240;
+        }
+    }
+    is_tear_trigger_collision(g, t);
+    // Rubber Cement (0x80000) throws the tear back off the target; a piercing one rolls the
+    // four-in-one chance
+    if ((tr->tear_flags & 0x80000) && (!(tr->tear_flags & 2) || is_random_n(&g->mt, 4) == 0)) {
+        t->vel = v2_mul(is_random_unit_vector(g), v2_len(t->vel));
+        tr->can_trigger_streak_end = 0;
+        tr->tear_flags &= ~0x100000000000000ull;
+        return 1;
+    }
+    // Polyphemus (0x200, not piercing, not spectral): the hit spends the tear's damage and
+    // it flies on, shrinking to the fraction left
+    if ((tr->tear_flags & 0x1000000000000202ull) == 0x200
+            && (!(tr->tear_flags & 1) || o->type != 0x12e)) {
+        float dmg = t->coll_damage;
+        if (dmg <= o->hp) {
+            t->dead = 1;
+            tr->death_reason |= 8;
+        } else {
+            if (is_enemy(o)) {
+                assert(ot != 0x61 && ot != 0x29 && ot != 0xfe && ot != 0x11b);  // armoured
+            }
+            float left = dmg - o->hp;
+            t->coll_damage = left;
+            is_tear_set_scale(t, left * t->u.tear.base_scale / dmg);
+            tr->can_trigger_streak_end = 0;
+        }
+        assert(!is_has_collectible(&g->player, 0x175));   // AddDeadEyeCharge
+        return 1;
+    }
+    // spectral/continuum, the Stone Grimace-like 0x12e, and the sticking variant 9 tears
+    // survive the hit
+    if (tr->tear_flags & 0x1000000000000002ull) {
+        return 1;
+    }
+    if ((tr->tear_flags & 1) && o->type == 0x12e) {
+        return 1;
+    }
+    if (t->variant == 9) {
         return 1;
     }
     t->pos = v2_add(t->pos, v2_mul(o->vel, 0.8f));
