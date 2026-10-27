@@ -8017,6 +8017,8 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         // queued music comes back afterwards (audio only)
     }
     if (e->variant == 0 || e->variant == 7) {
+        // ported (Rooms17) but no trace at 0 yet (secretbomb): ends the episode until then
+        assert(0);
         is_uncover_hidden_door(g, g->room_index, d->slot);
     }
     if (!is_door_can_blow_open(g, i)) {
@@ -8032,7 +8034,9 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         return 0;
     }
     // the blow-open: its "Opened" (a plain door) or "Break" (a secret room's wall) look,
-    // the particle burst of a blast, and the variant/state of the opened door
+    // the particle burst of a blast, and the variant/state of the opened door. Ported
+    // (Rooms17) but no trace at 0 yet (secretbomb): ends the episode until then
+    assert(0);
     int cur = d->cur_type, tgt = d->tgt_type;
     if (cur == IS_RT_DEFAULT && tgt == IS_RT_DEFAULT && e->variant != 3) {
         d->open_anim = IS_AN_Opened;
