@@ -5741,6 +5741,8 @@ IS_FN void is_grid_remove(IsGame* g, int i, int path, int keep_decoration) {
 // GridEntity::Hurt / Destroy virtuals; Room::DamageGrid and Room::DestroyGrid
 IS_FN int is_grid_hurt(IsGame* g, int i, int dmg);
 IS_FN int is_grid_destroy(IsGame* g, int i, int bomb);
+IS_FN void is_trapdoor_init(IsGame* g, int i);
+IS_FN void is_trapdoor_update(IsGame* g, int i);
 
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg) {
     if (is_grid_entity(&g->room, i) == 0) {
@@ -7848,9 +7850,29 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     case IS_GRID_PRESSURE_PLATE:
         is_plate_update(g, i);
         break;
+    case IS_GRID_TRAPDOOR:
+        is_trapdoor_update(g, i);
+        break;
     default:
-        assert(0);  // fireplace, trapdoor, stairs, gravity, statue
+        assert(0);  // stairs, gravity, statue
     }
+}
+
+// GridEntity_TrapDoor::InitSubclass: the sprite choice (Void/Womb hole/plain) is visual;
+// the state starts closed and the "Closed" animation plays
+IS_FN void is_trapdoor_init(IsGame* g, int i) {
+    g->room.grid[i].state = 0;
+}
+
+// GridEntity_TrapDoor::Update: the closed lid animates only. Its proximity gate (50 units
+// starts the open animation, 21 units then takes the player down) and the stage transition
+// are the rooms slice's.
+IS_FN void is_trapdoor_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    assert(e->state == 0);       // the open animation's state machine
+    assert(g->stage_type != 3);  // the Womb's own trapdoor path
+    float d = v2_len(v2_sub(is_grid_pos(&g->room, i), g->ent[0].pos));
+    assert(50.0f < d);
 }
 
 // A cell's InitSubclass (vtable+0x48)
@@ -7899,8 +7921,11 @@ IS_FN void is_grid_init_subclass(IsGame* g, int i) {
     case IS_GRID_PRESSURE_PLATE:
         is_plate_init(g, i);
         break;
+    case IS_GRID_TRAPDOOR:
+        is_trapdoor_init(g, i);
+        break;
     default:
-        assert(0);  // fireplace, trapdoor, stairs, gravity, statue
+        assert(0);  // stairs, gravity, statue
     }
 }
 
@@ -9846,7 +9871,11 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
         }
     }
     if (g->room.type == 0x10) {
-        assert(0);  // shop-room gravity
+        // the dungeon room's gravity: every pickup falls unless it stands over a wall
+        V2 at = v2(e->pos.x, e->pos.y + e->size * e->size_multi.y + 0.5f);
+        if (is_grid_collision(&g->room, is_grid_index(&g->room, at)) != IS_GC_WALL) {
+            e->vel.y += 0.9f;
+        }
     }
     if (is_seed_effect(g, 72)) {
         assert(0);  // pickups time out
@@ -10356,8 +10385,36 @@ collected:
     return is_pickup_response(g, e, o, 1, b30);
 }
 
-// Room::SpawnClearAward: the normal-room award roll from the room's AwardSeed, which is
-// written back after the draws
+// Room::IsCurrentRoomLastBoss: the current descriptor is the floor's last boss room
+IS_FN int is_room_current_last_boss(IsGame* g) {
+    return is_desc(g, g->room_index)->list_index == g->lev.last_boss;
+}
+
+// Room::fix_award_pos(int&) / (Vector2&): the award cell's grid entity is destroyed (the
+// bool 1 = a bomb's destroy) and a blocked cell moves to the nearest free pickup position
+IS_FN void is_room_fix_award_cell(IsGame* g, int* c) {
+    if ((uint32_t)*c < 0x1c0 && is_grid_entity(&g->room, *c) != 0) {
+        is_grid_destroy(g, *c, 1);
+    }
+    if (is_grid_collision(&g->room, *c) != 0) {
+        V2 p = is_grid_pos(&g->room, *c);
+        *c = is_grid_index(&g->room, is_find_free_pickup_spawn(g, p, 0.0f, 0));
+    }
+}
+
+IS_FN V2 is_room_fix_award_pos(IsGame* g, V2 p) {
+    int i = is_grid_index(&g->room, p);
+    if ((uint32_t)i < 0x1c0 && is_grid_entity(&g->room, i) != 0) {
+        is_grid_destroy(g, i, 1);
+    }
+    if (is_grid_collision(&g->room, i) != 0) {
+        p = is_find_free_pickup_spawn(g, p, 0.0f, 0);
+    }
+    return p;
+}
+
+// Room::SpawnClearAward: the normal-room award roll from the room's AwardSeed and the boss
+// room's pedestal item + trapdoor; the seed is written back after the draws
 IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
     IsRng rng = is_rng(g->room.award_seed, 0x23);
     int w = g->room.w, h = g->room.h;
@@ -10371,16 +10428,68 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
         }
     }
     V2 pos = is_grid_pos(&g->room, center);
-    if (g->room.type == 0xb || g->room.type == 0xc || g->room.type == 9
-            || g->room.type == 10) {
-        assert(0);  // special clear-award centers
+    // the special rooms put the award at a fixed cell instead of the room's centre
+    if (g->room.type == 0xb) {
+        pos = is_grid_pos(&g->room, 0x84);      // challenge
+    } else if (g->room.type == 0xc) {
+        pos = is_grid_pos(&g->room, 0x77);      // library
+    } else if (g->room.type == 9) {
+        pos = is_grid_pos(&g->room, 0x148);     // arcade
+    } else if (g->room.type == 10) {
+        pos = is_grid_pos(&g->room, 0x13b);     // curse room
     }
+    int cell = is_grid_index(&g->room, v2_add(pos, v2(0, -80)));
+    V2 below = v2_add(pos, v2(0, 80));
+    V2 left = v2_add(below, v2(-40, 0));
+    V2 right = v2_add(below, v2(40, 0));
     int variant = 0, count = 1;
     if (g->difficulty == 2 || g->difficulty == 3) {
         assert(0);  // greed mode clear awards
     }
-    if (g->room.type == 5 || g->room.type == 0x11 || g->room.type == 0x10) {
-        assert(0);  // boss/angel/shop clear awards
+    if (g->room.type == 5 || g->room.type == 0x11) {
+        // the boss room: the last boss of a normal run leaves a trapdoor (the grid entity)
+        // and the pedestal item the boss pool rolls; a challenge run's stage gate is the
+        // only way the run-out trophy (pickup 0x172) is spawned
+        assert(g->challenge == 0);
+        assert(g->lin.d_c0 == 0);   // Game+0x2160b0
+        // iVar16: the stage, one higher under the Curse of Darkness (Level curses bit 2)
+        int ep = g->stage + 1 - ((g->lev.curses & 2) == 0);
+        if (!((uint32_t)ep < 8 && ep != 6)) {
+            assert(0);  // the Womb's and the Cathedral's endings
+        }
+        int last = is_room_current_last_boss(g);
+        if (last) {
+            is_room_fix_award_cell(g, &cell);
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_grid_spawn(g, cell, IS_GRID_TRAPDOOR, 0, seed, 0);
+        }
+        // Room::GetBossID's substitutions (they only fire for the late bosses' ids: the
+        // save's History is empty in the recorder's sandbox, and the item pools the boss
+        // room uses hold no 0xf9)
+        int id = g->room.music_id;
+        assert(id != 0x26 && id != 0x16 && id != 0x15 && id != 0x13 && id != 0x14);
+        assert((uint32_t)(id - 9) >= 4);
+        id = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+        V2 at = is_has_collectible(&g->player, 0xf9) ? left : below;
+        at = is_room_fix_award_pos(g, at);
+        uint32_t seed = is_rng_next(&rng);
+        int s = is_spawn(g, 5, 100, id, at, v2(0, 0), 0, seed);
+        if (is_has_collectible(&g->player, 0xf9)) {
+            // There's Options: a second pedestal to the other side of the centre
+            int id2 = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+            is_item_pool_remove_collectible(g, id2);
+            at = is_room_fix_award_pos(g, right);
+            int s2 = is_spawn(g, 5, 100, id2, at, v2(0, 0), 0, is_rng_next(&rng));
+            g->ent[s].u.pickup.options = 1;
+            g->ent[s2].u.pickup.options = 1;
+        }
+        g->room.award_seed = rng.seed;
+        return;
+    }
+    if (g->room.type == 0x10) {
+        // the dungeon room: Room::SpawnClearAward only writes the seed back
+        g->room.award_seed = rng.seed;
+        return;
     }
     float f = is_rng_float(&rng);
     float f2 = is_rng_float(&rng);
@@ -10790,10 +10899,12 @@ IS_FN uint32_t is_item_pool_get_collectible(IsGame* g, int pool, int decrease, u
     return (uint32_t)id;
 }
 
-// Room::GetSeededCollectible: the room type's pool item (a normal room's pedestal)
+// Room::GetSeededCollectible: the room type's pool item (a normal room's pedestal); the
+// boss id 0x17's room takes the "boss" pool (14) whatever its type
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed) {
     assert(g->difficulty < 2);  // greed modes reroute the treasure pool
-    int p = is_item_pool_get_pool_for_room(g, g->room.type, seed);
+    int type = g->room.music_id == 0x17 ? 0xe : g->room.type;
+    int p = is_item_pool_get_pool_for_room(g, type, seed);
     if (p == -1) {
         p = 0;
     }

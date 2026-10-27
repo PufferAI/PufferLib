@@ -830,6 +830,38 @@ def pickups_v0(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def boss_award(g, t, frames, rng):
+    # Room::SpawnClearAward's special-room centres and its boss-room branch, driven through
+    # Lua between frames: Room+0x10 takes the award's room type, Room+0x24b0 a boss id and
+    # Level+0x99f8 the room's ListIndex (so a normal run's last-boss path runs: the grid
+    # trapdoor and the boss pool's pedestal). The boss award comes last and only two frames
+    # follow it: the trapdoor's open animation and the floor change are the rooms slice's.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    room = g.room()
+    listindex = g.i32(g.ptr(room + 8) + 8)
+    plan = [(9, 0), (10, 0), (0xb, 0), (0xc, 0), (0x10, 0), (1, 0), (5, 6)]
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, k, after = 0, 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if k < len(plan) and n == 1 + 4 * k:
+                rt, boss = plan[k]
+                k += 1
+                g.write(room + 0x10, struct.pack("<i", rt))
+                g.write(room + 0x24b0, struct.pack("<i", boss))
+                g.write(g.game() + 0x99f8, struct.pack("<i", listindex))
+                spawn_clear_award(g, t, held)
+            elif k == len(plan):
+                after += 1
+                if after == 3:
+                    record_sync(g, t, kind, args, held)
+                    break
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def gapers(g, t, frames, rng):
     # the gaper family around the start room: rocks and pits to path around
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -1993,6 +2025,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups_v0": (pickups_v0, ["--set-stage=1", "--set-stage-type=0"]),
+    "boss_award": (boss_award, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),

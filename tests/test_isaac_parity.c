@@ -744,6 +744,8 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
         }
     }
     r->water = G(float, b, 0x41ac);
+    r->music_id = G(int, b, 0x24b0);      // the boss room's EntityConfig music id / boss id
+    r->music_id2 = G(int, b, 0x24b4);
     // shape from the room's own bounds is all collision needs outside L rooms
     r->shape = 1;
     const Blob* gb = rec_blob(rec, 6);
