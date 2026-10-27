@@ -440,7 +440,7 @@ def secretbomb(g, t, frames, rng):
     # the secret room's)
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("Isaac.GetPlayer(0):AddBombs(30) return 1")
-    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 128 | 1024 | 2048)])
     stage = g.i32(g.game())
     seed, wall = None, None
     for attempt in range(120):
@@ -449,7 +449,9 @@ def secretbomb(g, t, frames, rng):
         g.reply(["exec stage %d" % stage])
         for i in range(4):
             kind, args = g.sync()
-            assert kind == "F", (kind, args)
+            while kind != "F":   # the render records of sync bit 2048
+                g.reply()
+                kind, args = g.sync()
             wall = [d for d in doors_of(g) if d[2] == 7 and d[4] != -1]
             wall = wall[0] if wall else None
             if wall is not None or i == 3:
@@ -521,6 +523,37 @@ def secretbomb(g, t, frames, rng):
                         held = steer(x, y, pos[0] + DOOR_OFFSETS[slot % 4][0],
                             pos[1] + DOOR_OFFSETS[slot % 4][1])
         record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
+def doorblast(g, t, frames, rng):
+    # an explosion at a normal door, from a bomb the run does not own: a TNT block beside
+    # the room's first door and a bomb rock beside the second, both shot dead by the
+    # player's tears. Each blast's grid pass reaches the door cell
+    # (GridEntity_Door::Destroy -> TryBlowOpen(true)); CanBlowOpen refuses a plain door, so
+    # TryBlowOpen only hands it back
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    doors = sorted(doors_of(g))[:2]
+    assert len(doors) == 2, doors
+    inward = {0: (40, 0), 1: (0, 40), 2: (-40, 0), 3: (0, -40)}
+    cells = []
+    for k, door in enumerate(doors):
+        dx, dy = inward[door[0]]
+        cells.append(((door[1][0] + dx - 40) // 40, (door[1][1] + dy - 120) // 40,
+            12 if k == 0 else 5, 0, 6100 + k, 0))
+    grid_cells(g, cells)
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    targets = [(40 + 40 * cx, 120 + 40 * cy) for cx, cy, _, _, _, _ in cells]
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 128 | 1024 | 2048)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            x, y = player_xy(g)
+            tx, ty = targets[0 if n < frames // 2 else 1]
+            held = shoot_at(x, y, tx, ty)
+        record_sync(g, t, kind, args, held)
         g.reply(["held %d" % held])
 
 
@@ -2459,6 +2492,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "mazewalk": (lambda g, t, f, r: walkthrough(g, t, f, r, curse=0x20),
         ["--set-stage=1", "--set-stage-type=0"]),
     "secretbomb": (secretbomb, ["--set-stage=1", "--set-stage-type=0"]),
+    "doorblast": (doorblast, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
     "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
     "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
