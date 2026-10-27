@@ -1057,6 +1057,47 @@ def shootpoopgrid(g, t, frames, rng, typ=14, variant=0):
         g.reply(["held 32"])
 
 
+def plates(g, t, frames, rng):
+    # reward plates (variant 1) whose InitSeeds are picked so the reward's own RNG (shift
+    # 0x23 from the InitSeed) rolls each payout kind: pickups, poop, and the monster burst
+    # (seed 8000: Random(3)=1, table row A index 3 = Horf), plus two silver plates; the
+    # monster plate shuts the room's doors when it spawns
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    cells = [(2, 2, 20, 1, 8000, 0), (4, 2, 20, 1, 8003, 0), (6, 2, 20, 1, 8007, 0),
+        (8, 2, 20, 1, 8017, 0), (10, 2, 20, 1, 8019, 0), (5, 4, 20, 1, 8021, 0),
+        (7, 4, 20, 1, 8031, 0), (9, 4, 20, 1, 8706, 0),
+        (3, 4, 20, 0, 8100, 0), (11, 4, 20, 0, 8101, 0)]
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def plates2(g, t, frames, rng):
+    # the player steered over a monster reward plate (seed 8000: three Horfs), a pickup
+    # reward plate and a silver plate with its shots held: the monster plate shuts the
+    # doors and un-clears the room, and killing the Horfs clears it again, so the plate
+    # pays out on Room::GetFrameCount == 4 too
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    grid_cells(g, [(2, 2, 20, 1, 8706, 0), (6, 4, 20, 1, 8000, 0),
+        (11, 6, 20, 0, 8100, 0)])
+    targets = [(120, 200), (280, 280), (480, 360)]
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, k = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if n % 60 == 0 and k + 1 < len(targets):
+                k += 1
+            x, y = player_xy(g)
+            m = steer(x, y, targets[k][0], targets[k][1])
+            held = m | (m << 4)
+            for (dx, dy), back in DOORS:
+                if abs(x - dx) < 70 and abs(y - dy) < 70:
+                    held = back
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def spikesgrid(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
@@ -1102,6 +1143,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootfiregrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 13),
         ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "plates": (plates, ["--set-stage=1", "--set-stage-type=0"]),
+    "plates2": (plates2, ["--set-stage=1", "--set-stage-type=0"]),
     "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),

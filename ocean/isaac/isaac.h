@@ -6018,11 +6018,13 @@ IS_FN void is_poop_init(IsGame* g, int i) {
         }
     }
     e->path = 0x5dc;
-    IsRng rng = is_rng(e->init_seed, 35);
+    // RNG::SetSeed(this+0x30, InitSeed, 0x23): the entity's own RNG drives the
+    // spritesheet and facing rolls
+    e->rng = is_rng(e->init_seed, 35);
     if (v == 0 || v == 1 || v == 6) {
-        (void)is_rng_int(&rng, 3);   // spritesheet
+        (void)is_rng_int(&e->rng, 3);   // spritesheet
     }
-    e->pose = (uint8_t)(is_rng_int(&rng, 2) == 0);
+    e->pose = (uint8_t)(is_rng_int(&e->rng, 2) == 0);
     if (v == 6) {
         (void)is_mt_u32(&g->mt);     // effect 0x70's InitSeed
         is_cosmetic_effect(g, 0x70);
@@ -6118,6 +6120,350 @@ IS_FN void is_tnt_update(IsGame* g, int i) {
         }
     } else if (e->timer < 1) {
         return;
+    }
+}
+
+// -- pressure plate --
+
+// Defined later in this file (the room update and the door section): the plate's reward
+// reads the room's frame count and shuts the doors
+IS_FN int is_room_frame_count(const IsGame* g);
+IS_FN void is_door_close(IsGame* g, int i, int force);
+
+// GridEntity_PressurePlate::reward's monster rows: four Random(6) rows by stage class and
+// the Random(5) row of the late floors
+IS_TABLE(uint16_t, IS_PLATE_T6, [3][6], {{0x12, 0xde, 0x100, 0xc, 0x17, 0x55},
+    {0x17, 0x19, 0x16, 0xcd, 0x1a, 0xea}, {0x26, 0x18, 0xe3, 0x29, 0xd1, 0xed}})
+IS_TABLE(uint16_t, IS_PLATE_T5, [5], {0x39, 0xdf, 0x38, 0xd5, 0xd8})
+// the four plain pickup variants of the r100 in [0x46, 0x50) branch (DAT_00968ea0)
+IS_TABLE(uint16_t, IS_PLATE_PICKUPS, [4], {0x32, 0x3c, 0x33, 0x168})
+
+// GridEntity_PressurePlate::reward's floor table: the (type, variant) of the monster a
+// reward plate rolls, one or two RNG draws in the same order as the game
+IS_FN void is_plate_reward_monster(IsGame* g, IsRng* rng, int* type, int* variant) {
+    int t = 0, v = 0, k;
+    int st = g->stage, stp = g->stage_type;
+    if (stp == 3) {
+        // the special floor types have their own stage classes
+        if (st == 4) {
+            t = IS_TAB(IS_PLATE_T5)[is_rng_int(rng, 5)];
+        } else if (st == 5) {
+            k = (int)is_rng_int(rng, 3);
+            t = k == 0 ? 0x194 : k == 1 ? 0x32 : 0x195;
+        } else if (st == 6) {
+            switch (is_rng_int(rng, 4)) {
+            case 0: t = 0x14; break;
+            case 1: v = 1; t = 0x33; break;
+            case 2: t = 0x194; break;
+            default: t = 0xfc;
+            }
+        } else if (st == 7) {
+            t = 0x66;
+        } else if (1 <= st && st <= 3) {
+            t = IS_TAB(IS_PLATE_T6)[st - 1][is_rng_int(rng, 6)];
+        }
+    } else if (st == 1 || st == 2) {
+        t = IS_TAB(IS_PLATE_T6)[0][is_rng_int(rng, 6)];
+    } else if (st == 3 || st == 4) {
+        t = IS_TAB(IS_PLATE_T6)[1][is_rng_int(rng, 6)];
+    } else if (st == 5 || st == 6) {
+        t = IS_TAB(IS_PLATE_T6)[2][is_rng_int(rng, 6)];
+    } else if (st == 7 || st == 8) {
+        t = IS_TAB(IS_PLATE_T5)[is_rng_int(rng, 5)];
+    } else if (st == 9) {
+        switch (is_rng_int(rng, 2)) {
+        case 0: v = 1; t = 0x17; break;
+        case 1: v = 1; t = 0x101; break;
+        }
+    } else if (st == 10) {
+        k = (int)is_rng_int(rng, 3);
+        if (stp == 0) {
+            t = k == 0 ? 0x194 : k == 1 ? 0x32 : 0x195;
+        } else {
+            t = k == 0 ? 0x14 : k == 1 ? 0x4f : 0x43;
+        }
+    } else if (st == 0xb) {
+        k = (int)is_rng_int(rng, 2);
+        if (stp == 0) {
+            t = k == 0 ? 0x194 : 0xfc;
+        } else if (k == 0) {
+            t = 0x14;
+        } else {
+            v = 1;
+            t = 0x33;
+        }
+    } else if (st == 0xc) {
+        // the backdrops of the "???" floor pick the class
+        int bd = g->room.backdrop;
+        if (bd == 0xd) {
+            switch (is_rng_int(rng, 2)) {
+            case 0: v = 1; t = 0x17; break;
+            case 1: v = 1; t = 0x101; break;
+            }
+        } else if (bd == 0xe) {
+            k = (int)is_rng_int(rng, 3);
+            t = k == 0 ? 0x194 : k == 1 ? 0x32 : 0x195;
+        } else if (bd == 0xf) {
+            k = (int)is_rng_int(rng, 3);
+            t = k == 0 ? 0x14 : k == 1 ? 0x4f : 0x43;
+        } else if (bd == 0x10) {
+            t = (int)is_rng_int(rng, 2) == 0 ? 0x194 : 0xfc;
+        } else if (bd == 0x11) {
+            k = (int)is_rng_int(rng, 2);
+            if (k == 0) {
+                t = 0x14;
+            } else {
+                v = 1;
+                t = 0x33;
+            }
+        } else if (1 <= bd && bd <= 3) {
+            t = IS_TAB(IS_PLATE_T6)[0][is_rng_int(rng, 6)];
+        } else if (4 <= bd && bd <= 6) {
+            t = IS_TAB(IS_PLATE_T6)[1][is_rng_int(rng, 6)];
+        } else if (7 <= bd && bd <= 9) {
+            t = IS_TAB(IS_PLATE_T6)[2][is_rng_int(rng, 6)];
+        } else if (10 <= bd && bd <= 0xc) {
+            t = IS_TAB(IS_PLATE_T5)[is_rng_int(rng, 5)];
+        } else {
+            t = (int)is_rng_int(rng, 2) == 0 ? 0x194 : 0xfc;
+        }
+    }
+    *type = t;
+    *variant = v;
+}
+
+// Room::GetCenterPos: the geometric centre of the room's bounds (the 2x2 rooms' fixed
+// centre cells need their shape, which the state import does not carry)
+IS_FN V2 is_room_center_pos(const IsRoom* r) {
+    assert(r->shape < 9);
+    V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
+    return v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
+}
+
+IS_FN void is_plate_reward(IsGame* g, int i);
+
+// GridEntity_PressurePlate::update_normal: the player standing on the plate plays
+// "Switched"; when that one-shot ends the plate is pressed ("On") and a reward plate pays
+// out. An unpressed silver plate keeps the room's clear countdown topped up, and a
+// pressed reward plate pays out again on the 4th frame of the next clear (then settles
+// back to pressed)
+IS_FN void is_plate_update_normal(IsGame* g, int i) {
+    IsRoom* r = &g->room;
+    IsGrid* e = &r->grid[i];
+    IsSprite* sp = is_grid_sprite(r, i, IS_ANM2_grid_grid_pressureplate_anm2, 0);
+    V2 pos = is_grid_pos(r, i);
+    if (e->state == 0 && v2_len_sq(v2_sub(g->ent[0].pos, pos)) < 900.0f) {
+        if (!is_sprite_playing(sp, IS_AN_Switched)) {
+            is_sound(g, 0x1d5, 2);
+        }
+        is_sprite_play(sp, IS_AN_Switched, 0);
+    }
+    if (is_sprite_finished(sp, -1)) {
+        if (e->state != 0) {
+            goto tail;
+        }
+        e->state = 3;
+        is_sprite_play(sp, IS_AN_On, 0);
+        if (e->variant == 1) {
+            is_plate_reward(g, i);
+        }
+    }
+    if (e->state == 0) {
+        if (e->variant != 0) {
+            return;
+        }
+        r->clear_countdown = 10;
+    }
+tail:
+    if (e->state == 4 && e->variant == 1) {
+        int fc = is_room_frame_count(g);
+        if (fc == 4) {
+            is_plate_reward(g, i);
+        } else if (4 < fc && (r->desc_flags & 1) != 0) {
+            e->state = 3;
+        }
+    }
+}
+
+// GridEntity_PressurePlate::Update: the clock, then the variant's update (Greed mode's
+// timer plate is unported), then an unpressed plate's heavy path weight
+IS_FN void is_plate_update(IsGame* g, int i) {
+    IsRoom* r = &g->room;
+    IsGrid* e = &r->grid[i];
+    is_sprite_update(is_grid_sprite(r, i, IS_ANM2_grid_grid_pressureplate_anm2, 0));
+    if ((uint32_t)e->variant < 2) {
+        is_plate_update_normal(g, i);
+    } else if (e->variant == 2) {
+        assert(0);   // Greed mode's timer plate (update_greed)
+    }
+    if ((uint32_t)e->index < 0x1c0 && r->grid[e->index].path < 300 && e->state == 0) {
+        r->grid[e->index].path = 300;
+    }
+}
+
+// GridEntity_PressurePlate::play_normal_animation
+IS_FN void is_plate_play_animation(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    IsSprite* sp = is_grid_sprite(&g->room, i, IS_ANM2_grid_grid_pressureplate_anm2, 0);
+    if (e->state == 0) {
+        is_sprite_play(sp, IS_AN_Off, 0);
+    } else if (3 <= e->state && e->state <= 4) {
+        is_sprite_play(sp, IS_AN_On, 0);
+    }
+}
+
+// GridEntity_PressurePlate::InitSubclass: the sprite (the silver spritesheet is cosmetic),
+// the silver plate's clear countdown, the animation, and the Greed-mode RNG
+IS_FN void is_plate_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    (void)is_grid_sprite(&g->room, i, IS_ANM2_grid_grid_pressureplate_anm2, 1);
+    if (e->variant == 2) {
+        assert(0);   // Greed mode: TimerPlate.anm2, play_greed_animation, GreedModeRNG
+    }
+    if (e->variant == 0 && e->state == 0) {
+        g->room.clear_countdown = 10;
+    }
+    is_plate_play_animation(g, i);
+}
+
+// GridEntity_PressurePlate::reward. A fresh local RNG from the InitSeed (shift 0x23)
+// decides the kind: monsters (spawned at the doors far from the player, each with its own
+// seed draw, a global speed draw and a unit vector) or a pickup trapdoor/poop/pickup
+// roll. With no enemy in the room the spawned monsters shut every door and un-clear the
+// room, so clearing it pays out again.
+IS_FN void is_plate_reward(IsGame* g, int i) {
+    IsRoom* r = &g->room;
+    IsGrid* e = &r->grid[i];
+    IsRng rng = is_rng(e->init_seed, 0x23);
+    int r2 = (int)is_rng_int(&rng, 2);
+    V2 pos;
+    if (r2 != 0) {
+        if (e->state != 4) {
+            is_sound(g, 0x10b, 2);
+        }
+        int before = g->room_enemies_new + g->room_enemies;
+        int n = (int)is_rng_int(&rng, 3);
+        int type, variant;
+        is_plate_reward_monster(g, &rng, &type, &variant);
+        // the spawn spots: every door cell further than 80 from the player
+        V2 spots[9];
+        int n_spots = 0;
+        for (int s = 0; s < 8; s++) {
+            if (r->door_cell[s] < 0) {
+                continue;
+            }
+            V2 dp = is_grid_pos(r, r->door_cell[s]);
+            if (6400.0f < v2_len_sq(v2_sub(g->ent[0].pos, dp))) {
+                spots[n_spots++] = dp;
+            }
+        }
+        if (n_spots == 0) {
+            spots[n_spots++] = is_room_center_pos(r);
+        }
+        int first = (int)is_rng_int(&rng, 4);
+        for (int k = first; k < n + 2 + first; k++) {
+            uint32_t seed = is_rng_next(&rng);
+            float speed = is_random(&g->mt);
+            V2 off = v2_mul(v2_mul(is_random_unit_vector(g), speed), 20.0f);
+            pos = v2_add(is_find_free_spawn(g, spots[k % n_spots], 0.0f, 0), off);
+            is_spawn(g, type, variant, 0, pos, v2(0, 0), -1, seed);
+        }
+        if (before < 1 && 0 < g->room_enemies_new + g->room_enemies) {
+            for (int s = 0; s < 8; s++) {
+                if (r->door_cell[s] >= 0) {
+                    is_door_close(g, r->door_cell[s], 0);
+                }
+            }
+            if (r->desc_flags & 1) {
+                r->desc_flags |= 0x80;
+            }
+            r->desc_flags &= ~1u;
+        }
+        if ((r->desc_flags & 1) == 0) {
+            e->state = 4;
+        }
+        return;
+    }
+    is_sound(g, 0x10c, 2);
+    pos = is_find_free_spawn(g, is_grid_pos(r, i), 0.0f, 1);
+    int r100 = (int)is_rng_int(&rng, 100);
+    if (r100 < 5) {
+        uint32_t seed = is_rng_next(&rng);
+        is_grid_spawn(g, is_grid_index(r, pos), IS_GRID_TRAPDOOR, 0, seed, 0);
+    } else if (r100 < 10) {
+        uint32_t seed = is_rng_next(&rng);
+        is_grid_spawn(g, is_grid_index(r, pos), IS_GRID_POOP, 3, seed, 0);
+    } else if (r100 == 10) {
+        uint32_t seed = is_rng_next(&rng);
+        is_grid_spawn(g, is_grid_index(r, pos), IS_GRID_POOP, 0, seed, 0);
+    } else if (r100 == 0xb) {
+        is_spawn(g, 5, 100, 0, pos, v2(0, 0), -1, is_rng_next(&rng));
+    } else if (r100 < 0x1e) {
+        int k = (int)is_rng_int(&rng, 3);
+        for (int j = 0; j < k + 1; j++) {
+            pos = is_find_free_spawn(g, is_grid_pos(r, i), 0.0f, 1);
+            is_spawn(g, 5, 0x14, 0, pos, v2(0, 0), -1, is_rng_next(&rng));
+        }
+    } else if (r100 < 0x32) {
+        int k = (int)is_rng_int(&rng, 2);
+        for (int j = 0; j < k + 1; j++) {
+            pos = is_find_free_spawn(g, is_grid_pos(r, i), 0.0f, 1);
+            is_spawn(g, 5, 10, 0, pos, v2(0, 0), -1, is_rng_next(&rng));
+        }
+    } else if (r100 < 0x46) {
+        int k = (int)is_rng_int(&rng, 2);
+        for (int j = 0; j < k + 1; j++) {
+            pos = is_find_free_spawn(g, is_grid_pos(r, i), 0.0f, 1);
+            is_spawn(g, 5, 0x28, 0, pos, v2(0, 0), -1, is_rng_next(&rng));
+        }
+    } else if (r100 < 0x50) {
+        uint32_t seed = is_rng_next(&rng);
+        is_spawn(g, 5, IS_TAB(IS_PLATE_PICKUPS)[is_rng_int(&rng, 4)], 0, pos, v2(0, 0),
+            -1, seed);
+    } else if (0x54 < r100) {
+        if (0x59 < r100) {
+            is_spawn(g, 4, 3, 0, pos, v2(0, 0), -1, is_rng_next(&rng));
+        } else {
+            // a slot near a wall stays, else it moves to a free spot at the room's centre
+            V2 q = v2_add(pos, v2(40.0f, 0.0f));
+            int blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+            if (blocked) {
+                q = v2_add(pos, v2(-40.0f, 0.0f));
+                blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+            }
+            if (!blocked) {
+                q = v2_add(pos, v2(0.0f, 40.0f));
+                blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+                if (blocked) {
+                    q = v2_add(pos, v2(0.0f, -40.0f));
+                    blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+                }
+            }
+            if (blocked) {
+                pos = is_find_free_spawn(g, is_room_center_pos(r), 0.0f, 1);
+            }
+            is_spawn(g, 6, 8, 0, pos, v2(0, 0), -1, is_rng_next(&rng));
+        }
+    } else {
+        V2 q = v2_add(pos, v2(40.0f, 0.0f));
+        int blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+        if (blocked) {
+            q = v2_add(pos, v2(-40.0f, 0.0f));
+            blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+        }
+        if (!blocked) {
+            q = v2_add(pos, v2(0.0f, 40.0f));
+            blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+            if (blocked) {
+                q = v2_add(pos, v2(0.0f, -40.0f));
+                blocked = is_grid_collision_at(r, q) != IS_GC_NONE;
+            }
+        }
+        if (blocked) {
+            pos = is_find_free_spawn(g, is_room_center_pos(r), 0.0f, 1);
+        }
+        is_spawn(g, 6, is_rng_int(&rng, 2) == 0 ? 1 : 3, 0, pos, v2(0, 0), -1,
+            is_rng_next(&rng));
     }
 }
 
@@ -6769,8 +7115,11 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     case IS_GRID_DOOR:
         is_door_update(g, i);
         break;
+    case IS_GRID_PRESSURE_PLATE:
+        is_plate_update(g, i);
+        break;
     default:
-        assert(0);  // fireplace, trapdoor, stairs, gravity, plate, statue
+        assert(0);  // fireplace, trapdoor, stairs, gravity, statue
     }
 }
 
@@ -6817,8 +7166,11 @@ IS_FN void is_grid_init_subclass(IsGame* g, int i) {
     case IS_GRID_DOOR:
         is_door_init(g, i);
         break;
+    case IS_GRID_PRESSURE_PLATE:
+        is_plate_init(g, i);
+        break;
     default:
-        assert(0);  // fireplace, trapdoor, stairs, gravity, plate, statue
+        assert(0);  // fireplace, trapdoor, stairs, gravity, statue
     }
 }
 
@@ -15694,9 +16046,7 @@ static int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed
         case 1940: gt = IS_GRID_SPIDERWEB; break;
         case 3000: gt = IS_GRID_PIT; d->pits_count++; break;
         case 4000: gt = IS_GRID_LOCK; break;
-        case 4500: gt = IS_GRID_PRESSURE_PLATE;
-            assert(0);   // the plate's InitSubclass is unported
-            break;
+        case 4500: gt = IS_GRID_PRESSURE_PLATE; break;
         case 5000: gt = IS_GRID_STATUE; assert(0); break;
         case 5001: gt = IS_GRID_STATUE; gv = 1; assert(0); break;
         case 9000: gt = IS_GRID_TRAPDOOR; assert(0); break;

@@ -602,6 +602,15 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
                     r->door_cell[slot] = (int16_t)g->addr;
                     import_door(&r->door[slot], g->b);
                 }
+            } else if (r->grid[g->addr].type == IS_GRID_PRESSURE_PLATE) {
+                // the plate's "Off"/"Switched"/"On" clock is gameplay
+                int file = IS_ANM2_grid_grid_pressureplate_anm2;
+                IsSprite* sp = is_grid_sprite(r, g->addr, file, 1);
+                import_anim(&sp->base, g->b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+                import_anim(&sp->overlay, g->b, 0x48, 0x230,
+                    IS_TAB(IS_ANM2)[file].first_anim);
+                sp->loaded = G(uint8_t, g->b, 0x48 + 0x4dd);
+                sp->speed = G(float, g->b, 0x48 + 0x4d8);
             }
         } else if (g->tag == 9) {
             IsGrid* e = &r->grid[g->addr];
@@ -1066,6 +1075,26 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
         cmp_i(d, "target_index", frame, sd->target_index, gd.target_index);
         cmp_i(d, "busted", frame, sd->busted, gd.busted);
         cmp_i(d, "extra_visible", frame, sd->extra_visible, gd.extra_visible);
+    }
+    if (s->type == IS_GRID_PRESSURE_PLATE) {
+        // the plate's "Off"/"Switched"/"On" clock (Room's IsGridAnim pool by cell)
+        IsAnimState ga;
+        int file = IS_ANM2_grid_grid_pressureplate_anm2;
+        import_anim(&ga, b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+        const IsSprite* sp = 0;
+        for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
+            if (r->anim[k].cell == i) {
+                sp = &r->anim[k].sprite;
+            }
+        }
+        assert(sp != 0);
+        cmp_i(d, "plate anim", frame, sp->base.anim, ga.anim);
+        cmp_f(d, "plate position", frame, sp->base.position, ga.position);
+        cmp_i(d, "plate playing", frame, sp->base.playing, ga.playing);
+        cmp_i(d, "plate events_now", frame, (long)sp->base.events_now,
+            (long)ga.events_now);
+        cmp_i(d, "plate events_seen", frame, (long)sp->base.events_seen,
+            (long)ga.events_seen);
     }
 }
 
