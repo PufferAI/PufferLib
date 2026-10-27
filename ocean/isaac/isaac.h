@@ -3027,7 +3027,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     p->held_visible = vis;
     // Entity_Player::UpdateFootEffects: every 6th frame (IsFrame skips flagged updates)
     // a moving player leaves a footprint, and splashes in rooms with water (cosmetic)
-    if (!interp && e->variant == 0 && (g->frame % 6) == 0 && !p->can_fly
+    if (!interp && e->variant == 0 && is_frame(g, e, 6, 0) && !p->can_fly
             && 0.16000001f < v2_len_sq(e->vel)) {
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 7);
@@ -21430,7 +21430,16 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     }
     for (int slot = 0; slot < 8; slot++) {
         if ((d->doors >> slot) & 1) {
-            is_room_make_door(g, slot);
+            int i = r->door_cell[slot];
+            if (i >= 0 && r->grid[i].type == IS_GRID_DOOR) {
+                // Restoring the grid does not populate Room's door pointers. make_door
+                // finds the restored door in its cell and initializes it a second time.
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_grid_init(g, i, seed);
+                r->door[slot].direction = slot % 4;
+            } else {
+                is_room_make_door(g, slot);
+            }
         }
     }
     is_room_try_mega_satan_door(g);
