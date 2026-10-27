@@ -104,21 +104,29 @@ clang -O2 -ffp-contract=off -shared -fPIC -Wall -Wno-unused-function -Iocean/isa
 ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead \
     python3 ocean/isaac/isaac_play.py checkpoints/isaac/RUN/STEPS.bin build/isaac/play/eval \
     --episodes 30
+for f in build/isaac/play/eval-ep*.trace; do build/isaac/test_isaac_parity frames $f; done
 ```
 
-Each episode is a fresh run with the env's arena wave; every frame is imported into an
-`IsGame` with the parity test's import, observed with `is_observe` and acted on by the
-checkpoint's network (puffercpu). Every episode is recorded, so the parity test can check
-that the sim reproduced the real game under the policy's own inputs.
+Each episode is the env's floor episode on a floor of a new random start seed, set up as
+the training floors are (`floors1`), until the floor's bosses are dead, the player dies or
+`max_steps` decisions pass; `--mode arena` plays arena episodes. Every frame is imported into
+an `IsGame` with the parity test's import (the floor's state on the first frame and at each
+room change), observed with `is_observe` and acted on by the checkpoint's network
+(puffercpu). Every episode is recorded, so the parity test can check that the sim
+reproduced the real game under the policy's own inputs; an assert there is content the
+real floor reached that the sim has not ported yet.
 
 To watch a checkpoint play, in a window on your desktop at the game's own speed:
 
 ```
-python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin              # arena waves
-python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin --mode run   # whole runs
+python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin                # whole runs
+python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin --mode arena   # arena waves
 ```
 
-It uses its own save and mod sandbox (`~/.cache/isaac-decomp/xdg-watch`, only the puffer
-mod enabled; your game and mods are untouched), `ISAAC_DISPLAY` (default `:0`) and one sync
-per logic frame (under 1 ms of work per frame). `ISAAC_SOUND=1` turns the sound on; `--size`
-sets the window.
+Each run reports the rooms it entered and cleared, the bosses it beat and the stage it
+reached. It uses its own save and mod sandbox (`~/.cache/isaac-decomp/xdg-watch`, only the
+puffer mod enabled; your game and mods are untouched), `ISAAC_DISPLAY` (default `:0`) and
+one sync per logic frame (about 1 ms of work per frame, a few ms at room changes).
+`ISAAC_SOUND=1` turns the sound on; `--size` sets the window. A checkpoint must match the
+observation it was trained with (`IS_OBS_SIZE`, 3320 values since the floor observation);
+older ones (2704 values) need the `isaac.h` from before commit 70840e5c.

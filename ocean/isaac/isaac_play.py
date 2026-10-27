@@ -1,24 +1,34 @@
 #!/usr/bin/env python3
-# Plays a trained policy in the real game, in the CUDA env's arena (ocean/isaac/isaac.cu):
-# the start room of a fresh run, marked uncleared with its doors shut (isaac_trace.py's
-# `arena` scenario records the env's base state the same way), 1..6 flies, attack flies and
-# pooters on free cells at least 120 units from the player, one decision per env.frameskip
-# logic frames, until they are all dead (cleared), the player's health is gone, or
-# env.max_steps decisions. --open-doors keeps the start room as the run left it (policies
-# trained on the first arena, which had its doors open; walking out ends the episode as
-# "left"). Each episode is one game launch and one trace, which tests/test_isaac_parity.c
-# then checks: the sim must follow the game under the policy's own inputs.
+# Plays a trained policy in the real game as the CUDA env (ocean/isaac/isaac.cu) plays it,
+# one decision per env.frameskip logic frames, and records each episode as a trace that
+# tests/test_isaac_parity.c then checks: the sim must follow the game under the policy's
+# own inputs.
 #
-#   python3 ocean/isaac/isaac_play.py CHECKPOINT.bin OUT_PREFIX [--episodes N] [--seed S]
+# floor (the training mode): a run from a new random start seed, set up as isaac_trace.py
+# floors1 sets up the env's base states (Seeds::SetStartSeed, "stage 1", 30 settle frames
+# standing still), played until the floor's bosses are dead (the boss room's bosses gone
+# after they were seen alive), the player dies, or env.max_steps decisions pass.
+# arena (a test): the start room of a fresh run, marked uncleared with its doors shut as
+# the env's reset shuts its base state (ARENA_LUA), 1..6 flies, attack flies and pooters on
+# free cells at least 120 units from the player, until they are all dead (cleared), the
+# player dies, or 900 decisions. --open-doors keeps the start room as the run left it
+# (policies trained on the first arena; walking out ends the episode as "left").
+#
+#   python3 ocean/isaac/isaac_play.py CHECKPOINT.bin OUT_PREFIX [--mode floor|arena]
+#       [--episodes N] [--seed S]
 #
 # The observation is built from the game's memory by the parity test's import and the env's
 # is_observe, and the policy runs on the CPU (build/isaac/libisaac_play.so, isaac_play.c).
 import argparse, ctypes, math, os, random
 from isaac_game import IsaacGame
-from isaac_trace import ARENA_LUA, HELD_AT, Trace, record_sync, sync_contents
+from isaac_trace import (ARENA_LUA, HELD_AT, Trace, level_blob, level_inputs, record_sync,
+    sync_contents)
 
 FRAMESKIP = 2       # config/isaac.ini [env]
-MAX_STEPS = 900
+MAX_STEPS = 900     # the arena's
+FLOOR_STEPS = 4500  # config/isaac.ini [env] max_steps
+# the walkthrough traces' syncs (isaac_trace.py walkthrough): a multi-room frames trace
+FLOOR_SYNC = 1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048
 # the syncs of the flies/pooters traces (walk(..., shoot=True, bits=2 | 8))
 SYNC = 1 | 2 | 4 | 8 | 16 | 1024 | 2048
 WAVE = [(13, 0), (18, 0), (14, 0), (14, 1)]     # isaac_reset's r % 4
@@ -114,10 +124,75 @@ def episode(lib, path, rng, open_doors):
         "hurt": start - status[1], "records": t.n}
 
 
+def floor_episode(lib, path, rng):
+    g = IsaacGame(["--set-stage=1", "--set-stage-type=0"])
+    g.sync()
+    seed = rng.getrandbits(32) or 1
+    g.set_start_seed(seed)
+    g.reply(["exec stage 1"])
+    kind, args = g.sync()
+    assert kind == "F", kind
+    g.reply(["sync %d" % FLOOR_SYNC])
+    t = Trace(path)
+    status = (ctypes.c_int * STATUS)()
+    held, n, steps, result, cell = 0, 0, 0, "timeout", None
+    rooms, cleared, boss_seen, prev = set(), 0, False, None
+    while True:
+        kind, args = g.sync()
+        if kind != "F":
+            record_sync(g, t, kind, args, held)
+            g.reply(["held %d" % held])
+            continue
+        # the 30th frame after "stage 1" is the env's base state (floors1's settle frames)
+        n += 1
+        ents, blobs = sync_contents(g, kind, args)
+        a = g.game()
+        own = blobs
+        if g.i32(a + 0x99f0) != cell:
+            # the floor's state for the view's doors and minimap, on the first frame and at
+            # every room change (as isaac_watch.py sends it); the trace's first record
+            # carries it as a walkthrough trace's does
+            cell = g.i32(a + 0x99f0)
+            own = blobs + [(10, a, level_blob(g, False, level_inputs(g, False)))]
+        view = t.build(g, kind, args, 0, ents, own)
+        lib.isaac_play_import(view, len(view))
+        data = bytearray(t.build(g, kind, args, 0, ents, own if n == 1 else blobs))
+        lib.isaac_play_status(status)
+        s = tuple(status)
+        rooms.add(s[2])
+        if prev is not None and s[2] == prev[2] and not prev[6] and s[6]:
+            cleared += 1
+        boss_seen = boss_seen or (s[3] == RT_BOSS and s[4] > 0)
+        prev = s
+        done = None
+        if n > 29 and s[1] <= 0:
+            done = "died"
+        elif boss_seen and s[3] == RT_BOSS and s[4] == 0:
+            done = "boss"
+        elif n >= 29 and (n - 29) % FRAMESKIP == 0:
+            if steps == FLOOR_STEPS:
+                done = "timeout"
+            else:
+                held = lib.isaac_play_act(1 if steps == 0 else 0)
+                steps += 1
+        data[HELD_AT:HELD_AT + 4] = held.to_bytes(4, "little")
+        t.write(bytes(data))
+        if done:
+            result = done
+            break
+        g.reply(["held %d" % held])
+    g.reply()
+    g.close()
+    t.close()
+    return {"result": result, "steps": steps, "frames": n, "seed": seed, "rooms": len(rooms),
+        "cleared": cleared, "records": t.n}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoint")
     ap.add_argument("out_prefix")
+    ap.add_argument("--mode", choices=("floor", "arena"), default="floor")
     ap.add_argument("--episodes", type=int, default=5)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--hidden", type=int, default=256)
@@ -129,12 +204,22 @@ if __name__ == "__main__":
     rng = random.Random(a.seed)
     out = []
     for k in range(a.episodes):
-        r = episode(lib, "%s-ep%d.trace" % (a.out_prefix, k), rng, a.open_doors)
+        path = "%s-ep%d.trace" % (a.out_prefix, k)
+        if a.mode == "floor":
+            r = floor_episode(lib, path, rng)
+            print("episode %d: %s after %d steps (%d frames), start seed %08x, %d rooms "
+                "entered, %d cleared" % (k, r["result"], r["steps"], r["frames"], r["seed"],
+                r["rooms"], r["cleared"]), flush=True)
+        else:
+            r = episode(lib, path, rng, a.open_doors)
+            print("episode %d: %s after %d steps (%d frames), wave %s, health lost %d"
+                % (k, r["result"], r["steps"], r["frames"], r["wave"], r["hurt"]), flush=True)
         out.append(r)
-        print("episode %d: %s after %d steps (%d frames), wave %s, health lost %d"
-            % (k, r["result"], r["steps"], r["frames"], r["wave"], r["hurt"]), flush=True)
     n = len(out)
-    count = {k: sum(r["result"] == k for r in out) for k in ("cleared", "died", "left", "timeout")}
-    print("%d episodes: cleared %d, died %d, left %d, timeouts %d, mean steps %.1f, "
-        "mean health lost %.2f" % (n, count["cleared"], count["died"], count["left"],
-        count["timeout"], sum(r["steps"] for r in out) / n, sum(r["hurt"] for r in out) / n))
+    kinds = ("boss", "died", "timeout") if a.mode == "floor" else ("cleared", "died", "left",
+        "timeout")
+    print("%d episodes: %s, mean steps %.1f" % (n, ", ".join("%s %d" % (k, sum(r["result"] == k
+        for r in out)) for k in kinds), sum(r["steps"] for r in out) / n))
+    if a.mode == "floor":
+        print("mean rooms entered %.2f, mean rooms cleared %.2f" % (
+            sum(r["rooms"] for r in out) / n, sum(r["cleared"] for r in out) / n))

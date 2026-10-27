@@ -8,13 +8,14 @@
 # (isaac_play.c, on the CPU). The policy sees and drives the game exactly as it saw and
 # drove the CUDA env.
 #
-#   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin              # the trained arena
-#   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin --mode run   # whole runs
+#   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin                # whole runs
+#   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin --mode arena   # an arena policy
 #
-# arena: isaac_play.py's episodes back to back in one window, each in a fresh run (as each
-# training episode starts from the base state): the start room shut with ARENA_LUA and a
-# random wave, until it is cleared, the player dies or env.max_steps decisions pass.
-# run: runs from their start room, a new one when the player dies. Ctrl-C quits.
+# run (policies trained on floors, the training mode): runs from their start room, a new
+# one when the player dies; each run reports the rooms it entered and cleared, the bosses it
+# beat and the stage it reached. arena: isaac_play.py's arena episodes back to back in one
+# window, each in a fresh run: the start room shut with ARENA_LUA and a random wave, until
+# it is cleared, the player dies or 900 decisions pass. Ctrl-C quits.
 # ISAAC_SOUND=1 plays the game's sound (every trace is recorded muted).
 import argparse, os, random, time
 
@@ -134,7 +135,7 @@ class Watch:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoint")
-    ap.add_argument("--mode", choices=("arena", "run"), default="arena")
+    ap.add_argument("--mode", choices=("run", "arena"), default="run")
     ap.add_argument("--episodes", type=int, default=0, help="stop after N (0: until Ctrl-C)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--hidden", type=int, default=256)
