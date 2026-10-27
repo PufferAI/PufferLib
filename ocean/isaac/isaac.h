@@ -12859,6 +12859,136 @@ death:
     }
 }
 
+// The queued damage an AI drops (ai_boil, ai_fred, ai_walking_boil, the mobile host): the
+// entries flagged 4 whose source is neither the player nor fired by one (spawner types 1
+// and 3), unless flagged 0x1000. Returns the damage that stays queued, which the boil
+// family uses to reset its regeneration. Entity::Update still applies the entries one by
+// one, so zeroing the amount is the whole effect (the +0x20 total keeps its stale value in
+// the game too).
+IS_FN float is_drop_refused_damage(IsEnt* e) {
+    float kept = 0.0f;
+    for (int i = 0; i < e->n_damage; i++) {
+        IsDamage* d = &e->damage[i];
+        if ((d->flags & 4) && d->src_type != 1 && d->src_spawner != 1 && d->src_spawner != 3
+                && !(d->flags & 0x1000)) {
+            d->amount = 0.0f;
+        } else {
+            kept = kept + d->amount;
+        }
+    }
+    return kept;
+}
+
+// Entity::HasFullHealth
+IS_FN int is_full_health(const IsEnt* e) {
+    return e->max_hp <= e->hp;
+}
+
+// Room::GetRandomPosition(margin): two draws, a lerp inside the room's clamp rectangle,
+// then GetClampedPosition with the margin on all four sides. Only the flat rooms: an L or
+// I room samples its area rectangle instead.
+IS_FN V2 is_room_random_position(IsGame* g, float margin) {
+    const IsRoom* r = &g->room;
+    assert(r->shape < 9);
+    float rx = is_random(&g->mt);
+    float ry = is_random(&g->mt);
+    ry = is_lerp(r->top, r->bottom, ry);
+    rx = is_lerp(r->left, r->right, rx);
+    return is_clamped_position_margin(r, v2(rx, ry), margin, margin, margin, margin);
+}
+
+// Entity_NPC::ai_globin: the globin family (24 Globin, 278 Black Globin). It walks at the
+// player (fleeing when frightened) at a speed set by its type and variant; the black
+// globin throws a spider at the player whenever 5 HP of damage landed on it. On death the
+// globin regenerates: the plain one plays "ReGen" with 10 HP and drifts while its body
+// grows back (a variant-2 globin drops a spider on the way when the room has fewer than 7
+// enemies), the black one splits into its body (0x118) and its head (0x117, at a free cell
+// near it).
+IS_FN void is_ai_globin(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    if (n->state == 0) {
+        n->state = 4;
+        n->v1.x = e->hp;   // the AI keeps the HP its last regeneration started from here
+        return;
+    }
+    if (t == 0x116 && 5.0f < n->v1.x - e->hp) {
+        n->v1.x = e->hp;
+        V2 pl = g->ent[is_player_target(g, e)].pos;
+        V2 at = v2(is_lerp(e->pos.x, pl.x, 0.75f), is_lerp(e->pos.y, pl.y, 0.75f));
+        at = is_find_free_pickup_spawn(g, at, 0.0f, 0);
+        is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+        is_sound(g, 0xb5, 2);
+    }
+    if (e->dead && t == 0x18 && e->variant == 2) {
+        // the dank globin's body leaves a big blood splat (cosmetic: its Init and first
+        // update only draw)
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x1a);
+        is_hook(g, 'U', 0x1a);
+    }
+    if (n->state == 4) {
+        if (is_random_n(&g->mt, 10) == 0) {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.5f + 0.2f);
+        }
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        if (!(e->flags & 0x1000800)) {
+            float speed = 0.6f;
+            if (t != 0x116) {
+                speed = 0.75f;
+                if (e->variant != 2) {
+                    speed = ((float)e->variant + 1.0f) * 0.35f + 0.4f;
+                }
+            }
+            is_pf_find_grid_path(g, s, is_calc_target_position(g, e), speed, 0, 1);
+        } else {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            e->friction = e->friction * 0.8f;
+        }
+        if (n->pf.direct && is_random_n(&g->mt, 3) == 0) {
+            is_sound(g, 0xa5, 0x28);
+        }
+        e->friction = e->friction * 0.97f;
+        e->flip_x = e->vel.x < 0.0f;
+        if (e->dead) {
+            if (t == 0x116) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_spawn(g, 0x118, 0, 0, e->pos, v2(0, 0), s, seed);
+                seed = is_mt_u32(&g->mt);
+                V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+                is_spawn(g, 0x117, 0, 0, at, v2(0, 0), s, seed);
+            } else {
+                e->dead = 0;
+                e->hp = 10.0f;
+                is_sprite_play(&e->sprite, IS_AN_ReGen, 0);
+                n->state = 3;
+                if (e->variant == 2 && is_alive_enemy_count(g, e) < 7) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int sp = is_spawn(g, 0x55, 0, 0, e->pos, v2(0, 0), s, seed);
+                    g->ent[sp].flags &= ~4ull;
+                }
+            }
+        }
+    } else {
+        V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+        float len = v2_len(d);
+        if (e->variant == 1) {
+            // variant 1 (the gazing globin) is pulled at the player instead of walking
+            if (len < 200.0f) {
+                V2 pull = v2_mul(d, 0.5f / len);
+                e->vel = v2_sub(e->vel, v2_div(pull, e->friction));
+            }
+            e->friction = e->friction * 0.83f;
+        } else {
+            e->friction = e->friction * 0.7f;
+        }
+        if (is_sprite_finished(&e->sprite, IS_AN_ReGen)) {
+            n->state = 4;
+        }
+    }
+}
+
 // Entity_NPC::ai_spider: spiders and the big spider that splits on death.
 IS_FN void is_ai_spider(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -13022,6 +13152,10 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x19:
         is_ai_boomfly(g, s);
+        break;
+    case 0x18:
+    case 0x116:
+        is_ai_globin(g, s);
         break;
     case 0x1b:
         is_ai_host(g, s);
