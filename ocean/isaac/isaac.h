@@ -2355,18 +2355,26 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     float dmg = p->damage;
     float scale = (float)((double)(dmg * 0.04f * 1.0f + 0.6f)
         + sqrt((double)(1.0f * dmg)) * 0.15000000596046448);
+    uint64_t flags = p->tear_flags;
+    // GetTearHitParams: The Common Cold rolls separately for each tear.
+    if (is_has_collectible(p, 0x67)) {
+        int n = 4 - (int)(p->luck * 0.25f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x10;
+        }
+    }
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 2, 0, 0, v2_add(at, vel), vel, 0, seed);
     IsEnt* e = &g->ent[s];
     e->u.tear.height = p->tear_height;
-    if (!(p->tear_flags & 0x100000000000000ull)) {
+    if (!(flags & 0x100000000000000ull)) {
         e->u.tear.falling_speed = is_random(&g->mt) * 0.2f - p->tear_falling_speed;
     } else {
         e->u.tear.falling_speed = p->tear_falling_speed;
     }
     e->coll_damage = dmg;
     e->u.tear.base_damage = dmg;
-    e->u.tear.tear_flags = p->tear_flags;
+    e->u.tear.tear_flags = flags;
     is_tear_set_scale(e, scale);
     e->u.tear.falling_accel = p->tear_falling_accel;
     e->parent = 0;
@@ -13693,7 +13701,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x87ull));
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x97ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
@@ -13735,6 +13743,16 @@ hit:
     }
     if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 2)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
+    }
+    // ApplyTearFlagEffects / Entity::AddPoison.
+    if ((tr->tear_flags & 0x10) && is_enemy(o) && !(o->flags & 1)
+            && o->status[10] < 1) {
+        int duration = o->status[3] + 40;
+        o->status[3] = duration < 120 ? duration : 120;
+        o->flags |= 0x40;
+        if (is_boss(o)) {
+            o->status[10] = 240;
+        }
     }
     if (tr->tear_flags & 2) {
         return 1;
