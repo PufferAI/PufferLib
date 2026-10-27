@@ -746,7 +746,8 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->shape = 1;
     const Blob* gb = rec_blob(rec, 6);
     if (gb->size >= 44) {
-        r->desc_flags = (uint32_t)G(int, gb->b, 24);
+        // the current descriptor's flags (Room+8 -> RoomDescriptor+0x50) go into
+        // is_desc(g, room_index): import_game sets them once room_index is known
         r->deco_seed = G(uint32_t, gb->b, 28);
         r->spawn_seed = G(uint32_t, gb->b, 32);
         r->award_seed = G(uint32_t, gb->b, 36);
@@ -873,6 +874,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->debug_flags = G(uint32_t, gb, 20);
     if (rec_blob(r, 6)->size >= 44) {
         g->room_index = G(int, gb, 40);
+        // Room+8 is the level's descriptor of the room it is in; its flags (clear bit,
+        // spikes summoned, the first-visit rolls) are the only copy the game has
+        is_desc(g, g->room_index)->flags = (uint32_t)G(int, gb, 24);
     }
     // traces before the light pass inputs were recorded on the game's default options
     // (lighting on) in unlit, uncursed rooms
@@ -1256,9 +1260,13 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
     CMP_I(rng.s1);
     CMP_I(rng.s2);
     if (s->type == IS_GRID_TNT || s->type == IS_GRID_SPIKES
-            || s->type == IS_GRID_SPIKES_ONOFF || s->type == IS_GRID_POOP
-            || (IS_GRID_ROCK <= s->type && s->type <= IS_GRID_ROCK_ALT)
-            || s->type == IS_GRID_ROCK_SS) {
+            || s->type == IS_GRID_SPIKES_ONOFF || s->type == IS_GRID_POOP) {
+        CMP_I(timer);
+    } else if (is_rock_type(s->type)
+            && (s->type == IS_GRID_ROCK_BOMB || s->state == 3)) {
+        // GridEntity_Rock+0x558 is uninitialized for the other rocks: InitSubclass writes
+        // it only for the bomb rock and Update/Destroy read it only when the state is the
+        // rubble's 3
         CMP_I(timer);
     }
     if (s->type == IS_GRID_FIREPLACE) {
@@ -1310,7 +1318,7 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
 }
 
 // The Room and its grid entities at an 'F' record
-static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
+static void cmp_room(Diff* d, int frame, const IsGame* gg, const IsRoom* s, const Rec* r) {
     const uint8_t* b = rec_blob(r, 1)->b;
     IsRoom g;
     import_room(&g, r);
@@ -1331,7 +1339,10 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
     CMP_I(room_timer);
     CMP_I(shockwave_next);
     if (rec_blob(r, 6)->size >= 44) {
-        CMP_I(desc_flags);
+        // Room+8's descriptor flags against the trace's copy
+        cmp_i(d, "descriptor flags", frame,
+            is_desc((IsGame*)gg, gg->room_index)->flags,
+            (long)G(int, rec_blob(r, 6)->b, 24));
     }
     for (int i = 0; i < s->w * s->h; i++) {
         const Blob* gb = 0;
@@ -2228,7 +2239,7 @@ static int test_frames(int argc, char** argv) {
                     G(int, rec_blob(r, 1)->b, 0x16b8));
                 cmp_i(&d, "room enemies new", r->isaac_frame, g.room_enemies_new,
                     G(int, rec_blob(r, 1)->b, 0x16b4));
-                cmp_room(&d, r->isaac_frame, &g.room, r);
+                cmp_room(&d, r->isaac_frame, &g, &g.room, r);
                 cmp_mt(&d, r->isaac_frame, "frame", &g.mt, r);
                 cmp_sounds(&d, &dr, r);
                 frames++;

@@ -25,9 +25,12 @@
     fprintf(stderr, "%s:%d %s\n", __FILE__, __LINE__, cudaGetErrorString(e_)); exit(1); } \
     } while (0)
 
+// held == CHAIN_OVER: the chain ended (no input sets more than the 12 ButtonAction bits)
+#define CHAIN_OVER 0xffffffffu
+
 __global__ void step_kernel(IsGame* g, const uint32_t* held, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < n) {
+    if (i < n && held[i] != CHAIN_OVER) {
         is_game_update(&g[i], held[i]);
     }
 }
@@ -201,6 +204,7 @@ int main(int argc, char** argv) {
     }
     uint32_t* ch_held = (uint32_t*)malloc((size_t)nc * 4);
     int* first_bad = (int*)malloc((size_t)nc * sizeof(int));
+    int* over = (int*)calloc((size_t)nc, sizeof(int));
     for (int c = 0; c < nc; c++) {
         h[c] = states[start[c]];
         first_bad[c] = -1;
@@ -208,8 +212,10 @@ int main(int argc, char** argv) {
     CUDA_OK(cudaMemcpy(dg, h, (size_t)nc * sizeof(IsGame), cudaMemcpyHostToDevice));
     for (int k = 0; k < chain_frames; k++) {
         for (int c = 0; c < nc; c++) {
-            ch_held[c] = held[start[c] + k];
-            is_game_update(&h[c], ch_held[c]);
+            ch_held[c] = over[c] ? CHAIN_OVER : held[start[c] + k];
+            if (!over[c]) {
+                is_game_update(&h[c], ch_held[c]);
+            }
         }
         CUDA_OK(cudaMemcpy(dh, ch_held, (size_t)nc * 4, cudaMemcpyHostToDevice));
         step_kernel<<<(nc + 63) / 64, 64>>>(dg, dh, nc);
@@ -219,12 +225,17 @@ int main(int argc, char** argv) {
             if (first_bad[c] < 0 && report("chain", start[c], k + 1, &h[c], &back[c])) {
                 first_bad[c] = k + 1;
             }
+            // a walk through a door ends the chain after its first frame, as it ends an env
+            // episode: a state from a trace without floor data has no room to walk into
+            over[c] |= h[c].trans_state != 0;
         }
     }
-    int bad_chains = 0;
+    int bad_chains = 0, n_over = 0;
     for (int c = 0; c < nc; c++) {
         bad_chains += first_bad[c] >= 0;
+        n_over += over[c];
     }
-    printf("chains: %d chains x %d frames, %d differ\n", nc, chain_frames, bad_chains);
+    printf("chains: %d chains x %d frames (%d ended at a door), %d differ\n", nc, chain_frames,
+        n_over, bad_chains);
     return bad_each || bad_chains;
 }
