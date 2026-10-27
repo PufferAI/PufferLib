@@ -15589,7 +15589,7 @@ IS_FN IS_NOINLINE void is_ai_hopper(IsGame* g, int s) {
         if (v2_is_zero(e->target_pos)) {
             // the next jump goes to a random spot far from the player, or towards it
             float reach = jump_dist * 1.3f + 130.0f;
-            if (t == 0x1d && v == 1) {
+            if (t == 0xf6 && v == 1) {
                 reach = reach * 0.7f;
             }
             V2 jump = v2(0, 0);
