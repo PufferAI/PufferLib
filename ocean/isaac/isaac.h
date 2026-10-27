@@ -14044,9 +14044,14 @@ IS_FN void is_ai_gusher(IsGame* g, int s) {
     }
     if (is_frame(g, e, 10, 0)) {
         if (t == 0xd3) {
-            is_mt_u32(&g->mt);
-            is_cosmetic_effect(g, 0x16);
-            is_hook(g, 'U', 0x16);
+            // the gusher dribbles a small blood creep every 10th frame
+            uint32_t seed = is_mt_u32(&g->mt);
+            int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+            IsEffect* wf = &g->ent[w].u.eff;
+            float r = is_random(&g->mt) * 0.3f + 0.2f;
+            wf->sprite_scale = v2(r, r);
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
         } else {
             if (t == 0xd2) {
                 is_make_splat(g, e->pos, is_random(&g->mt) * 0.4f + 0.4f);
@@ -14561,11 +14566,16 @@ IS_FN void is_ai_globin(IsGame* g, int s) {
         is_sound(g, 0xb5, 2);
     }
     if (e->dead && t == 0x18 && e->variant == 2) {
-        // the dank globin's body leaves a big blood splat (cosmetic: its Init and first
-        // update only draw)
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x1a);
-        is_hook(g, 'U', 0x1a);
+        // the dank globin's body leaves a big blood creep, 2x scale, 0xd2 frames
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x1a, 0, e->pos, v2(0, 0), s, seed);
+        IsEffect* wf = &g->ent[w].u.eff;
+        g->ent[w].parent = s;
+        wf->sprite_scale = v2(2.0f, 2.0f);
+        wf->timeout = 0xd2;
+        wf->lifespan = 0xd2;
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
     }
     if (n->state == 4) {
         if (is_random_n(&g->mt, 10) == 0) {
@@ -14675,28 +14685,30 @@ IS_FN void is_ai_knight(IsGame* g, int s) {
                 e->vel = v2_mul(e->vel, 0.01f);
             }
         }
-    } else if (e->type == 0xfe) {
-        // the floating knight hops along an axis and turns at each grid hit
-        int sf = n->state_frame;
-        n->state_frame = sf - 1;
-        if (sf == 0) {
-            n->state_frame = is_random_n(&g->mt, 0xf) + 0x1e;
-            n->i1 = is_random_n(&g->mt, 4);
-        }
-        int d = n->i1;
-        if (d < 0 || 3 < d) {
-            d = 0;
-        }
-        e->vel = v2_add(e->vel, v2_mul(is_axis_dir(d), 0.75f));
-        if (e->grid_hit) {
-            n->i1 = (d + 2) & 3;
-            e->pos = v2_sub(e->pos, e->vel);
-        }
     } else {
-        is_pf_move_randomly_axis_aligned(g, s, ((float)e->variant + (float)e->variant)
-            * 0.25f + 0.75f, 0);
-    }
-    if (n->state == 4) {
+        if (e->type == 0xfe) {
+            // the floating knight hops along an axis and turns at each grid hit
+            int sf = n->state_frame;
+            n->state_frame = sf - 1;
+            if (sf == 0) {
+                n->state_frame = is_random_n(&g->mt, 0xf) + 0x1e;
+                n->i1 = is_random_n(&g->mt, 4);
+            }
+            int d = n->i1;
+            if (d < 0 || 3 < d) {
+                d = 0;
+            }
+            e->vel = v2_add(e->vel, v2_mul(is_axis_dir(d), 0.75f));
+            if (e->grid_hit) {
+                n->i1 = (d + 2) & 3;
+                e->pos = v2_sub(e->pos, e->vel);
+            }
+        } else {
+            is_pf_move_randomly_axis_aligned(g, s, ((float)e->variant + (float)e->variant)
+                * 0.25f + 0.75f, 0);
+        }
+        // a charge that ends this frame (the state-4 reset above) skips the friction and
+        // the sight check: the game's goto leaves the state-4 body
         e->friction = e->friction * 0.8f;
         if (is_frame(g, e, 3, e->index) && !(e->flags & 0x1000a00)) {
             float r = is_random(&g->mt) * 16.0f;
@@ -14734,9 +14746,15 @@ IS_FN void is_ai_knight(IsGame* g, int s) {
         }
     }
     if (e->type == 0x11b && is_frame(g, e, 7, e->index)) {
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x16);
-        is_hook(g, 'U', 0x16);
+        // the bone knight leaves a small, short-lived blood creep every 7th frame
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+        IsEffect* wf = &g->ent[w].u.eff;
+        wf->sprite_scale = v2(0.5f, 0.5f);
+        wf->timeout = 0x14;
+        wf->lifespan = 0x14;
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
     }
 }
 
@@ -14990,10 +15008,16 @@ IS_FN void is_ai_brain(IsGame* g, int s) {
         c2 = is_frame(g, e, 0x18, e->index + 0xc);
     }
     if (c1 || (9.0f < v2_len_sq(e->vel) && c2)) {
-        is_mt_u32(&g->mt);
-        int v = e->type == 0x12d ? 0x17 : 0x16;
-        is_cosmetic_effect(g, v);
-        is_hook(g, 'U', v);
+        // the trail's creep: a real Entity_Effect (it damages a player standing on it),
+        // scaled 1.23 and updated at once
+        uint32_t seed = is_mt_u32(&g->mt);
+        int v = (e->type == 0x12d) + 0x16;
+        int w = is_spawn(g, 1000, v, 0, e->pos, v2(0, 0), s, seed);
+        IsEffect* wf = &g->ent[w].u.eff;
+        wf->sprite_scale = v2(1.23f, 1.23f);
+        wf->rotation = 0.0f;
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
     }
 }
 

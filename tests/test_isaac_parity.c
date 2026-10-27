@@ -721,9 +721,9 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the roundy's wave; the creeps 0x16..0x1a are ported but their spawn sites still route
-    // through is_cosmetic_effect, so their records are not compared yet
-    return variant == 0x3d;
+    // the roundy's wave and the creeps 0x16..0x1a (the brain's trail spawns them for real;
+    // their other spawn sites still route through is_cosmetic_effect)
+    return variant == 0x3d || (uint32_t)(variant - 0x16) < 5;
 }
 
 static int modelled(int type, int variant) {
