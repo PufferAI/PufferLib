@@ -41,7 +41,8 @@ class Trace:
         self.f.write(b"ISTR" + struct.pack("<I", 1))
         self.n = 0
 
-    def record(self, g, kind, args, held, ents, blobs=()):
+    def build(self, g, kind, args, held, ents, blobs=()):
+        # one record's bytes (the held mask sits at offset 9: HELD_AT)
         a0 = args[1] if kind == "F" else args[0]
         a1 = args[0] if kind == "F" else args[1] if len(args) > 1 else -1
         if a0 >= 1 << 31:
@@ -54,8 +55,17 @@ class Trace:
         out.append(struct.pack("<H", len(blobs)))
         for tag, addr, b in blobs:
             out.append(struct.pack("<IQI", tag, addr, len(b)) + b)
-        self.f.write(b"".join(out))
+        return b"".join(out)
+
+    def write(self, data):
+        self.f.write(data)
         self.n += 1
+
+    def record(self, g, kind, args, held, ents, blobs=()):
+        self.write(self.build(g, kind, args, held, ents, blobs))
+
+
+HELD_AT = 9
 
 
 def room_blobs(g):
@@ -143,17 +153,22 @@ def seeded(ents, seed):
     return [e for e in ents if struct.unpack_from("<I", e[1], 0x720)[0] == seed]
 
 
-def record_sync(g, t, kind, args, held, extra=()):
+def sync_contents(g, kind, args, extra=()):
+    # the entities and blobs a sync's record carries
     ents = g.entities()
     if kind == "F":
-        t.record(g, kind, args, held, ents, room_blobs(g) + [desc_blob(g), sound_blob(g),
-            game_blob(g)] + item_blob(g, ents) + damage_blobs(g, ents) + list(extra))
-    elif kind == "P":
-        t.record(g, kind, args, held, typed(ents, 1, 2))
-    elif kind in ("I", "R"):
-        t.record(g, kind, args, held, [])
-    else:
-        t.record(g, kind, args, held, seeded(ents, args[0]) + typed(ents, 1))
+        return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
+            + item_blob(g, ents) + damage_blobs(g, ents) + list(extra))
+    if kind == "P":
+        return typed(ents, 1, 2), []
+    if kind in ("I", "R"):
+        return [], []
+    return seeded(ents, args[0]) + typed(ents, 1), []
+
+
+def record_sync(g, t, kind, args, held, extra=()):
+    ents, blobs = sync_contents(g, kind, args, extra)
+    t.record(g, kind, args, held, ents, blobs)
 
 
 # the start room's door centers (1x1 room) and the move that heads back inside from each

@@ -1963,6 +1963,9 @@ static int test_pathfinder(void) {
     return 0;
 }
 
+// ocean/isaac/isaac_play.c (the real-game policy runner) includes this file for its trace
+// import and defines ISAAC_IMPORT_ONLY to leave the tests out
+#ifndef ISAAC_IMPORT_ONLY
 int main(int argc, char** argv) {
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
@@ -1990,3 +1993,4 @@ int main(int argc, char** argv) {
     fprintf(stderr, "unknown test %s\n", argv[1]);
     return 2;
 }
+#endif
