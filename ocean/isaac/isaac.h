@@ -1807,6 +1807,7 @@ typedef struct IsGame {
     int st_mode;            // +0x10 (bool) the ascent's own stage pick
     int st_anim;            // +0x14 probed StageTransition::eAnimation
     int minimap_shake;      // Minimap+0x214c8 the maze shake's frames left
+    int shop_visits;        // Game+0x215e90 Game::AddShopVisits' run counter
     int enter_slot;         // Game+0x99fc the door slot the player entered
     int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
     // working memory of the functions with large locals (off the CUDA stack, where every
@@ -8258,8 +8259,20 @@ IS_FN void is_door_update(IsGame* g, int i) {
     if (opened) {
         is_sprite_play(&d->sprite, IS_AN_Opened, 0);
     }
-    if ((g->curses & 0x10) != 0) {
-        assert(0);   // the cursed door damages a player standing in a normal door
+    // the spike door of a curse room: a player standing in it (within 15 units of the
+    // door's tile) takes 1.0 damage whose flag 0x10000 keeps the HP and the damage count
+    // (only the i-frames, the "Hit" animation and its sound). A door of a curse room
+    // damages from either side; a curse-of-darkness "self sacrifice" door is a normal one
+    if (v2_len_sq(v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i))) < 225.0f) {
+        int closed = d->cur_type != IS_RT_SECRET && d->cur_type != IS_RT_SUPERSECRET
+            && d->tgt_type != IS_RT_SECRET && d->tgt_type != IS_RT_SUPERSECRET;
+        int curse = closed && (d->cur_type == IS_RT_CURSE || d->tgt_type == IS_RT_CURSE);
+        int dark = (g->curses & 0x10) != 0 && d->cur_type == IS_RT_DEFAULT
+            && d->tgt_type == IS_RT_DEFAULT;
+        if ((curse || dark) && (g->ent[0].grid_coll == IS_EGC_GROUND
+                || g->room.type == IS_RT_CURSE || dark)) {
+            is_player_take_damage(g, 1.0f, 0x10000);
+        }
     }
     // a challenge room that can no longer be opened shuts its door again
     if (d->tgt_type == IS_RT_CHALLENGE && d->cur_type != IS_RT_SECRET
@@ -28066,7 +28079,9 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             d->flags &= ~0x40u;
         }
         if (r->type == IS_RT_SHOP) {
-            assert(0);   // Game::AddShopVisits (the shop visit counter, item 0x1a5)
+            // Game::AddShopVisits: the run's shop visit counter (only SaveState reads it);
+            // its sixth visit's TryUnlock(0x17b) is a persistent write, not run state
+            g->shop_visits++;
         }
     }
     // the descriptor's counts: Room::Init clears them right before the grid restore loop
@@ -28625,9 +28640,22 @@ IS_FN void is_level_update_visibility(IsGame* g) {
         && !is_has_collectible(&g->player, 0x5b));
 }
 
-// Level::ChangeRoom + the gameplay half of RoomTransition::change_room
+// Entity_Player::TriggerRoomExit(false): the room change ends the player's item state —
+// the queued item flushes, the item ANM2 unloads (so the held item stops showing), the
+// ItemState resets. The compass/charm/size temporary effects are item-based and unported.
+IS_FN void is_player_trigger_room_exit(IsGame* g) {
+    IsPlayer* p = &g->player;
+    is_flush_queue_item(g);
+    is_sprite_reset(&p->item_sprite);
+    p->extra_item = 0;
+    assert(!is_has_effect(p, 0x15) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
+        && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x76));
+    p->item_state = 0;
+}
+
 IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     IsLevel* L = &g->lev;
+    is_player_trigger_room_exit(g);   // Game::ChangeRoom's player loop
     // Game::ChangeRoom's StoreGlowingHourGlassState -> Game::SaveState clears the state
     // (GameState::Clear's draws) and saves the room; Level::ChangeRoom then saves the same
     // room once more at its top, after it has read the current index
@@ -28815,6 +28843,15 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     }
     if (g->trans_state == 1) {
         g->trans_timer = 0;
+        // RoomTransition::Update: the player's own extra animation (the curse door's
+        // "Hit") holds the room change for a frame: the walk clears it (animation 0),
+        // updates the player once, and changes the room in the same frame
+        if (g->player.extra_anim || g->player.extra_item) {
+            g->player.extra_anim = 0;
+            g->player.extra_item = 0;
+            is_player_update(g, held, 0);
+            is_hook(g, 'P', 0);
+        }
         g->ent[0].visible = 0;
         is_render_light_draws(g);          // PreRenderShadows of the room being left
         g->trans_state = 3;
