@@ -1484,6 +1484,9 @@ typedef struct IsGame {
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
+    // ItemOverlay (Game+0xbe08): 'state' 2 while a delay-less overlay is shown, which
+    // pauses Game::Update (only the overlay advances), and the frames it has played since
+    int overlay_state, overlay_frame;
     // SoundEffects::IsPlaying for the two ambient loops of Room::update_ambient_sounds
     // (the SoundActors are Manager state and outlive a room change, unlike the eased
     // volumes Room::reset zeroes): 0 the fire loop (0x10d), 1 the insect swarm (4)
@@ -2165,6 +2168,16 @@ IS_FN void is_sound(IsGame* g, int id, int delay) {
 // whose MT the 'I' hook takes, so only the sound's replay delay is recorded ('s')
 IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
     is_hook(g, 's', id << 8 | delay);
+}
+
+// ItemOverlay::Show: an overlay shown with no delay sets state 2, which pauses the game
+// (Game::IsPaused) until its animation ends; the ones reached so far play GiantBook.anm2's
+// "Appear" (34 frames: the layer's delays 9+15+9+1). ItemOverlay::Update runs each paused
+// Game::Update and shows the next frame
+IS_FN void is_item_overlay_show(IsGame* g, int id, int delay) {
+    assert(id == 0x1d && delay == 0);   // the other overlays' animations are unported
+    g->overlay_state = delay == 0 ? 2 : 1;
+    g->overlay_frame = 0;
 }
 
 // Game::Spawn of a cosmetic effect, after the spawner's seed draw: Room::AddEntity still
@@ -5137,6 +5150,10 @@ IS_FN void is_poop_destroy(IsGame* g, IsGrid* e) {
             }
         }
     } else if (v == 4) {
+        // the rainbow poop shows the rainbow item name (an overlay with no delay, so the
+        // game pauses for its animation) and plays the item sound
+        is_item_overlay_show(g, 0x1d, 0);
+        is_sound(g, 0x10e, 2);
         is_player_set_full_hearts(g);
     } else if (v == 5) {
         for (int k = 0; k < g->n_order; k++) {
@@ -18931,6 +18948,22 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         is_render(g);
         is_transition_frame(g, held);
         is_render(g);
+    }
+    // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
+    // overlay advances and the game renders (two 60 Hz frames per game frame); the call
+    // whose animation has ended resumes the game from the frame's level update, so that
+    // frame's player interpolation update is skipped and the 'P' covers the pause
+    while (g->overlay_state == 2) {
+        is_render(g);
+        is_render(g);
+        if (g->overlay_frame < 34) {
+            g->overlay_frame++;     // ItemOverlay::Update's frame of the animation
+            continue;
+        }
+        g->overlay_state = 0;
+        g->frame++;
+        is_level_update(g, held, 2 * (g->overlay_frame + 1));
+        return;
     }
     is_render(g);
     is_player_update(g, held, 1);
