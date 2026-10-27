@@ -10767,6 +10767,9 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
     }
     if (t != 14 && t != 214 && t != 249) {
         is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+        if (t == 61) {
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
     } else if (t == 14) {
         if (n->state < 5) {
             is_sprite_play(&e->sprite, IS_AN_Fly, 0);
@@ -10792,6 +10795,7 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
         if (is_try_shoot(g, s, 200.0f, 4, 7, 0, e->variant, &q)) {
             is_sprite_play(&e->sprite, IS_AN_Attack, 0);
             n->state = 8;
+            e->flip_x = g->ent[is_player_target(g, e)].pos.x - e->pos.x < 0.0f;
         }
         if (0 < n->projectile_cooldown) {
             e->friction = e->friction * 0.8f;
@@ -10997,6 +11001,7 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
             n->state = 3;
         }
     }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     int r = is_random_n(&g->mt, 10);
     if (r == 0) {
         float f = is_random(&g->mt);
@@ -11038,6 +11043,7 @@ IS_FN void is_ai_maw(IsGame* g, int s) {
         q.flags = e->variant == 2 ? 1 : 0;
         if (is_try_shoot(g, s, 200.0f, 4, 7, 0, 0, &q)) {
             is_sprite_play(&e->sprite, IS_AN_Shoot, 1);
+            e->flip_x = d.x < 0.0f;
             shot = 1;
         }
     } else {
@@ -11143,6 +11149,7 @@ IS_FN void is_ai_squirt(IsGame* g, int s) {
         float f = is_random(&g->mt);
         is_make_splat(g, e->pos, f * 0.5f + 0.2f);
     }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     if (e->variant == 1 && is_frame(g, e, 3, 0) && (n->state == 4
             || (n->state == 8 && is_sprite_event_seen(&e->sprite, IS_EV_Slide)))) {
         // the squirt's own trail effect, spawned and updated at once
@@ -11185,6 +11192,7 @@ IS_FN void is_ai_dart_fly(IsGame* g, int s) {
         e->friction = e->friction * 0.95f;
     }
     is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+    e->flip_x = 0.0f < e->vel.x;
 }
 
 IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
@@ -12171,19 +12179,20 @@ IS_FN void is_ai_hopper(IsGame* g, int s) {
 
 // Entity_NPC::anim_walkframe: the walk animation for a moving NPC (`vert` when standing
 // still or moving mostly vertically), flipped; render-only
-IS_FN void is_anim_walkframe(IsNpc* n, const IsEnt* e, int hori, int vert, float speed) {
+IS_FN void is_anim_walkframe(IsNpc* n, IsEnt* e, int hori, int vert, float speed) {
     if (n->champion && n->champion_friction <= 1.0f && n->champion_friction != 1.0f) {
         speed = speed * 0.5f;
     }
     float l2 = v2_len_sq(e->vel);
     if (speed * speed <= l2) {
         if (fabsf(e->vel.x) <= fabsf(e->vel.y)) {
-            is_sprite_play(&((IsEnt*)e)->sprite, vert, 0);
+            is_sprite_play(&e->sprite, vert, 0);
         } else {
-            is_sprite_play(&((IsEnt*)e)->sprite, hori, 0);
+            is_sprite_play(&e->sprite, hori, 0);
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
         }
     } else {
-        is_sprite_set_frame_named(&((IsEnt*)e)->sprite, vert, 0);
+        is_sprite_set_frame_named(&e->sprite, vert, 0);
     }
 }
 
@@ -12432,6 +12441,7 @@ IS_FN void is_ai_gaper(IsGame* g, int s) {
                 n->state_frame = 0;
                 if (fabsf(vy) < fabsf(vx)) {
                     is_sprite_play(&e->sprite, IS_AN_AttackHori, 0);
+                    e->flip_x = vx <= 0.0f && vx != 0.0f;
                 } else {
                     is_sprite_play(&e->sprite, IS_AN_AttackVert, 0);
                 }
