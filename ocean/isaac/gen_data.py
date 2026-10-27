@@ -258,11 +258,12 @@ def item_cfgs(data):
             if t == 4 and cache != "all":
                 bits |= 0x200   # familiars flag themselves
             truth = lambda k: {"true": 1, "false": 0}.get(str(a.get(k, "")), 0)
-            out[a["id"]] = "{%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d}" % (t,
-                truth("special"), truth("discharged"), a.get("maxhearts", 0),
+            out[a["id"]] = "{%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d}" % (
+                t, truth("special"), truth("discharged"), a.get("maxhearts", 0),
                 a.get("hearts", 0), a.get("soulhearts", 0), a.get("blackhearts", 0),
                 a.get("bombs", 0), a.get("keys", 0), a.get("coins", 0),
-                a.get("achievement", -1), a.get("maxcharges", 0), a.get("cooldown", 0), bits)
+                a.get("achievement", -1), a.get("maxcharges", 0), a.get("cooldown", 0), bits,
+                a.get("devilprice", 1))
         n = max(out) + 1
         return n, [out.get(i, "{0}") for i in range(n)]
 
@@ -273,7 +274,8 @@ def item_cfgs(data):
         n, r = rows(kinds)
         out += ["#define IS_N_%s %d" % (name, n),
             "// %s: type, special, discharged, maxhearts, hearts, soulhearts, blackhearts, "
-            "bombs, keys, coins, achievement, maxcharges, cooldown, cache flags"
+            "bombs, keys, coins, achievement, maxcharges, cooldown, cache flags, devil "
+            "price"
             % name.lower()]
         out += ["IS_TABLE(IsItemCfg, %s, [IS_N_%s], {" % (tbl, name)]
         out += ["    " + ", ".join(r[i:i + 4]) + "," for i in range(0, len(r), 4)]

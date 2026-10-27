@@ -850,6 +850,25 @@ PILE = [(10, 1), (10, 2), (10, 3), (10, 4), (10, 5), (10, 6), (10, 7), (10, 8), 
     (350, 1), (90, 1), (69, 0), (50, 1)]
 
 
+RANDOM_PILE = [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (301, 0), (150, 0), (150, 0),
+    (150, 0), (150, 0), (0, 0), (0, 0), (150, 0), (150, 0), (150, 0), (90, 0)]
+
+
+def random_pickups(g, t, frames, rng):
+    # the random pickup roll (variant 0 of every SubType table), the random card (301) and
+    # a row of shop items (150) whose Room::MakeShopItem takes the descriptor's slots in
+    # order; the player then walks over whatever spawned
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddHearts(-4) return 1")
+    g.lua("Isaac.GetPlayer(0):AddCoins(40) return 1")
+    g.lua("Isaac.GetPlayer(0):AddKeys(5) return 1")
+    for i, (v, st) in enumerate(RANDOM_PILE):
+        x, y = 120 + 80 * (i % 8), 150 + 60 * (i // 8)
+        g.lua("Isaac.Spawn(5, %d, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (v, st, x, y))
+    walk(g, t, frames, rng, bits=32)
+
+
 def pile(g, t, frames, rng):
     # every pickup kind stacked on the standing player: all acquisition paths run in list
     # order (the pedestal is left to its own trace)
@@ -1818,6 +1837,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "leeches": (leeches, ["--set-stage=1", "--set-stage-type=0"]),
     "spittingmaggots": (spittingmaggots, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups-random": (random_pickups, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
     "pile": (pile, ["--set-stage=1", "--set-stage-type=0"]),
     "levels": (levels, ["--set-stage=1", "--set-stage-type=0"]),
