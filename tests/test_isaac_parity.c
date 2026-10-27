@@ -274,6 +274,28 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         k->magnet = G(int, b, 0xc4c);
         k->anim_state = G(int, b, 0xc7c);
     }
+    if (e->type == 1000) {
+        int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
+        e->sprite.file = f;
+        e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
+        e->sprite.speed = G(float, b, 0x48 + 0x4d8);
+        import_anim(&e->sprite.base, b, 0x48, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
+        import_anim(&e->sprite.overlay, b, 0x48, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
+        IsEffect* ef = &e->u.eff;
+        ef->height = G(float, b, 0x740);
+        ef->falling_speed = G(float, b, 0x744);
+        ef->falling_accel = G(float, b, 0x748);
+        ef->sprite_scale = G(V2, b, 0x4e4);
+        ef->state = G(int, b, 0x788);
+        ef->min_radius = G(float, b, 0x78c);
+        ef->max_radius = G(float, b, 0x790);
+        ef->timeout = G(int, b, 0x794);
+        ef->lifespan = G(int, b, 0x798);
+        ef->is_following = G(uint8_t, b, 0x79c);
+        ef->follow_offset = G(V2, b, 0x7a0);
+        ef->rotation = G(float, b, 0x7ac);
+        ef->scale = G(float, b, 0x7b0);
+    }
     if (e->type == 4) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -306,6 +328,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         e->flip_x = G(uint8_t, b, 0x51c);
     }
     if (e->type == 1 || is_enemy(e)) {
+        e->slow_speed = G(float, b, 0x6b0);
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
         e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
@@ -601,7 +624,16 @@ static void import_mt(IsMt* m, const Rec* r) {
 
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
-static int modelled(int type) {
+static int effect_modelled(int variant) {
+    // the roundy's wave; the creeps 0x16..0x1a are ported but their spawn sites still route
+    // through is_cosmetic_effect, so their records are not compared yet
+    return variant == 0x3d;
+}
+
+static int modelled(int type, int variant) {
+    if (type == 1000) {
+        return effect_modelled(variant);
+    }
     return type == 1 || type == 2 || type == 4 || type == 5 || type == 9
         || (uint32_t)(type - 10) < 0x3de;
 }
@@ -721,7 +753,8 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     memset(slot_addr, 0, sizeof(slot_addr));
     int slot[MAX_ENTS];
     for (int i = 0, s = 1; i < r->n_ents; i++) {
-        slot[i] = r->ents[i].type == 1 ? 0 : modelled(r->ents[i].type) ? s++ : -1;
+        slot[i] = r->ents[i].type == 1 ? 0 : modelled(r->ents[i].type,
+            G(int, r->ents[i].b, 0x34)) ? s++ : -1;
         assert(slot[i] < IS_MAX_ENT);
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
@@ -891,6 +924,32 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_F(u.npc.pf.penalty);
         CMP_F(u.npc.pf.fear);
         CMP_I(u.npc.champion);
+        CMP_I(sprite.base.anim);
+        CMP_F(sprite.base.position);
+        CMP_I(sprite.base.playing);
+        CMP_I(sprite.base.events_now);
+        CMP_I(sprite.base.events_seen);
+    }
+    if (s->type == 1000) {
+        CMP_I(visible);
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_F(friction);
+        CMP_F(u.eff.height);
+        CMP_F(u.eff.falling_speed);
+        CMP_F(u.eff.falling_accel);
+        CMP_F(u.eff.sprite_scale.x);
+        CMP_F(u.eff.sprite_scale.y);
+        CMP_I(u.eff.state);
+        CMP_F(u.eff.min_radius);
+        CMP_F(u.eff.max_radius);
+        CMP_I(u.eff.timeout);
+        CMP_I(u.eff.lifespan);
+        CMP_I(u.eff.is_following);
+        CMP_F(u.eff.follow_offset.x);
+        CMP_F(u.eff.follow_offset.y);
+        CMP_F(u.eff.rotation);
+        CMP_F(u.eff.scale);
         CMP_I(sprite.base.anim);
         CMP_F(sprite.base.position);
         CMP_I(sprite.base.playing);
@@ -1190,7 +1249,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
         if (e->type == 1) {
             cmp_ent(d, frame, &g->ent[0], e->b);
             cmp_player(d, frame, &g->player, e->b, items_of(r));
-        } else if (modelled(e->type)) {
+        } else if (modelled(e->type, G(int, e->b, 0x34))) {
             int s = find_seed(g, G(uint32_t, e->b, 0x720), e->type);
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
@@ -1265,15 +1324,26 @@ static void unmodelled(IsGame* g, const Rec* r) {
 // expecting a player 'P', 'U' records of the tear it spawned (its synchronous first
 // update, inside the player's update) carry nothing the 'P' does not; any other record
 // there means the sim missed a spawn, which the MT check then reports.
-// Entity types whose updates the sim runs and the trace brackets with 'U'
-static int u_modelled(int type) {
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9;
+// Entity types whose updates the sim runs and the trace brackets with 'U'. An effect's 'U'
+// record carries only its type, so the InitSeed decides: a modelled effect is one the sim
+// holds (the creeps and the wave), a cosmetic one is not
+static int u_modelled(const IsGame* g, const Rec* r) {
+    int type = rec_type(r);
+    if (type != 1000) {
+        return type == 1 || type == 2 || type == 4 || type == 5 || type == 9;
+    }
+    for (int s = 0; s < IS_MAX_ENT; s++) {
+        if (g->ent[s].type == 1000 && g->ent[s].init_seed == rec_seed(r)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static const Rec* expect(Driver* dr, char kind, IsGame* g) {
     while (next_rec(dr)) {
         const Rec* r = &dr->r;
-        if ((r->kind == kind && (kind != 'U' || u_modelled(rec_type(r)))) || r->kind == 'F') {
+        if ((r->kind == kind && (kind != 'U' || u_modelled(g, r))) || r->kind == 'F') {
             return r;
         }
         if (kind == 'P') {
@@ -1289,7 +1359,7 @@ static const Rec* expect(Driver* dr, char kind, IsGame* g) {
 // modelled update: their MT is the state that update starts from
 static void drain(Driver* dr, IsGame* g) {
     while (next_rec(dr)) {
-        if (dr->r.kind != 'U' || u_modelled(rec_type(&dr->r))) {
+        if (dr->r.kind != 'U' || u_modelled(g, &dr->r)) {
             dr->pushed = 1;
             return;
         }
@@ -1313,7 +1383,7 @@ static void gap(Driver* dr, IsGame* g, int type, uint32_t seed) {
         if (r.kind == 'F' || r.kind == 'B' || r.kind == 'A') {
             break;
         }
-        if (r.kind == 'U' && u_modelled(rec_type(&r))) {
+        if (r.kind == 'U' && u_modelled(g, &r)) {
             break;
         }
     }
@@ -1345,6 +1415,23 @@ static void skip_frame(const Rec* r) {
 static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 'G') {
         dr.grid_phase = 1;
+        return;
+    }
+    if (kind == 'i') {
+        // a modelled effect's Init: its 'I' record carries the game's MT right after it,
+        // which the sim's own draws must already match (compare only, never resync)
+        const IsEnt* e = &g->ent[arg];
+        if (next_rec(&dr)) {
+            const Rec* r = &dr.r;
+            int ok = r->kind == 'I' && rec_type(r) == e->variant
+                && rec_seed(r) == e->init_seed;
+            cmp_i(dr.d, "effect init record", dr.isaac_frame, ok, 1);
+            if (!ok) {
+                dr.pushed = 1;
+                return;
+            }
+            cmp_mt(dr.d, dr.isaac_frame, "effect init", &g->mt, r);
+        }
         return;
     }
     if (kind == 'P') {
@@ -1417,7 +1504,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         const IsEnt* e = &g->ent[arg];
         // effect updates and spawns of unmodelled entities may come before the AI start
         while (next_rec(&dr) && kind == 'B' && (dr.r.kind == 'I'
-                || (dr.r.kind == 'U' && !u_modelled(rec_type(&dr.r))))) {
+                || (dr.r.kind == 'U' && !u_modelled(g, &dr.r)))) {
             unmodelled(g, &dr.r);
         }
         if (!dr.ok && !dr.pushed) {
@@ -1474,7 +1561,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         if (kind == 'I' && r->kind == 'U' && rec_type(r) == 2) {
             continue;  // first update of a tear spawned earlier in this update
         }
-        if (kind == 'I' && r->kind == 'U' && u_modelled(rec_type(r))) {
+        if (kind == 'I' && r->kind == 'U' && u_modelled(g, r)) {
             cmp_i(dr.d, "effect init record", -1, kind, r->kind);
             dr.pushed = 1;
             return;

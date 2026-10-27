@@ -332,6 +332,102 @@ def f32_add(a, b):
     return struct.unpack("<f", struct.pack("<f", a + b))[0]
 
 
+def png_rgba(path):
+    # A 8-bit RGBA, non-interlaced PNG's pixel rows (the only kind the creep sheet is):
+    # zlib-decode the IDAT stream, then undo the per-row filters.
+    import zlib
+    d = open(path, "rb").read()
+    assert d[:8] == b"\x89PNG\r\n\x1a\n", path
+    pos, idat, w = 8, b"", None
+    while pos < len(d):
+        n, kind = struct.unpack(">I4s", d[pos:pos + 8])
+        body = d[pos + 8:pos + 8 + n]
+        pos += 12 + n
+        if kind == b"IHDR":
+            w, h, depth, ctype, _, _, inter = struct.unpack(">IIBBBBB", body)
+            assert depth == 8 and ctype == 6 and inter == 0, (path, depth, ctype, inter)
+        elif kind == b"IDAT":
+            idat += body
+        elif kind == b"IEND":
+            break
+    raw = zlib.decompress(idat)
+    stride = w * 4
+    out, prev = [], bytearray(stride)
+    for y in range(h):
+        f = raw[y * (stride + 1)]
+        row = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = row[i - 4] if i >= 4 else 0
+            b = prev[i]
+            c = prev[i - 4] if i >= 4 else 0
+            if f == 1:
+                row[i] = (row[i] + a) & 0xff
+            elif f == 2:
+                row[i] = (row[i] + b) & 0xff
+            elif f == 3:
+                row[i] = (row[i] + (a + b) // 2) & 0xff
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                row[i] = (row[i] + pr) & 0xff
+            else:
+                assert f == 0, (path, f)
+        out.append(row)
+        prev = row
+    return w, h, out
+
+
+def effects(data, res):
+    # The creeps' contact test is ANM2::GetTexel: the query point must lie in the current
+    # animation's destination rect and land on a texel of the sheet whose alpha is above
+    # 0.5. The five creep sprites share one sheet and one animation list (24 animations of
+    # one layer whose frame keys share their geometry), so the table holds one row per
+    # animation (indexed by the animation's index in the file) plus the sheet's alpha bits.
+    cfg = {(e["id"], e.get("variant", 0)): e for e in data["entities"]}
+    paths = [cfg[(1000, v)]["anm2path"].replace("\\", "/").lower() for v in range(0x16, 0x1b)]
+    anims, sheet = None, None
+    for p in paths:
+        a = data["anm2"][p]
+        rows = []
+        for an in a["animations"]:
+            assert len(an["frames"]) > 0, (p, an["name"])
+            geoms = set()
+            for _, f in an["frames"]:
+                # only the geometry GetTexel reads; the tints animate but never the alpha
+                assert f["Visible"] == "true" and f["AlphaTint"] == "255", (p, an["name"], f)
+                assert f["XScale"] == "100" and f["YScale"] == "100", (p, an["name"], f)
+                assert f["Rotation"] in ("0", None), (p, an["name"], f)
+                geoms.add(tuple(float(f[k]) for k in
+                    ("XCrop", "YCrop", "Width", "Height", "XPosition", "YPosition",
+                        "XPivot", "YPivot")))
+            assert len(geoms) == 1, (p, an["name"], geoms)
+            rows.append(geoms.pop())
+        assert len(a["sheets"]) == 1, (p, a["sheets"])
+        assert anims is None or anims == rows, p
+        assert sheet is None or sheet == a["sheets"][0], p
+        anims, sheet = rows, a["sheets"][0]
+    w, h, px = png_rgba(os.path.join(res, "gfx", sheet.lower()))
+    bits = bytearray((w * h + 7) // 8)
+    for y in range(h):
+        for x in range(w):
+            if px[y][4 * x + 3] >= 128:
+                k = x + y * w
+                bits[k >> 3] |= 1 << (k & 7)
+    out = ["#define IS_N_EFFECT_ANIMS %d" % len(anims),
+        "#define IS_EFFECT_SHEET_W %d" % w, "#define IS_EFFECT_SHEET_H %d" % h,
+        "// the creeps' animations of %s: crop cell, size, position, pivot" % sheet.lower()]
+    out += ["IS_TABLE(IsEffectFrame, IS_EFFECT_ANIMS, [IS_N_EFFECT_ANIMS], {"]
+    out += ["    {%d, %d, %d, %d, %s, %s, %s, %s}," % (int(g[0]), int(g[1]), int(g[2]),
+        int(g[3]), f32(g[4]), f32(g[5]), f32(g[6]), f32(g[7])) for g in anims]
+    out += ["})", "// the sheet's alpha bits (>= 0.5), one bit per texel, row-major"]
+    out += ["IS_TABLE(uint8_t, IS_EFFECT_ALPHA, [%d], {" % len(bits)]
+    out += ["    " + ", ".join(str(b) for b in bits[i:i + 16]) + ","
+        for i in range(0, len(bits), 16)]
+    out += ["})"]
+    return out
+
+
 def backdrops(data):
     # backdrops.xml: the per-backdrop `walls` count Backdrop::LoadConfig stores at
     # entry+0x28 (indexed by eBackdrop). Room::Init reads it to decide whether the room's
@@ -397,6 +493,7 @@ def main():
     lines += cards(data)
     lines += backdrops(data)
     lines += room_layouts(data)
+    lines += effects(data, res)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write("\n".join(lines) + "\n")
     print("wrote", out)
