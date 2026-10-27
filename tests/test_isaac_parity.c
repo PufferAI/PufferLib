@@ -273,6 +273,38 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         k->magnet = G(int, b, 0xc4c);
         k->anim_state = G(int, b, 0xc7c);
     }
+    if (e->type == 7) {
+        IsLaser* l = &e->u.laser;
+        l->offset = G(V2, b, 0x670);
+        l->depth = G(float, b, 0x67c);
+        l->sprite_scale = G(float, b, 0x4e4);
+        l->parent_offset = G(V2, b, 0x740);
+        l->start_angle = G(float, b, 0x748);
+        l->angle = G(float, b, 0x74c);
+        l->last_angle = G(float, b, 0x750);
+        l->tear_flags = G(uint64_t, b, 0x758);
+        l->timeout = G(int, b, 0x760);
+        l->first_update = G(uint8_t, b, 0x764);
+        l->sample = G(uint8_t, b, 0x765);
+        l->shrink = G(uint8_t, b, 0x766);
+        l->length = G(float, b, 0x768);
+        l->curve = G(float, b, 0x7f8);
+        l->radius = G(float, b, 0x7fc);
+        l->rotating = G(uint8_t, b, 0x800);
+        l->rot_delay = G(int, b, 0x804);
+        l->rot_degrees = G(float, b, 0x808);
+        l->rot_speed = G(float, b, 0x80c);
+        l->max_distance = G(float, b, 0x810);
+        l->homing_type = G(int, b, 0x814);
+        l->end = G(V2, b, 0x818);
+        l->no_follow = G(uint8_t, b, 0x820);
+        l->black_hp_chance = G(float, b, 0x83c);
+        l->multidim = G(uint8_t, b, 0x850);
+        l->c878 = G(uint8_t, b, 0x878);
+        l->one_hit = G(uint8_t, b, 0x879);
+        l->grid_hit = G(uint8_t, b, 0x87a);
+        l->c87b = G(uint8_t, b, 0x87b);
+    }
     if (e->type == 4) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -600,7 +632,7 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int modelled(int type) {
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9
+    return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9
         || (uint32_t)(type - 10) < 0x3de;
 }
 
@@ -942,6 +974,48 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_F(mass);
         CMP_F(shadow);
     }
+    if (s->type == 7) {
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(visible);
+        CMP_I(subtype);
+        CMP_F(u.laser.offset.x);
+        CMP_F(u.laser.offset.y);
+        CMP_F(u.laser.depth);
+        CMP_F(u.laser.sprite_scale);
+        CMP_F(u.laser.parent_offset.x);
+        CMP_F(u.laser.parent_offset.y);
+        CMP_F(u.laser.start_angle);
+        CMP_F(u.laser.angle);
+        CMP_F(u.laser.last_angle);
+        CMP_I(u.laser.tear_flags);
+        CMP_I(u.laser.timeout);
+        CMP_I(u.laser.first_update);
+        CMP_I(u.laser.sample);
+        CMP_I(u.laser.shrink);
+        CMP_F(u.laser.length);
+        CMP_F(u.laser.curve);
+        CMP_F(u.laser.radius);
+        CMP_I(u.laser.rotating);
+        CMP_I(u.laser.rot_delay);
+        CMP_F(u.laser.rot_degrees);
+        CMP_F(u.laser.rot_speed);
+        CMP_F(u.laser.max_distance);
+        CMP_I(u.laser.homing_type);
+        CMP_F(u.laser.end.x);
+        CMP_F(u.laser.end.y);
+        CMP_I(u.laser.no_follow);
+        CMP_F(u.laser.black_hp_chance);
+        CMP_I(u.laser.multidim);
+        CMP_I(u.laser.c878);
+        CMP_I(u.laser.one_hit);
+        CMP_I(u.laser.grid_hit);
+        CMP_I(u.laser.c87b);
+        CMP_F(sprite_rotation);
+        CMP_I(parent);
+        CMP_F(target_pos.x);
+        CMP_F(target_pos.y);
+    }
     if (s->type == 9) {
         CMP_F(u.proj.height);
         CMP_F(u.proj.falling_speed);
@@ -1256,7 +1330,7 @@ static void unmodelled(IsGame* g, const Rec* r) {
 // there means the sim missed a spawn, which the MT check then reports.
 // Entity types whose updates the sim runs and the trace brackets with 'U'
 static int u_modelled(int type) {
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9;
+    return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9;
 }
 
 static const Rec* expect(Driver* dr, char kind, IsGame* g) {

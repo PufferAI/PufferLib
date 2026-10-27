@@ -456,6 +456,37 @@ def maggots(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def laser(g, t, frames, rng):
+    # Entity_Laser: enemy beams (EntityLaser.ShootAngle) of every straight variant, with
+    # timeouts that fade or kill them, a max distance, an active rotation, and both parent
+    # cases: a maw's frozen position, a beam riding a fly (its TargetPosition is zero, so
+    # the parent follow runs) and one told not to follow. Two maws stand in the beams so
+    # the beam's CollisionDamage and the player's 1-point hits both run; "debug 3" keeps
+    # the run alive and the player only walks (no tears) into the beams
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.Spawn(26, 0, 0, Vector(200, 300), Vector(0, 0), nil) return 1")
+    g.lua("Isaac.Spawn(26, 0, 0, Vector(160, 160), Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(1, Vector(300, 300), 180.0, 40, Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(2, Vector(300, 200), 135.0, 12, Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(3, Vector(120, 320), 0.0, 20, Vector(0, 0), nil) return 1")
+    g.lua("local l = EntityLaser.ShootAngle(9, Vector(480, 380), -90.0, 30, Vector(0, 0), nil) "
+        "l.MaxDistance = 200 return 1")
+    g.lua("local l = EntityLaser.ShootAngle(1, Vector(320, 200), 90.0, 60, Vector(0, 0), nil) "
+        "l:SetActiveRotation(20, 45.0, 3.0, false) return 1")
+    g.lua("EntityLaser.ShootAngle(5, Vector(200, 120), 45.0, 0, Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(7, Vector(400, 260), 200.0, 0, Vector(0, 0), nil) return 1")
+    g.lua("local l = EntityLaser.ShootAngle(6, Vector(200, 400), -45.0, 0, Vector(0, 0), nil) "
+        "l.MaxDistance = 150 return 1")
+    g.lua("local f = Isaac.Spawn(13, 0, 0, Vector(380, 140), Vector(0, 0), nil) "
+        "EntityLaser.ShootAngle(1, f.Position, 30.0, 0, Vector(0, 0), f) return 1")
+    g.lua("local f = Isaac.Spawn(13, 0, 0, Vector(240, 60), Vector(0, 0), nil) "
+        "local l = EntityLaser.ShootAngle(1, f.Position, 60.0, 0, Vector(0, 0), f) "
+        "l.DisableFollowParent = true return 1")
+    g.lua("local l = EntityLaser.ShootAngle(1, Vector(320, 420), -120.0, 20, Vector(0, 0), nil) "
+        "l.OneHit = true l.MaxDistance = 120 return 1")
+    walk(g, t, frames, rng, bits=2 | 8 | 256)
+
+
 def spiders(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     rocks(g, [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2),
@@ -974,7 +1005,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "hoppers": (hoppers, ["--set-stage=1", "--set-stage-type=0"]),
     "boomflies": (boomflies, ["--set-stage=1", "--set-stage-type=0"]),
     "hosts": (hosts, ["--set-stage=1", "--set-stage-type=0"]),
-    "blackmaw": (blackmaw, ["--set-stage=1", "--set-stage-type=0"])}
+    "blackmaw": (blackmaw, ["--set-stage=1", "--set-stage-type=0"]),
+    "laser": (laser, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
