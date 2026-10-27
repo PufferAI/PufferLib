@@ -9750,8 +9750,11 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
     if (e->target_pos.x == 0.0f && e->target_pos.y == 0.0f) {
         e->target_pos = e->pos;
         if (e->variant == 100) {
+            // a pedestal destroys the grid entity it stands on
             int i = is_grid_index(&g->room, e->pos);
-            assert(i < 0 || g->room.grid[i].type == IS_GRID_NULL);  // grid destroys
+            if (-1 < i) {
+                is_grid_destroy(g, i, 0);
+            }
         }
     }
     assert(k->magnet == 0);  // grid pull / swallowed item retarget
@@ -21873,7 +21876,9 @@ IS_FN IS_NOINLINE void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, u
         e->variant = 1;
     }
     if (e->type == 5 && e->variant == 0x12d) {
-        assert(0);   // ItemPool::GetCard: the item-pool slice
+        // the "random rune" entry becomes a card pickup with a rune from GetCard
+        e->variant = 300;
+        e->subtype = (uint16_t)is_item_pool_get_card(g, is_rng_next(&r), 0, 1, 1);
     }
     if (e->type == 5) {
         uint32_t u = is_rng_next(&r);
@@ -21906,8 +21911,11 @@ IS_FN IS_NOINLINE void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, u
             }
             goto after_pickup;
         } else {
-            if (e->variant == 300 && e->subtype != 0) {
-                assert(0);   // card unlocks: ItemConfig/ItemPool (the item slice)
+            if (e->variant == 300 && e->subtype != 0 && e->subtype < IS_N_CARDS
+                    && 0 <= IS_TAB(IS_CARDS)[e->subtype].achievement
+                    && !is_unlocked(g, IS_TAB(IS_CARDS)[e->subtype].achievement)) {
+                // a locked card is replaced by an unlocked one
+                e->subtype = (uint16_t)is_item_pool_get_card(g, u, 1, 1, 0);
             }
             goto after_pickup;
         }
