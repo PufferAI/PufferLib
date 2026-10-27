@@ -835,6 +835,23 @@ def random_pickups(g, t, frames, rng):
     walk(g, t, frames, rng, bits=32)
 
 
+def pedestal_grid(g, t, frames, rng):
+    # a collectible pedestal standing on a rock: Room::update's TargetPosition init
+    # destroys the grid entity under a variant-100 pickup
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((4, 3), 2), ((8, 3), 2)])
+    g.lua("Isaac.Spawn(5, 100, 0, Vector(200, 240), Vector(0, 0), nil) return 1")
+    g.lua("Isaac.Spawn(5, 100, 0, Vector(360, 240), Vector(0, 0), nil) return 1")
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
 def pile(g, t, frames, rng):
     # every pickup kind stacked on the standing player: all acquisition paths run in list
     # order (the pedestal is left to its own trace)
@@ -1803,6 +1820,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "spittingmaggots": (spittingmaggots, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups-random": (random_pickups, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups-pedestal-grid": (pedestal_grid, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
     "pile": (pile, ["--set-stage=1", "--set-stage-type=0"]),
     "levels": (levels, ["--set-stage=1", "--set-stage-type=0"]),
