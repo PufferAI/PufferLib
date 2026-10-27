@@ -605,6 +605,9 @@ typedef struct IsPf {
     uint64_t seen[8];
 } IsPf;
 
+// The length of the trails ai_larryjr's segments follow (NPC+0xf30, +0xf80)
+#define IS_TRAIL 8
+
 // Entity_NPC members
 typedef struct IsNpc {
     int state_frame;                // +0x740 StateFrame
@@ -634,6 +637,8 @@ typedef struct IsNpc {
     int boss_color;                 // +0x1058 BossColorIdx
     int group;                      // +0x105c GroupIdx
     int regen;                      // +0x1054 regenerating-champion frames (0 off)
+    V2 trail_pos[IS_TRAIL], trail_vel[IS_TRAIL];    // +0xf30, +0xf80 ai_larryjr's trails
+    int n_trail;                    // their deques' size (the game's only grows)
     IsPf pf;                        // +0x748 NPCAI_Pathfinder
 } IsNpc;
 
@@ -3066,6 +3071,8 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
+IS_FN void is_ai_gemini(IsGame* g, int s);
+IS_FN void is_ai_larryjr(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -12033,6 +12040,9 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
     }
     if (t != 14 && t != 214 && t != 249) {
         is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+        if (t == 61) {
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
     } else if (t == 14) {
         if (n->state < 5) {
             is_sprite_play(&e->sprite, IS_AN_Fly, 0);
@@ -12058,6 +12068,7 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
         if (is_try_shoot(g, s, 200.0f, 4, 7, 0, e->variant, &q)) {
             is_sprite_play(&e->sprite, IS_AN_Attack, 0);
             n->state = 8;
+            e->flip_x = g->ent[is_player_target(g, e)].pos.x - e->pos.x < 0.0f;
         }
         if (0 < n->projectile_cooldown) {
             e->friction = e->friction * 0.8f;
@@ -12263,6 +12274,7 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
             n->state = 3;
         }
     }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     int r = is_random_n(&g->mt, 10);
     if (r == 0) {
         float f = is_random(&g->mt);
@@ -12304,6 +12316,7 @@ IS_FN void is_ai_maw(IsGame* g, int s) {
         q.flags = e->variant == 2 ? 1 : 0;
         if (is_try_shoot(g, s, 200.0f, 4, 7, 0, 0, &q)) {
             is_sprite_play(&e->sprite, IS_AN_Shoot, 1);
+            e->flip_x = d.x < 0.0f;
             shot = 1;
         }
     } else {
@@ -12409,6 +12422,7 @@ IS_FN void is_ai_squirt(IsGame* g, int s) {
         float f = is_random(&g->mt);
         is_make_splat(g, e->pos, f * 0.5f + 0.2f);
     }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     if (e->variant == 1 && is_frame(g, e, 3, 0) && (n->state == 4
             || (n->state == 8 && is_sprite_event_seen(&e->sprite, IS_EV_Slide)))) {
         // the squirt's own trail effect, spawned and updated at once
@@ -12451,6 +12465,7 @@ IS_FN void is_ai_dart_fly(IsGame* g, int s) {
         e->friction = e->friction * 0.95f;
     }
     is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+    e->flip_x = 0.0f < e->vel.x;
 }
 
 IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
@@ -13444,19 +13459,20 @@ IS_FN void is_ai_hopper(IsGame* g, int s) {
 
 // Entity_NPC::anim_walkframe: the walk animation for a moving NPC (`vert` when standing
 // still or moving mostly vertically), flipped; render-only
-IS_FN void is_anim_walkframe(IsNpc* n, const IsEnt* e, int hori, int vert, float speed) {
+IS_FN void is_anim_walkframe(IsNpc* n, IsEnt* e, int hori, int vert, float speed) {
     if (n->champion && n->champion_friction <= 1.0f && n->champion_friction != 1.0f) {
         speed = speed * 0.5f;
     }
     float l2 = v2_len_sq(e->vel);
     if (speed * speed <= l2) {
         if (fabsf(e->vel.x) <= fabsf(e->vel.y)) {
-            is_sprite_play(&((IsEnt*)e)->sprite, vert, 0);
+            is_sprite_play(&e->sprite, vert, 0);
         } else {
-            is_sprite_play(&((IsEnt*)e)->sprite, hori, 0);
+            is_sprite_play(&e->sprite, hori, 0);
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
         }
     } else {
-        is_sprite_set_frame_named(&((IsEnt*)e)->sprite, vert, 0);
+        is_sprite_set_frame_named(&e->sprite, vert, 0);
     }
 }
 
@@ -13743,6 +13759,7 @@ IS_FN void is_ai_gaper(IsGame* g, int s) {
                 n->state_frame = 0;
                 if (fabsf(vy) < fabsf(vx)) {
                     is_sprite_play(&e->sprite, IS_AN_AttackHori, 0);
+                    e->flip_x = vx <= 0.0f && vx != 0.0f;
                 } else {
                     is_sprite_play(&e->sprite, IS_AN_AttackVert, 0);
                 }
@@ -14678,6 +14695,14 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x3f:
         is_ai_famine(g, s);
+        break;
+    case 0x4f:
+        is_ai_gemini(g, s);
+        break;
+    case 0x13:
+    case 0x59:
+    case 0xef:
+        is_ai_larryjr(g, s);
         break;
     case 0xed:
         assert(0);  // ai_maggot_leech and gameplay creep belong to walkers and effects slices
@@ -15641,6 +15666,727 @@ IS_FN void is_ai_famine(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_gemini for the Gemini family (79). Variants 0..2 are the big forms (the
+// main AI), 10..19 their babies and 20 the umbilical cord, which only drops its dead flag.
+IS_FN void is_ai_gemini_main(IsGame* g, int s);
+IS_FN void is_ai_gemini_baby(IsGame* g, int s);
+
+IS_FN void is_ai_gemini(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    float f = e->friction * 0.8f;
+    e->friction = f;
+    if (e->subtype != 0) {
+        e->friction = f * 0.92f;
+    }
+    int v = e->variant;
+    if (e->dead && (v == 1 || v == 0xb)) {
+        // a dying Steven or Steven baby bursts into eight shots out of its side
+        IsParams q = is_params(g);
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+        v = e->variant;
+    }
+    if (9 < v) {
+        if (v < 0x14) {
+            is_ai_gemini_baby(g, s);
+            return;
+        }
+        e->flags = (e->flags & ~4ull) | 0x40000;
+        return;
+    }
+    is_ai_gemini_main(g, s);
+}
+
+// Entity_NPC::ai_gemini_main: Gemini (variant 0), Steven (1) and the Blighted Ovum (2) walk
+// at the player; its first update spawns the baby at its side (variant + 10) and, for
+// Gemini, the eighteen umbilical cords of variant 20 that trail behind it. State 8 is the
+// rage that follows the baby's death.
+IS_FN void is_ai_gemini_main(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->variant == 2 && is_frame(g, e, 7, 0)) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x16);
+    }
+    if (n->state == 3) {
+        is_sprite_remove_overlay(&e->sprite);
+        is_sprite_play(&e->sprite, IS_AN_Pant, 0);
+        n->ai_speed = 0.0f;
+        n->state_frame = n->state_frame + 1;
+        if (100 < n->state_frame) {
+            n->state = 4;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_set_overlay_frame(&e->sprite, IS_AN_IdleHead, 0);
+        }
+    } else if (n->state < 4) {
+        if (n->state == 0) {
+            int c = is_spawn(g, e->type, e->variant + 10, 0, v2_add(e->pos, v2(0.0f, -8.0f)),
+                v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[c].parent = s;
+            e->child = c;
+            is_npc_update(g, c);
+            if (e->variant != 0) {
+                n->state = 4;   // its own colour is render-only
+            } else {
+                if (e->subtype != 1) {
+                    for (int i = 1;; i++) {
+                        int q = is_spawn(g, e->type, 0x14, 0, e->pos, v2(0, 0), s,
+                            is_mt_u32(&g->mt));
+                        if (i != 10) {
+                            g->ent[q].flags &= ~4ull;
+                        }
+                        g->ent[q].parent = s;
+                        g->ent[q].ent_coll = 0;
+                        g->ent[q].visible = 0;
+                        if (i != 10 && i == 0x12) {
+                            break;
+                        }
+                    }
+                }
+                n->state = 4;
+            }
+        }
+    } else if (n->state == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        float speed = e->variant == 2 ? 1.6f : 1.4f;
+        n->ai_speed = speed;
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), speed * 0.83f, 900, 1);
+        is_sprite_set_overlay_frame(&e->sprite, IS_AN_IdleHead, 0);
+        if (is_random_n(&g->mt, 0x3c) == 0
+                && (e->variant != 2 || is_random_n(&g->mt, 4) == 0)) {
+            is_sound(g, 0x7a, 2);
+            n->state_frame = 0;
+            n->state = 8;
+        }
+    } else if (n->state == 8) {
+        float speed = (n->ai_speed + 0.04f) * 0.98f;
+        n->ai_speed = speed;
+        if (e->variant == 2) {
+            speed = speed + 0.2f;
+        }
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), speed * 0.83f, 900, 1);
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_sprite_play_overlay(&e->sprite, IS_AN_RageBody, 0);
+        n->state_frame = n->state_frame + 1;
+        if (100 < n->state_frame) {
+            n->state_frame = 0;
+            n->state = (e->variant == 2) + 3;
+        }
+    }
+    // a child that lost its parent link is forgotten
+    if (e->child >= 0 && g->ent[e->child].parent < 0) {
+        e->child = -1;
+    }
+    if (e->subtype == 1) {
+        return;
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = e->variant == 0 ? is_query_type(g, 0x4f, -1, q) : 0;
+    if (e->child < 0 || e->dead) {
+        // the cords go with the baby
+        if (e->variant == 0) {
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (o->variant == 0x14 && o->parent == s) {
+                    is_remove(o);
+                }
+            }
+        }
+        return;
+    }
+    IsEnt* c = &g->ent[e->child];
+    V2 d = v2_sub(e->pos, c->pos);
+    float len = v2_len(d);
+    if (e->variant == 1) {
+        if (len <= 0.0f) {
+            return;
+        }
+        if (c->parent == s && c->friction != 0.0f) {
+            V2 v = v2_div(v2_mul(v2_mul(d, len - 26.0f), 0.1f), len);
+            c->vel = v2_add(c->vel, v2_div(v, c->friction));
+        }
+    } else if (76.0f < len) {
+        if (c->friction != 0.0f) {
+            V2 v = v2_div(v2_mul(v2_mul(d, len - 76.0f), 0.01f), len);
+            c->vel = v2_add(c->vel, v2_div(v, c->friction));
+        }
+    }
+    if (e->variant == 0) {
+        // the cords hang behind Gemini in a row that sags with its distance to the baby
+        float i = 0.0f;
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o->variant != 0x14 || o->parent != s) {
+                continue;
+            }
+            float a = (16.0f - i) / 18.0f;
+            float b = fabsf(i - 9.0f) * 0.5f;
+            float t = 196.0f - len <= 0.0f ? 0.0f : (196.0f - len) / 196.0f;
+            o->pos.x = (e->pos.x - d.x * a) - 6.0f;
+            o->pos.y = ((e->pos.y - a * d.y) - 20.0f) + (16.0f - b * b) * t * 1.5f + i * 0.8f;
+            o->visible = 1;
+            i = i + 1.0f;
+        }
+    }
+}
+
+// Entity_NPC::ai_gemini_baby: the babies follow their main form and shoot; a baby without
+// its parent rages (and a Steven baby turns at a third of its parent's health). The
+// Blighted Ovum's baby (variant 0xc) is not a boss and fires a laser line once it has
+// lined itself up with the player.
+IS_FN void is_ai_gemini_baby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        if (e->variant == 0xc) {
+            e->flags |= 1;
+            e->invincible = 1;
+            n->boss = 0;
+            if (e->parent >= 0) {
+                g->ent[e->parent].child = -1;
+            }
+            return;
+        }
+        return;
+    }
+    e->grid_coll = IS_EGC_WALLS;
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    V2 dtp = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    if (e->variant != 0xc) {
+        int rage = e->parent < 0;
+        if (!rage && e->variant == 0xb) {
+            float hp = g->ent[e->parent].hp;
+            rage = hp <= 60.0f && hp != 60.0f;
+        }
+        if (!rage) {
+            e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.25f), e->friction));
+            IsParams q = is_params(g);
+            if (n->projectile_delay == 0) {
+                is_sound(g, 0x13e, 2);
+                is_sound(g, 0xb2, 2);
+            }
+            q.height_mod = -15.0f;
+            q.falling_speed_mod = 3.0f;
+            q.velocity_multi = 1.2f;
+            if (is_try_shoot(g, s, 300.0f, 5, 0x11, 1, 0, &q)) {
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+            } else if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Walk01, 0);
+            }
+            if (fabsf(d.x) <= fabsf(d.y)) {
+                return;
+            }
+            e->flip_x = d.x < 0.0f;
+            return;
+        }
+        if (!is_sprite_finished(&e->sprite, IS_AN_Rage)) {
+            if (!is_sprite_playing(&e->sprite, IS_AN_Walk02)
+                    && !is_sprite_playing(&e->sprite, IS_AN_Rage)) {
+                is_sound(g, 0x19, 2);
+                is_sprite_play(&e->sprite, IS_AN_Rage, 1);
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Walk02, 0);
+        }
+        e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+        e->parent = -1;
+        e->vel = v2_div(e->vel, 0.85f);
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.5f), e->friction));
+        e->mass = 8.0f;
+        if (fabsf(d.x) <= fabsf(d.y)) {
+            return;
+        }
+        e->flip_x = d.x < 0.0f;
+        return;
+    }
+    if (e->parent < 0 || g->ent[e->parent].dead) {
+        is_kill(g, e);
+    }
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+    int sf = n->state_frame;
+    if (n->state == 4) {
+        if (sf < 0xa0) {
+            if (v2_len(d) < 300.0f) {
+                V2 v = v2_mul(v2_norm(d), 0.65f);
+                v.y = v.y * 0.9f;
+                e->vel = v2_add(e->vel, v2_div(v, e->friction));
+            }
+        } else {
+            float k = d.y * 0.01f;
+            float c = 0.2f <= k ? 0.2f : (-0.2f < k ? k : -0.2f);
+            e->vel.y = c / e->friction + e->vel.y;
+        }
+        if (is_random_n(&g->mt, 0x1e) == 0 && 0x3c < sf && sf < 0xa0) {
+            sf = 0xa0;
+        } else if (is_random_n(&g->mt, 0x28) == 0 && 0xf0 < sf) {
+            sf = 0;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Walk01, 0);
+        e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        int lined = 0;
+        if (0x28 < sf && (fabsf(dtp.x) < 20.0f || fabsf(dtp.y) < 20.0f)
+                && v2_len(dtp) < 300.0f && is_pos_visible(g, e->pos)) {
+            n->v1 = is_axis_unit(dtp);
+            lined = 1;
+            if (fabsf(n->v1.x) <= 0.0f) {
+                n->v1 = v2(0, 0);
+            } else {
+                n->state = 8;
+                n->state_frame = 0;
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+                e->flip_x = n->v1.x <= 0.0f && n->v1.x != 0.0f;
+            }
+        }
+        n->state_frame = lined ? n->state_frame + 1 : sf + 1;
+        return;
+    }
+    if (n->state == 8) {
+        if (sf == 0xf) {
+            assert(0);   // Entity_Laser::ShootAngle along the aim (the fliers slice)
+        }
+        if (0x37 < sf) {
+            n->state = 4;
+            n->state_frame = 1;
+            return;
+        }
+    }
+    n->state_frame = sf + 1;
+}
+
+// ---- NPC AI: Larry Jr. ----
+
+// The two Vector2 trails ai_larryjr pushes its position and velocity into (the game's
+// std::deque at NPC+0xf30 and NPC+0xf80). The deepest segment reads entry 6 back, so
+// keeping IS_TRAIL entries is enough; n_trail is still the deque's real size, which
+// decides whether a segment follows at all.
+#define IS_TRAIL 8
+
+// Entity::AddHealth
+IS_FN void is_add_health(IsEnt* e, float amount) {
+    float hp = amount + e->hp;
+    e->hp = e->max_hp <= hp ? e->max_hp : hp;
+}
+
+// Entity_NPC::check_circular_dependency_parent: whether linking a to b would close a loop
+IS_FN int is_circular_parent(const IsGame* g, int a, int b) {
+    if (a != b) {
+        int p = g->ent[b].parent;
+        for (;;) {
+            if (b == p || p < 0) {
+                return 0;
+            }
+            if (a == p) {
+                break;
+            }
+            p = g->ent[p].parent;
+        }
+    }
+    return 1;
+}
+
+// Entity_NPC::query_npcs_group: the room's enemies with one GroupIdx, in spawn order
+IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
+    int n = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (is_enemy((IsEnt*)e) && e->u.npc.group == group) {
+            out[n++] = (int16_t)g->order[k];
+        }
+    }
+    return n;
+}
+
+// ai_larryjr's trail push_front (both trails are pushed at the same sites)
+IS_FN void is_larryjr_trail_push(IsNpc* n, V2 pos, V2 vel) {
+    for (int i = IS_TRAIL - 1; i > 0; i--) {
+        n->trail_pos[i] = n->trail_pos[i - 1];
+        n->trail_vel[i] = n->trail_vel[i - 1];
+    }
+    n->trail_pos[0] = pos;
+    n->trail_vel[0] = vel;
+    n->n_trail++;
+}
+
+// ai_larryjr's last block (LAB_005f3054): The Hollow's subtypes leave their own spawn
+IS_FN void is_larryjr_death_spawn(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (!(e->type == 0x13 && e->variant == 1)) {
+        return;
+    }
+    if (e->subtype == 1) {
+        if (is_grid_collision_at(&g->room, e->pos) != 0) {
+            return;
+        }
+    }
+    if (e->subtype == 2) {
+        is_spawn(g, 0x19, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+    } else if (e->subtype == 3) {
+        is_spawn(g, 5, 0x14, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+    } else if (e->subtype == 1) {
+        is_spawn(g, 0x17, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+    }
+}
+
+// ai_larryjr's head: the walk, the stairs' steering for The Hollow and the Grub, the spit
+// of The Hollow's subtype 1, the walk animation and the grid damage 40 px ahead. Returns
+// the velocity its trail entry takes.
+IS_FN V2 is_larryjr_head(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->type == 0xef) {
+        // the Grub's segments take the chain's lowest remaining health as damage
+        float low = e->hp - e->damage_taken;
+        for (int c = e->child; c >= 0; c = g->ent[c].child) {
+            float v = g->ent[c].hp - g->ent[c].damage_taken;
+            low = v < low ? v : low;
+        }
+        for (int c = s; c >= 0; c = g->ent[c].child) {
+            IsEnt* o = &g->ent[c];
+            if (low < o->hp - o->damage_taken) {
+                is_take_damage(g, o, o->hp - low, 0, 0x1e, s);
+            }
+        }
+    }
+    int spit = 1;
+    if (0x1e < n->projectile_cooldown) {
+        n->projectile_cooldown--;
+        spit = 0;   // the game jumps to the animation
+    } else if (e->variant == 0) {
+        is_pf_move_randomly_axis_aligned(g, s, 2.0f, 0);
+        if (e->type == 0xef && !(e->flags & 0x1000a00)) {
+            if (0x32 < n->state_frame) {
+                const IsEnt* t = &g->ent[is_player_target(g, e)];
+                float f = is_random(&g->mt);
+                V2 at = v2_add(t->pos, v2_mul(v2_mul(t->vel, f), 16.0f));
+                V2 d = v2_sub(at, e->pos);
+                if ((fabsf(d.y) < 20.0f || fabsf(d.x) < 20.0f)
+                        && is_check_line(&g->room, e->pos, v2_add(e->pos, d), 0, 0, 0, 0)) {
+                    is_sound(g, 0x73, 2);
+                    e->target_pos = is_axis_unit(d);
+                    n->state_frame = 0;
+                    n->i1 = 1;
+                    assert(0);   // NPCAI_Pathfinder::ResetMovementTarget
+                }
+            } else {
+                n->state_frame = n->state_frame + 1;
+            }
+        }
+    } else if (e->type == 0xef) {
+        if (n->i1 == 0) {
+            is_pf_move_randomly_axis_aligned(g, s, 2.0f, 0);
+        } else if (!e->grid_hit && !(e->flags & 0x1000b00)) {
+            e->friction = e->friction * 0.9f;
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(e->target_pos, 3.7f), e->friction));
+            }
+        } else {
+            n->i1 = 0;
+            e->target_pos = v2(0, 0);
+        }
+    } else {
+        // the other heads steer by a random speed vector that bounces off the room's edges
+        if (v2_len_sq(e->vel) < 0.16000001f) {
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(is_random_unit_vector(g), 0.1f),
+                    e->friction));
+            }
+        }
+        V2 dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, 0.0f < e->vel.y ? 1.0f : -1.0f);
+        e->friction = e->friction * 0.85f;
+        float x0 = g->room.left + 1.0f, x1 = g->room.right - 1.0f;
+        float y0 = g->room.music_id != 0x37 ? g->room.top + 20.0f : 320.0f;
+        float y1 = g->room.bottom - 10.0f;
+        V2 was = e->pos;
+        e->pos.x = e->pos.x < x0 ? x0 : e->pos.x > x1 ? x1 : e->pos.x;
+        e->pos.y = e->pos.y < y0 ? y0 : e->pos.y > y1 ? y1 : e->pos.y;
+        int moved = e->pos.x != was.x || e->pos.y != was.y;
+        if (moved) {
+            if ((e->pos.x == x0 && e->vel.x < 0.0f) || (x1 == e->pos.x && 0.0f < e->vel.x)) {
+                e->vel.x = -e->vel.x;
+            }
+            int up = 0.0f < e->vel.y;
+            if (((e->pos.y == y0) || (y1 == e->pos.y)) && 0.0f < e->vel.y) {
+                e->vel.y = -e->vel.y;
+                up = 0.0f < e->vel.y;
+            }
+            dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, up ? 1.0f : -1.0f);
+        }
+        int reroll = v2_is_zero(n->v1) || (moved && is_random_n(&g->mt, 10) == 0);
+        if (v2_is_zero(n->v1)) {
+            reroll = 1;
+        }
+        if (reroll) {
+            n->v1 = is_random_n(&g->mt, 2) == 0 ? v2(3.0f, 1.6f) : v2(1.8f, 3.0f);
+        }
+        assert(!(e->flags & 0x200));       // confused: its own steering
+        assert(!(e->flags & 0x1000800));   // fleeing
+        if (e->friction != 0.0f) {
+            V2 m = v2(n->v1.x * dir.x, n->v1.y * dir.y);
+            e->vel = v2_add(e->vel, v2_div(m, e->friction));
+        }
+    }
+    if (spit && e->type == 0x13 && e->subtype == 1 && is_random_n(&g->mt, 3) == 0) {
+        if (n->projectile_cooldown < 1) {
+            is_sound(g, 0xb2, 2);
+            n->projectile_cooldown = is_random_n(&g->mt, 0x14) + 0x28;
+            IsParams q = is_params(g);
+            q.falling_accel_mod = 0.3f;
+            int16_t out[IS_MAX_SHOTS];
+            if (e->variant == 0) {
+                q.falling_speed_mod = -5.0f;
+                is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(e->vel), 7.5f), 0, &q, out);
+            } else {
+                is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(e->vel), 7.5f), 2, &q, out);
+            }
+        } else {
+            n->projectile_cooldown--;
+        }
+    }
+    int dir = is_direction(e->vel);
+    if (e->type == 0xef || e->type == 0x13) {
+        static const int heads[4] = {IS_AN_WalkHeadHori, IS_AN_WalkHeadUp, IS_AN_WalkHeadHori,
+            IS_AN_WalkHeadDown};
+        static const int attacks[4] = {IS_AN_AttackHeadHori, IS_AN_AttackHeadUp,
+            IS_AN_AttackHeadHori, IS_AN_AttackHeadDown};
+        if (e->type == 0xef && n->i1 != 0) {
+            is_sprite_play(&e->sprite, attacks[dir], 0);
+        } else {
+            is_sprite_play(&e->sprite, heads[dir], 0);
+        }
+        e->flip_x = dir == 0;
+    } else if (e->type == 0x59) {
+        static const int walks[4] = {IS_AN_WalkHori, IS_AN_WalkUp, IS_AN_WalkHori,
+            IS_AN_WalkDown};
+        is_sprite_play(&e->sprite, walks[dir], 0);
+        e->flip_x = dir == 0;
+    }
+    V2 vel = e->vel;
+    if (e->type == 0x13 && (e->child < 0 || g->ent[e->child].dead)) {
+        // the chain behind the head is gone: the head dies, and the last segment of a
+        // fully dead group drops the boss flag
+        is_kill(g, e);
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_group(g, n->group, q);
+        if (nq != 0 && g->ent[q[0]].dead) {
+            for (int i = 0; i < nq; i++) {
+                if (i == nq - 1) {
+                    if (g->ent[q[0]].index == e->index) {
+                        e->flags &= ~0x40000ull;
+                    }
+                    break;
+                }
+                if (!g->ent[q[i + 1]].dead) {
+                    break;
+                }
+            }
+        }
+    }
+    V2 ahead = v2_add(e->pos, v2_mul(v2_norm(e->vel), 40.0f));
+    is_room_damage_grid(g, is_grid_index(&g->room, ahead), 1);
+    return vel;
+}
+
+// ai_larryjr's body segment: it copies its parent's trail entry a fixed depth back (three
+// or four behind, five or six for Larry Jr.'s subtype 2) and drops poop while it has no
+// child. Returns the velocity its own trail entry takes.
+IS_FN V2 is_larryjr_body(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (e->type == 0x13 && e->subtype == 2 && e->parent >= 0) {
+        // subtype 2 shares its health with its parent
+        IsEnt* p = &g->ent[e->parent];
+        if (1.0f < fabsf(e->hp - p->hp)) {
+            float f = (p->hp - e->hp) * 0.5f;
+            e->hp = e->hp + f;
+            p->hp = p->hp - f;
+        }
+    }
+    int depth = 3 + (e->variant != 1);
+    if (e->subtype == 2 && e->type == 0x13) {
+        depth = 5 + (e->variant != 1);
+    } else if (e->type == 0x59) {
+        depth = 3;
+    }
+    if (e->parent < 0) {
+        return v2(0, 0);
+    }
+    const IsNpc* pn = &g->ent[e->parent].u.npc;
+    assert(depth < IS_TRAIL);
+    if (pn->n_trail <= depth) {
+        return v2(0, 0);
+    }
+    V2 tp = pn->trail_pos[depth];
+    V2 tv = pn->trail_vel[depth];
+    V2 d = v2_sub(tp, e->pos);
+    float len = v2_len(d);
+    if (10.0f <= len) {
+        e->pos = v2_add(e->pos, v2_mul(v2_norm(d), 15.0f));
+    } else {
+        assert(!(e->variant == 1 && (e->pos.x != tp.x || e->pos.y != tp.y)));
+        e->pos = tp;
+        e->vel = tv;
+    }
+    static const int bodies[4] = {IS_AN_WalkBodyHori, IS_AN_WalkBodyUp, IS_AN_WalkBodyHori,
+        IS_AN_WalkBodyDown};
+    static const int walks[4] = {IS_AN_WalkHori, IS_AN_WalkUp, IS_AN_WalkHori, IS_AN_WalkDown};
+    int dir = is_direction(tv);
+    if (e->type == 0x59) {
+        is_sprite_play(&e->sprite, walks[dir], 0);
+    } else if (e->child < 0 && e->type != 0xef) {
+        is_sprite_play(&e->sprite, dir == 1 ? IS_AN_Butt : bodies[dir], 0);
+    } else {
+        is_sprite_play(&e->sprite, bodies[dir], 0);
+    }
+    e->flip_x = dir == 0;
+    if (e->type == 0x13 && e->child < 0 && g->room.type != 0xb
+            && (is_random_n(&g->mt, 100) == 0
+                || (0.0f < e->damage_taken && is_random_n(&g->mt, 0x14) == 0))
+            && e->subtype != 2) {
+        int i = is_grid_index(&g->room, e->pos);
+        assert(i >= 0 && i < IS_GRID_MAX);   // SpawnGridEntity(-1) reads outside the grid
+        int t = g->room.grid[i].type;
+        if (t == IS_GRID_POOP || t == IS_GRID_ROCK || t == IS_GRID_SPIDERWEB) {
+            is_grid_spawn(g, i, IS_GRID_POOP, 0, is_rng_next(&e->drop_rng), 0);
+            if (g->room.grid[i].type == IS_GRID_POOP) {
+                g->room.grid[i].reduced_spawn = 1;
+            }
+        }
+    }
+    return tv;
+}
+
+// Entity_NPC::ai_larryjr for Larry Jr. (19), The Hollow (19 variant 1), the Buttlicker (89)
+// and the Grub (239). At its first update every segment links itself to the nearest earlier
+// segment of its type within 42 px, the head takes the group index and hands it down the
+// child links, and every segment keeps a position/velocity trail. The head walks (Larry Jr.
+// axis-aligned, the others steering off the room's edges) and damages the grid 40 px ahead;
+// a body copies its parent's trail entry a fixed depth back, so the chain retraces the
+// head's path. The Grub bursts into flies when its chain dies.
+IS_FN void is_ai_larryjr(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->dead) {
+        if (e->type == 0x13) {
+            if (e->parent < 0 && e->child >= 0 && g->ent[e->child].hp > 0.0f
+                    && e->subtype != 2) {
+                is_add_health(&g->ent[e->child], 25.0f);
+            }
+        } else if (e->type == 0xef && n->i2 == 0) {
+            // every segment of the chain lets its own update run once and its position is
+            // collected, then the positions are shuffled and a few flies spawn on them
+            V2 at[IS_MAX_ENT];
+            int nc = 0;
+            at[nc++] = e->pos;
+            n->i2 = 1;
+            for (int c = e->child; c >= 0; c = g->ent[c].child) {
+                at[nc++] = g->ent[c].pos;
+                g->ent[c].u.npc.i2 = 1;
+                is_npc_update(g, c);
+            }
+            for (int p = e->parent; p >= 0; p = g->ent[p].parent) {
+                at[nc++] = g->ent[p].pos;
+                g->ent[p].u.npc.i2 = 1;
+                is_npc_update(g, p);
+            }
+            for (int k = nc - 1; k > 0; k--) {
+                int r = is_random_n(&g->mt, k + 1);
+                V2 t = at[k];
+                at[k] = at[r];
+                at[r] = t;
+            }
+            int stop = is_random_n(&g->mt, 4) + 3;
+            for (int i = 0; i < nc; i++) {
+                if (is_grid_collision_at(&g->room, at[i]) == 0) {
+                    int r = is_random_n(&g->mt, 3);
+                    int type = r == 1 ? 0x1f : r == 2 ? 0x15 : 0x17;
+                    is_spawn(g, type, 0, 0, at[i], v2(0, 0), s, is_mt_u32(&g->mt));
+                }
+                if (i + 1 >= nc || i + 1 == stop) {
+                    break;
+                }
+            }
+            e->flags &= ~0x40000ull;
+        }
+        is_larryjr_death_spawn(g, s);
+        return;
+    }
+    if (n->state == 0) {
+        e->flags |= 0x40000ull;
+        n->i1 = 0;
+        n->i2 = 0;
+        n->state_frame = 0;
+        if (!(e->type == 0x13 && e->variant == 1)) {
+            e->grid_coll = IS_EGC_GROUND;
+        }
+        e->ent_coll = 4;
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, e->type, -1, q);
+        for (int i = nq - 1; i >= 0; i--) {
+            IsEnt* o = &g->ent[q[i]];
+            if (o != e && o->parent != s && o->child < 0
+                    && v2_len(v2_sub(o->pos, e->pos)) < 42.0f
+                    && !is_circular_parent(g, s, q[i])) {
+                e->parent = q[i];
+            }
+        }
+        for (int i = 0; i < nq; i++) {
+            IsEnt* o = &g->ent[q[i]];
+            o->init_seed = e->init_seed;
+            o->drop_rng = is_rng(e->init_seed, 0x1e);
+        }
+        if (e->parent < 0) {
+            is_sprite_play(&e->sprite, IS_AN_WalkHeadDown, 0);
+            for (int c = e->child; c >= 0; c = g->ent[c].child) {
+                g->ent[c].u.npc.group = e->index;
+            }
+            n->group = e->index;
+        } else {
+            g->ent[e->parent].child = s;
+            is_sprite_play(&e->sprite, IS_AN_WalkBodyHori, 0);
+            if (e->type == 0xef) {
+                // the Grub's segments pool their health: the larger end's plus its own max
+                float hp = e->child >= 0 ? g->ent[e->child].hp : 0.0f;
+                if (hp <= g->ent[e->parent].hp) {
+                    hp = g->ent[e->parent].hp;
+                }
+                hp = hp + e->max_hp;
+                e->hp = hp;
+                for (int p = e->parent; p >= 0; p = g->ent[p].parent) {
+                    g->ent[p].hp = hp;
+                    hp = e->hp;
+                }
+                for (int c = e->child; c >= 0; c = g->ent[c].child) {
+                    g->ent[c].hp = e->hp;
+                }
+            }
+        }
+        is_larryjr_trail_push(n, e->pos, e->vel);
+        n->state = 4;
+        return;
+    }
+    if (n->state != 4) {
+        return;
+    }
+    if (e->type == 0x13) {
+        if (e->subtype == 2) {
+            e->friction = e->friction * 0.96f;
+        }
+        if (is_frame(g, e, 10, e->index)) {
+            float f = is_random(&g->mt);
+            is_make_splat(g, e->pos, f * 0.4f + 0.3f);
+        }
+    }
+    V2 vel = e->parent < 0 ? is_larryjr_head(g, s) : is_larryjr_body(g, s);
+    if (n->n_trail == 0) {
+        assert(0);   // "Larry: PositionTrail is empty" would fault in the game
+    }
+    if (3.0f < v2_len(v2_sub(n->trail_pos[0], e->pos))) {
+        is_larryjr_trail_push(n, e->pos, vel);
+    }
+    e->friction = e->friction * 0.8f;
+    is_larryjr_death_spawn(g, s);
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -15788,7 +16534,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14
         || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
         || t == 0x1f || t == 0xf3 || t == 0x47 || t == 0x48 || t == 0x49 || t == 0x16
-        || t == 0xcd || t == 0x3f);
+        || t == 0xcd || t == 0x3f || t == 0x4f || t == 0x13 || t == 0x59 || t == 0xef);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
@@ -15802,6 +16548,13 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
             && (o->type == 0x15 || o->type == 0x17 || o->type == 0x1f
             || o->type == 0x37 || o->type == 0xf3)) {
+        return 1;
+    }
+    // a chain's own segments (Larry Jr., The Hollow, the Grub, Chub) never collide with
+    // each other unless one of them is charmed
+    if ((t == 0x13 || t == 0x59 || t == 0x1c || t == 0xef)
+            && (o->type == 0x13 || o->type == 0x59 || o->type == 0x1c || o->type == 0xef)) {
+        assert(!(e->flags & 0x100) && !(o->flags & 0x100));
         return 1;
     }
     if (!first && o->type == 9) {

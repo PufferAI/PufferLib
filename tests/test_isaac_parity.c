@@ -199,6 +199,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->ent_coll = G(int, b, 0x56c);
     e->ent_hit = G(uint8_t, b, 0x570);
     e->grid_hit = G(uint8_t, b, 0x574);
+    e->flip_x = G(uint8_t, b, 0x51c);
     e->pre_grid_vel = G(V2, b, 0x578);
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
@@ -375,14 +376,10 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
     }
-    // the AIs that steer by the sprite's facing
+    // the AIs that steer by the sprite's rotation
     if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
             || e->type == 242 || e->type == 304 || e->type == 281) {
-        e->flip_x = G(uint8_t, b, 0x51c);
         e->sprite_rotation = G(float, b, 0x4ec);
-    }
-    if (e->type == 0x1f || e->type == 0xf3) {
-        e->flip_x = G(uint8_t, b, 0x51c);
     }
     if (e->type == 1 || is_enemy(e)) {
         e->slow_speed = G(float, b, 0x6b0);
@@ -973,6 +970,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     CMP_F(vel.x);
     CMP_F(vel.y);
     CMP_I(grid_hit);
+    CMP_I(flip_x);
     CMP_I(dead);
     CMP_F(size);
     CMP_F(coll_damage);
@@ -1082,11 +1080,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     }
     if (s->type == 0x19 || s->type == 27 || s->type == 225 || s->type == 240 || s->type == 241
             || s->type == 242 || s->type == 304 || s->type == 281) {
-        CMP_I(flip_x);
         CMP_F(sprite_rotation);
-    }
-    if (s->type == 0x1f || s->type == 0xf3) {
-        CMP_I(flip_x);
     }
     if (s->type == 5) {
         CMP_I(ent_coll);
