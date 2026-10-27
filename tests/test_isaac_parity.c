@@ -221,6 +221,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->pre_grid_vel = G(V2, b, 0x578);
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
+    e->spawn_grid = G(int, b, 0x648);
     e->pos = G(V2, b, 0x660);
     e->pos_offset = G(V2, b, 0x670);
     e->vel = G(V2, b, 0x684);
@@ -738,9 +739,9 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the roundy's wave; the creeps 0x16..0x1a are ported but their spawn sites still route
-    // through is_cosmetic_effect, so their records are not compared yet
-    return variant == 0x3d;
+    // the roundy's wave and the creeps 0x16..0x1a (the brain's trail spawns them for real;
+    // their other spawn sites still route through is_cosmetic_effect)
+    return variant == 0x3d || (uint32_t)(variant - 0x16) < 5;
 }
 
 static int modelled(int type, int variant) {
