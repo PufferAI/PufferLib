@@ -16587,7 +16587,7 @@ static int is_lg_cell(int x, int y) {
 static void is_door_target(int x, int y, int shape, int slot, int alt, int* ox, int* oy) {
     static const int8_t lt[4][8][2] = {
         {{0, 0}, {0, 0}, {2, 0}, {0, 2}, {-1, 1}, {1, -1}, {2, 1}, {1, 2}},
-        {{-1, 0}, {0, -1}, {1, 0}, {0, 2}, {-1, 1}, {1, -1}, {2, 1}, {1, 2}},
+        {{-1, 0}, {0, -1}, {1, 0}, {0, 2}, {-1, 1}, {1, 0}, {2, 1}, {1, 2}},
         {{-1, 0}, {0, -1}, {2, 0}, {0, 1}, {0, 1}, {1, -1}, {2, 1}, {1, 2}},
         {{-1, 0}, {0, -1}, {2, 0}, {0, 2}, {-1, 1}, {1, -1}, {1, 1}, {1, 1}}};
     static const int8_t d[8][2] = {{-1, 0}, {0, -1}, {0, 0}, {0, 0}, {-1, 1}, {1, -1},
@@ -17197,7 +17197,7 @@ static int is_lg_placement_valid(IsLevelGen* gen, int x, int y, int shape) {
     for (int slot = 0; slot < 8; slot++) {
         int sx, sy, tx, ty;
         is_door_source(x, y, shape, slot, 0, &sx, &sy);
-        is_door_target(x, y, shape, slot, 0, &tx, &ty);
+        is_door_target(x, y, shape, slot, 1, &tx, &ty);
         int ti = is_lg_cell(tx, ty);
         if (ti < 0 || gen->map[ti] < 0) {
             continue;
