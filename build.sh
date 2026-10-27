@@ -157,8 +157,9 @@ fi
 
 # The Isaac sim is bit-exact only without FMA contraction (env and trainer are one
 # translation unit). Its tables are generated from the game's data and glibc's sources, and
-# the arena's base state ([env] state_file) is imported from a recorded trace with this
-# build's IsGame layout (ocean/isaac/isaac_trace.py arena build/isaac/traces/arena-lead2.trace)
+# the env's base states ([env] state_file) are imported from recorded traces with this
+# build's IsGame layout: the arena's from build/isaac/traces/arena-lead2.trace, the floors'
+# from every run-start trace in build/isaac/floors (ocean/isaac/isaac_trace.py floors1)
 if [ "$ENV" = "isaac" ]; then
     python3 ocean/isaac/gen_data.py > /dev/null
     [ -f build/isaac/isaac_libm_lgpl.h ] || python3 ocean/isaac/gen_libm.py
@@ -166,6 +167,10 @@ if [ "$ENV" = "isaac" ]; then
         -o build/isaac/test_isaac_parity
     build/isaac/test_isaac_parity states build/isaac/traces/arena-lead2.trace \
         build/isaac/arena_states.bin > /dev/null
+    if ls build/isaac/floors/*.trace > /dev/null 2>&1; then
+        build/isaac/test_isaac_parity states build/isaac/floors/*.trace \
+            build/isaac/floor_states.bin > /dev/null
+    fi
     EXTRA_CFLAGS+=(--fmad=false -Ibuild/isaac)
 fi
 

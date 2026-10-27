@@ -40,6 +40,23 @@ GRID_SIZE = 0xa40
 MOVES = [0, 1, 2, 4, 8, 1 | 4, 1 | 8, 2 | 4, 2 | 8, 1 | 2, 4 | 8, 15]
 
 
+def build_record(g, kind, args, held, ents, blobs=()):
+    # one record's bytes (the held mask sits at offset 9: HELD_AT)
+    a0 = args[1] if kind == "F" else args[0]
+    a1 = args[0] if kind == "F" else args[1] if len(args) > 1 else -1
+    if a0 >= 1 << 31:
+        a0 -= 1 << 32
+    mt, idx = g.mt()
+    out = [struct.pack("<BiiII", ord(kind), a0, a1, held, idx),
+        struct.pack("<624I", *mt), struct.pack("<H", len(ents))]
+    for addr, b in ents:
+        out.append(struct.pack("<QiI", addr, struct.unpack_from("<i", b, 0x30)[0], len(b)) + b)
+    out.append(struct.pack("<H", len(blobs)))
+    for tag, addr, b in blobs:
+        out.append(struct.pack("<IQI", tag, addr, len(b)) + b)
+    return b"".join(out)
+
+
 class Trace:
     def __init__(self, path):
         self.path = path
@@ -56,20 +73,7 @@ class Trace:
         os.replace(self.path + ".zst", self.path)
 
     def build(self, g, kind, args, held, ents, blobs=()):
-        # one record's bytes (the held mask sits at offset 9: HELD_AT)
-        a0 = args[1] if kind == "F" else args[0]
-        a1 = args[0] if kind == "F" else args[1] if len(args) > 1 else -1
-        if a0 >= 1 << 31:
-            a0 -= 1 << 32
-        mt, idx = g.mt()
-        out = [struct.pack("<BiiII", ord(kind), a0, a1, held, idx),
-            struct.pack("<624I", *mt), struct.pack("<H", len(ents))]
-        for addr, b in ents:
-            out.append(struct.pack("<QiI", addr, struct.unpack_from("<i", b, 0x30)[0], len(b)) + b)
-        out.append(struct.pack("<H", len(blobs)))
-        for tag, addr, b in blobs:
-            out.append(struct.pack("<IQI", tag, addr, len(b)) + b)
-        return b"".join(out)
+        return build_record(g, kind, args, held, ents, blobs)
 
     def write(self, data):
         self.f.write(data)
@@ -115,17 +119,27 @@ def game_blob(g):
     # (Room+0x8 -> RoomDescriptor), Level's current room index, and the light pass inputs
     # (Manager+0xf0a8 lighting option, Game+0x1f5dd4 darkness, Level curses at Game+0xc);
     # then the clear branch's level state: the descriptor's ListIndex, Level's last boss
-    # room ListIndex (+0x99f8) and state flags (+0x9a70), Manager+0x228
+    # room ListIndex (+0x99f8) and state flags (+0x9a70), Manager+0x228, and the clear
+    # award's L-room test (the descriptor's RoomConfig::Room Shape, +0x3c)
     a = g.game()
     desc = g.ptr(g.room() + 8)
+    cfg = g.ptr(desc + 0x10) if desc else 0
     m = g.ptr(G_MANAGER)
-    return (6, a, struct.pack("<5iI5iIfIiiQi", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
+    return (6, a, struct.pack("<5iI5iIfIiiQii", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
         g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
         g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
         g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
         g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc),
         g.i32(desc + 8) if desc else 0, g.i32(a + 0x99f8),
-        struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228)))
+        struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228),
+        g.i32(cfg + 0x3c) if cfg else 0))
+
+
+def fortunes_blob(g):
+    # Game+0xbb78 the Fortunes RNG (Seed, Shift0..2): show_random/ShowSeed draw it, and its
+    # seed comes from Game::Start's Seeds RNG, which is not in the trace otherwise
+    a = g.game() + 0xbb78
+    return (13, a, g.read(a, 16))
 
 
 def item_blob(g, ents):
@@ -227,8 +241,7 @@ def sync_contents(g, kind, args, extra=()):
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + item_rng_blob(g, ents) + damage_blobs(g, ents)
-            + trail_blobs(g, ents)
-            + list(extra))
+            + trail_blobs(g, ents) + [fortunes_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):
@@ -246,6 +259,175 @@ def record_sync(g, t, kind, args, held, extra=()):
 
 # the start room's door centers (1x1 room) and the move that heads back inside from each
 DOORS = [((40, 280), 2), ((600, 280), 1), ((320, 120), 8), ((320, 440), 4)]
+
+
+def shoot_at(x, y, tx, ty):
+    # the shoot buttons (16 left, 32 right, 64 up, 128 down) towards (tx, ty)
+    m = 0
+    if tx < x - 6:
+        m |= 16
+    elif tx > x + 6:
+        m |= 32
+    if ty < y - 6:
+        m |= 64
+    elif ty > y + 6:
+        m |= 128
+    return m
+
+
+def enemies(g):
+    # [(x, y)] of the room's active enemies (Entity:IsActiveEnemy), through Lua
+    s = g.lua('local o={} for _,e in ipairs(Isaac.GetRoomEntities()) do '
+        'if e:IsActiveEnemy(false) then o[#o+1]=string.format("%.0f,%.0f", e.Position.X, '
+        'e.Position.Y) end end return table.concat(o, ";")')
+    out = []
+    for e in s.split(";"):
+        if e:
+            x, y = e.split(",")
+            out.append((float(x), float(y)))
+    return out
+
+
+def walkthrough(g, t, frames, rng, descend=False):
+    # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
+    # at every room the walk picks a door whose target was never visited yet (a
+    # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
+    # debug 3 keeps the run alive) and walks into the door. The player stands still and
+    # shoots while an enemy is alive: the doors are shut until the room is cleared
+    # the floor is generated from the run's start seed, so the same --seed gives the same
+    # floor: Seeds::SetStartSeed's stage seeds, then "stage N" = Level::SetStage + Init
+    seed = rng.getrandbits(32) or 1
+    g.set_start_seed(seed)
+    stage = g.i32(g.game())
+    g.reply(["exec stage %d" % stage])
+    kind, args = g.sync()
+    assert kind == "F", (kind, args)
+    print("start seed %08x, stage %d" % (seed, stage))
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, cell, target = 0, 0, -1, None
+    parents = {}
+    lastx, lasty, stuck, fight, wander = 0.0, 0.0, 0, 0, 0
+    pre, floor = None, stage
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            a = g.game()
+            new_floor = g.i32(a)
+            if new_floor != floor:
+                extra = [(10, a, level_blob(g, False, pre))]
+                floor, cell, parents = new_floor, -1, {}
+            c = g.i32(a + 0x99f0)
+            if c != cell:
+                prev, cell = cell, c
+                if cell not in parents:
+                    parents[cell] = prev
+                fight = 0
+                slot = g.i32(a + 0x9708 + 4 * c)
+                cur = a + DESC_BASE + slot * DESC_STRIDE
+                best = None
+                for s, pos, var, state in doors_of(g):
+                    # hidden (0/7) and locked (2) doors are not walkable
+                    if var not in (1, 8):
+                        continue
+                    nb = g.i32(cur + 0x28 + 4 * s)
+                    if nb < 0:
+                        continue
+                    if nb not in parents:
+                        score = 0
+                    elif nb == parents[cell]:
+                        score = 1
+                    else:
+                        continue
+                    if best is None or score < best[0]:
+                        best = (score, s, pos)
+                target = None
+                if best is not None:
+                    s, pos = best[1], best[2]
+                    target = (pos[0] + DOOR_OFFSETS[s % 4][0],
+                        pos[1] + DOOR_OFFSETS[s % 4][1], DOOR_MOVES[s % 4])
+            x, y = player_xy(g)
+            es = enemies(g)
+            if es:
+                ex, ey = min(es, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
+                # Aim along one axis and move onto its line of fire. After a long fight,
+                # walk around obstacles instead of repeatedly shooting the same rock.
+                fight += 1
+                dx, dy = ex - x, ey - y
+                if abs(dx) >= abs(dy):
+                    held = (32 if dx > 0 else 16) | (8 if dy > 6 else 4 if dy < -6 else 0)
+                else:
+                    held = (128 if dy > 0 else 64) | (2 if dx > 6 else 1 if dx < -6 else 0)
+                left, top, right, bottom = struct.unpack("<ffff",
+                    g.read(g.room() + 0x1c, 16))
+                if fight > 90 and (fight // 60) % 2:
+                    if fight % 30 == 0:
+                        wander = rng.choice(MOVES)
+                    held = (held & ~15) | wander
+                elif x - left < 70 or right - x < 70 or y - top < 70 or bottom - y < 70:
+                    held = (held & ~15) | steer(x, y, (left + right) / 2, (top + bottom) / 2)
+            elif descend and floor == stage and g.i32(g.room() + 0x10) == 5:
+                room = g.room()
+                w, h = struct.unpack("<ii", g.read(room + 0x14, 8))
+                rb = g.read(room, 0x30 + 8 * w * h)
+                trap = None
+                for i in range(w * h):
+                    ptr = struct.unpack_from("<Q", rb, 0x30 + 8 * i)[0]
+                    if ptr and g.i32(ptr + 8) == 17:
+                        trap = (40 + 40 * (i % w), 120 + 40 * (i // w))
+                        break
+                held = steer(x, y, *trap) if trap else 0
+            elif target is not None:
+                # the door's own direction once the walk reaches its entry point
+                held = steer(x, y, target[0], target[1]) or target[2]
+            else:
+                held = rng.choice(MOVES)
+            # a rock or pit between the player and where he is walking: wander a little
+            if (x - lastx) ** 2 + (y - lasty) ** 2 < 4:
+                stuck += 1
+            else:
+                stuck = 0
+            lastx, lasty = x, y
+            if stuck > 12:
+                held = (held & ~15) | rng.choice(MOVES)
+                if stuck > 40:
+                    stuck = 0
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, g.game(), level_blob(g, False, pre))]
+            elif descend:
+                pre = level_inputs(g, False)
+        record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
+def floors(g, t, frames, rng):
+    # the CUDA env's floor-mode base states: for each of `frames` run seeds, the floor a run
+    # with that seed generates (Seeds::SetStartSeed, then "stage N" = Level::SetStage +
+    # Init, as walkthrough does), its start room settled for 30 frames with the player
+    # standing still, one 'F' record per floor carrying the floor's generation state (blob
+    # 10) as a doorway trace's first 'F' does. The records are not consecutive frames: this
+    # is no frames-mode trace; test_isaac_parity states turns it into the env's base states
+    stage = g.i32(g.game())
+    for k in range(max(1, frames)):
+        seed = rng.getrandbits(32) or 1
+        g.set_start_seed(seed)
+        g.reply(["exec stage %d" % stage])
+        for i in range(30):
+            kind, args = g.sync()
+            assert kind == "F", (kind, args)
+            if i < 29:
+                g.reply(["held 0"])
+        extra = [(10, g.game(), level_blob(g, False, level_inputs(g, False)))]
+        record_sync(g, t, kind, args, 0, extra)
+        print("floor %d: start seed %08x, stage %d" % (k, seed, stage), flush=True)
+
+
+def floor_transition(g, t, frames, rng):
+    walkthrough(g, t, frames, rng, descend=True)
 
 
 def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None):
@@ -297,6 +479,70 @@ def pooters(g, t, frames, rng):
         x, y = 120 + 80 * i, 180 + 160 * (i % 2)
         g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % ((14, i % 2, x, y) if i < 4 else (13, 0, x, y)))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def movable_tnt(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(292, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def wrath(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(48, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (i % 2, x, y))
+    walk(g, t, frames, rng, True, 2 | 8 | 128)
+
+
+def prides(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(52, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (i % 2, x, y))
+    walk(g, t, frames, rng, True, 2 | 8 | 128 | 256)
+
+
+def guts(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i, (typ, variant) in enumerate([(218, 0), (218, 0), (40, 0), (40, 1)]):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, variant, x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def stoneheads(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(202, %d, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (0 if i < 4 else 10, i % 4 if i < 4 else i % 2, x, y))
+    g.lua("Isaac.Spawn(10, 0, 0, Vector(320, 300), Vector(0, 0), nil) return 1")
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def gurgles(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(87, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def portals(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(306, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
     walk(g, t, frames, rng, True, 2 | 8)
 
 
@@ -433,12 +679,15 @@ def spawn(g, type, variant, x, y):
         % (type, variant, x, y))
 
 
-# The door slots' entry offsets: Room::check_player_enter_door's per-slot Vector2
-DOOR_OFFSETS = ((18, 0), (0, 18), (-18, 0), (0, -18))
+# The door slots' entry offsets: Room::check_player_enter_door's per-slot Vector2, i.e.
+# eDoorSlot = 0 left, 1 up, 2 right, 3 down, and the move that walks out through each
+DOOR_OFFSETS = ((-18, 0), (0, -18), (18, 0), (0, 18))
+DOOR_MOVES = (1, 4, 2, 8)
 
 
 def doors_of(g):
-    # [(slot, position)] of the room's door grid entities (GridEntity_Door: slot +0x530)
+    # [(slot, position, variant, state)] of the room's door grid entities
+    # (GridEntity_Door: slot +0x530, variant +0xc, state +0x10)
     room = g.room()
     w, h = struct.unpack("<ii", g.read(room + 0x14, 8))
     rb = g.read(room, 0xe98)
@@ -450,8 +699,9 @@ def doors_of(g):
         b = g.read(p, 0xa40)
         if struct.unpack_from("<i", b, 0x8)[0] != 16:
             continue
-        slot = struct.unpack_from("<i", b, 0x530)[0]
-        out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w))))
+        slot, var, state = struct.unpack_from("<iii", b, 0x530)[0], \
+            struct.unpack_from("<i", b, 0xc)[0], struct.unpack_from("<i", b, 0x10)[0]
+        out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w)), var, state))
     return out
 
 
@@ -492,7 +742,7 @@ def doorway(g, t, frames, rng):
             if d != desc:
                 desc, rooms = d, rooms + 1
                 doors = doors_of(g)
-                slot, pos = doors[0]
+                slot, pos, var, state = doors[0]
                 target = (pos[0] + DOOR_OFFSETS[slot % 4][0], pos[1] + DOOR_OFFSETS[slot % 4][1])
             if rooms <= 2:
                 x, y = player_xy(g)
@@ -507,6 +757,225 @@ def doorway(g, t, frames, rng):
                 extra = [(10, g.game(), level_blob(g, False, pre))]
         record_sync(g, t, kind, args, held, extra)
         g.reply(["held %d" % held])
+
+
+# The basement (IS_ROOMCFG pool 1, 01.basement.stb) layouts that hold a {5, 0, 0} spawn
+# entry: Room::Init's layout spawn then runs Entity_Pickup::Init's random variant roll.
+V0_LAYOUTS = (16, 19, 21, 24, 25, 26, 27, 28, 29, 30, 138, 140, 142, 143, 144, 146, 148,
+    149, 151, 152, 154, 156, 158, 160, 173, 174, 175, 176, 178, 180, 223, 238, 241, 242,
+    245, 334, 344, 355, 385, 906, 916, 921, 934, 996, 1006, 1008, 1009)
+
+
+def rng_int(seed, shift, n):
+    # IsRng (the xorshift) draw: Random(n) over the shift table's triplet
+    s0, s1, s2 = {0x23: (5, 9, 7)}[shift]
+    x = seed & 0xffffffff
+    x ^= x >> s0
+    x ^= (x << s1) & 0xffffffff
+    x ^= x >> s2
+    return x % n if n else 0
+
+
+def room_desc(g, grid):
+    # the RoomDescriptor of a grid index: its data pointer's (stage pool, index) at
+    # Game+0x18 + list * 0x118 (+0x10), its 8 door-slot neighbours (+0x28) and its
+    # SpawnSeed (+0x68)
+    a = g.game()
+    for i in range(137):
+        d = a + 0x18 + i * 0x118
+        if g.i32(d) != grid:
+            continue
+        data = g.ptr(d + 0x10)
+        pool, idx = 0xffff, 0
+        if data:
+            for st in range(26):
+                base = g.ptr(a + ROOMCONFIG + st * 0x38 + 0x28)
+                cnt = g.i32(a + ROOMCONFIG + st * 0x38 + 0x30)
+                if base and base <= data < base + cnt * 0x48:
+                    pool, idx = st, (data - base) // 0x48
+                    break
+        return pool, idx, [g.i32(d + 0x28 + 4 * k) for k in range(8)], g.i32(d + 0x68)
+    return 0xffff, 0, [-1] * 8, 0
+
+
+def pickups_v0(g, t, frames, rng):
+    # the random pickup roll (is_pickup_init's variant 0): floors are generated until the
+    # start room has an open door into a basement layout with a {5, 0, 0} entry (the floor
+    # the recorder launches is not a fresh run's, so its mutable layout weights differ per
+    # launch: the search makes the trace independent of them); walking in runs Room::Init's
+    # layout spawn and the pickup's roll, and the next 'F' compares the rolled pickup
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    target = None
+    for seed in range(1, 401):
+        g.set_start_seed(seed)
+        g.reply(["exec stage 1"])
+        kind, args = g.sync()
+        assert kind == "F", (kind, args)
+        if g.i32(g.game() + 0xc) & 0x20:
+            continue    # the Curse of the Maze (Level's curses)
+        cell = g.i32(g.game() + 0x99f0)
+        pool, idx, nb, sp = room_desc(g, cell)
+        # Room::Init's first-visit block draws Random(2) from the SpawnSeed and bails on a
+        # non-zero: a bailing start room spawns no dust/flies/poofs into the trace
+        if rng_int(sp, 0x23, 2) == 0:
+            continue
+        for slot, pos, var, state in doors_of(g):
+            if var not in (1, 8) or slot >= 8 or nb[slot] < 0:
+                continue
+            p2, i2, _, sp2 = room_desc(g, nb[slot])
+            if (p2 == 1 and i2 in V0_LAYOUTS and (pool, idx) != (1, i2)
+                    and rng_int(sp2, 0x23, 2) != 0):
+                target = (pos[0] + DOOR_OFFSETS[slot % 4][0],
+                    pos[1] + DOOR_OFFSETS[slot % 4][1])
+                break
+        if target is not None:
+            print("pickups_v0: floor seed %d, room behind door slot %d (start layout %d/%d, "
+                "target %d/%d)" % (seed, slot, pool, idx, p2, i2))
+            break
+    assert target is not None
+    # let the floors the search generated leave the room: their first-visit effects (the
+    # ambient fireflies) would otherwise be part of the imported state
+    for _ in range(120):
+        g.reply()
+        g.sync()
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            c = g.i32(g.game() + 0x99f0)
+            if c == cell:
+                x, y = player_xy(g)
+                held = steer(x, y, target[0], target[1]) or held
+            else:
+                held = 0
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, g.game(), level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
+def award_room(g, t, frames, rng, room_type, boss_id, at=3):
+    # Room::SpawnClearAward driven through Lua between frames, one room type per trace.
+    # Room+0x10 is the room type, Room+0x24b0 the boss id (the room's EntityConfig's music
+    # id) and Level+0x99f8 the floor's last-boss ListIndex; they are written while the
+    # game still waits at the pre-record syncs, so every recorded frame has them and the
+    # sim sees them from its first 'F' record. The award itself is called between frames
+    # and its 'C' record carries the state right after the call.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    room = g.room()
+    g.write(room + 0x10, struct.pack("<i", room_type))
+    g.write(room + 0x24b0, struct.pack("<i", boss_id))
+    g.write(g.game() + 0x99f8, struct.pack("<i", g.i32(g.ptr(room + 8) + 8)))
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n = 0, 0
+    while True:
+        kind, args = g.sync()
+        if kind != "F":
+            record_sync(g, t, kind, args, held)
+            g.reply(["held %d" % held])
+            continue
+        n += 1
+        record_sync(g, t, kind, args, held)
+        if n == frames:
+            break
+        if n == at:
+            spawn_clear_award(g, t, held)
+        g.reply(["held %d" % held])
+
+
+def award_special(g, t, frames, rng, room_type):
+    award_room(g, t, frames, rng, room_type, 0)
+
+
+def award_arcade(g, t, frames, rng):
+    award_special(g, t, frames, rng, 9)
+
+
+def award_curse(g, t, frames, rng):
+    award_special(g, t, frames, rng, 10)
+
+
+def award_challenge(g, t, frames, rng):
+    award_special(g, t, frames, rng, 0xb)
+
+
+def award_library(g, t, frames, rng):
+    award_special(g, t, frames, rng, 0xc)
+
+
+def award_boss(g, t, frames, rng):
+    # the boss room's last-boss award: the grid trapdoor and the boss pool's pedestal item
+    award_room(g, t, frames, rng, 5, 6)
+
+
+def award_angel(g, t, frames, rng):
+    # the angel room: the same last-boss branch with the angel pool's item
+    award_room(g, t, frames, rng, 0x11, 0)
+
+
+def boss_award(g, t, frames, rng):
+    # Room::SpawnClearAward's special-room centres and its boss-room branch, driven through
+    # Lua between frames: Room+0x10 takes the award's room type, Room+0x24b0 a boss id and
+    # Level+0x99f8 the room's ListIndex (so a normal run's last-boss path runs: the grid
+    # trapdoor and the boss pool's pedestal). The boss award comes last and only two frames
+    # follow it: the trapdoor's open animation and the floor change are the rooms slice's.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    room = g.room()
+    listindex = g.i32(g.ptr(room + 8) + 8)
+    plan = [(9, 0), (10, 0), (0xb, 0), (0xc, 0), (0x10, 0), (1, 0), (5, 6)]
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, k, after = 0, 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if k < len(plan) and n == 1 + 4 * k:
+                rt, boss = plan[k]
+                k += 1
+                g.write(room + 0x10, struct.pack("<i", rt))
+                g.write(room + 0x24b0, struct.pack("<i", boss))
+                g.write(g.game() + 0x99f8, struct.pack("<i", listindex))
+                spawn_clear_award(g, t, held)
+            elif k == len(plan):
+                after += 1
+                if after == 3:
+                    record_sync(g, t, kind, args, held)
+                    break
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
+def trollbombs(g, t, frames, rng):
+    # live troll bomb pickups (5, 0x28) of subtype 3 and 5: each spawns its bomb entity
+    # (type 4 variant 3 / 4) at once and removes itself
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i, sub in enumerate((3, 5)):
+        g.lua("Isaac.Spawn(5, 40, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (sub, 220 + 160 * i, 260))
+    walk(g, t, frames, rng, bits=2 | 8 | 128)
+
+
+def poops_trinket(g, t, frames, rng):
+    # poops shot by the player's tears: the drop branch's trinket needs Random() < 0.1 and
+    # Random(0x14) == 0, then ItemPool::RemoveTrinket(2) spawns the trinket pickup 0x15e.
+    # The InitSeeds are picked so the poop's own RNG (shift 1) rolls it; the poops behind
+    # roll the coin and the bomb pickups
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    seeds = (12, 38, 55, 63, 64)
+    grid_cells(g, [(8 + k, 4, 14, 0, seeds[k], 0) for k in range(5)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 32)
+        g.reply(["held 32"])
 
 
 def gapers(g, t, frames, rng):
@@ -662,10 +1131,74 @@ def pickups(g, t, frames, rng):
     walk(g, t, frames, rng, bits=32, award=True)
 
 
+def slot_variant(g, t, frames, rng, variant, coins=40, keys=4, bombs=4, explode=0):
+    # a slot (6) of one variant in the middle of the start room. The player starts below it
+    # and steers into it, so every contact buys (coins, keys or bombs) and the payment
+    # states run: the payouts spawn coins, hearts, keys, trinkets, chests or a collectible,
+    # which the player walking over them picks up. A beggar teleports away when it pays a
+    # collectible; steering at the slot's cell keeps the player in the room after that.
+    # With explode, the player drops one of its bombs beside the slot after `explode`
+    # frames (through the bomb button, which the sim models) so the blast starts the
+    # death and the drops.
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCoins(%d) p:AddKeys(%d) p:AddBombs(%d) "
+        "return 1" % (coins, keys, bombs))
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 400) return 1")
+    spawn(g, 6, variant, 320, 300)
+    g.reply(["sync %d" % (1 | 2 | 16 | 32 | 128 | 1024 | 2048)])
+    held, n = 4, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            x, y = player_xy(g)
+            held = steer(x, y, 320, 300)
+            if explode and explode <= n < explode + 3:
+                held |= 256   # the bomb button's rising edge drops a bomb
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 PILE = [(10, 1), (10, 2), (10, 3), (10, 4), (10, 5), (10, 6), (10, 7), (10, 8), (10, 9),
     (10, 10), (10, 11), (20, 1), (20, 2), (20, 3), (20, 4), (20, 6), (30, 1), (30, 2),
     (30, 3), (30, 4), (40, 1), (40, 2), (40, 4), (70, 1), (300, 1), (300, 2), (300, 3),
     (350, 1), (90, 1), (69, 0), (50, 1)]
+
+
+RANDOM_PILE = [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (301, 0), (150, 0), (150, 0),
+    (150, 0), (150, 0), (0, 0), (0, 0), (150, 0), (150, 0), (150, 0), (90, 0)]
+
+
+def random_pickups(g, t, frames, rng):
+    # the random pickup roll (variant 0 of every SubType table), the random card (301) and
+    # a row of shop items (150) whose Room::MakeShopItem takes the descriptor's slots in
+    # order; the player then walks over whatever spawned
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddHearts(-4) return 1")
+    g.lua("Isaac.GetPlayer(0):AddCoins(40) return 1")
+    g.lua("Isaac.GetPlayer(0):AddKeys(5) return 1")
+    for i, (v, st) in enumerate(RANDOM_PILE):
+        x, y = 120 + 80 * (i % 8), 150 + 60 * (i // 8)
+        g.lua("Isaac.Spawn(5, %d, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (v, st, x, y))
+    walk(g, t, frames, rng, bits=32)
+
+
+def pedestal_grid(g, t, frames, rng):
+    # a collectible pedestal standing on a rock: Room::update's TargetPosition init
+    # destroys the grid entity under a variant-100 pickup
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((4, 3), 2), ((8, 3), 2)])
+    g.lua("Isaac.Spawn(5, 100, 0, Vector(200, 240), Vector(0, 0), nil) return 1")
+    g.lua("Isaac.Spawn(5, 100, 0, Vector(360, 240), Vector(0, 0), nil) return 1")
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
 
 
 def pile(g, t, frames, rng):
@@ -776,6 +1309,54 @@ def mulligans(g, t, frames, rng):
 
 ROCK_CELLS = [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
     ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)]
+
+
+def shopkeepers(g, t, frames, rng):
+    # the shop keeper (17): variants 0 (shop), 1 (Guy) and 2 (Idle) set their SubType from
+    # InitSeed, hold TargetPosition and, killed, drop collectibles, trinkets, coins or
+    # thrown spiders from a 0x23 RNG on InitSeed (variants 3/4 would spawn Greed)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for variant, x, y in ((0, 240, 300), (1, 320, 360), (2, 400, 300)):
+        spawn(g, 17, variant, x, y)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def greedgapers(g, t, frames, rng):
+    # the Greed Gaper (299): a gaper whose head overlay its static counter cycles and that
+    # walks the target path; four of them around the start room
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i in range(4):
+        spawn(g, 299, 0, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def nerveendings(g, t, frames, rng):
+    # the Nerve Ending (231): variant 0 idles, variant 1 swings at a player beside it and
+    # hits on the swing's Hit event
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 300) return 1")
+    for variant, x, y in ((0, 240, 300), (1, 320, 316), (1, 400, 290)):
+        spawn(g, 231, variant, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def mulligoons(g, t, frames, rng):
+    # the Mulligoon (16 variant 1) dying: its spread of shots and the bomb it leaves
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    spawn(g, 16, 1, 320, 300)
+    walk(g, t, frames, rng, True, 2 | 8 | 128)
+
+
+def flypoop(g, t, frames, rng):
+    # a fly (13) that rolls 0 over a poop cell: the poop breaks and the fly becomes a
+    # pooter (14), which then shoots at the player
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    grid_cells(g, [(cx, cy, 14, 0, 7300 + k, 0) for k, (cx, cy) in
+        enumerate([(3, 3), (5, 3), (7, 3), (9, 3), (4, 5), (6, 5), (8, 5)])])
+    for i in range(8):
+        spawn(g, 13, 0, 120 + 60 * i, 200 + 30 * (i % 3))
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
 
 
 def globins(g, t, frames, rng):
@@ -1016,6 +1597,44 @@ def gemini_bosses(g, t, frames, rng):
         hp=30, variants=(0, 1), cap_children=False)
 
 
+def hollow_bosses(g, t, frames, rng):
+    # The Hollow (Larry Jr. variant 1): the same chain, its dark tint and the fart
+    cells = [(250, 200), (290, 200), (330, 200), (370, 200), (150, 360), (190, 360),
+        (230, 360), (270, 360)]
+    boss_fight(g, t, frames, rng, [(19, 1, 0, x, y) for x, y in cells], (19,),
+        hp=10, variants=(1,))
+
+
+def ovum_bosses(g, t, frames, rng):
+    # The Blighted Ovum (Gemini variant 2): the charge and its own baby
+    boss_fight(g, t, frames, rng, [(79, 2, 0, 320, 200)], (79,), hp=40, variants=(2,),
+        cap_children=False)
+
+
+def darkone_bosses(g, t, frames, rng):
+    # Dark One: the jumps, the eight-way shot, the beam and the charge
+    boss_fight(g, t, frames, rng, [(267, 0, 0, 320, 200)], (267,), hp=60,
+        bits=2 | 8 | 256)
+
+
+def megamaw_bosses(g, t, frames, rng):
+    # Mega Maw: the charge with its open mouth and the spit
+    boss_fight(g, t, frames, rng, [(262, 0, 0, 320, 200)], (262,), hp=60)
+
+
+def polycephalus_bosses(g, t, frames, rng):
+    # Polycephalus: the two heads and the segments they spawn
+    boss_fight(g, t, frames, rng, [(269, 0, 0, 320, 200)], (269,), hp=60)
+
+def dinglepoop_bosses(g, t, frames, rng):
+    # a dirty poop (variant 1) 40 px from the Dingle: is_poop_update's hurt_surroundings
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('local e = Isaac.Spawn(261, 0, 0, Vector(320, 240), Vector(0, 0), nil) '
+        'e.MaxHitPoints = 60 e.HitPoints = 60 return 1')
+    g.lua('Isaac.GridSpawn(GridEntityType.GRID_POOP, 1, Vector(320, 280), true) return 1')
+    walk(g, t, frames, rng, False, 2 | 8)
+
+
 def duke_bosses(g, t, frames, rng):
     # The Duke of Flies: the vertical bob, the fly spawns and the head's charge
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60)
@@ -1038,8 +1657,57 @@ def pin_bosses(g, t, frames, rng):
 
 
 def dingle_bosses(g, t, frames, rng):
-    # Dingle: the charges, the four Dingle flies and the poop spray
-    boss_fight(g, t, frames, rng, [(261, 0, 0, 320, 200)], (261,), hp=60)
+    # Dingle: the charges, the four Dingle flies, the poop spray and its bombs
+    boss_fight(g, t, frames, rng, [(261, 0, 0, 320, 200)], (261,), hp=60,
+        bits=2 | 8 | 128 | 256)
+
+
+def lust_bosses(g, t, frames, rng):
+    # Lust and Super Lust: the walk at the player, the plain sight speed-up and the
+    # super variant's creep trail
+    boss_fight(g, t, frames, rng, [(47, 0, 0, 260, 200), (47, 1, 0, 380, 260)], (47,),
+        hp=60, variants=(0, 1))
+
+
+def envy_bosses(g, t, frames, rng):
+    # Envy: the bounce, the wall drift and the death split into two (three for Super
+    # Envy) smaller ones; the halves split no further
+    boss_fight(g, t, frames, rng, [(51, 0, 0, 260, 200), (51, 1, 0, 380, 260)], (51,),
+        hp=60, variants=(0, 1))
+
+
+def sloth_bosses(g, t, frames, rng):
+    # Sloth, Super Sloth and Ultra Pride: the charged shot, the two thrown spiders, the
+    # three-shot spread and the creep trail
+    boss_fight(g, t, frames, rng, [(46, 0, 0, 240, 200), (46, 1, 0, 320, 300),
+        (46, 2, 0, 400, 200)], (46,), hp=60, variants=(0, 1, 2))
+
+
+def gluttony_bosses(g, t, frames, rng):
+    # Gluttony and Super Gluttony: the eight-way ring, the super's five-shot spread and
+    # the laser attacks (bit 256 records the beams' own updates)
+    boss_fight(g, t, frames, rng, [(49, 0, 0, 260, 200), (49, 1, 0, 380, 260)], (49,),
+        hp=60, variants=(0, 1), bits=2 | 8 | 256)
+
+
+def horseman_bosses(g, t, frames, rng):
+    # The Headless Horseman: the body (83) and its head (82), the head's wander and its
+    # charged falling shot, the body's charge across the room (with the wrap) and its
+    # three-shot spread
+    boss_fight(g, t, frames, rng, [(82, 0, 0, 260, 160), (83, 0, 0, 260, 280)], (82, 83),
+        hp=60)
+
+
+def blastocyst_bosses(g, t, frames, rng):
+    # Blastocyst: the big body (74) and the two mediums (75) and smalls (76) it splits
+    # into; the jump, the shockwave and the ring attacks
+    boss_fight(g, t, frames, rng, [(74, 0, 0, 320, 200)], (74, 75, 76), hp=60)
+
+
+def ragman_bosses(g, t, frames, rng):
+    # Rag Man (405 variant 0) with its rolling head (405 variant 1) and the raglings it
+    # spits out; the head's roll, the body's hops and the respawn
+    boss_fight(g, t, frames, rng, [(405, 0, 0, 320, 180)], (405,), hp=60, variants=(0,))
 
 
 def littlehorn_bosses(g, t, frames, rng):
@@ -1068,8 +1736,9 @@ def haunt_bosses(g, t, frames, rng):
 
 
 def monstro2_bosses(g, t, frames, rng):
-    # Monstro II: the hop, the brimstone laser and the nine-shot spread
-    boss_fight(g, t, frames, rng, [(43, 0, 0, 320, 200)], (43,), hp=60)
+    # Monstro II: the hop, the brimstone laser and the nine-shot spread (bit 256 records
+    # the beam's own update)
+    boss_fight(g, t, frames, rng, [(43, 0, 0, 320, 200)], (43,), hp=60, bits=2 | 8 | 256)
 
 
 def maws(g, t, frames, rng):
@@ -1394,6 +2063,33 @@ def fireplaces2(g, t, frames, rng):
         g.reply(["held 32"])
 
 
+def sacrifice(g, t, frames, rng):
+    # the sacrifice room's spike payouts: the start room retyped to ROOM_SACRIFICE (Room
+    # +0x10) with one spike cell under the player. The first hit lands before the first
+    # recorded frame (its payout is imported), then every hit of the player's 120-frame
+    # DamageCooldown advances GridEntity::VarData and runs the next reward; the trace stops
+    # at the 8th hit (the 9th spawns Uriel, whose AI is the bosses slice's)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.write(g.room() + 0x10, struct.pack("<i", 0xd))
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    idx = 7 + 4 * 15
+    g.reply(["sync %d" % (1 | 16 | 32 | 128 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        done = False
+        if kind == "F":
+            cell = g.ptr(g.room() + 0x30 + 8 * idx)
+            done = bool(cell) and g.i32(cell + 0x1c) >= 8
+        g.reply(["held 0"])
+        if done:
+            break
+
+
 def spikescontact(g, t, frames, rng):
     # the player standing still on a spike cell with a gaper walking into it: the contact
     # damage and the spikes' damage take turns on the player's DamageCooldown
@@ -1505,13 +2201,116 @@ def npc_fireplaces(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def bonys(g, t, frames, rng):
+    # Bony (226 variants 0 and 1) and Bony2 (227): the walk, the Shoot-event bone, the
+    # drowned bony's death (the Bony2 morph and the attack-fly burst), the wandering bony
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(226, 0), (226, 1), (227, 0), (226, 0), (226, 1),
+            (227, 0)]):
+        spawn(g, typ, var, 100 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def darkfire(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for x, y in ((220, 220), (320, 300), (420, 380)):
+        g.lua("Isaac.Spawn(1000, 66, 0, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def crispies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i in range(5):
+        spawn(g, 226, 2, 100 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def effectflies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(12):
+        spawn(g, 1000, 33, 120 + 40 * (i % 6), 200 + 120 * (i // 6))
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def parentflies(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua('local p=Isaac.Spawn(33, 0, 0, Vector(320, 300), Vector(0, 0), nil) '
+        'for i=1,8 do local e=Isaac.Spawn(1000, 33, 0, '
+        'Vector(280+i*10, 320), Vector(0, 0), p); e.Parent=p end return 1')
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
+def wallcreeps(g, t, frames, rng):
+    # wall creeps (240) and wall huggers (242): the wall snap and the 1.8 SizeMulti that
+    # makes their collisions capsules, the slide along the wall, the creep's frame
+    # 10/13/16 spit and the hugger's frame-10 one
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, x, y) in enumerate([(240, 100, 100), (240, 400, 120), (240, 200, 400),
+            (242, 500, 250), (242, 120, 300)]):
+        spawn(g, typ, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def embryos(g, t, frames, rng):
+    # Embryos (77): the wander/flee, "Walk Sad", the landing slowdown
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (x, y) in enumerate([(140, 200), (300, 180), (420, 300), (200, 340)]):
+        spawn(g, 77, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def dukies(g, t, frames, rng):
+    # Dukies (288): the drift, the cough's attack-fly spawns (a second one on Random(3))
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (x, y) in enumerate([(150, 200), (300, 170), (420, 320), (250, 380)]):
+        spawn(g, 288, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def oneteeth(g, t, frames, rng):
+    # one teeth (232/234): the walk to the player, the random V1 turns and the dash along
+    # V2 when the player is in its 80..160 range on a diagonal
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for x, y in [(150, 210), (320, 170), (420, 330), (240, 380)]:
+        spawn(g, 234, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def mushrooms(g, t, frames, rng):
+    # mushrooms (300): blocking (the quarter damage), the Reveal shots (modes 6 and 7),
+    # the hide/revealed cycle
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for x, y in [(150, 200), (320, 180), (430, 320), (230, 370)]:
+        spawn(g, 300, 0, x, y)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
+    "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
+    "prides": (prides, ["--set-stage=1", "--set-stage-type=0"]),
+    "guts": (guts, ["--set-stage=1", "--set-stage-type=0"]),
+    "stoneheads": (stoneheads, ["--set-stage=1", "--set-stage-type=0"]),
+    "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
+    "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
+    "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
+    "effectflies": (effectflies, ["--set-stage=1", "--set-stage-type=0"]),
+    "crispies": (crispies, ["--set-stage=1", "--set-stage-type=0"]),
+    "darkfire": (darkfire, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
         ["--set-stage=1", "--set-stage-type=0"]),
     "shootfiregrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 13),
         ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "sacrifice": (sacrifice, ["--set-stage=1", "--set-stage-type=0"]),
     "spikescontact": (spikescontact, ["--set-stage=1", "--set-stage-type=0"]),
     "spikescontact2": (spikescontact2, ["--set-stage=1", "--set-stage-type=0"]),
     "shootprojgrid": (shootprojgrid, ["--set-stage=1", "--set-stage-type=0"]),
@@ -1531,7 +2330,28 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "gushers": (gushers, ["--set-stage=1", "--set-stage-type=0"]),
     "clotties": (clotties, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
+    "shopkeepers": (shopkeepers, ["--set-stage=1", "--set-stage-type=0"]),
+    "greedgapers": (greedgapers, ["--set-stage=1", "--set-stage-type=0"]),
+    "nerveendings": (nerveendings, ["--set-stage=1", "--set-stage-type=0"]),
+    "mulligoons": (mulligoons, ["--set-stage=1", "--set-stage-type=0"]),
+    "flypoop": (flypoop, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups_v0": (pickups_v0, ["--set-stage=1", "--set-stage-type=0"]),
+    "boss_award": (boss_award, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_arcade": (award_arcade, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_curse": (award_curse, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_challenge": (award_challenge, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_library": (award_library, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_boss": (award_boss, ["--set-stage=1", "--set-stage-type=0"]),
+    "award_angel": (award_angel, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
+    "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
+    "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
+    "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
+    "walkthrough5": (walkthrough, ["--set-stage=5", "--set-stage-type=0"]),
+    "walkthrough6": (walkthrough, ["--set-stage=6", "--set-stage-type=0"]),
+    "floor-transition": (floor_transition, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "hives": (hives, ["--set-stage=1", "--set-stage-type=0"]),
     "leapers": (leapers, ["--set-stage=1", "--set-stage-type=0"]),
@@ -1542,6 +2362,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "leeches": (leeches, ["--set-stage=1", "--set-stage-type=0"]),
     "spittingmaggots": (spittingmaggots, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups-random": (random_pickups, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups-pedestal-grid": (pedestal_grid, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
     "pile": (pile, ["--set-stage=1", "--set-stage-type=0"]),
     "levels": (levels, ["--set-stage=1", "--set-stage-type=0"]),
@@ -1565,13 +2387,26 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "darkone-bosses": (darkone_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "megamaw-bosses": (megamaw_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "polycephalus-bosses": (polycephalus_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "hollow-bosses": (hollow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "ovum-bosses": (ovum_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gemini-bosses": (gemini_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "dinglepoop-bosses": (dinglepoop_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke-bosses": (duke_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "famine-bosses": (famine_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-bosses": (dingle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "lust-bosses": (lust_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "envy-bosses": (envy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "sloth-bosses": (sloth_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "gluttony-bosses": (gluttony_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "horseman-bosses": (horseman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "blastocyst-bosses": (blastocyst_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "ragman-bosses": (ragman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
@@ -1599,7 +2434,40 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "mobilehosts": (mobilehosts, ["--set-stage=1", "--set-stage-type=0"]),
     "chargervariants": (chargervariants, ["--set-stage=1", "--set-stage-type=0"]),
     "jumpingspiders": (jumpingspiders, ["--set-stage=1", "--set-stage-type=0"]),
-    "laser": (laser, ["--set-stage=1", "--set-stage-type=0"])}
+    "laser": (laser, ["--set-stage=1", "--set-stage-type=0"]),
+    "bonys": (bonys, ["--set-stage=1", "--set-stage-type=0"]),
+    "wallcreeps": (wallcreeps, ["--set-stage=1", "--set-stage-type=0"]),
+    "embryos": (embryos, ["--set-stage=1", "--set-stage-type=0"]),
+    "dukies": (dukies, ["--set-stage=1", "--set-stage-type=0"]),
+    "oneteeth": (oneteeth, ["--set-stage=1", "--set-stage-type=0"]),
+    "mushrooms": (mushrooms, ["--set-stage=1", "--set-stage-type=0"]),
+    "trollbombs": (trollbombs, ["--set-stage=1", "--set-stage-type=0"]),
+    "poops_trinket": (poops_trinket, ["--set-stage=1", "--set-stage-type=0"]),
+    # Entity_Slot (6) variants 1-10, then the same with an exploded slot
+    "slotmachine": (lambda g, t, f, r: slot_variant(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "blooddonation": (lambda g, t, f, r: slot_variant(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "fortuneteller": (lambda g, t, f, r: slot_variant(g, t, f, r, 3),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "beggar": (lambda g, t, f, r: slot_variant(g, t, f, r, 4),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "devilbeggar": (lambda g, t, f, r: slot_variant(g, t, f, r, 5),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "shellgame": (lambda g, t, f, r: slot_variant(g, t, f, r, 6),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "keymaster": (lambda g, t, f, r: slot_variant(g, t, f, r, 7),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "donationmachine": (lambda g, t, f, r: slot_variant(g, t, f, r, 8),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "bomb_bum": (lambda g, t, f, r: slot_variant(g, t, f, r, 9),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "restockmachine": (lambda g, t, f, r: slot_variant(g, t, f, r, 10),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "slotmachine_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 1, coins=0,
+        explode=70), ["--set-stage=1", "--set-stage-type=0"]),
+    "beggar_blast": (lambda g, t, f, r: slot_variant(g, t, f, r, 4, coins=0,
+        explode=70), ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

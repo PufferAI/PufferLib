@@ -105,10 +105,12 @@ def boss_colors(data, rows):
 
 def anm2s(data):
     # every anm2 an entity config names, plus the grid sprites (the grid entities' own
-    # ANM2s, which no entity config names), in a stable order; animation names and event
-    # names become global ids (IS_AN_*, IS_EV_*) the sim's code refers to
+    # ANM2s, which no entity config names) and the HUD's fortune paper (its SlideIn/SlideOut
+    # sound is a gameplay draw), in a stable order; animation names and event names become
+    # global ids (IS_AN_*, IS_EV_*) the sim's code refers to
     files = sorted(({anm2_file(e, data) for e in data["entities"]}
-        | {f for f in data["anm2"] if f.startswith("grid/")}) & set(data["anm2"]))
+        | {f for f in data["anm2"] if f.startswith("grid/")}
+        | {"ui/ui_fortunepaper.anm2"}) & set(data["anm2"]))
     anim_names = {a["name"] for f in files for a in data["anm2"][f]["animations"]}
     event_names = {n for f in files for n in data["anm2"][f]["events"].values()}
     null_names = {n for f in files for n in data["anm2"][f]["nulls"].values()}
@@ -146,9 +148,10 @@ def anm2s(data):
                 x["loop"], len(trows), len(x["triggers"]), mask))
             trows += ["{%d, %d}" % t for t in x["triggers"]]
     index = {f: i for i, f in enumerate(files)}
-    doors = [f for f in files if f.startswith("grid/")]
+    doors = [f for f in files if f.startswith("grid/") or f == "ui/ui_fortunepaper.anm2"]
     anm2_id = ident("IS_ANM2_", doors)
-    out += ["enum {  // the grid entities' own sprites (the door kinds, the plate, the fire)"]
+    out += ["enum {  // the grid entities' own sprites (the door kinds, the plate, the fire)",
+        "             // and the HUD's fortune paper"]
     out += ["    %s = %d," % (anm2_id[f], index[f]) for f in doors]
     out += ["};"]
     out += ["#define IS_N_ANM2 %d" % len(files), "#define IS_N_ANIMS %d" % len(arows),
@@ -258,11 +261,12 @@ def item_cfgs(data):
             if t == 4 and cache != "all":
                 bits |= 0x200   # familiars flag themselves
             truth = lambda k: {"true": 1, "false": 0}.get(str(a.get(k, "")), 0)
-            out[a["id"]] = "{%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d}" % (t,
-                truth("special"), truth("discharged"), a.get("maxhearts", 0),
+            out[a["id"]] = "{%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d}" % (
+                t, truth("special"), truth("discharged"), a.get("maxhearts", 0),
                 a.get("hearts", 0), a.get("soulhearts", 0), a.get("blackhearts", 0),
                 a.get("bombs", 0), a.get("keys", 0), a.get("coins", 0),
-                a.get("achievement", -1), a.get("maxcharges", 0), a.get("cooldown", 0), bits)
+                a.get("achievement", -1), a.get("maxcharges", 0), a.get("cooldown", 0), bits,
+                a.get("devilprice", 1))
         n = max(out) + 1
         return n, [out.get(i, "{0}") for i in range(n)]
 
@@ -273,7 +277,8 @@ def item_cfgs(data):
         n, r = rows(kinds)
         out += ["#define IS_N_%s %d" % (name, n),
             "// %s: type, special, discharged, maxhearts, hearts, soulhearts, blackhearts, "
-            "bombs, keys, coins, achievement, maxcharges, cooldown, cache flags"
+            "bombs, keys, coins, achievement, maxcharges, cooldown, cache flags, devil "
+            "price"
             % name.lower()]
         out += ["IS_TABLE(IsItemCfg, %s, [IS_N_%s], {" % (tbl, name)]
         out += ["    " + ", ".join(r[i:i + 4]) + "," for i in range(0, len(r), 4)]
@@ -478,6 +483,30 @@ def room_layouts(data):
     return out
 
 
+def fortunes(res):
+    # Fortunes::load_txt("fortunes.txt"/"seeds.txt"): the vector starts with one entry, a
+    # blank line starts another, and a text line fills the entry's next string (three at
+    # most). HUD::ShowFortuneText picks its animation by which strings are empty, so only
+    # the per-entry string count matters
+    def entries(name):
+        text = open(os.path.join(res, name), "rb").read()
+        out = [0]
+        for line in text.split(b"\n")[:-1]:
+            if line.strip(b"\r") == b"":
+                out.append(0)
+            elif out[-1] < 3:
+                out[-1] += 1
+        return out
+    f = entries("fortunes.txt")
+    s = entries("seeds.txt")
+    out = ["#define IS_N_FORTUNE %d" % len(f), "#define IS_N_SEED %d" % len(s),
+        "// Fortunes::Entry string counts per fortunes.txt / seeds.txt entry"]
+    out += ["IS_TABLE(uint8_t, IS_FORTUNE_LINES, [IS_N_FORTUNE], {"]
+    out += ["    " + ", ".join("%d" % v for v in f[i:i + 16]) + "," for i in range(0, len(f), 16)]
+    out += ["})"]
+    return out
+
+
 def main():
     res = sys.argv[1] if len(sys.argv) > 1 else RES
     out = sys.argv[2] if len(sys.argv) > 2 else "build/isaac/isaac_data.h"
@@ -494,6 +523,7 @@ def main():
     lines += backdrops(data)
     lines += room_layouts(data)
     lines += effects(data, res)
+    lines += fortunes(res)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write("\n".join(lines) + "\n")
     print("wrote", out)

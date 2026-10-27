@@ -48,11 +48,13 @@ Device vs host: `ISAAC_STATES_EVERY=97 build/isaac/test_isaac_parity states TRAC
 and run it on `OUT.bin` (single frames and 300-frame free-running chains must match;
 `test_isaac_gpu levels TRACE...` generates the recorded floors on the device).
 
-The device build needs about 16 GB of RAM (ptxas) and 10 minutes, even with the large
-routines compiled as separate functions (`IS_NOINLINE`): run it, the recorder and long
-parity runs through `ocean/isaac/capped.sh`, which puts the command in a memory-capped
-cgroup (`ISAAC_MEM`, default 8G) so a runaway kills itself rather than the machine. Never run
-several device builds at once.
+The device build needs about 11 GB of RAM (ptxas) and 6 minutes. ptxas memory grows with
+the largest function after inlining, so the large routines are separate functions on the
+device (`IS_NOINLINE`), and so is anything inlined at many call sites with a big body (the MT
+twist behind every draw): check the per-function PTX size (`nvcc -ptx`) after adding code.
+Run the device build, the recorder and long parity runs through `ocean/isaac/capped.sh`,
+which puts the command in a memory-capped cgroup (`ISAAC_MEM`, default 8G) so a runaway
+kills itself rather than the machine. Never run several device builds at once.
 
 ## Traces
 
@@ -66,17 +68,32 @@ play random inputs. Each instance needs its own port, display and save sandbox. 
 zstd-compressed in place when its recording ends (about 300x); the parity test reads raw
 and compressed traces alike.
 
+The `effectflies`, `darkfire`, and `crispies` scenarios exercise ambient fly lifecycles,
+dark fire embers, and the Crispy's ember spawning respectively. `monstros` exercises the
+room shockwave parameters as Monstro lands.
+
 ## Training
 
 ```
+ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead \
+    python3 ocean/isaac/isaac_trace.py floors1 build/isaac/floors/NAME.trace --frames 512 --seed S
 ./build.sh isaac
 ./puffer train          # config/isaac.ini
 ```
 
-The env (until room loading and level generation run on the device) is an arena: the start
-room of a real run (a state imported from a trace: `[env] state_file`) with 1..6 flies,
-attack flies and pooters; rewards for damage, kills and clearing, penalties for damage taken
-and death. Train synchronously (`async = 0`): the async actor/learner pipeline turns the
+The env trains on real Basement floors (`[env] mode = 1`): each episode starts from one of
+the run starts recorded by `floors1` (per random seed, the floor the game itself generates,
+settled in its start room, with the floor's generation state), and the agent plays it
+through its doors until the floor's bosses are dead (`perf`), it dies, or `max_steps`
+decisions pass. Rewards: damage dealt, kills, each room cleared, each room entered for the
+first time, the bosses; damage taken and death subtract. build.sh turns every trace in
+`build/isaac/floors` into `build/isaac/floor_states.bin` with the build's `IsGame` layout.
+
+A branch the sim has not ported yet ends only its own episode (`faults`): in the env a
+failed assert records its `isaac.h` line and stops that env's thread; at exit the trainer
+prints the lines by the number of episodes they ended, the content training needs next.
+`mode = 0` is the old arena (one shut start room with a wave of flies and pooters), kept as
+a quick test. Train synchronously (`async = 0`): the async actor/learner pipeline turns the
 losses NaN on this env once the policy learns.
 
 ## Playing the real game
@@ -87,9 +104,29 @@ clang -O2 -ffp-contract=off -shared -fPIC -Wall -Wno-unused-function -Iocean/isa
 ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead \
     python3 ocean/isaac/isaac_play.py checkpoints/isaac/RUN/STEPS.bin build/isaac/play/eval \
     --episodes 30
+for f in build/isaac/play/eval-ep*.trace; do build/isaac/test_isaac_parity frames $f; done
 ```
 
-Each episode is a fresh run with the env's arena wave; every frame is imported into an
-`IsGame` with the parity test's import, observed with `is_observe` and acted on by the
-checkpoint's network (puffercpu). Every episode is recorded, so the parity test can check
-that the sim reproduced the real game under the policy's own inputs.
+Each episode is the env's floor episode on a floor of a new random start seed, set up as
+the training floors are (`floors1`), until the floor's bosses are dead, the player dies or
+`max_steps` decisions pass; `--mode arena` plays arena episodes. Every frame is imported into
+an `IsGame` with the parity test's import (the floor's state on the first frame and at each
+room change), observed with `is_observe` and acted on by the checkpoint's network
+(puffercpu). Every episode is recorded, so the parity test can check that the sim
+reproduced the real game under the policy's own inputs; an assert there is content the
+real floor reached that the sim has not ported yet.
+
+To watch a checkpoint play, in a window on your desktop at the game's own speed:
+
+```
+python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin                # whole runs
+python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin --mode arena   # arena waves
+```
+
+Each run reports the rooms it entered and cleared, the bosses it beat and the stage it
+reached. It uses its own save and mod sandbox (`~/.cache/isaac-decomp/xdg-watch`, only the
+puffer mod enabled; your game and mods are untouched), `ISAAC_DISPLAY` (default `:0`) and
+one sync per logic frame (about 1 ms of work per frame, a few ms at room changes).
+`ISAAC_SOUND=1` turns the sound on; `--size` sets the window. A checkpoint must match the
+observation it was trained with (`IS_OBS_SIZE`, 3320 values since the floor observation);
+older ones (2704 values) need the `isaac.h` from before commit 70840e5c.

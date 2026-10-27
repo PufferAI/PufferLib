@@ -4,7 +4,11 @@
 // game's operation order and types: build with -ffp-contract=off (host) and
 // -fmad=false (device) and it is bit-exact.
 #pragma once
+// the CUDA env (ocean/isaac/isaac.cu) defines its own assert: a failed one ends that env's
+// episode, not the training run
+#ifndef IS_OWN_ASSERT
 #include <assert.h>
+#endif
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -171,7 +175,7 @@ typedef struct IsMt {
     int mti;
 } IsMt;
 
-IS_FN void is_mt_seed(IsMt* m, uint32_t s) {
+IS_FN IS_NOINLINE void is_mt_seed(IsMt* m, uint32_t s) {
     m->mt[0] = s;
     for (int i = 1; i < 624; i++) {
         m->mt[i] = (m->mt[i - 1] ^ (m->mt[i - 1] >> 30)) * 0x6c078965u + i;
@@ -179,16 +183,22 @@ IS_FN void is_mt_seed(IsMt* m, uint32_t s) {
     m->mti = 624;
 }
 
+// genrand_int32's refill of the 624 words (seeded with the default 5489 = 0x1571 first
+// when never seeded): a call of its own, so the 155 inlined draws stay small on the device
+IS_FN IS_NOINLINE void is_mt_twist(IsMt* m) {
+    if (m->mti == 625) {
+        is_mt_seed(m, 0x1571);
+    }
+    for (int k = 0; k < 624; k++) {
+        uint32_t y = (m->mt[k] & 0x80000000u) | (m->mt[(k + 1) % 624] & 0x7fffffffu);
+        m->mt[k] = m->mt[(k + 397) % 624] ^ (y >> 1) ^ (y & 1 ? 0x9908b0dfu : 0);
+    }
+    m->mti = 0;
+}
+
 IS_FN uint32_t is_mt_u32(IsMt* m) {
     if (m->mti >= 624) {
-        if (m->mti == 625) {
-            is_mt_seed(m, 0x1571);
-        }
-        for (int k = 0; k < 624; k++) {
-            uint32_t y = (m->mt[k] & 0x80000000u) | (m->mt[(k + 1) % 624] & 0x7fffffffu);
-            m->mt[k] = m->mt[(k + 397) % 624] ^ (y >> 1) ^ (y & 1 ? 0x9908b0dfu : 0);
-        }
-        m->mti = 0;
+        is_mt_twist(m);
     }
     uint32_t y = m->mt[m->mti++];
     y ^= y >> 11;
@@ -335,6 +345,12 @@ IS_FN double is_atan2(double y, double x) {
 // Rooms: grid cells are 40 units, cell (x, y) centred at (40 + 40x, 120 + 40y), the
 // outer ring is wall. Width/height include the ring: 15x9 for a 1x1 room, 28x16 max.
 #define IS_GRID_MAX 448
+// Room::SaveState's saved-entity vectors (RoomDescriptor+0x88) are unbounded in the game;
+// a room's list cannot exceed the sim's update list (IS_MAX_ENT), and the per-floor pool
+// holds every room's list at once (a Void floor's 61 rooms take far less than this: the
+// recorded floors' peak is ~100). Like the grid-state pool, it lives in the level so the
+// per-env state stays small.
+#define IS_SAVED_MAX 2048
 // Entity slots of one room (the update list and everything indexing it)
 #define IS_MAX_ENT 128
 // NPCAI_Pathfinder's cell costs are one grid per NPC that runs FindGridPath (the game has
@@ -445,18 +461,21 @@ typedef struct IsRoom {
     int dungeon_rock;   // Room+0xe94 GetDungeonRockIdx (the crawlspace rock), -1 none
     int music_id;       // Room+0x24b0 the boss room's EntityConfig music id (0 elsewhere)
     int music_id2;      // Room+0x24b4 a second, differing music id of the boss room
-    uint32_t desc_flags;    // RoomDescriptor+0x50 (bit 0 clear, bit 1 spikes summoned)
     uint32_t deco_seed;     // RoomDescriptor+0x64 DecorationSeed
     uint32_t spawn_seed;    // RoomDescriptor+0x68 SpawnSeed
     uint32_t award_seed;    // RoomDescriptor+0x6c AwardSeed
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
+    V2 shockwave_pos[2];                      // Room+0x3c30/4c
+    float shockwave_strength[2];              // Room+0x3c3c/58
     float ambient_value[2], ambient_delta[2];  // Room+0x3c38/40 and +0x3c54/5c
     int ambient_frame[2], ambient_duration[2]; // Room+0x3c44/48 and +0x3c60/64
     int shockwave_next;                       // Room+0x3c68
     int perimeter_time, perimeter_count;      // Room+0x4158/5c
     int room_timer;                           // Room+0x4170
+    int bomb_timer;                           // Room+0x4174 the sacrifice troll-bomb countdown
+    int shop_level;         // Room+0x3b80 Room::GetShopLevel (the shop's item count)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
@@ -669,6 +688,21 @@ typedef struct IsPickup {
     int anim_state;                 // +0xc7c item/bed pickup animation step
 } IsPickup;
 
+// Entity_Slot members (+0x740..): the state machine (0 appear, 1 idle, 2 paying, 3 death,
+// 4 teleport, 5 the shell game's cup pick), the prize (the slot machine's wheel result, the
+// shell game's payout, a beggar's payment count), the shell cup, the pay timer, the
+// beggars' paid-ins count, the restock machine's insert count and the coin-jam clock
+typedef struct IsSlot {
+    int state;              // +0x740
+    int prize;              // +0x744
+    int16_t cup;            // +0x748 the shell game's picked cup (0 left, 1 middle, 2 right)
+    int16_t timer;          // +0x74a
+    int paid;               // +0x74c
+    int inserts;            // +0x750
+    int16_t jam;            // +0x754 the coin-jam countdown
+    int16_t jam_count;      // +0x756 frames since the last touch
+} IsSlot;
+
 // Entity_Bomb members (+0x740..)
 typedef struct IsBomb {
     int countdown;                  // +0x740 ExplosionCountdown
@@ -727,6 +761,9 @@ typedef struct IsEffect {
     uint8_t is_following;           // +0x79c IsFollowing
     V2 follow_offset;               // +0x7a0 Position - Parent->Position
     float rotation, scale;          // +0x7ac Rotation, +0x7b0 Scale
+    // the mutable layer 0's Y offset (ANM2+0x468 LayerState +0x34, Reset to 0): the fly
+    // effect's death spiral reads it as its animation clock
+    float layer_off;
 } IsEffect;
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
@@ -829,6 +866,7 @@ typedef struct IsEnt {
         IsNpc npc;
         IsProj proj;
         IsPickup pickup;
+        IsSlot slot;
         IsBomb bomb;
         IsEffect eff;
         IsFamiliar familiar;
@@ -851,6 +889,8 @@ typedef struct IsPlayer {
     uint8_t extra_item;             // +0x2605 an item lift animation holds the body
     uint8_t controls_enabled;       // +0x740 ControlsEnabled
     int controls_cooldown;          // +0x744 ControlsCooldown
+    int pit_state;                  // +0x730 PitfallState (0 none, 1 falling, 2 in, 3 out)
+    int pit_timer;                  // +0x734 the pitfall's frame counter
     int shooting_cooldown;          // +0x748
     int head_frame_delay;           // +0x25b0 HeadFrameDelay
     int damage_cooldown;            // +0x2614 DamageCooldown (i-frames, 60 Hz)
@@ -1069,6 +1109,7 @@ typedef struct IsItemCfg {
     int16_t maxcharges;         // +0x44
     int16_t cooldown;           // +0x48
     uint32_t cache;             // +0x24 EvaluateItems cache flags
+    uint8_t devilprice;         // +0x50 DevilPrice (items.xml, 1 when unset)
 } IsItemCfg;
 
 // ItemPool::PoolItem (itempools.xml): the selection weight and its mutable copy both
@@ -1158,7 +1199,7 @@ IS_FN int is_config(int type, int variant, int subtype) {
 // ANM2 playback, the gameplay half: the clock, event latches and finish state an AI reads
 // (no layers or rendering), per anm2.md
 
-IS_FN void is_anim_check_triggers(IsAnimState* s) {
+IS_FN IS_NOINLINE void is_anim_check_triggers(IsAnimState* s) {
     const IsAnim* a = &IS_TAB(IS_ANIMS)[s->anim];
     for (int i = 0; i < a->n_triggers; i++) {
         const IsTrigger* t = &IS_TAB(IS_TRIGGERS)[a->first_trigger + i];
@@ -1453,14 +1494,26 @@ IS_FN const IsUnit* is_unit(int n) {
 }
 
 // CellSpace: 80-unit cells, 15 x 9, at most 40 entities each, filled in update-list order
-// with each entity's AABB cells as they were when the pass began
+// with each entity's AABB cells as they were when the pass began. Bit k of cell[c] is set
+// when entry k covers cell c, so a cell's entries in insertion order are its ascending bits;
+// bit c of used is set when cell c has an entry
 typedef struct IsSpace {
     int n;
     int16_t ent[IS_MAX_ENT];
     int32_t idx[IS_MAX_ENT];   // the entry's Entity::Index: the slot is renumbered by the
                                // next frame's import, the identity is what QueryRadius sees
-    int8_t x0[IS_MAX_ENT], x1[IS_MAX_ENT], y0[IS_MAX_ENT], y1[IS_MAX_ENT];
+    uint32_t cell[135][IS_MAX_ENT / 32];
+    uint32_t used[5];
 } IsSpace;
+
+// The lowest set bit of a nonzero word
+IS_FN int is_ctz(uint32_t x) {
+#ifdef __CUDA_ARCH__
+    return __ffs((int)x) - 1;
+#else
+    return __builtin_ctz(x);
+#endif
+}
 
 typedef struct IsPairs {
     int n_ord;
@@ -1538,8 +1591,10 @@ typedef struct IsDesc {
     uint32_t deco_seed;         // +0x64 DecorationSeed
     uint32_t spawn_seed;        // +0x68 SpawnSeed
     uint32_t award_seed;        // +0x6c AwardSeed
-    int shop_idx, shop_disc;    // +0x108, +0x10c
+    int shop_idx, shop_disc;    // +0x108 the next shop slot, +0x10c the discount slot
+    int shop_slot[8];           // +0xe8..+0x104 the shuffled shop item kinds
     int delirium;               // +0x110 DeliriumDistance
+    int8_t cfg_shape;           // +0x3c of the descriptor's RoomConfig::Room
     // +0x70 the per-cell GridEntity::Desc Room::SaveState keeps (type, variant, state,
     // spawn count, InitSeed, VarData, initialized, SpawnSeed): the game allocates all 448
     // cells per descriptor (137 x 14 KB); the cells a room reads back are its own w*h, so
@@ -1547,9 +1602,12 @@ typedef struct IsDesc {
     // +0x88 holds its saved entities
     int grid_off, grid_cells;
     uint8_t saved_tile[IS_GRID_MAX];    // +0xa0 the tiles a saved spawn already took
-    int n_saved;
-    IsSavedEnt saved[16];
+    // +0x88 the saved entities: the level's pool holds them (the game's vector is
+    // unbounded; a room's list is at most its update list). saved_cap is the region's
+    // size, kept across a save/restore pair like the game's vector capacity.
+    int saved_off, saved_cap, n_saved;
 } IsDesc;
+
 
 // The game state level generation reads besides the level itself (stage, difficulty, ...):
 // imported from a trace, or kept in step by the simulator
@@ -1636,14 +1694,19 @@ typedef struct IsLevel {
     uint32_t placement_seed;    // +0x9a10
     int boss_room_grid;         // +0x9a14
     int enter_slot;             // +0x9a00 the door slot the new room is entered by
+    float add_angel_chance;     // +0x99d4 the sacrifice room's angel room chance bonus
     float weight[IS_N_ROOMCFG]; // RoomConfig::Room +0x20, the generator's mutable weights
     // Room::SaveState's per-cell grid state of the rooms left on this floor, in the order
-    // they were left: a room takes its own w*h cells (see IsDesc.grid_off). A floor's rooms
-    // cover at most the level's 169 grid cells, 135 cells each for a 1x1 room (15 x 9), and
-    // the nine special descriptors behind the negative room indices take at most the
-    // biggest room's 448 cells
-    uint8_t grid_state[169 * 135 + 9 * IS_GRID_MAX][0x20];
+    // they were left: a room takes its own w*h cells once (see IsDesc.grid_off). A floor's
+    // rooms could in principle cover all 169 grid cells (135 cells each), but the generated
+    // floors take far less: 11,910 cells at most over 3,089 recorded floors (a Void floor
+    // of 61 rooms; 8,128 over stages 1-6), and the nine special descriptors behind the
+    // negative room indices take at most the biggest room's 448 cells each (4,032). The
+    // pool's overflow asserts (is_room_save_state)
+    uint8_t grid_state[16384][0x20];
     int grid_used;
+    IsSavedEnt saved[IS_SAVED_MAX];  // the descriptors' saved-entity lists (Room::SaveState)
+    int saved_used;
 } IsLevel;
 
 // One environment: the current room and its entities. ent[0] is the player, whose
@@ -1674,9 +1737,15 @@ typedef struct IsGame {
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
+    int head_cycle;         // the AI's static head-animation counter (DAT_00dbab30,
+                            // ai_greed_gaper's Head1..Head4 cycle)
     // ItemOverlay (Game+0xbe08): 'state' 2 while a delay-less overlay is shown, which
     // pauses Game::Update (only the overlay advances), and the frames it has played since
     int overlay_state, overlay_frame;
+    // HUD+0xc2700: ui_FortunePaper.anm2, played by HUD::ShowFortuneText. HUD::Update
+    // advances it once per game frame and plays sound 0xfc on its SlideIn/SlideOut
+    // triggers ("You Feel Blessed!" fires SlideIn two game frames after the text is shown)
+    IsSprite hud_fortune;
     // SoundEffects::IsPlaying for the two ambient loops of Room::update_ambient_sounds
     // (the SoundActors are Manager state and outlive a room change, unlike the eased
     // volumes Room::reset zeroes): 0 the fire loop (0x10d), 1 the insect swarm (4)
@@ -1723,6 +1792,8 @@ typedef struct IsGame {
     int last_pool;          // +0x758 the pool GetCollectible last used
     float pool_mult;        // +0x77c the special-item multiplier pick_collectible decays
     IsRng trinket_rng;      // +0x76c the trinket pool's RNG
+    IsRng fortunes_rng;     // Game+0xbb78 the Fortunes RNG (seed 0x23, Game::Start's
+                            // RNG::Next of the Seeds' RNG): show_random/ShowSeed draw it
     int trinket_n;          // +0x8a8 trinkets left in the pool
     uint8_t trinket_state[IS_N_TRINKETCFG];  // 0 no entry, 1 gated/used, 2 in the pool
     // RoomTransition (Game+0xa9e8): the door walk in progress, and the room whose door
@@ -1735,6 +1806,7 @@ typedef struct IsGame {
     int trans_target;       // +0x14 the room index entered
     int trans_anim;         // +0x18 RoomTransition::eAnimation
     int enter_slot;         // Game+0x99fc the door slot the player entered
+    int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
     // working memory of the functions with large locals (off the CUDA stack, where every
     // thread would reserve it), dead between calls: EntityList::collide's cell spaces, the
     // pathfinder's A* grid (apart, since collision handlers reach far), Level::Init's
@@ -1900,6 +1972,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 }
 
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
+IS_FN void is_effect_update(IsGame* g, int s);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
@@ -1907,15 +1980,18 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e);
 IS_FN void is_familiar_update(IsGame* g, int s);
 IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng);
 IS_FN void is_evaluate_familiars(IsGame* g);
+IS_FN void is_slot_init(IsGame* g, IsEnt* e);
 IS_FN const IsItemCfg* is_item_config(int id);
 IS_FN const IsItemCfg* is_trinket_config(int id);
 IS_FN void is_evaluate_items(IsGame* g);
 IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched);
 IS_FN int is_item_pool_get_trinket(IsGame* g);
+IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN int is_item_pool_get_card(IsGame* g, uint32_t seed, int playing, int runes,
     int only_runes);
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed);
-IS_FN void is_item_pool_remove_collectible(IsGame* g, int id);
+IS_FN uint32_t is_item_pool_get_collectible(IsGame* g, int pool, int decrease, uint32_t seed);
+IS_FN int is_item_pool_remove_collectible(IsGame* g, int id);
 IS_FN void is_bomb_init(IsGame* g, IsEnt* e);
 IS_FN void is_effect_init(IsGame* g, IsEnt* e);
 IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
@@ -1961,6 +2037,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_proj_init(g, e);
     } else if (type == 5) {
         is_pickup_init(g, e);
+    } else if (type == 6) {
+        is_slot_init(g, e);
     } else if (type == 4) {
         is_bomb_init(g, e);
     } else if (type == 3) {
@@ -2176,6 +2254,7 @@ IS_FN V2 is_player_movement_input(uint32_t held) {
 }
 
 IS_FN void is_sound(IsGame* g, int id, int delay);
+IS_FN void is_hud_show_fortune(IsGame* g, int anim);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_has_effect(const IsPlayer* p, int id);
 IS_FN int is_num_held(const IsPlayer* p, int id);
@@ -2410,7 +2489,11 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
 
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg);
 IS_FN int is_vulnerable_enemy(const IsEnt* e);
+IS_FN int is_slot_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
+        int src);
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
+IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr,
+    float b);
 IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
     int crush);
 IS_FN void is_tear_update(IsGame* g, int s);
@@ -3002,6 +3085,67 @@ IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
+IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags);
+
+// Entity_Player::PlayExtraAnimation: the body animation holds the player (extraAnimation
+// set, itemAnimation cleared and the item's animation reset)
+IS_FN void is_player_play_extra(IsEnt* e, IsPlayer* p, int anim) {
+    p->extra_item = 0;
+    is_sprite_reset(&p->item_sprite);
+    e->sprite.speed = 1.0f;
+    is_sprite_remove_overlay(&e->sprite);
+    is_sprite_play(&e->sprite, anim, 1);
+    p->extra_anim = 1;
+}
+
+// Entity_Player::AnimatePitfallIn: a pit has swallowed the player
+IS_FN void is_player_animate_pitfall_in(IsEnt* e, IsPlayer* p) {
+    is_player_play_extra(e, p, IS_AN_FallIn);
+    p->controls_enabled = 0;
+    e->ent_coll = 0;
+    p->pit_state = 1;
+    p->pit_timer = 0;
+}
+
+// Entity_Player::AnimatePitfallOut
+IS_FN void is_player_animate_pitfall_out(IsEnt* e, IsPlayer* p) {
+    p->pit_state = 3;
+    is_player_play_extra(e, p, IS_AN_JumpOut);
+}
+
+// Entity_Player::UpdatePitfallState (both update calls): the fall-in hurts once it
+// finishes, four movement buttons or a 120-frame wait climb out, and the jump-out's end
+// hands the controls back. The pit's own timer runs one frame per call
+IS_FN void is_player_update_pitfall_state(IsGame* g, uint32_t held) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    if (p->pit_state == 0 || e->dead) {
+        return;
+    }
+    if (is_sprite_finished(&e->sprite, IS_AN_FallIn) && p->pit_state == 1) {
+        p->pit_state = 2;
+        is_player_take_damage(g, 1.0f, 0x80000);
+    }
+    if (p->pit_state == 2) {
+        p->pit_timer++;
+        if (0x28 <= p->pit_timer) {
+            uint32_t move = IS_BTN_LEFT | IS_BTN_RIGHT | IS_BTN_UP | IS_BTN_DOWN;
+            if ((held & move) != 0 || 0x77 < p->pit_timer) {
+                is_player_animate_pitfall_out(e, p);
+                p->damage_cooldown = 0x78;
+            }
+        }
+    }
+    if (p->pit_state == 3 && is_sprite_finished(&e->sprite, -1)) {
+        p->extra_anim = 0;
+        p->pit_timer = 0;
+        p->pit_state = 0;
+        p->controls_enabled = 1;
+        e->ent_coll = 4;
+        return;
+    }
+    p->extra_anim = 1;
+}
 
 // Entity_Player::Update (Isaac, no items): movement and shooting
 IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
@@ -3025,6 +3169,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         p->extra_item = 0;
         is_sprite_reset(&p->item_sprite);
     }
+    is_player_update_pitfall_state(g, held);
     p->ice_frames = (e->flags & 0x8000000) ? 60 : p->ice_frames - 1 < 0 ? 0 : p->ice_frames - 1;
     p->last_action_triggers = 0;
     if (!e->dead) {
@@ -3056,7 +3201,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     p->held_visible = vis;
     // Entity_Player::UpdateFootEffects: every 6th frame (IsFrame skips flagged updates)
     // a moving player leaves a footprint, and splashes in rooms with water (cosmetic)
-    if (!interp && e->variant == 0 && (g->frame % 6) == 0 && !p->can_fly
+    if (!interp && e->variant == 0 && is_frame(g, e, 6, 0) && !p->can_fly
             && 0.16000001f < v2_len_sq(e->vel)) {
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 7);
@@ -3163,11 +3308,27 @@ IS_FN int is_unlocked(const IsGame* g, int id);
 IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
+IS_FN void is_ai_gurdy(IsGame* g, int s);
+IS_FN void is_ai_widow(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
 IS_FN void is_ai_gemini(IsGame* g, int s);
 IS_FN void is_ai_larryjr(IsGame* g, int s);
+IS_FN void is_ai_dingle(IsGame* g, int s);
+IS_FN void is_ai_duke(IsGame* g, int s);
+IS_FN void is_ai_dark_one(IsGame* g, int s);
+IS_FN void is_ai_lust(IsGame* g, int s);
+IS_FN void is_ai_envy(IsGame* g, int s);
+IS_FN void is_ai_sloth(IsGame* g, int s);
+IS_FN void is_ai_vis_gluttony(IsGame* g, int s);
+IS_FN void is_ai_blastocyst(IsGame* g, int s);
+IS_FN void is_ai_headless_horseman(IsGame* g, int s);
+IS_FN void is_ai_rag_man(IsGame* g, int s);
+IS_FN void is_ai_pitfall(IsGame* g, int s);
+IS_FN void is_ai_little_horn(IsGame* g, int s);
+IS_FN void is_ai_pin(IsGame* g, int s);
+IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -3191,7 +3352,7 @@ IS_FN int is_boss(const IsEnt* e) {
 
 // Entity::IsFrame (never on the flagged interpolation updates)
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off) {
-    return !(e->flags & 0x4000) && (off + g->frame) % n == 0;
+    return !g->paused && !(e->flags & 0x4000) && (off + g->frame) % n == 0;
 }
 
 IS_FN int is_frame_count(const IsGame* g, const IsEnt* e) {
@@ -3211,6 +3372,10 @@ IS_FN V2 is_random_unit_vector(IsGame* g) {
 // with the entry (-1: a null ref). Returns whether it was taken.
 IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
         int src) {
+    if (e->type == 6) {
+        // Entity_Slot::TakeDamage only reacts to a blast
+        return is_slot_take_damage(g, e, amount, flags, countdown, src);
+    }
     if (flags & 2) {
         if (e->status[0] > 0) {
             return 0;
@@ -3705,8 +3870,9 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     assert(!(e->flags & 0x20));   // frozen
     // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
     // enemy shot never does (its collision target is the player); the shot keeps them.
-    // The eternal fire's shot (0x8000) only clears the grid collision class below
-    assert(!(p->flags & ~0xa803ull));
+    // The eternal fire's shot (0x8000) only clears the grid collision class below. 0x100
+    // is the trail effect a dead shot leaves (handled below with 0x104)
+    assert(!(p->flags & ~0xa903ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
     if (v == 1) {
@@ -3743,6 +3909,20 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
             is_cosmetic_effect(g, v == 4 ? 0xd : v == 6 ? 0x66 : 0xb);
             is_random_n(&g->mt, 4);
             is_sound(g, -5.0f < p->height ? 0x102 : 0x96, 2);
+        }
+        if (p->flags & 0x104) {
+            // the dead shot's trail: the real creep 0x16 (0x17 with flag 4, which the mask
+            // above leaves out) whose SpriteScale is 3, updated at once, then a blood
+            // splat of scale Random()+0.8 (cosmetic: the 'I'/'U' hooks take its draws)
+            int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[w].spawner_type = e->spawner_type;
+            g->ent[w].spawner_variant = e->spawner_variant;
+            g->ent[w].u.eff.sprite_scale = v2(3.0f, 3.0f);
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 7);
+            is_hook(g, 'U', 7);
         }
         is_remove(e);
         return;
@@ -4084,20 +4264,15 @@ IS_FN int is_laser_is_player(const IsGame* g, const IsEnt* e) {
 // reaches across teams; a familiar of variant 0x3e/0x43 is always hit
 IS_FN int is_laser_can_damage(const IsGame* g, const IsEnt* e, int os) {
     const IsEnt* o = &g->ent[os];
-    int own = 0, same = 0;
+    int own = 0, cross = 0;
     if (0 <= e->parent) {
         own = g->ent[e->parent].type;
-        same = 1;
-        if (g->ent[e->parent].flags & 0x100) {
-            own = o->type;   // a charmed spawner: no team check
-        }
+        cross = (g->ent[e->parent].flags & 0x100) != 0;   // a charmed spawner: no team check
     }
     int t = o->type;
     int special = 0;
-    int cross = same;
     if (t == 3) {
         special = 1;
-        cross = same;
         if (o->variant != 0x3e) {
             special = o->variant == 0x43;
         }
@@ -4349,7 +4524,7 @@ IS_FN void is_laser_damage(IsGame* g, int s) {
 // jitter, the endpoint along the room's clamp, the max distance and the beam length, the
 // parent's death, the shrink, then the damage, the timeout and the active rotation. The
 // sampled beams (HomingLaser) are player-only and stay asserted.
-IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s, int interpolated) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
     assert(!l->sample);
@@ -4413,10 +4588,11 @@ IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s) {
             }
         }
     }
-    if (e->variant != 7 && !e->dead && is_frame(g, e, 2, 0) && 0 < is_frame_count(g, e)) {
+    if (!interpolated && e->variant != 7 && !e->dead
+            && is_frame(g, e, 2, 0) && 0 < is_frame_count(g, e)) {
         is_laser_damage(g, s);
     }
-    if (0 < l->timeout && l->timeout-- == 1) {
+    if (!interpolated && 0 < l->timeout && l->timeout-- == 1) {
         if (v == 9 || v == 1 || v == 3 || (v == 6 && e->spawner_type == 1)) {
             l->shrink = 1;
         } else {
@@ -4480,6 +4656,7 @@ IS_FN void is_laser_init(IsGame* g, IsEnt* e) {
     l->one_hit = 0;
     l->black_hp_chance = 0.0f;
     l->grid_hit = 0;
+    l->sprite_scale = 1.0f;   // Entity::Init's SetScale(1): a fresh beam's SpriteScale
     (void)g;
 }
 
@@ -4507,15 +4684,23 @@ IS_FN IS_NOINLINE void is_laser_init_laser(IsGame* g, int s) {
     }
     is_laser_spawn_impact(g, s);
     if (0 <= e->parent && e->variant != 7) {
-        // a player's beam is the sampled kind (its HomingLaser); a rotating enemy beam
-        // would take that path as well
+        // the sampled (HomingLaser) path belongs to player beams and to the enemies whose
+        // beam is inner or actively rotating; the others take the plain end point below
         const IsEnt* p = &g->ent[e->parent];
         int pt = p->type;
         int other = pt != 1 && e->spawner_type != 1 && pt != 0x3e && pt != 0x107
             && pt != 0x10c && pt != 0x19a;
-        int inner = pt == 0x104 ? p->subtype == 2
-            : (pt != 3 || p->variant == 0x78 || (l->tear_flags & 4) != 0);
-        assert(!(other && (inner || l->rotating)));
+        int sampled;
+        if (!other) {
+            sampled = 1;
+        } else if (pt == 0x104) {
+            sampled = p->subtype == 2 ? 1 : l->rotating;
+        } else if (pt == 3 && (p->variant == 0x78 || (l->tear_flags & 4) != 0)) {
+            sampled = 1;
+        } else {
+            sampled = l->rotating;
+        }
+        assert(!sampled);   // the sampled HomingLaser beams are unported
     }
     V2 start = v2_add(e->pos, l->offset);
     if (e->grid_coll == 6) {
@@ -4544,7 +4729,7 @@ IS_FN IS_NOINLINE void is_laser_init_laser(IsGame* g, int s) {
         }
     }
     e->sprite_rotation = l->angle - 90.0f;
-    is_laser_update_laser(g, s);
+    is_laser_update_laser(g, s, 0);
 }
 
 // Entity_Laser::ShootAngle: a beam of the variant at the position, angled and timed; a
@@ -4601,7 +4786,7 @@ IS_FN void is_laser_update(IsGame* g, int s) {
         is_laser_init_laser(g, s);
         l->first_update = 0;
     } else {
-        is_laser_update_laser(g, s);
+        is_laser_update_laser(g, s, 0);
         is_entity_update(g, e);
     }
     is_hook(g, 'E', s);
@@ -5553,6 +5738,10 @@ IS_FN int is_pf_has_path_to_pos(IsGame* g, int s, V2 target, int ignore_pits) {
 
 // ---- Grid entities ----
 
+// Level::GetRoomByIdx (the level generation section): grid entities read the room's own
+// descriptor flags (Room+8 -> RoomDescriptor+0x50)
+IS_FN IsDesc* is_desc(IsGame* g, int idx);
+
 // The cell's grid entity, or NULL for an empty cell (Room::GetGridEntity)
 IS_FN IsGrid* is_grid_entity(IsRoom* r, int i) {
     return (uint32_t)i < (uint32_t)(r->w * r->h) && r->grid[i].type != IS_GRID_NULL
@@ -5591,10 +5780,13 @@ IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
-IS_FN void is_pickup_update(IsGame* g, int s);
+IS_FN int is_pickup_update(IsGame* g, int s);
+IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
+IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players);
+IS_FN void is_npc_update(IsGame* g, int s);
 
 // Defined in the bombs section: a grid entity's blast
 IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
@@ -5748,6 +5940,8 @@ IS_FN void is_grid_remove(IsGame* g, int i, int path, int keep_decoration) {
 // GridEntity::Hurt / Destroy virtuals; Room::DamageGrid and Room::DestroyGrid
 IS_FN int is_grid_hurt(IsGame* g, int i, int dmg);
 IS_FN int is_grid_destroy(IsGame* g, int i, int bomb);
+IS_FN void is_trapdoor_init(IsGame* g, int i);
+IS_FN void is_trapdoor_update(IsGame* g, int i);
 
 IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg) {
     if (is_grid_entity(&g->room, i) == 0) {
@@ -5837,18 +6031,19 @@ IS_FN void is_rock_post_init(IsGame* g, int i) {
             mask = 7 - is_rng_int(&rng, 7);
         }
     }
-    if (mask < 8) {
-        if ((mask & 0x4c) != 0) {
+    int bit = 1 << mask;    // the game's uVar5 = 1 << mask
+    {
+        if ((bit & 0x4c) != 0) {
             is_rock_set_big_frame(g, i, 2);
             if (found[1] >= 0) {
                 is_rock_set_big_frame(g, found[1], 3);
             }
-        } else if ((mask & 0x22) != 0) {
+        } else if ((bit & 0x22) != 0) {
             is_rock_set_big_frame(g, i, 0);
             if (found[0] >= 0) {
                 is_rock_set_big_frame(g, found[0], 1);
             }
-        } else if ((mask & 0x80) != 0) {
+        } else if ((bit & 0x80) != 0) {
             is_rock_set_big_frame(g, i, 4);
             if (found[0] >= 0) {
                 is_rock_set_big_frame(g, found[0], 5);
@@ -5895,8 +6090,11 @@ IS_FN void is_pit_init(IsGame* g, int i) {
         e->coll = IS_GC_NONE;
         e->path = 0;
     }
-    if (g->room.desc_flags & 0x20) {
-        assert(0);  // water pits: highlights frame from grid_pit_water.anm2
+    if (is_desc(g, g->room_index)->flags & 0x20) {
+        // the water pit's "highlights" overlay frame: grid_pit_water.anm2 has 165 frames
+        // (the stage 5/10/11 blood/acid spritesheet pick draws from the descriptor's own
+        // RNG, which Basement to Necropolis never reaches)
+        (void)is_random_n(&g->mt, 165);
     }
 }
 
@@ -5972,7 +6170,7 @@ IS_FN void is_spikes_init(IsGame* g, int i) {
     e->rng = is_rng(e->spawn_seed, 35);
     e->timer = 0x1e;
     e->state = 0;
-    if (g->room.desc_flags & 2) {
+    if (is_desc(g, g->room_index)->flags & 2) {
         e->state = 1;
     }
 }
@@ -5987,7 +6185,7 @@ IS_FN void is_spikes_update(IsGame* g, int i) {
     } else {
         e->path = 600;
     }
-    if (!(g->room.desc_flags & 2)) {
+    if (!(is_desc(g, g->room_index)->flags & 2)) {
         if (e->type == IS_GRID_SPIKES_ONOFF) {
             int t = e->timer - 1;
             e->timer = t;
@@ -6176,8 +6374,10 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
         float f = is_rng_float(&rng);
         if (thr <= f || (f = is_rng_float(&rng), 0.01f <= f && e->reduced_spawn != 0)) {
             assert(!is_has_collectible(&g->player, 0xec));   // the "collected" drop
-        } else if (is_rng_int(&rng, 0x14) == 0) {
-            assert(0);   // ItemPool::RemoveTrinket(2): the item pool is the items slice
+        } else if (is_rng_int(&rng, 0x14) == 0 && is_item_pool_remove_trinket(g, 2)) {
+            // the trinket it dropped (a 0x15e pickup of subtype 2) with a global seed
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, 5, 0x15e, 2, pos, v2(0, 0), -1, seed);
         } else if (is_rng_float(&rng) < 0.25f) {
             assert(!is_has_trinket(g, &g->player, 0x16));   // Swallowed Penny's coins
             assert(!is_has_trinket(g, &g->player, 0x18));
@@ -6188,8 +6388,8 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
     } else if (v == 1) {
         e->timer = 0x78;   // a red poop respawns
     } else if (v == 3) {
-        if (is_rng_int(&rng, 3) == 0) {
-            assert(0);   // ItemPool::RemoveTrinket(0x34): the item pool is the items slice
+        if (is_rng_int(&rng, 3) == 0 && is_item_pool_remove_trinket(g, 0x34)) {
+            (void)is_spawn(g, 5, 0x15e, 0x34, pos, v2(0, 0), -1, is_rng_next(&rng));
         } else {
             int n = is_rng_int(&rng, 3) + 5;
             for (int k = 0; k < n; k++) {
@@ -6552,6 +6752,119 @@ IS_FN int is_grid_destroy(IsGame* g, int i, int bomb) {
     }
 }
 
+// GridEntity::hurt_func's sacrifice tail (GridEntity_Spikes): VarData counts the room's
+// sacrifices and picks the payout; a local RNG seeded by the spike's own RNG (spawn seed,
+// shift 2) makes the rolls, and its state is copied back to SpawnSeed afterwards
+IS_FN void is_sacrifice_reward(IsGame* g, int i) {
+    IsGrid* s = &g->room.grid[i];
+    IsRng rng = is_rng(is_rng_next(&s->rng), 2);
+    V2 at;
+    uint32_t seed;
+    switch (++s->vardata) {
+    case 1:
+    case 2:
+        // the shovel quest's pity bomb when the player has none, else 50% a penny
+        if ((g->level_state & 0x10000) && g->player.num_bombs < 1) {
+            (void)is_rng_next(&rng);
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x28, 1, at, v2(0, 0), -1, seed);
+            break;
+        }
+        if (is_rng_int(&rng, 2) == 0) {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
+        }
+        break;
+    case 3:
+        if (is_rng_int(&rng, 2) == 0) {
+            g->lev.add_angel_chance += 0.15f;
+            is_hud_show_fortune(g, IS_AN_Text);     // "You Feel Blessed!"
+        }
+        break;
+    case 4:
+        if (is_rng_int(&rng, 2) == 0) {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x32, 0, at, v2(0, 0), -1, seed);
+        }
+        break;
+    case 5:
+        if (is_rng_int(&rng, 2) != 0) {
+            for (int k = 0; k < 3; k++) {
+                seed = is_rng_next(&rng);
+                at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+                is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
+            }
+        } else {
+            g->lev.add_angel_chance += 0.5f;
+            is_hud_show_fortune(g, IS_AN_Text);     // "You Feel Blessed!"
+        }
+        break;
+    case 6:
+        if (is_rng_int(&rng, 3) == 0) {
+            // Level::InitializeDevilAngelRoom, then Game::StartRoomTransition to the
+            // devil room (QueryRoomTypeIndex(DEVIL), animation 3): the levelgen slice
+            assert(0);
+        } else {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x32, 0, at, v2(0, 0), -1, seed);
+        }
+        break;
+    case 7:
+        if (is_rng_int(&rng, 3) == 0) {
+            seed = is_rng_next(&rng);
+            uint32_t pool_seed = is_rng_next(&rng);
+            int item = (int)is_item_pool_get_collectible(g, 4, 1, pool_seed);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 100, item, at, v2(0, 0), -1, seed);
+        } else {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 10, 3, at, v2(0, 0), -1, seed);   // a soul heart
+        }
+        break;
+    case 8:
+        g->room.bomb_timer = 0x23;   // Room::Update drops a troll bomb every 5 frames
+        break;
+    case 9:
+        seed = is_rng_next(&rng);
+        at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+        is_npc_update(g, is_spawn(g, 0x10f, 0, 0, at, v2(0, 0), -1, seed));
+        break;
+    case 10:
+        if (is_rng_int(&rng, 2) == 0) {
+            for (int k = 0; k < 7; k++) {
+                seed = is_rng_next(&rng);
+                at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+                is_spawn(g, 5, 10, 3, at, v2(0, 0), -1, seed);
+            }
+        } else {
+            for (int k = 0; k < 0x1e; k++) {
+                seed = is_rng_next(&rng);
+                at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+                is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
+            }
+        }
+        break;
+    case 11:
+        seed = is_rng_next(&rng);
+        at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+        is_npc_update(g, is_spawn(g, 0x110, 0, 0, at, v2(0, 0), -1, seed));
+        break;
+    default:
+        if (is_rng_int(&rng, 2) == 0) {
+            // Game::StartStageTransition(0, 2) and Entity_Player::AnimateTeleport(true):
+            // the floor change (rooms slice)
+            assert(0);
+        }
+        break;
+    }
+    s->spawn_seed = s->rng.seed;
+}
+
 // GridEntity::hurt_func: the damage that a grid entity deals to an entity of the room's
 // update list (spikes, red poop); flags are the damage flags
 IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
@@ -6604,10 +6917,14 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
     if (g->room.grid[i].type != IS_GRID_SPIKES) {
         return;
     }
-    if (e->type == 1 || e->type == 3) {
-        if ((flags & 0x80) && g->room.type == 0xd && !(g->room.desc_flags & 4)) {
-            assert(0);  // the sacrifice room's spike rewards
-        }
+    // the sacrifice room's spikes: the player, or the 0x3e familiar, pays the spike
+    // damage and the room's own sacrifice counter advances
+    if (e->type != 1 && (e->type != 3 || e->variant != 0x3e)) {
+        return;
+    }
+    if ((flags & 0x80) && g->room.type == IS_RT_SACRIFICE
+            && !(is_desc(g, g->room_index)->flags & 4)) {
+        is_sacrifice_reward(g, i);
     }
 }
 
@@ -6750,7 +7067,7 @@ IS_FN void is_poop_init(IsGame* g, int i) {
 // GridEntity_Poop::Update
 IS_FN void is_poop_update(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
-    if (e->variant == 1 && (g->room.desc_flags & 2)) {
+    if (e->variant == 1 && (is_desc(g, g->room_index)->flags & 2)) {
         uint8_t pose = e->pose;
         e->timer = 0;
         e->variant = 0;
@@ -6955,6 +7272,34 @@ IS_FN V2 is_room_center_pos(const IsRoom* r) {
     V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
     return v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
 }
+// Room::GetRandomPosition: a point between the room's bounds (Random() feeds X, then Y,
+// through Lerp), clamped by the margin. The 2x2 rooms' area walk stays unported
+IS_FN V2 is_room_get_random_position(IsGame* g, float margin) {
+    const IsRoom* r = &g->room;
+    assert(r->shape < 9);
+    float fx = is_random(&g->mt);
+    float fy = is_random(&g->mt);
+    float y = is_lerp(r->top, r->bottom, fy);
+    float x = is_lerp(r->left, r->right, fx);
+    return is_clamped_position_margins(r, v2(x, y), margin, margin, margin, margin);
+}
+
+// Room::GetNextShockwaveId and Room::SetShockwaveParam.
+IS_FN int is_room_next_shockwave_id(IsRoom* r) {
+    return ++r->shockwave_next % 2;
+}
+
+IS_FN void is_room_set_shockwave(IsRoom* r, int id, V2 pos, float value, float strength,
+        float delta, int frame, int duration) {
+    assert((uint32_t)id < 2);
+    r->shockwave_pos[id] = pos;
+    r->ambient_value[id] = value;
+    r->shockwave_strength[id] = strength;
+    r->ambient_delta[id] = delta;
+    r->ambient_frame[id] = frame;
+    r->ambient_duration[id] = duration;
+}
+
 
 IS_FN void is_plate_reward(IsGame* g, int i);
 
@@ -6995,7 +7340,7 @@ tail:
         int fc = is_room_frame_count(g);
         if (fc == 4) {
             is_plate_reward(g, i);
-        } else if (4 < fc && (r->desc_flags & 1) != 0) {
+        } else if (4 < fc && (is_desc(g, g->room_index)->flags & 1) != 0) {
             e->state = 3;
         }
     }
@@ -7090,12 +7435,12 @@ IS_FN IS_NOINLINE void is_plate_reward(IsGame* g, int i) {
                     is_door_close(g, r->door_cell[s], 0);
                 }
             }
-            if (r->desc_flags & 1) {
-                r->desc_flags |= 0x80;
+            if (is_desc(g, g->room_index)->flags & 1) {
+                is_desc(g, g->room_index)->flags |= 0x80;
             }
-            r->desc_flags &= ~1u;
+            is_desc(g, g->room_index)->flags &= ~1u;
         }
-        if ((r->desc_flags & 1) == 0) {
+        if ((is_desc(g, g->room_index)->flags & 1) == 0) {
             e->state = 4;
         }
         return;
@@ -7500,8 +7845,8 @@ normal:
         goto off_grid;
     }
     // an uncleared miniboss room bars its doors
-    if ((g->room.desc_flags & 0x10) != 0 || (g->room.desc_flags & 1) == 0) {
-        if ((g->room.desc_flags & 1) == 0 && tgt != IS_RT_SECRET
+    if ((is_desc(g, g->room_index)->flags & 0x10) != 0 || (is_desc(g, g->room_index)->flags & 1) == 0) {
+        if ((is_desc(g, g->room_index)->flags & 1) == 0 && tgt != IS_RT_SECRET
                 && tgt != IS_RT_SUPERSECRET) {
             e->variant = 4;
             goto load;
@@ -7529,8 +7874,8 @@ IS_FN void is_door_open(IsGame* g, int i) {
         return;
     }
     if (d->tgt_type == IS_RT_CHALLENGE) {
-        if (!is_level_can_open_challenge_room(g, d->target_index)) {
-            assert(0);   // TemporaryEffects::HasEffect(0xaf) would let it open
+        if (!is_level_can_open_challenge_room(g, d->target_index)
+                && !is_has_effect(&g->player, 0xaf)) {
             return;
         }
     } else if (d->cur_type == IS_RT_CHALLENGE) {
@@ -7634,7 +7979,7 @@ IS_FN int is_door_can_blow_open(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     IsDoor* d = is_door_state(&g->room, i);
     if (g->stage_type != 3 && (g->stage == 0xb || g->stage == 0xc)
-            && (g->room.desc_flags & 1) == 0) {
+            && (is_desc(g, g->room_index)->flags & 1) == 0) {
         return 0;   // the devil/angel floors need the room cleared
     }
     int tgt = d->tgt_type, cur = d->cur_type, var = e->variant;
@@ -7660,12 +8005,12 @@ IS_FN int is_door_can_blow_open(IsGame* g, int i) {
 tail:
     // a secret room's hole in the wall, a devil/angel door, or a door of a cleared room
     if (tgt != IS_RT_BOSS
-            && (((g->room.desc_flags & 0x10) == 0 && cur != IS_RT_MINIBOSS)
-                || (g->room.desc_flags & 1) != 0)) {
+            && (((is_desc(g, g->room_index)->flags & 0x10) == 0 && cur != IS_RT_MINIBOSS)
+                || (is_desc(g, g->room_index)->flags & 1) != 0)) {
         if (cur != IS_RT_CHALLENGE) {
             return 1;
         }
-        if ((g->room.desc_flags & 8) != 0) {
+        if ((is_desc(g, g->room_index)->flags & 8) != 0) {
             return 1;
         }
     }
@@ -7685,7 +8030,7 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         if (e->variant != 0 && e->variant != 7) {
             return 0;
         }
-        e->variant = d->cur_type == IS_RT_MINIBOSS || (g->room.desc_flags & 0x10) != 0
+        e->variant = d->cur_type == IS_RT_MINIBOSS || (is_desc(g, g->room_index)->flags & 0x10) != 0
             ? 4 : 8;
         if (from_explosion) {
             is_door_spawn_dust(g, i);
@@ -7785,8 +8130,9 @@ IS_FN void is_door_update(IsGame* g, int i) {
     // a challenge room that can no longer be opened shuts its door again
     if (d->tgt_type == IS_RT_CHALLENGE && d->cur_type != IS_RT_SECRET
             && d->cur_type != IS_RT_SUPERSECRET && e->variant != 8
-            && !is_level_can_open_challenge_room(g, d->target_index)) {
-        assert(0);   // TemporaryEffects::HasEffect(0xaf) would keep it open
+            && !is_level_can_open_challenge_room(g, d->target_index)
+            && !is_has_effect(&g->player, 0xaf)) {
+        is_door_close(g, i, 0);
     }
     is_sprite_update(&d->sprite);
     is_sprite_update(&d->extra);
@@ -7834,9 +8180,29 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     case IS_GRID_PRESSURE_PLATE:
         is_plate_update(g, i);
         break;
+    case IS_GRID_TRAPDOOR:
+        is_trapdoor_update(g, i);
+        break;
     default:
-        assert(0);  // fireplace, trapdoor, stairs, gravity, statue
+        assert(0);  // stairs, gravity, statue
     }
+}
+
+// GridEntity_TrapDoor::InitSubclass: the sprite choice (Void/Womb hole/plain) is visual;
+// the state starts closed and the "Closed" animation plays
+IS_FN void is_trapdoor_init(IsGame* g, int i) {
+    g->room.grid[i].state = 0;
+}
+
+// GridEntity_TrapDoor::Update: the closed lid animates only. Its proximity gate (50 units
+// starts the open animation, 21 units then takes the player down) and the stage transition
+// are the rooms slice's.
+IS_FN void is_trapdoor_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    assert(e->state == 0);       // the open animation's state machine
+    assert(g->stage_type != 3);  // the Womb's own trapdoor path
+    float d = v2_len(v2_sub(is_grid_pos(&g->room, i), g->ent[0].pos));
+    assert(50.0f < d);
 }
 
 // A cell's InitSubclass (vtable+0x48)
@@ -7885,8 +8251,11 @@ IS_FN void is_grid_init_subclass(IsGame* g, int i) {
     case IS_GRID_PRESSURE_PLATE:
         is_plate_init(g, i);
         break;
+    case IS_GRID_TRAPDOOR:
+        is_trapdoor_init(g, i);
+        break;
     default:
-        assert(0);  // fireplace, trapdoor, stairs, gravity, statue
+        assert(0);  // stairs, gravity, statue
     }
 }
 
@@ -8065,7 +8434,7 @@ IS_FN void is_player_manager_trigger_room_clear(IsGame* g) {
 // Room::check_player_enter_door that follows it belongs to the rooms slice.
 IS_FN void is_room_check_pressure_plates(IsGame* g) {
     IsRoom* r = &g->room;
-    if (r->desc_flags & 2) {
+    if (is_desc(g, g->room_index)->flags & 2) {
         return;
     }
     int plates = 0, unpressed = 0;
@@ -8080,7 +8449,7 @@ IS_FN void is_room_check_pressure_plates(IsGame* g) {
     if (plates == 0 || unpressed != 0) {
         return;
     }
-    r->desc_flags |= 2;
+    is_desc(g, g->room_index)->flags |= 2;
     for (int k = 0; k < g->n_order; k++) {
         const IsEnt* e = &g->ent[g->order[k]];
         if (is_enemy(e) && e->type == 0x21 && (e->variant == 1 || e->variant == 3)) {
@@ -8092,9 +8461,9 @@ IS_FN void is_room_check_pressure_plates(IsGame* g) {
 // Room::SetClear (Lua Room:SetClear): the current RoomDescriptor's clear bit
 IS_FN void is_room_set_clear(IsGame* g, int clear) {
     if (clear) {
-        g->room.desc_flags |= 1;
+        is_desc(g, g->room_index)->flags |= 1;
     } else {
-        g->room.desc_flags &= ~1u;
+        is_desc(g, g->room_index)->flags &= ~1u;
     }
 }
 
@@ -8109,12 +8478,14 @@ IS_FN void is_room_update_clear(IsGame* g) {
         if (r->clear_countdown < 1) {
             // Manager+0xefe8 (the room-clear music flag) is not modelled
             for (int s = 0; s < 8; s++) {
-                if (r->door_cell[s] >= 0) {
-                    is_door_open(g, r->door_cell[s]);
+                // the game walks Room's door array (+0xe30), which only holds real doors
+                int c = r->door_cell[s];
+                if (c >= 0 && r->grid[c].type == IS_GRID_DOOR) {
+                    is_door_open(g, c);
                 }
             }
-            if ((r->desc_flags & 1) == 0) {
-                r->desc_flags |= 1;
+            if ((is_desc(g, g->room_index)->flags & 1) == 0) {
+                is_desc(g, g->room_index)->flags |= 1;
                 // the descriptor's ClearCount and ScoreSheet::AddClearedRoom are score only
                 if (g->challenge == 0x1f && r->list_index == g->lev.last_boss
                         && g->stage + 1 - ((g->curses & 2) == 0) == 6) {
@@ -8126,7 +8497,7 @@ IS_FN void is_room_update_clear(IsGame* g) {
                 is_room_try_spawn_blue_womb_door(g, 1, 0);
                 is_room_try_spawn_the_void_door(g);
                 is_room_try_trigger_shovel_quest(g);
-                if ((r->desc_flags & 0x80) == 0) {
+                if ((is_desc(g, g->room_index)->flags & 0x80) == 0) {
                     is_player_manager_trigger_room_clear(g);
                     is_room_spawn_clear_award(g);
                 }
@@ -8855,15 +9226,35 @@ IS_FN V2 is_clamped_position_margin(const IsRoom* r, V2 p, float l, float t, flo
     return p;
 }
 
-// Room::GetShopItemPrice (no items: NumCollectibleHeld(0x40) is 0, so the count is 1)
+// Room::GetShopItemPrice: 5 for most wares, 3 for the half hearts, 15 for a collectible
+// outside a devil room and heart prices inside one (-1 one heart, -2 two, -3 soul hearts
+// when the player has none). No items: NumCollectibleHeld(0x40) is 0, so the count is 1.
 IS_FN int is_room_get_shop_item_price(const IsGame* g, int variant, int subtype) {
+    IsRng r = is_rng((uint32_t)(subtype + variant)
+        | (is_desc((IsGame*)g, g->room_index)->award_seed & 0xfffff800u), 0x23);
+    int has38 = is_has_trinket(g, &g->player, 0x38);   // the "Discount" trinket
     int price = 5;
     if (variant == 100) {
-        assert(0);  // devil/black market collectible pricing
+        if (g->room.type == IS_RT_DEVIL || g->room.type == IS_RT_BLACK_MARKET) {
+            if (g->player.max_hearts < 1) {
+                price = -3;
+            } else if (has38) {
+                price = -1;
+            } else {
+                const IsItemCfg* c = is_item_config(subtype);
+                if (c == NULL) {
+                    price = is_rng_int(&r, 2) == 0 ? -1 : -2;
+                } else {
+                    price = (c->devilprice < 2) - 2;
+                }
+            }
+        } else {
+            price = 0xf;
+        }
     } else if (variant == 10) {
         price = ((unsigned)(subtype - 1) < 2 ? -2 : 0) + 5;
     }
-    if (g->room.type == 2 && is_has_trinket(g, &g->player, 0xd)) {
+    if (g->room.type == IS_RT_SHOP && is_has_trinket(g, &g->player, 0xd)) {
         return -1000;
     }
     int held = 0;  // NumCollectibleHeld(0x40) + 1 - TemporaryEffects::HasEffect(0x40)
@@ -9103,6 +9494,174 @@ IS_FN int is_card_type(int id) {
     return id == 0x2f ? 0xc : 2;
 }
 
+// Entity_Player::GetTrinketMultiplier: 2 while the active item is collectible 0x1b7 (the
+// trinket doubler), 1 otherwise. The sim models no active item, so the slot is empty.
+IS_FN int is_trinket_multiplier(const IsPlayer* p) {
+    (void)p;
+    return 1;
+}
+
+// Manager+0x642: the Butter Bean easter egg that turns its pedestal into collectible
+// 0x1e4. No gameplay code writes the byte (it comes from the save's boot path) and the
+// recorder's sandboxed saves have it clear.
+IS_FN int is_wait_what(const IsGame* g) {
+    (void)g;
+    return 0;
+}
+
+// Entity_Pickup::Init's chest type chain: LAB_0064765e for a plain chest, LAB_00647694 for
+// a locked one and LAB_006476af for the rest (a mimic/elemental chest only rerolls into a
+// red one when The Left Hand is held). 0x45 is the grab bag, which the caller handles.
+IS_FN int is_pickup_chest_roll(IsGame* g, IsRng* rng, int variant) {
+    if (variant == 0x32) {
+        if (is_rng_int(rng, 0x28) == 0) {
+            variant = 0x36;
+        } else if (is_rng_int(rng, 0x14) == 0) {
+            variant = 0x168;
+        } else if (is_rng_int(rng, 0x32) == 0) {
+            variant = 0x33;
+        } else if (is_rng_int(rng, 0x50) == 0) {
+            variant = 0x34;
+        } else if (is_rng_int(rng, 100) == 0) {
+            return 0x45;
+        }
+    }
+    if (variant == 0x32 || variant == 0x3c) {
+        if (is_rng_int(rng, 0x640) == 0) {
+            variant = 0x35;
+        }
+    }
+    if (is_has_trinket(g, &g->player, 0x3d)) {   // The Left Hand
+        variant = 0x168;
+    }
+    return variant;
+}
+
+// RandomShuffle (0x73f960): the swap loop from the top down, one Random(i+1) each
+IS_FN void is_random_shuffle(int* v, int n, IsRng* rng) {
+    for (int i = n - 1; i > 0; i--) {
+        int j = (int)is_rng_int(rng, (uint32_t)(i + 1));
+        int t = v[i];
+        v[i] = v[j];
+        v[j] = t;
+    }
+}
+
+// Room::init_shop: the descriptor's eight shop item kinds, shuffled from its AwardSeed,
+// one of the first three replaced by kind 7 (a pedestal); a devil room's or black market's
+// slots are all 7. The RNG's advanced seed is written back to the descriptor.
+IS_FN void is_room_init_shop(IsGame* g) {
+    IsRoom* r = &g->room;
+    IsDesc* d = is_desc(g, g->room_index);
+    IsRng rng = is_rng(d->award_seed, 0x23);
+    if (r->type == IS_RT_DEVIL || r->type == IS_RT_BLACK_MARKET) {
+        for (int i = 0; i < 8; i++) {
+            d->shop_slot[i] = 7;
+        }
+        d->award_seed = rng.seed;
+        return;
+    }
+    assert((uint32_t)(g->difficulty - 2) >= 2);   // greed mode's fixed shop
+    int v[8], n = 0;
+    for (int i = 0; i < 7; i++) {
+        v[n++] = i;
+    }
+    if (3 < r->shop_level) {
+        v[n++] = 7;
+    }
+    is_random_shuffle(v, n, &rng);
+    for (int i = 0; i < n; i++) {
+        d->shop_slot[i] = v[i];
+    }
+    d->shop_slot[is_rng_int(&rng, 3)] = 7;
+    d->shop_idx = 0;
+    d->shop_disc = is_rng_int(&rng, 3) == 0 ? -1 : (int)is_rng_int(&rng, 6);
+    d->award_seed = rng.seed;
+}
+
+// Room::GetShopItem: the slot's kind selects the ware and its subtype; kind 7 and 9 are a
+// room-pool collectible, 8 the boss pool (greed mode's 0x11) and 10 a trinket
+IS_FN void is_room_get_shop_item(IsGame* g, int slot, int* variant, int* subtype,
+        uint32_t seed) {
+    if (slot > 7) {
+        slot = 8;
+    }
+    if (slot < 0) {
+        slot = 0;
+    }
+    int greed = (uint32_t)(g->difficulty - 2) < 2;
+    switch (is_desc(g, g->room_index)->shop_slot[slot]) {
+    case 0:
+        *variant = 10;
+        *subtype = 1;
+        break;
+    case 1:
+        *variant = 0x28;
+        *subtype = 1;
+        break;
+    case 2:
+        *variant = 0x46;
+        *subtype = (int)(seed % 13) + 1;   // ItemPool::GetPill
+        break;
+    case 3:
+        *variant = 0x1e;
+        *subtype = 1;
+        break;
+    case 4:
+        *variant = 10;
+        *subtype = 3;
+        break;
+    case 5:
+        *variant = 0x5a;
+        break;
+    case 6:
+        *variant = 300;
+        *subtype = is_item_pool_get_card(g, seed, 1, 0, 0);
+        break;
+    case 7:
+        *variant = 100;
+        *subtype = (int)is_room_get_seeded_collectible(g, seed);
+        break;
+    case 8:
+        *variant = 100;
+        *subtype = (int)is_item_pool_get_collectible(g, greed ? 0x11 : 2, 1, seed);
+        break;
+    case 9:
+        *variant = 100;
+        *subtype = (int)is_item_pool_get_collectible(g, greed ? 0x10 : 0, 1, seed);
+        break;
+    case 10:
+        *variant = 0x15e;
+        *subtype = is_item_pool_get_trinket(g);
+        break;
+    default:
+        assert(0);   // a shop kind above 10
+    }
+}
+
+// Room::MakeShopItem: the next slot's ware, priced by GetShopItemPrice with the sale
+// discount of the descriptor's discount slot; the descriptor's counter wraps at 8 and the
+// slot's index is returned as the pickup's ShopItemId
+IS_FN int is_room_make_shop_item(IsGame* g, int* variant, int* subtype, int* price_out,
+        uint32_t seed) {
+    IsDesc* d = is_desc(g, g->room_index);
+    if (d->shop_idx < 0) {
+        is_room_init_shop(g);
+    }
+    is_room_get_shop_item(g, d->shop_idx, variant, subtype, seed);
+    int price = is_room_get_shop_item_price(g, *variant, *subtype);
+    *price_out = price;
+    if (0 < price && d->shop_idx == d->shop_disc) {
+        if (price < 6) {
+            price++;
+        }
+        *price_out = price >> 1;
+    }
+    int slot = d->shop_idx;
+    d->shop_idx = (slot + 1) & 7;
+    return slot;
+}
+
 // Entity_Pickup::Init: the variant/subtype resolution from a local RNG(InitSeed, 0x23),
 // then Entity::Init with the resolved pair, the sprite and the price
 IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
@@ -9123,10 +9682,131 @@ IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
     k->options = 0;
     IsRng rng = is_rng(e->init_seed, 0x23);
     int variant = e->variant, subtype = e->subtype;
+    int rolled = 0;            // the variant-0 roll already picked a chest's type
+    int hint = subtype;        // the roll's table selector
     if (variant == 0) {
-        assert(0);  // random pickup variants (room contents/drops) are not ported
+        // the "random pickup" roll: one float over the table its SubType names picks the
+        // variant (the layouts' random pickup entries and most drops pass SubType 0)
+        assert((unsigned)subtype < 5);
+        float f = is_rng_float(&rng);
+        subtype = 0;
+        if (hint == 1) {  // a room's contents: no hearts
+            if (f < 0.2f) {
+                variant = 0x14;
+            } else if (f < 0.3f && is_has_trinket(g, p, 0x54)) {
+                variant = 0x14;
+            } else if (f < 0.35f) {
+                variant = 0x1e;
+            } else if (f < 0.5f) {
+                variant = 0x28;
+            } else if (f < 0.55f) {
+                variant = 0x5a;
+            } else if (f < 0.65f) {
+                variant = 0x46;
+            } else if (f < 0.7f) {
+                variant = 300;
+            } else if (f < 0.72f) {
+                variant = 0x15e;
+            } else {
+                variant = 10;
+            }
+        } else if (hint == 2) {
+            if (f < 0.15f || (f < 0.2f && is_has_trinket(g, p, 0))) {
+                variant = 0x14;
+            } else if (f < 0.35f) {
+                variant = 0x1e;
+            } else if (f < 0.5f) {
+                variant = 0x28;
+            } else if (f < 0.55f) {
+                variant = 0x32;
+            } else if (f < 0.6f) {
+                variant = 0x3c;
+            } else if (f < 0.65f) {
+                variant = 0x33;
+            } else if (f < 0.75f || (f < 0.77f && is_has_trinket(g, p, 0x48))) {
+                variant = 0x5a;   // Watch Battery: 1/2 of the hearts stay batteries
+            } else if (f < 0.79f) {
+                variant = 0x46;
+            } else if (f < 0.83f) {
+                variant = 300;
+            } else if (f < 0.84f) {
+                variant = 0x15e;
+            } else {
+                variant = 10;
+            }
+        } else if (hint == 3) {
+            if (f < 0.2f) {
+                variant = 0x1e;
+            } else if (f < 0.5f) {
+                variant = 0x28;
+            } else if (f < 0.55f) {
+                variant = 0x5a;
+            } else if (f < 0.65f) {
+                variant = 0x46;
+            } else if (f < 0.7f) {
+                variant = 300;
+            } else if (f < 0.72f) {
+                variant = 0x15e;
+            } else {
+                variant = 10;
+            }
+        } else if (hint == 4) {
+            if (f < 0.2f || (f < 0.3f && is_has_trinket(g, p, 0x54))) {
+                variant = 0x14;
+            } else if (f < 0.35f) {
+                variant = 0x1e;
+            } else if (f < 0.55f) {
+                variant = 0x28;
+            } else if (f < 0.6f) {
+                variant = 0x5a;
+            } else if (f < 0.7f) {
+                variant = 0x46;
+            } else if (f < 0.75f) {
+                variant = 300;
+            } else {
+                variant = 10;
+            }
+        } else {
+            // SubType 0: the widest table, the one the layouts and the clear award use
+            if (f < 0.15f) {
+                variant = 10;
+            } else if (f < 0.3f || (f < 0.35f && is_has_trinket(g, p, 0))) {
+                variant = 0x14;
+            } else if (f < 0.5f) {
+                variant = 0x1e;
+            } else if (f < 0.65f) {
+                variant = 0x28;
+            } else if (f < 0.7f) {
+                variant = is_pickup_chest_roll(g, &rng, 0x32);
+                rolled = 1;
+            } else if (f < 0.75f) {
+                variant = is_pickup_chest_roll(g, &rng, 0x3c);
+                rolled = 1;
+            } else if (f < 0.8f) {
+                variant = is_pickup_chest_roll(g, &rng, 0x33);
+                rolled = 1;
+            } else if (f < 0.9f) {
+                variant = 0x5a;
+            } else if (f < 0.92f && is_has_trinket(g, p, 0x48)) {
+                variant = 0x5a;
+            } else if (f < 0.94f) {
+                variant = 0x46;
+            } else if (f < 0.98f) {
+                variant = 300;
+            } else if (f < 0.99f) {
+                variant = 0x15e;
+            } else {
+                variant = 100;
+            }
+        }
     }
-    if (variant == 10) {
+    if (rolled) {
+        // a chest's chain above already fixed the variant and wrote SubType 1 (the grab bag
+        // keeps 0) and the game skips the per-variant resolution here
+        if (variant != 0x45) {
+            subtype = 1;
+        }
+    } else if (variant == 10) {
         if (subtype == 0) {
             subtype = 1;
             if (is_rng_int(&rng, 2) == 0) {
@@ -9141,8 +9821,10 @@ IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
             if (is_rng_int(&rng, 0x32) == 0) {
                 subtype = 4;
             } else {
-                if (is_has_trinket(g, p, 0x12)) {
-                    assert(0);  // trinket multiplier roll
+                if (is_has_trinket(g, p, 0x12)
+                        && is_rng_int(&rng, (uint32_t)(0x1e / is_trinket_multiplier(p)))
+                            == 0) {
+                    subtype = 4;
                 }
                 if (is_has_collectible(p, 0xee) && is_rng_int(&rng, 0x28) == 0) {
                     subtype = 4;
@@ -9162,8 +9844,10 @@ three:
                 }
                 if (is_rng_int(&rng, 0x14) == 0) {
                     subtype = 6;
-                } else if (is_has_trinket(g, p, 0)) {
-                    assert(0);  // trinket multiplier roll
+                } else if (is_has_trinket(g, p, 0)
+                        && is_rng_int(&rng, (uint32_t)(10 / is_trinket_multiplier(p)))
+                            == 0) {
+                    subtype = 6;
                 }
                 if (is_rng_int(&rng, 5) == 0
                         && (p->player_type == 0x10 || p->player_type == 0x11)) {
@@ -9173,8 +9857,10 @@ three:
                 if (is_has_collectible(p, 0xad) && is_rng_int(&rng, 2) == 0) {
                     goto three;
                 }
-                if (is_has_trinket(g, p, 0x26)) {
-                    assert(0);  // trinket multiplier roll
+                if (is_has_trinket(g, p, 0x26)
+                        && is_rng_int(&rng, (uint32_t)(10 / is_trinket_multiplier(p)))
+                            == 0) {
+                    goto three;
                 }
                 if (p->player_type == 5 && is_rng_int(&rng, 0x10) == 0) {
                     goto three;
@@ -9242,48 +9928,28 @@ heart_done:;
                 subtype = 3;
             }
         }
-    } else if (variant == 0x32) {
-        int r = is_rng_int(&rng, 0x28);
-        if (r == 0) {
-            variant = 0x36;
-        } else {
-            r = is_rng_int(&rng, 0x14);
-            if (r == 0) {
-                variant = 0x168;
-            } else {
-                r = is_rng_int(&rng, 0x32);
-                if (r == 0) {
-                    variant = 0x33;
-                } else {
-                    r = is_rng_int(&rng, 0x50);
-                    if (r == 0) {
-                        variant = 0x34;
-                    } else if (is_rng_int(&rng, 100) == 0) {
-                        variant = 0x45;
-                        goto resolved;
-                    }
-                }
+    } else if (variant == 0x32 || variant == 0x3c || variant == 0x33 || variant == 0x34
+            || variant == 0x35 || variant == 0x36) {
+        variant = is_pickup_chest_roll(g, &rng, variant);
+        if (variant != 0x45) {
+            subtype = 1;   // a grab bag keeps SubType 0
+        }
+    } else if (variant == 0x168) {
+        subtype = 1;
+    } else if (variant == 0x46 || variant == 300) {
+        // Starter Deck turns pills into cards, Little Baggy the cards into pills
+        if (variant == 0x46) {
+            if (is_has_collectible(p, 0xfb)) {
+                variant = 300;
+                subtype = 0;
             }
+        } else if (is_has_collectible(p, 0xfc) && !is_has_collectible(p, 0xfb)) {
+            variant = 0x46;
+            subtype = 0;
         }
-        if (is_rng_int(&rng, 0x640) == 0) {
-            variant = 0x35;
-        }
-        subtype = 1;
-    } else if (variant == 0x3c) {
-        if (is_rng_int(&rng, 0x640) == 0) {
-            variant = 0x35;
-        }
-        subtype = 1;
-    } else if (variant == 0x33 || variant == 0x34 || variant == 0x35 || variant == 0x36
-            || variant == 0x168) {
-        subtype = 1;
-    } else if (variant == 0x46) {
         if (subtype == 0) {
-            subtype = (int)(is_rng_next(&rng) % 13) + 1;  // ItemPool::GetPill
-        }
-    } else if (variant == 300) {
-        if (subtype == 0) {
-            subtype = is_item_pool_get_card(g, is_rng_next(&rng), 1, 1, 0);
+            subtype = variant == 300 ? is_item_pool_get_card(g, is_rng_next(&rng), 1, 1, 0)
+                : (int)(is_rng_next(&rng) % 13) + 1;  // ItemPool::GetPill
         }
     } else if (variant == 0x15e) {
         if (subtype == 0) {
@@ -9302,19 +9968,49 @@ heart_done:;
             assert(c != NULL);
         }
         k->charge = c->maxcharges;
-        if (is_rng_int(&rng, 10) == 0 && subtype == 0x126) {
-            assert(0);  // the hidden-item substitution
+        if (is_rng_int(&rng, 10) == 0 && subtype == 0x126 && is_wait_what(g)) {
+            subtype = 0x1e4;   // Butter Bean's easter egg: "Wait What?"
+            k->charge = is_item_config(subtype)->maxcharges;
         }
         if (c->discharged) {
             k->charge = 0;
         }
         k->wait = 0x14;
     } else if (variant == 0x96) {
-        assert(0);  // Room::MakeShopItem (shop stock) is not ported
+        uint32_t seed = is_rng_next(&rng);
+        k->shop_item_id = is_room_make_shop_item(g, &variant, &subtype, &k->price, seed);
+        if (is_has_collectible(p, 0xfb) && variant == 0x46) {
+            variant = 300;
+            subtype = is_item_pool_get_card(g, seed, 1, 0, 0);
+        }
+        if (p->player_type == 0xe && variant == 10) {
+            assert(0);  // the Keeper's shop hearts
+        }
+        if (variant == 100) {
+            k->charge = is_item_config(subtype)->maxcharges;
+        }
     } else if (variant == 0x6e) {
-        assert(0);  // the Broken Shovel pickup
+        subtype = 0x226;   // the Broken Shovel's own collectible
+        k->charge = is_item_config(subtype)->maxcharges;
     }
-resolved:
+    // Humbleing Bundle and BOGO Bombs double the pickups this one spawns
+    if (is_has_collectible(p, 0xcb) || (variant == 0x28 && is_has_collectible(p, 0xfa))) {
+        if (variant == 10) {
+            if (subtype == 9 || subtype == 1) {
+                subtype = 5;
+            }
+        } else if (variant == 0x14) {
+            if (subtype == 1) {
+                subtype = 4;
+            }
+        } else if (variant == 0x1e) {
+            if (subtype == 1) {
+                subtype = 3;
+            }
+        } else if (variant == 0x28 && subtype == 1) {
+            subtype = 2;
+        }
+    }
     if (g->challenge == 0x19 && variant == 10) {
         if ((unsigned)(subtype - 1) < 2 || subtype == 5) {
             variant = 0x14;
@@ -9383,7 +10079,7 @@ IS_FN void is_pickup_magnet(IsGame* g, IsEnt* e) {
 }
 
 // Entity_Pickup::Update
-IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
+IS_FN IS_NOINLINE int is_pickup_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsPickup* k = &e->u.pickup;
     IsPlayer* p = &g->player;
@@ -9394,8 +10090,13 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
         assert(0);  // the Magnet item's duplicate-pickup logic
     }
     if (e->variant == 0x28) {
+        // a live troll bomb pickup spawns the bomb entity at once and removes itself (the
+        // bomb's own Update then runs it)
         if (e->subtype == 3 || e->subtype == 5) {
-            assert(0);  // troll bombs spawn bomb entities
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 4, e->subtype == 3 ? 3 : 4, 0, e->pos, v2(0, 0), -1, seed);
+            is_remove(e);
+            return 0;   // Entity_Pickup::Update returns before PostPickupUpdate
         }
         if (e->spawner_type == 4 && (unsigned)(e->spawner_variant - 3) < 2
                 && is_sprite_playing(&e->sprite, IS_AN_Appear)) {
@@ -9409,8 +10110,11 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
     if (e->target_pos.x == 0.0f && e->target_pos.y == 0.0f) {
         e->target_pos = e->pos;
         if (e->variant == 100) {
+            // a pedestal destroys the grid entity it stands on
             int i = is_grid_index(&g->room, e->pos);
-            assert(i < 0 || g->room.grid[i].type == IS_GRID_NULL);  // grid destroys
+            if (-1 < i) {
+                is_grid_destroy(g, i, 0);
+            }
         }
     }
     assert(k->magnet == 0);  // grid pull / swallowed item retarget
@@ -9502,7 +10206,11 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
         }
     }
     if (g->room.type == 0x10) {
-        assert(0);  // shop-room gravity
+        // the dungeon room's gravity: every pickup falls unless it stands over a wall
+        V2 at = v2(e->pos.x, e->pos.y + e->size * e->size_multi.y + 0.5f);
+        if (is_grid_collision(&g->room, is_grid_index(&g->room, at)) != IS_GC_WALL) {
+            e->vel.y += 0.9f;
+        }
     }
     if (is_seed_effect(g, 72)) {
         assert(0);  // pickups time out
@@ -9521,6 +10229,7 @@ IS_FN IS_NOINLINE void is_pickup_update(IsGame* g, int s) {
     if (e->variant == 0x36 && e->subtype == 1 && k->delay < 1 && e->ent_coll != 0) {
         assert(0);  // the mimic chest morph
     }
+    return 1;
 }
 
 // A random direction whose 7-unit step stays in the room (10 tries), used by the chest
@@ -10012,8 +10721,36 @@ collected:
     return is_pickup_response(g, e, o, 1, b30);
 }
 
-// Room::SpawnClearAward: the normal-room award roll from the room's AwardSeed, which is
-// written back after the draws
+// Room::IsCurrentRoomLastBoss: the current descriptor is the floor's last boss room
+IS_FN int is_room_current_last_boss(IsGame* g) {
+    return g->room.list_index == g->lev.last_boss;
+}
+
+// Room::fix_award_pos(int&) / (Vector2&): the award cell's grid entity is destroyed (the
+// bool 1 = a bomb's destroy) and a blocked cell moves to the nearest free pickup position
+IS_FN void is_room_fix_award_cell(IsGame* g, int* c) {
+    if ((uint32_t)*c < 0x1c0 && is_grid_entity(&g->room, *c) != 0) {
+        is_grid_destroy(g, *c, 1);
+    }
+    if (is_grid_collision(&g->room, *c) != 0) {
+        V2 p = is_grid_pos(&g->room, *c);
+        *c = is_grid_index(&g->room, is_find_free_pickup_spawn(g, p, 0.0f, 0));
+    }
+}
+
+IS_FN V2 is_room_fix_award_pos(IsGame* g, V2 p) {
+    int i = is_grid_index(&g->room, p);
+    if ((uint32_t)i < 0x1c0 && is_grid_entity(&g->room, i) != 0) {
+        is_grid_destroy(g, i, 1);
+    }
+    if (is_grid_collision(&g->room, i) != 0) {
+        p = is_find_free_pickup_spawn(g, p, 0.0f, 0);
+    }
+    return p;
+}
+
+// Room::SpawnClearAward: the normal-room award roll from the room's AwardSeed and the boss
+// room's pedestal item + trapdoor; the seed is written back after the draws
 IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
     IsRng rng = is_rng(g->room.award_seed, 0x23);
     int w = g->room.w, h = g->room.h;
@@ -10027,16 +10764,69 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
         }
     }
     V2 pos = is_grid_pos(&g->room, center);
-    if (g->room.type == 0xb || g->room.type == 0xc || g->room.type == 9
-            || g->room.type == 10) {
-        assert(0);  // special clear-award centers
+    // an L-shaped room puts the award at a fixed cell of its arm, not at the centre
+    int shape = is_desc(g, g->room_index)->cfg_shape;
+    if (shape == 0xb) {
+        pos = is_grid_pos(&g->room, 0x84);
+    } else if (shape == 0xc) {
+        pos = is_grid_pos(&g->room, 0x77);
+    } else if (shape == 9) {
+        pos = is_grid_pos(&g->room, 0x148);
+    } else if (shape == 10) {
+        pos = is_grid_pos(&g->room, 0x13b);
     }
+    int cell = is_grid_index(&g->room, v2_add(pos, v2(0, -80)));
+    V2 below = v2_add(pos, v2(0, 80));
+    V2 left = v2_add(below, v2(-40, 0));
+    V2 right = v2_add(below, v2(40, 0));
     int variant = 0, count = 1;
     if (g->difficulty == 2 || g->difficulty == 3) {
         assert(0);  // greed mode clear awards
     }
-    if (g->room.type == 5 || g->room.type == 0x11 || g->room.type == 0x10) {
-        assert(0);  // boss/angel/shop clear awards
+    if (g->room.type == 5 || g->room.type == 0x11) {
+        // the boss room: the last boss of a normal run leaves a trapdoor (the grid entity)
+        // and the pedestal item the boss pool rolls; a challenge run's stage gate is the
+        // only way the run-out trophy (pickup 0x172) is spawned
+        assert(g->challenge == 0);
+        assert(g->lin.d_c0 == 0);   // Game+0x2160b0
+        // iVar16: the stage, one higher under the Curse of Darkness (Level curses bit 2)
+        int ep = g->stage + 1 - ((g->lev.curses & 2) == 0);
+        if (!((uint32_t)ep < 8 && ep != 6)) {
+            assert(0);  // the Womb's and the Cathedral's endings
+        }
+        int last = is_room_current_last_boss(g);
+        if (last) {
+            is_room_fix_award_cell(g, &cell);
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_grid_spawn(g, cell, IS_GRID_TRAPDOOR, 0, seed, 0);
+        }
+        // Room::GetBossID's substitutions (they only fire for the late bosses' ids: the
+        // save's History is empty in the recorder's sandbox, and the item pools the boss
+        // room uses hold no 0xf9)
+        int id = g->room.music_id;
+        assert(id != 0x26 && id != 0x16 && id != 0x15 && id != 0x13 && id != 0x14);
+        assert((uint32_t)(id - 9) >= 4);
+        id = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+        V2 at = is_has_collectible(&g->player, 0xf9) ? left : below;
+        at = is_room_fix_award_pos(g, at);
+        uint32_t seed = is_rng_next(&rng);
+        int s = is_spawn(g, 5, 100, id, at, v2(0, 0), -1, seed);
+        if (is_has_collectible(&g->player, 0xf9)) {
+            // There's Options: a second pedestal to the other side of the centre
+            int id2 = (int)is_room_get_seeded_collectible(g, is_rng_next(&rng));
+            is_item_pool_remove_collectible(g, id2);
+            at = is_room_fix_award_pos(g, right);
+            int s2 = is_spawn(g, 5, 100, id2, at, v2(0, 0), -1, is_rng_next(&rng));
+            g->ent[s].u.pickup.options = 1;
+            g->ent[s2].u.pickup.options = 1;
+        }
+        g->room.award_seed = rng.seed;
+        return;
+    }
+    if (g->room.type == 0x10) {
+        // the dungeon room: Room::SpawnClearAward only writes the seed back
+        g->room.award_seed = rng.seed;
+        return;
     }
     float f = is_rng_float(&rng);
     float f2 = is_rng_float(&rng);
@@ -10108,6 +10898,1085 @@ draws:;
     g->room.award_seed = rng.seed;
 }
 
+// ---- Slots (Entity_Slot, type 6) ----
+
+// Game::AchievementUnlocksDisallowed: every recorded run is launched with --set-stage,
+// i.e. Game::StartDebug, which sets Seeds+0 (the special-seed byte). Seeds::
+// AchievementUnlocksDisallowed then answers 1, so the persistent game data was made
+// read-only: PersistentGameData::IncreaseEventCounter does nothing and ::TryUnlock always
+// fails. (Checked live: Game+0xbc40 is 1 and PersistentGameData+1 is 1.)
+IS_FN int is_achievements_disallowed(const IsGame* g) {
+    (void)g;
+    return 1;
+}
+
+// Entity_Player::PlayExtraAnimation ("Happy"/"Sad"), after the sound AnimateHappy or
+// AnimateSad plays
+IS_FN void is_player_extra_animation(IsGame* g, int anim, int sound) {
+    IsEnt* p = &g->ent[0];
+    is_sound(g, sound, 2);
+    g->player.extra_item = 0;
+    is_sprite_reset(&g->player.item_sprite);
+    p->sprite.speed = 1.0f;
+    is_sprite_remove_overlay(&p->sprite);
+    is_sprite_play(&p->sprite, anim, 1);
+    g->player.extra_anim = 1;
+}
+
+// Entity_Slot::RandomCoinJamAnim: Random(4) picks one of the four coin jams
+IS_FN int is_slot_coinjam(IsGame* g) {
+    switch (is_random_n(&g->mt, 4)) {
+    case 0: return IS_AN_CoinJam;
+    case 1: return IS_AN_CoinJam2;
+    case 2: return IS_AN_CoinJam3;
+    default: return IS_AN_CoinJam4;
+    }
+}
+
+// The selected animation's AnimationData::Loop (+0x38), read by the state-3 and payment
+// gates
+IS_FN int is_slot_anim_loop(const IsEnt* e) {
+    int a = e->sprite.base.anim;
+    return a >= 0 && IS_TAB(IS_ANIMS)[a].loop;
+}
+
+// The velocity a slot's spawned pickup gets: up to ten tries of a unit vector times 5
+// whose launch point (7x, after y*0.2+3) Room::CheckLine can see
+IS_FN V2 is_slot_scatter(IsGame* g, const IsEnt* e, IsRng* rng) {
+    V2 vel = v2(0, 0);
+    for (int i = 0; i < 10; i++) {
+        V2 u = is_random_unit_vector_seed(is_rng_next(rng));
+        vel = v2_mul(u, 5.0f);
+        vel.y = vel.y * 0.2f + 3.0f;
+        V2 at = v2_add(e->pos, v2_mul(vel, 7.0f));
+        if (is_check_line(&g->room, e->pos, at, 1, 0, 0, 0)) {
+            break;
+        }
+    }
+    return vel;
+}
+
+// Entity_Slot::get_collectible_spawn_pos: the first free cell above the slot (up to two),
+// else Room::FindFreePickupSpawnPosition, then away from a door within 50 units
+IS_FN V2 is_slot_collectible_pos(IsGame* g, const IsEnt* e) {
+    IsRoom* r = &g->room;
+    V2 out = e->pos;
+    int moved = 0;
+    for (int i = 1; i < 3; i++) {
+        V2 p = v2(e->pos.x, e->pos.y + (float)i * 40.0f);
+        int cell = is_grid_index(r, p);
+        int solid = 0;
+        if (cell >= 0 && r->grid[cell].type != IS_GRID_NULL) {
+            const IsGrid* q = &r->grid[cell];
+            solid = q->coll != 0 || q->type == IS_GRID_SPIKES
+                || q->type == IS_GRID_SPIKES_ONOFF || q->type == IS_GRID_TRAPDOOR
+                || q->type == IS_GRID_STAIRS;
+        }
+        if (solid) {
+            break;
+        }
+        out = p;
+        moved = 1;
+    }
+    if (!moved) {
+        out = is_find_free_pickup_spawn(g, out, 0.0f, 0);
+    }
+    for (int k = 0; k < 8; k++) {
+        if (r->door_cell[k] < 0) {
+            continue;
+        }
+        V2 dp = is_grid_pos(r, r->door_cell[k]);
+        if (v2_dist_sq(dp, out) < 2500.0f) {
+            out = is_find_free_pickup_spawn(g, out, 40.0f, 0);
+            return out;
+        }
+    }
+    return out;
+}
+
+// Entity_Slot::CreateDropsFromExplosion: a destroyed slot's drops, from its drop RNG and
+// the position RNG (its InitSeed, shift 3)
+IS_FN IS_NOINLINE void is_slot_create_drops(IsGame* g, IsEnt* e) {
+    IsPlayer* p = &g->player;
+    int v = e->variant;
+    IsRng pos_rng = is_rng(e->init_seed, 3);
+    if (v == 10) {
+        int n = is_rng_int(&e->drop_rng, 4);
+        for (int i = 0; i < n; i++) {
+            V2 vel = is_slot_scatter(g, e, &pos_rng);
+            (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+        }
+        return;
+    }
+    if (v == 2) {
+        int n = is_rng_int(&e->drop_rng, 2);
+        int k = 1;
+        while (k != n + 2) {
+            int r = is_rng_int(&e->drop_rng, 2);
+            if (r != 0) {
+                assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG vector
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                k++;
+                continue;
+            }
+            int m = is_rng_int(&e->drop_rng, 4);
+            for (int i = 0; i < m + 1; i++) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            }
+            k++;
+        }
+        return;
+    }
+    assert(v != 12);   // Mom's dressing table's own drop branch
+    if (g->stage == 0xb) {
+        // on the Womb's stage an exploded slot drops one collectible and removes itself
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        int id = (int)is_item_pool_get_collectible(g, 0, 1, is_rng_next(&e->drop_rng));
+        (void)is_spawn(g, 5, 100, id, e->pos, v2(0, 0), -1, seed);
+        is_remove(e);
+        return;
+    }
+    int r = is_rng_int(&e->drop_rng, 5);
+    if (r == 0) {
+        V2 vel = is_slot_scatter(g, e, &pos_rng);
+        int var = is_rng_int(&e->drop_rng, 2) == 0 ? 0x15e : 0x46;
+        (void)is_spawn(g, 5, var, 0, e->pos, v2_mul(vel, 0.4f), -1,
+            is_rng_next(&e->drop_rng));
+        return;
+    }
+    if (is_rng_float(&e->drop_rng) < 0.01f) {
+        (void)is_spawn(g, 5, 0x32, 0, e->pos, v2(0, 0), -1, is_rng_next(&e->drop_rng));
+        return;
+    }
+    if (is_rng_float(&e->drop_rng) < 0.01f) {
+        (void)is_spawn(g, 5, 0x3c, 0, e->pos, v2(0, 0), -1, is_rng_next(&e->drop_rng));
+        return;
+    }
+    int count = is_rng_int(&e->drop_rng, 4);
+    int have = is_rng_int(&e->drop_rng, 3);
+    if (count < 2) {
+        count = 2;
+    }
+    if (have != 0) {
+        V2 vel = is_slot_scatter(g, e, &pos_rng);
+        // the drop table's bonus pickups all roll on the per-trinket RNG vector
+        assert(!is_has_trinket(g, p, 0x2d) && !is_has_trinket(g, p, 0x2c)
+            && !is_has_trinket(g, p, 0x29) && !is_has_trinket(g, p, 0x22)
+            && !is_has_trinket(g, p, 0x24) && !is_has_trinket(g, p, 0x16));
+        (void)vel;
+        count = (count + 1) - !is_has_trinket(g, p, 0x2a);
+    }
+    for (int i = 0; i < count; i++) {
+        float f = is_rng_float(&e->drop_rng);
+        if (f < 0.35f) {
+            int n = is_rng_int(&e->drop_rng, 3);
+            for (int k = 0; k < n + 1; k++) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            }
+        } else if (f < 0.55f) {
+            assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG vector
+            V2 vel = is_slot_scatter(g, e, &pos_rng);
+            (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            count -= is_rng_int(&e->drop_rng, 2) == 0;
+        } else {
+            V2 vel = is_slot_scatter(g, e, &pos_rng);
+            (void)is_spawn(g, 5, 0.7f <= f ? 0x28 : 0x1e, 0, e->pos, vel, -1,
+                is_rng_next(&e->drop_rng));
+        }
+    }
+}
+
+// Entity_Slot::Init: the per-variant size/offset table, the flags, and the donation
+// machines' removal (achievements are disallowed in the recorded debug runs)
+IS_FN void is_slot_init(IsGame* g, IsEnt* e) {
+    IsSlot* sl = &e->u.slot;
+    if ((g->difficulty == 2 || g->difficulty == 3) && e->variant == 2) {
+        e->variant = 5;   // Game::IsGreedMode changes the blood donation machine
+    }
+    e->target_pos = v2(0, 0);
+    e->pos_offset = v2(0, 0);
+    e->size_multi = v2(1, 1);
+    sl->paid = 0;
+    sl->inserts = 0;
+    sl->jam = 0;
+    sl->jam_count = 0;
+    sl->state = 1;
+    int file = IS_TAB(IS_CONFIGS)[e->config].anm2;
+    is_sprite_load(&e->sprite, file);
+    const IsAnm2* a = &IS_TAB(IS_ANM2)[file];
+    is_sprite_play(&e->sprite, a->default_anim >= 0
+        ? IS_TAB(IS_ANIMS)[a->first_anim + a->default_anim].name : -1, 0);
+    int v = e->variant;
+    if (1 <= v && v <= 3) {
+        e->pos_offset.y = -8.0f;
+        e->size_multi = v2(1.5f, 0.75f);
+        if (v == 2) {
+            e->pos_offset.x = -5.0f;
+        }
+    } else if (v == 6) {
+        e->pos_offset.y = -8.0f;
+        e->size_multi = v2(3.0f, 0.75f);
+    } else if (v == 4 || v == 5 || v == 7 || v == 9) {
+        e->pos_offset.y = 8.0f;
+    } else if (v == 11) {
+        assert(0);   // the greed donation machine: greed mode is not ported
+    } else if (v == 12) {
+        e->size_multi = v2(1.5f, 0.75f);
+        if (g->room_first_visit) {
+            is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+            e->visible = 0;
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+    } else {
+        // 8 (the donation machine) and 10 (the shop's restock machine)
+        assert(v == 8 || v == 10);
+        e->pos_offset.y = -8.0f;
+        e->size_multi = v2(1.5f, 0.75f);
+        if (v == 8) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_Prize, 0);
+            // Game+0x215e6a's bits 17/18 (Game::SetStateFlag)
+            if ((g->lin.flags & (1ull << 17)) != 0 || is_achievements_disallowed(g)) {
+                is_remove(e);
+            }
+            if ((g->lin.flags & (1ull << 18)) != 0) {
+                is_sprite_play(&e->sprite, is_slot_coinjam(g), 0);
+                sl->state = 3;
+            }
+        }
+        e->flags |= 0x4000000;
+    }
+    e->grid_coll = IS_EGC_NONE;
+    sl->timer = 0;
+}
+
+// Entity_Slot::TakeDamage: only a blast (damage flag 4) starts the death, the blood
+// explosion and the drops
+IS_FN int is_slot_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
+        int src) {
+    IsSlot* sl = &e->u.slot;
+    int v = e->variant;
+    (void)amount;
+    (void)countdown;
+    (void)src;
+    if (!(flags & 4)) {
+        return 0;
+    }
+    if (v == 8) {
+        assert(0);   // the donation machine's payout counter path
+    }
+    if (v == 11) {
+        return 0;
+    }
+    if (v == 10) {
+        if (sl->state == 3) {
+            return 0;
+        }
+        is_sprite_play(&e->sprite, IS_AN_WiggleEnd, 0);
+        return 0;
+    }
+    if (sl->state == 3) {
+        return 0;
+    }
+    sl->state = 3;
+    // variant 1: PersistentGameData::IncreaseEventCounter(0x12, 1): the data is read-only
+    if (v == 4 || v == 5 || v == 6 || v == 7 || v == 9) {
+        (void)is_mt_u32(&g->mt);   // Game::Spawn(1000, 2)'s seed
+        is_cosmetic_effect(g, 2);
+        is_blood_explode(g, e);
+        is_remove(e);
+        if (v == 4) {
+            g->level_state |= 1;
+        } else if (v == 5) {
+            g->level_state |= 2;
+        }
+    }
+    if (v == 12) {
+        is_sprite_play(&e->sprite, IS_AN_Broken, 0);
+        sl->state = 3;
+    }
+    is_slot_create_drops(g, e);
+    return 1;
+}
+
+// Fortunes::show_random: a draw from the Fortunes RNG (Game+0xbb78) picks a fortunes.txt
+// entry and HUD::ShowFortuneText shows it: Text for one string, Text2 for two, Text3 for
+// three (the string texts themselves are only drawn)
+IS_FN void is_fortunes_show_random(IsGame* g) {
+    int lines = IS_TAB(IS_FORTUNE_LINES)[is_rng_int(&g->fortunes_rng, IS_N_FORTUNE)];
+    is_hud_show_fortune(g, 2 < lines ? IS_AN_Text3 : lines == 2 ? IS_AN_Text2 : IS_AN_Text);
+}
+
+// Fortunes::ShowSeed: the same with seeds.txt loaded fresh (its entries hold one string
+// each), so the paper always plays Text
+IS_FN void is_fortunes_show_seed(IsGame* g) {
+    (void)is_rng_int(&g->fortunes_rng, IS_N_SEED);
+    is_hud_show_fortune(g, IS_AN_Text);
+}
+
+// Entity_Slot::Update
+IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsSlot* sl = &e->u.slot;
+    int v = e->variant;
+    if (v == 12 && 1 < is_frame_count(g, e)) {
+        e->visible = 1;
+        if (is_sprite_event(&e->sprite, IS_EV_Ground)) {
+            is_sound(g, 0x15, 2);
+        }
+    }
+    if (e->flags & 4) {
+        // "appear again": the poof state, then the appear animation (variant 11 only)
+        sl->state = 0;
+        sl->timer = 0;
+        e->flags &= ~4ull;
+        if (v == 11) {
+            is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+            e->visible = 1;
+        }
+    }
+    if (sl->state == 0) {
+        // through the EntityFlags block above or, for every other variant, the poof over
+        // three frames (the Init left state 1)
+        if (is_anim_is(&e->sprite.base, IS_AN_Appear)) {
+            is_sprite_update(&e->sprite);
+            if (!is_sprite_finished(&e->sprite, -1)) {
+                return;
+            }
+            sl->state = 1;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_Prize, 0);
+            return;
+        }
+        if (sl->timer == 0) {
+            (void)is_mt_u32(&g->mt);   // the poof's seed
+            is_cosmetic_effect(g, 0xf);
+        }
+        sl->timer = sl->timer + 1;
+        if (sl->timer < 3) {
+            return;
+        }
+        e->visible = 1;
+        sl->state = 1;
+        return;
+    }
+    if (e->target_pos.x == 0.0f && e->target_pos.y == 0.0f) {
+        e->target_pos = e->pos;
+        e->vel = v2(0, 0);
+    }
+    if (sl->state == 3 && v != 6 && v != 8 && v != 11) {
+        e->friction *= 0.8f;
+        e->grid_coll = IS_EGC_GROUND;
+    } else {
+        e->vel = v2_sub(e->target_pos, e->pos);
+        v = e->variant;
+        e->friction *= 0.8f;
+        if (sl->state == 3) {
+            e->grid_coll = IS_EGC_GROUND;
+        }
+    }
+    if (v == 10 && is_sprite_finished(&e->sprite, IS_AN_WiggleEnd)) {
+        assert(0);   // Room::ShopRestockFull (the shop's item pools)
+    }
+    // The think timer: the payment anims count it down; at zero the slot machine (1) rolls
+    // its prize wheel first (the WiggleEnd animation has run out) and every variant runs
+    // the state machine below
+    int roll = 0;
+    if (sl->timer < 1) {
+        if (sl->timer == 0) {
+            roll = 1;
+        }
+    } else {
+        sl->timer = sl->timer - 1;
+        if (sl->timer == 0) {
+            if (sl->state == 2 && v == 1) {
+                is_sprite_play(&e->sprite, IS_AN_WiggleEnd, 0);
+            }
+            roll = 1;
+        }
+    }
+    if (roll && v == 1 && is_sprite_finished(&e->sprite, IS_AN_WiggleEnd)) {
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Prize, 0);
+        if (is_rng_int(&e->drop_rng, 0x32) == 0) {
+            (void)is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 1);
+            is_slot_create_drops(g, e);
+            sl->state = 3;
+            is_sprite_play(&e->sprite, IS_AN_Death, 0);
+        } else {
+            IsPlayer* pl = &g->player;
+            int prize;
+            if (!is_has_collectible(pl, 0x2e)) {
+                prize = (int)is_rng_int(&e->drop_rng, 0x15) + 3;
+            } else {
+                prize = (int)is_rng_int(&e->drop_rng, 0xf) + 3;
+            }
+            if (8 < prize && is_rng_int(&e->drop_rng, 10) != 0) {
+                prize++;
+            }
+            if (prize == 7 && is_rng_int(&e->drop_rng, 3) == 0) {
+                prize = 10;
+            }
+            if (prize == 5 || prize == 6) {
+                // with Lucky Toe the game redraws on the per-trinket RNG vector
+                assert(!is_has_trinket(g, pl, 0x16));
+            }
+            sl->prize = prize;
+            // the layer frames are the wheel's digits: not modelled (rendering only), but
+            // the random wheel below draws from the drop RNG
+            int wheel = prize < 3 || 12 < prize;
+            if (g->difficulty == 1 && is_rng_int(&e->drop_rng, 2) == 0) {
+                sl->prize = 0;
+                wheel = 1;
+            }
+            if (wheel) {
+                int a, b, c;
+                do {
+                    a = (int)is_rng_int(&e->drop_rng, 7);
+                    b = (int)is_rng_int(&e->drop_rng, 7);
+                    c = (int)is_rng_int(&e->drop_rng, 7);
+                    if (b != c) {
+                        break;
+                    }
+                } while (a == b);
+                (void)a;
+                (void)b;
+                (void)c;
+                is_sound(g, 0xf9, 2);
+            }
+        }
+    }
+    // The state machine: state 2 with the pay timer run out is the payout switch; the
+    // shell game (6) pays from its cup animation in state 5 only
+    int pay = 0;
+    if (sl->state == 5 && v == 6) {
+        pay = 1;
+    } else if (sl->state == 2) {
+        if (sl->timer != 0) {
+            if ((v == 1 || v == 2 || v == 3) && is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Wiggle, 0);
+            }
+        } else if (v == 6) {
+            // the cup pick happens in Entity_Slot::handle_collision
+        } else if ((v == 4 || v == 5 || v == 7 || v == 9)
+                && is_sprite_playing(&e->sprite, IS_AN_PayPrize)
+                && !is_sprite_finished(&e->sprite, -1)) {
+            // the payment animation is still playing
+        } else {
+            pay = 1;
+        }
+    } else if (sl->state == 3) {
+        if ((v == 1 || v == 2 || v == 3)
+                && (is_slot_anim_loop(e) || is_sprite_finished(&e->sprite, -1))) {
+            is_sprite_play(&e->sprite, IS_AN_Broken, 0);
+        }
+    } else if (sl->state == 4) {
+        e->ent_coll = 0;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_remove(e);
+        }
+    }
+    if (pay) {
+        IsPlayer* p = &g->player;
+        IsRng pos_rng = is_rng(e->drop_rng.seed, 3);
+        switch (v) {
+        case 1:
+            if (!is_anim_is(&e->sprite.base, IS_AN_Prize)) {
+                break;
+            }
+            switch (sl->prize) {
+            case 3:
+                if (is_rng_int(&e->drop_rng, 3) == 0) {
+                    assert(0);   // Entity_Player::AddPrettyFly (the familiars slice)
+                }
+                {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 0xd, 0, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                    is_player_extra_animation(g, IS_AN_Sad, 0x10b);
+                }
+                break;
+            case 4: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x28, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 5:
+            case 6: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 7: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x1e, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 8: {
+                is_sound(g, 0xff, 2);
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x46, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                break;
+            }
+            case 9: {
+                V2 d;
+                float len;
+                is_sound(g, 0xff, 2);
+                d = v2_sub(e->pos, g->ent[0].pos);
+                len = v2_len(d);
+                if (len < 9.0f) {
+                    V2 push = v2_mul(d, ((9.0f - len) / len) * 0.4f);
+                    g->ent[0].vel = v2_mul(v2_sub(g->ent[0].vel, push), 0.5f);
+                }
+                is_remove(e);
+                (void)is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 1);
+                {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int s2 = is_spawn(g, 5, 100, 0x12, e->pos, v2(0, 0), -1, seed);
+                    is_sprite_set_overlay_frame(&g->ent[s2].sprite, IS_AN_Alternates, 3);
+                    // the collectible's own update, run at once, inside the slot's
+                    if (is_pickup_update(g, s2)) {
+                        is_hook(g, 'E', s2);
+                    }
+                }
+                break;
+            }
+            case 10:
+            case 11:
+            case 12: {
+                is_sound(g, 0xff, 2);
+                int n = is_rng_int(&e->drop_rng, 3);
+                n = n != 0 ? n : 1;
+                for (int i = 0; i < n; i++) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                }
+                break;
+            }
+            default:
+                break;
+            }
+            sl->state = 1;
+            break;
+        case 2:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if (is_rng_int(&e->drop_rng, 100) == 0) {
+                if (is_item_pool_remove_trinket(g, 0x22)) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x15e, 0x22, e->pos, vel, -1, is_mt_u32(&g->mt));
+                }
+                break;
+            }
+            if (is_rng_int(&e->drop_rng, 0xf) == 0) {
+                // History::HasCollectible(0x87) and PersistentGameData::Unlocked(0x93) are
+                // save state no trace carries: the recording sandbox's save has neither, so
+                // the rare 0x77 never replaces 0x87
+                int item;
+                (void)is_rng_int(&e->drop_rng, 2);
+                assert(!is_unlocked(g, 0x93));
+                item = 0x87;
+                is_remove(e);
+                (void)is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 1);
+                {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int s2 = is_spawn(g, 5, 100, item, e->pos, v2(0, 0), -1, seed);
+                    is_sprite_set_overlay_frame(&g->ent[s2].sprite, IS_AN_Alternates, 2);
+                    // the collectible's own update, run at once, inside the slot's
+                    if (is_pickup_update(g, s2)) {
+                        is_hook(g, 'E', s2);
+                    }
+                }
+                break;
+            }
+            is_sound(g, 0xaf, 2);
+            {
+                int n = g->difficulty == 1 ? is_rng_int(&e->drop_rng, 2)
+                    : is_rng_int(&e->drop_rng, 3);
+                if (n < 2) {
+                    n = 1;
+                }
+                if (is_has_collectible(p, 0x4b)) {
+                    n++;
+                }
+                for (int i = 0; i < n; i++) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x14, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                }
+            }
+            break;
+        case 3:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            {
+                float chance = g->difficulty == 1 ? 0.85f : 0.65f;
+                float r;
+                if (is_has_collectible(p, 0x2e)) {
+                    chance = chance * 0.46f;
+                }
+                r = is_rng_float(&e->drop_rng);
+                if (chance <= r) {
+                    is_sound(g, 0xff, 2);
+                    if (is_rng_int(&e->drop_rng, 0x14) == 0) {
+                        (void)is_mt_u32(&g->mt);
+                        is_cosmetic_effect(g, 1);
+                        is_slot_create_drops(g, e);
+                        is_sprite_play(&e->sprite, IS_AN_Death, 0);
+                        sl->state = 3;
+                        break;
+                    }
+                    if (is_rng_int(&e->drop_rng, 0x1e) != 0) {
+                        int r = is_rng_int(&e->drop_rng, 3);
+                        if (r == 0) {
+                            V2 vel = is_slot_scatter(g, e, &pos_rng);
+                            (void)is_spawn(g, 5, 300, 0, e->pos, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        } else if (is_rng_int(&e->drop_rng, 3) == 0) {
+                            assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG
+                            V2 vel = is_slot_scatter(g, e, &pos_rng);
+                            (void)is_spawn(g, 5, 10, 3, e->pos, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        } else {
+                            V2 vel = is_slot_scatter(g, e, &pos_rng);
+                            (void)is_spawn(g, 5, 0x15e, 0, e->pos, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        }
+                    } else {
+                        is_remove(e);
+                        (void)is_mt_u32(&g->mt);
+                        is_cosmetic_effect(g, 1);
+                        {
+                            uint32_t seed = is_rng_next(&e->drop_rng);
+                            int s2 = is_spawn(g, 5, 100, 0x9e, e->pos, v2(0, 0), -1, seed);
+                            is_sprite_set_overlay_frame(&g->ent[s2].sprite,
+                                IS_AN_Alternates, 1);
+                            // the collectible's own update, run at once, inside the slot's
+                            if (is_pickup_update(g, s2)) {
+                                is_hook(g, 'E', s2);
+                            }
+                        }
+                    }
+                } else if (0.002f <= r) {
+                    // no prize: the machine prints a fortune (seeds.txt on a 0.2% roll)
+                    is_fortunes_show_random(g);
+                } else {
+                    is_fortunes_show_seed(g);
+                }
+            }
+            break;
+        case 4:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if (is_rng_int(&e->drop_rng, 2) == 0) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                if (is_rng_int(&e->drop_rng, 3) == 0) {
+                    assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG
+                    (void)is_spawn(g, 5, 10, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                    break;
+                }
+                int var2 = is_rng_int(&e->drop_rng, 2) == 0 ? 0x1e : 0x28;
+                (void)is_spawn(g, 5, var2, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+            } else if (is_rng_int(&e->drop_rng, 2) == 0) {
+                if (is_rng_int(&e->drop_rng, 2) != 0) {
+                    V2 vel = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 300, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                } else {
+                    int sub = is_rng_int(&e->drop_rng, 5) + 0x16;
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    V2 at = is_slot_collectible_pos(g, e);
+                    (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                }
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                g->level_state |= 1ull << 3;
+            } else {
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int sub = (int)is_item_pool_get_collectible(g, 10, 1,
+                    is_rng_next(&e->drop_rng));
+                V2 at = is_slot_collectible_pos(g, e);
+                (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                g->level_state |= 1ull << 3;
+            }
+            break;
+        case 5:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                if (is_rng_int(&e->drop_rng, 2) == 0) {
+                    int var2 = is_rng_int(&e->drop_rng, 2) == 0 ? 0x46 : 300;
+                    (void)is_spawn(g, 5, var2, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                } else if (is_rng_int(&e->drop_rng, 4) == 0) {
+                    (void)is_spawn(g, 5, 0x15e, 0, e->pos, vel, -1,
+                        is_rng_next(&e->drop_rng));
+                } else {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int sub = (int)is_item_pool_get_collectible(g, 0xb, 1,
+                        is_rng_next(&e->drop_rng));
+                    V2 at = is_slot_collectible_pos(g, e);
+                    (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                    sl->state = 4;
+                    is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                    g->level_state |= 1ull << 4;
+                }
+            }
+            break;
+        case 6: {
+            int anim = sl->cup == 0 ? IS_AN_Shell1Prize
+                : sl->cup == 1 ? IS_AN_Shell2Prize : IS_AN_Shell3Prize;
+            is_sprite_play(&e->sprite, anim, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                int fly = is_rng_int(&e->drop_rng, 3) != 0;
+                if (fly && is_has_collectible(p, 0x2e)) {
+                    assert(0);   // the per-trinket RNG vector
+                }
+                if (fly) {
+                    V2 vel;
+                    V2 at = v2_add(e->pos, v2((float)(sl->cup - 1) * 37.0f, 5.0f));
+                    is_sound(g, 0xbb, 2);
+                    {
+                        V2 u = is_random_unit_vector(g);
+                        vel = v2_add(v2((float)(sl->cup - 1) * 4.0f, 4.0f), v2_mul(u, 2.0f));
+                    }
+                    (void)is_spawn(g, 0x12, 0, 0, at, vel, -1, is_rng_next(&e->drop_rng));
+                } else {
+                    int n = 0;
+                    is_sound(g, 0xff, 2);
+                    if (sl->prize == 0x14) {
+                        n = is_rng_int(&e->drop_rng, 2) + 2;
+                    } else if (sl->prize != 100) {
+                        n = is_rng_int(&e->drop_rng, 3);
+                        n = n > 1 ? n : 2;
+                    }
+                    if (sl->prize != 100) {
+                        for (int i = 0; i < n; i++) {
+                            V2 base = v2((float)(sl->cup - 1) * 37.0f, 5.0f);
+                            V2 start = v2_add(e->pos, base);
+                            V2 vel = v2((float)(sl->cup - 1) * 4.0f, 4.0f);
+                            for (int k = 0; k < 10; k++) {
+                                V2 u = is_random_unit_vector(g);
+                                vel = v2_add(v2((float)(sl->cup - 1) * 4.0f, 4.0f),
+                                    v2_mul(u, 2.0f));
+                                if (is_check_line(&g->room, start, v2_add(e->pos,
+                                        v2_mul(vel, 7.0f)), 1, 0, 0, 0)) {
+                                    break;
+                                }
+                            }
+                            (void)is_spawn(g, 5, sl->prize, 0, start, vel, -1,
+                                is_rng_next(&e->drop_rng));
+                        }
+                    } else {
+                        uint32_t seed = is_rng_next(&e->drop_rng);
+                        V2 at = is_slot_collectible_pos(g, e);
+                        (void)is_spawn(g, 5, 100, 9, at, v2(0, 0), -1, seed);
+                        sl->state = 4;
+                        is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+                    }
+                }
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                sl->state = 1;
+                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            }
+            break;
+        }
+        case 7:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if (is_rng_int(&e->drop_rng, 8) == 0) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                if (is_rng_int(&e->drop_rng, 2) == 0
+                        && is_item_pool_remove_trinket(g, 0x13)) {
+                    (void)is_spawn(g, 5, 0x15e, 0x13, e->pos, vel, s,
+                        is_rng_next(&e->drop_rng));
+                } else {
+                    uint32_t seed = is_rng_next(&e->drop_rng);
+                    int sub = (int)is_item_pool_get_collectible(g, 0xd, 1,
+                        is_rng_next(&e->drop_rng));
+                    V2 at = is_find_free_pickup_spawn(g, v2_add(e->pos, v2(0, 80)), 0.0f, 0);
+                    (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                }
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+            } else {
+                V2 vel = v2_mul(is_slot_scatter(g, e, &pos_rng), 5.0f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int kind = is_rng_int(&e->drop_rng, 3);
+                int var = kind == 0 ? 0x32 : kind == 1 ? 0x3c : 0x168;
+                (void)is_spawn(g, 5, var, 0, e->pos, vel, -1, seed);
+            }
+            break;
+        case 8:
+        case 11:
+            assert(0);   // the donation machines' counters (both remove themselves at Init)
+            break;
+        case 9:
+            is_sprite_play(&e->sprite, IS_AN_Prize, 0);
+            if (!is_sprite_event(&e->sprite, IS_EV_Prize)) {
+                break;
+            }
+            is_sound(g, 0xff, 2);
+            if ((uint32_t)(sl->prize - 1) < 2) {
+                V2 vel = is_slot_scatter(g, e, &pos_rng);
+                (void)is_spawn(g, 5, 0x28, 0, e->pos, vel, -1, is_rng_next(&e->drop_rng));
+                if (sl->prize == 1) {
+                    V2 vel2 = is_slot_scatter(g, e, &pos_rng);
+                    (void)is_spawn(g, 5, 0x28, 0, e->pos, vel2, -1,
+                        is_rng_next(&e->drop_rng));
+                }
+            } else {
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int sub = (int)is_item_pool_get_collectible(g, 0x19, 1,
+                    is_rng_next(&e->drop_rng));
+                V2 at = is_slot_collectible_pos(g, e);
+                (void)is_spawn(g, 5, 100, sub, at, v2(0, 0), -1, seed);
+                sl->state = 4;
+                is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+            }
+            break;
+        case 10:
+            if (is_sprite_overlay_event(&e->sprite, IS_EV_CoinInsert)) {
+                int paid = sl->paid;
+                int ok;
+                sl->state = 1;
+                if (paid == 1) {
+                    ok = is_rng_int(&e->drop_rng, 3) == 0;
+                } else if (paid == 0) {
+                    ok = is_rng_int(&e->drop_rng, 4) == 0;
+                } else if (paid == 2) {
+                    ok = is_rng_int(&e->drop_rng, 2) == 0;
+                } else {
+                    ok = is_rng_int(&e->drop_rng, 4) != 0;
+                }
+                if (ok) {
+                    assert(0);   // Room::ShopRestockFull (the shop's item pools)
+                } else {
+                    sl->paid++;
+                }
+                sl->timer = 0xf;
+                is_sound(g, 0x18, 2);
+            }
+            break;
+        default:
+            assert(v == 12);   // Mom's dressing table pays through dress_player
+            break;
+        }
+    }
+    if (sl->state == 2 && is_sprite_finished(&e->sprite, -1) && v != 1 && v != 8
+            && v != 10 && v != 11) {
+        sl->state = 1;
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    }
+    // the shell game's shuffle sound: two global Random() draws (volume, pitch)
+    if (v == 6 && is_sprite_playing(&e->sprite, IS_AN_PayShuffle)
+            && is_sprite_event(&e->sprite, IS_EV_Shuffle)) {
+        (void)is_random(&g->mt);
+        (void)is_random(&g->mt);
+        is_sound(g, 0xfc, 2);
+    }
+    if (sl->jam == 0) {
+        sl->jam_count = 0;
+    } else {
+        sl->jam_count = sl->jam_count + 1;
+        sl->jam = sl->jam - 1;
+    }
+    is_entity_update(g, e);
+}
+
+// Entity_Slot::handle_collision: a player touch buys, pays, picks a shell cup or (the
+// dressing table) dresses the player. Returns whether the other entity is type 0x196.
+IS_FN IS_NOINLINE int is_slot_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
+    IsSlot* sl = &e->u.slot;
+    IsPlayer* p = &g->player;
+    int v = e->variant;
+    (void)first;
+    if (o->type != 1) {
+        assert(v != 12);   // dress_player also runs for a non-player collider
+        return o->type == 0x196;
+    }
+    if (v == 12) {
+        assert(0);   // Entity_Slot::dress_player (the items slice)
+    }
+    int state = sl->state;
+    int path;   // 0 interact (26cf), 1 pay (2890), 2 shell (2b60), 3 end (2640), 4 checks
+    if (state == 1 && sl->timer < 1) {
+        if ((v == 4 || v == 5 || v == 7 || v == 9) && !is_slot_anim_loop(e)
+                && !is_sprite_finished(&e->sprite, -1)) {
+            path = 3;
+        } else if (v == 1 || v == 3 || v == 4 || v == 8 || v == 10) {
+            path = 1;
+        } else {
+            path = 0;
+        }
+    } else {
+        path = state == 2 && v == 6 ? 2 : 3;
+    }
+    if (path == 0) {
+        if (v == 11) {
+            path = 1;
+        } else if (v != 6) {
+            path = 4;
+        } else if (state != 2) {
+            path = 1;
+        } else {
+            path = 2;
+        }
+    }
+    if (path == 1) {
+        if (p->num_coins < 1) {
+            goto jam;
+        }
+        path = 4;
+    }
+    if (path == 4) {
+        if (v == 7 && p->num_keys < 1) {
+            goto jam;
+        }
+        if (v == 9 && p->num_bombs < 1) {
+            goto jam;
+        }
+        if ((v == 2 || v == 5) && o->variant == 1 && 0 < p->damage_cooldown) {
+            return 0;
+        }
+        if (v == 3 || v == 4 || v == 1 || v == 8 || v == 10 || v == 11) {
+            is_add_coins(g, -1);
+        } else if (v == 2 || v == 5) {
+            (void)is_player_take_damage(g, 1.0f, g->challenge == 0x1e ? 0x820 : 0x20);
+            // variant 2: PersistentGameData::IncreaseEventCounter(0x11, 1): read-only
+        } else if (v == 7) {
+            is_add_keys(p, -1);
+        } else if (v == 9) {
+            is_add_bombs(p, -1);
+        } else if (v == 6) {
+            if (state == 1) {
+                is_add_coins(g, -1);
+            }
+            path = 2;
+        }
+    }
+    if (path == 2) {
+        if (state == 1) {
+            int r = is_rng_int(&e->drop_rng, 4);
+            sl->prize = (r + 1) * 10;
+            r = is_rng_int(&e->drop_rng, 0xd);
+            if (r == 0 && !is_has_collectible(p, 9)) {
+                sl->prize = 100;
+            } else if (sl->prize == 10) {
+                assert(!is_has_trinket(g, p, 0x16));   // the per-trinket RNG vector
+            }
+            is_sprite_play(&e->sprite, IS_AN_PayShuffle, 0);
+            is_sprite_play_overlay(&e->sprite, IS_AN_Prizes, 1);
+            sl->state = 2;
+            is_sound(g, 0xf9, 2);
+        } else if (sl->state == 2 && is_sprite_finished(&e->sprite, -1)) {
+            float x = e->pos.x;
+            if (x - 20.0f <= g->ent[0].pos.x) {
+                sl->cup = (int16_t)((x + 20.0f < g->ent[0].pos.x) + 1);
+            } else {
+                sl->cup = 0;
+            }
+            sl->state = 5;
+        }
+    } else if (path == 4) {
+        // LAB_006c2748: the payment dispatch
+        if (v == 9) {
+            int lit = is_rng_int(&e->drop_rng, 100);
+            is_sound(g, 0xf9, 2);
+            sl->prize = lit < 0x19 ? 1 : lit < 0x23 ? 2 : lit < 0x28 ? 3 : 0;
+            if (sl->prize == 0) {
+                is_sprite_play(&e->sprite, IS_AN_PayNothing, 1);
+                goto jam;
+            }
+            sl->state = 2;
+            is_sprite_play(&e->sprite, IS_AN_PayPrize, 1);
+            goto jam;
+        }
+        if (v == 10 || v == 8 || v == 11) {
+            int anim = IS_AN_CoinInsert;
+            if (v == 11) {
+                anim = IS_AN_CoinInsert3;
+            } else if (v == 8) {
+                if (sl->jam_count > 0x78) {
+                    anim = IS_AN_CoinInsert3;
+                } else if (sl->jam_count > 0x3c) {
+                    anim = IS_AN_CoinInsert2;
+                }
+            }
+            is_sprite_play_overlay(&e->sprite, anim, 1);
+            sl->state = 2;
+            goto jam;
+        }
+        if (v == 1 || v == 2 || v == 3) {
+            is_sound(g, 0x18, 2);
+            sl->state = 2;
+            sl->timer = 0x1e;
+            is_sprite_play(&e->sprite, IS_AN_Initiate, 0);
+            goto jam;
+        }
+        // the beggars' payment roll (4, 5, 7)
+        {
+            int a, b, c, sum;
+            if (v == 7) {
+                is_sound(g, 0x3b, 2);
+            } else if (v == 4) {
+                is_sound(g, 0xf9, 2);
+            } else {
+                is_sound(g, 0x96, 2);
+            }
+            sl->paid++;
+            a = is_rng_int(&e->drop_rng, 2);
+            b = is_rng_int(&e->drop_rng, 4);
+            c = is_rng_int(&e->drop_rng, 4);
+            sum = a + b + c;
+            if (g->difficulty == 1 && sum < 5) {
+                sum = 5;
+            }
+            if (sum < sl->paid) {
+                sl->paid = is_rng_int(&e->drop_rng, 2) + 2;
+                if (is_has_collectible(p, 0x2e)) {
+                    sl->paid++;
+                }
+                sl->state = 2;
+                is_sprite_play(&e->sprite, IS_AN_PayPrize, 1);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_PayNothing, 1);
+            }
+        }
+    }
+jam:
+    // every player touch restarts the coin-jam clock of a live slot (the "broke" returns
+    // above reach it too: the game returns through LAB_006c2577)
+    if (o->variant == 0 && sl->state != 3) {
+        sl->jam = 4;
+    }
+    return o->type == 0x196;
+}
+
 // ---- Items ----
 
 // ItemConfig::GetCollectible / GetTrinket: an id's items.xml entry, NULL past the table or
@@ -10130,10 +11999,14 @@ IS_FN const IsItemCfg* is_trinket_config(int id) {
 IS_TABLE(int8_t, IS_POOL_FOR_ROOM, [24], {-1, -1, 1, -1, 0, 2, -1, 5, -1, -1, 12, 0, 6,
     -1, 3, 4, 0, 0, 0, 0, 8, 0, 1, -1})
 
-// ItemPool::RemoveCollectible: the pool's "decreased away" bit (+0x780)
-IS_FN void is_item_pool_remove_collectible(IsGame* g, int id) {
+// ItemPool::RemoveCollectible: the pool's "decreased away" bit (+0x780); the game's
+// return says whether the pool still handed it out (the bit was clear)
+IS_FN int is_item_pool_remove_collectible(IsGame* g, int id) {
     assert(0 <= id && id < IS_MAX_COLLECTIBLE);
-    g->pool_removed[id >> 6] |= 1ull << (id & 0x3f);
+    uint64_t bit = 1ull << (id & 0x3f);
+    int was = (g->pool_removed[id >> 6] & bit) == 0;
+    g->pool_removed[id >> 6] |= bit;
+    return was;
 }
 
 // ItemPool::ResetTrinkets: every trinket items.xml defines and the save has unlocked is
@@ -10446,10 +12319,12 @@ IS_FN uint32_t is_item_pool_get_collectible(IsGame* g, int pool, int decrease, u
     return (uint32_t)id;
 }
 
-// Room::GetSeededCollectible: the room type's pool item (a normal room's pedestal)
+// Room::GetSeededCollectible: the room type's pool item (a normal room's pedestal); the
+// boss id 0x17's room takes the "boss" pool (14) whatever its type
 IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed) {
     assert(g->difficulty < 2);  // greed modes reroute the treasure pool
-    int p = is_item_pool_get_pool_for_room(g, g->room.type, seed);
+    int type = g->room.music_id == 0x17 ? 0xe : g->room.type;
+    int p = is_item_pool_get_pool_for_room(g, type, seed);
     if (p == -1) {
         p = 0;
     }
@@ -11553,6 +13428,11 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
             tf |= g->ent[source].u.bomb.flags;
         }
         assert(tf == 0);   // BombTearflagEffects and the status effects are item-based
+        if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
+                || e->variant == 0x3f || e->variant == 0x40)) {
+            e->dead = 1;
+            continue;
+        }
         if (0.0f < dist && !(e->flags & 0x4000000) && !(t == 1 && e->mass == 1000.0f)) {
             float knock = (e->size + radius) - dist;
             knock = knock <= 15.0f ? knock : 15.0f;
@@ -11773,7 +13653,6 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         is_bomb_explosion_effects(g, e->pos, b->explosion_damage, b->flags, s, b->radius_mult,
             1, 0);
         assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs
-        assert(e->variant != 4);   // the troll bomb's chase
         assert(!(b->flags & 0x400000000ull));   // scatter bombs
         e->dead = 1;
         is_sprite_play(&e->sprite, IS_AN_Explode, 0);
@@ -11783,6 +13662,17 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         b->countdown = b->countdown - 1;
         assert(!(e->flags & 0x800000));   // Strange Attractor
         assert(!is_has_trinket(g, &g->player, 0x3f));
+    }
+    if (e->variant == 4) {
+        V2 target = v2_add(g->ent[0].pos, v2_mul(g->ent[0].vel, 5.0f));
+        V2 d = v2_sub(target, e->pos);
+        if (v2_len_sq(d) < 72900.0f) {
+            e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 1.5f));
+        }
+        e->vel = v2_mul(e->vel, 0.8f);
+        if (fc < 20) {
+            e->friction *= 0.8f;
+        }
     }
     if (0 < b->c754) {
         b->c754--;
@@ -11847,7 +13737,6 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     f->min_radius = 0.0f;
     f->max_radius = 0.0f;
     f->sprite_scale = v2(1, 1);
-    f->sprite_scale = v2(1, 1);
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
     if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20) {
@@ -11869,7 +13758,18 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
-    assert(0);   // a gameplay effect variant this slice does not model
+    // the room's ambient dust (0x15), the Duke of Flies' fly (0x21), the gaper's blood
+    // explosion (0x33) and the dark fire (0x42): Init sets nothing the sim reads past the
+    // defaults (the 0x21's "White" animation is a stage-id sprite swap, the 0x15 sets
+    // field_0x680, which nothing reads, and the 0x42's State/Timeout are drawn by its
+    // first update; the 0x33's spawner passes SubType 1 for its player damage)
+    assert(e->variant == 0x15 || e->variant == 0x21 || e->variant == 0x33
+        || e->variant == 0x42);
+    if (e->variant == 0x15 || e->variant == 0x21) {
+        e->mass = 1.0f;
+        e->ent_coll = 4;
+    }
+    is_hook(g, 'i', (int)(e - g->ent));                // MC_POST_EFFECT_INIT
 }
 
 // GetRenderPosition(v, true): the room position -> screen point of the 480x270 rig
@@ -11958,6 +13858,97 @@ IS_FN void is_effect_creep_first(IsGame* g, IsEnt* e) {
         g->frame % IS_TAB(IS_ANIMS)[e->sprite.base.anim].frame_num);
 }
 
+// FUN_00555f70: Velocity += v / Friction (a zero friction adds nothing)
+IS_FN void is_effect_add_vel(IsEnt* e, V2 v) {
+    if (e->friction != 0.0f) {
+        e->vel = v2_add(e->vel, v2_div(v, e->friction));
+    }
+}
+
+// The fly's burst (Entity_Effect::Update's case 0x21): the fly dies, leaves a blood poof
+// 16 units above itself (spawned and updated at once) and stops its animation
+IS_FN void is_effect_fly_burst(IsGame* g, IsEnt* e) {
+    e->dead = 1;
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 2);
+    is_hook(g, 'U', 2);
+    is_sprite_stop(&e->sprite);
+}
+
+// Entity_Effect::Update's case 0x15: the room's ambient dust. It drifts along its rotation
+// while its burst counter lasts and re-bursts at random (with a smaller nudge), is shoved
+// away from a player within 100 units, bounces off the pit it floats over, and dies when a
+// moving player touches it or a dead tear lands on it
+IS_FN void is_effect_dust_update(IsGame* g, IsEnt* e) {
+    IsEffect* f = &e->u.eff;
+    e->friction = e->friction * 0.8f;
+    if (f->state <= 0) {
+        if (is_random_n(&g->mt, 0x1e) == 0) {
+            f->state = (int)is_random_n(&g->mt, 0x78) + 0xf;
+        } else if (is_random_n(&g->mt, 5) == 0) {
+            float k = is_random(&g->mt) * 0.5f;
+            is_effect_add_vel(e, v2_mul(is_from_angle(f->rotation), k));
+        }
+    } else {
+        float k = is_random(&g->mt) * 0.5f + 0.5f;
+        is_effect_add_vel(e, v2_mul(is_from_angle(f->rotation), k));
+        f->state--;
+    }
+    const IsEnt* pl = &g->ent[0];
+    float distsq = v2_dist_sq(pl->pos, e->pos);
+    if (distsq < 10000.0f && is_random_n(&g->mt, 3) == 0) {
+        float k = 1.0f - distsq / 10000.0f;
+        k = k + k;
+        is_effect_add_vel(e, v2_mul(v2_norm(v2_sub(e->pos, pl->pos)), k));
+        f->state = (int)is_random_n(&g->mt, 0x64) + 0x1e;
+    }
+    f->rotation = is_normalize_angle(is_random(&g->mt) * 50.0f + f->rotation - 25.0f);
+    e->pos = is_clamped_position_margins(&g->room, e->pos, -2, -2, -2, -2);
+    int cell = is_grid_index(&g->room, e->pos);
+    if (is_grid_collision(&g->room, cell) != IS_GC_NONE) {
+        // Room::GetGridEntity/GetGridPosition: the mote snaps to the cell edge it leans
+        // over (gpos - pos picks the side) and loses nine tenths of that axis' speed; the
+        // cell's own type decides whether it bounces back to its last TargetPosition
+        // (pits do)
+        const IsGrid* gp = cell >= 0 ? &g->room.grid[cell] : 0;
+        V2 gpos = is_grid_pos(&g->room, is_grid_index(&g->room, e->pos));
+        V2 delta = v2_sub(gpos, e->pos);
+        if (fabsf(delta.x) > fabsf(delta.y)) {
+            e->pos.x = delta.x > 0.0f ? gpos.x - 20.0f : 20.0f + gpos.x;
+            e->vel.x = e->vel.x * 0.1f;
+        } else {
+            e->pos.y = delta.y > 0.0f ? gpos.y - 20.0f : 20.0f + gpos.y;
+            e->vel.y = e->vel.y * 0.1f;
+        }
+        if (gp != 0 && gp->type == IS_GRID_PIT
+                && is_grid_collision(&g->room, is_grid_index(&g->room, e->pos)) != IS_GC_NONE) {
+            e->pos = e->target_pos;
+            f->rotation = is_normalize_angle(is_random(&g->mt) * 360.0f);
+            if (is_grid_collision(&g->room, is_grid_index(&g->room, e->pos)) == IS_GC_PIT) {
+                e->pos = v2_add(e->pos, is_random_unit_vector(g));
+            }
+        }
+    }
+    e->target_pos = e->pos;
+    if (e->dead) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 7);
+        is_hook(g, 'U', 7);
+        is_remove(e);
+    }
+    if (distsq < 100.0f && 1.0f < v2_len_sq(pl->vel) && !is_flying(pl)) {
+        e->dead = 1;
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, e->pos, 1.0f, 4, q);   // tears
+    for (int i = 0; i < nq && !e->dead; i++) {
+        const IsEnt* o = &g->ent[q[i]];
+        if (o->type == 2 && o->dead && v2_dist_sq(o->pos, e->pos) < 400.0f) {
+            e->dead = 1;
+        }
+    }
+}
+
 // Entity_Effect::Update for the wave: an expanding ring of BombDamage rays (10 damage in a
 // radius of 20, flags 4) with a cosmetic ground break each, every 5th Timeout value, and
 // the 0x43 variant's rays limited to a window around the top of the ring
@@ -12027,6 +14018,126 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             is_remove(e);
         }
         timeout = f->timeout;
+    } else if (e->variant == 0x21) {
+        // the Duke of Flies' fly (and the room's ambient ones): it drifts after the
+        // nearest player, nudged by random bursts, pulled when the player is close, and
+        // bursts when a tear, a knife or a fireplace touches it; a dead fly spirals down
+        // its animation's Y offset and leaves a poof once that offset passes 16
+        V2 d = v2_sub(g->ent[0].pos, e->pos);
+        float len = v2_len(d);
+        V2 dir = len == 0.0f ? v2_div(d, 0.01f) : v2_div(d, len);
+        e->friction = e->friction * 0.98f;
+        if (!e->dead) {
+            if (is_random_n(&g->mt, 5) == 0) {
+                if (e->parent < 0) {
+                    is_effect_add_vel(e, v2_mul(dir, is_random(&g->mt) * 0.5f));
+                } else {
+                    const IsEnt* par = &g->ent[e->parent];
+                    V2 pd = v2_sub(par->pos, e->pos);
+                    pd = v2_resize(pd, v2_len(pd) - par->size);
+                    V2 v = v2_mul(v2_norm(pd), is_random(&g->mt) * 0.5f);
+                    is_effect_add_vel(e, v);
+                }
+            }
+            if (is_frame(g, e, 5, e->index)) {
+                // Random() first, then the unit vector (the caller's argument order)
+                float k = is_random(&g->mt) * 0.9f;
+                is_effect_add_vel(e, v2_mul(is_random_unit_vector(g), k));
+            }
+            if (len < 60.0f) {
+                float k = (1.0f - (len * len) / 3600.0f) * -0.2f;
+                is_effect_add_vel(e, v2_mul(dir, k));
+            }
+            int16_t q[IS_MAX_ENT];
+            int burst = 0;
+            int nq = is_query_radius(g, e->pos, 0.5f, 4, q);   // tears
+            for (int i = 0; i < nq && !burst; i++) {
+                burst = g->ent[q[i]].type == 2;
+            }
+            for (int i = 0; !burst && i < g->n_order; i++) {   // knives
+                const IsEnt* o = &g->ent[g->order[i]];
+                float reach = o->size * 1.5f;
+                burst = o->type == 8 && v2_dist_sq(o->pos, e->pos) < reach * reach;
+            }
+            for (int i = 0; !burst && i < g->n_order; i++) {   // fireplaces
+                const IsEnt* o = &g->ent[g->order[i]];
+                float reach = o->size + 2.0f;
+                burst = o->type == 0x21 && v2_dist_sq(o->pos, e->pos) < reach * reach;
+            }
+            if (burst) {
+                is_effect_fly_burst(g, e);
+            }
+        } else {
+            // dead: the layer's Y offset is the shrink's clock (0.25 a frame up to 16)
+            // and the flight drifts along a spiral that winds up with it
+            if (f->layer_off <= 16.0f) {
+                f->layer_off = f->layer_off + 0.25f;
+                float sign = (float)(e->index & 1) * 2.0f - 1.0f;
+                V2 v = is_from_angle((float)g->frame * 15.0f * sign);
+                v = v2_mul(v, fabsf(f->layer_off) * 0.0625f);
+                e->pos = v2_add(e->pos, v2_mul(v, 3.0f));
+                e->friction = e->friction * 0.8f;
+            } else {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 7);
+                is_hook(g, 'U', 7);
+                is_remove(e);       // Entity::Kill: the fly is already dead
+            }
+        }
+        e->flip_x = e->pos.x - e->target_pos.x < 0.0f;
+        e->pos = is_clamped_position_margins(&g->room, e->pos, 2, 2, 2, 2);
+        e->target_pos = e->pos;
+        timeout = f->timeout;
+    } else if (e->variant == 0x15) {
+        is_effect_dust_update(g, e);
+        timeout = f->timeout;
+    } else if (e->variant == 0x33) {
+        // the gaper's blood explosion: alive it hits the vulnerable enemies in its radius
+        // (its CollisionDamage, 0 for this config, with damage flags 2); dead it removes
+        // itself but still runs that pass, and SubType 1 (the gaper's own spawn) damages
+        // the player for one heart within its Size + the player's + 10
+        if (e->dead) {
+            is_remove(e);
+        }
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, e->size, 8, q);    // enemies
+        for (int i = 0; i < nq; i++) {
+            IsEnt* o = &g->ent[q[i]];
+            if (is_vulnerable_enemy(o)) {
+                (void)is_take_damage(g, o, e->coll_damage, 2, 0x1e, s);
+            }
+        }
+        if (e->subtype == 1) {
+            const IsEnt* pl = &g->ent[0];
+            float reach = e->size + pl->size + 10.0f;
+            if (v2_dist_sq(pl->pos, e->pos) < reach * reach) {
+                (void)is_player_take_damage(g, 1.0f, 2);
+            }
+        }
+        timeout = f->timeout;
+    } else if (e->variant == 0x42) {
+        // the dark fire's ember (the Crispy, a burning fireplace): its drift and its
+        // sprite frame run on the Timeout/State pair its first update draws, the frame
+        // walking the animation by Timeout/State
+        if (f->state == 0) {
+            int r = (int)is_random_n(&g->mt, 0x1e);
+            f->timeout = r + 1;
+            f->state = r + 2;
+        }
+        float ry = is_random(&g->mt);
+        float rx = is_random(&g->mt);
+        e->vel.x = e->vel.x + (rx * 0.4f - 0.2f);
+        e->vel.y = e->vel.y + (ry * 0.1f - 0.05f);
+        e->vel.x = e->vel.x * 0.98f;
+        e->vel.y = e->vel.y * 0.97f;
+        int frames = e->sprite.base.anim < 0 ? 0
+            : IS_TAB(IS_ANIMS)[e->sprite.base.anim].frame_num;
+        is_sprite_set_frame(&e->sprite, (int)((float)frames
+            * ((float)f->timeout / (float)f->state)));
+        if (e->dead) {
+            is_remove(e);
+        }
+        timeout = f->timeout;
     } else {
         // the creeps: 0x16..0x1a
         assert((uint32_t)(e->variant - 0x16) < 5);
@@ -12082,7 +14193,7 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             }
         }
         // they only survive while the room still has enemies and is not cleared yet
-        if (!(e->flags & 0x20000000) && (g->room.desc_flags & 1)
+        if (!(e->flags & 0x20000000) && (is_desc(g, g->room_index)->flags & 1)
                 && g->room_enemies + g->room_enemies_new < 1) {
             e->dead = 1;
         }
@@ -12219,9 +14330,13 @@ IS_FN IS_NOINLINE void is_ai_fly(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     }
     if (e->type == 13 && is_random_n(&g->mt, 1000) == 0) {
-        // a fly over poop turns into a pooter
+        // a fly over poop breaks the poop and turns into a pooter
         int i = is_grid_index(&g->room, e->pos);
-        assert(i < 0 || g->room.grid[i].type != IS_GRID_POOP);
+        if (i >= 0 && i < IS_GRID_MAX && g->room.grid[i].type == IS_GRID_POOP) {
+            is_grid_hurt(g, i, 1);
+            is_npc_morph(g, s, 0xe, 0, 0, -1);
+            e->hp = e->max_hp;
+        }
     }
     if (e->type == 14) {
         // the pooter shoots at the player in range: the attack animation, the shot when
@@ -12451,12 +14566,43 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
     }
 }
 
-// Room::GetClampedPosition with margins (the L-room quadrant clamp is not ported)
+IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
+    {14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
+    {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14},
+})
+
+// Room::GetClampedPosition, including the missing quadrant of L-shaped rooms.
 IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr, float b) {
-    assert(r->shape < 9);
-    p.x = p.x < r->left + l ? r->left + l : p.x > r->right - rr ? r->right - rr : p.x;
-    p.y = p.y < r->top + t ? r->top + t : p.y > r->bottom - b ? r->bottom - b : p.y;
-    return p;
+    V2 q = p;
+    q.x = q.x < r->left + l ? r->left + l : q.x > r->right - rr ? r->right - rr : q.x;
+    q.y = q.y < r->top + t ? r->top + t : q.y > r->bottom - b ? r->bottom - b : q.y;
+    if ((uint32_t)(r->shape - 9) < 4) {
+        const int8_t* a = IS_TAB(IS_L_ROOM_TILES)[r->shape - 9];
+        V2 p0 = is_grid_pos(r, a[0] + a[1] * r->w);
+        V2 p1 = is_grid_pos(r, a[2] + a[3] * r->w);
+        V2 p2 = is_grid_pos(r, a[4] + a[5] * r->w);
+        V2 p3 = is_grid_pos(r, a[6] + a[7] * r->w);
+        float left0 = p0.x - 20.0f + l, right0 = p1.x + 20.0f - rr;
+        float bottom0 = p1.y + 20.0f - b;
+        float left1 = p2.x - 20.0f + l, top1 = p2.y - 20.0f + t;
+        float right1 = p3.x + 20.0f - rr;
+        if (right1 - left1 <= right0 - left0) {
+            top1 = bottom0;
+        }
+        float edge = r->shape == 9 ? left0 : r->shape == 10 ? right0
+            : r->shape == 11 ? left1 : right1;
+        int inside_x = (r->shape == 9 || r->shape == 11) ? q.x < edge : q.x > edge;
+        int inside_y = r->shape < 11 ? q.y < top1 : q.y > top1;
+        if (inside_x && inside_y) {
+            float dx = fabsf(q.x - edge), dy = fabsf(q.y - top1);
+            if (dx < dy) {
+                q.x = edge;
+            } else {
+                q.y = top1;
+            }
+        }
+    }
+    return q;
 }
 
 // Entity_NPC::ai_maw for the maw (26) and the red maw (variant 1, whose death bursts into
@@ -12591,10 +14737,16 @@ IS_FN IS_NOINLINE void is_ai_squirt(IsGame* g, int s) {
     e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     if (e->variant == 1 && is_frame(g, e, 3, 0) && (n->state == 4
             || (n->state == 8 && is_sprite_event_seen(&e->sprite, IS_EV_Slide)))) {
-        // the squirt's own trail effect, spawned and updated at once
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x1a);
-        is_hook(g, 'U', 0x1a);
+        // the squirt's own slowing trail: it follows the squirt, 60 frames, updated at once
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 1000, 0x1a, 0, e->pos, v2(0, 0), s, seed);
+        IsEffect* cf = &g->ent[c].u.eff;
+        g->ent[c].parent = s;
+        cf->sprite_scale = v2(1, 1);      // Vector2::One * 1.0
+        cf->timeout = 0x3c;
+        cf->lifespan = 0x3c;
+        is_effect_update(g, c);
+        is_hook(g, 'E', c);
     }
 }
 
@@ -12607,7 +14759,7 @@ IS_FN void is_ai_dart_fly(IsGame* g, int s) {
         n->state_frame = 0;
         n->state = 4;
         float f = is_random(&g->mt);
-        n->v1.x = (f + f) * 3.1415927f;
+        n->v1.x = (float)((double)(f + f) * 3.141592653589793);
         return;
     }
     if (n->state == 4) {
@@ -12679,7 +14831,9 @@ IS_FN IS_NOINLINE void is_ai_round_worm(IsGame* g, int s) {
         n->state = 6;
         e->target_pos = e->pos;
         // swap_ground_sprites only swaps the spritesheets (visual)
-    } else if (st == 6) {
+        return;   // the velocity/friction tail below is the game's else: not for state 0
+    }
+    if (st == 6) {
         is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
         if (is_sprite_finished(&e->sprite, -1)) {
             if (!is_mortal_damage(e)) {
@@ -13649,8 +15803,7 @@ IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e) {
     return n < 0 ? 0 : n;
 }
 
-IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out);  // in Entity collision
-IS_FN int is_space_covers(const IsSpace* sp, int k, int cell);
+IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out);  // collision
 
 // The slot of the entity with this Entity::Index in the current update list, -1 when it
 // is gone: the cell spaces carry the previous pass's slots, which the frame's import has
@@ -13667,9 +15820,8 @@ IS_FN int is_find_index(const IsGame* g, int32_t index) {
 // EntityList::QueryRadius(pos, radius, mask): the last EntityList::collide pass's cell
 // spaces the mask selects, in the order QueryRadius queries them (familiars 1, tears 4,
 // enemies 8, projectiles 2, pickups 0x10), cells row by row with the cell's entries in
-// insertion order, each entity once per space; then the players (0x20), then the circle
-// test on all of them, then the effects list (0x40, whose updates are unmodelled: it
-// holds no entity the sim could test).
+// insertion order, each entity once per space; then the players (0x20), the circle test,
+// and finally the effects list (0x40) with its own circle test.
 // The spaces hold only entities with a nonzero EntityCollisionClass, and the players are
 // in no space at all: an enemy AI's query for enemies alone never sees the player
 IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out) {
@@ -13694,21 +15846,22 @@ IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t*
                 if (cell < 0 || 135 <= cell) {
                     continue;
                 }
+                // the cell's first 40 entries, in insertion order
                 int m = 0;
-                for (int j = 0; j < s->n && m < 40; j++) {
-                    if (!is_space_covers(s, j, cell)) {
-                        continue;
-                    }
-                    m++;
-                    if (at[j] < 0) {
-                        continue;   // it left the room since the pass built this space
-                    }
-                    int seen = 0;
-                    for (int i = 0; i < n; i++) {
-                        seen |= out[i] == at[j];
-                    }
-                    if (!seen) {
-                        out[n++] = at[j];
+                for (int w = 0; w < IS_MAX_ENT / 32 && m < 40; w++) {
+                    for (uint32_t b = s->cell[cell][w]; b != 0 && m < 40; b &= b - 1) {
+                        int j = 32 * w + is_ctz(b);
+                        m++;
+                        if (at[j] < 0) {
+                            continue;   // it left the room since the pass built this space
+                        }
+                        int seen = 0;
+                        for (int i = 0; i < n; i++) {
+                            seen |= out[i] == at[j];
+                        }
+                        if (!seen) {
+                            out[n++] = at[j];
+                        }
                     }
                 }
             }
@@ -13725,6 +15878,16 @@ IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t*
         float reach = rad + o->size;
         if (v2_dist_sq(o->pos, pos) < reach * reach) {
             out[m++] = out[i];
+        }
+    }
+    if (mask & 0x40) {
+        for (int i = 0; i < g->n_order; i++) {
+            int s = g->order[i];
+            const IsEnt* e = &g->ent[s];
+            float reach = rad + e->size;
+            if (e->exists && e->type == 1000 && v2_dist_sq(e->pos, pos) < reach * reach) {
+                out[m++] = s;
+            }
         }
     }
     return m;
@@ -13899,8 +16062,12 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
                 e->dead = 0;
                 e->hp = e->max_hp;
             } else if (e->variant == 2) {
-                is_mt_u32(&g->mt);
-                is_cosmetic_effect(g, 0x33);
+                // the blood explosion: SubType 1 (it damages the player) for 150 frames
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 1000, 0x33, 1, e->pos, v2(0, 0), s, seed);
+                IsEffect* cf = &g->ent[c].u.eff;
+                cf->timeout = 0x96;
+                cf->lifespan = 0x96;
             }
             return;
         }
@@ -13945,15 +16112,24 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
                         is_sound(g, 0x25, 2);
                     }
                     V2 at = v2_add(e->pos, v2_mul(e->target_pos, (float)f * 25.0f));
-                    is_mt_u32(&g->mt);
-                    is_cosmetic_effect(g, 0x17);
-                    is_hook(g, 'U', 0x17);
+                    // the attack's red creep: 15 frames, its scale from the attack's frame
+                    uint32_t cseed = is_mt_u32(&g->mt);
+                    int c = is_spawn(g, 1000, 0x17, 0, at, v2(0, 0), s, cseed);
+                    IsEffect* cf = &g->ent[c].u.eff;
+                    float fs = (float)n->state_frame * 0.07f + 0.9f;
+                    cf->sprite_scale = v2(fs, fs);
+                    cf->timeout = 0xf;
+                    cf->lifespan = 0xf;
+                    is_effect_update(g, c);
+                    is_hook(g, 'E', c);
+                    // its poof (rotated and dropped) and the stain under it
                     is_mt_u32(&g->mt);
                     is_cosmetic_effect(g, 2);
+                    (void)is_random(&g->mt);    // SpriteRotation = Random() * 360
+                    (void)is_random(&g->mt);    // PositionOffset.Y = -16 * Random()
                     is_mt_u32(&g->mt);
                     is_cosmetic_effect(g, 7);
                     is_hook(g, 'U', 7);
-                    (void)at;
                     n->state_frame++;
                 }
             } else if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
@@ -14057,9 +16233,17 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
         }
         if (t == 0x11c) {
             if (is_frame(g, e, 7, e->index)) {
-                is_mt_u32(&g->mt);
-                is_cosmetic_effect(g, 0x16);
-                is_hook(g, 'U', 0x16);
+                // the head gaper's red creep: sized after the spawn (it reads the scale on
+                // its first update) with a 20-frame life, then updated at once
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+                IsEffect* cf = &g->ent[c].u.eff;
+                float f = is_random(&g->mt) * 0.3f + 0.2f;
+                cf->sprite_scale = v2(f, f);
+                cf->timeout = 0x14;
+                cf->lifespan = 0x14;
+                is_effect_update(g, c);
+                is_hook(g, 'E', c);
             }
             if (n->pf.direct == 0 || n->state != 4) {
                 if (0 < n->projectile_cooldown) {
@@ -14123,7 +16307,7 @@ disperse:
             }
         }
     } else if (n->state == 0x10) {
-        e->vel = v2(0, 0);
+        e->vel = v2_mul(e->vel, 0.0f);   // Vector2 *= 0.0: signed zeros survive
         int i = n->i1;
         n->i1 = i - 1;
         if (i < 1) {
@@ -14133,6 +16317,203 @@ disperse:
     }
 }
 
+// The four head overlays ai_greed_gaper cycles through (the game's string table at
+// 0x9618e0)
+IS_TABLE(int16_t, IS_GREED_HEADS, [4], {IS_AN_Head1, IS_AN_Head2, IS_AN_Head3, IS_AN_Head4})
+
+// Entity_NPC::ai_greed_gaper: the Greed Gaper (299) of a normal room: a gaper with the
+// room-frame-dependent spawn poser, a head overlay its static counter cycles and a walk
+// along the target path; hits whose source a Greed Gaper spawned are dropped
+IS_FN IS_NOINLINE void is_ai_greed_gaper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (0.0f < e->damage_taken) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].src_spawner == e->type) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    if (n->state == 0) {
+        int k = g->head_cycle++ & 3;    // the game's static DAT_00dbab30
+        if (is_room_frame_count(g) == 0) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_play_overlay(&e->sprite, IS_TAB(IS_GREED_HEADS)[k], 0);
+            n->state = 4;
+        } else {
+            is_sprite_play_overlay(&e->sprite, IS_TAB(IS_GREED_HEADS)[k], 0);
+            e->flags &= ~4ull;
+            e->ent_coll = 4;
+            n->state = 4;
+        }
+    } else if (n->state != 4) {
+        return;
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    n->ai_speed = 0.6f;
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.6f, 900, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        e->friction = e->friction * 0.8f;
+    }
+    if (n->pf.direct != 0 && is_random_n(&g->mt, 0x1e) == 0) {
+        is_sound(g, 0xa5, 0x78);
+    }
+}
+
+// Entity_NPC::ai_dummy: the Nerve Ending (231): it never leaves its spawn (its velocity
+// is the way back to TargetPosition); variant 1 swings at a player beside it and hits on
+// the swing's Hit event
+IS_FN IS_NOINLINE void is_ai_dummy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0xe7);
+    if (n->state == 0) {
+        n->state = 3;
+        e->target_pos = e->pos;
+        return;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    e->friction = e->friction * 0.5f;
+    if (e->variant == 0) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        return;
+    }
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    int near = fabsf(d.y) < 20.0f && fabsf(d.x) < 80.0f;
+    if (near) {
+        // the swing is replayed only once the previous one finished (sampled play)
+        int done = is_sprite_finished(&e->sprite, -1);
+        if (d.x <= 0.0f) {
+            is_sprite_play(&e->sprite, IS_AN_SwingLeft, done);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_SwingRight, done);
+        }
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Hit)) {
+        is_sound(g, 0xf9, 2);
+        is_sound(g, 0x102, 2);
+        if (near) {
+            (void)is_player_take_damage(g, e->coll_damage, 0);
+        }
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    }
+}
+
+// Entity_NPC::ThrowSpider: a spider thrown to `at` (Zero picks a free cell), its cell
+// weighted 900, state 6 and the thrown velocity TargetPosition - Position times 0.04
+IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
+    IsEnt* e = &g->ent[s];
+    if (v2_is_zero(at)) {
+        at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+    }
+    int i = is_grid_index(&g->room, at);
+    if (i >= 0 && i < IS_GRID_MAX) {
+        g->room.grid[i].path = 900;
+    }
+    uint32_t seed = is_mt_u32(&g->mt);
+    int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, e->pos, v2(0, 0), s, seed);
+    IsEnt* q = &g->ent[sp];
+    IsNpc* qn = &q->u.npc;
+    qn->state = 6;
+    q->target_pos = at;
+    q->vel = v2_mul(v2_sub(q->target_pos, q->pos), 0.04f);
+    qn->v1 = q->vel;
+    qn->v2.y = -8.0f;
+    q->pos_offset.y = z;
+    q->ent_coll = 0;
+}
+
+// the shopkeeper and Guy overlays by SubType (the game's "Shopkeeper %u" / "Guy%u")
+IS_TABLE(int16_t, IS_SHOP_ANIMS, [9], {IS_AN_Shopkeeper_1, IS_AN_Shopkeeper_2,
+    IS_AN_Shopkeeper_3, IS_AN_Shopkeeper_4, IS_AN_Shopkeeper_5, IS_AN_Shopkeeper_6,
+    IS_AN_Shopkeeper_7, IS_AN_Shopkeeper_8, IS_AN_Shopkeeper_9})
+IS_TABLE(int16_t, IS_GUY_ANIMS, [9], {IS_AN_Guy1, IS_AN_Guy2, IS_AN_Guy3, IS_AN_Guy4,
+    IS_AN_Guy5, IS_AN_Guy6, IS_AN_Guy7, IS_AN_Guy8, IS_AN_Guy9})
+// the trinkets the Guy's death drops (the game's six-way switch over Random(6))
+IS_TABLE(int16_t, IS_SHOP_TRINKETS, [6], {1, 0x18, 0x31, 0x32, 0x33, 0x34})
+
+// Entity_NPC::ai_shopkeeper: the shop keeper (17) is a statue: it sets its SubType from
+// InitSeed for the overlay, pins itself to TargetPosition and, once dead, drops its wares
+// from an RNG on InitSeed -- a Guy (variants 3/4) instead fights as Greed or hands out
+// trinkets. The game also tints the corpse and counts the kill (cosmetic / persistent
+// data the sim does not read)
+IS_FN IS_NOINLINE void is_ai_shopkeeper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0x11);
+    if (n->state == 0) {
+        e->ent_coll = 1;
+        e->grid_coll = 0;
+        e->flags = (e->flags & ~4ull) | 0x11;
+        e->subtype = (int)(e->init_seed % 9) + 1;
+        int k = e->subtype - 1;
+        if (e->variant == 0 || e->variant == 3) {
+            is_sprite_play(&e->sprite, IS_TAB(IS_SHOP_ANIMS)[k], 0);
+        } else if (e->variant == 1 || e->variant == 4) {
+            is_sprite_play(&e->sprite, IS_TAB(IS_GUY_ANIMS)[k], 0);
+        } else if (e->variant == 2) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        e->target_pos = e->pos;
+        n->state = 3;
+    }
+    e->pos = e->target_pos;
+    e->friction = e->friction * 0.8f;
+    if (!e->dead) {
+        return;
+    }
+    g->level_state |= 0x40;     // Level+0x9a70: a shop fight happened
+    IsRng rng = is_rng(e->init_seed, 0x23);
+    if (e->variant == 3 || e->variant == 4) {
+        if (is_rng_int(&rng, 0x80) == 0 && g->room.type != 5) {
+            // Greed turns up and the doors shut on it (is_ai_greed is the bosses slice)
+            int sp = is_spawn(g, 0x32, 0, 0, e->pos, v2(0, 0), s, is_rng_next(&rng));
+            is_npc_update(g, sp);   // the game updates it at once
+            for (int k = 0; k < 8; k++) {
+                if (g->room.door_cell[k] >= 0) {
+                    is_door_close(g, g->room.door_cell[k], 0);
+                }
+            }
+            is_desc(g, g->room_index)->flags &= ~1u;
+        } else if (is_rng_int(&rng, 0x20) == 0) {
+            for (int k = 3; k != 0; k--) {
+                int id = IS_TAB(IS_SHOP_TRINKETS)[is_rng_int(&rng, 6)];
+                if (is_item_pool_remove_trinket(g, id) && id != 0) {
+                    (void)is_spawn(g, 5, 0x15e, id, e->pos, v2(0, 0), s,
+                        is_rng_next(&rng));
+                    break;
+                }
+            }
+        } else if (is_rng_int(&rng, 3) != 0) {
+            (void)is_spawn(g, 5, 0x14, 2, e->pos, v2(0, 0), s, is_rng_next(&rng));
+        }
+    } else if (is_rng_int(&rng, 100) == 0
+            && is_item_pool_remove_collectible(g, 0x40)) {
+        (void)is_spawn(g, 5, 100, 0x40, e->pos, v2(0, 0), s, is_rng_next(&rng));
+    } else if (is_rng_int(&rng, 100) == 0
+            && is_item_pool_remove_collectible(g, 0x1ad)) {
+        (void)is_spawn(g, 5, 100, 0x1ad, e->pos, v2(0, 0), s, is_rng_next(&rng));
+    } else if (is_rng_int(&rng, 100) != 0 || !is_unlocked(g, 0x16c)
+            || !is_item_pool_remove_collectible(g, 0x209)) {
+        int r = is_rng_int(&rng, 3);
+        if (r == 1) {
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 70.0f, 0);
+            is_npc_throw_spider(g, s, at, 0, -30.0f);
+            is_npc_throw_spider(g, s, v2(0, 0), 0, -30.0f);
+        } else if (r == 2) {
+            V2 v = v2_mul(is_random_unit_vector(g), 2.0f);
+            (void)is_spawn(g, 5, 0x14, 0, e->pos, v, s, is_rng_next(&rng));
+            (void)is_spawn(g, 5, 0x14, 0, e->pos, v2(v.y, -v.x), s,
+                is_rng_next(&rng));
+        }
+    } else {
+        (void)is_spawn(g, 5, 100, 0x209, e->pos, v2(0, 0), s, is_rng_next(&rng));
+    }
+}
 
 // Entity_NPC::ai_gusher: the gusher family (11, 210, 211, 238, 280): a blood shot in the
 // direction of travel, splats behind, and a body that throws spiders
@@ -14393,7 +16774,7 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
     } else if (n->state == 5) {
         e->friction = e->friction * 0.8f;
         if (is_sprite_overlay_finished(&e->sprite, -1)) {
-            assert(0);  // Game::BombDamage (bombs slice)
+            is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 1);
             is_mt_u32(&g->mt);
@@ -14406,7 +16787,7 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
     }
     if (e->dead) {
         if (e->variant == 2) {
-            assert(0);  // Game::BombDamage (bombs slice)
+            is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 1);
             is_mt_u32(&g->mt);
@@ -14415,9 +16796,9 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
             IsParams q = is_params(g);
             int16_t out[IS_MAX_SHOTS];
             is_fire_projectiles(g, s, e->pos, v2(7.0f, 0.0f), 7, &q, out);
+            // the bomb it leaves: Entity::Kill right after is a no-op (Dead is set)
             uint32_t seed = is_mt_u32(&g->mt);
-            (void)seed;
-            assert(0);  // the bomb it leaves (type 4)
+            (void)is_spawn(g, 4, 3, 0, e->pos, v2(0, 0), s, seed);
         } else if (-10.0f < e->hp) {
             for (int i = 4; i != 0; i--) {
                 int type = 0x12;
@@ -14425,8 +16806,8 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
                 if (r < 8) {
                     type = (r == 7) + 0xd;
                 }
-                float a = (float)((double)is_random(&g->mt) * 3.141592653589793
-                    + (double)is_random(&g->mt) * 3.141592653589793);
+                double r1 = (double)is_random(&g->mt);
+                float a = (float)(r1 * 3.141592653589793 + r1 * 3.141592653589793);
                 float r2 = is_random(&g->mt);
                 float sn = is_sinf(a), cs = is_cosf(a);
                 V2 off = v2(cs * r2 * 6.0f, sn * r2 * 6.0f);
@@ -14438,36 +16819,208 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::ai_maggot_leech: axis-aligned movement and charger attacks.
+// Entity_NPC::ai_maggot_leech: the Maggot (0x15), the Charger and its Drowned (0x17/1) and
+// Dank (0x17/2) variants, the 0x37 chargers, the Spitty (0x1f) and the Holy Leech (0xf3).
+// A dead 0x37 with a variant explodes (BombDamage 40/60, line-checked, flags 4) into an
+// explosion; the Drowned Charger fires an eight-shot on death and walks slower; the Dank
+// Charger charges along v1, steers by it and leaves a creep. The 0xed boss shares this
+// function in the game and stays asserted, as does the climbable host (0x191).
 IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(e->type == 0x15 || ((e->type == 0x17 || e->type == 0x37
-        || e->type == 0x1f || e->type == 0xf3) && e->variant == 0));
+    int t = e->type;
+    assert(t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3);
     for (int i = 0; i < g->n_order; i++) {
         assert(g->ent[g->order[i]].type != 0x191);  // the climbable host
     }
+    if (e->dead) {
+        if (t == 0x37 && e->variant != 0) {
+            is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 1);
+        } else if (t == 0x17 && e->variant == 1) {
+            IsParams q = is_params(g);   // Reset's Random() is the circle angle
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 7, &q, out);
+        }
+    }
     if (n->state == 0) {
-        if (e->type == 0x37) {
+        if (t == 0x37 && e->variant == 2) {
+            // the variant 0x37 charger drags an Eternal Fly along
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 0x60, 0, 0, e->pos, v2(0, 0), s, seed);
+            g->ent[c].parent = s;
+        }
+        if (t == 0x37) {
             e->grid_coll = IS_EGC_WALLS;
         }
         n->state = 4;
         return;
     }
-    e->sprite_rotation = 0.0f;
+    int fly = t == 0x17 && e->variant == 2;
+    int charge = t == 0x17 || t == 0x37;
+    if (g->ent[is_player_target(g, e)].type == 1 && (e->flags & 0x20000000)) {
+        charge = 0;   // a charmed charger does not charge the player
+    }
+    float speed = 0.75f;
+    if (t != 0x15) {
+        speed = 0.85f;
+        if (t != 0x37) {
+            if (t == 0x1f || t == 0xf3) {
+                speed = 0.72f;
+            } else if (t == 0x17 && e->variant == 1) {
+                speed = 0.54f;
+            } else {
+                speed = 0.6f;
+            }
+        }
+    }
     int gi = is_grid_index(&g->room, e->pos);
     if ((uint32_t)gi < 0x1c0) {
         is_room_set_grid_path(&g->room, gi, 900);
     }
-    int anim;
-    if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
-        anim = IS_AN_Move_Hori;
-        e->flip_x = e->vel.x < 0.0f;
-    } else {
-        anim = e->vel.y < 0.0f ? IS_AN_Move_Up : IS_AN_Move_Down;
+    V2 src = e->vel;
+    if (fly && (n->state == 8 || n->state == 0x10)) {
+        src = n->v1;   // the charge steers by v1
     }
-    if (n->state == 9) {
-        assert(e->type == 0x1f || e->type == 0xf3);
+    int dir;
+    if (fabsf(src.y) < fabsf(src.x)) {
+        dir = 0;
+        e->flip_x = src.x < 0.0f;
+        if (src.x < 0.0f) {
+            e->sprite_rotation = -e->sprite_rotation;
+        }
+    } else {
+        dir = (0.0f <= src.y) + 1;   // 1 is up, 2 is down
+    }
+    int move = t == 0x37 ? (dir == 0 ? IS_AN_Hori : dir == 1 ? IS_AN_Up : IS_AN_Down)
+        : t == 0xf3 ? (dir == 0 ? IS_AN_Move_Hori : IS_AN_Move_Vert)
+        : (dir == 0 ? IS_AN_Move_Hori : dir == 1 ? IS_AN_Move_Up : IS_AN_Move_Down);
+    int attack = dir == 0 ? IS_AN_Attack_Hori : dir == 1 ? IS_AN_Attack_Up
+        : IS_AN_Attack_Down;
+    if (n->state == 3) {
+        assert(0);   // the 0xed boss's charge end
+    } else if (n->state == 4) {
+        is_sprite_play(&e->sprite, move, 0);
+        is_pf_move_randomly_axis_aligned(g, s, speed, 0);
+        e->friction = e->friction * 0.85f;
+        e->vel.y = e->vel.y * 0.9647058f;
+        if (charge && is_frame(g, e, 4, e->index)) {
+            V2 cell = is_grid_pos(&g->room, gi);
+            float random = is_random(&g->mt);
+            int player = is_player_target(g, e);
+            V2 lead = v2_mul(v2_mul(g->ent[player].vel, random), 16.0f);
+            V2 target = v2_add(is_calc_target_position(g, e), lead);
+            target = is_clamped_position_margins(&g->room, target, 20, 20, 20, 20);
+            V2 d = v2_sub(target, cell);
+            if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f)
+                    && (t == 0x37 || v2_len_sq(d) < 40000.0f)
+                    && is_check_line(&g->room, cell, target, t == 0x37 ? 2 : 0, 0, 0, 0)
+                    && !(e->flags & 0x1000a00)) {
+                is_sound(g, t == 0x37 ? 0xdd : 0xe0, 20);
+                n->v1 = v2_mul(is_axis_unit(d), t == 0x37 ? 1.55f : 1.3f);
+                if (t == 0x17 && e->variant == 1) {
+                    n->v1 = v2_mul(n->v1, 0.9f);
+                }
+                if (fly) {
+                    n->v1 = v2_mul(n->v1, 14.0f);
+                }
+                n->state = 8;
+                n->state_frame = 0;
+                if (fly) {
+                    int alert;
+                    if (fabsf(n->v1.y) < fabsf(n->v1.x)) {
+                        alert = 0;
+                        e->flip_x = n->v1.x < 0.0f;
+                        if (n->v1.x < 0.0f) {
+                            e->sprite_rotation = -e->sprite_rotation;
+                        }
+                    } else {
+                        alert = (0.0f <= n->v1.y) + 1;
+                    }
+                    is_sprite_play(&e->sprite, alert == 0 ? IS_AN_Alert_Hori
+                        : alert == 1 ? IS_AN_Alert_Up : IS_AN_Alert_Down, 0);
+                }
+            }
+        }
+        if ((t == 0x1f || t == 0xf3)
+                && is_random_n(&g->mt, 35) == 0 && !(e->flags & 0x1000a80)) {
+            n->state = 9;
+            n->state_frame = 0;
+            n->i1 = dir;
+            int spit = n->i1 == 0 ? IS_AN_Attack_Hori
+                : t == 0xf3 || n->i1 == 2 ? IS_AN_Attack_Down : IS_AN_Attack_Up;
+            is_sprite_play(&e->sprite, spit, 1);
+        }
+    } else if (n->state == 8) {
+        if (fly) {
+            e->friction = e->friction * 0.8f;
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, attack, 0);
+            }
+            // the charge only lers its way while the current animation loops
+            if (e->sprite.base.anim >= 0
+                    && IS_TAB(IS_ANIMS)[e->sprite.base.anim].loop) {
+                if (e->grid_hit) {
+                    n->v1 = v2_mul(n->v1, -1.0f);
+                }
+                if (n->state_frame < 0x2e || 2.0f <= v2_len(n->v1)) {
+                    e->friction = 1.0f;
+                    e->vel = v2(is_lerp(e->vel.x, n->v1.x, 0.8f),
+                        is_lerp(e->vel.y, n->v1.y, 0.8f));
+                    n->v1 = v2_mul(n->v1, is_map_to_range((float)n->state_frame,
+                        10.0f, 80.0f, 1.0f, 0.94f, 1));
+                    V2 cell = is_grid_pos(&g->room, gi);
+                    if (fabsf(e->vel.y) <= fabsf(e->vel.x)) {
+                        e->pos.y = e->pos.y * 0.9f + cell.y * 0.1f;
+                    } else {
+                        e->pos.x = e->pos.x * 0.9f + cell.x * 0.1f;
+                    }
+                    is_sprite_play(&e->sprite, attack, 0);
+                } else {
+                    is_pf_reset_movement_target(n);
+                    is_sprite_play(&e->sprite, dir == 0 ? IS_AN_Recover_Hori
+                        : dir == 1 ? IS_AN_Recover_Up : IS_AN_Recover_Down, 0);
+                    n->state = 0x10;
+                }
+                if (is_random_n(&g->mt, 10) == 0) {
+                    is_make_splat(g, e->pos, is_random(&g->mt) * 0.5f + 0.2f);
+                }
+                if (!is_frame(g, e, 3, 0)) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int w = is_spawn(g, 1000, 0x1a, 0, e->pos, v2(0, 0), s, seed);
+                    IsEffect* wf = &g->ent[w].u.eff;
+                    g->ent[w].parent = s;
+                    wf->sprite_scale = v2(0.8f, 0.8f);
+                    wf->timeout = 0x5a;
+                    wf->lifespan = 0x5a;
+                    is_effect_update(g, w);
+                    is_hook(g, 'E', w);
+                }
+            }
+        } else {
+            assert(t == 0x17 || t == 0x37);
+            // the reset when the charge hit a wall, a tear or too slowly
+            if (e->grid_hit || (e->flags & 0x1000a00)
+                    || ((e->flags & 0x80) && v2_len(e->vel) < 3.0f)) {
+                is_pf_reset_movement_target(n);
+                n->state = 4;
+                n->state_frame++;
+                return;
+            }
+            e->friction = e->friction * (t == 0x17 ? 0.8f : 0.9f);
+            e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+            V2 cell = is_grid_pos(&g->room, gi);
+            if (fabsf(e->vel.y) <= fabsf(e->vel.x)) {
+                e->pos.y = e->pos.y * 0.9f + cell.y * 0.1f;
+            } else {
+                e->pos.x = e->pos.x * 0.9f + cell.x * 0.1f;
+            }
+            is_sprite_play(&e->sprite, t == 0x37 ? (dir == 0 ? IS_AN_Hori
+                : dir == 1 ? IS_AN_Up : IS_AN_Down) : attack, 0);
+        }
+    } else if (n->state == 9) {
+        assert(t == 0x1f || t == 0xf3);
         e->friction = e->friction * 0.85f;
         if (n->state_frame == 8) {
             is_sound(g, 0xb2, 2);
@@ -14479,71 +17032,16 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             V2 shot = v2_mul(is_axis_dir(axis), 8.0f);
             int16_t out[IS_MAX_SHOTS];
             is_fire_projectiles(g, s, e->pos, shot, 0, &q, out);
-            if (e->type == 0xf3) {
+            if (t == 0xf3) {
                 is_fire_projectiles(g, s, e->pos, v2(-shot.x, -shot.y), 0, &q, out);
             }
         } else if (22 < n->state_frame) {
             n->state = 4;
         }
-    } else if (n->state == 8) {
-        assert(e->type == 0x17 || e->type == 0x37);
-        if (e->grid_hit || (e->flags & 0x1000a00)
-                || ((e->flags & 0x80) && v2_len(e->vel) < 3.0f)) {
-            is_pf_reset_movement_target(n);
+    } else if (n->state == 0x10) {
+        e->friction = e->friction * 0.8f;
+        if (is_sprite_finished(&e->sprite, -1)) {
             n->state = 4;
-            n->state_frame++;
-            return;
-        }
-        e->friction = e->friction * (e->type == 0x17 ? 0.8f : 0.9f);
-        e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
-        V2 cell = is_grid_pos(&g->room, gi);
-        if (fabsf(e->vel.y) <= fabsf(e->vel.x)) {
-            e->pos.y = e->pos.y * 0.9f + cell.y * 0.1f;
-        } else {
-            e->pos.x = e->pos.x * 0.9f + cell.x * 0.1f;
-        }
-        int attack = e->type == 0x37 ? (anim == IS_AN_Move_Hori ? IS_AN_Hori
-            : anim == IS_AN_Move_Up ? IS_AN_Up : IS_AN_Down)
-            : (anim == IS_AN_Move_Hori ? IS_AN_Attack_Hori
-                : anim == IS_AN_Move_Up ? IS_AN_Attack_Up : IS_AN_Attack_Down);
-        is_sprite_play(&e->sprite, attack, 0);
-    } else {
-        assert(n->state == 4);
-        int walk = e->type == 0x37 ? (anim == IS_AN_Move_Hori ? IS_AN_Hori
-            : anim == IS_AN_Move_Up ? IS_AN_Up : IS_AN_Down)
-            : e->type == 0xf3 && anim != IS_AN_Move_Hori ? IS_AN_Move_Vert : anim;
-        is_sprite_play(&e->sprite, walk, 0);
-        float speed = e->type == 0x15 ? 0.75f : e->type == 0x37 ? 0.85f
-            : (e->type == 0x1f || e->type == 0xf3) ? 0.72f : 0.6f;
-        is_pf_move_randomly_axis_aligned(g, s, speed, 0);
-        e->friction = e->friction * 0.85f;
-        e->vel.y = e->vel.y * 0.9647058f;
-        if ((e->type == 0x17 || e->type == 0x37) && is_frame(g, e, 4, e->index)) {
-            V2 cell = is_grid_pos(&g->room, gi);
-            float random = is_random(&g->mt);
-            int player = is_player_target(g, e);
-            V2 lead = v2_mul(v2_mul(g->ent[player].vel, random), 16.0f);
-            V2 target = v2_add(is_calc_target_position(g, e), lead);
-            target = is_clamped_position_margins(&g->room, target, 20, 20, 20, 20);
-            V2 d = v2_sub(target, cell);
-            if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f)
-                    && (e->type == 0x37 || v2_len_sq(d) < 40000.0f)
-                    && is_check_line(&g->room, cell, target, e->type == 0x37 ? 2 : 0, 0, 0, 0)
-                    && !(e->flags & 0x1000a00)) {
-                is_sound(g, e->type == 0x37 ? 0xdd : 0xe0, 20);
-                n->v1 = v2_mul(is_axis_unit(d), e->type == 0x37 ? 1.55f : 1.3f);
-                n->state = 8;
-                n->state_frame = 0;
-            }
-        }
-        if ((e->type == 0x1f || e->type == 0xf3)
-                && is_random_n(&g->mt, 35) == 0 && !(e->flags & 0x1000a80)) {
-            n->state = 9;
-            n->state_frame = 0;
-            n->i1 = anim == IS_AN_Move_Hori ? 0 : anim == IS_AN_Move_Up ? 1 : 2;
-            int attack = n->i1 == 0 ? IS_AN_Attack_Hori
-                : e->type == 0xf3 || n->i1 == 2 ? IS_AN_Attack_Down : IS_AN_Attack_Up;
-            is_sprite_play(&e->sprite, attack, 1);
         }
     }
     n->state_frame++;
@@ -15627,7 +18125,13 @@ IS_FN void is_ai_boil(IsGame* g, int s) {
     if (n->state == 0) {
         e->hp = 7.0f;
         if (e->spawner_type == 0x24) {
-            assert(0);  // the boil sibling sweep (a boil spawned by a boil)
+            // a boil of Gurdy's kills its siblings: every boil within 20 px of it
+            for (int k = 0; k < g->n_order; k++) {
+                IsEnt* o = &g->ent[g->order[k]];
+                if (o != e && o->type == 0x1e && v2_len_sq(v2_sub(o->pos, e->pos)) < 400.0f) {
+                    is_kill(g, o);
+                }
+            }
         }
         n->v1 = v2(0, 0);
         e->target_pos = e->pos;
@@ -15975,9 +18479,459 @@ IS_FN IS_NOINLINE void is_ai_spider(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_wall_creeps: the wall creep (0xf0) and the wall hugger (0xf2) glue
+// themselves to the nearest of the four walls (I1: 1 top, 2 bottom, 3 left, 4 right) with
+// a 1.8x SizeMulti and slide along it toward the player with V1, spitting from the Attack
+// animation (the hugger also moves at both walls). 0xf1 (the laser creep) and 0x130
+// (Dingle's fly) stay unported: they need Entity_Laser and the AttackLoop states.
+IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    assert(t == 0xf0 || t == 0xf2);
+    e->vel = v2(0, 0);
+    float left = g->room.left + 5.0f, top = g->room.top + 5.0f;
+    float right = g->room.right - 5.0f, bottom = g->room.bottom - 5.0f;
+    if (n->state == 0) {
+        float best = fabsf(left - e->pos.x);
+        if (best < 10000.0f) {
+            e->target_pos = v2(left, e->pos.y);
+            n->i1 = 3;
+            e->grid_coll = 2;
+            e->sprite_rotation = -90.0f;
+            e->pos_offset = v2(0, -25.0f);
+            e->size_multi.x = 1.8f;
+            n->v1 = v2(0, 5.0f);
+        } else {
+            best = 10000.0f;
+        }
+        if (fabsf(right - e->pos.x) < best) {
+            e->target_pos = v2(right, e->pos.y);
+            n->i1 = 4;
+            e->grid_coll = 2;
+            e->sprite_rotation = 90.0f;
+            e->pos_offset = v2(0, -25.0f);
+            e->size_multi.x = 1.8f;
+            n->v1 = v2(0, 5.0f);
+            best = fabsf(right - e->pos.x);
+        }
+        float dy = top - e->pos.y;
+        if (fabsf(dy) < best) {
+            e->target_pos = v2(e->pos.x, top);
+            n->i1 = 1;
+            e->grid_coll = 1;
+            e->sprite_rotation = 0.0f;
+            e->pos_offset = v2(0, 0);
+            e->size_multi.x = 1.8f;
+            n->v1 = v2(5.0f, 0);
+            best = fabsf(dy);
+        }
+        if (fabsf(bottom - e->pos.y) < best) {
+            e->target_pos = v2(e->pos.x, bottom);
+            n->i1 = 2;
+            e->grid_coll = 1;
+            e->sprite_rotation = 180.0f;
+            e->pos_offset = v2(0, 0);
+            e->size_multi.x = 1.8f;
+            n->v1 = v2(5.0f, 0);
+        }
+        e->pos = e->target_pos;
+        is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        n->state = 4;
+        return;
+    }
+    if (n->state == 4) {
+        if (e->sprite.base.anim < 0) {
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        }
+        V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+        if (n->i1 == 2) {
+            e->pos.y = bottom;
+        } else if (n->i1 == 1) {
+            e->pos.y = top;
+        } else if (n->i1 == 3) {
+            e->pos.x = left;
+        } else if (n->i1 == 4) {
+            e->pos.x = right;
+        }
+        if (!(e->flags & 0x1000800)) {
+            e->target_pos = is_calc_target_position(g, e);
+        } else {
+            if (v2_len_sq(d) != 0.0f) {
+                d = v2_resize(d, 50.0f);
+            }
+            e->target_pos = v2_add(e->pos, d);
+        }
+        if (n->i1 < 3) {
+            if (t == 0xf2) {
+                float f = is_clamp(left + e->size, right - e->size, e->pos.x);
+                if (f != e->pos.x) {
+                    e->pos.x = f;
+                    n->v1.x = -n->v1.x;
+                }
+                e->vel = v2_div(n->v1, 4.0f);
+            } else {
+                float tx = e->target_pos.x, px = e->pos.x;
+                if ((tx < px && 0.0f < n->v1.x) || (px < tx && n->v1.x < 0.0f)) {
+                    n->v1.x = -n->v1.x;
+                }
+                if (10.0f < fabsf(tx - px)) {
+                    e->vel = n->v1;
+                }
+            }
+            if (n->i1 == 1) {
+                e->flip_x = 0.0f < n->v1.x;
+            } else {
+                e->flip_x = n->v1.x <= 0.0f && n->v1.x != 0.0f;
+            }
+        } else {
+            if (t == 0xf2) {
+                float f = is_clamp(top + e->size, bottom - e->size, e->pos.y);
+                if (f != e->pos.y) {
+                    e->pos.y = f;
+                    n->v1.y = -n->v1.y;
+                }
+                e->vel = v2_div(n->v1, 4.0f);
+            } else {
+                float ty = 5.0f + e->target_pos.y, py = e->pos.y;
+                if ((ty < py && 0.0f < n->v1.y) || (py < ty && n->v1.y < 0.0f)) {
+                    n->v1.y = -n->v1.y;
+                }
+                if (10.0f < fabsf(ty - py)) {
+                    e->vel = n->v1;
+                }
+            }
+            if (n->i1 == 3) {
+                e->flip_y = 0.0f < n->v1.y;
+            } else {
+                e->flip_y = n->v1.y <= 0.0f && n->v1.y != 0.0f;
+            }
+        }
+        if (v2_len_sq(e->vel) <= 0.0001f) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_Walk, 0);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        }
+        int f = n->state_frame;
+        n->state_frame = f - 1;
+        if (-1 < f) {
+            return;
+        }
+        if ((e->flags & 0x200) != 0 && is_random_n(&g->mt, 100) != 0) {
+            return;
+        }
+        if (e->flags & 0x1000800) {
+            return;
+        }
+        if (!is_pos_visible(g, e->pos) && t != 0xf2) {
+            return;
+        }
+        n->state = 8;
+        is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+        n->state_frame = (int)is_random_n(&g->mt, 0x2d) + 0xf;
+        return;
+    }
+    if (n->state != 8) {
+        return;
+    }
+    int frame = is_sprite_frame(&e->sprite);
+    if (t == 0xf2) {
+        if (frame == 10) {
+            // the hugger spits into the room from the wall it hugs
+            IsParams q = is_params(g);
+            V2 at, v;
+            if (n->i1 == 2) {
+                at = v2(0, -12.0f); v = v2(0, -8.0f);
+            } else if (n->i1 == 1) {
+                at = v2(0, 4.0f); v = v2(0, 8.0f);
+            } else if (n->i1 == 3) {
+                at = v2(0, 0); v = v2(8.0f, 0);
+            } else {
+                at = v2(4.0f, 0); v = v2(-8.0f, 0);
+            }
+            V2 p = is_clamped_position_margins(&g->room, v2_add(e->pos, at), 5, 5, 5, 5);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, p, v, 2, &q, out);
+            is_sound(g, 0x13d, 2);
+        }
+        if (is_random_n(&g->mt, 2) == 0) {
+            if (n->i1 < 3) {
+                n->v1.x = -n->v1.x;
+            } else {
+                n->v1.y = -n->v1.y;
+            }
+        }
+    } else if (frame == 10 || frame == 0xd || frame == 0x10) {
+        // the creep's three-frame spit: out of its wall or along it
+        IsParams q = is_params(g);
+        V2 at, v;
+        if (n->i1 == 2) {
+            at = v2(0, -12.0f); v = v2(0, -8.0f);
+        } else if (n->i1 == 1) {
+            at = v2(0, 4.0f); v = v2(0, 8.0f);
+        } else if (n->i1 == 3) {
+            at = v2(0, -5.0f); v = v2(8.0f, 0);
+        } else {
+            at = v2(4.0f, -5.0f); v = v2(-8.0f, 0);
+        }
+        V2 p = is_clamped_position_margins(&g->room, v2_add(e->pos, at), 5, 5, 5, 5);
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, p, v, 0, &q, out);
+        if (frame == 10) {
+            is_sound(g, 0x13d, 2);
+        }
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        n->state = 4;
+    }
+}
+
+// Entity_NPC::ai_mushroom: the mushroom (300) blocks in state 3 (its queued damage is
+// cut to a quarter while it is hit), raises "Reveal" (states 8 and 9, shots 6 and 7) when
+// its timer runs out, and hides again after "Revealed" for a random while
+IS_FN IS_NOINLINE void is_ai_mushroom(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    uint32_t st = n->state;
+    if (st == 0) {
+        n->state = 3;
+        n->state_frame = (is_random_n(&g->mt, 5) + 1) * 0x1e;
+        e->target_pos = e->pos;
+        return;
+    }
+    if (st == 3) {
+        // blocking: a quarter of the damage queued last frame, the hide/blocking cycle
+        if (0.0f < e->damage_taken) {
+            for (int i = 0; i < e->n_damage; i++) {
+                e->damage[i].amount = e->damage[i].amount * 0.25f;
+            }
+        }
+        if (n->i1 == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Hide, 0);
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->i1 = n->i1 + 1;
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Blocking, 0);
+            int sf = n->state_frame - 1;
+            n->state_frame = sf;
+            if (sf < 1) {
+                int r = is_random_n(&g->mt, 2);
+                n->state = 9 - (r == 0);
+            }
+        }
+    } else {
+        if (st == 8 || st == 9) {
+            is_sprite_play(&e->sprite, IS_AN_Reveal, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0x48, 2);
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(7.0f, 0), st == 8 ? 6 : 7, &q, out);
+            }
+        } else if (st == 0x10) {
+            if (n->state_frame < 1) {
+                is_sprite_play(&e->sprite, IS_AN_Hide, 0);
+                if (is_sprite_finished(&e->sprite, -1)) {
+                    n->state = 3;
+                    n->state_frame = (is_random_n(&g->mt, 5) + 1) * 0x1e;
+                }
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Revealed, 0);
+                int sf = n->state_frame - 1;
+                n->state_frame = sf;
+                if (sf == 0) {
+                    is_sound(g, 0x26, 2);
+                }
+            }
+        }
+        if (st == 8 || st == 9) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 0x10;
+                n->state_frame = (is_random_n(&g->mt, 3) + 1) * 0x1e;
+            }
+        }
+    }
+    e->friction = e->friction * 0.8f;
+    e->vel = v2_sub(e->target_pos, e->pos);
+}
+
+// Entity_NPC::ai_one_tooth: the one tooth (232/234) hops around the room: a random V1
+// every 20 frames that it follows, a dash (state 8) along V2 when the player is 80..160
+// away and the steering direction matches one of its four diagonals
+IS_FN IS_NOINLINE void is_ai_one_tooth(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int r = is_random_n(&g->mt, 0x1e);
+    if (n->state == 0) {
+        n->state = 4;
+        e->grid_coll = 0;
+        e->pos_offset = v2(0, -20.0f);
+        n->v1 = is_random_unit_vector(g);
+        n->state_frame = r;
+        return;
+    }
+    V2 clamped = is_clamped_position(&g->room, e->pos);
+    if (clamped.x != e->pos.x || clamped.y != e->pos.y) {
+        n->state_frame = r;
+        n->v1 = is_random_unit_vector(g);
+        n->state = 4;
+    }
+    e->pos = is_clamped_position(&g->room, e->pos);
+    if (n->state == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Dash, 0);
+        e->friction = e->friction * 0.6f;
+        V2 add = v2_mul(n->v2, 3.5f);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(add, e->friction));
+        }
+        int sf = n->state_frame - 1;
+        n->state_frame = sf;
+        if (0 < sf) {
+            return;
+        }
+        n->state = 4;
+        n->state_frame = r;
+        return;
+    }
+    if (n->state != 4) {
+        return;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    int sf = n->state_frame;
+    if (sf == (sf / 0x14) * 0x14) {
+        n->v1 = is_random_unit_vector(g);
+        sf = n->state_frame;
+    }
+    n->state_frame = sf + 1;
+    V2 pp = g->ent[is_player_target(g, e)].pos;
+    float dist = v2_dist(pp, e->pos) * 0.85f;
+    V2 tp = is_calc_target_position(g, e);
+    V2 d1 = v2_norm(v2(100.0f, 50.0f)), d2 = v2_norm(v2(100.0f, -50.0f));
+    V2 lead = v2_add(tp, v2_mul(g->ent[is_player_target(g, e)].vel, 20.0f));
+    V2 dir = v2_norm(v2_sub(lead, e->pos));
+    if (100 < n->state_frame) {
+        float d = v2_dist(tp, e->pos);
+        if (80.0f < d && d < 160.0f && n->state_frame % 3 == 0 && is_random_n(&g->mt, 2) != 0
+                && (0.98f < v2_dot(dir, d1) || 0.98f < v2_dot(dir, d2)
+                    || 0.98f < v2_dot(dir, v2(-d1.x, -d1.y))
+                    || 0.98f < v2_dot(dir, v2(-d2.x, -d2.y)))) {
+            is_sound(g, 0x92, 2);
+            n->state = 8;
+            n->state_frame = 0x14;
+            n->v2 = dir;
+        }
+    }
+    V2 want = v2_sub(v2_add(lead, v2_mul(n->v1, dist)), e->pos);
+    V2 nd = v2_norm(want);
+    float fx;
+    if (!e->flip_x) {
+        if (want.x >= -40.0f) {
+            fx = 1.0f;
+        } else {
+            e->flip_x = 1;
+            fx = -1.0f;
+        }
+    } else if (want.x <= 40.0f) {
+        fx = -1.0f;
+    } else {
+        e->flip_x = 0;
+        fx = 1.0f;
+    }
+    V2 v = v2_mul(v2(fx, nd.y), 3.0f);
+    e->vel = v2(is_lerp(e->vel.x, v.x, 0.1f), is_lerp(e->vel.y, v.y, 0.1f));
+}
+
+// Entity_NPC::ai_embryo: a passive walker (state 3) that wanders or flees, keeps the
+// "Walk Sad" loop and is slowed down whenever its Landing animation fires
+IS_FN IS_NOINLINE void is_ai_embryo(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (e->u.npc.state == 0) {
+        e->u.npc.state = 3;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    if (!is_sprite_event_seen(&e->sprite, IS_EV_Landed)) {
+        if (!(e->flags & 0x1000800)) {
+            is_pf_move_randomly(g, s, 0);
+        } else {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            e->friction = e->friction * 0.8f;
+        }
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Landed)) {
+        // the landing sound's volume draw (0.4 + 0.3 * Random())
+        is_random(&g->mt);
+        is_sound(g, 0xcd, 2);
+    }
+    if (is_sprite_event_seen(&e->sprite, IS_EV_Landed)) {
+        e->friction = e->friction * 0.7f;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Walk_Sad, 0);
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+}
+
+// Entity_NPC::ai_dukie: Dukie drifts with a 0.9 friction and coughs out attack flies
+// (0x100) when its cooldown runs out and the room holds fewer than eight enemies
+IS_FN IS_NOINLINE void is_ai_dukie(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    uint32_t st = n->state;
+    if (st == 0) {
+        n->state = 4;
+        e->grid_coll = 3;
+        e->vel = is_random_unit_vector(g);
+        n->projectile_cooldown = 0x3c;
+        return;
+    }
+    e->friction = e->friction * 0.9f;
+    if (st == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        if (!(0 < n->projectile_cooldown) && is_random_n(&g->mt, 10) == 0
+                && is_alive_enemy_count(g, e) < 8) {
+            if (!(e->flags & 0x200)) {
+                n->state = 8;
+            }
+        }
+    } else if (st == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Cough, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            is_sound(g, 0x13e, 2);
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 v = v2_add(e->vel, v2_mul(is_random_unit_vector(g), 3.5f));
+            int a = is_spawn(g, 0x100, 0, 0, v2_add(e->pos, v2(0, 40.0f)), v, s, seed);
+            g->ent[a].flags &= ~4ull;
+            if (is_random_n(&g->mt, 3) == 0) {
+                seed = is_mt_u32(&g->mt);
+                v = v2_add(e->vel, v2_mul(is_random_unit_vector(g), 3.5f));
+                int b = is_spawn(g, 0x100, 0, 0, v2_add(e->pos, v2(0, 40.0f)), v, s, seed);
+                g->ent[b].flags &= ~4ull;
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->projectile_cooldown = is_random_n(&g->mt, 0x1e) + 0x5a;
+        }
+    }
+    int cd = n->projectile_cooldown;
+    if (0 < cd) {
+        n->projectile_cooldown = cd - 1;
+    }
+    if (!(e->flags & 0x200)) {
+        V2 d = v2(0.3f, 0.3f);
+        if (e->vel.x <= 0.0f && e->vel.x != 0.0f) {
+            d.x = -d.x;
+        }
+        if (e->vel.y <= 0.0f && e->vel.y != 0.0f) {
+            d.y = -d.y;
+        }
+        e->vel = v2_add(e->vel, v2_div(d, e->friction));
+    } else {
+        is_pf_move_randomly(g, s, 0);
+    }
+}
 
 // ---- NPC AI: flying, stationary and other enemies ----
-
 // The fireplace's animation names are three per subtype, in the game's PTR_s_Flickering,
 // PTR_s_NoFire and PTR_s_Dissapear tables (NoFire, NoFire2, NoFire3 for subtypes 0..2)
 IS_FN int is_fireplace_anim(int name, int subtype) {
@@ -16122,17 +19076,911 @@ IS_FN IS_NOINLINE void is_ai_fireplace(IsGame* g, int s) {
         n->projectile_cooldown--;
     }
     if (n->state == 8 && is_random_n(&g->mt, 7) == 0) {
-        // an ember: its offset and velocity take four Random() draws, then the spawn's seed
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_random(&g->mt);
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x42);
+        float py = is_random(&g->mt);
+        float px = is_random(&g->mt);
+        V2 pos = v2_add(e->pos, v2(px * 16.0f - 8.0f,
+            (-15.0f - (e->hp * 15.0f) / 6.0f) - py * 15.0f));
+        float vy = is_random(&g->mt);
+        float vx = is_random(&g->mt);
+        V2 vel = v2(vx * 0.4f - 0.2f, vy * -1.6f - 0.8f);
+        uint32_t seed = is_mt_u32(&g->mt);
+        (void)is_spawn(g, 1000, 0x42, 0, pos, vel, s, seed);
     }
     if (n->state == 3 && is_grid_collision_at(&g->room, e->pos) != 0) {
         is_remove(e);
     }
+}
+
+// Entity_NPC::ai_crispy: the burning bony sheds embers as its HP falls.
+IS_FN void is_ai_crispy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
+        return;
+    }
+    float burn = is_map_to_range(e->hp, e->max_hp * 0.4f, e->max_hp * 0.9f, 1.0f, 0.0f, 1);
+    if (n->state == 4) {
+        if (is_frame(g, e, 20, e->index) && is_random_n(&g->mt, 3) == 0) {
+            is_sound(g, 0xa7, 0x78);
+        }
+        V2 target = is_calc_target_position(g, e);
+        V2 d = v2_sub(v2_add(target, v2_mul(g->ent[is_player_target(g, e)].vel, 10.0f)),
+            e->pos);
+        if (!is_check_line(&g->room, e->pos, target, 0, 0, 0, 0)) {
+            is_pf_find_grid_path(g, s, is_calc_target_position(g, e), burn * 0.5f + 0.6f,
+                900, 1);
+        } else {
+            e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 0.65f));
+        }
+        if (is_random(&g->mt) < burn * 0.2f) {
+            float py = is_random(&g->mt);
+            float px = is_random(&g->mt);
+            V2 pos = v2_add(e->pos, v2(px * 16.0f - 8.0f, -15.0f - py * 15.0f));
+            float vy = is_random(&g->mt);
+            float vx = is_random(&g->mt);
+            V2 vel = v2(vx * 0.4f - 0.2f, vy * -1.6f - 0.8f);
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, 1000, 0x42, 0, pos, vel, s, seed);
+        }
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        if (is_frame(g, e, 2, e->index) && is_random_n(&g->mt, 5) == 0) {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.4f + 0.4f);
+        }
+    }
+    if (is_frame(g, e, 30, e->init_seed % 30)) {
+        (void)is_take_damage(g, e, 1.0f, 0, 30, -1);
+    }
+    if (burn > 0.3f && e->grid_hit) {
+        e->vel = v2_mul(v2_norm(e->vel), v2_len(e->pre_grid_vel));
+    }
+    e->friction = (burn * 0.15f + 0.8f) * e->friction;
+}
+
+// Entity_NPC::ai_bony_skinny: Bony (0xe2: the walking bones that shoot) and Bony2 (0xe3,
+// which plays the same walk), the Drowned/Burning Bony variants. The 0xe2 walks at the
+// player, fires a variant-1 bone when its Attack animation's Shoot event fires and, on
+// death, either morphs into 0xe3 or bursts into attack flies. The Crispy (0xe2 variant 2)
+// is ai_crispy. 0x115 (the scarred bony) is not on floors 1-6 and stays asserted.
+IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    assert(t == 0xe2 || t == 0xe3);
+    assert(!(t == 0xe2 && e->variant == 2));   // ai_crispy's dark fire: the effects slice
+    if (n->state == 0) {
+        n->state = 4;
+        if (t == 0xe2) {
+            is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
+        }
+        if (t == 0xe3) {
+            e->flags |= 0x10000;
+        }
+        return;
+    }
+    if (n->state == 4) {
+        if (t == 0xe2) {
+            if (is_frame(g, e, 0x14, e->index) && is_random_n(&g->mt, 3) == 0) {
+                is_sound(g, (e->variant == 0 ? 2 : 0) + 0xa5, 0x78);
+            }
+            if (!(e->flags & 0x1000800)) {
+                is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.5f, 900, 1);
+            } else {
+                is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+                if (0 < n->pf.evade) {
+                    e->friction = e->friction * 0.8f;
+                }
+            }
+            is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+            if (is_frame(g, e, 7, e->index)) {
+                // a small blood creep, 0.1 sprite scale, 0.5 scale, 0x1e frames
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+                IsEffect* wf = &g->ent[w].u.eff;
+                wf->sprite_scale = v2(0.1f, 0.1f);
+                wf->scale = 0.5f;
+                wf->timeout = 0x1e;
+                wf->lifespan = 0x1e;
+            }
+        } else if (t == 0xe3) {
+            if (is_frame(g, e, 0x1e, e->index) && is_random_n(&g->mt, 3) == 0) {
+                is_sound(g, 0x74, 0x78);
+            }
+            int gi = is_grid_index(&g->room, e->pos);
+            if ((uint32_t)gi < 0x1c0) {
+                is_room_set_grid_path(&g->room, gi, 900);
+            }
+            is_pf_update_grid_index(g, e);
+            is_pf_move_randomly_axis_aligned(g, s, 1.25f, 0);
+            if (v2_len_sq(e->vel) < 1.0f) {
+                is_sprite_set_frame_named(&e->sprite, IS_AN_WalkDown, 0);
+            } else if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+                is_sprite_play(&e->sprite, IS_AN_WalkHori, 0);
+                e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+            } else if (e->vel.y <= 0.0f) {
+                is_sprite_play(&e->sprite, IS_AN_WalkUp, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_WalkDown, 0);
+            }
+            if (is_frame(g, e, 3, e->index) && !(e->flags & 0x200)
+                    && !(e->flags & 0x1000800)
+                    && (!(e->flags & 0x20000000)
+                        || g->ent[is_player_target(g, e)].type != 1)) {
+                float r = is_random(&g->mt) * 16.0f;
+                int player = is_player_target(g, e);
+                V2 target = v2_add(g->ent[player].pos, v2_mul(g->ent[player].vel, r));
+                target = is_clamped_position_margins(&g->room, target, 20, 20, 20, 20);
+                V2 cell = is_grid_pos(&g->room, n->pf.grid);
+                V2 d = v2_sub(cell, target);
+                if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f)
+                        && v2_len(d) < 200.0f
+                        && is_check_line(&g->room, cell, target, 3, 0, 0, 0)) {
+                    n->state = 8;
+                    n->state_frame = 0;
+                    V2 to = v2_sub(target, e->pos);
+                    if (fabsf(to.y) < fabsf(to.x)) {
+                        is_sprite_play(&e->sprite, IS_AN_AttackHori, 0);
+                        e->flip_x = to.x < 0.0f;
+                    } else if (to.y <= 0.0f) {
+                        is_sprite_play(&e->sprite, IS_AN_AttackUp, 0);
+                    } else {
+                        is_sprite_play(&e->sprite, IS_AN_AttackDown, 0);
+                    }
+                }
+            }
+        }
+    } else if (n->state == 8) {
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            IsParams q = is_params(g);
+            q.variant = 1;   // the bone
+            is_sound(g, 0xf9, 2);
+            V2 shot = v2_mul(v2_norm(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos)),
+                10.0f);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, shot, 0, &q, out);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            if (t == 0x115 && n->state_frame < 2) {
+                assert(0);   // the scarred bony replays its animation twice
+            } else {
+                n->state = 4;
+            }
+        }
+        e->friction = e->friction * 0.3f;
+    }
+    if (e->dead && t == 0xe2 && e->variant == 1) {
+        // the drowned bony morphs into Bony2 or bursts into attack flies
+        if (is_random_n(&g->mt, 2) == 0) {
+            is_sound(g, 0x73, 2);
+            is_npc_morph(g, s, 0xe3, 0, 0, -1);
+            e->dead = 0;
+            e->hp = e->max_hp;
+        } else {
+            V2 v = v2_mul(is_random_unit_vector(g), 2.0f);
+            uint32_t seed = is_mt_u32(&g->mt);
+            int fly = is_spawn(g, 0x12, 0, 0, e->pos, v, s, seed);
+            g->ent[fly].flags &= ~4ull;
+            if (is_random_n(&g->mt, 2) == 0) {
+                seed = is_mt_u32(&g->mt);
+                fly = is_spawn(g, 0x12, 0, 0, e->pos, v2(-v.x, -v.y), s, seed);
+                g->ent[fly].flags &= ~4ull;
+            }
+        }
+    }
+    e->friction = e->friction * 0.8f;
+}
+
+
+// Entity_NPC::ai_guts: the four directions in DAT_009613e0.
+IS_TABLE(int8_t, IS_GUTS_DIR, [4][2], {{0, 1}, {1, 0}, {0, -1}, {-1, 0}})
+
+IS_FN int is_guts_fireplace_cell(const IsGame* g, const int16_t* q, int nq, int cell) {
+    for (int i = 0; i < nq; i++) {
+        const IsEnt* o = &g->ent[q[i]];
+        if (o->type == 0x21 && is_grid_index(&g->room, o->pos) == cell) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+IS_FN IS_NOINLINE void is_ai_guts(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int enabled = !(is_desc(g, g->room_index)->flags & 2);
+    int active = e->type == 0xda ? enabled : 1;
+    if (e->type == 0xda && e->dead && e->spawn_grid >= 0) {
+        assert(e->spawn_grid < IS_GRID_MAX);
+        is_desc(g, g->room_index)->saved_tile[e->spawn_grid] = 1;
+    }
+    if (n->state == 0) {
+        n->i1 = -1;
+        n->i2 = 0;
+        e->target_pos = v2(0, 0);
+        e->flip_x = 1;
+        n->state = 4;
+        if (e->type == 0xda) {
+            e->invincible = 1;
+            e->flags = (e->flags & ~4ull) | 1;
+        }
+        if (e->subtype != 0) {
+            n->i1 = 4 - (e->subtype < 4 ? e->subtype : 4);
+        }
+        n->v1 = v2(0, 0);
+        return;
+    }
+    if (e->type == 0x28) {
+        is_sprite_play(&e->sprite, IS_AN_Roll, 0);
+    } else if (e->type == 0xda) {
+        int fc = is_frame_count(g, e);
+        if (fc < 30 || !enabled) {
+            is_sprite_play(&e->sprite, IS_AN_No_Spikes, 0);
+            e->coll_damage = 0.0f;
+        } else {
+            if (fc == 30) {
+                is_sound(g, 0xcd, 2);
+                e->coll_damage = IS_TAB(IS_CONFIGS)[e->config].coll_damage;
+            }
+            is_sprite_play(&e->sprite, IS_AN_Spikes, 0);
+        }
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, e->pos, 80.0f, 8, q);
+    if (n->i1 < 0 && active) {
+        n->i1 = 0;
+        while (n->i1 < 4) {
+            int dx = IS_TAB(IS_GUTS_DIR)[n->i1][0];
+            int dy = IS_TAB(IS_GUTS_DIR)[n->i1][1];
+            V2 p = v2(e->pos.x + (float)(dx * 40), e->pos.y + (float)(dy * 40));
+            if (is_grid_collision_at(&g->room, p) != 0
+                    || is_guts_fireplace_cell(g, q, nq, is_grid_index(&g->room, p))) {
+                break;
+            }
+            n->i1++;
+        }
+        if (n->i1 == 4) {
+            n->i1 = is_random_n(&g->mt, 4);
+        }
+    }
+    if (n->i1 < 0 || !active) {
+        e->grid_coll = 5;
+        e->friction *= 0.9f;
+    } else {
+        e->friction *= 0.6f;
+    }
+    if (v2_is_zero(e->target_pos) && active) {
+        int dx = IS_TAB(IS_GUTS_DIR)[n->i1][0];
+        int dy = IS_TAB(IS_GUTS_DIR)[n->i1][1];
+        V2 diag = v2(e->pos.x + (float)((-dy - dx) * 40),
+            e->pos.y + (float)((dx - dy) * 40));
+        V2 side = v2(e->pos.x - (float)(dy * 40), e->pos.y + (float)(dx * 40));
+        int dc = is_grid_collision_at(&g->room, diag);
+        int sc = is_grid_collision_at(&g->room, side);
+        int di = is_grid_index(&g->room, diag), si = is_grid_index(&g->room, side);
+        if (is_guts_fireplace_cell(g, q, nq, di)) {
+            dc = 3;
+        }
+        if (is_guts_fireplace_cell(g, q, nq, si)) {
+            sc = 3;
+        }
+        if (sc == 0 && dc != 0 && n->i2 == 0) {
+            n->i2 = 1;
+            n->i1--;
+        } else {
+            V2 next = v2(e->pos.x + (float)(dx * 40), e->pos.y + (float)(dy * 40));
+            int i = is_grid_index(&g->room, next);
+            if (is_grid_collision(&g->room, i) == 0
+                    && !is_guts_fireplace_cell(g, q, nq, i)) {
+                e->target_pos = is_grid_pos(&g->room, i);
+                n->i2 = 0;
+            } else {
+                n->i1++;
+            }
+        }
+    }
+    if (n->i1 >= 4) {
+        n->i1 -= 4;
+    } else if (n->i1 < 0) {
+        n->i1 += 4;
+    }
+    if (!v2_is_zero(e->target_pos) && active) {
+        V2 d = v2_sub(e->pos, e->target_pos);
+        float len = v2_len(d);
+        if (len < 10.0f) {
+            e->target_pos = v2(0, 0);
+        } else if (len - n->v1.x >= 2.0f || len - n->v1.x <= -2.0f) {
+            n->v1.y = 0.0f;
+            n->v1.x = len;
+        } else {
+            n->v1.y += 0.033333335f;
+            if (n->v1.y >= 0.25f) {
+                e->target_pos = v2(0, 0);
+            }
+        }
+        float speed = e->type == 0x28 && e->variant == 1 ? 3.3f : 3.0f;
+        e->vel = v2_sub(e->vel, v2_div(v2_mul(d, speed / len), e->friction));
+        if (!v2_is_zero(e->target_pos)) {
+            if (fabsf(d.y) <= fabsf(d.x)) {
+                e->vel.y = e->vel.y * 0.6f + (e->target_pos.y - e->pos.y) * 0.4f;
+            } else {
+                e->vel.x = e->vel.x * 0.6f + (e->target_pos.x - e->pos.x) * 0.4f;
+            }
+        }
+    }
+    if (e->type == 0x28 && is_frame(g, e, e->variant == 1 ? 2 : 5, e->index)) {
+        if (e->variant == 1) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int effect = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+            g->ent[effect].u.eff.sprite_scale = v2(0.1f, 0.1f);
+            g->ent[effect].u.eff.scale = 0.75f;
+            g->ent[effect].u.eff.timeout = 20;
+            g->ent[effect].u.eff.lifespan = 20;
+        } else {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.7f);
+        }
+    }
+}
+
+IS_FN int is_cfg_stage(int cfg);
+
+// Entity_NPC::ai_portal's stage and monster tables.
+IS_TABLE(uint8_t, IS_PORTAL_STAGE, [8], {0, 0, 1, 1, 2, 2, 3, 3})
+IS_TABLE(uint8_t, IS_PORTAL_GREED_STAGE, [6], {0, 1, 2, 3, 5, 4})
+IS_TABLE(uint16_t, IS_PORTAL_MONSTERS, [6][7], {
+    {10, 217, 85, 244, 16, 29, 18},
+    {25, 61, 26, 234, 258, 208, 23},
+    {24, 41, 34, 227, 212, 229, 32},
+    {32, 15, 58, 56, 59, 55, 204},
+    {38, 55, 86, 90, 260, 219, 86},
+    {259, 252, 225, 55, 278, 258, 55},
+})
+
+IS_FN IS_NOINLINE void is_ai_portal(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 3;
+        e->ent_coll = 2;
+        e->target_pos = e->pos;
+        e->pos_offset = v2(0, -30);
+        n->i1 = (int)is_rng_int(&e->drop_rng, 5) + 1;
+        n->i2 = 0;
+        return;
+    }
+    if ((g->stage > 10 && g->stage != 12) || g->stage == 9) {
+        is_remove(e);
+    }
+    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    if (n->state == 3) {
+        int count = 0;
+        for (int i = 0; i < g->n_order; i++) {
+            const IsEnt* o = &g->ent[g->order[i]];
+            count += is_enemy(o) && o->spawner_ent == s;
+        }
+        if (n->i2 < 1) {
+            if (count < 3) {
+                n->state = 8;
+                n->i2 = is_random_n(&g->mt, 60) + 90;
+            } else {
+                n->i2 = is_random_n(&g->mt, 30) + 60;
+            }
+        }
+    } else if (n->state == 8) {
+        int stage = g->stage - 1;
+        if (g->stage == 12) {
+            int cfg = is_desc(g, g->room_index)->data;
+            int st = cfg < 0 ? 0 : is_cfg_stage(cfg);
+            stage = (uint32_t)(st - 1) < 3 ? 0 : (uint32_t)(st - 4) < 3 ? 2
+                : (uint32_t)(st - 7) < 3 ? 4 : (uint32_t)(st - 10) < 3 ? 6
+                : st == 15 ? 9 : 0;
+        }
+        int row = 4;
+        if ((uint32_t)(g->difficulty - 2) >= 2) {   // !Game::IsGreedMode
+            if ((uint32_t)stage < 8) {
+                row = IS_TAB(IS_PORTAL_STAGE)[stage];
+            }
+        } else if ((uint32_t)stage < 6) {
+            row = IS_TAB(IS_PORTAL_GREED_STAGE)[stage];
+        }
+        int type = IS_TAB(IS_PORTAL_MONSTERS)[row][is_rng_int(&e->drop_rng, 7)];
+        int variant = type == 0x37 ? (row == 4 ? 2 : row == 5)
+            : type == 0xd0 ? 1 : type == 0x104 ? 10 : 0;
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        int child = is_spawn(g, type, variant, 0, e->pos, v2(0, 0), s, seed);
+        assert(child >= 0);
+        IsEnt* o = &g->ent[child];
+        assert(!n->champion && !(e->flags & 0x100));
+        if (o->hp > o->max_hp) {
+            o->hp = o->max_hp;
+        }
+        o->spawner_ent = s;
+        is_npc_update(g, child);
+        is_sound(g, 0x1c, 2);
+        n->i1--;
+        int wave = is_room_next_shockwave_id(&g->room);
+        is_room_set_shockwave(&g->room, wave, v2_add(e->pos, e->pos_offset),
+            0.0f, 0.03f, 0.015f, 0, 10);
+        n->state = 3;
+    }
+    if (n->i2 > 0) {
+        n->i2--;
+    }
+    if (n->i1 < 1) {
+        is_remove(e);
+    }
+    e->pos = e->target_pos;
+    e->friction *= 0.7f;
+}
+
+// Entity_NPC::ai_gurgle.
+IS_FN IS_NOINLINE void is_ai_gurgle(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    if (e->dead) {
+        if (e->hp > -25.0f && is_random_n(&g->mt, 100) < 15) {
+            is_npc_morph(g, s, 0xee, 0, 0, -1);
+            e->dead = 0;
+            e->hp = e->max_hp;
+            n->projectile_cooldown = is_random_n(&g->mt, 20) + 20;
+        }
+        return;
+    }
+    if (e->damage_taken > 0.0f) {
+        (void)is_drop_refused_damage(e);
+    }
+    if (n->state != 4) {
+        if (n->state_frame == 5) {
+            is_sound(g, 0xd5, 2);
+            IsParams q = is_params(g);
+            int p = is_fire_boss_projectiles(g, s, 1, g->ent[is_player_target(g, e)].pos,
+                10.0f, &q);
+            IsEnt* shot = &g->ent[p];
+            shot->u.proj.flags |= 2;
+            V2 vel = shot->vel;
+            shot->u.proj.scale = 1.6f;
+            shot->vel = v2_mul(vel, 0.55f);
+            shot->u.proj.falling_accel -= 0.6f;
+            shot->u.proj.falling_speed = shot->u.proj.falling_speed * 0.7f - 3.0f;
+        }
+        e->friction *= 0.7f;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        n->state_frame++;
+        return;
+    }
+    if (is_random_n(&g->mt, 10) == 0) {
+        float scale = is_random(&g->mt) * 0.5f + 0.2f;
+        is_make_splat(g, v2_add(e->pos, v2(0, 1)), scale);
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.6f, 0, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        e->friction *= 0.8f;
+    }
+    if (n->pf.direct && is_random_n(&g->mt, 3) == 0) {
+        is_sound(g, 0xa5, 0x28);
+    }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+    if (is_random_n(&g->mt, 60) == 0 && !(e->flags & 0x1000a00)) {
+        V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+        if (v2_len_sq(d) < 16900.0f) {
+            n->state_frame = 0;
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+        }
+    }
+}
+
+// Entity_NPC::ai_constant_stonehead.
+IS_TABLE(int16_t, IS_STONE_IDLE, [4],
+    {IS_AN_IdleLeft, IS_AN_IdleUp, IS_AN_IdleRight, IS_AN_IdleDown})
+IS_TABLE(int16_t, IS_STONE_SHOOT, [4],
+    {IS_AN_ShootLeft, IS_AN_ShootUp, IS_AN_ShootRight, IS_AN_ShootDown})
+IS_TABLE(int16_t, IS_STONE_AFTER, [4],
+    {IS_AN_IdleDown, IS_AN_IdleUp, IS_AN_IdleLeft, IS_AN_IdleRight})
+
+IS_FN IS_NOINLINE void is_ai_constant_stonehead(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int cross = (uint32_t)(e->variant - 10) < 2;
+    int clear = (is_desc(g, g->room_index)->flags & 2) != 0;
+    if (cross && e->variant == 10 && is_alive_enemy_count(g, e) < 1
+            && g->room.clear_countdown < 1) {
+        clear = 1;
+    }
+    if (n->state == 0) {
+        is_pf_update_grid_index(g, e);
+        e->target_pos = is_grid_pos(&g->room, n->pf.grid);
+        e->flags |= 0x40000001ull;
+        e->invincible = 1;
+        if (e->subtype == 0) n->v1 = v2(-1, 0);
+        if (e->subtype == 1) n->v1 = v2(0, -1);
+        if (e->subtype == 2) n->v1 = v2(1, 0);
+        if (e->subtype == 3) n->v1 = v2(0, 1);
+        n->state = 3;
+        if (cross) {
+            n->i1 = 22;
+        }
+        if (clear) {
+            int anim = cross ? (e->subtype == 0 ? IS_AN_ClosedEyes1 : IS_AN_ClosedEyes2)
+                : IS_AN_ClosedEyes;
+            is_sprite_play(&e->sprite, anim, cross);
+            n->state = 0x10;
+            e->flags &= ~4ull;
+        }
+    } else if (n->state == 3) {
+        if (cross) {
+            is_sprite_play(&e->sprite, e->subtype == 0 ? IS_AN_Idle1 : IS_AN_Idle2, 0);
+            if (n->i1 > 0) {
+                n->i1--;
+            } else {
+                n->state = 8;
+                is_sprite_play(&e->sprite,
+                    e->subtype == 0 ? IS_AN_ShootAndRotate1 : IS_AN_ShootAndRotate2, 1);
+            }
+        } else {
+            if (is_sprite_finished(&e->sprite, -1) && (uint32_t)e->subtype < 4) {
+                is_sprite_play(&e->sprite, IS_TAB(IS_STONE_IDLE)[e->subtype], 0);
+            }
+            if (is_frame(g, e, 20, 0)) {
+                n->state = 8;
+                if ((uint32_t)e->subtype < 4) {
+                    is_sprite_play(&e->sprite, IS_TAB(IS_STONE_SHOOT)[e->subtype], 0);
+                }
+            }
+        }
+    } else if (n->state == 8) {
+        if (cross) {
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0x106, 0);
+                IsParams p = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(10, 0), e->subtype == 0 ? 6 : 7,
+                    &p, out);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 3;
+                n->i1 = 0;
+                e->subtype = e->subtype == 0;
+            }
+            if (clear) {
+                is_sprite_play(&e->sprite,
+                    e->subtype == 0 ? IS_AN_CloseEyes1 : IS_AN_CloseEyes2, 1);
+                n->state = 0x10;
+            }
+        } else {
+            IsParams p = is_params(g);
+            p.height_mod = 13.0f;
+            p.falling_speed_mod -= 4.0f;
+            p.falling_accel_mod -= 0.05f;
+            p.velocity_multi *= 1.07f;
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                // The Bullet null in 202.000_constant stone shooter.anm2 is fixed per shot.
+                assert(e->variant == 0);
+                V2 off = v2(e->subtype == 0 ? -13.0f / 0.65f
+                    : e->subtype == 2 ? 13.0f / 0.65f : 0.0f, 0);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, v2_add(e->pos, off), v2_mul(n->v1, 7.0f),
+                    0, &p, out);
+                is_sound(g, 0x106, 2);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 3;
+                if ((uint32_t)e->subtype < 4) {
+                    is_sprite_play(&e->sprite, IS_TAB(IS_STONE_AFTER)[e->subtype], 0);
+                }
+            }
+            if (clear) {
+                is_sprite_play(&e->sprite, IS_AN_CloseEyes, 0);
+                n->state = 0x10;
+            }
+        }
+    } else if (n->state == 0x10 && is_sprite_finished(&e->sprite, -1)) {
+        int anim = cross ? (e->subtype == 0 ? IS_AN_ClosedEyes1 : IS_AN_ClosedEyes2)
+            : IS_AN_ClosedEyes;
+        is_sprite_play(&e->sprite, anim, cross);
+    }
+    if (e->dead && e->spawn_grid >= 0) {
+        assert(e->spawn_grid < IS_GRID_MAX);
+        is_desc(g, g->room_index)->saved_tile[e->spawn_grid] = 1;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    is_room_set_grid_path(&g->room, n->pf.grid, e->dead ? 900 : 3000);
+}
+
+// Entity_NPC::ai_wrath.
+IS_FN IS_NOINLINE void is_ai_wrath(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    for (int i = 0; i < e->n_damage; i++) {
+        IsDamage* d = &e->damage[i];
+        if (d->flags & 4) {
+            if (d->src_spawner == e->type) {
+                d->amount = 20.0f;
+            } else if (d->src_spawner == 1) {
+                d->amount = 200.0f;
+            }
+        }
+    }
+    e->friction *= 0.85f;
+    if (n->state == 8) {
+        if (e->grid_hit || e->ent_hit) {
+            n->state = 4;
+        } else {
+            e->friction *= 0.8f;
+            e->vel = v2_add(e->vel, v2_div(v2_mul(n->v2, 1.5f), e->friction));
+            V2 cell = is_grid_pos(&g->room, n->pf.grid);
+            if (fabsf(e->vel.x) <= fabsf(e->vel.y)) {
+                e->pos.x = e->pos.x * 0.9f + cell.x * 0.1f;
+            } else {
+                e->pos.y = e->pos.y * 0.9f + cell.y * 0.1f;
+            }
+        }
+    } else if (n->state == 4) {
+        if (!v2_is_zero(n->v1) && n->state_frame >= 1) {
+            n->state_frame--;
+            if (v2_len(v2_sub(n->v1, e->pos)) < 130.0f) {
+                is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+                if (!v2_is_zero(e->target_pos)) {
+                    V2 a = v2_sub(e->target_pos, e->pos);
+                    V2 b = v2_sub(n->v1, e->pos);
+                    if (a.x * b.x > 50.0f || a.y * b.y > 50.0f) {
+                        e->friction *= 0.5f;
+                        e->target_pos = v2(0, 0);
+                    }
+                }
+            }
+        } else {
+            is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+            V2 target = is_calc_target_position(g, e);
+            int dist = (int)v2_len(v2_sub(target, e->pos));
+            if (dist < 60) {
+                dist = 60;
+            }
+            if (is_random_n(&g->mt, dist) == 0) {
+                n->state = 9;
+                is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+                n->v2 = v2(0, 0);
+            } else {
+                is_pf_update_grid_index(g, e);
+                float r = is_random(&g->mt);
+                V2 player_vel = g->ent[is_player_target(g, e)].vel;
+                V2 projected = v2_add(target, v2_mul(v2_mul(player_vel, r), 16.0f));
+                V2 cell = is_grid_pos(&g->room, n->pf.grid);
+                V2 d = v2_sub(projected, cell);
+                if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f)
+                        && v2_len(d) < 200.0f
+                        && is_check_line(&g->room, cell, projected, 0, 0, 0, 0)) {
+                    n->v2 = fabsf(d.x) <= fabsf(d.y)
+                        ? v2(0, d.y < 0.0f ? -1.0f : 1.0f)
+                        : v2(d.x < 0.0f ? -1.0f : 1.0f, 0);
+                    n->state_frame = 0;
+                    if (is_random_n(&g->mt, 2) != 0) {
+                        n->state = 8;
+                    } else {
+                        n->state = 9;
+                        is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+                    }
+                }
+            }
+        }
+    } else if (n->state == 9) {
+        if (n->state_frame > 4) {
+            int index = is_grid_index(&g->room, e->pos);
+            n->v1 = is_grid_pos(&g->room, index);
+            uint32_t seed = is_mt_u32(&g->mt);
+            int bomb = is_spawn(g, 4, e->variant == 1 ? 4 : 0, 0,
+                n->v1, v2_mul(n->v2, 10.0f), s, seed);
+            g->ent[bomb].ent_coll = !v2_is_zero(n->v2);
+            n->state = 4;
+            n->state_frame = 0x3d;
+        } else {
+            n->state_frame++;
+            return;
+        }
+    }
+    if (n->state == 4 || n->state == 8) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    }
+}
+
+// Entity_NPC::ai_pride (0x34, the sin miniboss like Wrath).
+IS_FN IS_NOINLINE void is_ai_pride(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    // the AI drops every queued hit whose source was spawned by a Pride (its own beams)
+    int keep = 0;
+    for (int i = 0; i < e->n_damage; i++) {
+        if (e->damage[i].src_spawner != e->type) {
+            e->damage[keep++] = e->damage[i];
+        }
+    }
+    e->n_damage = keep;
+    e->friction *= 0.75f;
+    if (n->state == 4) {
+        if (v2_len(e->vel) < 1.0f) {
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkDown, 0);
+        } else if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+            is_sprite_play(&e->sprite, IS_AN_WalkHori, 0);
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        } else if (0.0f < e->vel.y) {
+            is_sprite_play(&e->sprite, IS_AN_WalkDown, 0);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_WalkUp, 0);
+        }
+        is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+        if (is_random_n(&g->mt, 0x32) == 0) {
+            n->state_frame = 0;
+            if (is_random_n(&g->mt, 2) != 0) {
+                n->state = 9;
+                is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
+            } else {
+                n->state = 8;
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+            }
+        }
+    } else if (n->state == 8) {
+        if (e->variant == 1 && n->state_frame == 0x14) {
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, v2_sub(e->pos, v2(0, -20.0f)), v2(8.0f, 6.0f), 9, &q, out);
+        }
+        if (n->state_frame == 0xc) {
+            is_sound(g, 0xd, 2);
+        }
+        if (n->state_frame == 0x14) {
+            for (int i = 0; i < 4; i++) {
+                int ls = is_laser_shoot_angle(g, 4, v2_add(e->pos, v2(0, -10.0f)),
+                    (float)i * 90.0f + 45.0f, 0x11, v2(0, -20.0f), s);
+                is_laser_update(g, ls);
+            }
+        }
+    } else if (n->state == 9) {
+        int t = (int)n->state_frame - 6;
+        if (t == 1) {
+            is_sound(g, 0x134, 2);
+        } else if (0 <= t && t == (t / 5) * 5) {
+            int var = t / 5;
+            int bvar = -1;
+            if (e->variant == 1) {
+                if (var < 2) {
+                    bvar = 4;
+                }
+            } else if (var < 4 && e->variant == 0) {
+                bvar = 3;
+            }
+            if (bvar >= 0) {
+                // Room::FindFreePickupSpawnPosition(): a random point of the room's bounds
+                float r = is_random(&g->mt);
+                V2 d = v2_sub(v2(g->room.right, g->room.bottom),
+                    v2(g->room.left, g->room.top));
+                float m = d.y <= d.x ? d.x : d.y;
+                V2 c = v2_add(v2(g->room.left, g->room.top), v2_mul(d, 0.5f));
+                V2 at = is_find_free_pickup_spawn(g, c, r * m, 0);
+                int cell = is_grid_index(&g->room, at);
+                if ((uint32_t)cell < 0x1c0) {
+                    g->room.grid[cell].path = 900;
+                }
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_spawn(g, 4, bvar, 0, at, v2(0, 0), s, seed);
+            }
+        }
+    }
+    if ((n->state == 8 || n->state == 9) && 0x2d < n->state_frame) {
+        n->state = 4;
+    }
+    n->state_frame++;
+}
+
+// Entity_Pickup::get_random_pickup_velocity, airborne pickup type.
+IS_FN V2 is_airborne_pickup_velocity(IsGame* g, V2 pos) {
+    V2 v = v2(0, 0);
+    for (int i = 0; i < 10; i++) {
+        v = v2_mul(is_random_unit_vector(g), 5.0f);
+        v.y = v.y * 0.2f + 3.0f;
+        if (is_check_line(&g->room, pos, v2_add(pos, v2_mul(v, 7.0f)), 1, 0, 0, 0)) {
+            break;
+        }
+    }
+    return v;
+}
+
+// ItemPool::RemoveTrinket.
+IS_FN int is_item_pool_remove_trinket(IsGame* g, int id) {
+    if (g->trinket_state[id] != 2) {
+        return 0;
+    }
+    g->trinket_state[id] = 1;
+    g->trinket_n--;
+    return 1;
+}
+
+// Entity_NPC::ai_movable_tnt.
+IS_FN IS_NOINLINE void is_ai_movable_tnt(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        e->flags = (e->flags & ~4ull) | 0x20d0011ull;
+        n->state = e->hp > 1.0f ? 3 : 0x10;
+        return;
+    }
+    if (0.0f < e->damage_taken) {
+        float damage = is_random_n(&g->mt, 3) == 0 ? 2.0f : 1.0f;
+        if (e->damage_flags & 4) {
+            damage = 4.0f;
+        }
+        e->hp -= damage;
+        if (e->hp <= 1.0f) {
+            e->hp = 1.0f;
+        }
+        e->damage_taken = 0.0f;
+        e->damage_flags = 0;
+        e->n_damage = 0;
+    }
+    if (!e->dead && e->hp > 1.0f) {
+        if (n->state == 3) {
+            int anim = e->hp > 3.0f ? IS_AN_Idle
+                : e->hp > 2.0f ? IS_AN_IdleMedium : IS_AN_ReadyToExplode;
+            is_sprite_play(&e->sprite, anim, 0);
+            e->friction *= 0.8f;
+            if (n->i1 > -4) {
+                n->i1--;
+            }
+            return;
+        }
+        if (n->state != 0x10) {
+            return;
+        }
+    } else {
+        if (n->state != 0x10) {
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 1);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0x12);
+            is_bomb_damage(g, e->pos, 60.0f, 75.0f, 0, -1, 0, 0x1004, 0);
+            (void)is_random(&g->mt);
+            int count = is_random_n(&g->mt, 3) + 2;
+            is_spawn_particles(g, e->pos, 0x1b, count);
+            (void)is_airborne_pickup_velocity(g, e->pos);
+            if (is_rng_int(&e->drop_rng, 100) == 0) {
+                int id = 0;
+                if (is_rng_int(&e->drop_rng, 2) == 0
+                        && is_item_pool_remove_trinket(g, 0x32)) {
+                    id = 0x32;
+                } else if (is_item_pool_remove_trinket(g, 0x29)) {
+                    id = 0x29;
+                }
+                if (id != 0) {
+                    V2 vel = is_airborne_pickup_velocity(g, e->pos);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    (void)is_spawn(g, 5, 0x15e, id, e->pos, vel, -1, seed);
+                }
+            }
+        }
+        e->dead = 0;
+        n->state = 0x10;
+        e->hp = 0.5f;
+    }
+    e->ent_coll = 0;
+    is_sprite_play(&e->sprite, IS_AN_Blown, 0);
+    e->friction *= 0.3f;
 }
 
 // Entity_NPC::update_ai, between Lua's MC_PRE_NPC_UPDATE and MC_NPC_UPDATE
@@ -16164,6 +20012,15 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x12e:
         is_ai_gaper(g, s);
         break;
+    case 0x12b:
+        is_ai_greed_gaper(g, s);
+        break;
+    case 0xe7:
+        is_ai_dummy(g, s);
+        break;
+    case 0x11:
+        is_ai_shopkeeper(g, s);
+        break;
     case 0x15:
     case 0x17:
     case 0x37:
@@ -16191,6 +20048,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0xf:
     case 0x11a:
         is_ai_clotty(g, s);
+        break;
+    case 0x124:
+        is_ai_movable_tnt(g, s);
         break;
     case 16:
         is_ai_mulligan(g, s);
@@ -16235,6 +20095,19 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x58:
         is_ai_walking_boil(g, s);
         break;
+    case 0x28:
+    case 0xda:
+        is_ai_guts(g, s);
+        break;
+    case 0xca:
+        is_ai_constant_stonehead(g, s);
+        break;
+    case 0x57:
+        is_ai_gurgle(g, s);
+        break;
+    case 0x132:
+        is_ai_portal(g, s);
+        break;
     case 0xce:
     case 0xcf:
         is_ai_baby_long_legs(g, s);
@@ -16259,11 +20132,42 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x1b:
         is_ai_host(g, s);
         break;
+    case 0x30:
+        is_ai_wrath(g, s);
+        break;
+    case 0x34:
+        is_ai_pride(g, s);
+        break;
     case 0x102:
         is_ai_fat_bat(g, s);
         break;
     case 0xe1:
         is_ai_black_maw(g, s);
+        break;
+    case 0xe2:
+    case 0xe3:
+        if (g->ent[s].type == 0xe2 && g->ent[s].variant == 2) {
+            is_ai_crispy(g, s);
+        } else {
+            is_ai_bony_skinny(g, s);
+        }
+        break;
+    case 0xf0:
+    case 0xf2:
+        is_ai_wall_creeps(g, s);
+        break;
+    case 0x4d:
+        is_ai_embryo(g, s);
+        break;
+    case 0xe8:
+    case 0xea:
+        is_ai_one_tooth(g, s);
+        break;
+    case 0x12c:
+        is_ai_mushroom(g, s);
+        break;
+    case 0x120:
+        is_ai_dukie(g, s);
         break;
     case 0x1d:
     case 0x22:
@@ -16281,8 +20185,21 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x63:
         is_ai_gurdy_jr(g, s);
         break;
+    case 0x24:
+        is_ai_gurdy(g, s);
+        break;
+    case 0x64:
+        is_ai_widow(g, s);
+        break;
     case 0x14:
+    case 0x2b:
         is_ai_monstro(g, s);
+        break;
+    case 0x43:
+        is_ai_duke(g, s);
+        break;
+    case 0x10b:
+        is_ai_dark_one(g, s);
         break;
     case 0x60:
         is_ai_eternalfly(g, s);
@@ -16297,6 +20214,31 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x59:
     case 0xef:
         is_ai_larryjr(g, s);
+        break;
+    case 0x105:
+        is_ai_dingle(g, s);
+        break;
+    case 0x2e:
+        is_ai_sloth(g, s);
+        break;
+    case 0x2f:
+        is_ai_lust(g, s);
+        break;
+    case 0x33:
+        is_ai_envy(g, s);
+        break;
+    case 0x27:
+    case 0x31:
+        is_ai_vis_gluttony(g, s);
+        break;
+    case 0x4a:
+    case 0x4b:
+    case 0x4c:
+        is_ai_blastocyst(g, s);
+        break;
+    case 0x52:
+    case 0x53:
+        is_ai_headless_horseman(g, s);
         break;
     case 0x21:
         is_ai_fireplace(g, s);
@@ -16433,7 +20375,7 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         }
         int rf = g->room_loaded ? g->frame - g->room_start : -1;
         if ((uint32_t)(e->index + rf) % 60 == 0 && !(rf < 0x385) && !e->dead && !n->boss) {
-            if (!is_flying(e) && g->room.type == 1 && !(g->room.desc_flags & 1)
+            if (!is_flying(e) && g->room.type == 1 && !(is_desc(g, g->room_index)->flags & 1)
                     && !is_flying(&g->ent[0])) {
                 if (!is_pf_has_path_to_pos(g, s, g->ent[0].pos, 1)) {
                     if (!n->stuck) {
@@ -16617,7 +20559,7 @@ IS_FN void is_set_ambient(IsGame* g, int i, int id, float target) {
 // the query's order; the fireplaces (0x21) feed the fire loop (0x10d), the fly-like
 // enemies the insect swarm (4), each with (1 - Distance / 450) squared. The swarm's pitch
 // (direction dots, a sine of the frame) only reaches the mixer
-IS_FN void is_room_ambient_sounds(IsGame* g) {
+IS_FN void is_room_ambient_sounds(IsGame* g, int paused) {
     V2 pp = g->ent[0].pos;
     int16_t q[IS_MAX_ENT];
     int nq = is_query_radius(g, pp, 450.0f, 8, q);
@@ -16635,6 +20577,11 @@ IS_FN void is_room_ambient_sounds(IsGame* g) {
             f = f * f;
             fly = (t == 0x128 ? f * 0.05f : f * 0.35f) + fly;
         }
+    }
+    if (paused) {
+        // Game::IsPaused (a room transition, an overlay, the pause screen): both targets 0
+        fire = 0.0f;
+        fly = 0.0f;
     }
     is_set_ambient(g, 0, 0x10d, fire);
     is_set_ambient(g, 1, 4, fly);
@@ -16919,17 +20866,384 @@ IS_FN IS_NOINLINE void is_ai_gurdy_jr(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::ai_monstro for Monstro (0x14): the walk toward CalcTargetPosition, the taunt's
-// aimed shot and the jump (jump up, then down onto a grid tile near the player, the landing
-// shockwave being render-only). Monstro II (0x2b) and Monstro's subtype-1 spawn are asserted.
+// The attack animations ai_gurdy's "Attack%d" name selects
+IS_TABLE(int, IS_GURDY_ATTACK, [7], {0, IS_AN_Attack1, IS_AN_Attack2, IS_AN_Attack3,
+    IS_AN_Attack4, IS_AN_Attack5, IS_AN_Attack6});
+// ai_gurdy's three cheap attacks, picked by Random(3)
+IS_TABLE(int, IS_GURDY_PICKS, [3], {3, 1, 6});
+
+// Entity_NPC::ai_gurdy: Gurdy (0x24) slides onto her TargetPosition (her state-0 spot) and
+// pushes the children she spawned out of her body (within 80 px). State 3 rolls one of the
+// Idle animations (Idle2 when the player's HP just dropped) and, once it has finished, picks
+// an attack: two boils (0x1e), two pooters (0x12, 2 HP each), an attack fly (0xe), or the
+// two-shot spit whose origin and velocity are two Random() draws, aimed by which side of
+// the player she is on. No attack is picked while she has more than 13 enemies alive.
+IS_FN IS_NOINLINE void is_ai_gurdy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int target = is_player_target(g, e);
+    if (n->state == 0) {
+        // the boss room's entry moves the players out of her cell; a spawn without a cell
+        // (SpawnGridIndex -1, e.g. from Lua) has nothing to clear
+        assert(e->spawn_grid < 0);
+        e->pos.y = e->pos.y + 25.0f;
+        e->target_pos = e->pos;
+        n->state = 3;
+        return;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    e->friction = e->friction * 0.8f;
+    // query_npcs_spawnertype(this->Type): the children whose spawner is a Gurdy are pushed
+    // away from her (the boils are left alone, the cast skips every non-NPC)
+    for (int k = 0; k < g->n_order; k++) {
+        IsEnt* c = &g->ent[g->order[k]];
+        if (!is_enemy(c) || c->spawner_type != e->type) {
+            continue;
+        }
+        if (c == e || c->type == 0x1e) {
+            continue;
+        }
+        V2 d = v2_sub(c->pos, e->pos);
+        float len = v2_len(d);
+        if (len <= 0.01f || 80.0f <= len) {
+            continue;
+        }
+        float m = (80.0f - len) * 0.03f / len;
+        c->vel = v2_add(c->vel, v2_div(v2_mul(d, m), e->friction));
+    }
+    if (n->state != 3) {
+        if (n->state == 8) {
+            if (!is_sprite_finished(&e->sprite, -1)) {
+                n->state_frame++;
+                IsParams q = is_params(g);   // its Random() is the shots' circle angle
+                int f = n->state_frame;
+                if (n->i1 == 3) {
+                    if (f == 9) {
+                        is_sound(g, 0x109, 2);
+                        is_sound(g, 9, 2);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        is_spawn(g, 0xe, 0, 0, v2_add(e->pos, v2(60.0f, -25.0f)),
+                            v2(10.0f, 0.0f), s, seed);
+                    }
+                } else if (n->i1 == 1) {
+                    if (f == 0x10) {
+                        is_sound(g, 0x109, 2);
+                        is_sound(g, 0xd, 2);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int a = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v2(40.0f, -65.0f)),
+                            v2(0.0f, -20.0f), s, seed);
+                        seed = is_mt_u32(&g->mt);
+                        int b = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v2(-40.0f, -65.0f)),
+                            v2(0.0f, -20.0f), s, seed);
+                        g->ent[a].x54c = 1;
+                        g->ent[b].x54c = 1;
+                        g->ent[a].hp = g->ent[a].hp - 2.0f;
+                        g->ent[b].hp = g->ent[b].hp - 2.0f;
+                    }
+                } else if (n->i1 == 6) {
+                    if (f == 0x10) {
+                        is_sound(g, 0x109, 2);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        is_spawn(g, 0x1e, 0, 0, v2_add(e->pos, v2(42.0f, 45.0f)), v2(0, 0),
+                            s, seed);
+                        seed = is_mt_u32(&g->mt);
+                        is_spawn(g, 0x1e, 0, 0, v2_add(e->pos, v2(-42.0f, 45.0f)), v2(0, 0),
+                            s, seed);
+                    }
+                } else if (n->i1 == 2) {
+                    if (f == 0xf) {
+                        is_sound(g, 0xc, 2);
+                        float r = is_random(&g->mt);
+                        V2 at = v2_add(e->pos, v2(r * 30.0f - 15.0f, -20.0f));
+                        r = is_random(&g->mt);
+                        V2 vel = v2(r * 3.0f - 1.5f, 10.0f);
+                        int16_t out[IS_MAX_SHOTS];
+                        is_fire_projectiles(g, s, at, vel, 5, &q, out);
+                    }
+                } else if (n->i1 == 4) {
+                    if (f == 0xf) {
+                        is_sound(g, 0xb, 2);
+                        float r = is_random(&g->mt);
+                        V2 at = v2_add(e->pos, v2(13.0f, -18.0f - (r * 30.0f - 15.0f)));
+                        r = is_random(&g->mt);
+                        V2 vel = v2(-10.0f, r * 3.0f + 1.0f - 1.5f);
+                        int16_t out[IS_MAX_SHOTS];
+                        is_fire_projectiles(g, s, at, vel, 5, &q, out);
+                    }
+                } else if (n->i1 == 5) {
+                    if (f == 0x10) {
+                        is_sound(g, 0xb, 2);
+                        float r = is_random(&g->mt);
+                        V2 at = v2_add(e->pos, v2(-13.0f, -18.0f - (r * 30.0f - 15.0f)));
+                        r = is_random(&g->mt);
+                        V2 vel = v2(10.0f, r * 3.0f + 1.0f - 1.5f);
+                        int16_t out[IS_MAX_SHOTS];
+                        is_fire_projectiles(g, s, at, vel, 5, &q, out);
+                    }
+                }
+            } else {
+                n->state_frame = 0;
+                n->state = 3;
+            }
+        }
+        return;
+    }
+    if (n->state_frame == 0) {
+        int idle = is_random_n(&g->mt, 2) == 0 ? 1 : 3;
+        float hp = g->ent[target].hp;
+        if (hp <= n->v1.x && n->v1.x != hp) {
+            idle = 2;
+            n->v1.x = hp;
+        }
+        is_sprite_play(&e->sprite, idle == 1 ? IS_AN_Idle1
+            : idle == 2 ? IS_AN_Idle2 : IS_AN_Idle3, 1);
+        n->state_frame++;
+        return;
+    }
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        return;
+    }
+    int enemies = g->room_enemies + g->room_enemies_new;
+    int k = is_random_n(&g->mt, 3);
+    int atk;
+    if (k == 0 || g->ent[target].pos.y <= 200.0f || e->subtype == 1
+            || (0 < enemies && 7 < enemies)) {
+        // the room's alive-enemy count gates the cheap attacks (13 or more: nothing)
+        if (0 < enemies && 0xd < enemies) {
+            n->state_frame = 0;
+            return;
+        }
+        atk = IS_TAB(IS_GURDY_PICKS)[is_random_n(&g->mt, 3)];
+    } else {
+        V2 d = v2_sub(e->pos, g->ent[target].pos);
+        atk = (fabsf(d.y) < fabsf(d.x) || 0.0f < d.y) ? (d.x <= 0.0f) + 4 : 2;
+    }
+    n->state_frame = 0;
+    n->state = 8;
+    is_sprite_play(&e->sprite, IS_TAB(IS_GURDY_ATTACK)[atk], 0);
+    n->i1 = atk;
+}
+
+// Entity_NPC::ai_widow: Widow (0x64) keeps her own EntityCollisionClass at 2 and picks
+// between three attacks once her Idle has finished: state 6 is the hop (the velocity in
+// V1 for 17 frames, then a 100-damage landing blast on every enemy within 60 px), state 8
+// is the web (eight 0x19/0x1a effects thrown out from her with a growing scale, then a
+// spider: 0x1e for the plain subtypes, 0x5e for subtype 1, never more than two children)
+// and state 9 the second attack: a thrown-away 0x1d hopper, two or one thrown spiders, two
+// 0x12 pooters for subtype 2, or a single 9-mode shot for subtype 1. Variant 1 has its own
+// ring shot in state 8.
+IS_FN IS_NOINLINE void is_ai_widow(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state != 0) {
+        e->friction = e->friction * 0.8f;
+        V2 to = v2_sub(is_calc_target_position(g, e), e->pos);
+        int target = is_player_target(g, e);
+        V2 pv = v2_sub(g->ent[target].pos, e->pos);
+        uint32_t state = n->state;
+        e->ent_coll = 2;
+        if (state == 4) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            int r = is_random_n(&g->mt, 3);
+            int enemies = g->room_enemies + g->room_enemies_new;
+            if ((r == 0 && 100.0f < v2_len(to))
+                    || (e->variant == 0 && 0 < enemies && 5 < enemies) || 0 < n->i1) {
+                n->i1 = 0;
+                n->state_frame = 0;
+                n->state = 6;
+                e->friction = e->friction * 0.7f;
+                n->v1 = v2_mul(v2_norm(to), 4.0f);
+                return;
+            }
+            // the candidates are always the idle and the hop, the web only until she has
+            // six enemies alive (or always for variant 0)
+            int cand[3] = {4, 8, 9};
+            int nc = (enemies < 6 || e->variant == 0) ? 3 : 2;
+            n->state_frame = 0;
+            n->state = (uint32_t)cand[is_random_n(&g->mt, nc)];
+            return;
+        }
+        if (state == 6) {
+            is_sprite_play(&e->sprite, IS_AN_Jump, 0);
+            int f = ++n->state_frame;
+            if (f == 7) {
+                is_sound(g, 0xe, 2);
+            } else if (f == 0x17) {
+                is_sound(g, 0x30, 2);
+            }
+            if ((uint32_t)(f - 6) < 0x11) {
+                e->ent_coll = 0;
+                e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+            } else if (f == 0x17) {
+                // the landing blast (EntityList::QueryRadius(60)): 100 damage to every
+                // enemy but another Widow
+                for (int k = 0; k < g->n_order; k++) {
+                    IsEnt* o = &g->ent[g->order[k]];
+                    if (o->type <= 9 || o->type == e->type) {
+                        continue;
+                    }
+                    float rr = 60.0f + o->size;
+                    if (v2_len_sq(v2_sub(o->pos, e->pos)) < rr * rr) {
+                        is_take_damage(g, o, 100.0f, 0, 0x1e, s);
+                    }
+                }
+            } else if (0x29 < f) {
+                n->state = 4;
+            }
+            e->friction = e->friction * 0.9f;
+            return;
+        }
+        if (state == 8) {
+            is_sprite_play(&e->sprite, IS_AN_Attack01, 0);
+            int f0 = n->state_frame;
+            int f = ++n->state_frame;
+            if ((uint32_t)(f0 - 0x12) < 8 && (f0 - 0x11 < 8 || e->variant == 1)) {
+                // the web is a real creep (0x19, 0x1a for subtype 1), scaled by its
+                // index in the throw and updated at once by the spawner
+                float k = (float)(f0 - 0x11);
+                V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), k * 3.0f));
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 1000, 0x19 + (e->subtype == 1), 0, at, v2(0, 0), s, seed);
+                float sc = k * 0.2f + 1.0f;
+                g->ent[w].u.eff.sprite_scale = v2(sc, sc);
+                is_effect_update(g, w);
+                is_hook(g, 'E', w);               // its update, run at once
+                is_sound(g, 0xb9, 2);
+                f = n->state_frame;
+            }
+            if (f == 0x12) {
+                if (e->variant == 1) {
+                    IsParams q = is_params(g);
+                    int16_t out[IS_MAX_SHOTS];
+                    is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+                    return;
+                }
+                int typ = 0x1e, var = 0;
+                if (e->subtype != 2) {
+                    var = (e->subtype != 1) * 2;
+                    if (e->subtype == 1) {
+                        typ = 0x5e;
+                    }
+                }
+                // query_npcs_spawnertype(this->Type) without a type filter: every entity
+                // she spawned, creeps included, keeps the spider away
+                int kids = 0;
+                for (int k = 0; k < g->n_order; k++) {
+                    if (g->ent[g->order[k]].spawner_type == e->type) {
+                        kids++;
+                    }
+                }
+                if (kids < 2) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int sp = is_spawn(g, typ, var, 0, v2_add(e->pos, v2(0.0f, 30.0f)),
+                        v2(0, 0), s, seed);
+                    g->ent[sp].hp = 10.0f;
+                    n->i1 = n->i1 + 1;
+                }
+                return;
+            }
+            if (f < 0x2e) {
+                return;
+            }
+        } else if (state == 9) {
+            is_sprite_play(&e->sprite, IS_AN_Attack02, 0);
+            int f = ++n->state_frame;
+            if (f == 3) {
+                is_sound(g, 0x9e, 2);
+            }
+            if (f == 9) {
+                int enemies = g->room_enemies + g->room_enemies_new;
+                if (e->variant == 1) {
+                    if (is_random_n(&g->mt, 3) == 0) {
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int sp = is_spawn(g, 0x1d, 1, 0, e->pos, v2(0, 0), s, seed);
+                        IsEnt* o = &g->ent[sp];
+                        o->target_pos = is_find_free_pickup_spawn(g, g->ent[target].pos,
+                            50.0f, 0);
+                        o->u.npc.state = 4;
+                        o->u.npc.state_frame = 5;
+                        is_sprite_play(&o->sprite, IS_AN_Hop, 1);
+                        is_sprite_set_frame_named(&o->sprite, IS_AN_Hop, 5);
+                        return;
+                    }
+                    if (is_random_n(&g->mt, 2) == 0 && enemies < 5) {
+                        for (int i = 0; i < 2; i++) {
+                            V2 at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                            is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                        }
+                        return;
+                    }
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                    is_throw_spider(g, s, e->pos, at, 1, -30.0f);
+                    return;
+                }
+                if (e->subtype == 2) {
+                    // two pooters thrown out in the player's direction at +-37 degrees
+                    V2 d = v2_mul(v2_norm(pv), 13.0f);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int a = is_spawn(g, 0x12, 0, 0, e->pos,
+                        v2(d.y * 0.4f + d.x, d.x * 0.4f + d.y), s, seed);
+                    g->ent[a].flags = g->ent[a].flags & ~4ull;
+                    g->ent[a].x54c = 1;
+                    seed = is_mt_u32(&g->mt);
+                    int b = is_spawn(g, 0x12, 0, 0, e->pos,
+                        v2(d.x - d.y * 0.4f, d.x * -0.4f + d.y), s, seed);
+                    g->ent[b].x54c = 1;
+                    g->ent[b].flags = g->ent[b].flags & ~4ull;
+                    return;
+                }
+                if (e->subtype != 1) {
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                    is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                    return;
+                }
+                is_sound(g, 0xb2, 2);
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, v2_add(e->pos, v2(0.0f, -15.0f)), v2(8.0f, 6.0f), 9,
+                    &q, out);
+                return;
+            }
+            if (f < 0x1f) {
+                return;
+            }
+        } else {
+            return;
+        }
+    }
+    n->state = 4;
+}
+
+// Entity_NPC::ai_monstro for Monstro (0x14) and Monstro II (0x2b): the walk toward
+// CalcTargetPosition, the taunt's aimed shot and the jump (jump up, then down onto a grid
+// tile near the player, the landing shockwave being render-only). Monstro II picks its
+// attack by the vertical distance to the player and never repeats the last one, re-rolls
+// the walk's speed for its subtype 1, alternates shot/spawn landings through I1 (shooting
+// an eight-way spread or spawning two/four hoppers that it pokes while they are near), and
+// taunts with a brimstone beam instead of Monstro's shot. Monstro's subtype-1 partner spawn
+// is asserted.
 IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
     e->friction = e->friction * 0.9f;
     V2 target = is_calc_target_position(g, e);
-    assert(e->type == 0x14);
+    assert(e->type == 0x14 || e->type == 0x2b);
     // Room::GetBrokenWatchState: the Broken Watch item's slow-motion state
     assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+    if (e->type == 0x2b && (n->state == 4 || n->state == 7)
+            && n->state_frame == (n->state == 4 ? 0x17 : 0x21)) {
+        // the hopper sweep: every 0x3d-variant-0 hopper within 70 px takes 30 damage
+        // (one hit kills a freshly spawned one; `src` is this EntityRef)
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, 70.0f, 8, q);
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o->type == 0x3d && o->variant == 0) {
+                is_take_damage(g, o, 30.0f, 0, 0x1e, s);
+            }
+        }
+    }
     if (n->state == 0) {
         n->state = 3;
         n->i1 = 0;
@@ -16943,9 +21257,24 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     if (n->state == 3) {
         is_sprite_set_frame_named(&e->sprite, IS_AN_Walk, 0);
         e->ent_coll = 4;
-        int k = is_random_n(&g->mt, 3);
-        if (k == 2 && e->subtype == 2) {
-            k = 1;
+        int k;
+        if (e->type == 0x2b) {
+            // far above/below the player he never taunts (1), otherwise only 1
+            float dy = e->pos.y - g->ent[is_player_target(g, e)].pos.y;
+            float r = is_random(&g->mt) * 50.0f + 20.0f;
+            if (!(r > fabsf(dy))) {
+                k = is_random_n(&g->mt, 2) == 0 ? 2 : 0;
+            } else {
+                k = 1;
+            }
+            if (n->i2 == k && is_random(&g->mt) < 0.9f) {
+                k = (k + 1 + is_random_n(&g->mt, 2)) % 3;
+            }
+        } else {
+            k = is_random_n(&g->mt, 3);
+            if (k == 2 && e->subtype == 2) {
+                k = 1;
+            }
         }
         n->i2 = k;
         if (k == 2) {
@@ -16990,6 +21319,9 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
                     float m = 1200.0f;
                     if (len != 0.0f) {
                         m = 1.2f / len;
+                    }
+                    if (e->type == 0x2b && e->subtype == 1) {
+                        m = m * 1.5f;
                     }
                     e->vel = v2_add(e->vel, v2_div(v2_mul(d, m), e->friction));
                     e->friction = e->friction * 0.9f;
@@ -17047,23 +21379,91 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
         }
         if (0x49 < f) {
             e->target_pos = v2(0, 0);
+            int i1 = n->i1;
+            if (n->i1 == 2) {
+                n->i1 = 0;
+                i1 = 0;
+            }
+            if (e->type == 0x2b) {
+                // Monstro II alternates the two landings
+                i1 = i1 ^ 1;
+                n->i1 = i1;
+            }
             n->state_frame = 0;
-            n->state = 3;
-            n->state_frame = n->state_frame + 1;
+            if (i1 == 0) {
+                n->state = 3;
+                n->state_frame = n->state_frame + 1;
+            } else {
+                n->state = 6;
+                is_sprite_play(&e->sprite, IS_AN_JumpUp, 0);
+                n->state_frame = n->state_frame + 1;
+            }
             return;
         }
         if (0x20 < f) {
             e->ent_coll = 4;
             if (f == 0x22) {
                 is_sound(g, 0x30, 2);
-                int wave = ++g->room.shockwave_next % 2;
-                g->room.ambient_value[wave] = 0.0f;
-                g->room.ambient_delta[wave] = 0.025f;
-                g->room.ambient_frame[wave] = 0;
-                g->room.ambient_duration[wave] = 10;
-                IsParams q = is_params(g);
-                is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
-                n->state_frame = n->state_frame + 1;
+                int wave = is_room_next_shockwave_id(&g->room);
+                is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.035f, 0.025f, 0, 10);
+                if (e->type == 0x14) {
+                    IsParams q = is_params(g);
+                    is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
+                    n->state_frame = n->state_frame + 1;
+                    return;
+                }
+                if (n->i1 == 0) {
+                    // the shot landing: an eight-way spread of 10-speed shots
+                    if (e->variant == 1) {
+                        assert(0);   // Monstro II's 0x1a effect is the effects slice's
+                    } else if (e->variant == 0) {
+                        IsParams q = is_params(g);
+                        q.scale = 1.4f;
+                        is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+                        n->state_frame = n->state_frame + 1;
+                    }
+                    return;
+                }
+                if (n->i1 != 1) {
+                    return;
+                }
+                // the spawn landing: two or four hoppers at the body's edge, thrown out
+                // along the four axes; they lose 5 HP and carry the 0x54c flag the hopper
+                // AI reads (only two at subtype 1, and only while few are alive)
+                if (e->variant == 1) {
+                    int alive = g->room_enemies + g->room_enemies_new;
+                    if (alive < 3) {
+                        int c = is_spawn(g, 0xf, 1, 0, e->pos, v2(5.0f, 0.0f), s,
+                            is_mt_u32(&g->mt));
+                        g->ent[c].hp = g->ent[c].hp - 5.0f;
+                        alive = g->room_enemies + g->room_enemies_new;
+                        is_sound(g, 0x109, 2);
+                        if (alive < 3) {
+                            c = is_spawn(g, 0xf, 1, 0, e->pos, v2(-5.0f, 0.0f), s,
+                                is_mt_u32(&g->mt));
+                            g->ent[c].hp = g->ent[c].hp - 5.0f;
+                        }
+                    }
+                    n->state_frame = 0x23;
+                    return;
+                }
+                if (e->variant == 0) {
+                    int alive = g->room_enemies + g->room_enemies_new;
+                    if (!(0 < alive && 4 < alive)) {
+                        static const float hv[4][2] = {{5.0f, 0.0f}, {-5.0f, 0.0f},
+                            {0.0f, 5.0f}, {0.0f, -5.0f}};
+                        is_sound(g, 0x109, 2);
+                        int count = e->subtype == 1 ? 2 : 4;
+                        for (int i = 0; i < count; i++) {
+                            uint32_t seed = is_mt_u32(&g->mt);
+                            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), e->size));
+                            int h = is_spawn(g, 0x3d, 0, 0, at,
+                                v2(hv[i][0], hv[i][1]), s, seed);
+                            g->ent[h].x54c = 1;
+                        }
+                    }
+                }
+                n->state_frame = 0x23;
                 return;
             }
         }
@@ -17072,17 +21472,36 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     }
     if (n->state == 8) {
         // the taunt: one aimed shot halfway through, then back to the walk
-        if (n->state_frame == 0x18) {
-            is_sound(g, 0x10, 2);
-            IsParams q = is_params(g);
-            is_fire_boss_projectiles(g, s, 0xd, g->ent[is_player_target(g, e)].pos, 0.0f, &q);
-            n->state_frame = n->state_frame + 1;
-            return;
-        }
-        if (0x43 < n->state_frame) {
-            n->state = 3;
-            n->state_frame = 1;
-            return;
+        if (e->type == 0x14) {
+            if (n->state_frame == 0x18) {
+                is_sound(g, 0x10, 2);
+                IsParams q = is_params(g);
+                is_fire_boss_projectiles(g, s, 0xd, g->ent[is_player_target(g, e)].pos,
+                    0.0f, &q);
+            }
+            if (0x43 < n->state_frame) {
+                n->state = 3;
+                n->state_frame = 1;
+                return;
+            }
+        } else {
+            // Monstro II's taunt is a brimstone beam (variant 0) or a homing spread of
+            // 10-speed shots that explode (variant 1)
+            if (e->variant == 0) {
+                if (n->state_frame == 0x14) {
+                    int ls = is_laser_shoot_angle(g, 1, e->pos,
+                        e->flip_x ? 0.0f : 180.0f, 0x1e, v2(0, -20), s);
+                    g->ent[ls].u.laser.depth = 3000.0f;   // DepthOffset (render only)
+                    is_laser_update(g, ls);
+                }
+            } else if (n->state_frame == 0x1d) {
+                assert(0);   // the variant-1 explosive spread (no trace reaches it)
+            }
+            if (0x4b <= n->state_frame) {
+                n->state = 3;
+                n->state_frame = 1;
+                return;
+            }
         }
         n->state_frame = n->state_frame + 1;
         return;
@@ -18175,8 +22594,8 @@ IS_FN IS_NOINLINE void is_ai_gemini_main(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (e->variant == 2 && is_frame(g, e, 7, 0)) {
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, 0x16);
+        // the Blighted Ovum drops a trail of the real creep effect (0x16)
+        is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
     }
     if (n->state == 3) {
         is_sprite_remove_overlay(&e->sprite);
@@ -18413,7 +22832,15 @@ IS_FN IS_NOINLINE void is_ai_gemini_baby(IsGame* g, int s) {
     }
     if (n->state == 8) {
         if (sf == 0xf) {
-            assert(0);   // Entity_Laser::ShootAngle along the aim (the fliers slice)
+            // Entity_Laser::ShootAngle along the lined-up aim: variant 1, 0x23 frames,
+            // the angle atan2 of the axis unit vector (in double, RadiansToDegrees) and
+            // the beam's SpriteScale.X 0.8; DepthOffset 3000 is render-only
+            double rad = atan2((double)n->v1.y, (double)n->v1.x);
+            float deg = (float)((double)(float)rad * 57.29577951308232);
+            int ls = is_laser_shoot_angle(g, 1,
+                v2_add(e->pos, v2(n->v1.x * 10.0f, -20.0f)), deg, 0x23, v2(0, -20.0f), s);
+            g->ent[ls].u.laser.sprite_scale = 0.8f;
+            is_laser_update(g, ls);
         }
         if (0x37 < sf) {
             n->state = 4;
@@ -18465,6 +22892,288 @@ IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
         }
     }
     return n;
+}
+
+// Entity_NPC::ai_duke: the Duke's drifting body and its orbiting and ambient flies
+IS_FN void is_ai_duke(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant == 0 && (e->subtype == 0 || e->subtype == 2));
+    e->grid_coll = IS_EGC_WALLS;
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 40, 0, 0);
+    if (e->pos.x == g->room.right) e->vel.x = -1.0f;
+    if (e->pos.x == g->room.left) e->vel.x = 1.0f;
+    if (e->pos.y == g->room.bottom) e->vel.y = -1.0f;
+    if (e->pos.y == g->room.top + 40.0f) e->vel.y = 1.0f;
+    e->friction = e->friction * 0.8f;
+    if (!(e->flags & 0x200) || (e->flags & 0x100)) {
+        V2 d = v2(e->vel.x > 0.0f ? 1.0f : -1.0f, e->vel.y >= 0.1f ? 1.0f : -1.0f);
+        e->vel = v2_add(e->vel, v2_div(v2_mul(d, 0.4f), e->friction));
+        if (e->subtype == 2) e->friction = e->friction * 0.9f;
+        if (e->flags & 0x1000800) {
+            V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+            float k = (180.0f - v2_len(d)) * 0.02f;
+            k = k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k;
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_resize(d, k), e->friction));
+            }
+        }
+    } else {
+        if (e->subtype == 2) e->friction = e->friction * 0.9f;
+        is_pf_move_randomly(g, s, 0);
+    }
+    int16_t group[IS_MAX_ENT];
+    int ng = is_query_group(g, e->index, group);
+    int count = is_room_alive_count(g);
+    int state = n->state;
+    if (state == 0) {
+        n->state = 4;
+    } else if (state == 4) {
+        if (is_random_n(&g->mt, 0x28) == 0 && count + ng < 9) {
+            n->state = 0xd;
+            is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+        } else if (is_random_n(&g->mt, 0x46) == 0 && count - ng < 10) {
+            n->state = 0xe;
+            is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
+        } else if (is_random_n(&g->mt, 0x2d) == 0 && ng >= 5 && count - ng <= 4) {
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Attack03, 1);
+        } else {
+            (void)is_random_n(&g->mt, 0x46);
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        }
+        n->state_frame = 1;
+    } else if (state == 8 && n->state_frame == 0x11) {
+        is_sound(g, 0x70, 2);
+        for (int j = 0; j < ng; j++) {
+            IsEnt* f = &g->ent[group[j]];
+            f->parent = -1;
+            f->u.npc.group = -1;
+            V2 d = v2_sub(f->pos, e->pos);
+            if (0.01f < v2_len_sq(d) && f->friction != 0.0f) {
+                f->vel = v2_add(f->vel, v2_div(v2_resize(d, 18.0f), f->friction));
+            }
+        }
+        int16_t flies[IS_MAX_ENT];
+        int nf = is_query_type(g, 1000, 0x21, flies);
+        for (int j = 0; j < nf; j++) {
+            IsEnt* f = &g->ent[flies[j]];
+            V2 d = v2_sub(f->pos, e->pos);
+            if (0.01f < v2_len_sq(d) && f->friction != 0.0f) {
+                f->vel = v2_add(f->vel, v2_div(v2_resize(d, 3.0f), f->friction));
+            }
+        }
+    } else if (state == 0xd && n->state_frame == 0x14) {
+        is_sound(g, 0x6c, 2);
+        for (int j = 0; j < 2; j++) {
+            is_mt_u32(&g->mt);
+            // Duke-spawned explosion effects omit their normal blast sound.
+            g->next_index++;
+            is_hook(g, 'I', 1);
+            is_hook(g, 'U', 1);
+        }
+        for (int j = 0; j < 3; j++) {
+            V2 p = v2_add(e->pos, v2(j == 0 ? 0.0f : j == 1 ? 10.0f : -10.0f, 20.0f));
+            int f = is_spawn(g, 0x12, 0, 0, p, v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[f].u.npc.group = e->index;
+            g->ent[f].parent = s;
+            g->ent[f].x54c = 1;
+            g->ent[f].flags &= ~4ull;
+        }
+        int16_t flies[IS_MAX_ENT];
+        if (is_query_type(g, 1000, 0x21, flies) < 25) {
+            int count = is_random_n(&g->mt, 5) + 1;
+            for (int j = 0; j < count; j++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 vel = is_random_unit_vector(g);
+                float r = is_random(&g->mt) * 40.0f;
+                V2 pos = v2_add(v2_add(e->pos, v2(0, 20)), v2_mul(is_random_unit_vector(g), r));
+                int f = is_spawn(g, 1000, 0x21, 0, pos, vel, s, seed);
+                g->ent[f].parent = s;
+                g->ent[f].flags &= ~4ull;
+                is_effect_update(g, f);
+                is_hook(g, 'E', f);
+            }
+        }
+    } else if (state == 0xe && n->state_frame == 0x12) {
+        is_sound(g, 0x6a, 2);
+        int f = is_spawn(g, e->subtype == 2 ? 0x3d : 0x50, 0, 0,
+            v2_add(e->pos, v2(0, 20)), v2(0, 0), s,
+            is_mt_u32(&g->mt));
+        IsEnt* child = &g->ent[f];
+        child->flags &= ~4ull;
+        child->x54c = 1;
+        if (e->subtype == 0) {
+            child->u.npc.scale *= 1.25f;
+            child->u.npc.sprite_scale = child->u.npc.scale * child->scale_now;
+            child->max_hp *= 1.8f;
+            child->hp *= 1.8f;
+        }
+    }
+    if (state != 4) {
+        n->state_frame++;
+        if (n->state_frame > 0x27) n->state = 4;
+    }
+    if (e->dead) {
+        for (int j = 0; j < is_random_n(&g->mt, 10) + 5; j++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            float r = is_random(&g->mt) * 50.0f;
+            V2 pos = v2_add(e->pos, v2_mul(is_random_unit_vector(g), r));
+            is_spawn(g, 1000, 0x21, 0, pos, v2(0, 0), s, seed);
+        }
+    }
+}
+
+
+// Entity_NPC::ai_dark_one: a walker that sometimes charges (state 10) across the room,
+// bounces its wrap clamp off the walls 100 px outside them, fires a nine-way spread
+// (state 8, mode 9 at 9,12 with the -17 height and 1.3 falling mods) or a downward
+// beam (state 9, variant 1 at 90 degrees) and, once the room is dark enough, blinks
+// into its Darkness animation (state 0x10) which turns the room's darkness back on.
+// Game+0x1f5dd0/0x1f5dd8 (the darkness countdown and its first phase) are written in
+// state 0x10; nothing the sim computes reads them (darkness itself is imported).
+IS_FN IS_NOINLINE void is_ai_dark_one(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->grid_coll = IS_EGC_WALLS_Y;
+    int16_t out[IS_MAX_SHOTS];
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    float dy = d.y, dx = d.x;
+    if (n->state == 0) {
+        n->state = 4;
+        n->state_frame = 0;
+        return;
+    }
+    e->friction = 0.8f;
+    if (n->state == 10) {
+        if (is_sprite_event(&e->sprite, IS_EV_Charge)) {
+            n->state_frame = 1;
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Charge_Shake, 0);
+        }
+        int b;
+        float vx;
+        if (n->state_frame < 1) {
+            vx = e->vel.x;
+            b = 0.0f < vx;
+        } else {
+            b = e->flip_x == 0;
+            vx = b ? 22.0f : -22.0f;
+            e->vel.x = vx;
+            float k = -dy / 100.0f;
+            if (k <= 0.4f) {
+                if (-0.4f <= k) {
+                    e->vel.y = e->vel.y - k / e->friction;
+                } else {
+                    e->vel.y = 0.4f / e->friction + e->vel.y;
+                }
+            } else {
+                e->vel.y = e->vel.y - 0.4f / e->friction;
+            }
+        }
+        // the wrap: a charge that leaves the room by 100 px re-enters on the other side
+        float left = g->room.left, right = g->room.right;
+        if (!b || e->pos.x <= right + 100.0f) {
+            if (!(0.0f <= vx) && left - 100.0f > e->pos.x) {
+                e->pos.x = right + 100.0f;
+                n->state_frame = n->state_frame + 1;
+            }
+        } else {
+            e->pos.x = left - 100.0f;
+            n->state_frame = n->state_frame + 1;
+        }
+        if (2 < n->state_frame) {
+            if ((e->vel.x < 0.0f && e->pos.x < e->target_pos.x)
+                    || (0.0f < e->vel.x && e->target_pos.x < e->pos.x)) {
+                n->state = 4;
+                n->state_frame = 0;
+            }
+        }
+        goto end;
+    } else {
+        // Room::GetClampedPosition(pos, Size, Size, Size, Size)
+        float sz = e->size;
+        e->pos = is_clamped_position_margins(&g->room, e->pos, sz, sz, sz, sz);
+        if (n->state == 8) {
+            n->state_frame = n->state_frame + 1;
+            is_sprite_play(&e->sprite, IS_AN_Attack1, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0x73, 2);
+                IsParams q = is_params(g);
+                q.height_mod = -17.0f;
+                q.falling_speed_mod = 1.3f;
+                is_fire_projectiles(g, s, e->pos, v2(9.0f, 12.0f), 9, &q, out);
+            }
+        } else if (n->state == 9) {
+            n->state_frame = n->state_frame + 1;
+            is_sprite_play(&e->sprite, IS_AN_Attack2, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                int ls = is_laser_shoot_angle(g, 1, v2_add(e->pos, v2(0, 5.0f)), 90.0f, 10,
+                    v2(0, -20.0f), s);
+                is_laser_update(g, ls);
+            }
+        } else if (n->state == 0x10) {
+            is_sprite_play(&e->sprite, IS_AN_Darkness, 0);
+            n->state_frame = n->state_frame + 1;
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+                // Game+0x1f5dd8 = 1.0 and Game+0x1f5dd0 = 0xb4 (the dark room's timer)
+            }
+            return;
+        } else if (n->state == 4) {
+            n->state_frame = n->state_frame + 1;
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            is_pf_move_randomly_boss(g, s, 0);
+            int roll = 0;
+            if (is_frame(g, e, 0x3c, e->index)) {
+                roll = is_random_n(&g->mt, 4) < 3;
+            }
+            if (((e->flags & 0x1000800) || roll) && g->darkness <= 0.0f) {
+                n->state = 0x10;
+                n->state_frame = 0;
+                is_sound(g, 0x68, 2);
+                goto end;
+            }
+            if (is_frame(g, e, 10, e->index) && is_random_n(&g->mt, 6) == 0) {
+                n->state = 8;
+                n->state_frame = 0;
+                goto end;
+            }
+            goto tail;
+        }
+        if (n->state == 8 || n->state == 9) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+            }
+        }
+        return;
+    }
+tail:
+    if ((fabsf(dy) < 20.0f && is_frame(g, e, 10, e->index) && is_random_n(&g->mt, 2) == 0)
+            || (0.0f < g->darkness && is_frame(g, e, 10, e->index)
+                && is_random_n(&g->mt, 5) == 0)) {
+        if (!(e->flags & 0x1000a00)) {
+            is_sound(g, 0x77, 2);
+            e->flip_x = dx < 0.0f;
+            is_sprite_play(&e->sprite, IS_AN_Charge, 1);
+            e->target_pos = e->pos;
+            n->state = 10;
+            n->state_frame = 0;
+            goto end;
+        }
+    }
+    if (fabsf(dx) < 40.0f && 0.0f < dy && is_frame(g, e, 10, e->index)
+            && is_random_n(&g->mt, 2) == 0) {
+        n->state = 9;
+        n->state_frame = 0;
+    }
+end:
+    if (g->room.music_id == 0x37 && e->pos.y <= 320.0f) {
+        e->pos.y = 320.0f;
+    }
 }
 
 // ai_larryjr's trail push_front (both trails are pushed at the same sites)
@@ -18575,11 +23284,12 @@ IS_FN IS_NOINLINE V2 is_larryjr_head(IsGame* g, int s) {
             if ((e->pos.x == x0 && e->vel.x < 0.0f) || (x1 == e->pos.x && 0.0f < e->vel.x)) {
                 e->vel.x = -e->vel.x;
             }
-            int up = 0.0f < e->vel.y;
-            if (((e->pos.y == y0) || (y1 == e->pos.y)) && 0.0f < e->vel.y) {
+            // the steer bounces off both horizontal edges (the game's y0 case flips while
+            // the head moves up, its y1 case while it moves down)
+            if ((e->pos.y == y0 && e->vel.y < 0.0f) || (y1 == e->pos.y && 0.0f < e->vel.y)) {
                 e->vel.y = -e->vel.y;
-                up = 0.0f < e->vel.y;
             }
+            int up = 0.0f < e->vel.y;
             dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, up ? 1.0f : -1.0f);
         }
         int reroll = v2_is_zero(n->v1) || (moved && is_random_n(&g->mt, 10) == 0);
@@ -18692,7 +23402,8 @@ IS_FN IS_NOINLINE V2 is_larryjr_body(IsGame* g, int s) {
     if (10.0f <= len) {
         e->pos = v2_add(e->pos, v2_mul(v2_norm(d), 15.0f));
     } else {
-        assert(!(e->variant == 1 && (e->pos.x != tp.x || e->pos.y != tp.y)));
+        // The Hollow (variant 1) also sets its body layer's offset to +-15 by the
+        // quadrant (ANM2 layer +0x2c): the layer offsets are render-only here.
         e->pos = tp;
         e->vel = tv;
     }
@@ -18862,6 +23573,1094 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
     is_larryjr_death_spawn(g, s);
 }
 
+// Entity_NPC::ai_dingle: Dingle (0x105). It idles a random while, then picks a slide at the
+// player (each slide can leave a poop behind; after two of them it tires), a spit shot or a
+// whistle that spawns dips. A whistle only adds more while more than four enemies are alive
+// (the spawn cap counts the room's enemies); the dips go to a free pickup cell 60 px away.
+// The variant-1 body (its tint, the fart, its fly spawn and the offset dip spawn) is not
+// reached by a trace and stays asserted.
+IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant == 0 && e->subtype != 2);
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        // ColorMod: reset, tint 0,0,0 and offset 0x41,0x29,0x23 (rendering only)
+        n->i1 = 0;
+        n->i2 = 0;
+        return;
+    }
+    e->flip_x = 0;
+    uint32_t st = n->state;
+    if (st == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        int sf = n->state_frame;
+        n->state_frame = sf + 1;
+        if (0x1e < sf) {
+            int go = is_random_n(&g->mt, 0x14) == 0;
+            if (!go && 0.0f < e->damage_taken) {
+                go = is_random_n(&g->mt, 10) == 0;
+            }
+            if (go) {
+                int k = is_random_n(&g->mt, 3);
+                if (k == 0) {
+                    n->state = 9;
+                } else if (is_random_n(&g->mt, 2) == 0 && !(e->flags & 0x1000a00)) {
+                    n->state = 0xb;
+                } else {
+                    n->state = 10;
+                }
+            }
+        }
+    } else if (st == 8) {
+        // the spit: one aimed shot (the "Shoot" event), the facing set at its end
+        is_sprite_play(&e->sprite, IS_AN_Spit, 0);
+        V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(d), 10.0f), 2, &q, out);
+            is_sound(g, 0x12f, 2);
+        }
+        if (is_sprite_event_seen(&e->sprite, IS_EV_Shoot)) {
+            e->flip_x = 0.0f < d.x;
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (st == 4) {
+        if (n->state_frame == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Slide, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Slide)) {
+                V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+                e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 10.0f));
+                is_sound(g, 0x12d, 0x1e);
+                if (n->i1 == 0 && is_random_n(&g->mt, 5) == 0) {
+                    int i = is_grid_index(&g->room, e->pos);
+                    assert(0 <= i && i < IS_GRID_MAX);  // SpawnGridEntity(-1) reports it
+                    int t = g->room.grid[i].type;
+                    if ((t == IS_GRID_NULL || t == IS_GRID_DECORATION
+                            || t == IS_GRID_SPIDERWEB) && g->room.type != 0x10) {
+                        is_grid_spawn(g, i, IS_GRID_POOP, 0, is_rng_next(&e->drop_rng), 0);
+                    }
+                    is_sound(g, 0x25, 2);
+                }
+            }
+            e->friction = e->friction * 0.98f;
+            if (is_sprite_event_seen(&e->sprite, IS_EV_Slide)) {
+                V2 r = v2_resize(e->vel, 1.0f);
+                if (e->friction != 0.0f) {
+                    e->vel = v2_add(e->vel, v2_div(r, e->friction));
+                }
+            }
+            e->flip_x = 0.0f < e->vel.x;
+            if (is_frame(g, e, 2, e->index)) {
+                float f = is_random(&g->mt);
+                is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+            }
+            if (is_sprite_finished(&e->sprite, -1) || (e->flags & 0x1000a00)) {
+                if (n->i1 < (e->subtype == 1 ? 3 : 2)) {
+                    int k = is_random_n(&g->mt, 4);
+                    n->i1++;
+                    n->state_frame = k + 0xc;
+                } else {
+                    n->state = 0x10;
+                    n->state_frame = 0;
+                    n->i1 = 0;
+                }
+            }
+            if (e->grid_hit) {
+                // it hit a wall: it teleports to a random cell, and a bigger splat is put on
+                // a wall or door cell in the direction it came in from (cosmetic; the
+                // effect's second update is a recorded one)
+                e->target_pos = is_room_random_position(g, 0.0f);
+                is_sound(g, 0x48, 2);
+                float f = is_random(&g->mt);
+                float m = f * 40.0f * -0.6f;
+                V2 p = v2_add(e->pos, v2_mul(e->grid_normal, 200.0f));
+                V2 cl = is_clamped_position_margins(&g->room, p, m, m, m, m);
+                int i = is_grid_index(&g->room, cl);
+                if (i >= 0 && i < IS_GRID_MAX) {
+                    int t = g->room.grid[i].type;
+                    if (t == IS_GRID_WALL || t == IS_GRID_DOOR) {
+                        f = is_random(&g->mt);
+                        is_make_splat(g, e->pos, f + f + 1.0f);
+                        is_hook(g, 'U', 7);
+                    }
+                }
+            }
+        } else {
+            n->state_frame--;
+            e->friction = e->friction * 0.9f;
+            if (n->state_frame == 0) {
+                is_sprite_play(&e->sprite, IS_AN_Slide, 1);
+            }
+        }
+    } else if (st == 9) {
+        is_sprite_play(&e->sprite, IS_AN_Whistle, 0);
+        is_sound(g, 0x13b, 0x3c);
+        // the spawn cap: more than four enemies alive and six already out (subtype 1
+        // always takes it); subtype 0 lets dips out, subtype 1 drops a poop
+        if (is_sprite_event(&e->sprite, IS_EV_Spawn)
+                && !((4 < is_room_alive_count(g) || e->subtype == 1) && 5 < n->i2)) {
+            if (e->subtype == 0) {
+                int k = is_random_n(&g->mt, 2);
+                for (int i = 0; i < k + 1; i++) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                    is_spawn(g, 0xd9, 0, 0, at, v2(0, 0), s, seed);
+                }
+            } else if (e->subtype == 1) {
+                V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                int i = is_grid_index(&g->room, at);
+                assert(0 <= i && i < IS_GRID_MAX);
+                int t = g->room.grid[i].type;
+                if ((t == IS_GRID_NULL || t == IS_GRID_DECORATION || t == IS_GRID_SPIDERWEB)
+                        && g->room.type != 0x10) {
+                    is_grid_spawn(g, i, IS_GRID_POOP, 1, is_rng_next(&e->drop_rng), 0);
+                    n->i2++;
+                }
+            }
+            is_sound(g, 0x48, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 8;
+            n->state_frame = 0;
+        }
+    } else if (st == 10) {
+        is_sprite_play(&e->sprite, IS_AN_Dance, 0);
+        is_sound(g, 0x48, 0x3c);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 8;
+            n->state_frame = 0;
+        }
+    } else if (st == 0xb) {
+        is_sprite_play(&e->sprite, IS_AN_BeforeSlide, 0);
+        is_sound(g, 0x48, 0x3c);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->state_frame = 0;
+        }
+    } else if (st == 0x10) {
+        is_sprite_play(&e->sprite, IS_AN_Tired, 0);
+        int wait = is_random_n(&g->mt, 0x1e) + 0x3c;
+        int sf = n->state_frame;
+        n->state_frame = sf + 1;
+        if (wait < sf) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    }
+    if (is_frame(g, e, 5, e->index)) {
+        float f = is_random(&g->mt);
+        is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+    }
+    if (n->state != 4) {
+        e->friction = e->friction * 0.7f;
+    }
+}
+
+// KAGE::Math::RadiansToDegrees: the angle is scaled in double, rounded back to float
+IS_FN float is_radians_to_degrees(float rad) {
+    return (float)((double)rad * 57.29577951308232);
+}
+
+// Entity_NPC::ai_lust: Lust (0x2f) walks at the player; Super Lust (variant 1) drops a
+// creep every seventh frame, and the walk speeds up while the player is in plain sight
+IS_FN void is_ai_lust(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->friction = e->friction * 0.95f;
+    if (is_frame(g, e, 7, 0) && e->variant == 1) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+        is_effect_update(g, c);
+        is_hook(g, 'E', c);
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    const IsEnt* pl = &g->ent[is_player_target(g, e)];
+    V2 d = v2_sub(v2_add(is_calc_target_position(g, e), v2_mul(pl->vel, 10.0f)), e->pos);
+    if (is_check_line(&g->room, e->pos, is_calc_target_position(g, e), 0, 0, 0, 0)) {
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.65f), e->friction));
+        return;
+    }
+    is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.996f, 900, 1);
+}
+
+// Entity_NPC::ai_envy: Envy (0x33). On its death it splits into two (Super Envy: three)
+// smaller Envies ten variants further, each updated at once; every body bounces off the
+// room's walls and drifts in its own size class's direction. The variant classes 0x1e and
+// above are the halves/quarters.
+IS_FN void is_ai_envy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state != 0) {
+        if (e->dead && e->variant < 0x1e) {
+            V2 off = v2_mul(is_random_unit_vector(g), 10.0f);
+            for (int i = 0; i < 2; i++) {
+                V2 o = i == 0 ? off : v2(-off.x, -off.y);
+                V2 vel = i == 0 ? v2_mul(off, 0.4f) : v2_mul(off, -0.4f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int c = is_spawn(g, e->type, e->variant % 10, 0, v2_add(e->pos, o), vel, s,
+                    seed);
+                g->ent[c].flags &= ~4ull;
+                g->ent[c].variant = e->variant + 10;
+                is_npc_update(g, c);
+            }
+            if (e->variant % 10 == 1 && (uint32_t)(e->variant / 10)
+                    < (uint32_t)is_random_n(&g->mt, 2) + 1u) {
+                V2 vel3 = v2(off.y * 0.4f, -off.x * 0.4f);
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                int c = is_spawn(g, e->type, e->variant % 10, 0,
+                    v2_sub(e->pos, off), vel3, s, seed);
+                g->ent[c].flags &= ~4ull;
+                g->ent[c].variant = e->variant + 10;
+                is_npc_update(g, c);
+            }
+        }
+        if (g->room.music_id == 0x37 && e->pos.y < 320.0f) {
+            e->vel = v2(e->vel.x, -e->vel.y);
+            e->pos.y = 320.0f;
+        }
+        e->friction = e->friction * 0.9f;
+        if (e->flags & 0x200) {
+            is_pf_move_randomly(g, s, 0);
+            return;
+        }
+        V2 unit = v2(1, 1);
+        uint32_t v = e->variant;
+        float k = v < 10 ? 0.25f : v < 0x14 ? 0.35f : v < 0x1e ? 0.45f : 0.35f;
+        unit = v2_mul(unit, k);
+        if (e->vel.x < 0.0f) {
+            unit.x = -unit.x;
+        }
+        if (e->vel.y < 0.0f) {
+            unit.y = -unit.y;
+        }
+        e->vel = v2_add(e->vel, v2_div(unit, e->friction));
+        e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        if (!(e->flags & 0x1000800)) {
+            return;
+        }
+        const IsEnt* pl = &g->ent[is_player_target(g, e)];
+        V2 d = v2_sub(e->pos, pl->pos);
+        float len = v2_len(d);
+        float t = is_clamp(0.0f, 1.0f, (120.0f - len) * 0.02f);
+        V2 push = v2_resize(d, t);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(push, e->friction));
+        }
+        return;
+    }
+    uint32_t v = e->variant;
+    if (v < 0x1e) {
+        if (0x13 < v) {
+            is_sprite_play(&e->sprite, v % 10 != 1 ? IS_AN_Walk2 : IS_AN_Walk3, 0);
+            e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow * 0.8f;
+            e->hp = e->hp * 0.25f;
+            e->max_hp = e->max_hp * 0.25f;
+        } else if (v < 10) {
+            is_sprite_play(&e->sprite, IS_AN_Walk0, 0);
+        } else {
+            is_sprite_play(&e->sprite, v % 10 != 1 ? IS_AN_Walk1 : IS_AN_Walk2, 0);
+            e->hp = e->hp / 3.0f;
+            e->max_hp = e->max_hp / 3.0f;
+        }
+    } else {
+        is_sprite_play(&e->sprite, v % 10 != 1 ? IS_AN_Walk3 : IS_AN_Walk4, 0);
+        e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow * 0.6f;
+        e->hp = e->hp / 5.0f;
+        e->max_hp = e->max_hp / 5.0f;
+    }
+    e->grid_coll = IS_EGC_WALLS;
+    n->state = 4;
+    e->vel = is_random_unit_vector(g);
+}
+
+// Entity_NPC::ai_sloth: Sloth (0x2e) wanders; every 50th frame it rolls a 1-in-2 (with
+// fewer than four enemies alive) for an attack: Sloth spits a charged shot at the player,
+// Super Sloth spits two and throws two spiders, Ultra Pride (variant 2) fires a three-shot
+// spread and leaves a wiggling creep trail while it dives.
+IS_FN void is_ai_sloth(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    e->friction = e->friction * 0.75f;
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    uint32_t st = n->state;
+    int sf;
+    if (st == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+        if (is_random_n(&g->mt, 0x32) == 0 && !(e->flags & 0x200)
+                && (!(e->flags & 0x1000800) || is_random_n(&g->mt, 10) == 0)) {
+            n->state_frame = 0;
+            e->flip_x = d.x < 0.0f;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            int enemies = g->room_enemies + g->room_enemies_new;
+            if ((is_random_n(&g->mt, 2) == 0 && enemies < 4)
+                    || (60.0f < fabsf(d.y) && e->variant == 2)) {
+                n->state = 8;
+            } else {
+                n->state = 9;
+            }
+        }
+        sf = n->state_frame;
+    } else if (st == 8) {
+        sf = n->state_frame;
+        if (sf == 5) {
+            if (e->variant == 2) {
+                is_sound(g, 0xd5, 2);
+                IsParams q = is_params(g);
+                q.scale = 1.2f;
+                q.flags = 1;
+                is_fire_boss_projectiles(g, s, 3, g->ent[is_player_target(g, e)].pos,
+                    10.0f, &q);
+            } else if (e->variant == 1) {
+                for (int i = 0; i < 2; i++) {
+                    V2 mid = v2_add(v2_mul(e->pos, 0.5f),
+                        v2_mul(g->ent[is_player_target(g, e)].pos, 0.5f));
+                    V2 at = is_find_free_pickup_spawn(g, mid, 70.0f, 0);
+                    is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                }
+            } else {
+                is_sound(g, 0x109, 2);
+                is_sound(g, 0x6c, 2);
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = v2_add(e->pos, v2(e->flip_x ? -30.0f : 30.0f, 0.0f));
+                int c = is_spawn(g, 0x17, 0, 0, at, v2(0, 0), s, seed);
+                IsEnt* ce = &g->ent[c];
+                ce->u.npc.state = 8;
+                ce->u.npc.v1 = v2(e->flip_x ? -1.0f : 1.0f, 0.0f);
+                e->ent_coll = 2;
+            }
+        }
+    } else if (st == 9) {
+        sf = n->state_frame;
+        if (e->variant == 2) {
+            if (6 <= sf && sf < 0xf) {
+                float dir = d.x < 0.0f ? -1.0f : 1.0f;
+                float k = dir * (float)(sf - 5);
+                V2 at = v2_add(e->pos, v2(k * 25.0f, 0.0f));
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 1000, 0x17, 0, at, v2(0, 0), s, seed);
+                float sc = k * 0.07f + 1.6f;
+                g->ent[c].u.eff.sprite_scale = v2(sc, sc);
+                is_effect_update(g, c);
+                is_hook(g, 'E', c);
+            }
+        } else if (sf == 5) {
+            is_sound(g, 0xd5, 2);
+            int count = (e->variant == 1) + 1;
+            for (int i = 0; i < count; i++) {
+                IsParams q = is_params(g);
+                int p = is_fire_boss_projectiles(g, s, 1, g->ent[is_player_target(g, e)].pos,
+                    10.0f, &q);
+                IsEnt* pe = &g->ent[p];
+                pe->u.proj.falling_accel = pe->u.proj.falling_accel - 0.3f;
+                pe->u.proj.falling_speed = pe->u.proj.falling_speed * 0.7f - 13.0f;
+                pe->u.proj.flags |= 2;
+                pe->u.proj.scale = 1.6f;
+                pe->vel = v2_mul(pe->vel, 0.55f);
+                pe->parent = s;
+            }
+        }
+    } else {
+        sf = n->state_frame;
+    }
+    if (0x1d < sf) {
+        n->state = 4;
+    }
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_vis_gluttony: Gluttony (0x31) and Vis (0x27). It wanders around its cell
+// (weighted 900) and, when the player is lined up on an axis within 400 units, fires one
+// of its three attack animations: Gluttony's FatAttack (an eight-way ring, Super Gluttony
+// adding a five-shot boss spread) or a laser along the axis (Super Gluttony's is a second
+// beam); Vis adds the wider rings. Variant 0x16 is Vis's own chubber projectile.
+IS_FN void is_ai_vis_gluttony(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant != 0x16);   // Vis's Chubber projectile (ai_chubber_projectile)
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    int gi = is_grid_index(&g->room, e->pos);
+    if ((uint32_t)gi < 0x1c0) {
+        g->room.grid[gi].path = 900;
+    }
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    uint32_t st = n->state;
+    int sf = n->state_frame;
+    if (st == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_pf_move_randomly_axis_aligned(g, s, 0.7f, 0);
+        if (!is_frame(g, e, 3, e->index)) {
+            n->state_frame = sf + 1;
+            e->friction = e->friction * 0.8f;
+            return;
+        }
+        int go = 0;
+        if (e->type == 0x31) {
+            int r10 = is_random_n(&g->mt, 10);
+            int r7 = is_random_n(&g->mt, 7);
+            if (r7 == 0) {
+                float len = v2_len(d);
+                float r = is_random(&g->mt);
+                if (r * 130.0f + 70.0f <= len) {
+                    go = 1;
+                } else {
+                    n->state = 8;
+                    n->state_frame = 0;
+                }
+            } else if (r10 == 0) {
+                go = 1;
+            }
+        } else {
+            go = 1;
+        }
+        if (go && (fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f) && v2_len(d) < 400.0f
+                && !(e->flags & 0x200) && is_pos_visible(g, e->pos)) {
+            n->v1 = is_axis_unit(d);
+            n->state = (e->variant == 2) + 9;
+            n->state_frame = 1;
+            e->friction = e->friction * 0.8f;
+            return;
+        }
+        n->state_frame = n->state_frame + 1;
+    } else if (st == 8) {
+        is_sprite_play(&e->sprite, IS_AN_FatAttack, 0);
+        if (sf == 0xe) {
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 8, &q, out);
+            if (e->variant == 1) {
+                IsParams q2 = is_params(g);
+                is_fire_boss_projectiles(g, s, 5, g->ent[is_player_target(g, e)].pos, 0.0f,
+                    &q2);
+            }
+            n->state_frame = sf + 1;
+        } else if (0x2c < sf) {
+            n->state = 4;
+            n->state_frame = sf + 1;
+        } else {
+            n->state_frame = sf + 1;
+        }
+    } else if (st == 9) {
+        if (sf == 1) {
+            int ax = fabsf(n->v1.x) > 0.0f ? 2 : (0.0f <= n->v1.y ? 1 : 0);
+            static const int16_t up[2] = {IS_AN_Attack01Up, IS_AN_Attack02Up};
+            static const int16_t down[2] = {IS_AN_Attack01Down, IS_AN_Attack02Down};
+            static const int16_t horiz[2] = {IS_AN_Attack01Horiz, IS_AN_Attack02Horiz};
+            int vi = e->variant == 1 ? 1 : 0;
+            is_sprite_play(&e->sprite, ax == 2 ? horiz[vi] : ax == 1 ? down[vi] : up[vi], 0);
+            if (ax == 2) {
+                e->flip_x = n->v1.x <= 0.0f && n->v1.x != 0.0f;
+            }
+        }
+        if (sf == 0x1e) {
+            // the beam's DepthOffset is 3000 (in front) or -10 (behind) from the side of
+            // the axis the player is on
+            float a = (float)is_atan2((double)n->v1.y, (double)n->v1.x);
+            V2 at = v2_add(e->pos, v2(n->v1.x * 6.0f, 0.0f));
+            int l = is_laser_shoot_angle(g, 1, at, is_radians_to_degrees(a), 0x20,
+                v2(0.0f, -20.0f), s);
+            g->ent[l].u.laser.depth = n->v1.y < -0.5f ? -10.0f : 3000.0f;
+            is_laser_update(g, l);
+            if ((e->type == 0x27 && (e->variant == 3 || e->variant == 1))
+                    || (e->type == 0x31 && e->variant == 1)) {
+                float b = (float)is_atan2((double)-n->v1.y, (double)-n->v1.x);
+                V2 at2 = v2_add(e->pos, v2(-n->v1.x * 6.0f, 0.0f));
+                int l2 = is_laser_shoot_angle(g, 1, at2, is_radians_to_degrees(b), 0x20,
+                    v2(0.0f, -20.0f), s);
+                g->ent[l2].u.laser.depth = n->v1.y < -0.5f ? 3000.0f : -10.0f;
+                is_laser_update(g, l2);
+            }
+            if (e->type == 0x27 && e->variant == 3) {
+                float c = (float)is_atan2((double)-n->v1.x, (double)n->v1.y);
+                V2 at3 = v2_add(e->pos, v2(-n->v1.y * 6.0f, 0.0f));
+                int l3 = is_laser_shoot_angle(g, 1, at3, is_radians_to_degrees(c), 0x20,
+                    v2(0.0f, -20.0f), s);
+                g->ent[l3].u.laser.depth = n->v1.y >= -0.5f
+                    ? (0.5f < n->v1.x ? -10.0f : 3000.0f) : -10.0f;
+                is_laser_update(g, l3);
+                float dd = (float)is_atan2((double)n->v1.x, (double)-n->v1.y);
+                V2 at4 = v2_add(e->pos, v2(n->v1.y * 6.0f, 0.0f));
+                int l4 = is_laser_shoot_angle(g, 1, at4, is_radians_to_degrees(dd), 0x20,
+                    v2(0.0f, -20.0f), s);
+                g->ent[l4].u.laser.depth = n->v1.y >= -0.5f
+                    ? (n->v1.x < -0.5f ? -10.0f : 3000.0f) : -10.0f;
+                is_laser_update(g, l4);
+            }
+        }
+        if (0x4f < sf) {
+            n->state = 4;
+        }
+        n->state_frame = sf + 1;
+    } else {
+        n->state_frame = sf + 1;
+    }
+    e->friction = e->friction * 0.8f;
+}
+
+// Entity_NPC::ai_headless_horseman: the Headless Horseman's head (0x52) and its body
+// (0x53). The head wanders and fires one charged shot that falls to the floor; the body
+// ignores damage from its own head, charges across the room (wrapping around three times
+// at most) and fires a three-shot spread when the player gets close.
+IS_FN IS_NOINLINE void is_ai_headless_horseman(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    if (e->type == 0x52) {
+        e->friction = e->friction * 0.8f;
+        uint32_t st = n->state;
+        if (st == 4) {
+            is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+            is_anim_walkframe(n, e, IS_AN_Walk, IS_AN_Walk, 3.0f);
+            if (is_random_n(&g->mt, 0x28) != 0) {
+                return;
+            }
+            n->state = 8;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            return;
+        }
+        if (st != 8) {
+            return;
+        }
+        int sf = n->state_frame;
+        int next = sf + 1;
+        n->state_frame = next;
+        if (sf == 9) {
+            is_sound(g, 0xd5, 2);
+            IsParams q = is_params(g);
+            int p = is_fire_boss_projectiles(g, s, 1,
+                g->ent[is_player_target(g, e)].pos, 10.0f, &q);
+            IsEnt* pe = &g->ent[p];
+            pe->u.proj.flags |= 0x102;
+            pe->u.proj.scale = 1.6f;
+            pe->u.proj.falling_accel = pe->u.proj.falling_accel - 0.3f;
+            pe->u.proj.falling_speed = pe->u.proj.falling_speed * 0.7f - 13.0f;
+            pe->u.proj.height = pe->u.proj.height - 27.0f;
+            pe->vel = v2_mul(pe->vel, 0.55f);
+            pe->pos = v2_add(pe->pos, v2(e->flip_x ? -10.0f : 10.0f, 0.0f));
+            // the shot's own update runs at once (the game calls its vtable's Update)
+            is_proj_update(g, p);
+            is_hook(g, 'E', p);
+            return;
+        }
+        if (next < 0x1f) {
+            return;
+        }
+        n->state = 4;
+        return;
+    }
+    assert(e->type == 0x53);
+    if (0.0f < e->damage_taken) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].src_type == 0x52) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    e->grid_coll = IS_EGC_WALLS_Y;
+    e->friction = e->friction * 0.8f;
+    const IsRoom* r = &g->room;
+    if (n->state == 8) {
+        if (is_sprite_finished(&e->sprite, IS_AN_Charge)) {
+            is_sprite_play(&e->sprite, IS_AN_Charge_Shake, 0);
+        }
+        if (!is_sprite_playing(&e->sprite, IS_AN_Charge_Shake)) {
+            return;
+        }
+        int wrapped = 0;
+        if (!e->flip_x) {
+            e->vel.x = 18.0f;
+            if (r->right + 200.0f < e->pos.x) {
+                n->state_frame--;
+                e->pos.x = r->left - 200.0f;
+                wrapped = 1;
+            }
+        } else {
+            e->vel.x = -18.0f;
+            float lim = r->left - 200.0f;
+            if (e->pos.x <= lim && lim != e->pos.x) {
+                n->state_frame--;
+                e->pos.x = r->right + 200.0f;
+                wrapped = 1;
+            }
+        }
+        if (wrapped) {
+            float dy = (r->bottom - r->top) * 0.3f;
+            float y = e->pos.y + dy;
+            e->pos.y = y;
+            if (r->bottom - 40.0f < y) {
+                e->pos.y = y - dy * 3.0f;
+            }
+        }
+        int sf = n->state_frame;
+        if (0 < sf
+                || ((0.0f <= e->vel.x || e->target_pos.x <= e->pos.x)
+                    && (e->vel.x <= 0.0f || e->pos.x <= e->target_pos.x))) {
+            return;
+        }
+        n->state = 4;
+        return;
+    }
+    e->grid_coll = IS_EGC_WALLS;
+    if (n->state == 4) {
+        is_pf_move_randomly_boss(g, s, 0);
+        is_anim_walkframe(n, e, IS_AN_Walk, IS_AN_Walk, 2.0f);
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        float len = v2_len(d);
+        if (is_random_n(&g->mt, 0x1e) == 0 && len < 200.0f) {
+            n->state = 9;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            return;
+        }
+        int charge = 0;
+        if (is_random_n(&g->mt, 0x78) == 0) {
+            charge = 1;
+        } else if (fabsf(d.y) < 20.0f && is_random_n(&g->mt, 0x50) == 0) {
+            charge = 1;
+        }
+        if (!charge || (e->flags & 0x1000a00)) {
+            return;
+        }
+        is_sound(g, 0x77, 2);
+        n->state = 8;
+        e->flip_x = d.x < 0.0f;
+        e->target_pos = e->pos;
+        is_sprite_play(&e->sprite, IS_AN_Charge, 1);
+        n->state_frame = is_random_n(&g->mt, 3) + 1;
+        return;
+    }
+    if (n->state != 9) {
+        return;
+    }
+    int sf2 = n->state_frame;
+    int nxt = sf2 + 1;
+    n->state_frame = nxt;
+    if (sf2 == 0xd) {
+        is_sound(g, 0x6c, 2);
+        const IsEnt* pl = &g->ent[is_player_target(g, e)];
+        V2 d = v2_sub(v2_add(pl->pos, v2_mul(pl->vel, 10.0f)), e->pos);
+        V2 vel = v2_mul(v2_norm(d), 9.2f);
+        IsParams q = is_params(g);
+        is_fire_projectiles(g, s, e->pos, vel, 2, &q, out);
+        return;
+    }
+    if (nxt < 0x1f) {
+        return;
+    }
+    n->state = 4;
+}
+
+// Entity_NPC::ai_blastocyst's big body (0x4a): it idles, walks at the player or jumps
+// after it, splitting into two mediums when it dies; while the split animation plays it is
+// invincible (the jump lands with a shockwave and a ring of twelve shots, the attack fires
+// eight).
+IS_FN IS_NOINLINE void is_ai_blastocyst_big(IsGame* g, int s, V2 d) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    int sf = n->state_frame;
+    int st = (int)n->state;
+    float k;
+    e->friction = e->friction * 0.9f;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        if (e->dead) {
+            goto dead;
+        }
+    } else {
+        if (n->state == 6) {
+            n->state = 7;
+            n->state_frame = 1;
+            st = 7;
+            if (e->dead) {
+                goto dead;
+            }
+            goto run;
+        }
+        if (n->state != 0x10) {
+            n->state = 3;
+            st = 3;
+            if (e->dead) {
+                goto dead;
+            }
+            goto run;
+        }
+        is_sound(g, 0x1e, 2);
+        {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0x4b, 0, 0, e->pos, v2(-12.0f, 0.0f), s, seed);
+            seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0x4b, 0, 0, e->pos, v2(12.0f, 0.0f), s, seed);
+        }
+        e->dead = 1;
+        st = (int)n->state;
+        goto dead;
+    }
+run:
+    // every case of the game's switch starts by reading StateFrame again
+    switch (st) {
+    case 3:
+        sf = n->state_frame;
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        n->state_frame = 0;
+        k = 0.0f;
+        {
+            float l2 = v2_len_sq(d);
+            if (l2 < 32400.0f || (l2 < 62500.0f && is_random_n(&g->mt, 5) != 0)) {
+                if (is_random_n(&g->mt, 2) == 0) {
+                    k = 0.4f;
+                    n->state = 8;
+                } else {
+                    k = 1.5f;
+                    n->state = 4;
+                }
+            } else {
+                k = 3.0f;
+                n->state = 6;
+            }
+            n->v1 = v2_mul(v2_norm(d), k);
+        }
+        break;
+    case 4:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+        }
+        if (sf == 0x16) {
+            is_sound(g, 0x30, 2);
+        }
+        break;
+    case 6:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_JumpUp, 1);
+        }
+        if (sf < 10) {
+            e->friction = e->friction * 0.6f;
+        } else if (0x11 <= sf) {
+            e->ent_coll = 0;
+        }
+        break;
+    case 7:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_JumpDown, 1);
+        }
+        if (sf < 0x17) {
+            e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+            sf = n->state_frame;
+            if (sf < 0x17) {
+                e->ent_coll = 0;
+                goto tail;
+            }
+        }
+        e->ent_coll = 4;
+        if (sf == 0x17) {
+            int wave = is_room_next_shockwave_id(&g->room);
+            is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.04f, 0.025f, 0, 0xd);
+            is_sound(g, 0x30, 2);
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, v2_add(e->pos, v2(0.0f, 25.0f)), v2(10.0f, 12.0f),
+                9, &q, out);
+        }
+        break;
+    case 8:
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+        }
+        if (sf == 0x17) {
+            is_sound(g, 0x30, 2);
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, v2_add(e->pos, v2(0.0f, 25.0f)), v2(10.0f, 0.0f), 8,
+                &q, out);
+        }
+        break;
+    case 0x10:
+        goto split_anim;
+    default:
+        break;
+    }
+    st = (int)n->state;
+    sf = n->state_frame;
+    goto tail;
+dead:
+    if (st != 0x10) {
+        e->flags |= 1;
+        e->dead = 0;
+        e->ent_coll = 0;
+        n->state = 0x10;
+        n->state_frame = 1;
+        e->invincible = 1;
+    }
+split_anim:
+    sf = n->state_frame;
+    if (sf == 1) {
+        is_sprite_play(&e->sprite, IS_AN_Split, 1);
+    }
+    st = (int)n->state;
+tail:
+    if (st == 7 || st == 3 || st == 0x10 || 0x16 < sf || sf < 5) {
+        goto end;
+    }
+    if (!v2_is_zero(n->v1)) {
+        if (n->state != 6 || 10 < n->state_frame) {
+            e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+            sf = n->state_frame;
+        }
+    }
+end:
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_blastocyst's medium body (0x4b): the same loop without the jump, and two
+// small ones (0x4c) on death; its attack is a nine-shot ring at (10,6).
+IS_FN IS_NOINLINE void is_ai_blastocyst_med(IsGame* g, int s, V2 d) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    int sf = n->state_frame;
+    int st = (int)n->state;
+    float k;
+    e->friction = e->friction * 0.9f;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        if (e->dead) {
+            goto dead;
+        }
+        goto run;
+    }
+    if (n->state != 0x10) {
+        n->state = 3;
+        st = 3;
+        if (e->dead) {
+            goto dead;
+        }
+        goto run;
+    }
+    is_sound(g, 0x1e, 2);
+    {
+        uint32_t seed = is_mt_u32(&g->mt);
+        is_spawn(g, 0x4c, 0, 0, e->pos, v2(-8.0f, 0.0f), s, seed);
+        seed = is_mt_u32(&g->mt);
+        is_spawn(g, 0x4c, 0, 0, e->pos, v2(8.0f, 0.0f), s, seed);
+    }
+    e->dead = 1;
+    st = (int)n->state;
+dead:
+    if (st != 0x10) {
+        e->flags |= 1;
+        e->dead = 0;
+        e->ent_coll = 0;
+        n->state = 0x10;
+        n->state_frame = 1;
+        e->invincible = 1;
+    }
+    if (n->state_frame == 1) {
+        is_sprite_play(&e->sprite, IS_AN_Split, 1);
+    }
+    st = (int)n->state;
+    goto tail;
+run:
+    if (st == 4) {
+        sf = n->state_frame;
+        if (sf == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Walk, 1);
+        }
+        if (sf == 0x16) {
+            is_sound(g, 0x30, 2);
+        }
+        goto tail;
+    }
+    if (4 < st) {
+        if (st == 8) {
+            sf = n->state_frame;
+            if (sf == 1) {
+                is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            }
+            if (sf == 0x17) {
+                is_sound(g, 0x30, 2);
+                IsParams q = is_params(g);
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 6.0f), 9, &q, out);
+            }
+            goto tail;
+        }
+        if (st != 0x10) {
+            goto tail;
+        }
+        if (n->state_frame == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Split, 1);
+        }
+        st = (int)n->state;
+        goto tail;
+    }
+    if (st != 3) {
+        goto tail;
+    }
+    sf = n->state_frame;
+    n->state_frame = 0;
+    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    if (v2_len(d) < 250.0f) {
+        if (is_random_n(&g->mt, 2) == 0) {
+            k = 0.4f;
+            n->state = 8;
+        } else {
+            k = 1.5f;
+            n->state = 4;
+        }
+        n->v1 = v2_mul(v2_norm(d), k);
+    } else {
+        n->v1 = v2_mul(is_random_unit_vector(g), 1.5f);
+        n->state = 4;
+    }
+    st = (int)n->state;
+    sf = n->state_frame;
+tail:
+    if (st == 0x10 || st == 3) {
+        goto end;
+    }
+    if (0x16 < sf || sf < 5) {
+        goto end;
+    }
+    if (!v2_is_zero(n->v1)) {
+        e->vel = v2_add(e->vel, v2_div(n->v1, e->friction));
+        sf = n->state_frame;
+    }
+end:
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_blastocyst's small body (0x4c): it hops after the player and fires an
+// eight-way ring; its last split leaves an embryo (0x4d).
+IS_FN IS_NOINLINE void is_ai_blastocyst_small(IsGame* g, int s, V2 d) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    int sf = n->state_frame;
+    int st = (int)n->state;
+    (void)d;
+    e->friction = e->friction * 0.9f;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        st = (int)n->state;
+    } else if (n->state == 0x10) {
+        is_sound(g, 0x1e, 2);
+        e->dead = 1;
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 0x4d, 0, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[c].flags &= ~4ull;
+        st = (int)n->state;
+    } else {
+        n->state = 3;
+        st = 3;
+    }
+    if (!e->dead) {
+        if (st == 4) {
+            sf = n->state_frame;
+            if (sf == 1) {
+                is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            }
+            if (sf == 0x12) {
+                is_sound(g, 0x30, 2);
+            }
+            if (0x14 <= sf) {
+                n->state_frame = sf;
+                e->friction = e->friction * 0.6f;
+            }
+        } else if (4 < st) {
+            if (st == 8) {
+                sf = n->state_frame;
+                if (sf == 1) {
+                    is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+                }
+                if (sf == 0x15) {
+                    is_sound(g, 0xd5, 2);
+                    IsParams q = is_params(g);
+                    is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 6, &q, out);
+                }
+                e->vel = v2(0, 0);
+            } else if (st == 0x10) {
+                if (n->state_frame == 1) {
+                    is_sprite_play(&e->sprite, IS_AN_Death, 1);
+                }
+            }
+        } else if (st == 3) {
+            sf = n->state_frame;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            if (is_random_n(&g->mt, 2) == 0) {
+                n->state = 4;
+                is_pf_reset_movement_target(n);
+            } else {
+                n->state = 8;
+            }
+        }
+    } else {
+        if (st != 0x10) {
+            e->flags |= 1;
+            e->dead = 0;
+            e->ent_coll = 0;
+            n->state = 0x10;
+            n->state_frame = 1;
+            e->invincible = 1;
+        }
+        if (n->state_frame == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Death, 1);
+        }
+    }
+    st = (int)n->state;
+    if (st != 8) {
+        is_pf_move_randomly(g, s, 0);
+    }
+    sf = n->state_frame;
+    if (0x1d < sf) {
+        e->friction = e->friction * 0.6f;
+    }
+    n->state_frame = sf + 1;
+}
+
+// Entity_NPC::ai_blastocyst: the big body (0x4a), the mediums (0x4b) and the small ones
+// (0x4c). The shared prologue faces the walk and picks the target vector.
+IS_FN IS_NOINLINE void is_ai_blastocyst(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        if (e->type != 0x4a) {
+            e->flags &= ~4ull;
+        }
+        n->state = 3;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+        e->flip_x = e->vel.x < 0.0f;
+    }
+    if (e->type == 0x4a) {
+        is_ai_blastocyst_big(g, s, d);
+    } else if (e->type == 0x4b) {
+        is_ai_blastocyst_med(g, s, d);
+    } else {
+        assert(e->type == 0x4c);
+        is_ai_blastocyst_small(g, s, d);
+    }
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -18934,21 +24733,12 @@ IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x803d7ull));
     int ot = o->type;
     if (ot == 4) {
-        // a bomb is not hit while it is still rising from the throw; it then only joins
-        // the tear's hit set and the tear lives on (no push)
+        // A tear fired away from a bomb passes through it during its first three frames.
         V2 d = v2_sub(o->pos, t->pos);
         if (v2_dot(d, t->vel) < 0.0f && is_frame_count(g, t) < 3) {
             return 1;
         }
         assert(!o->u.bomb.is_fetus);   // a Dr. Fetus bomb shrugs off enemy tears
-        for (int i = 0; i < tr->n_hit; i++) {
-            if (tr->hit[i] == o->index) {
-                return 1;
-            }
-        }
-        assert(tr->n_hit < IS_MAX_ENT);
-        tr->hit[tr->n_hit++] = o->index;
-        return 1;
     }
     if (ot == 0x197 || ot == 0x123 || ot == 0x19b || ot == 9) {
         assert(0);
@@ -19053,9 +24843,30 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x20 || t == 0x29 || t == 0x2c || t == 0x3a || t == 0x3b || t == 0x58
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
-        || t == 0x59 || t == 0xef || t == 0x21);
+        || t == 0x59 || t == 0xef || t == 0x21 || t == 0xe2 || t == 0xe3 || t == 0xf0
+        || t == 0xf2 || t == 0x4d || t == 0x120 || t == 0x132 || t == 0xe8 || t == 0xea
+        || t == 0xca || t == 0x12c || t == 0x137 || t == 0x28 || t == 0xda || t == 0x27
+        || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd
+        || t == 0x124 || t == 0x30 || t == 0xd9 || t == 0x105 || t == 0x24 || t == 0x64
+        || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
+        || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
+        || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
+        || t == 0x195 || t == 0x3e);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
+    if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
+        e->u.npc.i1 = 0;
+        return 1;
+    }
+    // a pitfall (0x123) collides with nothing but itself, and Vis's chubber projectile
+    // (variant 0x16) passes through active enemies
+    if ((t == 0x123) != (o->type == 0x123)) {
+        return 1;
+    }
+    if (t == 0x27 && e->variant == 0x16 && is_active_enemy(o)
+            && !(e->flags & 0x20000000)) {
+        return 1;
+    }
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
     // 0x119 and 0x104 cases is asserted away above); 0x1e ignores the 0x1c that hits it
     int ot2 = o->type;
@@ -19107,6 +24918,14 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if (!first && t == 0x1e && o->type == 0x1e) {
         is_remove(o);   // two boils meeting: the second is removed
     }
+    // the shop keeper is a statue: neither side is pushed and nothing is damaged
+    if (!first && t == 0x11) {
+        return 1;
+    }
+    // Gurdy lets the children she spawned pass through her body
+    if (!first && t == 0x24 && o->spawner_type == 0x24) {
+        return 1;
+    }
     // two ring-of-flies bodies ignore each other (its pair rule, past the 0x15 group)
     if (t == 0xde && ot2 == 0xde) {
         return 1;
@@ -19142,14 +24961,16 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
 // on the player and hurts by a half heart (a full one when large)
 IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
-    assert(!(p->flags & 0x80000082));  // can't-hit-player, explosive, hit-enemies
+    assert(!(p->flags & 0x80000080));  // can't-hit-player, hit-enemies
     if (first || o->type != 1) {
         assert(o->type == 1 || (o->type != 3));
         return 0;
     }
     e->dead = 1;
-    uint32_t flags = (uint32_t)((((int)p->flags << 16) >> 31) & 2);
-    is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags);
+    if (!(p->flags & 2)) {
+        uint32_t flags = (uint32_t)((((int)p->flags << 16) >> 31) & 2);
+        is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags);
+    }
     return 0;
 }
 
@@ -19239,6 +25060,9 @@ IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
     if (a->type == 5) {
         return is_pickup_collision(g, a, b, first);
     }
+    if (a->type == 6) {
+        return is_slot_collision(g, a, b, first);
+    }
     if (a->type == 4) {
         return is_bomb_collision(g, a, b, first);
     }
@@ -19279,6 +25103,187 @@ IS_FN int is_handle_collisions(IsGame* g, IsEnt* a, IsEnt* b) {
     int ra = is_handle_collision(g, a, b, 1);
     int rb = is_handle_collision(g, b, a, 0);
     return ra | rb;
+}
+
+// ---- KAGE::Math::Capsule (Entity::collide_capsules' capsule physics) ----
+// A capsule is the segment (A, B) of radius Radius. Capsule::Capsule builds it from a
+// position, Size, SizeMulti and SpriteRotation: the long axis lies along the larger
+// SizeMulti axis, so the direction is (cos, sin) when X is the longer one and
+// (sin, cos) when Y is (the game's two branches disagree on the order).
+typedef struct IsCapsule {
+    V2 center;                      // +0x0 Center
+    V2 a, b;                        // +0x8, +0x10 the axis ends
+    V2 dir;                         // +0x18 Direction
+    float radius, half;             // +0x20 Radius, +0x24 HalfLength
+} IsCapsule;
+
+// Capsule::Capsule(position, size, size_multi, sprite_rotation)
+IS_FN IsCapsule is_capsule(V2 pos, float size, V2 multi, float rotation) {
+    IsCapsule c;
+    float rad = is_degrees_to_radians(rotation);
+    float x = multi.x * size, y = size * multi.y;
+    c.center = pos;
+    if (x > y) {
+        c.radius = y;
+        c.half = x - y;
+        c.dir = v2(is_cosf(rad), is_sinf(rad));
+    } else {
+        float s, co;
+        is_sincosf(rad, &s, &co);
+        c.radius = x;
+        c.half = y - x;
+        c.dir = v2(s, co);
+    }
+    c.a = v2_sub(c.center, v2_mul(c.dir, c.half));
+    c.b = v2_add(c.center, v2_mul(c.dir, c.half));
+    return c;
+}
+
+// Capsule::pointSegmentVector: the vector from the point to its closest point on (a, b)
+IS_FN V2 is_point_segment_vector(V2 p, V2 a, V2 b) {
+    V2 d = v2_sub(b, a);
+    float ls = v2_len_sq(d);
+    if (fabsf(ls) < 0.0001f) {
+        return v2_sub(p, a);
+    }
+    float t = v2_dot(v2_sub(p, a), d) / ls;
+    if (t < 0.0f) {
+        return v2_sub(p, a);
+    }
+    if (1.0f <= t) {
+        return v2_sub(p, b);
+    }
+    return v2_sub(p, v2_add(a, v2_mul(d, t)));
+}
+
+// Capsule::segmentsIntersect: the crossing point of (p1, p2) with (p3, p4)
+IS_FN int is_segments_intersect(V2 p1, V2 p2, V2 p3, V2 p4, V2* out) {
+    V2 u = v2_sub(p2, p1), v = v2_sub(p4, p3);
+    float den = u.y * v.x - u.x * v.y;
+    if (den == 0.0f) {
+        return 0;
+    }
+    float t = ((p3.y - p1.y) * u.x + (p1.x - p3.x) * u.y) / den;
+    if (t < 0.0f || 1.0f < t) {
+        return 0;
+    }
+    float s = ((p1.y - p3.y) * v.y + (p3.x - p1.x) * v.x) / -den;
+    if (s < 0.0f || 1.0f < s) {
+        return 0;
+    }
+    *out = v2_add(p1, v2_mul(u, t));
+    return 1;
+}
+
+// Capsule::collide: whether two capsules touch and the separation vector that pushes
+// them apart (the closest endpoint pair for the overlap, else the crossing push)
+IS_FN int is_capsule_collide(const IsCapsule* a, const IsCapsule* b, V2* sep) {
+    V2 off = v2(0, 0);
+    V2 hit;
+    if (is_segments_intersect(a->a, a->b, b->a, b->b, &hit)) {
+        V2 best = v2_sub(hit, a->a);
+        float d = v2_len_sq(best);
+        float radius = a->radius;
+        V2 t = v2_sub(hit, a->b);
+        float f = v2_len_sq(t);
+        if (f < d) {
+            d = f;
+            best = t;
+        }
+        t = v2_sub(b->a, hit);
+        f = v2_len_sq(t);
+        if (f < d) {
+            d = f;
+            best = t;
+            radius = b->radius;
+        }
+        t = v2_sub(b->b, hit);
+        f = v2_len_sq(t);
+        if (f < d) {
+            d = f;
+            best = t;
+            radius = b->radius;
+        }
+        d = sqrtf(d);
+        d = d + radius;
+        off = v2_mul(v2_norm(best), d);
+    }
+    V2 a1 = a->a, b1 = a->b, a2 = b->a, b2 = b->b;
+    if (!v2_is_zero(off)) {
+        a1 = v2_add(a1, off);
+        b1 = v2_add(b1, off);
+        a2 = v2_add(a2, off);
+        b2 = v2_add(b2, off);
+    }
+    V2 c1 = is_point_segment_vector(a1, a2, b2);
+    V2 c2 = is_point_segment_vector(b1, a2, b2);
+    V2 c3 = is_point_segment_vector(a2, a1, b1);
+    V2 c4 = is_point_segment_vector(b2, a1, b1);
+    c1 = v2(-c1.x, -c1.y);
+    c2 = v2(-c2.x, -c2.y);
+    float f1 = v2_len_sq(c1), f2 = v2_len_sq(c2), f3 = v2_len_sq(c3), f4 = v2_len_sq(c4);
+    V2 near_b = c2;
+    if (f1 < f2) {
+        near_b = c1;
+        f2 = f1;
+    }
+    V2 near_a = c4;
+    if (f3 < f4) {
+        near_a = c3;
+        f4 = f3;
+    }
+    if (f4 <= f2) {
+        *sep = near_a;
+    } else {
+        *sep = near_b;
+        f4 = f2;
+    }
+    float r = a->radius + b->radius;
+    if (f4 < r * r) {
+        if (f4 == 0.0f) {
+            *sep = off;
+            return 1;
+        }
+        float dist = sqrtf(f4);
+        *sep = v2_add(v2_mul(v2_div(*sep, dist), r - dist), off);
+        return 1;
+    }
+    return 0;
+}
+
+// Entity::collide_capsules: the two capsules, the handlers, then the mass push
+IS_FN int is_collide_capsules(IsGame* g, IsEnt* a, IsEnt* b) {
+    if (b->type < a->type) {
+        IsEnt* t = a;
+        a = b;
+        b = t;
+    }
+    IsCapsule ca = is_capsule(a->pos, a->size, a->size_multi, a->sprite_rotation);
+    IsCapsule cb = is_capsule(b->pos, b->size, b->size_multi, b->sprite_rotation);
+    V2 sep;
+    if (!is_capsule_collide(&ca, &cb, &sep)) {
+        return 0;
+    }
+    if (is_handle_collisions(g, a, b) != 0) {
+        return 0;
+    }
+    float wb = a->mass / (b->mass + a->mass);
+    float wa = 1.0f - wb;
+    if (!v2_is_zero(sep)) {
+        V2 rel = v2_sub(b->vel, a->vel);
+        float slen = v2_len(rel);
+        float seplen = v2_len(sep);
+        V2 imp = v2_mul(v2_div(sep, seplen), slen);
+        if (!(a->flags & 0x40000000)) {
+            a->pos = v2_sub(a->pos, v2_mul(sep, wa));
+            a->vel = v2_sub(a->vel, v2_mul(imp, wa));
+        }
+        if (!(b->flags & 0x40000000)) {
+            b->pos = v2_add(b->pos, v2_mul(sep, wb));
+            b->vel = v2_add(b->vel, v2_mul(imp, wb));
+        }
+    }
+    return 1;
 }
 
 // Entity::collide_circles: type-ordered pair, overlap, handlers, then the mass push
@@ -19336,49 +25341,70 @@ IS_FN void is_collide_circles(IsGame* g, IsEnt* a, IsEnt* b) {
     }
 }
 
-// Entity::Collide
+// Entity::Collide: capsules whenever either SizeMulti is not One
 IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b) {
-    assert(a->size_multi.x == 1.0f && a->size_multi.y == 1.0f && b->size_multi.x == 1.0f
-        && b->size_multi.y == 1.0f);  // capsules
+    if (a->size_multi.x != 1.0f || a->size_multi.y != 1.0f || b->size_multi.x != 1.0f
+            || b->size_multi.y != 1.0f) {
+        is_collide_capsules(g, a, b);
+        return;
+    }
     is_collide_circles(g, a, b);
 }
 
+// CellSpace::insert's box: Size * SizeMulti, or the AABB of that box rotated by
+// SpriteRotation when the size multiplier is not One
 IS_FN void is_cells(const IsEnt* e, int* x0, int* x1, int* y0, int* y1) {
     V2 h = v2(e->size_multi.x * e->size, e->size_multi.y * e->size);
+    if ((e->size_multi.x != 1.0f || e->size_multi.y != 1.0f) && e->sprite_rotation != 0.0f) {
+        float s, c;
+        is_sincosf(is_degrees_to_radians(e->sprite_rotation), &s, &c);
+        h = v2(fabsf(c * h.x) + fabsf(h.y * s), fabsf(h.y * c) + fabsf(h.x * s));
+    }
     *x0 = (int)((e->pos.x - h.x) / 80.0f);
     *x1 = (int)((e->pos.x + h.x) / 80.0f);
     *y0 = (int)((e->pos.y - h.y) / 80.0f);
     *y1 = (int)((e->pos.y + h.y) / 80.0f);
 }
 
+// The entry covers the cells x + 15 * y of its box (an x outside 0..14 lands in the next or
+// the previous row, as in the game's cell index)
 IS_FN void is_space_add(IsSpace* sp, const IsEnt* e, int slot) {
     int x0, x1, y0, y1;
     is_cells(e, &x0, &x1, &y0, &y1);
     int k = sp->n++;
     sp->ent[k] = slot;
     sp->idx[k] = e->index;
-    sp->x0[k] = x0;
-    sp->x1[k] = x1;
-    sp->y0[k] = y0;
-    sp->y1[k] = y1;
-}
-
-IS_FN int is_space_covers(const IsSpace* sp, int k, int cell) {
-    for (int y = sp->y0[k]; y <= sp->y1[k]; y++) {
-        int x = cell - 15 * y;
-        if (sp->x0[k] <= x && x <= sp->x1[k]) {
-            return 1;
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            int c = x + 15 * y;
+            if (0 <= c && c < 135) {
+                sp->cell[c][k >> 5] |= 1u << (k & 31);
+                sp->used[c >> 5] |= 1u << (c & 31);
+            }
         }
     }
-    return 0;
+}
+
+// An emptied space (only the cells its entries set are cleared)
+IS_FN void is_space_clear(IsSpace* sp) {
+    for (int w = 0; w < 5; w++) {
+        for (uint32_t u = sp->used[w]; u != 0; u &= u - 1) {
+            int c = 32 * w + is_ctz(u);
+            for (int i = 0; i < IS_MAX_ENT / 32; i++) {
+                sp->cell[c][i] = 0;
+            }
+        }
+        sp->used[w] = 0;
+    }
+    sp->n = 0;
 }
 
 // The entries of one cell, in insertion order, up to its 40
-IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
+IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
     int m = 0;
-    for (int k = 0; k < sp->n && m < 40; k++) {
-        if (is_space_covers(sp, k, cell)) {
-            out[m++] = sp->ent[k];
+    for (int w = 0; w < IS_MAX_ENT / 32 && m < 40; w++) {
+        for (uint32_t b = sp->cell[cell][w]; b != 0 && m < 40; b &= b - 1) {
+            out[m++] = sp->ent[32 * w + is_ctz(b)];
         }
     }
     return m;
@@ -19399,19 +25425,20 @@ IS_FN void is_pair_mark(IsPairs* pr, int a, int b) {
     is_pair_new(pr, a, b, 1);
 }
 
-// CellSpace::collide(other): cells ascending, this space's entries then the other's
+// CellSpace::collide(other): cells ascending (those this space has entries in), this
+// space's entries then the other's
 IS_FN void is_space_collide(IsGame* g, IsPairs* pr, const IsSpace* sa, const IsSpace* sb) {
     int16_t ca[40], cb[40];
-    for (int cell = 0; cell < 135; cell++) {
-        int na = is_space_cell(sa, cell, ca);
-        if (na == 0) {
-            continue;
-        }
-        int nb = is_space_cell(sb, cell, cb);
-        for (int i = 0; i < na; i++) {
-            for (int j = 0; j < nb; j++) {
-                if (ca[i] != cb[j] && is_pair_new(pr, ca[i], cb[j], 1)) {
-                    is_collide(g, &g->ent[ca[i]], &g->ent[cb[j]]);
+    for (int w = 0; w < 5; w++) {
+        for (uint32_t u = sa->used[w]; u != 0; u &= u - 1) {
+            int cell = 32 * w + is_ctz(u);
+            int na = is_space_cell(sa, cell, ca);
+            int nb = is_space_cell(sb, cell, cb);
+            for (int i = 0; i < na; i++) {
+                for (int j = 0; j < nb; j++) {
+                    if (ca[i] != cb[j] && is_pair_new(pr, ca[i], cb[j], 1)) {
+                        is_collide(g, &g->ent[ca[i]], &g->ent[cb[j]]);
+                    }
                 }
             }
         }
@@ -19420,12 +25447,14 @@ IS_FN void is_space_collide(IsGame* g, IsPairs* pr, const IsSpace* sa, const IsS
 
 IS_FN void is_space_collide_self(IsGame* g, IsPairs* pr, const IsSpace* sp) {
     int16_t c[40];
-    for (int cell = 0; cell < 135; cell++) {
-        int n = is_space_cell(sp, cell, c);
-        for (int i = 0; i < n; i++) {
-            for (int j = i + 1; j < n; j++) {
-                if (c[i] != c[j] && is_pair_new(pr, c[i], c[j], 1)) {
-                    is_collide(g, &g->ent[c[i]], &g->ent[c[j]]);
+    for (int w = 0; w < 5; w++) {
+        for (uint32_t u = sp->used[w]; u != 0; u &= u - 1) {
+            int n = is_space_cell(sp, 32 * w + is_ctz(u), c);
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 1; j < n; j++) {
+                    if (c[i] != c[j] && is_pair_new(pr, c[i], c[j], 1)) {
+                        is_collide(g, &g->ent[c[i]], &g->ent[c[j]]);
+                    }
                 }
             }
         }
@@ -19463,7 +25492,11 @@ IS_FN void is_collide_all(IsGame* g) {
     IsSpace *sn = &g->scratch.collide.n, *sp = &g->scratch.collide.p;
     IsSpace* sk = &g->scratch.collide.k;
     IsPairs* pr = &g->scratch.collide.pr;
-    sf->n = st->n = sn->n = sp->n = sk->n = 0;
+    is_space_clear(sf);
+    is_space_clear(st);
+    is_space_clear(sn);
+    is_space_clear(sp);
+    is_space_clear(sk);
     pr->n_ord = 0;
     for (int k = 0; k < g->n_order; k++) {
         int s = g->order[k];
@@ -19520,8 +25553,8 @@ IS_FN void is_collide_all(IsGame* g) {
 
 IS_FN IsDesc* is_desc(IsGame* g, int idx);
 IS_FN int is_get_target_slot(IsGame* g, int cell, int dir);
-static int is_render_lights_on(const IsGame* g);
-static int is_light_source(int type, int variant, uint64_t flags, float hp);
+IS_FN int is_render_lights_on(const IsGame* g);
+IS_FN int is_light_source(int type, int variant, uint64_t flags, float hp);
 IS_FN void is_room_check_enter_door(IsGame* g);
 
 // Room+0x2a08 the backdrop (eRoomBackdrop) of the floor, measured per (Game stage, stage
@@ -19888,7 +25921,9 @@ IS_FN IS_NOINLINE void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, u
         e->variant = 1;
     }
     if (e->type == 5 && e->variant == 0x12d) {
-        assert(0);   // ItemPool::GetCard: the item-pool slice
+        // the "random rune" entry becomes a card pickup with a rune from GetCard
+        e->variant = 300;
+        e->subtype = (uint16_t)is_item_pool_get_card(g, is_rng_next(&r), 0, 1, 1);
     }
     if (e->type == 5) {
         uint32_t u = is_rng_next(&r);
@@ -19921,8 +25956,11 @@ IS_FN IS_NOINLINE void is_fix_spawn_entry(IsGame* g, IsRoomEntry* e, int tile, u
             }
             goto after_pickup;
         } else {
-            if (e->variant == 300 && e->subtype != 0) {
-                assert(0);   // card unlocks: ItemConfig/ItemPool (the item slice)
+            if (e->variant == 300 && e->subtype != 0 && e->subtype < IS_N_CARDS
+                    && 0 <= IS_TAB(IS_CARDS)[e->subtype].achievement
+                    && !is_unlocked(g, IS_TAB(IS_CARDS)[e->subtype].achievement)) {
+                // a locked card is replaced by an unlocked one
+                e->subtype = (uint16_t)is_item_pool_get_card(g, u, 1, 1, 0);
             }
             goto after_pickup;
         }
@@ -19942,9 +25980,10 @@ after_pickup:;
         int cfg_var = cfg < 0 ? 0 : IS_TAB(IS_ROOMCFG)[cfg].variant;
         int type = e->type;
         int variant = e->variant;
-        if (cfg >= 0 && (IS_TAB(IS_ROOMCFG)[cfg].doors & 1)) {
-            return;   // no variant or champion rolls in that room
-        }
+        // the game's "no variant or champion rolls in that room" gate tests bit 0 of
+        // RoomConfig::Room+0x40, the XML rooms' `flags` attribute: only mod rooms set it,
+        // the .stb rooms carry 0 there (LoadStageBinary sets bits 2 and 3, read_room clears
+        // the field), so the rolls below always run
         if (type == 9000) {
             // the trapdoor (Level::IsNextStageAvailable and the womb special case)
             assert(0);
@@ -20193,7 +26232,9 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         if (r->grid[tile].type != IS_GRID_NULL) {
             return 0;
         }
-        int not_shop = !(cfg >= 0 && (IS_TAB(IS_ROOMCFG)[cfg].doors & 2));
+        // RoomConfig::Room+0x40 flags are zero in the loaded binary rooms, not the
+        // unrelated AllowedDoors bitmask at +0x28.
+        int not_shop = 1;
         switch (type) {
         case 0: gt = IS_GRID_DECORATION; break;
         case 1000:
@@ -20350,7 +26391,7 @@ IS_FN void is_grid_state_write(uint8_t* st, const IsGrid* e) {
 IS_FN void is_room_restore_state(IsGame* g) {
     IsDesc* d = is_desc(g, g->room_index);
     for (int k = 0; k < d->n_saved; k++) {
-        IsSavedEnt* s = &d->saved[k];
+        IsSavedEnt* s = &g->lev.saved[d->saved_off + k];
         V2 pos = v2(s->px, s->py);
         int sl = is_spawn(g, s->type, s->variant, s->subtype, pos, v2(0, 0), -1,
             s->init_seed);
@@ -20430,6 +26471,21 @@ IS_FN void is_room_save_state(IsGame* g) {
             memset(is_desc_grid_state(g, d, i), 0, 0x20);
         }
     }
+    // the descriptor's vector is cleared at the top (end = begin, capacity kept): the
+    // pool region is reused when it fits and a fresh one is taken otherwise
+    int n_save = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (!e->dead && is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
+            n_save++;
+        }
+    }
+    if (d->saved_off < 0 || d->saved_cap < n_save) {
+        d->saved_off = g->lev.saved_used;
+        d->saved_cap = n_save;
+        g->lev.saved_used += n_save;
+        assert(g->lev.saved_used <= IS_SAVED_MAX);
+    }
     for (int k = 0; k < g->n_order; k++) {
         const IsEnt* e = &g->ent[g->order[k]];
         if (e->dead) {
@@ -20438,8 +26494,7 @@ IS_FN void is_room_save_state(IsGame* g) {
         if (!is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
             continue;
         }
-        assert(d->n_saved < (int)(sizeof(d->saved) / sizeof(d->saved[0])));
-        IsSavedEnt* s = &d->saved[d->n_saved++];
+        IsSavedEnt* s = &g->lev.saved[d->saved_off + d->n_saved++];
         memset(s, 0, sizeof(*s));
         s->type = e->type;
         s->variant = e->variant;
@@ -20607,7 +26662,22 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
     IsRoom* r = &g->room;
+    // Room::Init preserves the shockwave parameters and ambient sound volumes.
+    V2 pos[2] = {r->shockwave_pos[0], r->shockwave_pos[1]};
+    float sfx[2] = {r->amb_sfx[0], r->amb_sfx[1]};
+    float value[2] = {r->ambient_value[0], r->ambient_value[1]};
+    float strength[2] = {r->shockwave_strength[0], r->shockwave_strength[1]};
+    float delta[2] = {r->ambient_delta[0], r->ambient_delta[1]};
+    int duration[2] = {r->ambient_duration[0], r->ambient_duration[1]};
     memset(r, 0, sizeof(*r));
+    for (int i = 0; i < 2; i++) {
+        r->amb_sfx[i] = sfx[i];
+        r->shockwave_pos[i] = pos[i];
+        r->ambient_value[i] = value[i];
+        r->shockwave_strength[i] = strength[i];
+        r->ambient_delta[i] = delta[i];
+        r->ambient_duration[i] = duration[i];
+    }
     r->random_tile = -1;
     g->n_order = 0;
     // the room's update list is emptied and the player is put back first without taking a
@@ -20702,12 +26772,27 @@ IS_FN void is_room_remove_doors(IsGame* g) {
     }
 }
 
+// Room::Init's decoration position (not GetRandomPosition: no margin, and the first draw
+// scales Y, the second X)
+IS_FN V2 is_room_deco_position(IsGame* g) {
+    const IsRoom* r = &g->room;
+    float ry = is_random(&g->mt);
+    float rx = is_random(&g->mt);
+    return v2(rx * (r->right - r->left) + r->left, (r->bottom - r->top) * ry + r->top);
+}
+
 // A cosmetic effect at a random point of the room's bounds (the two Random() draws and the
-// spawn seed; the position only moves the sprite)
+// spawn seed; the position only moves the sprite). The ambient dust (0x15) and flies (0x21)
+// are gameplay effects: they are real entities and the game updates them at once
 IS_FN void is_room_effect_at_random(IsGame* g, int variant) {
-    is_random(&g->mt);
-    is_random(&g->mt);
-    is_mt_u32(&g->mt);
+    V2 p = is_room_deco_position(g);
+    uint32_t seed = is_mt_u32(&g->mt);
+    if (variant == 0x15 || variant == 0x21) {
+        int s = is_spawn(g, 1000, variant, 0, p, v2(0, 0), -1, seed);
+        is_effect_update(g, s);
+        is_hook(g, 'E', s);
+        return;
+    }
     is_cosmetic_effect(g, variant);
     is_hook(g, 'U', variant);
 }
@@ -20865,6 +26950,23 @@ IS_FN void is_room_boss_ids(IsGame* g) {
     }
 }
 
+// Room::LoadBackdropGraphics -> FXLayers::Init (fxlayers.xml): one Random() per fxRay node
+// (the sixteen of the stock file, in every rayGroup: the group's `stages` attribute only
+// picks which one renders) and one Random(2) per vein slot (ten). The sacrifice room and
+// Mega Satan's room (music 0x37) run FXLayers::Unload instead.
+IS_FN void is_room_fx_layers_init(IsGame* g) {
+    IsRoom* r = &g->room;
+    if (r->type == IS_RT_DUNGEON || r->music_id == 0x37) {
+        return;
+    }
+    for (int i = 0; i < 16; i++) {
+        is_random(&g->mt);
+    }
+    for (int i = 0; i < 10; i++) {
+        is_random_n(&g->mt, 2);
+    }
+}
+
 // Room::Init(RoomConfig::Room const*, RoomDescriptor*): the room's grid, its layout
 // spawns, doors and walls, the saved entities and the first-visit decorations
 IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
@@ -20874,12 +26976,19 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[d->data];
     const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
     int shape = cfg->shape;
+    d->cfg_shape = cfg->shape;
     is_room_reset(g);
     r->shape = shape;
     r->type = cfg->type;
     r->w = lay->w + 2;
     r->h = lay->h + 2;
     r->backdrop = is_backdrop_type(g);
+    // the game reads the descriptor through Room+8: its flags stay in the level's
+    // descriptor, which every write below goes through
+    r->deco_seed = d->deco_seed;
+    r->spawn_seed = d->spawn_seed;
+    r->award_seed = d->award_seed;
+    r->list_index = d->list_index;
     g->room_start = g->frame;      // Room+0x159c
     g->room_plates = 0;            // Room+0x416d
     for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
@@ -20907,6 +27016,10 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             r->right = b.x + 20.0f;
             r->bottom = b.y + 20.0f;
         }
+    }
+    is_room_fx_layers_init(g);
+    for (int i = 0; i < 2; i++) {
+        r->ambient_frame[i] = r->ambient_duration[i];     // Room+0x3c44 = +0x3c48
     }
     g->room_first_visit = d->visited == 0;
     if (d->visited == 0) {
@@ -20976,7 +27089,16 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     }
     for (int slot = 0; slot < 8; slot++) {
         if ((d->doors >> slot) & 1) {
-            is_room_make_door(g, slot);
+            int i = r->door_cell[slot];
+            if (i >= 0 && r->grid[i].type == IS_GRID_DOOR) {
+                // Restoring the grid does not populate Room's door pointers. make_door
+                // finds the restored door in its cell and initializes it a second time.
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_grid_init(g, i, seed);
+                r->door[slot].direction = slot % 4;
+            } else {
+                is_room_make_door(g, slot);
+            }
         }
     }
     is_room_try_mega_satan_door(g);
@@ -21067,6 +27189,8 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     } else if (r->music_id == 0x3e) {
         is_room_remove_doors(g);
     }
+    // the first-visit block, before Room::Init's VisitedCount increment
+    is_room_first_visit_spawns(g, cfg);
     d->visited = d->visited + 1;
     // the burning basement's (stage 1-2, type 2) ten poofs around the room
     if ((uint32_t)(g->stage - 1) < 2 && g->stage_type == 2) {
@@ -21084,7 +27208,6 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             && is_collectible_count(&g->player) >= 9 && g->room_first_visit) {
         assert(0);   // Game::Spawn(6, 0xc) at cell 0x1a (slots)
     }
-    is_room_first_visit_spawns(g, cfg);
     // the room starts clear when it has no enemies (no award, no reward)
     {
         int n = g->room_enemies_new + g->room_enemies;
@@ -21217,6 +27340,19 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
     if (r->room_timer > 0) {
         r->room_timer--;
     }
+    // the sacrifice room's troll bombs: one at a random point of the room every 5 frames
+    if (r->bomb_timer > 0) {
+        if (r->bomb_timer == (r->bomb_timer / 5) * 5) {
+            float t = is_random(&g->mt);
+            V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
+            float m = d.y <= d.x ? d.x : d.y;
+            V2 c = v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
+            V2 at = is_find_free_pickup_spawn(g, c, t * m, 0);
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 4, 3, 0, at, v2(0, 0), -1, seed);
+        }
+        r->bomb_timer--;
+    }
 }
 
 // Level::Update (== Room::Update): the grid pass and the path decay, EntityList::Update
@@ -21224,8 +27360,8 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
 // counters, the collisions, then the room's tail (the clear countdown and the doors, the
 // door entry check). `pdelta` is the number of 60 Hz frames since the previous player
 // update ('P').
-IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta) {
-    is_hook(g, 'G', 0);  // the even manager frame has begun before grid updates
+IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int paused) {
+    g->paused = paused;   // Game::IsPaused while the transition does the update
     is_room_update_grids(g);
     is_room_path_decay(g);
     // Room::Update's boss count (Room+0x4168): the alive bosses of the last recount plus
@@ -21255,9 +27391,11 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta) {
                     is_hook(g, 'U', s);
                 }
             } else if (e->type == 5) {
-                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE
-                is_pickup_update(g, s);
-                is_hook(g, 'E', s);
+                // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE, a
+                // live troll bomb key (which returns early) does not
+                if (is_pickup_update(g, s)) {
+                    is_hook(g, 'E', s);
+                }
             } else if (e->type == 4) {
                 is_bomb_update(g, s);
                 is_hook(g, 'E', s);
@@ -21265,6 +27403,8 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta) {
                 // an effect that removes itself still reaches its MC_POST_EFFECT_UPDATE
                 is_effect_update(g, s);
                 is_hook(g, 'E', s);
+            } else if (e->type == 6) {
+                is_slot_update(g, s);   // slots have no sync bit
             } else if (e->type == 7) {
                 is_laser_update(g, s);   // it emits its own MC_POST_LASER_UPDATE record
             } else {
@@ -21324,7 +27464,7 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     is_room_update_clear(g);
     is_room_check_enter_door(g);
     is_room_falling_ambient(g);
-    is_room_ambient_sounds(g);
+    is_room_ambient_sounds(g, paused);
 }
 
 // Room::PreRenderShadows' Random() draws: every light source jitters (two draws each)
@@ -21484,16 +27624,17 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
             assert(0);   // GridEntity_Door::TryBlowOpen (the secret room's door)
         }
         if (nd->visited != 0 && dd->target_index == L->prev_room) {
-            // GridEntity_Door::SetLocked(false)
+            // GridEntity_Door::SetLocked(false): (-(uint)!lock & 7) + 1, so an unlocked
+            // door takes the open look (8); a barred (4) door keeps it
             if (door->variant != 4) {
-                door->variant = 1;
+                door->variant = 8;
                 assert(door->state == 1);   // play_animation only animates
             }
         }
     }
     // Game::ChangeRoom's Level::Update: the new room's first update in the same frame
     // (its player update is the 'P' two 60 Hz frames after the walk started)
-    is_level_update(g, held, 2);
+    is_level_update(g, held, 2, 1);   // the room transition keeps the game paused
     // change_room after Game::ChangeRoom: the player's velocity is zeroed and its
     // controls stay off until the walk ends; the walk's anim 0 shows the player again
     g->ent[0].vel = v2(0, 0);
@@ -21525,7 +27666,7 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
         float dist = sqrtf(dx * dx + dy * dy);
         if (e->state != 2 || 25.0f <= dist) {
             if ((e->variant == 1 || e->variant == 2 || e->variant == 3 || e->variant == 4
-                    || e->variant == 5) && (g->room.desc_flags & 1) && dist < 60.0f) {
+                    || e->variant == 5) && (is_desc(g, g->room_index)->flags & 1) && dist < 60.0f) {
                 if ((uint32_t)k == (uint32_t)g->player.movement_direction) {
                     is_door_try_unlock(g, i);
                 }
@@ -21556,6 +27697,7 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
 // changes the room and runs the new room's Level::Update, 7 frames fade, and the tenth
 // ends the walk with one player update
 IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
+    g->paused = 1;   // RoomTransition is active: Game::IsPaused holds for the whole walk
     if (g->trans_state == 1) {
         g->trans_timer = 0;
         g->ent[0].visible = 0;
@@ -21579,6 +27721,7 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     g->player.controls_enabled = 1;
     g->trans_state = 0;
     g->trans_fade = 0.0f;
+    g->paused = 0;   // RoomTransition::IsActive is over
 }
 
 // ---- Level generation ----
@@ -23813,6 +29956,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
     IsLevel* L = &g->lev;
     is_rng_next(&L->rng);
     L->grid_used = 0;
+    L->saved_used = 0;
     for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
         IsDesc* d = &L->desc[i];
         memset(d, 0, sizeof(*d));
@@ -23821,6 +29965,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
         d->list_index = i;
         d->data = -1;
         d->grid_off = -1;
+        d->saved_off = -1;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = -1;
         }
@@ -23917,6 +30062,15 @@ IS_FN void is_generate_blue_womb(IsGame* g) {
     }
 }
 
+// Level::Init's Level+8 roll (its own RNG's first draw): a zero makes the floor "alt";
+// the Depths, Womb and Necropolis halves always are, the eighth stage only on a zero
+IS_FN int is_level_alt_roll(IsRng* r, int stage) {
+    if (is_rng_int(r, 1) != 0) {
+        return 0;
+    }
+    return (stage != 4 && stage != 2 && stage != 6) ? (stage == 8) : 1;
+}
+
 // Level::Init
 IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     IsLevel* L = &g->lev;
@@ -23925,8 +30079,7 @@ IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     L->rng = is_rng(seed, 0x23);
     L->rng2 = is_rng(seed, 2);
     is_reset_room_list(g);
-    // Level+8: only the second Womb half reports as "alt"
-    L->is_alt = is_rng_int(&L->rng, 1) == 0 ? (uint8_t)(stage == 8) : 0;
+    L->is_alt = (uint8_t)is_level_alt_roll(&L->rng, stage);
     L->heart_picked = 0;
     L->n_room = 0;
     L->start_room = 0x54;
@@ -24301,6 +30454,29 @@ IS_FN int is_render_lights_on(const IsGame* g) {
     return g->lighting && (0.0f < g->darkness || (g->curses & 1) || lit);
 }
 
+// HUD::ShowFortuneText: the paper at HUD+0xc2700 slides in with the given animation
+// ("Text" for a one-line text like "You Feel Blessed!", Text2/Text3 for two/three)
+IS_FN void is_hud_show_fortune(IsGame* g, int anim) {
+    is_sprite_play(&g->hud_fortune, anim, 1);
+}
+
+// HUD::Update, in the part that draws from the global MT: the fortune paper's clock and
+// its SlideIn/SlideOut sound. HUD::Update runs once per game frame, first thing in
+// Game::Update (HUD::LoadGraphics has loaded the paper before the first of them)
+IS_FN void is_hud_update(IsGame* g) {
+    is_hook(g, 'G', 0);  // the even manager frame has begun (before grid updates)
+    if (!g->hud_fortune.loaded) {
+        is_sprite_reset(&g->hud_fortune);
+        is_sprite_load(&g->hud_fortune, IS_ANM2_ui_ui_fortunepaper_anm2);
+    }
+    is_sprite_update(&g->hud_fortune);
+    if (((is_sprite_event(&g->hud_fortune, IS_EV_SlideIn)
+            || is_sprite_event(&g->hud_fortune, IS_EV_SlideOut)))
+            && is_sprite_playing(&g->hud_fortune, -1)) {
+        is_sound(g, 0xfc, 2);
+    }
+}
+
 // Game::Render's draws (every 60 Hz frame renders before it updates): Random(3) for the
 // hallucination snapshot while the room's frame count is 30, then the light pass over the
 // update list. The values only move sprites, so only the draws are kept.
@@ -24323,9 +30499,11 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->held = held;
     while (g->trans_state) {
         // the odd 60 Hz frame renders and only interpolates (no player update while the
-        // walk runs), the even one renders and then updates the transition
+        // walk runs), the even one renders and then updates the transition (its
+        // Game::Update starts with HUD::Update)
         is_render(g);
         is_render(g);
+        is_hud_update(g);
         is_transition_frame(g, held);
     }
     // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
@@ -24335,22 +30513,35 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     while (g->overlay_state == 2) {
         is_render(g);
         is_render(g);
+        is_hud_update(g);
         if (g->overlay_frame < 34) {
             g->overlay_frame++;     // ItemOverlay::Update's frame of the animation
             continue;
         }
         g->overlay_state = 0;
         g->frame++;
-        is_level_update(g, held, 2 * (g->overlay_frame + 1));
+        is_level_update(g, held, 2 * (g->overlay_frame + 1), 0);
         return;
     }
     is_render(g);
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
     is_player_collide_with_grid(g, &g->ent[0], 0);
+    // Entity_Laser::Interpolate runs update_laser on the odd manager frame. Position is
+    // reverted before the next logic update, but fade and rotation changes persist.
+    for (int k = 1; k < g->n_order; k++) {
+        int s = g->order[k];
+        IsEnt* e = &g->ent[s];
+        if (e->exists && e->type == 7 && !e->u.laser.first_update) {
+            V2 pos = e->pos;
+            is_laser_update_laser(g, s, 1);
+            e->pos = pos;
+        }
+    }
     is_render(g);
+    is_hud_update(g);
     g->frame++;
-    is_level_update(g, held, 1);
+    is_level_update(g, held, 1, 0);
 }
 
 // ---- Env: observations ----
@@ -24363,9 +30554,16 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 //         blocks walking, pit, hazard, destructible, door; cells outside the room block
 //   enemies: the IS_OBS_N_ENEMY nearest live enemies, IS_OBS_ENEMY features each
 //   projectiles: the IS_OBS_N_PROJ nearest live projectiles, IS_OBS_PROJ features each
+//   doors: per door slot, the door and the room behind it as the minimap shows it
+//          (IS_OBS_DOOR features; a hidden door is absent until it is open)
+//   minimap: IS_OBS_MAP x IS_OBS_MAP cells of the floor's grid around the current room,
+//            IS_OBS_MAPC channels each: a room shows once visited or next to a visited room
+//            (secret rooms once visited)
+//   pickups: the IS_OBS_N_PICKUP nearest pickups, IS_OBS_PICKUP features each
 // Positions of records are relative to the player in units of 400 (10 cells), records
 // are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
 // the stored element type (the CUDA env defines it as bf16 before including this file).
+// Room types are eRoomType: 2 shop, 4 treasure, 5 boss, 7 secret, 8 super secret.
 #ifndef IS_OBS_T
 #define IS_OBS_T float
 #define IS_OBS_SET(p, v) (*(p) = (v))
@@ -24379,10 +30577,18 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 #define IS_OBS_ENEMY 13
 #define IS_OBS_N_PROJ 24
 #define IS_OBS_PROJ 9
+#define IS_OBS_DOOR 10
+#define IS_OBS_MAP 7
+#define IS_OBS_MAPC 8
+#define IS_OBS_N_PICKUP 12
+#define IS_OBS_PICKUP 12
 #define IS_OBS_GRID_AT (IS_OBS_SELF + IS_OBS_ROOM)
 #define IS_OBS_ENEMY_AT (IS_OBS_GRID_AT + IS_OBS_W * IS_OBS_H * IS_OBS_CELL)
 #define IS_OBS_PROJ_AT (IS_OBS_ENEMY_AT + IS_OBS_N_ENEMY * IS_OBS_ENEMY)
-#define IS_OBS_SIZE (IS_OBS_PROJ_AT + IS_OBS_N_PROJ * IS_OBS_PROJ)
+#define IS_OBS_DOOR_AT (IS_OBS_PROJ_AT + IS_OBS_N_PROJ * IS_OBS_PROJ)
+#define IS_OBS_MAP_AT (IS_OBS_DOOR_AT + 8 * IS_OBS_DOOR)
+#define IS_OBS_PICKUP_AT (IS_OBS_MAP_AT + IS_OBS_MAP * IS_OBS_MAP * IS_OBS_MAPC)
+#define IS_OBS_SIZE (IS_OBS_PICKUP_AT + IS_OBS_N_PICKUP * IS_OBS_PICKUP)
 
 IS_FN float is_obs_clamp(float v, float lo, float hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -24401,7 +30607,12 @@ IS_FN int is_obs_live_proj(const IsEnt* e) {
     return e->exists && !e->dead && e->type == 9;
 }
 
-// The k (<= 32) nearest update-list entities of a kind (0 enemies, 1 projectiles)
+// A pickup the player can still take (an empty pedestal, collectible 0, is none)
+IS_FN int is_obs_live_pickup(const IsEnt* e) {
+    return e->exists && !e->dead && e->type == 5 && !(e->variant == 100 && e->subtype == 0);
+}
+
+// The k (<= 32) nearest update-list entities of a kind (0 enemies, 1 projectiles, 2 pickups)
 IS_FN int is_obs_nearest(const IsGame* g, int kind, int* out, int k) {
     float d[32];
     int n = 0;
@@ -24409,7 +30620,8 @@ IS_FN int is_obs_nearest(const IsGame* g, int kind, int* out, int k) {
     for (int j = 1; j < g->n_order; j++) {
         int s = g->order[j];
         const IsEnt* e = &g->ent[s];
-        if (!(kind == 0 ? is_obs_live_enemy(e) : is_obs_live_proj(e))) {
+        if (!(kind == 0 ? is_obs_live_enemy(e) : kind == 1 ? is_obs_live_proj(e)
+                : is_obs_live_pickup(e))) {
             continue;
         }
         float dd = v2_dist_sq(e->pos, at);
@@ -24453,6 +30665,47 @@ IS_FN void is_obs_cell(const IsRoom* r, int x, int y, IS_OBS_T* o, int* i) {
         || t == IS_GRID_ROCK_ALT || t == IS_GRID_ROCK_SS || t == IS_GRID_TNT
         || t == IS_GRID_POOP);
     is_obs_put(o, i, t == IS_GRID_DOOR);
+}
+
+// Level::GetRoomByIdx for the view: the room at a cell or special index, NULL for none
+IS_FN const IsDesc* is_obs_desc(const IsGame* g, int idx) {
+    if (idx < 0) {
+        return idx >= -9 ? &g->lev.desc[0x7f - idx] : NULL;
+    }
+    int k = idx < IS_LEVEL_CELLS ? g->lev.grid[idx] : -1;
+    return k < 0 ? NULL : &g->lev.desc[k];
+}
+
+IS_FN int is_obs_room_type(const IsDesc* d) {
+    return d != NULL && d->data >= 0 ? IS_TAB(IS_ROOMCFG)[d->data].type : 0;
+}
+
+// The room kinds the view tells apart: boss, treasure, shop, any other special room
+IS_FN void is_obs_room_kind(int type, IS_OBS_T* o, int* i) {
+    is_obs_put(o, i, type == 5);
+    is_obs_put(o, i, type == 4);
+    is_obs_put(o, i, type == 2);
+    is_obs_put(o, i, type > 1 && type != 5 && type != 4 && type != 2);
+}
+
+// A minimap cell: shown once its room is visited or has a door to a visited room (the
+// descriptor's door mask, +0x20: neighbor[] is each slot's cell whether or not a door is
+// there), secret rooms only once visited
+IS_FN int is_obs_room_shown(const IsGame* g, const IsDesc* d) {
+    if (d->visited > 0) {
+        return 1;
+    }
+    int t = is_obs_room_type(d);
+    if (t == 7 || t == 8) {
+        return 0;
+    }
+    for (int s = 0; s < 8; s++) {
+        const IsDesc* n = (d->doors >> s) & 1 ? is_obs_desc(g, d->neighbor[s]) : NULL;
+        if (n != NULL && n->visited > 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
@@ -24553,6 +30806,77 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
         is_obs_put(o, &i, e->u.proj.falling_speed / 10.0f);
         is_obs_put(o, &i, e->size / 40.0f);
         is_obs_put(o, &i, e->u.proj.scale);
+    }
+    // doors
+    for (int s = 0; s < 8; s++) {
+        int c = r->door_cell[s];
+        const IsGrid* e = c >= 0 && r->grid[c].type == IS_GRID_DOOR ? &r->grid[c] : NULL;
+        if (e == NULL || (e->variant == 7 && e->state != 2)) {
+            for (int k = 0; k < IS_OBS_DOOR; k++) {
+                is_obs_put(o, &i, 0.0f);
+            }
+            continue;
+        }
+        const IsDoor* d = &r->door[e->door];
+        const IsDesc* t = is_obs_desc(g, d->target_index);
+        is_obs_put(o, &i, 1.0f);
+        is_obs_put(o, &i, e->state == 2);
+        is_obs_put(o, &i, e->variant >= 1 && e->variant <= 5);
+        is_obs_put(o, &i, t != NULL && t->visited > 0);
+        is_obs_put(o, &i, t != NULL && (t->flags & 1));
+        is_obs_put(o, &i, d->tgt_type == 5);
+        is_obs_put(o, &i, d->tgt_type == 4);
+        is_obs_put(o, &i, d->tgt_type == 2);
+        is_obs_put(o, &i, d->tgt_type == 7 || d->tgt_type == 8);
+        is_obs_put(o, &i, d->tgt_type > 1 && d->tgt_type != 5 && d->tgt_type != 4
+            && d->tgt_type != 2 && d->tgt_type != 7 && d->tgt_type != 8);
+    }
+    // minimap
+    const IsDesc* cur = is_obs_desc(g, g->room_index);
+    int cx = cur != NULL && g->room_index >= 0 ? cur->grid_index % 13 : -100;
+    int cy = cur != NULL && g->room_index >= 0 ? cur->grid_index / 13 : -100;
+    for (int dy = -IS_OBS_MAP / 2; dy <= IS_OBS_MAP / 2; dy++) {
+        for (int dx = -IS_OBS_MAP / 2; dx <= IS_OBS_MAP / 2; dx++) {
+            int x = cx + dx, y = cy + dy;
+            const IsDesc* d = x >= 0 && x < 13 && y >= 0 && y < 13
+                ? is_obs_desc(g, x + 13 * y) : NULL;
+            if (d == NULL || !is_obs_room_shown(g, d)) {
+                for (int k = 0; k < IS_OBS_MAPC; k++) {
+                    is_obs_put(o, &i, 0.0f);
+                }
+                continue;
+            }
+            is_obs_put(o, &i, 1.0f);
+            is_obs_put(o, &i, d->visited > 0);
+            is_obs_put(o, &i, d->flags & 1);
+            is_obs_put(o, &i, d == cur);
+            is_obs_room_kind(is_obs_room_type(d), o, &i);
+        }
+    }
+    // pickups
+    n = is_obs_nearest(g, 2, near, IS_OBS_N_PICKUP);
+    for (int k = 0; k < IS_OBS_N_PICKUP; k++) {
+        if (k >= n) {
+            for (int c = 0; c < IS_OBS_PICKUP; c++) {
+                is_obs_put(o, &i, 0.0f);
+            }
+            continue;
+        }
+        const IsEnt* e = &g->ent[near[k]];
+        int v = e->variant;
+        int chest = (v >= 50 && v <= 69) || v == 340 || v == 360;
+        is_obs_put(o, &i, 1.0f);
+        is_obs_put(o, &i, (e->pos.x - pe->pos.x) / 400.0f);
+        is_obs_put(o, &i, (e->pos.y - pe->pos.y) / 400.0f);
+        is_obs_put(o, &i, v == 10);
+        is_obs_put(o, &i, v == 20);
+        is_obs_put(o, &i, v == 30);
+        is_obs_put(o, &i, v == 40);
+        is_obs_put(o, &i, chest);
+        is_obs_put(o, &i, v == 100);
+        is_obs_put(o, &i, v != 10 && v != 20 && v != 30 && v != 40 && !chest && v != 100);
+        is_obs_put(o, &i, e->u.pickup.price > 0 ? e->u.pickup.price / 15.0f : 0.0f);
+        is_obs_put(o, &i, e->u.pickup.price < 0);
     }
     assert(i == IS_OBS_SIZE);
 }
