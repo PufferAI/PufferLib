@@ -625,9 +625,10 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the roundy's wave; the creeps 0x16..0x1a are ported but their spawn sites still route
-    // through is_cosmetic_effect, so their records are not compared yet
-    return variant == 0x3d;
+    // the creeps (0x16..0x1a), the roundy's waves (0x3d, 0x43), the gaper's blood
+    // explosion (0x33) and the Duke of Flies' fly (0x21)
+    return (uint32_t)(variant - 0x16) < 5 || variant == 0x3d || variant == 0x43
+        || variant == 0x21 || variant == 0x33;
 }
 
 static int modelled(int type, int variant) {
@@ -656,6 +657,7 @@ typedef struct SeenState {
     int n_hit;
     int hit[IS_MAX_ENT];
     uint64_t seen[8];
+    float layer_off;
 } SeenState;
 static SeenState seen_state[IS_MAX_ENT];
 
@@ -665,6 +667,7 @@ static void save_seen(const IsGame* g) {
         seen_state[s].seed = g->ent[s].init_seed;
         seen_state[s].type = g->ent[s].type;
         seen_state[s].index = g->ent[s].index;
+        seen_state[s].layer_off = g->ent[s].u.eff.layer_off;
         if (g->ent[s].type == 2) {
             seen_state[s].n_hit = g->ent[s].u.tear.n_hit;
             memcpy(seen_state[s].hit, g->ent[s].u.tear.hit, sizeof(seen_state[s].hit));
@@ -684,6 +687,13 @@ static void keep_seen(IsGame* g) {
                     && seen_state[k].index == g->ent[s].index) {
                 g->ent[s].u.tear.n_hit = seen_state[k].n_hit;
                 memcpy(g->ent[s].u.tear.hit, seen_state[k].hit, sizeof(seen_state[k].hit));
+            }
+            // an effect's layer offset (ANM2 LayerState, heap) drives the fly's death
+            // spiral and no entity dump carries it
+            if (g->ent[s].type == 1000 && seen_state[k].type == 1000
+                    && seen_state[k].seed == g->ent[s].init_seed
+                    && seen_state[k].index == g->ent[s].index) {
+                g->ent[s].u.eff.layer_off = seen_state[k].layer_off;
             }
             if (seen_state[k].addr == slot_addr[s]
                     && seen_state[k].seed == g->ent[s].init_seed) {
