@@ -5784,6 +5784,17 @@ IS_FN IsDoor* is_door_state(IsRoom* r, int i) {
     return &r->door[r->grid[i].door];
 }
 
+// Room::GetDoor(slot): the slot's door grid entity or NULL — the game's Room+0xe30 pointer
+// array, which holds a slot only while its grid entity lives (a slot whose cell holds a
+// wall or a rock again has no door to close or to spawn near)
+IS_FN IsGrid* is_room_get_door(IsRoom* r, int slot) {
+    int i = r->door_cell[slot];
+    if (i < 0 || r->grid[i].type != IS_GRID_DOOR) {
+        return NULL;
+    }
+    return &r->grid[i];
+}
+
 // The sprite of an animated grid entity (see IsGridAnim); `load` selects/reloads it at the
 // entity's Init
 IS_FN IsSprite* is_grid_sprite(IsRoom* r, int cell, int file, int load) {
@@ -7363,14 +7374,15 @@ IS_FN IS_NOINLINE void is_plate_reward(IsGame* g, int i) {
         int n = (int)is_rng_int(&rng, 3);
         int type, variant;
         is_plate_reward_monster(g, &rng, &type, &variant);
-        // the spawn spots: every door cell further than 80 from the player
+        // the spawn spots: every door further than 80 from the player
         V2 spots[9];
         int n_spots = 0;
         for (int s = 0; s < 8; s++) {
-            if (r->door_cell[s] < 0) {
+            const IsGrid* door = is_room_get_door(r, s);
+            if (door == NULL) {
                 continue;
             }
-            V2 dp = is_grid_pos(r, r->door_cell[s]);
+            V2 dp = is_grid_pos(r, door->index);
             if (6400.0f < v2_len_sq(v2_sub(g->ent[0].pos, dp))) {
                 spots[n_spots++] = dp;
             }
@@ -7388,8 +7400,9 @@ IS_FN IS_NOINLINE void is_plate_reward(IsGame* g, int i) {
         }
         if (before < 1 && 0 < g->room_enemies_new + g->room_enemies) {
             for (int s = 0; s < 8; s++) {
-                if (r->door_cell[s] >= 0) {
-                    is_door_close(g, r->door_cell[s], 0);
+                const IsGrid* door = is_room_get_door(r, s);
+                if (door != NULL) {
+                    is_door_close(g, door->index, 0);
                 }
             }
             if (is_desc(g, g->room_index)->flags & 1) {
@@ -16450,8 +16463,9 @@ IS_FN IS_NOINLINE void is_ai_shopkeeper(IsGame* g, int s) {
             int sp = is_spawn(g, 0x32, 0, 0, e->pos, v2(0, 0), s, is_rng_next(&rng));
             is_npc_update(g, sp);   // the game updates it at once
             for (int k = 0; k < 8; k++) {
-                if (g->room.door_cell[k] >= 0) {
-                    is_door_close(g, g->room.door_cell[k], 0);
+                const IsGrid* door = is_room_get_door(&g->room, k);
+                if (door != NULL) {
+                    is_door_close(g, door->index, 0);
                 }
             }
             is_desc(g, g->room_index)->flags &= ~1u;
@@ -26794,9 +26808,15 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
         IsDesc* nd = is_desc(g, L->current_room);
         IsGrid* door = &g->room.grid[g->room.door_cell[slot]];
         IsDoor* dd = is_door_state(&g->room, g->room.door_cell[slot]);
-        assert(g->room.type != IS_RT_SECRET && g->room.type != IS_RT_SUPERSECRET);
-        if (dd->target_index == L->prev_room && (uint32_t)(prev_type - 7) < 2) {
-            assert(0);   // GridEntity_Door::TryBlowOpen (the secret room's door)
+        // a secret room's own door (and the door back out of one) is blown open on entry:
+        // walking into the hole of a secret room opens the wall on the other side, and an
+        // uncleared room shuts it again behind the player
+        if (g->room.type == IS_RT_SECRET || g->room.type == IS_RT_SUPERSECRET
+                || (dd->target_index == L->prev_room && (uint32_t)(prev_type - 7) < 2)) {
+            (void)is_door_try_blow_open(g, g->room.door_cell[slot], 0);
+            if ((nd->flags & 1) == 0) {
+                is_door_close(g, g->room.door_cell[slot], 0);
+            }
         }
         if (nd->visited != 0 && dd->target_index == L->prev_room) {
             // GridEntity_Door::SetLocked(false): (-(uint)!lock & 7) + 1, so an unlocked
@@ -26889,7 +26909,9 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
         return;
     }
     g->trans_timer = 0;
-    assert(g->trans_anim == 0 && g->trans_dir != -1);
+    // anim 0 (the door walk) or 4 (the Curse of the Maze's shake, which takes the same
+    // tail); the teleport/pickup animations animate the player instead
+    assert((g->trans_anim == 0 || g->trans_anim == 4) && g->trans_dir != -1);
     is_player_update(g, held, 0);
     is_hook(g, 'P', 16);
     g->ent[0].visible = 1;
@@ -28525,8 +28547,10 @@ IS_FN void is_curse_of_the_maze(IsGame* g, int* target) {
             found = 1;
         }
         if (found) {
-            // RoomTransition::AddMazeEffect: the transition's animation is still 0
+            // RoomTransition::AddMazeEffect: the transition's animation is still 0 (the
+            // door walk's), and the shake takes anim 4, whose Update tail is anim 0's
             assert(g->trans_anim == 0);
+            g->trans_anim = 4;
             is_sound(g, 0x16, 2);
         }
     }

@@ -2306,6 +2306,18 @@ static int test_frames(int argc, char** argv) {
     for (int a = 0; a < argc; a++) {
         g.lev.n_room = 0;
         g.hud_fortune.loaded = 0;   // a trace starts a run: its HUD is fresh
+        // a trace starts a run: the previous trace's level is gone. A trace without a floor
+        // dump (blob 10) keeps its descriptors from the import, so none may claim a pool
+        // region the new run's level never allocated (the first room save allocates it)
+        for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
+            g.lev.desc[i].grid_off = -1;
+            g.lev.desc[i].saved_off = -1;
+            g.lev.desc[i].grid_cells = 0;
+            g.lev.desc[i].saved_cap = 0;
+            g.lev.desc[i].n_saved = 0;
+        }
+        g.lev.grid_used = 0;
+        g.lev.saved_used = 0;
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;
