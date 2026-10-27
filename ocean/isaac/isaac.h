@@ -5350,12 +5350,13 @@ IS_FN int is_rock_destroy(IsGame* g, int i, int immediate) {
         return 0;
     }
 drop:
-    // the destruction sound: a rock's own for the alt-rock types, a crack otherwise
+    // the destruction sound: a rock's own for the alt-rock types, a crack otherwise. Both
+    // backdrop tests are unsigned in the game (`uVar11 = backdrop - 4; < 0x14`)
     if (type == IS_GRID_ROCK_ALT) {
-        // the alt type's own crack sound (table DAT_00969350): 1 outside the late floors
-        assert(r->backdrop - 4 >= 0x14);
+        // the alt type's own crack sound (table DAT_00969350): index 1 outside the table
+        assert((uint32_t)(r->backdrop - 4) >= 0x14);
         is_sound(g, 0x8a, 2);
-    } else if (r->backdrop - 10 < 4) {
+    } else if ((uint32_t)(r->backdrop - 10) < 4) {
         is_sound(g, 0x4d, 2);
     } else {
         is_sound(g, 0x89, 2);
