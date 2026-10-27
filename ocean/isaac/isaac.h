@@ -1511,7 +1511,8 @@ enum {  // eRoomShape
 // One entity Room::SaveState keeps for the next visit (EntitySaveState, +0x58)
 typedef struct IsSavedEnt {
     int type, variant, subtype;     // +0x00 +0x04 +0x08
-    float f0c;                      // +0x0c the variant-100 pickup's overlay frame
+    uint32_t f0c;                   // +0x0c a Gaper's saved HitPoints as an int (the
+                                    // variant-100 pickup's overlay frame bits otherwise)
     int charge;                     // +0x10 pickup Charge
     int price;                      // +0x14 pickup Price
     int shop_item;                  // +0x18 pickup ShopItemId (a slot's pickup id)
@@ -1707,6 +1708,11 @@ typedef struct IsGame {
     // advances it once per game frame and plays sound 0xfc on its SlideIn/SlideOut
     // triggers ("You Feel Blessed!" fires SlideIn two game frames after the text is shown)
     IsSprite hud_fortune;
+    // RoomTransition+0x40: gfx/ui/boss/versusscreen.anm2, which change_room plays as
+    // "Scene" (or "DoubleTrouble") when the room entered has a boss in it; the
+    // transition's state 2 advances it once per game frame and holds the game until the
+    // 100-frame animation ends
+    IsSprite trans_sprite;
     // SoundEffects::IsPlaying for the two ambient loops of Room::update_ambient_sounds
     // (the SoundActors are Manager state and outlive a room change, unlike the eased
     // volumes Room::reset zeroes): 0 the fire loop (0x10d), 1 the insect swarm (4)
@@ -1759,13 +1765,15 @@ typedef struct IsGame {
     uint8_t trinket_state[IS_N_TRINKETCFG];  // 0 no entry, 1 gated/used, 2 in the pool
     // RoomTransition (Game+0xa9e8): the door walk in progress, and the room whose door
     // the player entered (Room+0x99fc)
-    int trans_state;        // +0x0 0 inactive, 1 starting, 2 fading, 3 walking
+    int trans_state;        // +0x0 0 inactive, 1 starting, 2 scene/fading, 3 walking
     int trans_timer;        // +0x4
     int trans_dur;          // +0x8
     float trans_fade;       // +0xc
     int trans_dir;          // +0x10 eDirection (-1: none)
     int trans_target;       // +0x14 the room index entered
     int trans_anim;         // +0x18 RoomTransition::eAnimation
+    uint8_t trans_scene;    // +0x608 the versus screen plays (state 2's ANM2 path)
+    int minimap_shake;      // Minimap+0x214c8 the maze shake's frames left
     int enter_slot;         // Game+0x99fc the door slot the player entered
     int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
     // working memory of the functions with large locals (off the CUDA stack, where every
@@ -5759,19 +5767,6 @@ IS_FN int is_rock_type(int type) {
     return (IS_GRID_ROCK <= type && type <= IS_GRID_ROCK_ALT) || type == IS_GRID_ROCK_SS;
 }
 
-// SetBigRockFrame: a big (tinted) rock's Variant is 1000 + frame; -1 rolls "normal"'s
-IS_FN int is_rock_frames(int type) {
-    switch (type) {
-    case IS_GRID_ROCK: return 3;        // "normal"
-    case IS_GRID_ROCKB: return 15;      // "black"
-    case IS_GRID_ROCKT: return 15;      // "tinted"
-    case IS_GRID_ROCK_BOMB: return 15;  // "bombrock"
-    case IS_GRID_ROCK_ALT: return 3;    // "alt"
-    case IS_GRID_ROCK_SS: return 15;    // "superspecial"
-    }
-    return 8;                            // "big"
-}
-
 // The local RNG GridEntity InitSubclasses seed from (room DecorationSeed + cell index)
 IS_FN IsRng is_grid_seed_rng(const IsRoom* r, int i, int or1) {
     return is_rng((r->deco_seed + (uint32_t)i) | (uint32_t)or1, 35);
@@ -5941,15 +5936,21 @@ IS_FN void is_decoration_init(IsGame* g, int i) {
 // -- rock --
 
 // GridEntity_Rock::InitSubclass: the state turns from 0 to 1 with a Variant rolled from
-// the room's DecorationSeed and the cell's index; the path weight follows the state
+// the room's DecorationSeed and the cell's index; the path weight follows the state. The
+// roll happens before the type selects its animation, so its modulus is always the frame
+// count of the Init animation "normal" (grid_rock.anm2, 3 frames); the type's own
+// animation name (with the rubble_alt pair, or "bombrock" and its timer) comes after.
 IS_FN void is_rock_init(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     if (e->state == 0) {
         e->state = 1;
         IsRng rng = is_grid_seed_rng(&g->room, i, 1);
-        e->variant = (int)(is_rng_next(&rng) % (uint32_t)is_rock_frames(e->type));
+        e->variant = (int)(is_rng_next(&rng) % 3u);
     }
     e->path = e->state == 1 ? 1000 : 0;
+    if (e->type == IS_GRID_ROCK_BOMB) {
+        e->timer = (e->state == 1) * 4 - 1;     // its fuse: 3 frames of rubble, else -1
+    }
 }
 
 // SetBigRockFrame(frame): frame < 0 rolls "normal" again, else Variant = 1000 + frame
@@ -25646,6 +25647,9 @@ IS_FN void is_room_save_state(IsGame* g) {
         s->drop_seed = e->drop_rng.seed;
         s->spawner_type = e->spawner_type;
         s->spawner_variant = e->spawner_variant;
+        if (e->type == 0x21 || e->type == 0x124) {
+            s->f0c = 0.0f < e->hp ? (uint32_t)(int32_t)e->hp : 0;
+        }
         s->f54 = 1;
         if (e->type == 5) {
             if (e->variant == 100 && e->u.pickup.shop_item_id < 0) {
@@ -26187,11 +26191,10 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
         }
     }
     // the descriptor's counts: Room::Init clears them right before the grid restore loop
-    // (the loop counts the pits and poops it brings back), and the saved-entity list is
-    // emptied every Init
+    // (the loop counts the pits and poops it brings back). The saved-entity list is NOT
+    // cleared here: Room::RestoreState spawns it back and empties it at the end of Init
     d->poop_count = 0;
     d->pits_count = 0;
-    d->n_saved = 0;
     // the grid state the descriptor kept from an earlier visit (a room that was never
     // left has none: its cells start out empty, as the game's zeroed descriptor array)
     if (d->grid_off >= 0) {
@@ -26835,8 +26838,23 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     g->ent[0].vel = v2(0, 0);
     g->player.controls_enabled = 0;
     g->ent[0].visible = 1;
-    // Room::PlayMusic: the treasure room's first visit rolls its jingle variant
-    if (g->room.type == IS_RT_TREASURE && g->room_first_visit) {
+    // Room::PlayMusic, or the versus screen: a room whose config carries a BossID
+    // (Room+0x24b0, only a boss room has one) and whose EntityList holds a boss
+    // (+0xec added since the last update + +0xf0) plays the boss scene instead — the
+    // transition's own ANM2 starts and the transition moves to state 2, which holds the
+    // game until it finishes; Room::PlayMusic comes at that point instead
+    if (g->room.music_id != 0 && g->room_bosses_new + g->el_bosses >= 1) {
+        const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[is_desc(g, g->room_index)->data];
+        if (!g->trans_sprite.loaded) {
+            is_sprite_reset(&g->trans_sprite);
+            is_sprite_load(&g->trans_sprite, IS_ANM2_ui_boss_versusscreen_anm2);
+        }
+        is_sprite_play(&g->trans_sprite, cfg->type == IS_RT_BOSS && 0xe73u < (uint32_t)cfg->variant
+            && (uint32_t)cfg->variant < 0xf0au ? IS_AN_DoubleTrouble : IS_AN_Scene, 1);
+        g->trans_scene = 1;
+        g->trans_state = 2;
+    } else if (g->room.type == IS_RT_TREASURE && g->room_first_visit) {
+        // Room::PlayMusic: the treasure room's first visit rolls its jingle variant
         is_random_n(&g->mt, 4);
     }
     // the room change's own PreRenderShadows of the new room
@@ -26877,6 +26895,7 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
         g->trans_state = 1;
         g->trans_timer = 0;
         g->trans_anim = 0;
+        g->trans_scene = 0;
         g->trans_target = target;
         g->trans_dir = target == g->room_index ? -1 : k;
         g->ent[0].vel = v2(0, 0);
@@ -26893,6 +26912,25 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
 // ends the walk with one player update
 IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     g->paused = 1;   // RoomTransition is active: Game::IsPaused holds for the whole walk
+    if (g->trans_state == 2) {
+        // the versus screen: change_room set this[0x608] and started the scene animation;
+        // state 2 advances it once per game frame (the rest of Update is skipped) until it
+        // is finished, then the fade starts at its full length and the player's shooting
+        // cooldown is raised. No player update runs in any of these frames
+        assert(g->trans_scene && g->trans_timer == 0);
+        is_sprite_update(&g->trans_sprite);
+        if (!is_sprite_finished(&g->trans_sprite, -1)) {
+            g->trans_fade = (float)g->trans_timer / (float)g->trans_dur;
+            return;
+        }
+        g->trans_timer = g->trans_dur;
+        g->trans_state = 3;
+        if (10 > g->player.shooting_cooldown) {
+            g->player.shooting_cooldown = 10;     // Entity_Player::SetShootingCooldown
+        }
+        g->trans_fade = (float)g->trans_timer / (float)g->trans_dur;
+        return;
+    }
     if (g->trans_state == 1) {
         g->trans_timer = 0;
         g->ent[0].visible = 0;
@@ -28551,6 +28589,7 @@ IS_FN void is_curse_of_the_maze(IsGame* g, int* target) {
             // door walk's), and the shake takes anim 4, whose Update tail is anim 0's
             assert(g->trans_anim == 0);
             g->trans_anim = 4;
+            g->minimap_shake = 0x1e;   // Minimap::Shake
             is_sound(g, 0x16, 2);
         }
     }
@@ -29910,6 +29949,17 @@ IS_FN void is_hud_update(IsGame* g) {
     }
 }
 
+// Minimap::Update, its only draw: while the maze shake's counter runs (Minimap::Shake
+// sets 0x1e), it decrements and draws one RandomUnitVector for the jitter. Game::Update
+// runs it once per game frame: after RoomTransition::Update while a transition is active,
+// else with the other active-gameplay updates before the level's
+IS_FN void is_minimap_update(IsGame* g) {
+    if (g->minimap_shake > 0) {
+        g->minimap_shake--;
+        (void)is_random_unit_vector(g);
+    }
+}
+
 // Game::Render's draws (every 60 Hz frame renders before it updates): Random(3) for the
 // hallucination snapshot while the room's frame count is 30, then the light pass over the
 // update list. The values only move sprites, so only the draws are kept.
@@ -29938,6 +29988,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         is_render(g);
         is_hud_update(g);
         is_transition_frame(g, held);
+        is_minimap_update(g);
     }
     // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
     // overlay advances and the game renders (two 60 Hz frames per game frame); the call
@@ -29973,6 +30024,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     }
     is_render(g);
     is_hud_update(g);
+    is_minimap_update(g);
     g->frame++;
     is_level_update(g, held, 1, 0);
 }
