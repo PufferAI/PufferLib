@@ -652,6 +652,20 @@ typedef struct IsBomb {
     uint8_t c774, c775;             // +0x774, +0x775
 } IsBomb;
 
+// Entity_Effect members (+0x740..). The creeps (variants 0x16..0x1a) and the roundy's
+// wave (0x3d) are gameplay effects: the rest spawn through is_cosmetic_effect.
+typedef struct IsEffect {
+    float height, falling_speed, falling_accel;  // +0x740 m_Height, +0x744, +0x748
+    V2 sprite_scale;                // +0x4e4 SpriteScale (an Entity member: effects size
+                                    // their sprite with it, the NPC keeps a float)
+    int state;                      // +0x788 State
+    float min_radius, max_radius;   // +0x78c, +0x790
+    int timeout, lifespan;          // +0x794 Timeout, +0x798 LifeSpan
+    uint8_t is_following;           // +0x79c IsFollowing
+    V2 follow_offset;               // +0x7a0 Position - Parent->Position
+    float rotation, scale;          // +0x7ac Rotation, +0x7b0 Scale
+} IsEffect;
+
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
 #define IS_MAX_DAMAGE 16
 // ItemConfig's collectible ids (checked against IS_N_ITEMCFG after isaac_data.h)
@@ -716,6 +730,7 @@ typedef struct IsEnt {
         IsProj proj;
         IsPickup pickup;
         IsBomb bomb;
+        IsEffect eff;
     } u;
 } IsEnt;
 
@@ -880,6 +895,19 @@ typedef struct IsTrigger {
     int8_t event;               // the file's EventId
     int16_t at_frame;
 } IsTrigger;
+
+// An effect sprite's frame geometry for ANM2::GetTexel, the contact test of the creeps
+// (Entity_Effect::Update): one entry per animation of the five creep sprites, whose frame
+// keys share their geometry (only the tints animate). The texels' alpha is a bitmap in
+// IS_EFFECT_ALPHA, one bit per texel of the sheet cell (the test's threshold is 0.5).
+typedef struct IsEffectFrame {
+    int16_t crop_x, crop_y;     // Frame XCrop/YCrop (+0x00/+0x04): the cell in the sheet
+    int16_t w, h;               // Frame Width/Height (+0x08/+0x0c)
+    float xpos, ypos;           // +0x10 XPosition/YPosition
+    float xpiv, ypiv;           // +0x20 XPivot/YPivot
+    float xscale, yscale;       // +0x18 XScale/YScale (the XML's percent / 100)
+    int32_t bits;               // first bit in IS_EFFECT_ALPHA: bit k = texel (k%w, k/w)
+} IsEffectFrame;
 
 // RoomConfig::Room, the fields level generation reads (build/isaac/isaac_data.h)
 typedef struct IsRoomCfg {
