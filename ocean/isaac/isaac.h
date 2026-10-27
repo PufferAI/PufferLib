@@ -8033,6 +8033,15 @@ IS_FN void is_room_check_pressure_plates(IsGame* g) {
     }
 }
 
+// Room::SetClear (Lua Room:SetClear): the current RoomDescriptor's clear bit
+IS_FN void is_room_set_clear(IsGame* g, int clear) {
+    if (clear) {
+        g->room.desc_flags |= 1;
+    } else {
+        g->room.desc_flags &= ~1u;
+    }
+}
+
 // Room::Update's room-clear branch: the countdown (Room+0x1598), the doors it opens, the
 // clear events (the devil/boss rush/Blue Womb/Void doors, the Broken Shovel quest), the
 // clear sound and the clear award, then Room::check_pressure_plates_triggered. Greed

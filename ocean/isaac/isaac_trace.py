@@ -664,10 +664,10 @@ ARENA_LUA = ("local r = Game():GetRoom() r:SetClear(false) for i = 0, 7 do "
 
 
 def arena(g, t, frames, rng):
-    # the CUDA env's arena room (ocean/isaac/isaac.cu): the start room marked uncleared
-    # with its doors shut, so the enemies the env spawns keep them shut until the room is
-    # cleared again; standing still, its first 'F' is the env's base state
-    g.lua(ARENA_LUA)
+    # the CUDA env's arena room (ocean/isaac/isaac.cu): the settled start room, untouched,
+    # standing still; its first 'F' is the env's base state. The env shuts it at every reset
+    # as isaac_play.py does with ARENA_LUA right before its spawns (shut here, the empty room
+    # would clear itself again on the next update and reopen its doors)
     g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 4 | 2 | 8)])
     n = 0
     while n < frames:

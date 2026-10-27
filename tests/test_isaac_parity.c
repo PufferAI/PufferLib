@@ -618,6 +618,8 @@ static void import_door(IsDoor* d, const uint8_t* b) {
     d->tgt_type = G(int, b, 0x538);
     d->direction = G(int, b, 0x53c);
     d->target_index = G(int, b, 0xa2c);
+    d->prev_state = G(int, b, 0xa30);
+    d->prev_variant = G(int, b, 0xa34);
     d->busted = G(uint8_t, b, 0xa29);
     d->extra_visible = G(uint8_t, b, 0xa28);
 }
@@ -1244,6 +1246,8 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
         cmp_i(d, "tgt_type", frame, sd->tgt_type, gd.tgt_type);
         cmp_i(d, "direction", frame, sd->direction, gd.direction);
         cmp_i(d, "target_index", frame, sd->target_index, gd.target_index);
+        cmp_i(d, "prev_state", frame, sd->prev_state, gd.prev_state);
+        cmp_i(d, "prev_variant", frame, sd->prev_variant, gd.prev_variant);
         cmp_i(d, "busted", frame, sd->busted, gd.busted);
         cmp_i(d, "extra_visible", frame, sd->extra_visible, gd.extra_visible);
     }
