@@ -605,6 +605,9 @@ typedef struct IsPf {
     uint64_t seen[8];
 } IsPf;
 
+// The length of the trails ai_larryjr's segments follow (NPC+0xf30, +0xf80)
+#define IS_TRAIL 8
+
 // Entity_NPC members
 typedef struct IsNpc {
     int state_frame;                // +0x740 StateFrame
@@ -634,6 +637,8 @@ typedef struct IsNpc {
     int boss_color;                 // +0x1058 BossColorIdx
     int group;                      // +0x105c GroupIdx
     int regen;                      // +0x1054 regenerating-champion frames (0 off)
+    V2 trail_pos[IS_TRAIL], trail_vel[IS_TRAIL];    // +0xf30, +0xf80 ai_larryjr's trails
+    int n_trail;                    // their deques' size (the game's only grows)
     IsPf pf;                        // +0x748 NPCAI_Pathfinder
 } IsNpc;
 
@@ -2254,9 +2259,9 @@ IS_FN void is_player_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
 // before the collisions), 'E' after a tear's, projectile's or pickup's update (arg:
 // slot), 'R' after a render's draws.
 typedef void (*IsHook)(IsGame* g, char kind, int arg);
-#ifndef __CUDA_ARCH__
+// Declared for both passes: the device pass parses the host-side drivers that set it
+// (the parity test), while is_hook's own use of it stays host-only
 static IsHook is_hook_fn;
-#endif
 
 IS_FN void is_hook(IsGame* g, char kind, int arg) {
 #ifndef __CUDA_ARCH__
@@ -3066,6 +3071,8 @@ IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
+IS_FN void is_ai_gemini(IsGame* g, int s);
+IS_FN void is_ai_larryjr(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -7854,7 +7861,7 @@ IS_FN int is_level_can_spawn_devil_room(IsGame* g) {
     if (d->data < 0) {
         return 0;
     }
-    int doors = IS_ROOMCFG[d->data].doors, n = 0;
+    int doors = IS_TAB(IS_ROOMCFG)[d->data].doors, n = 0;
     for (int s = 0; s < 8; s++) {
         n += (doors >> s) & 1;
     }
@@ -12062,6 +12069,9 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
     }
     if (t != 14 && t != 214 && t != 249) {
         is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+        if (t == 61) {
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
     } else if (t == 14) {
         if (n->state < 5) {
             is_sprite_play(&e->sprite, IS_AN_Fly, 0);
@@ -12087,6 +12097,7 @@ IS_FN void is_ai_fly(IsGame* g, int s) {
         if (is_try_shoot(g, s, 200.0f, 4, 7, 0, e->variant, &q)) {
             is_sprite_play(&e->sprite, IS_AN_Attack, 0);
             n->state = 8;
+            e->flip_x = g->ent[is_player_target(g, e)].pos.x - e->pos.x < 0.0f;
         }
         if (0 < n->projectile_cooldown) {
             e->friction = e->friction * 0.8f;
@@ -12292,6 +12303,7 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
             n->state = 3;
         }
     }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     int r = is_random_n(&g->mt, 10);
     if (r == 0) {
         float f = is_random(&g->mt);
@@ -12333,6 +12345,7 @@ IS_FN void is_ai_maw(IsGame* g, int s) {
         q.flags = e->variant == 2 ? 1 : 0;
         if (is_try_shoot(g, s, 200.0f, 4, 7, 0, 0, &q)) {
             is_sprite_play(&e->sprite, IS_AN_Shoot, 1);
+            e->flip_x = d.x < 0.0f;
             shot = 1;
         }
     } else {
@@ -12438,6 +12451,7 @@ IS_FN void is_ai_squirt(IsGame* g, int s) {
         float f = is_random(&g->mt);
         is_make_splat(g, e->pos, f * 0.5f + 0.2f);
     }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
     if (e->variant == 1 && is_frame(g, e, 3, 0) && (n->state == 4
             || (n->state == 8 && is_sprite_event_seen(&e->sprite, IS_EV_Slide)))) {
         // the squirt's own trail effect, spawned and updated at once
@@ -12480,6 +12494,7 @@ IS_FN void is_ai_dart_fly(IsGame* g, int s) {
         e->friction = e->friction * 0.95f;
     }
     is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+    e->flip_x = 0.0f < e->vel.x;
 }
 
 IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
@@ -13473,19 +13488,20 @@ IS_FN void is_ai_hopper(IsGame* g, int s) {
 
 // Entity_NPC::anim_walkframe: the walk animation for a moving NPC (`vert` when standing
 // still or moving mostly vertically), flipped; render-only
-IS_FN void is_anim_walkframe(IsNpc* n, const IsEnt* e, int hori, int vert, float speed) {
+IS_FN void is_anim_walkframe(IsNpc* n, IsEnt* e, int hori, int vert, float speed) {
     if (n->champion && n->champion_friction <= 1.0f && n->champion_friction != 1.0f) {
         speed = speed * 0.5f;
     }
     float l2 = v2_len_sq(e->vel);
     if (speed * speed <= l2) {
         if (fabsf(e->vel.x) <= fabsf(e->vel.y)) {
-            is_sprite_play(&((IsEnt*)e)->sprite, vert, 0);
+            is_sprite_play(&e->sprite, vert, 0);
         } else {
-            is_sprite_play(&((IsEnt*)e)->sprite, hori, 0);
+            is_sprite_play(&e->sprite, hori, 0);
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
         }
     } else {
-        is_sprite_set_frame_named(&((IsEnt*)e)->sprite, vert, 0);
+        is_sprite_set_frame_named(&e->sprite, vert, 0);
     }
 }
 
@@ -13772,6 +13788,7 @@ IS_FN void is_ai_gaper(IsGame* g, int s) {
                 n->state_frame = 0;
                 if (fabsf(vy) < fabsf(vx)) {
                     is_sprite_play(&e->sprite, IS_AN_AttackHori, 0);
+                    e->flip_x = vx <= 0.0f && vx != 0.0f;
                 } else {
                     is_sprite_play(&e->sprite, IS_AN_AttackVert, 0);
                 }
@@ -14707,6 +14724,14 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x3f:
         is_ai_famine(g, s);
+        break;
+    case 0x4f:
+        is_ai_gemini(g, s);
+        break;
+    case 0x13:
+    case 0x59:
+    case 0xef:
+        is_ai_larryjr(g, s);
         break;
     case 0xed:
         assert(0);  // ai_maggot_leech and gameplay creep belong to walkers and effects slices
@@ -15670,6 +15695,727 @@ IS_FN void is_ai_famine(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_gemini for the Gemini family (79). Variants 0..2 are the big forms (the
+// main AI), 10..19 their babies and 20 the umbilical cord, which only drops its dead flag.
+IS_FN void is_ai_gemini_main(IsGame* g, int s);
+IS_FN void is_ai_gemini_baby(IsGame* g, int s);
+
+IS_FN void is_ai_gemini(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    float f = e->friction * 0.8f;
+    e->friction = f;
+    if (e->subtype != 0) {
+        e->friction = f * 0.92f;
+    }
+    int v = e->variant;
+    if (e->dead && (v == 1 || v == 0xb)) {
+        // a dying Steven or Steven baby bursts into eight shots out of its side
+        IsParams q = is_params(g);
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+        v = e->variant;
+    }
+    if (9 < v) {
+        if (v < 0x14) {
+            is_ai_gemini_baby(g, s);
+            return;
+        }
+        e->flags = (e->flags & ~4ull) | 0x40000;
+        return;
+    }
+    is_ai_gemini_main(g, s);
+}
+
+// Entity_NPC::ai_gemini_main: Gemini (variant 0), Steven (1) and the Blighted Ovum (2) walk
+// at the player; its first update spawns the baby at its side (variant + 10) and, for
+// Gemini, the eighteen umbilical cords of variant 20 that trail behind it. State 8 is the
+// rage that follows the baby's death.
+IS_FN void is_ai_gemini_main(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->variant == 2 && is_frame(g, e, 7, 0)) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x16);
+    }
+    if (n->state == 3) {
+        is_sprite_remove_overlay(&e->sprite);
+        is_sprite_play(&e->sprite, IS_AN_Pant, 0);
+        n->ai_speed = 0.0f;
+        n->state_frame = n->state_frame + 1;
+        if (100 < n->state_frame) {
+            n->state = 4;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_set_overlay_frame(&e->sprite, IS_AN_IdleHead, 0);
+        }
+    } else if (n->state < 4) {
+        if (n->state == 0) {
+            int c = is_spawn(g, e->type, e->variant + 10, 0, v2_add(e->pos, v2(0.0f, -8.0f)),
+                v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[c].parent = s;
+            e->child = c;
+            is_npc_update(g, c);
+            if (e->variant != 0) {
+                n->state = 4;   // its own colour is render-only
+            } else {
+                if (e->subtype != 1) {
+                    for (int i = 1;; i++) {
+                        int q = is_spawn(g, e->type, 0x14, 0, e->pos, v2(0, 0), s,
+                            is_mt_u32(&g->mt));
+                        if (i != 10) {
+                            g->ent[q].flags &= ~4ull;
+                        }
+                        g->ent[q].parent = s;
+                        g->ent[q].ent_coll = 0;
+                        g->ent[q].visible = 0;
+                        if (i != 10 && i == 0x12) {
+                            break;
+                        }
+                    }
+                }
+                n->state = 4;
+            }
+        }
+    } else if (n->state == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        float speed = e->variant == 2 ? 1.6f : 1.4f;
+        n->ai_speed = speed;
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), speed * 0.83f, 900, 1);
+        is_sprite_set_overlay_frame(&e->sprite, IS_AN_IdleHead, 0);
+        if (is_random_n(&g->mt, 0x3c) == 0
+                && (e->variant != 2 || is_random_n(&g->mt, 4) == 0)) {
+            is_sound(g, 0x7a, 2);
+            n->state_frame = 0;
+            n->state = 8;
+        }
+    } else if (n->state == 8) {
+        float speed = (n->ai_speed + 0.04f) * 0.98f;
+        n->ai_speed = speed;
+        if (e->variant == 2) {
+            speed = speed + 0.2f;
+        }
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), speed * 0.83f, 900, 1);
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_sprite_play_overlay(&e->sprite, IS_AN_RageBody, 0);
+        n->state_frame = n->state_frame + 1;
+        if (100 < n->state_frame) {
+            n->state_frame = 0;
+            n->state = (e->variant == 2) + 3;
+        }
+    }
+    // a child that lost its parent link is forgotten
+    if (e->child >= 0 && g->ent[e->child].parent < 0) {
+        e->child = -1;
+    }
+    if (e->subtype == 1) {
+        return;
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = e->variant == 0 ? is_query_type(g, 0x4f, -1, q) : 0;
+    if (e->child < 0 || e->dead) {
+        // the cords go with the baby
+        if (e->variant == 0) {
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (o->variant == 0x14 && o->parent == s) {
+                    is_remove(o);
+                }
+            }
+        }
+        return;
+    }
+    IsEnt* c = &g->ent[e->child];
+    V2 d = v2_sub(e->pos, c->pos);
+    float len = v2_len(d);
+    if (e->variant == 1) {
+        if (len <= 0.0f) {
+            return;
+        }
+        if (c->parent == s && c->friction != 0.0f) {
+            V2 v = v2_div(v2_mul(v2_mul(d, len - 26.0f), 0.1f), len);
+            c->vel = v2_add(c->vel, v2_div(v, c->friction));
+        }
+    } else if (76.0f < len) {
+        if (c->friction != 0.0f) {
+            V2 v = v2_div(v2_mul(v2_mul(d, len - 76.0f), 0.01f), len);
+            c->vel = v2_add(c->vel, v2_div(v, c->friction));
+        }
+    }
+    if (e->variant == 0) {
+        // the cords hang behind Gemini in a row that sags with its distance to the baby
+        float i = 0.0f;
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o->variant != 0x14 || o->parent != s) {
+                continue;
+            }
+            float a = (16.0f - i) / 18.0f;
+            float b = fabsf(i - 9.0f) * 0.5f;
+            float t = 196.0f - len <= 0.0f ? 0.0f : (196.0f - len) / 196.0f;
+            o->pos.x = (e->pos.x - d.x * a) - 6.0f;
+            o->pos.y = ((e->pos.y - a * d.y) - 20.0f) + (16.0f - b * b) * t * 1.5f + i * 0.8f;
+            o->visible = 1;
+            i = i + 1.0f;
+        }
+    }
+}
+
+// Entity_NPC::ai_gemini_baby: the babies follow their main form and shoot; a baby without
+// its parent rages (and a Steven baby turns at a third of its parent's health). The
+// Blighted Ovum's baby (variant 0xc) is not a boss and fires a laser line once it has
+// lined itself up with the player.
+IS_FN void is_ai_gemini_baby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        if (e->variant == 0xc) {
+            e->flags |= 1;
+            e->invincible = 1;
+            n->boss = 0;
+            if (e->parent >= 0) {
+                g->ent[e->parent].child = -1;
+            }
+            return;
+        }
+        return;
+    }
+    e->grid_coll = IS_EGC_WALLS;
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    V2 dtp = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    if (e->variant != 0xc) {
+        int rage = e->parent < 0;
+        if (!rage && e->variant == 0xb) {
+            float hp = g->ent[e->parent].hp;
+            rage = hp <= 60.0f && hp != 60.0f;
+        }
+        if (!rage) {
+            e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.25f), e->friction));
+            IsParams q = is_params(g);
+            if (n->projectile_delay == 0) {
+                is_sound(g, 0x13e, 2);
+                is_sound(g, 0xb2, 2);
+            }
+            q.height_mod = -15.0f;
+            q.falling_speed_mod = 3.0f;
+            q.velocity_multi = 1.2f;
+            if (is_try_shoot(g, s, 300.0f, 5, 0x11, 1, 0, &q)) {
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+            } else if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Walk01, 0);
+            }
+            if (fabsf(d.x) <= fabsf(d.y)) {
+                return;
+            }
+            e->flip_x = d.x < 0.0f;
+            return;
+        }
+        if (!is_sprite_finished(&e->sprite, IS_AN_Rage)) {
+            if (!is_sprite_playing(&e->sprite, IS_AN_Walk02)
+                    && !is_sprite_playing(&e->sprite, IS_AN_Rage)) {
+                is_sound(g, 0x19, 2);
+                is_sprite_play(&e->sprite, IS_AN_Rage, 1);
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Walk02, 0);
+        }
+        e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+        e->parent = -1;
+        e->vel = v2_div(e->vel, 0.85f);
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.5f), e->friction));
+        e->mass = 8.0f;
+        if (fabsf(d.x) <= fabsf(d.y)) {
+            return;
+        }
+        e->flip_x = d.x < 0.0f;
+        return;
+    }
+    if (e->parent < 0 || g->ent[e->parent].dead) {
+        is_kill(g, e);
+    }
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+    int sf = n->state_frame;
+    if (n->state == 4) {
+        if (sf < 0xa0) {
+            if (v2_len(d) < 300.0f) {
+                V2 v = v2_mul(v2_norm(d), 0.65f);
+                v.y = v.y * 0.9f;
+                e->vel = v2_add(e->vel, v2_div(v, e->friction));
+            }
+        } else {
+            float k = d.y * 0.01f;
+            float c = 0.2f <= k ? 0.2f : (-0.2f < k ? k : -0.2f);
+            e->vel.y = c / e->friction + e->vel.y;
+        }
+        if (is_random_n(&g->mt, 0x1e) == 0 && 0x3c < sf && sf < 0xa0) {
+            sf = 0xa0;
+        } else if (is_random_n(&g->mt, 0x28) == 0 && 0xf0 < sf) {
+            sf = 0;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Walk01, 0);
+        e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        int lined = 0;
+        if (0x28 < sf && (fabsf(dtp.x) < 20.0f || fabsf(dtp.y) < 20.0f)
+                && v2_len(dtp) < 300.0f && is_pos_visible(g, e->pos)) {
+            n->v1 = is_axis_unit(dtp);
+            lined = 1;
+            if (fabsf(n->v1.x) <= 0.0f) {
+                n->v1 = v2(0, 0);
+            } else {
+                n->state = 8;
+                n->state_frame = 0;
+                is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+                e->flip_x = n->v1.x <= 0.0f && n->v1.x != 0.0f;
+            }
+        }
+        n->state_frame = lined ? n->state_frame + 1 : sf + 1;
+        return;
+    }
+    if (n->state == 8) {
+        if (sf == 0xf) {
+            assert(0);   // Entity_Laser::ShootAngle along the aim (the fliers slice)
+        }
+        if (0x37 < sf) {
+            n->state = 4;
+            n->state_frame = 1;
+            return;
+        }
+    }
+    n->state_frame = sf + 1;
+}
+
+// ---- NPC AI: Larry Jr. ----
+
+// The two Vector2 trails ai_larryjr pushes its position and velocity into (the game's
+// std::deque at NPC+0xf30 and NPC+0xf80). The deepest segment reads entry 6 back, so
+// keeping IS_TRAIL entries is enough; n_trail is still the deque's real size, which
+// decides whether a segment follows at all.
+#define IS_TRAIL 8
+
+// Entity::AddHealth
+IS_FN void is_add_health(IsEnt* e, float amount) {
+    float hp = amount + e->hp;
+    e->hp = e->max_hp <= hp ? e->max_hp : hp;
+}
+
+// Entity_NPC::check_circular_dependency_parent: whether linking a to b would close a loop
+IS_FN int is_circular_parent(const IsGame* g, int a, int b) {
+    if (a != b) {
+        int p = g->ent[b].parent;
+        for (;;) {
+            if (b == p || p < 0) {
+                return 0;
+            }
+            if (a == p) {
+                break;
+            }
+            p = g->ent[p].parent;
+        }
+    }
+    return 1;
+}
+
+// Entity_NPC::query_npcs_group: the room's enemies with one GroupIdx, in spawn order
+IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
+    int n = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (is_enemy((IsEnt*)e) && e->u.npc.group == group) {
+            out[n++] = (int16_t)g->order[k];
+        }
+    }
+    return n;
+}
+
+// ai_larryjr's trail push_front (both trails are pushed at the same sites)
+IS_FN void is_larryjr_trail_push(IsNpc* n, V2 pos, V2 vel) {
+    for (int i = IS_TRAIL - 1; i > 0; i--) {
+        n->trail_pos[i] = n->trail_pos[i - 1];
+        n->trail_vel[i] = n->trail_vel[i - 1];
+    }
+    n->trail_pos[0] = pos;
+    n->trail_vel[0] = vel;
+    n->n_trail++;
+}
+
+// ai_larryjr's last block (LAB_005f3054): The Hollow's subtypes leave their own spawn
+IS_FN void is_larryjr_death_spawn(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (!(e->type == 0x13 && e->variant == 1)) {
+        return;
+    }
+    if (e->subtype == 1) {
+        if (is_grid_collision_at(&g->room, e->pos) != 0) {
+            return;
+        }
+    }
+    if (e->subtype == 2) {
+        is_spawn(g, 0x19, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+    } else if (e->subtype == 3) {
+        is_spawn(g, 5, 0x14, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+    } else if (e->subtype == 1) {
+        is_spawn(g, 0x17, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+    }
+}
+
+// ai_larryjr's head: the walk, the stairs' steering for The Hollow and the Grub, the spit
+// of The Hollow's subtype 1, the walk animation and the grid damage 40 px ahead. Returns
+// the velocity its trail entry takes.
+IS_FN V2 is_larryjr_head(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->type == 0xef) {
+        // the Grub's segments take the chain's lowest remaining health as damage
+        float low = e->hp - e->damage_taken;
+        for (int c = e->child; c >= 0; c = g->ent[c].child) {
+            float v = g->ent[c].hp - g->ent[c].damage_taken;
+            low = v < low ? v : low;
+        }
+        for (int c = s; c >= 0; c = g->ent[c].child) {
+            IsEnt* o = &g->ent[c];
+            if (low < o->hp - o->damage_taken) {
+                is_take_damage(g, o, o->hp - low, 0, 0x1e, s);
+            }
+        }
+    }
+    int spit = 1;
+    if (0x1e < n->projectile_cooldown) {
+        n->projectile_cooldown--;
+        spit = 0;   // the game jumps to the animation
+    } else if (e->variant == 0) {
+        is_pf_move_randomly_axis_aligned(g, s, 2.0f, 0);
+        if (e->type == 0xef && !(e->flags & 0x1000a00)) {
+            if (0x32 < n->state_frame) {
+                const IsEnt* t = &g->ent[is_player_target(g, e)];
+                float f = is_random(&g->mt);
+                V2 at = v2_add(t->pos, v2_mul(v2_mul(t->vel, f), 16.0f));
+                V2 d = v2_sub(at, e->pos);
+                if ((fabsf(d.y) < 20.0f || fabsf(d.x) < 20.0f)
+                        && is_check_line(&g->room, e->pos, v2_add(e->pos, d), 0, 0, 0, 0)) {
+                    is_sound(g, 0x73, 2);
+                    e->target_pos = is_axis_unit(d);
+                    n->state_frame = 0;
+                    n->i1 = 1;
+                    assert(0);   // NPCAI_Pathfinder::ResetMovementTarget
+                }
+            } else {
+                n->state_frame = n->state_frame + 1;
+            }
+        }
+    } else if (e->type == 0xef) {
+        if (n->i1 == 0) {
+            is_pf_move_randomly_axis_aligned(g, s, 2.0f, 0);
+        } else if (!e->grid_hit && !(e->flags & 0x1000b00)) {
+            e->friction = e->friction * 0.9f;
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(e->target_pos, 3.7f), e->friction));
+            }
+        } else {
+            n->i1 = 0;
+            e->target_pos = v2(0, 0);
+        }
+    } else {
+        // the other heads steer by a random speed vector that bounces off the room's edges
+        if (v2_len_sq(e->vel) < 0.16000001f) {
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(is_random_unit_vector(g), 0.1f),
+                    e->friction));
+            }
+        }
+        V2 dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, 0.0f < e->vel.y ? 1.0f : -1.0f);
+        e->friction = e->friction * 0.85f;
+        float x0 = g->room.left + 1.0f, x1 = g->room.right - 1.0f;
+        float y0 = g->room.music_id != 0x37 ? g->room.top + 20.0f : 320.0f;
+        float y1 = g->room.bottom - 10.0f;
+        V2 was = e->pos;
+        e->pos.x = e->pos.x < x0 ? x0 : e->pos.x > x1 ? x1 : e->pos.x;
+        e->pos.y = e->pos.y < y0 ? y0 : e->pos.y > y1 ? y1 : e->pos.y;
+        int moved = e->pos.x != was.x || e->pos.y != was.y;
+        if (moved) {
+            if ((e->pos.x == x0 && e->vel.x < 0.0f) || (x1 == e->pos.x && 0.0f < e->vel.x)) {
+                e->vel.x = -e->vel.x;
+            }
+            int up = 0.0f < e->vel.y;
+            if (((e->pos.y == y0) || (y1 == e->pos.y)) && 0.0f < e->vel.y) {
+                e->vel.y = -e->vel.y;
+                up = 0.0f < e->vel.y;
+            }
+            dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, up ? 1.0f : -1.0f);
+        }
+        int reroll = v2_is_zero(n->v1) || (moved && is_random_n(&g->mt, 10) == 0);
+        if (v2_is_zero(n->v1)) {
+            reroll = 1;
+        }
+        if (reroll) {
+            n->v1 = is_random_n(&g->mt, 2) == 0 ? v2(3.0f, 1.6f) : v2(1.8f, 3.0f);
+        }
+        assert(!(e->flags & 0x200));       // confused: its own steering
+        assert(!(e->flags & 0x1000800));   // fleeing
+        if (e->friction != 0.0f) {
+            V2 m = v2(n->v1.x * dir.x, n->v1.y * dir.y);
+            e->vel = v2_add(e->vel, v2_div(m, e->friction));
+        }
+    }
+    if (spit && e->type == 0x13 && e->subtype == 1 && is_random_n(&g->mt, 3) == 0) {
+        if (n->projectile_cooldown < 1) {
+            is_sound(g, 0xb2, 2);
+            n->projectile_cooldown = is_random_n(&g->mt, 0x14) + 0x28;
+            IsParams q = is_params(g);
+            q.falling_accel_mod = 0.3f;
+            int16_t out[IS_MAX_SHOTS];
+            if (e->variant == 0) {
+                q.falling_speed_mod = -5.0f;
+                is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(e->vel), 7.5f), 0, &q, out);
+            } else {
+                is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(e->vel), 7.5f), 2, &q, out);
+            }
+        } else {
+            n->projectile_cooldown--;
+        }
+    }
+    int dir = is_direction(e->vel);
+    if (e->type == 0xef || e->type == 0x13) {
+        static const int heads[4] = {IS_AN_WalkHeadHori, IS_AN_WalkHeadUp, IS_AN_WalkHeadHori,
+            IS_AN_WalkHeadDown};
+        static const int attacks[4] = {IS_AN_AttackHeadHori, IS_AN_AttackHeadUp,
+            IS_AN_AttackHeadHori, IS_AN_AttackHeadDown};
+        if (e->type == 0xef && n->i1 != 0) {
+            is_sprite_play(&e->sprite, attacks[dir], 0);
+        } else {
+            is_sprite_play(&e->sprite, heads[dir], 0);
+        }
+        e->flip_x = dir == 0;
+    } else if (e->type == 0x59) {
+        static const int walks[4] = {IS_AN_WalkHori, IS_AN_WalkUp, IS_AN_WalkHori,
+            IS_AN_WalkDown};
+        is_sprite_play(&e->sprite, walks[dir], 0);
+        e->flip_x = dir == 0;
+    }
+    V2 vel = e->vel;
+    if (e->type == 0x13 && (e->child < 0 || g->ent[e->child].dead)) {
+        // the chain behind the head is gone: the head dies, and the last segment of a
+        // fully dead group drops the boss flag
+        is_kill(g, e);
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_group(g, n->group, q);
+        if (nq != 0 && g->ent[q[0]].dead) {
+            for (int i = 0; i < nq; i++) {
+                if (i == nq - 1) {
+                    if (g->ent[q[0]].index == e->index) {
+                        e->flags &= ~0x40000ull;
+                    }
+                    break;
+                }
+                if (!g->ent[q[i + 1]].dead) {
+                    break;
+                }
+            }
+        }
+    }
+    V2 ahead = v2_add(e->pos, v2_mul(v2_norm(e->vel), 40.0f));
+    is_room_damage_grid(g, is_grid_index(&g->room, ahead), 1);
+    return vel;
+}
+
+// ai_larryjr's body segment: it copies its parent's trail entry a fixed depth back (three
+// or four behind, five or six for Larry Jr.'s subtype 2) and drops poop while it has no
+// child. Returns the velocity its own trail entry takes.
+IS_FN V2 is_larryjr_body(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (e->type == 0x13 && e->subtype == 2 && e->parent >= 0) {
+        // subtype 2 shares its health with its parent
+        IsEnt* p = &g->ent[e->parent];
+        if (1.0f < fabsf(e->hp - p->hp)) {
+            float f = (p->hp - e->hp) * 0.5f;
+            e->hp = e->hp + f;
+            p->hp = p->hp - f;
+        }
+    }
+    int depth = 3 + (e->variant != 1);
+    if (e->subtype == 2 && e->type == 0x13) {
+        depth = 5 + (e->variant != 1);
+    } else if (e->type == 0x59) {
+        depth = 3;
+    }
+    if (e->parent < 0) {
+        return v2(0, 0);
+    }
+    const IsNpc* pn = &g->ent[e->parent].u.npc;
+    assert(depth < IS_TRAIL);
+    if (pn->n_trail <= depth) {
+        return v2(0, 0);
+    }
+    V2 tp = pn->trail_pos[depth];
+    V2 tv = pn->trail_vel[depth];
+    V2 d = v2_sub(tp, e->pos);
+    float len = v2_len(d);
+    if (10.0f <= len) {
+        e->pos = v2_add(e->pos, v2_mul(v2_norm(d), 15.0f));
+    } else {
+        assert(!(e->variant == 1 && (e->pos.x != tp.x || e->pos.y != tp.y)));
+        e->pos = tp;
+        e->vel = tv;
+    }
+    static const int bodies[4] = {IS_AN_WalkBodyHori, IS_AN_WalkBodyUp, IS_AN_WalkBodyHori,
+        IS_AN_WalkBodyDown};
+    static const int walks[4] = {IS_AN_WalkHori, IS_AN_WalkUp, IS_AN_WalkHori, IS_AN_WalkDown};
+    int dir = is_direction(tv);
+    if (e->type == 0x59) {
+        is_sprite_play(&e->sprite, walks[dir], 0);
+    } else if (e->child < 0 && e->type != 0xef) {
+        is_sprite_play(&e->sprite, dir == 1 ? IS_AN_Butt : bodies[dir], 0);
+    } else {
+        is_sprite_play(&e->sprite, bodies[dir], 0);
+    }
+    e->flip_x = dir == 0;
+    if (e->type == 0x13 && e->child < 0 && g->room.type != 0xb
+            && (is_random_n(&g->mt, 100) == 0
+                || (0.0f < e->damage_taken && is_random_n(&g->mt, 0x14) == 0))
+            && e->subtype != 2) {
+        int i = is_grid_index(&g->room, e->pos);
+        assert(i >= 0 && i < IS_GRID_MAX);   // SpawnGridEntity(-1) reads outside the grid
+        int t = g->room.grid[i].type;
+        if (t == IS_GRID_POOP || t == IS_GRID_ROCK || t == IS_GRID_SPIDERWEB) {
+            is_grid_spawn(g, i, IS_GRID_POOP, 0, is_rng_next(&e->drop_rng), 0);
+            if (g->room.grid[i].type == IS_GRID_POOP) {
+                g->room.grid[i].reduced_spawn = 1;
+            }
+        }
+    }
+    return tv;
+}
+
+// Entity_NPC::ai_larryjr for Larry Jr. (19), The Hollow (19 variant 1), the Buttlicker (89)
+// and the Grub (239). At its first update every segment links itself to the nearest earlier
+// segment of its type within 42 px, the head takes the group index and hands it down the
+// child links, and every segment keeps a position/velocity trail. The head walks (Larry Jr.
+// axis-aligned, the others steering off the room's edges) and damages the grid 40 px ahead;
+// a body copies its parent's trail entry a fixed depth back, so the chain retraces the
+// head's path. The Grub bursts into flies when its chain dies.
+IS_FN void is_ai_larryjr(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->dead) {
+        if (e->type == 0x13) {
+            if (e->parent < 0 && e->child >= 0 && g->ent[e->child].hp > 0.0f
+                    && e->subtype != 2) {
+                is_add_health(&g->ent[e->child], 25.0f);
+            }
+        } else if (e->type == 0xef && n->i2 == 0) {
+            // every segment of the chain lets its own update run once and its position is
+            // collected, then the positions are shuffled and a few flies spawn on them
+            V2 at[IS_MAX_ENT];
+            int nc = 0;
+            at[nc++] = e->pos;
+            n->i2 = 1;
+            for (int c = e->child; c >= 0; c = g->ent[c].child) {
+                at[nc++] = g->ent[c].pos;
+                g->ent[c].u.npc.i2 = 1;
+                is_npc_update(g, c);
+            }
+            for (int p = e->parent; p >= 0; p = g->ent[p].parent) {
+                at[nc++] = g->ent[p].pos;
+                g->ent[p].u.npc.i2 = 1;
+                is_npc_update(g, p);
+            }
+            for (int k = nc - 1; k > 0; k--) {
+                int r = is_random_n(&g->mt, k + 1);
+                V2 t = at[k];
+                at[k] = at[r];
+                at[r] = t;
+            }
+            int stop = is_random_n(&g->mt, 4) + 3;
+            for (int i = 0; i < nc; i++) {
+                if (is_grid_collision_at(&g->room, at[i]) == 0) {
+                    int r = is_random_n(&g->mt, 3);
+                    int type = r == 1 ? 0x1f : r == 2 ? 0x15 : 0x17;
+                    is_spawn(g, type, 0, 0, at[i], v2(0, 0), s, is_mt_u32(&g->mt));
+                }
+                if (i + 1 >= nc || i + 1 == stop) {
+                    break;
+                }
+            }
+            e->flags &= ~0x40000ull;
+        }
+        is_larryjr_death_spawn(g, s);
+        return;
+    }
+    if (n->state == 0) {
+        e->flags |= 0x40000ull;
+        n->i1 = 0;
+        n->i2 = 0;
+        n->state_frame = 0;
+        if (!(e->type == 0x13 && e->variant == 1)) {
+            e->grid_coll = IS_EGC_GROUND;
+        }
+        e->ent_coll = 4;
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, e->type, -1, q);
+        for (int i = nq - 1; i >= 0; i--) {
+            IsEnt* o = &g->ent[q[i]];
+            if (o != e && o->parent != s && o->child < 0
+                    && v2_len(v2_sub(o->pos, e->pos)) < 42.0f
+                    && !is_circular_parent(g, s, q[i])) {
+                e->parent = q[i];
+            }
+        }
+        for (int i = 0; i < nq; i++) {
+            IsEnt* o = &g->ent[q[i]];
+            o->init_seed = e->init_seed;
+            o->drop_rng = is_rng(e->init_seed, 0x1e);
+        }
+        if (e->parent < 0) {
+            is_sprite_play(&e->sprite, IS_AN_WalkHeadDown, 0);
+            for (int c = e->child; c >= 0; c = g->ent[c].child) {
+                g->ent[c].u.npc.group = e->index;
+            }
+            n->group = e->index;
+        } else {
+            g->ent[e->parent].child = s;
+            is_sprite_play(&e->sprite, IS_AN_WalkBodyHori, 0);
+            if (e->type == 0xef) {
+                // the Grub's segments pool their health: the larger end's plus its own max
+                float hp = e->child >= 0 ? g->ent[e->child].hp : 0.0f;
+                if (hp <= g->ent[e->parent].hp) {
+                    hp = g->ent[e->parent].hp;
+                }
+                hp = hp + e->max_hp;
+                e->hp = hp;
+                for (int p = e->parent; p >= 0; p = g->ent[p].parent) {
+                    g->ent[p].hp = hp;
+                    hp = e->hp;
+                }
+                for (int c = e->child; c >= 0; c = g->ent[c].child) {
+                    g->ent[c].hp = e->hp;
+                }
+            }
+        }
+        is_larryjr_trail_push(n, e->pos, e->vel);
+        n->state = 4;
+        return;
+    }
+    if (n->state != 4) {
+        return;
+    }
+    if (e->type == 0x13) {
+        if (e->subtype == 2) {
+            e->friction = e->friction * 0.96f;
+        }
+        if (is_frame(g, e, 10, e->index)) {
+            float f = is_random(&g->mt);
+            is_make_splat(g, e->pos, f * 0.4f + 0.3f);
+        }
+    }
+    V2 vel = e->parent < 0 ? is_larryjr_head(g, s) : is_larryjr_body(g, s);
+    if (n->n_trail == 0) {
+        assert(0);   // "Larry: PositionTrail is empty" would fault in the game
+    }
+    if (3.0f < v2_len(v2_sub(n->trail_pos[0], e->pos))) {
+        is_larryjr_trail_push(n, e->pos, vel);
+    }
+    e->friction = e->friction * 0.8f;
+    is_larryjr_death_spawn(g, s);
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -15817,7 +16563,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14
         || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
         || t == 0x1f || t == 0xf3 || t == 0x47 || t == 0x48 || t == 0x49 || t == 0x16
-        || t == 0xcd || t == 0x3f);
+        || t == 0xcd || t == 0x3f || t == 0x4f || t == 0x13 || t == 0x59 || t == 0xef);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
@@ -15831,6 +16577,13 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
             && (o->type == 0x15 || o->type == 0x17 || o->type == 0x1f
             || o->type == 0x37 || o->type == 0xf3)) {
+        return 1;
+    }
+    // a chain's own segments (Larry Jr., The Hollow, the Grub, Chub) never collide with
+    // each other unless one of them is charmed
+    if ((t == 0x13 || t == 0x59 || t == 0x1c || t == 0xef)
+            && (o->type == 0x13 || o->type == 0x59 || o->type == 0x1c || o->type == 0xef)) {
+        assert(!(e->flags & 0x100) && !(o->flags & 0x100));
         return 1;
     }
     if (!first && o->type == 9) {
@@ -16256,7 +17009,7 @@ IS_FN void is_collide_all(IsGame* g) {
 // ---- Room (Room::Init, Room::Update, doors, clear awards) ----
 
 IS_FN IsDesc* is_desc(IsGame* g, int idx);
-static int is_get_target_slot(IsGame* g, int cell, int dir);
+IS_FN int is_get_target_slot(IsGame* g, int cell, int dir);
 static int is_render_lights_on(const IsGame* g);
 static int is_light_source(int type, int variant, uint64_t flags, float hp);
 IS_FN void is_room_check_enter_door(IsGame* g);
@@ -16276,8 +17029,8 @@ IS_FN int is_backdrop_type(IsGame* g) {
 // The stage id of a RoomConfig row (RoomConfig::Room's first field, the .stb file's)
 IS_FN int is_cfg_stage(int cfg) {
     for (int s = 0; s < IS_N_ROOMCFG_STAGES; s++) {
-        if (cfg >= IS_ROOMCFG_RANGE[s][0]
-                && cfg < IS_ROOMCFG_RANGE[s][0] + IS_ROOMCFG_RANGE[s][1]) {
+        if (cfg >= IS_TAB(IS_ROOMCFG_RANGE)[s][0]
+                && cfg < IS_TAB(IS_ROOMCFG_RANGE)[s][0] + IS_TAB(IS_ROOMCFG_RANGE)[s][1]) {
             return s;
         }
     }
@@ -16676,10 +17429,10 @@ after_pickup:;
         int rtype = g->room.type;
         int s21 = g->stage + 1 - (int)((g->lev.curses & 2) == 0);
         int stage_type = g->stage_type;
-        int cfg_var = cfg < 0 ? 0 : IS_ROOMCFG[cfg].variant;
+        int cfg_var = cfg < 0 ? 0 : IS_TAB(IS_ROOMCFG)[cfg].variant;
         int type = e->type;
         int variant = e->variant;
-        if (cfg >= 0 && (IS_ROOMCFG[cfg].doors & 1)) {
+        if (cfg >= 0 && (IS_TAB(IS_ROOMCFG)[cfg].doors & 1)) {
             return;   // no variant or champion rolls in that room
         }
         if (type == 9000) {
@@ -16930,7 +17683,7 @@ IS_FN int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed)
         if (r->grid[tile].type != IS_GRID_NULL) {
             return 0;
         }
-        int not_shop = !(cfg >= 0 && (IS_ROOMCFG[cfg].doors & 2));
+        int not_shop = !(cfg >= 0 && (IS_TAB(IS_ROOMCFG)[cfg].doors & 2));
         switch (type) {
         case 0: gt = IS_GRID_DECORATION; break;
         case 1000:
@@ -16955,8 +17708,27 @@ IS_FN int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed)
         case 1002: gt = IS_GRID_ROCK_ALT; break;
         case 1300: gt = IS_GRID_TNT; break;
         case 1410: gt = IS_GRID_FIREPLACE; gv = 1; break;
-        case 1500: case 1490: case 1494: case 1495: case 1496: case 1497: case 1498:
-            assert(0);   // the poop variant rolls (this layout type is unported)
+        case 1490: case 1494: case 1495: case 1496: case 1497: case 1498: case 1500: {
+            // the poop types: 1500 rolls a variant (0/2/3/4), the preset types keep theirs
+            // and only variant 2 rerolls; the Petrified Poop trinket (0x5b) makes it 5
+            gt = IS_GRID_POOP;
+            gv = type == 1490 ? 1 : type == 1494 ? 4 : type == 1495 ? 2 : type == 1496 ? 3
+                : type == 1497 ? 5 : type == 1498 ? 6 : 0;
+            if (not_shop) {
+                if (gv == 2 || (gv == 0 && is_rng_int(&rng, 0x28) == 0)) {
+                    uint32_t u = is_rng_int(&rng, 0x28);
+                    gv = u <= 2 ? 2 : u <= 7 ? 3 : 4;
+                }
+                if (is_has_trinket(g, &g->player, 0x5b)) {
+                    IsRng tr = is_rng(rng.seed, 0xd);
+                    if (is_rng_int(&tr, 100) < 0x21) {
+                        gv = 5;
+                    }
+                }
+                d->poop_count++;
+            }
+            break;
+        }
         case 1900: gt = IS_GRID_ROCKB; break;
         case 1930: gt = IS_GRID_SPIKES; break;
         case 1931: gt = IS_GRID_SPIKES_ONOFF; break;
@@ -17001,7 +17773,7 @@ IS_FN int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, uint32_t seed)
         }
     }
     if (r->type == IS_RT_ISAACS || (r->type == IS_RT_TREASURE
-            && (cfg >= 0 && IS_ROOMCFG[cfg].variant == 100))) {
+            && (cfg >= 0 && IS_TAB(IS_ROOMCFG)[cfg].variant == 100))) {
         // the "Isaac's room" pedestal marker
         if (g->ent[s].type == 5 && g->ent[s].variant == 100) {
             g->ent[s].u.pickup.options = 1;
@@ -17356,7 +18128,7 @@ IS_FN void is_room_dungeon_rock(IsGame* g) {
     int picked = 0;
     for (int k = 0;; k++) {
         uint32_t v = is_rng_int(&pr, (uint32_t)g->lev.n_room);
-        int ct = g->lev.desc[v].data < 0 ? -1 : IS_ROOMCFG[g->lev.desc[v].data].type;
+        int ct = g->lev.desc[v].data < 0 ? -1 : IS_TAB(IS_ROOMCFG)[g->lev.desc[v].data].type;
         picked = (int)v;
         if (g->lev.desc[v].data < 0 || (ct != IS_RT_CHALLENGE && ct != IS_RT_BOSS
                 && ct != IS_RT_MINIBOSS)) {
@@ -17573,7 +18345,7 @@ IS_FN void is_room_init(IsGame* g, int room_idx) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, room_idx);
     assert(d->data >= 0 && d->data < IS_N_ROOMCFG);
-    const IsRoomCfg* cfg = &IS_ROOMCFG[d->data];
+    const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[d->data];
     const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
     int shape = cfg->shape;
     is_room_reset(g);
@@ -18089,7 +18861,7 @@ IS_FN void is_room_load(IsGame* g) {
         IsDesc* nd = is_desc(g, nb);
         assert(nd->data >= 0);
         is_door_state(&g->room, i)->target_index = nb;
-        is_door_set_room_types(g, i, cur_type, IS_ROOMCFG[nd->data].type);
+        is_door_set_room_types(g, i, cur_type, IS_TAB(IS_ROOMCFG)[nd->data].type);
         is_door_state(&g->room, i)->slot = slot;
     }
     is_room_try_cleared_doors(g);
@@ -18138,7 +18910,7 @@ IS_FN void is_change_room(IsGame* g, int target, uint32_t held) {
     int prev_type = 0;
     if (L->prev_room >= 0) {
         int pc = is_desc(g, L->prev_room)->data;
-        prev_type = pc >= 0 ? IS_ROOMCFG[pc].type : 0;
+        prev_type = pc >= 0 ? IS_TAB(IS_ROOMCFG)[pc].type : 0;
     }
     // Game::ChangeRoom runs the new room's first update with the player's controls on
     // (change_room sets ControlsEnabled before it and clears it again after)
@@ -18259,51 +19031,88 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
 
 // ---- Level generation ----
 
-static int is_has_shape_slot(int shape, int slot, int alt);
-static int is_lg_cell(int x, int y);
-static void is_door_source(int x, int y, int shape, int slot, int alt, int* ox, int* oy);
-static void is_lg_make_rooms(IsLevelGen* gen, int target);
-static int is_lg_make_new_dead_end(IsLevelGen* gen);
-static void is_lg_calc_required_doors(IsLevelGen* gen);
-static void is_lg_sort_dead_ends(IsLevelGen* gen);
-static IsRoomGen* is_lg_get_new_end_room(IsLevelGen* gen, int shape, uint64_t doors);
-static IsRoomGen* is_lg_get_new_boss_room(IsLevelGen* gen, int shape, uint64_t doors,
+IS_FN int is_has_shape_slot(int shape, int slot, int alt);
+IS_FN int is_lg_cell(int x, int y);
+IS_FN void is_door_source(int x, int y, int shape, int slot, int alt, int* ox, int* oy);
+IS_FN void is_lg_make_rooms(IsLevelGen* gen, int target);
+IS_FN int is_lg_make_new_dead_end(IsLevelGen* gen);
+IS_FN void is_lg_calc_required_doors(IsLevelGen* gen);
+IS_FN void is_lg_sort_dead_ends(IsLevelGen* gen);
+IS_FN IsRoomGen* is_lg_get_new_end_room(IsLevelGen* gen, int shape, uint64_t doors);
+IS_FN IsRoomGen* is_lg_get_new_boss_room(IsLevelGen* gen, int shape, uint64_t doors,
         int second);
-static IsRoomGen* is_lg_get_new_secret_room(IsLevelGen* gen, const uint8_t* black);
-static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t doors);
-static void is_build_secret_blacklist(IsGame* g, uint8_t* black);
-static int is_get_near_rooms(IsGame* g, int cell, int* out);
-static int is_get_stage_id(int stage, int type);
-static int is_choose_boss(IsGame* g, int stage);
-static int is_choose_double_trouble(IsGame* g, int stage);
-static void is_place_room(IsGame* g, const IsRoomGen* r, int cfg, uint32_t seed);
-static int is_place_rooms(IsGame* g, IsLevelGen* gen, int min_diff, int max_diff);
+IS_FN IsRoomGen* is_lg_get_new_secret_room(IsLevelGen* gen, const uint8_t* black);
+IS_FN int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t doors);
+IS_FN void is_build_secret_blacklist(IsGame* g, uint8_t* black);
+IS_FN int is_get_near_rooms(IsGame* g, int cell, int* out);
+IS_FN int is_get_stage_id(int stage, int type);
+IS_FN int is_choose_boss(IsGame* g, int stage);
+IS_FN int is_choose_double_trouble(IsGame* g, int stage);
+IS_FN void is_place_room(IsGame* g, const IsRoomGen* r, int cfg, uint32_t seed);
+IS_FN int is_place_rooms(IsGame* g, IsLevelGen* gen, int min_diff, int max_diff);
 IS_FN IsDesc* is_desc(IsGame* g, int idx);
-static int is_get_target_slot(IsGame* g, int cell, int dir);
-static int is_can_enter_cell(IsGame* g, int cell, int dir);
-static void is_precalc_allowed_doors(IsGame* g);
-static void is_reset_room_list(IsGame* g);
-static void is_level_init(IsGame* g);
-static void is_level_start(IsGame* g, uint32_t start_seed);
-static void is_door_target(int x, int y, int shape, int slot, int alt, int* ox, int* oy);
-static int is_place_offsets(int shape, int* xs, int* ys);
-static int is_lg_pos_free(IsLevelGen* gen, int x, int y, int shape);
-static int is_lg_count_neighbors(IsLevelGen* gen, int x, int y);
-static int is_lg_placement_valid(IsLevelGen* gen, int x, int y, int shape);
-static int is_lg_place(IsLevelGen* gen, const IsRoomGen* r);
-static void is_lg_calc_req(IsLevelGen* gen, IsRoomGen* r);
-static void is_lg_get_neighbor_candidates(IsLevelGen* gen, int idx, int allow,
+IS_FN int is_get_target_slot(IsGame* g, int cell, int dir);
+IS_FN int is_can_enter_cell(IsGame* g, int cell, int dir);
+IS_FN void is_precalc_allowed_doors(IsGame* g);
+IS_FN void is_reset_room_list(IsGame* g);
+IS_FN void is_level_init(IsGame* g);
+IS_FN void is_level_start(IsGame* g, uint32_t start_seed);
+IS_FN void is_door_target(int x, int y, int shape, int slot, int alt, int* ox, int* oy);
+IS_FN int is_place_offsets(int shape, int* xs, int* ys);
+IS_FN int is_lg_pos_free(IsLevelGen* gen, int x, int y, int shape);
+IS_FN int is_lg_count_neighbors(IsLevelGen* gen, int x, int y);
+IS_FN int is_lg_placement_valid(IsLevelGen* gen, int x, int y, int shape);
+IS_FN int is_lg_place(IsLevelGen* gen, const IsRoomGen* r);
+IS_FN void is_lg_calc_req(IsLevelGen* gen, IsRoomGen* r);
+IS_FN void is_lg_get_neighbor_candidates(IsLevelGen* gen, int idx, int allow,
         IsRoomGen* out, int* n_out);
 
+IS_TABLE(int, IS_LG_DAILY, [8], {0, 0x3c, 0x2b, 0x32, 0x17, 0x33, 0, 0xf})
+IS_TABLE(int, IS_LG_USED, [37], {60, 43, 50, 23, 67, 69, 61, 57, 44, 64, 56, 65, 47, 45,
+    43, 50, 52, 9, 10, 18, 32, 36, 27, 13, 14, 20, 17, 28, 2, 1, 21, 3, 4, 34, 37,
+    29, 26})
+IS_TABLE(int, IS_LG_PSEUDO_TYPES, [3], {IS_RT_ERROR, IS_RT_BLACK_MARKET, IS_RT_DUNGEON})
+IS_TABLE(int, IS_LG_PSEUDO_SLOTS, [3], {-2, -6, -4})
+IS_TABLE(int8_t, IS_LG_DOOR_L, [4][8][2], {
+    {{0, 0}, {0, 0}, {2, 0}, {0, 2}, {-1, 1}, {1, -1}, {2, 1}, {1, 2}},
+    {{-1, 0}, {0, -1}, {1, 0}, {0, 2}, {-1, 1}, {1, 0}, {2, 1}, {1, 2}},
+    {{-1, 0}, {0, -1}, {2, 0}, {0, 1}, {0, 1}, {1, -1}, {2, 1}, {1, 2}},
+    {{-1, 0}, {0, -1}, {2, 0}, {0, 2}, {-1, 1}, {1, -1}, {1, 1}, {1, 1}}})
+IS_TABLE(int8_t, IS_LG_DOOR_D, [8][2], {{-1, 0}, {0, -1}, {0, 0}, {0, 0}, {-1, 1}, {1, -1},
+    {0, 1}, {1, 0}})
+IS_TABLE(int8_t, IS_LG_OFF, [13][4][2], {
+    {{0, 0}},
+    {{0, 0}}, {{0, 0}}, {{0, 0}},
+    {{0, 0}, {0, 1}}, {{0, 0}, {0, 1}},
+    {{0, 0}, {1, 0}}, {{0, 0}, {1, 0}},
+    {{0, 0}, {1, 0}, {0, 1}, {1, 1}},
+    {{1, 0}, {0, 1}, {1, 1}},
+    {{0, 0}, {0, 1}, {1, 1}},
+    {{0, 0}, {1, 0}, {1, 1}},
+    {{0, 0}, {1, 0}, {0, 1}}})
+IS_TABLE(int8_t, IS_LG_OFF_N, [13], {0, 1, 1, 1, 2, 2, 2, 2, 4, 3, 3, 3, 3})
+IS_TABLE(int8_t, IS_LG_STRIDE, [13], {0x30, 0x18, 0x18, 0x18, 0x18, 0x48, 0x48, 0x24, 0x24,
+    0x24, 0x24, 0x18, 0x18})
+IS_TABLE(uint8_t, IS_LG_SHAPES, [4][13], {
+    {6, 4, 4, 8, 8, 12, 10, 11, 11, 9, 9, 2, 7},
+    {4, 6, 6, 8, 8, 12, 11, 10, 10, 9, 9, 3, 5},
+    {6, 4, 4, 8, 8, 11, 9, 10, 10, 12, 12, 2, 7},
+    {4, 6, 6, 8, 8, 10, 9, 11, 11, 12, 12, 3, 5}})
+IS_TABLE(uint8_t, IS_LG_RESIZE, [4][14], {
+    {1, 6, 4, 4, 8, 8, 12, 11, 10, 10, 9, 9, 2, 7},
+    {1, 4, 6, 6, 8, 8, 0, 0, 0, 0, 0, 0, 3, 5},
+    {1, 6, 4, 4, 8, 8, 11, 9, 10, 10, 12, 12, 2, 7},
+    {1, 4, 6, 6, 8, 8, 10, 9, 11, 11, 12, 12, 3, 5}})
+
 // eRoomShape sizes in grid cells, LevelGenerator::get_room_size
-static const uint8_t IS_LG_SIZE[13][2] = {{0, 0}, {1, 1}, {1, 1}, {1, 1}, {1, 2}, {1, 2},
-    {2, 1}, {2, 1}, {2, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}};
+IS_TABLE(uint8_t, IS_LG_SIZE, [13][2], {{0, 0}, {1, 1}, {1, 1}, {1, 1}, {1, 2}, {1, 2},
+    {2, 1}, {2, 1}, {2, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}})
 
 // LevelGenerator::travel: left, up, right, down
-static const int8_t IS_LG_TRAVEL[4][2] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
+IS_TABLE(int8_t, IS_LG_TRAVEL, [4][2], {{-1, 0}, {0, -1}, {1, 0}, {0, 1}})
 
 // LevelGenerator::GetNewSecretRoom: score the empty cells next to rooms and pick one
-static IsRoomGen* is_lg_get_new_secret_room(IsLevelGen* gen, const uint8_t* black) {
+IS_FN IsRoomGen* is_lg_get_new_secret_room(IsLevelGen* gen, const uint8_t* black) {
     int cand[IS_LEVEL_CELLS], n = 0, best = 0;
     for (int cell = 0; cell < IS_LEVEL_CELLS; cell++) {
         if (gen->map[cell] >= 0 || black[cell]) {
@@ -18313,7 +19122,7 @@ static IsRoomGen* is_lg_get_new_secret_room(IsLevelGen* gen, const uint8_t* blac
         int score = (int)is_rng_int(&gen->rng, 5) + 10;
         int nb = 0;
         for (int k = 0; k < 4; k++) {
-            int c = is_lg_cell(x + IS_LG_TRAVEL[k][0], y + IS_LG_TRAVEL[k][1]);
+            int c = is_lg_cell(x + IS_TAB(IS_LG_TRAVEL)[k][0], y + IS_TAB(IS_LG_TRAVEL)[k][1]);
             if (c < 0 || gen->map[c] < 0) {
                 continue;
             }
@@ -18370,7 +19179,7 @@ static IsRoomGen* is_lg_get_new_secret_room(IsLevelGen* gen, const uint8_t* blac
     int idx = is_lg_place(gen, &r);
     is_lg_calc_req(gen, &gen->room[idx]);
     for (int k = 0; k < 4; k++) {
-        int c = is_lg_cell(r.x + IS_LG_TRAVEL[k][0], r.y + IS_LG_TRAVEL[k][1]);
+        int c = is_lg_cell(r.x + IS_TAB(IS_LG_TRAVEL)[k][0], r.y + IS_TAB(IS_LG_TRAVEL)[k][1]);
         if (c >= 0 && gen->map[c] >= 0) {
             is_lg_calc_req(gen, &gen->room[gen->map[c]]);
         }
@@ -18383,7 +19192,7 @@ static IsRoomGen* is_lg_get_new_secret_room(IsLevelGen* gen, const uint8_t* blac
 }
 
 // LevelGenerator::Generate: (re)build the floor's room graph
-static void is_lg_generate(IsLevelGen* gen, int target, int is11, int xl, int isvoid,
+IS_FN void is_lg_generate(IsLevelGen* gen, int target, int is11, int xl, int isvoid,
         uint32_t shapes) {
     gen->shapes = (uint16_t)shapes;
     gen->is_stage11 = (uint8_t)is11;
@@ -18415,7 +19224,7 @@ typedef struct IsPoolF {
 } IsPoolF;
 
 // RoomConfig::GetRooms' filter
-static int is_pool_match(const IsRoomCfg* c, const IsPoolF* f) {
+IS_FN int is_pool_match(const IsRoomCfg* c, const IsPoolF* f) {
     return c->type == f->type && (f->shape == 13 || c->shape == f->shape)
         && (uint32_t)c->variant >= f->min_var && (uint32_t)c->variant <= f->max_var
         && c->diff >= f->min_diff && c->diff <= f->max_diff
@@ -18425,26 +19234,26 @@ static int is_pool_match(const IsRoomCfg* c, const IsPoolF* f) {
 
 // The config stages RoomConfig::GetRooms walks for one query: the stage itself, or every
 // room stage in order for The Void (RoomConfig::GetRandomRoom's stage != 0 case)
-static int is_pool_stage(IsGame* g, int stage, int k) {
+IS_FN int is_pool_stage(IsGame* g, int stage, int k) {
     if (g->stage == 12 && stage != 0) {
         return k < 16 ? (k < 12 ? k + 1 : k + 2) : -1;
     }
     return k == 0 ? stage : -1;
 }
 
-static void is_reset_room_weights(IsGame* g, int stage) {
-    int first = IS_ROOMCFG_RANGE[stage][0], n = IS_ROOMCFG_RANGE[stage][1];
+IS_FN void is_reset_room_weights(IsGame* g, int stage) {
+    int first = IS_TAB(IS_ROOMCFG_RANGE)[stage][0], n = IS_TAB(IS_ROOMCFG_RANGE)[stage][1];
     for (int i = 0; i < n; i++) {
-        g->lev.weight[first + i] = IS_ROOMCFG[first + i].weight;
+        g->lev.weight[first + i] = IS_TAB(IS_ROOMCFG)[first + i].weight;
     }
 }
 
 // RoomConfig::GetRoom(eStage, eRoomType, variant): the first exact match
-static int is_get_room(IsGame* g, int stage, int type, int variant) {
+IS_FN int is_get_room(IsGame* g, int stage, int type, int variant) {
     (void)g;
-    int first = IS_ROOMCFG_RANGE[stage][0], n = IS_ROOMCFG_RANGE[stage][1];
+    int first = IS_TAB(IS_ROOMCFG_RANGE)[stage][0], n = IS_TAB(IS_ROOMCFG_RANGE)[stage][1];
     for (int i = 0; i < n; i++) {
-        if (IS_ROOMCFG[first + i].type == type && IS_ROOMCFG[first + i].variant == variant) {
+        if (IS_TAB(IS_ROOMCFG)[first + i].type == type && IS_TAB(IS_ROOMCFG)[first + i].variant == variant) {
             return first + i;
         }
     }
@@ -18453,7 +19262,7 @@ static int is_get_room(IsGame* g, int stage, int type, int variant) {
 
 // RoomConfig::GetRandomRoom: a weighted pick over the matching rooms, preferring rooms
 // whose door mask matches exactly when the caller requires specific doors
-static int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int type,
+IS_FN int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int type,
         int shape, uint32_t min_var, uint32_t max_var, int min_diff, int max_diff,
         uint32_t doors, int subtype) {
     IsPoolF f;
@@ -18472,13 +19281,13 @@ static int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int ty
         if (s < 0) {
             break;
         }
-        int first = IS_ROOMCFG_RANGE[s][0], n = IS_ROOMCFG_RANGE[s][1];
+        int first = IS_TAB(IS_ROOMCFG_RANGE)[s][0], n = IS_TAB(IS_ROOMCFG_RANGE)[s][1];
         for (int i = 0; i < n; i++) {
-            if (!is_pool_match(&IS_ROOMCFG[first + i], &f)) {
+            if (!is_pool_match(&IS_TAB(IS_ROOMCFG)[first + i], &f)) {
                 continue;
             }
             float w = g->lev.weight[first + i];
-            if (f.doors != 0 && f.doors == IS_ROOMCFG[first + i].doors) {
+            if (f.doors != 0 && f.doors == IS_TAB(IS_ROOMCFG)[first + i].doors) {
                 n_exact++;
                 exact += w;
             }
@@ -18503,9 +19312,9 @@ static int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int ty
         if (s < 0) {
             break;
         }
-        int first = IS_ROOMCFG_RANGE[s][0], n = IS_ROOMCFG_RANGE[s][1];
+        int first = IS_TAB(IS_ROOMCFG_RANGE)[s][0], n = IS_TAB(IS_ROOMCFG_RANGE)[s][1];
         for (int i = 0; i < n; i++) {
-            const IsRoomCfg* c = &IS_ROOMCFG[first + i];
+            const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[first + i];
             if (!is_pool_match(c, &f) || (want_exact && f.doors != c->doors)) {
                 continue;
             }
@@ -18514,7 +19323,7 @@ static int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int ty
                 pick = first + i;
 #ifdef IS_LG_DEBUG
                 printf("  pick %d (cfg %d var %d) acc %a\n", pick, first + i,
-                    IS_ROOMCFG[first + i].variant, acc);
+                    IS_TAB(IS_ROOMCFG)[first + i].variant, acc);
 #endif
                 break;
             }
@@ -18525,7 +19334,7 @@ static int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int ty
         g->lev.weight[pick] = 1e-07f <= w ? w : 1e-07f;
 #ifdef IS_LG_DEBUG
         fprintf(stderr, "decay cfg %d ty %d var %d: %a -> %a (call ty %d)\n", pick,
-            IS_ROOMCFG[pick].type, IS_ROOMCFG[pick].variant, w * 10.0f,
+            IS_TAB(IS_ROOMCFG)[pick].type, IS_TAB(IS_ROOMCFG)[pick].variant, w * 10.0f,
             g->lev.weight[pick], type);
 #endif
     }
@@ -18533,7 +19342,7 @@ static int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int ty
 }
 
 // RoomConfig::GetStageID
-static int is_get_stage_id(int stage, int type) {
+IS_FN int is_get_stage_id(int stage, int type) {
     if (type == 3) {
         return stage + 0x12;
     }
@@ -18549,12 +19358,12 @@ static int is_get_stage_id(int stage, int type) {
     return type + 1 + ((stage - 1) >> 1) * 3;
 }
 
-static int is_flag_byte(IsGame* g, int addr) {
+IS_FN int is_flag_byte(IsGame* g, int addr) {
     return (int)((g->lin.flags >> ((addr - 0x215e68) * 8)) & 0xff);
 }
 
 // Game::SetStateFlag
-static void is_set_state_flag(IsGame* g, int bit, int val) {
+IS_FN void is_set_state_flag(IsGame* g, int bit, int val) {
     assert(bit <= 0x2b);
     if (val) {
         g->lin.flags |= 1ull << bit;
@@ -18564,7 +19373,7 @@ static void is_set_state_flag(IsGame* g, int bit, int val) {
 }
 
 // Level::choose_boss
-static int is_choose_boss(IsGame* g, int stage) {
+IS_FN int is_choose_boss(IsGame* g, int stage) {
     IsRng r = is_rng(is_rng_next(&g->lev.rng), 1);
     int st = g->stage_type;
     if (g->challenge == 0x20) {
@@ -18594,9 +19403,8 @@ static int is_choose_boss(IsGame* g, int stage) {
         return 0x46;
     }
     if (g->lin.challenge_id == 0xd) {
-        static const int daily[8] = {0, 0x3c, 0x2b, 0x32, 0x17, 0x33, 0, 0xf};
-        if (stage < 8 && daily[stage]) {
-            return daily[stage];
+        if (stage < 8 && IS_TAB(IS_LG_DAILY)[stage]) {
+            return IS_TAB(IS_LG_DAILY)[stage];
         }
     }
     if (is_unlocked(g, 0x15b)) {
@@ -18629,13 +19437,13 @@ static int is_choose_boss(IsGame* g, int stage) {
         if (stage <= 8 && (stage & 1) == 1) {
             is_set_state_flag(g, 0x23, is_rng_int(&g->lev.rng, 2) == 1);
         }
-        (void)is_rng_int(&g->lev.rng, 2);
+        int alternate = is_rng_int(&g->lev.rng, 2) == 0 ? 0x42 : 0x3b;
         int al = (g->lin.flags & 0x800000000ull) != 0;
         switch (stage) {
         case 1: return al ? 0x3c : 0x3d;
         case 2: return al ? 0x3d : 0x3c;
-        case 3: if (al) return 0x39; break;
-        case 4: if (!al) return 0x39; break;
+        case 3: return al ? 0x39 : alternate;
+        case 4: return al ? alternate : 0x39;
         case 5: case 6:
             if ((is_flag_byte(g, 0x215e6c) & 0x10) == 0) {
                 is_set_state_flag(g, 0x24, 1);
@@ -18693,8 +19501,8 @@ static int is_choose_boss(IsGame* g, int stage) {
                 }
                 is_set_state_flag(g, 0x15, 1);
                 return 0x2b;
-            case 3: return al ? 0x34 : 0x32;
-            case 4: return al ? 0x32 : 0x34;
+            case 3: return al ? 0x32 : 0x34;
+            case 4: return al ? 0x34 : 0x32;
             case 5: case 6:
                 if ((is_flag_byte(g, 0x215e6a) & 0x40) != 0) {
                     goto general;
@@ -18827,7 +19635,7 @@ general:
 }
 
 // Level::choose_double_trouble
-static int is_choose_double_trouble(IsGame* g, int stage) {
+IS_FN int is_choose_double_trouble(IsGame* g, int stage) {
     int r;
     if (stage == 3 || stage == 4) {
         if (is_rng_int(&g->lev.rng, 0x32) == 0) {
@@ -18848,7 +19656,7 @@ static int is_choose_double_trouble(IsGame* g, int stage) {
 }
 
 // Level::place_room(const Room&, const RoomConfig::Room*, seed): one descriptor
-static void is_place_room(IsGame* g, const IsRoomGen* r, int cfg, uint32_t seed) {
+IS_FN void is_place_room(IsGame* g, const IsRoomGen* r, int cfg, uint32_t seed) {
     IsLevel* L = &g->lev;
     assert(L->n_room < IS_LEVEL_MAX_PLACED && cfg >= 0);
     int i = L->n_room;
@@ -18862,7 +19670,7 @@ static void is_place_room(IsGame* g, const IsRoomGen* r, int cfg, uint32_t seed)
     d->safe_index = d->grid_index;
     d->list_index = i;
     d->doors = r->doors;
-    int shape = IS_ROOMCFG[cfg].shape;
+    int shape = IS_TAB(IS_ROOMCFG)[cfg].shape;
     if (shape == IS_SHAPE_LTL) {
         d->safe_index = d->grid_index + 1;
     }
@@ -18877,11 +19685,11 @@ static void is_place_room(IsGame* g, const IsRoomGen* r, int cfg, uint32_t seed)
 
 // The level's room type set (Level+0x2160d0): daily challenges pre-fill it, so the
 // generator keeps those rooms out
-static int is_marked(IsGame* g, int type) {
+IS_FN int is_marked(IsGame* g, int type) {
     return (g->lin.ch_types >> type) & 1;
 }
 
-static int is_lg_remaining(IsLevelGen* gen, int* out) {
+IS_FN int is_lg_remaining(IsLevelGen* gen, int* out) {
     int n = 0;
     for (int i = 0; i < gen->n_rest; i++) {
         out[n++] = gen->rest[i];
@@ -18892,14 +19700,14 @@ static int is_lg_remaining(IsLevelGen* gen, int* out) {
     return n;
 }
 
-static void is_lg_add_end_room(IsLevelGen* gen, IsRoomGen* r) {
+IS_FN void is_lg_add_end_room(IsLevelGen* gen, IsRoomGen* r) {
     gen->dead[gen->n_dead++] = r->index;
 }
 
 // Level::place_rooms: the special rooms, the remaining rooms' configs and the
 // pseudo-descriptors. The blocks mirror the game's control flow (the decompile's labels
 // are kept in comments) because the placement order decides the level RNG's draws.
-static int is_place_rooms(IsGame* g, IsLevelGen* gen, int min_diff, int max_diff) {
+IS_FN int is_place_rooms(IsGame* g, IsLevelGen* gen, int min_diff, int max_diff) {
     IsLevel* L = &g->lev;
     int stage = g->stage;
     int stage_id = is_get_stage_id(stage, g->stage_type);
@@ -18955,11 +19763,11 @@ normal_boss:
                 return 0;
             }
             if (dt == 0) {
-                if ((uint32_t)(IS_ROOMCFG[cfg].variant - 0xe74) >= 0x96) {
+                if ((uint32_t)(IS_TAB(IS_ROOMCFG)[cfg].variant - 0xe74) >= 0x96) {
                     break;
                 }
             } else {
-                sub = IS_ROOMCFG[cfg].subtype;
+                sub = IS_TAB(IS_ROOMCFG)[cfg].subtype;
                 int bad = (!is_unlocked(g, 0x10) && sub == 0x14)
                     || (!is_unlocked(g, 0x11) && sub == 0x15)
                     || (!is_unlocked(g, 0x12) && sub == 0x13)
@@ -18973,10 +19781,10 @@ normal_boss:
         }
 #ifdef IS_LG_DEBUG
         printf("boss cfg %d: variant %d subtype %d shape %d doors %02x\n", cfg,
-            IS_ROOMCFG[cfg].variant, IS_ROOMCFG[cfg].subtype, IS_ROOMCFG[cfg].shape,
-            IS_ROOMCFG[cfg].doors);
+            IS_TAB(IS_ROOMCFG)[cfg].variant, IS_TAB(IS_ROOMCFG)[cfg].subtype, IS_TAB(IS_ROOMCFG)[cfg].shape,
+            IS_TAB(IS_ROOMCFG)[cfg].doors);
 #endif
-        nroom = is_lg_get_new_boss_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors, 0);
+        nroom = is_lg_get_new_boss_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors, 0);
         if (!nroom) {
             return 0;
         }
@@ -18988,15 +19796,12 @@ normal_boss:
         // The Void's several bosses: unused ids, five to eight extra rooms
         // the boss ids the run already has (DAT_0096c160, 37 ints) and the four the Void
         // skips
-        static const int used[37] = {60, 43, 50, 23, 67, 69, 61, 57, 44, 64, 56, 65, 47, 45,
-            43, 50, 52, 9, 10, 18, 32, 36, 27, 13, 14, 20, 17, 28, 2, 1, 21, 3, 4, 34, 37,
-            29, 26};
         int extra = (int)is_rng_int(&L->rng, 4);
         int cand[70], nc = 0;
         for (i = 0; i <= 0x45; i++) {
             int skip = i == 0x3f || i == 0x37 || i == 0x3e || i == 6;
             for (int k = 0; k < 37 && !skip; k++) {
-                skip = used[k] == i;
+                skip = IS_TAB(IS_LG_USED)[k] == i;
             }
             if (!skip) {
                 cand[nc++] = i;
@@ -19021,12 +19826,12 @@ normal_boss:
                 if (cfg < 0) {
                     return 0;
                 }
-                if ((uint32_t)(IS_ROOMCFG[cfg].variant - 0xe74) >= 0x96) {
+                if ((uint32_t)(IS_TAB(IS_ROOMCFG)[cfg].variant - 0xe74) >= 0x96) {
                     break;
                 }
             }
-            nroom = is_lg_get_new_boss_room(gen, IS_ROOMCFG[cfg].shape,
-                IS_ROOMCFG[cfg].doors, 1);
+            nroom = is_lg_get_new_boss_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape,
+                IS_TAB(IS_ROOMCFG)[cfg].doors, 1);
             if (!nroom) {
                 if (k < 5) {
                     return 0;
@@ -19064,11 +19869,11 @@ normal_boss:
             if (cfg < 0) {
                 return 0;
             }
-            if ((uint32_t)(IS_ROOMCFG[cfg].variant - 0xe74) >= 0x96) {
+            if ((uint32_t)(IS_TAB(IS_ROOMCFG)[cfg].variant - 0xe74) >= 0x96) {
                 break;
             }
         }
-        nroom = is_lg_get_new_boss_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors, 0);
+        nroom = is_lg_get_new_boss_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors, 0);
         L->last_boss = L->n_room;
         if (!nroom) {
             return 0;
@@ -19082,7 +19887,7 @@ lab_37acb:
         if (!is_marked(g, IS_RT_SUPERSECRET)) {
             cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_SUPERSECRET, 13, 0,
                 0xffffffffu, 1, 10, 0, -1);
-            nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+            nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
             if (!nroom) {
                 return 0;
             }
@@ -19107,8 +19912,8 @@ lab_37acb:
                 }
                 cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_SHOP, 13, 0,
                     0xffffffffu, 1, 10, 0, lvl);
-                nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape,
-                    IS_ROOMCFG[cfg].doors);
+                nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape,
+                    IS_TAB(IS_ROOMCFG)[cfg].doors);
                 if (!nroom) {
                     return 0;
                 }
@@ -19143,7 +19948,7 @@ lab_38c15:
         }
         cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_TREASURE, 13, 0,
             0xffffffffu, 1, 10, 0, sub);
-        nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+        nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
         if (!nroom) {
             return 0;
         }
@@ -19163,8 +19968,8 @@ lab_38c15:
             }
             cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_TREASURE, 13, 0,
                 0xffffffffu, 1, 10, 0, sub);
-            nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape,
-                IS_ROOMCFG[cfg].doors);
+            nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape,
+                IS_TAB(IS_ROOMCFG)[cfg].doors);
             if (!nroom) {
                 return 0;
             }
@@ -19211,7 +20016,7 @@ lab_specials:
         }
         cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, type, 13, 0, 0xffffffffu, 1, 10,
             0, -1);
-        nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+        nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
         if (is_marked(g, IS_RT_SACRIFICE)) {
             if (nroom) {
                 is_lg_add_end_room(gen, nroom);
@@ -19243,7 +20048,7 @@ lab_specials:
         sub = (int)is_rng_int(&L->rng, (uint32_t)u15);
         cfg = is_random_room(g, is_rng_next(&L->rng), 0, 0, IS_RT_LIBRARY, 13, 0,
             0xffffffffu, 1, 10, 0, sub);
-        nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+        nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
         if (is_marked(g, IS_RT_LIBRARY)) {
             if (nroom) {
                 is_lg_add_end_room(gen, nroom);
@@ -19268,7 +20073,7 @@ lab_specials:
         // the curse room (10)
         cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_CURSE, 13, 0,
             0xffffffffu, 1, 10, 0, -1);
-        nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+        nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
         if (is_marked(g, IS_RT_CURSE)) {
             if (nroom) {
                 is_lg_add_end_room(gen, nroom);
@@ -19336,8 +20141,8 @@ lab_specials:
         if (variant >= 0) {
             cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_MINIBOSS, 13,
                 (uint32_t)variant, (uint32_t)hi, 1, 10, 0, -1);
-            nroom = cfg >= 0 ? is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape,
-                IS_ROOMCFG[cfg].doors) : NULL;
+            nroom = cfg >= 0 ? is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape,
+                IS_TAB(IS_ROOMCFG)[cfg].doors) : NULL;
         }
         if (is_marked(g, IS_RT_MINIBOSS)) {
             if (nroom) {
@@ -19385,7 +20190,7 @@ lab_specials:
         // the challenge room (11)
         cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_CHALLENGE, 13, 0,
             0xffffffffu, 1, 10, 0, -1);
-        nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+        nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
         int add = 0;
         if (is_marked(g, IS_RT_CHALLENGE)) {
             add = 1;
@@ -19419,7 +20224,7 @@ lab_specials:
         }
         cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, type, 13, 0, 0xffffffffu, 1, 10,
             0, -1);
-        nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+        nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
         int arcade = is_marked(g, IS_RT_ARCADE) || g->lin.coins < 5
             || (stage != 4 && stage != 2 && stage != 8 && stage != 6);
         if (arcade) {
@@ -19437,7 +20242,7 @@ lab_specials:
         int type = ((r == 0 || c13) && !c12) ? IS_RT_ISAACS : IS_RT_BARREN;
         cfg = is_random_room(g, is_rng_next(&L->rng), 1, 0, type, 13, 0, 0xffffffffu, 1, 10,
             0, -1);
-        nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape, IS_ROOMCFG[cfg].doors);
+        nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape, IS_TAB(IS_ROOMCFG)[cfg].doors);
         int hurt = 0;
         if (g->lin.soul > 0 || g->lin.hearts > 1) {
             hurt = g->lin.soul < 3 && g->lin.eff_max_hearts < 1;
@@ -19491,8 +20296,8 @@ lab_secret:
             uint32_t seed = is_rng_next(&L->rng);
             cfg = !is_unlocked(g, 0x186) ? is_get_room(g, 0, 1, 3)
                 : is_random_room(g, seed, 1, 0, 1, 13, 3, 9, 1, 10, 0, -1);
-            nroom = is_lg_get_new_end_room(gen, IS_ROOMCFG[cfg].shape,
-                IS_ROOMCFG[cfg].doors);
+            nroom = is_lg_get_new_end_room(gen, IS_TAB(IS_ROOMCFG)[cfg].shape,
+                IS_TAB(IS_ROOMCFG)[cfg].doors);
             if (!nroom) {
                 return 0;
             }
@@ -19568,14 +20373,12 @@ lab_secret:
     {
         // the pseudo-descriptors: error, black market, dungeon, boss rush, the "?" and
         // Blue Womb's start room
-        static const int types[3] = {IS_RT_ERROR, IS_RT_BLACK_MARKET, IS_RT_DUNGEON};
-        static const int slots[3] = {-2, -6, -4};
         for (int k = 0; k < 3; k++) {
-            IsDesc* d = is_desc(g, slots[k]);
+            IsDesc* d = is_desc(g, IS_TAB(IS_LG_PSEUDO_SLOTS)[k]);
             d->deco_seed = is_rng_next(&L->rng);
             d->spawn_seed = is_rng_next(&L->rng);
             d->award_seed = is_rng_next(&L->rng);
-            d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, types[k], 13, 0,
+            d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_TAB(IS_LG_PSEUDO_TYPES)[k], 13, 0,
                 0xffffffffu, 1, 10, 0, -1);
         }
         IsDesc* d = is_desc(g, -5);
@@ -19602,7 +20405,7 @@ lab_secret:
 }
 // Level::get_near_rooms: the room's neighbours (through an open door) and theirs, in a
 // std::set: sorted, no duplicates
-static int is_get_near_rooms(IsGame* g, int cell, int* out) {
+IS_FN int is_get_near_rooms(IsGame* g, int cell, int* out) {
     int n = 0;
 #define IS_NEAR_ADD(v) do { \
         int v_ = (v), at_ = 0; \
@@ -19620,7 +20423,7 @@ static int is_get_near_rooms(IsGame* g, int cell, int* out) {
             continue;
         }
         IsDesc* nd = is_desc(g, nb);
-        const IsRoomCfg* c = nd->data < 0 ? NULL : &IS_ROOMCFG[nd->data];
+        const IsRoomCfg* c = nd->data < 0 ? NULL : &IS_TAB(IS_ROOMCFG)[nd->data];
         assert(c);
         if (c->type != IS_RT_DEFAULT && nd->visited == 0) {
             continue;
@@ -19632,7 +20435,7 @@ static int is_get_near_rooms(IsGame* g, int cell, int* out) {
                 continue;
             }
             IsDesc* d2 = is_desc(g, nb2);
-            const IsRoomCfg* c2 = d2->data < 0 ? NULL : &IS_ROOMCFG[d2->data];
+            const IsRoomCfg* c2 = d2->data < 0 ? NULL : &IS_TAB(IS_ROOMCFG)[d2->data];
             assert(c2);
             if (c2->type == IS_RT_DEFAULT || d2->visited != 0) {
                 IS_NEAR_ADD(nb2);
@@ -19644,8 +20447,8 @@ static int is_get_near_rooms(IsGame* g, int cell, int* out) {
 }
 
 // LevelGenerator::has_shape_slot
-static int is_has_shape_slot(int shape, int slot, int alt) {
-    int w = IS_LG_SIZE[shape][0], h = IS_LG_SIZE[shape][1];
+IS_FN int is_has_shape_slot(int shape, int slot, int alt) {
+    int w = IS_TAB(IS_LG_SIZE)[shape][0], h = IS_TAB(IS_LG_SIZE)[shape][1];
     if (h == 1 && (slot == 6 || slot == 4)) {
         return 0;
     }
@@ -19668,33 +20471,26 @@ static int is_has_shape_slot(int shape, int slot, int alt) {
     return !(slot == 7 || slot == 5);
 }
 
-static int is_lg_cell(int x, int y) {
+IS_FN int is_lg_cell(int x, int y) {
     return x < 0 || y < 0 || x > 12 || y > 12 ? -1 : x + y * 13;
 }
 
 // LevelGenerator::get_door_target_position: the neighbour cell of a door slot (the
 // game's tables; an L room's missing quadrant maps to its own origin, which is not one
 // of its cells and so reads as empty)
-static void is_door_target(int x, int y, int shape, int slot, int alt, int* ox, int* oy) {
-    static const int8_t lt[4][8][2] = {
-        {{0, 0}, {0, 0}, {2, 0}, {0, 2}, {-1, 1}, {1, -1}, {2, 1}, {1, 2}},
-        {{-1, 0}, {0, -1}, {1, 0}, {0, 2}, {-1, 1}, {1, -1}, {2, 1}, {1, 2}},
-        {{-1, 0}, {0, -1}, {2, 0}, {0, 1}, {0, 1}, {1, -1}, {2, 1}, {1, 2}},
-        {{-1, 0}, {0, -1}, {2, 0}, {0, 2}, {-1, 1}, {1, -1}, {1, 1}, {1, 1}}};
-    static const int8_t d[8][2] = {{-1, 0}, {0, -1}, {0, 0}, {0, 0}, {-1, 1}, {1, -1},
-        {0, 1}, {1, 0}};
-    int w = IS_LG_SIZE[shape][0], h = IS_LG_SIZE[shape][1], dx, dy;
+IS_FN void is_door_target(int x, int y, int shape, int slot, int alt, int* ox, int* oy) {
+    int w = IS_TAB(IS_LG_SIZE)[shape][0], h = IS_TAB(IS_LG_SIZE)[shape][1], dx, dy;
     if (!is_has_shape_slot(shape, slot, alt)) {
         *ox = -1;
         *oy = -1;
         return;
     }
     if (shape >= IS_SHAPE_LTL) {
-        dx = lt[shape - IS_SHAPE_LTL][slot][0];
-        dy = lt[shape - IS_SHAPE_LTL][slot][1];
+        dx = IS_TAB(IS_LG_DOOR_L)[shape - IS_SHAPE_LTL][slot][0];
+        dy = IS_TAB(IS_LG_DOOR_L)[shape - IS_SHAPE_LTL][slot][1];
     } else {
-        dx = d[slot][0];
-        dy = d[slot][1];
+        dx = IS_TAB(IS_LG_DOOR_D)[slot][0];
+        dy = IS_TAB(IS_LG_DOOR_D)[slot][1];
         if (slot == 2) {
             dx = w;
         } else if (slot == 3) {
@@ -19712,9 +20508,10 @@ static void is_door_target(int x, int y, int shape, int slot, int alt, int* ox, 
 }
 
 // LevelGenerator::get_door_source_position: the cell of the room the door opens from
-static void is_door_source(int x, int y, int shape, int slot, int alt, int* ox, int* oy) {
-    int w = IS_LG_SIZE[shape][0], h = IS_LG_SIZE[shape][1], dx = 0, dy = 0;
-    if (!is_has_shape_slot(shape, slot, alt)) {
+IS_FN void is_door_source(int x, int y, int shape, int slot, int alt, int* ox, int* oy) {
+    int dx = 0, dy = 0;
+    // the game's switch has no case for a null or unknown shape: Invalid
+    if (!is_has_shape_slot(shape, slot, alt) || shape < IS_SHAPE_1x1 || shape > IS_SHAPE_LBR) {
         *ox = -1;
         *oy = -1;
         return;
@@ -19772,41 +20569,28 @@ static void is_door_source(int x, int y, int shape, int slot, int alt, int* ox, 
             }
         }
     }
-    (void)w;
-    (void)h;
     *ox = x + dx;
     *oy = y + dy;
 }
 
 // LevelGenerator::get_room_placement_offsets: the cells a shape occupies, relative to
 // the position the game stores (an L room's origin is the missing quadrant)
-static int is_place_offsets(int shape, int* xs, int* ys) {
-    static const int8_t off[13][4][2] = {
-        {{0, 0}},
-        {{0, 0}}, {{0, 0}}, {{0, 0}},
-        {{0, 0}, {0, 1}}, {{0, 0}, {0, 1}},
-        {{0, 0}, {1, 0}}, {{0, 0}, {1, 0}},
-        {{0, 0}, {1, 0}, {0, 1}, {1, 1}},
-        {{1, 0}, {0, 1}, {1, 1}},
-        {{0, 0}, {0, 1}, {1, 1}},
-        {{0, 0}, {1, 0}, {1, 1}},
-        {{0, 0}, {1, 0}, {0, 1}}};
-    static const int8_t n[13] = {0, 1, 1, 1, 2, 2, 2, 2, 4, 3, 3, 3, 3};
-    for (int i = 0; i < n[shape]; i++) {
-        xs[i] = off[shape][i][0];
-        ys[i] = off[shape][i][1];
+IS_FN int is_place_offsets(int shape, int* xs, int* ys) {
+    for (int i = 0; i < IS_TAB(IS_LG_OFF_N)[shape]; i++) {
+        xs[i] = IS_TAB(IS_LG_OFF)[shape][i][0];
+        ys[i] = IS_TAB(IS_LG_OFF)[shape][i][1];
     }
-    return n[shape];
+    return IS_TAB(IS_LG_OFF_N)[shape];
 }
 
-static void is_lg_add_cand(IsRoomGen* v, int* n, int x, int y, int shape, int dir, int slot,
+IS_FN void is_lg_add_cand(IsRoomGen* v, int* n, int x, int y, int shape, int dir, int slot,
         int tx, int ty, int depth) {
     IsRoomGen* r = &v[(*n)++];
     memset(r, 0, sizeof(*r));
     r->x = x;
     r->y = y;
-    r->w = IS_LG_SIZE[shape][0];
-    r->h = IS_LG_SIZE[shape][1];
+    r->w = IS_TAB(IS_LG_SIZE)[shape][0];
+    r->h = IS_TAB(IS_LG_SIZE)[shape][1];
     r->shape = shape;
     r->dir = dir;
     r->slot = slot;
@@ -19817,7 +20601,7 @@ static void is_lg_add_cand(IsRoomGen* v, int* n, int x, int y, int shape, int di
 
 // std::random_shuffle(first, last, rng): for (i = n - 1; i > 0; i--)
 // swap(v[i], v[rng.Random(i + 1)])
-static void is_lg_shuffle(IsRng* rng, IsRoomGen* v, int n) {
+IS_FN void is_lg_shuffle(IsRng* rng, IsRoomGen* v, int n) {
     for (int i = n - 1; i > 0; i--) {
         int j = (int)is_rng_int(rng, (uint32_t)(i + 1));
         IsRoomGen t = v[i];
@@ -19829,15 +20613,8 @@ static void is_lg_shuffle(IsRng* rng, IsRoomGen* v, int n) {
 // LevelGenerator::get_neighbor_candidates: for every door slot, a plain 1x1 candidate
 // and the other shapes the pool offers, at the offsets that line doors up. `allow`
 // relaxes the per-shape probability the special-room paths need.
-static void is_lg_get_neighbor_candidates(IsLevelGen* gen, int idx, int allow,
+IS_FN void is_lg_get_neighbor_candidates(IsLevelGen* gen, int idx, int allow,
         IsRoomGen* out, int* n_out) {
-    static const int8_t stride[13] = {0x30, 0x18, 0x18, 0x18, 0x18, 0x48, 0x48, 0x24, 0x24,
-        0x24, 0x24, 0x18, 0x18};
-    static const uint8_t shapes[4][13] = {
-        {6, 4, 4, 8, 8, 12, 10, 11, 11, 9, 9, 2, 7},
-        {4, 6, 6, 8, 8, 12, 11, 10, 10, 9, 9, 3, 5},
-        {6, 4, 4, 8, 8, 11, 9, 10, 10, 12, 12, 2, 7},
-        {4, 6, 6, 8, 8, 10, 9, 11, 11, 12, 12, 3, 5}};
     IsRoomGen* r = &gen->room[idx];
     *n_out = 0;
     for (int slot = 0; slot < 8; slot++) {
@@ -19850,7 +20627,7 @@ static void is_lg_get_neighbor_candidates(IsLevelGen* gen, int idx, int allow,
             continue;
         }
         int d = slot & 3;
-        int dx = d < 2 ? IS_LG_TRAVEL[d][0] : 0, dy = d < 2 ? IS_LG_TRAVEL[d][1] : 0;
+        int dx = d < 2 ? IS_TAB(IS_LG_TRAVEL)[d][0] : 0, dy = d < 2 ? IS_TAB(IS_LG_TRAVEL)[d][1] : 0;
         int sx = (d == 0 || d == 2) ? 0 : -1, sy = (d == 0 || d == 2) ? -1 : 0;
         int px[13], py[13];
         int ax = tx + dx, ay = ty + dy, bx = ax + sx, by = ay + sy;
@@ -19871,9 +20648,9 @@ static void is_lg_get_neighbor_candidates(IsLevelGen* gen, int idx, int allow,
             is_lg_add_cand(out, n_out, tx, ty, IS_SHAPE_1x1, d, slot, tx, ty, r->depth + 1);
         }
         for (int i = 0; i < 13; i++) {
-            int draw = (int)is_rng_int(&gen->rng, (uint32_t)stride[i]);
+            int draw = (int)is_rng_int(&gen->rng, (uint32_t)IS_TAB(IS_LG_STRIDE)[i]);
             int al = draw == 0 ? 1 : ((gen->shapes & 2) ? allow : 1);
-            int sh = shapes[d][i];
+            int sh = IS_TAB(IS_LG_SHAPES)[d][i];
             if (!((gen->shapes >> sh) & 1) || !al) {
                 continue;
             }
@@ -19886,7 +20663,7 @@ static void is_lg_get_neighbor_candidates(IsLevelGen* gen, int idx, int allow,
 }
 
 // LevelGenerator::make_new_dead_end
-static int is_lg_make_new_dead_end(IsLevelGen* gen) {
+IS_FN int is_lg_make_new_dead_end(IsLevelGen* gen) {
     for (int i = 0; i < gen->n_room; i++) {
         IsRoomGen cand[IS_LEVEL_MAX_CAND];
         int n = 0;
@@ -19907,7 +20684,7 @@ static int is_lg_make_new_dead_end(IsLevelGen* gen) {
 
 // LevelGenerator::make_rooms: breadth/depth-first growth from the centre room, with a
 // per-room placement budget and a deque that makes most new rooms continue the branch
-static void is_lg_make_rooms(IsLevelGen* gen, int target) {
+IS_FN void is_lg_make_rooms(IsLevelGen* gen, int target) {
     IsRoomGen start;
     memset(&start, 0, sizeof(start));
     start.x = 6;
@@ -19972,18 +20749,13 @@ static void is_lg_make_rooms(IsLevelGen* gen, int target) {
 
 // LevelGenerator::try_resize_endroom: turn a dead end into the shape a room config needs,
 // moving it to the first offset where its cells and doors fit
-static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t doors) {
-    static const uint8_t shp[4][14] = {
-        {1, 6, 4, 4, 8, 8, 12, 11, 10, 10, 9, 9, 2, 7},
-        {1, 4, 6, 6, 8, 8, 0, 0, 0, 0, 0, 0, 3, 5},
-        {1, 6, 4, 4, 8, 8, 11, 9, 10, 10, 12, 12, 2, 7},
-        {1, 4, 6, 6, 8, 8, 10, 9, 11, 11, 12, 12, 3, 5}};
+IS_FN int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t doors) {
     int d = r->dir & 3, opp = (d + 2) % 4;
 #ifdef IS_LG_DEBUG
     printf("resize shape %d rooms %d: dir %d opp %d conn %d,%d pos %d,%d\n", shape,
         gen->n_room, d, opp, r->cx, r->cy, r->x, r->y);
 #endif
-    int dx = d < 2 ? IS_LG_TRAVEL[d][0] : 0, dy = d < 2 ? IS_LG_TRAVEL[d][1] : 0;
+    int dx = d < 2 ? IS_TAB(IS_LG_TRAVEL)[d][0] : 0, dy = d < 2 ? IS_TAB(IS_LG_TRAVEL)[d][1] : 0;
     int sx = (d == 0 || d == 2) ? 0 : -1, sy = (d == 0 || d == 2) ? -1 : 0;
     int tx = r->cx, ty = r->cy, ax = tx + dx, ay = ty + dy;
     int px[14], py[14];
@@ -20005,7 +20777,7 @@ static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t d
     int old = at < 0 ? -1 : gen->map[at];
     assert(old >= 0);
     for (int i = 0; i < 14; i++) {
-        if (shp[d][i] != shape) {
+        if (IS_TAB(IS_LG_RESIZE)[d][i] != shape) {
             continue;
         }
         int sl = (i >= 2 && i <= 10 && (i & 1) == 0) ? opp + 4 : opp;
@@ -20060,8 +20832,8 @@ static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t d
         memcpy(req, r->req, sizeof(req));
         r->x = px[i];
         r->y = py[i];
-        r->w = IS_LG_SIZE[shape][0];
-        r->h = IS_LG_SIZE[shape][1];
+        r->w = IS_TAB(IS_LG_SIZE)[shape][0];
+        r->h = IS_TAB(IS_LG_SIZE)[shape][1];
         r->shape = shape;
         for (int k = 0; k < nreq; k++) {
             is_lg_calc_req(gen, &gen->room[req[k]]);
@@ -20081,7 +20853,7 @@ static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t d
 }
 
 // LevelGenerator::GetNewEndRoom: resize the first dead end that can take the shape
-static IsRoomGen* is_lg_get_new_end_room(IsLevelGen* gen, int shape, uint64_t doors) {
+IS_FN IsRoomGen* is_lg_get_new_end_room(IsLevelGen* gen, int shape, uint64_t doors) {
 #ifdef IS_LG_DEBUG
     printf("get_end shape %d dead %d:", shape, gen->n_dead);
     for (int z = 0; z < gen->n_dead; z++) printf(" %d", gen->dead[z]);
@@ -20105,7 +20877,7 @@ static IsRoomGen* is_lg_get_new_end_room(IsLevelGen* gen, int shape, uint64_t do
 
 // LevelGenerator::determine_boss_room: the dead end farthest from the centre, whose
 // parent-side corridor is clear, becomes the boss room
-static void is_lg_determine_boss_room(IsLevelGen* gen, int shape, uint64_t doors) {
+IS_FN void is_lg_determine_boss_room(IsLevelGen* gen, int shape, uint64_t doors) {
     for (int k = 0; k < gen->n_dead; k++) {
         int idx = gen->dead[k];
         IsRoomGen* r = &gen->room[idx];
@@ -20115,8 +20887,8 @@ static void is_lg_determine_boss_room(IsLevelGen* gen, int shape, uint64_t doors
         if (gen->is_xl) {
             int x = r->cx, y = r->cy, ok = 1;
             for (int t = 0; t < 3; t++) {
-                x += IS_LG_TRAVEL[r->dir][0];
-                y += IS_LG_TRAVEL[r->dir][1];
+                x += IS_TAB(IS_LG_TRAVEL)[r->dir][0];
+                y += IS_TAB(IS_LG_TRAVEL)[r->dir][1];
                 int c = is_lg_cell(x, y);
                 if (c < 0) {
                     ok = 0;
@@ -20125,7 +20897,7 @@ static void is_lg_determine_boss_room(IsLevelGen* gen, int shape, uint64_t doors
                 }
                 int nb = 0;
                 for (int q = 0; q < 4; q++) {
-                    int c2 = is_lg_cell(x + IS_LG_TRAVEL[q][0], y + IS_LG_TRAVEL[q][1]);
+                    int c2 = is_lg_cell(x + IS_TAB(IS_LG_TRAVEL)[q][0], y + IS_TAB(IS_LG_TRAVEL)[q][1]);
                     if (c2 >= 0 && gen->map[c2] >= 0) {
                         nb += gen->map[c2] != idx;
                     }
@@ -20150,7 +20922,7 @@ static void is_lg_determine_boss_room(IsLevelGen* gen, int shape, uint64_t doors
 }
 
 // LevelGenerator::GetNewBossRoom
-static IsRoomGen* is_lg_get_new_boss_room(IsLevelGen* gen, int shape, uint64_t doors,
+IS_FN IsRoomGen* is_lg_get_new_boss_room(IsLevelGen* gen, int shape, uint64_t doors,
         int second) {
     if (!gen->is_xl || gen->boss_count < 1 || second) {
         is_lg_determine_boss_room(gen, shape, doors);
@@ -20194,7 +20966,7 @@ static IsRoomGen* is_lg_get_new_boss_room(IsLevelGen* gen, int shape, uint64_t d
 
 // Level::build_secret_room_index_blacklist: cells a secret room may not use (a std::set
 // of cell indices in the game; membership is all that matters)
-static void is_build_secret_blacklist(IsGame* g, uint8_t* black) {
+IS_FN void is_build_secret_blacklist(IsGame* g, uint8_t* black) {
     memset(black, 0, IS_LEVEL_CELLS);
     IsLevel* L = &g->lev;
     if (g->stage == 11) {
@@ -20211,9 +20983,9 @@ static void is_build_secret_blacklist(IsGame* g, uint8_t* black) {
         if (d->data < 0 || d->grid_index < 0) {
             continue;
         }
-        const IsRoomCfg* c = &IS_ROOMCFG[d->data];
+        const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[d->data];
         int x = d->grid_index % 13, y = d->grid_index / 13;
-        int nbx = IS_LG_SIZE[c->shape][0], nby = IS_LG_SIZE[c->shape][1];
+        int nbx = IS_TAB(IS_LG_SIZE)[c->shape][0], nby = IS_TAB(IS_LG_SIZE)[c->shape][1];
         int cells[8];
         cells[0] = is_lg_cell(x - 1, y);
         cells[1] = is_lg_cell(x, y - 1);
@@ -20262,11 +21034,11 @@ IS_FN IsDesc* is_desc(IsGame* g, int idx) {
 // The descriptor whose data is a room config, or NULL
 IS_FN const IsRoomCfg* is_desc_cfg(IsGame* g, int idx) {
     IsDesc* d = is_desc(g, idx);
-    return d->data < 0 ? NULL : &IS_ROOMCFG[d->data];
+    return d->data < 0 ? NULL : &IS_TAB(IS_ROOMCFG)[d->data];
 }
 
 // LevelGenerator::is_pos_free
-static int is_lg_pos_free(IsLevelGen* gen, int x, int y, int shape) {
+IS_FN int is_lg_pos_free(IsLevelGen* gen, int x, int y, int shape) {
     IsRoomGen* start = &gen->room[0];
     int reserved = is_lg_cell(start->x, start->y - 1);
     int xs[4], ys[4], n = is_place_offsets(shape, xs, ys);
@@ -20283,12 +21055,14 @@ static int is_lg_pos_free(IsLevelGen* gen, int x, int y, int shape) {
 }
 
 // LevelGenerator::is_placement_valid: every door of the placed shape must meet a door of
-// the neighbouring room pointing back at it
-static int is_lg_placement_valid(IsLevelGen* gen, int x, int y, int shape) {
+// the neighbouring room pointing back at it. The target query passes alt = 1 (741d0b:
+// `mov $0x1,%r8d`), so an L room's corner slots 4-7 count here even though has_shape_slot
+// rejects them for alt = 0; the neighbour's slots are queried with alt = 0 (741da0).
+IS_FN int is_lg_placement_valid(IsLevelGen* gen, int x, int y, int shape) {
     for (int slot = 0; slot < 8; slot++) {
         int sx, sy, tx, ty;
         is_door_source(x, y, shape, slot, 0, &sx, &sy);
-        is_door_target(x, y, shape, slot, 0, &tx, &ty);
+        is_door_target(x, y, shape, slot, 1, &tx, &ty);
         int ti = is_lg_cell(tx, ty);
         if (ti < 0 || gen->map[ti] < 0) {
             continue;
@@ -20311,10 +21085,10 @@ static int is_lg_placement_valid(IsLevelGen* gen, int x, int y, int shape) {
 }
 
 // LevelGenerator::count_neighbors
-static int is_lg_count_neighbors(IsLevelGen* gen, int x, int y) {
+IS_FN int is_lg_count_neighbors(IsLevelGen* gen, int x, int y) {
     int n = 0, self = is_lg_cell(x, y);
     for (int k = 0; k < 4; k++) {
-        int c = is_lg_cell(x + IS_LG_TRAVEL[k][0], y + IS_LG_TRAVEL[k][1]);
+        int c = is_lg_cell(x + IS_TAB(IS_LG_TRAVEL)[k][0], y + IS_TAB(IS_LG_TRAVEL)[k][1]);
         if (c >= 0 && gen->map[c] >= 0 && gen->map[c] != gen->map[self]) {
             n++;
         }
@@ -20323,7 +21097,7 @@ static int is_lg_count_neighbors(IsLevelGen* gen, int x, int y) {
 }
 
 // LevelGenerator::mark_dead_ends
-static void is_lg_mark_dead_ends(IsLevelGen* gen) {
+IS_FN void is_lg_mark_dead_ends(IsLevelGen* gen) {
     for (int i = 1; i < gen->n_room; i++) {
         IsRoomGen* r = &gen->room[i];
         if (is_lg_count_neighbors(gen, r->cx, r->cy) < 2) {
@@ -20336,7 +21110,7 @@ static void is_lg_mark_dead_ends(IsLevelGen* gen) {
             continue;
         }
         int d = (r->dir + 2) % 4;
-        int c = is_lg_cell(r->cx + IS_LG_TRAVEL[d][0], r->cy + IS_LG_TRAVEL[d][1]);
+        int c = is_lg_cell(r->cx + IS_TAB(IS_LG_TRAVEL)[d][0], r->cy + IS_TAB(IS_LG_TRAVEL)[d][1]);
         int idx = c < 0 ? -1 : gen->map[c];
         // A corner door (slots 4-7) of an L room connects diagonally: the game reads the
         // cell between source and target, finds no room, logs "invalid connecting
@@ -20350,7 +21124,7 @@ static void is_lg_mark_dead_ends(IsLevelGen* gen) {
 
 // LevelGenerator::calc_required_doors(Room&): the door mask and the set of neighbour
 // rooms a door leads to
-static void is_lg_calc_req(IsLevelGen* gen, IsRoomGen* r) {
+IS_FN void is_lg_calc_req(IsLevelGen* gen, IsRoomGen* r) {
     r->doors = 0;
     r->n_req = 0;
     for (int slot = 0; slot < 8; slot++) {
@@ -20377,7 +21151,7 @@ static void is_lg_calc_req(IsLevelGen* gen, IsRoomGen* r) {
 }
 
 // LevelGenerator::calc_required_doors()
-static void is_lg_calc_required_doors(IsLevelGen* gen) {
+IS_FN void is_lg_calc_required_doors(IsLevelGen* gen) {
     gen->n_dead = gen->n_rest = 0;
     is_lg_mark_dead_ends(gen);
     for (int i = 0; i < gen->n_room; i++) {
@@ -20391,7 +21165,7 @@ static void is_lg_calc_required_doors(IsLevelGen* gen) {
 }
 
 // LevelGenerator::sort_dead_ends: largest depth first (a selection sort)
-static void is_lg_sort_dead_ends(IsLevelGen* gen) {
+IS_FN void is_lg_sort_dead_ends(IsLevelGen* gen) {
     for (int i = 0; i + 1 < gen->n_dead; i++) {
         int best = gen->dead[i], at = i, v = best;
         for (int j = i + 1; j < gen->n_dead; j++) {
@@ -20406,7 +21180,7 @@ static void is_lg_sort_dead_ends(IsLevelGen* gen) {
 }
 
 // LevelGenerator::place_room(const Room&): append and claim the map cells
-static int is_lg_place(IsLevelGen* gen, const IsRoomGen* r) {
+IS_FN int is_lg_place(IsLevelGen* gen, const IsRoomGen* r) {
     assert(gen->n_room < IS_LEVEL_MAX_GEN);
     int idx = gen->n_room;
     gen->room[idx] = *r;
@@ -20425,7 +21199,7 @@ static int is_lg_place(IsLevelGen* gen, const IsRoomGen* r) {
 
 // The room pool a query matches without materialising GetRooms' vector: how many rooms
 // match, and the bitset of the shapes they offer (generate_dungeon's Generate argument)
-static int is_pool_count(IsGame* g, int stage, int min_diff, int max_diff,
+IS_FN int is_pool_count(IsGame* g, int stage, int min_diff, int max_diff,
         uint32_t* shapes) {
     IsPoolF f;
     f.type = IS_RT_DEFAULT;
@@ -20443,9 +21217,9 @@ static int is_pool_count(IsGame* g, int stage, int min_diff, int max_diff,
         if (s < 0) {
             break;
         }
-        int first = IS_ROOMCFG_RANGE[s][0], cnt = IS_ROOMCFG_RANGE[s][1];
+        int first = IS_TAB(IS_ROOMCFG_RANGE)[s][0], cnt = IS_TAB(IS_ROOMCFG_RANGE)[s][1];
         for (int i = 0; i < cnt; i++) {
-            const IsRoomCfg* c = &IS_ROOMCFG[first + i];
+            const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[first + i];
             if (is_pool_match(c, &f)) {
                 n++;
                 *shapes |= 1u << c->shape;
@@ -20457,7 +21231,7 @@ static int is_pool_count(IsGame* g, int stage, int min_diff, int max_diff,
 
 // Seeds::SetStartSeed(unsigned int): 13 stage seeds and the player init seed, drawn from
 // an RNG(shift 27) over the start seed
-static void is_seeds_set_start(IsGame* g, uint32_t seed) {
+IS_FN void is_seeds_set_start(IsGame* g, uint32_t seed) {
     if (seed == 0) {
         uint32_t v = is_mt_u32(&g->mt);
         seed = v ? v : 1;
@@ -20473,16 +21247,16 @@ static void is_seeds_set_start(IsGame* g, uint32_t seed) {
 
 // The run's start: the seeds and RoomConfig's mutable weights (RoomConfig::Load); level
 // generation then only resets the pools it uses
-static void is_level_start(IsGame* g, uint32_t start_seed) {
+IS_FN void is_level_start(IsGame* g, uint32_t start_seed) {
     is_seeds_set_start(g, start_seed);
     for (int i = 0; i < IS_N_ROOMCFG; i++) {
-        g->lev.weight[i] = IS_ROOMCFG[i].weight;
+        g->lev.weight[i] = IS_TAB(IS_ROOMCFG)[i].weight;
     }
 }
 
 // Level::reset_room_list: blank the descriptors (their per-cell decoration seed vectors
 // stay the global MT's business; only the stream position is kept in step)
-static void is_reset_room_list(IsGame* g) {
+IS_FN void is_reset_room_list(IsGame* g) {
     IsLevel* L = &g->lev;
     is_rng_next(&L->rng);
     for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
@@ -20503,20 +21277,20 @@ static void is_reset_room_list(IsGame* g) {
 }
 
 // Level::CanStageHaveCurseOfLabyrinth
-static int is_can_stage_have_labyrinth(IsGame* g, int stage) {
+IS_FN int is_can_stage_have_labyrinth(IsGame* g, int stage) {
     return stage % 2 == 1 && stage < 8 && g->difficulty < 2;
 }
 
 // LevelGenerator::CreateRoom: a room at a fixed cell with its map cells claimed, then the
 // whole graph's doors recomputed
-static int is_lg_create_room(IsLevelGen* gen, int x, int y, int shape, int cx, int cy,
+IS_FN int is_lg_create_room(IsLevelGen* gen, int x, int y, int shape, int cx, int cy,
         int dir) {
     IsRoomGen r;
     memset(&r, 0, sizeof(r));
     r.x = x;
     r.y = y;
-    r.w = IS_LG_SIZE[shape][0];
-    r.h = IS_LG_SIZE[shape][1];
+    r.w = IS_TAB(IS_LG_SIZE)[shape][0];
+    r.h = IS_TAB(IS_LG_SIZE)[shape][1];
     r.shape = shape;
     r.slot = -1;
     int idx = is_lg_place(gen, &r);
@@ -20529,7 +21303,7 @@ static int is_lg_create_room(IsLevelGen* gen, int x, int y, int shape, int cx, i
 
 // Level::generate_blue_womb: the Blue Womb's five fixed rooms (the start, a shop, two
 // treasure rooms and the boss) and the pseudo-descriptors, the same five rooms every run
-static void is_generate_blue_womb(IsGame* g) {
+IS_FN void is_generate_blue_womb(IsGame* g) {
     IsLevel* L = &g->lev;
     IsLevelGen gen;
     memset(&gen, 0, sizeof(gen));
@@ -20565,14 +21339,12 @@ static void is_generate_blue_womb(IsGame* g) {
     is_place_room(g, &gen.room[r4], cfg4, is_rng_next(&L->rng));
     {
         // the pseudo-descriptors: error, black market, dungeon, the "?" and the start
-        static const int types[3] = {IS_RT_ERROR, IS_RT_BLACK_MARKET, IS_RT_DUNGEON};
-        static const int slots[3] = {-2, -6, -4};
         for (int k = 0; k < 3; k++) {
-            IsDesc* d = is_desc(g, slots[k]);
+            IsDesc* d = is_desc(g, IS_TAB(IS_LG_PSEUDO_SLOTS)[k]);
             d->deco_seed = is_rng_next(&L->rng);
             d->spawn_seed = is_rng_next(&L->rng);
             d->award_seed = is_rng_next(&L->rng);
-            d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, types[k], 13, 0,
+            d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_TAB(IS_LG_PSEUDO_TYPES)[k], 13, 0,
                 0xffffffffu, 1, 10, 0, -1);
         }
         IsDesc* d = is_desc(g, -7);
@@ -20591,7 +21363,7 @@ static void is_generate_blue_womb(IsGame* g) {
 }
 
 // Level::Init
-static void is_level_init(IsGame* g) {
+IS_FN void is_level_init(IsGame* g) {
     IsLevel* L = &g->lev;
     int stage = g->stage;
     uint32_t seed = (unsigned)stage < 13 ? g->seeds.stage[stage] : 0;
@@ -20802,11 +21574,10 @@ static void is_level_init(IsGame* g) {
     if (sd->visited == 0) {
         IsRng r = is_rng(sd->deco_seed, 0x23);
         int r1 = (int)is_rng_int(&r, 2), r2 = (int)is_rng_int(&r, 2);
-        int on20 = st == 7 || st == 8
-            || (ty == 2 && (uint32_t)(st - 7) < 2);
-        if (r1 == 0 && (on20 || ((uint32_t)(st - 3) < 2 && ty != 2))) {
-            sd->flags |= 0x20;
-        } else if (ty == 2 && (uint32_t)(st - 3) < 2 && g->lin.manager_f0ae == 0) {
+        if ((r1 == 0 && (st == 7 || st == 8
+                    || ((uint32_t)(st - 3) < 2 && ty != 2)))
+                || (ty == 2 && ((uint32_t)(st - 7) < 2
+                    || ((uint32_t)(st - 3) < 2 && g->lin.manager_f0ae == 0)))) {
             sd->flags |= 0x20;
         }
         sd->flags = r2 == 0 ? sd->flags | 0x40 : sd->flags & ~0x40u;
@@ -20815,7 +21586,7 @@ static void is_level_init(IsGame* g) {
 }
 
 // Level::get_target_slot: which door slot of the room at `cell` faces direction `dir`
-static int is_get_target_slot(IsGame* g, int cell, int dir) {
+IS_FN int is_get_target_slot(IsGame* g, int cell, int dir) {
     IsDesc* d = is_desc(g, cell);
     int diff = 0, xd = 0, slot;
     if (cell >= 0) {
@@ -20830,7 +21601,7 @@ static int is_get_target_slot(IsGame* g, int cell, int dir) {
         slot = xd < 1 ? dir : dir + 4;
     }
     assert(d->data >= 0);
-    uint64_t mask = IS_ROOMCFG[d->data].doors;
+    uint64_t mask = IS_TAB(IS_ROOMCFG)[d->data].doors;
     if (((mask >> slot) & 1) == 0) {
         slot = dir + 4;
         for (int k = 8; k; k--) {
@@ -20844,7 +21615,7 @@ static int is_get_target_slot(IsGame* g, int cell, int dir) {
 }
 
 // Level::can_enter_cell
-static int is_can_enter_cell(IsGame* g, int cell, int dir) {
+IS_FN int is_can_enter_cell(IsGame* g, int cell, int dir) {
     assert((unsigned)cell <= 0xa8);
     int slot = is_get_target_slot(g, cell, dir);
     int idx = g->lev.grid[cell];
@@ -20853,13 +21624,13 @@ static int is_can_enter_cell(IsGame* g, int cell, int dir) {
 }
 
 // Level::precalc_allowed_doors: the door graph the placed rooms imply
-static void is_precalc_allowed_doors(IsGame* g) {
+IS_FN void is_precalc_allowed_doors(IsGame* g) {
     IsLevel* L = &g->lev;
     if (L->n_room < 1) {
         for (int i = 0; i < 9; i++) {
             IsDesc* d = &L->desc[128 + i];
             if (d->data >= 0) {
-                d->doors = IS_ROOMCFG[d->data].doors;
+                d->doors = IS_TAB(IS_ROOMCFG)[d->data].doors;
             }
         }
         return;
@@ -20867,9 +21638,9 @@ static void is_precalc_allowed_doors(IsGame* g) {
     for (int k = 0; k < L->n_room; k++) {
         IsDesc* d = &L->desc[k];
         assert(d->data >= 0);
-        const IsRoomCfg* c = &IS_ROOMCFG[d->data];
+        const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[d->data];
         int y = d->grid_index / 13, x = d->grid_index % 13;
-        int w = IS_LG_SIZE[c->shape][0], h = IS_LG_SIZE[c->shape][1];
+        int w = IS_TAB(IS_LG_SIZE)[c->shape][0], h = IS_TAB(IS_LG_SIZE)[c->shape][1];
         int cells[8];
         cells[0] = is_lg_cell(x - 1, y);
         cells[1] = is_lg_cell(x, y - 1);
@@ -20905,7 +21676,7 @@ static void is_precalc_allowed_doors(IsGame* g) {
                 // into a neighbour that has not opened onto it
                 if (c->type == IS_RT_SECRET && (c->doors & (1ull << s))) {
                     int ts = is_get_target_slot(g, cells[s], dir);
-                    if (IS_ROOMCFG[nb->data].doors & (1ull << ts)) {
+                    if (IS_TAB(IS_ROOMCFG)[nb->data].doors & (1ull << ts)) {
                         d->doors |= 1ull << s;
                         nb->doors |= 1ull << ts;
                     }
@@ -20920,7 +21691,7 @@ static void is_precalc_allowed_doors(IsGame* g) {
     for (int i = 0; i < 9; i++) {
         IsDesc* d = &L->desc[128 + i];
         if (d->data >= 0) {
-            d->doors = IS_ROOMCFG[d->data].doors;
+            d->doors = IS_TAB(IS_ROOMCFG)[d->data].doors;
         }
     }
 }

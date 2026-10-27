@@ -420,7 +420,7 @@ def doorway(g, t, frames, rng):
     # room: Room::check_player_enter_door, Game::ChangeRoom / Level::ChangeRoom with
     # Room::Init, and the new room's first updates
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    g.reply(["sync %d" % (1 | 16 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
     held, n, rooms, desc, target = 0, 0, 0, None, None
     while n < frames:
         kind, args = g.sync()
@@ -771,11 +771,16 @@ def fistula_zero_bosses(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32, stop=stop)
 
 
-def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None):
+def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None,
+        cap_children=True):
     # spawn the given (type, variant, subtype, x, y) at once (as a boss room's layout
     # does), then walk and shoot until every boss of the family is gone for 30 frames.
     # `hp` caps each boss's MaxHitPoints (a shorter fight keeps the trace small; only the
-    # AI's HP-ratio phases care), `variants` selects the family members that are bosses
+    # AI's HP-ratio phases care), `variants` selects the family members that are bosses.
+    # `cap_children` re-caps the bosses an AI spawns every 60 frames: that is a HitPoints
+    # change made from Lua between two frames, which the sim cannot reproduce, so a family
+    # whose children are bosses themselves keeps their own health (and the stop condition
+    # names only the spawned forms).
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for typ, var, sub, x, y in spawns:
         code = ("local e = Isaac.Spawn(%d, %d, %d, Vector(%d, %d), Vector(0, 0), nil)"
@@ -803,7 +808,8 @@ def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None
         cleared = 0 if alive(g) else cleared + 1
         return cleared == 30
 
-    walk(g, t, frames, rng, True, bits, stop=stop, each=each if hp else None)
+    walk(g, t, frames, rng, True, bits, stop=stop,
+        each=each if hp and cap_children else None)
 
 
 def larryjr_bosses(g, t, frames, rng):
@@ -819,7 +825,7 @@ def gemini_bosses(g, t, frames, rng):
     # Gemini (variant 0, whose baby is the variant-10 Gemini Baby) and Steven (variant 1,
     # the variant-11 Steven Baby): the two-part chase and the dash
     boss_fight(g, t, frames, rng, [(79, 0, 0, 250, 200), (79, 1, 0, 390, 360)], (79,),
-        hp=30, variants=(0, 1, 2, 10, 11, 12))
+        hp=30, variants=(0, 1), cap_children=False)
 
 
 def duke_bosses(g, t, frames, rng):

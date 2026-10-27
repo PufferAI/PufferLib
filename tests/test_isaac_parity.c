@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <math.h>
@@ -58,7 +59,7 @@ static Trace trace_open(const char* path) {
     struct stat st;
     fstat(fd, &st);
     size_t size = st.st_size;
-    const uint8_t* m = mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    const uint8_t* m = (const uint8_t*)mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (size >= 4 && memcmp(m, "\x28\xb5\x2f\xfd", 4) == 0) {
         munmap((void*)m, size);
@@ -68,12 +69,12 @@ static Trace trace_open(const char* path) {
         FILE* z = popen(cmd, "r");
         assert(z);
         size_t cap = (size_t)1 << 26, n = 0, k;
-        uint8_t* buf = malloc(cap);
+        uint8_t* buf = (uint8_t*)malloc(cap);
         while ((k = fread(buf + n, 1, cap - n, z)) > 0) {
             n += k;
             if (n == cap) {
                 cap *= 2;
-                buf = realloc(buf, cap);
+                buf = (uint8_t*)realloc(buf, cap);
             }
         }
         assert(pclose(z) == 0);
@@ -199,6 +200,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->ent_coll = G(int, b, 0x56c);
     e->ent_hit = G(uint8_t, b, 0x570);
     e->grid_hit = G(uint8_t, b, 0x574);
+    e->flip_x = G(uint8_t, b, 0x51c);
     e->pre_grid_vel = G(V2, b, 0x578);
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
@@ -375,14 +377,10 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
     }
-    // the AIs that steer by the sprite's facing
+    // the AIs that steer by the sprite's rotation
     if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
             || e->type == 242 || e->type == 304 || e->type == 281) {
-        e->flip_x = G(uint8_t, b, 0x51c);
         e->sprite_rotation = G(float, b, 0x4ec);
-    }
-    if (e->type == 0x1f || e->type == 0xf3) {
-        e->flip_x = G(uint8_t, b, 0x51c);
     }
     if (e->type == 1 || is_enemy(e)) {
         e->slow_speed = G(float, b, 0x6b0);
@@ -973,6 +971,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     CMP_F(vel.x);
     CMP_F(vel.y);
     CMP_I(grid_hit);
+    CMP_I(flip_x);
     CMP_I(dead);
     CMP_F(size);
     CMP_F(coll_damage);
@@ -1082,11 +1081,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     }
     if (s->type == 0x19 || s->type == 27 || s->type == 225 || s->type == 240 || s->type == 241
             || s->type == 242 || s->type == 304 || s->type == 281) {
-        CMP_I(flip_x);
         CMP_F(sprite_rotation);
-    }
-    if (s->type == 0x1f || s->type == 0xf3) {
-        CMP_I(flip_x);
     }
     if (s->type == 5) {
         CMP_I(ent_coll);
@@ -1980,7 +1975,8 @@ static void import_level_state(IsGame* g, const Blob* b) {
         d->grid_index = e->grid_index;
         d->safe_index = e->safe_index;
         d->list_index = e->list_index;
-        d->data = e->pool == 0xffff ? -1 : (int)IS_ROOMCFG_RANGE[e->pool][0] + (int)e->idx;
+        d->data = e->pool == 0xffff ? -1
+            : (int)IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0] + (int)e->idx;
         d->doors = e->doors;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = (int16_t)e->neighbor[k];
@@ -2027,8 +2023,8 @@ static int test_levels(int argc, char** argv) {
                     uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
                     q += 8;
                     assert(st < IS_N_ROOMCFG_STAGES);
-                    assert(cnt == IS_ROOMCFG_RANGE[st][1]);
-                    memcpy(&g.lev.weight[IS_ROOMCFG_RANGE[st][0]], q, cnt * 4);
+                    assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
+                    memcpy(&g.lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
                     q += cnt * 4;
                 }
                 assert((uint32_t)(q - w) == nw);
@@ -2082,14 +2078,14 @@ static int test_levels(int argc, char** argv) {
                 uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
                 if (e->pool != 0xffff) {
                     LCD("desc pool", di == 0xffff ? 0xffff
-                        : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
+                        : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
                 } else {
                     LCD("desc data", di, 0xffff);
                 }
                 if (e->pool == 0xffff || s->data < 0) {
                     continue;
                 }
-                const IsRoomCfg* c = &IS_ROOMCFG[s->data];
+                const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
                 LCD("cfg type", c->type, e->ctype);
                 LCD("cfg variant", c->variant, e->cvar);
                 LCD("cfg subtype", c->subtype, e->csub);
@@ -2222,10 +2218,18 @@ static int test_pathfinder(void) {
     return 0;
 }
 
+// A failed check aborts through assert; its core dump (the trace and every IsGame, GBs that
+// systemd-coredump compresses) is never read, and hundreds of them loaded the machine
+static void no_core_dumps(void) {
+    struct rlimit none = {0, 0};
+    setrlimit(RLIMIT_CORE, &none);
+}
+
 // ocean/isaac/isaac_play.c (the real-game policy runner) includes this file for its trace
 // import and defines ISAAC_IMPORT_ONLY to leave the tests out
 #ifndef ISAAC_IMPORT_ONLY
 int main(int argc, char** argv) {
+    no_core_dumps();
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }
