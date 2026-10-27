@@ -1244,9 +1244,13 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
     CMP_I(rng.s1);
     CMP_I(rng.s2);
     if (s->type == IS_GRID_TNT || s->type == IS_GRID_SPIKES
-            || s->type == IS_GRID_SPIKES_ONOFF || s->type == IS_GRID_POOP
-            || (IS_GRID_ROCK <= s->type && s->type <= IS_GRID_ROCK_ALT)
-            || s->type == IS_GRID_ROCK_SS) {
+            || s->type == IS_GRID_SPIKES_ONOFF || s->type == IS_GRID_POOP) {
+        CMP_I(timer);
+    } else if (is_rock_type(s->type)
+            && (s->type == IS_GRID_ROCK_BOMB || s->state == 3)) {
+        // GridEntity_Rock+0x558 is uninitialized for the other rocks: InitSubclass writes
+        // it only for the bomb rock and Update/Destroy read it only when the state is the
+        // rubble's 3
         CMP_I(timer);
     }
     if (s->type == IS_GRID_FIREPLACE) {
