@@ -373,6 +373,10 @@ typedef struct IsGrid {
     uint8_t pose;           // poop/web +0x51c (random facing)
     uint8_t door;           // the room door slot of a door cell (0..7)
     uint8_t blown;          // tnt: "Blown" was played (its frozen animation gates the fuse)
+    int32_t fire_cooldown;  // fireplace +0xa18
+    uint8_t fire_frame;     // fireplace +0xa1c
+    uint8_t n_embers;
+    uint8_t ember_age[5], ember_life[5];
 } IsGrid;
 
 // GridEntity_Door's own state (Room+0xe30 slot): its slot, room types, target and the two
@@ -420,6 +424,11 @@ typedef struct IsRoom {
     int clear_countdown;    // Room+0x1598, 10 frames after the last enemy
     int greed_timer;        // Room+0x41a8 Greed mode's wave timer, -1 outside Greed mode
     float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
+    float ambient_value[2], ambient_delta[2];  // Room+0x3c38/40 and +0x3c54/5c
+    int ambient_frame[2], ambient_duration[2]; // Room+0x3c44/48 and +0x3c60/64
+    int shockwave_next;                       // Room+0x3c68
+    int perimeter_time, perimeter_count;      // Room+0x4158/5c
+    int room_timer;                           // Room+0x4170
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
@@ -2268,6 +2277,14 @@ IS_FN void is_tear_update(IsGame* g, int s) {
             e->dead = 1;
             if (wall) {
                 t->death_reason |= 2;
+            }
+            // Entity_Tear::Update samples the centre and four neighbouring points in order.
+            const V2 offsets[5] = {{0, 0}, {10, 0}, {0, 10}, {-10, 0}, {0, -10}};
+            for (int j = 0; j < 5; j++) {
+                int cell = is_grid_index(r, v2_add(e->pos, offsets[j]));
+                if (cell >= 0 && is_room_damage_grid(g, cell, 1 + (e->coll_damage > 10.0f))) {
+                    break;
+                }
             }
         }
     } else {
@@ -5093,7 +5110,12 @@ IS_FN void is_poop_destroy(IsGame* g, IsGrid* e) {
     } else if (v == 4) {
         is_player_set_full_hearts(g);
     } else if (v == 5) {
-        assert(0);   // the black poop's confusion burst (status effects, CC)
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* target = &g->ent[g->order[k]];
+            assert(!target->exists || !is_vulnerable_enemy(target));
+            // Vulnerable enemies take 10 damage and confusion; status effects are unported.
+        }
+        assert(!is_has_trinket(g, &g->player, 0x5b));
     }
     if (v != 1) {
         assert(!is_has_trinket(g, &g->player, 0x56));
@@ -5347,6 +5369,35 @@ drop:
     return 1;
 }
 
+// GridEntity_Fire::Hurt
+IS_FN int is_fire_hurt(IsGame* g, IsGrid* e, int damage) {
+    if (is_random_n(&g->mt, 3) == 0 && ++damage > 3) {
+        damage = 4;
+    } else if (damage < 1) {
+        return 0;
+    }
+    if (e->state >= 4) {
+        return 0;
+    }
+    e->state += damage;
+    if (e->state < 4) {
+        return 1;
+    }
+    e->state = 4;
+    is_sound(g, 0x105, 2);
+    (void)is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 0xf);
+    e->path = 900;
+    if (is_random(&g->mt) < 0.1f) {
+        float kind = is_random(&g->mt);
+        assert(!is_has_trinket(g, &g->player, 0x16));
+        uint32_t seed = is_mt_u32(&g->mt);
+        (void)is_spawn(g, 5, kind < 0.25f ? 10 : 20, 0,
+            is_grid_pos(&g->room, e->index), v2(0, 0), -1, seed);
+    }
+    return 1;
+}
+
 // GridEntity::Hurt virtual
 IS_FN int is_grid_hurt(IsGame* g, int i, int dmg) {
     IsGrid* e = &g->room.grid[i];
@@ -5356,7 +5407,7 @@ IS_FN int is_grid_hurt(IsGame* g, int i, int dmg) {
     case IS_GRID_POOP:
         return is_poop_hurt(g, e, dmg);
     case IS_GRID_FIREPLACE:
-        assert(0);  // GridEntity_Fire::Hurt (dousing by tears)
+        return is_fire_hurt(g, e, dmg);
     default:
         return 0;
     }
@@ -5482,7 +5533,68 @@ IS_FN void is_grid_hurt_surroundings_rect(IsGame* g, int i, float w, float h, fl
     }
 }
 
-// GridEntity_Poop::InitSubclass for the variants that spawn nothing
+// GridEntity_Fire::InitSubclass and Update
+IS_FN void is_fire_init(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->spawn_count < 2 && e->variant == 0 && is_random_n(&g->mt, 40) == 0) {
+        e->variant = 1;
+    }
+    e->path = 1400;
+    e->fire_cooldown = 0;
+    e->fire_frame = (uint8_t)is_random_n(&g->mt, 3);
+    e->n_embers = 0;
+}
+
+IS_FN void is_fire_update(IsGame* g, int i) {
+    IsGrid* e = &g->room.grid[i];
+    if (e->state < 4) {
+        is_grid_hurt_surroundings(g, i, 38.0f, 38.0f, 16.0f, 1, 2, 1);
+        e->coll = IS_GC_OBJECT;
+    } else {
+        e->coll = IS_GC_NONE;
+    }
+    if (e->variant == 1 && e->fire_cooldown < 1) {
+        if (e->state < 4 && is_random_n(&g->mt, 5) == 0
+                && g->frame - g->room_start > 60) {
+            V2 pos = is_grid_pos(&g->room, i);
+            V2 delta = v2_sub(g->ent[0].pos, pos);
+            V2 unit = v2_norm(delta);
+            V2 from = v2_add(pos, v2_mul(unit, 25.0f));
+            if (v2_len(delta) < 160.0f && is_check_line(&g->room, from, g->ent[0].pos,
+                    3, 0, 0, 0) && is_random_n(&g->mt, 15) == 0) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int shot = is_spawn(g, 9, 0, 0, from, v2_mul(unit, 5.0f), -1, seed);
+                g->ent[shot].u.proj.flags |= 0x8000;
+                e->fire_cooldown = 84;
+            }
+        }
+    } else if (e->fire_cooldown > 0) {
+        e->fire_cooldown--;
+    }
+    if (is_random_n(&g->mt, 7) == 0 && e->n_embers < 5) {
+        int n = e->n_embers++;
+        e->ember_age[n] = 0;
+        e->ember_life[n] = (uint8_t)is_random_n(&g->mt, 30);
+        for (int k = 0; k < 4; k++) {
+            (void)is_random(&g->mt);
+        }
+    }
+    for (int k = 0; k < e->n_embers;) {
+        (void)is_random(&g->mt);
+        (void)is_random(&g->mt);
+        if (++e->ember_age[k] >= e->ember_life[k]) {
+            e->n_embers--;
+            for (int j = k; j < e->n_embers; j++) {
+                e->ember_age[j] = e->ember_age[j + 1];
+                e->ember_life[j] = e->ember_life[j + 1];
+            }
+        } else {
+            k++;
+        }
+    }
+}
+
+// GridEntity_Poop::InitSubclass
 IS_FN void is_poop_init(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     e->reduced_spawn = 0;
@@ -5500,6 +5612,11 @@ IS_FN void is_poop_init(IsGame* g, int i) {
         e->path = 0;
         return;
     }
+    if (v == 2) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int fly = is_spawn(g, 0x60, 0, 0, is_grid_pos(&g->room, i), v2(0, 0), -1, seed);
+        g->ent[fly].u.npc.state = 0;
+    }
     if (v == 1) {
         if (3 < e->state) {
             e->state = 0;
@@ -5513,9 +5630,6 @@ IS_FN void is_poop_init(IsGame* g, int i) {
         }
     }
     e->path = 0x5dc;
-    if (v == 2) {
-        assert(0);  // corn poop spawns an NPC (type 0x60)
-    }
     IsRng rng = is_rng(e->init_seed, 35);
     if (v == 0 || v == 1 || v == 6) {
         (void)is_rng_int(&rng, 3);   // spritesheet
@@ -5599,9 +5713,11 @@ IS_FN void is_tnt_update(IsGame* g, int i) {
             V2 pos = is_grid_pos(&g->room, e->index);
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 1);
+            // Grid updates precede the list pass, so this explosion updates this frame.
+            g->effect[g->n_effect - 1].frame = g->frame;
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 0x12);
-            is_bomb_damage(g, pos, 60.0f, 75.0f, 0, 0, 0, 0x1004, 0);
+            is_bomb_damage(g, pos, 60.0f, 75.0f, 0, -1, 0, 0x1004, 0);
             (void)is_random(&g->mt);   // the dust burst's speed
             int n = is_random_n(&g->mt, 3) + 2;
             is_spawn_particles(g, pos, 0x1b, n);
@@ -6256,6 +6372,9 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     case IS_GRID_TNT:
         is_tnt_update(g, i);
         break;
+    case IS_GRID_FIREPLACE:
+        is_fire_update(g, i);
+        break;
     case IS_GRID_POOP:
         is_poop_update(g, i);
         break;
@@ -6296,6 +6415,9 @@ IS_FN void is_grid_init_subclass(IsGame* g, int i) {
         break;
     case IS_GRID_TNT:
         is_tnt_init(g, i);
+        break;
+    case IS_GRID_FIREPLACE:
+        is_fire_init(g, i);
         break;
     case IS_GRID_POOP:
         is_poop_init(g, i);
@@ -10193,6 +10315,61 @@ IS_FN void is_bomb_update(IsGame* g, int s) {
 
 IS_FN void is_npc_update(IsGame* g, int s);  // a moter's flies are updated at once
 
+// Entity_NPC::ai_eternalfly: the corn-poop fly orbits its target until it disappears.
+IS_FN void is_ai_eternalfly(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        e->flags |= 1;
+        e->ent_coll = 2;
+        e->grid_coll = 0;
+        e->invincible = 1;
+        n->state = 4;
+        n->state_frame = is_random_n(&g->mt, 10);
+        e->target_pos = e->pos;
+        e->flags &= ~4ull;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+    int dead = 0, parent_type = -1;
+    if (e->parent < 0) {
+        int cell = is_grid_index(&g->room, e->target_pos);
+        if (cell >= 0) {
+            const IsGrid* grid = &g->room.grid[cell];
+            dead = grid->type != IS_GRID_POOP || grid->coll == 0;
+        }
+    } else {
+        IsEnt* parent = &g->ent[e->parent];
+        e->target_pos = parent->pos;
+        parent_type = parent->type;
+        dead = parent->dead;
+    }
+    if (dead) {
+        e->grid_coll = 3;
+        is_npc_morph(g, s, 0x12, 0, 0, -1);
+        e->invincible = 0;
+        e->flags &= ~1ull;
+        e->ent_coll = 4;
+        return;
+    }
+    int wide = e->parent < 0 || parent_type == 0x5a;
+    float rate = wide ? 0.02f : 0.04f;
+    float angle = (float)((double)((float)g->frame * rate) * 3.141592653589793
+        + (double)n->state_frame * 3.141592653589793 / 10.0);
+    if (!(n->state_frame & 1)) {
+        angle = -angle;
+    }
+    float sn, cs;
+    is_sincosf(angle, &sn, &cs);
+    int max = e->parent >= 0 && parent_type == 0x5a ? 30 : 90;
+    int age = is_frame_count(g, e);
+    float scale = (float)(age < max ? age : max) / (float)max;
+    V2 orbit = v2((cs * (wide ? 60.0f : 25.0f)) * scale,
+        (sn * (wide ? 50.0f : 20.0f)) * scale);
+    float speed = parent_type == 0x66 ? 1.0f : 0.5f;
+    e->pos = v2_add(e->pos, v2_mul(v2_sub(v2_add(e->target_pos, orbit), e->pos), speed));
+    e->friction *= 0.9f;
+}
+
 // Entity_NPC::ai_fly for the black fly (13), the pooter (14), the attack fly (18), the
 // sucker (61), the moter (80), the level-2 fly (214) and the full fly (249), without
 // Skatole or Guppy's player form and not one of ???'s flies
@@ -12491,6 +12668,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x14:
         is_ai_monstro(g, s);
         break;
+    case 0x60:
+        is_ai_eternalfly(g, s);
+        break;
     default:
         assert(0);
     }
@@ -13166,7 +13346,11 @@ IS_FN void is_ai_monstro(IsGame* g, int s) {
             e->ent_coll = 4;
             if (f == 0x22) {
                 is_sound(g, 0x30, 2);
-                // the landing shockwave only draws (Room::Render reads the params)
+                int wave = ++g->room.shockwave_next % 2;
+                g->room.ambient_value[wave] = 0.0f;
+                g->room.ambient_delta[wave] = 0.025f;
+                g->room.ambient_frame[wave] = 0;
+                g->room.ambient_duration[wave] = 10;
                 IsParams q = is_params(g);
                 is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
                 n->state_frame = n->state_frame + 1;
@@ -13294,7 +13478,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
-        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14);
+        || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (!first && o->type == 9) {
@@ -15266,12 +15450,60 @@ static void is_room_init(IsGame* g, int room_idx) {
     }
 }
 
+// Room::Update's falling ambient effects, before update_ambient_sounds.
+IS_FN void is_room_falling_ambient(IsGame* g) {
+    int stage = g->stage, type = g->stage_type, variant = 0;
+    assert(g->difficulty < 2);  // greed stage conversion is not modelled
+    if (((uint32_t)(stage - 3) < 2 && type == 0) || stage == 7 || stage == 8
+            || ((uint32_t)(stage - 5) < 2 && type == 2)) {
+        if (is_random_n(&g->mt, 30) == 0) {
+            variant = 0x29;
+        }
+    }
+    if (!variant && type == 2) {
+        if (((uint32_t)(stage - 3) < 2 && is_random_n(&g->mt, 6) == 0)
+                || ((uint32_t)(stage - 7) < 2 && is_random_n(&g->mt, 8) == 0)) {
+            variant = 0x29;
+        } else if ((uint32_t)(stage - 1) < 2 && is_random_n(&g->mt, 20) == 0) {
+            variant = 0x57;
+        }
+    }
+    if (variant) {
+        (void)is_mt_u32(&g->mt);
+        (void)is_random(&g->mt);
+        is_cosmetic_effect(g, variant);
+        is_hook(g, 'U', variant);
+    }
+    IsRoom* r = &g->room;
+    for (int i = 0; i < 2; i++) {
+        if (r->ambient_frame[i] < r->ambient_duration[i]) {
+            r->ambient_frame[i]++;
+            r->ambient_value[i] += r->ambient_delta[i];
+        }
+    }
+    if (r->perimeter_time > 0) {
+        r->perimeter_time--;
+        int count = r->perimeter_count < 32 ? r->perimeter_count : 32;
+        for (int i = 0; i < count; i++) {
+            (void)is_random(&g->mt);
+            (void)is_mt_u32(&g->mt);
+            (void)is_random_unit_vector(g);
+            is_cosmetic_effect(g, 5);
+            is_hook(g, 'U', 5);
+        }
+    }
+    if (r->room_timer > 0) {
+        r->room_timer--;
+    }
+}
+
 // Level::Update (== Room::Update): the grid pass and the path decay, EntityList::Update
 // (the player first, then the list's entities in order), the removal and the enemy
 // counters, the collisions, then the room's tail (the clear countdown and the doors, the
 // door entry check). `pdelta` is the number of 60 Hz frames since the previous player
 // update ('P').
 IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
+    is_hook(g, 'G', 0);  // the even manager frame has begun before grid updates
     is_room_update_grids(g);
     is_room_path_decay(g);
     // Room::Update's boss count (Room+0x4168): the alive bosses of the last recount plus
@@ -15350,7 +15582,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
     is_collide_all(g);
     is_room_update_clear(g);
     is_room_check_enter_door(g);
-    // Room::Update's tail: update_ambient_sounds after the door check
+    is_room_falling_ambient(g);
     is_room_ambient_sounds(g);
 }
 

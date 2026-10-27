@@ -483,6 +483,17 @@ static void import_grid(IsGrid* e, const uint8_t* b) {
         e->timer = G(int, b, 0x530);
         break;
     }
+    if (e->type == IS_GRID_TNT) {
+        IsAnimState anim;
+        int file = IS_ANM2_grid_grid_tnt_anm2;
+        import_anim(&anim, b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+        e->blown = anim.anim >= 0 && anim.playing
+            && IS_TAB(IS_ANIMS)[anim.anim].name == IS_AN_Blown;
+    }
+    if (e->type == IS_GRID_FIREPLACE) {
+        e->fire_cooldown = G(int, b, 0xa18);
+        e->fire_frame = (uint8_t)G(int, b, 0xa1c);
+    }
     if (e->type == IS_GRID_POOP) {
         e->under_player = G(uint8_t, b, 0x540);
         e->reduced_spawn = G(uint8_t, b, 0x541);
@@ -523,6 +534,17 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->clear_countdown = G(int, b, 0x1598);
     r->amb_sfx[0] = G(float, b, 0x3c28);
     r->amb_sfx[1] = G(float, b, 0x3c2c);
+    for (int i = 0; i < 2; i++) {
+        int off = 0x3c38 + i * 0x1c;
+        r->ambient_value[i] = G(float, b, off);
+        r->ambient_delta[i] = G(float, b, off + 8);
+        r->ambient_frame[i] = G(int, b, off + 12);
+        r->ambient_duration[i] = G(int, b, off + 16);
+    }
+    r->perimeter_time = G(int, b, 0x4158);
+    r->perimeter_count = G(int, b, 0x415c);
+    r->room_timer = G(int, b, 0x4170);
+    r->shockwave_next = G(int, b, 0x3c68);
     r->greed_timer = -1;   // Room+0x41a8, -1 outside Greed mode
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
@@ -543,6 +565,14 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
                     r->door_cell[slot] = (int16_t)g->addr;
                     import_door(&r->door[slot], g->b);
                 }
+            }
+        } else if (g->tag == 9) {
+            IsGrid* e = &r->grid[g->addr];
+            assert(g->size % 24 == 0 && g->size / 24 <= 5);
+            e->n_embers = g->size / 24;
+            for (int j = 0; j < e->n_embers; j++) {
+                e->ember_age[j] = (uint8_t)G(int, g->b, j * 24 + 16);
+                e->ember_life[j] = (uint8_t)G(int, g->b, j * 24 + 20);
             }
         }
     }
@@ -963,6 +993,10 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
             || s->type == IS_GRID_ROCK_SS) {
         CMP_I(timer);
     }
+    if (s->type == IS_GRID_FIREPLACE) {
+        CMP_I(fire_cooldown);
+        CMP_I(fire_frame);
+    }
     if (s->type == IS_GRID_POOP) {
         CMP_I(under_player);
         CMP_I(reduced_spawn);
@@ -999,6 +1033,13 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
     CMP_F(bottom);
     CMP_F(water);
     CMP_I(clear_countdown);
+    for (int i = 0; i < 2; i++) {
+        cmp_f(d, "ambient_value", frame, s->ambient_value[i], g.ambient_value[i]);
+        cmp_i(d, "ambient_frame", frame, s->ambient_frame[i], g.ambient_frame[i]);
+    }
+    CMP_I(perimeter_time);
+    CMP_I(room_timer);
+    CMP_I(shockwave_next);
     if (rec_blob(r, 6)->size >= 44) {
         CMP_I(desc_flags);
     }
@@ -1013,6 +1054,15 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
         cmp_i(d, "grid entity present", frame, have, gb != 0);
         if (have && gb) {
             cmp_grid(d, frame, s, i, gb->b);
+            if (s->grid[i].type == IS_GRID_FIREPLACE) {
+                const IsGrid* a = &s->grid[i];
+                const IsGrid* z = &g.grid[i];
+                cmp_i(d, "ember count", frame, a->n_embers, z->n_embers);
+                for (int j = 0; j < a->n_embers && j < z->n_embers; j++) {
+                    cmp_i(d, "ember age", frame, a->ember_age[j], z->ember_age[j]);
+                    cmp_i(d, "ember life", frame, a->ember_life[j], z->ember_life[j]);
+                }
+            }
         }
         cmp_i(d, "grid path", frame, s->grid[i].path, G(int, b, 0xe98 + 4 * i));
     }
@@ -1153,7 +1203,7 @@ typedef struct Driver {
     IsGame* g;
     Diff* d;
     // the game's sound state (blob 3 of 'F' records) and the 60 Hz frame being simulated
-    int isaac_frame, n_sounds;
+    int isaac_frame, n_sounds, grid_phase;
     int until[MAX_SOUNDS], samples[MAX_SOUNDS];
     // sim_frame's exit for frames the game left, and the record that ended them
     jmp_buf skip;
@@ -1276,11 +1326,16 @@ static void skip_frame(const Rec* r) {
 // any unmodelled updates that came first); a sound replays SoundEffects::Play's skip rule
 // and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
+    if (kind == 'G') {
+        dr.grid_phase = 1;
+        return;
+    }
     if (kind == 'P') {
         // a player update this many 60 Hz frames after the previous one (the room
         // transition's door walk has none of its own: see is_game_update)
         const Rec* r;
         dr.isaac_frame += arg;
+        dr.grid_phase = 0;
         r = expect(&dr, 'P', g);
         if (!r || r->kind != 'P' || r->isaac_frame != dr.isaac_frame) {
             skip_frame(r);
@@ -1367,7 +1422,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 's') {
         // a sound played inside an effect's Init: the Init's MT resync took its draw, only
         // the replay delay is recorded
-        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
             dr.until[id] = now + (arg & 0xff);
@@ -1377,7 +1432,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 's') {
         // a sound played inside an effect's Init: the Init's MT resync took its draw, only
         // the replay delay is recorded
-        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
             dr.until[id] = now + (arg & 0xff);
@@ -1385,7 +1440,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         return;
     }
     if (kind == 'S') {
-        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
             dr.until[id] = now + (arg & 0xff);
@@ -1449,6 +1504,7 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     *normal = 0;
     clear_awards(&dr, g, dr.d);
     dr.isaac_frame = frame;
+    dr.grid_phase = 0;
     dr.cursor = 0;
     if (setjmp(dr.skip) == 0) {
         is_game_update(g, held);

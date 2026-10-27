@@ -66,7 +66,11 @@ def room_blobs(g):
     for i in range(w * h):
         p = struct.unpack_from("<Q", rb, 0x30 + 8 * i)[0]
         if p:
-            blobs.append((2, i, g.read(p, GRID_SIZE)))
+            b = g.read(p, GRID_SIZE)
+            blobs.append((2, i, b))
+            if struct.unpack_from("<i", b, 8)[0] == 13:
+                start, end = struct.unpack_from("<QQ", b, 0xa20)
+                blobs.append((9, i, g.read(start, end - start) if end != start else b""))
     return blobs
 
 
@@ -788,6 +792,43 @@ def grids(g, t, frames, rng):
     walk(g, t, frames, rng, bits=2 | 8 | 128, bomb=40)
 
 
+def shootpoopgrid(g, t, frames, rng, typ=14, variant=0):
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(9, 4, typ, variant, 7200, 0)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 32)
+        g.reply(["held 32"])
+
+
+def spikesgrid(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
+def shootgrid(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    cells = [(9, 4, 14, 0, 7100, 0)]
+    cells += [(3 + k * 2, 2, 14, v, 7101 + k, 0)
+        for k, v in enumerate((1, 2, 3, 4, 5))]
+    cells.append((9, 6, 12, 0, 7110, 0))
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def rocksgrid(g, t, frames, rng):
     # rocks of every kind (arranged in 2x2 clusters for the big frames) and player bombs
     # every 40 frames, so the blast's grid pass destroys them
@@ -803,6 +844,16 @@ def rocksgrid(g, t, frames, rng):
 
 
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "shootfiregrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 13),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
+    "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),
+    "basementaltgrid": (walk, ["--set-stage=1", "--set-stage-type=2"]),
     "rocksgrid": (rocksgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
     "walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),
