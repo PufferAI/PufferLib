@@ -17303,6 +17303,190 @@ IS_FN IS_NOINLINE void is_ai_guts(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_gurgle.
+IS_FN IS_NOINLINE void is_ai_gurgle(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    if (e->dead) {
+        if (e->hp > -25.0f && is_random_n(&g->mt, 100) < 15) {
+            is_npc_morph(g, s, 0xee, 0, 0, -1);
+            e->dead = 0;
+            e->hp = e->max_hp;
+            n->projectile_cooldown = is_random_n(&g->mt, 20) + 20;
+        }
+        return;
+    }
+    if (e->damage_taken > 0.0f) {
+        (void)is_drop_refused_damage(e);
+    }
+    if (n->state != 4) {
+        if (n->state_frame == 5) {
+            is_sound(g, 0xd5, 2);
+            IsParams q = is_params(g);
+            int p = is_fire_boss_projectiles(g, s, 1, g->ent[is_player_target(g, e)].pos,
+                10.0f, &q);
+            IsEnt* shot = &g->ent[p];
+            shot->u.proj.flags |= 2;
+            V2 vel = shot->vel;
+            shot->u.proj.scale = 1.6f;
+            shot->vel = v2_mul(vel, 0.55f);
+            shot->u.proj.falling_accel -= 0.6f;
+            shot->u.proj.falling_speed = shot->u.proj.falling_speed * 0.7f - 3.0f;
+        }
+        e->friction *= 0.7f;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        n->state_frame++;
+        return;
+    }
+    if (is_random_n(&g->mt, 10) == 0) {
+        float scale = is_random(&g->mt) * 0.5f + 0.2f;
+        is_make_splat(g, v2_add(e->pos, v2(0, 1)), scale);
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e), 0.6f, 0, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        e->friction *= 0.8f;
+    }
+    if (n->pf.direct && is_random_n(&g->mt, 3) == 0) {
+        is_sound(g, 0xa5, 0x28);
+    }
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+    if (is_random_n(&g->mt, 60) == 0 && !(e->flags & 0x1000a00)) {
+        V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+        if (v2_len_sq(d) < 16900.0f) {
+            n->state_frame = 0;
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+        }
+    }
+}
+
+// Entity_NPC::ai_constant_stonehead.
+IS_TABLE(int16_t, IS_STONE_IDLE, [4],
+    {IS_AN_IdleLeft, IS_AN_IdleUp, IS_AN_IdleRight, IS_AN_IdleDown})
+IS_TABLE(int16_t, IS_STONE_SHOOT, [4],
+    {IS_AN_ShootLeft, IS_AN_ShootUp, IS_AN_ShootRight, IS_AN_ShootDown})
+IS_TABLE(int16_t, IS_STONE_AFTER, [4],
+    {IS_AN_IdleDown, IS_AN_IdleUp, IS_AN_IdleLeft, IS_AN_IdleRight})
+
+IS_FN IS_NOINLINE void is_ai_constant_stonehead(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int cross = (uint32_t)(e->variant - 10) < 2;
+    int clear = (is_desc(g, g->room_index)->flags & 2) != 0;
+    if (cross && e->variant == 10 && is_alive_enemy_count(g, e) < 1
+            && g->room.clear_countdown < 1) {
+        clear = 1;
+    }
+    if (n->state == 0) {
+        is_pf_update_grid_index(g, e);
+        e->target_pos = is_grid_pos(&g->room, n->pf.grid);
+        e->flags |= 0x40000001ull;
+        e->invincible = 1;
+        if (e->subtype == 0) n->v1 = v2(-1, 0);
+        if (e->subtype == 1) n->v1 = v2(0, -1);
+        if (e->subtype == 2) n->v1 = v2(1, 0);
+        if (e->subtype == 3) n->v1 = v2(0, 1);
+        n->state = 3;
+        if (cross) {
+            n->i1 = 22;
+        }
+        if (clear) {
+            int anim = cross ? (e->subtype == 0 ? IS_AN_ClosedEyes1 : IS_AN_ClosedEyes2)
+                : IS_AN_ClosedEyes;
+            is_sprite_play(&e->sprite, anim, cross);
+            n->state = 0x10;
+            e->flags &= ~4ull;
+        }
+    } else if (n->state == 3) {
+        if (cross) {
+            is_sprite_play(&e->sprite, e->subtype == 0 ? IS_AN_Idle1 : IS_AN_Idle2, 0);
+            if (n->i1 > 0) {
+                n->i1--;
+            } else {
+                n->state = 8;
+                is_sprite_play(&e->sprite,
+                    e->subtype == 0 ? IS_AN_ShootAndRotate1 : IS_AN_ShootAndRotate2, 1);
+            }
+        } else {
+            if (is_sprite_finished(&e->sprite, -1) && (uint32_t)e->subtype < 4) {
+                is_sprite_play(&e->sprite, IS_TAB(IS_STONE_IDLE)[e->subtype], 0);
+            }
+            if (is_frame(g, e, 20, 0)) {
+                n->state = 8;
+                if ((uint32_t)e->subtype < 4) {
+                    is_sprite_play(&e->sprite, IS_TAB(IS_STONE_SHOOT)[e->subtype], 0);
+                }
+            }
+        }
+    } else if (n->state == 8) {
+        if (cross) {
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0x106, 0);
+                IsParams p = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(10, 0), e->subtype == 0 ? 6 : 7,
+                    &p, out);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 3;
+                n->i1 = 0;
+                e->subtype = e->subtype == 0;
+            }
+            if (clear) {
+                is_sprite_play(&e->sprite,
+                    e->subtype == 0 ? IS_AN_CloseEyes1 : IS_AN_CloseEyes2, 1);
+                n->state = 0x10;
+            }
+        } else {
+            IsParams p = is_params(g);
+            p.height_mod = 13.0f;
+            p.falling_speed_mod -= 4.0f;
+            p.falling_accel_mod -= 0.05f;
+            p.velocity_multi *= 1.07f;
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                // The Bullet null in 202.000_constant stone shooter.anm2 is fixed per shot.
+                assert(e->variant == 0);
+                V2 off = v2(e->subtype == 0 ? -13.0f / 0.65f
+                    : e->subtype == 2 ? 13.0f / 0.65f : 0.0f, 0);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, v2_add(e->pos, off), v2_mul(n->v1, 7.0f),
+                    0, &p, out);
+                is_sound(g, 0x106, 2);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 3;
+                if ((uint32_t)e->subtype < 4) {
+                    is_sprite_play(&e->sprite, IS_TAB(IS_STONE_AFTER)[e->subtype], 0);
+                }
+            }
+            if (clear) {
+                is_sprite_play(&e->sprite, IS_AN_CloseEyes, 0);
+                n->state = 0x10;
+            }
+        }
+    } else if (n->state == 0x10 && is_sprite_finished(&e->sprite, -1)) {
+        int anim = cross ? (e->subtype == 0 ? IS_AN_ClosedEyes1 : IS_AN_ClosedEyes2)
+            : IS_AN_ClosedEyes;
+        is_sprite_play(&e->sprite, anim, cross);
+    }
+    if (e->dead && e->spawn_grid >= 0) {
+        assert(e->spawn_grid < IS_GRID_MAX);
+        is_desc(g, g->room_index)->saved_tile[e->spawn_grid] = 1;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    is_room_set_grid_path(&g->room, n->pf.grid, e->dead ? 900 : 3000);
+}
+
 // Entity_NPC::ai_wrath.
 IS_FN IS_NOINLINE void is_ai_wrath(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -17603,6 +17787,12 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x28:
     case 0xda:
         is_ai_guts(g, s);
+        break;
+    case 0xca:
+        is_ai_constant_stonehead(g, s);
+        break;
+    case 0x57:
+        is_ai_gurgle(g, s);
         break;
     case 0xce:
     case 0xcf:
@@ -19689,14 +19879,16 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
 // on the player and hurts by a half heart (a full one when large)
 IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
-    assert(!(p->flags & 0x80000082));  // can't-hit-player, explosive, hit-enemies
+    assert(!(p->flags & 0x80000080));  // can't-hit-player, hit-enemies
     if (first || o->type != 1) {
         assert(o->type == 1 || (o->type != 3));
         return 0;
     }
     e->dead = 1;
-    uint32_t flags = (uint32_t)((((int)p->flags << 16) >> 31) & 2);
-    is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags);
+    if (!(p->flags & 2)) {
+        uint32_t flags = (uint32_t)((((int)p->flags << 16) >> 31) & 2);
+        is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags);
+    }
     return 0;
 }
 

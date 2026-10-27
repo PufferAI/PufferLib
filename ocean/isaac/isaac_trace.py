@@ -421,6 +421,25 @@ def guts(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def stoneheads(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(202, %d, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (0 if i < 4 else 10, i % 4 if i < 4 else i % 2, x, y))
+    g.lua("Isaac.Spawn(10, 0, 0, Vector(320, 300), Vector(0, 0), nil) return 1")
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def gurgles(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        x, y = 120 + 80 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(87, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def flies(g, t, frames, rng):
     # black and attack flies spawned around the start room (while the game waits in the
     # pending 'F' sync), then walking and shooting among them; "debug 3" (infinite HP)
@@ -1711,6 +1730,8 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
     "guts": (guts, ["--set-stage=1", "--set-stage-type=0"]),
+    "stoneheads": (stoneheads, ["--set-stage=1", "--set-stage-type=0"]),
+    "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
     "effectflies": (effectflies, ["--set-stage=1", "--set-stage-type=0"]),
     "crispies": (crispies, ["--set-stage=1", "--set-stage-type=0"]),
