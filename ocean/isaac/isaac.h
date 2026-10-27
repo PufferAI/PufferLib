@@ -15105,9 +15105,31 @@ IS_FN void is_npc_death_anim(IsGame* g, int s) {
     e->friction = e->friction * 0.01f;
     assert(n->state != 0x11);  // the Flush states of the fly/sucker family
     if (sf == 0) {
-        assert(is_sprite_find(sp, IS_AN_Death) >= 0);  // the per-type DeathHead etc.
-        assert(e->type != 0x19b && e->type != 0x1c && e->type != 0x13 && e->type != 0x3e);
-        is_sprite_play(sp, IS_AN_Death, 0);
+        if (is_sprite_find(sp, IS_AN_Death) < 0) {
+            // the per-type deaths: Larry Jr.'s segments and Pin's body parts have no
+            // "Death" animation (their head and body corpses do), the Hanger's variant
+            // picks its corpse from I1, anything else explodes and is removed at once
+            if (e->type == 0x1c) {
+                is_sprite_play(sp, n->i1 == 1 ? IS_AN_DeathBody01
+                    : n->i1 == 2 ? IS_AN_DeathBody02 : IS_AN_DeathHead, 0);
+                if (is_sprite_frame(sp) == 3) {
+                    is_sound(g, 0x74, 2);
+                }
+            } else if (e->type == 0x13 || e->type == 0x3e) {
+                is_sprite_play(sp, e->parent < 0 ? IS_AN_DeathHead : IS_AN_DeathBody01, 0);
+            } else if ((uint32_t)(e->type - 0x4a) > 2) {
+                is_blood_explode(g, e);
+                is_npc_trigger_death_remove(g, s);
+            } else {
+                n->state_frame = sf + 1;   // 0x4a..0x4c: no animation, no removal
+            }
+        } else if (e->type == 0x19b && e->variant == 2) {
+            e->visible = 0;
+        } else if (e->type == 0x19b) {
+            assert(0);   // Great Gideon's "HandDeath"/"SmallHoleClose" by the Bomb layer
+        } else {
+            is_sprite_play(sp, IS_AN_Death, 0);
+        }
     }
     n->state_frame = sf + 1;
     if (e->type == 0x66 && e->variant != 2 && sf + 1 == 0x11) {

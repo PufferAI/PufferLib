@@ -145,6 +145,46 @@ def damage_blobs(g, ents):
     return out
 
 
+# ai_larryjr's position/velocity deques (NPC+0xf30, NPC+0xf80): std::deque<Vector2>
+LARRY_TYPES = (0x13, 0x59, 0xef)
+DEQUE_BUF = 64     # elements per node (512-byte nodes, 8-byte Vector2)
+
+
+def deque_size(g, a, off):
+    # libstdc++ deque::size() from the two iterators at off (start: +0x10, finish: +0x30)
+    cur, first, last, node = struct.unpack("<4Q", g.read(a + off + 0x10, 0x20))
+    fcur, ffirst, _, fnode = struct.unpack("<4Q", g.read(a + off + 0x30, 0x20))
+    return ((fcur - ffirst) // 8 + (fnode - node) // 8 * DEQUE_BUF - DEQUE_BUF
+        + (last - cur) // 8)
+
+
+def deque_at(g, a, off, i):
+    # element i's address (libstdc++ deque iterator arithmetic over its node map)
+    cur, first, last, node = struct.unpack("<4Q", g.read(a + off + 0x10, 0x20))
+    k = (cur - first) // 8 + i
+    if k < (last - first) // 8:
+        return cur + 8 * k
+    base = struct.unpack("<Q", g.read(node + 8 * (k // DEQUE_BUF), 8))[0]
+    return base + 8 * (k % DEQUE_BUF)
+
+
+def trail_blobs(g, ents):
+    # ai_larryjr's deques: the real size and the top 8 entries (a body reads its own delay
+    # off its parent's; the deque's buffer is outside the recorded entity)
+    out = []
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] not in LARRY_TYPES:
+            continue
+        n = deque_size(g, addr, 0xf30)
+        assert n == deque_size(g, addr, 0xf80), n
+        p = [struct.pack("<I", n)]
+        for i in range(min(n, 8)):
+            p.append(g.read(deque_at(g, addr, 0xf30, i), 8))
+            p.append(g.read(deque_at(g, addr, 0xf80, i), 8))
+        out.append((11, addr, b"".join(p)))
+    return out
+
+
 def spawn_clear_award(g, t, held):
     # Room:SpawnClearAward through Lua while the game waits at an 'F' sync; the 'C'
     # record carries the state right after the call
@@ -167,7 +207,8 @@ def sync_contents(g, kind, args, extra=()):
     ents = g.entities()
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
-            + item_blob(g, ents) + damage_blobs(g, ents) + list(extra))
+            + item_blob(g, ents) + damage_blobs(g, ents) + trail_blobs(g, ents)
+            + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):
