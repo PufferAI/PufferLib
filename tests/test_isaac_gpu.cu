@@ -144,6 +144,7 @@ static int report(const char* what, int i, int frame, const IsGame* h, const IsG
 }
 
 int main(int argc, char** argv) {
+    no_core_dumps();
     if (argc > 2 && strcmp(argv[1], "levels") == 0) {
         return test_gpu_levels(argc - 2, argv + 2);
     }

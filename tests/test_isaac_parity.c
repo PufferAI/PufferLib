@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <math.h>
@@ -2217,10 +2218,18 @@ static int test_pathfinder(void) {
     return 0;
 }
 
+// A failed check aborts through assert; its core dump (the trace and every IsGame, GBs that
+// systemd-coredump compresses) is never read, and hundreds of them loaded the machine
+static void no_core_dumps(void) {
+    struct rlimit none = {0, 0};
+    setrlimit(RLIMIT_CORE, &none);
+}
+
 // ocean/isaac/isaac_play.c (the real-game policy runner) includes this file for its trace
 // import and defines ISAAC_IMPORT_ONLY to leave the tests out
 #ifndef ISAAC_IMPORT_ONLY
 int main(int argc, char** argv) {
+    no_core_dumps();
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }
