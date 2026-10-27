@@ -724,11 +724,25 @@ def shootpoopgrid(g, t, frames, rng, typ=14, variant=0):
         g.reply(["held 32"])
 
 
+def spikesgrid(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
 def shootgrid(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     cells = [(9, 4, 14, 0, 7100, 0)]
     cells += [(3 + k * 2, 2, 14, v, 7101 + k, 0)
-        for k, v in enumerate((1, 2, 3, 4, 5))]
+        for k, v in enumerate((2, 3, 4, 5))]
     cells.append((9, 6, 12, 0, 7110, 0))
     grid_cells(g, cells)
     walk(g, t, frames, rng, True, 2 | 8)
@@ -752,6 +766,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),

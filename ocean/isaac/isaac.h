@@ -5533,9 +5533,11 @@ IS_FN void is_tnt_update(IsGame* g, int i) {
             V2 pos = is_grid_pos(&g->room, e->index);
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 1);
+            // Grid updates precede the list pass, so this explosion updates this frame.
+            g->effect[g->n_effect - 1].frame = g->frame;
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 0x12);
-            is_bomb_damage(g, pos, 60.0f, 75.0f, 0, 0, 0, 0x1004, 0);
+            is_bomb_damage(g, pos, 60.0f, 75.0f, 0, -1, 0, 0x1004, 0);
             (void)is_random(&g->mt);   // the dust burst's speed
             int n = is_random_n(&g->mt, 3) + 2;
             is_spawn_particles(g, pos, 0x1b, n);
@@ -12426,6 +12428,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x14:
         is_ai_monstro(g, s);
         break;
+    case 0x60:
+        assert(0);  // type 96's AI belongs to the fliers slice
+        break;
     default:
         assert(0);
     }
@@ -14936,6 +14941,7 @@ IS_FN void is_room_falling_ambient(IsGame* g) {
 // door entry check). `pdelta` is the number of 60 Hz frames since the previous player
 // update ('P').
 IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
+    is_hook(g, 'G', 0);  // the even manager frame has begun before grid updates
     is_room_update_grids(g);
     is_room_path_decay(g);
     // Room::Update's boss count (Room+0x4168): the alive bosses of the last recount plus

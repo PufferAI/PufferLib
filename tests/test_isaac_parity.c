@@ -483,6 +483,13 @@ static void import_grid(IsGrid* e, const uint8_t* b) {
         e->timer = G(int, b, 0x530);
         break;
     }
+    if (e->type == IS_GRID_TNT) {
+        IsAnimState anim;
+        int file = IS_ANM2_grid_grid_tnt_anm2;
+        import_anim(&anim, b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+        e->blown = anim.anim >= 0 && anim.playing
+            && IS_TAB(IS_ANIMS)[anim.anim].name == IS_AN_Blown;
+    }
     if (e->type == IS_GRID_POOP) {
         e->under_player = G(uint8_t, b, 0x540);
         e->reduced_spawn = G(uint8_t, b, 0x541);
@@ -1143,7 +1150,7 @@ typedef struct Driver {
     IsGame* g;
     Diff* d;
     // the game's sound state (blob 3 of 'F' records) and the 60 Hz frame being simulated
-    int isaac_frame, n_sounds;
+    int isaac_frame, n_sounds, grid_phase;
     int until[MAX_SOUNDS], samples[MAX_SOUNDS];
     // sim_frame's exit for frames the game left, and the record that ended them
     jmp_buf skip;
@@ -1266,11 +1273,16 @@ static void skip_frame(const Rec* r) {
 // any unmodelled updates that came first); a sound replays SoundEffects::Play's skip rule
 // and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
+    if (kind == 'G') {
+        dr.grid_phase = 1;
+        return;
+    }
     if (kind == 'P') {
         // a player update this many 60 Hz frames after the previous one (the room
         // transition's door walk has none of its own: see is_game_update)
         const Rec* r;
         dr.isaac_frame += arg;
+        dr.grid_phase = 0;
         r = expect(&dr, 'P', g);
         if (!r || r->kind != 'P' || r->isaac_frame != dr.isaac_frame) {
             skip_frame(r);
@@ -1357,7 +1369,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 's') {
         // a sound played inside an effect's Init: the Init's MT resync took its draw, only
         // the replay delay is recorded
-        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
             dr.until[id] = now + (arg & 0xff);
@@ -1367,7 +1379,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 's') {
         // a sound played inside an effect's Init: the Init's MT resync took its draw, only
         // the replay delay is recorded
-        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
             dr.until[id] = now + (arg & 0xff);
@@ -1375,7 +1387,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         return;
     }
     if (kind == 'S') {
-        int id = arg >> 8, now = dr.isaac_frame >> 1;
+        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
             dr.until[id] = now + (arg & 0xff);
@@ -1439,6 +1451,7 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     *normal = 0;
     clear_awards(&dr, g, dr.d);
     dr.isaac_frame = frame;
+    dr.grid_phase = 0;
     dr.cursor = 0;
     if (setjmp(dr.skip) == 0) {
         is_game_update(g, held);
