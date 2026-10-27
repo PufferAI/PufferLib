@@ -10407,16 +10407,17 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     f->scale = 1.0f;
     f->min_radius = 0.0f;
     f->max_radius = 0.0f;
+    f->sprite_scale = v2(1, 1);
+    f->sprite_scale = v2(1, 1);
+    e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
+    e->ent_coll = 0;
     if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20) {
-        // the creeps: no collision of their own, gone after 0x7d frames unless the spawner
-        // lengthens it (the mega clotty does), and they reach the tail's Mass/ent_coll
-        e->grid_coll = IS_EGC_NONE;
+        // the creeps: gone after 0x7d frames unless the spawner lengthens it (the mega
+        // clotty does), and they reach the tail's Mass/ent_coll
         f->timeout = 0x7d;
         assert(e->variant == 0x16 || e->variant == 0x17 || e->variant == 0x18
             || e->variant == 0x19 || e->variant == 0x1a);  // 0x20 is the lost-contact creep
         assert(!is_has_trinket(g, &g->player, 0x6a));   // its creeps are 1.75x bigger
-        e->mass = 1.0f;
-        e->ent_coll = 4;
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
@@ -10426,8 +10427,6 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         f->timeout = e->variant == 0x3d ? 0x14 : 0x32;
         f->min_radius = e->variant == 0x3d ? 20.0f : 45.0f;
         f->max_radius = e->variant == 0x3d ? 95.0f : 320.0f;
-        e->mass = 1.0f;
-        e->ent_coll = 4;
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }

@@ -624,7 +624,9 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    return variant == 0x3d;   // the roundy's wave (the creeps are Entity_Effect too)
+    // the roundy's wave; the creeps 0x16..0x1a are ported but their spawn sites still route
+    // through is_cosmetic_effect, so their records are not compared yet
+    return variant == 0x3d;
 }
 
 static int modelled(int type, int variant) {
@@ -1403,6 +1405,23 @@ static void skip_frame(const Rec* r) {
 static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 'G') {
         dr.grid_phase = 1;
+        return;
+    }
+    if (kind == 'i') {
+        // a modelled effect's Init: its 'I' record carries the game's MT right after it,
+        // which the sim's own draws must already match (compare only, never resync)
+        const IsEnt* e = &g->ent[arg];
+        if (next_rec(&dr)) {
+            const Rec* r = &dr.r;
+            int ok = r->kind == 'I' && rec_type(r) == e->variant
+                && rec_seed(r) == e->init_seed;
+            cmp_i(dr.d, "effect init record", dr.isaac_frame, ok, 1);
+            if (!ok) {
+                dr.pushed = 1;
+                return;
+            }
+            cmp_mt(dr.d, dr.isaac_frame, "effect init", &g->mt, r);
+        }
         return;
     }
     if (kind == 'P') {
