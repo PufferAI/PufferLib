@@ -2668,6 +2668,7 @@ IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
+IS_FN void is_ai_famine(IsGame* g, int s);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
     return is_enemy(e) && e->ent_coll != 1 && e->ent_coll != 0 && !e->invincible && !e->dead
@@ -13054,6 +13055,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x60:
         is_ai_eternalfly(g, s);
         break;
+    case 0x3f:
+        is_ai_famine(g, s);
+        break;
     case 0xed:
         assert(0);  // ai_maggot_leech and gameplay creep belong to walkers and effects slices
         break;
@@ -13316,7 +13320,6 @@ IS_FN void is_ai_fistula(IsGame* g, int s) {
         if (type != 25 && is_grid_collision_at(&g->room, e->pos) != 0) {
             return;
         }
-        assert(type != 23);  // ai_maggot_leech is the walkers slice
         int child = is_spawn(g, type, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
         g->ent[child].flags &= ~4ull;
         g->ent[child].hp *= 0.75f;
@@ -13822,6 +13825,201 @@ IS_FN void is_ai_monstro(IsGame* g, int s) {
     n->state_frame = n->state_frame + 1;
 }
 
+// Entity_NPC::ai_famine: Famine (0x3f) hovers in the room's upper half (his Y is clamped
+// to 170), drifts randomly and picks between the dash (which wraps him around the room
+// and only ends after a wrap: the state frame only grows in the wrap), the attack that
+// drops a fly and the three-shot spread. Below a third of his health he leaves the dash
+// alone, drops a blood splat every update and keeps shooting (state 9); SubType 1 has its
+// own shots and a dash that corrects its Y. The alive-enemy count Famine reads is the
+// room's, not a boss list's, so it is inlined.
+IS_FN void is_ai_famine(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->grid_coll = IS_EGC_WALLS_Y;
+    if (!(170.0f < e->pos.y)) {
+        e->pos.y = 170.0f;   // the bit trick keeps him below y = 170
+    }
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    if (0.33f <= e->hp / e->max_hp) {
+        // healthy: nothing to change before the state
+    } else if (n->state != 9) {
+        n->state = 9;
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 2);   // the blood poof that marks the phase
+        is_blood_explode(g, e);
+        is_sprite_play(&e->sprite, IS_AN_HeadWalk, 0);
+    }
+    if (n->state == 8) {
+        // the dash: the start animation keeps the velocity for its first 0x18 frames, then
+        // the velocity is the facing's ±18 until he has wrapped around the room
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_AttackDash, 0);
+        }
+        float vx;
+        int right;
+        if (!is_sprite_playing(&e->sprite, IS_AN_AttackDash)
+                && (!is_sprite_playing(&e->sprite, IS_AN_AttackDashStart)
+                    || is_sprite_frame(&e->sprite) < 0x18)) {
+            vx = e->vel.x;
+            right = 0.0f < vx;
+        } else {
+            right = e->flip_x == 0;
+            vx = right ? 18.0f : -18.0f;
+            e->vel.x = vx;
+            if (e->subtype == 1) {
+                float k = -d.y / 100.0f;
+                if (k <= 0.4f) {
+                    if (-0.4f <= k) {
+                        e->vel.y = e->vel.y - k / e->friction;
+                    } else {
+                        e->vel.y = 0.4f / e->friction + e->vel.y;
+                    }
+                } else {
+                    e->vel.y = e->vel.y - 0.4f / e->friction;
+                }
+            }
+        }
+        int f = n->state_frame;
+        if (!right || e->pos.x <= g->room.right + 200.0f) {
+            if (0.0f <= vx || (vx = g->room.left - 200.0f, vx < e->pos.x
+                    || vx == e->pos.x)) {
+                f = n->state_frame;
+            } else {
+                // off the left edge: back in from the right one
+                e->pos.x = g->room.right + 80.0f;
+                f = ++n->state_frame;
+            }
+        } else {
+            e->pos.x = g->room.left - 80.0f;
+            f = ++n->state_frame;
+        }
+        if (f < 1) {
+            return;
+        }
+        if (0.0f <= e->vel.x || (e->target_pos.x < e->pos.x
+                || e->target_pos.x == e->pos.x)) {
+            if (e->vel.x <= 0.0f) {
+                return;
+            }
+            if (e->pos.x < e->target_pos.x || e->pos.x == e->target_pos.x) {
+                return;
+            }
+        }
+        n->state = 4;
+        return;
+    }
+    e->pos = is_clamped_position_margins(&g->room, e->pos, e->size, e->size, e->size,
+        e->size);
+    if (n->state == 9) {
+        e->grid_coll = IS_EGC_WALLS;
+        float size = is_random(&g->mt);
+        is_make_splat(g, e->pos, size * 0.6f + 0.6f);
+        if (e->subtype == 1) {
+            if (is_frame(g, e, 7, e->index)) {
+                if (n->projectile_cooldown < 1) {
+                    if (v2_len_sq(d) < 90000.0f
+                            && is_check_line(&g->room, e->pos, is_calc_target_position(g, e),
+                                3, 0, 0, 0)) {
+                        n->projectile_cooldown = 8;
+                        n->projectile_delay = 0x13;
+                        is_sprite_play(&e->sprite, IS_AN_HeadAttack, 1);
+                    }
+                } else {
+                    n->projectile_cooldown--;
+                }
+            }
+            if (n->projectile_delay < 1) {
+                if (n->projectile_delay == 0) {
+                    is_sound(g, 0x68, 2);
+                    n->projectile_delay = -1;
+                    IsParams q = is_params(g);   // the constructor's circle angle
+                    q.variant = 1;
+                    is_fire_boss_projectiles(g, s, 10, is_calc_target_position(g, e), 0.0f,
+                        &q);
+                }
+            } else {
+                n->projectile_delay--;
+            }
+        } else {
+            IsParams q = is_params(g);   // its Random() is the shots' circle angle
+            q.velocity_multi = 1.3f;
+            q.variant = 1;
+            if (!is_try_shoot(g, s, 300.0f, 8, 0x13, 0, 2, &q)) {
+                if (n->projectile_delay == 0) {
+                    is_sound(g, 0x68, 2);
+                }
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_HeadAttack, 1);
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_HeadWalk, 0);
+        }
+        if (0 < n->projectile_cooldown) {
+            return;
+        }
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.5f), e->friction));
+        return;
+    }
+    if (n->state == 4) {
+        is_pf_move_randomly_boss(g, s, 0);
+        is_anim_walkframe(n, e, IS_AN_FullFloat, IS_AN_FullFloat, 1.0f);
+        int enemies = g->room_enemies + g->room_enemies_new;
+        if (is_random_n(&g->mt, 0x28) == 0 && enemies < 3) {
+            n->state = 0xd;
+            is_sprite_play(&e->sprite, IS_AN_Attack1, 1);
+            n->state_frame = 0;
+            return;
+        }
+        if (20.0f <= fabsf(d.y)) {
+            if (e->subtype != 1) {
+                return;
+            }
+            if (is_random_n(&g->mt, 4) != 0) {
+                return;
+            }
+        }
+        if (is_random_n(&g->mt, 5) != 0) {
+            return;
+        }
+        if (e->flags & 0x1000a00) {
+            return;
+        }
+        is_sound(g, 0x77, 2);
+        e->flip_x = d.x < 0.0f;
+        is_sprite_play(&e->sprite, IS_AN_AttackDashStart, 1);
+        e->target_pos = e->pos;
+        n->state = 8;
+        n->state_frame = 0;
+        return;
+    }
+    if (n->state == 0xd) {
+        if (n->state_frame == 0x19) {
+            is_sound(g, 0x72, 2);
+            if (e->subtype == 1) {
+                IsParams q = is_params(g);
+                q.variant = 1;
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(8.0f, 6.0f), 9, &q, out);
+            } else {
+                is_sound(g, 0x109, 2);
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 50.0f));
+                is_spawn(g, 0xe, 0, 0, at, v2(0, 0), s, seed);
+            }
+        } else if (0x23 < n->state_frame) {
+            n->state = 4;
+        }
+        n->state_frame = n->state_frame + 1;
+        return;
+    }
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -13922,7 +14120,7 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14
         || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
         || t == 0x1f || t == 0xf3 || t == 0x47 || t == 0x48 || t == 0x49 || t == 0x16
-        || t == 0xcd);
+        || t == 0xcd || t == 0x3f);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
@@ -13957,6 +14155,13 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     // Gurdy Jr.'s slide kills the pooters out of its back
     if (t == 0x63 && o->type == 0xe && e->u.npc.state == 8) {
         is_kill(g, o);
+    }
+    // Famine's dash runs enemies over for 10 damage
+    if (!first && is_enemy(o) && t == 0x3f) {
+        if (e->u.npc.state == 8) {
+            is_take_damage(g, o, 10.0f, 0, 0x1e, (int)(e - g->ent));
+        }
+        return 0;
     }
     return 0;
 }
