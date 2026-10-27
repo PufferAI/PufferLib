@@ -12520,7 +12520,7 @@ IS_FN void is_ai_dart_fly(IsGame* g, int s) {
         n->state_frame = 0;
         n->state = 4;
         float f = is_random(&g->mt);
-        n->v1.x = (f + f) * 3.1415927f;
+        n->v1.x = (float)((double)(f + f) * 3.141592653589793);
         return;
     }
     if (n->state == 4) {
@@ -16212,6 +16212,251 @@ IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_mushroom: the mushroom (300) blocks in state 3 (its queued damage is
+// cut to a quarter while it is hit), raises "Reveal" (states 8 and 9, shots 6 and 7) when
+// its timer runs out, and hides again after "Revealed" for a random while
+IS_FN IS_NOINLINE void is_ai_mushroom(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    uint32_t st = n->state;
+    if (st == 0) {
+        n->state = 3;
+        n->state_frame = (is_random_n(&g->mt, 5) + 1) * 0x1e;
+        e->target_pos = e->pos;
+        return;
+    }
+    if (st == 3) {
+        // blocking: a quarter of the damage queued last frame, the hide/blocking cycle
+        if (0.0f < e->damage_taken) {
+            for (int i = 0; i < e->n_damage; i++) {
+                e->damage[i].amount = e->damage[i].amount * 0.25f;
+            }
+        }
+        if (n->i1 == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Hide, 0);
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->i1 = n->i1 + 1;
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Blocking, 0);
+            int sf = n->state_frame - 1;
+            n->state_frame = sf;
+            if (sf < 1) {
+                int r = is_random_n(&g->mt, 2);
+                n->state = 9 - (r == 0);
+            }
+        }
+    } else {
+        if (st == 8 || st == 9) {
+            is_sprite_play(&e->sprite, IS_AN_Reveal, 0);
+            if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+                is_sound(g, 0x48, 2);
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(7.0f, 0), st == 8 ? 6 : 7, &q, out);
+            }
+        } else if (st == 0x10) {
+            if (n->state_frame < 1) {
+                is_sprite_play(&e->sprite, IS_AN_Hide, 0);
+                if (is_sprite_finished(&e->sprite, -1)) {
+                    n->state = 3;
+                    n->state_frame = (is_random_n(&g->mt, 5) + 1) * 0x1e;
+                }
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Revealed, 0);
+                int sf = n->state_frame - 1;
+                n->state_frame = sf;
+                if (sf == 0) {
+                    is_sound(g, 0x26, 2);
+                }
+            }
+        }
+        if (st == 8 || st == 9) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 0x10;
+                n->state_frame = (is_random_n(&g->mt, 3) + 1) * 0x1e;
+            }
+        }
+    }
+    e->friction = e->friction * 0.8f;
+    e->vel = v2_sub(e->target_pos, e->pos);
+}
+
+// Entity_NPC::ai_one_tooth: the one tooth (232/234) hops around the room: a random V1
+// every 20 frames that it follows, a dash (state 8) along V2 when the player is 80..160
+// away and the steering direction matches one of its four diagonals
+IS_FN IS_NOINLINE void is_ai_one_tooth(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int r = is_random_n(&g->mt, 0x1e);
+    if (n->state == 0) {
+        n->state = 4;
+        e->grid_coll = 0;
+        e->pos_offset = v2(0, -20.0f);
+        n->v1 = is_random_unit_vector(g);
+        n->state_frame = r;
+        return;
+    }
+    V2 clamped = is_clamped_position(&g->room, e->pos);
+    if (clamped.x != e->pos.x || clamped.y != e->pos.y) {
+        n->state_frame = r;
+        n->v1 = is_random_unit_vector(g);
+        n->state = 4;
+    }
+    e->pos = is_clamped_position(&g->room, e->pos);
+    if (n->state == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Dash, 0);
+        e->friction = e->friction * 0.6f;
+        V2 add = v2_mul(n->v2, 3.5f);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(add, e->friction));
+        }
+        int sf = n->state_frame - 1;
+        n->state_frame = sf;
+        if (0 < sf) {
+            return;
+        }
+        n->state = 4;
+        n->state_frame = r;
+        return;
+    }
+    if (n->state != 4) {
+        return;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    int sf = n->state_frame;
+    if (sf == (sf / 0x14) * 0x14) {
+        n->v1 = is_random_unit_vector(g);
+        sf = n->state_frame;
+    }
+    n->state_frame = sf + 1;
+    V2 pp = g->ent[is_player_target(g, e)].pos;
+    float dist = v2_dist(pp, e->pos) * 0.85f;
+    V2 tp = is_calc_target_position(g, e);
+    V2 d1 = v2_norm(v2(100.0f, 50.0f)), d2 = v2_norm(v2(100.0f, -50.0f));
+    V2 lead = v2_add(tp, v2_mul(g->ent[is_player_target(g, e)].vel, 20.0f));
+    V2 dir = v2_norm(v2_sub(lead, e->pos));
+    if (100 < n->state_frame) {
+        float d = v2_dist(tp, e->pos);
+        if (80.0f < d && d < 160.0f && n->state_frame % 3 == 0 && is_random_n(&g->mt, 2) != 0
+                && (0.98f < v2_dot(dir, d1) || 0.98f < v2_dot(dir, d2)
+                    || 0.98f < v2_dot(dir, v2(-d1.x, -d1.y))
+                    || 0.98f < v2_dot(dir, v2(-d2.x, -d2.y)))) {
+            is_sound(g, 0x92, 2);
+            n->state = 8;
+            n->state_frame = 0x14;
+            n->v2 = dir;
+        }
+    }
+    V2 want = v2_sub(v2_add(lead, v2_mul(n->v1, dist)), e->pos);
+    V2 nd = v2_norm(want);
+    float fx;
+    if (!e->flip_x) {
+        if (want.x >= -40.0f) {
+            fx = 1.0f;
+        } else {
+            e->flip_x = 1;
+            fx = -1.0f;
+        }
+    } else if (want.x <= 40.0f) {
+        fx = -1.0f;
+    } else {
+        e->flip_x = 0;
+        fx = 1.0f;
+    }
+    V2 v = v2_mul(v2(fx, nd.y), 3.0f);
+    e->vel = v2(is_lerp(e->vel.x, v.x, 0.1f), is_lerp(e->vel.y, v.y, 0.1f));
+}
+
+// Entity_NPC::ai_embryo: a passive walker (state 3) that wanders or flees, keeps the
+// "Walk Sad" loop and is slowed down whenever its Landing animation fires
+IS_FN IS_NOINLINE void is_ai_embryo(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (e->u.npc.state == 0) {
+        e->u.npc.state = 3;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    if (!is_sprite_event_seen(&e->sprite, IS_EV_Landed)) {
+        if (!(e->flags & 0x1000800)) {
+            is_pf_move_randomly(g, s, 0);
+        } else {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            e->friction = e->friction * 0.8f;
+        }
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Landed)) {
+        // the landing sound's volume draw (0.4 + 0.3 * Random())
+        is_random(&g->mt);
+        is_sound(g, 0xcd, 2);
+    }
+    if (is_sprite_event_seen(&e->sprite, IS_EV_Landed)) {
+        e->friction = e->friction * 0.7f;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Walk_Sad, 0);
+    e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+}
+
+// Entity_NPC::ai_dukie: Dukie drifts with a 0.9 friction and coughs out attack flies
+// (0x100) when its cooldown runs out and the room holds fewer than eight enemies
+IS_FN IS_NOINLINE void is_ai_dukie(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    uint32_t st = n->state;
+    if (st == 0) {
+        n->state = 4;
+        e->grid_coll = 3;
+        e->vel = is_random_unit_vector(g);
+        n->projectile_cooldown = 0x3c;
+        return;
+    }
+    e->friction = e->friction * 0.9f;
+    if (st == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        if (!(0 < n->projectile_cooldown) && is_random_n(&g->mt, 10) == 0
+                && is_alive_enemy_count(g, e) < 8) {
+            if (!(e->flags & 0x200)) {
+                n->state = 8;
+            }
+        }
+    } else if (st == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Cough, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            is_sound(g, 0x13e, 2);
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 v = v2_add(e->vel, v2_mul(is_random_unit_vector(g), 3.5f));
+            int a = is_spawn(g, 0x100, 0, 0, v2_add(e->pos, v2(0, 40.0f)), v, s, seed);
+            g->ent[a].flags &= ~4ull;
+            if (is_random_n(&g->mt, 3) == 0) {
+                seed = is_mt_u32(&g->mt);
+                v = v2_add(e->vel, v2_mul(is_random_unit_vector(g), 3.5f));
+                int b = is_spawn(g, 0x100, 0, 0, v2_add(e->pos, v2(0, 40.0f)), v, s, seed);
+                g->ent[b].flags &= ~4ull;
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->projectile_cooldown = is_random_n(&g->mt, 0x1e) + 0x5a;
+        }
+    }
+    int cd = n->projectile_cooldown;
+    if (0 < cd) {
+        n->projectile_cooldown = cd - 1;
+    }
+    if (!(e->flags & 0x200)) {
+        V2 d = v2(0.3f, 0.3f);
+        if (e->vel.x <= 0.0f && e->vel.x != 0.0f) {
+            d.x = -d.x;
+        }
+        if (e->vel.y <= 0.0f && e->vel.y != 0.0f) {
+            d.y = -d.y;
+        }
+        e->vel = v2_add(e->vel, v2_div(d, e->friction));
+    } else {
+        is_pf_move_randomly(g, s, 0);
+    }
+}
+
 // ---- NPC AI: flying, stationary and other enemies ----
 // The fireplace's animation names are three per subtype, in the game's PTR_s_Flickering,
 // PTR_s_NoFire and PTR_s_Dissapear tables (NoFire, NoFire2, NoFire3 for subtypes 0..2)
@@ -16641,6 +16886,19 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0xf0:
     case 0xf2:
         is_ai_wall_creeps(g, s);
+        break;
+    case 0x4d:
+        is_ai_embryo(g, s);
+        break;
+    case 0xe8:
+    case 0xea:
+        is_ai_one_tooth(g, s);
+        break;
+    case 0x12c:
+        is_ai_mushroom(g, s);
+        break;
+    case 0x120:
+        is_ai_dukie(g, s);
         break;
     case 0x1d:
     case 0x22:
@@ -18580,7 +18838,9 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
         || t == 0x59 || t == 0xef || t == 0x21 || t == 0xe2 || t == 0xe3 || t == 0xf0
-        || t == 0xf2);
+        || t == 0xf2 || t == 0x4d || t == 0x120 || t == 0x132 || t == 0xe8 || t == 0xea
+        || t == 0xca || t == 0x12c || t == 0x137 || t == 0x28 || t == 0xda || t == 0x27
+        || t == 0x31 || t == 0x57 || t == 0x5b || t == 0xe5 || t == 0xe6 || t == 0xfd);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
