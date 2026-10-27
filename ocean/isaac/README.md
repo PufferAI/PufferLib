@@ -48,11 +48,13 @@ Device vs host: `ISAAC_STATES_EVERY=97 build/isaac/test_isaac_parity states TRAC
 and run it on `OUT.bin` (single frames and 300-frame free-running chains must match;
 `test_isaac_gpu levels TRACE...` generates the recorded floors on the device).
 
-The device build needs about 16 GB of RAM (ptxas) and 10 minutes, even with the large
-routines compiled as separate functions (`IS_NOINLINE`): run it, the recorder and long
-parity runs through `ocean/isaac/capped.sh`, which puts the command in a memory-capped
-cgroup (`ISAAC_MEM`, default 8G) so a runaway kills itself rather than the machine. Never run
-several device builds at once.
+The device build needs about 11 GB of RAM (ptxas) and 6 minutes. ptxas memory grows with
+the largest function after inlining, so the large routines are separate functions on the
+device (`IS_NOINLINE`), and so is anything inlined at many call sites with a big body (the MT
+twist behind every draw): check the per-function PTX size (`nvcc -ptx`) after adding code.
+Run the device build, the recorder and long parity runs through `ocean/isaac/capped.sh`,
+which puts the command in a memory-capped cgroup (`ISAAC_MEM`, default 8G) so a runaway
+kills itself rather than the machine. Never run several device builds at once.
 
 ## Traces
 
