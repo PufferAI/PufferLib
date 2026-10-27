@@ -1953,6 +1953,7 @@ IS_FN V2 is_player_movement_input(uint32_t held) {
 
 IS_FN void is_sound(IsGame* g, int id, int delay);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
+IS_FN int is_has_effect(const IsPlayer* p, int id);
 
 // Entity_Player::control_bombs: a triggered bomb button drops a bomb of the player's
 // variant with GetBombFlags (both item-based, so 0 and 0) and starts the 30-frame cooldown
@@ -2329,6 +2330,16 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             V2 at;
             at.y = (float)p->eye * v.x * f + e->pos.y;
             at.x = e->pos.x - v.y * (float)p->eye * f;
+            if (is_has_collectible(p, 0xa9) || is_has_collectible(p, 0x95)) {
+                at = e->pos;
+            }
+            if (is_has_collectible(p, 6) || is_has_effect(p, 6)
+                    || is_has_collectible(p, 0x1b8)) {
+                at = e->pos;
+                if (p->head_frame_delay < 16) {
+                    p->head_frame_delay = 16;
+                }
+            }
             is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed));
         }
     }
