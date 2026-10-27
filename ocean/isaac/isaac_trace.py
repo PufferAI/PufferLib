@@ -27,10 +27,12 @@
 #              ShopItemDiscountIdx, 8 the player's collectible counts, 9 a fireplace's
 #              ember vector (address = its grid slot), 10 the floor's generation state
 #              (level_blob: run facts, the 13x13 grid, the 137 RoomDescriptors),
-#              11 the player's per-collectible RNG vector (Entity_Player+0x2958: 16-byte
-#              RNG states, one per collectible id; the seeds come from the spawn seed, so
-#              they cannot be recomputed from the recorded InitSeed)
-import argparse, random, struct
+#              11 ai_larryjr's PositionTrail deques (trail_blobs: each segment's two
+#              deque sizes and top 8 entries), 12 the player's per-collectible RNG vector
+#              (Entity_Player+0x2958: 16-byte RNG states, one per collectible id; the seeds
+#              come from the spawn seed, so they cannot be recomputed from the recorded
+#              InitSeed)
+import argparse, os, random, struct, subprocess
 from isaac_game import IsaacGame, G_MANAGER
 
 ROOM_SIZE = 0x4220
@@ -40,9 +42,18 @@ MOVES = [0, 1, 2, 4, 8, 1 | 4, 1 | 8, 2 | 4, 2 | 8, 1 | 2, 4 | 8, 15]
 
 class Trace:
     def __init__(self, path):
+        self.path = path
         self.f = open(path, "wb")
         self.f.write(b"ISTR" + struct.pack("<I", 1))
         self.n = 0
+
+    def close(self):
+        # compressed in place (zstd, ~300x: the records repeat almost everything); the parity
+        # test reads raw and compressed traces alike
+        self.f.close()
+        subprocess.run(["zstd", "-3", "-q", "-f", self.path, "-o", self.path + ".zst"],
+            check=True)
+        os.replace(self.path + ".zst", self.path)
 
     def build(self, g, kind, args, held, ents, blobs=()):
         # one record's bytes (the held mask sits at offset 9: HELD_AT)
@@ -139,7 +150,7 @@ def item_rng_blob(g, ents):
             continue
         begin, end = struct.unpack_from("<QQ", b, 0x2958)
         assert end > begin and end - begin <= 16 * 600, (hex(begin), hex(end))
-        return [(11, addr, g.read(begin, end - begin))]
+        return [(12, addr, g.read(begin, end - begin))]
     return []
 
 
@@ -149,6 +160,47 @@ def damage_blobs(g, ents):
         begin, end = struct.unpack_from("<QQ", b, 0x8)
         if end > begin:
             out.append((5, addr, g.read(begin, end - begin)))
+    return out
+
+
+# ai_larryjr's position/velocity deques (NPC+0xf30, NPC+0xf80): std::deque<Vector2>
+LARRY_TYPES = (0x13, 0x59, 0xef)
+DEQUE_BUF = 64     # elements per node (512-byte nodes, 8-byte Vector2)
+
+
+def deque_size(g, a, off):
+    # libstdc++ deque::size() from the two iterators at off (start: +0x10, finish: +0x30)
+    cur, first, last, node = struct.unpack("<4Q", g.read(a + off + 0x10, 0x20))
+    fcur, ffirst, _, fnode = struct.unpack("<4Q", g.read(a + off + 0x30, 0x20))
+    return ((fcur - ffirst) // 8 + (fnode - node) // 8 * DEQUE_BUF - DEQUE_BUF
+        + (last - cur) // 8)
+
+
+def deque_at(g, a, off, i):
+    # element i's address (libstdc++ deque iterator arithmetic over its node map): the
+    # first (size - i) entries of the current node follow cur, then the previous node's
+    cur, first, last, node = struct.unpack("<4Q", g.read(a + off + 0x10, 0x20))
+    k = (cur - first) // 8 + i
+    if k < (last - first) // 8:
+        return cur + 8 * i
+    base = struct.unpack("<Q", g.read(node + 8 * (k // DEQUE_BUF), 8))[0]
+    return base + 8 * (k % DEQUE_BUF)
+
+
+def trail_blobs(g, ents):
+    # ai_larryjr's deques: the real size and the top 8 entries (a body reads its own delay
+    # off its parent's; the deque's buffer is outside the recorded entity)
+    out = []
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] not in LARRY_TYPES:
+            continue
+        n = deque_size(g, addr, 0xf30)
+        assert n == deque_size(g, addr, 0xf80), n
+        p = [struct.pack("<I", n)]
+        for i in range(min(n, 8)):
+            p.append(g.read(deque_at(g, addr, 0xf30, i), 8))
+            p.append(g.read(deque_at(g, addr, 0xf80, i), 8))
+        out.append((11, addr, b"".join(p)))
     return out
 
 
@@ -175,6 +227,7 @@ def sync_contents(g, kind, args, extra=()):
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + item_rng_blob(g, ents) + damage_blobs(g, ents)
+            + trail_blobs(g, ents)
             + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
@@ -297,6 +350,21 @@ def worms(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def waves(g, t, frames, rng):
+    # Entity_Effect's 0x3d wave (the roundy's ring): its BombDamage rays (10 damage in a
+    # radius of 20) and the 0x3e ground breaks, spawned around the room with enemies and
+    # the player standing in them
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    wave = [(13, 0), (10, 0), (0xf, 0), (244, 0)]
+    for i, (typ, var) in enumerate(wave):
+        x, y = 140 + 100 * i, 180 + 120 * (i % 2)
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    for x, y in ((200, 220), (440, 220), (200, 400), (440, 400), (320, 300)):
+        g.lua("Isaac.Spawn(1000, 61, 0, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def swarms(g, t, frames, rng):
     # the swarm, the ring fly (its fly ring and the burst into flies on death) and the fat
     # bat's dive, around the start room
@@ -413,7 +481,7 @@ def doorway(g, t, frames, rng):
     # room: Room::check_player_enter_door, Game::ChangeRoom / Level::ChangeRoom with
     # Room::Init, and the new room's first updates
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    g.reply(["sync %d" % (1 | 16 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
     held, n, rooms, desc, target = 0, 0, 0, None, None
     while n < frames:
         kind, args = g.sync()
@@ -508,6 +576,37 @@ def hives(g, t, frames, rng):
     for i, type in enumerate([22, 22, 205, 205]):
         spawn(g, type, 0, 120 + 120 * i, 180 if i % 2 else 380)
     walk(g, t, frames, rng, True, 2 | 8)
+
+
+def laser(g, t, frames, rng):
+    # Entity_Laser: enemy beams (EntityLaser.ShootAngle) of every straight variant, with
+    # timeouts that fade or kill them, a max distance, an active rotation, and both parent
+    # cases: a maw's frozen position, a beam riding a fly (its TargetPosition is zero, so
+    # the parent follow runs) and one told not to follow. Two maws stand in the beams so
+    # the beam's CollisionDamage and the player's 1-point hits both run; "debug 3" keeps
+    # the run alive and the player only walks (no tears) into the beams
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.Spawn(26, 0, 0, Vector(200, 300), Vector(0, 0), nil) return 1")
+    g.lua("Isaac.Spawn(26, 0, 0, Vector(160, 160), Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(1, Vector(300, 300), 180.0, 40, Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(2, Vector(300, 200), 135.0, 12, Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(3, Vector(120, 320), 0.0, 20, Vector(0, 0), nil) return 1")
+    g.lua("local l = EntityLaser.ShootAngle(9, Vector(480, 380), -90.0, 30, Vector(0, 0), nil) "
+        "l.MaxDistance = 200 return 1")
+    g.lua("local l = EntityLaser.ShootAngle(1, Vector(320, 200), 90.0, 60, Vector(0, 0), nil) "
+        "l:SetActiveRotation(20, 45.0, 3.0, false) return 1")
+    g.lua("EntityLaser.ShootAngle(5, Vector(200, 120), 45.0, 0, Vector(0, 0), nil) return 1")
+    g.lua("EntityLaser.ShootAngle(7, Vector(400, 260), 200.0, 0, Vector(0, 0), nil) return 1")
+    g.lua("local l = EntityLaser.ShootAngle(6, Vector(200, 400), -45.0, 0, Vector(0, 0), nil) "
+        "l.MaxDistance = 150 return 1")
+    g.lua("local f = Isaac.Spawn(13, 0, 0, Vector(380, 140), Vector(0, 0), nil) "
+        "EntityLaser.ShootAngle(1, f.Position, 30.0, 0, Vector(0, 0), f) return 1")
+    g.lua("local f = Isaac.Spawn(13, 0, 0, Vector(240, 60), Vector(0, 0), nil) "
+        "local l = EntityLaser.ShootAngle(1, f.Position, 60.0, 0, Vector(0, 0), f) "
+        "l.DisableFollowParent = true return 1")
+    g.lua("local l = EntityLaser.ShootAngle(1, Vector(320, 420), -120.0, 20, Vector(0, 0), nil) "
+        "l.OneHit = true l.MaxDistance = 120 return 1")
+    walk(g, t, frames, rng, bits=2 | 8 | 256)
 
 
 def spiders(g, t, frames, rng):
@@ -626,10 +725,10 @@ ARENA_LUA = ("local r = Game():GetRoom() r:SetClear(false) for i = 0, 7 do "
 
 
 def arena(g, t, frames, rng):
-    # the CUDA env's arena room (ocean/isaac/isaac.cu): the start room marked uncleared
-    # with its doors shut, so the enemies the env spawns keep them shut until the room is
-    # cleared again; standing still, its first 'F' is the env's base state
-    g.lua(ARENA_LUA)
+    # the CUDA env's arena room (ocean/isaac/isaac.cu): the settled start room, untouched,
+    # standing still; its first 'F' is the env's base state. The env shuts it at every reset
+    # as isaac_play.py does with ARENA_LUA right before its spawns (shut here, the empty room
+    # would clear itself again on the next update and reopen its doors)
     g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 4 | 2 | 8)])
     n = 0
     while n < frames:
@@ -672,6 +771,133 @@ def mulligans(g, t, frames, rng):
         ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)])
     for i in range(3):
         spawn(g, 16, 0, 120 + 160 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+ROCK_CELLS = [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
+    ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)]
+
+
+def globins(g, t, frames, rng):
+    # Globin, Gazing Globin, Dank Globin and the Black Globin around rocks and pits while
+    # the player walks and shoots: the walk, the black globin's spider throw every 5 HP of
+    # damage, then the death branch (the plain globin regenerates with "ReGen", the dank one
+    # drops a spider, the black one splits into its body 0x118 and head 0x117)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(24, 0), (24, 1), (24, 2), (278, 0)]):
+        spawn(g, typ, var, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def boils(g, t, frames, rng):
+    # Boil, Gut and Sack: the regeneration out of 7 HP, the wasted-damage drop, then the
+    # shoot (a fan for the boil, an arced shot for the gut, a thrown spider for the sack)
+    # and the shake states
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1, 2)):
+        spawn(g, 30, var, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def brains(g, t, frames, rng):
+    # Brain, Black Globin's Head and Poison Mind: the walk frames, the contact splats, the
+    # charge at the player they pick when they see him, the skull's drift and re-roll
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, typ in enumerate((32, 279, 301)):
+        spawn(g, typ, 0, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def knights(g, t, frames, rng):
+    # Knight, Floating Knight and Bone Knight: the axis-aligned walk, the charge at a
+    # player in sight, the hop machine of the floating one and the bone knight's death puff
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, typ in enumerate((41, 254, 283)):
+        spawn(g, typ, 0, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def pokys(g, t, frames, rng):
+    # Poky and Slide: the leash walk back to its own cell and the charge at the player
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1)):
+        spawn(g, 44, var, 160 + 200 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def parabites(g, t, frames, rng):
+    # Para-Bite and Scarred Para-Bite: the dig-in, the re-emergence at a random cell near
+    # the player and the projectile it spits when it has him in sight
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1)):
+        spawn(g, 58, var, 160 + 200 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def freds(g, t, frames, rng):
+    # Fred: the appear, the walk with its damage drop, the head-dive attack (state 6: the
+    # accelerating dive, the landing and the 7-shot fire) and the charge
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i in range(3):
+        spawn(g, 59, 0, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def walkingboils(g, t, frames, rng):
+    # Walking Boil, Walking Gut and Walking Sack: the walk at the player, the same three
+    # shots as the boil's and the damage drop
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1, 2)):
+        spawn(g, 88, var, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def longlegs(g, t, frames, rng):
+    # Baby Long Legs (both sizes), Crazy Long Legs and its small variant: the lay-egg state
+    # (spiders, a boil) and the crazy one's hop attack
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(206, 0), (206, 1), (207, 0), (207, 1)]):
+        spawn(g, typ, var, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def mobilehosts(g, t, frames, rng):
+    # Mobile Host and Flesh Mobile Host: the shell absorbing damage into its overlay, the
+    # path at the player, the shoot and the frightened skitter
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    spawn(g, 204, 0, 160, 200)
+    spawn(g, 247, 0, 460, 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def chargervariants(g, t, frames, rng):
+    # the charger, leech and spitty variants beyond variant 0: the Drowned Charger's
+    # slower walk and its 8-shot on death, the Dank Charger's fly, the kamikaze leech's
+    # blast, the holy leech, the spitty's crawl
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(23, 1), (23, 2), (55, 0), (55, 1), (55, 2), (31, 1)]):
+        spawn(g, typ, var, 100 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def jumpingspiders(g, t, frames, rng):
+    # the lvl2 spider and the ticking spider: their jump at a player in sight (state 6: the
+    # Jump/Land events, the arc and the fall), the landings, the ticking spider's death blast
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, typ in enumerate((215, 250, 215, 250)):
+        spawn(g, typ, 0, 120 + 120 * i, 180 if i % 2 else 380)
     walk(g, t, frames, rng, True, 2 | 8)
 
 
@@ -733,11 +959,16 @@ def fistula_zero_bosses(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32, stop=stop)
 
 
-def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None):
+def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None,
+        cap_children=True):
     # spawn the given (type, variant, subtype, x, y) at once (as a boss room's layout
     # does), then walk and shoot until every boss of the family is gone for 30 frames.
     # `hp` caps each boss's MaxHitPoints (a shorter fight keeps the trace small; only the
-    # AI's HP-ratio phases care), `variants` selects the family members that are bosses
+    # AI's HP-ratio phases care), `variants` selects the family members that are bosses.
+    # `cap_children` re-caps the bosses an AI spawns every 60 frames: that is a HitPoints
+    # change made from Lua between two frames, which the sim cannot reproduce, so a family
+    # whose children are bosses themselves keeps their own health (and the stop condition
+    # names only the spawned forms).
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for typ, var, sub, x, y in spawns:
         code = ("local e = Isaac.Spawn(%d, %d, %d, Vector(%d, %d), Vector(0, 0), nil)"
@@ -765,7 +996,8 @@ def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None
         cleared = 0 if alive(g) else cleared + 1
         return cleared == 30
 
-    walk(g, t, frames, rng, True, bits, stop=stop, each=each if hp else None)
+    walk(g, t, frames, rng, True, bits, stop=stop,
+        each=each if hp and cap_children else None)
 
 
 def larryjr_bosses(g, t, frames, rng):
@@ -781,7 +1013,7 @@ def gemini_bosses(g, t, frames, rng):
     # Gemini (variant 0, whose baby is the variant-10 Gemini Baby) and Steven (variant 1,
     # the variant-11 Steven Baby): the two-part chase and the dash
     boss_fight(g, t, frames, rng, [(79, 0, 0, 250, 200), (79, 1, 0, 390, 360)], (79,),
-        hp=30, variants=(0, 1, 2, 10, 11, 12))
+        hp=30, variants=(0, 1), cap_children=False)
 
 
 def duke_bosses(g, t, frames, rng):
@@ -1074,6 +1306,120 @@ def shootpoopgrid(g, t, frames, rng, typ=14, variant=0):
         g.reply(["held 32"])
 
 
+def plates(g, t, frames, rng):
+    # reward plates (variant 1) whose InitSeeds are picked so the reward's own RNG (shift
+    # 0x23 from the InitSeed) rolls each payout kind: pickups, poop, and the monster burst
+    # (seed 8000: Random(3)=1, table row A index 3 = Horf), plus two silver plates; the
+    # monster plate shuts the room's doors when it spawns
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    cells = [(2, 2, 20, 1, 8000, 0), (4, 2, 20, 1, 8003, 0), (6, 2, 20, 1, 8007, 0),
+        (8, 2, 20, 1, 8017, 0), (10, 2, 20, 1, 8019, 0), (5, 4, 20, 1, 8021, 0),
+        (7, 4, 20, 1, 8031, 0), (9, 4, 20, 1, 8706, 0),
+        (3, 4, 20, 0, 8100, 0), (11, 4, 20, 0, 8101, 0)]
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def plates2(g, t, frames, rng):
+    # the player steered over a monster reward plate (seed 8000: three Horfs), a pickup
+    # reward plate and a silver plate with its shots held: the monster plate shuts the
+    # doors and un-clears the room, and killing the Horfs clears it again, so the plate
+    # pays out on Room::GetFrameCount == 4 too
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    grid_cells(g, [(2, 2, 20, 1, 8706, 0), (6, 4, 20, 1, 8000, 0),
+        (11, 6, 20, 0, 8100, 0)])
+    targets = [(120, 200), (280, 280), (480, 360)]
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, k = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if n % 60 == 0 and k + 1 < len(targets):
+                k += 1
+            x, y = player_xy(g)
+            m = steer(x, y, targets[k][0], targets[k][1])
+            held = m | (m << 4)
+            for (dx, dy), back in DOORS:
+                if abs(x - dx) < 70 and abs(y - dy) < 70:
+                    held = back
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
+def fireplaces(g, t, frames, rng):
+    # an eternal fireplace (variant 1) shooting fire projectiles at the player and dropping
+    # embers, four plain fireplaces shot apart for the hurt/drop rolls (and their Init's
+    # 1-in-40 eternal roll), and a corn poop whose Eternal Fly morphs into an attack fly
+    # when the poop breaks
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(5, 4, 13, 1, 7500, 0),
+        (8, 2, 13, 0, 7501, 0), (10, 2, 13, 0, 7502, 0),
+        (8, 6, 13, 0, 7503, 0), (10, 6, 13, 0, 7504, 0),
+        (11, 4, 14, 2, 7505, 0)])
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def fireplaces2(g, t, frames, rng):
+    # a corn poop and three fireplaces in a line east of the player, shot apart with a
+    # held fire button: the corn poop's Eternal Fly morphs into an attack fly when the poop
+    # breaks, and the fireplaces climb to state 4 through their hurt rolls and drop a
+    # penny or a nickel; an eternal fire west of the player shoots at it
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(8, 4, 14, 2, 7602, 0), (10, 4, 13, 0, 7600, 0),
+        (11, 4, 13, 0, 7601, 0), (12, 4, 13, 0, 7603, 0), (5, 4, 13, 1, 7604, 0)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 32)
+        g.reply(["held 32"])
+
+
+def spikescontact(g, t, frames, rng):
+    # the player standing still on a spike cell with a gaper walking into it: the contact
+    # damage and the spikes' damage take turns on the player's DamageCooldown
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    spawn(g, 10, 0, 360, 280)
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
+def spikescontact2(g, t, frames, rng):
+    # the same spike cell and gaper with the player walking and shooting: the contact and
+    # spike damage now land at different phases of the DamageCooldown
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0), (6, 4, 8, 0, 7301, 0), (8, 4, 8, 0, 7302, 0)])
+    spawn(g, 10, 0, 360, 280)
+    spawn(g, 16, 0, 280, 240)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def shootprojgrid(g, t, frames, rng):
+    # horfs shooting across a row of rocks: their projectiles (grid collision class
+    # BULLET) hit the rocks, splash and are removed
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(400, 280) return 1")
+    rocks(g, [((4, 2), 2), ((5, 2), 2), ((6, 2), 2), ((4, 6), 2), ((5, 6), 2),
+        ((7, 4), 2), ((9, 2), 2), ((9, 6), 2)])
+    spawn(g, 12, 0, 160, 280)
+    spawn(g, 12, 0, 200, 380)
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def spikesgrid(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
@@ -1112,6 +1458,39 @@ def rocksgrid(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=40)
 
 
+def npc_fireplaces(g, t, frames, rng):
+    # the fireplace NPCs (33) in a 7x4 grid (80 units apart, so no two touch), all spawned
+    # before the recording starts with 2 HP: one burned damage entry (1-3 HP, Random(3))
+    # extinguishes each, so the extinguish path of the 0/1 variants runs (Dissapear and the
+    # DropSeed pickup roll) as the player walks the middle line shooting up on the way east
+    # and down on the way west. The red (1) and purple (3) ones shoot fire projectiles at
+    # the player, and every lit one puffs embers (the 2/3 extinguish needs fire damage and
+    # is not reached here)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    k = 0
+    for y in (160, 240, 320, 400):
+        for x in range(80, 640, 80):
+            g.lua("local e = Isaac.Spawn(33, %d, %d, Vector(%d, %d), Vector(0, 0), nil) "
+                "e.HitPoints = 2 return 1" % (k % 4, (k + 1) % 3, x, y))
+            k += 1
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, right = 0, 0, 1
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            x, y = player_xy(g)
+            if x > 540:
+                right = 0
+            elif x < 90:
+                right = 1
+            # walk the middle line and shoot at the rows above (east) or below (west)
+            held = (2 if right else 1) | (64 if right else 128)
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
@@ -1119,6 +1498,14 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootfiregrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 13),
         ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "spikescontact": (spikescontact, ["--set-stage=1", "--set-stage-type=0"]),
+    "spikescontact2": (spikescontact2, ["--set-stage=1", "--set-stage-type=0"]),
+    "shootprojgrid": (shootprojgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "plates": (plates, ["--set-stage=1", "--set-stage-type=0"]),
+    "plates2": (plates2, ["--set-stage=1", "--set-stage-type=0"]),
+    "fireplaces": (fireplaces, ["--set-stage=1", "--set-stage-type=0"]),
+    "fireplaces2": (fireplaces2, ["--set-stage=1", "--set-stage-type=0"]),
+    "npcfireplaces": (npc_fireplaces, ["--set-stage=1", "--set-stage-type=0"]),
     "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),
@@ -1180,10 +1567,24 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"]),
     "worms": (worms, ["--set-stage=1", "--set-stage-type=0"]),
     "swarms": (swarms, ["--set-stage=1", "--set-stage-type=0"]),
+    "waves": (waves, ["--set-stage=1", "--set-stage-type=0"]),
     "hoppers": (hoppers, ["--set-stage=1", "--set-stage-type=0"]),
     "boomflies": (boomflies, ["--set-stage=1", "--set-stage-type=0"]),
     "hosts": (hosts, ["--set-stage=1", "--set-stage-type=0"]),
-    "blackmaw": (blackmaw, ["--set-stage=1", "--set-stage-type=0"])}
+    "blackmaw": (blackmaw, ["--set-stage=1", "--set-stage-type=0"]),
+    "globins": (globins, ["--set-stage=1", "--set-stage-type=0"]),
+    "boils": (boils, ["--set-stage=1", "--set-stage-type=0"]),
+    "brains": (brains, ["--set-stage=1", "--set-stage-type=0"]),
+    "knights": (knights, ["--set-stage=1", "--set-stage-type=0"]),
+    "pokys": (pokys, ["--set-stage=1", "--set-stage-type=0"]),
+    "parabites": (parabites, ["--set-stage=1", "--set-stage-type=0"]),
+    "freds": (freds, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkingboils": (walkingboils, ["--set-stage=1", "--set-stage-type=0"]),
+    "longlegs": (longlegs, ["--set-stage=1", "--set-stage-type=0"]),
+    "mobilehosts": (mobilehosts, ["--set-stage=1", "--set-stage-type=0"]),
+    "chargervariants": (chargervariants, ["--set-stage=1", "--set-stage-type=0"]),
+    "jumpingspiders": (jumpingspiders, ["--set-stage=1", "--set-stage-type=0"]),
+    "laser": (laser, ["--set-stage=1", "--set-stage-type=0"])}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -1203,4 +1604,5 @@ if __name__ == "__main__":
     fn(g, t, a.frames, random.Random(a.seed))
     g.reply()
     g.close()
+    t.close()
     print("%d records -> %s" % (t.n, a.out))
