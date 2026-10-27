@@ -24495,35 +24495,34 @@ IS_FN IS_NOINLINE void is_ai_pitfall(IsGame* g, int s) {
             e->ent_coll = 3;
         }
     }
-    if (n->state == 2 || n->state == 3) {
-        // the loop animation by variant
+    // the open hole's animation by variant; while Appear still runs only a variant 1
+    // pit (and the Brimstone variant's) skips the whole block
+    if (n->state == 3) {
         if (e->variant == 1) {
             is_sprite_play(&e->sprite, IS_AN_Suction, 0);
+        } else if (e->variant == 0 || e->variant == 2) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
         } else {
-            if (e->variant != 0 && e->variant != 2) {
-                assert(e->variant == 3);   // the Brimstone pit's 0x129 monster
-                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
-                (void)is_spawn(g, 0x129, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
-                e->variant = 1;
-                n->v1.x = 0.55f;
-            } else {
-                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
-            }
+            assert(e->variant == 3);   // the Brimstone pit's 0x129 monster
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            (void)is_spawn(g, 0x129, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+            e->variant = 1;
+            n->v1.x = 0.55f;
         }
-        if (n->state == 3) {
-            // the players standing on the hole fall in
-            IsPlayer* p = &g->player;
-            V2 a = v2(e->pos.x / e->size_multi.x, e->pos.y / e->size_multi.y);
-            V2 b = v2(g->ent[0].pos.x / e->size_multi.x,
-                g->ent[0].pos.y / e->size_multi.y);
-            if (v2_dist_sq(a, b) < e->size * e->size && !is_flying(&g->ent[0])
-                    && p->pit_state == 0) {
-                is_player_animate_pitfall_in(&g->ent[0], p);
-                n->state = 0x10;
-                e->parent = 0;
-                n->state_frame = 0;
-            }
+        // the players standing on the hole fall in
+        IsPlayer* p = &g->player;
+        V2 a = v2(e->pos.x / e->size_multi.x, e->pos.y / e->size_multi.y);
+        V2 b = v2(g->ent[0].pos.x / e->size_multi.x,
+            g->ent[0].pos.y / e->size_multi.y);
+        if (v2_dist_sq(a, b) < e->size * e->size && !is_flying(&g->ent[0])
+                && p->pit_state == 0) {
+            is_player_animate_pitfall_in(&g->ent[0], p);
+            n->state = 0x10;
+            e->parent = 0;
+            n->state_frame = 0;
         }
+    }
+    if (n->state == 3 || (n->state == 2 && e->variant != 3)) {
         if (e->variant == 1) {
             // the suction: players, tears and shots within 300 units are pulled in
             for (int k = 0; k < g->n_order; k++) {
@@ -24546,8 +24545,10 @@ IS_FN IS_NOINLINE void is_ai_pitfall(IsGame* g, int s) {
                 }
             }
         }
-        // the countdown: a grid collision or the end of the count closes the hole (a
-        // cleared room cuts it to 5 frames)
+    }
+    // the countdown (read after the fall-in, which skips it): a grid collision or the end
+    // of the count closes the hole (a cleared room cuts it to 5 frames)
+    if (n->state == 2 || n->state == 3) {
         if (e->grid_hit) {
             n->state = 5;
         }
