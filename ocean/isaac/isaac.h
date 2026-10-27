@@ -759,6 +759,8 @@ typedef struct IsEnt {
     V2 stop_pos;                    // +0x630 held position while stopped; last position
     int stop_timer;                 // +0x638
     int birth_frame;                // +0x644 Game frame at Init (FrameCount = now - this)
+    int spawn_grid;                 // +0x648 SpawnGridIndex: the room cell the spawner came
+                                    // from, -1 when spawned by other means
     int config;                     // +0x650 entity config (index into IS_CONFIGS)
     V2 target_pos;                  // +0x658 TargetPosition
     V2 pos;                         // +0x660 Position
@@ -1741,6 +1743,7 @@ IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtyp
     e->index = 0;
     e->friction = e->base_friction;
     e->birth_frame = g->frame;
+    e->spawn_grid = -1;
     e->hp = e->max_hp;
     e->vel = v2(0, 0);
     e->target_pos = v2(0, 0);
@@ -14758,6 +14761,111 @@ IS_FN void is_ai_knight(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_poky: Poky and Slide. Poky walks its axis-aligned wander; Slide is leashed
+// to the cell it spawned on (its v1) and pulls back to it before it can charge. Both puff
+// into effect 0xf when killed, and both go limp ("No-Spikes", no contact damage) when they
+// are the room's last enemy or the room is a Sacrifice room (descriptor flag 2).
+IS_FN void is_ai_poky(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0x2c);
+    uint32_t dflags = is_desc(g, g->room_index)->flags;
+    if (n->state == 0) {
+        n->state = 4;
+        e->invincible = 1;
+        e->flags = (e->flags & ~4ull) | 0x10001ull;
+        n->v1 = is_grid_pos(&g->room, is_grid_index(&g->room, e->pos));
+        // a Sacrifice room's own spawn dies at once (Room::GetFrameCount 0)
+        assert(!(is_room_frame_count(g) == 0 && (dflags & 2)));
+        // ColorMod::SetColorize(1,1,1,1) is cosmetic
+        return;
+    }
+    is_pf_update_grid_index(g, e);
+    uint32_t st = n->state;
+    if (st == 4) {
+        int ready;
+        if (e->variant == 0) {
+            ready = 1;
+            is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+        } else {
+            // the leash: a tenth of the distance a frame, capped at 1.8; ready under 0.4
+            V2 d = v2_sub(e->pos, n->v1);
+            float len = v2_len(d);
+            float k;
+            if (len == 0.0f) {
+                ready = 1;
+                k = 0.0001f;
+                len = 0.001f;
+            } else {
+                k = len / 10.0f;
+                if (k <= 1.8f) {
+                    ready = k < 0.4f;
+                } else {
+                    ready = 0;
+                    k = 1.8f;
+                }
+            }
+            k = k / len;
+            e->vel = v2_sub(e->vel, v2_div(v2_mul(d, k), e->friction));
+        }
+        e->friction = e->friction * 0.8f;
+        if (is_frame(g, e, 3, e->index) && ready && 0x1e < is_frame_count(g, e)
+                && !(e->flags & 0x200) && !(e->flags & 0x1000800)) {
+            float r = is_random(&g->mt) * 16.0f;
+            V2 p = v2_add(g->ent[is_player_target(g, e)].pos,
+                v2_mul(g->ent[is_player_target(g, e)].vel, r));
+            p = is_clamped_position_margins(&g->room, p, 20, 20, 20, 20);
+            V2 cell = is_grid_pos(&g->room, n->pf.grid);
+            V2 d = v2_sub(cell, p);
+            if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f) && v2_len(d) < 200.0f
+                    && is_check_line(&g->room, cell, p, 0, 0, 0, 0)) {
+                if (fabsf(d.x) <= fabsf(d.y)) {
+                    e->target_pos = v2(0.0f, d.y < 0.0f ? 1.0f : -1.0f);
+                } else {
+                    e->target_pos = v2(d.x < 0.0f ? 1.0f : -1.0f, 0.0f);
+                }
+                n->state = 8;
+            }
+            if (e->variant == 1 && n->state == 8) {
+                e->target_pos = v2_mul(e->target_pos, 2.7225f);
+            }
+        }
+    } else if (st == 8) {
+        if (!e->grid_hit && !e->ent_hit) {
+            e->friction = e->friction * 0.8f;
+            e->vel = v2_add(e->vel, v2_div(e->target_pos, e->friction));
+            V2 cell = is_grid_pos(&g->room, n->pf.grid);
+            if (fabsf(e->target_pos.x) <= fabsf(e->target_pos.y)) {
+                e->vel.x = e->vel.x * 0.5f;
+                e->pos.x = e->pos.x * 0.5f + cell.x * 0.5f;
+            } else {
+                e->vel.y = e->vel.y * 0.5f;
+                e->pos.y = e->pos.y * 0.5f + cell.y * 0.5f;
+            }
+        } else {
+            is_pf_reset_movement_target(n);
+            n->state = 4;
+            e->target_pos = v2(0, 0);
+        }
+    } else if (st == 0x10) {
+        is_sprite_play(&e->sprite, IS_AN_No_Spikes, 0);
+        e->coll_damage = 0.0f;
+        e->friction = e->friction * 0.9f;
+    }
+    if ((is_alive_enemy_count(g, e) < 1 && 0x50 < is_room_frame_count(g) && e->variant != 1
+            && !g->room_plates) || (dflags & 2)) {
+        n->state = 0x10;
+    }
+    if (e->dead) {
+        // the room records the cell its spawn came from (Level's Room+0xa0 set, unsaved)
+        assert(e->spawn_grid < 0);
+        if (e->variant == 0) {
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xf);
+        }
+    }
+}
+
 // Entity_NPC::ai_boil: the Boil family (30): it starts at 7 HP and stays put in state 3
 // while it regenerates (healing 1.2x its growth per frame, the sprite's "Shrink" frame
 // showing the growth); a full one waits for the player to come close (state 8: shoot; 9:
@@ -15265,6 +15373,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x1e:
         is_ai_boil(g, s);
+        break;
+    case 0x2c:
+        is_ai_poky(g, s);
         break;
     case 0x20:
     case 0x117:

@@ -204,6 +204,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->pre_grid_vel = G(V2, b, 0x578);
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
+    e->spawn_grid = G(int, b, 0x648);
     e->pos = G(V2, b, 0x660);
     e->pos_offset = G(V2, b, 0x670);
     e->vel = G(V2, b, 0x684);
