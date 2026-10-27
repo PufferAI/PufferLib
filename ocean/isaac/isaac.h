@@ -26254,7 +26254,10 @@ IS_FN void is_room_reset(IsGame* g) {
     g->n_effect = 0;
     g->room_enemies = g->room_enemies_new = 0;
     g->next_index = 0;
-    g->room_loaded = 1;
+    // Room::reset clears Room+0; Room::Init sets it once the layout's entities are placed,
+    // so they spawn with it clear (Entity_NPC::load_entity_config's champion roll needs it
+    // clear, Room::GetFrameCount is -1 until then)
+    g->room_loaded = 0;
 }
 
 // Room::TrySpawnMegaSatanRoomDoor: the start room's door to the Mega Satan room (stage 11
@@ -26793,6 +26796,8 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     } else if (r->music_id == 0x3e) {
         is_room_remove_doors(g);
     }
+    // Room+0: the room is placed (Room::Init, right before the first-visit block)
+    g->room_loaded = 1;
     // the first-visit block, before Room::Init's VisitedCount increment
     is_room_first_visit_spawns(g, cfg);
     d->visited = d->visited + 1;
