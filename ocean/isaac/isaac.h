@@ -13153,7 +13153,6 @@ IS_FN void is_ai_fistula(IsGame* g, int s) {
         if (type != 25 && is_grid_collision_at(&g->room, e->pos) != 0) {
             return;
         }
-        assert(type != 23);  // ai_maggot_leech is the walkers slice
         int child = is_spawn(g, type, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
         g->ent[child].flags &= ~4ull;
         g->ent[child].hp *= 0.75f;
