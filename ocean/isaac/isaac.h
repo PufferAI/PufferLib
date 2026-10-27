@@ -12327,7 +12327,8 @@ IS_FN void is_ai_mulligan(IsGame* g, int s) {
 IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(e->type == 0x15 || ((e->type == 0x17 || e->type == 0x37) && e->variant == 0));
+    assert(e->type == 0x15 || ((e->type == 0x17 || e->type == 0x37
+        || e->type == 0x1f || e->type == 0xf3) && e->variant == 0));
     for (int i = 0; i < g->n_order; i++) {
         assert(g->ent[g->order[i]].type != 0x191);  // the climbable host
     }
@@ -12350,7 +12351,26 @@ IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
     } else {
         anim = e->vel.y < 0.0f ? IS_AN_Move_Up : IS_AN_Move_Down;
     }
-    if (n->state == 8) {
+    if (n->state == 9) {
+        assert(e->type == 0x1f || e->type == 0xf3);
+        e->friction = e->friction * 0.85f;
+        if (n->state_frame == 8) {
+            is_sound(g, 0xb2, 2);
+            is_sound(g, 0x13f, 2);
+            IsParams q = is_params(g);
+            q.height_mod = 14.0f;
+            q.falling_speed_mod = -0.08f;
+            int axis = n->i1 == 0 ? (e->flip_x ? 0 : 2) : n->i1 == 1 ? 1 : 3;
+            V2 shot = v2_mul(is_axis_dir(axis), 8.0f);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, shot, 0, &q, out);
+            if (e->type == 0xf3) {
+                is_fire_projectiles(g, s, e->pos, v2(-shot.x, -shot.y), 0, &q, out);
+            }
+        } else if (22 < n->state_frame) {
+            n->state = 4;
+        }
+    } else if (n->state == 8) {
         assert(e->type == 0x17 || e->type == 0x37);
         if (e->grid_hit || (e->flags & 0x1000a00)
                 || ((e->flags & 0x80) && v2_len(e->vel) < 3.0f)) {
@@ -12375,13 +12395,15 @@ IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
     } else {
         assert(n->state == 4);
         int walk = e->type == 0x37 ? (anim == IS_AN_Move_Hori ? IS_AN_Hori
-            : anim == IS_AN_Move_Up ? IS_AN_Up : IS_AN_Down) : anim;
+            : anim == IS_AN_Move_Up ? IS_AN_Up : IS_AN_Down)
+            : e->type == 0xf3 && anim != IS_AN_Move_Hori ? IS_AN_Move_Vert : anim;
         is_sprite_play(&e->sprite, walk, 0);
-        float speed = e->type == 0x15 ? 0.75f : e->type == 0x37 ? 0.85f : 0.6f;
+        float speed = e->type == 0x15 ? 0.75f : e->type == 0x37 ? 0.85f
+            : (e->type == 0x1f || e->type == 0xf3) ? 0.72f : 0.6f;
         is_pf_move_randomly_axis_aligned(g, s, speed, 0);
         e->friction = e->friction * 0.85f;
         e->vel.y = e->vel.y * 0.9647058f;
-        if (e->type != 0x15 && is_frame(g, e, 4, e->index)) {
+        if ((e->type == 0x17 || e->type == 0x37) && is_frame(g, e, 4, e->index)) {
             V2 cell = is_grid_pos(&g->room, gi);
             float random = is_random(&g->mt);
             int player = is_player_target(g, e);
@@ -12398,6 +12420,15 @@ IS_FN void is_ai_maggot_leech(IsGame* g, int s) {
                 n->state = 8;
                 n->state_frame = 0;
             }
+        }
+        if ((e->type == 0x1f || e->type == 0xf3)
+                && is_random_n(&g->mt, 35) == 0 && !(e->flags & 0x1000a80)) {
+            n->state = 9;
+            n->state_frame = 0;
+            n->i1 = anim == IS_AN_Move_Hori ? 0 : anim == IS_AN_Move_Up ? 1 : 2;
+            int attack = n->i1 == 0 ? IS_AN_Attack_Hori
+                : e->type == 0xf3 || n->i1 == 2 ? IS_AN_Attack_Down : IS_AN_Attack_Up;
+            is_sprite_play(&e->sprite, attack, 1);
         }
     }
     n->state_frame++;
@@ -12518,6 +12549,8 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0x15:
     case 0x17:
     case 0x37:
+    case 0x1f:
+    case 0xf3:
         is_ai_maggot_leech(g, s);
         break;
     case 0x55:
@@ -13382,10 +13415,11 @@ IS_FN int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x63 || t == 0x14
-        || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37);
+        || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
+        || t == 0x1f || t == 0xf3);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
-    if ((t == 0x15 || t == 0x17 || t == 0x37)
+    if ((t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3)
             && (o->type == 0x15 || o->type == 0x17 || o->type == 0x1f
             || o->type == 0x37 || o->type == 0xf3)) {
         return 1;

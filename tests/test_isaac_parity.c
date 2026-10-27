@@ -302,6 +302,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         e->flip_x = G(uint8_t, b, 0x51c);
         e->sprite_rotation = G(float, b, 0x4ec);
     }
+    if (e->type == 0x1f || e->type == 0xf3) {
+        e->flip_x = G(uint8_t, b, 0x51c);
+    }
     if (e->type == 1 || is_enemy(e)) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -858,6 +861,9 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
             || s->type == 242 || s->type == 304 || s->type == 281) {
         CMP_I(flip_x);
         CMP_F(sprite_rotation);
+    }
+    if (s->type == 0x1f || s->type == 0xf3) {
+        CMP_I(flip_x);
     }
     if (s->type == 5) {
         CMP_I(ent_coll);
