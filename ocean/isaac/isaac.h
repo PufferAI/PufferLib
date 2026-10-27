@@ -11404,7 +11404,7 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x400) {
         is_evaluate_luck(g);
     }
-    assert(!(d & ~0x4ffu));
+    assert(!(d & ~0x6ffu));   // 0x100: the weapon block
     is_evaluate_tail(g);
 }
 

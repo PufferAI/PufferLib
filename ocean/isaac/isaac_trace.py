@@ -1219,7 +1219,7 @@ ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
     "split": [104], "bounce": [5], "persist": [169], "grow": [132]}
 
 
-def items_walk(g, t, frames, rng, ids):
+def items_walk(g, t, frames, rng, ids, bits=0):
     # the pedestals are spawned before the first recorded frame: a spawn inside the command
     # loop would run its Init (and its MT draws) between frames, which the 'F' records
     # cannot replay, and the trace goes malformed from there. The player keeps returning to
@@ -1234,7 +1234,7 @@ def items_walk(g, t, frames, rng, ids):
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (13 if i % 2 else 18, x, y))
     x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
-    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2)])
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2 | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
         kind, args = g.sync()
@@ -1260,6 +1260,20 @@ def items_walk(g, t, frames, rng, ids):
 
 def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
+
+# the familiars the sim drives: the shooting followers Brother Bobby (8, variant 1) and
+# Sister Maggy (67, 7), Demon Baby (113, 2), Little Chubby (88, 3) and the orbiting Forever
+# Alone (128, 0x1e)
+FAMILIARS = [8, 67, 113, 88, 128]
+
+
+def familiars(g, t, frames, rng):
+    # picked up from pedestals as items_walk does, so EvaluateItems' check_familiar spawns
+    # them; bit 64 brackets every familiar update. The stack (and the walk's anchor) goes
+    # to the room's center: at the player's start, 60 units from the bottom door, knockback
+    # and the pickup animations carried the player out of the room
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    items_walk(g, t, frames, rng, FAMILIARS, 64)
 
 
 def itemptr(name):
@@ -1537,6 +1551,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "fliers": (fliers, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
+    "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-homing": (itemptr("homing"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-spectral": (itemptr("spectral"), ["--set-stage=1", "--set-stage-type=0"]),
