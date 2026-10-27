@@ -2236,6 +2236,11 @@ IS_FN void is_tear_update(IsGame* g, int s) {
             e->vel = v2_mul(v2_sub(e->vel, v2_mul(d, 2.0f)), t->homing_friction);
         }
     }
+    assert(!(t->tear_flags & 0x80) || !(t->tear_flags & 0x1000000000000000ull));
+    if ((t->tear_flags & 0x80) && t->wait_frames < 1) {
+        e->coll_damage = v2_len(t->displacement) * 0.014f + e->coll_damage;
+        t->base_scale = t->base_scale + 0.01f;
+    }
     if (t->tear_flags & 1) {
         e->grid_coll = IS_EGC_NONE;
         if (is_random_n(&g->mt, 4) == 0) {
@@ -13204,7 +13209,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~7ull));
+    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x87ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins

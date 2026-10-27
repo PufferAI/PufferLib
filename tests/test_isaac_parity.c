@@ -918,6 +918,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(u.tear.tear_flags);
         CMP_I(target);
         CMP_F(u.tear.scale);
+        CMP_F(u.tear.base_scale);
         CMP_I(u.tear.death_reason);
         CMP_I(u.tear.tear_index);
         CMP_F(u.tear.displacement.x);
