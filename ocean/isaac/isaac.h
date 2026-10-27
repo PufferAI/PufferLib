@@ -1659,6 +1659,15 @@ typedef struct IsLevel {
     int saved_used;
 } IsLevel;
 
+// glibc's rand() state: the game's only C RNG (Level::ChangeRoom's room shuffle and
+// get_similar_room's candidate order; nothing calls srandom, so the default seed 1). The
+// type 3 additive feedback generator of glibc's __srandom_r over its 31-word state, whose
+// seeding discards the first 310 outputs
+typedef struct IsCRand {
+    int32_t state[31];
+    int f, r;
+} IsCRand;
+
 // One environment: the current room and its entities. ent[0] is the player, whose
 // Entity_Player part is `player`; order is the room's update list (EntityList +0x70).
 typedef struct IsGame {
@@ -1671,6 +1680,8 @@ typedef struct IsGame {
     int challenge;          // Game+0x215ea0
     uint32_t debug_flags;   // Game+0x215e60 console "debug N" bits (4: infinite HP)
     uint32_t curses;        // Game+0xc Level curses (no special-seed curses in normal runs)
+    IsCRand crand;          // glibc's rand(), the curse of the maze's shuffles
+    uint8_t crand_seeded;
     float darkness;         // Game+0x1f5dd4, the room's darkening (light pass gate)
     uint8_t lighting;       // Manager+0xf0a8, the lighting option (light pass gate)
     uint8_t level_damaged;  // Level state flag 5: the player was hurt on this floor
@@ -5729,6 +5740,8 @@ IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
+IS_FN void is_uncover_hidden_door(IsGame* g, int room, int slot);
+IS_FN void is_level_update_visibility(IsGame* g);
 IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players);
 IS_FN void is_npc_update(IsGame* g, int s);
 
@@ -7967,8 +7980,13 @@ tail:
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
     IsGrid* e = &g->room.grid[i];
     IsDoor* d = is_door_state(&g->room, i);
+    if ((uint32_t)(d->tgt_type - IS_RT_SECRET) < 2 && e->variant == 7
+            && is_desc(g, d->target_index)->visited == 0) {
+        // a hidden door into a never entered secret room: Music::Crossfade(0x55) and the
+        // queued music comes back afterwards (audio only)
+    }
     if (e->variant == 0 || e->variant == 7) {
-        assert(0);   // Level::UncoverHiddenDoor (the minimap hole) and the discovery music
+        is_uncover_hidden_door(g, g->room_index, d->slot);
     }
     if (!is_door_can_blow_open(g, i)) {
         if (e->variant != 0 && e->variant != 7) {
@@ -7982,7 +8000,52 @@ IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion) {
         is_door_play_animation(g, i);
         return 0;
     }
-    assert(0);   // the blown-open door ("Opened"/"Break", Level::UncoverHiddenDoor)
+    // the blow-open: its "Opened" (a plain door) or "Break" (a secret room's wall) look,
+    // the particle burst of a blast, and the variant/state of the opened door
+    int cur = d->cur_type, tgt = d->tgt_type;
+    if (cur == IS_RT_DEFAULT && tgt == IS_RT_DEFAULT && e->variant != 3) {
+        d->open_anim = IS_AN_Opened;
+        if (from_explosion) {
+            is_spawn_particles(g, is_grid_pos(&g->room, i), 0x1b,
+                (int)is_random_n(&g->mt, 5) + 6);
+            is_door_spawn_dust(g, i);
+        }
+    }
+    if (cur == IS_RT_SECRET || tgt == IS_RT_SECRET || cur == IS_RT_SUPERSECRET
+            || tgt == IS_RT_SUPERSECRET) {
+        d->open_anim = IS_AN_Break;
+        if (from_explosion) {
+            is_spawn_particles(g, is_grid_pos(&g->room, i), 4,
+                (int)is_random_n(&g->mt, 5) + 6);
+            is_door_spawn_dust(g, i);
+        }
+    }
+    if (e->variant == 3) {
+        // a cracked door's last hit: the pieces fly
+        is_spawn_particles(g, is_grid_pos(&g->room, i), 0x1b,
+                (int)is_random_n(&g->mt, 5) + 6);
+        if (e->state == 1) {
+            e->state = 4;
+            is_door_play_animation(g, i);
+            return 0;
+        }
+    }
+    if (e->variant != 1) {
+        if ((e->variant == 7 && g->room.type == IS_RT_MINIBOSS)
+                || (is_desc(g, g->room_index)->flags & 0x10) != 0) {
+            e->variant = 4;
+        } else {
+            e->variant = 8;
+            d->busted = 1;
+            e->state = 2;
+        }
+    }
+    is_door_play_animation(g, i);
+    is_level_update_visibility(g);
+    if (from_explosion) {
+        // PersistentGameData::IncreaseEventCounter(199, 1): the persistent counters are
+        // not part of a run's gameplay state
+    }
     return 1;
 }
 
@@ -24614,7 +24677,9 @@ IS_FN void is_collide_all(IsGame* g) {
 // ---- Room (Room::Init, Room::Update, doors, clear awards) ----
 
 IS_FN IsDesc* is_desc(IsGame* g, int idx);
+IS_FN const IsRoomCfg* is_desc_cfg(IsGame* g, int idx);
 IS_FN int is_get_target_slot(IsGame* g, int cell, int dir);
+IS_FN void is_curse_of_the_maze(IsGame* g, int* target);
 IS_FN int is_render_lights_on(const IsGame* g);
 IS_FN int is_light_source(int type, int variant, uint64_t flags, float hp);
 IS_FN void is_room_check_enter_door(IsGame* g);
@@ -26611,6 +26676,56 @@ IS_FN void is_game_state_clear_draws(IsGame* g) {
     }
 }
 
+// A descriptor's saved grid cell, allocating the room's region when the room has never
+// been left (the game's vector exists for every descriptor, zeroed until the room is
+// saved: an all-zero cell is what Room::Init finds)
+IS_FN uint8_t* is_desc_grid_cell(IsGame* g, IsDesc* d, int i) {
+    if (d->grid_off < 0) {
+        assert(d->data >= 0);
+        const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
+        int n = (lay->w + 2) * (lay->h + 2);
+        assert(i < n && g->lev.grid_used + n <= (int)(sizeof(g->lev.grid_state)
+            / sizeof(g->lev.grid_state[0])));
+        d->grid_cells = n;
+        d->grid_off = g->lev.grid_used;
+        g->lev.grid_used += n;
+        memset(g->lev.grid_state[d->grid_off], 0, (size_t)n * 0x20);
+    }
+    return is_desc_grid_state(g, d, i);
+}
+
+// Level::UncoverHiddenDoor(room, slot): the door cell on the other side of the wall is
+// written into the neighbour's saved state as an open door (variant 8), so the hole is
+// there when its room is first entered
+IS_FN void is_uncover_hidden_door(IsGame* g, int room, int slot) {
+    IsDesc* d = is_desc(g, room);
+    int nb = d->neighbor[slot];
+    IsDesc* nd = is_desc(g, nb);
+    if (nd->data < 0) {
+        return;
+    }
+    int slot2 = is_get_target_slot(g, nb, (slot + 2) % 4);
+    const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[nd->data];
+    const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[nd->data];
+    int cell = is_door_grid_index(slot2, lay->w + 2, lay->h + 2, cfg->shape);
+    int32_t* p = (int32_t*)is_desc_grid_cell(g, nd, cell);
+    if (p[0] == 0) {
+        p[0] = IS_GRID_DOOR;
+        p[1] = 8;
+    } else if (p[0] == IS_GRID_DOOR && p[1] == 7) {
+        p[1] = 8;
+    }
+}
+
+// Level::UpdateVisibility: the descriptors' DisplayFlags (the minimap, visual) and, for a
+// player holding a map item (collectible 0x4c or 0x5b, or Level+0x11 CanSeeEverything,
+// which no ported item sets), the "?" effect over an unexplored secret door: that branch
+// spawns effect 0x24, hides the door (variant 0) and plays sound 0x21
+IS_FN void is_level_update_visibility(IsGame* g) {
+    assert(!is_has_collectible(&g->player, 0x4c)
+        && !is_has_collectible(&g->player, 0x5b));
+}
+
 // Level::ChangeRoom + the gameplay half of RoomTransition::change_room
 IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     IsLevel* L = &g->lev;
@@ -26630,7 +26745,10 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     }
     L->current_room = target;
     g->room_index = target;
-    assert(!(L->curses & 0x20));    // the curse of the maze's near-room reroll
+    // the Curse of the Maze rerolls the new room index (and may swap two similar rooms)
+    if ((g->curses & 0x20) && target >= 0 && L->prev_room >= 0) {
+        is_curse_of_the_maze(g, &target);
+    }
     assert(g->enter_slot >= 0 && target != L->prev_room);
     int dir = (g->enter_slot + 2) & 3;
     if (L->prev_room >= 0) {
@@ -28196,6 +28314,240 @@ IS_FN int is_get_near_rooms(IsGame* g, int cell, int* out) {
     }
 #undef IS_NEAR_ADD
     return n;
+}
+
+// glibc's rand() (see IsCRand): seeding and the TYPE_3 step, as __srandom_r/__random_r do
+IS_FN int is_crand_next(IsCRand* c) {
+    uint32_t val = (uint32_t)c->state[c->f] + (uint32_t)c->state[c->r];
+    c->state[c->f] = (int32_t)val;
+    if (++c->f >= 31) {
+        c->f = 0;
+        c->r++;
+    } else if (++c->r >= 31) {
+        c->r = 0;
+    }
+    return (int)(val >> 1);
+}
+
+IS_FN void is_crand_seed(IsCRand* c) {
+    int32_t word = 1;
+    c->state[0] = word;
+    for (int i = 1; i < 31; i++) {
+        long hi = word / 127773, lo = word % 127773;
+        word = (int32_t)(16807 * lo - 2836 * hi);
+        if (word < 0) {
+            word += 2147483647;
+        }
+        c->state[i] = word;
+    }
+    c->f = 3;
+    c->r = 0;
+    for (int k = 0; k < 310; k++) {
+        is_crand_next(c);
+    }
+}
+
+IS_FN int is_crand(IsGame* g) {
+    if (!g->crand_seeded) {
+        is_crand_seed(&g->crand);
+        g->crand_seeded = 1;
+    }
+    return is_crand_next(&g->crand);
+}
+
+// std::random_shuffle(first, last) without an rng argument: for i in 1..n-1,
+// swap(v[i], v[rand() % (i + 1)])
+IS_FN void is_crand_shuffle(IsGame* g, int* v, int n) {
+    for (int i = 1; i < n; i++) {
+        int j = is_crand(g) % (i + 1);
+        int t = v[i];
+        v[i] = v[j];
+        v[j] = t;
+    }
+}
+
+// Level::get_similar_room(idx, visited_only): the SafeGridIndex of the first room, in a
+// rand() order, that has the same door mask, RoomConfig type and shape (and is visited,
+// like the source, when visited_only), -1 when none does
+IS_FN int is_get_similar_room(IsGame* g, int cell, int visited_only) {
+    IsDesc* d = is_desc(g, cell);
+    int order[IS_LEVEL_ROOMS], n = g->lev.n_room;
+    const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[d->data];
+    for (int i = 0; i < n; i++) {
+        order[i] = i;
+    }
+    is_crand_shuffle(g, order, n);
+    for (int k = 0; k < n; k++) {
+        IsDesc* e = &g->lev.desc[order[k]];
+        if (e->list_index == d->list_index) {
+            continue;
+        }
+        if (visited_only && (e->visited == 0 || d->visited == 0)) {
+            continue;
+        }
+        if (e->doors != d->doors || e->data < 0) {
+            continue;
+        }
+        const IsRoomCfg* ec = &IS_TAB(IS_ROOMCFG)[e->data];
+        if (ec->shape == c->shape && ec->type == c->type) {
+            return e->safe_index;
+        }
+    }
+    return -1;
+}
+
+// swap_rooms' door cells: the saved state of a cell both rooms have stays with the
+// position when either side holds a door there (type 0x10)
+IS_FN void is_swap_door_cell(IsGame* g, IsDesc* a, IsDesc* b, int cell) {
+    if (cell >= a->grid_cells) {
+        return;
+    }
+    uint8_t* pa = is_desc_grid_state(g, a, cell);
+    uint8_t* pb = is_desc_grid_state(g, b, cell);
+    int ta = *(const int32_t*)pa, tb = *(const int32_t*)pb;
+    if (ta == IS_GRID_DOOR || tb == IS_GRID_DOOR) {
+        uint8_t t[0x20];
+        memcpy(t, pa, 0x20);
+        memcpy(pa, pb, 0x20);
+        memcpy(pb, t, 0x20);
+    }
+}
+
+// Level::swap_rooms(a, b): the two descriptors trade everything but the position's own
+// fields (GridIndex, SafeGridIndex, ListIndex and the neighbour cells), and the saved
+// state of the cells that can hold a door stays with the position. The rooms only swap
+// when their RoomConfig widths match (0 when they do not)
+IS_FN int is_swap_rooms(IsGame* g, int a_cell, int b_cell) {
+    IsDesc* A = &g->lev.desc[is_desc(g, a_cell)->list_index];
+    IsDesc* B = &g->lev.desc[is_desc(g, b_cell)->list_index];
+    const IsRoomLayout* la = &IS_TAB(IS_ROOMCFG_ROOM)[A->data];
+    const IsRoomLayout* lb = &IS_TAB(IS_ROOMCFG_ROOM)[B->data];
+    if (la->w != lb->w) {
+        return 0;
+    }
+    IsDesc t = *A;
+    A->list_index = B->list_index;
+    A->data = B->data;
+    A->visited = B->visited;
+    A->flags = B->flags;
+    A->clear_count = B->clear_count;
+    A->poop_count = B->poop_count;
+    A->pits_count = B->pits_count;
+    A->deco_seed = B->deco_seed;
+    A->spawn_seed = B->spawn_seed;
+    A->award_seed = B->award_seed;
+    A->shop_idx = B->shop_idx;
+    A->shop_disc = B->shop_disc;
+    memcpy(A->shop_slot, B->shop_slot, sizeof(A->shop_slot));
+    A->delirium = B->delirium;
+    A->cfg_shape = B->cfg_shape;
+    A->grid_off = B->grid_off;
+    A->grid_cells = B->grid_cells;
+    memcpy(A->saved_tile, B->saved_tile, sizeof(A->saved_tile));
+    A->saved_off = B->saved_off;
+    A->saved_cap = B->saved_cap;
+    A->n_saved = B->n_saved;
+    B->list_index = t.list_index;
+    B->data = t.data;
+    B->visited = t.visited;
+    B->flags = t.flags;
+    B->clear_count = t.clear_count;
+    B->poop_count = t.poop_count;
+    B->pits_count = t.pits_count;
+    B->deco_seed = t.deco_seed;
+    B->spawn_seed = t.spawn_seed;
+    B->award_seed = t.award_seed;
+    B->shop_idx = t.shop_idx;
+    B->shop_disc = t.shop_disc;
+    memcpy(B->shop_slot, t.shop_slot, sizeof(B->shop_slot));
+    B->delirium = t.delirium;
+    B->cfg_shape = t.cfg_shape;
+    B->grid_off = t.grid_off;
+    B->grid_cells = t.grid_cells;
+    memcpy(B->saved_tile, t.saved_tile, sizeof(B->saved_tile));
+    B->saved_off = t.saved_off;
+    B->saved_cap = t.saved_cap;
+    B->n_saved = t.n_saved;
+    // the cells that can hold a door: the wall slots of every shape, as swap_rooms'
+    // hand-unrolled checks in the (w + 2) x (h + 2) grid
+    int w = la->w + 2, h = la->h + 2, n = w * h;
+    const int cells[8] = {4 * w, (w - 1) + 4 * w, (h - 1) * w + 7, (h - 1) * w + 20,
+        11 * w, (w - 1) + 11 * w, 7, 20};
+    for (int k = 0; k < 8; k++) {
+        if (cells[k] < n) {
+            is_swap_door_cell(g, A, B, cells[k]);
+        }
+    }
+    return 1;
+}
+
+// Level::ChangeRoom's Curse of the Maze, after the new index is in place: a tenth of the
+// room changes reroll the room to a random near room with a door in the entered direction
+// (RoomTransition::AddMazeEffect shakes the minimap and plays sound 0x16), and a fifth of
+// those also swap two visited rooms with identical layouts (swap_rooms)
+IS_FN void is_curse_of_the_maze(IsGame* g, int* target) {
+    IsLevel* L = &g->lev;
+    int found = 0;
+    if (is_random_n(&g->mt, 10) == 0) {
+        int near[IS_LEVEL_ROOMS];
+        int n = is_get_near_rooms(g, *target, near);
+        for (int i = n - 1; i > 0; i--) {
+            int j = (int)is_random_n(&g->mt, i + 1);
+            int t = near[i];
+            near[i] = near[j];
+            near[j] = t;
+        }
+        for (int k = 0; k < n && !found; k++) {
+            IsDesc* nd = is_desc(g, near[k]);
+            int type = IS_TAB(IS_ROOMCFG)[nd->data].type;
+            if ((uint32_t)(type - 7) < 2 || type == IS_RT_CURSE || nd->grid_index < 0) {
+                continue;
+            }
+            if (g->enter_slot < 0) {
+                *target = near[k];
+                L->current_room = *target;
+                found = 1;
+                break;
+            }
+            int dir = (g->enter_slot + 2) & 3;
+            int slot = is_get_target_slot(g, near[k], dir);
+            if (slot % 4 != dir || ((nd->doors >> slot) & 1) == 0) {
+                continue;
+            }
+            int back = nd->neighbor[slot];
+            const IsRoomCfg* bc = back < 0 ? 0 : is_desc_cfg(g, back);
+            if (bc != 0 && (uint32_t)(bc->type - 7) < 2) {
+                continue;
+            }
+            *target = near[k];
+            L->current_room = *target;
+            L->prev_room = back;
+            found = 1;
+        }
+        if (found) {
+            // RoomTransition::AddMazeEffect: the transition's animation is still 0
+            assert(g->trans_anim == 0);
+            is_sound(g, 0x16, 2);
+        }
+    }
+    if (is_random_n(&g->mt, 5) == 0) {
+        int order[IS_LEVEL_ROOMS], n = L->n_room;
+        for (int i = 0; i < n; i++) {
+            order[i] = i;
+        }
+        is_crand_shuffle(g, order, n);
+        for (int k = 0; k < n; k++) {
+            IsDesc* d = &L->desc[order[k]];
+            if (d->visited == 0) {
+                continue;
+            }
+            int similar = is_get_similar_room(g, d->safe_index, 1);
+            if (similar != -1) {
+                (void)is_swap_rooms(g, d->safe_index, similar);
+                break;
+            }
+        }
+    }
 }
 
 // LevelGenerator::has_shape_slot

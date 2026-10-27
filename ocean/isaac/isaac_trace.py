@@ -270,7 +270,7 @@ def enemies(g):
     return out
 
 
-def walkthrough(g, t, frames, rng, descend=False):
+def walkthrough(g, t, frames, rng, descend=False, curse=0):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -297,6 +297,9 @@ def walkthrough(g, t, frames, rng, descend=False):
         extra = []
         if kind == "F":
             n += 1
+            if curse and n == 1:
+                a0 = g.game()
+                g.write(a0 + 0xc, struct.pack("<I", g.u32(a0 + 0xc) | curse))
             a = g.game()
             new_floor = g.i32(a)
             if new_floor != floor:
@@ -384,6 +387,44 @@ def walkthrough(g, t, frames, rng, descend=False):
                 pre = level_inputs(g, False)
         record_sync(g, t, kind, args, held, extra)
         g.reply(["held %d" % held])
+
+
+def player_addr(g):
+    for a, b in g.entities():
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            return a
+    raise RuntimeError("no player")
+
+
+def maze(g, t, frames, rng):
+    # the curse of the maze (Level curses bit 0x20): the player is put into an open door of
+    # the current room whenever no room transition runs, so every walk changes rooms and
+    # every Level::ChangeRoom rolls the curse's 1-in-10 room reroll (and its 1-in-5
+    # room swap). The rooms ping-pong, so the room entered is a visited one and its doors
+    # stay open without fighting
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            a = g.game()
+            if n == 1:
+                g.write(a + 0xc, struct.pack("<I", g.u32(a + 0xc) | 0x20))
+            if g.i32(a + 0xa9e8) == 0:
+                doors = [d for d in doors_of(g) if d[2] in (1, 8) and d[3] == 2]
+                if doors:
+                    slot, pos = doors[0][0], doors[0][1]
+                    off = DOOR_OFFSETS[slot % 4]
+                    g.lua("Isaac.GetPlayer(0).Position = Vector(%d, %d) return 1"
+                        % (pos[0] + off[0], pos[1] + off[1]))
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, a, level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, 0, extra)
+        g.reply(["held 0"])
 
 
 def floors(g, t, frames, rng):
@@ -2314,6 +2355,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "award_angel": (award_angel, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
+    "maze": (maze, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
     "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
     "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
