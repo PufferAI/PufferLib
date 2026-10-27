@@ -14847,8 +14847,9 @@ IS_FN void is_ai_boil(IsGame* g, int s) {
             int near = len < 250.0f - r * 20.0f && e->spawner_type != 0x24;
             if (e->variant == 0) {
                 is_sound(g, 0xb2, 2);
+                // the params' +0 byte is not the projectile variant (+0x94, 0 here): the
+                // boil's fan is a plain blood tear
                 IsParams q = is_params(g);
-                q.variant = 1;
                 V2 target = near ? g->ent[is_player_target(g, e)].pos : v2(0, 0);
                 is_fire_boss_projectiles(g, s, is_random_n(&g->mt, 2) + 3, target, 10.0f, &q);
             } else if (e->variant == 1) {
