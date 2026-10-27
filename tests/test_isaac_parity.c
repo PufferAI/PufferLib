@@ -1604,7 +1604,7 @@ static int test_levels(int argc, char** argv) {
     static IsGame g;
     static LevelIn in;
     static DescDump dd[IS_LEVEL_ROOMS];
-    long levels = 0, checks = 0, bad = 0, printed = 0, skipped = 0;
+    long levels = 0, checks = 0, bad = 0, printed = 0;
     long cap = getenv("ISAAC_DIFFS") ? atol(getenv("ISAAC_DIFFS")) : 40;
     uint32_t run_seed = 0;
     memset(&g, 0, sizeof(g));
@@ -1613,10 +1613,6 @@ static int test_levels(int argc, char** argv) {
         static Rec r;
         while (trace_next(&t, &r)) {
             if (r.kind != 'L') {
-                continue;
-            }
-            if (r.isaac_frame == 9) {
-                skipped++;
                 continue;
             }
             const Blob* b = rec_blob(&r, 7);
@@ -1730,8 +1726,7 @@ static int test_levels(int argc, char** argv) {
             }
         }
     }
-    printf("levels: %ld floors, %ld checks, %ld differ (%ld stage-9 floors skipped: "
-        "Level::generate_blue_womb is not ported)\n", levels, checks, bad, skipped);
+    printf("levels: %ld floors, %ld checks, %ld differ\n", levels, checks, bad);
     return bad != 0;
 }
 

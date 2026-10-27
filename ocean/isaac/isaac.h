@@ -15814,6 +15814,7 @@ static int is_place_rooms(IsGame* g, IsLevelGen* gen, int min_diff, int max_diff
     int stage_id = is_get_stage_id(stage, g->stage_type);
     int tr_room = -1;           // the shop/treasure descriptor the surprise miniboss uses
     int secret_room = -1;       // the secret room's descriptor
+    int mb_placed = 0;          // the miniboss room went into a dead end instead (can)
     int cfg = -1;
     IsRoomGen* nroom = NULL;
     uint32_t saved_seed = 0;
@@ -15894,6 +15895,8 @@ normal_boss:
     }
     if (stage == 12) {
         // The Void's several bosses: unused ids, five to eight extra rooms
+        // the boss ids the run already has (DAT_0096c160, 37 ints) and the four the Void
+        // skips
         static const int used[37] = {60, 43, 50, 23, 67, 69, 61, 57, 44, 64, 56, 65, 47, 45,
             43, 50, 52, 9, 10, 18, 32, 36, 27, 13, 14, 20, 17, 28, 2, 1, 21, 3, 4, 34, 37,
             29, 26};
@@ -16262,6 +16265,7 @@ lab_specials:
                 }
             } else if (nroom) {
                 is_place_room(g, nroom, cfg, L->rng.seed);
+                mb_placed = 1;
                 if (variant == 0x834 || variant == 2000) {
                     g->lin.flags |= 0x200;
                 }
@@ -16436,7 +16440,7 @@ lab_secret:
         // the surprise miniboss: a chance to turn the secret or shop/treasure room into
         // one, gated by how many rooms the player has seen
         uint64_t fl = g->lin.flags;
-        int can = 1;
+        int can = !mb_placed;
         if ((fl & 0x18000) == 0x18000) {
             can = 0;
         }
@@ -16505,8 +16509,19 @@ lab_secret:
     }
     return 1;
 }
+// Level::get_near_rooms: the room's neighbours (through an open door) and theirs, in a
+// std::set: sorted, no duplicates
 static int is_get_near_rooms(IsGame* g, int cell, int* out) {
     int n = 0;
+#define IS_NEAR_ADD(v) do { \
+        int v_ = (v), at_ = 0; \
+        while (at_ < n && out[at_] < v_) at_++; \
+        if (at_ == n || out[at_] != v_) { \
+            for (int k_ = n; k_ > at_; k_--) out[k_] = out[k_ - 1]; \
+            out[at_] = v_; \
+            n++; \
+        } \
+    } while (0)
     IsDesc* d = is_desc(g, cell);
     for (int s = 0; s < 8; s++) {
         int nb = d->neighbor[s];
@@ -16519,7 +16534,7 @@ static int is_get_near_rooms(IsGame* g, int cell, int* out) {
         if (c->type != IS_RT_DEFAULT && nd->visited == 0) {
             continue;
         }
-        out[n++] = nb;
+        IS_NEAR_ADD(nb);
         for (int s2 = 0; s2 < 8; s2++) {
             int nb2 = nd->neighbor[s2];
             if (nb2 < 0 || (nd->doors & (1ull << s2)) == 0 || nb2 == cell) {
@@ -16529,10 +16544,11 @@ static int is_get_near_rooms(IsGame* g, int cell, int* out) {
             const IsRoomCfg* c2 = d2->data < 0 ? NULL : &IS_ROOMCFG[d2->data];
             assert(c2);
             if (c2->type == IS_RT_DEFAULT || d2->visited != 0) {
-                out[n++] = nb2;
+                IS_NEAR_ADD(nb2);
             }
         }
     }
+#undef IS_NEAR_ADD
     return n;
 }
 
@@ -16867,8 +16883,8 @@ static void is_lg_make_rooms(IsLevelGen* gen, int target) {
 // moving it to the first offset where its cells and doors fit
 static int is_lg_try_resize(IsLevelGen* gen, IsRoomGen* r, int shape, uint64_t doors) {
     static const uint8_t shp[4][14] = {
-        {1, 6, 4, 4, 8, 8, 12, 10, 11, 11, 9, 9, 2, 7},
-        {1, 4, 6, 6, 8, 8, 12, 11, 10, 10, 9, 9, 3, 5},
+        {1, 6, 4, 4, 8, 8, 12, 11, 10, 10, 9, 9, 2, 7},
+        {1, 4, 6, 6, 8, 8, 0, 0, 0, 0, 0, 0, 3, 5},
         {1, 6, 4, 4, 8, 8, 11, 9, 10, 10, 12, 12, 2, 7},
         {1, 4, 6, 6, 8, 8, 10, 9, 11, 11, 12, 12, 3, 5}};
     int d = r->dir & 3, opp = (d + 2) % 4;
@@ -17142,11 +17158,6 @@ static void is_build_secret_blacklist(IsGame* g, uint8_t* black) {
     }
 }
 
-static IsRoomCfg* is_room_cfg(IsGame* g, int idx) {
-    (void)g;
-    return idx < 0 ? NULL : (IsRoomCfg*)&IS_ROOMCFG[idx];
-}
-
 IS_FN IsDesc* is_desc(IsGame* g, int idx) {
     // Level::GetRoomByIdx: -1..-9 are the special descriptors 128..136, the rest are the
     // room index of the cell
@@ -17161,12 +17172,6 @@ IS_FN IsDesc* is_desc(IsGame* g, int idx) {
 IS_FN const IsRoomCfg* is_desc_cfg(IsGame* g, int idx) {
     IsDesc* d = is_desc(g, idx);
     return d->data < 0 ? NULL : &IS_ROOMCFG[d->data];
-}
-
-// LevelGenerator::index (the room index of a cell)
-static int is_lg_index(IsLevelGen* gen, int x, int y) {
-    int c = is_lg_cell(x, y);
-    return c < 0 ? -1 : gen->map[c];
 }
 
 // LevelGenerator::is_pos_free
@@ -17411,6 +17416,89 @@ static int is_can_stage_have_labyrinth(IsGame* g, int stage) {
     return stage % 2 == 1 && stage < 8 && g->difficulty < 2;
 }
 
+// LevelGenerator::CreateRoom: a room at a fixed cell with its map cells claimed, then the
+// whole graph's doors recomputed
+static int is_lg_create_room(IsLevelGen* gen, int x, int y, int shape, int cx, int cy,
+        int dir) {
+    IsRoomGen r;
+    memset(&r, 0, sizeof(r));
+    r.x = x;
+    r.y = y;
+    r.w = IS_LG_SIZE[shape][0];
+    r.h = IS_LG_SIZE[shape][1];
+    r.shape = shape;
+    r.slot = -1;
+    int idx = is_lg_place(gen, &r);
+    gen->room[idx].cx = cx;
+    gen->room[idx].cy = cy;
+    gen->room[idx].dir = dir;
+    is_lg_calc_required_doors(gen);
+    return idx;
+}
+
+// Level::generate_blue_womb: the Blue Womb's five fixed rooms (the start, a shop, two
+// treasure rooms and the boss) and the pseudo-descriptors, the same five rooms every run
+static void is_generate_blue_womb(IsGame* g) {
+    IsLevel* L = &g->lev;
+    IsLevelGen gen;
+    memset(&gen, 0, sizeof(gen));
+    gen.rng = is_rng(is_rng_next(&L->rng), 0x23);
+    gen.shapes = 0x1fff;
+    gen.boss = -1;
+    for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+        gen.map[i] = -1;
+    }
+    int r0 = is_lg_create_room(&gen, 6, 6, IS_SHAPE_1x2, -1, -1, -1);
+    L->last_boss = gen.room[r0].index;
+    int r1 = is_lg_create_room(&gen, 6, 8, IS_SHAPE_1x1, 6, 8, 3);
+    int r2 = is_lg_create_room(&gen, 7, 7, IS_SHAPE_1x1, 7, 7, 2);
+    int r3 = is_lg_create_room(&gen, 5, 7, IS_SHAPE_1x1, 5, 7, 0);
+    int r4 = is_lg_create_room(&gen, 6, 4, IS_SHAPE_2x2, 6, 5, 1);
+    int cfg0 = is_get_room(g, 0xd, IS_RT_DEFAULT, 0);
+    int cfg1 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_SHOP, 1, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r1].doors, -1);
+    int cfg2 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_TREASURE, 1, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r2].doors, -1);
+    int cfg3 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_TREASURE, 1, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r3].doors, -1);
+    int cfg4 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_BOSS, 8, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r4].doors, -1);
+    for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+        L->grid[i] = -1;
+    }
+    L->n_room = 0;
+    is_place_room(g, &gen.room[r0], cfg0, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r1], cfg1, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r2], cfg2, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r3], cfg3, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r4], cfg4, is_rng_next(&L->rng));
+    {
+        // the pseudo-descriptors: error, black market, dungeon, the "?" and the start
+        static const int types[3] = {IS_RT_ERROR, IS_RT_BLACK_MARKET, IS_RT_DUNGEON};
+        static const int slots[3] = {-2, -6, -4};
+        for (int k = 0; k < 3; k++) {
+            IsDesc* d = is_desc(g, slots[k]);
+            d->deco_seed = is_rng_next(&L->rng);
+            d->spawn_seed = is_rng_next(&L->rng);
+            d->award_seed = is_rng_next(&L->rng);
+            d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, types[k], 13, 0,
+                0xffffffffu, 1, 10, 0, -1);
+        }
+        IsDesc* d = is_desc(g, -7);
+        d->deco_seed = is_rng_next(&L->rng);
+        d->spawn_seed = is_rng_next(&L->rng);
+        d->award_seed = is_rng_next(&L->rng);
+        d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_BOSS, 13, 0,
+            0xffffffffu, 1, 10, 0, 0x37);
+        d = is_desc(g, -9);
+        d->deco_seed = is_rng_next(&L->rng);
+        d->spawn_seed = is_rng_next(&L->rng);
+        d->award_seed = is_rng_next(&L->rng);
+        d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_DEFAULT, 13, 0,
+            0xffffffffu, 1, 10, 0, 1);
+    }
+}
+
 // Level::Init
 static void is_level_init(IsGame* g) {
     IsLevel* L = &g->lev;
@@ -17470,7 +17558,7 @@ static void is_level_init(IsGame* g) {
         L->curses &= ~1u;
     }
     if (stage == 12) {
-        for (int id = 1; id <= 18; id++) {
+        for (int id = 1; id <= 17; id++) {
             if (id != 13) {
                 is_reset_room_weights(g, id);
             }
@@ -17483,6 +17571,10 @@ static void is_level_init(IsGame* g) {
         is_reset_room_weights(g, 0);
     }
     assert(g->difficulty < 2);      // greed mode is not simulated
+    if (stage == 9) {
+        // the Blue Womb has its own fixed dungeon
+        is_generate_blue_womb(g);
+    } else {
     // Level::generate_dungeon: the room count, the curses, the difficulty range and the
     // pool of room shapes
     int rooms = (int)is_rng_int(&L->rng, 2) + 5 + (stage * 10) / 3;
@@ -17536,14 +17628,18 @@ static void is_level_init(IsGame* g) {
     int pool_n;
     uint32_t shape_bits = 0;
     if (stage == 12) {
-        pool_n = is_pool_count(g, 0, 5, 0xf, &shape_bits);
+        // the Void's pool: GetRooms over every stage 1..17 but 13, difficulty 5-15
+        // (the fallback below drops to 1-15, as every floor does)
+        pool_n = is_pool_count(g, 1, 5, 0xf, &shape_bits);
+        min_diff = 5;
+        max_diff = 0xf;
     } else {
         pool_n = is_pool_count(g, stage_id, min_diff, max_diff, &shape_bits);
     }
     if (pool_n < 20) {
         uint32_t bits2 = 0;
         if (stage == 12) {
-            pool_n += is_pool_count(g, 0, 1, 0xf, &bits2);
+            pool_n = is_pool_count(g, 1, 1, 0xf, &bits2);
         } else {
             pool_n = is_pool_count(g, stage_id, 1, 0xf, &bits2);
         }
@@ -17577,6 +17673,7 @@ static void is_level_init(IsGame* g) {
             break;
         }
         assert(loop < 1000);
+    }
     }
     is_precalc_allowed_doors(g);
     L->placement_seed = is_rng_next(&L->rng);
