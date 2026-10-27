@@ -346,6 +346,28 @@ def walkthrough(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def floors(g, t, frames, rng):
+    # the CUDA env's floor-mode base states: for each of `frames` run seeds, the floor a run
+    # with that seed generates (Seeds::SetStartSeed, then "stage N" = Level::SetStage +
+    # Init, as walkthrough does), its start room settled for 30 frames with the player
+    # standing still, one 'F' record per floor carrying the floor's generation state (blob
+    # 10) as a doorway trace's first 'F' does. The records are not consecutive frames: this
+    # is no frames-mode trace; test_isaac_parity states turns it into the env's base states
+    stage = g.i32(g.game())
+    for k in range(max(1, frames)):
+        seed = rng.getrandbits(32) or 1
+        g.set_start_seed(seed)
+        g.reply(["exec stage %d" % stage])
+        for i in range(30):
+            kind, args = g.sync()
+            assert kind == "F", (kind, args)
+            if i < 29:
+                g.reply(["held 0"])
+        extra = [(10, g.game(), level_blob(g, False, level_inputs(g, False)))]
+        record_sync(g, t, kind, args, 0, extra)
+        print("floor %d: start seed %08x, stage %d" % (k, seed, stage), flush=True)
+
+
 def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
@@ -1768,6 +1790,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligans": (mulligans, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
+    "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
     "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
     "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
