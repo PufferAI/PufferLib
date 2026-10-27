@@ -16346,7 +16346,7 @@ IS_FN IS_NOINLINE void is_ai_gaper(IsGame* g, int s) {
         } else if (t == 0x12e) {
             n->ai_speed = 0.6f;
         } else if (t == 0xfc) {
-            n->ai_speed = (float)0.9;   // the game's 0x3f666667
+            n->ai_speed = 0x1.cccccep-1f;   // the game's 0x3f666667 (not (float)0.9)
         } else if (e->variant == 1 || t == 0x11c) {
             n->ai_speed = 0.498f;
         } else if (e->variant == 2) {
