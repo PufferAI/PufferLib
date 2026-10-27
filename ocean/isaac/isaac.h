@@ -474,6 +474,7 @@ typedef struct IsRoom {
     int shockwave_next;                       // Room+0x3c68
     int perimeter_time, perimeter_count;      // Room+0x4158/5c
     int room_timer;                           // Room+0x4170
+    int bomb_timer;                           // Room+0x4174 the sacrifice troll-bomb countdown
     int shop_level;         // Room+0x3b80 Room::GetShopLevel (the shop's item count)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
@@ -1625,6 +1626,7 @@ typedef struct IsLevel {
     uint32_t placement_seed;    // +0x9a10
     int boss_room_grid;         // +0x9a14
     int enter_slot;             // +0x9a00 the door slot the new room is entered by
+    float add_angel_chance;     // +0x99d4 the sacrifice room's angel room chance bonus
     float weight[IS_N_ROOMCFG]; // RoomConfig::Room +0x20, the generator's mutable weights
     // Room::SaveState's per-cell grid state of the rooms left on this floor, in the order
     // they were left: a room takes its own w*h cells once (see IsDesc.grid_off). A floor's
@@ -5603,6 +5605,8 @@ IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
+IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players);
+IS_FN void is_npc_update(IsGame* g, int s);
 
 // Defined in the bombs section: a grid entity's blast
 IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
@@ -6568,6 +6572,117 @@ IS_FN int is_grid_destroy(IsGame* g, int i, int bomb) {
     }
 }
 
+// GridEntity::hurt_func's sacrifice tail (GridEntity_Spikes): VarData counts the room's
+// sacrifices and picks the payout; a local RNG seeded by the spike's own RNG (spawn seed,
+// shift 2) makes the rolls, and its state is copied back to SpawnSeed afterwards
+IS_FN void is_sacrifice_reward(IsGame* g, int i) {
+    IsGrid* s = &g->room.grid[i];
+    IsRng rng = is_rng(is_rng_next(&s->rng), 2);
+    V2 at;
+    uint32_t seed;
+    switch (++s->vardata) {
+    case 1:
+    case 2:
+        // the shovel quest's pity bomb when the player has none, else 50% a penny
+        if ((g->level_state & 0x10000) && g->player.num_bombs < 1) {
+            (void)is_rng_next(&rng);
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x28, 1, at, v2(0, 0), -1, seed);
+            break;
+        }
+        if (is_rng_int(&rng, 2) == 0) {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
+        }
+        break;
+    case 3:
+        if (is_rng_int(&rng, 2) == 0) {
+            g->lev.add_angel_chance += 0.15f;   // "You Feel Blessed!" (HUD text is visual)
+        }
+        break;
+    case 4:
+        if (is_rng_int(&rng, 2) == 0) {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x32, 0, at, v2(0, 0), -1, seed);
+        }
+        break;
+    case 5:
+        if (is_rng_int(&rng, 2) != 0) {
+            for (int k = 0; k < 3; k++) {
+                seed = is_rng_next(&rng);
+                at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+                is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
+            }
+        } else {
+            g->lev.add_angel_chance += 0.5f;
+        }
+        break;
+    case 6:
+        if (is_rng_int(&rng, 3) == 0) {
+            // Level::InitializeDevilAngelRoom, then Game::StartRoomTransition to the
+            // devil room (QueryRoomTypeIndex(DEVIL), animation 3): the levelgen slice
+            assert(0);
+        } else {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 0x32, 0, at, v2(0, 0), -1, seed);
+        }
+        break;
+    case 7:
+        if (is_rng_int(&rng, 3) == 0) {
+            seed = is_rng_next(&rng);
+            uint32_t pool_seed = is_rng_next(&rng);
+            int item = (int)is_item_pool_get_collectible(g, 4, 1, pool_seed);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 100, item, at, v2(0, 0), -1, seed);
+        } else {
+            seed = is_rng_next(&rng);
+            at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+            is_spawn(g, 5, 10, 3, at, v2(0, 0), -1, seed);   // a soul heart
+        }
+        break;
+    case 8:
+        g->room.bomb_timer = 0x23;   // Room::Update drops a troll bomb every 5 frames
+        break;
+    case 9:
+        seed = is_rng_next(&rng);
+        at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+        is_npc_update(g, is_spawn(g, 0x10f, 0, 0, at, v2(0, 0), -1, seed));
+        break;
+    case 10:
+        if (is_rng_int(&rng, 2) == 0) {
+            for (int k = 0; k < 7; k++) {
+                seed = is_rng_next(&rng);
+                at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+                is_spawn(g, 5, 10, 3, at, v2(0, 0), -1, seed);
+            }
+        } else {
+            for (int k = 0; k < 0x1e; k++) {
+                seed = is_rng_next(&rng);
+                at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+                is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
+            }
+        }
+        break;
+    case 11:
+        seed = is_rng_next(&rng);
+        at = is_find_free_pickup_spawn(g, v2(320.0f, 340.0f), 0.0f, 0);
+        is_npc_update(g, is_spawn(g, 0x110, 0, 0, at, v2(0, 0), -1, seed));
+        break;
+    default:
+        if (is_rng_int(&rng, 2) == 0) {
+            // Game::StartStageTransition(0, 2) and Entity_Player::AnimateTeleport(true):
+            // the floor change (rooms slice)
+            assert(0);
+        }
+        break;
+    }
+    s->spawn_seed = s->rng.seed;
+}
+
 // GridEntity::hurt_func: the damage that a grid entity deals to an entity of the room's
 // update list (spikes, red poop); flags are the damage flags
 IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
@@ -6620,10 +6735,14 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
     if (g->room.grid[i].type != IS_GRID_SPIKES) {
         return;
     }
-    if (e->type == 1 || e->type == 3) {
-        if ((flags & 0x80) && g->room.type == 0xd && !(is_desc(g, g->room_index)->flags & 4)) {
-            assert(0);  // the sacrifice room's spike rewards
-        }
+    // the sacrifice room's spikes: the player, or the 0x3e familiar, pays the spike
+    // damage and the room's own sacrifice counter advances
+    if (e->type != 1 && (e->type != 3 || e->variant != 0x3e)) {
+        return;
+    }
+    if ((flags & 0x80) && g->room.type == IS_RT_SACRIFICE
+            && !(is_desc(g, g->room_index)->flags & 4)) {
+        is_sacrifice_reward(g, i);
     }
 }
 
@@ -23970,6 +24089,19 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
     }
     if (r->room_timer > 0) {
         r->room_timer--;
+    }
+    // the sacrifice room's troll bombs: one at a random point of the room every 5 frames
+    if (r->bomb_timer > 0) {
+        if (r->bomb_timer == (r->bomb_timer / 5) * 5) {
+            float t = is_random(&g->mt);
+            V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
+            float m = d.y <= d.x ? d.x : d.y;
+            V2 c = v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
+            V2 at = is_find_free_pickup_spawn(g, c, t * m, 0);
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 4, 3, 0, at, v2(0, 0), -1, seed);
+        }
+        r->bomb_timer--;
     }
 }
 

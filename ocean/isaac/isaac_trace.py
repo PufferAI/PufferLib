@@ -1923,6 +1923,33 @@ def fireplaces2(g, t, frames, rng):
         g.reply(["held 32"])
 
 
+def sacrifice(g, t, frames, rng):
+    # the sacrifice room's spike payouts: the start room retyped to ROOM_SACRIFICE (Room
+    # +0x10) with one spike cell under the player. The first hit lands before the first
+    # recorded frame (its payout is imported), then every hit of the player's 120-frame
+    # DamageCooldown advances GridEntity::VarData and runs the next reward; the trace stops
+    # at the 8th hit (the 9th spawns Uriel, whose AI is the bosses slice's)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.write(g.room() + 0x10, struct.pack("<i", 0xd))
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    idx = 7 + 4 * 15
+    g.reply(["sync %d" % (1 | 16 | 32 | 128 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        done = False
+        if kind == "F":
+            cell = g.ptr(g.room() + 0x30 + 8 * idx)
+            done = bool(cell) and g.i32(cell + 0x1c) >= 8
+        g.reply(["held 0"])
+        if done:
+            break
+
+
 def spikescontact(g, t, frames, rng):
     # the player standing still on a spike cell with a gaper walking into it: the contact
     # damage and the spikes' damage take turns on the player's DamageCooldown
@@ -2143,6 +2170,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootfiregrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 13),
         ["--set-stage=1", "--set-stage-type=0"]),
     "spikesgrid": (spikesgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "sacrifice": (sacrifice, ["--set-stage=1", "--set-stage-type=0"]),
     "spikescontact": (spikescontact, ["--set-stage=1", "--set-stage-type=0"]),
     "spikescontact2": (spikescontact2, ["--set-stage=1", "--set-stage-type=0"]),
     "shootprojgrid": (shootprojgrid, ["--set-stage=1", "--set-stage-type=0"]),
