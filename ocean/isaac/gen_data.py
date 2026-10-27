@@ -105,10 +105,12 @@ def boss_colors(data, rows):
 
 def anm2s(data):
     # every anm2 an entity config names, plus the grid sprites (the grid entities' own
-    # ANM2s, which no entity config names), in a stable order; animation names and event
-    # names become global ids (IS_AN_*, IS_EV_*) the sim's code refers to
+    # ANM2s, which no entity config names) and the HUD's fortune paper (its SlideIn/SlideOut
+    # sound is a gameplay draw), in a stable order; animation names and event names become
+    # global ids (IS_AN_*, IS_EV_*) the sim's code refers to
     files = sorted(({anm2_file(e, data) for e in data["entities"]}
-        | {f for f in data["anm2"] if f.startswith("grid/")}) & set(data["anm2"]))
+        | {f for f in data["anm2"] if f.startswith("grid/")}
+        | {"ui/ui_fortunepaper.anm2"}) & set(data["anm2"]))
     anim_names = {a["name"] for f in files for a in data["anm2"][f]["animations"]}
     event_names = {n for f in files for n in data["anm2"][f]["events"].values()}
     null_names = {n for f in files for n in data["anm2"][f]["nulls"].values()}
@@ -146,9 +148,10 @@ def anm2s(data):
                 x["loop"], len(trows), len(x["triggers"]), mask))
             trows += ["{%d, %d}" % t for t in x["triggers"]]
     index = {f: i for i, f in enumerate(files)}
-    doors = [f for f in files if f.startswith("grid/")]
+    doors = [f for f in files if f.startswith("grid/") or f == "ui/ui_fortunepaper.anm2"]
     anm2_id = ident("IS_ANM2_", doors)
-    out += ["enum {  // the grid entities' own sprites (the door kinds, the plate, the fire)"]
+    out += ["enum {  // the grid entities' own sprites (the door kinds, the plate, the fire)",
+        "             // and the HUD's fortune paper"]
     out += ["    %s = %d," % (anm2_id[f], index[f]) for f in doors]
     out += ["};"]
     out += ["#define IS_N_ANM2 %d" % len(files), "#define IS_N_ANIMS %d" % len(arows),

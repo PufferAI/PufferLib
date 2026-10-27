@@ -2249,6 +2249,7 @@ static int test_frames(int argc, char** argv) {
     dr.d = &d;
     for (int a = 0; a < argc; a++) {
         g.lev.n_room = 0;
+        g.hud_fortune.loaded = 0;   // a trace starts a run: its HUD is fresh
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;

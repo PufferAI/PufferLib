@@ -1674,6 +1674,10 @@ typedef struct IsGame {
     // ItemOverlay (Game+0xbe08): 'state' 2 while a delay-less overlay is shown, which
     // pauses Game::Update (only the overlay advances), and the frames it has played since
     int overlay_state, overlay_frame;
+    // HUD+0xc2700: ui_FortunePaper.anm2, played by HUD::ShowFortuneText. HUD::Update
+    // advances it once per game frame and plays sound 0xfc on its SlideIn/SlideOut
+    // triggers ("You Feel Blessed!" fires SlideIn two game frames after the text is shown)
+    IsSprite hud_fortune;
     // SoundEffects::IsPlaying for the two ambient loops of Room::update_ambient_sounds
     // (the SoundActors are Manager state and outlive a room change, unlike the eased
     // volumes Room::reset zeroes): 0 the fire loop (0x10d), 1 the insect swarm (4)
@@ -2170,6 +2174,7 @@ IS_FN V2 is_player_movement_input(uint32_t held) {
 }
 
 IS_FN void is_sound(IsGame* g, int id, int delay);
+IS_FN void is_hud_show_fortune(IsGame* g, int anim);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_has_effect(const IsPlayer* p, int id);
 IS_FN int is_num_held(const IsPlayer* p, int id);
@@ -6599,7 +6604,8 @@ IS_FN void is_sacrifice_reward(IsGame* g, int i) {
         break;
     case 3:
         if (is_rng_int(&rng, 2) == 0) {
-            g->lev.add_angel_chance += 0.15f;   // "You Feel Blessed!" (HUD text is visual)
+            g->lev.add_angel_chance += 0.15f;
+            is_hud_show_fortune(g, IS_AN_Text);     // "You Feel Blessed!"
         }
         break;
     case 4:
@@ -6618,6 +6624,7 @@ IS_FN void is_sacrifice_reward(IsGame* g, int i) {
             }
         } else {
             g->lev.add_angel_chance += 0.5f;
+            is_hud_show_fortune(g, IS_AN_Text);     // "You Feel Blessed!"
         }
         break;
     case 6:
@@ -24112,7 +24119,6 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
 // update ('P').
 IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int paused) {
     g->paused = paused;   // Game::IsPaused while the transition does the update
-    is_hook(g, 'G', 0);  // the even manager frame has begun before grid updates
     is_room_update_grids(g);
     is_room_path_decay(g);
     // Room::Update's boss count (Room+0x4168): the alive bosses of the last recount plus
@@ -27196,6 +27202,29 @@ IS_FN int is_render_lights_on(const IsGame* g) {
     return g->lighting && (0.0f < g->darkness || (g->curses & 1) || lit);
 }
 
+// HUD::ShowFortuneText: the paper at HUD+0xc2700 slides in with the given animation
+// ("Text" for a one-line text like "You Feel Blessed!", Text2/Text3 for two/three)
+IS_FN void is_hud_show_fortune(IsGame* g, int anim) {
+    is_sprite_play(&g->hud_fortune, anim, 1);
+}
+
+// HUD::Update, in the part that draws from the global MT: the fortune paper's clock and
+// its SlideIn/SlideOut sound. HUD::Update runs once per game frame, first thing in
+// Game::Update (HUD::LoadGraphics has loaded the paper before the first of them)
+IS_FN void is_hud_update(IsGame* g) {
+    is_hook(g, 'G', 0);  // the even manager frame has begun (before grid updates)
+    if (!g->hud_fortune.loaded) {
+        is_sprite_reset(&g->hud_fortune);
+        is_sprite_load(&g->hud_fortune, IS_ANM2_ui_ui_fortunepaper_anm2);
+    }
+    is_sprite_update(&g->hud_fortune);
+    if (((is_sprite_event(&g->hud_fortune, IS_EV_SlideIn)
+            || is_sprite_event(&g->hud_fortune, IS_EV_SlideOut)))
+            && is_sprite_playing(&g->hud_fortune, -1)) {
+        is_sound(g, 0xfc, 2);
+    }
+}
+
 // Game::Render's draws (every 60 Hz frame renders before it updates): Random(3) for the
 // hallucination snapshot while the room's frame count is 30, then the light pass over the
 // update list. The values only move sprites, so only the draws are kept.
@@ -27218,9 +27247,11 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->held = held;
     while (g->trans_state) {
         // the odd 60 Hz frame renders and only interpolates (no player update while the
-        // walk runs), the even one renders and then updates the transition
+        // walk runs), the even one renders and then updates the transition (its
+        // Game::Update starts with HUD::Update)
         is_render(g);
         is_render(g);
+        is_hud_update(g);
         is_transition_frame(g, held);
     }
     // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
@@ -27230,6 +27261,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     while (g->overlay_state == 2) {
         is_render(g);
         is_render(g);
+        is_hud_update(g);
         if (g->overlay_frame < 34) {
             g->overlay_frame++;     // ItemOverlay::Update's frame of the animation
             continue;
@@ -27255,6 +27287,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         }
     }
     is_render(g);
+    is_hud_update(g);
     g->frame++;
     is_level_update(g, held, 1, 0);
 }
