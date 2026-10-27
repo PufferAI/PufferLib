@@ -2548,6 +2548,20 @@ IS_FN void is_player_update(IsGame* g, uint32_t held, int interp) {
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 7);
         is_hook(g, 'U', 7);
+        if (g->room.water > 0.0f && 1.0f < v2_len_sq(e->vel)) {
+            is_mt_u32(&g->mt);
+            is_sound_in_init(g, 0x18e, 2);
+            is_cosmetic_effect(g, 99);
+            is_hook(g, 'U', 99);
+            int n = is_random_n(&g->mt, 5) + 3;
+            for (int i = 0; i < n; i++) {
+                is_mt_u32(&g->mt);
+                (void)is_random(&g->mt);  // RandomUnitVector
+                (void)is_random(&g->mt);  // velocity scale
+                is_cosmetic_effect(g, 99);
+                is_hook(g, 'U', 99);
+            }
+        }
     }
 }
 
