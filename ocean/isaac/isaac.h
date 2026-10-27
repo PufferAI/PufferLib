@@ -2200,23 +2200,64 @@ IS_FN void is_tear_update(IsGame* g, int s) {
         is_sound(g, 0x99, 2);
     }
     if (e->dead) {
-        // impact sound, the splash (cosmetic): seed, Init, and at full size the sprite
-        // rotation
-        int v = t->scale < 0.4f ? 80 : t->scale < 0.8f ? 79 : t->height <= -5.0f ? 12 : 13;
-        is_sound(g, v == 12 ? 0x96 : 0x102, 2);
-        is_mt_u32(&g->mt);
-        is_cosmetic_effect(g, v);
-        if (v == 12 || v == 13) {
-            is_random_n(&g->mt, 4);
+        // the death splash: the switch on Variant picks the impact sound and the effect
+        // variant (0x50/0x4f for a small tear, 0xc on the floor), then RandomU32 seeds the
+        // spawn and a full-size splash gets its sprite rotation from Random(4)
+        int snd, v;
+        switch (e->variant) {
+        case 0: case 3: case 5: case 6: case 7: case 10: case 0xb: case 0xe: case 0x10:
+        case 0x13: case 0x15: case 0x18: case 0x1a: case 0x1b: case 0x1f: case 0x20:
+        case 0x24:
+            if (t->scale < 0.4f) {
+                snd = 0x102;
+                v = 0x50;
+            } else if (t->scale < 0.8f) {
+                snd = 0x102;
+                v = 0x4f;
+            } else if (t->height <= -5.0f) {
+                snd = 0x96;
+                v = 0xc;
+            } else {
+                snd = 0x102;
+                v = 0xd;
+            }
+            break;
+        case 1: case 0xc: case 0xf: case 0x11: case 0x19: case 0x21: case 0x22: case 0x23:
+        case 0x25: case 0x26:
+            snd = 0x96;
+            v = 0xb;
+            break;
+        default:
+            // variants 2, 4, 8, 0xd, 0x12, 0x14, 0x17, 0x1c, 0x1d and 0x1e splash with
+            // Game::SpawnParticles bursts instead of an effect entity
+            assert(0);
+            snd = 0;
+            v = 0;
+        }
+        if (snd != 0) {
+            is_sound(g, snd, 2);
+        }
+        if (v != 0) {
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, v);
+            if (v != 0x4f && v != 1 && v != 0x50) {
+                is_random_n(&g->mt, 4);
+            }
         }
         // then up to four droplets around it, each updated at once
-        if (e->variant == 0) {
+        if (e->variant == 0x18 || e->variant == 0 || e->variant == 0x10 || e->variant == 0x1b
+                || (0x21 <= e->variant && e->variant <= 0x26)) {
             int k = is_random_n(&g->mt, 5);
+            if (e->variant == 0x1b && k < 3) {
+                k = 3;
+            }
             for (int i = 0; i < k; i++) {
                 is_mt_u32(&g->mt);
                 is_random(&g->mt);
                 is_random(&g->mt);
                 is_cosmetic_effect(g, 7);
+                // the Evil Eye's (0x136) droplet tint draws a Random() of its own
+                assert(!is_has_collectible(&g->player, 0x136));
                 is_hook(g, 'U', 7);
             }
         }
