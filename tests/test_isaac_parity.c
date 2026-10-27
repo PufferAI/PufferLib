@@ -8,10 +8,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <math.h>
 #include <setjmp.h>
+#include <unistd.h>
 #include "isaac.h"
 
 typedef struct Ent {
@@ -46,6 +48,8 @@ typedef struct Trace {
     const uint8_t* end;
 } Trace;
 
+// A trace file, raw or zstd-compressed (isaac_trace.py compresses a trace in place when its
+// recording ends; the records are highly repetitive, ~300x)
 static Trace trace_open(const char* path) {
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
@@ -54,9 +58,31 @@ static Trace trace_open(const char* path) {
     }
     struct stat st;
     fstat(fd, &st);
-    const uint8_t* m = mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    size_t size = st.st_size;
+    const uint8_t* m = (const uint8_t*)mmap(0, size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (size >= 4 && memcmp(m, "\x28\xb5\x2f\xfd", 4) == 0) {
+        munmap((void*)m, size);
+        assert(strchr(path, '\'') == NULL);
+        char cmd[4096];
+        snprintf(cmd, sizeof(cmd), "zstd -dcq -- '%s'", path);
+        FILE* z = popen(cmd, "r");
+        assert(z);
+        size_t cap = (size_t)1 << 26, n = 0, k;
+        uint8_t* buf = (uint8_t*)malloc(cap);
+        while ((k = fread(buf + n, 1, cap - n, z)) > 0) {
+            n += k;
+            if (n == cap) {
+                cap *= 2;
+                buf = (uint8_t*)realloc(buf, cap);
+            }
+        }
+        assert(pclose(z) == 0);
+        m = buf;
+        size = n;
+    }
     assert(memcmp(m, "ISTR", 4) == 0);
-    Trace t = {m + 8, m + st.st_size};
+    Trace t = {m + 8, m + size};
     return t;
 }
 
@@ -174,6 +200,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
     e->ent_coll = G(int, b, 0x56c);
     e->ent_hit = G(uint8_t, b, 0x570);
     e->grid_hit = G(uint8_t, b, 0x574);
+    e->flip_x = G(uint8_t, b, 0x51c);
     e->pre_grid_vel = G(V2, b, 0x578);
     e->grid_normal = G(V2, b, 0x580);
     e->birth_frame = G(int, b, 0x644);
@@ -274,6 +301,60 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         k->magnet = G(int, b, 0xc4c);
         k->anim_state = G(int, b, 0xc7c);
     }
+    if (e->type == 1000) {
+        int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
+        e->sprite.file = f;
+        e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
+        e->sprite.speed = G(float, b, 0x48 + 0x4d8);
+        import_anim(&e->sprite.base, b, 0x48, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
+        import_anim(&e->sprite.overlay, b, 0x48, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
+        IsEffect* ef = &e->u.eff;
+        ef->height = G(float, b, 0x740);
+        ef->falling_speed = G(float, b, 0x744);
+        ef->falling_accel = G(float, b, 0x748);
+        ef->sprite_scale = G(V2, b, 0x4e4);
+        ef->state = G(int, b, 0x788);
+        ef->min_radius = G(float, b, 0x78c);
+        ef->max_radius = G(float, b, 0x790);
+        ef->timeout = G(int, b, 0x794);
+        ef->lifespan = G(int, b, 0x798);
+        ef->is_following = G(uint8_t, b, 0x79c);
+        ef->follow_offset = G(V2, b, 0x7a0);
+        ef->rotation = G(float, b, 0x7ac);
+        ef->scale = G(float, b, 0x7b0);
+    }
+    if (e->type == 7) {
+        IsLaser* l = &e->u.laser;
+        l->offset = G(V2, b, 0x670);
+        l->depth = G(float, b, 0x67c);
+        l->sprite_scale = G(float, b, 0x4e4);
+        l->parent_offset = G(V2, b, 0x740);
+        l->start_angle = G(float, b, 0x748);
+        l->angle = G(float, b, 0x74c);
+        l->last_angle = G(float, b, 0x750);
+        l->tear_flags = G(uint64_t, b, 0x758);
+        l->timeout = G(int, b, 0x760);
+        l->first_update = G(uint8_t, b, 0x764);
+        l->sample = G(uint8_t, b, 0x765);
+        l->shrink = G(uint8_t, b, 0x766);
+        l->length = G(float, b, 0x768);
+        l->curve = G(float, b, 0x7f8);
+        l->radius = G(float, b, 0x7fc);
+        l->rotating = G(uint8_t, b, 0x800);
+        l->rot_delay = G(int, b, 0x804);
+        l->rot_degrees = G(float, b, 0x808);
+        l->rot_speed = G(float, b, 0x80c);
+        l->max_distance = G(float, b, 0x810);
+        l->homing_type = G(int, b, 0x814);
+        l->end = G(V2, b, 0x818);
+        l->no_follow = G(uint8_t, b, 0x820);
+        l->black_hp_chance = G(float, b, 0x83c);
+        l->multidim = G(uint8_t, b, 0x850);
+        l->c878 = G(uint8_t, b, 0x878);
+        l->one_hit = G(uint8_t, b, 0x879);
+        l->grid_hit = G(uint8_t, b, 0x87a);
+        l->c87b = G(uint8_t, b, 0x87b);
+    }
     if (e->type == 4) {
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -296,16 +377,13 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
     }
-    // the AIs that steer by the sprite's facing
+    // the AIs that steer by the sprite's rotation
     if (e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240 || e->type == 241
             || e->type == 242 || e->type == 304 || e->type == 281) {
-        e->flip_x = G(uint8_t, b, 0x51c);
         e->sprite_rotation = G(float, b, 0x4ec);
     }
-    if (e->type == 0x1f || e->type == 0xf3) {
-        e->flip_x = G(uint8_t, b, 0x51c);
-    }
     if (e->type == 1 || is_enemy(e)) {
+        e->slow_speed = G(float, b, 0x6b0);
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
         e->sprite.loaded = G(uint8_t, b, 0x48 + 0x4dd);
@@ -526,6 +604,38 @@ static void import_door(IsDoor* d, const uint8_t* b) {
     d->extra_visible = G(uint8_t, b, 0xa28);
 }
 
+// A door's ANM2 playback state: the base ANM2 at GridEntity_Door+0x48 and the ExtraSprite
+// at +0x540. The file and the four animation names follow from the room's types, stage and
+// the player's collectibles (load_animation_file), so replay it and then restore the
+// imported clock; a door already closing at the trace's first 'F' otherwise never reaches
+// frame 2 of "Close" and its sound (0x23) is never played.
+static void import_door_anims(IsGame* g, const Rec* r) {
+    for (int i = 0; i < r->n_blobs; i++) {
+        const Blob* b = &r->blobs[i];
+        if (b->tag != 2 || G(int, b->b, 0x8) != IS_GRID_DOOR) {
+            continue;
+        }
+        IsGrid* e = &g->room.grid[b->addr];
+        IsDoor* d = &g->room.door[e->door];
+        is_door_load_anims(g, b->addr);
+        import_anim(&d->sprite.base, b->b, 0x48, 0x10,
+            IS_TAB(IS_ANM2)[d->sprite.file].first_anim);
+        import_anim(&d->sprite.overlay, b->b, 0x48, 0x230,
+            IS_TAB(IS_ANM2)[d->sprite.file].first_anim);
+        d->sprite.loaded = G(uint8_t, b->b, 0x48 + 0x4dd);
+        d->sprite.speed = G(float, b->b, 0x48 + 0x4d8);
+        if (d->extra.loaded) {
+            import_anim(&d->extra.base, b->b, 0x540, 0x10,
+                IS_TAB(IS_ANM2)[d->extra.file].first_anim);
+            import_anim(&d->extra.overlay, b->b, 0x540, 0x230,
+                IS_TAB(IS_ANM2)[d->extra.file].first_anim);
+            d->extra.loaded = G(uint8_t, b->b, 0x540 + 0x4dd);
+            d->extra.speed = G(float, b->b, 0x540 + 0x4d8);
+        }
+        d->extra_visible = G(uint8_t, b->b, 0xa28);   // load_animation_file cleared it
+    }
+}
+
 static uint64_t import_room(IsRoom* r, const Rec* rec) {
     const uint8_t* b = rec_blob(rec, 1)->b;
     memset(r, 0, sizeof(*r));
@@ -570,6 +680,15 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
                     r->door_cell[slot] = (int16_t)g->addr;
                     import_door(&r->door[slot], g->b);
                 }
+            } else if (r->grid[g->addr].type == IS_GRID_PRESSURE_PLATE) {
+                // the plate's "Off"/"Switched"/"On" clock is gameplay
+                int file = IS_ANM2_grid_grid_pressureplate_anm2;
+                IsSprite* sp = is_grid_sprite(r, g->addr, file, 1);
+                import_anim(&sp->base, g->b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+                import_anim(&sp->overlay, g->b, 0x48, 0x230,
+                    IS_TAB(IS_ANM2)[file].first_anim);
+                sp->loaded = G(uint8_t, g->b, 0x48 + 0x4dd);
+                sp->speed = G(float, g->b, 0x48 + 0x4d8);
             }
         } else if (g->tag == 9) {
             IsGrid* e = &r->grid[g->addr];
@@ -601,8 +720,17 @@ static void import_mt(IsMt* m, const Rec* r) {
 
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
-static int modelled(int type) {
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9
+static int effect_modelled(int variant) {
+    // the roundy's wave; the creeps 0x16..0x1a are ported but their spawn sites still route
+    // through is_cosmetic_effect, so their records are not compared yet
+    return variant == 0x3d;
+}
+
+static int modelled(int type, int variant) {
+    if (type == 1000) {
+        return effect_modelled(variant);
+    }
+    return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9
         || (uint32_t)(type - 10) < 0x3de;
 }
 
@@ -721,7 +849,8 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     memset(slot_addr, 0, sizeof(slot_addr));
     int slot[MAX_ENTS];
     for (int i = 0, s = 1; i < r->n_ents; i++) {
-        slot[i] = r->ents[i].type == 1 ? 0 : modelled(r->ents[i].type) ? s++ : -1;
+        slot[i] = r->ents[i].type == 1 ? 0 : modelled(r->ents[i].type,
+            G(int, r->ents[i].b, 0x34)) ? s++ : -1;
         assert(slot[i] < IS_MAX_ENT);
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
@@ -773,6 +902,16 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             }
         }
         g->order[g->n_order++] = slot[i];
+    }
+    import_door_anims(g, r);   // after the player's items: the arcade door check reads them
+    // the falling ambient drips (effect variant 0x29) already in the room: their landing
+    // sound follows from the state the import carries (the sim schedules its own spawns)
+    for (int i = 0; i < r->n_ents; i++) {
+        const Ent* e = &r->ents[i];
+        if (e->type == 1000 && G(int, e->b, 0x34) == 0x29) {
+            is_drip_adopt(g, G(uint32_t, e->b, 0x720), G(float, e->b, 0x664),
+                G(float, e->b, 0x688), G(float, e->b, 0x65c));
+        }
     }
     keep_seen(g);
     g->room_enemies = G(int, rb, 0x16b8);
@@ -832,6 +971,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     CMP_F(vel.x);
     CMP_F(vel.y);
     CMP_I(grid_hit);
+    CMP_I(flip_x);
     CMP_I(dead);
     CMP_F(size);
     CMP_F(coll_damage);
@@ -888,6 +1028,32 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(sprite.base.events_now);
         CMP_I(sprite.base.events_seen);
     }
+    if (s->type == 1000) {
+        CMP_I(visible);
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_F(friction);
+        CMP_F(u.eff.height);
+        CMP_F(u.eff.falling_speed);
+        CMP_F(u.eff.falling_accel);
+        CMP_F(u.eff.sprite_scale.x);
+        CMP_F(u.eff.sprite_scale.y);
+        CMP_I(u.eff.state);
+        CMP_F(u.eff.min_radius);
+        CMP_F(u.eff.max_radius);
+        CMP_I(u.eff.timeout);
+        CMP_I(u.eff.lifespan);
+        CMP_I(u.eff.is_following);
+        CMP_F(u.eff.follow_offset.x);
+        CMP_F(u.eff.follow_offset.y);
+        CMP_F(u.eff.rotation);
+        CMP_F(u.eff.scale);
+        CMP_I(sprite.base.anim);
+        CMP_F(sprite.base.position);
+        CMP_I(sprite.base.playing);
+        CMP_I(sprite.base.events_now);
+        CMP_I(sprite.base.events_seen);
+    }
     if (s->type == 4) {
         CMP_I(ent_coll);
         CMP_I(grid_coll);
@@ -915,11 +1081,7 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
     }
     if (s->type == 0x19 || s->type == 27 || s->type == 225 || s->type == 240 || s->type == 241
             || s->type == 242 || s->type == 304 || s->type == 281) {
-        CMP_I(flip_x);
         CMP_F(sprite_rotation);
-    }
-    if (s->type == 0x1f || s->type == 0xf3) {
-        CMP_I(flip_x);
     }
     if (s->type == 5) {
         CMP_I(ent_coll);
@@ -943,6 +1105,48 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_F(friction);
         CMP_F(mass);
         CMP_F(shadow);
+    }
+    if (s->type == 7) {
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(visible);
+        CMP_I(subtype);
+        CMP_F(u.laser.offset.x);
+        CMP_F(u.laser.offset.y);
+        CMP_F(u.laser.depth);
+        CMP_F(u.laser.sprite_scale);
+        CMP_F(u.laser.parent_offset.x);
+        CMP_F(u.laser.parent_offset.y);
+        CMP_F(u.laser.start_angle);
+        CMP_F(u.laser.angle);
+        CMP_F(u.laser.last_angle);
+        CMP_I(u.laser.tear_flags);
+        CMP_I(u.laser.timeout);
+        CMP_I(u.laser.first_update);
+        CMP_I(u.laser.sample);
+        CMP_I(u.laser.shrink);
+        CMP_F(u.laser.length);
+        CMP_F(u.laser.curve);
+        CMP_F(u.laser.radius);
+        CMP_I(u.laser.rotating);
+        CMP_I(u.laser.rot_delay);
+        CMP_F(u.laser.rot_degrees);
+        CMP_F(u.laser.rot_speed);
+        CMP_F(u.laser.max_distance);
+        CMP_I(u.laser.homing_type);
+        CMP_F(u.laser.end.x);
+        CMP_F(u.laser.end.y);
+        CMP_I(u.laser.no_follow);
+        CMP_F(u.laser.black_hp_chance);
+        CMP_I(u.laser.multidim);
+        CMP_I(u.laser.c878);
+        CMP_I(u.laser.one_hit);
+        CMP_I(u.laser.grid_hit);
+        CMP_I(u.laser.c87b);
+        CMP_F(sprite_rotation);
+        CMP_I(parent);
+        CMP_F(target_pos.x);
+        CMP_F(target_pos.y);
     }
     if (s->type == 9) {
         CMP_F(u.proj.height);
@@ -1024,6 +1228,26 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
         cmp_i(d, "target_index", frame, sd->target_index, gd.target_index);
         cmp_i(d, "busted", frame, sd->busted, gd.busted);
         cmp_i(d, "extra_visible", frame, sd->extra_visible, gd.extra_visible);
+    }
+    if (s->type == IS_GRID_PRESSURE_PLATE) {
+        // the plate's "Off"/"Switched"/"On" clock (Room's IsGridAnim pool by cell)
+        IsAnimState ga;
+        int file = IS_ANM2_grid_grid_pressureplate_anm2;
+        import_anim(&ga, b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
+        const IsSprite* sp = 0;
+        for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
+            if (r->anim[k].cell == i) {
+                sp = &r->anim[k].sprite;
+            }
+        }
+        assert(sp != 0);
+        cmp_i(d, "plate anim", frame, sp->base.anim, ga.anim);
+        cmp_f(d, "plate position", frame, sp->base.position, ga.position);
+        cmp_i(d, "plate playing", frame, sp->base.playing, ga.playing);
+        cmp_i(d, "plate events_now", frame, (long)sp->base.events_now,
+            (long)ga.events_now);
+        cmp_i(d, "plate events_seen", frame, (long)sp->base.events_seen,
+            (long)ga.events_seen);
     }
 }
 
@@ -1181,7 +1405,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
         if (e->type == 1) {
             cmp_ent(d, frame, &g->ent[0], e->b);
             cmp_player(d, frame, &g->player, e->b, items_of(r));
-        } else if (modelled(e->type)) {
+        } else if (modelled(e->type, G(int, e->b, 0x34))) {
             int s = find_seed(g, G(uint32_t, e->b, 0x720), e->type);
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
@@ -1256,15 +1480,26 @@ static void unmodelled(IsGame* g, const Rec* r) {
 // expecting a player 'P', 'U' records of the tear it spawned (its synchronous first
 // update, inside the player's update) carry nothing the 'P' does not; any other record
 // there means the sim missed a spawn, which the MT check then reports.
-// Entity types whose updates the sim runs and the trace brackets with 'U'
-static int u_modelled(int type) {
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 9;
+// Entity types whose updates the sim runs and the trace brackets with 'U'. An effect's 'U'
+// record carries only its type, so the InitSeed decides: a modelled effect is one the sim
+// holds (the creeps and the wave), a cosmetic one is not
+static int u_modelled(const IsGame* g, const Rec* r) {
+    int type = rec_type(r);
+    if (type != 1000) {
+        return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9;
+    }
+    for (int s = 0; s < IS_MAX_ENT; s++) {
+        if (g->ent[s].type == 1000 && g->ent[s].init_seed == rec_seed(r)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static const Rec* expect(Driver* dr, char kind, IsGame* g) {
     while (next_rec(dr)) {
         const Rec* r = &dr->r;
-        if ((r->kind == kind && (kind != 'U' || u_modelled(rec_type(r)))) || r->kind == 'F') {
+        if ((r->kind == kind && (kind != 'U' || u_modelled(g, r))) || r->kind == 'F') {
             return r;
         }
         if (kind == 'P') {
@@ -1280,7 +1515,7 @@ static const Rec* expect(Driver* dr, char kind, IsGame* g) {
 // modelled update: their MT is the state that update starts from
 static void drain(Driver* dr, IsGame* g) {
     while (next_rec(dr)) {
-        if (dr->r.kind != 'U' || u_modelled(rec_type(&dr->r))) {
+        if (dr->r.kind != 'U' || u_modelled(g, &dr->r)) {
             dr->pushed = 1;
             return;
         }
@@ -1304,7 +1539,7 @@ static void gap(Driver* dr, IsGame* g, int type, uint32_t seed) {
         if (r.kind == 'F' || r.kind == 'B' || r.kind == 'A') {
             break;
         }
-        if (r.kind == 'U' && u_modelled(rec_type(&r))) {
+        if (r.kind == 'U' && u_modelled(g, &r)) {
             break;
         }
     }
@@ -1336,6 +1571,23 @@ static void skip_frame(const Rec* r) {
 static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 'G') {
         dr.grid_phase = 1;
+        return;
+    }
+    if (kind == 'i') {
+        // a modelled effect's Init: its 'I' record carries the game's MT right after it,
+        // which the sim's own draws must already match (compare only, never resync)
+        const IsEnt* e = &g->ent[arg];
+        if (next_rec(&dr)) {
+            const Rec* r = &dr.r;
+            int ok = r->kind == 'I' && rec_type(r) == e->variant
+                && rec_seed(r) == e->init_seed;
+            cmp_i(dr.d, "effect init record", dr.isaac_frame, ok, 1);
+            if (!ok) {
+                dr.pushed = 1;
+                return;
+            }
+            cmp_mt(dr.d, dr.isaac_frame, "effect init", &g->mt, r);
+        }
         return;
     }
     if (kind == 'P') {
@@ -1408,7 +1660,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         const IsEnt* e = &g->ent[arg];
         // effect updates and spawns of unmodelled entities may come before the AI start
         while (next_rec(&dr) && kind == 'B' && (dr.r.kind == 'I'
-                || (dr.r.kind == 'U' && !u_modelled(rec_type(&dr.r))))) {
+                || (dr.r.kind == 'U' && !u_modelled(g, &dr.r)))) {
             unmodelled(g, &dr.r);
         }
         if (!dr.ok && !dr.pushed) {
@@ -1465,7 +1717,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         if (kind == 'I' && r->kind == 'U' && rec_type(r) == 2) {
             continue;  // first update of a tear spawned earlier in this update
         }
-        if (kind == 'I' && r->kind == 'U' && u_modelled(rec_type(r))) {
+        if (kind == 'I' && r->kind == 'U' && u_modelled(g, r)) {
             cmp_i(dr.d, "effect init record", -1, kind, r->kind);
             dr.pushed = 1;
             return;
@@ -1723,7 +1975,8 @@ static void import_level_state(IsGame* g, const Blob* b) {
         d->grid_index = e->grid_index;
         d->safe_index = e->safe_index;
         d->list_index = e->list_index;
-        d->data = e->pool == 0xffff ? -1 : (int)IS_ROOMCFG_RANGE[e->pool][0] + (int)e->idx;
+        d->data = e->pool == 0xffff ? -1
+            : (int)IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0] + (int)e->idx;
         d->doors = e->doors;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = (int16_t)e->neighbor[k];
@@ -1770,8 +2023,8 @@ static int test_levels(int argc, char** argv) {
                     uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
                     q += 8;
                     assert(st < IS_N_ROOMCFG_STAGES);
-                    assert(cnt == IS_ROOMCFG_RANGE[st][1]);
-                    memcpy(&g.lev.weight[IS_ROOMCFG_RANGE[st][0]], q, cnt * 4);
+                    assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
+                    memcpy(&g.lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
                     q += cnt * 4;
                 }
                 assert((uint32_t)(q - w) == nw);
@@ -1825,14 +2078,14 @@ static int test_levels(int argc, char** argv) {
                 uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
                 if (e->pool != 0xffff) {
                     LCD("desc pool", di == 0xffff ? 0xffff
-                        : (uint32_t)(di - IS_ROOMCFG_RANGE[e->pool][0]), e->idx);
+                        : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
                 } else {
                     LCD("desc data", di, 0xffff);
                 }
                 if (e->pool == 0xffff || s->data < 0) {
                     continue;
                 }
-                const IsRoomCfg* c = &IS_ROOMCFG[s->data];
+                const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
                 LCD("cfg type", c->type, e->ctype);
                 LCD("cfg variant", c->variant, e->cvar);
                 LCD("cfg subtype", c->subtype, e->csub);
@@ -1965,10 +2218,18 @@ static int test_pathfinder(void) {
     return 0;
 }
 
+// A failed check aborts through assert; its core dump (the trace and every IsGame, GBs that
+// systemd-coredump compresses) is never read, and hundreds of them loaded the machine
+static void no_core_dumps(void) {
+    struct rlimit none = {0, 0};
+    setrlimit(RLIMIT_CORE, &none);
+}
+
 // ocean/isaac/isaac_play.c (the real-game policy runner) includes this file for its trace
 // import and defines ISAAC_IMPORT_ONLY to leave the tests out
 #ifndef ISAAC_IMPORT_ONLY
 int main(int argc, char** argv) {
+    no_core_dumps();
     if (getenv("ISAAC_DIFFS")) {
         diff_cap = atoi(getenv("ISAAC_DIFFS"));
     }
