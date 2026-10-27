@@ -711,9 +711,10 @@ def grids(g, t, frames, rng):
     walk(g, t, frames, rng, bits=2 | 8 | 128, bomb=40)
 
 
-def shootpoopgrid(g, t, frames, rng):
-    grid_cells(g, [(9, 4, 14, 0, 7200, 0)])
-    g.reply(["sync %d" % (1 | 4 | 16 | 1024 | 2048)])
+def shootpoopgrid(g, t, frames, rng, typ=14, variant=0):
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    grid_cells(g, [(9, 4, typ, variant, 7200, 0)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 16 | 32 | 1024 | 2048)])
     n = 0
     while n < frames:
         kind, args = g.sync()
@@ -749,6 +750,8 @@ def rocksgrid(g, t, frames, rng):
 
 SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "shootgrid": (shootgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "shoottntgrid": (lambda g, t, f, r: shootpoopgrid(g, t, f, r, 12),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "shootpoopgrid": (shootpoopgrid, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesgrid": (walk, ["--set-stage=3", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),

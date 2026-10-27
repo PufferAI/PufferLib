@@ -422,6 +422,7 @@ typedef struct IsRoom {
     float amb_sfx[2];       // Room+0x3c28, +0x3c2c the last ambient sound volumes (0x10d, 4)
     float ambient_value[2], ambient_delta[2];  // Room+0x3c38/40 and +0x3c54/5c
     int ambient_frame[2], ambient_duration[2]; // Room+0x3c44/48 and +0x3c60/64
+    int shockwave_next;                       // Room+0x3c68
     int perimeter_time, perimeter_count;      // Room+0x4158/5c
     int room_timer;                           // Room+0x4170
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
@@ -13100,7 +13101,11 @@ IS_FN void is_ai_monstro(IsGame* g, int s) {
             e->ent_coll = 4;
             if (f == 0x22) {
                 is_sound(g, 0x30, 2);
-                // the landing shockwave only draws (Room::Render reads the params)
+                int wave = ++g->room.shockwave_next % 2;
+                g->room.ambient_value[wave] = 0.0f;
+                g->room.ambient_delta[wave] = 0.025f;
+                g->room.ambient_frame[wave] = 0;
+                g->room.ambient_duration[wave] = 10;
                 IsParams q = is_params(g);
                 is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
                 n->state_frame = n->state_frame + 1;

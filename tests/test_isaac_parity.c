@@ -533,6 +533,7 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     r->perimeter_time = G(int, b, 0x4158);
     r->perimeter_count = G(int, b, 0x415c);
     r->room_timer = G(int, b, 0x4170);
+    r->shockwave_next = G(int, b, 0x3c68);
     r->greed_timer = -1;   // Room+0x41a8, -1 outside Greed mode
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
@@ -987,6 +988,7 @@ static void cmp_room(Diff* d, int frame, const IsRoom* s, const Rec* r) {
     }
     CMP_I(perimeter_time);
     CMP_I(room_timer);
+    CMP_I(shockwave_next);
     if (rec_blob(r, 6)->size >= 44) {
         CMP_I(desc_flags);
     }
