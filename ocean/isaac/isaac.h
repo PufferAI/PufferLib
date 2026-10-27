@@ -2171,6 +2171,8 @@ IS_FN void is_cosmetic_effect(IsGame* g, int variant) {
     is_hook(g, 'I', variant);
 }
 
+IS_FN int is_room_damage_grid(IsGame* g, int i, int dmg);
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
@@ -2204,6 +2206,16 @@ IS_FN void is_tear_update(IsGame* g, int s) {
         e->exists = 0;
         return;
     }
+    if (t->tear_flags & 1) {
+        e->grid_coll = IS_EGC_NONE;
+        if (is_random_n(&g->mt, 4) == 0) {
+            int i = is_grid_index(&g->room, e->pos);
+            if (i >= 0) {
+                is_room_damage_grid(g, i, 1);
+                assert(g->room.grid[i].type != 3);  // spectral tear grid trigger (grid slice)
+            }
+        }
+    }
     const IsRoom* r = &g->room;
     float h = t->height;
     if (h <= -5.0f) {
@@ -2211,7 +2223,8 @@ IS_FN void is_tear_update(IsGame* g, int s) {
         int c = is_grid_collision(r, i);
         int wall = c == IS_GC_WALL || c == IS_GC_WALL_EXCEPT_PLAYER;
         int pit_path = c == IS_GC_WALL_EXCEPT_PLAYER && i >= 0 && r->grid[i].path == 3000;
-        if (e->grid_hit && (-60.0f < h || c == IS_GC_WALL || (wall && !pit_path))) {
+        if (e->grid_hit && ((-60.0f < h && !(t->tear_flags & 1))
+                || c == IS_GC_WALL || (wall && !pit_path))) {
             t->death_reason |= 1;
             e->dead = 1;
             if (wall) {
@@ -13161,7 +13174,7 @@ IS_FN int is_will_collide_with_grid(const IsGame* g, const IsEnt* e, V2 disp) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
 IS_FN int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant == 0 && tr->tear_flags == 0);
+    assert(t->variant == 0 && !(tr->tear_flags & ~1ull));
     int ot = o->type;
     if (ot == 4) {
         // a bomb is not hit while it is still rising from the throw; it then only joins
