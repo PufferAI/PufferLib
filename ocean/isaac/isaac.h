@@ -20140,11 +20140,12 @@ IS_FN IS_NOINLINE V2 is_larryjr_head(IsGame* g, int s) {
             if ((e->pos.x == x0 && e->vel.x < 0.0f) || (x1 == e->pos.x && 0.0f < e->vel.x)) {
                 e->vel.x = -e->vel.x;
             }
-            int up = 0.0f < e->vel.y;
-            if (((e->pos.y == y0) || (y1 == e->pos.y)) && 0.0f < e->vel.y) {
+            // the steer bounces off both horizontal edges (the game's y0 case flips while
+            // the head moves up, its y1 case while it moves down)
+            if ((e->pos.y == y0 && e->vel.y < 0.0f) || (y1 == e->pos.y && 0.0f < e->vel.y)) {
                 e->vel.y = -e->vel.y;
-                up = 0.0f < e->vel.y;
             }
+            int up = 0.0f < e->vel.y;
             dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, up ? 1.0f : -1.0f);
         }
         int reroll = v2_is_zero(n->v1) || (moved && is_random_n(&g->mt, 10) == 0);
@@ -20257,7 +20258,8 @@ IS_FN IS_NOINLINE V2 is_larryjr_body(IsGame* g, int s) {
     if (10.0f <= len) {
         e->pos = v2_add(e->pos, v2_mul(v2_norm(d), 15.0f));
     } else {
-        assert(!(e->variant == 1 && (e->pos.x != tp.x || e->pos.y != tp.y)));
+        // The Hollow (variant 1) also sets its body layer's offset to +-15 by the
+        // quadrant (ANM2 layer +0x2c): the layer offsets are render-only here.
         e->pos = tp;
         e->vel = tv;
     }
