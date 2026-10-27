@@ -259,6 +259,20 @@ IS_FN float is_fmodf(float x, float y) {
 #endif
 }
 
+// NormalizeAngle: into (-180, 180], wrapping by fmod only past a full turn
+IS_FN float is_normalize_angle(float a) {
+    if (360.0f < fabsf(a)) {
+        a = is_fmodf(a, 360.0f);
+    }
+    if (180.0f < a) {
+        return a - 360.0f;
+    }
+    if (a < -180.0f) {
+        return a + 360.0f;
+    }
+    return a;
+}
+
 // floor and trunc are exact per IEEE; the device port works on the bits, like the
 // host's roundsd path.
 IS_FN float is_floorf(float x) {
@@ -683,6 +697,40 @@ typedef struct IsDamage {
     int src_type, src_spawner;      // +0x8 +0x10 the source EntityRef's Type, SpawnerType
 } IsDamage;
 
+// Entity_Laser members (+0x38, +0x670, +0x740..): its own PositionOffset and DepthOffset
+// (the base entity's, which only beams use) and the beam's geometry and state
+typedef struct IsLaser {
+    V2 offset;                      // +0x670 PositionOffset: the beam's anchor shift
+    float depth;                    // +0x67c DepthOffset (render order only)
+    float sprite_scale;             // +0x4e4 SpriteScale.X: the shrink animation
+    V2 parent_offset;               // +0x740 ParentOffset: Position - the parent's at spawn
+    float start_angle;              // +0x748 StartAngleDegrees
+    float angle;                    // +0x74c AngleDegrees
+    float last_angle;               // +0x750 LastAngleDegrees
+    uint64_t tear_flags;            // +0x758 TearFlags
+    int timeout;                    // +0x760 Timeout: counts to 0, then the beam removes
+    uint8_t first_update;           // +0x764 FirstUpdate
+    uint8_t sample;                 // +0x765 SampleLaser: a HomingLaser beam (player-only)
+    uint8_t shrink;                 // +0x766 Shrink: the beam fades instead of dying
+    float length;                   // +0x768 LaserLength
+    float curve;                    // +0x7f8 CurveStrength
+    float radius;                   // +0x7fc Radius (damage_light_ring)
+    uint8_t rotating;               // +0x800 IsActiveRotating
+    int rot_delay;                  // +0x804 RotationDelay
+    float rot_degrees;              // +0x808 RotationDegrees
+    float rot_speed;                // +0x80c RotationSpd
+    float max_distance;             // +0x810 MaxDistance
+    int homing_type;                // +0x814 HomingType
+    V2 end;                         // +0x818 EndPoint
+    uint8_t no_follow;              // +0x820 DisableFollowParent
+    float black_hp_chance;          // +0x83c BlackHpDropChance
+    uint8_t multidim;               // +0x850 MultidimensionalTouched
+    uint8_t c878;                   // +0x878
+    uint8_t one_hit;                // +0x879 OneHit: the damage clears after the first hit
+    uint8_t grid_hit;               // +0x87a the beam's own grid hit flag (sampled beams)
+    uint8_t c87b;                   // +0x87b play_sound's played flag
+} IsLaser;
+
 // Entity (base class). Comments give the game's member offsets.
 typedef struct IsEnt {
     int index;                      // +0x28 Index (room spawn counter)
@@ -737,6 +785,7 @@ typedef struct IsEnt {
         IsPickup pickup;
         IsBomb bomb;
         IsEffect eff;
+        IsLaser laser;
     } u;
 } IsEnt;
 
@@ -1758,6 +1807,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
 
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
+IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
 IS_FN const IsItemCfg* is_item_config(int id);
 IS_FN const IsItemCfg* is_trinket_config(int id);
@@ -1817,6 +1867,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_bomb_init(g, e);
     } else if (type == 1000) {
         is_effect_init(g, e);
+    } else if (type == 7) {
+        is_laser_init(g, e);
     } else if (is_enemy(e)) {
         is_npc_init(g, e);
     }
@@ -3901,6 +3953,527 @@ IS_FN int is_try_shoot(IsGame* g, int s, float range, int cooldown, int delay, i
         n->projectile_delay = next - 1;
     }
     return shot;
+}
+
+// ---- Lasers (Entity_Laser) ----
+
+// Room::GetClampedPosition's margins form (the flying enemies' section) and
+// Vector2::FromAngle (the pickups' section)
+IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr, float b);
+IS_FN V2 is_from_angle(float deg);
+
+// Entity_Laser::IsPlayerLaser: a beam of the player's team, by its parent or its spawner
+IS_FN int is_laser_is_player(const IsGame* g, const IsEnt* e) {
+    if (0 <= e->parent) {
+        const IsEnt* p = &g->ent[e->parent];
+        if (p->type == 2) {
+            if (p->spawner_type == 1) {
+                return 1;
+            }
+        } else if (p->type == 3 || p->type == 1) {
+            return 1;
+        }
+    }
+    return e->spawner_type == 1 || e->spawner_type == 3;
+}
+
+// Entity_Laser::CanDamageEntity: an enemy beam hits the player and vulnerable enemies, a
+// player beam the enemies (and 0x21/0xf5/0x124 on contact), and a charmed spawner's beam
+// reaches across teams; a familiar of variant 0x3e/0x43 is always hit
+IS_FN int is_laser_can_damage(const IsGame* g, const IsEnt* e, int os) {
+    const IsEnt* o = &g->ent[os];
+    int own = 0, same = 0;
+    if (0 <= e->parent) {
+        own = g->ent[e->parent].type;
+        same = 1;
+        if (g->ent[e->parent].flags & 0x100) {
+            own = o->type;   // a charmed spawner: no team check
+        }
+    }
+    int t = o->type;
+    int special = 0;
+    int cross = same;
+    if (t == 3) {
+        special = 1;
+        cross = same;
+        if (o->variant != 0x3e) {
+            special = o->variant == 0x43;
+        }
+    }
+    int hit = 0;
+    if ((e->parent != os && !o->dead && o->ent_coll != 0 && 0.0f < o->max_hp) || special) {
+        if (own != t || cross) {
+            if (!is_laser_is_player(g, e)) {
+                hit = t == 1 || is_vulnerable_enemy(o);
+            } else {
+                int v = is_vulnerable_enemy(o);
+                if (!v || (o->flags & 0x20000000)) {
+                    v = 0;
+                    if (o->ent_coll != 0) {
+                        v = 1;
+                        if (t != 0x21 && t != 0x124) {
+                            v = t == 0xf5;
+                        }
+                    }
+                }
+                hit = v;
+            }
+        }
+    }
+    return hit;
+}
+
+// Entity_Laser::play_sound: the beam's start sound by variant and parent (a beam of a beam
+// is silent, as is an invisible one)
+IS_FN void is_laser_play_sound(IsGame* g, const IsEnt* e) {
+    const IsLaser* l = &e->u.laser;
+    if (l->c87b != 0 || e->visible == 0) {
+        return;
+    }
+    int pt = -1;
+    if (0 <= e->parent) {
+        pt = g->ent[e->parent].type;
+        if (pt == 7) {
+            return;
+        }
+    }
+    int v = e->variant;
+    if (v == 1 || v == 8 || v == 9) {
+        if (0 <= e->parent) {
+            if (pt == 0x31 || pt == 0x2b) {
+                is_sound(g, 7, 2);
+                return;
+            }
+            if (pt == 1) {
+                if (e->subtype != 0) {
+                    return;
+                }
+                is_sound(g, 7, 2);
+                return;
+            }
+            if (pt == 0x54) {
+                is_sound(g, 0xd3, 2);
+                return;
+            }
+            if (pt == 0x3c) {
+                is_sound(g, 0x85, 2);
+                return;
+            }
+        }
+        is_sound(g, 5, 2);   // the fall-through of the case block into variant 3's
+    } else if (v == 3) {
+        is_sound(g, 5, 2);
+    } else if (v == 2) {
+        if (0 <= e->parent) {
+            if (pt == 1) {
+                if (e->subtype != 0) {
+                    return;
+                }
+                is_sound(g, 0x85, 2);
+                return;
+            }
+            if (pt == 0xc9) {
+                is_sound(g, 0x85, 0x1e);
+                return;
+            }
+        }
+        is_sound(g, 0x85, 2);
+    } else if (v == 5) {
+        is_sound(g, 0x85, 2);
+    } else if (v == 6) {
+        is_sound(g, 0xef, 2);
+    }
+}
+
+// Entity_Laser::spawn_impact: the beam's head effect (1000.0x32), parented to the beam and
+// updated at once; variant 2 draws its facing and rotation. All cosmetic beyond the draws
+IS_FN void is_laser_spawn_impact(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    int v = e->variant;
+    if (v == 4) {
+        return;
+    }
+    if (v == 2 && e->subtype != 4) {
+        (void)is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x32);
+        is_hook(g, 'U', 0x32);
+        (void)is_random_n(&g->mt, 2);   // FlipX
+        (void)is_random_n(&g->mt, 4);   // sprite rotation, 90 degrees a step
+        return;
+    }
+    if ((v == 3 || v == 1 || v == 9 || (v == 6 && (e->spawner_type == 0x19a
+            || e->spawner_type == 1))) && e->subtype == 0) {
+        // the effect's subtype (2 for variant 3, 4 for a fading variant 6, 3 for the
+        // Cage's visor) only picks its sprite
+        (void)is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x32);
+        is_hook(g, 'U', 0x32);
+    }
+}
+
+// Entity_Laser::CalculateEndPoint: the beam's far end along its direction, clamped to the
+// room grown by the offset and the margin
+IS_FN V2 is_laser_end_point(const IsGame* g, V2 start, V2 dir, V2 off, float margin) {
+    const IsRoom* r = &g->room;
+    // the players' clip is challenge 30's (Pitch Black)
+    assert(g->challenge != 0x1e);
+    float maxx = margin + (r->right - off.x);
+    float minx = (r->left - off.x) - margin;
+    float maxy = margin + (r->bottom - off.y);
+    float miny = (r->top - off.y) - margin;
+    V2 p;
+    p.x = maxx - 1.0f <= start.x ? maxx - 1.0f : start.x;
+    p.y = maxy - 1.0f <= start.y ? maxy - 1.0f : start.y;
+    if (minx + 1.0f >= p.x) {
+        p.x = minx + 1.0f;
+    }
+    if (miny + 1.0f >= p.y) {
+        p.y = miny + 1.0f;
+    }
+    V2 end = v2_add(p, v2_mul(dir, 1200.0f));
+    return is_clamped_position_margins(r, end, -margin - off.x, -margin - off.y,
+        off.x - margin, off.y - margin);
+}
+
+// Entity_Laser::do_damage: the player always takes a point of damage per hit (flags 8, 30
+// frames), everything else the beam's CollisionDamage; OneHit clears it after the hit
+IS_FN void is_laser_do_damage(IsGame* g, int s, int os, float dmg, int full) {
+    IsEnt* e = &g->ent[s];
+    IsEnt* o = &g->ent[os];
+    assert(e->subtype == 0);   // a circle laser (SubType 1..3) is the player's
+    if (o->type == 1) {
+        is_player_take_damage(g, 1.0f, 8);
+    } else {
+        assert(o->type != 3);   // a familiar's damage goes through its own child entity
+        is_take_damage(g, o, dmg, full ? 0x4008 : 8, 0x1e, s);
+    }
+    // the rider flags of a player laser's hits (slow, poison, freeze, ...) are the items'
+    assert(e->spawner_type != 1);
+}
+
+// Entity_Laser::damage_grid: only a player beam damages the grid entities it crosses
+IS_FN void is_laser_damage_grid(IsGame* g, int s, int dmg, V2 off) {
+    IsEnt* e = &g->ent[s];
+    assert(!e->u.laser.sample);   // sampled beams sweep their samples instead
+    if (!is_laser_is_player(g, e)) {
+        return;
+    }
+    V2 dir = is_from_angle(e->u.laser.angle);
+    const IsRoom* r = &g->room;
+    int n = r->w * r->h;
+    for (int i = 0; i < n; i++) {
+        if (0x1c0 <= i || r->grid[i].type == IS_GRID_NULL) {
+            continue;
+        }
+        V2 d = v2_add(v2_sub(is_grid_pos(r, i), e->pos), off);
+        if (fabsf(dir.y * d.x + dir.x * d.y) < e->size + 15.0f
+                && 0.0f < d.x * dir.x + d.y * dir.y) {
+            is_room_damage_grid(g, i, dmg);
+        }
+    }
+}
+
+// Entity_Laser::damage_entities: the straight beam's collision, an oriented box check
+// along the beam (in double: LaserLength + |PositionOffset.Y| against the along distance)
+IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    assert(!l->sample);   // a sampled beam tests its samples (HomingLaser)
+    assert(e->spawner_type != 1);   // a player beam's damage modifiers are the items'
+    V2 dir = is_from_angle(l->angle);
+    int n = g->n_order;
+    for (int k = 0; k < n; k++) {
+        int os = g->order[k];
+        if (!is_laser_can_damage(g, e, os)) {
+            continue;
+        }
+        IsEnt* o = &g->ent[os];
+        V2 d = v2_sub(o->pos, e->pos);
+        float size = e->variant == 4 ? v2_len(d) * 0.1f : o->size + e->size;
+        float perp = fabsf(d.x * dir.y - dir.x * d.y);
+        float dot = d.x * dir.x + d.y * dir.y;
+        if (size <= perp || dot <= 0.0f
+                || (double)l->length + (double)fabsf(l->offset.y) <= (double)dot) {
+            continue;
+        }
+        is_laser_do_damage(g, s, os, dmg, 0);
+    }
+}
+
+// Entity_Laser::damage: the grid along the beam, then the entities; OneHit empties the
+// CollisionDamage so only the frame's first hit counts
+IS_FN void is_laser_damage(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    assert(e->subtype == 0);
+    assert(!(l->tear_flags & 0x200080));   // the distance-scaled beams are circle lasers
+    V2 off = v2_mul(l->offset, 0.8f);
+    is_laser_damage_grid(g, s, 1, off);
+    is_laser_damage_entities(g, s, e->coll_damage);
+    if (l->one_hit) {
+        e->coll_damage = 0.0f;
+    }
+}
+
+// Entity_Laser::update_laser for a straight beam: the parent follow, variant 2's angle
+// jitter, the endpoint along the room's clamp, the max distance and the beam length, the
+// parent's death, the shrink, then the damage, the timeout and the active rotation. The
+// sampled beams (HomingLaser) are player-only and stay asserted.
+IS_FN void is_laser_update_laser(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    assert(!l->sample);
+    assert(e->subtype == 0);
+    if (0 <= e->parent && !l->no_follow) {
+        if (!v2_is_zero(e->target_pos)) {
+            e->pos = e->target_pos;
+        } else {
+            const IsEnt* p = &g->ent[e->parent];
+            if (p->type == 1) {
+                // the player's own beam rides the shooting animation's offset too
+                e->pos = v2_add(v2_add(p->pos, l->parent_offset), g->player.tears_offset);
+            } else if (e->spawner_type == 1) {
+                e->pos = p->pos;
+            } else {
+                e->pos = v2_add(p->pos, l->parent_offset);
+            }
+        }
+    }
+    if (e->variant == 2) {
+        l->angle = (is_random(&g->mt) - is_random(&g->mt)) * 3.0f + l->start_angle;
+    }
+    int v = e->variant;
+    if ((uint32_t)(v - 1) < 3 || v == 5 || v == 7 || v == 8 || v == 9) {
+        V2 start = v2_add(e->pos, l->offset);
+        V2 dir = is_from_angle(l->angle);
+        if (e->grid_coll == 6) {
+            assert(0);   // Room::GetLaserTarget (the Vis sisters' beams)
+        } else if (e->grid_coll == IS_EGC_WALLS) {
+            l->end = is_laser_end_point(g, start, dir, l->offset, 20.0f);
+        } else {
+            l->end = v2_add(start, v2_mul(dir, 1000.0f));
+        }
+        if (0.0f < l->max_distance) {
+            float d2 = v2_dist_sq(l->end, start);
+            float m = l->max_distance;
+            if (m * m < d2) {
+                l->end = v2_add(start, v2_resize(v2_sub(l->end, start), m));
+            }
+        }
+        l->length = v2_len(v2_sub(l->end, start));
+        // the head effect tracks the beam's far end (cosmetic)
+    }
+    if (0 <= e->parent) {
+        const IsEnt* p = &g->ent[e->parent];
+        if (p->dead) {
+            e->dead = 1;
+            if (p->type == e->type && !p->exists) {
+                is_remove(e);
+            }
+        }
+    }
+    // a dead or expiring beam: variants 4 and 2 vanish at once, the others fade out
+    if (e->dead || l->shrink) {
+        if (e->variant == 4 || e->variant == 2) {
+            is_remove(e);
+        } else {
+            l->sprite_scale = l->sprite_scale * 0.895f;
+            if (l->sprite_scale < 0.08f) {
+                is_remove(e);
+            }
+        }
+    }
+    if (e->variant != 7 && !e->dead && is_frame(g, e, 2, 0) && 0 < is_frame_count(g, e)) {
+        is_laser_damage(g, s);
+    }
+    if (0 < l->timeout && l->timeout-- == 1) {
+        if (v == 9 || v == 1 || v == 3 || (v == 6 && e->spawner_type == 1)) {
+            l->shrink = 1;
+        } else {
+            e->dead = 1;
+        }
+    }
+    if (l->rotating) {
+        if (l->rot_delay == 0) {
+            float rd = l->rot_degrees;
+            int left = 0;
+            if (rd > 0.0f || rd < 0.0f) {
+                float half = l->rot_speed * 0.5f;
+                float ang = half + l->angle;
+                l->rot_degrees = rd - half;
+                l->angle = ang;
+                e->sprite_rotation = is_normalize_angle(ang - 90.0f);
+                left = l->rot_degrees > 0.0f || l->rot_degrees < 0.0f;
+            }
+            if (!left) {
+                l->rotating = 0;
+            }
+        } else {
+            l->rot_delay--;
+        }
+    }
+    l->last_angle = l->angle;
+}
+
+// Entity_Laser::Init: the config's animation (visual) and the beam's defaults. The
+// SpriteScale the shrink fades is not touched by any Init in the game, so it keeps what
+// the pool slot had (a fresh slot's 0); is_spawn's clear stands in for it here.
+IS_FN void is_laser_init(IsGame* g, IsEnt* e) {
+    IsLaser* l = &e->u.laser;
+    if (e->config >= 0) {
+        is_sprite_load(&e->sprite, IS_TAB(IS_CONFIGS)[e->config].anm2);
+        // ANM2::Play of the file's default animation: the beam's clock steers nothing
+    }
+    l->c87b = 0;
+    l->parent_offset = v2(0, 0);
+    l->angle = 0.0f;
+    l->start_angle = 0.0f;
+    l->last_angle = 0.0f;
+    l->depth = 0.0f;
+    l->tear_flags = 0;
+    l->timeout = 0;
+    l->first_update = 1;
+    e->grid_coll = IS_EGC_WALLS;
+    l->sample = 0;
+    l->length = 0.0f;
+    l->curve = 0.0f;
+    l->shrink = 0;
+    l->rotating = 0;
+    l->homing_type = 0;
+    l->max_distance = 0.0f;
+    l->radius = 80.0f;
+    l->no_follow = 0;
+    l->multidim = 0;
+    l->c878 = 0;
+    l->rot_delay = 0;
+    l->end = v2(0, 0);
+    l->one_hit = 0;
+    l->black_hp_chance = 0.0f;
+    l->grid_hit = 0;
+    (void)g;
+}
+
+// Entity_Laser::init_laser: the start sound, the offset and impact effect, then the beam's
+// end and length; an actively rotating beam of a player team takes the sampled path
+IS_FN void is_laser_init_laser(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    is_laser_play_sound(g, e);
+    float angle = l->angle;
+    if (e->variant == 4) {
+        // the prism's beam keeps its angle and a fixed length
+        e->sprite_rotation = angle;
+        l->length = 300.0f;
+        l->end = v2_add(v2_add(e->pos, l->offset), v2_mul(is_from_angle(angle), l->length));
+        return;
+    }
+    V2 dir;
+    is_sincosf(is_degrees_to_radians(angle), &dir.y, &dir.x);
+    if (fabsf(dir.x) < 0.0001f) {
+        dir.x = 0.0f;
+    }
+    if (fabsf(dir.y) < 0.0001f) {
+        dir.y = 0.0f;
+    }
+    is_laser_spawn_impact(g, s);
+    if (0 <= e->parent && e->variant != 7) {
+        // a player's beam is the sampled kind (its HomingLaser); a rotating enemy beam
+        // would take that path as well
+        const IsEnt* p = &g->ent[e->parent];
+        int pt = p->type;
+        int other = pt != 1 && e->spawner_type != 1 && pt != 0x3e && pt != 0x107
+            && pt != 0x10c && pt != 0x19a;
+        int inner = pt == 0x104 ? p->subtype == 2
+            : (pt != 3 || p->variant == 0x78 || (l->tear_flags & 4) != 0);
+        assert(!(other && (inner || l->rotating)));
+    }
+    V2 start = v2_add(e->pos, l->offset);
+    if (e->grid_coll == 6) {
+        assert(0);   // Room::GetLaserTarget (the Vis sisters' beams)
+    } else if (e->grid_coll == IS_EGC_WALLS) {
+        l->end = is_laser_end_point(g, start, dir, l->offset, 20.0f);
+    } else {
+        l->end = v2_add(start, v2_mul(dir, 1000.0f));
+    }
+    if (0.0f < l->max_distance) {
+        float d2 = v2_dist_sq(l->end, start);
+        float m = l->max_distance;
+        if (m * m < d2) {
+            l->end = v2_add(start, v2_resize(v2_sub(l->end, start), m));
+        }
+    }
+    float len = v2_len(v2_sub(l->end, start));
+    l->length = len;
+    if (e->variant == 6) {
+        if (e->spawner_type == 0x19a) {
+            float m = 88.0f;
+            l->length = m <= len ? len : m;
+        } else {
+            l->length = len + 100.0f;
+        }
+    }
+    e->sprite_rotation = l->angle - 90.0f;
+    is_laser_update_laser(g, s);
+}
+
+// Entity_Laser::ShootAngle: a beam of the variant at the position, angled and timed; a
+// parent makes the beam ride it (TargetPosition freezes the spawn position)
+IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int timeout,
+        V2 offset, int parent) {
+    uint32_t seed = is_mt_u32(&g->mt);
+    int s = is_spawn(g, 7, variant, 0, pos, v2(0, 0), parent, seed);
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    l->angle = angle;
+    l->timeout = timeout;
+    l->start_angle = angle;
+    l->offset = offset;
+    if (0 <= parent) {
+        e->spawner_ent = parent;
+        e->parent = parent;
+        l->parent_offset = v2_sub(e->pos, g->ent[parent].pos);
+    }
+    return s;
+}
+
+// Entity::ClearReferences' effect on the beams: the refs registered by SetParent and
+// friends become NULL when the entity they name is removed (the game walks the removed
+// entity's incoming-reference set in the same frame's sweep)
+IS_FN void is_clear_laser_refs(IsGame* g, int dead) {
+    for (int s = 0; s < IS_MAX_ENT; s++) {
+        IsEnt* e = &g->ent[s];
+        if (!e->exists || e->type != 7) {
+            continue;
+        }
+        if (e->parent == dead) {
+            e->parent = -1;
+        }
+        if (e->spawner_ent == dead) {
+            e->spawner_ent = -1;
+        }
+        if (e->target == dead) {
+            e->target = -1;
+        }
+    }
+}
+
+// Entity_Laser::Update (LuaEngine::PostLaserUpdate runs at the end of it, so every call
+// leaves a 'U' record, also the ones an AI makes right after ShootAngle)
+IS_FN void is_laser_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    l->grid_hit = 0;
+    if (l->first_update) {
+        // the Cage's visor beam loads another sheet (visual only)
+        assert(!(e->spawner_type == 0x27 && 0 <= e->parent
+            && g->ent[e->parent].spawner_type == 0x109));
+        is_laser_init_laser(g, s);
+        l->first_update = 0;
+    } else {
+        is_laser_update_laser(g, s);
+        is_entity_update(g, e);
+    }
+    is_hook(g, 'E', s);
 }
 
 // ---- Pathfinder (NPCAI_Pathfinder) ----
@@ -15139,7 +15712,7 @@ hit:
         assert(ot != 0x61 && ot != 0x29 && ot != 0xfe && ot != 0x11b);  // armoured
     }
     if (is_enemy(o)) {
-        is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e, t->index);
+        is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e, (int)(t - g->ent));
         tr->can_trigger_streak_end = 0;
     }
     if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
@@ -17356,6 +17929,8 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
                 // an effect that removes itself still reaches its MC_POST_EFFECT_UPDATE
                 is_effect_update(g, s);
                 is_hook(g, 'E', s);
+            } else if (e->type == 7) {
+                is_laser_update(g, s);   // it emits its own MC_POST_LASER_UPDATE record
             } else {
                 assert(e->type == 2 || e->type == 9);
                 if (e->type == 2) {
@@ -17394,6 +17969,7 @@ IS_FN void is_level_update(IsGame* g, uint32_t held, int pdelta) {
                     g->effect[i].ord--;
                 }
             }
+            is_clear_laser_refs(g, g->order[k]);
             is_pf_free_costs(g, g->order[k]);
         }
     }
