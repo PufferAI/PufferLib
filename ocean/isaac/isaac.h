@@ -15723,6 +15723,89 @@ static int is_can_stage_have_labyrinth(IsGame* g, int stage) {
     return stage % 2 == 1 && stage < 8 && g->difficulty < 2;
 }
 
+// LevelGenerator::CreateRoom: a room at a fixed cell with its map cells claimed, then the
+// whole graph's doors recomputed
+static int is_lg_create_room(IsLevelGen* gen, int x, int y, int shape, int cx, int cy,
+        int dir) {
+    IsRoomGen r;
+    memset(&r, 0, sizeof(r));
+    r.x = x;
+    r.y = y;
+    r.w = IS_LG_SIZE[shape][0];
+    r.h = IS_LG_SIZE[shape][1];
+    r.shape = shape;
+    r.slot = -1;
+    int idx = is_lg_place(gen, &r);
+    gen->room[idx].cx = cx;
+    gen->room[idx].cy = cy;
+    gen->room[idx].dir = dir;
+    is_lg_calc_required_doors(gen);
+    return idx;
+}
+
+// Level::generate_blue_womb: the Blue Womb's five fixed rooms (the start, a shop, two
+// treasure rooms and the boss) and the pseudo-descriptors, the same five rooms every run
+static void is_generate_blue_womb(IsGame* g) {
+    IsLevel* L = &g->lev;
+    IsLevelGen gen;
+    memset(&gen, 0, sizeof(gen));
+    gen.rng = is_rng(is_rng_next(&L->rng), 0x23);
+    gen.shapes = 0x1fff;
+    gen.boss = -1;
+    for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+        gen.map[i] = -1;
+    }
+    int r0 = is_lg_create_room(&gen, 6, 6, IS_SHAPE_1x2, -1, -1, -1);
+    L->last_boss = gen.room[r0].index;
+    int r1 = is_lg_create_room(&gen, 6, 8, IS_SHAPE_1x1, 6, 8, 3);
+    int r2 = is_lg_create_room(&gen, 7, 7, IS_SHAPE_1x1, 7, 7, 2);
+    int r3 = is_lg_create_room(&gen, 5, 7, IS_SHAPE_1x1, 5, 7, 0);
+    int r4 = is_lg_create_room(&gen, 6, 4, IS_SHAPE_2x2, 6, 5, 1);
+    int cfg0 = is_get_room(g, 0xd, IS_RT_DEFAULT, 0);
+    int cfg1 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_SHOP, 1, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r1].doors, -1);
+    int cfg2 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_TREASURE, 1, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r2].doors, -1);
+    int cfg3 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_TREASURE, 1, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r3].doors, -1);
+    int cfg4 = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_BOSS, 8, 0,
+        0xffffffffu, 1, 10, (uint32_t)gen.room[r4].doors, -1);
+    for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+        L->grid[i] = -1;
+    }
+    L->n_room = 0;
+    is_place_room(g, &gen.room[r0], cfg0, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r1], cfg1, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r2], cfg2, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r3], cfg3, is_rng_next(&L->rng));
+    is_place_room(g, &gen.room[r4], cfg4, is_rng_next(&L->rng));
+    {
+        // the pseudo-descriptors: error, black market, dungeon, the "?" and the start
+        static const int types[3] = {IS_RT_ERROR, IS_RT_BLACK_MARKET, IS_RT_DUNGEON};
+        static const int slots[3] = {-2, -6, -4};
+        for (int k = 0; k < 3; k++) {
+            IsDesc* d = is_desc(g, slots[k]);
+            d->deco_seed = is_rng_next(&L->rng);
+            d->spawn_seed = is_rng_next(&L->rng);
+            d->award_seed = is_rng_next(&L->rng);
+            d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, types[k], 13, 0,
+                0xffffffffu, 1, 10, 0, -1);
+        }
+        IsDesc* d = is_desc(g, -7);
+        d->deco_seed = is_rng_next(&L->rng);
+        d->spawn_seed = is_rng_next(&L->rng);
+        d->award_seed = is_rng_next(&L->rng);
+        d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0, IS_RT_BOSS, 13, 0,
+            0xffffffffu, 1, 10, 0, 0x37);
+        d = is_desc(g, -9);
+        d->deco_seed = is_rng_next(&L->rng);
+        d->spawn_seed = is_rng_next(&L->rng);
+        d->award_seed = is_rng_next(&L->rng);
+        d->data = is_random_room(g, is_rng_next(&L->rng), 1, 0xd, IS_RT_DEFAULT, 13, 0,
+            0xffffffffu, 1, 10, 0, 1);
+    }
+}
+
 // Level::Init
 static void is_level_init(IsGame* g) {
     IsLevel* L = &g->lev;
@@ -15782,7 +15865,7 @@ static void is_level_init(IsGame* g) {
         L->curses &= ~1u;
     }
     if (stage == 12) {
-        for (int id = 1; id <= 18; id++) {
+        for (int id = 1; id <= 17; id++) {
             if (id != 13) {
                 is_reset_room_weights(g, id);
             }
@@ -15795,6 +15878,10 @@ static void is_level_init(IsGame* g) {
         is_reset_room_weights(g, 0);
     }
     assert(g->difficulty < 2);      // greed mode is not simulated
+    if (stage == 9) {
+        // the Blue Womb has its own fixed dungeon
+        is_generate_blue_womb(g);
+    } else {
     // Level::generate_dungeon: the room count, the curses, the difficulty range and the
     // pool of room shapes
     int rooms = (int)is_rng_int(&L->rng, 2) + 5 + (stage * 10) / 3;
@@ -15893,6 +15980,7 @@ static void is_level_init(IsGame* g) {
             break;
         }
         assert(loop < 1000);
+    }
     }
     is_precalc_allowed_doors(g);
     L->placement_seed = is_rng_next(&L->rng);
