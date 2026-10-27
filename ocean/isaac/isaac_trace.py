@@ -652,6 +652,133 @@ def mulligans(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+ROCK_CELLS = [((4, 2), 2), ((5, 2), 2), ((7, 2), 2), ((10, 2), 2), ((5, 4), 2), ((6, 4), 2),
+    ((8, 4), 2), ((9, 4), 2), ((6, 6), 7), ((8, 6), 7), ((2, 4), 2), ((12, 4), 2)]
+
+
+def globins(g, t, frames, rng):
+    # Globin, Gazing Globin, Dank Globin and the Black Globin around rocks and pits while
+    # the player walks and shoots: the walk, the black globin's spider throw every 5 HP of
+    # damage, then the death branch (the plain globin regenerates with "ReGen", the dank one
+    # drops a spider, the black one splits into its body 0x118 and head 0x117)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(24, 0), (24, 1), (24, 2), (278, 0)]):
+        spawn(g, typ, var, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def boils(g, t, frames, rng):
+    # Boil, Gut and Sack: the regeneration out of 7 HP, the wasted-damage drop, then the
+    # shoot (a fan for the boil, an arced shot for the gut, a thrown spider for the sack)
+    # and the shake states
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1, 2)):
+        spawn(g, 30, var, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def brains(g, t, frames, rng):
+    # Brain, Black Globin's Head and Poison Mind: the walk frames, the contact splats, the
+    # charge at the player they pick when they see him, the skull's drift and re-roll
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, typ in enumerate((32, 279, 301)):
+        spawn(g, typ, 0, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def knights(g, t, frames, rng):
+    # Knight, Floating Knight and Bone Knight: the axis-aligned walk, the charge at a
+    # player in sight, the hop machine of the floating one and the bone knight's death puff
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, typ in enumerate((41, 254, 283)):
+        spawn(g, typ, 0, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def pokys(g, t, frames, rng):
+    # Poky and Slide: the leash walk back to its own cell and the charge at the player
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1)):
+        spawn(g, 44, var, 160 + 200 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def parabites(g, t, frames, rng):
+    # Para-Bite and Scarred Para-Bite: the dig-in, the re-emergence at a random cell near
+    # the player and the projectile it spits when it has him in sight
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1)):
+        spawn(g, 58, var, 160 + 200 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def freds(g, t, frames, rng):
+    # Fred: the appear, the walk with its damage drop, the head-dive attack (state 6: the
+    # accelerating dive, the landing and the 7-shot fire) and the charge
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i in range(3):
+        spawn(g, 59, 0, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def walkingboils(g, t, frames, rng):
+    # Walking Boil, Walking Gut and Walking Sack: the walk at the player, the same three
+    # shots as the boil's and the damage drop
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, var in enumerate((0, 1, 2)):
+        spawn(g, 88, var, 160 + 160 * i, 200 if i % 2 else 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def longlegs(g, t, frames, rng):
+    # Baby Long Legs (both sizes), Crazy Long Legs and its small variant: the lay-egg state
+    # (spiders, a boil) and the crazy one's hop attack
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(206, 0), (206, 1), (207, 0), (207, 1)]):
+        spawn(g, typ, var, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def mobilehosts(g, t, frames, rng):
+    # Mobile Host and Flesh Mobile Host: the shell absorbing damage into its overlay, the
+    # path at the player, the shoot and the frightened skitter
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    spawn(g, 204, 0, 160, 200)
+    spawn(g, 247, 0, 460, 360)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def chargervariants(g, t, frames, rng):
+    # the charger, leech and spitty variants beyond variant 0: the Drowned Charger's
+    # slower walk and its 8-shot on death, the Dank Charger's fly, the kamikaze leech's
+    # blast, the holy leech, the spitty's crawl
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, (typ, var) in enumerate([(23, 1), (23, 2), (55, 0), (55, 1), (55, 2), (31, 1)]):
+        spawn(g, typ, var, 100 + 80 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def jumpingspiders(g, t, frames, rng):
+    # the lvl2 spider and the ticking spider: their jump at a player in sight (state 6: the
+    # Jump/Land events, the arc and the fall), the landings, the ticking spider's death blast
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for i, typ in enumerate((215, 250, 215, 250)):
+        spawn(g, typ, 0, 120 + 120 * i, 180 if i % 2 else 380)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def bombs(g, t, frames, rng):
     # the player's bombs: dropping them next to enemies (a boom fly, hoppers, a host and a
     # black maw) and next to blastable grid entities (poop, webs, TNT), so the fuse, the
@@ -1027,7 +1154,19 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "hoppers": (hoppers, ["--set-stage=1", "--set-stage-type=0"]),
     "boomflies": (boomflies, ["--set-stage=1", "--set-stage-type=0"]),
     "hosts": (hosts, ["--set-stage=1", "--set-stage-type=0"]),
-    "blackmaw": (blackmaw, ["--set-stage=1", "--set-stage-type=0"])}
+    "blackmaw": (blackmaw, ["--set-stage=1", "--set-stage-type=0"]),
+    "globins": (globins, ["--set-stage=1", "--set-stage-type=0"]),
+    "boils": (boils, ["--set-stage=1", "--set-stage-type=0"]),
+    "brains": (brains, ["--set-stage=1", "--set-stage-type=0"]),
+    "knights": (knights, ["--set-stage=1", "--set-stage-type=0"]),
+    "pokys": (pokys, ["--set-stage=1", "--set-stage-type=0"]),
+    "parabites": (parabites, ["--set-stage=1", "--set-stage-type=0"]),
+    "freds": (freds, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkingboils": (walkingboils, ["--set-stage=1", "--set-stage-type=0"]),
+    "longlegs": (longlegs, ["--set-stage=1", "--set-stage-type=0"]),
+    "mobilehosts": (mobilehosts, ["--set-stage=1", "--set-stage-type=0"]),
+    "chargervariants": (chargervariants, ["--set-stage=1", "--set-stage-type=0"]),
+    "jumpingspiders": (jumpingspiders, ["--set-stage=1", "--set-stage-type=0"]),}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
