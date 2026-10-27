@@ -6,6 +6,7 @@ set -e
 #   ./build.sh breakout mybin        # Native -> ./mybin (does not clobber ./puffer)
 #   ./build.sh breakout --cu         # CUDA env (ENV_HEADER=ocean/ENV/ENV.cu; exclusive vs .h)
 #   ./build.sh robot_arm             # CUDA-only; implies --cu
+#   ./build.sh isaac                 # CPU env ocean/isaac/isaac_cpu.h (--cu: isaac.cu)
 #   ./build.sh breakout --float      # float32 precision (required for --slowly)
 #   ./build.sh breakout --cpu        # Play/eval binary (optimized) -> ./ENV
 #   ./build.sh osrs_inferno --cpu     # OSRS visual policy viewer -> ./osrs_inferno
@@ -61,10 +62,9 @@ if [ "$ENV" = "robot_arm" ]; then
 fi
 
 if [ "$ENV" = "isaac" ]; then
-    USE_GPU_ENV=1
     case "${MODE:-native}" in
         cpu|web)
-            echo "Error: the isaac env is CUDA-only; use the native trainer build" >&2
+            echo "Error: the isaac env trains only (native build); isaac_watch.py plays it" >&2
             exit 1
             ;;
     esac
@@ -171,7 +171,12 @@ if [ "$ENV" = "isaac" ]; then
         build/isaac/test_isaac_parity states build/isaac/floors/*.trace \
             build/isaac/floor_states.bin > /dev/null
     fi
-    EXTRA_CFLAGS+=(--fmad=false -Ibuild/isaac)
+    # the CPU env's sim is host code of nvcc's translation unit: the host compiler must not
+    # contract floats or fold libm calls itself (gcc folds with MPFR, the game uses glibc)
+    EXTRA_CFLAGS+=(--fmad=false -Ibuild/isaac -Xcompiler=-ffp-contract=off)
+    for fn in sinf cosf sincosf atan2f sin cos atan2; do
+        EXTRA_CFLAGS+=(-Xcompiler=-fno-builtin-$fn)
+    done
 fi
 
 if [ "$ENV" = "constellation" ]; then
@@ -482,6 +487,8 @@ if [ "$USE_GPU_ENV" = "1" ]; then
         echo "Error: --cu requires $ENV_HEADER"
         exit 1
     fi
+elif [ "$ENV" = "isaac" ]; then
+    ENV_HEADER="$SRC_DIR/isaac_cpu.h"   # isaac.h is the simulation itself
 else
     ENV_HEADER="$SRC_DIR/$ENV.h"
 fi

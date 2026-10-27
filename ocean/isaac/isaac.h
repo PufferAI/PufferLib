@@ -1,11 +1,10 @@
 // The Binding of Isaac: Afterbirth+ (native Linux v1.06.T1) gameplay, ported from the
-// game's decompile for the CUDA env (isaac.cu), the real-game runner and the parity
-// tests. Names follow the game's (Lua API names where it has them). Float code keeps the
-// game's operation order and types: build with -ffp-contract=off (host) and
+// game's decompile for the RL env (isaac_cpu.h, isaac.cu), the real-game runner and the
+// parity tests. Names follow the game's (Lua API names where it has them). Float code keeps
+// the game's operation order and types: build with -ffp-contract=off (host) and
 // -fmad=false (device) and it is bit-exact.
 #pragma once
-// the CUDA env (ocean/isaac/isaac.cu) defines its own assert: a failed one ends that env's
-// episode, not the training run
+// the envs define their own assert: a failed one ends that env's episode, not the run
 #ifndef IS_OWN_ASSERT
 #include <assert.h>
 #endif
@@ -13,10 +12,20 @@
 #include <stdint.h>
 #include <string.h>
 
+// IS_CUDA: the sim is compiled for the device as well (nvcc); IS_DEVICE: nvcc's device
+// pass. IS_HOST_ONLY keeps an nvcc translation unit host-only (the CPU env: the trainer
+// goes through nvcc, the sim runs on its threads)
+#if defined(__CUDACC__) && !defined(IS_HOST_ONLY)
+#define IS_CUDA 1
+#endif
+#if defined(__CUDA_ARCH__) && !defined(IS_HOST_ONLY)
+#define IS_DEVICE 1
+#endif
+
 // Read-only tables exist twice, a __device__ copy for device code (global memory: they
 // exceed the 64 KB of __constant__, and per-env lookups diverge) and a host copy;
 // IS_TAB(name) picks the one of the compilation pass
-#ifdef __CUDACC__
+#ifdef IS_CUDA
 #define IS_FN __host__ __device__
 #define IS_TABLE(type, name, dims, ...) __device__ const type name##_d dims = __VA_ARGS__; \
     static const type name##_h dims = __VA_ARGS__;
@@ -24,7 +33,7 @@
 #define IS_FN
 #define IS_TABLE(type, name, dims, ...) static const type name##_h dims = __VA_ARGS__;
 #endif
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
 #define IS_TAB(name) name##_d
 #else
 #define IS_TAB(name) name##_h
@@ -33,7 +42,7 @@
 // The large routines (AIs, room and level setup, update passes) are compiled once each on
 // the device instead of being inlined into every kernel: fully inlined, the device test's
 // kernels made ptxas need more than 20 GB of memory. Host builds are unchanged
-#ifdef __CUDACC__
+#ifdef IS_CUDA
 #define IS_NOINLINE __noinline__
 #else
 #define IS_NOINLINE
@@ -227,12 +236,12 @@ IS_FN uint32_t is_random_range(IsMt* m, uint32_t a, uint32_t b) {
 // gen_libm.py), so both round identically. sqrt is exact per IEEE and unwrapped.
 // nvcc's host pass sees the port too: its module stub registers the device tables
 // and needs their declarations. The wrappers still call glibc on the host.
-#ifdef __CUDACC__
+#ifdef IS_CUDA
 #include "isaac_libm.h"
 #endif
 
 IS_FN float is_sinf(float x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_sinf(x);
 #else
     return sinf(x);
@@ -240,7 +249,7 @@ IS_FN float is_sinf(float x) {
 }
 
 IS_FN float is_cosf(float x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_cosf(x);
 #else
     return cosf(x);
@@ -250,7 +259,7 @@ IS_FN float is_cosf(float x) {
 void sincosf(float x, float* s, float* c);  // GNU libm
 
 IS_FN void is_sincosf(float x, float* s, float* c) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     is_ff_sincosf(x, s, c);
 #else
     sincosf(x, s, c);
@@ -263,7 +272,7 @@ IS_FN float is_degrees_to_radians(float deg) {
 }
 
 IS_FN float is_atan2f(float y, float x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_atan2f(y, x);
 #else
     return atan2f(y, x);
@@ -271,7 +280,7 @@ IS_FN float is_atan2f(float y, float x) {
 }
 
 IS_FN float is_fmodf(float x, float y) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_fmodf(x, y);
 #else
     return fmodf(x, y);
@@ -295,7 +304,7 @@ IS_FN float is_normalize_angle(float a) {
 // floor and trunc are exact per IEEE; the device port works on the bits, like the
 // host's roundsd path.
 IS_FN float is_floorf(float x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_floorf(x);
 #else
     return floorf(x);
@@ -303,7 +312,7 @@ IS_FN float is_floorf(float x) {
 }
 
 IS_FN float is_truncf(float x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_truncf(x);
 #else
     return truncf(x);
@@ -311,7 +320,7 @@ IS_FN float is_truncf(float x) {
 }
 
 IS_FN double is_sin(double x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_sin(x);
 #else
     return sin(x);
@@ -319,7 +328,7 @@ IS_FN double is_sin(double x) {
 }
 
 IS_FN double is_cos(double x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_cos(x);
 #else
     return cos(x);
@@ -335,7 +344,7 @@ IS_FN double is_fmod_l(double x, double y) {
 }
 
 IS_FN double is_atan2(double y, double x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return is_ff_atan2(y, x);
 #else
     return atan2(y, x);
@@ -1423,7 +1432,7 @@ IS_FN void is_sprite_reset(IsSprite* sp) {
 // is_init_units on the host (and copied to the device by the CUDA env)
 #define IS_N_UNITS 10
 IS_TABLE(int8_t, IS_UNIT_NS, [IS_N_UNITS], {0, 1, 6, 8, 12, 16, 24, 32, 40, 60})
-#ifdef __CUDACC__
+#ifdef IS_CUDA
 __constant__ IsUnit is_units_d[IS_N_UNITS];
 #endif
 static IsUnit is_units_h[IS_N_UNITS];
@@ -1458,7 +1467,7 @@ typedef struct IsSpace {
 
 // The lowest set bit of a nonzero word
 IS_FN int is_ctz(uint32_t x) {
-#ifdef __CUDA_ARCH__
+#ifdef IS_DEVICE
     return __ffs((int)x) - 1;
 #else
     return __builtin_ctz(x);
@@ -2401,7 +2410,7 @@ typedef void (*IsHook)(IsGame* g, char kind, int arg);
 static IsHook is_hook_fn;
 
 IS_FN void is_hook(IsGame* g, char kind, int arg) {
-#ifndef __CUDA_ARCH__
+#ifndef IS_DEVICE
     if (is_hook_fn) {
         is_hook_fn(g, kind, arg);
     }
