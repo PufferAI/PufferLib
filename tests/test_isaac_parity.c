@@ -744,6 +744,8 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
         }
     }
     r->water = G(float, b, 0x41ac);
+    r->music_id = G(int, b, 0x24b0);      // the boss room's EntityConfig music id / boss id
+    r->music_id2 = G(int, b, 0x24b4);
     // shape from the room's own bounds is all collision needs outside L rooms
     r->shape = 1;
     const Blob* gb = rec_blob(rec, 6);
@@ -995,6 +997,10 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         g->lev.last_boss = G(int, gb, 60);
         g->level_state = G(uint64_t, gb, 64);
         g->manager_228 = G(int, gb, 72);
+        if (rec_blob(r, 6)->size >= 80) {
+            // the clear award's L-room test: the descriptor's RoomConfig Shape
+            is_desc(g, g->room_index)->cfg_shape = (int8_t)G(int, gb, 76);
+        }
     }
     return desc;
 }
