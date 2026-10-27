@@ -3244,6 +3244,10 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         return 0;
     }
     p->last_damage_flags = flags;
+    // Entity_Player::TakeDamage drops a coin per TrinketMultiplier+1 when trinket 1
+    // (Swallowed Penny) is held: the pickup and its draws are not ported, so the branch
+    // asserts at the damage rather than at the pickup (the pickup traces hold it)
+    assert(p->trinkets[0] != 1 && p->trinkets[1] != 1);
     uint32_t keep = flags & 0x20;
     if (!keep && !(flags & 0x10000)) {
         p->total_damage_taken += n;
@@ -9184,6 +9188,59 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
     return ok;
 }
 
+// The collectibles the sim does not model, so picking one up asserts: the ids some
+// gameplay function keys on with HasCollectible() that neither EvaluateItems' ported stat
+// and tear-flag blocks nor the fire/tear path handle (AddCollectible's effect switch --
+// extra hearts, level reveals, per-item RNGs, active charges -- plus the per-frame,
+// on-hit, on-damage, room-clear and use effects of the other items), from the 282 ids the
+// decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
+// other id only contributes to EvaluateItems, whose unported branches assert there. The
+// transformation-counter sets are not here: is_add_transformation counts those
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [205], {
+        9, 11, 13, 21, 46, 50, 51, 54, 55, 60, 62, 63, 68, 69, 70, 75,
+        76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
+        139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
+        180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
+        217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
+        242, 243, 244, 246, 247, 248, 249, 251, 252, 254, 256, 258, 260, 262, 274, 276,
+        279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
+        337, 343, 344, 345, 350, 353, 354, 356, 366, 367, 370, 371, 373, 374, 375, 376,
+        377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
+        409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
+        442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 454, 457, 458, 459, 460, 461,
+        464, 466, 479, 493, 495, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
+        531, 532, 534, 535, 537, 538, 541, 543, 544, 546, 549, 550, 551,
+})
+
+IS_FN int is_item_unported(int id) {
+    for (int i = 0; i < 205; i++) {
+        if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The trinkets whose behaviour outside EvaluateItems the sim does not model (on damage,
+// on kill, room clear, new room, chest/slot/key interactions, their own per-frame
+// effects): picking one up asserts. Trinket 1 (Swallowed Penny) is picked up by the
+// pickup traces and only its on-damage coin drop is unported, so that branch asserts in
+// is_player_take_damage instead
+IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [47], {
+        3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
+        55, 58, 59, 60, 67, 69, 70, 79, 82, 91, 94, 95, 97, 98, 99, 104,
+        105, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
+})
+
+IS_FN int is_trinket_unported(int id) {
+    for (int i = 0; i < 47; i++) {
+        if (IS_TAB(IS_TRINKET_UNPORTED)[i] == id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // Entity_Player::AddTrinket: the first free slot takes the trinket and its cache flags
 // (EvaluateItems then runs if they were set). AddCostume is cosmetic. Trinket 7 (Rosary)
 // raises the pools' Bible-upgrade chance; trinket 0x79 adds a temporary effect.
@@ -9191,6 +9248,7 @@ IS_FN void is_add_trinket(IsGame* g, int id) {
     IsPlayer* p = &g->player;
     const IsItemCfg* c = is_trinket_config(id);
     assert(c != NULL);
+    assert(!is_trinket_unported(id));
     int max = is_max_trinkets(p);
     if (max == 0) {
         assert(0);  // the trinket bitfield path
@@ -13481,7 +13539,10 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         assert(0);  // the active-item slot (LAB_006a1d29)
     }
     p->dirty |= c->cache;
+    // the audited items without modelled behaviour outside EvaluateItems, and AddCollectible's
+    // own per-item effects and transformation counters (both unported here)
     assert(!is_item_has_effect(id));
+    assert(!is_item_unported(id));
     is_evaluate_items(g);
 }
 
