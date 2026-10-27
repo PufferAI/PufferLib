@@ -4427,6 +4427,7 @@ IS_FN void is_laser_init(IsGame* g, IsEnt* e) {
     l->one_hit = 0;
     l->black_hp_chance = 0.0f;
     l->grid_hit = 0;
+    l->sprite_scale = 1.0f;   // Entity::Init's SetScale(1): a fresh beam's SpriteScale
     (void)g;
 }
 
@@ -4454,15 +4455,23 @@ IS_FN IS_NOINLINE void is_laser_init_laser(IsGame* g, int s) {
     }
     is_laser_spawn_impact(g, s);
     if (0 <= e->parent && e->variant != 7) {
-        // a player's beam is the sampled kind (its HomingLaser); a rotating enemy beam
-        // would take that path as well
+        // the sampled (HomingLaser) path belongs to player beams and to the enemies whose
+        // beam is inner or actively rotating; the others take the plain end point below
         const IsEnt* p = &g->ent[e->parent];
         int pt = p->type;
         int other = pt != 1 && e->spawner_type != 1 && pt != 0x3e && pt != 0x107
             && pt != 0x10c && pt != 0x19a;
-        int inner = pt == 0x104 ? p->subtype == 2
-            : (pt != 3 || p->variant == 0x78 || (l->tear_flags & 4) != 0);
-        assert(!(other && (inner || l->rotating)));
+        int sampled;
+        if (!other) {
+            sampled = 1;
+        } else if (pt == 0x104) {
+            sampled = p->subtype == 2 ? 1 : l->rotating;
+        } else if (pt == 3 && (p->variant == 0x78 || (l->tear_flags & 4) != 0)) {
+            sampled = 1;
+        } else {
+            sampled = l->rotating;
+        }
+        assert(!sampled);   // the sampled HomingLaser beams are unported
     }
     V2 start = v2_add(e->pos, l->offset);
     if (e->grid_coll == 6) {
@@ -16465,6 +16474,7 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         is_ai_widow(g, s);
         break;
     case 0x14:
+    case 0x2b:
         is_ai_monstro(g, s);
         break;
     case 0x60:
@@ -17453,17 +17463,36 @@ IS_FN IS_NOINLINE void is_ai_widow(IsGame* g, int s) {
     n->state = 4;
 }
 
-// Entity_NPC::ai_monstro for Monstro (0x14): the walk toward CalcTargetPosition, the taunt's
-// aimed shot and the jump (jump up, then down onto a grid tile near the player, the landing
-// shockwave being render-only). Monstro II (0x2b) and Monstro's subtype-1 spawn are asserted.
+// Entity_NPC::ai_monstro for Monstro (0x14) and Monstro II (0x2b): the walk toward
+// CalcTargetPosition, the taunt's aimed shot and the jump (jump up, then down onto a grid
+// tile near the player, the landing shockwave being render-only). Monstro II picks its
+// attack by the vertical distance to the player and never repeats the last one, re-rolls
+// the walk's speed for its subtype 1, alternates shot/spawn landings through I1 (shooting
+// an eight-way spread or spawning two/four hoppers that it pokes while they are near), and
+// taunts with a brimstone beam instead of Monstro's shot. Monstro's subtype-1 partner spawn
+// is asserted.
 IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
     e->friction = e->friction * 0.9f;
     V2 target = is_calc_target_position(g, e);
-    assert(e->type == 0x14);
+    assert(e->type == 0x14 || e->type == 0x2b);
     // Room::GetBrokenWatchState: the Broken Watch item's slow-motion state
     assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+    if (e->type == 0x2b && (n->state == 4 || n->state == 7)
+            && n->state_frame == (n->state == 4 ? 0x17 : 0x21)) {
+        // the hopper sweep: every 0x3d-variant-0 hopper within 70 px takes 30 damage
+        // (one hit kills a freshly spawned one; `src` is this EntityRef)
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, 70.0f, 8, q);
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o->type == 0x3d && o->variant == 0) {
+                is_take_damage(g, o, 30.0f, 0, 0x1e, s);
+            }
+        }
+    }
     if (n->state == 0) {
         n->state = 3;
         n->i1 = 0;
@@ -17477,9 +17506,24 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     if (n->state == 3) {
         is_sprite_set_frame_named(&e->sprite, IS_AN_Walk, 0);
         e->ent_coll = 4;
-        int k = is_random_n(&g->mt, 3);
-        if (k == 2 && e->subtype == 2) {
-            k = 1;
+        int k;
+        if (e->type == 0x2b) {
+            // far above/below the player he never taunts (1), otherwise only 1
+            float dy = e->pos.y - g->ent[is_player_target(g, e)].pos.y;
+            float r = is_random(&g->mt) * 50.0f + 20.0f;
+            if (!(r > fabsf(dy))) {
+                k = is_random_n(&g->mt, 2) == 0 ? 2 : 0;
+            } else {
+                k = 1;
+            }
+            if (n->i2 == k && is_random(&g->mt) < 0.9f) {
+                k = (k + 1 + is_random_n(&g->mt, 2)) % 3;
+            }
+        } else {
+            k = is_random_n(&g->mt, 3);
+            if (k == 2 && e->subtype == 2) {
+                k = 1;
+            }
         }
         n->i2 = k;
         if (k == 2) {
@@ -17524,6 +17568,9 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
                     float m = 1200.0f;
                     if (len != 0.0f) {
                         m = 1.2f / len;
+                    }
+                    if (e->type == 0x2b && e->subtype == 1) {
+                        m = m * 1.5f;
                     }
                     e->vel = v2_add(e->vel, v2_div(v2_mul(d, m), e->friction));
                     e->friction = e->friction * 0.9f;
@@ -17581,9 +17628,25 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
         }
         if (0x49 < f) {
             e->target_pos = v2(0, 0);
+            int i1 = n->i1;
+            if (n->i1 == 2) {
+                n->i1 = 0;
+                i1 = 0;
+            }
+            if (e->type == 0x2b) {
+                // Monstro II alternates the two landings
+                i1 = i1 ^ 1;
+                n->i1 = i1;
+            }
             n->state_frame = 0;
-            n->state = 3;
-            n->state_frame = n->state_frame + 1;
+            if (i1 == 0) {
+                n->state = 3;
+                n->state_frame = n->state_frame + 1;
+            } else {
+                n->state = 6;
+                is_sprite_play(&e->sprite, IS_AN_JumpUp, 0);
+                n->state_frame = n->state_frame + 1;
+            }
             return;
         }
         if (0x20 < f) {
@@ -17595,9 +17658,64 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
                 g->room.ambient_delta[wave] = 0.025f;
                 g->room.ambient_frame[wave] = 0;
                 g->room.ambient_duration[wave] = 10;
-                IsParams q = is_params(g);
-                is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
-                n->state_frame = n->state_frame + 1;
+                if (e->type == 0x14) {
+                    IsParams q = is_params(g);
+                    is_fire_boss_projectiles(g, s, 0x12, v2(0, 0), 0.0f, &q);
+                    n->state_frame = n->state_frame + 1;
+                    return;
+                }
+                if (n->i1 == 0) {
+                    // the shot landing: an eight-way spread of 10-speed shots
+                    if (e->variant == 1) {
+                        assert(0);   // Monstro II's 0x1a effect is the effects slice's
+                    } else if (e->variant == 0) {
+                        IsParams q = is_params(g);
+                        q.scale = 1.4f;
+                        is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+                        n->state_frame = n->state_frame + 1;
+                    }
+                    return;
+                }
+                if (n->i1 != 1) {
+                    return;
+                }
+                // the spawn landing: two or four hoppers at the body's edge, thrown out
+                // along the four axes; they lose 5 HP and carry the 0x54c flag the hopper
+                // AI reads (only two at subtype 1, and only while few are alive)
+                if (e->variant == 1) {
+                    int alive = g->room_enemies + g->room_enemies_new;
+                    if (alive < 3) {
+                        int c = is_spawn(g, 0xf, 1, 0, e->pos, v2(5.0f, 0.0f), s,
+                            is_mt_u32(&g->mt));
+                        g->ent[c].hp = g->ent[c].hp - 5.0f;
+                        alive = g->room_enemies + g->room_enemies_new;
+                        is_sound(g, 0x109, 2);
+                        if (alive < 3) {
+                            c = is_spawn(g, 0xf, 1, 0, e->pos, v2(-5.0f, 0.0f), s,
+                                is_mt_u32(&g->mt));
+                            g->ent[c].hp = g->ent[c].hp - 5.0f;
+                        }
+                    }
+                    n->state_frame = 0x23;
+                    return;
+                }
+                if (e->variant == 0) {
+                    int alive = g->room_enemies + g->room_enemies_new;
+                    if (!(0 < alive && 4 < alive)) {
+                        static const float hv[4][2] = {{5.0f, 0.0f}, {-5.0f, 0.0f},
+                            {0.0f, 5.0f}, {0.0f, -5.0f}};
+                        is_sound(g, 0x109, 2);
+                        int count = e->subtype == 1 ? 2 : 4;
+                        for (int i = 0; i < count; i++) {
+                            uint32_t seed = is_mt_u32(&g->mt);
+                            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), e->size));
+                            int h = is_spawn(g, 0x3d, 0, 0, at,
+                                v2(hv[i][0], hv[i][1]), s, seed);
+                            g->ent[h].x54c = 1;
+                        }
+                    }
+                }
+                n->state_frame = 0x23;
                 return;
             }
         }
@@ -17606,17 +17724,36 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     }
     if (n->state == 8) {
         // the taunt: one aimed shot halfway through, then back to the walk
-        if (n->state_frame == 0x18) {
-            is_sound(g, 0x10, 2);
-            IsParams q = is_params(g);
-            is_fire_boss_projectiles(g, s, 0xd, g->ent[is_player_target(g, e)].pos, 0.0f, &q);
-            n->state_frame = n->state_frame + 1;
-            return;
-        }
-        if (0x43 < n->state_frame) {
-            n->state = 3;
-            n->state_frame = 1;
-            return;
+        if (e->type == 0x14) {
+            if (n->state_frame == 0x18) {
+                is_sound(g, 0x10, 2);
+                IsParams q = is_params(g);
+                is_fire_boss_projectiles(g, s, 0xd, g->ent[is_player_target(g, e)].pos,
+                    0.0f, &q);
+            }
+            if (0x43 < n->state_frame) {
+                n->state = 3;
+                n->state_frame = 1;
+                return;
+            }
+        } else {
+            // Monstro II's taunt is a brimstone beam (variant 0) or a homing spread of
+            // 10-speed shots that explode (variant 1)
+            if (e->variant == 0) {
+                if (n->state_frame == 0x14) {
+                    int ls = is_laser_shoot_angle(g, 1, e->pos,
+                        e->flip_x ? 0.0f : 180.0f, 0x1e, v2(0, -20), s);
+                    g->ent[ls].u.laser.depth = 3000.0f;   // DepthOffset (render only)
+                    is_laser_update(g, ls);
+                }
+            } else if (n->state_frame == 0x1d) {
+                assert(0);   // the variant-1 explosive spread (no trace reaches it)
+            }
+            if (0x4b <= n->state_frame) {
+                n->state = 3;
+                n->state_frame = 1;
+                return;
+            }
         }
         n->state_frame = n->state_frame + 1;
         return;
@@ -18926,7 +19063,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0xce || t == 0xcf || t == 0xcc || t == 0xf7 || t == 0xd7 || t == 0xfa
         || t == 0x11b || t == 0x12d || t == 0xfe || t == 0x3f || t == 0x4f || t == 0x13
         || t == 0x59 || t == 0xef || t == 0x21 || t == 0xd9 || t == 0x105 || t == 0xe2
-        || t == 0xe3 || t == 0x24 || t == 0x64);
+        || t == 0xe3 || t == 0x24 || t == 0x64 || t == 0x2b);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,

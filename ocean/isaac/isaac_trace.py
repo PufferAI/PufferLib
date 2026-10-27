@@ -1049,8 +1049,9 @@ def haunt_bosses(g, t, frames, rng):
 
 
 def monstro2_bosses(g, t, frames, rng):
-    # Monstro II: the hop, the brimstone laser and the nine-shot spread
-    boss_fight(g, t, frames, rng, [(43, 0, 0, 320, 200)], (43,), hp=60)
+    # Monstro II: the hop, the brimstone laser and the nine-shot spread (bit 256 records
+    # the beam's own update)
+    boss_fight(g, t, frames, rng, [(43, 0, 0, 320, 200)], (43,), hp=60, bits=2 | 8 | 256)
 
 
 def maws(g, t, frames, rng):
