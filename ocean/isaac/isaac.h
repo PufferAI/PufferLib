@@ -15107,6 +15107,130 @@ IS_FN void is_ai_mobile_host(IsGame* g, int s) {
     e->friction = e->friction * 0.8f;
 }
 
+// Entity_NPC::ai_fred: Fred (59). It appears out of the ground, walks at the player, jumps
+// head-first at him (state 6: the dive accelerates, then it digs itself a new spot and comes
+// up), fires one big arced shot on the way up, and charges him (state 8) when he comes close.
+IS_FN void is_ai_fred(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type == 0x3b);
+    uint32_t old = n->state;
+    if (old == 0) {
+        // swap_ground_sprites only swaps the sprite sheet (no state, no draws)
+        e->target_pos = e->pos;
+        n->state = 0x10;
+        is_sprite_play(&e->sprite, IS_AN_Appear, 1);
+        return;
+    }
+    if (0.0f < e->damage_taken) {
+        (void)is_drop_refused_damage(e);
+    }
+    e->friction = e->friction * 0.65f;
+    if (!is_sprite_finished(&e->sprite, -1)) {
+        // nothing changes the state before this point, so the dig-up never fires here
+    } else {
+        n->state = 3;
+        if (old == 6) {
+            n->state = 0x10;
+            is_sprite_play(&e->sprite, IS_AN_DigUp, 0);
+        }
+    }
+    V2 d = v2_sub(e->pos, is_calc_target_position(g, e));
+    float len = v2_len(d);
+    uint32_t st = n->state;
+    if (st == 3) {
+        if (is_random_n(&g->mt, 0x1e) == 0 && !(e->flags & 0x1000a00) && len < 200.0f) {
+            is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+            n->state = 8;
+        }
+        if (is_random_n(&g->mt, 0x14) == 0) {
+            // pick the cell to dive to: 100 units past it, away from the player
+            float k = 100.0f / len;
+            V2 at = v2_sub(e->pos, v2_mul(d, k));
+            at = is_find_free_pickup_spawn(g, at, 0.0f, 0);
+            e->target_pos = at;
+            if (e->pos.y <= at.y) {
+                is_sprite_play(&e->sprite, IS_AN_JumpDownHead, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_JumpUpHead, 0);
+            }
+            n->v1.x = 0.0f;
+            n->state = 6;
+            return;
+        }
+    } else if (st == 6) {
+        // the dive: accelerates until frame 0x1c, fires at 0x1d, then picks the new spot
+        if (is_sprite_frame(&e->sprite) < 3) {
+            return;
+        }
+        e->ent_coll = 4;
+        if (is_sprite_frame(&e->sprite) < 0x1c) {
+            float a = n->v1.x * 1.07f + 0.005f;
+            if (1.0f <= a) {
+                a = 1.0f;
+            }
+            n->v1.x = a;
+            e->vel = v2_mul(v2_sub(e->target_pos, e->pos), n->v1.x);
+            return;
+        }
+        if (is_sprite_frame(&e->sprite) == 0x1d) {
+            is_sound(g, 0x48, 2);
+            if (!(e->flags & 0x1000a00)) {
+                is_sound(g, 0xe2, 2);
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(7.0f, 0.0f), 6, &q, out);
+            }
+        }
+        V2 p = is_room_random_position(g, 20.0f);
+        float d2 = v2_len_sq(v2_sub(p, g->ent[is_player_target(g, e)].pos));
+        if (d2 <= 16900.0f || 1e+06f <= d2) {
+            return;
+        }
+        int gi = is_grid_index(&g->room, p);
+        if ((uint32_t)gi < 0x1c0 && 499 < is_room_grid_path(&g->room, gi)) {
+            return;
+        }
+        e->target_pos = is_grid_pos(&g->room, gi);
+        return;
+    } else if (st == 0x10) {
+        if (is_sprite_frame(&e->sprite) == 5) {
+            is_sound(g, 0x48, 2);
+        }
+    } else if (st == 8) {
+        if (is_sprite_frame(&e->sprite) == 7) {
+            is_sound(g, 0xd5, 2);
+            IsParams q = is_params(g);
+            int p = is_fire_boss_projectiles(g, s, 1, g->ent[is_player_target(g, e)].pos,
+                10.0f, &q);
+            IsEnt* pe = &g->ent[p];
+            pe->u.proj.flags |= 2;
+            V2 vel = pe->vel;
+            pe->u.proj.scale = 1.6f;
+            pe->u.proj.falling_accel = pe->u.proj.falling_accel - 0.3f;
+            pe->u.proj.falling_speed = pe->u.proj.falling_speed * 0.7f - 13.0f;
+            pe->vel = v2_mul(vel, 0.55f);
+        }
+    }
+    // under the ground the body is not collidable (state 6 past frame 0x1b, state 0x10
+    // until frame 4); everywhere else it follows its target
+    st = n->state;
+    if (st == 6) {
+        if (0x1b < is_sprite_frame(&e->sprite)) {
+            e->ent_coll = 0;
+            e->pos = e->target_pos;
+            return;
+        }
+    }
+    if (st != 0x10 || 4 < is_sprite_frame(&e->sprite)) {
+        e->ent_coll = 4;
+        e->vel = v2_sub(e->target_pos, e->pos);
+        return;
+    }
+    e->ent_coll = 0;
+    e->pos = e->target_pos;
+}
+
 // the boil family's shared Shoot frame, defined with ai_boil below
 IS_FN void is_boil_shoot(IsGame* g, int s, float len, float drop);
 
@@ -15811,6 +15935,9 @@ IS_FN void is_npc_ai(IsGame* g, int s) {
     case 0xcc:
     case 0xf7:
         is_ai_mobile_host(g, s);
+        break;
+    case 0x3b:
+        is_ai_fred(g, s);
         break;
     case 0x20:
     case 0x117:
