@@ -171,7 +171,7 @@ typedef struct IsMt {
     int mti;
 } IsMt;
 
-IS_FN void is_mt_seed(IsMt* m, uint32_t s) {
+IS_FN IS_NOINLINE void is_mt_seed(IsMt* m, uint32_t s) {
     m->mt[0] = s;
     for (int i = 1; i < 624; i++) {
         m->mt[i] = (m->mt[i - 1] ^ (m->mt[i - 1] >> 30)) * 0x6c078965u + i;
@@ -179,16 +179,22 @@ IS_FN void is_mt_seed(IsMt* m, uint32_t s) {
     m->mti = 624;
 }
 
+// genrand_int32's refill of the 624 words (seeded with the default 5489 = 0x1571 first
+// when never seeded): a call of its own, so the 155 inlined draws stay small on the device
+IS_FN IS_NOINLINE void is_mt_twist(IsMt* m) {
+    if (m->mti == 625) {
+        is_mt_seed(m, 0x1571);
+    }
+    for (int k = 0; k < 624; k++) {
+        uint32_t y = (m->mt[k] & 0x80000000u) | (m->mt[(k + 1) % 624] & 0x7fffffffu);
+        m->mt[k] = m->mt[(k + 397) % 624] ^ (y >> 1) ^ (y & 1 ? 0x9908b0dfu : 0);
+    }
+    m->mti = 0;
+}
+
 IS_FN uint32_t is_mt_u32(IsMt* m) {
     if (m->mti >= 624) {
-        if (m->mti == 625) {
-            is_mt_seed(m, 0x1571);
-        }
-        for (int k = 0; k < 624; k++) {
-            uint32_t y = (m->mt[k] & 0x80000000u) | (m->mt[(k + 1) % 624] & 0x7fffffffu);
-            m->mt[k] = m->mt[(k + 397) % 624] ^ (y >> 1) ^ (y & 1 ? 0x9908b0dfu : 0);
-        }
-        m->mti = 0;
+        is_mt_twist(m);
     }
     uint32_t y = m->mt[m->mti++];
     y ^= y >> 11;
@@ -1108,7 +1114,7 @@ IS_FN int is_config(int type, int variant, int subtype) {
 // ANM2 playback, the gameplay half: the clock, event latches and finish state an AI reads
 // (no layers or rendering), per anm2.md
 
-IS_FN void is_anim_check_triggers(IsAnimState* s) {
+IS_FN IS_NOINLINE void is_anim_check_triggers(IsAnimState* s) {
     const IsAnim* a = &IS_TAB(IS_ANIMS)[s->anim];
     for (int i = 0; i < a->n_triggers; i++) {
         const IsTrigger* t = &IS_TAB(IS_TRIGGERS)[a->first_trigger + i];
@@ -13574,7 +13580,7 @@ IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e) {
     return n < 0 ? 0 : n;
 }
 
-IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out);  // in Entity collision
+IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out);  // collision
 
 // The slot of the entity with this Entity::Index in the current update list, -1 when it
 // is gone: the cell spaces carry the previous pass's slots, which the frame's import has
@@ -18714,7 +18720,7 @@ IS_FN void is_space_clear(IsSpace* sp) {
 }
 
 // The entries of one cell, in insertion order, up to its 40
-IS_FN int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
+IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
     int m = 0;
     for (int w = 0; w < IS_MAX_ENT / 32 && m < 40; w++) {
         for (uint32_t b = sp->cell[cell][w]; b != 0 && m < 40; b &= b - 1) {
@@ -18867,8 +18873,8 @@ IS_FN void is_collide_all(IsGame* g) {
 
 IS_FN IsDesc* is_desc(IsGame* g, int idx);
 IS_FN int is_get_target_slot(IsGame* g, int cell, int dir);
-static int is_render_lights_on(const IsGame* g);
-static int is_light_source(int type, int variant, uint64_t flags, float hp);
+IS_FN int is_render_lights_on(const IsGame* g);
+IS_FN int is_light_source(int type, int variant, uint64_t flags, float hp);
 IS_FN void is_room_check_enter_door(IsGame* g);
 
 // Room+0x2a08 the backdrop (eRoomBackdrop) of the floor, measured per (Game stage, stage
