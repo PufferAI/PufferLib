@@ -6659,9 +6659,6 @@ IS_FN int is_alt_rock_type(const IsRoom* r) {
 // 1-in-40 trinket (a failed pool pick falls through), then the kind's own burst on the
 // rock's own RNG. The skull's fart is unported (its poison is the items slice)
 IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
-    // ported (Rooms24), but altrock-rooms24f is not at 0 yet (4 differences, the bomb
-    // blast's record order): the episode ends here until it is
-    assert(0);
     V2 pos = is_grid_pos(&g->room, i);
     int alt = is_alt_rock_type(&g->room);
     if (is_rng_int(rng, 200) == 0) {
@@ -6693,7 +6690,9 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
         }
         if (id != 0) {
             int s = is_spawn(g, 5, 100, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
             return;
         }
     }
@@ -6710,7 +6709,9 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
         } else if (alt == 3) {
             // the spider kind's 1-in-40 is a heart, not a trinket
             int s = is_spawn(g, 5, 10, 6, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
             return;
         } else if (alt == 4) {
             if (is_item_pool_remove_trinket(g, 0x21)) {
@@ -6721,7 +6722,9 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
         }
         if (id >= 0) {
             int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
             return;
         }
     }
@@ -6729,13 +6732,19 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
     if (m == 2) {
         if (alt == 3) {
             int s = is_spawn(g, 5, 300, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
         } else if (alt == 4) {
             int s = is_spawn(g, 5, 10, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
         } else if (alt == 2) {
             int s = is_spawn(g, 5, 0x46, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
         } else if (alt == 1) {
             // a burst of 1..2 soul hearts thrown out with a random offset
             int n = (int)is_rng_int(rng, 2);
@@ -6745,7 +6754,9 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
                 float a = is_random(&g->mt) * 10.0f + 5.0f;
                 V2 off = v2_mul(is_random_unit_vector(g), a);
                 int s = is_spawn(g, 5, 0x14, 0, v2_add(pos, off), vel, 0, seed);
-                is_pickup_update(g, s);
+                if (is_pickup_update(g, s)) {
+                    is_hook(g, 'E', s);
+                }
             }
         } else {
             assert(0);
@@ -6775,6 +6786,9 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
                 g->ent[p].u.proj.falling_speed = -3.0f;
                 g->ent[p].u.proj.falling_accel = 0.1f;
                 is_proj_update(g, p);
+                if (g->ent[p].exists) {
+                    is_hook(g, 'E', p);
+                }
             }
         } else {
             assert(0);
@@ -15567,10 +15581,6 @@ IS_FN void is_camera_update(IsGame* g, int interp) {
 // Camera::IsPosVisible: the camera's 480x270 render window mapped back to room space (the
 // window is the screen less the render pivot, scaled by 1/0.65)
 IS_FN int is_pos_visible(const IsGame* g, V2 p) {
-    // the scrolling camera (rooms larger than the screen) is ported (Rooms24) but no trace
-    // has it at 0 yet (camwalk-rooms24e stops on an older collision difference): the
-    // episode ends here until one does; a 1x1 room's camera stays at (0, 0)
-    assert(g->room.shape == 1);
     V2 lo = v2_sub(v2_mul(v2(-g->cam.pos.x, -g->cam.pos.y), 1.5384616f),
         is_get_distance(is_get_render_pos(v2(0, 0))));
     V2 size = v2(480.0f * 1.5384616f, 270.0f * 1.5384616f);
@@ -26303,6 +26313,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     if (t == 0x27 && e->variant == 0x16 && is_active_enemy(o)
             && !(e->flags & 0x20000000)) {
+        return 1;
+    }
+    // Dart Flies pass through Ulcers (Entity_NPC::handle_collision).
+    if (t == 0x100 && o->type == 0x121) {
         return 1;
     }
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
