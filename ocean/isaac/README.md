@@ -81,22 +81,26 @@ ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead 
 ./puffer train          # config/isaac.ini
 ```
 
-The env trains on real Basement floors (`[env] mode = 1`): each episode starts from one of
-the run starts recorded by `floors1` (per random seed, the floor the game itself generates,
-settled in its start room, with the floor's generation state), and the agent plays it
-through its doors until the floor's bosses are dead (`perf`), it dies, or `max_steps`
-decisions pass. build.sh turns every trace in `build/isaac/floors` into
-`build/isaac/floor_states.bin` with the build's `IsGame` layout.
+The env trains on runs from real Basement floors (`[env] mode = 1`): each episode starts
+from one of the run starts recorded by `floors1` (per random seed, the floor the game itself
+generates, settled in its start room, with the floor's generation state), and the agent plays
+it through its doors, past its bosses (`perf`: floors beaten) and down the trapdoor into the
+next floors (`descents`), until it dies or `max_steps` decisions pass without a new floor.
+Every run starts on the first, easiest floor, so the deeper floors come as the policy earns
+them. The descent itself (StageTransition, the next floor's Level::Init) is being ported;
+until then the trapdoor cuts the episode short. build.sh turns every trace in
+`build/isaac/floors` into `build/isaac/floor_states.bin` with the build's `IsGame` layout.
 
 The rewards follow the NetHack env's sweep-tuned recipes on the trainer's `[-1, 1]` reward
-clip: the goal pays the clip's maximum (NetHack's descent; here the floor's bosses, 1.0),
-progress pays once (rooms entered and cleared, like NetHack's new floors and tiles),
-character power and loot pay on gains only (collectibles, like experience levels; coins,
-keys, bombs and hearts, like gold), combat pays lightly (kills and damage, like experience
-points) and death and damage taken cost little. The coefficients and the NetHack values
-they follow are in `config/isaac.ini`.
+clip: the goals pay the clip's maximum (NetHack's descent; here each floor's bosses beaten
+and each new floor reached, 1.0), progress pays once and close to it (rooms cleared and
+entered, like NetHack's new floors), character power and loot pay on gains only
+(collectibles, like experience levels; coins, keys, bombs and hearts, like gold), kills pay
+like the score recipe's experience points, and death and damage taken cost little. The
+coefficients, the NetHack values they follow and what weaker combat rewards did are in
+`config/isaac.ini`.
 
-Terminals: a death or a beaten floor ends the episode (1); a timeout or a fault cuts it
+Terminals: a death ends the episode (1); a floor's timeout or a fault cuts it
 short (2): the trainer's advantage (`src/algo.cu`, `puff_advantage`) drops the cut step and
 bootstraps the steps before it from the last state's value instead of 0. With faults as
 plain episode ends the policy learned to avoid whatever the sim had not ported (pedestal
@@ -134,11 +138,12 @@ ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead 
 for f in build/isaac/play/eval-ep*.trace; do build/isaac/test_isaac_parity frames $f; done
 ```
 
-Each episode is the env's floor episode on a floor of a new random start seed, set up as
-the training floors are (`floors1`), until the floor's bosses are dead, the player dies or
-`max_steps` decisions pass; `--mode arena` plays arena episodes. Every frame is imported into
-an `IsGame` with the parity test's import (the floor's state on the first frame and at each
-room change), observed with `is_observe` and acted on by the checkpoint's network
+Each episode is the env's episode on a floor of a new random start seed, set up as the
+training floors are (`floors1`), through the floors until the player dies or `max_steps`
+decisions pass without a new floor; `--mode arena` plays arena episodes. Every frame is
+imported into an `IsGame` with the parity test's import (the floor's state on the first
+frame and at each room or floor change), observed with `is_observe` and acted on by the
+checkpoint's network
 (puffercpu). Every episode is recorded, so the parity test can check that the sim
 reproduced the real game under the policy's own inputs; an assert there is content the
 real floor reached that the sim has not ported yet.
@@ -146,11 +151,11 @@ real floor reached that the sim has not ported yet.
 To watch a checkpoint play, in a window on your desktop at the game's own speed:
 
 ```
-python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin                # whole runs
+python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin                # runs
 python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin --mode arena   # arena waves
 ```
 
-Each run reports the rooms it entered and cleared, the bosses it beat and the stage it
+Each run reports the rooms it entered and cleared, the floors it beat and the stage it
 reached. It uses its own save and mod sandbox (`~/.cache/isaac-decomp/xdg-watch`, only the
 puffer mod enabled; your game and mods are untouched), `ISAAC_DISPLAY` (default `:0`) and
 one sync per logic frame (about 1 ms of work per frame, a few ms at room changes).

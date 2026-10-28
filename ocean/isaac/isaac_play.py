@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-# Plays a trained policy in the real game as the CUDA env (ocean/isaac/isaac.cu) plays it,
+# Plays a trained policy in the real game as the env (ocean/isaac/isaac_env.h) plays it,
 # one decision per env.frameskip logic frames, and records each episode as a trace that
 # tests/test_isaac_parity.c then checks: the sim must follow the game under the policy's
 # own inputs.
 #
 # floor (the training mode): a run from a new random start seed, set up as isaac_trace.py
 # floors1 sets up the env's base states (Seeds::SetStartSeed, "stage 1", 30 settle frames
-# standing still), played until the floor's bosses are dead (the boss room's bosses gone
-# after they were seen alive), the player dies, or env.max_steps decisions pass.
+# standing still), played through its bosses (a boss room's bosses gone after they were
+# seen alive) and down the trapdoors into the next floors, until the player dies or
+# env.max_steps decisions pass without a new floor.
 # arena (a test): the start room of a fresh run, marked uncleared with its doors shut as
 # the env's reset shuts its base state (ARENA_LUA), 1..6 flies, attack flies and pooters on
 # free cells at least 120 units from the player, until they are all dead (cleared), the
@@ -26,7 +27,7 @@ from isaac_trace import (ARENA_LUA, HELD_AT, Trace, level_blob, level_inputs, re
 
 FRAMESKIP = 2       # config/isaac.ini [env]
 MAX_STEPS = 900     # the arena's
-FLOOR_STEPS = 4500  # config/isaac.ini [env] max_steps
+FLOOR_STEPS = 4500  # config/isaac.ini [env] max_steps, per floor
 # the walkthrough traces' syncs (isaac_trace.py walkthrough): a multi-room frames trace
 FLOOR_SYNC = 1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048
 # the syncs of the flies/pooters traces (walk(..., shoot=True, bits=2 | 8))
@@ -135,8 +136,8 @@ def floor_episode(lib, path, rng):
     g.reply(["sync %d" % FLOOR_SYNC])
     t = Trace(path)
     status = (ctypes.c_int * STATUS)()
-    held, n, steps, result, cell = 0, 0, 0, "timeout", None
-    rooms, cleared, boss_seen, prev = set(), 0, False, None
+    held, n, steps, floor_steps, result, where = 0, 0, 0, 0, "timeout", None
+    rooms, cleared, bosses, boss_seen, stage, prev = set(), 0, 0, False, None, None
     while True:
         kind, args = g.sync()
         if kind != "F":
@@ -148,33 +149,38 @@ def floor_episode(lib, path, rng):
         ents, blobs = sync_contents(g, kind, args)
         a = g.game()
         own = blobs
-        if g.i32(a + 0x99f0) != cell:
+        if (g.i32(a), g.i32(a + 0x99f0)) != where:
             # the floor's state for the view's doors and minimap, on the first frame and at
-            # every room change (as isaac_watch.py sends it); the trace's first record
-            # carries it as a walkthrough trace's does
-            cell = g.i32(a + 0x99f0)
+            # every room or floor change (as isaac_watch.py sends it); the trace's first
+            # record carries it as a walkthrough trace's does
+            where = (g.i32(a), g.i32(a + 0x99f0))
             own = blobs + [(10, a, level_blob(g, False, level_inputs(g, False)))]
         view = t.build(g, kind, args, 0, ents, own)
         lib.isaac_play_import(view, len(view))
         data = bytearray(t.build(g, kind, args, 0, ents, own if n == 1 else blobs))
         lib.isaac_play_status(status)
         s = tuple(status)
-        rooms.add(s[2])
+        if stage is None or s[5] > stage:
+            stage, floor_steps, boss_seen = s[5], 0, False
+        rooms.add((s[5], s[2]))
         if prev is not None and s[2] == prev[2] and not prev[6] and s[6]:
             cleared += 1
-        boss_seen = boss_seen or (s[3] == RT_BOSS and s[4] > 0)
+        if s[3] == RT_BOSS and s[4] > 0:
+            boss_seen = True
+        elif s[3] == RT_BOSS and boss_seen:
+            bosses += 1
+            boss_seen = False
         prev = s
         done = None
         if n > 29 and s[1] <= 0:
             done = "died"
-        elif boss_seen and s[3] == RT_BOSS and s[4] == 0:
-            done = "boss"
         elif n >= 29 and (n - 29) % FRAMESKIP == 0:
-            if steps == FLOOR_STEPS:
+            if floor_steps == FLOOR_STEPS:
                 done = "timeout"
             else:
                 held = lib.isaac_play_act(1 if steps == 0 else 0)
                 steps += 1
+                floor_steps += 1
         data[HELD_AT:HELD_AT + 4] = held.to_bytes(4, "little")
         t.write(bytes(data))
         if done:
@@ -185,7 +191,7 @@ def floor_episode(lib, path, rng):
     g.close()
     t.close()
     return {"result": result, "steps": steps, "frames": n, "seed": seed, "rooms": len(rooms),
-        "cleared": cleared, "records": t.n}
+        "cleared": cleared, "bosses": bosses, "stage": stage, "records": t.n}
 
 
 if __name__ == "__main__":
@@ -208,18 +214,20 @@ if __name__ == "__main__":
         if a.mode == "floor":
             r = floor_episode(lib, path, rng)
             print("episode %d: %s after %d steps (%d frames), start seed %08x, %d rooms "
-                "entered, %d cleared" % (k, r["result"], r["steps"], r["frames"], r["seed"],
-                r["rooms"], r["cleared"]), flush=True)
+                "entered, %d cleared, %d floors beaten, stage %d" % (k, r["result"], r["steps"],
+                r["frames"], r["seed"], r["rooms"], r["cleared"], r["bosses"], r["stage"]),
+                flush=True)
         else:
             r = episode(lib, path, rng, a.open_doors)
             print("episode %d: %s after %d steps (%d frames), wave %s, health lost %d"
                 % (k, r["result"], r["steps"], r["frames"], r["wave"], r["hurt"]), flush=True)
         out.append(r)
     n = len(out)
-    kinds = ("boss", "died", "timeout") if a.mode == "floor" else ("cleared", "died", "left",
+    kinds = ("died", "timeout") if a.mode == "floor" else ("cleared", "died", "left",
         "timeout")
     print("%d episodes: %s, mean steps %.1f" % (n, ", ".join("%s %d" % (k, sum(r["result"] == k
         for r in out)) for k in kinds), sum(r["steps"] for r in out) / n))
     if a.mode == "floor":
-        print("mean rooms entered %.2f, mean rooms cleared %.2f" % (
-            sum(r["rooms"] for r in out) / n, sum(r["cleared"] for r in out) / n))
+        print("mean rooms entered %.2f, rooms cleared %.2f, floors beaten %.2f, deepest "
+            "stage %d" % (sum(r["rooms"] for r in out) / n, sum(r["cleared"] for r in out) / n,
+            sum(r["bosses"] for r in out) / n, max(r["stage"] for r in out)))

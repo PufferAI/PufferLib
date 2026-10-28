@@ -3,25 +3,27 @@
 // isaac.h, bit-exact against the real game (tests/test_isaac_parity.c); the including file
 // defines IS_OBS_T, obs_t and its assert before isaac.h, then includes this.
 //
-// Episodes (env.mode). Floor (1, training): a real Basement floor, one of the base states in
-// env.state_file at random (run starts recorded from random seeds, isaac_trace.py floors1:
-// the game's own floor of each seed, settled in its start room), played through its doors
-// until the floor's bosses are dead (perf), the player dies, env.max_steps pass, or the sim
-// reaches a branch it has not ported (faults). Arena (0, a test): the settled start room of
-// one run (env.state_index), shut at every reset as ocean/isaac/isaac_play.py shuts it in
+// Episodes (env.mode). Floor (1, training): a run from a real Basement floor, one of the
+// base states in env.state_file at random (run starts recorded from random seeds,
+// isaac_trace.py floors1: the game's own floor of each seed, settled in its start room),
+// played through its doors, past its bosses (perf counts the floors beaten) and down the
+// trapdoor into the next floors (descents), until the player dies, env.max_steps decisions
+// pass without a new floor, or the sim reaches a branch it has not ported (faults). The
+// earlier, easier floors come first in every run. Arena (0, a test): the settled start room
+// of one run (env.state_index), shut at every reset as ocean/isaac/isaac_play.py shuts it in
 // the real game (ARENA_LUA: Room:SetClear(false), then Door:Close(true) on every door), with
 // 1..env.max_enemies flies and pooters; it ends when they are dead, the player dies, the
 // player walks into a door (left) or after env.max_steps. Each step runs env.frameskip
 // frames.
 //
 // Rewards, on the trainer's [-1, 1] clip (config/isaac.ini, after the NetHack env's
-// recipes): the floor's bosses beaten (the episode's goal, NetHack's descent) 1; each room
-// entered for the first time and each room cleared; kills and damage dealt; each collectible
-// gained (character power, NetHack's experience levels) and each coin, key, bomb and half
-// heart picked up (NetHack's gold), gains only; damage taken and death subtract. A death or
-// a beaten floor ends the episode (terminal 1); a timeout or a fault cuts it short
-// (terminal 2: the trainer drops the cut step and bootstraps the steps before it from the
-// last state's value, so the policy neither seeks nor avoids what the sim cannot simulate).
+// recipes): each floor's bosses beaten and each new floor reached 1 (NetHack's descent);
+// each room entered for the first time and each room cleared; kills and damage dealt; each
+// collectible gained (character power, NetHack's experience levels) and each coin, key, bomb
+// and half heart picked up (NetHack's gold), gains only; damage taken and death subtract. A
+// death ends the episode (terminal 1); a floor's timeout or a fault cuts it short (terminal
+// 2: the trainer drops the cut step and bootstraps the steps before it from the last state's
+// value, so the policy neither seeks nor avoids what the sim cannot simulate).
 #ifndef PUFFER_ISAAC_ENV_H
 #define PUFFER_ISAAC_ENV_H
 
@@ -31,7 +33,7 @@
 #define ISAAC_FAULT_LINES 32768
 
 struct Log {
-    float perf;             // arena: rooms cleared; floor: floors completed (boss beaten)
+    float perf;             // arena: rooms cleared; floor: floors beaten (their bosses dead)
     float score;            // enemies killed
     float episode_return;
     float episode_length;
@@ -41,6 +43,7 @@ struct Log {
     float left;             // arena: walked out through a door (it opened with enemies alive)
     float rooms;            // floor: rooms entered for the first time
     float clears;           // floor: rooms cleared
+    float descents;         // floor: new floors reached (the trapdoor)
     float items;            // collectibles gained
     float pickups;          // coins, keys, bombs and half hearts picked up
     float faults;           // an unported branch ended the episode (the env's assert)
@@ -58,6 +61,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "left", log->left);
     dict_set(out, "rooms", log->rooms);
     dict_set(out, "clears", log->clears);
+    dict_set(out, "descents", log->descents);
     dict_set(out, "items", log->items);
     dict_set(out, "pickups", log->pickups);
     dict_set(out, "faults", log->faults);
@@ -73,7 +77,8 @@ typedef struct IsaacConfig {
     float reward_kill;
     float reward_clear;     // arena: the wave; floor: each room cleared
     float reward_room;      // floor: each room entered for the first time
-    float reward_boss;      // floor: the boss room cleared
+    float reward_boss;      // floor: the floor's bosses beaten
+    float reward_descent;   // floor: each new floor reached
     float reward_item;      // each collectible gained
     float reward_pickup;    // each coin, key, bomb and half heart picked up
     float reward_hurt;      // per half heart lost (subtracted)
@@ -93,7 +98,10 @@ typedef struct Env {
     float ret;
     float hurt;
     int rooms, clears;      // floor: rooms entered for the first time, rooms cleared
-    int boss_seen;          // floor: a live boss was in the boss room
+    int boss_seen;          // floor: 1 a live boss was in the boss room, 2 the floor beaten
+    int bosses, descents;   // floor: floors beaten, new floors reached
+    int stage;              // floor: the deepest stage reached
+    int floor_steps;        // decisions since the episode's start or its last new floor
     int items, carried;     // collectibles held, coins + keys + bombs, after the last step
     int n_items, n_pickups; // gained this episode
     uint32_t rng;           // the env's own choices (reset layout), not the game's MT
@@ -237,6 +245,10 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->rooms = 1;
     env->clears = 0;
     env->boss_seen = 0;
+    env->bosses = 0;
+    env->descents = 0;
+    env->stage = g->stage;
+    env->floor_steps = 0;
     env->items = isaac_items(&g->player);
     env->carried = isaac_carried(&g->player);
     env->n_items = 0;
@@ -266,6 +278,7 @@ IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault
     l->left += left;
     l->rooms += env->rooms;
     l->clears += env->clears;
+    l->descents += env->descents;
     l->items += env->n_items;
     l->pickups += env->n_pickups;
     l->faults += fault;
@@ -292,13 +305,22 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
     *terminal_out = 2.0f;
     uint32_t held = isaac_held(action);
     float reward = 0.0f;
-    int done = 0, cleared = 0, left = 0, boss = 0;
+    int done = 0, cleared = 0, left = 0;
     for (int f = 0; f < c->frameskip && !done; f++) {
         int room = g->room_index;
         int was_clear = is_desc(g, room)->flags & 1;
         isaac_snapshot(env);
         int health = isaac_health(&g->player);
         is_game_update(g, held);
+        if (c->mode == 1 && g->stage > env->stage) {
+            // a new floor (the trapdoor's StageTransition and Level::Init): NetHack's descent;
+            // the floor's own step budget starts again
+            reward += c->reward_descent;
+            env->stage = g->stage;
+            env->descents++;
+            env->boss_seen = 0;
+            env->floor_steps = 0;
+        }
         if (g->room_index == room) {
             int kills = 0;
             reward += c->reward_damage * isaac_hits(env, &kills);
@@ -333,12 +355,12 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             }
         } else if (g->room.type == IS_RT_BOSS && isaac_bosses(g) > 0) {
             env->boss_seen = 1;
-        } else if (g->room.type == IS_RT_BOSS && env->boss_seen) {
-            // the floor's bosses are dead: the episode ends here, before the floor
-            // transition, which is not ported yet
+        } else if (g->room.type == IS_RT_BOSS && env->boss_seen == 1) {
+            // the floor's bosses are dead: the floor is beaten. The run goes on: the boss
+            // room's clear award, then its trapdoor down to the next floor
             reward += c->reward_boss;
-            boss = 1;
-            done = 1;
+            env->boss_seen = 2;
+            env->bosses++;
         } else if (g->room_index == room && !was_clear && (is_desc(g, room)->flags & 1)) {
             // Room::Update's clear branch set the room's clear bit this frame
             reward += c->reward_clear;
@@ -347,10 +369,11 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
     }
     reward += isaac_gains(env, c);
     env->steps++;
+    env->floor_steps++;
     env->ret += reward;
-    int timeout = !done && env->steps >= c->max_steps;
+    int timeout = !done && env->floor_steps >= c->max_steps;
     if (done || timeout) {
-        isaac_log(env, c->mode == 1 ? boss : cleared, timeout, left, 0);
+        isaac_log(env, c->mode == 1 ? env->bosses : cleared, timeout, left, 0);
         isaac_reset(env, c, bases, n_base);
     }
     *reward_out = reward;
@@ -369,7 +392,7 @@ IS_FN static void isaac_fault_end(Env* env, const IsaacConfig* c, const IsGame* 
     if (ended != 0.0f) {
         (void)isaac_gains(env, c);
     }
-    isaac_log(env, 0, 0, 0, 1);
+    isaac_log(env, c->mode == 1 ? env->bosses : 0, 0, 0, 1);
     isaac_start(env, c, bases, n_base, obs, reward, terminal);
     *terminal = ended;
 }
@@ -389,6 +412,7 @@ static void isaac_config(IsaacConfig* c, Dict* kwargs) {
     c->reward_clear = dict_get(kwargs, "reward_clear");
     c->reward_room = dict_get(kwargs, "reward_room");
     c->reward_boss = dict_get(kwargs, "reward_boss");
+    c->reward_descent = dict_get(kwargs, "reward_descent");
     c->reward_item = dict_get(kwargs, "reward_item");
     c->reward_pickup = dict_get(kwargs, "reward_pickup");
     c->reward_hurt = dict_get(kwargs, "reward_hurt");
