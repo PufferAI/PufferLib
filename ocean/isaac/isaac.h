@@ -3260,7 +3260,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     // the item queue flushes when the item animation finishes or when the held item's
     // null frame stops being visible (the game flushes at the 36->37 "Pickup" step)
     int vis = is_item_visible(p);
-    if (!interp && ((!p->extra_anim && !p->extra_item) || is_holding_item(p))) {
+    if ((!p->extra_anim && !p->extra_item) || is_holding_item(p)) {
         if ((vis == 0 && p->held_visible) || (!p->extra_anim && !p->extra_item)) {
             is_flush_queue_item(g);
         }
@@ -22880,20 +22880,21 @@ IS_FN void is_familiar_add_to_followers(IsGame* g, IsEnt* e) {
 // player), trailing 20 units behind it (5 with trinket 0x59)
 IS_FN void is_familiar_follow_parent(IsGame* g, IsEnt* e) {
     assert(!is_has_trinket(g, &g->player, 0x6d));   // move_taped
+    // the ancestors whose own state defers the target: the chubbies/meatboy while their
+    // charge runs, subtype-1's key pieces, the hidden 0x7c/0x81, the 0x82 while it throws.
+    // Every other ancestor (the player included) is taken as is
     int target = -1;
     for (int s = e->parent; s >= 0; s = g->ent[s].parent) {
         const IsEnt* o = &g->ent[s];
-        int t = o->type;
+        int v = o->variant;
         int skip = 0;
-        if (t == 3 || t == 0x3b) {
+        if (v == 3 || v == 0x3b || v == 0x68) {
             skip = o->u.familiar.fire_cooldown != 0;
-        } else if (t == 0x19 || t == 100) {
+        } else if (v == 0x19 || v == 100) {
             skip = o->subtype == 1;
-        } else if (t == 0x68) {
-            skip = o->u.familiar.fire_cooldown != 0;
-        } else if (t == 0x7c || t == 0x81) {
+        } else if (v == 0x7c || v == 0x81) {
             skip = !o->visible;
-        } else if (t == 0x82) {
+        } else if (v == 0x82) {
             skip = o->u.familiar.fire_cooldown < 0;
         }
         if (!skip) {
@@ -23006,8 +23007,10 @@ IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir, int two) {
         return -1;
     }
     assert(!two);   // the two-tear spread (variants 10/0x3f/0x48/0x4a)
-    V2 v = v2_mul(dir, 10.0f);
-    v = v2_add(v, v2_mul(v2_mul(p->prev_vel, 0.6f), 2.0f));
+    // the player's own Velocity (the entity's +0x684, not the pre-control copy), added
+    // except for variant 8's aim shot, which subtracts it
+    V2 pv = v2_mul(v2_mul(g->ent[0].vel, 0.6f), 2.0f);
+    V2 v = e->variant == 8 ? v2_sub(v2_mul(dir, 10.0f), pv) : v2_add(v2_mul(dir, 10.0f), pv);
     if (v2_len_sq(v) < 100.0f && e->variant != 0x6c) {
         v = v2_mul(v2_norm(v), 10.0f);
     }
@@ -23061,36 +23064,37 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
         dir = is_direction(aim);
     }
     e->flip_x = dir == 0;
-    if (0 < f->fire_cooldown) {
-        if (f->head_frame_delay < 9) {
-            is_familiar_play_float_anim(e, dir);
-            f->head_frame_delay = 8;
+    if (!(0 < f->fire_cooldown)) {
+        if (e->variant == 0x50) {
+            assert(0);   // the multi-shot baby (GetMultiShotParams)
+        } else if (e->variant == 4 || e->variant == 6) {
+            assert(0);   // fire_laser: Entity_Laser (fliers slice)
+        } else if (e->variant == 9 || e->variant == 0x36) {
+            assert(0);   // AddBlueFlies / pick_enemy_target
+        } else if (e->variant == 0x61) {
+            for (int k = 0; k < 4; k++) {
+                is_familiar_fire(g, e, is_axis_dir((k + dir) % 4), 0);
+            }
+        } else if (e->variant == 8) {
+            is_familiar_fire(g, e, v2_norm(aim), 0);
         } else {
-            is_familiar_play_shoot_anim(e, dir);
-            f->head_frame_delay--;
+            is_familiar_fire(g, e, is_axis_dir(dir), 0);
         }
-        return;
+        f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
+        if (e->variant == 0x4a) {
+            f->fire_cooldown = 0xf;
+        }
+        f->head_frame_delay = 0x12;
     }
-    if (e->variant == 0x50) {
-        assert(0);   // the multi-shot baby (GetMultiShotParams)
-    } else if (e->variant == 4 || e->variant == 6) {
-        assert(0);   // fire_laser: Entity_Laser (fliers slice)
-    } else if (e->variant == 9 || e->variant == 0x36) {
-        assert(0);   // AddBlueFlies / pick_enemy_target
-    } else if (e->variant == 0x61) {
-        for (int k = 0; k < 4; k++) {
-            is_familiar_fire(g, e, is_axis_dir((k + dir) % 4), 0);
-        }
-    } else if (e->variant == 8) {
-        is_familiar_fire(g, e, v2_norm(aim), 0);
+    // LAB_0058165b: the shot/float animation (a shot's own frame decrements the delay it
+    // just set, 0x12 -> 0x11)
+    if (f->head_frame_delay < 9) {
+        is_familiar_play_float_anim(e, dir);
+        f->head_frame_delay = 8;
     } else {
-        is_familiar_fire(g, e, is_axis_dir(dir), 0);
+        is_familiar_play_shoot_anim(e, dir);
+        f->head_frame_delay--;
     }
-    f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
-    if (e->variant == 0x4a) {
-        f->fire_cooldown = 0xf;
-    }
-    f->head_frame_delay = 0x12;
 }
 
 // Entity_Familiar::ai_demonbaby: keeps following the player and, every 10th frame, fires a
@@ -23180,24 +23184,28 @@ IS_FN void is_ai_chubby(IsGame* g, int s) {
         return;
     }
     is_familiar_follow_parent(g, e);
-    if (f->fire_cooldown > 0) {
+    if (0 < f->fire_cooldown) {
         f->fire_cooldown--;
     }
+    // the shared tail's EntityCollisionClass (4 only for the 0x82's throw)
+    int coll = e->variant == 0x82 ? 4 : 0;
     if (dir == -1) {
-        e->ent_coll = 4;
+        e->ent_coll = coll;
         return;
     }
     e->flip_x = dir == 0;
+    assert(e->variant != 0x3b);   // the twins' shared charge check
     if (0 < f->fire_cooldown) {
-        e->ent_coll = 4;
+        e->ent_coll = coll;
         return;
     }
     float speed = e->variant == 0x68 ? 3.0f : 10.0f;
     f->fire_cooldown = -1;
-    e->grid_coll = e->variant == 0x68 ? 4 : 3;
+    e->grid_coll = e->variant == 0x82 ? 3 : 4;   // the tail's class
     e->vel = v2_mul(is_axis_dir(dir), speed);
-    // the charge keeps only the player's velocity along its axis
-    V2 pv = (dir == 2 || dir == 0) ? v2(0.0f, p->prev_vel.y) : v2(p->prev_vel.x, 0.0f);
+    // the charge keeps only the player's Velocity along its axis
+    V2 pv = (dir == 2 || dir == 0) ? v2(0.0f, g->ent[0].vel.y)
+        : v2(g->ent[0].vel.x, 0.0f);
     V2 pvel = e->variant == 0x68 ? v2_mul(v2_mul(pv, 0.2f), 2.0f)
         : v2_mul(v2_mul(pv, 0.6f), 2.0f);
     e->vel = v2_add(e->vel, pvel);
@@ -23205,7 +23213,7 @@ IS_FN void is_ai_chubby(IsGame* g, int s) {
         e->vel = v2_mul(v2_norm(e->vel), speed);
     }
     e->friction = 1.0f;
-    e->ent_coll = 0;
+    e->ent_coll = coll;
 }
 
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
@@ -23308,6 +23316,25 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     default:
         assert(0);   // the other familiars' AIs
     }
+    // Entity_Familiar::Update: MC_POST_FAMILIAR_UPDATE runs after the AI, before the tail
+    // and Entity::Update (the trace's record is this pre-move state)
+    is_hook(g, 'U', s);
+    // the contact-hit set (the +0x1100 tree) clears on the variant's frame interval
+    static const int16_t no_clear[15] = {0xe, 0x2a, 0xf, 0x10, 0x2e, 0x2f, 0x47, 0x48, 0x38,
+        0x2b, 0x11, 0x3f, 0x4b, 0x4f, 0x80};
+    int clear = 1;
+    for (int i = 0; i < 15; i++) {
+        if (e->variant == no_clear[i]) {
+            clear = 0;
+        }
+    }
+    int n = clear ? (e->variant == 0x7f ? 7 : 2) : 0xe;
+    if (is_frame(g, e, n, e->index) && e->variant != 0x18 && e->variant != 0x66) {
+        f->n_hit = 0;
+    }
+    // the BFFS! SpriteScale multiply (render) and the water-room pit velocity tail
+    assert(!is_has_collectible(&g->player, 0xf7));
+    assert(g->room.type != 0x10);
     is_entity_update(g, e);
     if (e->dead) {
         assert(0);   // Entity_Familiar::Remove's spawns (the effects slice)
@@ -28926,10 +28953,7 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int
             if (is_enemy(e)) {
                 is_npc_update(g, s);
             } else if (e->type == 3) {
-                is_familiar_update(g, s);
-                if (e->exists) {
-                    is_hook(g, 'U', s);
-                }
+                is_familiar_update(g, s);   // its own MC_POST_FAMILIAR_UPDATE record
             } else if (e->type == 5) {
                 // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE, a
                 // live troll bomb key (which returns early) does not
