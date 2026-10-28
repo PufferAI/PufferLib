@@ -82,7 +82,7 @@ void puf_step(Env* env) {
         __atomic_fetch_add(&g_isaac.lines[line < ISAAC_FAULT_LINES ? line : 0], 1,
             __ATOMIC_RELAXED);
         isaac_fault_end(env, &g_isaac.cfg, g_isaac.bases, g_isaac.n_base, a->observations,
-            a->rewards, a->terminals, 1.0f);
+            a->rewards, a->terminals, 2.0f);
         return;
     }
     isaac_jmp = &jb;

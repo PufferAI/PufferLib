@@ -6,15 +6,19 @@
 # from the game's memory, imported with the parity test's import, observed with the env's
 # is_observe and, every env.frameskip frames, acted on by the checkpoint's network
 # (isaac_play.c, on the CPU). The policy sees and drives the game exactly as it saw and
-# drove the CUDA env.
+# drove the env.
 #
-#   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin                # whole runs
+#   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin                # training floors
+#   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin --mode run     # whole runs
 #   python3 ocean/isaac/isaac_watch.py CHECKPOINT.bin --mode arena   # an arena policy
 #
-# run (policies trained on floors, the training mode): runs from their start room, a new
-# one when the player dies; each run reports the rooms it entered and cleared, the bosses it
-# beat and the stage it reached. arena: isaac_play.py's arena episodes back to back in one
-# window, each in a fresh run: the start room shut with ARENA_LUA and a random wave, until
+# floor (the training episode, isaac_play.py's floor episode): a fresh run whose first floor
+# is regenerated from a new random start seed as floors1 sets up the training floors, played
+# until the floor's bosses are dead, the player dies or env.max_steps decisions pass. run:
+# whole runs from their start room, a new one when the player dies (past the first floor's
+# boss the policy is beyond what it trained on); each run reports the rooms it entered and
+# cleared, the bosses it beat and the stage it reached. arena: isaac_play.py's arena
+# episodes, each in a fresh run: the start room shut with ARENA_LUA and a random wave, until
 # it is cleared, the player dies or 900 decisions pass. Ctrl-C quits.
 # ISAAC_SOUND=1 plays the game's sound (every trace is recorded muted).
 import argparse, os, random, time
@@ -25,7 +29,7 @@ os.environ.setdefault("ISAAC_XDG", os.path.expanduser("~/.cache/isaac-decomp/xdg
 
 import ctypes
 from isaac_game import IsaacGame, SOUND, XDG, install
-from isaac_play import FRAMESKIP, MAX_STEPS, RT_BOSS, STATUS, arena, load_lib
+from isaac_play import FLOOR_STEPS, FRAMESKIP, MAX_STEPS, RT_BOSS, STATUS, arena, load_lib
 from isaac_trace import ARENA_LUA, build_record, level_blob, level_inputs, sync_contents
 
 
@@ -108,6 +112,39 @@ class Watch:
             frames += 1
             s = self.step(held)
 
+    def floor(self, rng):
+        # the training episode in this window. floors1's setup on the fresh run: the start
+        # seed, "stage 1", the 30th frame after it is the env's base state; the policy acts
+        # from there. A beaten floor stays on screen for 3 seconds
+        seed = rng.getrandbits(32) or 1
+        self.g.set_start_seed(seed)
+        self.g.reply(["exec stage 1"])
+        kind, args = self.g.sync()
+        assert kind == "F", kind
+        self.room = None
+        for _ in range(29):
+            s = self.step(0)
+        rooms, cleared, boss_seen = {s[2]}, 0, False
+        held, steps, frames = 0, 0, 0
+        while True:
+            if s[1] <= 0:
+                return "died", steps, seed, len(rooms), cleared
+            if boss_seen and s[3] == RT_BOSS and s[4] == 0:
+                for _ in range(90):
+                    self.step(0)
+                return "boss", steps, seed, len(rooms), cleared
+            if frames % FRAMESKIP == 0:
+                if steps == FLOOR_STEPS:
+                    return "timeout", steps, seed, len(rooms), cleared
+                held = self.lib.isaac_play_act(1 if steps == 0 else 0)
+                steps += 1
+            frames += 1
+            prev, s = s, self.step(held)
+            rooms.add(s[2])
+            if s[2] == prev[2] and not prev[6] and s[6]:
+                cleared += 1
+            boss_seen = boss_seen or (s[3] == RT_BOSS and s[4] > 0)
+
     def run(self):
         # a whole run, until the player dies: the rooms it entered (per stage), the rooms it
         # cleared (the room's clear bit set while it was in it), the bosses it beat (a boss
@@ -135,7 +172,7 @@ class Watch:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoint")
-    ap.add_argument("--mode", choices=("run", "arena"), default="run")
+    ap.add_argument("--mode", choices=("floor", "run", "arena"), default="floor")
     ap.add_argument("--episodes", type=int, default=0, help="stop after N (0: until Ctrl-C)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--hidden", type=int, default=256)
@@ -152,7 +189,11 @@ if __name__ == "__main__":
     try:
         while a.episodes == 0 or k < a.episodes:
             w.new_run()
-            if a.mode == "arena":
+            if a.mode == "floor":
+                result, steps, seed, rooms, cleared = w.floor(rng)
+                print("floor %d: %s after %d steps, start seed %08x: %d rooms entered, %d "
+                    "cleared" % (k, result, steps, seed, rooms, cleared), flush=True)
+            elif a.mode == "arena":
                 result, steps, wave, lost = w.episode(rng)
                 print("episode %d: %s after %d steps, wave %s, health lost %d"
                     % (k, result, steps, wave, lost), flush=True)

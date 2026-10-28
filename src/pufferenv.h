@@ -21,6 +21,9 @@ static void puf_web_vsync(void) {
 typedef struct Env Env;
 typedef struct Log Log;
 
+// terminals: 0 the episode goes on, 1 it ended (no value after it), 2 it was cut short (a
+// time limit, a state the env cannot continue): the advantage bootstraps it with the value
+// of the last state instead of 0. Either way the env resets and the policy state too.
 typedef struct Agent {
     obs_t* observations;
     float* actions;
