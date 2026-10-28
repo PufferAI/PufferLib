@@ -643,8 +643,10 @@ typedef struct IsPf {
     uint64_t seen[8];
 } IsPf;
 
-// The length of the trails ai_larryjr's segments follow (NPC+0xf30, +0xf80)
-#define IS_TRAIL 8
+// The length of the trails ai_larryjr's and ai_pin's segments follow (NPC+0xf30,
+// +0xf80): the game's deques hold up to 60 (ai_pin trims them to 30), but only entries
+// up to index 8 are read
+#define IS_TRAIL 16
 
 // Entity_NPC members
 typedef struct IsNpc {
@@ -675,7 +677,7 @@ typedef struct IsNpc {
     int boss_color;                 // +0x1058 BossColorIdx
     int group;                      // +0x105c GroupIdx
     int regen;                      // +0x1054 regenerating-champion frames (0 off)
-    V2 trail_pos[IS_TRAIL], trail_vel[IS_TRAIL];    // +0xf30, +0xf80 ai_larryjr's trails
+    V2 trail_pos[IS_TRAIL], trail_vel[IS_TRAIL];    // +0xf30, +0xf80 larryjr's/pin's trails
     int n_trail;                    // their deques' size (the game's only grows)
     IsPf pf;                        // +0x748 NPCAI_Pathfinder
 } IsNpc;
@@ -3324,8 +3326,8 @@ IS_FN void is_ai_blastocyst(IsGame* g, int s);
 IS_FN void is_ai_headless_horseman(IsGame* g, int s);
 IS_FN void is_ai_rag_man(IsGame* g, int s);
 IS_FN void is_ai_pitfall(IsGame* g, int s);
-IS_FN void is_ai_little_horn(IsGame* g, int s);
 IS_FN void is_ai_pin(IsGame* g, int s);
+IS_FN void is_ai_little_horn(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
@@ -20521,6 +20523,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x123:
         is_ai_pitfall(g, s);
         break;
+    case 0x3e:
+        is_ai_pin(g, s);
+        break;
     case 0x21:
         is_ai_fireplace(g, s);
         break;
@@ -22641,12 +22646,6 @@ IS_FN IS_NOINLINE void is_ai_gemini_baby(IsGame* g, int s) {
 
 // ---- NPC AI: Larry Jr. ----
 
-// The two Vector2 trails ai_larryjr pushes its position and velocity into (the game's
-// std::deque at NPC+0xf30 and NPC+0xf80). The deepest segment reads entry 6 back, so
-// keeping IS_TRAIL entries is enough; n_trail is still the deque's real size, which
-// decides whether a segment follows at all.
-#define IS_TRAIL 8
-
 // Entity::AddHealth
 IS_FN void is_add_health(IsEnt* e, float amount) {
     float hp = amount + e->hp;
@@ -22964,8 +22963,9 @@ end:
     }
 }
 
-// ai_larryjr's trail push_front (both trails are pushed at the same sites)
-IS_FN void is_larryjr_trail_push(IsNpc* n, V2 pos, V2 vel) {
+// ai_larryjr's and ai_pin's trail push_front (both trails are pushed at the same sites;
+// ai_pin's second trail is the position offset)
+IS_FN void is_npc_trail_push(IsNpc* n, V2 pos, V2 vel) {
     for (int i = IS_TRAIL - 1; i > 0; i--) {
         n->trail_pos[i] = n->trail_pos[i - 1];
         n->trail_vel[i] = n->trail_vel[i - 1];
@@ -23332,7 +23332,7 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
                 }
             }
         }
-        is_larryjr_trail_push(n, e->pos, e->vel);
+        is_npc_trail_push(n, e->pos, e->vel);
         n->state = 4;
         return;
     }
@@ -23355,7 +23355,7 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
     // (1e-40 .. 1e-13 measured on the game's nodes), which is zero for this comparison
     V2 head = n->n_trail == 0 ? v2(0, 0) : n->trail_pos[0];
     if (3.0f < v2_len(v2_sub(head, e->pos))) {
-        is_larryjr_trail_push(n, e->pos, vel);
+        is_npc_trail_push(n, e->pos, vel);
     }
     e->friction = e->friction * 0.8f;
     is_larryjr_death_spawn(g, s);
@@ -25316,6 +25316,280 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
             n->state_frame = 0;
         }
     }
+}
+
+// ai_pin's trail tables by chain depth: the trail entry each body segment stands at (the
+// game's DAT_009602d0 for Pin and The Frail, DAT_00960300 for Scolex)
+IS_TABLE(int8_t, IS_PIN_TRAIL_IDX, [9], {0, 0, 2, 4, 6, 8, 0, 0, 0})
+
+// Entity_NPC::ai_pin: Pin (62 variant 0), the worm whose head burrows under the floor and
+// erupts with a shot. At its first update the head spawns six segments chained by
+// parent/child links and the chain shares one health pool: the lowest (HP - queued
+// damage) of the head and the segments' plain HP takes the difference as damage. The
+// head's states are 3 (above the floor), 4 (digging, steering so it surfaces near the
+// player) and 8 (Attack1, one homing shot at its 0x2e-th frame); every segment follows
+// the head's position/offset trails (the deques at NPC+0xf30/+0xf80) at a fixed depth
+// and the tail burrows in after it. Scolex (variant 1) and The Frail (variant 2), whose
+// states 9/10 are the laser attacks, are not ported. RenderZOffset (depth * 5, negated
+// while sinking), swap_ground_sprites (spritesheet swaps) and the tail's layer offsets
+// are render only.
+IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant == 0);   // Scolex and The Frail are not ported
+    int depth = 0;
+    for (int p = e->parent; p >= 0; p = g->ent[p].parent) {
+        depth++;
+    }
+    int root = s;
+    while (g->ent[root].parent >= 0) {
+        root = g->ent[root].parent;
+    }
+    int tail = s;
+    while (g->ent[tail].child >= 0) {
+        tail = g->ent[tail].child;
+    }
+    if (n->state == 0 && depth == 0) {
+        n->state = 3;
+        n->i1 = 0;
+        e->flags = (e->flags & ~4ull) | 0x40000ull;
+        int prev = s;
+        for (int i = 0; i < 6; i++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 0x3e, e->variant, 0, e->pos, v2(0, 0), prev, seed);
+            IsEnt* ch = &g->ent[c];
+            ch->flags &= ~4ull;
+            ch->visible = 0;
+            ch->parent = prev;
+            ch->max_hp = e->max_hp;
+            ch->hp = e->hp;
+            g->ent[prev].child = c;
+            ch->u.npc.state = 3;
+            prev = c;
+        }
+    }
+    if (s != root) {
+        // a body segment: the tail copies its parent's health and closes the hole at its
+        // 15th frame, the others stand at their depth's trail entry
+        if (s == tail) {
+            e->ent_coll = 0;
+            e->shadow = 0.0f;
+            int sf = n->state_frame + 1;
+            n->state_frame = sf;
+            if (sf == 0xf) {
+                is_sprite_play(&e->sprite, IS_AN_HoleClose, 1);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                e->visible = 0;
+            }
+            if (e->parent >= 0) {
+                e->hp = g->ent[e->parent].hp;
+            }
+            return;
+        }
+        if (e->visible != 0) {
+            e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow;
+        }
+        if (g->ent[root].u.npc.state != 4) {
+            e->visible = 0;
+            e->ent_coll = 0;
+            return;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Body2Wiggle, 0);
+        int idx = IS_TAB(IS_PIN_TRAIL_IDX)[depth];
+        const IsNpc* rn = &g->ent[root].u.npc;
+        if (rn->n_trail <= idx) {
+            return;
+        }
+        e->pos = rn->trail_pos[idx];
+        e->vel = v2(0, 0);
+        e->pos_offset = rn->trail_vel[idx];
+        if (16.0f <= e->pos_offset.y) {
+            e->ent_coll = 0;
+            e->visible = 0;
+        } else {
+            e->ent_coll = 4;
+            e->visible = e->pos_offset.y < 24.0f;
+        }
+        if (depth == 4) {
+            // the fourth segment fires diagonally while the head is deep underground
+            if (0 < n->projectile_cooldown) {
+                n->projectile_cooldown--;
+            }
+            int r = (int)is_random_n(&g->mt, 2);
+            if (r == 0 && e->pos_offset.y < -20.0f && n->projectile_cooldown == 0) {
+                n->projectile_cooldown = 0x1e;
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                (void)is_fire_projectiles(g, s, e->pos, v2(5.0f, 0.0f), 7, &q, out);
+            }
+        }
+        return;
+    }
+    // the head: the chain's shared health, then its state
+    float low = e->hp - e->damage_taken;
+    for (int c = e->child; c >= 0; c = g->ent[c].child) {
+        float v = g->ent[c].hp;
+        low = v < low ? v : low;
+    }
+    for (int c = s; c >= 0; c = g->ent[c].child) {
+        IsEnt* o = &g->ent[c];
+        if (c != tail && low < o->hp - o->damage_taken) {
+            is_take_damage(g, o, o->hp - low, 0, 0x1e, s);
+        }
+    }
+    uint32_t u = n->state;
+    assert(u == 3 || u == 4 || u == 8);   // 9/10 are Scolex's and The Frail's
+    if (u == 8) {
+        // Attack1: the pose, then the tuned shot at its 0x2e-th frame
+        g->ent[tail].visible = 0;
+        e->ent_coll = 4;
+        e->visible = 1;
+        e->shadow = 0.0f;
+        e->vel = v2(0, 0);
+        e->pos_offset.y = 0.0f;
+        int sf = n->state_frame;
+        if (sf == 0x2e) {
+            // SubType 1 would fire a (8, 6) volley from 20 px below instead; Pin's config
+            // has no <color> list, so load_entity_config never rolls a boss colour
+            assert(e->subtype == 0);
+            is_sound(g, 0xb2, 2);
+            is_sound(g, 0x19, 2);
+            IsParams q = is_params_angle(is_random(&g->mt));
+            int last = is_fire_boss_projectiles(g, s, 1,
+                g->ent[is_player_target(g, e)].pos, 10.0f, &q);
+            IsEnt* p = &g->ent[last];
+            IsProj* pr = &p->u.proj;
+            V2 v = p->vel;
+            pr->falling_accel = pr->falling_accel - 0.3f;
+            pr->falling_speed = pr->falling_speed * 0.7f - 13.0f;
+            pr->flags |= 2;
+            pr->scale = 1.6f;
+            pr->height = pr->height - 40.0f;
+            p->vel = v2_mul(v, 0.55f);
+            sf = n->state_frame + 1;
+        } else if (sf < 0x69) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                e->visible = 0;
+                e->ent_coll = 0;
+            }
+            sf = n->state_frame + 1;
+        } else {
+            // back above the floor
+            n->state = 3;
+            e->target_pos = is_calc_target_position(g, e);
+            e->visible = 0;
+            e->ent_coll = 0;
+            sf = 1;
+        }
+        n->state_frame = sf;
+        return;
+    }
+    if (u == 4) {
+        // digging: the trail keeps the head's path for the body (the front is the last
+        // push; the game's deques are never empty here)
+        V2 front = n->trail_pos[0];
+        float moved = v2_len(v2_sub(e->pos, front));
+        if (3.0f < moved || 16.0f < e->pos_offset.y) {
+            is_npc_trail_push(n, e->pos, e->pos_offset);
+        }
+        if (60 < n->n_trail) {
+            n->n_trail = 30;   // the game's erase(begin + 30, end)
+        }
+        // Room::GetBrokenWatchState: the Broken Watch's slow motion
+        assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+        n->v1.y = n->v1.y + 0.4f;
+        if (e->pos_offset.y <= 16.0f && e->pos_offset.y != 16.0f) {
+            // surfacing: rise until the offset crosses 8, when the tail erupts
+            e->ent_coll = 4;
+            if (0.0f < e->vel.y) {
+                is_sprite_play(&e->sprite, IS_AN_HeadWiggle, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Body1Wiggle, 0);
+            }
+            e->pos_offset = v2_add(e->pos_offset, n->v1);
+            if (8.0f < e->pos_offset.y && e->pos_offset.y - n->v1.y < 8.0f) {
+                if (e->visible != 0) {
+                    is_sound(g, 0x42, 2);
+                }
+                g->ent[tail].pos = v2_add(e->pos, e->vel);
+                g->ent[tail].visible = 1;
+                g->ent[tail].u.npc.state_frame = 0;
+                is_sprite_play(&g->ent[tail].sprite, IS_AN_Ground, 0);
+                e->visible = 0;
+            }
+            return;
+        }
+        // still deep: drift towards the player and away from the room's centre until the
+        // accumulated rise speed says it is time to surface
+        e->ent_coll = 0;
+        e->visible = 0;
+        e->friction = e->friction * 0.95f;
+        V2 dp = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+        float dist = v2_len(dp);
+        if (1.0f < fabsf(dist)) {
+            V2 a = v2_mul(dp, 250.0f - dist);
+            a = v2_div(a, dist);
+            a = v2_mul(a, 0.003f);
+            a = v2_div(a, e->friction);
+            e->vel = v2_sub(e->vel, a);
+        }
+        V2 dc = v2_sub(is_room_center_pos(&g->room), e->pos);
+        float len = v2_len(dc);
+        if (1.0f < fabsf(len)) {
+            float k = len < 200.0f ? len : 200.0f;
+            V2 a = v2_mul(dc, k);
+            a = v2_div(a, len);
+            a = v2_mul(a, 0.002f);
+            a = v2_div(a, e->friction);
+            e->vel = v2_add(e->vel, a);
+        }
+        if (n->v1.y - dist / 20.0f <= 15.0f || dist <= 100.0f) {
+            return;
+        }
+        e->target_pos = is_calc_target_position(g, e);
+        n->state = 3;
+        return;
+    }
+    // state 3: above the floor; a random pick sends it either into the floor again or
+    // into Attack1 (I1 4 is a fresh surface, 8 came out of Attack1)
+    int r = (int)is_random_n(&g->mt, 2);
+    if (r == 0) {
+        int i1 = n->i1;
+        if (i1 != 0 && i1 != 8 && i1 != 9 && i1 != 10) {
+            n->i1 = 8;
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Attack1, 1);
+            n->state_frame = 0;
+            return;
+        }
+    }
+    if (10 < is_frame_count(g, e)) {
+        is_sound(g, 0x40, 2);
+    }
+    if (!v2_is_zero(e->target_pos)) {
+        g->ent[tail].visible = 1;
+        e->visible = 1;
+        e->pos_offset.y = 6.0f;
+        n->i1 = 4;
+        e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow;
+    } else {
+        e->target_pos = is_room_center_pos(&g->room);
+        e->shadow = 0.0f;
+        e->pos_offset.y = 26.0f;
+    }
+    V2 d = v2_sub(e->target_pos, e->pos);
+    float dist = v2_len(d);
+    if (1.0f < fabsf(dist)) {
+        e->vel = v2_mul(v2_div(d, dist), 8.0f);
+    }
+    n->state = 4;
+    g->ent[tail].pos = v2_add(e->pos, e->vel);
+    is_sprite_play(&g->ent[tail].sprite, IS_AN_Ground, 0);
+    g->ent[tail].u.npc.state_frame = 0;
+    n->n_trail = 0;   // both deques are cleared, then the head's entry is pushed
+    n->v1 = v2(0.0f, -2.0f - dist * 0.02f);
+    is_npc_trail_push(n, e->pos, e->pos_offset);
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----
