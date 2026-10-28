@@ -1688,6 +1688,8 @@ static int find_seed_nth(const IsGame* g, uint32_t seed, int type, int nth) {
 // Every modelled entity of a record against the sim, matched by InitSeed and, where the
 // game gave several entities one seed, by their order in the list
 static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
+    uint64_t old_slot_addr[IS_MAX_ENT];
+    memcpy(old_slot_addr, slot_addr, sizeof(old_slot_addr));
     if (r->kind == 'F') {
         map_slot_addrs(r);
     }
@@ -1724,6 +1726,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
             }
         }
     }
+    memcpy(slot_addr, old_slot_addr, sizeof(slot_addr));
 }
 
 // 'U'/'I' records carry the sync's InitSeed and type (variant for 'I') as arguments
