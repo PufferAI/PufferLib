@@ -3367,13 +3367,16 @@ __global__ void puff_advantage(const precision_t* values,
         #pragma unroll
         for (int i = i0; i >= 0; i--) {
             // terminal 1: the episode ended, no value after it. 2: it was cut short (a time
-            // limit, a state the env cannot continue): bootstrapped with V(s_t), the value of
-            // the last state it reached; the trace stops there as at any episode end
+            // limit, a state the env cannot continue): the cut step carries no advantage and
+            // its return is V(s_t), so the steps before it bootstrap from the last state's
+            // value. Bootstrapping the cut step with V(s_t) instead is self-referential: its
+            // fixed point is r/(1-gamma) (a reward paid there inflates the state) or decays to
+            // 0 (none paid), so the policy would seek or avoid whatever gets cut
             float nnt = next_d != 0.f ? 0.f : 1.f;
-            float boot = next_d > 1.5f ? v[i] : next_v * nnt;
             float rho_t = fminf(imp[i], rho_clip);
             float c_t = fminf(imp[i], c_clip);
-            float delta = rho_t * (next_r + gamma * boot - v[i]);
+            float delta = next_d > 1.5f ? 0.f
+                : rho_t * (next_r + gamma * next_v * nnt - v[i]);
             lastlam = delta + gamma * lambda * c_t * lastlam * nnt;
             adv[i] = lastlam;
             next_v = v[i]; next_d = d[i]; next_r = r[i];

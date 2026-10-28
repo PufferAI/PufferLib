@@ -20,8 +20,8 @@
 // gained (character power, NetHack's experience levels) and each coin, key, bomb and half
 // heart picked up (NetHack's gold), gains only; damage taken and death subtract. A death or
 // a beaten floor ends the episode (terminal 1); a timeout or a fault cuts it short
-// (terminal 2: the trainer bootstraps it with the last state's value, so the policy neither
-// seeks nor avoids what the sim cannot simulate yet).
+// (terminal 2: the trainer drops the cut step and bootstraps the steps before it from the
+// last state's value, so the policy neither seeks nor avoids what the sim cannot simulate).
 #ifndef PUFFER_ISAAC_ENV_H
 #define PUFFER_ISAAC_ENV_H
 

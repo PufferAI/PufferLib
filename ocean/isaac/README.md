@@ -97,10 +97,13 @@ points) and death and damage taken cost little. The coefficients and the NetHack
 they follow are in `config/isaac.ini`.
 
 Terminals: a death or a beaten floor ends the episode (1); a timeout or a fault cuts it
-short (2), and the trainer's advantage bootstraps a cut-short episode with the value of its
-last state (`src/algo.cu`, `puff_advantage`) instead of 0. With faults as plain episode
-ends the policy learned to avoid whatever the sim had not ported (pedestal items, several
-bosses) because touching it ended all future reward; now faults are neutral.
+short (2): the trainer's advantage (`src/algo.cu`, `puff_advantage`) drops the cut step and
+bootstraps the steps before it from the last state's value instead of 0. With faults as
+plain episode ends the policy learned to avoid whatever the sim had not ported (pedestal
+items, several bosses) because touching it ended all future reward; bootstrapping the cut
+step with its own state's value made it seek them (a reward paid there inflates the value
+to r/(1-gamma)) or avoid them (none paid, the value decays). Dropped, faults are neutral:
+the item reward teaches only the items the sim simulates.
 
 The episodes are `isaac_env.h`, run by two backends. The CPU env (`isaac_cpu.h`, the
 default) steps each env on the trainer's threads with the host sim: 358K SPS at 4096 envs
