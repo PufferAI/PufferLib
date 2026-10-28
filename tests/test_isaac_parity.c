@@ -1915,8 +1915,9 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         }
         return;
     }
-    if (kind == 'E') {
-        // the update of a tear or projectile the update kept
+    if (kind == 'E' || (kind == 'U' && g->ent[arg].type == 3)) {
+        // the update of a tear, projectile or familiar the update kept (the familiar's
+        // own MC_POST_FAMILIAR_UPDATE record, arg is its slot)
         const Rec* r = expect(&dr, 'U', g);
         if (!r || r->kind != 'U') {
             cmp_i(dr.d, "update record", dr.isaac_frame, 'U', r ? r->kind : 0);
@@ -1926,7 +1927,7 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         cmp_i(dr.d, "update order", f, arg, find_seed(g, rec_seed(r), rec_type(r)));
         cmp_record(dr.d, g, r);
         cmp_mt(dr.d, f, type == 2 ? "tear update" : type == 5 ? "pickup update"
-            : "projectile update", &g->mt, r);
+            : type == 3 ? "familiar update" : "projectile update", &g->mt, r);
         import_mt(&g->mt, r);
         return;
     }

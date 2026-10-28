@@ -2129,6 +2129,42 @@ def items_active(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_ACTIVE)
 
 
+def items_use(g, t, frames, rng):
+    # The D6's use: the run starts with The D6 (105) fully charged in the slot. Two
+    # pedestals spawned away from the player's start stay unpicked, so every item-button
+    # press rerolls them (a press needs the bit to fall and rise again, hence the
+    # one-frame hold): six uses empty the charge, the later presses do nothing
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for x, y in ((240, 300), (400, 300)):
+        g.lua("Isaac.Spawn(5, 100, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+    g.reply(["sync %d" % (1 | 16 | 32 | 64 | 1024 | 2048 | 4 | 2)])
+    held, left, n = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if left <= 0:
+                x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+                # stay near the start position, away from the pedestals
+                held = steer(x, y, x0, y0) if (x - x0) ** 2 + (y - y0) ** 2 > 2500 \
+                    else rng.choice(MOVES)
+                if rng.random() < 0.6:
+                    held |= rng.choice([16, 32, 64, 128])
+                for (dx, dy), back in DOORS:
+                    if abs(x - dx) < 70 and abs(y - dy) < 70:
+                        held, left = (held & ~15) | back, 6
+                        break
+                if left <= 0:
+                    left = rng.randint(1, 10)
+            left -= 1
+            if n % 90 == 45:
+                held |= 512   # a one-frame item-button press (the D6)
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def itemptr(name):
     # one tear-flag item's own trace (registered below as "items-<name>")
     def run(g, t, frames, rng):
@@ -2667,6 +2703,7 @@ SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
     "items-active": (items_active, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-use": (items_use, ["--set-stage=1", "--set-stage-type=0"]),
     "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-homing": (itemptr("homing"), ["--set-stage=1", "--set-stage-type=0"]),

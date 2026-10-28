@@ -961,6 +961,7 @@ typedef struct IsPlayer {
     int item_state_timer;           // +0x280c
     int battery_charge;             // +0x2818 BatteryCharge
     uint8_t active_busy;            // +0x38f4 set while SetActiveCharge runs
+    uint8_t use_item_frame;         // +0x2a26 a use ran; the next use propagates to coop
     int canned_item;                // +0x38e8 the second active item (swap state)
     int canned_charge;              // +0x38ec
     int canned_battery;             // +0x38f0
@@ -3141,8 +3142,10 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
 
 IS_FN void is_flush_queue_item(IsGame* g);
 IS_FN void is_queue_item(IsGame* g, int id, int charge, int touched);
+IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp);
 IS_FN void is_remove_collectible(IsGame* g, int id);
 IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype);
+IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out);
 IS_FN void is_reset_item_state(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN int is_holding_item(const IsPlayer* p);
@@ -3238,10 +3241,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     if (!e->dead) {
         is_player_control_movement(e, p, held);
         is_player_control_bombs(g, interp ? g->pressed : 0, interp);
-        // Entity_Player::control_active_item: using the held active item (the item button
-        // pressed or held) is not ported, so it asserts instead of leaving the use out
-        assert(p->active_item == 0 || !(held & IS_BTN_ITEM)
-            && !(interp && (g->pressed & IS_BTN_ITEM)));
+        is_player_control_active_item(g, held, interp);
         is_player_control_shooting(g, held, interp);
         if (p->movement_direction != -1) {
             p->last_action_triggers |= 2;
@@ -10436,8 +10436,10 @@ IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype) {
     k->c2e = c2e;
     k->options = options;
     k->timeout = timeout;
-    if (variant == 100 && subtype != 0 && is_item_config(subtype)->type == 3) {
-        k->charge = is_item_config(subtype)->maxcharges;
+    // Morph's charge restore reads the entity's SubType after Init (a subtype-0 reroll
+    // takes the rolled item)
+    if (variant == 100 && e->subtype != 0 && is_item_config(e->subtype)->type == 3) {
+        k->charge = is_item_config(e->subtype)->maxcharges;
     }
     k->shop_item_id = shop;
     is_pickup_set_price(g, e, 0);   // Morph's SetPrice with its keep-price flag clear
@@ -12457,6 +12459,12 @@ IS_FN int is_item_pool_remove_collectible(IsGame* g, int id) {
 
 // ItemPool::ResetTrinkets: every trinket items.xml defines and the save has unlocked is
 // available again (its entry's exists/in-pool byte pair becomes 2)
+// ItemPool::ResetRoomBlacklist: the room's handed-out set (+0x7a8) clears (The D6's
+// rerolls may hand the same items out again)
+IS_FN void is_item_pool_reset_room_blacklist(IsGame* g) {
+    memset(g->pool_collected, 0, sizeof(g->pool_collected));
+}
+
 IS_FN void is_item_pool_reset_trinkets(IsGame* g) {
     int n = 0;
     for (int id = 0; id < IS_N_TRINKETCFG; id++) {
@@ -13870,10 +13878,121 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
     is_evaluate_items(g);
 }
 
+// Entity_Player::DischargeActiveItem: a use spends the charge: it becomes the battery's
+// (0 without The Battery's overflow, item 0x3f), the battery empties and the use latch
+// clears. 9 Volt (0x74) recharges instead and spawns its effect
+IS_FN void is_discharge_active_item(IsGame* g) {
+    IsPlayer* p = &g->player;
+    if (p->active_item == 0) {
+        return;
+    }
+    assert(!is_has_collectible(p, 0x74));   // 9 Volt
+    uint8_t busy = p->active_busy;
+    p->active_busy = 1;
+    is_set_active_charge(g, p->battery_charge);
+    p->battery_charge = 0;
+    p->use_item_frame = 0;
+    p->active_busy = busy;
+}
+
+// Entity_Player::UseActiveItem: The D6's reroll is ported. Every other item's use, the
+// coop babies' repeated use and the shop pedestal's keep-price reroll stay asserts (those
+// items' pickups assert as well)
+IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5,
+        int costume) {
+    IsPlayer* p = &g->player;
+    if (id == 0) {
+        return;
+    }
+    assert(g->ent[0].variant == 0);
+    assert(charge == 1 && p5 == 0 && costume == 1);   // the flags the use path passes
+    const IsItemCfg* c = is_item_config(id);
+    assert(c != NULL && id == 0x69);   // the other items' use cases
+    is_item_pool_reset_room_blacklist(g);
+    // case 0x69 (The D6): every pedestal in the room rerolls from the seeded pool
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 5, 100, q);
+    for (int k = 0; k < n; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        IsPickup* k2 = &o->u.pickup;
+        if (!o->dead && o->subtype != 0 && (k2->options == 0 || k2->timeout < 0)) {
+            assert(k2->price == 0);   // a shop pedestal's reroll (Morph's keep-price)
+            is_pickup_morph(g, o, o->variant, 0);
+            k2->touched = 0;
+        }
+    }
+    if (animate) {
+        is_player_animate_pickup(g, IS_AN_UseItem);
+    }
+    // the tail: the item's temporary effect (an entry that expires on the next update:
+    // for The D6 the config's cache is 0, so it sets no evaluate flag, and
+    // TriggerEffectRemoved only removes the costume) and AddCostume (cosmetic)
+    assert(c->cache == 0 && c->cooldown == 0);
+    if (p->dirty != 0) {
+        is_evaluate_items(g);
+    }
+    p->use_item_frame = 1;
+}
+
+// Entity_Player::control_active_item: the item button. The timed items' charge-up (they
+// assert at pickup), the second slot, the hold item 0x146, the no-charge overlays and the
+// use trinkets stay asserts; The D6's use is ported
+IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    assert(e->variant == 0);
+    if (p->item_state_timer != 0 && p->item_state != 0) {
+        return;
+    }
+    int charge0 = p->active_charge;
+    if (!(e->flags & 0x4000)) {
+        assert(!is_item_timed(p->active_item));   // HasTimedItem: they charge here
+        assert(p->canned_item == 0);              // the Schoolbag's second item
+        if (p->active_item != 0) {
+            // the sub-charge block: only 9 Volt's +0x74 reaches it
+            assert(!is_has_collectible(p, 0x74));
+            p->active_sub_charge = 0;
+        }
+    }
+    int triggered = interp && (g->pressed & IS_BTN_ITEM) != 0;
+    assert(p->active_item != 0x146);   // the hold-to-charge item
+    if (p->controls_enabled && p->controls_cooldown < 1 && triggered
+            && p->active_item != 0) {
+        p->last_action_triggers |= 0x10;
+        int state0 = p->item_state;
+        const IsItemCfg* c = is_item_config(p->active_item);
+        int charge = p->active_charge;
+        if (c->maxcharges <= charge) {
+            // the ItemOverlay::Show switch over the items that show an overlay on use,
+            // and the challenge-32 random item: The D6 is in neither
+            assert(p->active_item == 0x69);
+            assert(g->challenge != 0x20);
+            is_use_active_item(g, p->active_item, 1, 1, 0, 1);
+            assert(!is_has_collectible(p, 0x164));   // The Car Battery's second use
+            // a use that leaves the item state as it was discharges at once; the D6 sets
+            // no state, so the reset block (ResetItemState / "HideItem") stays unported
+            assert(state0 == 0 && p->item_state == 0);
+            is_discharge_active_item(g);
+        } else if (charge == 0) {
+            assert(!is_has_collectible(p, 0xcd));   // the no-charge item's own use
+        }
+        assert(!is_has_trinket(g, p, 0x7a));   // the trinket that spawns the used item
+        assert(!is_has_trinket(g, p, 4));      // the use's second item
+    }
+    // the tail: the bulb trinkets re-evaluate when the charge moved (their stat blocks
+    // are unported and assert in EvaluateItems)
+    if (p->active_charge != charge0 && (is_has_trinket(g, p, 0x65)
+            || is_has_trinket(g, p, 100))) {
+        p->dirty |= 0xfffffd9f;
+        is_evaluate_items(g);
+    }
+}
+
 // ---- Bombs and explosions ----
 
-// EntityList::QueryRadius (defined with the other list queries below)
+// EntityList::QueryRadius / QueryType (defined with the other list queries below)
 IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out);
+IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out);
 
 // Room::TryMakeBridge: a pit bridges when it is not walled in by pits on both axes
 IS_FN int is_room_try_make_bridge(IsGame* g, int i) {
