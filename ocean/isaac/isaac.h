@@ -29883,8 +29883,8 @@ IS_FN void is_room_boss_ids(IsGame* g) {
 
 // Room::LoadBackdropGraphics' Backdrop::LoadGraphics: the room's backdrop is rendered to
 // its own images when the room loads. The floor pass (pre_render_floor) rolls the
-// backdrop's own RNG two times for a boss room (the type-5 art), then the walls pass
-// (pre_render_walls) sprays blood splats over a boss room of the Basement backdrop: one
+// backdrop's own RNG for the floor art, then the walls pass (pre_render_walls) sprays
+// blood splats over a boss room of the Basement backdrop: one
 // Random(2) per grid cell of the room and, for every cell that rolls it whose centre is
 // inside the room's bounds minus 20 on each side (Vector2::Clamped leaves it unchanged), a
 // splat spawned at that cell's position (its RandomU32 seed, and one Random() for the
@@ -29898,8 +29898,21 @@ IS_FN void is_room_backdrop_graphics(IsGame* g) {
         return;
     }
     IsRng bd = is_rng(r->deco_seed, 0x23);
-    (void)is_rng_int(&bd, 2);   // pre_render_floor's two rolls for the boss room's art
-    (void)is_rng_int(&bd, 2);
+    if (r->shape == 1) {
+        // Six floor variants are doubled to 48 and shuffled, after choosing the floor.
+        (void)is_rng_int(&bd, 1);
+        for (int i = 47; i > 0; i--) {
+            (void)is_rng_int(&bd, (uint32_t)(i + 1));
+        }
+    } else if (r->shape == 2 || r->shape == 3) {
+        (void)is_rng_int(&bd, 2);
+    } else if (r->shape == 5 || r->shape == 7) {
+        (void)is_rng_int(&bd, 2);
+        (void)is_rng_int(&bd, 2);
+    } else {
+        assert(0);   // other shapes' floor-art RNG is not ported
+    }
+    (void)is_rng_int(&bd, 1);   // pre_render_walls chooses the wall set
     for (int i = 0; i < r->w * r->h; i++) {
         if (is_rng_int(&bd, 2) == 0) {
             continue;
