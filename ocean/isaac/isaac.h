@@ -23317,8 +23317,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         assert(0);   // the other familiars' AIs
     }
     // Entity_Familiar::Update: MC_POST_FAMILIAR_UPDATE runs after the AI, before the tail
-    // and Entity::Update (the trace's record is this pre-move state)
-    is_hook(g, 'U', s);
+    // and Entity::Update (the trace's record is this pre-move state). The hook's argument
+    // is the slot negated (the cosmetic effects' 'U' arg is their variant)
+    is_hook(g, 'U', -1 - s);
     // the contact-hit set (the +0x1100 tree) clears on the variant's frame interval
     static const int16_t no_clear[15] = {0xe, 0x2a, 0xf, 0x10, 0x2e, 0x2f, 0x47, 0x48, 0x38,
         0x2b, 0x11, 0x3f, 0x4b, 0x4f, 0x80};

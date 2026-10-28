@@ -1114,7 +1114,30 @@ static void cmp_i(Diff* d, const char* what, int frame, long sim, long game) {
 #define CMP_F(field) cmp_f(d, #field, frame, s->field, g.field)
 #define CMP_I(field) cmp_i(d, #field, frame, s->field, g.field)
 
-static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
+static int slot_index[IS_MAX_ENT];   // the slot's entity Index (+0x28)
+
+static void map_slot_addrs(const Rec* r) {
+    memset(slot_addr, 0, sizeof(slot_addr));
+    memset(slot_index, 0, sizeof(slot_index));
+    for (int i = 0, s = 1; i < r->n_ents; i++) {
+        int slot = r->ents[i].type == 1 ? 0 : modelled(r->ents[i].type,
+            G(int, r->ents[i].b, 0x34)) ? s++ : -1;
+        if (slot >= 0) {
+            slot_addr[slot] = r->ents[i].addr;
+            slot_index[slot] = G(int, r->ents[i].b, 0x28);
+        }
+    }
+}
+
+// The Index (+0x28, the room's spawn counter) of the entity a slot's pointer resolves to,
+// or -1: the slots themselves shift between imports when the list changes, so the links
+// are compared by the target's Index
+static int link_index(const IsGame* g, int slot) {
+    return slot >= 0 ? slot_index[slot] : -1;
+}
+
+static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
+        const uint8_t* b, int seeded) {
     IsEnt g;
     import_ent(&g, b);
     cmp_kind = s->type;
@@ -1181,8 +1204,17 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(sprite.base.events_seen);
     }
     if (s->type == 3) {
-        CMP_I(parent);
-        CMP_I(child);
+        if (!seeded) {
+            // a 'U' record carries only the seeded entity, so a familiar's Parent/Child
+            // pointers to the rest of the room cannot be resolved from it (a link made by
+            // a spawn during the same frame points outside the record); the links are
+            // compared at every 'F', where the record holds the whole list
+            cmp_i(d, "parent index", frame,
+                s->parent >= 0 ? game->ent[s->parent].index : -1,
+                link_index(game, g.parent));
+            cmp_i(d, "child index", frame, s->child >= 0 ? game->ent[s->child].index : -1,
+                link_index(game, g.child));
+        }
         CMP_I(ent_coll);
         CMP_I(grid_coll);
         CMP_I(visible);
@@ -1647,9 +1679,16 @@ static int find_seed_nth(const IsGame* g, uint32_t seed, int type, int nth) {
     return -1;
 }
 
+// The record's entity addresses per slot (the same assignment import_state makes): a
+// compare of the record being read needs them to resolve its entities' pointers, since
+// the state import runs after the compare and a link a spawn made during the frame points
+// at an address only this record carries
 // Every modelled entity of a record against the sim, matched by InitSeed and, where the
 // game gave several entities one seed, by their order in the list
 static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
+    if (r->kind == 'F') {
+        map_slot_addrs(r);
+    }
     int frame = r->isaac_frame;
     if (r->kind == 'F') {
         int sim_flies = 0, game_flies = 0;
@@ -1665,7 +1704,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
     for (int i = 0; i < r->n_ents; i++) {
         const Ent* e = &r->ents[i];
         if (e->type == 1) {
-            cmp_ent(d, frame, &g->ent[0], e->b);
+            cmp_ent(d, g, frame, &g->ent[0], e->b, r->kind == 'U' || r->kind == 'I');
             cmp_player(d, frame, &g->player, e->b, items_of(r));
         } else if (modelled(e->type, G(int, e->b, 0x34))) {
             uint32_t seed = G(uint32_t, e->b, 0x720);
@@ -1679,7 +1718,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
             if (s >= 0) {
-                cmp_ent(d, frame, &g->ent[s], e->b);
+                cmp_ent(d, g, frame, &g->ent[s], e->b, r->kind == 'U' || r->kind == 'I');
             }
         }
     }
@@ -1915,16 +1954,18 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         }
         return;
     }
-    if (kind == 'E' || (kind == 'U' && g->ent[arg].type == 3)) {
-        // the update of a tear, projectile or familiar the update kept (the familiar's
-        // own MC_POST_FAMILIAR_UPDATE record, arg is its slot)
+    if (kind == 'E' || (kind == 'U' && arg < 0)) {
+        // the update of a tear or projectile the update kept, or of a familiar the list
+        // pass drove (its own MC_POST_FAMILIAR_UPDATE record; the hook passes -1 - slot,
+        // since a cosmetic effect's 'U' argument is its variant)
+        int slot = kind == 'U' ? -1 - arg : arg;
         const Rec* r = expect(&dr, 'U', g);
         if (!r || r->kind != 'U') {
             cmp_i(dr.d, "update record", dr.isaac_frame, 'U', r ? r->kind : 0);
             skip_frame(r);
         }
-        int f = dr.isaac_frame, type = g->ent[arg].type;
-        cmp_i(dr.d, "update order", f, arg, find_seed(g, rec_seed(r), rec_type(r)));
+        int f = dr.isaac_frame, type = g->ent[slot].type;
+        cmp_i(dr.d, "update order", f, slot, find_seed(g, rec_seed(r), rec_type(r)));
         cmp_record(dr.d, g, r);
         cmp_mt(dr.d, f, type == 2 ? "tear update" : type == 5 ? "pickup update"
             : type == 3 ? "familiar update" : "projectile update", &g->mt, r);
