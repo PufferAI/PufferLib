@@ -487,6 +487,7 @@ typedef struct IsRoom {
     int bomb_timer;                           // Room+0x4174 the sacrifice troll-bomb countdown
     int shop_level;         // Room+0x3b80 Room::GetShopLevel (the shop's item count)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
+    V2 render_origin;       // +0x15b0 GetRenderPosition((-20, 60), false) = (19, -8)
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
     IsGridAnim anim[IS_MAX_GRID_ANIM];  // the grid sprites whose clock is gameplay
@@ -931,6 +932,9 @@ typedef struct IsPlayer {
         int8_t ludovico;            // +0x2631
         int8_t charger;             // +0x2632
         int8_t ipecac;              // +0x2630 Ipecac's lobbed tears
+        int8_t tech;                // +0x262b Technology (a fire-direction weapon)
+        int8_t knife;               // +0x262c Mom's Knife (a fire-direction weapon)
+        int8_t techx;               // +0x262e Tech X (a fire-direction weapon)
     } wflags;
     int tears_up;                   // +0x27ac the pill/card tears modifier
     int conjoined;                  // +0x2a00 the familiar-items transformation counter
@@ -1695,6 +1699,22 @@ typedef struct IsCRand {
     int f, r;
 } IsCRand;
 
+// Camera::Camera's six sample rings (Camera+0x00, +0x18, +0x30, +0x48, +0x60, +0x78): the
+// aim drag, the player's velocity, the enemy focus, the co-op players, the shake and the
+// explicit focus. Each ring's entries live in the game's cam_pool, oldest first at
+// (head + i) % cap.
+#define IS_CAM_RINGS 6
+#define IS_CAM_POOL 589     // 60 + 90 + 300 + 15 + 4 + 120
+typedef struct IsCamera {
+    int ring_off[IS_CAM_RINGS], ring_cap[IS_CAM_RINGS];
+    int ring_size[IS_CAM_RINGS], ring_head[IS_CAM_RINGS];
+    V2 pos;             // +0xa0 the camera position in the room's screen rectangle
+    V2 center_weight;   // +0xa8 the center point, (0.5, 0.5) of the screen
+    V2 last_player;     // +0x90 the player position the last update read
+    int focused;        // +0xc0 an entity called SetFocusPosition since the last update
+    float speed;        // +0xc4 the easing speed (0.1 .. 0.5)
+} IsCamera;
+
 // One environment: the current room and its entities. ent[0] is the player, whose
 // Entity_Player part is `player`; order is the room's update list (EntityList +0x70).
 typedef struct IsGame {
@@ -1808,6 +1828,10 @@ typedef struct IsGame {
     int st_anim;            // +0x14 probed StageTransition::eAnimation
     int minimap_shake;      // Minimap+0x214c8 the maze shake's frames left
     int shop_visits;        // Game+0x215e90 Game::AddShopVisits' run counter
+    IsCamera cam;           // Room+0x15a8 Camera (re-created by every Room::Init)
+    V2 cam_pool[IS_CAM_POOL];
+    int shake;              // Game+0x1f5dc4 Game::ShakeScreen's frames left
+    V2 shake_offset;        // Game+0x1f5dc8 the shake the renders add (the camera's ring)
     int enter_slot;         // Game+0x99fc the door slot the player entered
     int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
     // working memory of the functions with large locals (off the CUDA stack, where every
@@ -15087,11 +15111,309 @@ IS_FN V2 is_project_vector(V2 a, V2 b) {
     return v2_mul(b, v2_dot(a, b));
 }
 
-// Camera::IsPosVisible: the camera of a one-screen room shows the whole room
+// GetRenderPosition(v, false): a room position to a screen point of the 480x270 rig (the
+// room fits the screen at 0.65 scale with its (-60,140) pivot shifted by the screen's 142
+// and 88 pixel margins)
+IS_FN V2 is_get_render_pos(V2 v) {
+    return v2((v.x - 60.0f) * 0.65f + (480.0f - 338.0f) * 0.5f,
+        (270.0f - 182.0f) * 0.5f + (v.y - 140.0f) * 0.65f);
+}
+
+// GetDistance: the inverse of the render scale
+IS_FN V2 is_get_distance(V2 v) {
+    return v2(v.x / 0.65f, v.y / 0.65f);
+}
+
+// RingBuffer<Vector2>::push_back: a full ring drops its oldest entry
+IS_FN void is_cam_push(IsGame* g, int k, V2 v) {
+    IsCamera* c = &g->cam;
+    int cap = c->ring_cap[k], size = c->ring_size[k], head = c->ring_head[k];
+    if (size == cap) {
+        size--;
+        head = (head + 1) % cap;
+    }
+    g->cam_pool[c->ring_off[k] + (head + size) % cap] = v;
+    c->ring_size[k] = size + 1;
+    c->ring_head[k] = head;
+}
+
+// entry i of the ring, oldest first
+IS_FN V2 is_cam_sample(const IsGame* g, int k, int i) {
+    const IsCamera* c = &g->cam;
+    return g->cam_pool[c->ring_off[k] + (c->ring_head[k] + i) % c->ring_cap[k]];
+}
+
+// Camera::smooth_samples: the ring's entries weighted by a triangular window over the
+// newest `f` fraction, so the average follows the newest samples
+IS_FN V2 is_cam_smooth(const IsGame* g, int k, float f) {
+    int n = g->cam.ring_size[k];
+    V2 sum = v2(0, 0);
+    float wsum = 0.0f;
+    if (n > 0) {
+        float thr = (float)(int)((float)n * f);
+        for (int i = 0; i < n; i++) {
+            float t = (int)((float)n * f) < i
+                ? is_inverse_lerp((float)n + 1.0f, thr, (float)i)
+                : is_inverse_lerp(-1.0f, thr, (float)i);
+            wsum = t + wsum;
+            sum = v2_add(sum, v2_mul(is_cam_sample(g, k, i), t));
+        }
+    }
+    return v2_mul(sum, 1.0f / wsum);
+}
+
+// Camera::smooth_focus_samples: every (-1,-1) entry (no focus was set that frame) counts
+// as the camera's own target
+IS_FN V2 is_cam_smooth_focus(const IsGame* g, int k, float f, V2 target) {
+    int n = g->cam.ring_size[k];
+    V2 sum = v2(0, 0);
+    float wsum = 0.0f;
+    if (n > 0) {
+        float thr = (float)(int)((float)n * f);
+        for (int i = 0; i < n; i++) {
+            float t = (int)((float)n * f) < i
+                ? is_inverse_lerp((float)n + 1.0f, thr, (float)i)
+                : is_inverse_lerp(-1.0f, thr, (float)i);
+            wsum = t + wsum;
+            V2 v = is_cam_sample(g, k, i);
+            if (v.x == -1.0f && v.y == -1.0f) {
+                v = target;
+            }
+            sum = v2_add(sum, v2_mul(v, t));
+        }
+    }
+    return v2_mul(sum, 1.0f / wsum);
+}
+
+// Camera::get_camera_center: the screen point the camera centers (0.5,0.5 of the rig)
+IS_FN V2 is_cam_center(const IsGame* g) {
+    return v2(480.0f * g->cam.center_weight.x, 270.0f * g->cam.center_weight.y);
+}
+
+// Room::GetRenderSurfaceTopLeft scaled into the room's screen rectangle: the room's
+// origin twice (the margin ring on both sides) plus (w+2, h+2) cells of 26 pixels
+IS_FN V2 is_cam_room_rect(const IsRoom* r) {
+    return v2_add(v2_mul(r->render_origin, 2.0f),
+        v2_mul(v2((float)r->w + 2.0f, (float)r->h + 2.0f), 26.0f));
+}
+
+// Camera::clamped_to_room: the camera position for a room-space point, clamped to the
+// room's screen rectangle (the excess is (WIDTH,HEIGHT) - the rectangle, <= 0)
+IS_FN V2 is_cam_clamped_to_room(const IsGame* g, V2 p) {
+    V2 mx = v2_add(v2_mul(is_cam_room_rect(&g->room), -1.0f), v2(480.0f, 270.0f));
+    V2 d = v2_sub(is_cam_center(g), is_get_render_pos(p));
+    d.x = d.x < mx.x ? mx.x : 0.0f < d.x ? 0.0f : d.x;
+    d.y = d.y < mx.y ? mx.y : 0.0f < d.y ? 0.0f : d.y;
+    return d;
+}
+
+// KAGE::Math::ClampedLerp(a, lo, hi, mode): a eased into [lo, hi]; modes 2 and 1 are the
+// two quintic stops (slow_stop uses 2 on x and 1 on y)
+IS_FN float is_cam_eased(float a, float lo, float hi, int mode) {
+    if (a <= lo) {
+        return lo;
+    }
+    if (hi <= a) {
+        return hi;
+    }
+    float t = is_inverse_lerp(lo, hi, a);
+    float r;
+    if (mode == 1) {
+        r = -(t * t) * (((t * 4.0f * t * t - t * t * 10.0f) + t * 10.0f) - 5.0f);
+    } else if (mode == 2) {
+        r = -(t * t) * (((t * 6.0f * t * t - t * 15.0f * t) + t * 14.0f) - 6.0f);
+    } else {
+        r = t * t * (3.0f - (t + t));
+    }
+    return is_lerp(lo, hi, r);
+}
+
+// Camera::slow_stop: the camera eases to a stop at the room's edges instead of hitting the
+// clamped_to_room wall: x with the mode-2 stop, y with the mode-1 one
+IS_FN V2 is_cam_slow_stop(const IsGame* g, V2 p) {
+    V2 mx = v2_add(v2_mul(is_cam_room_rect(&g->room), -1.0f), v2(480.0f, 270.0f));
+    return v2(is_cam_eased(p.x, mx.x, 0.0f, 2), is_cam_eased(p.y, mx.y, 0.0f, 1));
+}
+
+// Camera::get_enemy_target: the visible active enemies within 550 units pull the camera
+// toward themselves (the direction weighted by the closeness), bosses with a 0.6 weight
+// so they do not dominate a crowd
+IS_FN V2 is_cam_enemy_target(const IsGame* g) {
+    V2 sum = v2(0, 0);
+    float wsum = 0.0f;
+    const IsEnt* pl = &g->ent[0];
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (!is_enemy(e) || !is_active_enemy(e) || !e->visible) {
+            continue;
+        }
+        V2 d = v2_sub(e->pos, pl->pos);
+        float dist = v2_len(d);
+        if (550.0f <= dist) {
+            continue;
+        }
+        float t = is_inverse_lerp(550.0f, 0.0f, dist);
+        float w = is_boss(e) ? 0.6f : 1.0f;
+        sum = v2_add(sum, v2_mul(v2_mul(d, t), 0.4f));
+        wsum = w + wsum;
+    }
+    if (wsum != 0.0f) {
+        return v2_mul(sum, 1.0f / wsum);
+    }
+    return v2(0, 0);
+}
+
+// Camera::SetFocusPosition: an entity asks the camera to look at a point; the flag tells
+// the next update not to push its own (-1,-1)
+IS_FN void is_cam_set_focus(IsGame* g, V2 p) {
+    if (g->cam.focused) {
+        return;
+    }
+    is_cam_push(g, 5, p);
+    g->cam.focused = 1;
+}
+
+// Level::GetEnterPosition: the recorded save's enter position, which only exists after a
+// -4 predecessor (the death screen's continue); the sim's runs never restore one
+IS_FN V2 is_level_enter_position(const IsGame* g) {
+    assert(g->lev.prev_room != -4);
+    return v2(0, 0);
+}
+
+// Camera::Camera(Room*): six empty rings (the focus ring filled with the "no focus"
+// marker), the center weight, the camera clamped into the room, then the door the room
+// was entered by (20 units into it) or the restored enter position
+IS_FN void is_camera_init(IsGame* g) {
+    IsCamera* c = &g->cam;
+    static const int16_t cap[IS_CAM_RINGS] = {60, 90, 300, 15, 4, 120};
+    memset(c, 0, sizeof(*c));
+    int off = 0;
+    for (int k = 0; k < IS_CAM_RINGS; k++) {
+        c->ring_off[k] = off;
+        c->ring_cap[k] = cap[k];
+        V2 v = k == 5 ? v2(-1.0f, -1.0f) : v2(0, 0);
+        for (int i = 0; i < cap[k]; i++) {
+            g->cam_pool[off + i] = v;
+        }
+        c->ring_size[k] = cap[k];
+        off += cap[k];
+    }
+    c->center_weight = v2(0.5f, 0.5f);
+    c->speed = 0.1f;
+    c->pos = is_cam_clamped_to_room(g, v2(0, 0));
+    int slot = g->lev.enter_slot;   // Level+0x9a00
+    if (slot != -1) {
+        V2 p = is_grid_pos(&g->room, g->room.door_cell[slot]);
+        p = is_clamped_position_margin(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f);
+        c->pos = is_cam_clamped_to_room(g, p);
+    }
+    V2 enter = is_level_enter_position(g);
+    if (enter.x != 0.0f || enter.y != 0.0f) {
+        c->pos = is_cam_slow_stop(g, is_cam_clamped_to_room(g, enter));
+    }
+}
+
+// Entity_Player::IsExtraAnimationFinished: neither the "Hit" nor the item animation runs
+IS_FN int is_extra_animation_finished(const IsPlayer* p) {
+    return !p->extra_anim && !p->extra_item;
+}
+
+// Camera::update_ultrasmooth + Camera::DoUpdate: the smooth camera. The samples are the
+// player's aim drag (35 units along the shooting input), its velocity (4.5x), the nearest
+// enemies and the other players; the player's position plus the smoothed samples becomes
+// the camera's room-space target, mapped to the screen and eased to a stop at the room's
+// edges. Within 30 units of a door the camera blends to the door's view. The shake ring
+// draws the global MT (RandomUnitVector) while Game::ShakeScreen's counter runs, and its
+// smoothed value is Game+0x1f5dc8 (what the renders add to every position).
+IS_FN void is_camera_update(IsGame* g, int interp) {
+    if (g->cam.ring_cap[0] == 0) {
+        // a trace starts mid-run: the imported room's Camera object does not exist yet
+        is_camera_init(g);
+    }
+    IsCamera* c = &g->cam;
+    IsPlayer* p = &g->player;
+    const IsEnt* e0 = &g->ent[0];
+    // the aim drag; the fire-direction weapons (Technology, Mom's Knife, Tech X, Ipecac,
+    // Ludovico, ...) replace the shooting input with their own direction (the items slice)
+    V2 drag = v2_mul(p->shoot_input, 35.0f);
+    if (p->wflags.ipecac || p->wflags.quad || p->wflags.triple || p->wflags.tech
+            || p->wflags.knife || p->wflags.techx) {
+        assert(0);   // the fire-direction weapons' camera drag
+    }
+    if (p->item_state == 0x31 || (p->wflags.triple
+            && !is_has_collectible(p, 0x149) && is_extra_animation_finished(p))) {
+        // a player laser (Laser 1 / Brimstone 3 spawned by the player) holds the drag at
+        // the last fire direction
+        int16_t out[IS_MAX_ENT];
+        int n = is_query_type(g, 7, -1, out);
+        for (int k = 0; k < n; k++) {
+            const IsEnt* l = &g->ent[out[k]];
+            if ((l->variant == 1 || l->variant == 3) && l->spawner_type == 1
+                    && l->spawner_variant == 0) {
+                drag = v2_mul(p->last_fire_dir, 35.0f);
+            }
+        }
+    }
+    is_cam_push(g, 0, drag);
+    is_cam_push(g, 1, v2_mul(e0->vel, 4.5f));
+    is_cam_push(g, 2, is_cam_enemy_target(g));
+    is_cam_push(g, 3, v2(0, 0));   // get_coplayer_dir: a lone player
+    if (interp) {
+        // the odd 60 Hz frame keeps the focus ring's last sample
+        if (!c->focused) {
+            is_cam_push(g, 5, is_cam_sample(g, 5, c->ring_size[5] - 1));
+        }
+    } else if (!c->focused) {
+        is_cam_set_focus(g, v2(-1.0f, -1.0f));
+    }
+    V2 target = v2_add(e0->pos, is_cam_smooth(g, 0, 0.75f));
+    target = v2_add(target, is_cam_smooth(g, 1, 0.85f));
+    target = v2_add(target, is_cam_smooth(g, 2, 0.75f));
+    target = v2_add(target, is_cam_smooth(g, 3, 0.5f));
+    target = is_cam_smooth_focus(g, 5, 0.5f, target);
+    c->pos = v2_sub(is_cam_center(g), is_get_render_pos(target));
+    c->pos = is_cam_slow_stop(g, c->pos);
+    if (g->shake < 1) {
+        is_cam_push(g, 4, v2(0, 0));
+    } else {
+        if (g->frame == (g->frame / 3) * 3) {
+            is_cam_push(g, 4, v2_mul(is_random_unit_vector(g), 10.0f));
+        } else {
+            V2 last = is_cam_sample(g, 4, c->ring_size[4] - 1);
+            is_cam_push(g, 4, v2_add(last, v2_mul(is_random_unit_vector(g), 2.0f)));
+        }
+        // the newest shake sample fades out as the counter runs to zero
+        float t = is_clamp(0.0f, 1.0f, is_inverse_lerp(0.0f, 11.0f, (float)g->shake));
+        int k = c->ring_off[4] + (c->ring_head[4] + c->ring_size[4] - 1) % c->ring_cap[4];
+        g->cam_pool[k] = v2_mul(g->cam_pool[k], t);
+    }
+    g->shake_offset = is_cam_smooth(g, 4, 0.9f);
+    for (int slot = 0; slot < 8; slot++) {
+        if (is_room_get_door(&g->room, slot) == NULL) {
+            continue;
+        }
+        V2 at = is_grid_pos(&g->room, g->room.door_cell[slot]);
+        float dist = v2_dist(e0->pos, at);
+        if (dist < 30.0f) {
+            float t = is_inverse_lerp(30.0f, 10.0f, dist);
+            t = t <= 1.0f ? t : 1.0f;
+            t = t * t * (3.0f - (t + t));
+            V2 look = is_cam_clamped_to_room(g, at);
+            c->pos = v2(is_lerp(c->pos.x, look.x, t), is_lerp(c->pos.y, look.y, t));
+            break;
+        }
+    }
+    c->last_player = e0->pos;
+    c->focused = 0;   // Camera::DoUpdate's tail
+}
+
+// Camera::IsPosVisible: the camera's 480x270 render window mapped back to room space (the
+// window is the screen less the render pivot, scaled by 1/0.65)
 IS_FN int is_pos_visible(const IsGame* g, V2 p) {
-    (void)p;
-    assert(g->room.shape == 1);   // larger rooms scroll: the camera's rectangle is unported
-    return 1;
+    V2 lo = v2_sub(v2_mul(v2(-g->cam.pos.x, -g->cam.pos.y), 1.5384616f),
+        is_get_distance(is_get_render_pos(v2(0, 0))));
+    V2 size = v2(480.0f * 1.5384616f, 270.0f * 1.5384616f);
+    return lo.x < p.x && p.x < lo.x + size.x && lo.y < p.y && p.y < lo.y + size.y;
 }
 
 // Entity_NPC::ai_round_worm for the round worm (244), the night crawler (255), the roundy
@@ -16689,17 +17011,18 @@ IS_FN IS_NOINLINE void is_ai_dummy(IsGame* g, int s) {
 
 // Entity_NPC::ThrowSpider: a spider thrown to `at` (Zero picks a free cell), its cell
 // weighted 900, state 6 and the thrown velocity TargetPosition - Position times 0.04
-IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
-    IsEnt* e = &g->ent[s];
+// Entity_NPC::ThrowSpider from an explicit position and spawner (-1 the game's NULL one):
+// the alt rocks throw their spiders from the rock's cell with no spawner
+IS_FN void is_throw_spider_at(IsGame* g, V2 pos, int spawner, V2 at, int big, float z) {
     if (v2_is_zero(at)) {
-        at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+        at = is_find_free_pickup_spawn(g, pos, 100.0f, 0);
     }
     int i = is_grid_index(&g->room, at);
     if (i >= 0 && i < IS_GRID_MAX) {
         g->room.grid[i].path = 900;
     }
     uint32_t seed = is_mt_u32(&g->mt);
-    int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, e->pos, v2(0, 0), s, seed);
+    int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, pos, v2(0, 0), spawner, seed);
     IsEnt* q = &g->ent[sp];
     IsNpc* qn = &q->u.npc;
     qn->state = 6;
@@ -16709,6 +17032,10 @@ IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
     qn->v2.y = -8.0f;
     q->pos_offset.y = z;
     q->ent_coll = 0;
+}
+
+IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
+    is_throw_spider_at(g, g->ent[s].pos, s, at, big, z);
 }
 
 // the shopkeeper and Guy overlays by SubType (the game's "Shopkeeper %u" / "Guy%u")
@@ -28031,6 +28358,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     r->w = lay->w + 2;
     r->h = lay->h + 2;
     r->backdrop = is_backdrop_type(g);
+    r->render_origin = is_get_render_pos(v2(-20.0f, 60.0f));   // Room::Room's render origin
     // the game reads the descriptor through Room+8: its flags stay in the level's
     // descriptor, which every write below goes through
     r->deco_seed = d->deco_seed;
@@ -28249,6 +28577,9 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             }
         }
     }
+    // Room::Init ends with the camera: a new Camera object from the room's size and the
+    // door it was entered by
+    is_camera_init(g);
     // Room+0x24b0: Mom's, Mega Satan's and Ultra Greed's rooms lose their doors
     // (Game+0xbc98's entity-type set, which gates the last boss room's removal, is not
     // modelled: it is written outside the ported slices and empty in every traced run)
@@ -31918,6 +32249,17 @@ IS_FN void is_hud_update(IsGame* g, int advanced) {
     }
 }
 
+// Game::Update's shake counter: Game::ShakeScreen set it, each logic frame takes one off,
+// and the last frame clears the camera's shake offset
+IS_FN void is_shake_decay(IsGame* g) {
+    if (0 < g->shake) {
+        g->shake--;
+        if (g->shake == 0) {
+            g->shake_offset = v2(0, 0);
+        }
+    }
+}
+
 // Minimap::Update, its only draw: while the maze shake's counter runs (Minimap::Shake
 // sets 0x1e), it decrements and draws one RandomUnitVector for the jitter. Game::Update
 // runs it once per game frame: after RoomTransition::Update while a transition is active,
@@ -31953,12 +32295,17 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         // the odd 60 Hz frame renders and only interpolates (no player update while the
         // walk runs), the even one renders and then updates the transition (its
         // Game::Update starts with HUD::Update). Each pass is one whole paused
-        // Game::Update, so the manager runs two 60 Hz frames before its grid work
+        // Game::Update, so the manager runs two 60 Hz frames before its grid work. The
+        // camera updates after each frame (Manager::Update), the shake counter ticks in
+        // the transition's Game::Update
         is_render(g);
+        is_camera_update(g, 1);
         is_render(g);
         is_hud_update(g, 2);
+        is_shake_decay(g);
         is_transition_frame(g, held);
         is_minimap_update(g);
+        is_camera_update(g, 0);
     }
     // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
     // overlay advances and the game renders (two 60 Hz frames per game frame); the call
@@ -31966,8 +32313,11 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     // frame's player interpolation update is skipped and the 'P' covers the pause
     while (g->overlay_state == 2) {
         is_render(g);
+        is_camera_update(g, 1);
         is_render(g);
         is_hud_update(g, 0);
+        is_shake_decay(g);
+        is_camera_update(g, 0);
         if (g->overlay_frame < 34) {
             g->overlay_frame++;     // ItemOverlay::Update's frame of the animation
             continue;
@@ -31992,11 +32342,14 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
             e->pos = pos;
         }
     }
+    is_camera_update(g, 1);      // the odd manager frame's Camera::Update
     is_render(g);
     is_hud_update(g, 0);
+    is_shake_decay(g);           // Game::Update's shake counter
     is_minimap_update(g);
     g->frame++;
     is_level_update(g, held, 1, 0);
+    is_camera_update(g, 0);      // the even manager frame's Camera::Update
 }
 
 // ---- Env: observations ----

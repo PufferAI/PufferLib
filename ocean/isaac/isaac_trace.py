@@ -271,7 +271,8 @@ def enemies(g):
     return out
 
 
-def walkthrough(g, t, frames, rng, descend=False, curse=0):
+def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=True,
+        camp=None):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -287,10 +288,11 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0):
     assert kind == "F", (kind, args)
     print("start seed %08x, stage %d" % (seed, stage))
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    if onehit:
+        g.lua('Isaac.ExecuteCommand("debug 4") return 1')
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
     held, n, cell, target = 0, 0, -1, None
-    parents, visits = {}, {}
+    parents, visits, hop, camp_left = {}, {}, -1, 0
     lastx, lasty, stuck, fight, wander = 0.0, 0.0, 0, 0, 0
     pre, floor = None, stage
     while n < frames:
@@ -314,6 +316,11 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0):
                 visits[cell] = visits.get(cell, 0) + 1
                 fight = 0
                 target = None
+                if spawn is not None:
+                    spawn(g, cell)
+                if camp is not None:
+                    grid, nb = level_graph(g)
+                    hop = route_first_hop(grid, nb, cell, camp)
             # the depth-first walk wants an unvisited room behind the door, then the room
             # it came from, and otherwise the least visited one, so a walk on a floor whose
             # rooms were all seen (or one a Curse of the Maze reroll moved the player
@@ -326,7 +333,9 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0):
                     # locked (1/2/3/5, shut) or barred (4) door is a wall to the walk
                     if state != 2 or var not in (1, 8) or nb < 0:
                         continue
-                    if nb not in parents:
+                    if camp is not None and nb == hop:
+                        score = -2
+                    elif nb not in parents:
                         score = 0
                     elif nb == parents[cell]:
                         score = 1
@@ -340,7 +349,14 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0):
                         pos[1] + DOOR_OFFSETS[s % 4][1], DOOR_MOVES[s % 4])
             x, y = player_xy(g)
             es = enemies(g)
-            if es:
+            if camp is not None and camp_desc_of(g, cell) == camp:
+                # the target room: keep moving so the camera scrolls while its enemies
+                # shoot (no shooting back, so their AIs live)
+                if camp_left <= 0:
+                    held = rng.choice(MOVES)
+                    camp_left = rng.randint(1, 20)
+                camp_left -= 1
+            elif es:
                 ex, ey = min(es, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
                 # Aim along one axis and move onto its line of fire. After a long fight,
                 # walk around obstacles instead of repeatedly shooting the same rock.
@@ -391,6 +407,13 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0):
                 pre = level_inputs(g, False)
         record_sync(g, t, kind, args, held, extra)
         g.reply(["held %d" % held])
+
+
+def camp_desc_of(g, cell):
+    a = g.game()
+    if cell < 0 or cell >= 169:
+        return -2
+    return struct.unpack("<i", g.read(a + 0x9708 + 4 * cell, 4))[0]
 
 
 def player_addr(g):
@@ -837,6 +860,40 @@ def spawn(g, type, variant, x, y):
 # eDoorSlot = 0 left, 1 up, 2 right, 3 down, and the move that walks out through each
 DOOR_OFFSETS = ((-18, 0), (0, -18), (18, 0), (0, 18))
 DOOR_MOVES = (1, 4, 2, 8)
+
+
+def level_graph(g):
+    # the level's 13x13 cell grid (Level+0x9708, each cell's RoomDescriptor index) and the
+    # room graph: every occupied cell's descriptor's neighbour cells (RoomDescriptor+0x28)
+    a = g.game()
+    grid = struct.unpack("<169i", g.read(a + 0x9708, 169 * 4))
+    nb = {}
+    for cell in range(169):
+        d = grid[cell]
+        if d < 0:
+            continue
+        cs = struct.unpack("<8i", g.read(a + DESC_BASE + d * DESC_STRIDE + 0x28, 32))
+        nb[cell] = tuple(c for c in cs if 0 <= c < 169)
+    return grid, nb
+
+
+def route_first_hop(grid, nb, start, goal):
+    # the neighbour cell of `start` on the shortest path to a cell of descriptor `goal`
+    # (a breadth-first walk of the level's room graph), -1 when unreachable
+    seen = {start: -1}
+    queue = [start]
+    for cell in queue:
+        for nxt in nb.get(cell, ()):
+            if nxt in seen:
+                continue
+            seen[nxt] = cell
+            if grid[nxt] == goal:
+                node = nxt
+                while seen[node] != start:
+                    node = seen[node]
+                return node
+            queue.append(nxt)
+    return -1
 
 
 def doors_of(g):
@@ -2086,6 +2143,15 @@ def items_walk(g, t, frames, rng, ids):
         g.reply(["held %d" % held])
 
 
+
+def camwalk(g, t, frames, rng):
+    # the walkthrough's floor up to its big room whose Ulcer (289) attacks: the player
+    # keeps moving there without shooting, so the enemy's update asks
+    # Camera::IsPosVisible against a scrolling camera (record with --seed=332: start seed
+    # 0x3fb3a7c5's descriptor 8 is the 26x7 room from config 1100, a guaranteed Ulcer)
+    walkthrough(g, t, frames, rng, camp=8)
+
+
 def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
@@ -2541,7 +2607,8 @@ def champions_die(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
-SCENARIOS = {"grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+SCENARIOS = {"camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
+    "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
     "prides": (prides, ["--set-stage=1", "--set-stage-type=0"]),
