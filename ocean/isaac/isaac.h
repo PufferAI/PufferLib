@@ -9794,7 +9794,7 @@ IS_FN void is_random_shuffle(int* v, int n, IsRng* rng) {
 
 // Room::init_shop: the descriptor's eight shop item kinds, shuffled from its AwardSeed,
 // one of the first three replaced by kind 7 (a pedestal); a devil room's or black market's
-// slots are all 7. The RNG's advanced seed is written back to the descriptor.
+// slots are all 7. The descriptor keeps its AwardSeed; only the slots and counters change.
 IS_FN void is_room_init_shop(IsGame* g) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
@@ -9803,7 +9803,6 @@ IS_FN void is_room_init_shop(IsGame* g) {
         for (int i = 0; i < 8; i++) {
             d->shop_slot[i] = 7;
         }
-        d->award_seed = rng.seed;
         return;
     }
     assert((uint32_t)(g->difficulty - 2) >= 2);   // greed mode's fixed shop
@@ -9821,7 +9820,6 @@ IS_FN void is_room_init_shop(IsGame* g) {
     d->shop_slot[is_rng_int(&rng, 3)] = 7;
     d->shop_idx = 0;
     d->shop_disc = is_rng_int(&rng, 3) == 0 ? -1 : (int)is_rng_int(&rng, 6);
-    d->award_seed = rng.seed;
 }
 
 // Room::GetShopItem: the slot's kind selects the ware and its subtype; kind 7 and 9 are a
@@ -27270,6 +27268,20 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         is_grid_init(g, tile, seed);      // GridEntity::Init(seed): InitSubclass, counters
         return 1;
     }
+    // Room::spawn_entity's shopkeeper variants: a type 17 spawned with SubType 0 rolls
+    // Random(4) for its Greed-fight form (variant 3, the achievement 0xf7), one with
+    // SubType 1 for the Guy (variant 4, 0xf3). The roll draws whether or not it hits
+    if (type == 0x11) {
+        if (variant == 0) {
+            if (is_rng_int(&rng, 4) == 0 && is_unlocked(g, 0xf7)) {
+                variant = 3;
+            }
+        } else if (variant == 1) {
+            if (is_rng_int(&rng, 4) == 0 && is_unlocked(g, 0xf3)) {
+                variant = 4;
+            }
+        }
+    }
     // a cleared room does not spawn its layout entities again: only the Adam/angel key
     // effects, the finger (0x2c variant 0), the Gut and what Room::SaveState would keep
     // get through
@@ -28082,6 +28094,29 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             // Game::AddShopVisits: the run's shop visit counter (only SaveState reads it);
             // its sixth visit's TryUnlock(0x17b) is a persistent write, not run state
             g->shop_visits++;
+        }
+    }
+    // Room::Init's shop level (Room+0x3b80): the progress unlocks pick the shop's item
+    // count; greed mode's fixed counters (Game+0 is the difficulty)
+    if (g->difficulty < 2) {
+        r->shop_level = 1;
+        if (is_unlocked(g, 0x9a)) {
+            r->shop_level = 5;
+        } else if (is_unlocked(g, 0x99)) {
+            r->shop_level = 4;
+        } else if (is_unlocked(g, 0x98)) {
+            r->shop_level = 3;
+        } else if (is_unlocked(g, 0x97)) {
+            r->shop_level = 2;
+        }
+    } else {
+        switch (g->difficulty) {
+        case 2: r->shop_level = 2; break;
+        case 3: r->shop_level = 3; break;
+        case 4: r->shop_level = 4; break;
+        case 5: r->shop_level = 5; break;
+        case 6: r->shop_level = (r->type == 1) * 4 + 1; break;
+        default: r->shop_level = 1; break;
         }
     }
     // the descriptor's counts: Room::Init clears them right before the grid restore loop
@@ -31359,6 +31394,8 @@ IS_FN void is_reset_room_list(IsGame* g) {
         d->grid_off = -1;
         d->saved_off = -1;
         d->eff_off = -1;
+        d->shop_idx = -1;   // the shop's slot counter and sale slot start unrolled
+        d->shop_disc = -1;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = -1;
         }
