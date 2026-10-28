@@ -3062,6 +3062,12 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             int hfd = (int)((float)p->max_fire_delay * 0.45f) + 7;
             p->head_frame_delay = 10 < hfd ? hfd : 11;
             V2 v = v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir));
+            if (is_has_collectible(p, 0x37)) {
+                int n = 2 - (int)(p->luck * 0.5f);
+                if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+                    is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed));
+                }
+            }
             float f = is_random(&g->mt);
             f = f * 0.2f + 0.3f;
             V2 at;
@@ -9490,8 +9496,8 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [203], {
-        9, 11, 21, 50, 51, 54, 55, 60, 62, 63, 68, 69, 70, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [202], {
+        9, 11, 21, 50, 51, 54, 60, 62, 63, 68, 69, 70, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
@@ -9507,7 +9513,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [203], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 203; i++) {
+    for (int i = 0; i < 202; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
