@@ -830,6 +830,10 @@ typedef struct IsLaser {
 // Entity (base class). Comments give the game's member offsets.
 typedef struct IsEnt {
     int index;                      // +0x28 Index (room spawn counter)
+    int coll_ord;                   // +0x2c the collide pass's pair ordinal; Entity::Init
+                                    // zeroes it, so an entity re-inited inside the pass
+                                    // (a pedestal swap's Morph) keys its pairs as ordinal 0
+
     int type, variant, subtype;     // +0x30 +0x34 +0x38
     int spawner_type, spawner_variant;  // +0x3c +0x40
     IsSprite sprite;                // +0x48 ANM2
@@ -1533,7 +1537,6 @@ IS_FN int is_ctz(uint32_t x) {
 
 typedef struct IsPairs {
     int n_ord;
-    int16_t ord[IS_MAX_ENT];
     uint32_t tested[IS_MAX_ENT * IS_MAX_ENT / 32];
 } IsPairs;
 
@@ -1954,6 +1957,7 @@ IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtyp
     is_anim_clear(&e->sprite.overlay);
     e->stop_timer = 0;
     e->index = 0;
+    e->coll_ord = 0;
     e->friction = e->base_friction;
     e->birth_frame = g->frame;
     e->spawn_grid = -1;
@@ -26630,6 +26634,8 @@ IS_FN void is_collide_circles(IsGame* g, IsEnt* a, IsEnt* b) {
         a = b;
         b = t;
     }
+    int dbg = getenv("ISDBG6") && g->frame == 101 && (a->type == 5 || b->type == 5);
+    if (dbg) fprintf(stderr, "COL f%d %d(s%d m%.2f sz%.2f p%.2f,%.2f v%.2f,%.2f) vs %d(s%d m%.2f sz%.2f p%.2f,%.2f v%.2f,%.2f)\n", g->frame, a->type, (int)(a-g->ent), a->mass, a->size, a->pos.x, a->pos.y, a->vel.x, a->vel.y, b->type, (int)(b-g->ent), b->mass, b->size, b->pos.x, b->pos.y, b->vel.x, b->vel.y);
     V2 d = v2_sub(b->pos, a->pos);
     float r = a->size + b->size;
     if (fabsf(d.x) > r || fabsf(d.y) > r) {
@@ -26639,7 +26645,9 @@ IS_FN void is_collide_circles(IsGame* g, IsEnt* a, IsEnt* b) {
     if (!(l < r)) {
         return;
     }
-    if (is_handle_collisions(g, a, b) != 0) {
+    int hc = is_handle_collisions(g, a, b);
+    if (dbg) fprintf(stderr, "  overlap l %.3f r %.3f hc %d\n", l, r, hc);
+    if (hc != 0) {
         return;
     }
     a->ent_hit = b->type != 2;
@@ -26747,19 +26755,20 @@ IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
     return m;
 }
 
-// The pair's first test this pass?
-IS_FN int is_pair_new(IsPairs* pr, int a, int b, int mark) {
-    int oa = pr->ord[a], ob = pr->ord[b];
-    int bit = (oa > ob ? oa : ob) * pr->n_ord + (oa > ob ? ob : oa);
-    int seen = (pr->tested[bit >> 5] >> (bit & 31)) & 1;
-    if (mark) {
-        pr->tested[bit >> 5] |= 1u << (bit & 31);
-    }
-    return !seen;
+// The pair's bit in the pass bitmap: the larger collision ordinal times the list count
+// plus the smaller. The ordinals are read live: an entity re-inited inside the pass has
+// its +0x2c reset to 0 (Entity::Init) and its pairs then key on (0, other) -- the game's
+// EntityList::collide reads the field at each test
+IS_FN int is_pair_bit(const IsPairs* pr, int oa, int ob) {
+    return (oa > ob ? oa : ob) * pr->n_ord + (oa > ob ? ob : oa);
 }
 
-IS_FN void is_pair_mark(IsPairs* pr, int a, int b) {
-    is_pair_new(pr, a, b, 1);
+IS_FN int is_pair_seen(const IsPairs* pr, int bit) {
+    return (pr->tested[bit >> 5] >> (bit & 31)) & 1;
+}
+
+IS_FN void is_pair_set(IsPairs* pr, int bit) {
+    pr->tested[bit >> 5] |= 1u << (bit & 31);
 }
 
 // CellSpace::collide(other): cells ascending (those this space has entries in), this
@@ -26773,7 +26782,10 @@ IS_FN void is_space_collide(IsGame* g, IsPairs* pr, const IsSpace* sa, const IsS
             int nb = is_space_cell(sb, cell, cb);
             for (int i = 0; i < na; i++) {
                 for (int j = 0; j < nb; j++) {
-                    if (ca[i] != cb[j] && is_pair_new(pr, ca[i], cb[j], 1)) {
+                    int bit = is_pair_bit(pr, g->ent[ca[i]].coll_ord,
+                        g->ent[cb[j]].coll_ord);
+                    if (ca[i] != cb[j] && !is_pair_seen(pr, bit)) {
+                        is_pair_set(pr, bit);
                         is_collide(g, &g->ent[ca[i]], &g->ent[cb[j]]);
                     }
                 }
@@ -26789,7 +26801,9 @@ IS_FN void is_space_collide_self(IsGame* g, IsPairs* pr, const IsSpace* sp) {
             int n = is_space_cell(sp, 32 * w + is_ctz(u), c);
             for (int i = 0; i < n; i++) {
                 for (int j = i + 1; j < n; j++) {
-                    if (c[i] != c[j] && is_pair_new(pr, c[i], c[j], 1)) {
+                    int bit = is_pair_bit(pr, g->ent[c[i]].coll_ord, g->ent[c[j]].coll_ord);
+                    if (c[i] != c[j] && !is_pair_seen(pr, bit)) {
+                        is_pair_set(pr, bit);
                         is_collide(g, &g->ent[c[i]], &g->ent[c[j]]);
                     }
                 }
@@ -26813,9 +26827,10 @@ IS_FN void is_space_collide_ent(IsGame* g, IsPairs* pr, const IsSpace* sp, int s
             }
             int n = is_space_cell(sp, cell, c);
             for (int i = 0; i < n; i++) {
-                if (c[i] != slot && is_pair_new(pr, c[i], slot, 0)) {
+                int bit = is_pair_bit(pr, g->ent[c[i]].coll_ord, e->coll_ord);
+                if (c[i] != slot && !is_pair_seen(pr, bit)) {
                     is_collide(g, &g->ent[c[i]], &g->ent[slot]);
-                    is_pair_mark(pr, c[i], slot);
+                    is_pair_set(pr, bit);   // the game sets the entity pass's bit after
                 }
             }
         }
@@ -26857,7 +26872,7 @@ IS_FN void is_collide_all(IsGame* g) {
         } else if (t != 1) {
             continue;
         }
-        pr->ord[s] = pr->n_ord++;
+        e->coll_ord = pr->n_ord++;
     }
     for (int i = 0; i < (pr->n_ord * pr->n_ord + 31) / 32; i++) {
         pr->tested[i] = 0;
