@@ -15573,10 +15573,6 @@ IS_FN void is_camera_update(IsGame* g, int interp) {
 // Camera::IsPosVisible: the camera's 480x270 render window mapped back to room space (the
 // window is the screen less the render pivot, scaled by 1/0.65)
 IS_FN int is_pos_visible(const IsGame* g, V2 p) {
-    // the scrolling camera (rooms larger than the screen) is ported (Rooms24) but no trace
-    // has it at 0 yet (camwalk-rooms24e stops on an older collision difference): the
-    // episode ends here until one does; a 1x1 room's camera stays at (0, 0)
-    assert(g->room.shape == 1);
     V2 lo = v2_sub(v2_mul(v2(-g->cam.pos.x, -g->cam.pos.y), 1.5384616f),
         is_get_distance(is_get_render_pos(v2(0, 0))));
     V2 size = v2(480.0f * 1.5384616f, 270.0f * 1.5384616f);
@@ -26301,6 +26297,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     if (t == 0x27 && e->variant == 0x16 && is_active_enemy(o)
             && !(e->flags & 0x20000000)) {
+        return 1;
+    }
+    // Dart Flies pass through Ulcers (Entity_NPC::handle_collision).
+    if (t == 0x100 && o->type == 0x121) {
         return 1;
     }
     // same-type pairs that ignore each other (the game's 0x100 flag test around the 0x28,
