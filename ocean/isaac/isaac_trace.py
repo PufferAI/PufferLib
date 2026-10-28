@@ -2171,6 +2171,22 @@ def grid_cells(g, cells):
             % (40 + 40 * cx, 120 + 40 * cy, typ, var, seed, vd))
 
 
+def altrock(g, t, frames, rng):
+    # one alt rock (the basement backdrop's skeleton kind) next to a bomb in the start
+    # room. Seed 6384 is picked so the destroy's rock RNG (RNG(seed, 0x23)) misses the
+    # 1-in-50 sparkle and the 1-in-200 collectible and hits the 1-in-40 trinket roll; the
+    # other branches' seeds: spiders (6003, 6009, 6012), the hearts burst (6007, 6014,
+    # 6016), a trinket (6170). The bomb is spawned before the recording (its Init draws
+    # stay outside the trace)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    cells = [(6, 3, 6, 0, 6384, 0)]
+    grid_cells(g, cells)
+    for cx, cy in ((6, 4),):
+        g.lua("Isaac.Spawn(4, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (40 + 40 * cx, 120 + 40 * cy))
+    walk(g, t, frames, rng, bits=2 | 4 | 8 | 32 | 128)
+
+
 def grids(g, t, frames, rng):
     # the grid entities a player's bombs destroy in the start room: the poop variants that
     # need no other slice (red, golden, rainbow, black), webs, pits, a TNT block and a lock
@@ -2607,7 +2623,8 @@ def champions_die(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
-SCENARIOS = {"camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
+SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
+    "camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
     "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),

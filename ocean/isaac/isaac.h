@@ -5868,6 +5868,7 @@ IS_FN void is_uncover_hidden_door(IsGame* g, int room, int slot);
 IS_FN void is_level_update_visibility(IsGame* g);
 IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players);
 IS_FN void is_npc_update(IsGame* g, int s);
+IS_FN void is_throw_spider_at(IsGame* g, V2 pos, int spawner, V2 at, int big, float z);
 
 // Defined in the bombs section: a grid entity's blast
 IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
@@ -6632,6 +6633,144 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
     }
 }
 
+// GridEntity_Rock::Destroy's alt-rock kinds by the room's backdrop (DAT_00969300: the
+// first 20 backdrops' kinds) and their own crack sounds (DAT_00969350); every other
+// backdrop's alt rock is the skeleton. 1 skeleton (spiders), 2 the skull (a fart), 3
+// spiders, 4 the bomb
+IS_TABLE(int8_t, IS_ALT_ROCK, [0x14], {2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 3, 1, 1, 1, 1, 1, 1, 1,
+    1, 2})
+IS_TABLE(uint16_t, IS_ALT_ROCK_SOUND, [5], {0, 0x8a, 0x8b, 0x89, 0x4d})
+
+// the backdrop's alt-rock kind (GridEntity_Rock::Destroy's local_4e0)
+IS_FN int is_alt_rock_type(const IsRoom* r) {
+    uint32_t k = (uint32_t)(r->backdrop - 4);
+    return k < 0x14 ? IS_TAB(IS_ALT_ROCK)[k] : 1;
+}
+
+// GridEntity_Rock::Destroy's alt-rock drop: a 1-in-200 collectible by the kind, then a
+// 1-in-40 trinket (a failed pool pick falls through), then the kind's own burst on the
+// rock's own RNG. The skull's fart is unported (its poison is the items slice)
+IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
+    V2 pos = is_grid_pos(&g->room, i);
+    int alt = is_alt_rock_type(&g->room);
+    if (is_rng_int(rng, 200) == 0) {
+        int id = 0;
+        if (alt == 2) {
+            if (is_rng_int(rng, 2) == 0 && is_item_pool_remove_collectible(g, 0x47)) {
+                id = 0x47;
+            } else if (is_item_pool_remove_collectible(g, 0xc)) {
+                id = 0xc;
+            }
+        } else if (alt == 1) {
+            if (is_unlocked(g, 10) && is_item_pool_remove_collectible(g, 0x4a)) {
+                id = 0x4a;
+            }
+        } else if (alt == 3) {
+            if (is_rng_int(rng, 2) == 0 && is_item_pool_remove_collectible(g, 0x109)) {
+                id = 0x109;
+            } else if (is_item_pool_remove_collectible(g, 0xa3)) {
+                id = 0xa3;
+            }
+        } else if (alt == 4) {
+            if (is_rng_int(rng, 2) == 0 && is_item_pool_remove_collectible(g, 0xda)) {
+                id = 0xda;
+            } else if (is_item_pool_remove_collectible(g, 0xfe)) {
+                id = 0xfe;
+            }
+        } else {
+            assert(0);   // the game's "Unknown alt rock type" warning
+        }
+        if (id != 0) {
+            int s = is_spawn(g, 5, 100, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+            return;
+        }
+    }
+    if (is_rng_int(rng, 0x28) == 0) {
+        int id = -1;
+        if (alt == 2) {
+            if (is_item_pool_remove_trinket(g, 0x20)) {
+                id = 0x20;
+            }
+        } else if (alt == 1) {
+            if (is_unlocked(g, 0x7a) && is_item_pool_remove_trinket(g, 1)) {
+                id = 1;
+            }
+        } else if (alt == 3) {
+            // the spider kind's 1-in-40 is a heart, not a trinket
+            int s = is_spawn(g, 5, 10, 6, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+            return;
+        } else if (alt == 4) {
+            if (is_item_pool_remove_trinket(g, 0x21)) {
+                id = 0x21;
+            }
+        } else {
+            assert(0);
+        }
+        if (id >= 0) {
+            int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+            return;
+        }
+    }
+    int m = (int)is_rng_int(rng, 10);
+    if (m == 2) {
+        if (alt == 3) {
+            int s = is_spawn(g, 5, 300, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+        } else if (alt == 4) {
+            int s = is_spawn(g, 5, 10, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+        } else if (alt == 2) {
+            int s = is_spawn(g, 5, 0x46, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+        } else if (alt == 1) {
+            // a burst of 1..2 soul hearts thrown out with a random offset
+            int n = (int)is_rng_int(rng, 2);
+            for (int k = 0; k <= n; k++) {
+                V2 vel = v2_mul(is_random_unit_vector(g), 2.0f);
+                uint32_t seed = is_rng_next(rng);
+                float a = is_random(&g->mt) * 10.0f + 5.0f;
+                V2 off = v2_mul(is_random_unit_vector(g), a);
+                int s = is_spawn(g, 5, 0x14, 0, v2_add(pos, off), vel, 0, seed);
+                is_pickup_update(g, s);
+            }
+        } else {
+            assert(0);
+        }
+        return;
+    }
+    if (m == 3 || m == 1) {
+        if (alt == 2) {
+            assert(0);   // Game::Fart and Entity::AddPoison (the items slice)
+        } else if (alt == 1) {
+            // the skeleton throws 1..2 spiders at free cells around itself
+            int n = (int)is_rng_int(rng, 2);
+            for (int k = 0; k <= n; k++) {
+                V2 at = is_find_free_pickup_spawn(g, pos, 70.0f, 0);
+                is_throw_spider_at(g, pos, -1, at, 0, -30.0f);
+            }
+        } else if (alt == 3) {
+            int s = is_spawn(g, 0x1b, 0, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_npc_update(g, s);
+        } else if (alt == 4) {
+            // the bomb kind: the creep effect at once, then six shots around it
+            int s = is_spawn(g, 1000, 0x16, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_effect_update(g, s);
+            for (int k = 0; k < 6; k++) {
+                V2 vel = v2_mul(is_from_angle((float)k * 60.0f), 10.0f);
+                int p = is_spawn(g, 9, 0, 0, pos, vel, 0, is_mt_u32(&g->mt));
+                g->ent[p].u.proj.falling_speed = -3.0f;
+                g->ent[p].u.proj.falling_accel = 0.1f;
+                is_proj_update(g, p);
+            }
+        } else {
+            assert(0);
+        }
+    }
+}
+
 // Room::SaveEffect: appends to the descriptor's vector (the game's std::vector doubles its
 // capacity there; the entry count is what Room::Init replays)
 IS_FN void is_save_effect(IsGame* g, int variant, uint32_t seed) {
@@ -6715,9 +6854,8 @@ drop:
     // the destruction sound: a rock's own for the alt-rock types, a crack otherwise. Both
     // backdrop tests are unsigned in the game (`uVar11 = backdrop - 4; < 0x14`)
     if (type == IS_GRID_ROCK_ALT) {
-        // the alt type's own crack sound (table DAT_00969350): index 1 outside the table
-        assert((uint32_t)(r->backdrop - 4) >= 0x14);
-        is_sound(g, 0x8a, 2);
+        // the alt kind's own crack sound (DAT_00969350; the skeleton's is 0x8a)
+        is_sound(g, IS_TAB(IS_ALT_ROCK_SOUND)[is_alt_rock_type(r)], 2);
     } else if ((uint32_t)(r->backdrop - 10) < 4) {
         is_sound(g, 0x4d, 2);
     } else {
@@ -6763,12 +6901,16 @@ drop:
             break;
         }
     }
+    // the Lucky Rock trinket (0xf) adds a drop to every rock, drawn on its own RNGs
+    if (is_has_trinket(g, &g->player, 0xf)) {
+        assert(0);   // the Lucky Rock's extra drop (the trinkets slice)
+    }
     // the type's drop: the tinted and super special rocks burst into pickups, the alt
-    // rock drops by its backdrop's alt type, a plain rock only hides a trapdoor
+    // rock drops by its backdrop's alt kind, a plain rock only hides a trapdoor
     if (type == IS_GRID_ROCK_SS || type == IS_GRID_ROCKT) {
         is_rock_drop_burst(g, i, type == IS_GRID_ROCKT ? 2 : 4, &rng, &rng3);
     } else if (type == IS_GRID_ROCK_ALT) {
-        assert(0);   // the alt rock's skeleton/spider drops (Entity_NPC::ThrowSpider)
+        is_rock_alt_drop(g, i, &rng);
     } else {
         assert(!is_has_trinket(g, &g->player, 0x4a));   // the dungeon-rock trinket
         if (r->dungeon_rock == i) {
@@ -15304,7 +15446,11 @@ IS_FN void is_camera_init(IsGame* g) {
     int slot = g->lev.enter_slot;   // Level+0x9a00
     if (slot != -1) {
         V2 p = is_grid_pos(&g->room, g->room.door_cell[slot]);
-        p = is_clamped_position_margin(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f);
+        // an L room's 20-unit clamp needs LRoomAreaDesc (unported): the plain room clamp
+        // keeps the camera inside; the margin only shifts it near the corner
+        p = g->room.shape < 9
+            ? is_clamped_position_margin(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f)
+            : is_clamped_position(&g->room, p);
         c->pos = is_cam_clamped_to_room(g, p);
     }
     V2 enter = is_level_enter_position(g);
