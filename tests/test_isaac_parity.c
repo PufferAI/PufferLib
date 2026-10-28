@@ -1617,6 +1617,10 @@ typedef struct Driver {
     jmp_buf skip;
     const Rec* skip_r;
     int cursor;     // the list position the frame's pass has reached (list_slot)
+    // Cosmetic effects spawned since the imported list, keyed by their insertion point.
+    // A room transition can spawn them before another entity list pass in the same frame.
+    int n_new_effect;
+    struct { int ord; uint32_t seed; } new_effect[MAX_ENTS];
 } Driver;
 
 static Driver dr;
@@ -1745,6 +1749,10 @@ static void skip_frame(const Rec* r) {
 // any unmodelled updates that came first); a sound replays SoundEffects::Play's skip rule
 // and sample draw on the game's sound state
 static void hook_from_trace(IsGame* g, char kind, int arg) {
+    if (kind == 'L') {
+        dr.n_new_effect = 0;
+        return;
+    }
     if (kind == 'G') {
         // a Game::Update's grid work has begun: arg 60 Hz frames ran before it (a room
         // transition frame is a whole paused Game::Update of the walk, 0 on an active
@@ -1816,6 +1824,20 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
             dr.cursor++;
         }
         dr.cursor += dr.cursor < n_list;
+        // Updates of new cosmetics precede the next modelled entity at their insertion
+        // point. Consuming them after that entity would overwrite its own MT draws.
+        if (arg >= 0) {
+            int ord = 0;
+            while (ord < g->n_order && g->order[ord] != arg) {
+                ord++;
+            }
+            for (int i = 0; i < dr.n_new_effect; i++) {
+                if (dr.new_effect[i].ord <= ord) {
+                    gap(&dr, g, 1000, dr.new_effect[i].seed);
+                    dr.new_effect[i].ord = MAX_ENTS;
+                }
+            }
+        }
         if (arg < 0) {
             drain(&dr, g);
         }
@@ -1882,6 +1904,11 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     while (next_rec(&dr)) {
         const Rec* r = &dr.r;
         if (r->kind == kind && (kind == 'I' ? rec_type(r) == arg : rec_type(r) == 1000)) {
+            if (kind == 'I') {
+                assert(dr.n_new_effect < MAX_ENTS);
+                dr.new_effect[dr.n_new_effect].ord = g->n_order;
+                dr.new_effect[dr.n_new_effect++].seed = rec_seed(r);
+            }
             import_mt(&g->mt, r);
             return;
         }
@@ -1937,6 +1964,7 @@ static const Rec* sim_frame(IsGame* g, int* normal) {
     dr.isaac_frame = frame;
     dr.grid_phase = 0;
     dr.cursor = 0;
+    dr.n_new_effect = 0;
     if (setjmp(dr.skip) == 0) {
         is_game_update(g, held);
         *normal = 1;

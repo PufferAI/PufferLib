@@ -3255,7 +3255,7 @@ IS_FN void is_player_add_hearts(IsPlayer* p, int n) {
 }
 
 // Entity_Player::TakeDamage for Isaac without items: whole half-hearts (at least a full
-// heart from the Womb on), soul hearts before red, invincibility frames per half heart
+// heart from the Womb on), soul hearts before eternal and red, invincibility per half heart
 IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t flags) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -3287,14 +3287,22 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         n = 0;
     }
     if (0 < (int)n) {
-        assert(p->bone_hearts == 0 && p->eternal_hearts == 0 && p->black_hearts == 0);
+        assert(p->bone_hearts == 0 && p->black_hearts == 0);
         if (p->soul_hearts < 1) {
+            if (p->eternal_hearts > 0) {
+                n = (int)n > p->eternal_hearts ? n - p->eternal_hearts : 0;
+                p->eternal_hearts = 0;
+            }
             is_player_add_hearts(p, -(int)n);
             if (!keep && n != 0 && p->hearts < p->max_hearts) {
                 g->level_red_damage = 1;
             }
         } else {
             int s = p->soul_hearts < (int)n ? p->soul_hearts : (int)n;
+            if (p->eternal_hearts > 0 && p->hearts < 1 && p->soul_hearts - s < 1) {
+                s = s > p->eternal_hearts ? s - p->eternal_hearts : 0;
+                p->eternal_hearts = 0;
+            }
             p->soul_hearts -= s;
         }
     }
@@ -24959,9 +24967,17 @@ IS_FN IS_NOINLINE void is_ai_rag_man(IsGame* g, int s) {
             return;     // the colour is cosmetic
         }
         int i1 = n->i1;
-        // the game hands the head's pending damage to its Parent here; Entity::Update has
-        // already applied and cleared the vector by now, so the loop never runs
-        assert(e->n_damage == 0);
+        // The rolling head forwards each pending hit to its parent, retaining its EntityRef.
+        if (e->parent >= 0 && e->spawner_type != 0x199) {
+            IsEnt* parent = &g->ent[e->parent];
+            for (int i = 0; i < e->n_damage; i++) {
+                IsDamage d = e->damage[i];
+                if (is_take_damage(g, parent, d.amount, d.flags, 30, -1)) {
+                    parent->damage[parent->n_damage - 1].src_type = d.src_type;
+                    parent->damage[parent->n_damage - 1].src_spawner = d.src_spawner;
+                }
+            }
+        }
         int sf = n->state_frame + 1;
         n->state_frame = sf;
         int roll = (e->flags & 0x100) != 0 || n->state == 4;
@@ -28141,6 +28157,7 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
+    is_hook(g, 'L', 0);   // discard the parity driver's old-room cosmetic list
     IsRoom* r = &g->room;
     // Room::reset zeroes the two ambient sound volumes (+0x3c28/+0x3c2c) and leaves the
     // shockwave parameters where they were, so a room change stops both ambient loops on
