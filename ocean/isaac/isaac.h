@@ -26634,8 +26634,6 @@ IS_FN void is_collide_circles(IsGame* g, IsEnt* a, IsEnt* b) {
         a = b;
         b = t;
     }
-    int dbg = getenv("ISDBG6") && g->frame == 101 && (a->type == 5 || b->type == 5);
-    if (dbg) fprintf(stderr, "COL f%d %d(s%d m%.2f sz%.2f p%.2f,%.2f v%.2f,%.2f) vs %d(s%d m%.2f sz%.2f p%.2f,%.2f v%.2f,%.2f)\n", g->frame, a->type, (int)(a-g->ent), a->mass, a->size, a->pos.x, a->pos.y, a->vel.x, a->vel.y, b->type, (int)(b-g->ent), b->mass, b->size, b->pos.x, b->pos.y, b->vel.x, b->vel.y);
     V2 d = v2_sub(b->pos, a->pos);
     float r = a->size + b->size;
     if (fabsf(d.x) > r || fabsf(d.y) > r) {
@@ -26645,9 +26643,7 @@ IS_FN void is_collide_circles(IsGame* g, IsEnt* a, IsEnt* b) {
     if (!(l < r)) {
         return;
     }
-    int hc = is_handle_collisions(g, a, b);
-    if (dbg) fprintf(stderr, "  overlap l %.3f r %.3f hc %d\n", l, r, hc);
-    if (hc != 0) {
+    if (is_handle_collisions(g, a, b) != 0) {
         return;
     }
     a->ent_hit = b->type != 2;
