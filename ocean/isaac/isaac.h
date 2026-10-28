@@ -6651,6 +6651,9 @@ IS_FN int is_alt_rock_type(const IsRoom* r) {
 // 1-in-40 trinket (a failed pool pick falls through), then the kind's own burst on the
 // rock's own RNG. The skull's fart is unported (its poison is the items slice)
 IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
+    // ported (Rooms24), but altrock-rooms24f is not at 0 yet (4 differences, the bomb
+    // blast's record order): the episode ends here until it is
+    assert(0);
     V2 pos = is_grid_pos(&g->room, i);
     int alt = is_alt_rock_type(&g->room);
     if (is_rng_int(rng, 200) == 0) {
@@ -15556,6 +15559,10 @@ IS_FN void is_camera_update(IsGame* g, int interp) {
 // Camera::IsPosVisible: the camera's 480x270 render window mapped back to room space (the
 // window is the screen less the render pivot, scaled by 1/0.65)
 IS_FN int is_pos_visible(const IsGame* g, V2 p) {
+    // the scrolling camera (rooms larger than the screen) is ported (Rooms24) but no trace
+    // has it at 0 yet (camwalk-rooms24e stops on an older collision difference): the
+    // episode ends here until one does; a 1x1 room's camera stays at (0, 0)
+    assert(g->room.shape == 1);
     V2 lo = v2_sub(v2_mul(v2(-g->cam.pos.x, -g->cam.pos.y), 1.5384616f),
         is_get_distance(is_get_render_pos(v2(0, 0))));
     V2 size = v2(480.0f * 1.5384616f, 270.0f * 1.5384616f);
