@@ -412,6 +412,33 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         bb->c774 = G(uint8_t, b, 0x774);
         bb->c775 = G(uint8_t, b, 0x775);
     }
+    if (e->type == 3) {
+        IsFamiliar* f = &e->u.familiar;
+        f->player = addr_slot(G(uint64_t, b, 0x740));
+        f->fire_cooldown = G(int, b, 0x10b0);
+        f->head_frame_delay = G(int, b, 0x10b4);
+        f->move_direction = G(int, b, 0x10b8);
+        f->shoot_direction = G(int, b, 0x10bc);
+        f->last_direction = G(int, b, 0x10c0);
+        f->orbit_angle_offset = G(float, b, 0x10c4);
+        f->orbit_dist = G(V2, b, 0x10c8);
+        f->orbit_speed = G(float, b, 0x10d0);
+        f->orbit_layer = G(int, b, 0x10d4);
+        f->is_follower = G(uint8_t, b, 0x10d8);
+        f->is_delayed = G(uint8_t, b, 0x10d9);
+        f->coins = G(int, b, 0x10dc);
+        f->hearts = G(int, b, 0x10e0);
+        f->keys = G(int, b, 0x10e4);
+        f->state = G(int, b, 0x10e8);
+        f->room_clear_count = G(int, b, 0x10ec);
+        f->f_10f0 = G(V2, b, 0x10f0);
+        f->f_10f8 = G(int, b, 0x10f8);
+        f->spawn_countdown = G(int, b, 0x1130);
+        f->f_1138 = G(uint64_t, b, 0x1138);
+        f->f_1140 = G(uint64_t, b, 0x1140);
+        f->delirium = G(uint8_t, b, 0x114c);
+        f->delayed_idx = G(int, b, 0x928);
+    }
     // Lasers and the AIs that steer by the sprite's rotation
     if (e->type == 7 || e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240
             || e->type == 241 || e->type == 242 || e->type == 304 || e->type == 281) {
@@ -532,6 +559,15 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->tear_counter = G(int, b, 0x26ec);
     p->eye = G(int8_t, b, 0x27f4);
     p->item_state = G(int, b, 0x2808);
+    p->item_state_timer = G(int, b, 0x280c);
+    p->vampire_kills = G(int, b, 0x2810);
+    p->active_item = G(int, b, 0x27fc);
+    p->active_charge = G(int, b, 0x2800);
+    p->active_sub_charge = G(int, b, 0x2804);
+    p->battery_charge = G(int, b, 0x2818);
+    p->canned_item = G(int, b, 0x38e8);
+    p->canned_charge = G(int, b, 0x38ec);
+    p->canned_battery = G(int, b, 0x38f0);
     p->firing = G(uint8_t, b, 0x2824);
     p->movement_direction = G(int, b, 0x282c);
     p->head_direction = G(int, b, 0x2830);
@@ -797,8 +833,8 @@ static int modelled(int type, int variant) {
     if (type == 1000) {
         return effect_modelled(variant);
     }
-    return type == 1 || type == 2 || type == 4 || type == 5 || type == 6 || type == 7
-        || type == 9 || (uint32_t)(type - 10) < 0x3de;
+    return type == 1 || type == 2 || type == 3 || type == 4 || type == 5 || type == 6
+        || type == 7 || type == 9 || (uint32_t)(type - 10) < 0x3de;
 }
 
 // The game's update list of the frame in order: the modelled entities' slots and the
@@ -939,6 +975,10 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         assert(slot[i] < IS_MAX_ENT);
         if (slot[i] >= 0) {
             slot_addr[slot[i]] = r->ents[i].addr;
+            // the list in the trace's order, built before the entities are imported: a
+            // spawn from the import (EvaluateItems' familiars) appends after them, and
+            // the spawn's own free-slot search cannot take a slot the trace still needs
+            g->order[g->n_order++] = slot[i];
         }
         list_slot[n_list] = slot[i];
         list_type[n_list] = r->ents[i].type;
@@ -968,29 +1008,42 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
-            // the item list: AddCollectible outside the sim (a Lua call between frames, or
-            // a pickup path the sim does not drive) reaches it here, and each newly added
-            // item's cache flags re-run the stat blocks
-            const Blob* ib = items_of(r);
-            if (ib != NULL) {
-                int n = (int)(ib->size / 4);
+            const Blob* rng = rec_blob(r, 12);
+            if (rng != NULL) {
+                // the per-collectible RNG vector (blob 12): its seeds come from the spawn
+                // seed, so the sim imports them like the collectible counts
+                int n = (int)(rng->size / 16);
                 assert(n <= IS_MAX_COLLECTIBLE);
-                uint32_t d = 0;
                 for (int k = 0; k < n; k++) {
-                    int v = G(int, ib->b, 4 * k);
-                    if (v != g->player.n_collectible[k]) {
-                        const IsItemCfg* c = is_item_config(k);
-                        d |= c != NULL ? c->cache : 0;
-                        g->player.n_collectible[k] = (int16_t)v;
-                    }
-                }
-                if (d != 0) {
-                    g->player.dirty |= d;
-                    is_evaluate_items(g);
+                    g->player.item_rng[k].seed = G(uint32_t, rng->b, 16 * k);
+                    g->player.item_rng[k].s0 = G(uint32_t, rng->b, 16 * k + 4);
+                    g->player.item_rng[k].s1 = G(uint32_t, rng->b, 16 * k + 8);
+                    g->player.item_rng[k].s2 = G(uint32_t, rng->b, 16 * k + 12);
                 }
             }
         }
-        g->order[g->n_order++] = slot[i];
+    }
+    // the item list: AddCollectible outside the sim (a Lua call between frames, or a
+    // pickup path the sim does not drive) reaches it here, and each newly added item's
+    // cache flags re-run the stat blocks. It runs after every imported slot is filled:
+    // EvaluateItems' check_familiar must see the room's own familiars before it spawns
+    const Blob* ib = items_of(r);
+    if (ib != NULL) {
+        int n = (int)(ib->size / 4);
+        assert(n <= IS_MAX_COLLECTIBLE);
+        uint32_t d = 0;
+        for (int k = 0; k < n; k++) {
+            int v = G(int, ib->b, 4 * k);
+            if (v != g->player.n_collectible[k]) {
+                const IsItemCfg* c = is_item_config(k);
+                d |= c != NULL ? c->cache : 0;
+                g->player.n_collectible[k] = (int16_t)v;
+            }
+        }
+        if (d != 0) {
+            g->player.dirty |= d;
+            is_evaluate_items(g);
+        }
     }
     import_door_anims(g, r);   // after the player's items: the arcade door check reads them
     // the falling ambient drips (effect variant 0x29) already in the room: their landing
@@ -1064,7 +1117,30 @@ static void cmp_i(Diff* d, const char* what, int frame, long sim, long game) {
 #define CMP_F(field) cmp_f(d, #field, frame, s->field, g.field)
 #define CMP_I(field) cmp_i(d, #field, frame, s->field, g.field)
 
-static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
+static int slot_index[IS_MAX_ENT];   // the slot's entity Index (+0x28)
+
+static void map_slot_addrs(const Rec* r) {
+    memset(slot_addr, 0, sizeof(slot_addr));
+    memset(slot_index, 0, sizeof(slot_index));
+    for (int i = 0, s = 1; i < r->n_ents; i++) {
+        int slot = r->ents[i].type == 1 ? 0 : modelled(r->ents[i].type,
+            G(int, r->ents[i].b, 0x34)) ? s++ : -1;
+        if (slot >= 0) {
+            slot_addr[slot] = r->ents[i].addr;
+            slot_index[slot] = G(int, r->ents[i].b, 0x28);
+        }
+    }
+}
+
+// The Index (+0x28, the room's spawn counter) of the entity a slot's pointer resolves to,
+// or -1: the slots themselves shift between imports when the list changes, so the links
+// are compared by the target's Index
+static int link_index(const IsGame* g, int slot) {
+    return slot >= 0 ? slot_index[slot] : -1;
+}
+
+static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
+        const uint8_t* b, int seeded) {
     IsEnt g;
     import_ent(&g, b);
     cmp_kind = s->type;
@@ -1129,6 +1205,49 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(sprite.base.playing);
         CMP_I(sprite.base.events_now);
         CMP_I(sprite.base.events_seen);
+    }
+    if (s->type == 3) {
+        if (!seeded) {
+            // a 'U' record carries only the seeded entity, so a familiar's Parent/Child
+            // pointers to the rest of the room cannot be resolved from it (a link made by
+            // a spawn during the same frame points outside the record); the links are
+            // compared at every 'F', where the record holds the whole list
+            cmp_i(d, "parent index", frame,
+                s->parent >= 0 ? game->ent[s->parent].index : -1,
+                link_index(game, g.parent));
+            cmp_i(d, "child index", frame, s->child >= 0 ? game->ent[s->child].index : -1,
+                link_index(game, g.child));
+        }
+        CMP_I(ent_coll);
+        CMP_I(grid_coll);
+        CMP_I(visible);
+        CMP_I(flags);
+        CMP_F(friction);
+        CMP_I(u.familiar.fire_cooldown);
+        CMP_I(u.familiar.head_frame_delay);
+        CMP_I(u.familiar.move_direction);
+        CMP_I(u.familiar.shoot_direction);
+        CMP_I(u.familiar.last_direction);
+        CMP_F(u.familiar.orbit_angle_offset);
+        CMP_F(u.familiar.orbit_dist.x);
+        CMP_F(u.familiar.orbit_dist.y);
+        CMP_F(u.familiar.orbit_speed);
+        CMP_I(u.familiar.orbit_layer);
+        CMP_I(u.familiar.is_follower);
+        CMP_I(u.familiar.is_delayed);
+        CMP_I(u.familiar.coins);
+        CMP_I(u.familiar.hearts);
+        CMP_I(u.familiar.keys);
+        CMP_I(u.familiar.state);
+        CMP_I(u.familiar.room_clear_count);
+        CMP_F(u.familiar.f_10f0.x);
+        CMP_F(u.familiar.f_10f0.y);
+        CMP_I(u.familiar.f_10f8);
+        CMP_I(u.familiar.spawn_countdown);
+        CMP_I(u.familiar.f_1138);
+        CMP_I(u.familiar.f_1140);
+        CMP_I(u.familiar.delirium);
+        CMP_I(u.familiar.delayed_idx);
     }
     if (s->type == 6) {
         CMP_I(ent_coll);
@@ -1232,6 +1351,11 @@ static void cmp_ent(Diff* d, int frame, const IsEnt* s, const uint8_t* b) {
         CMP_I(sprite.base.playing);
         CMP_I(sprite.base.events_now);
         CMP_I(sprite.base.events_seen);
+        if (s->variant == 100) {
+            CMP_I(sprite.overlay.anim);
+            CMP_F(sprite.overlay.position);
+            CMP_I(sprite.overlay.playing);
+        }
         CMP_F(friction);
         CMP_F(mass);
         CMP_F(shadow);
@@ -1479,6 +1603,16 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     cmp_i(d, "can_fly", frame, s->can_fly, G(uint8_t, b, 0x27ec));
     cmp_f(d, "tear_poison_damage", frame, s->tear_poison_damage, G(float, b, 0x27f8));
     CMP_I(head_frame_delay);
+    CMP_I(item_state);
+    CMP_I(item_state_timer);
+    CMP_I(vampire_kills);
+    CMP_I(active_item);
+    CMP_I(active_charge);
+    CMP_I(active_sub_charge);
+    CMP_I(battery_charge);
+    CMP_I(canned_item);
+    CMP_I(canned_charge);
+    CMP_I(canned_battery);
     CMP_I(controls_cooldown);
     CMP_I(ice_frames);
     CMP_I(eye);
@@ -1554,9 +1688,18 @@ static int find_seed_nth(const IsGame* g, uint32_t seed, int type, int nth) {
     return -1;
 }
 
+// The record's entity addresses per slot (the same assignment import_state makes): a
+// compare of the record being read needs them to resolve its entities' pointers, since
+// the state import runs after the compare and a link a spawn made during the frame points
+// at an address only this record carries
 // Every modelled entity of a record against the sim, matched by InitSeed and, where the
 // game gave several entities one seed, by their order in the list
 static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
+    uint64_t old_slot_addr[IS_MAX_ENT];
+    memcpy(old_slot_addr, slot_addr, sizeof(old_slot_addr));
+    if (r->kind == 'F') {
+        map_slot_addrs(r);
+    }
     int frame = r->isaac_frame;
     if (r->kind == 'F') {
         int sim_flies = 0, game_flies = 0;
@@ -1572,7 +1715,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
     for (int i = 0; i < r->n_ents; i++) {
         const Ent* e = &r->ents[i];
         if (e->type == 1) {
-            cmp_ent(d, frame, &g->ent[0], e->b);
+            cmp_ent(d, g, frame, &g->ent[0], e->b, r->kind == 'U' || r->kind == 'I');
             cmp_player(d, frame, &g->player, e->b, items_of(r));
         } else if (modelled(e->type, G(int, e->b, 0x34))) {
             uint32_t seed = G(uint32_t, e->b, 0x720);
@@ -1586,10 +1729,11 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
             cmp_i(d, e->type == 2 ? "tear present" : e->type == 9 ? "projectile present"
                 : "npc present", frame, s >= 0, 1);
             if (s >= 0) {
-                cmp_ent(d, frame, &g->ent[s], e->b);
+                cmp_ent(d, g, frame, &g->ent[s], e->b, r->kind == 'U' || r->kind == 'I');
             }
         }
     }
+    memcpy(slot_addr, old_slot_addr, sizeof(slot_addr));
 }
 
 // 'U'/'I' records carry the sync's InitSeed and type (variant for 'I') as arguments
@@ -1666,7 +1810,8 @@ static void unmodelled(IsGame* g, const Rec* r) {
 static int u_modelled(const IsGame* g, const Rec* r) {
     int type = rec_type(r);
     if (type != 1000) {
-        return type == 1 || type == 2 || type == 4 || type == 5 || type == 7 || type == 9;
+        return type == 1 || type == 2 || type == 3 || type == 4 || type == 5 || type == 7
+            || type == 9;
     }
     for (int s = 0; s < IS_MAX_ENT; s++) {
         if (g->ent[s].type == 1000 && g->ent[s].init_seed == rec_seed(r)) {
@@ -1843,18 +1988,21 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         }
         return;
     }
-    if (kind == 'E') {
-        // the update of a tear or projectile the update kept
+    if (kind == 'E' || (kind == 'U' && arg < 0)) {
+        // the update of a tear or projectile the update kept, or of a familiar the list
+        // pass drove (its own MC_POST_FAMILIAR_UPDATE record; the hook passes -1 - slot,
+        // since a cosmetic effect's 'U' argument is its variant)
+        int slot = kind == 'U' ? -1 - arg : arg;
         const Rec* r = expect(&dr, 'U', g);
         if (!r || r->kind != 'U') {
             cmp_i(dr.d, "update record", dr.isaac_frame, 'U', r ? r->kind : 0);
             skip_frame(r);
         }
-        int f = dr.isaac_frame, type = g->ent[arg].type;
-        cmp_i(dr.d, "update order", f, arg, find_seed(g, rec_seed(r), rec_type(r)));
+        int f = dr.isaac_frame, type = g->ent[slot].type;
+        cmp_i(dr.d, "update order", f, slot, find_seed(g, rec_seed(r), rec_type(r)));
         cmp_record(dr.d, g, r);
         cmp_mt(dr.d, f, type == 2 ? "tear update" : type == 5 ? "pickup update"
-            : "projectile update", &g->mt, r);
+            : type == 3 ? "familiar update" : "projectile update", &g->mt, r);
         import_mt(&g->mt, r);
         return;
     }

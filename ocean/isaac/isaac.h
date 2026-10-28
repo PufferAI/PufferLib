@@ -363,6 +363,9 @@ IS_FN double is_atan2(double y, double x) {
 #define IS_SAVED_EFF_MAX 512
 // Entity slots of one room (the update list and everything indexing it)
 #define IS_MAX_ENT 128
+// Entity_Familiar's +0x1100 set of the enemies its contact damage already hit (it is
+// cleared by ClearReferences, so it holds one room's enemies)
+#define IS_FAMILIAR_HITS 64
 // NPCAI_Pathfinder's cell costs are one grid per NPC that runs FindGridPath (the game has
 // them in the pathfinder, so they survive between searches): the sim keeps a pool of them
 // in IsGame instead of a grid in every entity slot
@@ -732,6 +735,38 @@ typedef struct IsBomb {
     uint8_t c774, c775;             // +0x774, +0x775
 } IsBomb;
 
+// Entity_Familiar members (+0x740..). The layout's named members end at RoomClearCount;
+// the offsets in between are the game's unnamed fields (the orbit distance vector, the
+// spawn countdown, the delirium flag and move_delayed's ring index)
+typedef struct IsFamiliar {
+    int player;                     // +0x740 Player (slot)
+    int fire_cooldown;              // +0x10b0 FireCooldown (negative while charging)
+    int head_frame_delay;           // +0x10b4 HeadFrameDelay
+    int move_direction;             // +0x10b8 MoveDirection
+    int shoot_direction;            // +0x10bc ShootDirection
+    int last_direction;             // +0x10c0 LastDirection
+    float orbit_angle_offset;       // +0x10c4 OrbitAngleOffset
+    V2 orbit_dist;                  // +0x10c8 the layer's orbit distance vector
+    float orbit_speed;              // +0x10d0 OrbitSpeed
+    int orbit_layer;                // +0x10d4 OrbitLayer (-1: not in an orbit)
+    uint8_t is_follower;            // +0x10d8
+    uint8_t is_delayed;             // +0x10d9
+    int coins;                      // +0x10dc
+    int hearts;                     // +0x10e0
+    int keys;                       // +0x10e4
+    int state;                      // +0x10e8
+    int room_clear_count;           // +0x10ec
+    V2 f_10f0;                      // +0x10f0 trinket 0x6d's orbit offset
+    int f_10f8;                     // +0x10f8
+    int32_t hit[IS_FAMILIAR_HITS];  // +0x1100 the std::set<int> of Entity::Index the
+    int n_hit;                      //        familiar already damaged by contact
+    int spawn_countdown;            // +0x1130 frames until Visible after a spawn
+    int64_t f_1138;                 // +0x1138 the blue fly a variant 9/0x36 spawned
+    int64_t f_1140;                 // +0x1140
+    uint8_t delirium;               // +0x114c SetDelirium
+    int delayed_idx;                // +0x928 move_delayed's position in the cycle
+} IsFamiliar;
+
 // Entity_Effect members (+0x740..). The creeps (variants 0x16..0x1a) and the roundy's
 // wave (0x3d) are gameplay effects: the rest spawn through is_cosmetic_effect.
 typedef struct IsEffect {
@@ -798,6 +833,10 @@ typedef struct IsLaser {
 // Entity (base class). Comments give the game's member offsets.
 typedef struct IsEnt {
     int index;                      // +0x28 Index (room spawn counter)
+    int coll_ord;                   // +0x2c the collide pass's pair ordinal; Entity::Init
+                                    // zeroes it, so an entity re-inited inside the pass
+                                    // (a pedestal swap's Morph) keys its pairs as ordinal 0
+
     int type, variant, subtype;     // +0x30 +0x34 +0x38
     int spawner_type, spawner_variant;  // +0x3c +0x40
     IsSprite sprite;                // +0x48 ANM2
@@ -852,6 +891,7 @@ typedef struct IsEnt {
         IsSlot slot;
         IsBomb bomb;
         IsEffect eff;
+        IsFamiliar familiar;
         IsLaser laser;
     } u;
 } IsEnt;
@@ -913,6 +953,22 @@ typedef struct IsPlayer {
     int pocket_id[2];               // +0x29b8, +0x29c0 pocket item ids
     uint8_t pocket_card[2];         // +0x29bc, +0x29c4 1 card, 0 pill
     int trinkets[2];                // +0x28b8 Trinket1, +0x28bc Trinket2
+    // Entity_Player::Init's per-collectible RNG vector (+0x2958, one IsRng of 16 bytes
+    // per collectible id): its seeds come from the spawn seed, not the entity's InitSeed,
+    // so the trace imports the states (blob 11) at every 'F'
+    IsRng item_rng[IS_MAX_COLLECTIBLE];
+    int active_item;                // +0x27fc the active item id (the dump's
+                                    // TrinketMultiplier)
+    int active_charge;              // +0x2800 ActiveCharge
+    int active_sub_charge;          // +0x2804 ActiveSubCharge
+    int item_state_timer;           // +0x280c
+    int vampire_kills;              // +0x2810 Charm of the Vampire's kill counter
+    int battery_charge;             // +0x2818 BatteryCharge
+    uint8_t active_busy;            // +0x38f4 set while SetActiveCharge runs
+    uint8_t use_item_frame;         // +0x2a26 a use ran; the next use propagates to coop
+    int canned_item;                // +0x38e8 the second active item (swap state)
+    int canned_charge;              // +0x38ec
+    int canned_battery;             // +0x38f0
     int queue_kind;                 // ItemQueueEmpty: 1/3/4 collectible, 2 trinket
     int queue_id;                   // +0x29d4 the queued item id
     int queue_charge;               // +0x29d8
@@ -971,6 +1027,11 @@ typedef struct IsPlayer {
     int speed_up_2;                 // +0x2ac8
     int speed_up_3;                 // +0x2a1c
     int fly_e4, fly_e8, fly_f0, fly_04;  // +0x29e4 +0x29e8 +0x29f0 +0x2a04 flying counters
+    int bob_count;                  // +0x29f4 the Bob transformation counter
+    int yes_mother_count;           // +0x29fc the "Yes Mother?" transformation counter
+    int funguy_count;               // +0x29ec the Fun Guy transformation counter
+    int oh_crap_count;              // +0x2a08 the Oh Crap transformation counter
+    int spider_count;               // +0x2a14 the spider-baby transformation counter
     int damage_up_2;                // +0x2ac0
     int shotspeed_up_2;             // +0x2acc
     int luck_up_2;                  // +0x2ad0
@@ -1484,7 +1545,6 @@ IS_FN int is_ctz(uint32_t x) {
 
 typedef struct IsPairs {
     int n_ord;
-    int16_t ord[IS_MAX_ENT];
     uint32_t tested[IS_MAX_ENT * IS_MAX_ENT / 32];
 } IsPairs;
 
@@ -1926,6 +1986,7 @@ IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtyp
     is_anim_clear(&e->sprite.overlay);
     e->stop_timer = 0;
     e->index = 0;
+    e->coll_ord = 0;
     e->friction = e->base_friction;
     e->birth_frame = g->frame;
     e->spawn_grid = -1;
@@ -2003,6 +2064,10 @@ IS_FN void is_effect_update(IsGame* g, int s);
 IS_FN void is_proj_init(IsGame* g, IsEnt* e);
 IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
+IS_FN void is_familiar_init(IsGame* g, IsEnt* e);
+IS_FN void is_familiar_update(IsGame* g, int s);
+IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng);
+IS_FN void is_evaluate_familiars(IsGame* g);
 IS_FN void is_slot_init(IsGame* g, IsEnt* e);
 IS_FN const IsItemCfg* is_item_config(int id);
 IS_FN const IsItemCfg* is_trinket_config(int id);
@@ -2064,6 +2129,8 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
         is_slot_init(g, e);
     } else if (type == 4) {
         is_bomb_init(g, e);
+    } else if (type == 3) {
+        is_familiar_init(g, e);
     } else if (type == 1000) {
         is_effect_init(g, e);
     } else if (type == 7) {
@@ -2996,6 +3063,12 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             int hfd = (int)((float)p->max_fire_delay * 0.45f) + 7;
             p->head_frame_delay = 10 < hfd ? hfd : 11;
             V2 v = v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir));
+            if (is_has_collectible(p, 0x37)) {
+                int n = 2 - (int)(p->luck * 0.5f);
+                if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+                    is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed));
+                }
+            }
             float f = is_random(&g->mt);
             f = f * 0.2f + 0.3f;
             V2 at;
@@ -3102,6 +3175,12 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
 }
 
 IS_FN void is_flush_queue_item(IsGame* g);
+IS_FN void is_queue_item(IsGame* g, int id, int charge, int touched);
+IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp);
+IS_FN void is_remove_collectible(IsGame* g, int id);
+IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype);
+IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out);
+IS_FN void is_reset_item_state(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
@@ -3196,6 +3275,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     if (!e->dead) {
         is_player_control_movement(e, p, held);
         is_player_control_bombs(g, interp ? g->pressed : 0, interp);
+        is_player_control_active_item(g, held, interp);
         is_player_control_shooting(g, held, interp);
         if (p->movement_direction != -1) {
             p->last_action_triggers |= 2;
@@ -3214,7 +3294,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     // the item queue flushes when the item animation finishes or when the held item's
     // null frame stops being visible (the game flushes at the 36->37 "Pickup" step)
     int vis = is_item_visible(p);
-    if (!interp && ((!p->extra_anim && !p->extra_item) || is_holding_item(p))) {
+    if ((!p->extra_anim && !p->extra_item) || is_holding_item(p)) {
         if ((vis == 0 && p->held_visible) || (!p->extra_anim && !p->extra_item)) {
             is_flush_queue_item(g);
         }
@@ -9439,8 +9519,8 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [205], {
-        9, 11, 13, 21, 46, 50, 51, 54, 55, 60, 62, 63, 68, 69, 70, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [201], {
+        9, 11, 21, 50, 51, 54, 60, 63, 68, 69, 70, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
@@ -9456,7 +9536,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [205], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 205; i++) {
+    for (int i = 0; i < 201; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -9629,6 +9709,45 @@ IS_FN void is_flush_queue_item(IsGame* g) {
     p->queue_kind = 0;
     p->queue_charge = 0;
     p->queue_touched = 0;
+}
+
+// Entity_Player::QueueItem: any pending item flushes first, then the config and the
+// pickup's charge and touched flag wait for the item animation
+IS_FN void is_queue_item(IsGame* g, int id, int charge, int touched) {
+    IsPlayer* p = &g->player;
+    is_flush_queue_item(g);
+    p->queue_kind = 1;
+    p->queue_id = id;
+    p->queue_charge = charge;
+    p->queue_touched = (uint8_t)touched;
+}
+
+// Entity_Player::RemoveCollectible: the count drops, a removed active item clears the slot
+// (its battery, its state animation and the timers) and the second slot, the item's cache
+// flags re-evaluate. Costumes and the temporary effects it removes are cosmetic/item paths
+IS_FN void is_remove_collectible(IsGame* g, int id) {
+    IsPlayer* p = &g->player;
+    if (id == 0) {
+        return;
+    }
+    assert(g->ent[0].variant == 0);
+    if (p->n_collectible[id] > 0) {
+        p->n_collectible[id]--;
+    }
+    if (id == p->active_item) {
+        p->battery_charge = 0;
+        p->active_item = 0;
+        assert(id != 0x122);   // the jar's UseActiveItem
+        is_reset_item_state(g);
+        p->item_state_timer = 0;
+        // swap_active_item: the Schoolbag's second item moves into the slot (no second
+        // slot exists without item 0x216, which asserts at pickup)
+        assert(p->canned_item == 0);
+    } else if (id == p->canned_item) {
+        assert(0);  // the Schoolbag's second slot
+    }
+    p->dirty |= is_item_config(id)->cache;
+    is_evaluate_items(g);
 }
 
 // Room::GetFrameCount
@@ -10480,7 +10599,8 @@ heart_done:;
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     } else if (variant == 100) {
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
-        e->ent_coll = 4;  // SetOverlayFrame("Alternates",0) is render-only
+        is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, 0);
+        e->ent_coll = 4;
     } else if (e->sprite.loaded == 0) {
         assert(0);  // no sprite for this variant
     } else if (g->room_first_visit == 0 && is_room_frame_count(g) < 1) {
@@ -10497,6 +10617,44 @@ heart_done:;
     if (variant == 0x172 && g->challenge == 0x1f) {
         assert(0);  // challenge 31 removes the bed
     }
+}
+
+// Entity_Pickup::Morph: the pickup re-inits as another variant/subtype from a fresh
+// InitSeed (its own RNG class 7, no global draw) and takes its position, targets, flags,
+// shop id and price back; a collectible pedestal's charge follows the item's MaxCharge.
+// The Wait the init sets stays (Morph does not restore it), which is what keeps a swapped
+// pedestal from being picked up again at once
+IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype) {
+    IsPickup* k = &e->u.pickup;
+    IsRng rng = is_rng(e->init_seed, 7);
+    uint32_t seed = is_rng_next(&rng);
+    V2 target = e->target_pos, pos = e->pos, vel = e->vel;
+    int parent = e->parent, child = e->child, target_ent = e->target;
+    int shop = k->shop_item_id, timeout = k->timeout;
+    uint8_t touched = k->touched, c2e = k->c2e, options = k->options;
+    e->variant = variant;
+    e->subtype = subtype;
+    e->init_seed = seed;
+    is_pickup_init(g, e);   // Entity_Pickup::Init: the config, the sprite and the wait
+    e->target_pos = target;
+    e->pos = pos;
+    e->vel = vel;
+    k->charge = 0;
+    k->anim_state = 0;
+    e->parent = parent;
+    e->child = child;
+    e->target = target_ent;
+    k->touched = touched;
+    k->c2e = c2e;
+    k->options = options;
+    k->timeout = timeout;
+    // Morph's charge restore reads the entity's SubType after Init (a subtype-0 reroll
+    // takes the rolled item)
+    if (variant == 100 && e->subtype != 0 && is_item_config(e->subtype)->type == 3) {
+        k->charge = is_item_config(e->subtype)->maxcharges;
+    }
+    k->shop_item_id = shop;
+    is_pickup_set_price(g, e, 0);   // Morph's SetPrice with its keep-price flag clear
 }
 
 // Entity_Pickup::update_magnet_effect: without the Magnet item/trinket only the grid
@@ -10551,10 +10709,31 @@ IS_FN IS_NOINLINE int is_pickup_update(IsGame* g, int s) {
             }
         }
     }
-    assert(k->magnet == 0);  // grid pull / swallowed item retarget
+    if (k->magnet == 2) {
+        e->target_pos = e->pos;
+        k->magnet = 0;
+    }
     if (e->variant == 100 || k->price != 0 || e->variant == 0x17c
             || (e->variant == 0x14 && e->subtype == 6)) {
         e->vel = v2_sub(e->target_pos, e->pos);
+    }
+    if (k->magnet == 1) {
+        // the swapped-out pedestal is pulled to the door it was swapped next to and away
+        // from the player; it retargets itself on the next update
+        V2 pp = g->ent[0].pos;
+        for (int slot = 0; slot < 8; slot++) {
+            IsGrid* d = is_room_get_door(&g->room, slot);
+            if (d == NULL) {
+                continue;
+            }
+            V2 dp = is_grid_pos(&g->room, d->index);
+            if (v2_len_sq(v2_sub(dp, pp)) < 4900.0f) {
+                e->vel = v2_add(e->vel, v2_add(v2_resize(v2_sub(e->pos, dp), 5.0f),
+                    v2_resize(v2_sub(e->pos, pp), 3.0f)));
+                break;
+            }
+        }
+        k->magnet = 2;
     }
     if (e->variant == 0x17c) {
         e->size = 30.0f;
@@ -11009,23 +11188,57 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
             c5 = is_holding_item(p);
             if (c5 == 0 && p->item_hold_cooldown == 0 && k->wait < 1 && k->timeout < 0) {
                 int id = e->subtype;
+                int price = k->price;
                 int charge = k->charge;
+                const IsItemCfg* c = is_item_config(id);
+                int swapped = 0;
+                int overlay = e->sprite.overlay.anim < 0 ? -1 : (int)e->sprite.overlay.position;
                 is_item_pool_remove_collectible(g, id);
                 is_pickup_pickup_sound(g, e);
                 assert(id != 0x227);  // The Battery's swap for the active item
                 is_sprite_remove_overlay(&e->sprite);
                 is_sprite_play(&e->sprite, IS_AN_PlayerPickupSparkle, 0);
                 is_player_animate_pickup(g, IS_AN_Pickup);
-                b4 = 0;
-                p->queue_kind = 1;
-                p->queue_id = id;
-                p->queue_charge = charge;
-                p->queue_touched = k->touched;
-                e->subtype = 0;
-                if (k->price != 0) {
-                    is_remove(e);
+                // an active item taken while another is held: the pickup flushes the
+                // queue, becomes the held item (its charge is the old one's plus the
+                // battery's), and the new item is queued after it
+                if (c->type == 3) {
+                    is_flush_queue_item(g);
+                    if (p->active_item != 0 && !(is_has_collectible(p, 0x216)
+                            && p->canned_item == 0)) {
+                        int old = p->active_item;
+                        int chg = p->active_charge + p->battery_charge;
+                        e->subtype = old;
+                        is_remove_collectible(g, old);
+                        is_pickup_morph(g, e, e->variant, old);
+                        k->charge = chg;
+                        // a swapped pedestal next to a door is pulled to it
+                        V2 pp = g->ent[0].pos;
+                        for (int slot = 0; slot < 8; slot++) {
+                            IsGrid* d = is_room_get_door(&g->room, slot);
+                            if (d != NULL && v2_len_sq(v2_sub(is_grid_pos(&g->room,
+                                    d->index), pp)) < 4900.0f) {
+                                k->magnet = 1;
+                                break;
+                            }
+                        }
+                        swapped = 1;
+                    }
+                }
+                if (overlay != -1) {
+                    is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, overlay);
+                }
+                is_queue_item(g, id, charge, k->touched);
+                if (swapped) {
+                    k->touched = 1;
+                    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
                 } else {
-                    is_sprite_set_frame_named(&e->sprite, IS_AN_Empty, 0);
+                    e->subtype = 0;
+                    if (price != 0) {
+                        is_remove(e);
+                    } else {
+                        is_sprite_set_frame_named(&e->sprite, IS_AN_Empty, 0);
+                    }
                 }
                 c5 = 1;
                 b30 = 1;
@@ -11277,8 +11490,13 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
         return;
     }
     float f = is_rng_float(&rng);
+    if (is_has_collectible(&g->player, 0x2e)) {
+        f = f * 0.9f + 0.1f;
+    }
+    float luck = is_clamp(0.0f, 10.0f, g->player.luck);
     float f2 = is_rng_float(&rng);
-    f = f2 * 0.0f * 0.1f + f;  // luck is 0 and no 0x2e/0x2a
+    f = f2 * luck * 0.1f + f;
+    assert(!is_has_trinket(g, &g->player, 0x2a));   // lucky-foot award interaction unverified
     if (f <= 0.22f) {
         variant = 0;
     } else {
@@ -11759,6 +11977,7 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             if (!is_has_collectible(pl, 0x2e)) {
                 prize = (int)is_rng_int(&e->drop_rng, 0x15) + 3;
             } else {
+                assert(0);   // lucky-foot slot prize roll unverified
                 prize = (int)is_rng_int(&e->drop_rng, 0xf) + 3;
             }
             if (8 < prize && is_rng_int(&e->drop_rng, 10) != 0) {
@@ -11971,6 +12190,7 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             {
                 float chance = g->difficulty == 1 ? 0.85f : 0.65f;
                 float r;
+                assert(!is_has_collectible(p, 0x2e));   // lucky-foot blood donation unverified
                 if (is_has_collectible(p, 0x2e)) {
                     chance = chance * 0.46f;
                 }
@@ -12406,6 +12626,7 @@ IS_FN IS_NOINLINE int is_slot_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
             }
             if (sum < sl->paid) {
                 sl->paid = is_rng_int(&e->drop_rng, 2) + 2;
+                assert(!is_has_collectible(p, 0x2e));   // lucky-foot beggar payout unverified
                 if (is_has_collectible(p, 0x2e)) {
                     sl->paid++;
                 }
@@ -12459,6 +12680,12 @@ IS_FN int is_item_pool_remove_collectible(IsGame* g, int id) {
 
 // ItemPool::ResetTrinkets: every trinket items.xml defines and the save has unlocked is
 // available again (its entry's exists/in-pool byte pair becomes 2)
+// ItemPool::ResetRoomBlacklist: the room's handed-out set (+0x7a8) clears (The D6's
+// rerolls may hand the same items out again)
+IS_FN void is_item_pool_reset_room_blacklist(IsGame* g) {
+    memset(g->pool_collected, 0, sizeof(g->pool_collected));
+}
+
 IS_FN void is_item_pool_reset_trinkets(IsGame* g) {
     int n = 0;
     for (int id = 0; id < IS_N_TRINKETCFG; id++) {
@@ -13721,37 +13948,122 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x80) {
         is_evaluate_flying(g);
     }
-    assert(!(d & 0x200));   // familiars
+    if ((d & 0x200) && g->ent[0].variant == 0) {
+        is_evaluate_familiars(g);
+    }
     if (d & 0x400) {
         is_evaluate_luck(g);
     }
-    assert(!(d & ~0x4ffu));
+    assert(!(d & ~0x6ffu));   // 0x100: the weapon block
     is_evaluate_tail(g);
 }
 
-// AddCollectible's per-item effect switch (spawns, transformations, level reveals, extra
-// hearts, per-item RNGs): none of it is ported, so reaching one of these ids asserts
-IS_FN int is_item_has_effect(int id) {
-    static const int16_t k[] = {
-        8, 9, 10, 11, 12, 29, 30, 31, 33, 34, 35, 36, 39, 41, 42, 51, 54, 55, 57, 58,
-        65, 67, 70, 71, 72, 76, 78, 79, 80, 81, 83, 89, 91, 97, 100, 101, 102, 110, 112,
-        114, 116, 118, 120, 121, 123, 128, 133, 134, 139, 140, 141, 143, 145, 148, 149,
-        151, 153, 155, 159, 167, 171, 173, 184, 185, 187, 192, 194, 195, 196, 199, 200,
-        211, 212, 217, 221, 228, 230, 236, 240, 246, 248, 251, 252, 254, 258, 264, 268,
-        269, 272, 273, 274, 279, 282, 287, 288, 291, 292, 302, 313, 320, 322, 342, 343,
-        344, 345, 354, 355, 363, 364, 365, 370, 376, 392, 398, 399, 402, 403, 407, 412,
-        424, 425, 426, 430, 434, 451, 454, 458, 493, 496, 508, 511, 537, 541, 545, 549,
-        551};
-    for (int i = 0; i < (int)(sizeof(k) / sizeof(k[0])); i++) {
-        if (k[i] == id) {
-            return 1;
+// AddCollectible's transformation-counter block: the items of each set count toward its
+// transformation, whose third item adds the costume and its effect (unported, so the
+// counters are ported and their thresholds assert)
+IS_FN void is_add_transformation(IsPlayer* p, int id) {
+    static const int16_t sets[11][18] = {
+        {145, 187, 134, 133, 81, 212, -1},                             // Guppy, +0x29e4
+        {10, 151, 57, 128, 320, 248, 9, 279, 272, 148, 264, 274, 365, 364, 430, 426, 511,
+            434},                                                      // Beelzebub, +0x29e8
+        {140, 273, 149, 42, -1},                                       // Bob, +0x29f4
+        {31, 39, 41, 30, 195, 102, 199, 200, 228, 114, 29, 139, 355, 217, 110, 55, 508,
+            -1},                                                       // Yes Mother, +0x29fc
+        {71, 12, 120, 121, 342, 11, 398, -1},                          // Fun Guy, +0x29ec
+        {67, 8, 269, 167, 268, 100, 322, -1},                          // Conjoined, +0x2a00
+        {118, 230, 399, 83, 51, 79, 80, 159, -1},                      // Leviathan, +0x2a04
+        {72, 33, 101, 173, 313, 112, 185, 184, 363, -1},               // Seraphim, +0x29f0
+        {236, 36, 291, -1},                                            // Oh Crap, +0x2a08
+        {287, 34, 97, 58, 65, 78, 282, 192, 35, 33, 123, 292, 545, -1}, // Bookworm, +0x2a0c
+        {171, 89, 211, 403, 288, 153, -1},                             // Spider Baby, +0x2a14
+    };
+    int* counts[11] = {&p->fly_e4, &p->fly_e8, &p->bob_count, &p->yes_mother_count,
+        &p->funguy_count, &p->conjoined, &p->fly_04, &p->fly_f0, &p->oh_crap_count,
+        &p->bookworm_count, &p->spider_count};
+    for (int s = 0; s < 11; s++) {
+        for (int k = 0; k < 18 && sets[s][k] >= 0; k++) {
+            if (sets[s][k] == id) {
+                int before = *counts[s];
+                *counts[s] = before + 1;
+                assert(before < 2);   // the transformation's costume and effect
+            }
         }
     }
-    return 0;
+}
+
+// Entity_Player::IsItemTimed: the active items whose charge fills on its own, which the
+// item's use path (Entity_Player::control_active_item) drives; that path is not ported, so
+// picking one up asserts
+IS_FN int is_item_timed(int id) {
+    return id == 0x121 || id == 0xa4 || id == 0x152 || id == 0x126 || id == 0x1e4
+        || id == 0x160 || id == 0x1fb || id == 0x1f8;
+}
+
+// Entity_Player::SetActiveCharge: the charge clamps to the item's MaxCharge; growing it
+// flashes the bar (render-only) and plays the charge sounds unless the item is timed.
+// The Battery's overflow (item 0x3f) fills BatteryCharge through its own effect, and the
+// charge trinkets (0x65, 100) re-evaluate every stat: both unported
+IS_FN void is_set_active_charge(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    int old = p->active_charge;
+    if (p->active_item != 0) {
+        const IsItemCfg* c = is_item_config(p->active_item);
+        int max = c->maxcharges;
+        int target = n < max ? n : max;
+        if (p->active_charge < target && !is_item_timed(p->active_item)) {
+            is_sound(g, n < max ? 0xab : 0xda, 2);
+        }
+        p->active_charge = target;
+        assert(!is_has_collectible(p, 0x3f));   // The Battery's overflow charge
+        assert(old == p->active_charge || (!is_has_trinket(g, p, 0x65)
+            && !is_has_trinket(g, p, 100)));    // the charge trinkets' EvaluateItems
+    }
+    // the second active item (the Schoolbag's, +0x38e8) only exists with item 0x216
+    assert(p->canned_item == 0);
+    // HUD::SetSecondScreenRefresh(1) is render-only, and SoundEffects::Stop(0xaa/0xab)
+    // leaves the recorded replay state alone
+}
+
+// Entity_Player::ResetItemState: the item-state special cases and the reset. The costumes
+// of states 0x31/0x152 are cosmetic; 0x2f (an item whose state changes the tears) makes
+// EvaluateItems rerun its weapon block. A use in progress (state != 0) would restart the
+// item's "HideItem" animation, but the use path is not ported, so other states assert
+IS_FN void is_reset_item_state(IsGame* g) {
+    IsPlayer* p = &g->player;
+    int st = p->item_state;
+    if (st == 0x2f) {
+        p->dirty |= 0x100;
+        is_evaluate_items(g);
+    }
+    assert(st == 0 || st == 0x2f);   // the costumes and the "HideItem" restart
+    p->item_state = 0;
+}
+
+// AddCollectible's active-item slot (LAB_006a1d29): the held active item is replaced (its
+// count clears), the new one takes the pickup's charge, and the sub-charge and the item
+// animation cooldown reset. Only the three dirty-flag items set their cache here: an
+// active item's stats come from the slot, not from the pickup
+IS_FN void is_active_item_slot(IsGame* g, const IsItemCfg* c, int id, int charge) {
+    IsPlayer* p = &g->player;
+    assert(!is_item_timed(id));
+    // the Schoolbag's second slot: item 0x216 is unported (it asserts at pickup)
+    assert(p->canned_item == 0 && !is_has_collectible(p, 0x216));
+    p->battery_charge = 0;
+    p->n_collectible[p->active_item] = 0;
+    p->active_item = id;
+    p->active_busy = 1;
+    is_set_active_charge(g, charge);
+    p->active_busy = 0;
+    is_reset_item_state(g);
+    p->active_sub_charge = 0;
+    p->item_hold_cooldown = 0x1e;   // the use's +0x2a26 byte stays 0 (no use is ported)
+    if (id == 0xb5 || id == 0x82 || id == 0x1b7) {
+        p->dirty |= c->cache;
+    }
 }
 
 // Entity_Player::AddCollectible: the config's consumable and health grants, the held count,
-// the active-item swap and the cache flags, then EvaluateItems. Costumes and the persistent
+// the active-item slot and the cache flags, then EvaluateItems. Costumes and the persistent
 // collection are cosmetic/save state; param_4 is the queue's "not touched".
 IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
     IsPlayer* p = &g->player;
@@ -13765,32 +14077,143 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
     assert(g->ent[0].variant == 0);
     p->n_collectible[id]++;
     if (c->type == 3 && !touched) {
-        assert(0);  // the active-item slot, its charges and ResetItemState
+        is_active_item_slot(g, c, id, charge);
+    } else {
+        is_add_bombs(p, c->bombs);
+        is_add_keys(p, c->keys);
+        is_add_coins(g, c->coins);
+        is_add_max_hearts(g, c->maxhearts, 0);
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, c->hearts);
+        }
+        is_add_soul_hearts(g, c->soulhearts);
+        is_add_black_hearts(g, c->blackhearts);
+        if (c->type == 3) {
+            is_active_item_slot(g, c, id, charge);
+        } else {
+            p->dirty |= c->cache;
+        }
     }
-    is_add_bombs(p, c->bombs);
-    is_add_keys(p, c->keys);
-    is_add_coins(g, c->coins);
-    is_add_max_hearts(g, c->maxhearts, 0);
-    if (g->challenge != 0x19) {
-        is_add_hearts(g, c->hearts);
-    }
-    is_add_soul_hearts(g, c->soulhearts);
-    is_add_black_hearts(g, c->blackhearts);
-    if (c->type == 3) {
-        assert(0);  // the active-item slot (LAB_006a1d29)
-    }
-    p->dirty |= c->cache;
-    // the audited items without modelled behaviour outside EvaluateItems, and AddCollectible's
-    // own per-item effects and transformation counters (both unported here)
-    assert(!is_item_has_effect(id));
+    is_add_transformation(p, id);
     assert(!is_item_unported(id));
     is_evaluate_items(g);
 }
 
+// Entity_Player::DischargeActiveItem: a use spends the charge: it becomes the battery's
+// (0 without The Battery's overflow, item 0x3f), the battery empties and the use latch
+// clears. 9 Volt (0x74) recharges instead and spawns its effect
+IS_FN void is_discharge_active_item(IsGame* g) {
+    IsPlayer* p = &g->player;
+    if (p->active_item == 0) {
+        return;
+    }
+    assert(!is_has_collectible(p, 0x74));   // 9 Volt
+    uint8_t busy = p->active_busy;
+    p->active_busy = 1;
+    is_set_active_charge(g, p->battery_charge);
+    p->battery_charge = 0;
+    p->use_item_frame = 0;
+    p->active_busy = busy;
+}
+
+// Entity_Player::UseActiveItem: The D6's reroll is ported. Every other item's use, the
+// coop babies' repeated use and the shop pedestal's keep-price reroll stay asserts (those
+// items' pickups assert as well)
+IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5,
+        int costume) {
+    IsPlayer* p = &g->player;
+    if (id == 0) {
+        return;
+    }
+    assert(g->ent[0].variant == 0);
+    assert(charge == 1 && p5 == 0 && costume == 1);   // the flags the use path passes
+    const IsItemCfg* c = is_item_config(id);
+    assert(c != NULL && id == 0x69);   // the other items' use cases
+    is_item_pool_reset_room_blacklist(g);
+    // case 0x69 (The D6): every pedestal in the room rerolls from the seeded pool
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 5, 100, q);
+    for (int k = 0; k < n; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        IsPickup* k2 = &o->u.pickup;
+        if (!o->dead && o->subtype != 0 && (k2->options == 0 || k2->timeout < 0)) {
+            assert(k2->price == 0);   // a shop pedestal's reroll (Morph's keep-price)
+            is_pickup_morph(g, o, o->variant, 0);
+            k2->touched = 0;
+        }
+    }
+    if (animate) {
+        is_player_animate_pickup(g, IS_AN_UseItem);
+    }
+    // the tail: the item's temporary effect (an entry that expires on the next update:
+    // for The D6 the config's cache is 0, so it sets no evaluate flag, and
+    // TriggerEffectRemoved only removes the costume) and AddCostume (cosmetic)
+    assert(c->cache == 0 && c->cooldown == 0);
+    if (p->dirty != 0) {
+        is_evaluate_items(g);
+    }
+    p->use_item_frame = 1;
+}
+
+// Entity_Player::control_active_item: the item button. The timed items' charge-up (they
+// assert at pickup), the second slot, the hold item 0x146, the no-charge overlays and the
+// use trinkets stay asserts; The D6's use is ported
+IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
+    IsEnt* e = &g->ent[0];
+    IsPlayer* p = &g->player;
+    assert(e->variant == 0);
+    if (p->item_state_timer != 0 && p->item_state != 0) {
+        return;
+    }
+    int charge0 = p->active_charge;
+    if (!(e->flags & 0x4000)) {
+        assert(!is_item_timed(p->active_item));   // HasTimedItem: they charge here
+        assert(p->canned_item == 0);              // the Schoolbag's second item
+        if (p->active_item != 0) {
+            // the sub-charge block: only 9 Volt's +0x74 reaches it
+            assert(!is_has_collectible(p, 0x74));
+            p->active_sub_charge = 0;
+        }
+    }
+    int triggered = interp && (g->pressed & IS_BTN_ITEM) != 0;
+    assert(p->active_item != 0x146);   // the hold-to-charge item
+    if (p->controls_enabled && p->controls_cooldown < 1 && triggered
+            && p->active_item != 0) {
+        p->last_action_triggers |= 0x10;
+        int state0 = p->item_state;
+        const IsItemCfg* c = is_item_config(p->active_item);
+        int charge = p->active_charge;
+        if (c->maxcharges <= charge) {
+            // the ItemOverlay::Show switch over the items that show an overlay on use,
+            // and the challenge-32 random item: The D6 is in neither
+            assert(p->active_item == 0x69);
+            assert(g->challenge != 0x20);
+            is_use_active_item(g, p->active_item, 1, 1, 0, 1);
+            assert(!is_has_collectible(p, 0x164));   // The Car Battery's second use
+            // a use that leaves the item state as it was discharges at once; the D6 sets
+            // no state, so the reset block (ResetItemState / "HideItem") stays unported
+            assert(state0 == 0 && p->item_state == 0);
+            is_discharge_active_item(g);
+        } else if (charge == 0) {
+            assert(!is_has_collectible(p, 0xcd));   // the no-charge item's own use
+        }
+        assert(!is_has_trinket(g, p, 0x7a));   // the trinket that spawns the used item
+        assert(!is_has_trinket(g, p, 4));      // the use's second item
+    }
+    // the tail: the bulb trinkets re-evaluate when the charge moved (their stat blocks
+    // are unported and assert in EvaluateItems)
+    if (p->active_charge != charge0 && (is_has_trinket(g, p, 0x65)
+            || is_has_trinket(g, p, 100))) {
+        p->dirty |= 0xfffffd9f;
+        is_evaluate_items(g);
+    }
+}
+
 // ---- Bombs and explosions ----
 
-// EntityList::QueryRadius (defined with the other list queries below)
+// EntityList::QueryRadius / QueryType (defined with the other list queries below)
 IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out);
+IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out);
 
 // Room::TryMakeBridge: a pit bridges when it is not walled in by pits on both axes
 IS_FN int is_room_try_make_bridge(IsGame* g, int i) {
@@ -21174,6 +21597,11 @@ IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
     if (e->u.npc.champion) {
         is_npc_champion_deathspawn(g, (int)(e - g->ent));
     }
+    if ((e->flags & 0x800000) && is_rng_int(&e->drop_rng, 5) == 0) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 pos = is_find_free_tile(&g->room, e->pos, 0.0f);
+        is_spawn(g, 5, 10, 6, pos, v2(0, 0), -1, seed);
+    }
     is_remove(e);
 }
 
@@ -21537,6 +21965,15 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 is_cosmetic_effect(g, 0x2b);
             }
             assert(!(e->flags & 0x400));  // midas: coins
+            if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x3e)) {
+                if (++g->player.vampire_kills > 12) {
+                    is_sound(g, 0x9d, 2);
+                    is_add_hearts(g, 1);
+                    g->player.vampire_kills -= 13;
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0x31);
+                }
+            }
             if (n->boss || e->type == 0x1c) {
                 // bosses play a death animation first (state 0x12)
                 n->state = 0x12;
@@ -22854,6 +23291,949 @@ IS_FN IS_NOINLINE void is_ai_famine(IsGame* g, int s) {
         }
         n->state_frame = n->state_frame + 1;
         return;
+    }
+}
+
+// ---- Familiars ----
+
+// Entity_Familiar's orbit tables, read from the binary: the layer's distance ellipse, the
+// orbit speed without and with collectible 0x70, and the angle offset added to the orbit
+// angle before its sine/cosine
+IS_TABLE(float, IS_ORBIT_DIST, [5][2],
+    {{25.0f, 20.0f}, {35.0f, 30.0f}, {60.0f, 45.0f}, {110.0f, 90.0f}, {85.0f, 67.5f}});
+IS_TABLE(float, IS_ORBIT_SPEED, [5], {0.029999999329447746f, 0.029999999329447746f,
+    -0.019999999552965164f, 0.013000000268220901f, 0.014999999664723873f});
+IS_TABLE(float, IS_ORBIT_SPEED_UP, [5], {0.05999999865889549f, 0.04500000178813934f,
+    -0.029999999329447746f, 0.019999999552965164f, 0.019999999552965164f});
+IS_TABLE(float, IS_ORBIT_ANGLE, [5],
+    {1.5f, 0.5f, 2.0f, 1.2000000476837158f, 0.800000011920929f});
+
+// Entity_Familiar::remove_from_followers: the chain closes over the removed familiar
+IS_FN void is_familiar_unlink(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    if (f->is_follower) {
+        if (e->parent >= 0) {
+            g->ent[e->parent].child = e->child;
+        }
+        if (e->child >= 0) {
+            g->ent[e->child].parent = e->parent;
+        }
+        e->parent = -1;
+        e->child = -1;
+    }
+    f->is_follower = 0;
+}
+
+// Entity_Familiar::Init's IsFollower list: the familiars that trail the player instead of
+// orbiting it
+IS_FN int is_familiar_default_follower(int v) {
+    switch (v) {
+    case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 9: case 10:
+    case 0xb: case 0xc: case 0x14: case 0x15: case 0x16: case 0x17: case 0x19:
+    case 0x1a: case 0x1b: case 0x1c: case 0x28: case 0x29: case 0x33: case 0x34:
+    case 0x36: case 0x37: case 0x39: case 0x3b: case 0x3d: case 0x4a: case 0x50:
+    case 0x51: case 0x52: case 0x56: case 0x59: case 0x5b: case 0x5c: case 0x5f:
+    case 0x61: case 0x67: case 0x68: case 0x69: case 0x6c: case 0x6d: case 0x70:
+    case 0x72: case 0x77: case 0x7c: case 0x7d: case 0x81: case 0x82: case 100:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+// Entity_Familiar::Init's orbit layer of the non-followers (-1: none)
+IS_FN int is_familiar_default_orbit(int v) {
+    switch (v) {
+    case 0x1e: case 0x3c:
+        return 3;
+    case 0x1f:
+        return 2;
+    case 0x20: case 0x21: case 0x23: case 0x2c: case 0x2d: case 0x32: case 0x45:
+    case 0x46: case 0x53: case 0x7e:
+        return 0;
+    case 0x2b: case 0x41: case 0x44: case 0x74: case 0x75: case 0x79: case 0x80:
+        return 1;
+    case 0x54: case 0x7b:
+        return 4;
+    default:
+        return -1;
+    }
+}
+
+// Entity_Familiar::recalc_orbit_layer_offsets: the layer's members split the full turn
+// evenly and share the layer's orbit speed (the slow, then faster, table; ×1/3 with
+// collectible 0x117, ×3 for the variant-0x3c fly)
+IS_FN void is_familiar_recalc_orbit(IsGame* g, IsEnt* e, int layer, int include_self) {
+    if (layer == -1) {
+        return;
+    }
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, -1, q);
+    int list[IS_MAX_ENT];
+    int m = 0;
+    for (int k = 0; k < n; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        if (o == e || !o->exists || o->u.familiar.orbit_layer != layer
+                || o->u.familiar.player != e->u.familiar.player) {
+            continue;
+        }
+        list[m++] = q[k];
+    }
+    float mult = is_has_collectible(&g->player, 0x117) ? 0.33333334f : 1.0f;
+    if (include_self) {
+        list[m++] = (int)(e - g->ent);
+    }
+    int up = is_has_collectible(&g->player, 0x70);
+    for (int i = 0; i < m; i++) {
+        IsEnt* o = &g->ent[list[i]];
+        o->u.familiar.orbit_angle_offset = ((float)i * 6.2831855f) / (float)m;
+        o->u.familiar.orbit_speed = mult * (up ? IS_TAB(IS_ORBIT_SPEED_UP)[layer]
+            : IS_TAB(IS_ORBIT_SPEED)[layer]);
+        if (o->variant == 0x3c) {
+            o->u.familiar.orbit_speed = o->u.familiar.orbit_speed * 3.0f;
+        }
+    }
+}
+
+IS_FN void is_familiar_remove_from_orbit(IsGame* g, IsEnt* e) {
+    if (e->u.familiar.orbit_layer >= 0) {
+        is_familiar_recalc_orbit(g, e, e->u.familiar.orbit_layer, 0);
+        e->u.familiar.orbit_layer = -1;
+    }
+}
+
+IS_FN void is_familiar_add_to_orbit(IsGame* g, IsEnt* e, int layer) {
+    if (e->u.familiar.orbit_layer >= 0) {
+        is_familiar_remove_from_orbit(g, e);
+    }
+    e->u.familiar.orbit_layer = layer;
+    e->u.familiar.orbit_dist = v2(IS_TAB(IS_ORBIT_DIST)[layer][0],
+        IS_TAB(IS_ORBIT_DIST)[layer][1]);
+    is_familiar_recalc_orbit(g, e, layer, 1);
+}
+
+// Entity_Familiar::get_orbit_position: p plus the layer's ellipse point at the frame's
+// orbit angle. The angle is a double: -(speed * (float)frame) * pi * 0.5 + angle offset,
+// fmod 2pi (the 60 Hz frame's parity term is 0 during the even frame's EntityList pass)
+IS_FN V2 is_familiar_orbit_pos(IsGame* g, const IsEnt* e, V2 p) {
+    const IsFamiliar* f = &e->u.familiar;
+    assert(!is_has_trinket(g, &g->player, 0x6d));   // the taped worm's stored offset
+    assert(0 <= f->orbit_layer && f->orbit_layer < 5);
+    double t = (double)(-f->orbit_speed * (float)g->frame) * 3.141592653589793 * 0.5
+        + (double)f->orbit_angle_offset;
+    float a = (float)fmod(t, 6.283185307179586);
+    float sn, cs;
+    is_sincosf(a + IS_TAB(IS_ORBIT_ANGLE)[f->orbit_layer], &sn, &cs);
+    return v2_add(p, v2(f->orbit_dist.x * cs, f->orbit_dist.y * sn));
+}
+
+// Entity_Familiar::GetSpawnPos: the orbit point, or the player's position plus a random
+// 20-unit offset (clamped 20 into the room)
+IS_FN V2 is_familiar_spawn_pos(IsGame* g, IsEnt* e, int randomize) {
+    V2 p = g->ent[0].pos;
+    if (0 <= e->u.familiar.orbit_layer) {
+        return is_familiar_orbit_pos(g, e, p);
+    }
+    if (e->variant == 0x78) {
+        return is_find_free_pickup_spawn(g, p, 0.0f, 0);
+    }
+    if (e->variant == 900) {
+        return p;
+    }
+    if (randomize) {
+        p = v2_add(p, v2_mul(is_random_unit_vector(g), 20.0f));
+    }
+    return is_clamped_position_margins(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f);
+}
+
+// Entity_Familiar::add_to_followers: the new familiar becomes the last link of its
+// player's follower chain (the first follower without a child takes it)
+IS_FN void is_familiar_add_to_followers(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    int s = (int)(e - g->ent);
+    if (f->is_follower && e->parent >= 0) {
+        IsEnt* p = &g->ent[e->parent];
+        if (p->type == 3 && p->u.familiar.is_follower && f->player == p->u.familiar.player) {
+            return;   // "[warn] Tried to add familiar %d to followers again!"
+        }
+        if (p->type == 1 && e->parent == f->player) {
+            return;
+        }
+    }
+    f->is_follower = 1;
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, e->variant == 0x6d ? 0x6d : -1, q);
+    for (int k = 0; k < n; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        if (o->type == 3 && o->child < 0 && o->u.familiar.is_follower
+                && o->u.familiar.player == f->player && o != e) {
+            o->child = s;
+            e->parent = q[k];
+            break;
+        }
+    }
+}
+
+// Entity_Familiar::follow_parent: steer toward the nearest non-familiar ancestor (else the
+// player), trailing 20 units behind it (5 with trinket 0x59)
+IS_FN void is_familiar_follow_parent(IsGame* g, IsEnt* e) {
+    assert(!is_has_trinket(g, &g->player, 0x6d));   // move_taped
+    // the ancestors whose own state defers the target: the chubbies/meatboy while their
+    // charge runs, subtype-1's key pieces, the hidden 0x7c/0x81, the 0x82 while it throws.
+    // Every other ancestor (the player included) is taken as is
+    int target = -1;
+    for (int s = e->parent; s >= 0; s = g->ent[s].parent) {
+        const IsEnt* o = &g->ent[s];
+        int v = o->variant;
+        int skip = 0;
+        if (v == 3 || v == 0x3b || v == 0x68) {
+            skip = o->u.familiar.fire_cooldown != 0;
+        } else if (v == 0x19 || v == 100) {
+            skip = o->subtype == 1;
+        } else if (v == 0x7c || v == 0x81) {
+            skip = !o->visible;
+        } else if (v == 0x82) {
+            skip = o->u.familiar.fire_cooldown < 0;
+        }
+        if (!skip) {
+            target = s;
+            break;
+        }
+    }
+    if (target < 0) {
+        // the tail of a 0x6d chain follows that chain from the parent's own follower
+        if (e->variant != 0x6d) {
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_type(g, 3, 0x6d, q);
+            int p = e->parent;
+            for (int k = 0; k < n; k++) {
+                if (p >= 0 && g->ent[q[k]].parent == p) {
+                    target = q[k];
+                    break;
+                }
+            }
+        }
+    }
+    V2 at = target >= 0 ? g->ent[target].pos : g->ent[0].pos;
+    float dist = is_has_trinket(g, &g->player, 0x59) ? 5.0f : 20.0f;
+    V2 want = v2_add(at, v2_resize(v2_sub(e->pos, at), dist));
+    float d = v2_dist(e->pos, at);
+    if (dist < d) {
+        e->vel = v2_mul(v2_sub(want, e->pos), (d - dist) / d * 0.2f);
+    }
+    e->friction = e->friction * 0.8f;
+}
+
+// Entity_Familiar::play_float_anim / play_shoot_anim: the animation names only drive the
+// render, so only the two flags they write are modelled
+IS_FN void is_familiar_play_shoot_anim(IsEnt* e, int dir) {
+    e->flip_x = 0;
+    if (e->variant == 0x4c) {
+        return;
+    }
+    if ((e->variant == 0x35 || e->variant == 6) && dir < 2) {
+        return;
+    }
+    if (e->variant == 0x58) {
+        e->flip_x = dir == 0;
+        return;
+    }
+    if (dir == 0) {
+        e->flip_x = 1;
+    }
+}
+
+IS_FN void is_familiar_play_float_anim(IsEnt* e, int dir) {
+    if (e->variant == 0x58) {
+        return;
+    }
+    e->flip_x = 0;
+    if (dir == 0) {
+        e->flip_x = 1;
+    }
+}
+
+// Entity_Familiar::fire_projectiles' tear properties for the plain shooting familiars:
+// the subtype, flags, damage, falling speed/acceleration and scale of the variant's tear
+IS_FN void is_familiar_tear_params(int variant, int *subtype, uint64_t *flags, float *dmg,
+        float *fall_speed, float *fall_accel, float *scale) {
+    *subtype = 0;
+    *flags = 0;
+    *dmg = 3.5f;
+    *fall_speed = 0.0f;
+    *fall_accel = 0.0f;
+    *scale = 0.8f;
+    if (variant == 0xc) {
+        *flags = 2;
+    } else if (variant == 9) {
+        *flags = 1;
+    } else if (variant == 10) {
+        *subtype = 1;
+        *dmg = 4.0f;
+        *scale = 0.71999997f;
+    } else if (variant == 6) {
+        *dmg = 5.0f;
+        *scale = 0.848f;
+    } else if (variant == 4) {
+        *flags = 0x200000008ull;
+    } else if (variant == 5) {
+        *flags = 4;
+        *fall_speed = -3.0f;
+    } else if (variant == 0xd) {
+        *flags = 5;
+        *fall_speed = -3.0f;
+    } else if (variant == 0x2d) {
+        *subtype = 1;
+    } else if (variant == 0x48) {
+        *flags = 0x2000 | 0x8000;
+    } else if (variant >= 0x46 && variant <= 0x48) {
+        *flags = 0x2000;
+    } else if (variant == 7) {
+        // the red tint is render-only
+    } else {
+        assert(variant == 1 || variant == 0x36 || variant == 0x51 || variant == 0x5c
+            || variant == 0x61 || variant == 0x4b);
+    }
+}
+
+// Entity_Familiar::fire_projectiles(Vector2 dir, bool): one tear 10 units ahead (plus
+// 1.2x the player's velocity), falling, damage 3.5 (x2 with BFFS!), parent the familiar.
+// The random tear index and the RandomU32 seed are the spawner's draws.
+IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir, int two) {
+    IsPlayer* p = &g->player;
+    if (g->ent[0].dead) {
+        return -1;
+    }
+    assert(!two);   // the two-tear spread (variants 10/0x3f/0x48/0x4a)
+    // the player's own Velocity (the entity's +0x684, not the pre-control copy), added
+    // except for variant 8's aim shot, which subtracts it
+    V2 pv = v2_mul(v2_mul(g->ent[0].vel, 0.6f), 2.0f);
+    V2 v = e->variant == 8 ? v2_sub(v2_mul(dir, 10.0f), pv) : v2_add(v2_mul(dir, 10.0f), pv);
+    if (v2_len_sq(v) < 100.0f && e->variant != 0x6c) {
+        v = v2_mul(v2_norm(v), 10.0f);
+    }
+    float mult = is_has_collectible(p, 0xf7) ? 2.0f : 1.0f;
+    if (e->variant == 0x4a) {
+        mult = mult + mult;
+    }
+    int subtype;
+    uint64_t flags;
+    float dmg, fall, accel, scale;
+    is_familiar_tear_params(e->variant, &subtype, &flags, &dmg, &fall, &accel, &scale);
+    assert(!is_has_trinket(g, p, 0x7f));   // the purple tint adds flag 4
+    uint32_t seed = is_mt_u32(&g->mt);
+    int s = is_spawn(g, 2, subtype, 0, e->pos, v, (int)(e - g->ent), seed);
+    IsEnt* t = &g->ent[s];
+    t->u.tear.falling_speed = is_random(&g->mt) * 0.2f + fall;
+    t->u.tear.falling_accel = accel;
+    t->coll_damage = dmg * mult;
+    t->u.tear.base_damage = dmg * mult;
+    t->u.tear.tear_flags = flags;
+    is_tear_set_scale(t, scale);
+    t->u.tear.tear_index = (uint32_t)is_random_n(&g->mt, 2);
+    return s;
+}
+
+// Entity_Familiar::shoot: the familiar fires along the player's head direction, half a
+// second apart (0x1e frames, 0x3c for variant 0x51)
+IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    IsPlayer* p = &g->player;
+    if (g->ent[0].dead) {
+        return;
+    }
+    if (0 < f->fire_cooldown) {
+        f->fire_cooldown--;
+    }
+    assert(e->variant != 0x4a);   // the mongo baby's subtype weapon
+    int dir = p->fire_direction;   // the familiar reads FireDirection, not HeadDirection
+    if (dir == -1) {
+        if (f->head_frame_delay < 0) {
+            return;
+        }
+        if (--f->head_frame_delay != -1) {
+            return;
+        }
+        is_familiar_play_float_anim(e, 3);
+        return;
+    }
+    V2 aim = v2_sub(g->ent[0].pos, e->pos);
+    if (e->variant == 8) {
+        dir = is_direction(aim);
+    }
+    e->flip_x = dir == 0;
+    if (!(0 < f->fire_cooldown)) {
+        if (e->variant == 0x50) {
+            assert(0);   // the multi-shot baby (GetMultiShotParams)
+        } else if (e->variant == 4 || e->variant == 6) {
+            assert(0);   // fire_laser: Entity_Laser (fliers slice)
+        } else if (e->variant == 9 || e->variant == 0x36) {
+            assert(0);   // AddBlueFlies / pick_enemy_target
+        } else if (e->variant == 0x61) {
+            for (int k = 0; k < 4; k++) {
+                is_familiar_fire(g, e, is_axis_dir((k + dir) % 4), 0);
+            }
+        } else if (e->variant == 8) {
+            is_familiar_fire(g, e, v2_norm(aim), 0);
+        } else {
+            is_familiar_fire(g, e, is_axis_dir(dir), 0);
+        }
+        f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
+        if (e->variant == 0x4a) {
+            f->fire_cooldown = 0xf;
+        }
+        f->head_frame_delay = 0x12;
+    }
+    // LAB_0058165b: the shot/float animation (a shot's own frame decrements the delay it
+    // just set, 0x12 -> 0x11)
+    if (f->head_frame_delay < 9) {
+        is_familiar_play_float_anim(e, dir);
+        f->head_frame_delay = 8;
+    } else {
+        is_familiar_play_shoot_anim(e, dir);
+        f->head_frame_delay--;
+    }
+}
+
+// Entity_Familiar::ai_demonbaby: keeps following the player and, every 10th frame, fires a
+// variant-1 tear at the last vulnerable enemy in 150 units with a clear line
+IS_FN void is_ai_demonbaby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    is_familiar_follow_parent(g, e);
+    if (is_frame(g, e, 10, 0)) {
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_radius(g, e->pos, 150.0f, 8, q);   // ecx = 8: the enemies
+        int target = -1;
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (is_vulnerable_enemy(o) && !(o->flags & 0x20000000)
+                    && is_check_line(&g->room, e->pos, o->pos, 3, 0, 0, 0)) {
+                target = q[k];
+            }
+        }
+        if (target >= 0) {
+            V2 d = v2_sub(g->ent[target].pos, e->pos);
+            f->head_frame_delay = 0xc;
+            is_familiar_play_shoot_anim(e, is_direction(d));
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 v = v2_mul(v2_norm(d), 8.0f);
+            int t = is_spawn(g, 2, 1, 0, e->pos, v, s, seed);
+            IsEnt* tear = &g->ent[t];
+            tear->u.tear.falling_speed = 1.2f;
+            float mult = is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f;
+            if (e->variant == 0x4a) {
+                mult = mult + mult;
+            }
+            tear->coll_damage = mult * 3.0f;
+            tear->u.tear.base_damage = mult * 3.0f;
+            is_tear_set_scale(tear, 0.9f);
+            assert(!is_has_trinket(g, &g->player, 0x7f));
+        }
+        assert(e->variant != 0x4a);   // increase_mongo_idx
+    }
+    if (0 < f->head_frame_delay) {
+        f->head_frame_delay--;
+        return;
+    }
+    is_familiar_play_float_anim(e, 3);
+}
+
+// Room::IsPositionInRoom: the L/2x2 shapes test the clamped position, the rest the box
+IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m) {
+    if ((uint32_t)(r->shape - 9) < 4) {
+        assert(r->shape < 9);
+        V2 c = is_clamped_position_margins(r, p, m, m, m, m);
+        return c.x == p.x && c.y == p.y;
+    }
+    if (p.x < r->left + m || r->right - m < p.x || p.y < r->top + m) {
+        return 0;
+    }
+    return p.y <= r->bottom - m;
+}
+
+// Entity_Familiar::ai_chubby: Little Chubby follows the player and charges along the shoot
+// direction when the button is held (GridCollisionClass 4 while charging, the grid under it
+// damaged, the velocity halved until it stops)
+IS_FN void is_ai_chubby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    IsPlayer* p = &g->player;
+    assert(e->subtype == 0 && e->variant != 0x82);   // the chubby's "appear" sub-state
+    e->visible = 1;
+    f->state = 0;
+    int dir = p->fire_direction;
+    if (f->fire_cooldown < 0) {
+        if (abs((int)e->vel.y) < abs((int)e->vel.x)) {
+            if (e->variant == 0x68 || e->variant == 3) {
+                e->flip_x = e->vel.x < 0.0f;
+            }
+        }
+        if (e->grid_hit || f->fire_cooldown < -1
+                || !is_position_in_room(&g->room, e->pos, -100.0f)) {
+            e->grid_coll = 0;
+            int i = is_grid_index(&g->room, e->pos);
+            is_room_damage_grid(g, i, 1);
+            e->vel = v2_mul(e->vel, 0.5f);
+            int next = f->fire_cooldown - 1;
+            f->fire_cooldown = -0xb < next ? next : 0x1e;
+        }
+        e->ent_coll = 3 + (e->variant == 0x68);
+        return;
+    }
+    is_familiar_follow_parent(g, e);
+    if (0 < f->fire_cooldown) {
+        f->fire_cooldown--;
+    }
+    // the shared tail's EntityCollisionClass (4 only for the 0x82's throw)
+    int coll = e->variant == 0x82 ? 4 : 0;
+    if (dir == -1) {
+        e->ent_coll = coll;
+        return;
+    }
+    e->flip_x = dir == 0;
+    assert(e->variant != 0x3b);   // the twins' shared charge check
+    if (0 < f->fire_cooldown) {
+        e->ent_coll = coll;
+        return;
+    }
+    float speed = e->variant == 0x68 ? 3.0f : 10.0f;
+    f->fire_cooldown = -1;
+    e->grid_coll = e->variant == 0x82 ? 3 : 4;   // the tail's class
+    e->vel = v2_mul(is_axis_dir(dir), speed);
+    // the charge keeps only the player's Velocity along its axis
+    V2 pv = (dir == 2 || dir == 0) ? v2(0.0f, g->ent[0].vel.y)
+        : v2(g->ent[0].vel.x, 0.0f);
+    V2 pvel = e->variant == 0x68 ? v2_mul(v2_mul(pv, 0.2f), 2.0f)
+        : v2_mul(v2_mul(pv, 0.6f), 2.0f);
+    e->vel = v2_add(e->vel, pvel);
+    if (v2_len_sq(e->vel) < speed * speed) {
+        e->vel = v2_mul(v2_norm(e->vel), speed);
+    }
+    e->friction = 1.0f;
+    e->ent_coll = coll;
+}
+
+// Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
+IS_FN void is_familiar_update(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    if (is_frame_count(g, e) < 2) {
+        if (e->variant == 0x62 || e->variant == 0x63 || e->variant == 0x65
+                || e->variant == 0x6a) {
+            e->pos = g->ent[0].pos;
+        }
+        if (f->orbit_layer == 0) {
+            // more than three orbitals of one player: the newest 0x21 (and then any other)
+            // is removed
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_type(g, 3, -1, q);
+            int count = 0, halo = -1;
+            for (int k = 0; k < n; k++) {
+                IsEnt* o = &g->ent[q[k]];
+                if (o->u.familiar.player == f->player && o->exists
+                        && o->u.familiar.orbit_layer == 0) {
+                    count++;
+                    if (halo < 0 && o->variant == 0x21) {
+                        halo = q[k];
+                    }
+                }
+            }
+            if (3 < count) {
+                if (e->variant == 0x21) {
+                    e->exists = 0;
+                } else if (halo >= 0) {
+                    g->ent[halo].exists = 0;
+                }
+            }
+            if (!e->exists) {
+                is_entity_update(g, e);
+                return;
+            }
+        }
+    }
+    if (0 < f->spawn_countdown && (e->flags & 4)) {
+        f->spawn_countdown--;
+        if (f->spawn_countdown == 3) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xf);
+            is_hook(g, 'U', 0xf);
+            (void)seed;
+        }
+        e->visible = f->spawn_countdown == 0;
+        is_entity_update(g, e);
+        return;
+    }
+    assert(!f->delirium);   // delirium_morph every 300 frames
+    switch (e->variant) {
+    case 1:
+    case 5:
+    case 7:
+    case 9:
+    case 10:
+    case 0xb:
+    case 0xc:
+    case 0x36:
+    case 0x51:
+    case 0x5c:
+    case 0x61:
+        is_familiar_follow_parent(g, e);
+        is_familiar_shoot(g, e);
+        break;
+    case 4:
+    case 6:
+        assert(0);   // fire_laser: Entity_Laser (fliers slice)
+        break;
+    case 2:
+        is_ai_demonbaby(g, s);
+        break;
+    case 3:
+    case 0x3b:
+    case 0x68:
+        is_ai_chubby(g, s);
+        break;
+    case 0x1e:
+    case 0x1f:
+    case 0x20:
+    case 0x21:
+    case 0x23:
+    case 0x2c:
+    case 0x3c:
+    case 0x45:
+    case 0x54:
+    case 0x75:
+    case 0x79:
+    case 0x7e:
+        e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[0].pos), e->pos);
+        break;
+    case 0x2d:
+    case 0x46:
+        e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[0].pos), e->pos);
+        is_familiar_shoot(g, e);
+        break;
+    default:
+        assert(0);   // the other familiars' AIs
+    }
+    // Entity_Familiar::Update: MC_POST_FAMILIAR_UPDATE runs after the AI, before the tail
+    // and Entity::Update (the trace's record is this pre-move state). The hook's argument
+    // is the slot negated (the cosmetic effects' 'U' arg is their variant)
+    is_hook(g, 'U', -1 - s);
+    // the contact-hit set (the +0x1100 tree) clears on the variant's frame interval
+    static const int16_t no_clear[15] = {0xe, 0x2a, 0xf, 0x10, 0x2e, 0x2f, 0x47, 0x48, 0x38,
+        0x2b, 0x11, 0x3f, 0x4b, 0x4f, 0x80};
+    int clear = 1;
+    for (int i = 0; i < 15; i++) {
+        if (e->variant == no_clear[i]) {
+            clear = 0;
+        }
+    }
+    int n = clear ? (e->variant == 0x7f ? 7 : 2) : 0xe;
+    if (is_frame(g, e, n, e->index) && e->variant != 0x18 && e->variant != 0x66) {
+        f->n_hit = 0;
+    }
+    // the BFFS! SpriteScale multiply (render) and the water-room pit velocity tail
+    assert(!is_has_collectible(&g->player, 0xf7));
+    assert(g->room.type != 0x10);
+    is_entity_update(g, e);
+    if (e->dead) {
+        assert(0);   // Entity_Familiar::Remove's spawns (the effects slice)
+    }
+}
+
+// Entity_Familiar::handle_collision's body (FUN_0057e680) for the plain familiars: the
+// BFFS! size multiplier, the contact damage dealt once per enemy Index (the +0x1100 set)
+// and the variants' exceptions. Every path this port reaches returns 1: a familiar is
+// never pushed by what it hits, and only some variants hurt by contact at all
+IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
+    IsFamiliar* f = &e->u.familiar;
+    int v = e->variant;
+    assert(v != 0x2b && v != 0x49);   // the locusts' HasCollectible(0xf8) gate
+    float mult = is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f;
+    assert(v != 0x57);   // Lil Delirium scales the damage by its own speed
+    assert(v != 0x7f);   // the trinket contact effects
+    assert(v != 0x5d);   // the bum friend's collide animation and gift
+    if (!first) {
+        return 1;
+    }
+    if (is_vulnerable_enemy(o) && (0.0f < e->coll_damage || v == 0x21 || v == 0x7e)) {
+        int seen = 0;
+        for (int i = 0; i < f->n_hit; i++) {
+            seen |= f->hit[i] == o->index;
+        }
+        if (!seen && (v != 0x10 || e->ent_coll == 3 || e->ent_coll == 4)) {
+            assert(f->n_hit < IS_FAMILIAR_HITS);
+            f->hit[f->n_hit++] = o->index;
+            int done = 0;
+            switch (v) {
+            case 0x3c: case 0x21: case 0xf: case 0xe: case 0x4f: case 0x4d: case 3:
+            case 0x68: case 0x2c: case 0x2d: case 0x2e: case 0x2f: case 0x20:
+            case 0x53: case 0x79: case 0x7e:
+                // these remove the guts, gushers and friends outright, without damage
+                if (o->type == 0xd || o->type == 0xe || o->type == 0x12 || o->type == 0x50
+                        || o->type == 0xde || o->type == 0x100 || o->type == 0x128) {
+                    is_kill(g, o);
+                    done = 1;
+                }
+                break;
+            default:
+                assert(v != 0x82);   // the super bum's FireCooldown gate
+                break;
+            }
+            if (!done) {
+                if (v != 0x75 && v != 0x21) {
+                    assert(v != 0x2a && v != 0x38 && v != 0x3a && v != 0x3b);
+                    is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, (int)(e - g->ent));
+                    assert(v != 0x6a && v != 0x79 && v != 0x80);
+                }
+                assert(v != 0x3f);   // the d10's fear
+            }
+        }
+    }
+    // an enemy shot: only the variants with a "hit" answer react to it
+    if (o->type == 9 && !(o->u.proj.flags & 0x80000000)) {
+        switch (v) {
+        case 0x2c: case 0x23: case 0x33: case 0x5f: case 0x2d: case 0x21: case 0x41:
+        case 0x20: case 0x2a: case 0x11: case 0x4b: case 0x32: case 0x44: case 0x43:
+        case 0x53: case 0x45: case 0x46: case 0x67: case 0x68: case 0x6b: case 0x79:
+        case 0x80: case 0x82: case 900: case 0x7e:
+            assert(0);   // the deflect / "Hit" variants
+        default:
+            break;
+        }
+    }
+    return 1;
+}
+
+// Entity_Familiar::Init: the members' defaults, the follower/orbit attachment and the
+// variant's extra setup
+IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    f->player = 0;
+    f->fire_cooldown = 0;
+    f->head_frame_delay = 0;
+    f->orbit_angle_offset = 0.0f;
+    f->orbit_dist = v2(0, 0);
+    f->orbit_speed = 0.0f;
+    f->orbit_layer = -1;
+    f->delirium = 0;
+    f->is_follower = is_familiar_default_follower(e->variant);
+    f->is_delayed = e->variant == 0x62 || e->variant == 0x65 || e->variant == 0x6a;
+    f->move_direction = -1;
+    f->shoot_direction = -1;
+    f->last_direction = -1;
+    f->f_10f8 = 0;
+    f->state = 0;
+    f->spawn_countdown = 5;
+    if (e->variant != 0x5d && e->variant != 0x11 && e->variant != 0x60) {
+        e->flags |= 4;
+    }
+    f->coins = 0;
+    f->hearts = 0;
+    f->keys = 0;
+    f->room_clear_count = 0;
+    f->f_10f0 = v2(0, 0);
+    f->f_1138 = 0;
+    f->f_1140 = 0;
+    f->delayed_idx = -1;
+    if (e->variant == 0x2e || e->variant == 0x2f || e->variant == 0x47 || e->variant == 0x30
+            || e->variant == 0x48 || e->variant == 0x49 || e->variant == 0x38) {
+        e->grid_coll = 5;
+    } else if (e->variant == 0x4b) {
+        e->grid_coll = 6;
+    } else if (e->variant == 0x57) {
+        e->grid_coll = 3;
+    } else if (e->variant == 0x71 || e->variant == 0x5e) {
+        e->grid_coll = 5;
+        e->ent_coll = 3;
+    } else {
+        e->grid_coll = 0;
+    }
+    if (f->is_follower) {
+        is_familiar_add_to_followers(g, e);
+    } else if (!f->is_delayed) {
+        int layer = is_familiar_default_orbit(e->variant);
+        if (layer >= 0) {
+            f->orbit_layer = layer;
+            if (e->exists) {
+                is_familiar_recalc_orbit(g, e, layer, 1);
+                f->orbit_dist = v2(IS_TAB(IS_ORBIT_DIST)[layer][0],
+                    IS_TAB(IS_ORBIT_DIST)[layer][1]);
+            }
+        }
+    } else {
+        assert(0);   // add_to_delayed
+    }
+    // the variant's extra Init: its own counters, pickups and sub-spawns, not ported
+    switch (e->variant) {
+    case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x39: case 0x40:
+    case 0x52: case 0x5a: case 0x5b: case 0x66: case 0x72:
+        break;
+    case 0x49: case 0x23: case 0x3a: case 0x43: case 0x55: case 0x73: case 0x74:
+    case 0x76: case 0x77: case 0x78: case 0x79: case 0x7a: case 0x7d: case 0x7e:
+    case 0x80: case 900:
+        assert(0);
+        break;
+    default:
+        break;
+    }
+    if (e->variant == 0x2b || e->variant == 0x49) {
+        return;   // the locusts stop before the friendly flag
+    }
+    e->flags |= 0x200000;
+    if (e->variant == 0x3e || e->variant == 0x4b) {
+        e->ent_coll = 4;
+    }
+}
+
+// EvaluateItems' familiar block (cache flag 0x200): one check_familiar per collectible
+// whose familiar count follows it, in the game's order. The count forms: 0 held plus its
+// temporary effects, 1 held only, 2 HasEffect (0 or 1)
+IS_TABLE(int16_t, IS_FAMILY_TABLE, [][3], {
+    {1, 8, 0}, {2, 113, 0}, {3, 88, 0}, {4, 99, 0}, {5, 100, 0}, {6, 95, 0},
+    {7, 67, 0}, {8, 188, 0}, {9, 163, 0}, {10, 167, 0}, {11, 174, 0}, {20, 131, 0},
+    {21, 94, 0}, {22, 96, 0}, {23, 98, 0}, {30, 128, 0}, {31, 57, 0}, {32, 112, 0},
+    {17, 155, 0}, {16, 170, 0}, {25, 178, 0}, {41, 11, 0}, {42, 187, 0}, {35, 172, 0},
+    {50, 264, 0}, {53, 267, 0}, {68, 206, 0}, {51, 265, 0}, {52, 266, 0}, {54, 268, 0},
+    {75, 321, 0}, {57, 271, 0}, {56, 270, 0}, {76, 319, 0}, {77, 320, 0}, {65, 279, 0},
+    {55, 269, 0}, {58, 272, 0}, {59, 273, 0}, {66, 280, 0}, {67, 281, 0}, {74, 322, 0},
+    {62, 276, 1}, {79, 318, 0}, {63, 277, 0}, {61, 275, 0}, {80, 360, 0}, {81, 361, 0},
+    {82, 362, 0}, {83, 363, 0}, {84, 364, 0}, {85, 365, 0}, {86, 372, 0}, {87, 384, 0},
+    {88, 385, 0}, {92, 390, 0}, {89, 387, 0}, {96, 417, 0}, {91, 389, 0}, {93, 405, 0},
+    {94, 403, 0}, {95, 404, 0}, {97, 435, 0}, {98, 426, 0}, {99, 430, 0}, {101, 431, 0},
+    {103, 474, 0}, {104, 473, 0}, {105, 469, 0}, {106, 468, 0}, {107, 470, 0},
+    {108, 471, 0}, {109, 472, 0}, {110, 467, 0}, {111, 492, 0}, {112, 491, 0},
+    {116, 509, 0}, {117, 508, 0}, {118, 511, 0}, {119, 518, 0}, {122, 526, 0},
+    {123, 528, 0}, {124, 539, 0}, {125, 537, 0}, {126, 542, 0}, {127, 544, 0},
+    {129, 543, 0}, {130, 548, 0}, {100, 436, 1}, {33, 10, 1}, {14, 117, 2},
+    {60, 274, 2}, {48, 107, 1}, {78, 325, 1}, {115, 504, 1}, {120, 516, 1},
+    {26, 238, 0}, {27, 239, 0}, {90, 388, 0}, {64, 278, 0}, {24, 144, 0}});
+
+// Entity_Player::EvaluateItems' familiar block: check_familiar per familiar item, then the
+// "same item, different variant" groups (spirit hearts, their fairies; the key pieces; the
+// book/bum sets), the delirium body, and the trinket-granted flies
+IS_FN void is_evaluate_familiars(IsGame* g) {
+    IsPlayer* p = &g->player;
+    int n = (int)(sizeof(IS_TAB(IS_FAMILY_TABLE)) / sizeof(IS_TAB(IS_FAMILY_TABLE)[0]));
+    for (int i = 0; i < n; i++) {
+        int variant = IS_TAB(IS_FAMILY_TABLE)[i][0], item = IS_TAB(IS_FAMILY_TABLE)[i][1];
+        int form = IS_TAB(IS_FAMILY_TABLE)[i][2];
+        int count = form == 2 ? is_has_effect(p, item)
+            : is_num_held(p, item) + (form == 0 ? is_effect_num(p, item) : 0);
+        is_familiar_check(g, variant, count, &p->item_rng[item]);
+    }
+    assert(!is_has_collectible(p, 0x20d));   // +0x25f8's counter drives the variant 0x79
+    is_familiar_check(g, 100, is_num_held(p, 0x1b4), &p->item_rng[0x1b4]);
+    int halo = is_num_held(p, 10);
+    is_familiar_check(g, 0x21, halo < 10 ? halo : 10, &p->item_rng[10]);
+    is_familiar_check(g, 0x28, (is_num_held(p, 0x51) + 8) / 9, &p->item_rng[0x51]);
+    is_familiar_check(g, 0xe, is_has_effect(p, 0x75), &p->item_rng[0x75]);
+    is_familiar_check(g, 0x3c, is_has_effect(p, 0x112), &p->item_rng[0x112]);
+    // the four-stage groups: spirit hearts (0x49) and the bums (0xcf) pick the variant from
+    // the count's remainder and spawn one per four
+    static const int16_t groups[2][5] = {{0x49, 0x2c, 0x2d, 0x2e, 0x2f},
+        {0xcf, 0x45, 0x46, 0x47, 0x48}};
+    for (int k = 0; k < 2; k++) {
+        int item = groups[k][0];
+        int c = is_num_held(p, item) + is_effect_num(p, item);
+        int q = c < 0 ? (c + 3) >> 2 : c >> 2;
+        int r = c % 4;
+        IsRng* rng = &p->item_rng[item];
+        is_familiar_check(g, groups[k][1], r == 1, rng);
+        is_familiar_check(g, groups[k][2], r == 2, rng);
+        is_familiar_check(g, groups[k][3], r == 3, rng);
+        is_familiar_check(g, groups[k][4], q, rng);
+        assert(!(0 < q));   // PersistentGameData::TryUnlock (save state)
+    }
+    is_familiar_check(g, 0x30, is_effect_num(p, 0x6b), &p->item_rng[0x6b]);
+    is_familiar_check(g, 0x4e, is_effect_num(p, 0x145), &p->item_rng[0x145]);
+    is_familiar_check(g, 0x73, is_effect_num(p, 0x1f8), &p->item_rng[0x1f8]);
+    is_familiar_check(g, 0x78, is_effect_num(p, 0x204), &p->item_rng[0x204]);
+    // the two key pieces become the third familiar while both are held
+    if (is_has_collectible(p, 0xee) && is_has_collectible(p, 0xef)) {
+        is_familiar_check(g, 0x1a, 0, &p->item_rng[0xee]);
+        is_familiar_check(g, 0x1b, 0, &p->item_rng[0xef]);
+        is_familiar_check(g, 0x1c, 1, &p->item_rng[0xee]);
+        // PersistentGameData::TryUnlock(0x3a, 0x172)
+    } else {
+        is_familiar_check(g, 0x1c, 0, &p->item_rng[0xee]);
+        is_familiar_check(g, 0x1a, is_num_held(p, 0xee) + is_effect_num(p, 0xee),
+            &p->item_rng[0xee]);
+        is_familiar_check(g, 0x1b, is_num_held(p, 0xef) + is_effect_num(p, 0xef),
+            &p->item_rng[0xef]);
+    }
+    // the three "bum friends" become the super bum while all three are held
+    if (is_has_collectible(p, 0x184) && is_has_collectible(p, 0x116)
+            && is_has_collectible(p, 0x90)) {
+        is_familiar_check(g, 0x66, 1, &p->item_rng[0x90]);
+        is_familiar_check(g, 0x5a, 0, &p->item_rng[0x184]);
+        is_familiar_check(g, 0x40, 0, &p->item_rng[0x116]);
+        is_familiar_check(g, 0x18, 0, &p->item_rng[0x90]);
+    } else {
+        is_familiar_check(g, 0x66, 0, &p->item_rng[0x90]);
+        is_familiar_check(g, 0x5a, is_num_held(p, 0x184) + is_effect_num(p, 0x184),
+            &p->item_rng[0x184]);
+        is_familiar_check(g, 0x40, is_num_held(p, 0x116) + is_effect_num(p, 0x116),
+            &p->item_rng[0x116]);
+        is_familiar_check(g, 0x18, is_num_held(p, 0x90) + is_effect_num(p, 0x90),
+            &p->item_rng[0x90]);
+    }
+    // Lil Delirium's bodies: the count is the item plus its effects, each spawned at a
+    // random 20-unit offset and set to delirium (its morph is the bosses slice)
+    int dl = is_num_held(p, 0x207) + is_effect_num(p, 0x207);
+    if (dl < 0) {
+        dl = 0;
+    }
+    int16_t q[IS_MAX_ENT];
+    int m = is_query_type(g, 3, -1, q), have = 0;
+    for (int k = 0; k < m; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        if (!o->u.familiar.delirium) {
+            continue;
+        }
+        if (have < dl) {
+            have++;
+        } else {
+            o->exists = 0;
+        }
+    }
+    if (have < dl) {
+        assert(0);   // Game::Spawn(3, 0x33) + SetDelirium + one Update
+    }
+    assert(!(2 < p->spider_count));   // variant 0x71: the spider-baby transformation
+    // the trinket-granted flies: their own RNG vector is not modelled, and no trace holds
+    // these trinkets, so their count is 0 (check_familiar draws nothing for a 0 count)
+    assert(!is_has_trinket(g, p, 0x36));
+    assert(!is_has_trinket(g, p, 0x39));
+    assert(!is_has_effect(p, 0x3c));
+}
+
+// Entity_Player::check_familiar(familiar variant, count, RNG): removes the extras and
+// spawns the missing ones (Init + GetSpawnPos + one Update)
+IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng) {
+    int want = 0 < count ? count : 0;
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, variant, q);
+    int have = 0;
+    for (int k = 0; k < n; k++) {
+        IsEnt* e = &g->ent[q[k]];
+        if (e->u.familiar.delirium || !e->exists) {
+            continue;
+        }
+        if (variant == 0x21 && e->u.familiar.player != 0) {
+            continue;
+        }
+        if (have < want) {
+            have++;
+        } else {
+            e->exists = 0;
+        }
+    }
+    for (; have < want; have++) {
+        uint32_t seed = is_rng_next(rng);
+        int s = is_spawn(g, 3, variant, 0, g->ent[0].pos, v2(0, 0), 0, seed);
+        assert(s >= 0);
+        g->ent[s].pos = is_familiar_spawn_pos(g, &g->ent[s], 1);
+        is_familiar_update(g, s);
     }
 }
 
@@ -26175,10 +27555,12 @@ IS_FN int is_can_be_damaged_from_velocity(const IsEnt* e, V2 v) {
 }
 
 // Entity_Tear::handle_collision's body (FUN_006cf790) for a plain tear and enemy: the hit
-// once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push)
+// once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push).
+// Variant 1 (the Demon Baby's tear) has no branch of its own in the body either
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 11) && !(tr->tear_flags & ~0x803d7ull));
+    assert((t->variant == 0 || t->variant == 1 || t->variant == 11)
+        && !(tr->tear_flags & ~0x803d7ull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -26387,6 +27769,18 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         if (0.0f < e->coll_damage) {
             is_player_take_damage(g, e->coll_damage, 0);
         }
+        if (is_has_collectible(&g->player, 13) && !(e->flags & 1)) {
+            e->flags |= 0x800000;
+            if (e->status[10] < 1) {
+                assert(e->child < 0);   // UpdateChildStatusEffects
+                int duration = e->status[3] + 60;
+                e->status[3] = duration < 120 ? duration : 120;
+                e->flags |= 0x40;
+                if (is_boss(e)) {
+                    e->status[10] = 240;
+                }
+            }
+        }
         if (e->x54c) {
             is_kill(g, e);
         }
@@ -26538,6 +27932,9 @@ IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
     }
     if (a->type == 4) {
         return is_bomb_collision(g, a, b, first);
+    }
+    if (a->type == 3) {
+        return is_familiar_collision(g, a, b, first);
     }
     if (is_enemy(a)) {
         return is_npc_contact(g, a, b, first);
@@ -26883,19 +28280,20 @@ IS_FN IS_NOINLINE int is_space_cell(const IsSpace* sp, int cell, int16_t* out) {
     return m;
 }
 
-// The pair's first test this pass?
-IS_FN int is_pair_new(IsPairs* pr, int a, int b, int mark) {
-    int oa = pr->ord[a], ob = pr->ord[b];
-    int bit = (oa > ob ? oa : ob) * pr->n_ord + (oa > ob ? ob : oa);
-    int seen = (pr->tested[bit >> 5] >> (bit & 31)) & 1;
-    if (mark) {
-        pr->tested[bit >> 5] |= 1u << (bit & 31);
-    }
-    return !seen;
+// The pair's bit in the pass bitmap: the larger collision ordinal times the list count
+// plus the smaller. The ordinals are read live: an entity re-inited inside the pass has
+// its +0x2c reset to 0 (Entity::Init) and its pairs then key on (0, other) -- the game's
+// EntityList::collide reads the field at each test
+IS_FN int is_pair_bit(const IsPairs* pr, int oa, int ob) {
+    return (oa > ob ? oa : ob) * pr->n_ord + (oa > ob ? ob : oa);
 }
 
-IS_FN void is_pair_mark(IsPairs* pr, int a, int b) {
-    is_pair_new(pr, a, b, 1);
+IS_FN int is_pair_seen(const IsPairs* pr, int bit) {
+    return (pr->tested[bit >> 5] >> (bit & 31)) & 1;
+}
+
+IS_FN void is_pair_set(IsPairs* pr, int bit) {
+    pr->tested[bit >> 5] |= 1u << (bit & 31);
 }
 
 // CellSpace::collide(other): cells ascending (those this space has entries in), this
@@ -26909,7 +28307,10 @@ IS_FN void is_space_collide(IsGame* g, IsPairs* pr, const IsSpace* sa, const IsS
             int nb = is_space_cell(sb, cell, cb);
             for (int i = 0; i < na; i++) {
                 for (int j = 0; j < nb; j++) {
-                    if (ca[i] != cb[j] && is_pair_new(pr, ca[i], cb[j], 1)) {
+                    int bit = is_pair_bit(pr, g->ent[ca[i]].coll_ord,
+                        g->ent[cb[j]].coll_ord);
+                    if (ca[i] != cb[j] && !is_pair_seen(pr, bit)) {
+                        is_pair_set(pr, bit);
                         is_collide(g, &g->ent[ca[i]], &g->ent[cb[j]]);
                     }
                 }
@@ -26925,7 +28326,9 @@ IS_FN void is_space_collide_self(IsGame* g, IsPairs* pr, const IsSpace* sp) {
             int n = is_space_cell(sp, 32 * w + is_ctz(u), c);
             for (int i = 0; i < n; i++) {
                 for (int j = i + 1; j < n; j++) {
-                    if (c[i] != c[j] && is_pair_new(pr, c[i], c[j], 1)) {
+                    int bit = is_pair_bit(pr, g->ent[c[i]].coll_ord, g->ent[c[j]].coll_ord);
+                    if (c[i] != c[j] && !is_pair_seen(pr, bit)) {
+                        is_pair_set(pr, bit);
                         is_collide(g, &g->ent[c[i]], &g->ent[c[j]]);
                     }
                 }
@@ -26949,9 +28352,10 @@ IS_FN void is_space_collide_ent(IsGame* g, IsPairs* pr, const IsSpace* sp, int s
             }
             int n = is_space_cell(sp, cell, c);
             for (int i = 0; i < n; i++) {
-                if (c[i] != slot && is_pair_new(pr, c[i], slot, 0)) {
+                int bit = is_pair_bit(pr, g->ent[c[i]].coll_ord, e->coll_ord);
+                if (c[i] != slot && !is_pair_seen(pr, bit)) {
                     is_collide(g, &g->ent[c[i]], &g->ent[slot]);
-                    is_pair_mark(pr, c[i], slot);
+                    is_pair_set(pr, bit);   // the game sets the entity pass's bit after
                 }
             }
         }
@@ -26993,12 +28397,11 @@ IS_FN void is_collide_all(IsGame* g) {
         } else if (t != 1) {
             continue;
         }
-        pr->ord[s] = pr->n_ord++;
+        e->coll_ord = pr->n_ord++;
     }
     for (int i = 0; i < (pr->n_ord * pr->n_ord + 31) / 32; i++) {
         pr->tested[i] = 0;
     }
-    assert(sf->n == 0);
     is_space_collide(g, pr, sf, sp);
     is_space_collide(g, pr, sf, sn);
     is_space_collide_ent(g, pr, sf, 0);
@@ -27904,7 +29307,7 @@ IS_FN void is_room_restore_state(IsGame* g) {
             e->spawner_variant = s->spawner_variant;
             e->u.pickup.timeout = s->timeout;
             if (s->variant == 100 && s->price == 0) {
-                assert(0);   // the "Alternates" overlay frame (a variant-100 pedestal)
+                is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, (int32_t)s->f0c);
             }
         } else if (s->type == 6) {
             assert(0);   // slots
@@ -28001,6 +29404,9 @@ IS_FN void is_room_save_state(IsGame* g) {
         if (!is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
             continue;
         }
+        if (e->type == 5 && e->variant == 100 && e->u.pickup.timeout >= 0) {
+            continue;
+        }
         IsSavedEnt* s = &g->lev.saved[d->saved_off + d->n_saved++];
         memset(s, 0, sizeof(*s));
         s->type = e->type;
@@ -28017,14 +29423,14 @@ IS_FN void is_room_save_state(IsGame* g) {
         }
         s->f54 = 1;
         if (e->type == 5) {
-            if (e->variant == 100 && e->u.pickup.shop_item_id < 0) {
-                continue;
-            }
             s->charge = e->u.pickup.charge;
             s->price = e->u.pickup.price;
             s->f54 = e->u.pickup.auto_update_price;
             s->shop_item = e->u.pickup.shop_item_id;
             s->touched = e->u.pickup.touched;
+            if (e->variant == 100) {
+                s->f0c = (uint32_t)(int32_t)e->sprite.overlay.position;
+            }
             s->options = e->u.pickup.options;
             s->timeout = e->u.pickup.timeout;
         }
@@ -28976,6 +30382,8 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int
             is_hook(g, 'D', s);
             if (is_enemy(e)) {
                 is_npc_update(g, s);
+            } else if (e->type == 3) {
+                is_familiar_update(g, s);   // its own MC_POST_FAMILIAR_UPDATE record
             } else if (e->type == 5) {
                 // a pickup that removes itself still reaches its MC_POST_PICKUP_UPDATE, a
                 // live troll bomb key (which returns early) does not

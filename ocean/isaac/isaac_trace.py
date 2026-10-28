@@ -26,7 +26,12 @@
 #              u32 lighting option, f32 darkness, u32 curses), 7 AwardSeed and
 #              ShopItemDiscountIdx, 8 the player's collectible counts, 9 a fireplace's
 #              ember vector (address = its grid slot), 10 the floor's generation state
-#              (level_blob: run facts, the 13x13 grid, the 137 RoomDescriptors)
+#              (level_blob: run facts, the 13x13 grid, the 137 RoomDescriptors),
+#              11 ai_larryjr's PositionTrail deques (trail_blobs: each segment's two
+#              deque sizes and top 8 entries), 12 the player's per-collectible RNG vector
+#              (Entity_Player+0x2958: 16-byte RNG states, one per collectible id; the seeds
+#              come from the spawn seed, so they cannot be recomputed from the recorded
+#              InitSeed)
 import argparse, os, random, struct, subprocess
 from isaac_game import IsaacGame, G_MANAGER
 
@@ -150,6 +155,19 @@ def item_blob(g, ents):
     return []
 
 
+def item_rng_blob(g, ents):
+    # the per-collectible RNG states (Entity_Player+0x2958): Entity_Player::Init seeds them
+    # from the spawn seed, and check_familiar draws each new familiar's spawn seed from the
+    # item's entry, so the sim has to import them like the counts
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] != 1:
+            continue
+        begin, end = struct.unpack_from("<QQ", b, 0x2958)
+        assert end > begin and end - begin <= 16 * 600, (hex(begin), hex(end))
+        return [(12, addr, g.read(begin, end - begin))]
+    return []
+
+
 def damage_blobs(g, ents):
     out = []
     for addr, b in ents:
@@ -223,8 +241,8 @@ def sync_contents(g, kind, args, extra=()):
     ents = g.entities()
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
-            + item_blob(g, ents) + damage_blobs(g, ents) + trail_blobs(g, ents)
-            + [fortunes_blob(g)] + list(extra))
+            + item_blob(g, ents) + item_rng_blob(g, ents) + damage_blobs(g, ents)
+            + trail_blobs(g, ents) + [fortunes_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):
@@ -272,7 +290,7 @@ def enemies(g):
 
 
 def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=True,
-        camp=None):
+        camp=None, backtrack=False):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -335,6 +353,8 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
                         continue
                     if camp is not None and nb == hop:
                         score = -2
+                    elif backtrack and nb == parents[cell]:
+                        score = -1
                     elif nb not in parents:
                         score = 0
                     elif nb == parents[cell]:
@@ -400,6 +420,8 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
                 held = (held & ~15) | rng.choice(MOVES)
                 if stuck > 40:
                     stuck = 0
+            if backtrack and visits[cell] > 1:
+                held = 0
             if n == 1:
                 pre = level_inputs(g, False)
                 extra = [(10, g.game(), level_blob(g, False, pre))]
@@ -2104,7 +2126,7 @@ ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
     "split": [104], "bounce": [5], "persist": [169], "grow": [132]}
 
 
-def items_walk(g, t, frames, rng, ids):
+def items_walk(g, t, frames, rng, ids, bits=0):
     # the pedestals are spawned before the first recorded frame: a spawn inside the command
     # loop would run its Init (and its MT draws) between frames, which the 'F' records
     # cannot replay, and the trace goes malformed from there. The player keeps returning to
@@ -2119,7 +2141,7 @@ def items_walk(g, t, frames, rng, ids):
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (13 if i % 2 else 18, x, y))
     x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
-    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2)])
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2 | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
         kind, args = g.sync()
@@ -2154,6 +2176,105 @@ def camwalk(g, t, frames, rng):
 
 def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
+
+
+def items_virus(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [13])
+
+
+def items_lucky_foot(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [46])
+
+
+def items_moms_eye(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [55])
+
+
+def items_vampire(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    for i in range(24):
+        x, y = 100 + (i % 10) * 48, 160 + (i // 10) * 120
+        g.lua("Isaac.Spawn(13,0,0,Vector(%d,%d),Vector(0,0),nil) return 1" % (x, y))
+    items_walk(g, t, frames, rng, [62])
+
+
+def items_lucky_award(g, t, frames, rng):
+    g.lua("local p=Isaac.GetPlayer(0) p:AddCollectible(46, 0, false) "
+        "p.Position=Vector(100,140) return 1")
+    walk(g, t, frames, rng, bits=32, award=True)
+
+
+def items_restore(g, t, frames, rng):
+    spawned = False
+
+    def spawn_pedestal(game, cell):
+        nonlocal spawned
+        if not spawned:
+            game.lua('local e=Isaac.Spawn(5,100,8,Vector(140,140),Vector(0,0),nil) '
+                'e:GetSprite():SetOverlayFrame("Alternates",3) return 1')
+            spawned = True
+
+    walkthrough(g, t, frames, rng, spawn=spawn_pedestal, backtrack=True)
+
+# the familiars the sim drives: the shooting followers Brother Bobby (8, variant 1) and
+# Sister Maggy (67, 7), Demon Baby (113, 2), Little Chubby (88, 3) and the orbiting Forever
+# Alone (128, 0x1e)
+FAMILIARS = [8, 67, 113, 88, 128]
+
+
+def familiars(g, t, frames, rng):
+    # picked up from pedestals as items_walk does, so EvaluateItems' check_familiar spawns
+    # them; bit 64 brackets every familiar update. The stack (and the walk's anchor) goes
+    # to the room's center: at the player's start, 60 units from the bottom door, knockback
+    # and the pickup animations carried the player out of the room
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
+    items_walk(g, t, frames, rng, FAMILIARS, 64)
+
+
+# the active items the slot port covers: the run starts with the D6 (Isaac's starting
+# active item, collectible 105, in every recorded run), so picking the Bible (33) up swaps
+# the slot and picking the D6 again swaps it back
+ITEM_ACTIVE = [33, 105]
+
+
+def items_active(g, t, frames, rng):
+    items_walk(g, t, frames, rng, ITEM_ACTIVE)
+
+
+def items_use(g, t, frames, rng):
+    # The D6's use: the run starts with The D6 (105) fully charged in the slot. Two
+    # pedestals spawned away from the player's start stay unpicked, so every item-button
+    # press rerolls them (a press needs the bit to fall and rise again, hence the
+    # one-frame hold): six uses empty the charge, the later presses do nothing
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for x, y in ((240, 300), (400, 300)):
+        g.lua("Isaac.Spawn(5, 100, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+    g.reply(["sync %d" % (1 | 16 | 32 | 64 | 1024 | 2048 | 4 | 2)])
+    held, left, n = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if left <= 0:
+                x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+                # stay near the start position, away from the pedestals
+                held = steer(x, y, x0, y0) if (x - x0) ** 2 + (y - y0) ** 2 > 2500 \
+                    else rng.choice(MOVES)
+                if rng.random() < 0.6:
+                    held |= rng.choice([16, 32, 64, 128])
+                for (dx, dy), back in DOORS:
+                    if abs(x - dx) < 70 and abs(y - dy) < 70:
+                        held, left = (held & ~15) | back, 6
+                        break
+                if left <= 0:
+                    left = rng.randint(1, 10)
+            left -= 1
+            if n % 90 == 45:
+                held |= 512   # a one-frame item-button press (the D6)
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
 
 
 def itemptr(name):
@@ -2711,6 +2832,15 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "fliers": (fliers, ["--set-stage=1", "--set-stage-type=0"]),
     "crawlers": (crawlers, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-active": (items_active, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-use": (items_use, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-virus": (items_virus, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-lucky-foot": (items_lucky_foot, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-moms-eye": (items_moms_eye, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-vampire": (items_vampire, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-lucky-award": (items_lucky_award, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-restore": (items_restore, ["--set-stage=1", "--set-stage-type=0"]),
+    "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-homing": (itemptr("homing"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-spectral": (itemptr("spectral"), ["--set-stage=1", "--set-stage-type=0"]),
