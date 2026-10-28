@@ -159,9 +159,10 @@ def damage_blobs(g, ents):
     return out
 
 
-# ai_larryjr's position/velocity deques (NPC+0xf30, NPC+0xf80): std::deque<Vector2>
-LARRY_TYPES = (0x13, 0x59, 0xef)
+# ai_larryjr's and ai_pin's deques (NPC+0xf30, NPC+0xf80): std::deque<Vector2>
+LARRY_TYPES = (0x13, 0x59, 0xef, 0x3e)
 DEQUE_BUF = 64     # elements per node (512-byte nodes, 8-byte Vector2)
+TRAIL_TOP = 16     # entries each 'F' record keeps (the sim's IS_TRAIL)
 
 
 def deque_size(g, a, off):
@@ -184,8 +185,8 @@ def deque_at(g, a, off, i):
 
 
 def trail_blobs(g, ents):
-    # ai_larryjr's deques: the real size and the top 8 entries (a body reads its own delay
-    # off its parent's; the deque's buffer is outside the recorded entity)
+    # ai_larryjr's and ai_pin's deques: the real size and the top entries (a body reads
+    # its own delay off its parent's; the deque's buffer is outside the recorded entity)
     out = []
     for addr, b in ents:
         if struct.unpack_from("<i", b, 0x30)[0] not in LARRY_TYPES:
@@ -193,7 +194,7 @@ def trail_blobs(g, ents):
         n = deque_size(g, addr, 0xf30)
         assert n == deque_size(g, addr, 0xf80), n
         p = [struct.pack("<I", n)]
-        for i in range(min(n, 8)):
+        for i in range(min(n, TRAIL_TOP)):
             p.append(g.read(deque_at(g, addr, 0xf30, i), 8))
             p.append(g.read(deque_at(g, addr, 0xf80, i), 8))
         out.append((11, addr, b"".join(p)))
