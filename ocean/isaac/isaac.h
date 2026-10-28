@@ -24476,9 +24476,17 @@ IS_FN IS_NOINLINE void is_ai_rag_man(IsGame* g, int s) {
             return;     // the colour is cosmetic
         }
         int i1 = n->i1;
-        // the game hands the head's pending damage to its Parent here; Entity::Update has
-        // already applied and cleared the vector by now, so the loop never runs
-        assert(e->n_damage == 0);
+        // The rolling head forwards each pending hit to its parent, retaining its EntityRef.
+        if (e->parent >= 0 && e->spawner_type != 0x199) {
+            IsEnt* parent = &g->ent[e->parent];
+            for (int i = 0; i < e->n_damage; i++) {
+                IsDamage d = e->damage[i];
+                if (is_take_damage(g, parent, d.amount, d.flags, 30, -1)) {
+                    parent->damage[parent->n_damage - 1].src_type = d.src_type;
+                    parent->damage[parent->n_damage - 1].src_spawner = d.src_spawner;
+                }
+            }
+        }
         int sf = n->state_frame + 1;
         n->state_frame = sf;
         int roll = (e->flags & 0x100) != 0 || n->state == 4;
