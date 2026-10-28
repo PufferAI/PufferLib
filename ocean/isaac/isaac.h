@@ -9490,8 +9490,8 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [204], {
-        9, 11, 21, 46, 50, 51, 54, 55, 60, 62, 63, 68, 69, 70, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [203], {
+        9, 11, 21, 50, 51, 54, 55, 60, 62, 63, 68, 69, 70, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
@@ -9507,7 +9507,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [204], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 204; i++) {
+    for (int i = 0; i < 203; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -11461,8 +11461,13 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
         return;
     }
     float f = is_rng_float(&rng);
+    if (is_has_collectible(&g->player, 0x2e)) {
+        f = f * 0.9f + 0.1f;
+    }
+    float luck = is_clamp(0.0f, 10.0f, g->player.luck);
     float f2 = is_rng_float(&rng);
-    f = f2 * 0.0f * 0.1f + f;  // luck is 0 and no 0x2e/0x2a
+    f = f2 * luck * 0.1f + f;
+    assert(!is_has_trinket(g, &g->player, 0x2a));   // lucky-foot award interaction unverified
     if (f <= 0.22f) {
         variant = 0;
     } else {
@@ -11943,6 +11948,7 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             if (!is_has_collectible(pl, 0x2e)) {
                 prize = (int)is_rng_int(&e->drop_rng, 0x15) + 3;
             } else {
+                assert(0);   // lucky-foot slot prize roll unverified
                 prize = (int)is_rng_int(&e->drop_rng, 0xf) + 3;
             }
             if (8 < prize && is_rng_int(&e->drop_rng, 10) != 0) {
@@ -12155,6 +12161,7 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
             {
                 float chance = g->difficulty == 1 ? 0.85f : 0.65f;
                 float r;
+                assert(!is_has_collectible(p, 0x2e));   // lucky-foot blood donation unverified
                 if (is_has_collectible(p, 0x2e)) {
                     chance = chance * 0.46f;
                 }
@@ -12590,6 +12597,7 @@ IS_FN IS_NOINLINE int is_slot_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
             }
             if (sum < sl->paid) {
                 sl->paid = is_rng_int(&e->drop_rng, 2) + 2;
+                assert(!is_has_collectible(p, 0x2e));   // lucky-foot beggar payout unverified
                 if (is_has_collectible(p, 0x2e)) {
                     sl->paid++;
                 }

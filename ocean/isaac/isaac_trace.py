@@ -2182,6 +2182,16 @@ def items_virus(g, t, frames, rng):
     items_walk(g, t, frames, rng, [13])
 
 
+def items_lucky_foot(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [46])
+
+
+def items_lucky_award(g, t, frames, rng):
+    g.lua("local p=Isaac.GetPlayer(0) p:AddCollectible(46, 0, false) "
+        "p.Position=Vector(100,140) return 1")
+    walk(g, t, frames, rng, bits=32, award=True)
+
+
 def items_restore(g, t, frames, rng):
     spawned = False
 
@@ -2813,6 +2823,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-active": (items_active, ["--set-stage=1", "--set-stage-type=0"]),
     "items-use": (items_use, ["--set-stage=1", "--set-stage-type=0"]),
     "items-virus": (items_virus, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-lucky-foot": (items_lucky_foot, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-lucky-award": (items_lucky_award, ["--set-stage=1", "--set-stage-type=0"]),
     "items-restore": (items_restore, ["--set-stage=1", "--set-stage-type=0"]),
     "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
