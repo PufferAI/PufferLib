@@ -7,13 +7,21 @@
 // env.state_file at random (run starts recorded from random seeds, isaac_trace.py floors1:
 // the game's own floor of each seed, settled in its start room), played through its doors
 // until the floor's bosses are dead (perf), the player dies, env.max_steps pass, or the sim
-// reaches a branch it has not ported (faults). Rewards: damage and kills, each room
-// cleared, each room entered for the first time, the bosses; damage taken and death
-// subtract. Arena (0, a test): the settled start room of one run (env.state_index), shut at
-// every reset as ocean/isaac/isaac_play.py shuts it in the real game (ARENA_LUA:
-// Room:SetClear(false), then Door:Close(true) on every door), with 1..env.max_enemies flies
-// and pooters; it ends when they are dead, the player dies, the player walks into a door
-// (left) or after env.max_steps. Each step runs env.frameskip frames.
+// reaches a branch it has not ported (faults). Arena (0, a test): the settled start room of
+// one run (env.state_index), shut at every reset as ocean/isaac/isaac_play.py shuts it in
+// the real game (ARENA_LUA: Room:SetClear(false), then Door:Close(true) on every door), with
+// 1..env.max_enemies flies and pooters; it ends when they are dead, the player dies, the
+// player walks into a door (left) or after env.max_steps. Each step runs env.frameskip
+// frames.
+//
+// Rewards, on the trainer's [-1, 1] clip (config/isaac.ini, after the NetHack env's
+// recipes): the floor's bosses beaten (the episode's goal, NetHack's descent) 1; each room
+// entered for the first time and each room cleared; kills and damage dealt; each collectible
+// gained (character power, NetHack's experience levels) and each coin, key, bomb and half
+// heart picked up (NetHack's gold), gains only; damage taken and death subtract. A death or
+// a beaten floor ends the episode (terminal 1); a timeout or a fault cuts it short
+// (terminal 2: the trainer bootstraps it with the last state's value, so the policy neither
+// seeks nor avoids what the sim cannot simulate yet).
 #ifndef PUFFER_ISAAC_ENV_H
 #define PUFFER_ISAAC_ENV_H
 
@@ -33,6 +41,8 @@ struct Log {
     float left;             // arena: walked out through a door (it opened with enemies alive)
     float rooms;            // floor: rooms entered for the first time
     float clears;           // floor: rooms cleared
+    float items;            // collectibles gained
+    float pickups;          // coins, keys, bombs and half hearts picked up
     float faults;           // an unported branch ended the episode (the env's assert)
     float n;
 };
@@ -48,6 +58,8 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "left", log->left);
     dict_set(out, "rooms", log->rooms);
     dict_set(out, "clears", log->clears);
+    dict_set(out, "items", log->items);
+    dict_set(out, "pickups", log->pickups);
     dict_set(out, "faults", log->faults);
     dict_set(out, "n", log->n);
 }
@@ -62,6 +74,8 @@ typedef struct IsaacConfig {
     float reward_clear;     // arena: the wave; floor: each room cleared
     float reward_room;      // floor: each room entered for the first time
     float reward_boss;      // floor: the boss room cleared
+    float reward_item;      // each collectible gained
+    float reward_pickup;    // each coin, key, bomb and half heart picked up
     float reward_hurt;      // per half heart lost (subtracted)
     float reward_death;     // subtracted
 } IsaacConfig;
@@ -80,6 +94,8 @@ typedef struct Env {
     float hurt;
     int rooms, clears;      // floor: rooms entered for the first time, rooms cleared
     int boss_seen;          // floor: a live boss was in the boss room
+    int items, carried;     // collectibles held, coins + keys + bombs, after the last step
+    int n_items, n_pickups; // gained this episode
     uint32_t rng;           // the env's own choices (reset layout), not the game's MT
     float hp[IS_MAX_ENT];   // enemy HP by slot before the frame (reward bookkeeping)
     uint32_t id[IS_MAX_ENT];    // InitSeed + 1 of the live enemy in the slot, 0 none
@@ -97,6 +113,37 @@ IS_FN static uint32_t isaac_rand(Env* env) {
 
 IS_FN static int isaac_health(const IsPlayer* p) {
     return p->hearts + p->soul_hearts + p->eternal_hearts;
+}
+
+IS_FN static int isaac_items(const IsPlayer* p) {
+    int n = 0;
+    for (int i = 0; i < IS_MAX_COLLECTIBLE; i++) {
+        n += p->n_collectible[i];
+    }
+    return n;
+}
+
+IS_FN static int isaac_carried(const IsPlayer* p) {
+    return p->num_coins + p->num_keys + p->num_bombs;
+}
+
+// The collectibles and the pickups gained since the last count (gains only, NetHack's
+// rule: spending coins or swapping an item takes nothing back)
+IS_FN static float isaac_gains(Env* env, const IsaacConfig* c) {
+    const IsPlayer* p = &env->g.player;
+    int items = isaac_items(p), carried = isaac_carried(p);
+    float r = 0.0f;
+    if (items > env->items) {
+        r += c->reward_item * (items - env->items);
+        env->n_items += items - env->items;
+    }
+    if (carried > env->carried) {
+        r += c->reward_pickup * (carried - env->carried);
+        env->n_pickups += carried - env->carried;
+    }
+    env->items = items;
+    env->carried = carried;
+    return r;
 }
 
 IS_FN static void isaac_snapshot(Env* env) {
@@ -190,6 +237,10 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->rooms = 1;
     env->clears = 0;
     env->boss_seen = 0;
+    env->items = isaac_items(&g->player);
+    env->carried = isaac_carried(&g->player);
+    env->n_items = 0;
+    env->n_pickups = 0;
 }
 
 // Movement: none, left, right, up, down, up-left, up-right, down-left, down-right;
@@ -215,6 +266,8 @@ IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault
     l->left += left;
     l->rooms += env->rooms;
     l->clears += env->clears;
+    l->items += env->n_items;
+    l->pickups += env->n_pickups;
     l->faults += fault;
     l->n += 1.0f;
 }
@@ -230,13 +283,13 @@ IS_FN static void isaac_start(Env* env, const IsaacConfig* c, const IsGame* base
 
 // One decision: env.frameskip frames of the held buttons and their rewards; an episode that
 // ends is logged and the env reset, so the observation is the next episode's first. The
-// outputs are written as an ended episode first: the CUDA env's failed assert ends the
+// outputs are written as a cut-short episode first: the CUDA env's failed assert ends the
 // thread inside the sim and leaves them so.
 IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases, int n_base,
         const float* action, IS_OBS_T* obs, float* reward_out, float* terminal_out) {
     IsGame* g = &env->g;
     *reward_out = 0.0f;
-    *terminal_out = 1.0f;
+    *terminal_out = 2.0f;
     uint32_t held = isaac_held(action);
     float reward = 0.0f;
     int done = 0, cleared = 0, left = 0, boss = 0;
@@ -256,10 +309,14 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             reward += c->reward_room;
             env->rooms++;
         }
-        int lost = health - isaac_health(&g->player);
-        if (lost > 0) {
-            reward -= c->reward_hurt * lost;
-            env->hurt += lost;
+        int now = isaac_health(&g->player);
+        if (now < health) {
+            reward -= c->reward_hurt * (health - now);
+            env->hurt += health - now;
+        } else if (now > health && !g->player_dead) {
+            // hearts picked up (or given by an item)
+            reward += c->reward_pickup * (now - health);
+            env->n_pickups += now - health;
         }
         if (g->player_dead) {
             reward -= c->reward_death;
@@ -288,6 +345,7 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             env->clears++;
         }
     }
+    reward += isaac_gains(env, c);
     env->steps++;
     env->ret += reward;
     int timeout = !done && env->steps >= c->max_steps;
@@ -296,15 +354,21 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
         isaac_reset(env, c, bases, n_base);
     }
     *reward_out = reward;
-    *terminal_out = (float)(done || timeout);
+    *terminal_out = done ? 1.0f : timeout ? 2.0f : 0.0f;
     is_observe(g, obs);
 }
 
 // An episode an unported branch ended (the env's failed assert inside isaac_step): logged
-// and the env reset; terminal is whether this step reports the end (the CUDA env reported
-// it at the step that faulted)
+// and the env reset. `ended` is this step's terminal: 2 when it reports the cut-short
+// episode (the CPU env), 0 when that was reported at the step that faulted (the CUDA env).
+// The faulted step pays nothing: the trainer bootstraps it with the value of the state
+// before it, which already counts on what that step was about to gain (an unported item a
+// pickup had just counted would be paid twice). The log still counts the item.
 IS_FN static void isaac_fault_end(Env* env, const IsaacConfig* c, const IsGame* bases,
         int n_base, IS_OBS_T* obs, float* reward, float* terminal, float ended) {
+    if (ended != 0.0f) {
+        (void)isaac_gains(env, c);
+    }
     isaac_log(env, 0, 0, 0, 1);
     isaac_start(env, c, bases, n_base, obs, reward, terminal);
     *terminal = ended;
@@ -325,6 +389,8 @@ static void isaac_config(IsaacConfig* c, Dict* kwargs) {
     c->reward_clear = dict_get(kwargs, "reward_clear");
     c->reward_room = dict_get(kwargs, "reward_room");
     c->reward_boss = dict_get(kwargs, "reward_boss");
+    c->reward_item = dict_get(kwargs, "reward_item");
+    c->reward_pickup = dict_get(kwargs, "reward_pickup");
     c->reward_hurt = dict_get(kwargs, "reward_hurt");
     c->reward_death = dict_get(kwargs, "reward_death");
     assert((c->mode == 0 || c->mode == 1) && c->frameskip >= 1 && c->max_steps >= 1

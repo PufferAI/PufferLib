@@ -523,9 +523,11 @@ static void import_damage(IsEnt* e, const Rec* r, uint64_t addr) {
     }
 }
 
-// ai_larryjr's two Vector2 deques (blob 11 of 'F' records): the real size, which decides
-// whether a segment follows and how deep a body reads, and the top IS_TRAIL entries (the
-// deque itself lives on the heap, so the entity blob does not carry it)
+// ai_larryjr's and ai_pin's two Vector2 deques (blob 11 of 'F' records): the real size,
+// which decides whether a segment follows and how deep a body reads, and the top entries
+// (the deque itself lives on the heap, so the entity blob does not carry it). Traces
+// recorded before ai_pin kept 8 entries, newer ones TRAIL_TOP (16): the blob's size says
+// how many
 static void import_trail(IsEnt* e, const Rec* r, uint64_t addr) {
     for (int i = 0; i < r->n_blobs; i++) {
         const Blob* bl = &r->blobs[i];
@@ -533,8 +535,8 @@ static void import_trail(IsEnt* e, const Rec* r, uint64_t addr) {
             continue;
         }
         int n = (int)G(uint32_t, bl->b, 0);
-        int k = n < IS_TRAIL ? n : IS_TRAIL;
-        assert(bl->size == 4 + 16 * k);
+        int k = (int)(bl->size - 4) / 16;
+        assert(4 + 16 * k == bl->size && k <= IS_TRAIL);
         e->u.npc.n_trail = n;
         for (int j = 0; j < k; j++) {
             e->u.npc.trail_pos[j] = G(V2, bl->b, 4 + 16 * j);
@@ -1000,7 +1002,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             }
         }
         import_damage(&g->ent[slot[i]], r, e->addr);
-        if (e->type == 0x13 || e->type == 0x59 || e->type == 0xef) {
+        if (e->type == 0x13 || e->type == 0x59 || e->type == 0xef || e->type == 0x3e) {
             import_trail(&g->ent[slot[i]], r, e->addr);
         }
         if (e->type == 1) {
@@ -2303,6 +2305,8 @@ static void import_level_state(IsGame* g, const Blob* b) {
         d->spawn_seed = e->spawn;
         d->award_seed = e->award;
         d->delirium = e->delirium;
+        d->shop_idx = -1;       // Level::Init / reset_room_list: the shop is unrolled
+        d->shop_disc = -1;
     }
 }
 

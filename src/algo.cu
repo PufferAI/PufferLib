@@ -3366,10 +3366,14 @@ __global__ void puff_advantage(const precision_t* values,
         int i0 = (seg + 1 == horizon / ADV_VEC_WIDTH) ? ADV_VEC_WIDTH - 2 : ADV_VEC_WIDTH - 1;
         #pragma unroll
         for (int i = i0; i >= 0; i--) {
-            float nnt = 1.f - next_d;
+            // terminal 1: the episode ended, no value after it. 2: it was cut short (a time
+            // limit, a state the env cannot continue): bootstrapped with V(s_t), the value of
+            // the last state it reached; the trace stops there as at any episode end
+            float nnt = next_d != 0.f ? 0.f : 1.f;
+            float boot = next_d > 1.5f ? v[i] : next_v * nnt;
             float rho_t = fminf(imp[i], rho_clip);
             float c_t = fminf(imp[i], c_clip);
-            float delta = rho_t * (next_r + gamma * next_v * nnt - v[i]);
+            float delta = rho_t * (next_r + gamma * boot - v[i]);
             lastlam = delta + gamma * lambda * c_t * lastlam * nnt;
             adv[i] = lastlam;
             next_v = v[i]; next_d = d[i]; next_r = r[i];

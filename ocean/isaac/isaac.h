@@ -490,6 +490,7 @@ typedef struct IsRoom {
     int bomb_timer;                           // Room+0x4174 the sacrifice troll-bomb countdown
     int shop_level;         // Room+0x3b80 Room::GetShopLevel (the shop's item count)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
+    V2 render_origin;       // +0x15b0 GetRenderPosition((-20, 60), false) = (19, -8)
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
     IsGridAnim anim[IS_MAX_GRID_ANIM];  // the grid sprites whose clock is gameplay
@@ -646,8 +647,10 @@ typedef struct IsPf {
     uint64_t seen[8];
 } IsPf;
 
-// The length of the trails ai_larryjr's segments follow (NPC+0xf30, +0xf80)
-#define IS_TRAIL 8
+// The length of the trails ai_larryjr's and ai_pin's segments follow (NPC+0xf30,
+// +0xf80): the game's deques hold up to 60 (ai_pin trims them to 30), but only entries
+// up to index 8 are read
+#define IS_TRAIL 16
 
 // Entity_NPC members
 typedef struct IsNpc {
@@ -678,7 +681,7 @@ typedef struct IsNpc {
     int boss_color;                 // +0x1058 BossColorIdx
     int group;                      // +0x105c GroupIdx
     int regen;                      // +0x1054 regenerating-champion frames (0 off)
-    V2 trail_pos[IS_TRAIL], trail_vel[IS_TRAIL];    // +0xf30, +0xf80 ai_larryjr's trails
+    V2 trail_pos[IS_TRAIL], trail_vel[IS_TRAIL];    // +0xf30, +0xf80 larryjr's/pin's trails
     int n_trail;                    // their deques' size (the game's only grows)
     IsPf pf;                        // +0x748 NPCAI_Pathfinder
 } IsNpc;
@@ -984,6 +987,9 @@ typedef struct IsPlayer {
         int8_t ludovico;            // +0x2631
         int8_t charger;             // +0x2632
         int8_t ipecac;              // +0x2630 Ipecac's lobbed tears
+        int8_t tech;                // +0x262b Technology (a fire-direction weapon)
+        int8_t knife;               // +0x262c Mom's Knife (a fire-direction weapon)
+        int8_t techx;               // +0x262e Tech X (a fire-direction weapon)
     } wflags;
     int tears_up;                   // +0x27ac the pill/card tears modifier
     int conjoined;                  // +0x2a00 the familiar-items transformation counter
@@ -1752,6 +1758,22 @@ typedef struct IsCRand {
     int f, r;
 } IsCRand;
 
+// Camera::Camera's six sample rings (Camera+0x00, +0x18, +0x30, +0x48, +0x60, +0x78): the
+// aim drag, the player's velocity, the enemy focus, the co-op players, the shake and the
+// explicit focus. Each ring's entries live in the game's cam_pool, oldest first at
+// (head + i) % cap.
+#define IS_CAM_RINGS 6
+#define IS_CAM_POOL 589     // 60 + 90 + 300 + 15 + 4 + 120
+typedef struct IsCamera {
+    int ring_off[IS_CAM_RINGS], ring_cap[IS_CAM_RINGS];
+    int ring_size[IS_CAM_RINGS], ring_head[IS_CAM_RINGS];
+    V2 pos;             // +0xa0 the camera position in the room's screen rectangle
+    V2 center_weight;   // +0xa8 the center point, (0.5, 0.5) of the screen
+    V2 last_player;     // +0x90 the player position the last update read
+    int focused;        // +0xc0 an entity called SetFocusPosition since the last update
+    float speed;        // +0xc4 the easing speed (0.1 .. 0.5)
+} IsCamera;
+
 // One environment: the current room and its entities. ent[0] is the player, whose
 // Entity_Player part is `player`; order is the room's update list (EntityList +0x70).
 typedef struct IsGame {
@@ -1864,6 +1886,11 @@ typedef struct IsGame {
     int st_mode;            // +0x10 (bool) the ascent's own stage pick
     int st_anim;            // +0x14 probed StageTransition::eAnimation
     int minimap_shake;      // Minimap+0x214c8 the maze shake's frames left
+    int shop_visits;        // Game+0x215e90 Game::AddShopVisits' run counter
+    IsCamera cam;           // Room+0x15a8 Camera (re-created by every Room::Init)
+    V2 cam_pool[IS_CAM_POOL];
+    int shake;              // Game+0x1f5dc4 Game::ShakeScreen's frames left
+    V2 shake_offset;        // Game+0x1f5dc8 the shake the renders add (the camera's ring)
     int enter_slot;         // Game+0x99fc the door slot the player entered
     int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
     // working memory of the functions with large locals (off the CUDA stack, where every
@@ -3397,8 +3424,8 @@ IS_FN void is_ai_blastocyst(IsGame* g, int s);
 IS_FN void is_ai_headless_horseman(IsGame* g, int s);
 IS_FN void is_ai_rag_man(IsGame* g, int s);
 IS_FN void is_ai_pitfall(IsGame* g, int s);
-IS_FN void is_ai_little_horn(IsGame* g, int s);
 IS_FN void is_ai_pin(IsGame* g, int s);
+IS_FN void is_ai_little_horn(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
@@ -5914,6 +5941,7 @@ IS_FN void is_uncover_hidden_door(IsGame* g, int room, int slot);
 IS_FN void is_level_update_visibility(IsGame* g);
 IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players);
 IS_FN void is_npc_update(IsGame* g, int s);
+IS_FN void is_throw_spider_at(IsGame* g, V2 pos, int spawner, V2 at, int big, float z);
 
 // Defined in the bombs section: a grid entity's blast
 IS_FN void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius, int line_check,
@@ -6678,6 +6706,147 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
     }
 }
 
+// GridEntity_Rock::Destroy's alt-rock kinds by the room's backdrop (DAT_00969300: the
+// first 20 backdrops' kinds) and their own crack sounds (DAT_00969350); every other
+// backdrop's alt rock is the skeleton. 1 skeleton (spiders), 2 the skull (a fart), 3
+// spiders, 4 the bomb
+IS_TABLE(int8_t, IS_ALT_ROCK, [0x14], {2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 3, 1, 1, 1, 1, 1, 1, 1,
+    1, 2})
+IS_TABLE(uint16_t, IS_ALT_ROCK_SOUND, [5], {0, 0x8a, 0x8b, 0x89, 0x4d})
+
+// the backdrop's alt-rock kind (GridEntity_Rock::Destroy's local_4e0)
+IS_FN int is_alt_rock_type(const IsRoom* r) {
+    uint32_t k = (uint32_t)(r->backdrop - 4);
+    return k < 0x14 ? IS_TAB(IS_ALT_ROCK)[k] : 1;
+}
+
+// GridEntity_Rock::Destroy's alt-rock drop: a 1-in-200 collectible by the kind, then a
+// 1-in-40 trinket (a failed pool pick falls through), then the kind's own burst on the
+// rock's own RNG. The skull's fart is unported (its poison is the items slice)
+IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
+    // ported (Rooms24), but altrock-rooms24f is not at 0 yet (4 differences, the bomb
+    // blast's record order): the episode ends here until it is
+    assert(0);
+    V2 pos = is_grid_pos(&g->room, i);
+    int alt = is_alt_rock_type(&g->room);
+    if (is_rng_int(rng, 200) == 0) {
+        int id = 0;
+        if (alt == 2) {
+            if (is_rng_int(rng, 2) == 0 && is_item_pool_remove_collectible(g, 0x47)) {
+                id = 0x47;
+            } else if (is_item_pool_remove_collectible(g, 0xc)) {
+                id = 0xc;
+            }
+        } else if (alt == 1) {
+            if (is_unlocked(g, 10) && is_item_pool_remove_collectible(g, 0x4a)) {
+                id = 0x4a;
+            }
+        } else if (alt == 3) {
+            if (is_rng_int(rng, 2) == 0 && is_item_pool_remove_collectible(g, 0x109)) {
+                id = 0x109;
+            } else if (is_item_pool_remove_collectible(g, 0xa3)) {
+                id = 0xa3;
+            }
+        } else if (alt == 4) {
+            if (is_rng_int(rng, 2) == 0 && is_item_pool_remove_collectible(g, 0xda)) {
+                id = 0xda;
+            } else if (is_item_pool_remove_collectible(g, 0xfe)) {
+                id = 0xfe;
+            }
+        } else {
+            assert(0);   // the game's "Unknown alt rock type" warning
+        }
+        if (id != 0) {
+            int s = is_spawn(g, 5, 100, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+            return;
+        }
+    }
+    if (is_rng_int(rng, 0x28) == 0) {
+        int id = -1;
+        if (alt == 2) {
+            if (is_item_pool_remove_trinket(g, 0x20)) {
+                id = 0x20;
+            }
+        } else if (alt == 1) {
+            if (is_unlocked(g, 0x7a) && is_item_pool_remove_trinket(g, 1)) {
+                id = 1;
+            }
+        } else if (alt == 3) {
+            // the spider kind's 1-in-40 is a heart, not a trinket
+            int s = is_spawn(g, 5, 10, 6, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+            return;
+        } else if (alt == 4) {
+            if (is_item_pool_remove_trinket(g, 0x21)) {
+                id = 0x21;
+            }
+        } else {
+            assert(0);
+        }
+        if (id >= 0) {
+            int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+            return;
+        }
+    }
+    int m = (int)is_rng_int(rng, 10);
+    if (m == 2) {
+        if (alt == 3) {
+            int s = is_spawn(g, 5, 300, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+        } else if (alt == 4) {
+            int s = is_spawn(g, 5, 10, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+        } else if (alt == 2) {
+            int s = is_spawn(g, 5, 0x46, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_pickup_update(g, s);
+        } else if (alt == 1) {
+            // a burst of 1..2 soul hearts thrown out with a random offset
+            int n = (int)is_rng_int(rng, 2);
+            for (int k = 0; k <= n; k++) {
+                V2 vel = v2_mul(is_random_unit_vector(g), 2.0f);
+                uint32_t seed = is_rng_next(rng);
+                float a = is_random(&g->mt) * 10.0f + 5.0f;
+                V2 off = v2_mul(is_random_unit_vector(g), a);
+                int s = is_spawn(g, 5, 0x14, 0, v2_add(pos, off), vel, 0, seed);
+                is_pickup_update(g, s);
+            }
+        } else {
+            assert(0);
+        }
+        return;
+    }
+    if (m == 3 || m == 1) {
+        if (alt == 2) {
+            assert(0);   // Game::Fart and Entity::AddPoison (the items slice)
+        } else if (alt == 1) {
+            // the skeleton throws 1..2 spiders at free cells around itself
+            int n = (int)is_rng_int(rng, 2);
+            for (int k = 0; k <= n; k++) {
+                V2 at = is_find_free_pickup_spawn(g, pos, 70.0f, 0);
+                is_throw_spider_at(g, pos, -1, at, 0, -30.0f);
+            }
+        } else if (alt == 3) {
+            int s = is_spawn(g, 0x1b, 0, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_npc_update(g, s);
+        } else if (alt == 4) {
+            // the bomb kind: the creep effect at once, then six shots around it
+            int s = is_spawn(g, 1000, 0x16, 0, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
+            is_effect_update(g, s);
+            for (int k = 0; k < 6; k++) {
+                V2 vel = v2_mul(is_from_angle((float)k * 60.0f), 10.0f);
+                int p = is_spawn(g, 9, 0, 0, pos, vel, 0, is_mt_u32(&g->mt));
+                g->ent[p].u.proj.falling_speed = -3.0f;
+                g->ent[p].u.proj.falling_accel = 0.1f;
+                is_proj_update(g, p);
+            }
+        } else {
+            assert(0);
+        }
+    }
+}
+
 // Room::SaveEffect: appends to the descriptor's vector (the game's std::vector doubles its
 // capacity there; the entry count is what Room::Init replays)
 IS_FN void is_save_effect(IsGame* g, int variant, uint32_t seed) {
@@ -6761,9 +6930,8 @@ drop:
     // the destruction sound: a rock's own for the alt-rock types, a crack otherwise. Both
     // backdrop tests are unsigned in the game (`uVar11 = backdrop - 4; < 0x14`)
     if (type == IS_GRID_ROCK_ALT) {
-        // the alt type's own crack sound (table DAT_00969350): index 1 outside the table
-        assert((uint32_t)(r->backdrop - 4) >= 0x14);
-        is_sound(g, 0x8a, 2);
+        // the alt kind's own crack sound (DAT_00969350; the skeleton's is 0x8a)
+        is_sound(g, IS_TAB(IS_ALT_ROCK_SOUND)[is_alt_rock_type(r)], 2);
     } else if ((uint32_t)(r->backdrop - 10) < 4) {
         is_sound(g, 0x4d, 2);
     } else {
@@ -6809,12 +6977,16 @@ drop:
             break;
         }
     }
+    // the Lucky Rock trinket (0xf) adds a drop to every rock, drawn on its own RNGs
+    if (is_has_trinket(g, &g->player, 0xf)) {
+        assert(0);   // the Lucky Rock's extra drop (the trinkets slice)
+    }
     // the type's drop: the tinted and super special rocks burst into pickups, the alt
-    // rock drops by its backdrop's alt type, a plain rock only hides a trapdoor
+    // rock drops by its backdrop's alt kind, a plain rock only hides a trapdoor
     if (type == IS_GRID_ROCK_SS || type == IS_GRID_ROCKT) {
         is_rock_drop_burst(g, i, type == IS_GRID_ROCKT ? 2 : 4, &rng, &rng3);
     } else if (type == IS_GRID_ROCK_ALT) {
-        assert(0);   // the alt rock's skeleton/spider drops (Entity_NPC::ThrowSpider)
+        is_rock_alt_drop(g, i, &rng);
     } else {
         assert(!is_has_trinket(g, &g->player, 0x4a));   // the dungeon-rock trinket
         if (r->dungeon_rock == i) {
@@ -8329,8 +8501,20 @@ IS_FN void is_door_update(IsGame* g, int i) {
     if (opened) {
         is_sprite_play(&d->sprite, IS_AN_Opened, 0);
     }
-    if ((g->curses & 0x10) != 0) {
-        assert(0);   // the cursed door damages a player standing in a normal door
+    // the spike door of a curse room: a player standing in it (within 15 units of the
+    // door's tile) takes 1.0 damage whose flag 0x10000 keeps the HP and the damage count
+    // (only the i-frames, the "Hit" animation and its sound). A door of a curse room
+    // damages from either side; a curse-of-darkness "self sacrifice" door is a normal one
+    if (v2_len_sq(v2_sub(g->ent[0].pos, is_grid_pos(&g->room, i))) < 225.0f) {
+        int closed = d->cur_type != IS_RT_SECRET && d->cur_type != IS_RT_SUPERSECRET
+            && d->tgt_type != IS_RT_SECRET && d->tgt_type != IS_RT_SUPERSECRET;
+        int curse = closed && (d->cur_type == IS_RT_CURSE || d->tgt_type == IS_RT_CURSE);
+        int dark = (g->curses & 0x10) != 0 && d->cur_type == IS_RT_DEFAULT
+            && d->tgt_type == IS_RT_DEFAULT;
+        if ((curse || dark) && (g->ent[0].grid_coll == IS_EGC_GROUND
+                || g->room.type == IS_RT_CURSE || dark)) {
+            is_player_take_damage(g, 1.0f, 0x10000);
+        }
     }
     // a challenge room that can no longer be opened shuts its door again
     if (d->tgt_type == IS_RT_CHALLENGE && d->cur_type != IS_RT_SECRET
@@ -9891,7 +10075,7 @@ IS_FN void is_random_shuffle(int* v, int n, IsRng* rng) {
 
 // Room::init_shop: the descriptor's eight shop item kinds, shuffled from its AwardSeed,
 // one of the first three replaced by kind 7 (a pedestal); a devil room's or black market's
-// slots are all 7. The RNG's advanced seed is written back to the descriptor.
+// slots are all 7. The descriptor keeps its AwardSeed; only the slots and counters change.
 IS_FN void is_room_init_shop(IsGame* g) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
@@ -9900,7 +10084,6 @@ IS_FN void is_room_init_shop(IsGame* g) {
         for (int i = 0; i < 8; i++) {
             d->shop_slot[i] = 7;
         }
-        d->award_seed = rng.seed;
         return;
     }
     assert((uint32_t)(g->difficulty - 2) >= 2);   // greed mode's fixed shop
@@ -9918,7 +10101,6 @@ IS_FN void is_room_init_shop(IsGame* g) {
     d->shop_slot[is_rng_int(&rng, 3)] = 7;
     d->shop_idx = 0;
     d->shop_disc = is_rng_int(&rng, 3) == 0 ? -1 : (int)is_rng_int(&rng, 6);
-    d->award_seed = rng.seed;
 }
 
 // Room::GetShopItem: the slot's kind selects the ware and its subtype; kind 7 and 9 are a
@@ -14049,7 +14231,8 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
         if (source >= 0 && g->ent[source].type == 4) {
             tf |= g->ent[source].u.bomb.flags;
         }
-        assert(tf == 0);   // BombTearflagEffects and the status effects are item-based
+        assert(!(tf & ~0x400000ull));   // the status effects of the other tear flags are
+                                        // item-based (0x400000 is the orange bombs' fire)
         if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
                 || e->variant == 0x3f || e->variant == 0x40)) {
             e->dead = 1;
@@ -14184,7 +14367,21 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
     is_bomb_damage(g, pos, damage, radius * radius_mult, line_check, source, tear_flags, 4,
         friendly);
     is_spawn_explosion(g);
-    assert(tear_flags == 0);   // BombTearflagEffects is item-based
+    if (tear_flags & 0x400000) {
+        // the orange bombs' fire: a Fire effect at the blast, SubType 1 (it burns the
+        // player) unless the bomb was the player's own or a familiar's
+        int sub = 0;
+        if (source >= 0) {
+            const IsEnt* b = &g->ent[source];
+            sub = b->type != 1 && b->spawner_type != 1 && b->type != 3
+                && b->spawner_type != 3;
+        }
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x33, sub, pos, v2(0, 0), source, seed);
+        g->ent[w].u.eff.timeout = 300;
+        g->ent[w].u.eff.lifespan = 300;
+    }
+    assert(!(tear_flags & ~0x400000ull));   // the other tear flags are item-based
 }
 
 // Entity_Bomb::Init: the fuse (45 frames, longer for troll bombs), the blast damage and
@@ -14225,6 +14422,14 @@ IS_FN void is_bomb_init(IsGame* g, IsEnt* e) {
     }
 }
 
+// Entity_Bomb::SetTearFlags(0x400000) and Entity::SetCollisionDamage(1): the orange bombs
+// Little Horn's boss colors spit (their blast leaves fire, their touch burns once; the
+// orange tint is a color mod, cosmetic and skipped)
+IS_FN void is_bomb_make_hot(IsEnt* e) {
+    e->u.bomb.flags = 0x400000;
+    e->coll_damage = 1.0f;
+}
+
 // Entity_Bomb::Update for the plain bomb: the animation, the fall arc (PositionOffset.Y
 // with its bounce), the fuse, the blast, the velocity damping and the collision classes
 IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
@@ -14261,6 +14466,30 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
     }
     assert(!b->is_fetus);   // Dr. Fetus's bombs
     assert(!(e->flags & 0x400000));   // the glitter bomb's pickup magnet
+    if (b->flags & 0x400000) {
+        // an orange bomb's touch burns the other side of the fight every update: a
+        // player's bomb the enemies in its reach, an enemy's one the player
+        if (e->spawner_type == 1) {
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_radius(g, e->pos, e->size, 8, q);
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (!is_vulnerable_enemy(o)) {
+                    continue;
+                }
+                float reach = e->size + o->size;
+                if (v2_dist_sq(e->pos, o->pos) < reach * reach) {
+                    (void)is_take_damage(g, o, e->coll_damage, 2, 0x1e, s);
+                }
+            }
+        } else {
+            IsEnt* pl = &g->ent[0];
+            float reach = e->size + pl->size + 1.5f;
+            if (v2_dist_sq(e->pos, pl->pos) < reach * reach) {
+                (void)is_player_take_damage(g, e->coll_damage, 2);
+            }
+        }
+    }
     is_entity_update(g, e);
     assert(!(e->spawner_type == 1 && (e->flags & 4)));   // Bobby bomb's target seeking
     assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x47)));
@@ -15433,11 +15662,317 @@ IS_FN V2 is_project_vector(V2 a, V2 b) {
     return v2_mul(b, v2_dot(a, b));
 }
 
-// Camera::IsPosVisible: the camera of a one-screen room shows the whole room
+// GetRenderPosition(v, false): a room position to a screen point of the 480x270 rig (the
+// room fits the screen at 0.65 scale with its (-60,140) pivot shifted by the screen's 142
+// and 88 pixel margins)
+IS_FN V2 is_get_render_pos(V2 v) {
+    return v2((v.x - 60.0f) * 0.65f + (480.0f - 338.0f) * 0.5f,
+        (270.0f - 182.0f) * 0.5f + (v.y - 140.0f) * 0.65f);
+}
+
+// GetDistance: the inverse of the render scale
+IS_FN V2 is_get_distance(V2 v) {
+    return v2(v.x / 0.65f, v.y / 0.65f);
+}
+
+// RingBuffer<Vector2>::push_back: a full ring drops its oldest entry
+IS_FN void is_cam_push(IsGame* g, int k, V2 v) {
+    IsCamera* c = &g->cam;
+    int cap = c->ring_cap[k], size = c->ring_size[k], head = c->ring_head[k];
+    if (size == cap) {
+        size--;
+        head = (head + 1) % cap;
+    }
+    g->cam_pool[c->ring_off[k] + (head + size) % cap] = v;
+    c->ring_size[k] = size + 1;
+    c->ring_head[k] = head;
+}
+
+// entry i of the ring, oldest first
+IS_FN V2 is_cam_sample(const IsGame* g, int k, int i) {
+    const IsCamera* c = &g->cam;
+    return g->cam_pool[c->ring_off[k] + (c->ring_head[k] + i) % c->ring_cap[k]];
+}
+
+// Camera::smooth_samples: the ring's entries weighted by a triangular window over the
+// newest `f` fraction, so the average follows the newest samples
+IS_FN V2 is_cam_smooth(const IsGame* g, int k, float f) {
+    int n = g->cam.ring_size[k];
+    V2 sum = v2(0, 0);
+    float wsum = 0.0f;
+    if (n > 0) {
+        float thr = (float)(int)((float)n * f);
+        for (int i = 0; i < n; i++) {
+            float t = (int)((float)n * f) < i
+                ? is_inverse_lerp((float)n + 1.0f, thr, (float)i)
+                : is_inverse_lerp(-1.0f, thr, (float)i);
+            wsum = t + wsum;
+            sum = v2_add(sum, v2_mul(is_cam_sample(g, k, i), t));
+        }
+    }
+    return v2_mul(sum, 1.0f / wsum);
+}
+
+// Camera::smooth_focus_samples: every (-1,-1) entry (no focus was set that frame) counts
+// as the camera's own target
+IS_FN V2 is_cam_smooth_focus(const IsGame* g, int k, float f, V2 target) {
+    int n = g->cam.ring_size[k];
+    V2 sum = v2(0, 0);
+    float wsum = 0.0f;
+    if (n > 0) {
+        float thr = (float)(int)((float)n * f);
+        for (int i = 0; i < n; i++) {
+            float t = (int)((float)n * f) < i
+                ? is_inverse_lerp((float)n + 1.0f, thr, (float)i)
+                : is_inverse_lerp(-1.0f, thr, (float)i);
+            wsum = t + wsum;
+            V2 v = is_cam_sample(g, k, i);
+            if (v.x == -1.0f && v.y == -1.0f) {
+                v = target;
+            }
+            sum = v2_add(sum, v2_mul(v, t));
+        }
+    }
+    return v2_mul(sum, 1.0f / wsum);
+}
+
+// Camera::get_camera_center: the screen point the camera centers (0.5,0.5 of the rig)
+IS_FN V2 is_cam_center(const IsGame* g) {
+    return v2(480.0f * g->cam.center_weight.x, 270.0f * g->cam.center_weight.y);
+}
+
+// Room::GetRenderSurfaceTopLeft scaled into the room's screen rectangle: the room's
+// origin twice (the margin ring on both sides) plus (w+2, h+2) cells of 26 pixels
+IS_FN V2 is_cam_room_rect(const IsRoom* r) {
+    return v2_add(v2_mul(r->render_origin, 2.0f),
+        v2_mul(v2((float)r->w + 2.0f, (float)r->h + 2.0f), 26.0f));
+}
+
+// Camera::clamped_to_room: the camera position for a room-space point, clamped to the
+// room's screen rectangle (the excess is (WIDTH,HEIGHT) - the rectangle, <= 0)
+IS_FN V2 is_cam_clamped_to_room(const IsGame* g, V2 p) {
+    V2 mx = v2_add(v2_mul(is_cam_room_rect(&g->room), -1.0f), v2(480.0f, 270.0f));
+    V2 d = v2_sub(is_cam_center(g), is_get_render_pos(p));
+    d.x = d.x < mx.x ? mx.x : 0.0f < d.x ? 0.0f : d.x;
+    d.y = d.y < mx.y ? mx.y : 0.0f < d.y ? 0.0f : d.y;
+    return d;
+}
+
+// KAGE::Math::ClampedLerp(a, lo, hi, mode): a eased into [lo, hi]; modes 2 and 1 are the
+// two quintic stops (slow_stop uses 2 on x and 1 on y)
+IS_FN float is_cam_eased(float a, float lo, float hi, int mode) {
+    if (a <= lo) {
+        return lo;
+    }
+    if (hi <= a) {
+        return hi;
+    }
+    float t = is_inverse_lerp(lo, hi, a);
+    float r;
+    if (mode == 1) {
+        r = -(t * t) * (((t * 4.0f * t * t - t * t * 10.0f) + t * 10.0f) - 5.0f);
+    } else if (mode == 2) {
+        r = -(t * t) * (((t * 6.0f * t * t - t * 15.0f * t) + t * 14.0f) - 6.0f);
+    } else {
+        r = t * t * (3.0f - (t + t));
+    }
+    return is_lerp(lo, hi, r);
+}
+
+// Camera::slow_stop: the camera eases to a stop at the room's edges instead of hitting the
+// clamped_to_room wall: x with the mode-2 stop, y with the mode-1 one
+IS_FN V2 is_cam_slow_stop(const IsGame* g, V2 p) {
+    V2 mx = v2_add(v2_mul(is_cam_room_rect(&g->room), -1.0f), v2(480.0f, 270.0f));
+    return v2(is_cam_eased(p.x, mx.x, 0.0f, 2), is_cam_eased(p.y, mx.y, 0.0f, 1));
+}
+
+// Camera::get_enemy_target: the visible active enemies within 550 units pull the camera
+// toward themselves (the direction weighted by the closeness), bosses with a 0.6 weight
+// so they do not dominate a crowd
+IS_FN V2 is_cam_enemy_target(const IsGame* g) {
+    V2 sum = v2(0, 0);
+    float wsum = 0.0f;
+    const IsEnt* pl = &g->ent[0];
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (!is_enemy(e) || !is_active_enemy(e) || !e->visible) {
+            continue;
+        }
+        V2 d = v2_sub(e->pos, pl->pos);
+        float dist = v2_len(d);
+        if (550.0f <= dist) {
+            continue;
+        }
+        float t = is_inverse_lerp(550.0f, 0.0f, dist);
+        float w = is_boss(e) ? 0.6f : 1.0f;
+        sum = v2_add(sum, v2_mul(v2_mul(d, t), 0.4f));
+        wsum = w + wsum;
+    }
+    if (wsum != 0.0f) {
+        return v2_mul(sum, 1.0f / wsum);
+    }
+    return v2(0, 0);
+}
+
+// Camera::SetFocusPosition: an entity asks the camera to look at a point; the flag tells
+// the next update not to push its own (-1,-1)
+IS_FN void is_cam_set_focus(IsGame* g, V2 p) {
+    if (g->cam.focused) {
+        return;
+    }
+    is_cam_push(g, 5, p);
+    g->cam.focused = 1;
+}
+
+// Level::GetEnterPosition: the recorded save's enter position, which only exists after a
+// -4 predecessor (the death screen's continue); the sim's runs never restore one
+IS_FN V2 is_level_enter_position(const IsGame* g) {
+    assert(g->lev.prev_room != -4);
+    return v2(0, 0);
+}
+
+// Camera::Camera(Room*): six empty rings (the focus ring filled with the "no focus"
+// marker), the center weight, the camera clamped into the room, then the door the room
+// was entered by (20 units into it) or the restored enter position
+IS_FN void is_camera_init(IsGame* g) {
+    IsCamera* c = &g->cam;
+    static const int16_t cap[IS_CAM_RINGS] = {60, 90, 300, 15, 4, 120};
+    memset(c, 0, sizeof(*c));
+    int off = 0;
+    for (int k = 0; k < IS_CAM_RINGS; k++) {
+        c->ring_off[k] = off;
+        c->ring_cap[k] = cap[k];
+        V2 v = k == 5 ? v2(-1.0f, -1.0f) : v2(0, 0);
+        for (int i = 0; i < cap[k]; i++) {
+            g->cam_pool[off + i] = v;
+        }
+        c->ring_size[k] = cap[k];
+        off += cap[k];
+    }
+    c->center_weight = v2(0.5f, 0.5f);
+    c->speed = 0.1f;
+    c->pos = is_cam_clamped_to_room(g, v2(0, 0));
+    int slot = g->lev.enter_slot;   // Level+0x9a00
+    if (slot != -1) {
+        V2 p = is_grid_pos(&g->room, g->room.door_cell[slot]);
+        // an L room's 20-unit clamp needs LRoomAreaDesc (unported): the plain room clamp
+        // keeps the camera inside; the margin only shifts it near the corner
+        p = g->room.shape < 9
+            ? is_clamped_position_margin(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f)
+            : is_clamped_position(&g->room, p);
+        c->pos = is_cam_clamped_to_room(g, p);
+    }
+    V2 enter = is_level_enter_position(g);
+    if (enter.x != 0.0f || enter.y != 0.0f) {
+        c->pos = is_cam_slow_stop(g, is_cam_clamped_to_room(g, enter));
+    }
+}
+
+// Entity_Player::IsExtraAnimationFinished: neither the "Hit" nor the item animation runs
+IS_FN int is_extra_animation_finished(const IsPlayer* p) {
+    return !p->extra_anim && !p->extra_item;
+}
+
+// Camera::update_ultrasmooth + Camera::DoUpdate: the smooth camera. The samples are the
+// player's aim drag (35 units along the shooting input), its velocity (4.5x), the nearest
+// enemies and the other players; the player's position plus the smoothed samples becomes
+// the camera's room-space target, mapped to the screen and eased to a stop at the room's
+// edges. Within 30 units of a door the camera blends to the door's view. The shake ring
+// draws the global MT (RandomUnitVector) while Game::ShakeScreen's counter runs, and its
+// smoothed value is Game+0x1f5dc8 (what the renders add to every position).
+IS_FN void is_camera_update(IsGame* g, int interp) {
+    if (g->cam.ring_cap[0] == 0) {
+        // a trace starts mid-run: the imported room's Camera object does not exist yet
+        is_camera_init(g);
+    }
+    IsCamera* c = &g->cam;
+    IsPlayer* p = &g->player;
+    const IsEnt* e0 = &g->ent[0];
+    // the aim drag; the fire-direction weapons (Technology, Mom's Knife, Tech X, Ipecac,
+    // Ludovico, ...) replace the shooting input with their own direction (the items slice)
+    V2 drag = v2_mul(p->shoot_input, 35.0f);
+    if (p->wflags.ipecac || p->wflags.quad || p->wflags.triple || p->wflags.tech
+            || p->wflags.knife || p->wflags.techx) {
+        assert(0);   // the fire-direction weapons' camera drag
+    }
+    if (p->item_state == 0x31 || (p->wflags.triple
+            && !is_has_collectible(p, 0x149) && is_extra_animation_finished(p))) {
+        // a player laser (Laser 1 / Brimstone 3 spawned by the player) holds the drag at
+        // the last fire direction
+        int16_t out[IS_MAX_ENT];
+        int n = is_query_type(g, 7, -1, out);
+        for (int k = 0; k < n; k++) {
+            const IsEnt* l = &g->ent[out[k]];
+            if ((l->variant == 1 || l->variant == 3) && l->spawner_type == 1
+                    && l->spawner_variant == 0) {
+                drag = v2_mul(p->last_fire_dir, 35.0f);
+            }
+        }
+    }
+    is_cam_push(g, 0, drag);
+    is_cam_push(g, 1, v2_mul(e0->vel, 4.5f));
+    is_cam_push(g, 2, is_cam_enemy_target(g));
+    is_cam_push(g, 3, v2(0, 0));   // get_coplayer_dir: a lone player
+    if (interp) {
+        // the odd 60 Hz frame keeps the focus ring's last sample
+        if (!c->focused) {
+            is_cam_push(g, 5, is_cam_sample(g, 5, c->ring_size[5] - 1));
+        }
+    } else if (!c->focused) {
+        is_cam_set_focus(g, v2(-1.0f, -1.0f));
+    }
+    V2 target = v2_add(e0->pos, is_cam_smooth(g, 0, 0.75f));
+    target = v2_add(target, is_cam_smooth(g, 1, 0.85f));
+    target = v2_add(target, is_cam_smooth(g, 2, 0.75f));
+    target = v2_add(target, is_cam_smooth(g, 3, 0.5f));
+    target = is_cam_smooth_focus(g, 5, 0.5f, target);
+    c->pos = v2_sub(is_cam_center(g), is_get_render_pos(target));
+    c->pos = is_cam_slow_stop(g, c->pos);
+    if (g->shake < 1) {
+        is_cam_push(g, 4, v2(0, 0));
+    } else {
+        if (g->frame == (g->frame / 3) * 3) {
+            is_cam_push(g, 4, v2_mul(is_random_unit_vector(g), 10.0f));
+        } else {
+            V2 last = is_cam_sample(g, 4, c->ring_size[4] - 1);
+            is_cam_push(g, 4, v2_add(last, v2_mul(is_random_unit_vector(g), 2.0f)));
+        }
+        // the newest shake sample fades out as the counter runs to zero
+        float t = is_clamp(0.0f, 1.0f, is_inverse_lerp(0.0f, 11.0f, (float)g->shake));
+        int k = c->ring_off[4] + (c->ring_head[4] + c->ring_size[4] - 1) % c->ring_cap[4];
+        g->cam_pool[k] = v2_mul(g->cam_pool[k], t);
+    }
+    g->shake_offset = is_cam_smooth(g, 4, 0.9f);
+    for (int slot = 0; slot < 8; slot++) {
+        if (is_room_get_door(&g->room, slot) == NULL) {
+            continue;
+        }
+        V2 at = is_grid_pos(&g->room, g->room.door_cell[slot]);
+        float dist = v2_dist(e0->pos, at);
+        if (dist < 30.0f) {
+            float t = is_inverse_lerp(30.0f, 10.0f, dist);
+            t = t <= 1.0f ? t : 1.0f;
+            t = t * t * (3.0f - (t + t));
+            V2 look = is_cam_clamped_to_room(g, at);
+            c->pos = v2(is_lerp(c->pos.x, look.x, t), is_lerp(c->pos.y, look.y, t));
+            break;
+        }
+    }
+    c->last_player = e0->pos;
+    c->focused = 0;   // Camera::DoUpdate's tail
+}
+
+// Camera::IsPosVisible: the camera's 480x270 render window mapped back to room space (the
+// window is the screen less the render pivot, scaled by 1/0.65)
 IS_FN int is_pos_visible(const IsGame* g, V2 p) {
-    (void)p;
-    assert(g->room.shape == 1);   // larger rooms scroll: the camera's rectangle is unported
-    return 1;
+    // the scrolling camera (rooms larger than the screen) is ported (Rooms24) but no trace
+    // has it at 0 yet (camwalk-rooms24e stops on an older collision difference): the
+    // episode ends here until one does; a 1x1 room's camera stays at (0, 0)
+    assert(g->room.shape == 1);
+    V2 lo = v2_sub(v2_mul(v2(-g->cam.pos.x, -g->cam.pos.y), 1.5384616f),
+        is_get_distance(is_get_render_pos(v2(0, 0))));
+    V2 size = v2(480.0f * 1.5384616f, 270.0f * 1.5384616f);
+    return lo.x < p.x && p.x < lo.x + size.x && lo.y < p.y && p.y < lo.y + size.y;
 }
 
 // Entity_NPC::ai_round_worm for the round worm (244), the night crawler (255), the roundy
@@ -17035,17 +17570,18 @@ IS_FN IS_NOINLINE void is_ai_dummy(IsGame* g, int s) {
 
 // Entity_NPC::ThrowSpider: a spider thrown to `at` (Zero picks a free cell), its cell
 // weighted 900, state 6 and the thrown velocity TargetPosition - Position times 0.04
-IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
-    IsEnt* e = &g->ent[s];
+// Entity_NPC::ThrowSpider from an explicit position and spawner (-1 the game's NULL one):
+// the alt rocks throw their spiders from the rock's cell with no spawner
+IS_FN void is_throw_spider_at(IsGame* g, V2 pos, int spawner, V2 at, int big, float z) {
     if (v2_is_zero(at)) {
-        at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+        at = is_find_free_pickup_spawn(g, pos, 100.0f, 0);
     }
     int i = is_grid_index(&g->room, at);
     if (i >= 0 && i < IS_GRID_MAX) {
         g->room.grid[i].path = 900;
     }
     uint32_t seed = is_mt_u32(&g->mt);
-    int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, e->pos, v2(0, 0), s, seed);
+    int sp = is_spawn(g, big ? 0x5e : 0x55, 0, 0, pos, v2(0, 0), spawner, seed);
     IsEnt* q = &g->ent[sp];
     IsNpc* qn = &q->u.npc;
     qn->state = 6;
@@ -17055,6 +17591,10 @@ IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
     qn->v2.y = -8.0f;
     q->pos_offset.y = z;
     q->ent_coll = 0;
+}
+
+IS_FN void is_npc_throw_spider(IsGame* g, int s, V2 at, int big, float z) {
+    is_throw_spider_at(g, g->ent[s].pos, s, at, big, z);
 }
 
 // the shopkeeper and Guy overlays by SubType (the game's "Shopkeeper %u" / "Guy%u")
@@ -20874,6 +21414,15 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x195:
         is_ai_rag_man(g, s);
         break;
+    case 0x194:
+        is_ai_little_horn(g, s);
+        break;
+    case 0x123:
+        is_ai_pitfall(g, s);
+        break;
+    case 0x3e:
+        is_ai_pin(g, s);
+        break;
     case 0x21:
         is_ai_fireplace(g, s);
         break;
@@ -23937,12 +24486,6 @@ IS_FN IS_NOINLINE void is_ai_gemini_baby(IsGame* g, int s) {
 
 // ---- NPC AI: Larry Jr. ----
 
-// The two Vector2 trails ai_larryjr pushes its position and velocity into (the game's
-// std::deque at NPC+0xf30 and NPC+0xf80). The deepest segment reads entry 6 back, so
-// keeping IS_TRAIL entries is enough; n_trail is still the deque's real size, which
-// decides whether a segment follows at all.
-#define IS_TRAIL 8
-
 // Entity::AddHealth
 IS_FN void is_add_health(IsEnt* e, float amount) {
     float hp = amount + e->hp;
@@ -24260,8 +24803,9 @@ end:
     }
 }
 
-// ai_larryjr's trail push_front (both trails are pushed at the same sites)
-IS_FN void is_larryjr_trail_push(IsNpc* n, V2 pos, V2 vel) {
+// ai_larryjr's and ai_pin's trail push_front (both trails are pushed at the same sites;
+// ai_pin's second trail is the position offset)
+IS_FN void is_npc_trail_push(IsNpc* n, V2 pos, V2 vel) {
     for (int i = IS_TRAIL - 1; i > 0; i--) {
         n->trail_pos[i] = n->trail_pos[i - 1];
         n->trail_vel[i] = n->trail_vel[i - 1];
@@ -24628,7 +25172,7 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
                 }
             }
         }
-        is_larryjr_trail_push(n, e->pos, e->vel);
+        is_npc_trail_push(n, e->pos, e->vel);
         n->state = 4;
         return;
     }
@@ -24651,7 +25195,7 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
     // (1e-40 .. 1e-13 measured on the game's nodes), which is zero for this comparison
     V2 head = n->n_trail == 0 ? v2(0, 0) : n->trail_pos[0];
     if (3.0f < v2_len(v2_sub(head, e->pos))) {
-        is_larryjr_trail_push(n, e->pos, vel);
+        is_npc_trail_push(n, e->pos, vel);
     }
     e->friction = e->friction * 0.8f;
     is_larryjr_death_spawn(g, s);
@@ -26128,6 +26672,766 @@ spin:
     e->friction = e->friction * 0.8f;
 }
 
+// little_horn_target_evade_pos: `p` pushed out of the circle of radius `dist` around
+// `other` (the game's Distance test, then an offset resized to 3% of the gap)
+IS_FN V2 is_little_horn_evade_pos(V2 p, V2 other, float dist) {
+    if (v2_dist(p, other) < dist) {
+        V2 d = v2_sub(p, other);
+        d = v2_resize(d, (dist - v2_len(d)) * 0.03f);
+        p = v2_add(p, d);
+    }
+    return p;
+}
+
+// Entity_NPC::ai_pitfall: the hole Little Horn's Summon leaves (variant 0 under the boss,
+// the far-state ring's variant 2). State 0 sizes it and gives it the room cell weight, 2
+// plays Appear and 3 is the open hole: a player standing on it falls in (state 0x10, the
+// player its Parent), variant 1's Suction instead pulls players, tears and shots in, and
+// variant 2 carries its parent to a random spot and re-appears. StateFrame counts down
+// from 0xf0 (5 in a cleared room) to Disappear and removal. The Brimstone-mark variant 3
+// and the 0x129 monster it spawns are not ported.
+IS_FN IS_NOINLINE void is_ai_pitfall(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 2;
+        e->ent_coll = 0;
+        e->grid_coll = IS_EGC_WALLS;
+        float sz = e->size;
+        is_set_size(e, sz, v2(1.0f, 0.5f), IS_TAB(IS_CONFIGS)[e->config].n_points);
+        e->flags |= 0x4000011ull;
+        e->pos = is_clamped_position_margins(&g->room, e->pos, sz, sz * 0.5f, sz, sz * 0.5f);
+        n->v1.x = 1.0f;
+    }
+    is_room_set_grid_path(&g->room, is_grid_index(&g->room, e->pos), 900);
+    if (n->state == 2) {
+        is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            e->ent_coll = 3;
+        }
+    }
+    // the open hole's animation by variant; while Appear still runs only a variant 1
+    // pit (and the Brimstone variant's) skips the whole block
+    if (n->state == 3) {
+        if (e->variant == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Suction, 0);
+        } else if (e->variant == 0 || e->variant == 2) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        } else {
+            assert(e->variant == 3);   // the Brimstone pit's 0x129 monster
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            (void)is_spawn(g, 0x129, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+            e->variant = 1;
+            n->v1.x = 0.55f;
+        }
+        // the players standing on the hole fall in
+        IsPlayer* p = &g->player;
+        V2 a = v2(e->pos.x / e->size_multi.x, e->pos.y / e->size_multi.y);
+        V2 b = v2(g->ent[0].pos.x / e->size_multi.x,
+            g->ent[0].pos.y / e->size_multi.y);
+        if (v2_dist_sq(a, b) < e->size * e->size && !is_flying(&g->ent[0])
+                && p->pit_state == 0) {
+            is_player_animate_pitfall_in(&g->ent[0], p);
+            n->state = 0x10;
+            e->parent = 0;
+            n->state_frame = 0;
+        }
+    }
+    if (n->state == 3 || (n->state == 2 && e->variant != 3)) {
+        if (e->variant == 1) {
+            // the suction: players, tears and shots within 300 units are pulled in
+            for (int k = 0; k < g->n_order; k++) {
+                IsEnt* o = &g->ent[g->order[k]];
+                int t = o->type;
+                if (t != 1 && t != 2 && t != 9) {
+                    continue;
+                }
+                V2 d = v2_norm(v2_sub(e->pos, o->pos));
+                float mul = (t == 1 ? 0.6f : 0.9f) * n->v1.x;
+                float len = v2_len(v2_sub(e->pos, o->pos));
+                float f = ((300.0f - len) * mul) / 300.0f;
+                float use = f <= 0.0f ? 0.0f : f;
+                if (mul <= use) {
+                    use = mul;
+                }
+                d = v2_mul(d, use);
+                if (o->friction != 0.0f) {
+                    o->vel = v2_add(o->vel, v2_div(d, o->friction));
+                }
+            }
+        }
+    }
+    // the countdown (read after the fall-in, which skips it): a grid collision or the end
+    // of the count closes the hole (a cleared room cuts it to 5 frames)
+    if (n->state == 2 || n->state == 3) {
+        if (e->grid_hit) {
+            n->state = 5;
+        }
+        int sf = n->state_frame;
+        if (sf < 1) {
+            if (sf == 0 && (is_desc(g, g->room_index)->flags & 2)) {
+                n->state_frame = 5;
+            }
+        } else {
+            n->state_frame = sf - 1;
+            if (sf - 1 == 0) {
+                n->state = 5;
+            }
+        }
+    }
+    if (n->state == 0x10) {
+        e->friction = e->friction * 0.8f;
+        int pl = e->parent >= 0 && g->ent[e->parent].type == 1 ? e->parent : -1;
+        IsPlayer* p = &g->player;
+        int check = 1;
+        if (e->variant == 2) {
+            if (is_sprite_playing(&e->sprite, IS_AN_Idle) && pl >= 0 && p->pit_state == 2) {
+                is_sprite_play(&e->sprite, IS_AN_Disappear, 0);
+            } else if (!is_sprite_finished(&e->sprite, IS_AN_Disappear)) {
+                // already disappearing: the checks below
+            } else if (pl >= 0) {
+                if (!g->ent[pl].dead) {
+                    V2 at = is_room_get_random_position(g, 0.0f);
+                    at = is_find_free_pickup_spawn(g, at, 0.0f, 1);
+                    float sz = e->size;
+                    at = is_clamped_position_margins(&g->room, at, sz, sz * 0.5f, sz,
+                        sz * 0.5f);
+                    e->pos = at;
+                    g->ent[pl].pos = at;
+                    e->vel = v2(0, 0);
+                    is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+                }
+            } else {
+                check = 0;
+            }
+        }
+        if (check && 0 <= pl) {
+            if (p->pit_state == 3 || p->pit_state == 0 || g->ent[pl].dead) {
+                if (e->variant != 2 || is_sprite_finished(&e->sprite, IS_AN_Appear)
+                        || e->grid_hit) {
+                    n->state = 5;
+                }
+            } else {
+                g->ent[pl].vel = v2_mul(v2_sub(e->pos, g->ent[pl].pos), 0.1f);
+            }
+        }
+    }
+    if (n->state != 5) {
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    is_sprite_play(&e->sprite, IS_AN_Disappear, 0);
+    if (is_sprite_finished(&e->sprite, -1)) {
+        is_remove(e);
+    }
+}
+
+// Entity_NPC::ai_little_horn: the boss (404 variant 0) and the black ball it spits out
+// (404 variant 1). The boss idles with a drifting v1 direction and evades the players and
+// bombs, then teleports (state 6/0x10), shoots a ball (8), drops bombs (9/10) or summons
+// pitfalls (0xd under itself, 0xe as a ring towards the player). The ball homes on the
+// player and away from the other balls and bombs, and leaves dark puffs; subtype 1's
+// orange-bomb variants are not in the entity configs.
+IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->variant != 0) {
+        assert(e->variant == 1);
+        // the ball's sprite offset (render only) and its black tint
+        if (n->state == 0) {
+            n->state = 3;
+            e->grid_coll = IS_EGC_WALLS;
+            return;
+        }
+        n->state_frame++;
+        assert(e->subtype == 0);
+        e->friction = e->friction * 0.8f;
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        e->vel = v2_div(e->vel, 0.85f);
+        V2 acc = v2_mul(v2_mul(v2_norm(d), 0.5f), n->scale);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(acc, e->friction));
+        }
+        e->mass = 8.0f;
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 0x194, 1, q);
+        for (int i = 0; i < nq; i++) {
+            IsEnt* o = &g->ent[q[i]];
+            if (o == e || !(v2_dist(e->pos, o->pos) < 100.0f)) {
+                continue;
+            }
+            V2 dd = v2_sub(e->pos, o->pos);
+            dd = v2_resize(dd, 100.0f - v2_len(dd));
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(dd, 0.003f), e->friction));
+            }
+        }
+        nq = is_query_type(g, 4, -1, q);
+        for (int i = 0; i < nq; i++) {
+            IsEnt* o = &g->ent[q[i]];
+            if (o == e || !(v2_dist(e->pos, o->pos) < 100.0f)) {
+                continue;
+            }
+            V2 dd = v2_sub(e->pos, o->pos);
+            dd = v2_resize(dd, 100.0f - v2_len(dd));
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(dd, 0.01f), e->friction));
+            }
+        }
+        // three dark puffs off its tail, each with its own seed, speed and direction; the
+        // effect only renders (its Init's random animation and flip come back from the 'I'
+        // record, so its two draws are not reproduced here)
+        for (int i = 0; i < 3; i++) {
+            (void)is_mt_u32(&g->mt);            // the effect's InitSeed
+            is_cosmetic_effect(g, 0x58);
+            (void)is_random(&g->mt);            // the puff's speed
+            (void)is_random_unit_vector(g);     // ...and its direction
+        }
+        return;
+    }
+    if (n->state == 0) {
+        n->state = 3;
+        e->grid_coll = IS_EGC_WALLS;
+        n->i1 = 0;
+        return;
+    }
+    if (0 < n->i1) {
+        n->i1--;
+    }
+    e->friction = e->friction * 0.8f;
+    if (n->state == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        int sf = n->state_frame;
+        int drift = !v2_is_zero(n->v1) && sf < 0x33;
+        if (!drift) {
+            n->state_frame = 0;
+        }
+        if (!drift || sf == 0) {
+            // the next drift step: RandomUnitVector * 1.2 * Random()
+            float f = is_random(&g->mt);
+            n->v1 = v2_mul(v2_mul(is_random_unit_vector(g), 1.2f), f);
+            sf = n->state_frame;
+        }
+        n->state_frame = sf + 1;
+        int collide = 0;
+        V2 p = v2_add(e->pos, n->v1);
+        p = is_little_horn_evade_pos(p, g->ent[0].pos, 190.0f);
+        if (v2_dist(e->pos, g->ent[0].pos) < 120.0f) {
+            collide = 1;
+        }
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 4, -1, q);
+        for (int i = 0; i < nq; i++) {
+            IsEnt* o = &g->ent[q[i]];
+            p = is_little_horn_evade_pos(p, o->pos, 130.0f);
+            if (v2_dist(e->pos, o->pos) < 120.0f) {
+                collide = 1;
+            }
+        }
+        float sz = e->size;
+        p = is_clamped_position_margins(&g->room, p, sz, sz, sz, sz);
+        V2 c = is_clamped_position_margins(&g->room, e->pos, 100.0f, 100.0f, 100.0f,
+            100.0f);
+        V2 back = v2_sub(c, e->pos);
+        if (back.x != 0.0f && back.y != 0.0f) {
+            if (fabsf(back.x) <= fabsf(back.y)) {
+                back = v2(back.x + back.x, 0.0f);
+            } else {
+                back = v2(0.0f, back.y + back.y);
+            }
+        }
+        p = v2_add(p, v2_mul(back, 0.03f));
+        if (e->flags & 0x1000b00) {
+            assert(0);   // CalcTargetPosition's charmed/confused branches
+        }
+        V2 d = v2_sub(p, e->pos);
+        if (0.8f < v2_len(d)) {
+            d = v2_resize(d, 0.8f);
+        }
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(d, e->friction));
+        }
+        float low = e->max_hp * 0.3f;
+        int chance = 0x14;
+        if (e->hp <= low && low != e->hp) {
+            chance = 0x32;
+        }
+        int teleport = 0;
+        if (collide || (is_frame(g, e, 0xf, e->index) && is_random_n(&g->mt, 100) < 0xf)) {
+            teleport = 1;
+        }
+        if (teleport && n->i1 < 1) {
+            n->state = 6;
+            n->state_frame = 0;
+            n->i2 = 1;
+            if (is_random_n(&g->mt, 100) < chance) {
+                n->i2 = (int)is_random_n(&g->mt, 3) + 3;
+                n->state = 0x10;
+            }
+        }
+        if (is_frame(g, e, 0xf, e->index) && is_random_n(&g->mt, 100) < 0x19) {
+            int16_t balls[IS_MAX_ENT], pits[IS_MAX_ENT];
+            int nb = is_query_type(g, 0x194, 1, balls);
+            int np = is_query_type(g, 0x123, -1, pits);
+            int shoot;
+            if (nb == 0 && is_random_n(&g->mt, 100) < 0x3c) {
+                shoot = 1;
+            } else if (nb < 3 && is_random_n(&g->mt, 100) < 0x14) {
+                shoot = 1;
+            } else {
+                shoot = e->subtype == 2 && nb < 2;
+            }
+            if (shoot) {
+                n->state = 8;
+                n->state_frame = 0;
+            } else {
+                int summon;
+                if (np == 0 && is_random_n(&g->mt, 100) < 0x32) {
+                    summon = 1;
+                } else {
+                    summon = np == 1 && is_random_n(&g->mt, 100) < 10;
+                }
+                // a live pit under the player blocks the summon; a boss-colored boss
+                // (SubType 1) never summons and SubType 2 skips the bombs
+                int bomb = 1;
+                if (summon && g->player.pit_state == 0 && e->subtype != 2) {
+                    if (e->subtype != 1) {
+                        // near (0xd) or far (0xe) from the player
+                        float dist = v2_dist(e->pos, g->ent[is_player_target(g, e)].pos);
+                        n->state_frame = 0;
+                        n->state = (140.0f <= dist) + 0xd;
+                        bomb = 0;
+                    }
+                } else if (summon && g->player.pit_state == 0) {
+                    bomb = 0;
+                }
+                if (bomb && e->subtype != 2) {
+                    n->state_frame = 0;
+                    n->state = 0x4a < is_random_n(&g->mt, 100) ? (e->subtype != 1) + 9 : 9;
+                }
+            }
+        }
+    } else if (n->state == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Shoot, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            (void)is_random(&g->mt);
+            is_sound(g, 0x19e, 2);
+            if (e->subtype == 1) {
+                // a boss-colored Little Horn spits an orange bomb at the player instead of
+                // the dark ball; TearFlags 0x400000 is the fire its blast leaves behind and
+                // CollisionDamage 1 is the burn of its touch
+                V2 d = v2_norm(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos));
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = v2_add(e->pos, v2_mul(d, 5.0f));
+                int w = is_spawn(g, 4, 3, 0, at, v2_mul(d, 15.0f), s, seed);
+                is_bomb_make_hot(&g->ent[w]);
+            } else {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 0x194, 1, 0, e->pos, v2(0, 0), s, seed);
+                IsEnt* c = &g->ent[w];
+                c->vel = v2(0.0f, 4.0f);
+                c->flags &= ~4ull;
+                if (e->friction != 0.0f) {
+                    e->vel = v2_add(e->vel, v2_div(v2(0.0f, -3.5f), e->friction));
+                }
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if ((uint32_t)(n->state - 9) < 2) {
+        int var = n->state == 9 ? 3 : 4;
+        is_sprite_play(&e->sprite, n->state == 9 ? IS_AN_Bomb : IS_AN_MegaBomb, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Bomb)) {
+            (void)is_random(&g->mt);
+            is_sound(g, 0x1a0, 2);
+            V2 at = is_find_free_pickup_spawn(g, is_calc_target_position(g, e), 40.0f, 0);
+            int w = is_spawn(g, 4, var, 1, at, v2(0, 0), s, 1);
+            if (e->subtype == 1) {
+                is_bomb_make_hot(&g->ent[w]);   // the orange bombs' fire and burn
+            }
+        }
+        if (e->dead && !is_sprite_event_seen(&e->sprite, IS_EV_Bomb)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int w = is_spawn(g, 4, var, 0, v2_add(e->pos, v2(0.0f, 5.0f)), v2(0.0f, 3.0f), s,
+                seed);
+            if (e->subtype == 1) {
+                is_bomb_make_hot(&g->ent[w]);
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 0x10 || n->state == 6) {
+        int sf = n->state_frame;
+        if (sf == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Teleport, 0);
+            if (is_sprite_event_seen(&e->sprite, IS_EV_CollisionOff)) {
+                e->ent_coll = 0;
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                if (n->state == 0x10 && e->subtype != 2) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    (void)is_spawn(g, 4, 3, 1, e->pos, v2(0, 0), s, seed);
+                }
+                n->state_frame = 1;
+                e->vel = v2(0, 0);
+                (void)is_random(&g->mt);
+                is_sound(g, n->i2 == 1 ? 0x1a0 : 0x19f, 2);
+                V2 from = e->pos;
+                int tries = 0x1e;
+                int bad;
+                do {
+                    bad = 0;
+                    V2 rp = is_room_get_random_position(g, 0.0f);
+                    e->pos = is_find_free_pickup_spawn(g, rp, 0.0f, 0);
+                    if (v2_dist(e->pos, g->ent[0].pos) < 120.0f) {
+                        bad = 1;
+                    }
+                    if (v2_dist(e->pos, from) < 160.0f) {
+                        bad = 1;
+                    }
+                    tries--;
+                } while (tries != 0 && bad);
+            }
+            sf = n->state_frame;
+        }
+        if (sf != 1) {
+            return;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Return, 0);
+        if (is_sprite_event_seen(&e->sprite, IS_EV_CollisionOn)) {
+            e->ent_coll = 4;
+        }
+        if (!is_sprite_finished(&e->sprite, -1)) {
+            return;
+        }
+        n->i2--;
+        if (n->i2 < 1) {
+            n->state = 3;
+            n->state_frame = 0;
+            n->i1 = 0x4b;
+            return;
+        }
+        n->state_frame = 0;
+    } else {
+        if ((uint32_t)(n->state - 0xd) > 1) {
+            return;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Summon, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Summon)) {
+            int var = 0, count = 1;
+            if (n->state == 0xe) {
+                var = 2;
+                count = 5;
+                int r = (int)is_random_n(&g->mt, 100);
+                if (9 < r) {
+                    count = (r < 0x32) + 1 + (r < 0x32);
+                }
+            }
+            (void)is_random(&g->mt);
+            is_sound(g, 0x19f, 2);
+            float ang = is_angle_degrees(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos));
+            for (int i = 0; i < count; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 0x123, var, 0, e->pos, v2(0, 0), s, seed);
+                if (w < 0) {
+                    continue;
+                }
+                IsEnt* c = &g->ent[w];
+                c->u.npc.state_frame = 0xf0;
+                if (n->state == 0xe) {
+                    float a = ((float)i / (float)count) * 360.0f + ang;
+                    c->vel = v2_resize(v2_rotated(v2(1.0f, 0.0f), a), 8.75f);
+                    c->flags &= ~4ull;
+                }
+                is_npc_update(g, w);
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    }
+}
+
+// ai_pin's trail tables by chain depth: the trail entry each body segment stands at (the
+// game's DAT_009602d0 for Pin and The Frail, DAT_00960300 for Scolex)
+IS_TABLE(int8_t, IS_PIN_TRAIL_IDX, [9], {0, 0, 2, 4, 6, 8, 0, 0, 0})
+
+// Entity_NPC::ai_pin: Pin (62 variant 0), the worm whose head burrows under the floor and
+// erupts with a shot. At its first update the head spawns six segments chained by
+// parent/child links and the chain shares one health pool: the lowest (HP - queued
+// damage) of the head and the segments' plain HP takes the difference as damage. The
+// head's states are 3 (above the floor), 4 (digging, steering so it surfaces near the
+// player) and 8 (Attack1, one homing shot at its 0x2e-th frame); every segment follows
+// the head's position/offset trails (the deques at NPC+0xf30/+0xf80) at a fixed depth
+// and the tail burrows in after it. Scolex (variant 1) and The Frail (variant 2), whose
+// states 9/10 are the laser attacks, are not ported. RenderZOffset (depth * 5, negated
+// while sinking), swap_ground_sprites (spritesheet swaps) and the tail's layer offsets
+// are render only.
+IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->variant == 0);   // Scolex and The Frail are not ported
+    int depth = 0;
+    for (int p = e->parent; p >= 0; p = g->ent[p].parent) {
+        depth++;
+    }
+    int root = s;
+    while (g->ent[root].parent >= 0) {
+        root = g->ent[root].parent;
+    }
+    int tail = s;
+    while (g->ent[tail].child >= 0) {
+        tail = g->ent[tail].child;
+    }
+    if (n->state == 0 && depth == 0) {
+        n->state = 3;
+        n->i1 = 0;
+        e->flags = (e->flags & ~4ull) | 0x40000ull;
+        int prev = s;
+        for (int i = 0; i < 6; i++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 0x3e, e->variant, 0, e->pos, v2(0, 0), prev, seed);
+            IsEnt* ch = &g->ent[c];
+            ch->flags &= ~4ull;
+            ch->visible = 0;
+            ch->parent = prev;
+            ch->max_hp = e->max_hp;
+            ch->hp = e->hp;
+            g->ent[prev].child = c;
+            ch->u.npc.state = 3;
+            prev = c;
+        }
+    }
+    if (s != root) {
+        // a body segment: the tail copies its parent's health and closes the hole at its
+        // 15th frame, the others stand at their depth's trail entry
+        if (s == tail) {
+            e->ent_coll = 0;
+            e->shadow = 0.0f;
+            int sf = n->state_frame + 1;
+            n->state_frame = sf;
+            if (sf == 0xf) {
+                is_sprite_play(&e->sprite, IS_AN_HoleClose, 1);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                e->visible = 0;
+            }
+            if (e->parent >= 0) {
+                e->hp = g->ent[e->parent].hp;
+            }
+            return;
+        }
+        if (e->visible != 0) {
+            e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow;
+        }
+        if (g->ent[root].u.npc.state != 4) {
+            e->visible = 0;
+            e->ent_coll = 0;
+            return;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Body2Wiggle, 0);
+        int idx = IS_TAB(IS_PIN_TRAIL_IDX)[depth];
+        const IsNpc* rn = &g->ent[root].u.npc;
+        if (rn->n_trail <= idx) {
+            return;
+        }
+        e->pos = rn->trail_pos[idx];
+        e->vel = v2(0, 0);
+        e->pos_offset = rn->trail_vel[idx];
+        if (16.0f <= e->pos_offset.y) {
+            e->ent_coll = 0;
+            e->visible = 0;
+        } else {
+            e->ent_coll = 4;
+            e->visible = e->pos_offset.y < 24.0f;
+        }
+        if (depth == 4) {
+            // the fourth segment fires diagonally while the head is deep underground
+            if (0 < n->projectile_cooldown) {
+                n->projectile_cooldown--;
+            }
+            int r = (int)is_random_n(&g->mt, 2);
+            if (r == 0 && e->pos_offset.y < -20.0f && n->projectile_cooldown == 0) {
+                n->projectile_cooldown = 0x1e;
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                (void)is_fire_projectiles(g, s, e->pos, v2(5.0f, 0.0f), 7, &q, out);
+            }
+        }
+        return;
+    }
+    // the head: the chain's shared health, then its state
+    float low = e->hp - e->damage_taken;
+    for (int c = e->child; c >= 0; c = g->ent[c].child) {
+        float v = g->ent[c].hp;
+        low = v < low ? v : low;
+    }
+    for (int c = s; c >= 0; c = g->ent[c].child) {
+        IsEnt* o = &g->ent[c];
+        if (c != tail && low < o->hp - o->damage_taken) {
+            is_take_damage(g, o, o->hp - low, 0, 0x1e, s);
+        }
+    }
+    uint32_t u = n->state;
+    assert(u == 3 || u == 4 || u == 8);   // 9/10 are Scolex's and The Frail's
+    if (u == 8) {
+        // Attack1: the pose, then the tuned shot at its 0x2e-th frame
+        g->ent[tail].visible = 0;
+        e->ent_coll = 4;
+        e->visible = 1;
+        e->shadow = 0.0f;
+        e->vel = v2(0, 0);
+        e->pos_offset.y = 0.0f;
+        int sf = n->state_frame;
+        if (sf == 0x2e) {
+            // SubType 1 would fire a (8, 6) volley from 20 px below instead; Pin's config
+            // has no <color> list, so load_entity_config never rolls a boss colour
+            assert(e->subtype == 0);
+            is_sound(g, 0xb2, 2);
+            is_sound(g, 0x19, 2);
+            IsParams q = is_params_angle(is_random(&g->mt));
+            int last = is_fire_boss_projectiles(g, s, 1,
+                g->ent[is_player_target(g, e)].pos, 10.0f, &q);
+            IsEnt* p = &g->ent[last];
+            IsProj* pr = &p->u.proj;
+            V2 v = p->vel;
+            pr->falling_accel = pr->falling_accel - 0.3f;
+            pr->falling_speed = pr->falling_speed * 0.7f - 13.0f;
+            pr->flags |= 2;
+            pr->scale = 1.6f;
+            pr->height = pr->height - 40.0f;
+            p->vel = v2_mul(v, 0.55f);
+            sf = n->state_frame + 1;
+        } else if (sf < 0x69) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                e->visible = 0;
+                e->ent_coll = 0;
+            }
+            sf = n->state_frame + 1;
+        } else {
+            // back above the floor
+            n->state = 3;
+            e->target_pos = is_calc_target_position(g, e);
+            e->visible = 0;
+            e->ent_coll = 0;
+            sf = 1;
+        }
+        n->state_frame = sf;
+        return;
+    }
+    if (u == 4) {
+        // digging: the trail keeps the head's path for the body (the front is the last
+        // push; the game's deques are never empty here)
+        V2 front = n->trail_pos[0];
+        float moved = v2_len(v2_sub(e->pos, front));
+        if (3.0f < moved || 16.0f < e->pos_offset.y) {
+            is_npc_trail_push(n, e->pos, e->pos_offset);
+        }
+        if (60 < n->n_trail) {
+            n->n_trail = 30;   // the game's erase(begin + 30, end)
+        }
+        // Room::GetBrokenWatchState: the Broken Watch's slow motion
+        assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+        n->v1.y = n->v1.y + 0.4f;
+        if (e->pos_offset.y <= 16.0f && e->pos_offset.y != 16.0f) {
+            // surfacing: rise until the offset crosses 8, when the tail erupts
+            e->ent_coll = 4;
+            if (0.0f < e->vel.y) {
+                is_sprite_play(&e->sprite, IS_AN_HeadWiggle, 0);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Body1Wiggle, 0);
+            }
+            e->pos_offset = v2_add(e->pos_offset, n->v1);
+            if (8.0f < e->pos_offset.y && e->pos_offset.y - n->v1.y < 8.0f) {
+                if (e->visible != 0) {
+                    is_sound(g, 0x42, 2);
+                }
+                g->ent[tail].pos = v2_add(e->pos, e->vel);
+                g->ent[tail].visible = 1;
+                g->ent[tail].u.npc.state_frame = 0;
+                is_sprite_play(&g->ent[tail].sprite, IS_AN_Ground, 0);
+                e->visible = 0;
+            }
+            return;
+        }
+        // still deep: drift towards the player and away from the room's centre until the
+        // accumulated rise speed says it is time to surface
+        e->ent_coll = 0;
+        e->visible = 0;
+        e->friction = e->friction * 0.95f;
+        V2 dp = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+        float dist = v2_len(dp);
+        if (1.0f < fabsf(dist)) {
+            V2 a = v2_mul(dp, 250.0f - dist);
+            a = v2_div(a, dist);
+            a = v2_mul(a, 0.003f);
+            a = v2_div(a, e->friction);
+            e->vel = v2_sub(e->vel, a);
+        }
+        V2 dc = v2_sub(is_room_center_pos(&g->room), e->pos);
+        float len = v2_len(dc);
+        if (1.0f < fabsf(len)) {
+            float k = len < 200.0f ? len : 200.0f;
+            V2 a = v2_mul(dc, k);
+            a = v2_div(a, len);
+            a = v2_mul(a, 0.002f);
+            a = v2_div(a, e->friction);
+            e->vel = v2_add(e->vel, a);
+        }
+        if (n->v1.y - dist / 20.0f <= 15.0f || dist <= 100.0f) {
+            return;
+        }
+        e->target_pos = is_calc_target_position(g, e);
+        n->state = 3;
+        return;
+    }
+    // state 3: above the floor; a random pick sends it either into the floor again or
+    // into Attack1 (I1 4 is a fresh surface, 8 came out of Attack1)
+    int r = (int)is_random_n(&g->mt, 2);
+    if (r == 0) {
+        int i1 = n->i1;
+        if (i1 != 0 && i1 != 8 && i1 != 9 && i1 != 10) {
+            n->i1 = 8;
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Attack1, 1);
+            n->state_frame = 0;
+            return;
+        }
+    }
+    if (10 < is_frame_count(g, e)) {
+        is_sound(g, 0x40, 2);
+    }
+    if (!v2_is_zero(e->target_pos)) {
+        g->ent[tail].visible = 1;
+        e->visible = 1;
+        e->pos_offset.y = 6.0f;
+        n->i1 = 4;
+        e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow;
+    } else {
+        e->target_pos = is_room_center_pos(&g->room);
+        e->shadow = 0.0f;
+        e->pos_offset.y = 26.0f;
+    }
+    V2 d = v2_sub(e->target_pos, e->pos);
+    float dist = v2_len(d);
+    if (1.0f < fabsf(dist)) {
+        e->vel = v2_mul(v2_div(d, dist), 8.0f);
+    }
+    n->state = 4;
+    g->ent[tail].pos = v2_add(e->pos, e->vel);
+    is_sprite_play(&g->ent[tail].sprite, IS_AN_Ground, 0);
+    g->ent[tail].u.npc.state_frame = 0;
+    n->n_trail = 0;   // both deques are cleared, then the head's entry is pushed
+    n->v1 = v2(0.0f, -2.0f - dist * 0.02f);
+    is_npc_trail_push(n, e->pos, e->pos_offset);
+}
+
 // ---- Entity collision (EntityList::collide, collision.md) ----
 
 // Entity::WillPlayerCollideWithGrid
@@ -26486,7 +27790,12 @@ IS_FN IS_NOINLINE int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
         }
         assert(!(b->flags & 0x800000000ull));   // the "sticky bomb" target lock
         if (!(b->flags & 0x800001000ull) && vuln && !o->dead && 0.0f < e->coll_damage) {
-            assert(0);   // a bomb with collision damage (fire/poison bombs)
+            // a bomb with collision damage (the orange bombs) burns once, then is spent
+            (void)is_take_damage(g, o, e->coll_damage, 0, 0x1e, (int)(e - g->ent));
+            if (is_mortal_damage(o)) {
+                return 1;
+            }
+            e->coll_damage = 0.0f;
         }
     }
     if (ot == 0x194 && o->spawner_type == 0x19b) {
@@ -27799,6 +29108,20 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         is_grid_init(g, tile, seed);      // GridEntity::Init(seed): InitSubclass, counters
         return 1;
     }
+    // Room::spawn_entity's shopkeeper variants: a type 17 spawned with SubType 0 rolls
+    // Random(4) for its Greed-fight form (variant 3, the achievement 0xf7), one with
+    // SubType 1 for the Guy (variant 4, 0xf3). The roll draws whether or not it hits
+    if (type == 0x11) {
+        if (variant == 0) {
+            if (is_rng_int(&rng, 4) == 0 && is_unlocked(g, 0xf7)) {
+                variant = 3;
+            }
+        } else if (variant == 1) {
+            if (is_rng_int(&rng, 4) == 0 && is_unlocked(g, 0xf3)) {
+                variant = 4;
+            }
+        }
+    }
     // a cleared room does not spawn its layout entities again: only the Adam/angel key
     // effects, the finger (0x2c variant 0), the Gut and what Room::SaveState would keep
     // get through
@@ -28548,6 +29871,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     r->w = lay->w + 2;
     r->h = lay->h + 2;
     r->backdrop = is_backdrop_type(g);
+    r->render_origin = is_get_render_pos(v2(-20.0f, 60.0f));   // Room::Room's render origin
     // the game reads the descriptor through Room+8: its flags stay in the level's
     // descriptor, which every write below goes through
     r->deco_seed = d->deco_seed;
@@ -28608,7 +29932,32 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             d->flags &= ~0x40u;
         }
         if (r->type == IS_RT_SHOP) {
-            assert(0);   // Game::AddShopVisits (the shop visit counter, item 0x1a5)
+            // Game::AddShopVisits: the run's shop visit counter (only SaveState reads it);
+            // its sixth visit's TryUnlock(0x17b) is a persistent write, not run state
+            g->shop_visits++;
+        }
+    }
+    // Room::Init's shop level (Room+0x3b80): the progress unlocks pick the shop's item
+    // count; greed mode's fixed counters (Game+0 is the difficulty)
+    if (g->difficulty < 2) {
+        r->shop_level = 1;
+        if (is_unlocked(g, 0x9a)) {
+            r->shop_level = 5;
+        } else if (is_unlocked(g, 0x99)) {
+            r->shop_level = 4;
+        } else if (is_unlocked(g, 0x98)) {
+            r->shop_level = 3;
+        } else if (is_unlocked(g, 0x97)) {
+            r->shop_level = 2;
+        }
+    } else {
+        switch (g->difficulty) {
+        case 2: r->shop_level = 2; break;
+        case 3: r->shop_level = 3; break;
+        case 4: r->shop_level = 4; break;
+        case 5: r->shop_level = 5; break;
+        case 6: r->shop_level = (r->type == 1) * 4 + 1; break;
+        default: r->shop_level = 1; break;
         }
     }
     // the descriptor's counts: Room::Init clears them right before the grid restore loop
@@ -28741,6 +30090,9 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
             }
         }
     }
+    // Room::Init ends with the camera: a new Camera object from the room's size and the
+    // door it was entered by
+    is_camera_init(g);
     // Room+0x24b0: Mom's, Mega Satan's and Ultra Greed's rooms lose their doors
     // (Game+0xbc98's entity-type set, which gates the last boss room's removal, is not
     // modelled: it is written outside the ported slices and empty in every traced run)
@@ -29169,9 +30521,22 @@ IS_FN void is_level_update_visibility(IsGame* g) {
         && !is_has_collectible(&g->player, 0x5b));
 }
 
-// Level::ChangeRoom + the gameplay half of RoomTransition::change_room
+// Entity_Player::TriggerRoomExit(false): the room change ends the player's item state —
+// the queued item flushes, the item ANM2 unloads (so the held item stops showing), the
+// ItemState resets. The compass/charm/size temporary effects are item-based and unported.
+IS_FN void is_player_trigger_room_exit(IsGame* g) {
+    IsPlayer* p = &g->player;
+    is_flush_queue_item(g);
+    is_sprite_reset(&p->item_sprite);
+    p->extra_item = 0;
+    assert(!is_has_effect(p, 0x15) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
+        && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x76));
+    p->item_state = 0;
+}
+
 IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     IsLevel* L = &g->lev;
+    is_player_trigger_room_exit(g);   // Game::ChangeRoom's player loop
     // Game::ChangeRoom's StoreGlowingHourGlassState -> Game::SaveState clears the state
     // (GameState::Clear's draws) and saves the room; Level::ChangeRoom then saves the same
     // room once more at its top, after it has read the current index
@@ -29359,6 +30724,15 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
     }
     if (g->trans_state == 1) {
         g->trans_timer = 0;
+        // RoomTransition::Update: the player's own extra animation (the curse door's
+        // "Hit") holds the room change for a frame: the walk clears it (animation 0),
+        // updates the player once, and changes the room in the same frame
+        if (g->player.extra_anim || g->player.extra_item) {
+            g->player.extra_anim = 0;
+            g->player.extra_item = 0;
+            is_player_update(g, held, 0);
+            is_hook(g, 'P', 0);
+        }
         g->ent[0].visible = 0;
         is_render_light_draws(g);          // PreRenderShadows of the room being left
         g->trans_state = 3;
@@ -31866,6 +33240,8 @@ IS_FN void is_reset_room_list(IsGame* g) {
         d->grid_off = -1;
         d->saved_off = -1;
         d->eff_off = -1;
+        d->shop_idx = -1;   // the shop's slot counter and sale slot start unrolled
+        d->shop_disc = -1;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = -1;
         }
@@ -32388,6 +33764,17 @@ IS_FN void is_hud_update(IsGame* g, int advanced) {
     }
 }
 
+// Game::Update's shake counter: Game::ShakeScreen set it, each logic frame takes one off,
+// and the last frame clears the camera's shake offset
+IS_FN void is_shake_decay(IsGame* g) {
+    if (0 < g->shake) {
+        g->shake--;
+        if (g->shake == 0) {
+            g->shake_offset = v2(0, 0);
+        }
+    }
+}
+
 // Minimap::Update, its only draw: while the maze shake's counter runs (Minimap::Shake
 // sets 0x1e), it decrements and draws one RandomUnitVector for the jitter. Game::Update
 // runs it once per game frame: after RoomTransition::Update while a transition is active,
@@ -32423,12 +33810,17 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         // the odd 60 Hz frame renders and only interpolates (no player update while the
         // walk runs), the even one renders and then updates the transition (its
         // Game::Update starts with HUD::Update). Each pass is one whole paused
-        // Game::Update, so the manager runs two 60 Hz frames before its grid work
+        // Game::Update, so the manager runs two 60 Hz frames before its grid work. The
+        // camera updates after each frame (Manager::Update), the shake counter ticks in
+        // the transition's Game::Update
         is_render(g);
+        is_camera_update(g, 1);
         is_render(g);
         is_hud_update(g, 2);
+        is_shake_decay(g);
         is_transition_frame(g, held);
         is_minimap_update(g);
+        is_camera_update(g, 0);
     }
     // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
     // overlay advances and the game renders (two 60 Hz frames per game frame); the call
@@ -32436,8 +33828,11 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     // frame's player interpolation update is skipped and the 'P' covers the pause
     while (g->overlay_state == 2) {
         is_render(g);
+        is_camera_update(g, 1);
         is_render(g);
         is_hud_update(g, 0);
+        is_shake_decay(g);
+        is_camera_update(g, 0);
         if (g->overlay_frame < 34) {
             g->overlay_frame++;     // ItemOverlay::Update's frame of the animation
             continue;
@@ -32462,11 +33857,14 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
             e->pos = pos;
         }
     }
+    is_camera_update(g, 1);      // the odd manager frame's Camera::Update
     is_render(g);
     is_hud_update(g, 0);
+    is_shake_decay(g);           // Game::Update's shake counter
     is_minimap_update(g);
     g->frame++;
     is_level_update(g, held, 1, 0);
+    is_camera_update(g, 0);      // the even manager frame's Camera::Update
 }
 
 // ---- Env: observations ----

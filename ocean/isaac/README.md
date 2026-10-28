@@ -85,9 +85,22 @@ The env trains on real Basement floors (`[env] mode = 1`): each episode starts f
 the run starts recorded by `floors1` (per random seed, the floor the game itself generates,
 settled in its start room, with the floor's generation state), and the agent plays it
 through its doors until the floor's bosses are dead (`perf`), it dies, or `max_steps`
-decisions pass. Rewards: damage dealt, kills, each room cleared, each room entered for the
-first time, the bosses; damage taken and death subtract. build.sh turns every trace in
-`build/isaac/floors` into `build/isaac/floor_states.bin` with the build's `IsGame` layout.
+decisions pass. build.sh turns every trace in `build/isaac/floors` into
+`build/isaac/floor_states.bin` with the build's `IsGame` layout.
+
+The rewards follow the NetHack env's sweep-tuned recipes on the trainer's `[-1, 1]` reward
+clip: the goal pays the clip's maximum (NetHack's descent; here the floor's bosses, 1.0),
+progress pays once (rooms entered and cleared, like NetHack's new floors and tiles),
+character power and loot pay on gains only (collectibles, like experience levels; coins,
+keys, bombs and hearts, like gold), combat pays lightly (kills and damage, like experience
+points) and death and damage taken cost little. The coefficients and the NetHack values
+they follow are in `config/isaac.ini`.
+
+Terminals: a death or a beaten floor ends the episode (1); a timeout or a fault cuts it
+short (2), and the trainer's advantage bootstraps a cut-short episode with the value of its
+last state (`src/algo.cu`, `puff_advantage`) instead of 0. With faults as plain episode
+ends the policy learned to avoid whatever the sim had not ported (pedestal items, several
+bosses) because touching it ended all future reward; now faults are neutral.
 
 The episodes are `isaac_env.h`, run by two backends. The CPU env (`isaac_cpu.h`, the
 default) steps each env on the trainer's threads with the host sim: 358K SPS at 4096 envs
@@ -98,11 +111,12 @@ inside nvcc's translation unit (`IS_HOST_ONLY`, gcc as the host compiler), with
 `-ffp-contract=off` and without the host compiler's folding of libm calls; the parity test
 built the same way (nvcc, `-DIS_HOST_ONLY`, those flags) is at 0 on every trace.
 
-A branch the sim has not ported yet ends only its own episode (`faults`): its failed assert
-records its `isaac.h` line and ends the step (CPU: a longjmp back into the env's step; CUDA:
-the line in a fault slot and a PTX exit); at exit the trainer prints the lines by the number
-of episodes they ended, the content training needs next. `mode = 0` is the old arena (one
-shut start room with a wave of flies and pooters), kept as a quick test. Train
+A branch the sim has not ported yet cuts only its own episode short (`faults`): its failed
+assert records its `isaac.h` line and ends the step (CPU: a longjmp back into the env's
+step; CUDA: the line in a fault slot and a PTX exit), which pays nothing (the bootstrap
+already values what it was about to gain); at exit the trainer prints the lines by the
+number of episodes they ended, the content training needs next. `mode = 0` is the old
+arena (one shut start room with a wave of flies and pooters), kept as a quick test. Train
 synchronously (`async = 0`): the async actor/learner pipeline turned the losses NaN on the
 CUDA env once the policy learned.
 
