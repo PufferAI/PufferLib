@@ -3230,7 +3230,7 @@ IS_FN void is_player_add_hearts(IsPlayer* p, int n) {
 }
 
 // Entity_Player::TakeDamage for Isaac without items: whole half-hearts (at least a full
-// heart from the Womb on), soul hearts before red, invincibility frames per half heart
+// heart from the Womb on), soul hearts before eternal and red, invincibility per half heart
 IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t flags) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -3262,14 +3262,22 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         n = 0;
     }
     if (0 < (int)n) {
-        assert(p->bone_hearts == 0 && p->eternal_hearts == 0 && p->black_hearts == 0);
+        assert(p->bone_hearts == 0 && p->black_hearts == 0);
         if (p->soul_hearts < 1) {
+            if (p->eternal_hearts > 0) {
+                n = (int)n > p->eternal_hearts ? n - p->eternal_hearts : 0;
+                p->eternal_hearts = 0;
+            }
             is_player_add_hearts(p, -(int)n);
             if (!keep && n != 0 && p->hearts < p->max_hearts) {
                 g->level_red_damage = 1;
             }
         } else {
             int s = p->soul_hearts < (int)n ? p->soul_hearts : (int)n;
+            if (p->eternal_hearts > 0 && p->hearts < 1 && p->soul_hearts - s < 1) {
+                s = s > p->eternal_hearts ? s - p->eternal_hearts : 0;
+                p->eternal_hearts = 0;
+            }
             p->soul_hearts -= s;
         }
     }
