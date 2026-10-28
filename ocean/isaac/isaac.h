@@ -962,6 +962,7 @@ typedef struct IsPlayer {
     int active_charge;              // +0x2800 ActiveCharge
     int active_sub_charge;          // +0x2804 ActiveSubCharge
     int item_state_timer;           // +0x280c
+    int vampire_kills;              // +0x2810 Charm of the Vampire's kill counter
     int battery_charge;             // +0x2818 BatteryCharge
     uint8_t active_busy;            // +0x38f4 set while SetActiveCharge runs
     uint8_t use_item_frame;         // +0x2a26 a use ran; the next use propagates to coop
@@ -9496,8 +9497,8 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [202], {
-        9, 11, 21, 50, 51, 54, 60, 62, 63, 68, 69, 70, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [201], {
+        9, 11, 21, 50, 51, 54, 60, 63, 68, 69, 70, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
@@ -9513,7 +9514,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [202], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 202; i++) {
+    for (int i = 0; i < 201; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -21946,6 +21947,15 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 is_cosmetic_effect(g, 0x2b);
             }
             assert(!(e->flags & 0x400));  // midas: coins
+            if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x3e)) {
+                if (++g->player.vampire_kills > 12) {
+                    is_sound(g, 0x9d, 2);
+                    is_add_hearts(g, 1);
+                    g->player.vampire_kills -= 13;
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0x31);
+                }
+            }
             if (n->boss || e->type == 0x1c) {
                 // bosses play a death animation first (state 0x12)
                 n->state = 0x12;

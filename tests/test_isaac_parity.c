@@ -560,6 +560,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->eye = G(int8_t, b, 0x27f4);
     p->item_state = G(int, b, 0x2808);
     p->item_state_timer = G(int, b, 0x280c);
+    p->vampire_kills = G(int, b, 0x2810);
     p->active_item = G(int, b, 0x27fc);
     p->active_charge = G(int, b, 0x2800);
     p->active_sub_charge = G(int, b, 0x2804);
@@ -1604,6 +1605,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(head_frame_delay);
     CMP_I(item_state);
     CMP_I(item_state_timer);
+    CMP_I(vampire_kills);
     CMP_I(active_item);
     CMP_I(active_charge);
     CMP_I(active_sub_charge);

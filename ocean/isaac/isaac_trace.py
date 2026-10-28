@@ -2190,6 +2190,14 @@ def items_moms_eye(g, t, frames, rng):
     items_walk(g, t, frames, rng, [55])
 
 
+def items_vampire(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    for i in range(24):
+        x, y = 100 + (i % 10) * 48, 160 + (i // 10) * 120
+        g.lua("Isaac.Spawn(13,0,0,Vector(%d,%d),Vector(0,0),nil) return 1" % (x, y))
+    items_walk(g, t, frames, rng, [62])
+
+
 def items_lucky_award(g, t, frames, rng):
     g.lua("local p=Isaac.GetPlayer(0) p:AddCollectible(46, 0, false) "
         "p.Position=Vector(100,140) return 1")
@@ -2829,6 +2837,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-virus": (items_virus, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lucky-foot": (items_lucky_foot, ["--set-stage=1", "--set-stage-type=0"]),
     "items-moms-eye": (items_moms_eye, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-vampire": (items_vampire, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lucky-award": (items_lucky_award, ["--set-stage=1", "--set-stage-type=0"]),
     "items-restore": (items_restore, ["--set-stage=1", "--set-stage-type=0"]),
     "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
