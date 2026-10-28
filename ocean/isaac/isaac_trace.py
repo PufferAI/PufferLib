@@ -290,7 +290,7 @@ def enemies(g):
 
 
 def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=True,
-        camp=None):
+        camp=None, backtrack=False):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -353,6 +353,8 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
                         continue
                     if camp is not None and nb == hop:
                         score = -2
+                    elif backtrack and nb == parents[cell]:
+                        score = -1
                     elif nb not in parents:
                         score = 0
                     elif nb == parents[cell]:
@@ -418,6 +420,8 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
                 held = (held & ~15) | rng.choice(MOVES)
                 if stuck > 40:
                     stuck = 0
+            if backtrack and visits[cell] > 1:
+                held = 0
             if n == 1:
                 pre = level_inputs(g, False)
                 extra = [(10, g.game(), level_blob(g, False, pre))]
@@ -2173,6 +2177,23 @@ def camwalk(g, t, frames, rng):
 def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
+
+def items_virus(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [13])
+
+
+def items_restore(g, t, frames, rng):
+    spawned = False
+
+    def spawn_pedestal(game, cell):
+        nonlocal spawned
+        if not spawned:
+            game.lua('local e=Isaac.Spawn(5,100,8,Vector(140,140),Vector(0,0),nil) '
+                'e:GetSprite():SetOverlayFrame("Alternates",3) return 1')
+            spawned = True
+
+    walkthrough(g, t, frames, rng, spawn=spawn_pedestal, backtrack=True)
+
 # the familiars the sim drives: the shooting followers Brother Bobby (8, variant 1) and
 # Sister Maggy (67, 7), Demon Baby (113, 2), Little Chubby (88, 3) and the orbiting Forever
 # Alone (128, 0x1e)
@@ -2791,6 +2812,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
     "items-active": (items_active, ["--set-stage=1", "--set-stage-type=0"]),
     "items-use": (items_use, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-virus": (items_virus, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-restore": (items_restore, ["--set-stage=1", "--set-stage-type=0"]),
     "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-homing": (itemptr("homing"), ["--set-stage=1", "--set-stage-type=0"]),

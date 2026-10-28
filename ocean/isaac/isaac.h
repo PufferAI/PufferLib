@@ -9490,8 +9490,8 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [205], {
-        9, 11, 13, 21, 46, 50, 51, 54, 55, 60, 62, 63, 68, 69, 70, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [204], {
+        9, 11, 21, 46, 50, 51, 54, 55, 60, 62, 63, 68, 69, 70, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
@@ -9507,7 +9507,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [205], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 205; i++) {
+    for (int i = 0; i < 204; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -10570,7 +10570,8 @@ heart_done:;
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
     } else if (variant == 100) {
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
-        e->ent_coll = 4;  // SetOverlayFrame("Alternates",0) is render-only
+        is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, 0);
+        e->ent_coll = 4;
     } else if (e->sprite.loaded == 0) {
         assert(0);  // no sprite for this variant
     } else if (g->room_first_visit == 0 && is_room_frame_count(g) < 1) {
@@ -11162,6 +11163,7 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
                 int charge = k->charge;
                 const IsItemCfg* c = is_item_config(id);
                 int swapped = 0;
+                int overlay = e->sprite.overlay.anim < 0 ? -1 : (int)e->sprite.overlay.position;
                 is_item_pool_remove_collectible(g, id);
                 is_pickup_pickup_sound(g, e);
                 assert(id != 0x227);  // The Battery's swap for the active item
@@ -11193,11 +11195,11 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
                         }
                         swapped = 1;
                     }
-                    // SetOverlayFrame("Alternates", the item's frame) is render-only
-                    is_queue_item(g, id, charge, k->touched);
-                } else {
-                    is_queue_item(g, id, charge, k->touched);
                 }
+                if (overlay != -1) {
+                    is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, overlay);
+                }
+                is_queue_item(g, id, charge, k->touched);
                 if (swapped) {
                     k->touched = 1;
                     is_sprite_play(&e->sprite, IS_AN_Idle, 0);
@@ -21562,6 +21564,11 @@ IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
     if (e->u.npc.champion) {
         is_npc_champion_deathspawn(g, (int)(e - g->ent));
     }
+    if ((e->flags & 0x800000) && is_rng_int(&e->drop_rng, 5) == 0) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 pos = is_find_free_tile(&g->room, e->pos, 0.0f);
+        is_spawn(g, 5, 10, 6, pos, v2(0, 0), -1, seed);
+    }
     is_remove(e);
 }
 
@@ -27708,6 +27715,18 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         if (0.0f < e->coll_damage) {
             is_player_take_damage(g, e->coll_damage, 0);
         }
+        if (is_has_collectible(&g->player, 13) && !(e->flags & 1)) {
+            e->flags |= 0x800000;
+            if (e->status[10] < 1) {
+                assert(e->child < 0);   // UpdateChildStatusEffects
+                int duration = e->status[3] + 60;
+                e->status[3] = duration < 120 ? duration : 120;
+                e->flags |= 0x40;
+                if (is_boss(e)) {
+                    e->status[10] = 240;
+                }
+            }
+        }
         if (e->x54c) {
             is_kill(g, e);
         }
@@ -29234,7 +29253,7 @@ IS_FN void is_room_restore_state(IsGame* g) {
             e->spawner_variant = s->spawner_variant;
             e->u.pickup.timeout = s->timeout;
             if (s->variant == 100 && s->price == 0) {
-                assert(0);   // the "Alternates" overlay frame (a variant-100 pedestal)
+                is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, (int32_t)s->f0c);
             }
         } else if (s->type == 6) {
             assert(0);   // slots
@@ -29331,6 +29350,9 @@ IS_FN void is_room_save_state(IsGame* g) {
         if (!is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
             continue;
         }
+        if (e->type == 5 && e->variant == 100 && e->u.pickup.timeout >= 0) {
+            continue;
+        }
         IsSavedEnt* s = &g->lev.saved[d->saved_off + d->n_saved++];
         memset(s, 0, sizeof(*s));
         s->type = e->type;
@@ -29347,14 +29369,14 @@ IS_FN void is_room_save_state(IsGame* g) {
         }
         s->f54 = 1;
         if (e->type == 5) {
-            if (e->variant == 100 && e->u.pickup.shop_item_id < 0) {
-                continue;
-            }
             s->charge = e->u.pickup.charge;
             s->price = e->u.pickup.price;
             s->f54 = e->u.pickup.auto_update_price;
             s->shop_item = e->u.pickup.shop_item_id;
             s->touched = e->u.pickup.touched;
+            if (e->variant == 100) {
+                s->f0c = (uint32_t)(int32_t)e->sprite.overlay.position;
+            }
             s->options = e->u.pickup.options;
             s->timeout = e->u.pickup.timeout;
         }

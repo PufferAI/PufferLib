@@ -1350,6 +1350,11 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_I(sprite.base.playing);
         CMP_I(sprite.base.events_now);
         CMP_I(sprite.base.events_seen);
+        if (s->variant == 100) {
+            CMP_I(sprite.overlay.anim);
+            CMP_F(sprite.overlay.position);
+            CMP_I(sprite.overlay.playing);
+        }
         CMP_F(friction);
         CMP_F(mass);
         CMP_F(shadow);
