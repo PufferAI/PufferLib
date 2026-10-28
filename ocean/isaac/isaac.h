@@ -3334,6 +3334,8 @@ IS_FN void is_player_add_hearts(IsPlayer* p, int n) {
     p->hearts = h > -1 ? h : 0;
 }
 
+IS_FN void is_kill(IsGame* g, IsEnt* e);
+
 // Entity_Player::TakeDamage for Isaac without items: whole half-hearts (at least a full
 // heart from the Womb on), soul hearts before eternal and red, invincibility per half heart
 IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t flags) {
@@ -3392,7 +3394,7 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             p->hearts = cap < 1 ? cap : 1;
         } else {
             g->player_dead = 1;
-            e->dead = 1;
+            is_kill(g, e);
         }
     }
     p->damage_cooldown = d * 60;
