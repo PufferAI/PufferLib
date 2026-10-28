@@ -27636,6 +27636,7 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
+    is_hook(g, 'L', 0);   // discard the parity driver's old-room cosmetic list
     IsRoom* r = &g->room;
     // Room::reset zeroes the two ambient sound volumes (+0x3c28/+0x3c2c) and leaves the
     // shockwave parameters where they were, so a room change stops both ambient loops on
