@@ -112,11 +112,11 @@ inside nvcc's translation unit (`IS_HOST_ONLY`, gcc as the host compiler), with
 built the same way (nvcc, `-DIS_HOST_ONLY`, those flags) is at 0 on every trace.
 
 A branch the sim has not ported yet cuts only its own episode short (`faults`): its failed
-assert records its `isaac.h` line and ends the step (CPU: a longjmp back into the env's step,
-which still pays what the faulted frame had picked up; CUDA: the line in a fault slot and a
-PTX exit); at exit the trainer prints the lines by the number of episodes they ended, the
-content training needs next. `mode = 0` is the old arena (one
-shut start room with a wave of flies and pooters), kept as a quick test. Train
+assert records its `isaac.h` line and ends the step (CPU: a longjmp back into the env's
+step; CUDA: the line in a fault slot and a PTX exit), which pays nothing (the bootstrap
+already values what it was about to gain); at exit the trainer prints the lines by the
+number of episodes they ended, the content training needs next. `mode = 0` is the old
+arena (one shut start room with a wave of flies and pooters), kept as a quick test. Train
 synchronously (`async = 0`): the async actor/learner pipeline turned the losses NaN on the
 CUDA env once the policy learned.
 

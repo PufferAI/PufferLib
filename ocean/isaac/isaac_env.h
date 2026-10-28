@@ -360,16 +360,17 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
 
 // An episode an unported branch ended (the env's failed assert inside isaac_step): logged
 // and the env reset. `ended` is this step's terminal: 2 when it reports the cut-short
-// episode (the CPU env; it also pays what the faulted frame had already gained, a pickup
-// counts before the unported part of it asserts), 0 when that was reported at the step that
-// faulted (the CUDA env)
+// episode (the CPU env), 0 when that was reported at the step that faulted (the CUDA env).
+// The faulted step pays nothing: the trainer bootstraps it with the value of the state
+// before it, which already counts on what that step was about to gain (an unported item a
+// pickup had just counted would be paid twice). The log still counts the item.
 IS_FN static void isaac_fault_end(Env* env, const IsaacConfig* c, const IsGame* bases,
         int n_base, IS_OBS_T* obs, float* reward, float* terminal, float ended) {
-    float r = ended != 0.0f ? isaac_gains(env, c) : 0.0f;
-    env->ret += r;
+    if (ended != 0.0f) {
+        (void)isaac_gains(env, c);
+    }
     isaac_log(env, 0, 0, 0, 1);
     isaac_start(env, c, bases, n_base, obs, reward, terminal);
-    *reward = r;
     *terminal = ended;
 }
 
