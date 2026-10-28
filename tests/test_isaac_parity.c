@@ -2167,6 +2167,8 @@ static void import_level_state(IsGame* g, const Blob* b) {
         d->spawn_seed = e->spawn;
         d->award_seed = e->award;
         d->delirium = e->delirium;
+        d->shop_idx = -1;       // Level::Init / reset_room_list: the shop is unrolled
+        d->shop_disc = -1;
     }
 }
 
