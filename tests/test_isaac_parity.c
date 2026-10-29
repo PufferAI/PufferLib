@@ -1781,6 +1781,9 @@ typedef struct Driver {
     // A room transition can spawn them before another entity list pass in the same frame.
     int n_new_effect;
     struct { int ord; uint32_t seed; } new_effect[MAX_ENTS];
+    // The bracketed types the trace records 'U's of at all: eval traces made with
+    // isaac_play.py's sync masks before 64/128/256 have no familiar, bomb or laser updates
+    uint8_t u_seen[8];
 } Driver;
 
 static Driver dr;
@@ -2021,6 +2024,10 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         // pass drove (its own MC_POST_FAMILIAR_UPDATE record; the hook passes -1 - slot,
         // since a cosmetic effect's 'U' argument is its variant)
         int slot = kind == 'U' ? -1 - arg : arg;
+        int ut = g->ent[slot].type;
+        if ((ut == 3 || ut == 4 || ut == 7) && !dr.u_seen[ut]) {
+            return;
+        }
         const Rec* r = expect(&dr, 'U', g);
         if (!r || r->kind != 'U') {
             cmp_i(dr.d, "update record", dr.isaac_frame, 'U', r ? r->kind : 0);
@@ -2567,6 +2574,17 @@ static int test_frames(int argc, char** argv) {
         dr.t = trace_open(argv[a]);
         dr.ok = 1;
         dr.pushed = 0;
+        memset(dr.u_seen, 0, sizeof(dr.u_seen));
+        {
+            static Rec sr;
+            Trace scan = dr.t;
+            while (trace_next(&scan, &sr)) {
+                int t = sr.kind == 'U' ? rec_type(&sr) : -1;
+                if (t == 3 || t == 4 || t == 7) {
+                    dr.u_seen[t] = 1;
+                }
+            }
+        }
         const Rec* r = expect(&dr, 'F', &g);
         if (r) {
             import_game(&g, r);

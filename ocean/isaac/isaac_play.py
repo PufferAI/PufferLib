@@ -28,10 +28,11 @@ from isaac_trace import (ARENA_LUA, HELD_AT, Trace, level_blob, level_inputs, re
 FRAMESKIP = 2       # config/isaac.ini [env]
 MAX_STEPS = 900     # the arena's
 FLOOR_STEPS = 4500  # config/isaac.ini [env] max_steps, per floor
-# the walkthrough traces' syncs (isaac_trace.py walkthrough): a multi-room frames trace
-FLOOR_SYNC = 1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048
-# the syncs of the flies/pooters traces (walk(..., shoot=True, bits=2 | 8))
-SYNC = 1 | 2 | 4 | 8 | 16 | 1024 | 2048
+# the walkthrough traces' syncs (isaac_trace.py walkthrough): a multi-room frames trace,
+# with the familiar, bomb and laser updates (64/128/256) the parity test brackets
+FLOOR_SYNC = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256 | 1024 | 2048
+# the syncs of the flies/pooters traces (walk(..., shoot=True, bits=2 | 8)), with the same
+SYNC = 1 | 2 | 4 | 8 | 16 | 64 | 128 | 256 | 1024 | 2048
 WAVE = [(13, 0), (18, 0), (14, 0), (14, 1)]     # isaac_reset's r % 4
 # isaac_play_status's ints: enemies, health, room index, room type, bosses, stage, cleared
 STATUS = 7
