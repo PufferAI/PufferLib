@@ -21997,6 +21997,15 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         int k = n->appear_frame;
         if (k == 0) {
             n->state = 0;
+            // Entity_NPC::Update's first-update block (005aa4xx) also makes a colour-6
+            // champion invincible before the AI (EntityFlags = the update's starting flags
+            // | 1), spawns a colour-17 champion's Eternal Fly companion after it (RandomU32,
+            // Spawn(0x60, 0) at its position, SetParent) and cuts an enemy above 60 HP
+            // (not 0x112/0x113) by 0.85f per trinket multiplier under the Tick (trinket
+            // 0x35). No trace covers them yet. Game::AddEncounteredBoss is not modelled:
+            // only ai_delirium (the Void) and Lua read the encountered bosses
+            assert(n->champion_color != 6 && n->champion_color != 0x11);
+            assert(!is_has_trinket(g, &g->player, 0x35));
             is_npc_ai(g, s);
             if (e->flags & 4) {
                 n->saved_state = n->state;
@@ -29282,8 +29291,10 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
                 : type == 1497 ? 5 : type == 1498 ? 6 : 0;
             if (not_shop) {
                 if (gv == 2 || (gv == 0 && is_rng_int(&rng, 0x28) == 0)) {
+                    // LAB_00846161: 1-2 golden (3), 5-7 rainbow (4), the rest (0, 3-4 and
+                    // 8-39) corny (2)
                     uint32_t u = is_rng_int(&rng, 0x28);
-                    gv = u <= 2 ? 2 : u <= 7 ? 3 : 4;
+                    gv = (u == 1 || u == 2) ? 3 : (5 <= u && u <= 7) ? 4 : 2;
                 }
                 if (is_has_trinket(g, &g->player, 0x5b)) {
                     IsRng tr = is_rng(rng.seed, 0xd);
