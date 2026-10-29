@@ -15,7 +15,8 @@
 -- global MT included.
 -- Commands: "held MASK" (ButtonAction bits 0..11 held from the next input read),
 -- "exec CMD" (console), "lua CODE" (runs CODE, answers "R ok result" when it returns a
--- value), "sync BITS", "." ends the reply.
+-- value), "sync BITS", "viz ..." (isaac_watch.py's overlay, below; the recorder never sends
+-- it, so a recording draws nothing), "." ends the reply.
 local mod = RegisterMod("puffer", 1)
 local ok, socket = pcall(require, "socket")
 local port = tonumber(os.getenv and os.getenv("PUFFER_PORT") or "") or 47100
@@ -23,6 +24,106 @@ local conn = nil
 local held = 0
 local pressed_at = {}
 local sync_bits = 0
+local viz_err = false
+
+-- The watcher's overlay: "viz X Y M S MOVE SHOOT VALUE H", the policy's last decision, drawn
+-- at every render in a 72x178-point panel whose top left is (X, Y) (the watcher puts it on
+-- the right edge: the game's render points are the window's pixels over its integer
+-- scale). M and S are the 9 movement and 5 shooting probabilities (one hex digit each, in
+-- 15ths; movement none, left, right, up, down, up-left, up-right, down-left, down-right;
+-- shooting none, left, right, up, down), MOVE and SHOOT the sampled indices, VALUE the
+-- critic's estimate (its last 64 are plotted), H every recurrent unit's state (one hex
+-- digit each, v / (v + 1), 256 per layer).
+local viz, vals = nil, {}
+local px, zero, BG, SEL, LINE, greens, reds, heat, cells = nil, nil, nil, nil, nil, {}, {}, {}, {}
+local MOVE_CELL = {{1, 1}, {0, 1}, {2, 1}, {1, 0}, {1, 2}, {0, 0}, {2, 0}, {0, 2}, {2, 2}}
+local SHOOT_CELL = {{1, 1}, {0, 1}, {2, 1}, {1, 0}, {1, 2}}
+local X0, Y0 = nil, nil
+
+local function viz_set(arg)
+    local x, y, m, s, am, as, v, h =
+        arg:match("^(%d+) (%d+) (%x+) (%x+) (%d+) (%d+) (%S+) (%x*)$")
+    if not viz then Isaac.DebugString("puffer: viz " .. (m and "parsed" or "unparsed")) end
+    if not m then return end
+    x, y = tonumber(x), tonumber(y)
+    if x ~= X0 or y ~= Y0 then
+        -- the two 16x16 heatmaps' cell positions (2x2 points each)
+        X0, Y0 = x, y
+        for l = 0, 1 do
+            for i = 0, 255 do
+                cells[l * 256 + i + 1] = Vector(X0 + l * 34 + (i % 16) * 2,
+                    Y0 + 104 + (i // 16) * 2)
+            end
+        end
+    end
+    local t = {move = {}, shoot = {}, hidden = {}, am = tonumber(am) + 1,
+        as = tonumber(as) + 1, value = tonumber(v) or 0}
+    for i = 1, #m do t.move[i] = tonumber(m:sub(i, i), 16) end
+    for i = 1, #s do t.shoot[i] = tonumber(s:sub(i, i), 16) end
+    for i = 1, #h do t.hidden[i] = tonumber(h:sub(i, i), 16) end
+    viz = t
+    vals[#vals + 1] = t.value
+    if #vals > 64 then table.remove(vals, 1) end
+end
+
+local function viz_init()
+    px = Sprite()
+    px:Load("gfx/puffer_px.anm2", true)
+    px:Play("Idle", true)
+    zero = Vector(0, 0)
+    BG = Color(0, 0, 0, 0.55, 0, 0, 0)
+    SEL = Color(1, 0.85, 0.2, 1, 0, 0, 0)
+    LINE = Color(0.4, 0.8, 1, 0.9, 0, 0, 0)
+    for q = 0, 15 do
+        local f = q / 15
+        greens[q] = Color(0.08, 0.12 + 0.88 * f, 0.08, 0.95, 0, 0, 0)
+        reds[q] = Color(0.12 + 0.88 * f, 0.08, 0.08, 0.95, 0, 0, 0)
+        heat[q] = Color(f, f * f, 0.25 * (1 - f), 1, 0, 0, 0)
+    end
+end
+
+local function rect(x, y, w, h, c)
+    px.Scale = Vector(w / 8, h / 8)
+    px.Color = c
+    px:Render(Vector(x, y), zero, zero)
+end
+
+local function viz_render()
+    if not px then viz_init() end
+    local t = viz
+    rect(X0 - 4, Y0 - 4, 72, 178, BG)
+    Isaac.RenderText("move", X0, Y0 - 3, 1, 1, 1, 0.9)
+    Isaac.RenderText("shoot", X0 + 36, Y0 - 3, 1, 1, 1, 0.9)
+    for k = 1, 9 do
+        local c = MOVE_CELL[k]
+        local x, y = X0 + c[1] * 10, Y0 + 10 + c[2] * 10
+        if k == t.am then rect(x - 1, y - 1, 11, 11, SEL) end
+        rect(x, y, 9, 9, greens[t.move[k] or 0])
+    end
+    for k = 1, 5 do
+        local c = SHOOT_CELL[k]
+        local x, y = X0 + 36 + c[1] * 10, Y0 + 10 + c[2] * 10
+        if k == t.as then rect(x - 1, y - 1, 11, 11, SEL) end
+        rect(x, y, 9, 9, reds[t.shoot[k] or 0])
+    end
+    Isaac.RenderText(string.format("value %.2f", t.value), X0, Y0 + 42, 1, 1, 1, 0.9)
+    local lo, hi = math.huge, -math.huge
+    for i = 1, #vals do
+        if vals[i] < lo then lo = vals[i] end
+        if vals[i] > hi then hi = vals[i] end
+    end
+    local span = math.max(hi - lo, 0.05)
+    for i = 1, #vals do
+        local hgt = 1 + math.floor(19 * (vals[i] - lo) / span)
+        rect(X0 + i - 1, Y0 + 78 - hgt, 1, hgt, LINE)
+    end
+    Isaac.RenderText("hidden", X0, Y0 + 92, 1, 1, 1, 0.9)
+    px.Scale = Vector(0.25, 0.25)
+    for i = 1, math.min(#t.hidden, 512) do
+        px.Color = heat[t.hidden[i]]
+        px:Render(cells[i], zero, zero)
+    end
+end
 
 local function connect()
     if not ok or conn then return end
@@ -68,6 +169,8 @@ local function exchange(msg)
             Isaac.ExecuteCommand(arg)
         elseif cmd == "sync" then
             sync_bits = tonumber(arg)
+        elseif cmd == "viz" then
+            viz_set(arg)
         elseif cmd == "lua" then
             local f, err = load(arg)
             local okf, res = false, err
@@ -85,6 +188,13 @@ end)
 mod:AddCallback(ModCallbacks.MC_POST_RENDER, function()
     if not conn and Isaac.GetFrameCount() % 60 == 0 then connect() end
     if sync_bits & 2048 ~= 0 then exchange("R " .. Isaac.GetFrameCount()) end
+    if viz then
+        local okr, err = pcall(viz_render)
+        if not okr and not viz_err then
+            viz_err = true
+            Isaac.DebugString("puffer: overlay failed: " .. tostring(err))
+        end
+    end
 end)
 mod:AddCallback(ModCallbacks.MC_POST_PLAYER_UPDATE, function(_, p)
     if sync_bits & 1 ~= 0 then exchange("P " .. Isaac.GetFrameCount()) end

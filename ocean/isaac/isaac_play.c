@@ -13,6 +13,7 @@ static IsGame play_g;
 static Rec play_rec;
 static PufferNet* play_net;
 static float play_obs[IS_OBS_SIZE];
+static int play_last[2];
 
 // The checkpoint's network (the [policy] hidden_size/num_layers it was trained with)
 int isaac_play_init(const char* weights, int hidden, int layers, unsigned int seed) {
@@ -44,12 +45,31 @@ uint32_t isaac_play_act(int first) {
     unsigned char mask[14];
     memset(mask, 1, sizeof(mask));
     forward_puffernet(play_net, play_obs, act, mask, &term);
+    play_last[0] = (int)act[0];
+    play_last[1] = (int)act[1];
     static const uint32_t move[9] = {0, IS_BTN_LEFT, IS_BTN_RIGHT, IS_BTN_UP, IS_BTN_DOWN,
         IS_BTN_UP | IS_BTN_LEFT, IS_BTN_UP | IS_BTN_RIGHT, IS_BTN_DOWN | IS_BTN_LEFT,
         IS_BTN_DOWN | IS_BTN_RIGHT};
     static const uint32_t shoot[5] = {0, IS_BTN_SHOOTLEFT, IS_BTN_SHOOTRIGHT, IS_BTN_SHOOTUP,
         IS_BTN_SHOOTDOWN};
     return move[(int)act[0]] | shoot[(int)act[1]];
+}
+
+// The last decision's network, for isaac_watch.py's in-game overlay: the decoder's output
+// (the 9 movement and 5 shooting logits, then the value), every MinGRU layer's state after
+// the step (layers x hidden; never negative: each is a convex mix of its last value and a
+// positive candidate) and the two sampled action indices
+const float* isaac_play_decoder(void) {
+    return play_net->decoder->output;
+}
+
+const float* isaac_play_gru_state(void) {
+    return play_net->mingru->state;
+}
+
+void isaac_play_last_action(int* out) {
+    out[0] = play_last[0];
+    out[1] = play_last[1];
 }
 
 // The env's episode bookkeeping on the imported state, ISAAC_PLAY_STATUS ints: live enemies

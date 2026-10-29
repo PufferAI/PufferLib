@@ -163,9 +163,15 @@ python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin --mode arena 
 ```
 
 Each run reports the rooms it entered and cleared, the floors it beat and the stage it
-reached. It uses its own save and mod sandbox (`~/.cache/isaac-decomp/xdg-watch`, only the
-puffer mod enabled; your game and mods are untouched), `ISAAC_DISPLAY` (default `:0`) and
-one sync per logic frame (about 1 ms of work per frame, a few ms at room changes).
-`ISAAC_SOUND=1` turns the sound on; `--size` sets the window. A checkpoint must match the
-observation it was trained with (`IS_OBS_SIZE`, 3320 values since the floor observation);
-older ones (2704 values) need the `isaac.h` from before commit 70840e5c.
+reached. The game window shows the policy's last decision on its right edge (`--no-overlay`
+hides it): the movement and shooting probabilities with the sampled ones framed, the value
+estimate and its last 64, and the two recurrent layers' states as 16x16 heatmaps (the
+watcher sends them in a `viz` reply line, the mod draws them in `MC_POST_RENDER`; the
+recorder never sends one). It uses its own save and mod sandbox
+(`~/.cache/isaac-decomp/xdg-watch`, only the puffer mod enabled; your game and mods are
+untouched), `ISAAC_DISPLAY` (default `:0`) and one sync per logic frame (about 2 ms of work
+per frame with the overlay, a few ms at room changes). `ISAAC_SOUND=1` turns the sound on;
+`--size` sets the window. A checkpoint must match the observation it was trained with
+(`IS_OBS_SIZE`, 3332 values since the Sticky Nickel feature of da56448d; 3320 before it,
+since the floor observation); older ones (2704 values) need the `isaac.h` from before
+commit 70840e5c.

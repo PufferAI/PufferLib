@@ -18,8 +18,11 @@
 # and cleared, the floors it beat and the stage it reached. arena: isaac_play.py's arena
 # episodes, each in a fresh run: the start room shut with ARENA_LUA and a random wave, until
 # it is cleared, the player dies or 900 decisions pass. Ctrl-C quits.
-# ISAAC_SOUND=1 plays the game's sound (every trace is recorded muted).
-import argparse, os, random, time
+# ISAAC_SOUND=1 plays the game's sound (every trace is recorded muted). The game shows the
+# policy's last decision on the right edge (--no-overlay hides it): its movement and
+# shooting probabilities (the sampled ones framed), its value estimate and the last 64 of
+# them, and its two recurrent layers' states as 16x16 heatmaps.
+import argparse, math, os, random, time
 
 os.environ.setdefault("ISAAC_DISPLAY", ":0")
 os.environ.setdefault("ISAAC_PORT", "47395")
@@ -47,8 +50,37 @@ def window(width, height):
     open(path, "w").write("\n".join(out) + "\n")
 
 
+def panel_at(width, height):
+    # the overlay panel's top left in render points: the game draws at the largest integer
+    # scale that keeps 338x182 points on screen (measured: 1280x720 draws 3 pixels a point,
+    # 426x240 points), and the 72x178-point panel sits on the right edge below the minimap
+    scale = max(1, min(width // 338, height // 182))
+    return width // scale - 78, 52
+
+
+def overlay_line(lib, last, units, at):
+    # the mod's "viz" command: the panel's place, each head's softmax in 15ths and the
+    # sampled indices, the value (the decoder's last output), every recurrent unit's state
+    # through v / (v + 1)
+    dec = lib.isaac_play_decoder()
+    z = [dec[i] for i in range(15)]
+
+    def probs(logits):
+        m = max(logits)
+        e = [math.exp(v - m) for v in logits]
+        s = sum(e)
+        return "".join("%x" % int(15.0 * v / s + 0.5) for v in e)
+
+    st = lib.isaac_play_gru_state()
+    h = "".join("%x" % int(15.0 * v / (v + 1.0) + 0.5)
+        for v in (max(st[i], 0.0) for i in range(units)))
+    lib.isaac_play_last_action(last)
+    return "viz %d %d %s %s %d %d %.3f %s" % (at[0], at[1], probs(z[:9]), probs(z[9:14]),
+        last[0], last[1], z[14], h)
+
+
 class Watch:
-    def __init__(self, lib):
+    def __init__(self, lib, overlay, units, at):
         self.lib = lib
         # the game's own output (launch errors, its log lines) for when the window never shows
         log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -56,14 +88,24 @@ class Watch:
         self.g = IsaacGame(["--set-stage=1", "--set-stage-type=0"], log=log)
         self.status = (ctypes.c_int * STATUS)()
         self.frames, self.busy, self.where = 0, 0.0, None
+        self.overlay, self.units, self.at, self.viz = overlay, units, at, None
+        self.last = (ctypes.c_int * 2)()
         self.g.sync()
+
+    def act(self, first):
+        # one decision; the overlay's line goes out with the next reply
+        held = self.lib.isaac_play_act(first)
+        if self.overlay:
+            self.viz = overlay_line(self.lib, self.last, self.units, self.at)
+        return held
 
     def step(self, held):
         # answers the current 'F' and imports the next one; returns isaac_play_status's ints.
         # The floor's state (blob 10: the view's doors and minimap) comes along on a run's
         # first frame and at every room or floor change (Game+0, Level+0x99f0); in between
         # only the current room's clear bit changes, and blob 6 carries it every frame
-        self.g.reply(["held %d" % held])
+        self.g.reply(["held %d" % held] + ([self.viz] if self.viz else []))
+        self.viz = None
         kind, args = self.g.sync()
         t0 = time.perf_counter()
         assert kind == "F", kind
@@ -105,7 +147,7 @@ class Watch:
             if frames % FRAMESKIP == 0:
                 if steps == MAX_STEPS:
                     return "timeout", steps, wave, start - s[1]
-                held = self.lib.isaac_play_act(1 if steps == 0 else 0)
+                held = self.act(1 if steps == 0 else 0)
                 steps += 1
             frames += 1
             s = self.step(held)
@@ -132,7 +174,7 @@ class Watch:
             if frames % FRAMESKIP == 0:
                 if floor_steps == FLOOR_STEPS:
                     return "timeout", steps, seed, len(rooms), cleared, bosses, stage
-                held = self.lib.isaac_play_act(1 if steps == 0 else 0)
+                held = self.act(1 if steps == 0 else 0)
                 steps += 1
                 floor_steps += 1
             frames += 1
@@ -158,11 +200,14 @@ if __name__ == "__main__":
     ap.add_argument("--hidden", type=int, default=256)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--size", default="1280x720", help="window size")
+    ap.add_argument("--no-overlay", action="store_true",
+        help="no in-game overlay of the policy's outputs and recurrent state")
     a = ap.parse_args()
     lib = load_lib()
     assert lib.isaac_play_init(a.checkpoint.encode(), a.hidden, a.layers, a.seed)
     window(*(int(v) for v in a.size.split("x")))
-    w = Watch(lib)
+    size = [int(v) for v in a.size.split("x")]
+    w = Watch(lib, not a.no_overlay, a.hidden * a.layers, panel_at(*size))
     rng = random.Random(a.seed)
     count = {}
     k = 0

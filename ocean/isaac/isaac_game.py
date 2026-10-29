@@ -14,7 +14,7 @@
 #   kind, args = g.sync()          # e.g. ("F", [gameframe, isaacframe])
 #   g.reply(["held 2"])            # commands for the mod, then "."
 #   g.entities()                   # [(address, raw bytes)] of the room's update list
-import os, shutil, signal, socket, struct, subprocess, time
+import os, shutil, signal, socket, struct, subprocess, time, zlib
 
 GAME_DIR = os.environ.get("ISAAC_DIR",
     os.path.expanduser("~/.local/share/Steam/steamapps/common/The Binding of Isaac Rebirth"))
@@ -43,6 +43,16 @@ SIZES = {1: 0x3918, 2: 0x16d8, 3: 0x1638, 4: 0x778, 5: 0xc80, 6: 0xc40, 7: 0x880
 NPC_SIZE = 0x1a60
 
 
+def white_png(w, h):
+    # an opaque white RGBA sheet: the overlay's rectangles scale and tint it
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+            + struct.pack(">I", zlib.crc32(kind + data)))
+    rows = b"".join(b"\0" + b"\xff" * (4 * w) for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
 def install():
     if not os.path.isdir(XDG):
         shutil.copytree(BASE_XDG, XDG, symlinks=True)
@@ -50,6 +60,12 @@ def install():
     os.makedirs(dst, exist_ok=True)
     for f in ("main.lua", "metadata.xml"):
         shutil.copy(os.path.join(MOD_SRC, f), os.path.join(dst, f))
+    # the watcher's overlay sprite (a new file: it replaces none of the game's resources)
+    gfx = os.path.join(dst, "resources", "gfx")
+    os.makedirs(gfx, exist_ok=True)
+    shutil.copy(os.path.join(MOD_SRC, "resources", "gfx", "puffer_px.anm2"), gfx)
+    with open(os.path.join(gfx, "puffer_px.png"), "wb") as f:
+        f.write(white_png(8, 8))
     for d in os.listdir(MODS):
         if d != "puffer" and os.path.isdir(os.path.join(MODS, d)):
             open(os.path.join(MODS, d, "disable.it"), "a").close()

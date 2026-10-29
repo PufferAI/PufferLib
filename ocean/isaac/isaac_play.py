@@ -45,6 +45,9 @@ def load_lib():
     lib.isaac_play_act.argtypes = [ctypes.c_int]
     lib.isaac_play_act.restype = ctypes.c_uint32
     lib.isaac_play_status.argtypes = [ctypes.POINTER(ctypes.c_int)]
+    lib.isaac_play_decoder.restype = ctypes.POINTER(ctypes.c_float)
+    lib.isaac_play_gru_state.restype = ctypes.POINTER(ctypes.c_float)
+    lib.isaac_play_last_action.argtypes = [ctypes.POINTER(ctypes.c_int)]
     return lib
 
 
