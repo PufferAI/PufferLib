@@ -1830,7 +1830,7 @@ def fistula_zero_bosses(g, t, frames, rng):
 
 
 def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None,
-        cap_children=True):
+        cap_children=True, post=""):
     # spawn the given (type, variant, subtype, x, y) at once (as a boss room's layout
     # does), then walk and shoot until every boss of the family is gone for 30 frames.
     # `hp` caps each boss's MaxHitPoints (a shorter fight keeps the trace small; only the
@@ -1838,14 +1838,15 @@ def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None
     # `cap_children` re-caps the bosses an AI spawns every 60 frames: that is a HitPoints
     # change made from Lua between two frames, which the sim cannot reproduce, so a family
     # whose children are bosses themselves keeps their own health (and the stop condition
-    # names only the spawned forms).
+    # names only the spawned forms). `post` is Lua run on each spawned boss `e` right
+    # after its spawn (before any frame, so the trace's first record already has it).
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for typ, var, sub, x, y in spawns:
         code = ("local e = Isaac.Spawn(%d, %d, %d, Vector(%d, %d), Vector(0, 0), nil)"
             % (typ, var, sub, x, y))
         if hp:
             code += " e.MaxHitPoints = %d e.HitPoints = %d" % (hp, hp)
-        g.lua(code + " return 1")
+        g.lua(code + " " + post + " return 1")
     cleared, calls = 0, 0
     clamp = ("for _, e in ipairs(Isaac.GetRoomEntities()) do if e:IsBoss() then "
         "e.MaxHitPoints = %d e.HitPoints = math.min(e.HitPoints, %d) end end return 1"
@@ -1927,6 +1928,19 @@ def dinglepoop_bosses(g, t, frames, rng):
 def duke_bosses(g, t, frames, rng):
     # The Duke of Flies: the vertical bob, the fly spawns and the head's charge
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60)
+
+
+def duke0_bosses(g, t, frames, rng):
+    # The subtype-0 Duke (its spawn rolls the boss colour 2 here, so SubType is set back
+    # to 0 before the first frame): Attack02 spits a big Attack Fly (0x12, 1.25x scale,
+    # 1.8x HP)
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60, post="e.SubType = 0")
+
+
+def duke1_bosses(g, t, frames, rng):
+    # The subtype-1 Duke: the Attack03 roll without the swarm condition, its nine-shot at
+    # the fly push and the Moter it spits (a seed's subtype-0 Duke spits a big Attack Fly)
+    boss_fight(g, t, frames, rng, [(67, 0, 1, 320, 200)], (67,), hp=60)
 
 
 def famine_bosses(g, t, frames, rng):
@@ -2918,6 +2932,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "gemini-bosses": (gemini_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dinglepoop-bosses": (dinglepoop_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke-bosses": (duke_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "duke0-bosses": (duke0_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "duke1-bosses": (duke1_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "famine-bosses": (famine_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),

@@ -24731,7 +24731,7 @@ IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
 IS_FN void is_ai_duke(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(e->variant == 0 && (e->subtype == 0 || e->subtype == 2));
+    assert(e->variant == 0 && e->subtype <= 2);   // the Husk (variant 1) is not ported
     e->grid_coll = IS_EGC_WALLS;
     e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 40, 0, 0);
     if (e->pos.x == g->room.right) e->vel.x = -1.0f;
@@ -24768,12 +24768,20 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
         } else if (is_random_n(&g->mt, 0x46) == 0 && count - ng < 10) {
             n->state = 0xe;
             is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
-        } else if (is_random_n(&g->mt, 0x2d) == 0 && ng >= 5 && count - ng <= 4) {
-            n->state = 8;
-            is_sprite_play(&e->sprite, IS_AN_Attack03, 1);
         } else {
-            (void)is_random_n(&g->mt, 0x46);
-            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            // Random(0x2d) opens Attack03 on a big enough swarm; otherwise (and always for
+            // subtype 1) a Random(0x46), whose 0 opens it for subtype 1 only
+            int attack = is_random_n(&g->mt, 0x2d) == 0 && ng >= 5 && count - ng <= 4
+                && e->subtype != 1;
+            if (!attack) {
+                attack = is_random_n(&g->mt, 0x46) == 0 && e->subtype == 1;
+            }
+            if (attack) {
+                n->state = 8;
+                is_sprite_play(&e->sprite, IS_AN_Attack03, 1);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+            }
         }
         n->state_frame = 1;
     } else if (state == 8 && n->state_frame == 0x11) {
@@ -24795,6 +24803,12 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
             if (0.01f < v2_len_sq(d) && f->friction != 0.0f) {
                 f->vel = v2_add(f->vel, v2_div(v2_resize(d, 3.0f), f->friction));
             }
+        }
+        if (e->subtype == 1) {
+            // the subtype-1 Duke's nine-shot after the push
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(7.0f, 8.0f), 9, &q, out);
         }
     } else if (state == 0xd && n->state_frame == 0x14) {
         is_sound(g, 0x6c, 2);
@@ -24830,7 +24844,9 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
         }
     } else if (state == 0xe && n->state_frame == 0x12) {
         is_sound(g, 0x6a, 2);
-        int f = is_spawn(g, e->subtype == 2 ? 0x3d : 0x50, 0, 0,
+        // ebx = 0x50, its low byte 0x12 unless SubType 1, cmove 0x3d for SubType 2: a big
+        // Attack Fly (subtype 0), a Moter (1) or a Sucker (2)
+        int f = is_spawn(g, e->subtype == 1 ? 0x50 : e->subtype == 2 ? 0x3d : 0x12, 0, 0,
             v2_add(e->pos, v2(0, 20)), v2(0, 0), s,
             is_mt_u32(&g->mt));
         IsEnt* child = &g->ent[f];
