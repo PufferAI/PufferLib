@@ -21653,7 +21653,14 @@ IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
         if (is_frame_count(g, e) < 0x1f && d2 <= 6400.0f) {
             break;
         }
-        assert(0);   // BombDamage and the BombRadius effect 0x12 (the effects slice)
+        // the explosion (as a bomb rock's): BombDamage 40/60 from the champion, the
+        // crater effect 0x12 the room saves (Room::SaveEffect with its InitSeed) and the
+        // explosion effect 1
+        is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
+        is_save_effect(g, 0x12, is_mt_u32(&g->mt));
+        is_cosmetic_effect(g, 0x12);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 1);
         break;
     case 7:
         variant = 0x1e;
