@@ -67,10 +67,37 @@ void puf_init(Env* env, Dict* kwargs) {
     env->rng = 0x2545f491u * (env->rng + 1) + 1u;
 }
 
+static void isaac_tally(int line) {
+    __atomic_fetch_add(&g_isaac.lines[line < ISAAC_FAULT_LINES ? line : 0], 1,
+        __ATOMIC_RELAXED);
+}
+
+// A new episode under the soft asserts: a fresh floor whose generation (Level::Init, the
+// start room, its settling frames) reaches an unported branch is tallied like any fault
+// and the reset retried on the env's next seed; 16 in a row are a bug, not content
+static void isaac_cpu_reset(Env* env) {
+    volatile int tries = 0;
+    jmp_buf jb;
+    if (setjmp(jb)) {
+        isaac_jmp = NULL;
+        isaac_tally(isaac_fault_line);
+        if (++tries >= 16) {
+            fprintf(stderr, "isaac.h:%d: 16 resets in a row failed\n", isaac_fault_line);
+            abort();
+        }
+    }
+    isaac_jmp = &jb;
+    isaac_reset(env, &g_isaac.cfg, g_isaac.bases, g_isaac.n_base);
+    isaac_jmp = NULL;
+    env->resetting = 0;
+    is_observe(&env->g, env->agents[0].observations);
+}
+
 void puf_reset(Env* env) {
     Agent* a = &env->agents[0];
-    isaac_start(env, &g_isaac.cfg, g_isaac.bases, g_isaac.n_base, a->observations, a->rewards,
-        a->terminals);
+    isaac_cpu_reset(env);
+    a->rewards[0] = 0.0f;
+    a->terminals[0] = 0.0f;
 }
 
 void puf_step(Env* env) {
@@ -78,11 +105,18 @@ void puf_step(Env* env) {
     jmp_buf jb;
     if (setjmp(jb)) {
         isaac_jmp = NULL;
-        int line = isaac_fault_line;
-        __atomic_fetch_add(&g_isaac.lines[line < ISAAC_FAULT_LINES ? line : 0], 1,
-            __ATOMIC_RELAXED);
-        isaac_fault_end(env, &g_isaac.cfg, g_isaac.bases, g_isaac.n_base, a->observations,
-            a->rewards, a->terminals, 2.0f);
+        isaac_tally(isaac_fault_line);
+        if (!env->resetting) {
+            // a fault inside the episode (isaac_fault_end's bookkeeping): the step pays
+            // nothing and cuts the episode short
+            (void)isaac_gains(env, &g_isaac.cfg);
+            isaac_log(env, g_isaac.cfg.mode == 1 ? env->bosses : 0, 0, 0, 1);
+            a->rewards[0] = 0.0f;
+            a->terminals[0] = 2.0f;
+        }
+        // else the ended episode was logged and its reward and terminal written: only its
+        // successor's floor faulted
+        isaac_cpu_reset(env);
         return;
     }
     isaac_jmp = &jb;

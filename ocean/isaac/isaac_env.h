@@ -73,6 +73,7 @@ typedef struct IsaacConfig {
     int frameskip;
     int max_steps;
     int max_enemies;
+    int fresh_floors;       // floor: each episode's first floor from a new random seed
     float reward_damage;    // per point of enemy HP removed
     float reward_kill;
     float reward_clear;     // arena: the wave; floor: each room cleared
@@ -105,6 +106,7 @@ typedef struct Env {
     int items, carried;     // collectibles held, coins + keys + bombs, after the last step
     int n_items, n_pickups; // gained this episode
     uint32_t rng;           // the env's own choices (reset layout), not the game's MT
+    int resetting;          // set while isaac_step resets an episode it already logged
     float hp[IS_MAX_ENT];   // enemy HP by slot before the frame (reward bookkeeping)
     uint32_t id[IS_MAX_ENT];    // InitSeed + 1 of the live enemy in the slot, 0 none
     IsGame g;
@@ -208,17 +210,39 @@ IS_FN static int isaac_bosses(const IsGame* g) {
     return n;
 }
 
+// A new run's first floor on a base state's run start (isaac_trace.py's floors1, which
+// starts each recorded floor with Seeds::SetStartSeed and the console's "stage 1": the
+// Basement): the seeds and RoomConfig's weights of `seed`, the run's item pools from its
+// Seeds RNG, the floor's Level::Init into its start room (as a descent's, with the base's
+// player and level inputs; the Game state flags carry over between runs in the game
+// process too), then the 29 frames after the stage command's floors1 settles the room for
+// before it takes the state. The policy never meets the same floor layout twice.
+IS_FN static void isaac_new_floor(IsGame* g, uint32_t seed) {
+    is_level_start(g, seed ? seed : 1u);
+    is_item_pool_init(g);
+    g->stage = 1;
+    g->stage_type = 0;
+    is_level_init_next(g);
+    for (int f = 0; f < 29; f++) {
+        is_game_update(g, 0);
+    }
+}
+
 // A new episode. Arena: the base state with a fresh MT, the room shut as isaac_play.py's
 // ARENA_LUA shuts it, then the enemies (Fly 13, Attack Fly 18, Pooter 14 of both variants)
 // on free cells at least 120 units away, spawned before the first frame as isaac_play.py
 // spawns them. Floor: one of the base states at random (a recorded run start: its seed's
-// floor, settled in the start room) with a fresh MT.
+// floor, settled in the start room) with a fresh MT, and with env.fresh_floors its floor
+// replaced by a new random seed's (isaac_new_floor).
 IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* bases,
         int n_base) {
     IsGame* g = &env->g;
     if (c->mode == 1) {
         *g = bases[isaac_rand(env) % (uint32_t)n_base];
         is_mt_seed(&g->mt, isaac_rand(env));
+        if (c->fresh_floors) {
+            isaac_new_floor(g, isaac_rand(env));
+        }
     } else {
         *g = bases[0];
         is_mt_seed(&g->mt, isaac_rand(env));
@@ -382,12 +406,16 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
     env->floor_steps++;
     env->ret += reward;
     int timeout = !done && env->floor_steps >= c->max_steps;
-    if (done || timeout) {
-        isaac_log(env, c->mode == 1 ? env->bosses : cleared, timeout, left, 0);
-        isaac_reset(env, c, bases, n_base);
-    }
     *reward_out = reward;
     *terminal_out = done ? 1.0f : timeout ? 2.0f : 0.0f;
+    if (done || timeout) {
+        // logged and its outputs written before the reset: a fault in the new floor's
+        // generation (the CPU env retries it on another seed) must not touch either
+        isaac_log(env, c->mode == 1 ? env->bosses : cleared, timeout, left, 0);
+        env->resetting = 1;
+        isaac_reset(env, c, bases, n_base);
+        env->resetting = 0;
+    }
     is_observe(g, obs);
 }
 
@@ -417,6 +445,7 @@ static void isaac_config(IsaacConfig* c, Dict* kwargs) {
     c->frameskip = dict_get(kwargs, "frameskip");
     c->max_steps = dict_get(kwargs, "max_steps");
     c->max_enemies = dict_get(kwargs, "max_enemies");
+    c->fresh_floors = dict_get(kwargs, "fresh_floors");
     c->reward_damage = dict_get(kwargs, "reward_damage");
     c->reward_kill = dict_get(kwargs, "reward_kill");
     c->reward_clear = dict_get(kwargs, "reward_clear");

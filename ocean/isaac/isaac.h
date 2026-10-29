@@ -34400,9 +34400,11 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
     is_obs_put(o, &i, p->move_speed / 2.0f);
     is_obs_put(o, &i, p->luck / 10.0f);
     is_obs_put(o, &i, p->tear_height / -40.0f);
-    is_obs_put(o, &i, p->num_coins / 99.0f);
-    is_obs_put(o, &i, p->num_bombs / 99.0f);
-    is_obs_put(o, &i, p->num_keys / 99.0f);
+    // the pickups on a scale where one counts: a shop item's 15 coins are 0.5, a key or a
+    // bomb 0.2 (as count / 99 one key was 0.01, and floor12 walked keyless to locked doors)
+    is_obs_put(o, &i, is_obs_clamp(p->num_coins / 30.0f, 0, 1));
+    is_obs_put(o, &i, is_obs_clamp(p->num_bombs / 5.0f, 0, 1));
+    is_obs_put(o, &i, is_obs_clamp(p->num_keys / 5.0f, 0, 1));
     is_obs_put(o, &i, p->can_fly);
     is_obs_put(o, &i, is_obs_clamp((g->frame - g->room_start) / 900.0f, 0, 1));
     // room
