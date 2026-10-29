@@ -99,8 +99,11 @@ The rewards follow the NetHack env's sweep-tuned recipes on the trainer's `[-1, 
 clip: the goals pay the clip's maximum (NetHack's descent; here each floor's bosses beaten
 and each new floor reached, 1.0), progress pays once and close to it (rooms cleared and
 entered, like NetHack's new floors), character power and loot pay on gains only
-(collectibles, like experience levels; coins, keys, bombs and hearts, like gold), kills pay
-like the score recipe's experience points, and death and damage taken cost little. The
+(permanent collectibles, like experience levels; coins, keys, bombs and hearts, like gold),
+kills pay like the score recipe's experience points, and death and damage taken cost little.
+An active item pays nothing when picked up: swapping one with the D6 on a pedestal raised
+the collectible count at every swap (floor11 farmed about 150 swaps a floor), and what an
+active or a combination of items is worth the policy learns from what they do. The
 coefficients, the NetHack values they follow and what weaker combat rewards did are in
 `config/isaac.ini`.
 

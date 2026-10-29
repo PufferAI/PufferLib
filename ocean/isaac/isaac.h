@@ -34224,7 +34224,8 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 //   minimap: IS_OBS_MAP x IS_OBS_MAP cells of the floor's grid around the current room,
 //            IS_OBS_MAPC channels each: a room shows once visited or next to a visited room
 //            (secret rooms once visited)
-//   pickups: the IS_OBS_N_PICKUP nearest pickups, IS_OBS_PICKUP features each
+//   pickups: the IS_OBS_N_PICKUP nearest pickups, IS_OBS_PICKUP features each (the last
+//            marks a pickup touching never collects: a Sticky Nickel, coin subtype 6)
 // Positions of records are relative to the player in units of 400 (10 cells), records
 // are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
 // the stored element type (the CUDA env defines it as bf16 before including this file).
@@ -34246,7 +34247,7 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 #define IS_OBS_MAP 7
 #define IS_OBS_MAPC 8
 #define IS_OBS_N_PICKUP 12
-#define IS_OBS_PICKUP 12
+#define IS_OBS_PICKUP 13
 #define IS_OBS_GRID_AT (IS_OBS_SELF + IS_OBS_ROOM)
 #define IS_OBS_ENEMY_AT (IS_OBS_GRID_AT + IS_OBS_W * IS_OBS_H * IS_OBS_CELL)
 #define IS_OBS_PROJ_AT (IS_OBS_ENEMY_AT + IS_OBS_N_ENEMY * IS_OBS_ENEMY)
@@ -34542,6 +34543,7 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
         is_obs_put(o, &i, v != 10 && v != 20 && v != 30 && v != 40 && !chest && v != 100);
         is_obs_put(o, &i, e->u.pickup.price > 0 ? e->u.pickup.price / 15.0f : 0.0f);
         is_obs_put(o, &i, e->u.pickup.price < 0);
+        is_obs_put(o, &i, v == 20 && e->subtype == 6);
     }
     assert(i == IS_OBS_SIZE);
 }

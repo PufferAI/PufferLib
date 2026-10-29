@@ -123,10 +123,17 @@ IS_FN static int isaac_health(const IsPlayer* p) {
     return p->hearts + p->soul_hearts + p->eternal_hearts;
 }
 
+// The permanent collectibles held (passives and familiars). An active item pays nothing:
+// the slot's item swaps with a pedestal's, and swapping back and forth raised the summed
+// count at every swap (a policy farmed ~150 swaps a floor); what an active is worth, like
+// which items combine well, the policy learns from what they do
 IS_FN static int isaac_items(const IsPlayer* p) {
     int n = 0;
     for (int i = 0; i < IS_MAX_COLLECTIBLE; i++) {
-        n += p->n_collectible[i];
+        if (p->n_collectible[i] > 0) {
+            const IsItemCfg* c = is_item_config(i);
+            n += c != NULL && c->type != 3 ? p->n_collectible[i] : 0;
+        }
     }
     return n;
 }
@@ -135,8 +142,8 @@ IS_FN static int isaac_carried(const IsPlayer* p) {
     return p->num_coins + p->num_keys + p->num_bombs;
 }
 
-// The collectibles and the pickups gained since the last count (gains only, NetHack's
-// rule: spending coins or swapping an item takes nothing back)
+// The permanent collectibles and the pickups gained since the last count (gains only,
+// NetHack's rule: spending coins takes nothing back)
 IS_FN static float isaac_gains(Env* env, const IsaacConfig* c) {
     const IsPlayer* p = &env->g.player;
     int items = isaac_items(p), carried = isaac_carried(p);
