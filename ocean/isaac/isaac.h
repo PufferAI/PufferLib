@@ -16512,6 +16512,122 @@ IS_FN IS_NOINLINE void is_ai_host(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_baby for the flying baby (0x103).
+IS_FN IS_NOINLINE void is_ai_baby(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        is_sprite_play(&e->sprite, IS_AN_Move, 0);
+        n->state = 4;
+        return;
+    }
+    int cell = is_grid_index(&g->room, e->pos);
+    if (0 <= cell && cell < 0x1c0) {
+        is_room_set_grid_path(&g->room, cell, 900);
+    }
+    e->friction *= 0.7f;
+    V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+    if (n->state == 4) {
+        e->ent_coll = 4;
+        if (is_random_n(&g->mt, 20) == 0 && n->projectile_delay < 1) {
+            n->state = 8;
+            n->projectile_cooldown = (int)is_random_n(&g->mt, 30) + 20;
+        }
+        if (n->projectile_delay > 0) {
+            n->projectile_delay--;
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Move, 0);
+        }
+        if (e->damage_taken > 0.0f) {
+            n->v1.x = 20.0f;
+        }
+        if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f) && v2_len(d) < 400.0f) {
+            n->v1.x += 1.0f;
+        }
+        n->v1.x += is_random(&g->mt) * 0.1f;
+        if (n->v1.x > 20.0f) {
+            for (int tries = 2; tries > 0 && v2_is_zero(e->target_pos); tries--) {
+                float dist = is_random(&g->mt) * 250.0f + 60.0f;
+                V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), dist));
+                V2 rel = v2_sub(g->ent[is_player_target(g, e)].pos, at);
+                float len = v2_len(rel);
+                int ok = e->variant == 1 ? len > 50.0f && len < 120.0f
+                    : fabsf(rel.x) > 20.0f && fabsf(rel.y) > 20.0f && len > 200.0f;
+                if (ok) {
+                    int i = is_grid_index(&g->room, at);
+                    if (i >= 0 && (i >= 0x1c0 || is_room_grid_path(&g->room, i) < 500)
+                            && is_grid_collision(&g->room, i) == IS_GC_NONE) {
+                        e->target_pos = is_grid_pos(&g->room, i);
+                    }
+                }
+            }
+        }
+        if (n->v1.x > 40.0f && !v2_is_zero(e->target_pos)) {
+            n->state = 6;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, IS_AN_Vanish, 1);
+            e->shadow = 0.0f;
+        }
+    } else if (n->state == 6) {
+        e->ent_coll = 0;
+        if (n->state_frame > 24 && !v2_is_zero(e->target_pos)) {
+            e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow;
+            is_sprite_play(&e->sprite, IS_AN_Vanish2, 1);
+            n->state_frame = 0;
+            e->pos = e->target_pos;
+            e->target_pos = v2(0, 0);
+            n->v1.x = 0.0f;
+        } else if (is_sprite_finished(&e->sprite, -1) && v2_is_zero(e->target_pos)) {
+            n->state = 4;
+        }
+    } else if (n->state == 8) {
+        if (n->projectile_cooldown == (n->projectile_cooldown / 10) * 10) {
+            is_sprite_play(&e->sprite, IS_AN_Attack, 1);
+            const IsEnt* p = &g->ent[is_player_target(g, e)];
+            V2 aim = v2_sub(v2_add(p->pos, v2_mul(p->vel, 5.0f)), e->pos);
+            IsParams params = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(aim), 10.0f), 0, &params, out);
+        }
+        if (n->projectile_cooldown > 0) {
+            n->projectile_cooldown--;
+        } else {
+            n->state = 4;
+            n->projectile_delay = 30;
+        }
+    }
+    if (n->projectile_cooldown <= 0) {
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.33f), e->friction));
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, 100.0f, 4, q);
+        if (nq > 0) {
+            float k = is_clamp(0.0f, 10000.0f, v2_len_sq(d));
+            V2 push = v2(0, 0);
+            int count = 0;
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                V2 rel = v2_sub(e->pos, o->pos);
+                if (v2_dot(o->vel, rel) > 0.0f) {
+                    float l2 = v2_len_sq(rel);
+                    V2 side = v2(o->vel.y, -o->vel.x);
+                    if (v2_dot(side, rel) < 0.0f) {
+                        side = v2_mul(side, -1.0f);
+                    }
+                    float r = is_random(&g->mt);
+                    push = v2_add(push, v2_resize(side,
+                        (r + r + 2.0f) * (1.0f - l2 / 10000.0f) * (k / 10000.0f)));
+                    count++;
+                }
+            }
+            if (count != 0) {
+                e->vel = v2_add(e->vel, v2_div(push, (float)count));
+            }
+        }
+    }
+    n->state_frame++;
+}
+
 // Entity_NPC::ai_fat_bat for the fat bat (258): it drifts at the player, pushed away from
 // the shots flying at it, and spits when it has a clear diagonal
 IS_FN IS_NOINLINE void is_ai_fat_bat(IsGame* g, int s) {
@@ -21354,6 +21470,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x102:
         is_ai_fat_bat(g, s);
+        break;
+    case 0x103:
+        is_ai_baby(g, s);
         break;
     case 0xe1:
         is_ai_black_maw(g, s);
@@ -27673,6 +27792,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 217 || t == 220 || t == 238 || t == 248 || t == 249 || t == 252 || t == 256
         || t == 257 || t == 280 || t == 282 || t == 284 || t == 302 || (uint32_t)(t - 0x19) == 0
         || t == 0x1b || t == 0xde || t == 0xe1 || t == 0xf4 || t == 0xff || t == 0x102
+        || t == 0x103
         || t == 0x114 || t == 0x119 || t == 0x121 || t == 0x1d || t == 0x22 || t == 0x36
         || t == 0x56 || t == 0xf6 || t == 0x131 || t == 0x60 || t == 0x63 || t == 0x14
         || t == 0x55 || t == 0x5e || t == 0x15 || t == 0x17 || t == 0x37
