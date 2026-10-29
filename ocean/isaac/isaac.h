@@ -22980,8 +22980,20 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     if (n->state == 0) {
         n->state = 3;
         n->i1 = 0;
-        if (e->subtype == 1 && e->spawner_type != 0x14) {
-            assert(0);  // Monstro's subtype-1 partner spawn
+        if (e->type == 0x14 && e->subtype == 1 && e->spawner_type != 0x14) {
+            // the subtype-1 Monstro brings a partner: up to 20 random points at twice its
+            // size around it, the first more than 80 px from the (nearest) player, then
+            // Spawn with this Monstro's velocity, variant and subtype
+            V2 at = v2(0, 0);
+            for (int tries = 0x14; tries != 0; tries--) {
+                V2 u = is_random_unit_vector(g);
+                at = v2_add(e->pos, v2_mul(v2_mul(u, e->size), 2.0f));
+                if (6400.0f < v2_len_sq(v2_sub(g->ent[0].pos, at))) {
+                    break;
+                }
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, 0x14, e->variant, e->subtype, at, e->vel, s, seed);
         }
         assert(!(g->stage == 7 && g->stage_type == 3));   // the greed-mode jump-down
         n->state_frame = n->state_frame + 1;
