@@ -778,9 +778,11 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
                     r->door_cell[slot] = (int16_t)g->addr;
                     import_door(&r->door[slot], g->b);
                 }
-            } else if (r->grid[g->addr].type == IS_GRID_PRESSURE_PLATE) {
-                // the plate's "Off"/"Switched"/"On" clock is gameplay
-                int file = IS_ANM2_grid_grid_pressureplate_anm2;
+            } else if (r->grid[g->addr].type == IS_GRID_PRESSURE_PLATE
+                    || r->grid[g->addr].type == IS_GRID_TRAPDOOR) {
+                // The plate and trapdoor animation clocks affect gameplay.
+                int file = r->grid[g->addr].type == IS_GRID_TRAPDOOR
+                    ? IS_ANM2_grid_door_11_trapdoor_anm2 : IS_ANM2_grid_grid_pressureplate_anm2;
                 IsSprite* sp = is_grid_sprite(r, g->addr, file, 1);
                 import_anim(&sp->base, g->b, 0x48, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
                 import_anim(&sp->overlay, g->b, 0x48, 0x230,
@@ -1008,6 +1010,17 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
+            uint64_t target = G(uint64_t, e->b, 0x2ea8);
+            g->player.target_trapdoor = -1;
+            if (target) {
+                for (int k = 0; k < g->room.w * g->room.h; k++) {
+                    if (G(uint64_t, rb, 0x30 + 8 * k) == target) {
+                        g->player.target_trapdoor = k;
+                        break;
+                    }
+                }
+                assert(g->player.target_trapdoor >= 0);
+            }
             const Blob* rng = rec_blob(r, 12);
             if (rng != NULL) {
                 // the per-collectible RNG vector (blob 12): its seeds come from the spawn
@@ -1907,6 +1920,18 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
         dr.grid_phase = 1;
         return;
     }
+    if (kind == 'N') {
+        // the nightmare scene held the game (its file and length are the process's own
+        // shuffle): the clock moves to the 60 Hz frame of the transition's next player
+        // update, which comes arg frames after this point
+        if (next_rec(&dr)) {
+            dr.pushed = 1;
+            if (dr.r.kind == 'P') {
+                dr.isaac_frame = dr.r.isaac_frame - arg;
+            }
+        }
+        return;
+    }
     if (kind == 'i') {
         // a modelled effect's Init: its 'I' record carries the game's MT right after it,
         // which the sim's own draws must already match (compare only, never resync)
@@ -2291,6 +2316,23 @@ static void import_level(IsGame* g, const LevelIn* in) {
     g->lin.keys = in->keys;
 }
 
+// The RoomConfig weights a level dump carries (sparse: how many loaded Stage pools follow,
+// then each pool's count and weights)
+static void import_weights(IsGame* g, const uint8_t* w, uint32_t nw) {
+    const uint8_t* q = w;
+    uint32_t n_loaded = *(const uint32_t*)q;
+    q += 4;
+    for (uint32_t k = 0; k < n_loaded; k++) {
+        uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
+        q += 8;
+        assert(st < IS_N_ROOMCFG_STAGES);
+        assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
+        memcpy(&g->lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
+        q += cnt * 4;
+    }
+    assert((uint32_t)(q - w) == nw);
+}
+
 // The floor a frames trace was recorded on (blob 9 on its first 'F'): the run facts
 // Level generation reads and the 137 RoomDescriptors it placed. The sim's Room::Init
 // builds the rooms the player walks into from these, exactly like the game's does; the
@@ -2302,8 +2344,21 @@ static void import_level_state(IsGame* g, const Blob* b) {
     const uint8_t* w;
     uint32_t nw;
     parse_level(b, &in, dd, &w, &nw);
-    assert(!in.has_weights);      // a doorway trace starts on a fresh floor
     import_level(g, &in);
+    // A new run (a trace's or a state's first floor) starts as Game::Start has it:
+    // Seeds::SetStartSeed (the stage seeds a descent's Level::SetNextStage and Level::Init
+    // read) and RoomConfig::Load's weights. A descent's dump is the same run: the sim keeps
+    // its seeds and the weights its own Level::Init left. Then the weights the dump has:
+    // all of the loaded pools' on a recorder's first dump, and below each placed room's
+    // (a floor picks rooms from pools its Level::Init does not reset, e.g. its -8 room from
+    // the Blue Womb's, so their decays are the game process's own history)
+    assert(in.start_seed != 0);
+    if (g->seeds.start != in.start_seed) {
+        is_level_start(g, in.start_seed);
+    }
+    if (in.has_weights) {
+        import_weights(g, w, nw);
+    }
     // Level+8 is not in the dump: Level::Init's roll can be replayed from its own RNG
     {
         IsRng r = is_rng(in.stage_seed, 0x23);
@@ -2319,6 +2374,7 @@ static void import_level_state(IsGame* g, const Blob* b) {
     g->lev.placement_seed = in.placement_seed;
     g->lev.grid_used = 0;
     g->lev.saved_used = 0;
+    g->lev.eff_used = 0;
     for (int i = 0; i < IS_LEVEL_CELLS; i++) {
         g->lev.grid[i] = (int16_t)in.grid[i];
     }
@@ -2328,11 +2384,15 @@ static void import_level_state(IsGame* g, const Blob* b) {
         memset(d, 0, sizeof(*d));
         d->grid_off = -1;   // no room has been left yet: the pool starts empty
         d->saved_off = -1;  // ditto the saved-entity pool
+        d->eff_off = -1;    // and the saved-effect pool
         d->grid_index = e->grid_index;
         d->safe_index = e->safe_index;
         d->list_index = e->list_index;
         d->data = e->pool == 0xffff ? -1
             : (int)IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0] + (int)e->idx;
+        if (d->data >= 0) {
+            g->lev.weight[d->data] = e->cweight;   // the config's RoomConfig weight now
+        }
         d->doors = e->doors;
         for (int k = 0; k < 8; k++) {
             d->neighbor[k] = (int16_t)e->neighbor[k];
@@ -2348,12 +2408,94 @@ static void import_level_state(IsGame* g, const Blob* b) {
     }
 }
 
+// The sim's floor against a level dump (an 'L' record's blob 7, or the blob 10 of a frames
+// trace's first 'F' on a floor the sim built itself): the generation's facts and every
+// RoomDescriptor
+static void cmp_level(Diff* d, const IsGame* g, const LevelIn* in, const DescDump* dd) {
+#define LCMP(what, sim, game) do { \
+        d->checks++; \
+        if ((long)(sim) != (long)(game)) { \
+            d->bad++; \
+            if (d->printed++ < diff_cap) { \
+                printf("  seed %u stage %d type %d: %s sim %ld game %ld\n", \
+                    in->start_seed, in->stage, in->stage_type, what, (long)(sim), \
+                    (long)(game)); \
+            } \
+        } \
+    } while (0)
+#define LCD(what, sim, game) do { \
+        d->checks++; \
+        if ((long)(sim) != (long)(game)) { \
+            d->bad++; \
+            if (d->printed++ < diff_cap) { \
+                printf("  seed %u stage %d type %d room %d: %s sim %ld game %ld\n", \
+                    in->start_seed, in->stage, in->stage_type, i, what, (long)(sim), \
+                    (long)(game)); \
+            } \
+        } \
+    } while (0)
+    LCMP("stage seed", g->seeds.stage[in->stage < 13 ? in->stage : 0], in->stage_seed);
+    LCMP("curses", g->lev.curses, in->curses);
+    LCMP("room count", g->lev.n_room, in->n_room);
+    LCMP("start room", g->lev.start_room, in->start_room);
+    LCMP("last boss", g->lev.last_boss, in->last_boss);
+    LCMP("boss room grid", g->lev.boss_room_grid, in->boss_grid);
+    LCMP("placement seed", g->lev.placement_seed, in->placement_seed);
+    for (int i = 0; i < IS_LEVEL_CELLS; i++) {
+        LCMP("grid", g->lev.grid[i], in->grid[i]);
+    }
+    for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
+        const DescDump* e = &dd[i];
+        const IsDesc* s = &g->lev.desc[i];
+        LCD("desc list index", s->list_index, e->list_index);
+        LCD("desc grid index", s->grid_index, e->grid_index);
+        LCD("desc safe index", s->safe_index, e->safe_index);
+        uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
+        if (e->pool != 0xffff) {
+            LCD("desc pool", di == 0xffff ? 0xffff
+                : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
+        } else {
+            LCD("desc data", di, 0xffff);
+        }
+        if (e->pool == 0xffff || s->data < 0) {
+            continue;
+        }
+        const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
+        LCD("cfg type", c->type, e->ctype);
+        LCD("cfg variant", c->variant, e->cvar);
+        LCD("cfg subtype", c->subtype, e->csub);
+        LCD("cfg shape", c->shape, e->cshape);
+        LCD("cfg difficulty", c->diff, e->cdiff);
+        LCD("cfg doors", c->doors, e->cdoors);
+        d->checks++;
+        if (memcmp(&g->lev.weight[s->data], &e->cweight, 4) != 0) {
+            d->bad++;
+            if (d->printed++ < diff_cap) {
+                printf("  seed %u stage %d type %d room %d: weight sim %a game %a\n",
+                    in->start_seed, in->stage, in->stage_type, i,
+                    g->lev.weight[s->data], e->cweight);
+            }
+        }
+        LCD("desc doors", s->doors, e->doors);
+        for (int k = 0; k < 8; k++) {
+            LCD("desc neighbor", s->neighbor[k], e->neighbor[k]);
+        }
+        LCD("desc flags", s->flags & ~1u, e->flags & ~1u);
+        LCD("desc deco seed", s->deco_seed, e->deco);
+        LCD("desc spawn seed", s->spawn_seed, e->spawn);
+        LCD("desc award seed", s->award_seed, e->award);
+        LCD("desc delirium", s->delirium, e->delirium);
+    }
+#undef LCMP
+#undef LCD
+}
+
 static int test_levels(int argc, char** argv) {
     static IsGame g;
     static LevelIn in;
     static DescDump dd[IS_LEVEL_ROOMS];
-    long levels = 0, checks = 0, bad = 0, printed = 0;
-    long cap = getenv("ISAAC_DIFFS") ? atol(getenv("ISAAC_DIFFS")) : 40;
+    long levels = 0;
+    Diff d = {0};
     uint32_t run_seed = 0;
     memset(&g, 0, sizeof(g));
     for (int a = 0; a < argc; a++) {
@@ -2373,109 +2515,24 @@ static int test_levels(int argc, char** argv) {
                 run_seed = in.start_seed;
             }
             if (in.has_weights) {
-                // sparse: how many loaded Stage pools follow, then each pool's count
-                const uint8_t* q = w;
-                uint32_t n_loaded = *(const uint32_t*)q;
-                q += 4;
-                for (uint32_t k = 0; k < n_loaded; k++) {
-                    uint32_t st = *(const uint32_t*)q, cnt = *(const uint32_t*)(q + 4);
-                    q += 8;
-                    assert(st < IS_N_ROOMCFG_STAGES);
-                    assert(cnt == IS_TAB(IS_ROOMCFG_RANGE)[st][1]);
-                    memcpy(&g.lev.weight[IS_TAB(IS_ROOMCFG_RANGE)[st][0]], q, cnt * 4);
-                    q += cnt * 4;
-                }
-                assert((uint32_t)(q - w) == nw);
+                import_weights(&g, w, nw);
             }
             import_level(&g, &in);
             if (getenv("IS_LG_TRACE")) {
                 fprintf(stderr, "level: seed %u stage %d type %d\n", in.start_seed,
                     in.stage, in.stage_type);
             }
-            long bad0 = bad;
+            long bad0 = d.bad;
             is_level_init(&g);
             levels++;
-#define LCMP(what, sim, game) do { \
-                checks++; \
-                if ((long)(sim) != (long)(game)) { \
-                    bad++; \
-                    if (printed++ < cap) { \
-                        printf("  seed %u stage %d type %d: %s sim %ld game %ld\n", \
-                            in.start_seed, in.stage, in.stage_type, what, (long)(sim), \
-                            (long)(game)); \
-                    } \
-                } \
-            } while (0)
-#define LCD(what, sim, game) do { \
-                checks++; \
-                if ((long)(sim) != (long)(game)) { \
-                    bad++; \
-                    if (printed++ < cap) { \
-                        printf("  seed %u stage %d type %d room %d: %s sim %ld game %ld\n", \
-                            in.start_seed, in.stage, in.stage_type, i, what, (long)(sim), \
-                            (long)(game)); \
-                    } \
-                } \
-            } while (0)
-            LCMP("stage seed", g.seeds.stage[in.stage < 13 ? in.stage : 0], in.stage_seed);
-            LCMP("curses", g.lev.curses, in.curses);
-            LCMP("room count", g.lev.n_room, in.n_room);
-            LCMP("start room", g.lev.start_room, in.start_room);
-            LCMP("last boss", g.lev.last_boss, in.last_boss);
-            LCMP("boss room grid", g.lev.boss_room_grid, in.boss_grid);
-            LCMP("placement seed", g.lev.placement_seed, in.placement_seed);
-            for (int i = 0; i < IS_LEVEL_CELLS; i++) {
-                LCMP("grid", g.lev.grid[i], in.grid[i]);
-            }
-            for (int i = 0; i < IS_LEVEL_ROOMS; i++) {
-                const DescDump* e = &dd[i];
-                const IsDesc* s = &g.lev.desc[i];
-                LCD("desc list index", s->list_index, e->list_index);
-                LCD("desc grid index", s->grid_index, e->grid_index);
-                LCD("desc safe index", s->safe_index, e->safe_index);
-                uint32_t di = s->data < 0 ? 0xffff : (uint32_t)s->data;
-                if (e->pool != 0xffff) {
-                    LCD("desc pool", di == 0xffff ? 0xffff
-                        : (uint32_t)(di - IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0]), e->idx);
-                } else {
-                    LCD("desc data", di, 0xffff);
-                }
-                if (e->pool == 0xffff || s->data < 0) {
-                    continue;
-                }
-                const IsRoomCfg* c = &IS_TAB(IS_ROOMCFG)[s->data];
-                LCD("cfg type", c->type, e->ctype);
-                LCD("cfg variant", c->variant, e->cvar);
-                LCD("cfg subtype", c->subtype, e->csub);
-                LCD("cfg shape", c->shape, e->cshape);
-                LCD("cfg difficulty", c->diff, e->cdiff);
-                LCD("cfg doors", c->doors, e->cdoors);
-                checks++;
-                if (memcmp(&g.lev.weight[s->data], &e->cweight, 4) != 0) {
-                    bad++;
-                    if (printed++ < cap) {
-                        printf("  seed %u stage %d type %d room %d: weight sim %a game %a\n",
-                            in.start_seed, in.stage, in.stage_type, i,
-                            g.lev.weight[s->data], e->cweight);
-                    }
-                }
-                LCD("desc doors", s->doors, e->doors);
-                for (int k = 0; k < 8; k++) {
-                    LCD("desc neighbor", s->neighbor[k], e->neighbor[k]);
-                }
-                LCD("desc flags", s->flags & ~1u, e->flags & ~1u);
-                LCD("desc deco seed", s->deco_seed, e->deco);
-                LCD("desc spawn seed", s->spawn_seed, e->spawn);
-                LCD("desc award seed", s->award_seed, e->award);
-                LCD("desc delirium", s->delirium, e->delirium);
-            }
+            cmp_level(&d, &g, &in, dd);
             if (getenv("IS_LG_TRACE")) {
-                fprintf(stderr, "  -> %ld diffs\n", bad - bad0);
+                fprintf(stderr, "  -> %ld diffs\n", d.bad - bad0);
             }
         }
     }
-    printf("levels: %ld floors, %ld checks, %ld differ\n", levels, checks, bad);
-    return bad != 0;
+    printf("levels: %ld floors, %ld checks, %ld differ\n", levels, d.checks, d.bad);
+    return d.bad != 0;
 }
 
 // Every frame of the traces through sim_frame; each 'F' resyncs the sim, so a
@@ -2491,6 +2548,7 @@ static int test_frames(int argc, char** argv) {
     for (int a = 0; a < argc; a++) {
         g.lev.n_room = 0;
         g.hud_fortune.loaded = 0;   // a trace starts a run: its HUD is fresh
+        g.seeds.start = 0;          // and its first floor dump starts the run's seeds
         // a trace starts a run: the previous trace's level is gone. A trace without a floor
         // dump (blob 10) keeps its descriptors from the import, so none may claim a pool
         // region the new run's level never allocated (the first room save allocates it)
@@ -2517,7 +2575,7 @@ static int test_frames(int argc, char** argv) {
         is_item_pool_init(&g);
         while (r) {
             import_sounds(&dr, r);
-            int normal;
+            int normal, stage0 = g.stage;
             if (!(r = sim_frame(&g, &normal))) {
                 break;
             }
@@ -2534,6 +2592,20 @@ static int test_frames(int argc, char** argv) {
                 cmp_room(&d, r->isaac_frame, &g, &g.room, r);
                 cmp_mt(&d, r->isaac_frame, "frame", &g.mt, r);
                 cmp_sounds(&d, &dr, r);
+                if (g.stage != stage0) {
+                    // a descent: the floor the sim generated against the dump the
+                    // recorder takes on the new floor's first frame
+                    static LevelIn in;
+                    static DescDump dd[IS_LEVEL_ROOMS];
+                    const uint8_t* w;
+                    uint32_t nw;
+                    const Blob* b = rec_blob(r, 10);
+                    cmp_i(&d, "new floor dump", r->isaac_frame, b != NULL, 1);
+                    if (b != NULL) {
+                        parse_level(b, &in, dd, &w, &nw);
+                        cmp_level(&d, &g, &in, dd);
+                    }
+                }
                 frames++;
             } else {
                 skipped++;

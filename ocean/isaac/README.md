@@ -87,9 +87,13 @@ generates, settled in its start room, with the floor's generation state), and th
 it through its doors, past its bosses (`perf`: floors beaten) and down the trapdoor into the
 next floors (`descents`), until it dies or `max_steps` decisions pass without a new floor.
 Every run starts on the first, easiest floor, so the deeper floors come as the policy earns
-them. The descent itself (StageTransition, the next floor's Level::Init) is being ported;
-until then the trapdoor cuts the episode short. build.sh turns every trace in
-`build/isaac/floors` into `build/isaac/floor_states.bin` with the build's `IsGame` layout.
+them. The descent is the game's own: StageTransition's trapdoor animation, fade, nightmare
+scene and "Appear", Level::SetNextStage, and the next floor's Level::Init from the run's
+stage seed into its start room (`floor-transition-rooms25e` traces it at 0). build.sh turns
+every trace in `build/isaac/floors` into `build/isaac/floor_states.bin` with the build's
+`IsGame` layout; each state carries its run's seeds (Seeds::SetStartSeed over the recorded
+start seed) and its floor dump's RoomConfig weights, so the floors below are generated as
+the game generates them.
 
 The rewards follow the NetHack env's sweep-tuned recipes on the trainer's `[-1, 1]` reward
 clip: the goals pay the clip's maximum (NetHack's descent; here each floor's bosses beaten

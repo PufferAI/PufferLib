@@ -1810,6 +1810,7 @@ typedef struct IsGame {
     // ItemOverlay (Game+0xbe08): 'state' 2 while a delay-less overlay is shown, which
     // pauses Game::Update (only the overlay advances), and the frames it has played since
     int overlay_state, overlay_frame;
+    int stage_trans_state, stage_trans_timer, stage_trans_anim;
     // HUD+0xc2700: ui_FortunePaper.anm2, played by HUD::ShowFortuneText. HUD::Update
     // advances it once per game frame and plays sound 0xfc on its SlideIn/SlideOut
     // triggers ("You Feel Blessed!" fires SlideIn two game frames after the text is shown)
@@ -3321,6 +3322,11 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
                 is_hook(g, 'U', 99);
             }
         }
+    }
+    if (g->stage_trans_state && p->target_trapdoor >= 0) {
+        V2 at = is_grid_pos(&g->room, p->target_trapdoor);
+        V2 d = v2_sub(at, e->pos);
+        e->pos = v2_len(d) <= 1.0f ? at : v2_add(e->pos, v2_div(d, 3.0f));
     }
 }
 
@@ -29580,6 +29586,12 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
     is_hook(g, 'L', 0);   // discard the parity driver's old-room cosmetic list
+    // Room::reset keeps the persistent entities: a familiar follows the player into the
+    // next room (Entity_Player::TriggerNewRoom places it, Entity_Familiar::TriggerNewRoom
+    // and on a new floor ::TriggerNewStage run). The sim destroys every entity below
+    for (int s = 1; s < IS_MAX_ENT; s++) {
+        assert(!(g->ent[s].exists && g->ent[s].type == 3));   // a familiar's room change
+    }
     IsRoom* r = &g->room;
     // Room::reset zeroes the two ambient sound volumes (+0x3c28/+0x3c2c) and leaves the
     // shockwave parameters where they were, so a room change stops both ambient loops on
@@ -30491,11 +30503,27 @@ IS_FN void is_render_light_draws(IsGame* g) {
 }
 
 // Entity_Player::TriggerNewRoom: the player is placed 40 units inside the door it came
-// through (the furniture and trinket paths are item code)
+// through (the furniture and trinket paths are item code). A new floor's start room has no
+// entry door (Level+0x9a00 is -1): the first door is picked, and every later one replaces
+// the pick unless its Random(7) is 0 (Entity_Player::TriggerNewStage then moves the player).
+// Below one heart a 1000.7 dust spawns at the player. The familiars' GetSpawnPos and
+// TriggerNewRoom have nothing to place: Room::reset asserts on a familiar
 IS_FN void is_player_trigger_new_room(IsGame* g) {
     IsEnt* e = &g->ent[0];
     int slot = g->lev.enter_slot;
-    assert(slot >= 0);          // the off-grid rooms pick a random slot (Random(7) each)
+    if (slot < 0) {
+        for (int i = 0; i < 8; i++) {
+            // Room+0xe30: the slot's door, when the room has one there
+            int c = g->room.door_cell[i];
+            if (c >= 0 && g->room.grid[c].type == IS_GRID_DOOR
+                    && (slot < 0 || is_random_n(&g->mt, 7) != 0)) {
+                slot = i;
+            }
+        }
+        if (slot < 0) {
+            assert(0);   // the Random(8) slot of a room without doors
+        }
+    }
     V2 p = v2(0, 0);
     if ((unsigned)(slot + 1) < 9 && g->room.door_cell[slot] >= 0) {
         p = is_grid_pos(&g->room, g->room.door_cell[slot]);
@@ -30510,6 +30538,25 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
     e->pos = p;
     e->vel = v2(0, 0);
     assert(!is_has_trinket(g, &g->player, 0x4b));   // EvaluateItems' trinket reroll
+    // Hearts + SoulHearts < 2 (but the Lost, the Forgotten and the Soul): the dust's seed,
+    // its Init, then its scale (Random), rotation (Random(4)) and flip (Random(2)) and its
+    // first update (its ColorMod draws nothing)
+    const IsPlayer* pl = &g->player;
+    int pt = pl->player_type;
+    if (pl->hearts + pl->soul_hearts < 2 && pt != 10 && pt != 0x10 && pt != 0x11
+            && e->variant == 0) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 7);
+        is_random(&g->mt);
+        is_random_n(&g->mt, 4);
+        is_random_n(&g->mt, 2);
+        is_hook(g, 'U', 7);
+    }
+    // a walking player entering on a poop removes it (Room::RemoveGridEntity), a flying one
+    // respawns a red poop there (GridEntity_Poop::RespawnRedPoop): neither is ported
+    int c = is_grid_index(&g->room, e->pos);
+    assert(c < 0 || g->room.grid[c].type != IS_GRID_POOP
+        || (pl->can_fly && g->room.grid[c].variant != 1));
 }
 
 // Level::load_room's cleared-room doors (the same four Room::Update calls after the clear)
@@ -33453,6 +33500,7 @@ IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     L->start_room = 0x54;
     L->current_room = -1;
     L->prev_room = -1;
+    L->enter_slot = -1;
     L->last_boss = -1;
     L->boss_room_grid = -1;
     L->placement_seed = 0;
@@ -33828,20 +33876,202 @@ IS_FN void is_hud_show_fortune(IsGame* g, int anim) {
     is_sprite_play(&g->hud_fortune, anim, 1);
 }
 
+// Level::SetNextStage outside greed mode and the challenges' own routes: the next stage (the
+// Curse of the Labyrinth skips its chapter's second floor), then its type from the stage
+// seed: the chapter's alternate floor on an even seed when unlocked (Utero always), the
+// Afterbirth floor on a seed divisible by 3 when unlocked
+IS_FN void is_level_set_next_stage(IsGame* g) {
+    assert(g->difficulty < 2 && g->challenge != 0x1f);
+    int old = g->stage;
+    int next;
+    if (old >= 0 && old <= 7) {
+        next = old + 1;
+    } else if (old == 8 || old == 9) {
+        next = 10;
+    } else if (old == 10 || old == 11) {
+        next = 11;
+    } else {
+        assert(old == 12);
+        next = 12;
+    }
+    if ((g->curses & 2) && (old == 1 || old == 3 || old == 5 || old == 7)) {
+        next += old == 7 ? 2 : 1;
+    }
+    assert(next < 10);  // stages 10 and 11: the Sheol/Cathedral type rules and the routes
+    uint32_t seed = g->seeds.stage[next];
+    int type = 0;
+    if (!(seed & 1)) {
+        int unlock = next <= 2 ? 0x56 : next <= 4 ? 0x57 : next <= 6 ? 0x58 : -1;
+        if (unlock >= 0 ? is_unlocked(g, unlock) : next <= 8) {
+            type = 1;
+        }
+    }
+    if (seed % 3 == 0 && next <= 8 && is_unlocked(g, next <= 2 ? 0x156 : next <= 4 ? 0x157
+            : next <= 6 ? 0x158 : 0x159)) {
+        type = 2;
+    }
+    // Level::SetStage (its NightmareScene::SetStageAlt only picks the scene's art)
+    g->stage = next;
+    g->stage_type = type;
+}
+
+// Game::StartStageTransition (outside a type-0xc room transition): StageTransition::Start
+// (the player stopped, its controls off), each player's TriggerRoomExit and
+// StoreGlowingHourGlassState (Game::SaveState: GameState::Clear's draws, then the room's
+// save). `mode` is StageTransition+0x10 (the restart routes' flag), `anim` its eAnimation
+// (+0x14: 0 the trapdoor, 1 the light beam, 2 and 3 the Cathedral's and the Void's routes)
+IS_FN void is_stage_transition_start(IsGame* g, int mode, int anim) {
+    assert(mode == 0);
+    g->stage_trans_state = 1;
+    g->stage_trans_timer = 0;
+    g->stage_trans_anim = anim;
+    g->ent[0].vel = v2(0, 0);
+    g->player.controls_enabled = 0;
+    is_player_trigger_room_exit(g);
+    is_game_state_clear_draws(g);
+    is_room_save_state(g);
+}
+
+// Level::Init's reads of player 0 for the room placement (the level dump's player facts):
+// its hearts and pickups, Entity_Player::GetEffectiveMaxHearts (bone hearts count double
+// except for ???, the Lost and the Soul), and the trinkets and items the special rooms test
+IS_FN void is_level_player_inputs(IsGame* g) {
+    const IsPlayer* p = &g->player;
+    IsLevelIn* in = &g->lin;
+    int pt = p->player_type;
+    in->hearts = p->hearts;
+    in->soul = p->soul_hearts;
+    in->eternal = p->eternal_hearts;
+    in->max_hearts = p->max_hearts;
+    in->eff_max_hearts = p->max_hearts
+        + (pt == 4 || pt == 10 || pt == 0x11 ? 0 : 2 * p->bone_hearts);
+    in->coins = p->num_coins;
+    in->keys = p->num_keys;
+    in->trinket_52 = (uint8_t)is_has_trinket(g, p, 0x52);
+    in->trinket_66 = (uint8_t)is_has_trinket(g, p, 0x66);
+    in->trinket_6e = (uint8_t)is_has_trinket(g, p, 0x6e);
+    in->trinket_6f = (uint8_t)is_has_trinket(g, p, 0x6f);
+    in->trinket_70 = (uint8_t)is_has_trinket(g, p, 0x70);
+    in->coll_104 = (uint8_t)is_has_collectible(p, 0x104);
+    in->coll_226 = (uint8_t)is_has_collectible(p, 0x226);
+    in->trinket_mult = is_trinket_multiplier(p);
+}
+
+// Entity_Player::TriggerNewStage for player 0 (variant 0, outside greed mode): the trapdoor
+// target cleared and the position (stage 1's (320, 380), otherwise the room's center); the
+// per-stage reseed from Level+0x9a10 of its Teleport!, Undefined and Cursed Eye RNGs (and
+// of one each in the trinket and card vectors, which the sim does not keep); the golden key
+// and bomb and Bloody Lust's counter gone, cache flag 1 and EvaluateItems. Its familiars'
+// TriggerNewStage has none to run (Room::reset asserts on a familiar)
+IS_FN void is_player_trigger_new_stage(IsGame* g) {
+    IsPlayer* p = &g->player;
+    IsEnt* e = &g->ent[0];
+    p->target_trapdoor = -1;
+    assert(g->difficulty < 2 && g->challenge != 0x1f);
+    e->pos = g->stage == 1 ? v2(320.0f, 380.0f) : is_room_center_pos(&g->room);
+    assert(p->eternal_hearts == 0);     // the eternal heart's conversion (ItemOverlay 0xd)
+    assert(!is_has_collectible(p, 0x36) && !is_has_collectible(p, 0x14d)
+        && !is_has_collectible(p, 0xf6) && !is_has_collectible(p, 0x15)
+        && !is_has_trinket(g, p, 0x3b));     // the map, blue map and compass effects
+    assert(!is_has_trinket(g, p, 0x37) && !is_has_collectible(p, 0x102)
+        && !is_has_collectible(p, 0x188) && !is_has_trinket(g, p, 0x77));
+    IsRng r = is_rng(g->lev.placement_seed, 2);
+    p->item_rng[0x2c] = is_rng(is_rng_next(&r), 0xc);
+    p->item_rng[0x144] = is_rng(is_rng_next(&r), 0xc);
+    p->item_rng[0x13c] = is_rng(is_rng_next(&r), 0xc);
+    p->dirty |= 1;
+    p->golden_key = 0;
+    p->golden_bomb = 0;
+    p->bloody_lust = 0;
+    is_evaluate_items(g);
+}
+
+// StageTransition::Update's Level::Init: the next floor's generation from the stage seed
+// and the player's state now, Game+0xc (the Level's curses, which the sim keeps twice) and
+// the room index on the start room, then Level::Init's tail: Level::load_room,
+// Room::PlayMusic (silent in a start room), UpdateVisibility, each player's TriggerNewStage,
+// StoreGlowingHourGlassState and Camera::DoUpdate(false)
+IS_FN void is_level_init_next(IsGame* g) {
+    is_level_player_inputs(g);
+    is_level_init(g);
+    g->curses = g->lev.curses;
+    g->room_index = g->lev.start_room;
+    is_room_load(g);
+    is_level_update_visibility(g);
+    is_player_trigger_new_stage(g);
+    is_game_state_clear_draws(g);
+    is_room_save_state(g);
+    is_camera_update(g, 0);
+}
+
+// StageTransition::Update (Game+0xbb60), once per paused Game::Update. State 1: the player's
+// own animation (the trapdoor's "Trapdoor") plays out, then 21 frames pass (6 for the light
+// beam). State 2: 49 frames of fade, then the next stage is set and the nightmare scene
+// requested (the Manager shows it from its next frame, Game::Update does not run meanwhile);
+// on the frame after it the player appears and the floor is built (Level::Init), the room
+// updates once (Level::Update) and the game is saved (Manager::SaveGameState). State 3: 49
+// frames, then the floor's name. State 4: the player's "Appear" plays out, then its
+// controls return
+IS_FN void is_stage_transition_update(IsGame* g, uint32_t held) {
+    IsPlayer* p = &g->player;
+    int anim = g->stage_trans_anim;
+    int st = g->stage_trans_state;
+    int t = g->stage_trans_timer;
+    if (st == 1) {
+        is_player_update(g, held, 0);
+        is_hook(g, 'P', 2);
+        int finished = is_extra_animation_finished(p);
+        if (finished && anim != 1) {
+            g->ent[0].visible = 0;
+        }
+        if ((finished || anim == 1) && t >= (anim == 1 ? 6 : 21)) {
+            t = 0;
+            g->stage_trans_state = 2;   // SoundEffects::StopLoopingSounds: audio only
+        }
+    } else if (st == 2 && t < 0x32) {
+        if (t == 0x31) {
+            assert(anim == 0);      // SetStage(0xb / 0xc) for the Cathedral and Void routes
+            is_level_set_next_stage(g);
+        }
+    } else if (st == 2) {
+        t = 0;
+        g->stage_trans_state = 3;
+        assert(anim != 1);          // AnimatePickup's light beam pose
+        is_player_play_extra(&g->ent[0], p, IS_AN_Appear);
+        is_player_update(g, held, 0);
+        is_hook(g, 'P', 2);
+        g->ent[0].visible = 1;
+        // Game+0x215e7c/+0x215e80: the two-floor counters of two unlocks (persistent data)
+        is_level_init_next(g);
+        is_level_update(g, held, 0, 1);
+        // Manager::SaveGameState -> Game::SaveState; PlayerManager's
+        // TriggerNewRoom_TemporaryEffects only acts for items the sim asserts on
+        is_game_state_clear_draws(g);
+        is_room_save_state(g);
+    } else if (st == 3) {
+        if (t > 0x31) {
+            t = 0;
+            g->stage_trans_state = 4;   // Level::ShowName: the HUD's stage name
+        }
+    } else {
+        assert(st == 4);
+        is_player_update(g, held, 0);
+        is_hook(g, 'P', 2);
+        assert(g->overlay_state == 0);  // ItemOverlay::Update of a shown overlay
+        if (is_extra_animation_finished(p)) {
+            g->stage_trans_state = 0;
+            p->controls_enabled = 1;
+        }
+    }
+    g->stage_trans_timer = t + 1;
+}
+
 // HUD::Update, in the part that draws from the global MT: the fortune paper's clock and
 // its SlideIn/SlideOut sound. HUD::Update runs once per game frame, first thing in
 // Game::Update (HUD::LoadGraphics has loaded the paper before the first of them).
 // `advanced` is the 'G' hook's arg: the 60 Hz frames this Game::Update ran before its
 // grid pass. Gameplay frames report 0 (the hook already sits on the frame's second
 // manager frame), a room transition's frames 2 (a whole paused Game::Update of the walk)
-// Game::StartStageTransition: the descent's own machine (StageTransition::Update, the next
-// floor's Level::Init) is the rooms slice's next step
-IS_FN void is_stage_transition_start(IsGame* g, int mode, int anim) {
-    (void)mode;
-    (void)anim;
-    assert(0);   // the floor transition
-}
-
 IS_FN void is_hud_update(IsGame* g, int advanced) {
     is_hook(g, 'G', advanced);
     if (!g->hud_fortune.loaded) {
@@ -33898,6 +34128,26 @@ IS_FN void is_render(IsGame* g) {
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
     g->pressed = held & ~g->held;   // Manager::IsActionTriggered's rising edges
     g->held = held;
+    // Game::Update while the StageTransition runs: each pass is one paused Game::Update
+    // after its two 60 Hz frames' renders, the camera updating after each manager frame.
+    // The game comes back from the nightmare scene on an update frame: that pass has only
+    // the render of the frame before the scene, and its 'N' hook lets the trace's clock
+    // jump over the scene (its file, hence its length, is the process's own shuffle)
+    while (g->stage_trans_state) {
+        int st = g->stage_trans_state;
+        int resume = st == 2 && g->stage_trans_timer == 0x32;
+        is_render(g);
+        is_camera_update(g, 1);
+        if (resume) {
+            is_hook(g, 'N', 2);
+        } else {
+            is_render(g);
+        }
+        is_hud_update(g, st == 1 || st == 4 || resume ? 0 : 2);
+        is_shake_decay(g);
+        is_stage_transition_update(g, held);
+        is_camera_update(g, 0);
+    }
     while (g->trans_state) {
         // the odd 60 Hz frame renders and only interpolates (no player update while the
         // walk runs), the even one renders and then updates the transition (its

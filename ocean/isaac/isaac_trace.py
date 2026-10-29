@@ -32,7 +32,11 @@
 #              (Entity_Player+0x2958: 16-byte RNG states, one per collectible id; the seeds
 #              come from the spawn seed, so they cannot be recomputed from the recorded
 #              InitSeed)
-import argparse, os, random, struct, subprocess
+# The direct descent scenario additionally records blob 14: StageTransition state, followed
+# on F records by NightmareScene's shuffled file order and current index; its first floor
+# dump also carries the loaded pools' RoomConfig weights as they are at that frame (the next
+# floor picks from pools its Level::Init does not reset).
+import argparse, os, random, re, struct, subprocess
 from isaac_game import IsaacGame, G_MANAGER
 
 ROOM_SIZE = 0x4220
@@ -627,6 +631,46 @@ def floors(g, t, frames, rng):
 
 def floor_transition(g, t, frames, rng):
     walkthrough(g, t, frames, rng, descend=True)
+
+
+def floor_transition_direct(g, t, frames, rng):
+    # A trapdoor in the start room opens before the player walks into it.
+    grid_cells(g, [(7, 2, 17, 0, 6384, 0)])
+    g.lua("Isaac.GetPlayer(0).Position = Vector(320, 300) return 1")
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n, held, floor, pre = 0, 0, g.i32(g.game()), None
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            a = g.game()
+            stage = g.i32(a)
+            if n == 1 or stage != floor:
+                # the first dump carries the RoomConfig weights too: the next floor picks
+                # from pools its Level::Init does not reset
+                first = n == 1
+                extra = [(10, a, level_blob(g, first, level_inputs(g, True) if first
+                    else pre))]
+                floor = stage
+            pre = level_inputs(g, False)
+            x, y = player_xy(g)
+            held = steer(x, y, 320, 200) if n > 40 and stage == 1 else 0
+        a = g.game()
+        stage_blob = g.read(a + 0xbb60, 24)
+        if kind == "F":
+            scene = g.ptr(G_MANAGER) + 0xb9d8
+            begin, end = struct.unpack("<QQ", g.read(scene + 8, 16))
+            paths = [g.ptr(begin + 8 * i) for i in range((end - begin) // 8)]
+            names = [g.read(p, 128).split(b"\0", 1)[0] for p in paths]
+            ids = [int(re.search(rb"nightmare(\d+)\.anm2$", name).group(1)) for name in names]
+            stage_blob += struct.pack("<II", g.u32(scene + 0x9f0), len(ids)) + bytes(ids)
+        extra.append((14, a + 0xbb60, stage_blob))
+        ents, blobs = sync_contents(g, kind, args, extra)
+        if kind != "F":
+            blobs += extra
+        t.record(g, kind, args, held, ents, blobs)
+        g.reply(["held %d" % held])
 
 
 def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None):
@@ -2811,6 +2855,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough5": (walkthrough, ["--set-stage=5", "--set-stage-type=0"]),
     "walkthrough6": (walkthrough, ["--set-stage=6", "--set-stage-type=0"]),
     "floor-transition": (floor_transition, ["--set-stage=1", "--set-stage-type=0"]),
+    "floor-transition-direct": (floor_transition_direct, ["--set-stage=1", "--set-stage-type=0"]),
     "gapers": (gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "hives": (hives, ["--set-stage=1", "--set-stage-type=0"]),
     "leapers": (leapers, ["--set-stage=1", "--set-stage-type=0"]),

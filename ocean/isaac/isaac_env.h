@@ -312,16 +312,18 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
         isaac_snapshot(env);
         int health = isaac_health(&g->player);
         is_game_update(g, held);
-        if (c->mode == 1 && g->stage > env->stage) {
-            // a new floor (the trapdoor's StageTransition and Level::Init): NetHack's descent;
-            // the floor's own step budget starts again
+        int descended = c->mode == 1 && g->stage > env->stage;
+        if (descended) {
+            // a new floor (the trapdoor's StageTransition and Level::Init): NetHack's
+            // descent; the floor's own step budget starts again. The frame's room, kills
+            // and clear bit belong to the floor left behind, and the start room the new
+            // floor opens in is not a room entered (no more than the first floor's is)
             reward += c->reward_descent;
             env->stage = g->stage;
             env->descents++;
             env->boss_seen = 0;
             env->floor_steps = 0;
-        }
-        if (g->room_index == room) {
+        } else if (g->room_index == room) {
             int kills = 0;
             reward += c->reward_damage * isaac_hits(env, &kills);
             reward += c->reward_kill * kills;
@@ -361,7 +363,8 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             reward += c->reward_boss;
             env->boss_seen = 2;
             env->bosses++;
-        } else if (g->room_index == room && !was_clear && (is_desc(g, room)->flags & 1)) {
+        } else if (!descended && g->room_index == room && !was_clear
+                && (is_desc(g, room)->flags & 1)) {
             // Room::Update's clear branch set the room's clear bit this frame
             reward += c->reward_clear;
             env->clears++;
