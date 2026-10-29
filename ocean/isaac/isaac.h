@@ -17326,7 +17326,16 @@ IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float s
         if (ne->flags & 0x20000000) {
             p->flags |= 0x80000000;
         }
-        assert(!ne->u.npc.champion);
+        if (ne->u.npc.champion) {
+            // a champion's shot, as is_fire_projectiles': 1.4 times the params' scale in
+            // place of the rolled one, colour 3's GREED (0x200), colour 8's GHOST (0x10)
+            p->scale = q->scale * 1.4f;
+            if (ne->u.npc.champion_color == 3) {
+                p->flags |= 0x200;
+            } else if (ne->u.npc.champion_color == 8) {
+                p->flags |= 0x10;
+            }
+        }
     }
     return last;
 }
