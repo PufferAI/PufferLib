@@ -3091,7 +3091,7 @@ def card_use(g, t, frames, card, empty=False):
         g.reply(["held %d" % held])
 
 
-for _card in (6, 7, 9, 15, *range(0x17, 0x1b)):
+for _card in (6, 7, 9, 11, 15, *range(0x17, 0x1b)):
     SCENARIOS["card-%d" % _card] = (
         lambda g, t, f, r, card=_card: card_use(g, t, f, card),
         ["--set-stage=1", "--set-stage-type=0"])
