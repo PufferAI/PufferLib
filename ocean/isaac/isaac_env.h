@@ -45,7 +45,8 @@ struct Log {
     float clears;           // floor: rooms cleared
     float descents;         // floor: new floors reached (the trapdoor)
     float items;            // collectibles gained
-    float pickups;          // coins, keys, bombs and half hearts picked up
+    float pickups;          // coins, keys, bombs, half hearts and pocket items picked up
+    float keys;             // keys picked up
     float bombs;            // decisions on the use head's bomb (legal: bombs left)
     float actives;          // decisions on its active item (legal: a ported use, charged)
     float pocket;           // decisions on its pill/card (legal: a ported use)
@@ -67,6 +68,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "descents", log->descents);
     dict_set(out, "items", log->items);
     dict_set(out, "pickups", log->pickups);
+    dict_set(out, "keys", log->keys);
     dict_set(out, "bombs", log->bombs);
     dict_set(out, "actives", log->actives);
     dict_set(out, "pocket", log->pocket);
@@ -87,7 +89,11 @@ typedef struct IsaacConfig {
     float reward_boss;      // floor: the floor's bosses beaten
     float reward_descent;   // floor: each new floor reached
     float reward_item;      // each collectible gained
-    float reward_pickup;    // each coin, key, bomb and half heart picked up
+    float reward_coin;      // each coin picked up
+    float reward_key;       // each key picked up
+    float reward_bomb;      // each bomb picked up
+    float reward_heart;     // each half heart picked up (at most reward_hurt: no hit pays)
+    float reward_pocket;    // a pill or card that fills the empty pocket slot
     float reward_hurt;      // per half heart lost (subtracted)
     float reward_death;     // subtracted
 } IsaacConfig;
@@ -109,8 +115,9 @@ typedef struct Env {
     int bosses, descents;   // floor: floors beaten, new floors reached
     int stage;              // floor: the deepest stage reached
     int floor_steps;        // decisions since the episode's start or its last new floor
-    int items, carried;     // collectibles held, coins + keys + bombs, after the last step
-    int n_items, n_pickups; // gained this episode
+    int items;              // collectibles held after the last step
+    int coins, keys, bombs, pocket; // the counts (and a pocket item held) after the last step
+    int n_items, n_pickups, n_keys; // gained this episode
     int uses[3];            // decisions on bomb, active item, pill/card this episode
     uint32_t rng;           // the env's own choices (reset layout), not the game's MT
     int resetting;          // set while isaac_step resets an episode it already logged
@@ -147,26 +154,36 @@ IS_FN static int isaac_items(const IsPlayer* p) {
     return n;
 }
 
-IS_FN static int isaac_carried(const IsPlayer* p) {
-    return p->num_coins + p->num_keys + p->num_bombs;
+// The counts isaac_gains pays the gains of, written after every step and at a reset
+IS_FN static void isaac_counts(Env* env) {
+    const IsPlayer* p = &env->g.player;
+    env->items = isaac_items(p);
+    env->coins = p->num_coins;
+    env->keys = p->num_keys;
+    env->bombs = p->num_bombs;
+    env->pocket = p->pocket_id[0] != 0;
 }
 
-// The permanent collectibles and the pickups gained since the last count (gains only,
-// NetHack's rule: spending coins takes nothing back)
+// The permanent collectibles and the pickups gained since the last count, each kind on
+// its own (gains only, NetHack's rule: spending coins takes nothing back, and a key used
+// in the step a coin is taken does not cancel the coin); a pill or card pays when it fills
+// the empty pocket slot (a swap pays nothing)
 IS_FN static float isaac_gains(Env* env, const IsaacConfig* c) {
     const IsPlayer* p = &env->g.player;
-    int items = isaac_items(p), carried = isaac_carried(p);
+    int got[5] = {isaac_items(p) - env->items, p->num_coins - env->coins,
+        p->num_keys - env->keys, p->num_bombs - env->bombs,
+        (p->pocket_id[0] != 0) - env->pocket};
+    const float w[5] = {c->reward_item, c->reward_coin, c->reward_key, c->reward_bomb,
+        c->reward_pocket};
     float r = 0.0f;
-    if (items > env->items) {
-        r += c->reward_item * (items - env->items);
-        env->n_items += items - env->items;
+    for (int k = 0; k < 5; k++) {
+        if (got[k] > 0) {
+            r += w[k] * got[k];
+            *(k == 0 ? &env->n_items : &env->n_pickups) += got[k];
+        }
     }
-    if (carried > env->carried) {
-        r += c->reward_pickup * (carried - env->carried);
-        env->n_pickups += carried - env->carried;
-    }
-    env->items = items;
-    env->carried = carried;
+    env->n_keys += got[2] > 0 ? got[2] : 0;
+    isaac_counts(env);
     return r;
 }
 
@@ -287,10 +304,10 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->descents = 0;
     env->stage = g->stage;
     env->floor_steps = 0;
-    env->items = isaac_items(&g->player);
-    env->carried = isaac_carried(&g->player);
+    isaac_counts(env);
     env->n_items = 0;
     env->n_pickups = 0;
+    env->n_keys = 0;
     env->uses[0] = env->uses[1] = env->uses[2] = 0;
 }
 
@@ -315,6 +332,7 @@ IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault
     l->descents += env->descents;
     l->items += env->n_items;
     l->pickups += env->n_pickups;
+    l->keys += env->n_keys;
     l->bombs += env->uses[0];
     l->actives += env->uses[1];
     l->pocket += env->uses[2];
@@ -379,7 +397,7 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             env->hurt += health - now;
         } else if (now > health && !g->player_dead) {
             // hearts picked up (or given by an item)
-            reward += c->reward_pickup * (now - health);
+            reward += c->reward_heart * (now - health);
             env->n_pickups += now - health;
         }
         if (g->player_dead) {
@@ -462,7 +480,11 @@ static void isaac_config(IsaacConfig* c, Dict* kwargs) {
     c->reward_boss = dict_get(kwargs, "reward_boss");
     c->reward_descent = dict_get(kwargs, "reward_descent");
     c->reward_item = dict_get(kwargs, "reward_item");
-    c->reward_pickup = dict_get(kwargs, "reward_pickup");
+    c->reward_coin = dict_get(kwargs, "reward_coin");
+    c->reward_key = dict_get(kwargs, "reward_key");
+    c->reward_bomb = dict_get(kwargs, "reward_bomb");
+    c->reward_heart = dict_get(kwargs, "reward_heart");
+    c->reward_pocket = dict_get(kwargs, "reward_pocket");
     c->reward_hurt = dict_get(kwargs, "reward_hurt");
     c->reward_death = dict_get(kwargs, "reward_death");
     assert((c->mode == 0 || c->mode == 1) && c->frameskip >= 1 && c->max_steps >= 1

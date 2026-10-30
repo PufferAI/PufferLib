@@ -35026,8 +35026,15 @@ overlay_update:
 //            marks a pickup touching never collects: a Sticky Nickel, coin subtype 6)
 //   loadout: what the items made of the player (IS_OBS_LOAD): the TearFlags' low 20 bits
 //            (the shot), the active item (held, charge, usable now), the first pocket slot
-//            (pill, card, usable now), a trinket and the collectibles held. Last, so every
-//            feature before it keeps its index; the 3360 floats are a multiple of 8
+//            (pill, card, usable now), a trinket and the collectibles held
+//   around: IS_OBS_EGO x IS_OBS_EGO cells centred on the player's cell, IS_OBS_EGOC
+//           channels each: the grid's five, a pressure plate not yet pressed, a grid
+//           entity tears break (poop, TNT, a fire) and a solid entity that is no live enemy
+//           (a slot machine, a shopkeeper, a stone turret); cells outside the room block
+//   plates: the IS_OBS_N_PLATE nearest pressure plates not yet pressed (present, offset)
+//   the player's offset from its cell's centre (in cells), then two zeros. The segments
+//   from around on were appended after the loadout, so the earlier features kept their
+//   indices (a graft); the 4344 floats are a multiple of 8
 // Positions of records are relative to the player in units of 400 (10 cells), records
 // are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
 // the stored element type (the CUDA env defines it as bf16 before including this file).
@@ -35058,7 +35065,13 @@ overlay_update:
 #define IS_OBS_PICKUP_AT (IS_OBS_MAP_AT + IS_OBS_MAP * IS_OBS_MAP * IS_OBS_MAPC)
 #define IS_OBS_LOAD 28
 #define IS_OBS_LOAD_AT (IS_OBS_PICKUP_AT + IS_OBS_N_PICKUP * IS_OBS_PICKUP)
-#define IS_OBS_SIZE (IS_OBS_LOAD_AT + IS_OBS_LOAD)
+#define IS_OBS_EGO 11
+#define IS_OBS_EGOC 8
+#define IS_OBS_EGO_AT (IS_OBS_LOAD_AT + IS_OBS_LOAD)
+#define IS_OBS_N_PLATE 4
+#define IS_OBS_PLATE 3
+#define IS_OBS_PLATE_AT (IS_OBS_EGO_AT + IS_OBS_EGO * IS_OBS_EGO * IS_OBS_EGOC)
+#define IS_OBS_SIZE (IS_OBS_PLATE_AT + IS_OBS_N_PLATE * IS_OBS_PLATE + 4)
 
 IS_FN float is_obs_clamp(float v, float lo, float hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -35135,6 +35148,25 @@ IS_FN void is_obs_cell(const IsRoom* r, int x, int y, IS_OBS_T* o, int* i) {
         || t == IS_GRID_ROCK_ALT || t == IS_GRID_ROCK_SS || t == IS_GRID_TNT
         || t == IS_GRID_POOP);
     is_obs_put(o, i, t == IS_GRID_DOOR);
+}
+
+// One cell of the player-centred patch: is_obs_cell's channels, then a pressure plate not
+// yet pressed, a grid entity tears break (poop, TNT, a fire) and a solid non-enemy entity
+// standing in it (`solid`, by cell); a cell outside the room blocks
+IS_FN void is_obs_ego_cell(const IsRoom* r, int x, int y, const uint8_t* solid, IS_OBS_T* o,
+        int* i) {
+    if (x < 0 || y < 0 || x >= r->w || y >= r->h) {
+        is_obs_put(o, i, 1.0f);
+        for (int c = 1; c < IS_OBS_EGOC; c++) {
+            is_obs_put(o, i, 0.0f);
+        }
+        return;
+    }
+    is_obs_cell(r, x, y, o, i);
+    int k = x + y * r->w, t = r->grid[k].type;
+    is_obs_put(o, i, t == IS_GRID_PRESSURE_PLATE && r->grid[k].state == 0);
+    is_obs_put(o, i, t == IS_GRID_POOP || t == IS_GRID_TNT || t == IS_GRID_FIREPLACE);
+    is_obs_put(o, i, solid[k]);
 }
 
 // Level::GetRoomByIdx for the view: the room at a cell or special index, NULL for none
@@ -35364,6 +35396,61 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
     is_obs_put(o, &i, is_pocket_use_ported(g));
     is_obs_put(o, &i, p->trinkets[0] != 0);
     is_obs_put(o, &i, is_obs_clamp(is_collectible_count(p) / 10.0f, 0, 1));
+    // around: the cells about the player's own (its cell from Room::GetGridIndex's rounding),
+    // with the solid entities that are no live enemy marked in their cells
+    int px = (int)floorf((pe->pos.x - 40.0f) / 40.0f + 0.5f);
+    int py = (int)floorf((pe->pos.y - 120.0f) / 40.0f + 0.5f);
+    uint8_t solid[IS_GRID_MAX];
+    for (int k = 0; k < IS_GRID_MAX; k++) {
+        solid[k] = 0;
+    }
+    for (int j = 1; j < g->n_order; j++) {
+        const IsEnt* e = &g->ent[g->order[j]];
+        if (e->exists && !e->dead && e->ent_coll != 0 && !is_obs_live_enemy(e)
+                && (e->type == 6 || (10 <= e->type && e->type < 1000))) {
+            int k = is_grid_index(r, e->pos);
+            if (k >= 0) {
+                solid[k] = 1;
+            }
+        }
+    }
+    for (int dy = -IS_OBS_EGO / 2; dy <= IS_OBS_EGO / 2; dy++) {
+        for (int dx = -IS_OBS_EGO / 2; dx <= IS_OBS_EGO / 2; dx++) {
+            is_obs_ego_cell(r, px + dx, py + dy, solid, o, &i);
+        }
+    }
+    // plates: the nearest pressure plates not yet pressed (grid order breaks ties)
+    int pk[IS_OBS_N_PLATE];
+    float pd[IS_OBS_N_PLATE];
+    int np = 0;
+    for (int k = 0; k < r->w * r->h && k < IS_GRID_MAX; k++) {
+        if (r->grid[k].type != IS_GRID_PRESSURE_PLATE || r->grid[k].state != 0) {
+            continue;
+        }
+        float dd = v2_dist_sq(is_grid_pos(r, k), pe->pos);
+        if (np == IS_OBS_N_PLATE && dd >= pd[np - 1]) {
+            continue;
+        }
+        int q = np < IS_OBS_N_PLATE ? np++ : IS_OBS_N_PLATE - 1;
+        while (q > 0 && pd[q - 1] > dd) {
+            pd[q] = pd[q - 1];
+            pk[q] = pk[q - 1];
+            q--;
+        }
+        pd[q] = dd;
+        pk[q] = k;
+    }
+    for (int q = 0; q < IS_OBS_N_PLATE; q++) {
+        V2 at = q < np ? is_grid_pos(r, pk[q]) : pe->pos;
+        is_obs_put(o, &i, q < np);
+        is_obs_put(o, &i, (at.x - pe->pos.x) / 400.0f);
+        is_obs_put(o, &i, (at.y - pe->pos.y) / 400.0f);
+    }
+    // the player's offset from its cell's centre, in cells, and the padding
+    is_obs_put(o, &i, (pe->pos.x - (40.0f + 40.0f * px)) / 40.0f);
+    is_obs_put(o, &i, (pe->pos.y - (120.0f + 40.0f * py)) / 40.0f);
+    is_obs_put(o, &i, 0.0f);
+    is_obs_put(o, &i, 0.0f);
     assert(i == IS_OBS_SIZE);
 }
 

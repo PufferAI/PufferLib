@@ -11,6 +11,8 @@
 #
 # python3 ocean/isaac/isaac_graft.py OLD.bin NEW.bin --obs 3332 3360 --logits 14 18 \
 #     --none 14
+# python3 ocean/isaac/isaac_graft.py OLD.bin NEW.bin --obs 3360 4344 --logits 18 18
+#     (observation only: no new logit, no --none)
 import argparse
 from array import array
 
@@ -23,11 +25,12 @@ def main():
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--obs", type=int, nargs=2, required=True, metavar=("OLD", "NEW"))
     ap.add_argument("--logits", type=int, nargs=2, required=True, metavar=("OLD", "NEW"))
-    ap.add_argument("--none", type=int, required=True, help="the new head's none logit")
+    ap.add_argument("--none", type=int, help="the new head's none logit (new logits only)")
     ap.add_argument("--c", type=float, default=0.06)
     a = ap.parse_args()
     h, (o0, o1), (l0, l1) = a.hidden, a.obs, a.logits
-    assert o1 >= o0 and l1 > l0 and l0 <= a.none < l1
+    assert o1 >= o0 and l1 >= l0 and (o1, l1) != (o0, l0)
+    assert l1 == l0 or (a.none is not None and l0 <= a.none < l1)
     w = array("f")
     with open(a.old, "rb") as f:
         w.frombytes(f.read())
