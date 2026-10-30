@@ -14293,9 +14293,7 @@ IS_FN int is_active_use_ported(const IsGame* g) {
 // ItemPool::GetPillEffect: unsupported PHD/Virgo and Zodiac mappings assert.
 IS_FN int is_pill_effect(const IsGame* g, int colour) {
     assert(0 < colour && colour < 14);
-    if (g->lin.challenge_id == 0x2a) {
-        return 4;
-    }
+    assert(g->lin.challenge_id != 0x2a);   // daily challenge's Explosive Diarrhea override
     assert(!is_has_collectible(&g->player, 0x4b));
     assert(!is_has_collectible(&g->player, 0x12f));
     assert(!is_has_collectible(&g->player, 0x188));
@@ -14395,7 +14393,8 @@ IS_FN void is_use_card(IsGame* g, int card) {
 
 // Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
 IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
-    if (colour < 1 || colour >= 14 || is_daily(g) || g->challenge == 0x20
+    if (colour < 1 || colour >= 14 || is_daily(g) || g->lin.challenge_id == 0x2a
+            || g->challenge == 0x20
             || g->player.dirty != 0
             || is_has_collectible(&g->player, 0x4b)
             || is_has_collectible(&g->player, 0x12f)

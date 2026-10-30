@@ -75,9 +75,10 @@ room shockwave parameters as Monstro lands.
 variants start with the collectible and exercise combat. Devil-room chance remains unported.
 The `pills` scenario selects a real run colour for `ISAAC_PILL_EFFECT` and presses the
 pocket button. Set `ISAAC_PILL_LOW_HEALTH=1` with effect 1 or 6 to exercise the game's
-health-dependent replacement. The port covers Bad Trip, Balls of Steel, Bombs Are Key, Full Health,
-Health Up/Down, Pretty Fly, and range, speed, tears and luck up/down; the action mask
-restricts uses whose player, items or familiar path is not yet ported.
+health-dependent replacement. The port covers Bad Trip, Balls of Steel, Bombs Are Key,
+Full Health, Health Up/Down, Pretty Fly, and range, speed, tears and luck up/down; the action
+mask restricts uses whose player, items or familiar path is not yet ported. With
+`IS_CHECK_PILL_INIT=1`, `frames` also compares the debug run's initial pill shuffle and RNG.
 
 ## Training
 
