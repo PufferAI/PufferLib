@@ -73,7 +73,14 @@ dark fire embers, and the Crispy's ember spawning respectively. `monstros` exerc
 room shockwave parameters as Monstro lands.
 `items-pentagram`, `items-speed-ball`, `items-growth-hormones`, and `items-synthoil` cover
 pedestal pickup and combat; their `-given` variants start with the collectible and exercise
-combat. Devil-room chance remains unported.
+combat.
+`bombdoor` drops a bomb by the start room's door and walks out and back (Room::SaveState and
+RestoreState keep it). `devilroll` walks a stage-2 floor without debug 3 (`walkthrough`'s
+`godmode=False`), so hits cost red hearts and the boss room's clear rolls the devil room
+chance; the lost roll is ported, a won one (the room and its door) still asserts.
+`ragman-revive` aims at Rag Man's rag lings (their pile and revive), `award-gish`,
+`-steven`, `-chad`, `-horseman` and `-conquest` take the bosses' own collectibles, and
+`champions-pills` the pill champions' drops.
 `items-wafer` covers pickup and combat; `items-wafer-damage` checks its damage cap on spikes.
 The `pills` scenario selects a real run colour for `ISAAC_PILL_EFFECT` and presses the
 pocket button. Set `ISAAC_PILL_LOW_HEALTH=1` with effect 1 or 6 to exercise the game's
@@ -103,7 +110,9 @@ stage seed into its start room (`floor-transition-rooms25e` traces it at 0). bui
 every trace in `build/isaac/floors` into `build/isaac/floor_states.bin` with the build's
 `IsGame` layout; each state carries its run's seeds (Seeds::SetStartSeed over the recorded
 start seed) and its floor dump's RoomConfig weights, so the floors below are generated as
-the game generates them.
+the game generates them. Record the floors with the current recorder: the item, card and
+pill RNGs, the pill pool and the run's History come from its blobs (12, 13, 15-18), and a
+state without them has dead RNGs (tarot cards and pills stay masked).
 
 The rewards follow the NetHack env's sweep-tuned recipes on the trainer's `[-1, 1]` reward
 clip: the goals pay the clip's maximum (NetHack's descent; here each floor's bosses beaten
