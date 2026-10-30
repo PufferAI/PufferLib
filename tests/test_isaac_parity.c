@@ -611,6 +611,9 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->pocket_card[0] = G(uint8_t, b, 0x29bc);
     p->pocket_id[1] = G(int, b, 0x29c0);
     p->pocket_card[1] = G(uint8_t, b, 0x29c4);
+    p->delayed_sound = G(int, b, 0x2eb0);
+    p->delayed_sound_timer = G(int, b, 0x2eb8);
+    p->delayed_sound_delay = G(int, b, 0x2ebc);
     p->trinket_timer[0] = G(int, b, 0x2adc);
     p->trinket_timer[1] = G(int, b, 0x2ae0);
     // the item animation ANM2 at +0x750 is a copy of the player's
@@ -1032,6 +1035,17 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
                     g->player.item_rng[k].s0 = G(uint32_t, rng->b, 16 * k + 4);
                     g->player.item_rng[k].s1 = G(uint32_t, rng->b, 16 * k + 8);
                     g->player.item_rng[k].s2 = G(uint32_t, rng->b, 16 * k + 12);
+                }
+            }
+            const Blob* cards = rec_blob(r, 15);
+            if (cards != NULL) {
+                int n = (int)(cards->size / 16);
+                assert(n <= IS_N_CARDS);
+                for (int k = 0; k < n; k++) {
+                    g->player.card_rng[k].seed = G(uint32_t, cards->b, 16 * k);
+                    g->player.card_rng[k].s0 = G(uint32_t, cards->b, 16 * k + 4);
+                    g->player.card_rng[k].s1 = G(uint32_t, cards->b, 16 * k + 8);
+                    g->player.card_rng[k].s2 = G(uint32_t, cards->b, 16 * k + 12);
                 }
             }
         }
