@@ -9528,10 +9528,10 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [201], {
-        9, 11, 21, 50, 51, 54, 60, 63, 68, 69, 70, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [199], {
+        9, 11, 21, 50, 54, 60, 63, 68, 69, 70, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
-        139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
+        139, 140, 141, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
         217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 254, 256, 258, 260, 262, 274, 276,
@@ -9545,7 +9545,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [201], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 201; i++) {
+    for (int i = 0; i < 199; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -14275,11 +14275,26 @@ IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
     assert(0);
 }
 
-// Entity_Player::UseCard (the cards slice)
+// Entity_Player::UseCard: resource-doubling playing cards.
 IS_FN void is_use_card(IsGame* g, int card) {
-    (void)g;
-    (void)card;
-    assert(0);
+    IsPlayer* p = &g->player;
+    assert(g->challenge != 0x20 && !is_has_collectible(p, 0x1c3));
+    is_player_animate_pickup(g, IS_AN_UseItem);
+    switch (card) {
+    case 0x17: is_add_bombs(p, p->num_bombs ? p->num_bombs : 2); break;
+    case 0x18: is_add_coins(g, p->num_coins ? p->num_coins : 2); break;
+    case 0x19: is_add_keys(p, p->num_keys ? p->num_keys : 2); break;
+    case 0x1a:
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, p->hearts ? p->hearts : 2);
+        }
+        break;
+    default: assert(0);
+    }
+    if (is_random_n(&g->mt, 2) == 0) {
+        static const int sounds[] = {0x183, 0x184, 0x186, 0x185};
+        is_hook(g, 'Q', sounds[card - 0x17] << 16 | 900);
+    }
 }
 
 // Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
@@ -14291,8 +14306,7 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
 
 // Whether UseCard's case for this card is ported (the cards slice lists them)
 IS_FN int is_card_use_ported(int card) {
-    (void)card;
-    return 0;
+    return 0x17 <= card && card <= 0x1a;
 }
 
 // The env's mask for the pill/card button: the first pocket slot holds an item whose use
