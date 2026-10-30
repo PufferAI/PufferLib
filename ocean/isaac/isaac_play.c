@@ -36,6 +36,10 @@ void isaac_play_import(const uint8_t* rec, long len) {
     Trace t = {rec, rec + len};
     int ok = trace_next(&t, &play_rec);
     assert(ok && play_rec.kind == 'F' && t.p == t.end);
+    // the sim's scheduled effect sounds (drip landings, blasts) are consumed by its own
+    // updates, which the runner never runs: a water room's drips filled the 32 slots
+    // (is_drip_adopt's assert ended a watch on floor 2)
+    play_g.n_effect = 0;
     import_game(&play_g, &play_rec);
     for (int k = 0; k < play_rec.n_ents; k++) {
         if (play_rec.ents[k].type != 1) {
