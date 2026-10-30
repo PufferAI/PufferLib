@@ -17981,7 +17981,8 @@ IS_FN IS_NOINLINE void is_ai_clotty(IsGame* g, int s) {
     e->friction = e->friction * 0.9f;
     if (st < 3 || (st != 8 && st >= 5)) {
         n->ed0 = 0x1e;
-        n->state = is_random_n(&g->mt, 2) == 0 ? 4 : 5;
+        // cmp $1; sbb; and $4; add $4: a Random(2) of 0 spits at once (8), else it hops (4)
+        n->state = is_random_n(&g->mt, 2) == 0 ? 8 : 4;
         is_sprite_play(&e->sprite, IS_AN_Hop, 0);
         return;
     }
@@ -18168,7 +18169,11 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
-    assert(t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3);
+    assert(t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3 || t == 0xed);
+    // the Gurglings boss (0xed variant 1, subtypes 0 and 1); the Gurgling (0), the Turdling
+    // (2: the slippery creep 0x5e, its Dips and the fart) and subtype 2 (its damage cap on
+    // its own kind and the troll bombs) have no trace
+    assert(t != 0xed || (e->variant == 1 && e->subtype != 2));
     for (int i = 0; i < g->n_order; i++) {
         assert(g->ent[g->order[i]].type != 0x191);  // the climbable host
     }
@@ -18194,10 +18199,27 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             e->grid_coll = IS_EGC_WALLS;
         }
         n->state = 4;
+        if (t == 0xed && n->boss && e->subtype == 1 && e->spawner_type == 0) {
+            // the subtype-1 Gurglings: the room's own (unspawned) ones grow by half,
+            // rounded up, each new one at a free cell within 60 px, updated at once
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_type(g, 0xed, 1, q);
+            int own = 0;
+            for (int k = 0; k < nq; k++) {
+                own += g->ent[q[k]].spawner_type == 0;
+            }
+            int want = ((own + 1) >> 1) + own;
+            for (int k = nq; k < want; k++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                int c = is_spawn(g, 0xed, e->variant, e->subtype, at, v2(0, 0), s, seed);
+                is_npc_update(g, c);
+            }
+        }
         return;
     }
     int fly = t == 0x17 && e->variant == 2;
-    int charge = t == 0x17 || t == 0x37;
+    int charge = t == 0x17 || t == 0x37 || t == 0xed;
     if (g->ent[is_player_target(g, e)].type == 1 && (e->flags & 0x20000000)) {
         charge = 0;   // a charmed charger does not charge the player
     }
@@ -18223,7 +18245,14 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
         src = n->v1;   // the charge steers by v1
     }
     int dir;
-    if (fabsf(src.y) < fabsf(src.x)) {
+    if (t == 0xed) {
+        // the Gurgling's four: 0 up, 1 down, 2 left, 3 right (no flip)
+        if (fabsf(e->vel.x) <= fabsf(e->vel.y)) {
+            dir = 0.0f <= e->vel.y;
+        } else {
+            dir = 0.0f <= e->vel.x ? 3 : 2;
+        }
+    } else if (fabsf(src.y) < fabsf(src.x)) {
         dir = 0;
         e->flip_x = src.x < 0.0f;
         if (src.x < 0.0f) {
@@ -18232,13 +18261,32 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     } else {
         dir = (0.0f <= src.y) + 1;   // 1 is up, 2 is down
     }
-    int move = t == 0x37 ? (dir == 0 ? IS_AN_Hori : dir == 1 ? IS_AN_Up : IS_AN_Down)
+    static const int16_t gurgle_walk[4] = {IS_AN_WalkVert, IS_AN_WalkVert, IS_AN_WalkLeft,
+        IS_AN_WalkRight};
+    static const int16_t gurgle_charge[4] = {IS_AN_ChargeUp, IS_AN_ChargeDown,
+        IS_AN_ChargeLeft, IS_AN_ChargeRight};
+    int move = t == 0xed ? gurgle_walk[dir]
+        : t == 0x37 ? (dir == 0 ? IS_AN_Hori : dir == 1 ? IS_AN_Up : IS_AN_Down)
         : t == 0xf3 ? (dir == 0 ? IS_AN_Move_Hori : IS_AN_Move_Vert)
         : (dir == 0 ? IS_AN_Move_Hori : dir == 1 ? IS_AN_Move_Up : IS_AN_Move_Down);
     int attack = dir == 0 ? IS_AN_Attack_Hori : dir == 1 ? IS_AN_Attack_Up
         : IS_AN_Attack_Down;
     if (n->state == 3) {
-        assert(0);   // the 0xed boss's charge end
+        // the Gurgling's stop after a charge: at its 10th frame the subtype-0 boss lets out
+        // Attack Flies while a fresh Random(3) stays above their count, then walks again
+        e->friction = e->friction * 0.85f;
+        if (is_sprite_frame(&e->sprite) == 10 && e->subtype == 0) {
+            for (uint32_t k = 0; k < (uint32_t)is_random_n(&g->mt, 3); k++) {
+                V2 u = is_random_unit_vector(g);
+                uint32_t seed = is_mt_u32(&g->mt);
+                int f = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v2_mul(u, 40.0f)),
+                    v2_mul(u, 2.0f), s, seed);
+                g->ent[f].flags &= ~4ull;
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
     } else if (n->state == 4) {
         is_sprite_play(&e->sprite, move, 0);
         is_pf_move_randomly_axis_aligned(g, s, speed, 0);
@@ -18256,9 +18304,11 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
                     && (t == 0x37 || v2_len_sq(d) < 40000.0f)
                     && is_check_line(&g->room, cell, target, t == 0x37 ? 2 : 0, 0, 0, 0)
                     && !(e->flags & 0x1000a00)) {
-                is_sound(g, t == 0x37 ? 0xdd : 0xe0, 20);
+                is_sound(g, t == 0x37 ? 0xdd : t == 0xed ? 0x39 : 0xe0, 20);
                 n->v1 = v2_mul(is_axis_unit(d), t == 0x37 ? 1.55f : 1.3f);
-                if (t == 0x17 && e->variant == 1) {
+                if (t == 0xed && n->boss && e->subtype == 1) {
+                    n->v1 = v2_mul(n->v1, 1.5f);
+                } else if (t == 0x17 && e->variant == 1) {
                     n->v1 = v2_mul(n->v1, 0.9f);
                 }
                 if (fly) {
@@ -18338,11 +18388,17 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
                 }
             }
         } else {
-            assert(t == 0x17 || t == 0x37);
-            // the reset when the charge hit a wall, a tear or too slowly
+            assert(t == 0x17 || t == 0x37 || t == 0xed);
+            // the reset when the charge hit a wall, a tear or too slowly; the Gurgling
+            // stops (state 3) instead
             if (e->grid_hit || (e->flags & 0x1000a00)
                     || ((e->flags & 0x80) && v2_len(e->vel) < 3.0f)) {
                 is_pf_reset_movement_target(n);
+                if (t == 0xed) {
+                    is_sprite_play(&e->sprite, IS_AN_Stop, 0);
+                    n->state = 3;
+                    goto next;
+                }
                 n->state = 4;
                 n->state_frame++;
                 return;
@@ -18355,8 +18411,8 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             } else {
                 e->pos.x = e->pos.x * 0.9f + cell.x * 0.1f;
             }
-            is_sprite_play(&e->sprite, t == 0x37 ? (dir == 0 ? IS_AN_Hori
-                : dir == 1 ? IS_AN_Up : IS_AN_Down) : attack, 0);
+            is_sprite_play(&e->sprite, t == 0xed ? gurgle_charge[dir] : t == 0x37
+                ? (dir == 0 ? IS_AN_Hori : dir == 1 ? IS_AN_Up : IS_AN_Down) : attack, 0);
         }
     } else if (n->state == 9) {
         assert(t == 0x1f || t == 0xf3);
@@ -18383,7 +18439,21 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             n->state = 4;
         }
     }
+next:
     n->state_frame++;
+    if (t == 0xed && 9.0f < v2_len_sq(e->vel) && is_frame(g, e, 5, 0)) {
+        // the Gurgling's trail: a splat, and while it charges the boss's red creep (1.23x,
+        // updated at once; subtype 1's charges leave none)
+        is_make_splat(g, e->pos, is_random(&g->mt) * 0.39f + 0.2f);
+        if (n->state == 8 && e->subtype == 0) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+            g->ent[w].u.eff.sprite_scale = v2(1.23f, 1.23f);
+            g->ent[w].u.eff.rotation = 0.0f;
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+        }
+    }
 }
 
 
@@ -21598,7 +21668,7 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         is_ai_fireplace(g, s);
         break;
     case 0xed:
-        assert(0);  // ai_maggot_leech and gameplay creep belong to walkers and effects slices
+        is_ai_maggot_leech(g, s);   // the Gurglings boss (its variants assert there)
         break;
     default:
         assert(0);
@@ -27862,7 +27932,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
         || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
-        || t == 0x195 || t == 0x3e);
+        || t == 0x195 || t == 0x3e || t == 0xed);
     assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
@@ -27922,9 +27992,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if ((o->type == 0x1e || o->type == 0x55) && (uint32_t)(t - 0xce) < 2 && !charmed) {
         return 1;
     }
-    // a charging brain or knight that runs into anything but a player, a tear or a bomb
-    // gives up its charge
-    if (first && (t == 0x20 || t == 0x29 || t == 0xed) && o->type != 2
+    // a charging brain, knight or Gurgling that runs into anything but a player, a tear or
+    // a familiar gives up its charge (LAB_005af315: the first call of a pair reaches it, and
+    // so does the second for anything but the player and the 0x43/0x3e familiars)
+    if ((t == 0x20 || t == 0x29 || t == 0xed) && o->type != 2
             && e->u.npc.state == 8 && o->type != 1 && o->type != 3) {
         e->u.npc.state = 4;
         is_pf_reset_movement_target(&e->u.npc);
