@@ -1812,6 +1812,8 @@ typedef struct IsGame {
                             // the Broken Shovel quest began
     int manager_228;        // Manager+0x228, read by Room::TryTriggerShovelQuest
     uint8_t ambush_active;  // Game+0x216090 (Ambush::IsActive)
+    uint8_t history[IS_MAX_COLLECTIBLE];    // Game+0xa0d8 History: every collectible
+                            // AddCollectible gave this run (History::HasCollectible)
     IsRoom room;
     uint8_t room_loaded;    // Room+0 set once Room::Init has placed the room's entities
     uint8_t room_first_visit;   // Room+1
@@ -11543,12 +11545,34 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
             uint32_t seed = is_mt_u32(&g->mt);
             (void)is_grid_spawn(g, cell, IS_GRID_TRAPDOOR, 0, seed, 0);
         }
-        // Room::GetBossID's substitutions (the History and item-pool lookups below only
-        // fire for the late bosses' ids: the save's History is empty in the recorder's
-        // sandbox, and the item pools the boss room uses hold no 0xf9)
+        // Room::GetBossID's substitutions: Conquest, the Headless Horseman, C.H.A.D., Gish and
+        // Steven leave their own collectible while the run's History lacks it (Steven Little
+        // Steven on a Random(6) but 0, unless the player holds it); PersistentGameData's
+        // TryUnlock calls are save state. The item pools the boss room uses hold no 0xf9
         int id = g->room.music_id;
-        assert(id != 0x26 && id != 0x16 && id != 0x15 && id != 0x13 && id != 0x14);
-        if ((uint32_t)(id - 9) < 4) {
+        int own = 0;
+        if (id == 0x26 && !g->history[0xb5]) {
+            id = 0xb5;
+            own = 1;
+        } else if (id == 0x16 && !g->history[0x82]) {
+            id = 0x82;
+            own = 1;
+        } else if (id == 0x15 && !g->history[0x60]) {
+            id = 0x60;
+            own = 1;
+        } else if (id == 0x13 && !g->history[0x63]) {
+            id = 0x63;
+            own = 1;
+        } else if (id == 0x14 && (!g->history[0x32] || !g->history[0x64])) {
+            id = !is_has_collectible(&g->player, 0x64) && is_rng_int(&rng, 6) != 0 ? 0x64 : 0x32;
+            own = 1;
+        }
+        // a History that already holds the boss's item falls through to the seeded roll:
+        // no trace has it yet
+        assert(own || !(id == 0x26 || id == 0x16 || id == 0x15 || id == 0x13 || id == 0x14));
+        if (own) {
+            is_item_pool_remove_collectible(g, id);
+        } else if ((uint32_t)(id - 9) < 4) {
             // the Basement's bosses: a Random(2) picks 0x149 or 0xcf, and a player who
             // already owns that collectible gets it again instead
             id = is_rng_int(&rng, 2) == 0 ? 0x149 : 0xcf;
@@ -14203,6 +14227,7 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
     }
     assert(g->ent[0].variant == 0);
     p->n_collectible[id]++;
+    g->history[id] = 1;     // History::AddHistoryItem
     if (c->type == 3 && !touched) {
         is_active_item_slot(g, c, id, charge);
     } else {

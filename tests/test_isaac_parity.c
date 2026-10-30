@@ -1163,6 +1163,17 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             g->room.red_heart_damage = (uint8_t)G(int, gb, 104);
         }
     }
+    // the run's History (blob 18: 24-byte HistoryItems, the collectible at +4; cmp_devil
+    // compares it first); a trace recorded before it takes the held collectibles
+    const Blob* hb = rec_blob(r, 18);
+    for (int id = 0; id < IS_MAX_COLLECTIBLE; id++) {
+        g->history[id] = hb == NULL && g->player.n_collectible[id] > 0;
+    }
+    for (uint32_t k = 0; hb != NULL && k + 24 <= hb->size; k += 24) {
+        int id = G(int, hb->b, k + 4);
+        assert(0 <= id && id < IS_MAX_COLLECTIBLE);
+        g->history[id] = 1;
+    }
     return desc;
 }
 
@@ -1196,7 +1207,7 @@ static void cmp_i(Diff* d, const char* what, int frame, long sim, long game) {
 
 // The level state flags the sim keeps (Level+0x9a70 bits 0/1 a beggar killed, 2 red-heart
 // damage, 5 any damage, 6 a shop fight) and, in the traces that record them, the devil room
-// chance's other inputs and the level's second RNG its roll draws
+// chance's other inputs, the level's second RNG its roll draws and the run's History
 static void cmp_devil(Diff* d, const IsGame* g, const Rec* r) {
     const Blob* b = rec_blob(r, 6);
     int frame = r->isaac_frame;
@@ -1209,6 +1220,21 @@ static void cmp_devil(Diff* d, const IsGame* g, const Rec* r) {
         cmp_i(d, "devil_disabled", frame, g->devil_disabled, G(int, b->b, 96));
         cmp_i(d, "last_devil_stage", frame, g->last_devil_stage, G(int, b->b, 100));
         cmp_i(d, "red_heart_damage", frame, g->room.red_heart_damage, G(int, b->b, 104));
+    }
+    const Blob* hb = rec_blob(r, 18);
+    if (hb != NULL) {
+        uint8_t game[IS_MAX_COLLECTIBLE] = {0};
+        for (uint32_t k = 0; k + 24 <= hb->size; k += 24) {
+            int id = G(int, hb->b, k + 4);
+            assert(0 <= id && id < IS_MAX_COLLECTIBLE);
+            game[id] = 1;
+        }
+        for (int id = 0; id < IS_MAX_COLLECTIBLE; id++) {
+            if (g->history[id] || game[id]) {
+                cmp_i(d, "history", frame, (long)(g->history[id] * 1000 + id),
+                    (long)(game[id] * 1000 + id));
+            }
+        }
     }
 }
 

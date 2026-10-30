@@ -207,6 +207,16 @@ def pill_counts_blob(g, ents):
     return []
 
 
+def history_blob(g):
+    # Game+0xa0d8 History: the vector of 24-byte HistoryItems AddCollectible appends (the
+    # collectible at +4); Room::SpawnClearAward's special boss awards look it up. An empty
+    # History is an empty blob (a trace without blob 18 predates it)
+    a = g.game() + 0xa0d8
+    begin, end = struct.unpack("<QQ", g.read(a, 16))
+    assert 0 <= end - begin <= 24 * 1000 and (end - begin) % 24 == 0, (hex(begin), hex(end))
+    return [(18, a, g.read(begin, end - begin) if end > begin else b"")]
+
+
 def damage_blobs(g, ents):
     out = []
     for addr, b in ents:
@@ -281,7 +291,7 @@ def sync_contents(g, kind, args, extra=()):
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + item_rng_blob(g, ents) + card_rng_blob(g, ents)
-            + pill_counts_blob(g, ents) + damage_blobs(g, ents)
+            + pill_counts_blob(g, ents) + damage_blobs(g, ents) + history_blob(g)
             + trail_blobs(g, ents) + [fortunes_blob(g), pill_pool_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
@@ -3140,6 +3150,19 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "award_library": (award_library, ["--set-stage=1", "--set-stage-type=0"]),
     "award_boss": (award_boss, ["--set-stage=1", "--set-stage-type=0"]),
     "award_angel": (award_angel, ["--set-stage=1", "--set-stage-type=0"]),
+    # the boss awards that leave the boss's own collectible while the run's History lacks it
+    # (Gish, Steven, C.H.A.D., the Headless Horseman, Conquest; Steven's Random(6) picks
+    # Little Steven or Steven)
+    "award-gish": (lambda g, t, f, r: award_room(g, t, f, r, 5, 0x13), ["--set-stage=1",
+        "--set-stage-type=0"]),
+    "award-steven": (lambda g, t, f, r: award_room(g, t, f, r, 5, 0x14), ["--set-stage=1",
+        "--set-stage-type=0"]),
+    "award-chad": (lambda g, t, f, r: award_room(g, t, f, r, 5, 0x15), ["--set-stage=1",
+        "--set-stage-type=0"]),
+    "award-horseman": (lambda g, t, f, r: award_room(g, t, f, r, 5, 0x16), ["--set-stage=1",
+        "--set-stage-type=0"]),
+    "award-conquest": (lambda g, t, f, r: award_room(g, t, f, r, 5, 0x26), ["--set-stage=1",
+        "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
     "maze": (maze, ["--set-stage=1", "--set-stage-type=0"]),
