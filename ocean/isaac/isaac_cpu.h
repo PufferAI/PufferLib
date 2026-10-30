@@ -53,6 +53,7 @@ static struct {
     IsGame* bases;
     int n_base;
     int lines[ISAAC_FAULT_LINES];   // per isaac.h line, the episodes its assert ended
+    long faults;                    // their sum, for the periodic snapshot
     int rendering;
 } g_isaac;
 
@@ -67,9 +68,18 @@ void puf_init(Env* env, Dict* kwargs) {
     env->rng = 0x2545f491u * (env->rng + 1) + 1u;
 }
 
+// Every 20000 faults a snapshot of the tally goes to stderr (the trainer's log), so a long
+// run shows what content its episodes end on without waiting for puf_close's report
 static void isaac_tally(int line) {
     __atomic_fetch_add(&g_isaac.lines[line < ISAAC_FAULT_LINES ? line : 0], 1,
         __ATOMIC_RELAXED);
+    if (__atomic_add_fetch(&g_isaac.faults, 1, __ATOMIC_RELAXED) % 20000 == 0) {
+        static int copy[ISAAC_FAULT_LINES];
+        for (int l = 0; l < ISAAC_FAULT_LINES; l++) {
+            copy[l] = __atomic_load_n(&g_isaac.lines[l], __ATOMIC_RELAXED);
+        }
+        isaac_report_faults(copy);
+    }
 }
 
 // A new episode under the soft asserts: a fresh floor whose generation (Level::Init, the
