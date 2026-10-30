@@ -2863,6 +2863,20 @@ def rocksgrid(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=40)
 
 
+def tintedrocks(g, t, frames, rng):
+    # tinted (4) and super special (22) rocks around the room and player bombs every 40
+    # frames: GridEntity_Rock::Destroy's pickup burst, its short path and the long one
+    # (the drop direction, the trinkets' extra drops, the pickups, whose updates bit 32
+    # records)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddBombs(30) return 1")
+    cells = [(2, 2, 4, 0, 6100, 0), (4, 2, 22, 0, 6101, 0), (8, 2, 4, 0, 6102, 0),
+        (10, 2, 22, 0, 6103, 0), (2, 5, 4, 0, 6104, 0), (4, 5, 4, 0, 6105, 0),
+        (8, 5, 22, 0, 6106, 0), (10, 5, 4, 0, 6107, 0)]
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, True, 2 | 8 | 32 | 128, bomb=40)
+
+
 def npc_fireplaces(g, t, frames, rng):
     # the fireplace NPCs (33) in a 7x4 grid (80 units apart, so no two touch), all spawned
     # before the recording starts with 2 HP: one burned damage entry (1-3 HP, Random(3))
@@ -3157,6 +3171,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "cavesaltgrid": (walk, ["--set-stage=3", "--set-stage-type=2"]),
     "basementaltgrid": (walk, ["--set-stage=1", "--set-stage-type=2"]),
     "rocksgrid": (rocksgrid, ["--set-stage=1", "--set-stage-type=0"]),
+    "tintedrocks": (tintedrocks, ["--set-stage=1", "--set-stage-type=0"]),
     "arena": (arena, ["--set-stage=1", "--set-stage-type=0"]),
     "clear": (clear, ["--set-stage=1", "--set-stage-type=0"]),
     "walk": (walk, ["--set-stage=1", "--set-stage-type=0"]),

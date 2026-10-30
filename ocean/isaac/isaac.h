@@ -6736,14 +6736,17 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
     int n = base;
     if (is_rng_int(rng, 3) != 0) {
         (void)is_rock_drop_dir(g, pos, rng3);
-        assert(!is_has_trinket(g, &g->player, 0x2d) && !is_has_trinket(g, &g->player, 0x2c)
-            && !is_has_trinket(g, &g->player, 0x24) && !is_has_trinket(g, &g->player, 0));
+        // the long path: then the held trinkets' extra drops (0x2d a card, 0x2c a pill, 0x29
+        // a bomb, 0x22 a heart, 0x24 a key, each on its own Random(2); ids from the binary)
+        // and 0x2a's extra pickup. Unverified: the tintedrocks traces differ at the blast
+        // (the order its grid pass destroys the rocks in), so it stays asserted
+        assert(0);
         n += is_has_trinket(g, &g->player, 0x2a) ? 1 : 0;
     }
     for (int k = 0; k < n; k++) {
         float f = is_rng_float(rng);
         V2 vel = is_rock_drop_dir(g, pos, rng3);
-        int variant = 0x28;   // a nickel
+        int variant = 0x28;   // a bomb
         if (f < 0.6f) {
             assert(!is_has_trinket(g, &g->player, 0x16));
             int s = is_spawn(g, 5, 10, 3, pos, vel, 0, is_rng_next(rng));
@@ -6753,11 +6756,13 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
             }
             continue;
         } else if (f < 0.7f) {
-            variant = 0x1e;   // a penny
-        } else if (k == 0 && f < 0.71f) {
-            variant = 0x32;   // a bomb
+            variant = 0x1e;   // a key
         } else if (k == 0 && f < 0.9f) {
-            variant = 0x3c;   // a key
+            // the first drop's chest (0x32 below 0.71, else the locked 0x3c) ends the
+            // burst: Destroy returns after its update
+            int s = is_spawn(g, 5, f < 0.71f ? 0x32 : 0x3c, 0, pos, vel, 0, is_rng_next(rng));
+            is_pickup_update(g, s);
+            return;
         }
         int s = is_spawn(g, 5, variant, 0, pos, vel, 0, is_rng_next(rng));
         is_pickup_update(g, s);
