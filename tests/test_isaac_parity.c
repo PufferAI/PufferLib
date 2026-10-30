@@ -1151,6 +1151,17 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             // the clear award's L-room test: the descriptor's RoomConfig Shape
             is_desc(g, g->room_index)->cfg_shape = (int8_t)G(int, gb, 76);
         }
+        if (rec_blob(r, 6)->size >= 108) {
+            // the devil room chance's inputs and the level's second RNG it is rolled on
+            // (cmp_devil compares them at every frame first)
+            g->lev.rng2.seed = G(uint32_t, gb, 80);
+            g->lev.rng2.s0 = G(uint32_t, gb, 84);
+            g->lev.rng2.s1 = G(uint32_t, gb, 88);
+            g->lev.rng2.s2 = G(uint32_t, gb, 92);
+            g->devil_disabled = (uint8_t)G(int, gb, 96);
+            g->last_devil_stage = G(int, gb, 100);
+            g->room.red_heart_damage = (uint8_t)G(int, gb, 104);
+        }
     }
     return desc;
 }
@@ -1180,6 +1191,24 @@ static void cmp_i(Diff* d, const char* what, int frame, long sim, long game) {
         if (d->printed++ < diff_cap) {
             printf("  frame %d %s: sim %ld game %ld\n", frame, what, sim, game);
         }
+    }
+}
+
+// The level state flags the sim keeps (Level+0x9a70 bits 0/1 a beggar killed, 2 red-heart
+// damage, 5 any damage, 6 a shop fight) and, in the traces that record them, the devil room
+// chance's other inputs and the level's second RNG its roll draws
+static void cmp_devil(Diff* d, const IsGame* g, const Rec* r) {
+    const Blob* b = rec_blob(r, 6);
+    int frame = r->isaac_frame;
+    if (b->size >= 76) {
+        cmp_i(d, "level_state", frame, (long)(g->level_state & 0x67),
+            (long)(G(uint64_t, b->b, 64) & 0x67));
+    }
+    if (b->size >= 108) {
+        cmp_i(d, "rng2.seed", frame, g->lev.rng2.seed, G(uint32_t, b->b, 80));
+        cmp_i(d, "devil_disabled", frame, g->devil_disabled, G(int, b->b, 96));
+        cmp_i(d, "last_devil_stage", frame, g->last_devil_stage, G(int, b->b, 100));
+        cmp_i(d, "red_heart_damage", frame, g->room.red_heart_damage, G(int, b->b, 104));
     }
 }
 
@@ -2713,6 +2742,7 @@ static int test_frames(int argc, char** argv) {
                 cmp_i(&d, "room enemies new", r->isaac_frame, g.room_enemies_new,
                     G(int, rec_blob(r, 1)->b, 0x16b4));
                 cmp_room(&d, r->isaac_frame, &g, &g.room, r);
+                cmp_devil(&d, &g, r);
                 cmp_mt(&d, r->isaac_frame, "frame", &g.mt, r);
                 cmp_sounds(&d, &dr, r);
                 if (g.stage != stage0) {

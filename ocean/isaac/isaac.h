@@ -490,6 +490,8 @@ typedef struct IsRoom {
     int bomb_timer;                           // Room+0x4174 the sacrifice troll-bomb countdown
     int shop_level;         // Room+0x3b80 Room::GetShopLevel (the shop's item count)
     int list_index;         // the current RoomDescriptor's +0x08 ListIndex
+    uint8_t red_heart_damage;   // Room+0x15c0 Room::SetRedHeartDamage (the player lost a red
+                                // heart in this room: the devil chance's no-hit bonus)
     V2 render_origin;       // +0x15b0 GetRenderPosition((-20, 60), false) = (19, -8)
     int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
     IsDoor door[8];         // the doors' own state (see IsDoor)
@@ -1801,11 +1803,13 @@ typedef struct IsGame {
     uint8_t crand_seeded;
     float darkness;         // Game+0x1f5dd4, the room's darkening (light pass gate)
     uint8_t lighting;       // Manager+0xf0a8, the lighting option (light pass gate)
-    uint8_t level_damaged;  // Level state flag 5: the player was hurt on this floor
-    uint8_t level_red_damage;   // Level::SetRedHeartDamage
+    uint8_t devil_disabled; // Level+9 Level::DisableDevilRoom (Level::Init clears it)
+    int last_devil_stage;   // Game+0x215e74 the stage whose boss room last spawned a devil door
     uint8_t player_dead;
     int room_index;         // Game+0x99f0 Level's current room index
-    uint64_t level_state;   // Level+0x9a70 (bit 0x10000: the Broken Shovel quest began)
+    uint64_t level_state;   // Level+0x9a70, cleared by Level::Init: bits 0/1 a (devil) beggar
+                            // killed, 2 red-heart damage, 5 any damage, 6 a shop fight, 0x10000
+                            // the Broken Shovel quest began
     int manager_228;        // Manager+0x228, read by Room::TryTriggerShovelQuest
     uint8_t ambush_active;  // Game+0x216090 (Ambush::IsActive)
     IsRoom room;
@@ -3395,7 +3399,7 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     }
     is_sound(g, 0x37, 2);
     if (!keep) {
-        g->level_damaged = 1;
+        g->level_state |= 0x20;   // Level::SetStateFlag(5)
     }
     if (g->debug_flags & 4) {
         n = 0;
@@ -3409,7 +3413,10 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             }
             is_player_add_hearts(p, -(int)n);
             if (!keep && n != 0 && p->hearts < p->max_hearts) {
-                g->level_red_damage = 1;
+                // Level::SetRedHeartDamage (its Level+0x9a58 reset feeds Greed mode's waves
+                // only) and Room::SetRedHeartDamage
+                g->level_state |= 4;
+                g->room.red_heart_damage = 1;
             }
         } else {
             int s = p->soul_hearts < (int)n ? p->soul_hearts : (int)n;
@@ -8833,15 +8840,70 @@ IS_FN int is_level_can_spawn_devil_room(IsGame* g) {
     return 1 < n;
 }
 
-// Room::TrySpawnDevilRoomDoor(force): only in the boss room, rolled on the level's second
-// RNG; the room itself is built by Level::InitializeDevilAngelRoom (levelgen) and the door
-// by make_door + a dust effect
+IS_FN int is_effect_num(const IsPlayer* p, int id);
+
+// Room::GetDevilRoomChance, added up in float as the game does. Challenge 0x11's flag byte
+// (Game+0x215e6b) and Greed mode's waves are not modelled
+IS_FN float is_room_devil_chance(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    assert(g->lin.challenge_id != 0x11 && !((uint32_t)(g->difficulty - 2) < 2));
+    float c = is_has_collectible(p, 0x33) ? 0.11f : 0.01f;   // Pentagram
+    if (is_has_collectible(p, 0x104)) {   // Black Candle
+        c = c + 0.15f;
+    }
+    if (1 < p->n_collectible[0x33]) {
+        c = c + 0.05f;
+    }
+    if (p->active_item == 0x22) {   // Book of Belial
+        c = c + 0.125f;
+    } else if (p->active_item == 0x4e) {   // Book of Revelations
+        c = c + 0.175f;
+    }
+    if (g->level_state & 1) {
+        c = c + 0.35f;
+    }
+    if (!g->room.red_heart_damage) {
+        c = c + 0.35f;
+    }
+    if (!(g->level_state & 4)) {
+        c = c + 0.99f;
+    }
+    if (g->level_state & 0x40) {
+        c = c + 0.1f;
+    }
+    if (g->last_devil_stage != 0 && 0 <= g->stage - g->last_devil_stage) {
+        if (g->stage - g->last_devil_stage < 2) {
+            c = c * 0.25f;
+        } else if (g->stage - g->last_devil_stage == 2) {
+            c = c * 0.5f;
+        }
+    }
+    if (g->devil_disabled) {
+        c = 0.0f;
+    }
+    if (is_has_collectible(p, 0xd7) || is_effect_num(p, 0xd7)) {   // Goat Head
+        c = 66.6f;
+    }
+    if (is_has_collectible(p, 499)) {   // Eucharist
+        c = 1.0f;
+    }
+    return c;
+}
+
+// Room::TrySpawnDevilRoomDoor(force): in the floor's last boss room the chance is rolled on
+// the level's second RNG, at the clear (force) and again at every entry into the cleared
+// room (Level::load_room). A lost roll disables the devil room for the floor (Level+9: the
+// later rolls' chance is 0); a won one builds the room (Level::InitializeDevilAngelRoom, or
+// Duality's two doors) and its door (make_door, force's dust burst): not ported
 IS_FN void is_room_try_spawn_devil_door(IsGame* g, int force) {
     (void)force;
     if (!is_level_can_spawn_devil_room(g) || g->room.list_index != g->lev.last_boss) {
         return;
     }
-    assert(0);   // GetDevilRoomChance, the room RNG roll, InitializeDevilAngelRoom
+    float chance = is_room_devil_chance(g);
+    float roll = is_rng_float(&g->lev.rng2);
+    assert(!(roll < chance || 1.0f <= chance));   // the devil/angel room and its door
+    g->devil_disabled = 1;
 }
 
 // Room::TrySpawnBossRushDoor(force): the boss room of Womb 2 (stage 6, or 5 with the
@@ -17438,16 +17500,40 @@ IS_FN IS_NOINLINE void is_ai_hopper(IsGame* g, int s) {
             }
         }
         if (n->state == 0x10) {
-            // revived: it poofs and the AI removes it
+            // a rag pile whose Rag Man is gone poofs and the AI removes it
             if (e->parent < 0) {
                 is_mt_u32(&g->mt);
                 is_cosmetic_effect(g, 0xf);
                 is_remove(e);
             }
         } else {
-            assert(!(e->dead && e->parent >= 0));   // the rag man's revive
-            if (n->state == 2 || n->state == 0x10) {
-                assert(0);   // the revive's Regen/Die animations
+            if (e->dead && e->parent >= 0) {
+                // a rag ling its Rag Man still leads does not die: it drops into a rag pile
+                // (state 0x10, "Die") the Rag Man revives (state 2, "Regen"), invincible at
+                // full health. Entity::RemoveStatusEffects clears the status flags (its
+                // timers, the shrink and the colour are not modelled); the blood poof's
+                // SpriteOffset and colour only draw it
+                e->dead = 0;
+                n->state = 0x10;
+                e->invincible = 1;
+                e->hp = e->max_hp;
+                e->ent_coll = 0;
+                e->grid_coll = IS_EGC_GROUND;
+                e->friction = e->friction * 0.3f;
+                e->flags &= 0xffffffffdfffe01full & ~0x400000000ull;
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 2);
+            }
+            if (n->state == 2) {
+                is_sprite_play(&e->sprite, IS_AN_Regen, 0);
+                if (is_sprite_finished(&e->sprite, -1)) {
+                    e->invincible = 0;
+                    n->state = 3;
+                    e->target_pos = v2(0, 0);
+                    e->ent_coll = 4;
+                }
+            } else if (n->state == 0x10) {
+                is_sprite_play(&e->sprite, IS_AN_Die, 0);
             }
         }
     }
@@ -27174,12 +27260,15 @@ spin:
                 is_sprite_play(&e->sprite, IS_AN_WalkVert, 0);
             }
         }
+        // the revive and shot rolls belong to the walk branch (LAB_005e7b81): a head throw
+        // (0xd) or a revive at a pile within 70 px (0xe) skips them
+        int walk = 0;
         if (n->i1 < 0x78 && !smash) {
-            // the plain walk branch
+            walk = 1;
         } else if (want <= raglings || lim <= raglings - dying) {
             if (n->i1 < 0x78
                     || 70.0f <= v2_len(v2_sub(dead_pos, e->pos))) {
-                // still healthy enough for the walk branch
+                walk = 1;   // still healthy enough for the walk branch
             } else {
                 n->state = 0xe;
             }
@@ -27187,9 +27276,9 @@ spin:
             n->state = 0xd;
             is_sound(g, 0x18a, 2);
         }
-        if (alt && is_random_n(&g->mt, 100) == 0) {
+        if (walk && alt && is_random_n(&g->mt, 100) == 0) {
             n->state = 0xe;
-        } else if (is_frame(g, e, 0xf, e->index)) {
+        } else if (walk && is_frame(g, e, 0xf, e->index)) {
             int r = (int)is_random_n(&g->mt, 100);
             if (r < 0x14 && py < px && n->projectile_cooldown < 1 && !smash) {
                 n->state = 8;
@@ -27318,9 +27407,11 @@ spin:
                 is_fire_boss_projectiles(g, s, 3,
                     g->ent[is_get_random_player(g, e->pos, 9999999.0f)].pos, 10.0f, &q);
             } else {
+                // EntityList::QueryType(0xf6, 1): every rag ling in the room, its piles
+                // revived and the standing ones healed by a quarter
                 for (int k = 0; k < g->n_order; k++) {
                     IsEnt* c = &g->ent[g->order[k]];
-                    if (c->type != 0x195) {
+                    if (c->type != 0xf6 || c->variant != 1) {
                         continue;
                     }
                     if (v2_len(v2_sub(c->pos, e->pos)) < 100.0f) {
@@ -34121,6 +34212,8 @@ IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     uint32_t seed = (unsigned)stage < 13 ? g->seeds.stage[stage] : 0;
     L->rng = is_rng(seed, 0x23);
     L->rng2 = is_rng(seed, 2);
+    g->level_state = 0;
+    g->devil_disabled = 0;
     is_reset_room_list(g);
     L->is_alt = (uint8_t)is_level_alt_roll(&L->rng, stage);
     L->heart_picked = 0;

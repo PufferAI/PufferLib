@@ -130,14 +130,19 @@ def game_blob(g):
     desc = g.ptr(g.room() + 8)
     cfg = g.ptr(desc + 0x10) if desc else 0
     m = g.ptr(G_MANAGER)
-    return (6, a, struct.pack("<5iI5iIfIiiQii", g.i32(a), g.i32(a + 4), g.i32(a + 0x296878),
-        g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
+    # last, the devil room chance's inputs: Level's second RNG (+0x99c4, which its roll
+    # draws), Level+9 DevilRoomDisabled, Game+0x215e74 the last devil door's stage and the
+    # room's red-heart damage byte (Room+0x15c0)
+    room = g.room()
+    return (6, a, struct.pack("<5iI5iIfIiiQii4Iiii", g.i32(a), g.i32(a + 4),
+        g.i32(a + 0x296878), g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
         g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
         g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
         g.i32(a + 0x99f0), g.read(m + 0xf0a8, 1)[0], g.f32(a + 0x1f5dd4), g.u32(a + 0xc),
         g.i32(desc + 8) if desc else 0, g.i32(a + 0x99f8),
         struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228),
-        g.i32(cfg + 0x3c) if cfg else 0))
+        g.i32(cfg + 0x3c) if cfg else 0, *struct.unpack("<4I", g.read(a + 0x99c4, 16)),
+        g.read(a + 9, 1)[0], g.i32(a + 0x215e74), g.read(room + 0x15c0, 1)[0]))
 
 
 def fortunes_blob(g):
@@ -325,7 +330,7 @@ def enemies(g):
 
 
 def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=True,
-        camp=None, backtrack=False):
+        camp=None, backtrack=False, godmode=True):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -340,7 +345,8 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
     kind, args = g.sync()
     assert kind == "F", (kind, args)
     print("start seed %08x, stage %d" % (seed, stage))
-    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    if godmode:
+        g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     if onehit:
         g.lua('Isaac.ExecuteCommand("debug 4") return 1')
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
@@ -464,6 +470,8 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
                 pre = level_inputs(g, False)
         record_sync(g, t, kind, args, held, extra)
         g.reply(["held %d" % held])
+        if not godmode and kind == "F" and player_hearts(g) < 1:
+            break   # without debug 3 the walk ends where the player dies
 
 
 def camp_desc_of(g, cell):
@@ -1058,6 +1066,15 @@ def player_xy(g):
     for a, b in g.entities():
         if struct.unpack_from("<i", b, 0x30)[0] == 1:
             return struct.unpack_from("<ff", b, 0x660)
+    raise RuntimeError("no player")
+
+
+def player_hearts(g):
+    # Hearts (+0x25b8) and SoulHearts (+0x25c0), in half hearts
+    for a, b in g.entities():
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            return (struct.unpack_from("<i", b, 0x25b8)[0]
+                + struct.unpack_from("<i", b, 0x25c0)[0])
     raise RuntimeError("no player")
 
 
@@ -2113,6 +2130,38 @@ def ragman_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(405, 0, 0, 320, 180)], (405,), hp=60, variants=(0,))
 
 
+def ragman_revive(g, t, frames, rng):
+    # Rag Man (405 variant 0, 400 HP) while the player stands still and shoots along the
+    # axis of its nearest standing rag ling (246 variant 1; standing still keeps the walk
+    # out of the open doors of the room it was spawned in): a rag ling killed while its Rag
+    # Man lives drops into a rag pile (ai_hopper's state 0x10) that the Rag Man revives
+    # (state 2)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("local e = Isaac.Spawn(405, 0, 0, Vector(320, 180), Vector(0, 0), nil) "
+        "e.MaxHitPoints = 400 e.HitPoints = 400 return 1")
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            x, y = player_xy(g)
+            ents = g.entities()
+            aims = [struct.unpack_from("<ff", b, 0x660) for a, b in typed(ents, 246)
+                if struct.unpack_from("<I", b, 0xec8)[0] not in (2, 0x10)]
+            aims = aims or [struct.unpack_from("<ff", b, 0x660) for a, b in typed(ents, 405)]
+            held = 0
+            if aims:
+                ex, ey = min(aims, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
+                dx, dy = ex - x, ey - y
+                if abs(dx) >= abs(dy):
+                    held = 32 if dx > 0 else 16
+                else:
+                    held = 128 if dy > 0 else 64
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def littlehorn_bosses(g, t, frames, rng):
     # Little Horn: the charge, the dark balls and the hole it drops the player into (bit
     # 128 records the bombs a boss color turns the dark balls into)
@@ -3099,6 +3148,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "secretbomb": (secretbomb, ["--set-stage=1", "--set-stage-type=0"]),
     "doorblast": (doorblast, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough2": (walkthrough, ["--set-stage=2", "--set-stage-type=0"]),
+    # without debug 3 the enemies' hits cost red hearts (Level/Room::SetRedHeartDamage) and
+    # the boss room's clear rolls the devil room chance (Room::TrySpawnDevilRoomDoor)
+    "devilroll": (lambda g, t, f, r: walkthrough(g, t, f, r, godmode=False),
+        ["--set-stage=2", "--set-stage-type=0"]),
     "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
     "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),
     "walkthrough5": (walkthrough, ["--set-stage=5", "--set-stage-type=0"]),
@@ -3174,6 +3227,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "horseman-bosses": (horseman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "blastocyst-bosses": (blastocyst_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ragman-bosses": (ragman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "ragman-revive": (ragman_revive, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
