@@ -3354,6 +3354,10 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     if ((6 < g->stage || 0 < g->victory_laps) && g->stage_type != 3) {
         n = 1 < (int)d ? d : 2;
     }
+    // Entity_Player::TakeDamage: The Wafer caps positive damage at one half-heart.
+    if (is_has_collectible(p, 0x6c) && 0 < (int)n) {
+        n = 1;
+    }
     if (flags & 0x200000) {
         n = 0;
     }
@@ -9529,9 +9533,9 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [197], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [196], {
         9, 11, 21, 50, 54, 60, 63, 68, 69, 75,
-        76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
+        76, 81, 87, 89, 90, 91, 100, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
         217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
@@ -9546,7 +9550,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [197], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 197; i++) {
+    for (int i = 0; i < 196; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }

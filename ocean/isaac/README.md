@@ -74,6 +74,7 @@ room shockwave parameters as Monstro lands.
 `items-pentagram`, `items-speed-ball`, `items-growth-hormones`, and `items-synthoil` cover
 pedestal pickup and combat; their `-given` variants start with the collectible and exercise
 combat. Devil-room chance remains unported.
+`items-wafer` covers pickup and combat; `items-wafer-damage` checks its damage cap on spikes.
 
 ## Training
 

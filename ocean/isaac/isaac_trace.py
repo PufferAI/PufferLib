@@ -2245,6 +2245,24 @@ def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
 
+def items_wafer(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [108])
+
+
+def items_wafer_damage(g, t, frames, rng):
+    g.lua("local p=Isaac.GetPlayer(0) p:AddCollectible(108, 0, true) "
+        "p.Position=Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
 def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
 
@@ -2872,6 +2890,8 @@ def champions_die(g, t, frames, rng):
 
 
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-wafer": (items_wafer, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-wafer-damage": (items_wafer_damage, ["--set-stage=7", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-synthoil": (items_synthoil, ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 70),
