@@ -3063,6 +3063,31 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "championsfade": (champions_fade, ["--set-stage=1", "--set-stage-type=0"]),
     "championsdie": (champions_die, ["--set-stage=1", "--set-stage-type=0"])}
 
+
+def card_use(g, t, frames, card, empty=False):
+    resources = ("p:AddBombs(-99) p:AddCoins(-99) p:AddKeys(-99)" if empty else
+        "p:AddBombs(3) p:AddCoins(4) p:AddKeys(5) p:AddHearts(-3)")
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCard(%d) %s return 1" % (card, resources))
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 1024 if n == 3 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
+for _card in range(0x17, 0x1b):
+    SCENARIOS["card-%d" % _card] = (
+        lambda g, t, f, r, card=_card: card_use(g, t, f, card),
+        ["--set-stage=1", "--set-stage-type=0"])
+for _card in range(0x17, 0x1a):
+    SCENARIOS["card-empty-%d" % _card] = (
+        lambda g, t, f, r, card=_card: card_use(g, t, f, card, True),
+        ["--set-stage=1", "--set-stage-type=0"])
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("scenario", choices=sorted(SCENARIOS))
