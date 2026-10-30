@@ -1842,6 +1842,7 @@ typedef struct IsGame {
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     uint32_t held;          // the button mask of this game frame
     uint32_t pressed;       // the mask's rising edges: Manager::IsActionTriggered
+    int orbit_half_frame;   // Manager frame parity during Entity_Player::Update
     int room_bosses;        // Room+0x4168 bosses left (Room::Update recomputes it)
     int room_bosses_new;    // EntityList+0xec bosses added since the last EntityList::Update
     int treasure_visits;    // Game+0x215e78 treasure rooms visited this run
@@ -3259,6 +3260,7 @@ IS_FN void is_player_update_pitfall_state(IsGame* g, uint32_t held) {
 IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
+    g->orbit_half_frame = interp;
     if (!interp) {
         is_sprite_update(&e->sprite);
         is_sprite_update(&p->item_sprite);
@@ -3340,6 +3342,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         V2 d = v2_sub(at, e->pos);
         e->pos = v2_len(d) <= 1.0f ? at : v2_add(e->pos, v2_div(d, 3.0f));
     }
+    g->orbit_half_frame = 0;
 }
 
 // ---- Player damage ----
@@ -14305,7 +14308,7 @@ IS_FN int is_pill_effect(const IsGame* g, int colour) {
     return effect;
 }
 
-// Entity_Player::UsePill: health pills and Bombs Are Key.
+// Entity_Player::UsePill: health, Bombs Are Key, Pretty Fly and stat pills.
 IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
     IsPlayer* p = &g->player;
     assert(g->challenge != 0x20);
@@ -14412,10 +14415,11 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
             || is_has_collectible(&g->player, 0x1ed)) {
         return 0;
     }
-    if (effect >= 11 && effect <= 18) {
-        // The tested EvaluateItems path is Isaac without passive items or trinkets.
+    if (effect == 1 || effect == 10 || (effect >= 11 && effect <= 18)) {
+        // These tested damage and EvaluateItems paths have no passive items or trinkets.
         if (g->player.trinkets[0] || g->player.trinkets[1]
-                || g->player.tear_delay_frames > 0) {
+                || g->player.tear_delay_frames > 0
+                || (effect == 1 && g->player.black_hearts)) {
             return 0;
         }
         for (int id = 1; id < IS_MAX_COLLECTIBLE; id++) {
@@ -23908,14 +23912,14 @@ IS_FN void is_familiar_add_to_orbit(IsGame* g, IsEnt* e, int layer) {
     is_familiar_recalc_orbit(g, e, layer, 1);
 }
 
-// Entity_Familiar::get_orbit_position: p plus the layer's ellipse point at the frame's
-// orbit angle. The angle is a double: -(speed * (float)frame) * pi * 0.5 + angle offset,
-// fmod 2pi (the 60 Hz frame's parity term is 0 during the even frame's EntityList pass)
+// Entity_Familiar::get_orbit_position: the manager's odd 60 Hz frame adds half a frame
+// to the game-frame orbit angle; EntityList updates run on the even frame.
 IS_FN V2 is_familiar_orbit_pos(IsGame* g, const IsEnt* e, V2 p) {
     const IsFamiliar* f = &e->u.familiar;
     assert(!is_has_trinket(g, &g->player, 0x6d));   // the taped worm's stored offset
     assert(0 <= f->orbit_layer && f->orbit_layer < 5);
-    double t = (double)(-f->orbit_speed * (float)g->frame) * 3.141592653589793 * 0.5
+    float frame = (float)g->frame + (g->orbit_half_frame ? 0.5f : 0.0f);
+    double t = (double)(-f->orbit_speed * frame) * 3.141592653589793 * 0.5
         + (double)f->orbit_angle_offset;
     float a = (float)fmod(t, 6.283185307179586);
     float sn, cs;

@@ -73,6 +73,10 @@ dark fire embers, and the Crispy's ember spawning respectively. `monstros` exerc
 room shockwave parameters as Monstro lands.
 `items-pentagram` and `items-speed-ball` cover pedestal pickup and combat; their `-given`
 variants start with the collectible and exercise combat. Devil-room chance remains unported.
+The `pills` scenario selects a real run colour for `ISAAC_PILL_EFFECT` and presses the
+pocket button. The port covers Bad Trip, Balls of Steel, Bombs Are Key, Full Health,
+Health Up/Down, Pretty Fly, and range, speed, tears and luck up/down; the action mask
+restricts uses whose player, items or familiar path is not yet ported.
 
 ## Training
 
