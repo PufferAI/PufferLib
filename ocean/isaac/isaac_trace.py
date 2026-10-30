@@ -32,6 +32,7 @@
 #              (Entity_Player+0x2958: 16-byte RNG states, one per collectible id; the seeds
 #              come from the spawn seed, so they cannot be recomputed from the recorded
 #              InitSeed)
+# Blob 15 holds the player's per-card RNG vector (+0x29a0), also seeded from spawn seed.
 # The direct descent scenario additionally records blob 14: StageTransition state, followed
 # on F records by NightmareScene's shuffled file order and current index; its first floor
 # dump also carries the loaded pools' RoomConfig weights as they are at that frame (the next
@@ -172,6 +173,16 @@ def item_rng_blob(g, ents):
     return []
 
 
+def card_rng_blob(g, ents):
+    # Entity_Player::Init's per-card RNGs, seeded from the unrecorded spawn seed.
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            begin, end = struct.unpack_from("<QQ", b, 0x29a0)
+            assert end > begin and end - begin <= 16 * 100, (hex(begin), hex(end))
+            return [(15, addr, g.read(begin, end - begin))]
+    return []
+
+
 def damage_blobs(g, ents):
     out = []
     for addr, b in ents:
@@ -245,7 +256,8 @@ def sync_contents(g, kind, args, extra=()):
     ents = g.entities()
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
-            + item_blob(g, ents) + item_rng_blob(g, ents) + damage_blobs(g, ents)
+            + item_blob(g, ents) + item_rng_blob(g, ents) + card_rng_blob(g, ents)
+            + damage_blobs(g, ents)
             + trail_blobs(g, ents) + [fortunes_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
@@ -3153,7 +3165,7 @@ def card_use(g, t, frames, card, empty=False):
         g.reply(["held %d" % held])
 
 
-for _card in range(0x17, 0x1b):
+for _card in (6, 7, 9, 11, 15, *range(0x17, 0x1b)):
     SCENARIOS["card-%d" % _card] = (
         lambda g, t, f, r, card=_card: card_use(g, t, f, card),
         ["--set-stage=1", "--set-stage-type=0"])

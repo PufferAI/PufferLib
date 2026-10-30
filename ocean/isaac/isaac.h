@@ -957,6 +957,8 @@ typedef struct IsPlayer {
     // per collectible id): its seeds come from the spawn seed, not the entity's InitSeed,
     // so the trace imports the states (blob 11) at every 'F'
     IsRng item_rng[IS_MAX_COLLECTIBLE];
+    IsRng card_rng[55];             // Entity_Player::Init, per-card RNG vector +0x29a0
+    int delayed_sound, delayed_sound_timer, delayed_sound_delay;  // +0x2eb0..+0x2ebc
     int active_item;                // +0x27fc the active item id (the dump's
                                     // TrinketMultiplier)
     int active_charge;              // +0x2800 ActiveCharge
@@ -3324,6 +3326,11 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
                 is_hook(g, 'U', 99);
             }
         }
+    }
+    // Entity_Player::Update: delayed announcer sounds count down on both update passes.
+    if (p->delayed_sound_timer > 0 && --p->delayed_sound_timer == 0) {
+        is_sound(g, p->delayed_sound, 2);
+        p->delayed_sound = 0;
     }
     if (g->stage_trans_state && p->target_trapdoor >= 0) {
         V2 at = is_grid_pos(&g->room, p->target_trapdoor);
@@ -14292,12 +14299,40 @@ IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
     assert(0);
 }
 
-// Entity_Player::UseCard: resource-doubling playing cards.
+// Entity_Player::UseCard: The Lovers, Hierophant, Justice, Temperance, Wheel and playing cards.
 IS_FN void is_use_card(IsGame* g, int card) {
     IsPlayer* p = &g->player;
     assert(g->challenge != 0x20 && !is_has_collectible(p, 0x1c3));
     is_player_animate_pickup(g, IS_AN_UseItem);
     switch (card) {
+    case 6:
+    case 7:
+    case 9: {
+        IsRng* rng = &p->card_rng[card];
+        assert(rng->seed != 0);
+        assert(card != 9 || !is_has_trinket(g, p, 0x16));
+        int n = card == 9 ? 4 : 2;
+        for (int i = 0; i < n; i++) {
+            int variant = card == 9 && i > 0 ? (i == 1 ? 0x28 : i == 2 ? 0x1e : 0x14) : 10;
+            int subtype = card == 6 ? 3 : card == 7 ? 1 : 0;
+            uint32_t seed = is_rng_next(rng);
+            V2 pos = is_find_free_pickup_spawn(g, g->ent[0].pos, 40.0f, 0);
+            is_spawn(g, 5, variant, subtype, pos, v2(0, 0), 0, seed);
+        }
+        break;
+    }
+    case 0xb:
+    case 0xf: {
+        IsRng* rng = &p->card_rng[card];
+        assert(rng->seed != 0);
+        is_sound(g, 0x109, 2);
+        int variant = card == 0xf ? 2 : (is_rng_int(rng, 3) == 0 ? 3 : 1);
+        uint32_t seed = is_rng_next(rng);
+        V2 pos = is_find_free_pickup_spawn(g, g->ent[0].pos, 40.0f, 0);
+        int slot = is_spawn(g, 6, variant, 0, pos, v2(0, 0), -1, seed);
+        g->ent[slot].flags |= 4;
+        break;
+    }
     case 0x17: is_add_bombs(p, p->num_bombs ? p->num_bombs : 2); break;
     case 0x18: is_add_coins(g, p->num_coins ? p->num_coins : 2); break;
     case 0x19: is_add_keys(p, p->num_keys ? p->num_keys : 2); break;
@@ -14310,7 +14345,18 @@ IS_FN void is_use_card(IsGame* g, int card) {
     }
     if (is_random_n(&g->mt, 2) == 0) {
         static const int sounds[] = {0x183, 0x184, 0x186, 0x185};
-        is_hook(g, 'Q', sounds[card - 0x17] << 16 | 900);
+        if (card == 6 || card == 7 || card == 0xb || card == 0xf) {
+            if (p->delayed_sound && p->delayed_sound_timer > 0) {
+                is_hook(g, 'Q', p->delayed_sound << 16 | p->delayed_sound_delay);
+            }
+            p->delayed_sound = card == 6 ? 0x17a : card == 7 ? 0x17c
+                : card == 0xb ? 0x187 : 0x172;
+            p->delayed_sound_timer = card == 6 || card == 7 ? 0x46 : 0x3c;
+            p->delayed_sound_delay = 900;
+        } else {
+            int sound = card == 9 ? 0x15d : sounds[card - 0x17];
+            is_hook(g, 'Q', sound << 16 | 900);
+        }
     }
 }
 
@@ -14323,7 +14369,8 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
 
 // Whether UseCard's case for this card is ported (the cards slice lists them)
 IS_FN int is_card_use_ported(int card) {
-    return 0x17 <= card && card <= 0x1a;
+    return card == 6 || card == 7 || card == 9 || card == 0xb || card == 0xf
+        || (0x17 <= card && card <= 0x1a);
 }
 
 // The env's mask for the pill/card button: the first pocket slot holds an item whose use
@@ -14331,6 +14378,11 @@ IS_FN int is_card_use_ported(int card) {
 IS_FN int is_pocket_use_ported(const IsGame* g) {
     const IsPlayer* p = &g->player;
     if (p->pocket_id[0] == 0 || is_has_trinket(g, p, 0x4f)) {
+        return 0;
+    }
+    if (p->pocket_card[0] && (p->pocket_id[0] == 6 || p->pocket_id[0] == 7
+            || p->pocket_id[0] == 9 || p->pocket_id[0] == 0xb || p->pocket_id[0] == 0xf)
+            && p->card_rng[p->pocket_id[0]].seed == 0) {
         return 0;
     }
     return p->pocket_card[0] ? is_card_use_ported(p->pocket_id[0])
@@ -34358,12 +34410,13 @@ IS_FN void is_level_player_inputs(IsGame* g) {
 // Entity_Player::TriggerNewStage for player 0 (variant 0, outside greed mode): the trapdoor
 // target cleared and the position (stage 1's (320, 380), otherwise the room's center); the
 // per-stage reseed from Level+0x9a10 of its Teleport!, Undefined and Cursed Eye RNGs (and
-// of one each in the trinket and card vectors, which the sim does not keep); the golden key
+// of one each in the trinket and pill vectors, which the sim does not keep); the golden key
 // and bomb and Bloody Lust's counter gone, cache flag 1 and EvaluateItems. Its familiars'
 // TriggerNewStage has none to run (Room::reset asserts on a familiar)
 IS_FN void is_player_trigger_new_stage(IsGame* g) {
     IsPlayer* p = &g->player;
     IsEnt* e = &g->ent[0];
+    assert(p->delayed_sound_timer == 0);  // TriggerNewStage's voice reset is unverified
     p->target_trapdoor = -1;
     assert(g->difficulty < 2 && g->challenge != 0x1f);
     e->pos = g->stage == 1 ? v2(320.0f, 380.0f) : is_room_center_pos(&g->room);
