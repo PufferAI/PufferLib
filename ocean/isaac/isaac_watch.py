@@ -61,9 +61,12 @@ def panel_at(width, height):
 def overlay_line(lib, last, units, at):
     # the mod's "viz" command: the panel's place, each head's softmax in 15ths and the
     # sampled indices, the value (the decoder's last output), every recurrent unit's state
-    # through v / (v + 1)
+    # through v / (v + 1). The decoder's 19 outputs: 9 movement, 5 shooting and 4 use logits
+    # (none, bomb, active item, pill/card), then the value
     dec = lib.isaac_play_decoder()
-    z = [dec[i] for i in range(15)]
+    mask = lib.isaac_play_mask()
+    # a masked option shows no probability (the sampler never picks it)
+    z = [dec[i] if i >= 18 or mask[i] else -1e9 for i in range(19)]
 
     def probs(logits):
         m = max(logits)
@@ -75,8 +78,8 @@ def overlay_line(lib, last, units, at):
     h = "".join("%x" % int(15.0 * v / (v + 1.0) + 0.5)
         for v in (max(st[i], 0.0) for i in range(units)))
     lib.isaac_play_last_action(last)
-    return "viz %d %d %s %s %d %d %.3f %s" % (at[0], at[1], probs(z[:9]), probs(z[9:14]),
-        last[0], last[1], z[14], h)
+    return "viz %d %d %s %s %s %d %d %d %.3f %s" % (at[0], at[1], probs(z[:9]),
+        probs(z[9:14]), probs(z[14:18]), last[0], last[1], last[2], z[18], h)
 
 
 class Watch:
@@ -89,7 +92,7 @@ class Watch:
         self.status = (ctypes.c_int * STATUS)()
         self.frames, self.busy, self.where = 0, 0.0, None
         self.overlay, self.units, self.at, self.viz = overlay, units, at, None
-        self.last = (ctypes.c_int * 2)()
+        self.last = (ctypes.c_int * 3)()
         self.g.sync()
 
     def act(self, first):

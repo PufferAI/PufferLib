@@ -91,6 +91,7 @@ static void isaac_cpu_reset(Env* env) {
     isaac_jmp = NULL;
     env->resetting = 0;
     is_observe(&env->g, env->agents[0].observations);
+    is_action_mask(&env->g, env->agents[0].action_mask);
 }
 
 void puf_reset(Env* env) {
@@ -123,6 +124,7 @@ void puf_step(Env* env) {
     isaac_step(env, &g_isaac.cfg, g_isaac.bases, g_isaac.n_base, a->actions, a->observations,
         a->rewards, a->terminals);
     isaac_jmp = NULL;
+    is_action_mask(&env->g, a->action_mask);
 }
 
 // Called for every env: the first call reports the faults and frees the base states

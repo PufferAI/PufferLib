@@ -3178,6 +3178,7 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
 IS_FN void is_flush_queue_item(IsGame* g);
 IS_FN void is_queue_item(IsGame* g, int id, int charge, int touched);
 IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp);
+IS_FN void is_player_control_pocket_item(IsGame* g, int interp);
 IS_FN void is_remove_collectible(IsGame* g, int id);
 IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype);
 IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out);
@@ -3277,6 +3278,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         is_player_control_movement(e, p, held);
         is_player_control_bombs(g, interp ? g->pressed : 0, interp);
         is_player_control_active_item(g, held, interp);
+        is_player_control_pocket_item(g, interp);
         is_player_control_shooting(g, held, interp);
         if (p->movement_direction != -1) {
             p->last_action_triggers |= 2;
@@ -14214,6 +14216,97 @@ IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
             || is_has_trinket(g, p, 100))) {
         p->dirty |= 0xfffffd9f;
         is_evaluate_items(g);
+    }
+}
+
+// The env's mask for the item button (isaac_env.h isaac_mask): whether a press now would
+// run a ported use. An uncharged or missing active makes the press a no-op, so it stays
+// masked too; the charged one must be an item whose UseActiveItem case is ported (The D6)
+IS_FN int is_active_use_ported(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    if (p->active_item == 0 || p->active_charge < is_item_config(p->active_item)->maxcharges) {
+        return 0;
+    }
+    return p->active_item == 0x69;
+}
+
+// ItemPool::GetPillEffect: the run's colour -> effect table (the pills slice ports the
+// ItemPool's pill shuffle, its RNG at +0x75c)
+IS_FN int is_pill_effect(const IsGame* g, int colour) {
+    (void)g;
+    (void)colour;
+    assert(0);
+    return 0;
+}
+
+// Entity_Player::UsePill (the pills slice)
+IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
+    (void)g;
+    (void)effect;
+    (void)colour;
+    assert(0);
+}
+
+// Entity_Player::UseCard (the cards slice)
+IS_FN void is_use_card(IsGame* g, int card) {
+    (void)g;
+    (void)card;
+    assert(0);
+}
+
+// Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
+IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
+    (void)g;
+    (void)colour;
+    return 0;
+}
+
+// Whether UseCard's case for this card is ported (the cards slice lists them)
+IS_FN int is_card_use_ported(int card) {
+    (void)card;
+    return 0;
+}
+
+// The env's mask for the pill/card button: the first pocket slot holds an item whose use
+// is ported, and nothing on the dispatch's path below is left unported
+IS_FN int is_pocket_use_ported(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    if (p->pocket_id[0] == 0 || is_has_trinket(g, p, 0x4f)) {
+        return 0;
+    }
+    return p->pocket_card[0] ? is_card_use_ported(p->pocket_id[0])
+        : is_pill_use_ported(g, p->pocket_id[0]);
+}
+
+// Entity_Player::control_pocket_item: a triggered pill/card button (not while the item
+// sprite plays UseItem) uses the first pocket slot. A pill: the familiars' TriggerPillUsed,
+// UsePill with the colour's effect, then the second slot moves up; a card: the slot moves
+// up first, then UseCard. PersistentGameData's counters and the HUD refresh draw nothing
+IS_FN void is_player_control_pocket_item(IsGame* g, int interp) {
+    IsPlayer* p = &g->player;
+    int triggered = interp && (g->pressed & IS_BTN_PILLCARD) != 0;
+    if (!p->controls_enabled || 0 < p->controls_cooldown || !triggered
+            || is_sprite_playing(&p->item_sprite, IS_AN_UseItem) || p->pocket_id[0] == 0) {
+        return;
+    }
+    p->last_action_triggers |= 8;
+    assert(!is_has_trinket(g, p, 0x4f));   // its 1-in-4 copy of the used pocket item
+    int id = p->pocket_id[0];
+    if (!p->pocket_card[0]) {
+        for (int k = 0; k < g->n_order; k++) {
+            assert(g->ent[g->order[k]].type != 3);   // Entity_Familiar::TriggerPillUsed
+        }
+        is_use_pill(g, is_pill_effect(g, id), id);
+        // then a pill that left the cache dirty (+0x27f0, p->dirty) copies it to the other
+        // players and runs EvaluateItems: the pills slice ports it with UsePill
+        p->pocket_id[0] = p->pocket_id[1];
+        p->pocket_card[0] = p->pocket_card[1];
+        p->pocket_id[1] = 0;
+    } else {
+        p->pocket_id[0] = p->pocket_id[1];
+        p->pocket_card[0] = p->pocket_card[1];
+        p->pocket_id[1] = 0;
+        is_use_card(g, id);
     }
 }
 
@@ -34472,6 +34565,10 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 //            (secret rooms once visited)
 //   pickups: the IS_OBS_N_PICKUP nearest pickups, IS_OBS_PICKUP features each (the last
 //            marks a pickup touching never collects: a Sticky Nickel, coin subtype 6)
+//   loadout: what the items made of the player (IS_OBS_LOAD): the TearFlags' low 20 bits
+//            (the shot), the active item (held, charge, usable now), the first pocket slot
+//            (pill, card, usable now), a trinket and the collectibles held. Last, so every
+//            feature before it keeps its index; the 3360 floats are a multiple of 8
 // Positions of records are relative to the player in units of 400 (10 cells), records
 // are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
 // the stored element type (the CUDA env defines it as bf16 before including this file).
@@ -34500,7 +34597,9 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
 #define IS_OBS_DOOR_AT (IS_OBS_PROJ_AT + IS_OBS_N_PROJ * IS_OBS_PROJ)
 #define IS_OBS_MAP_AT (IS_OBS_DOOR_AT + 8 * IS_OBS_DOOR)
 #define IS_OBS_PICKUP_AT (IS_OBS_MAP_AT + IS_OBS_MAP * IS_OBS_MAP * IS_OBS_MAPC)
-#define IS_OBS_SIZE (IS_OBS_PICKUP_AT + IS_OBS_N_PICKUP * IS_OBS_PICKUP)
+#define IS_OBS_LOAD 28
+#define IS_OBS_LOAD_AT (IS_OBS_PICKUP_AT + IS_OBS_N_PICKUP * IS_OBS_PICKUP)
+#define IS_OBS_SIZE (IS_OBS_LOAD_AT + IS_OBS_LOAD)
 
 IS_FN float is_obs_clamp(float v, float lo, float hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -34793,5 +34892,53 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
         is_obs_put(o, &i, e->u.pickup.price < 0);
         is_obs_put(o, &i, v == 20 && e->subtype == 6);
     }
+    // loadout: usable now is the env's mask (is_active_use_ported, is_pocket_use_ported)
+    for (int b = 0; b < 20; b++) {
+        is_obs_put(o, &i, (float)((p->tear_flags >> b) & 1));
+    }
+    int maxc = p->active_item ? is_item_config(p->active_item)->maxcharges : 0;
+    is_obs_put(o, &i, p->active_item != 0);
+    is_obs_put(o, &i, maxc > 0 ? is_obs_clamp((float)p->active_charge / maxc, 0, 1) : 0.0f);
+    is_obs_put(o, &i, is_active_use_ported(g));
+    is_obs_put(o, &i, p->pocket_id[0] != 0 && !p->pocket_card[0]);
+    is_obs_put(o, &i, p->pocket_id[0] != 0 && p->pocket_card[0]);
+    is_obs_put(o, &i, is_pocket_use_ported(g));
+    is_obs_put(o, &i, p->trinkets[0] != 0);
+    is_obs_put(o, &i, is_obs_clamp(is_collectible_count(p) / 10.0f, 0, 1));
     assert(i == IS_OBS_SIZE);
+}
+
+// ---- Env: actions ----
+
+// The policy's three heads (the trainer's ACT_SIZES): movement (none, left, right, up,
+// down, up-left, up-right, down-left, down-right), shooting (none, left, right, up, down)
+// and use (none, a bomb, the active item, the first pocket slot's pill or card). The env
+// and the real-game runner both map and mask through these, so they press the same buttons
+#define IS_ACT_MOVE 9
+#define IS_ACT_SHOOT 5
+#define IS_ACT_USE 4
+#define IS_ACT_N (IS_ACT_MOVE + IS_ACT_SHOOT + IS_ACT_USE)
+
+IS_FN uint32_t is_action_held(int move, int shoot, int use) {
+    static const uint32_t moves[IS_ACT_MOVE] = {0, IS_BTN_LEFT, IS_BTN_RIGHT, IS_BTN_UP,
+        IS_BTN_DOWN, IS_BTN_UP | IS_BTN_LEFT, IS_BTN_UP | IS_BTN_RIGHT,
+        IS_BTN_DOWN | IS_BTN_LEFT, IS_BTN_DOWN | IS_BTN_RIGHT};
+    static const uint32_t shoots[IS_ACT_SHOOT] = {0, IS_BTN_SHOOTLEFT, IS_BTN_SHOOTRIGHT,
+        IS_BTN_SHOOTUP, IS_BTN_SHOOTDOWN};
+    static const uint32_t uses[IS_ACT_USE] = {0, IS_BTN_BOMB, IS_BTN_ITEM, IS_BTN_PILLCARD};
+    return moves[move] | shoots[shoot] | uses[use];
+}
+
+// The legal actions (IS_ACT_N bytes): every movement and shot; of the use head none
+// always, a bomb while bombs are left, the item and pill/card buttons only when a press
+// runs a ported use (the sim would otherwise assert or, for the pocket, miss the game's use)
+IS_FN void is_action_mask(const IsGame* g, unsigned char* m) {
+    for (int k = 0; k < IS_ACT_MOVE + IS_ACT_SHOOT; k++) {
+        m[k] = 1;
+    }
+    unsigned char* u = m + IS_ACT_MOVE + IS_ACT_SHOOT;
+    u[0] = 1;
+    u[1] = g->player.num_bombs > 0;
+    u[2] = (unsigned char)is_active_use_ported(g);
+    u[3] = (unsigned char)is_pocket_use_ported(g);
 }

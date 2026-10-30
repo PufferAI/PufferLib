@@ -28,8 +28,8 @@
 #define PUFFER_ISAAC_ENV_H
 
 #define OBS_SIZE IS_OBS_SIZE
-#define NUM_ATNS 2
-#define ACT_SIZES {9, 5}
+#define NUM_ATNS 3
+#define ACT_SIZES {IS_ACT_MOVE, IS_ACT_SHOOT, IS_ACT_USE}
 #define ISAAC_FAULT_LINES 32768
 
 struct Log {
@@ -286,15 +286,10 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->n_pickups = 0;
 }
 
-// Movement: none, left, right, up, down, up-left, up-right, down-left, down-right;
-// shooting: none, left, right, up, down
+// The three heads' buttons (isaac.h is_action_held); the wrappers write is_action_mask's
+// legal actions next to each observation
 IS_FN static uint32_t isaac_held(const float* a) {
-    const uint32_t move[9] = {0, IS_BTN_LEFT, IS_BTN_RIGHT, IS_BTN_UP, IS_BTN_DOWN,
-        IS_BTN_UP | IS_BTN_LEFT, IS_BTN_UP | IS_BTN_RIGHT, IS_BTN_DOWN | IS_BTN_LEFT,
-        IS_BTN_DOWN | IS_BTN_RIGHT};
-    const uint32_t shoot[5] = {0, IS_BTN_SHOOTLEFT, IS_BTN_SHOOTRIGHT, IS_BTN_SHOOTUP,
-        IS_BTN_SHOOTDOWN};
-    return move[(int)a[0]] | shoot[(int)a[1]];
+    return is_action_held((int)a[0], (int)a[1], (int)a[2]);
 }
 
 IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault) {

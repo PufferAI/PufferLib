@@ -26,23 +26,25 @@ local pressed_at = {}
 local sync_bits = 0
 local viz_err = false
 
--- The watcher's overlay: "viz X Y M S MOVE SHOOT VALUE H", the policy's last decision, drawn
--- at every render in a 72x178-point panel whose top left is (X, Y) (the watcher puts it on
--- the right edge: the game's render points are the window's pixels over its integer
--- scale). M and S are the 9 movement and 5 shooting probabilities (one hex digit each, in
--- 15ths; movement none, left, right, up, down, up-left, up-right, down-left, down-right;
--- shooting none, left, right, up, down), MOVE and SHOOT the sampled indices, VALUE the
--- critic's estimate (its last 64 are plotted), H every recurrent unit's state (one hex
--- digit each, v / (v + 1), 256 per layer).
+-- The watcher's overlay: "viz X Y M S U MOVE SHOOT USE VALUE H", the policy's last decision,
+-- drawn at every render in a 72x178-point panel whose top left is (X, Y) (the watcher puts it
+-- on the right edge: the game's render points are the window's pixels over its integer
+-- scale). M, S and U are the 9 movement, 5 shooting and 4 use probabilities (one hex digit
+-- each, in 15ths; movement none, left, right, up, down, up-left, up-right, down-left,
+-- down-right; shooting none, left, right, up, down; use none, bomb, active item, pill/card,
+-- a masked one 0), MOVE, SHOOT and USE the sampled indices, VALUE the critic's estimate (its
+-- last 64 are plotted), H every recurrent unit's state (one hex digit each, v / (v + 1), 256
+-- per layer).
 local viz, vals = nil, {}
-local px, zero, BG, SEL, LINE, greens, reds, heat, cells = nil, nil, nil, nil, nil, {}, {}, {}, {}
+local px, zero, BG, SEL, LINE, greens, reds, blues, heat, cells =
+    nil, nil, nil, nil, nil, {}, {}, {}, {}, {}
 local MOVE_CELL = {{1, 1}, {0, 1}, {2, 1}, {1, 0}, {1, 2}, {0, 0}, {2, 0}, {0, 2}, {2, 2}}
 local SHOOT_CELL = {{1, 1}, {0, 1}, {2, 1}, {1, 0}, {1, 2}}
 local X0, Y0 = nil, nil
 
 local function viz_set(arg)
-    local x, y, m, s, am, as, v, h =
-        arg:match("^(%d+) (%d+) (%x+) (%x+) (%d+) (%d+) (%S+) (%x*)$")
+    local x, y, m, s, u, am, as, au, v, h =
+        arg:match("^(%d+) (%d+) (%x+) (%x+) (%x+) (%d+) (%d+) (%d+) (%S+) (%x*)$")
     if not viz then Isaac.DebugString("puffer: viz " .. (m and "parsed" or "unparsed")) end
     if not m then return end
     x, y = tonumber(x), tonumber(y)
@@ -56,10 +58,11 @@ local function viz_set(arg)
             end
         end
     end
-    local t = {move = {}, shoot = {}, hidden = {}, am = tonumber(am) + 1,
-        as = tonumber(as) + 1, value = tonumber(v) or 0}
+    local t = {move = {}, shoot = {}, use = {}, hidden = {}, am = tonumber(am) + 1,
+        as = tonumber(as) + 1, au = tonumber(au) + 1, value = tonumber(v) or 0}
     for i = 1, #m do t.move[i] = tonumber(m:sub(i, i), 16) end
     for i = 1, #s do t.shoot[i] = tonumber(s:sub(i, i), 16) end
+    for i = 1, #u do t.use[i] = tonumber(u:sub(i, i), 16) end
     for i = 1, #h do t.hidden[i] = tonumber(h:sub(i, i), 16) end
     viz = t
     vals[#vals + 1] = t.value
@@ -78,6 +81,7 @@ local function viz_init()
         local f = q / 15
         greens[q] = Color(0.08, 0.12 + 0.88 * f, 0.08, 0.95, 0, 0, 0)
         reds[q] = Color(0.12 + 0.88 * f, 0.08, 0.08, 0.95, 0, 0, 0)
+        blues[q] = Color(0.08, 0.15 + 0.6 * f, 0.15 + 0.85 * f, 0.95, 0, 0, 0)
         heat[q] = Color(f, f * f, 0.25 * (1 - f), 1, 0, 0, 0)
     end
 end
@@ -106,7 +110,14 @@ local function viz_render()
         if k == t.as then rect(x - 1, y - 1, 11, 11, SEL) end
         rect(x, y, 9, 9, reds[t.shoot[k] or 0])
     end
-    Isaac.RenderText(string.format("value %.2f", t.value), X0, Y0 + 42, 1, 1, 1, 0.9)
+    -- use: none, bomb, active item, pill/card
+    Isaac.RenderText("use", X0, Y0 + 42, 1, 1, 1, 0.9)
+    for k = 1, 4 do
+        local x = X0 + 22 + (k - 1) * 12
+        if k == t.au then rect(x - 1, Y0 + 43, 11, 11, SEL) end
+        rect(x, Y0 + 44, 9, 9, blues[t.use[k] or 0])
+    end
+    Isaac.RenderText(string.format("value %.2f", t.value), X0, Y0 + 56, 1, 1, 1, 0.9)
     local lo, hi = math.huge, -math.huge
     for i = 1, #vals do
         if vals[i] < lo then lo = vals[i] end
@@ -115,7 +126,7 @@ local function viz_render()
     local span = math.max(hi - lo, 0.05)
     for i = 1, #vals do
         local hgt = 1 + math.floor(19 * (vals[i] - lo) / span)
-        rect(X0 + i - 1, Y0 + 78 - hgt, 1, hgt, LINE)
+        rect(X0 + i - 1, Y0 + 88 - hgt, 1, hgt, LINE)
     end
     Isaac.RenderText("hidden", X0, Y0 + 92, 1, 1, 1, 0.9)
     px.Scale = Vector(0.25, 0.25)

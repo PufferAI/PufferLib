@@ -13,7 +13,8 @@ static IsGame play_g;
 static Rec play_rec;
 static PufferNet* play_net;
 static float play_obs[IS_OBS_SIZE];
-static int play_last[2];
+static int play_last[3];
+static const unsigned char* play_mask;
 
 // The checkpoint's network (the [policy] hidden_size/num_layers it was trained with)
 int isaac_play_init(const char* weights, int hidden, int layers, unsigned int seed) {
@@ -21,44 +22,63 @@ int isaac_play_init(const char* weights, int hidden, int layers, unsigned int se
     if (w == NULL) {
         return 0;
     }
-    int act_sizes[2] = {9, 5};
-    play_net = make_puffernet(w, 1, IS_OBS_SIZE, hidden, layers, act_sizes, 2);
+    int act_sizes[3] = {IS_ACT_MOVE, IS_ACT_SHOOT, IS_ACT_USE};
+    play_net = make_puffernet(w, 1, IS_OBS_SIZE, hidden, layers, act_sizes, 3);
     is_init_units();
     srand(seed);
     return 1;
 }
 
-// The game's state at one 'F' record (the bytes Trace.build made)
+// The game's state at one 'F' record (the bytes Trace.build made). The parity test's import
+// leaves the item-derived stats to EvaluateItems (it only compares them), so they are read
+// here from the player's own record: the observation sees the game's values
 void isaac_play_import(const uint8_t* rec, long len) {
     Trace t = {rec, rec + len};
     int ok = trace_next(&t, &play_rec);
     assert(ok && play_rec.kind == 'F' && t.p == t.end);
     import_game(&play_g, &play_rec);
+    for (int k = 0; k < play_rec.n_ents; k++) {
+        if (play_rec.ents[k].type != 1) {
+            continue;
+        }
+        const uint8_t* b = play_rec.ents[k].b;
+        IsPlayer* p = &play_g.player;
+        p->max_fire_delay = G(int, b, 0x26e0);
+        p->shot_speed = G(float, b, 0x26e4);
+        p->damage = G(float, b, 0x26f0);
+        p->tear_height = G(float, b, 0x26f4);
+        p->tear_falling_speed = G(float, b, 0x26f8);
+        p->tear_falling_accel = G(float, b, 0x26fc);
+        p->tear_flags = G(uint64_t, b, 0x2700);
+        p->move_speed = G(float, b, 0x27e4);
+        p->luck = G(float, b, 0x27e8);
+        p->can_fly = G(uint8_t, b, 0x27ec);
+        p->tear_poison_damage = G(float, b, 0x27f8);
+        break;
+    }
 }
 
 // One decision from the imported state; `first` clears the recurrent state as the trainer
-// does after a terminal. The observation stays in isaac_play_obs for checks.
+// does after a terminal. The observation stays in isaac_play_obs for checks; the use head
+// is masked as the env masks it (is_action_mask)
 uint32_t isaac_play_act(int first) {
     is_observe(&play_g, play_obs);
-    float act[2];
+    float act[3];
     float term = first ? 1.0f : 0.0f;
-    unsigned char mask[14];
-    memset(mask, 1, sizeof(mask));
+    static unsigned char mask[IS_ACT_N];
+    is_action_mask(&play_g, mask);
+    play_mask = mask;
     forward_puffernet(play_net, play_obs, act, mask, &term);
-    play_last[0] = (int)act[0];
-    play_last[1] = (int)act[1];
-    static const uint32_t move[9] = {0, IS_BTN_LEFT, IS_BTN_RIGHT, IS_BTN_UP, IS_BTN_DOWN,
-        IS_BTN_UP | IS_BTN_LEFT, IS_BTN_UP | IS_BTN_RIGHT, IS_BTN_DOWN | IS_BTN_LEFT,
-        IS_BTN_DOWN | IS_BTN_RIGHT};
-    static const uint32_t shoot[5] = {0, IS_BTN_SHOOTLEFT, IS_BTN_SHOOTRIGHT, IS_BTN_SHOOTUP,
-        IS_BTN_SHOOTDOWN};
-    return move[(int)act[0]] | shoot[(int)act[1]];
+    for (int h = 0; h < 3; h++) {
+        play_last[h] = (int)act[h];
+    }
+    return is_action_held((int)act[0], (int)act[1], (int)act[2]);
 }
 
 // The last decision's network, for isaac_watch.py's in-game overlay: the decoder's output
-// (the 9 movement and 5 shooting logits, then the value), every MinGRU layer's state after
-// the step (layers x hidden; never negative: each is a convex mix of its last value and a
-// positive candidate) and the two sampled action indices
+// (the 9 movement, 5 shooting and 4 use logits, then the value), every MinGRU layer's state
+// after the step (layers x hidden; never negative: each is a convex mix of its last value
+// and a positive candidate) and the three sampled action indices
 const float* isaac_play_decoder(void) {
     return play_net->decoder->output;
 }
@@ -68,8 +88,14 @@ const float* isaac_play_gru_state(void) {
 }
 
 void isaac_play_last_action(int* out) {
-    out[0] = play_last[0];
-    out[1] = play_last[1];
+    for (int h = 0; h < 3; h++) {
+        out[h] = play_last[h];
+    }
+}
+
+// The last decision's action mask (IS_ACT_N bytes): the overlay hides masked options
+const unsigned char* isaac_play_mask(void) {
+    return play_mask;
 }
 
 // The env's episode bookkeeping on the imported state, ISAAC_PLAY_STATUS ints: live enemies
