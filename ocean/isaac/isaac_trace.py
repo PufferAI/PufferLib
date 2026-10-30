@@ -926,6 +926,16 @@ def worms(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def grubs(g, t, frames, rng):
+    # the Grub (239): a chain of four segments 40 px apart (the state-0 proximity check
+    # links them) that walks at random and, lined up with the player, charges along its
+    # axis until it hits a grid entity (ai_larryjr's I1)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for x in (200, 240, 280, 320):
+        g.lua("Isaac.Spawn(239, 0, 0, Vector(%d, 200), Vector(0, 0), nil) return 1" % x)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def waves(g, t, frames, rng):
     # Entity_Effect's 0x3d wave (the roundy's ring): its BombDamage rays (10 damage in a
     # radius of 20) and the 0x3e ground breaks, spawned around the room with enemies and
@@ -3278,6 +3288,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"]),
     "worms": (worms, ["--set-stage=1", "--set-stage-type=0"]),
+    "grubs": (grubs, ["--set-stage=1", "--set-stage-type=0"]),
     "swarms": (swarms, ["--set-stage=1", "--set-stage-type=0"]),
     "waves": (waves, ["--set-stage=1", "--set-stage-type=0"]),
     "hoppers": (hoppers, ["--set-stage=1", "--set-stage-type=0"]),

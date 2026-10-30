@@ -25659,7 +25659,22 @@ IS_FN IS_NOINLINE V2 is_larryjr_head(IsGame* g, int s) {
     if (0x1e < n->projectile_cooldown) {
         n->projectile_cooldown--;
         spit = 0;   // the game jumps to the animation
-    } else if (e->variant == 0) {
+    } else if (e->type == 0xef && n->i1 != 0) {
+        // the Grub's charge (LAB_005f4934, either variant): along its axis until it hits a
+        // grid entity
+        if (!e->grid_hit && !(e->flags & 0x1000b00)) {
+            e->friction = e->friction * 0.9f;
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(e->target_pos, 3.7f), e->friction));
+            }
+        } else {
+            n->i1 = 0;
+            e->target_pos = v2(0, 0);
+        }
+    } else if (e->variant == 0 || e->type == 0xef) {
+        // LAB_005f482d: the random walk; the Grub (either variant) picks a charge every 50
+        // frames when the player, led by its velocity, is within 20 px of an axis on a free
+        // line
         is_pf_move_randomly_axis_aligned(g, s, 2.0f, 0);
         if (e->type == 0xef && !(e->flags & 0x1000a00)) {
             if (0x32 < n->state_frame) {
@@ -25673,23 +25688,11 @@ IS_FN IS_NOINLINE V2 is_larryjr_head(IsGame* g, int s) {
                     e->target_pos = is_axis_unit(d);
                     n->state_frame = 0;
                     n->i1 = 1;
-                    assert(0);   // NPCAI_Pathfinder::ResetMovementTarget
+                    is_pf_reset_movement_target(n);
                 }
             } else {
                 n->state_frame = n->state_frame + 1;
             }
-        }
-    } else if (e->type == 0xef) {
-        if (n->i1 == 0) {
-            is_pf_move_randomly_axis_aligned(g, s, 2.0f, 0);
-        } else if (!e->grid_hit && !(e->flags & 0x1000b00)) {
-            e->friction = e->friction * 0.9f;
-            if (e->friction != 0.0f) {
-                e->vel = v2_add(e->vel, v2_div(v2_mul(e->target_pos, 3.7f), e->friction));
-            }
-        } else {
-            n->i1 = 0;
-            e->target_pos = v2(0, 0);
         }
     } else {
         // the other heads steer by a random speed vector that bounces off the room's edges
@@ -27181,9 +27184,11 @@ IS_FN IS_NOINLINE void is_ai_rag_man(IsGame* g, int s) {
                 } else if (e->parent < 0) {
                     is_remove(c);
                 } else {
-                    // a dead head's ragling is spawned, puffed and updated once (its
-                    // hopper AI runs) before it dies too
-                    (void)is_spawn(g, 1000, 0xf, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+                    // a dead head's ragling is spawned, puffed (the cosmetic 0xf poof after
+                    // its seed draw) and updated once (its hopper AI runs) before it dies
+                    // too: the next update drops it into a rag pile while the Rag Man lives
+                    (void)is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0xf);
                     c->flags &= ~4ull;
                     is_npc_update(g, w);
                     c->dead = 1;
