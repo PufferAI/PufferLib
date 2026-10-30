@@ -302,6 +302,7 @@ typedef struct {
     float lr;
     float min_lr_ratio;
     bool anneal_lr;
+    float lr_warmup;
     float momentum;
     int minibatch_size;
     float replay_ratio;
@@ -555,6 +556,7 @@ typedef struct PuffeRL {
     Profile profile;
     nvmlDevice_t nvml_device;
     long epoch;
+    long start_epoch;  // where this process began (a resume's epoch): [train] lr_warmup counts from it
     long global_step;
     double start_time;
     double last_log_time;
@@ -1745,9 +1747,15 @@ static void train_launch(PuffeRL* pufferl, RolloutBuf* src_arg) {
     // cosine and never reach min_lr / min_ent.
     int total_epochs = hypers->total_timesteps / hypers->world_size / batch_size;
     // Host writes + H2D stay outside the graph; device ptrs are what kernels read.
-    if (anneal_lr) {
+    if (anneal_lr || hypers->lr_warmup > 0) {
         float lr_min = hypers->min_lr_ratio * hypers->lr;
-        float lr = cosine_annealing(hypers->lr, lr_min, current_epoch, total_epochs);
+        float lr = anneal_lr ? cosine_annealing(hypers->lr, lr_min, current_epoch, total_epochs)
+            : hypers->lr;
+        // [train] lr_warmup: from 0 up to the schedule over this many epochs after a
+        // start or resume, while the envs' first episodes (and the value estimates of a
+        // resumed policy's old data) play out
+        const float warm = (float)(current_epoch - pufferl->start_epoch) / hypers->lr_warmup;
+        if (hypers->lr_warmup > 0 && warm < 1) lr *= warm;
         cudaMemcpyAsync(muon->lr, &lr, sizeof(float), cudaMemcpyHostToDevice,
             train_stream);
     }
@@ -1892,6 +1900,67 @@ const char* puf_checkpoint_path_key(Ini* ini, const char* key,
     return out;
 }
 
+// Optimizer sidecar <checkpoint>.opt: Muon momentum, the Adam head moments and step, and
+// the schedule position. load_model_path restores it when present, so a warm start
+// continues training instead of hitting a trained policy with a fresh optimizer at peak
+// learning rate.
+#define PUF_OPT_MAGIC 0x31544f465550LL
+void puf_save_optimizer(PuffeRL* p, const char* path) {
+    Muon* m = &p->muon;
+    int adam_t = 0;
+    cudaMemcpy(&adam_t, m->adam_t, sizeof(int), cudaMemcpyDeviceToHost);
+    int64_t head[6] = {PUF_OPT_MAGIC, p->epoch, p->global_step, adam_t,
+        numel(m->mb.shape), numel(m->vb.shape)};
+    int64_t n = head[4] + head[5];
+    float* buf = (float*)malloc(n * sizeof(float));
+    cudaMemcpy(buf, m->mb.data, head[4] * sizeof(float), cudaMemcpyDeviceToHost);
+    cudaMemcpy(buf + head[4], m->vb.data, head[5] * sizeof(float), cudaMemcpyDeviceToHost);
+    char opt[4096], tmp[4200];
+    snprintf(opt, sizeof(opt), "%s.opt", path);
+    snprintf(tmp, sizeof(tmp), "%s.tmp.%d", opt, getpid());
+    FILE* fp = fopen(tmp, "wb");
+    assert(fp && "failed to open optimizer state for writing");
+    assert(fwrite(head, sizeof(head), 1, fp) == 1
+        && fwrite(buf, sizeof(float), n, fp) == (size_t)n
+        && "failed to write optimizer state");
+    fflush(fp);
+    fsync(fileno(fp));   // on disk before the rename publishes it (a power cut left 0 bytes)
+    fclose(fp);
+    free(buf);
+    assert(rename(tmp, opt) == 0 && "failed to publish optimizer state");
+}
+
+// Restores a checkpoint's sidecar when it exists and matches this model
+void puf_load_optimizer(PuffeRL* p, const char* path) {
+    char opt[4096];
+    snprintf(opt, sizeof(opt), "%s.opt", path);
+    FILE* fp = fopen(opt, "rb");
+    if (!fp) {
+        return;
+    }
+    Muon* m = &p->muon;
+    int64_t head[6];
+    if (fread(head, sizeof(head), 1, fp) != 1 || head[0] != PUF_OPT_MAGIC
+            || head[4] != numel(m->mb.shape) || head[5] != numel(m->vb.shape)) {
+        fprintf(stderr, "Ignoring %s: written for another model\n", opt);
+        fclose(fp);
+        return;
+    }
+    int64_t n = head[4] + head[5];
+    float* buf = (float*)malloc(n * sizeof(float));
+    assert(fread(buf, sizeof(float), n, fp) == (size_t)n && "failed to read optimizer state");
+    fclose(fp);
+    cudaMemcpy(m->mb.data, buf, head[4] * sizeof(float), cudaMemcpyHostToDevice);
+    cudaMemcpy(m->vb.data, buf + head[4], head[5] * sizeof(float), cudaMemcpyHostToDevice);
+    int adam_t = (int)head[3];
+    cudaMemcpy(m->adam_t, &adam_t, sizeof(int), cudaMemcpyHostToDevice);
+    free(buf);
+    p->epoch = p->start_epoch = head[1];
+    p->global_step = head[2];
+    printf("Resumed optimizer state from %s at epoch %ld, step %ld\n", opt, p->epoch,
+        p->global_step);
+}
+
 void puf_save_weights(PuffeRL* p, const char* path) {
     Float mw = p->policies[0].master_weights;
     int64_t nbytes = numel(mw.shape) * sizeof(float);
@@ -1903,9 +1972,12 @@ void puf_save_weights(PuffeRL* p, const char* path) {
     assert(fp && "failed to open weights for writing");
     assert(fwrite(buf, 1, nbytes, fp) == (size_t)nbytes
         && "failed to write weights");
+    fflush(fp);
+    fsync(fileno(fp));   // on disk before the rename publishes it (a power cut left 0 bytes)
     fclose(fp);
     free(buf);
     assert(rename(tmp, path) == 0 && "failed to publish weights");
+    puf_save_optimizer(p, path);
 }
 
 // Flat checkpoints span the allocator's 16B alignment padding. Files written
@@ -1964,6 +2036,7 @@ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
         .lr = puf_ini_get(ini, "train", "learning_rate"),
         .min_lr_ratio = puf_ini_get(ini, "train", "min_lr_ratio"),
         .anneal_lr = puf_ini_get(ini, "train", "anneal_lr") != 0,
+        .lr_warmup = puf_ini_get(ini, "train", "lr_warmup"),
         .momentum = puf_ini_get(ini, "train", "momentum"),
         .minibatch_size = puf_ini_get(ini, "train", "minibatch_size"),
         .replay_ratio = puf_ini_get(ini, "train", "replay_ratio"),
@@ -3267,6 +3340,15 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
     }
 
     PuffeRL* pufferl = create_pufferl(ini, ctx);
+    // load_model_path warm-starts training: the weights, plus the optimizer state and
+    // schedule position when the checkpoint has its .opt sidecar
+    char resume_buf[4096];
+    const char* resume = puf_checkpoint_path_key(ini, "load_model_path", resume_buf,
+        sizeof(resume_buf));
+    if (resume) {
+        pufferl_load_policy(pufferl, 0, resume);
+        puf_load_optimizer(pufferl, resume);
+    }
     Selfplay selfplay = {0};
     if (use_selfplay) {
         char initial_checkpoint[4096];
@@ -3308,7 +3390,8 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
     TrainResult result = {0};
     char final_checkpoint[4096] = {0};
 
-    for (long epoch = 0; epoch < train_epochs; epoch++) {
+    // A resumed optimizer (load_model_path with its .opt) continues the schedule
+    for (long epoch = pufferl->epoch; epoch < train_epochs; epoch++) {
         if (pufferl->hypers.async) {
             // Cleanba 2-slot: warmup fills slot 0; then collect into write
             // while training the other slot (exactly one epoch old).
