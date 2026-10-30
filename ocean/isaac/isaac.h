@@ -1866,6 +1866,8 @@ typedef struct IsGame {
     int last_pool;          // +0x758 the pool GetCollectible last used
     float pool_mult;        // +0x77c the special-item multiplier pick_collectible decays
     IsRng trinket_rng;      // +0x76c the trinket pool's RNG
+    IsRng pill_rng;         // +0x75c ItemPool's pill and pool initialization RNG
+    int pill_effect[14];    // +0x8ac colour-to-effect table
     IsRng fortunes_rng;     // Game+0xbb78 the Fortunes RNG (seed 0x23, Game::Start's
                             // RNG::Next of the Seeds' RNG): show_random/ShowSeed draw it
     int trinket_n;          // +0x8a8 trinkets left in the pool
@@ -12754,14 +12756,46 @@ IS_FN int is_item_pool_get_trinket(IsGame* g) {
     return found;
 }
 
-// ItemPool::Init's fresh state and load_pools' weights. The pool seed is the run start's
-// second Seeds RNG draw (Fortunes::Init takes the first) and the trinket pool's RNG the
-// first draw of an RNG(seed, 3). The pools' own two RNGs (+0x28/+0x38) and the pill shuffle
-// are not modelled: no ported path draws from them.
+// ItemPool::Init: the second Seeds RNG draw seeds the pool RNG; load_pools consumes two
+// draws for each of its 26 pools before the colour and unlocked-effect shuffles.
 IS_FN void is_item_pool_init(IsGame* g) {
     (void)is_rng_next(&g->seeds.rng);
     IsRng pool = is_rng(is_rng_next(&g->seeds.rng), 3);
     g->trinket_rng = is_rng(is_rng_next(&pool), 2);
+    for (int i = 0; i < 52; i++) {
+        (void)is_rng_next(&pool);
+    }
+    int colours[13], effects[47], n = 0;
+    for (int i = 0; i < 13; i++) {
+        colours[i] = i + 1;
+    }
+    for (int i = 0; i < 47; i++) {
+        int achievement = i == 28 || i == 29 ? 227 : i == 30 || i == 31 ? 228
+            : i == 43 ? 321 : i == 44 ? 325 : i == 45 ? 324 : i == 46 ? 330 : -1;
+        if ((achievement < 0 || is_unlocked(g, achievement))
+                && (i != 19 || (g->difficulty != 2 && g->difficulty != 3))) {
+            effects[n++] = i;
+        }
+    }
+    for (int i = 12; i > 0; i--) {
+        int j = (int)is_rng_int(&pool, (uint32_t)(i + 1));
+        int v = colours[i]; colours[i] = colours[j]; colours[j] = v;
+    }
+    for (int i = n - 1; i > 0; i--) {
+        int j = (int)is_rng_int(&pool, (uint32_t)(i + 1));
+        int v = effects[i]; effects[i] = effects[j]; effects[j] = v;
+    }
+    assert(n >= 13);
+    g->pill_effect[0] = -1;
+    for (int i = 0; i < 13; i++) {
+        int j = (int)is_rng_int(&pool, (uint32_t)n);
+        g->pill_effect[colours[i]] = effects[j];
+        for (int k = j + 1; k < n; k++) {
+            effects[k - 1] = effects[k];
+        }
+        n--;
+    }
+    g->pill_rng = pool;
     for (int p = 0; p < IS_N_POOLS; p++) {
         IsPool* pl = &g->pool[p];
         pl->first = IS_TAB(IS_POOLRANGE)[p][0];
@@ -14230,13 +14264,22 @@ IS_FN int is_active_use_ported(const IsGame* g) {
     return p->active_item == 0x69;
 }
 
-// ItemPool::GetPillEffect: the run's colour -> effect table (the pills slice ports the
-// ItemPool's pill shuffle, its RNG at +0x75c)
+// ItemPool::GetPillEffect: unsupported PHD/Virgo mappings and daily challenges assert.
 IS_FN int is_pill_effect(const IsGame* g, int colour) {
-    (void)g;
-    (void)colour;
-    assert(0);
-    return 0;
+    assert(0 < colour && colour < 14);
+    assert(!is_has_collectible(&g->player, 0x4b));
+    assert(!is_has_collectible(&g->player, 0x12f));
+    assert(!is_has_collectible(&g->player, 0x188));
+    assert(!is_daily(g));
+    int effect = g->pill_effect[colour];
+    if (effect == 1 && g->player.hearts + g->player.soul_hearts < 3) {
+        effect = 5;
+    } else if (effect == 6
+            && ((g->player.max_hearts < 3 && g->player.player_type != 4)
+                || (g->player.player_type == 4 && g->player.soul_hearts < 3))) {
+        effect = 7;
+    }
+    return effect;
 }
 
 // Entity_Player::UsePill (the pills slice)
@@ -14294,11 +14337,14 @@ IS_FN void is_player_control_pocket_item(IsGame* g, int interp) {
     int id = p->pocket_id[0];
     if (!p->pocket_card[0]) {
         for (int k = 0; k < g->n_order; k++) {
-            assert(g->ent[g->order[k]].type != 3);   // Entity_Familiar::TriggerPillUsed
+            const IsEnt* e = &g->ent[g->order[k]];
+            // Entity_Familiar::TriggerPillUsed is a no-op except these two variants.
+            assert(e->type != 3 || (e->variant != 0x70 && e->variant != 0x7d));
         }
         is_use_pill(g, is_pill_effect(g, id), id);
-        // then a pill that left the cache dirty (+0x27f0, p->dirty) copies it to the other
-        // players and runs EvaluateItems: the pills slice ports it with UsePill
+        if (p->dirty) {
+            is_evaluate_items(g);
+        }
         p->pocket_id[0] = p->pocket_id[1];
         p->pocket_card[0] = p->pocket_card[1];
         p->pocket_id[1] = 0;

@@ -146,6 +146,12 @@ def fortunes_blob(g):
     return (13, a, g.read(a, 16))
 
 
+def pill_pool_blob(g):
+    # ItemPool::Init's pill RNG and colour table; these can change after initialization.
+    a = g.game() + 0xa0f0
+    return (15, a, g.read(a + 0x75c, 16) + g.read(a + 0x8ac, 56))
+
+
 def item_blob(g, ents):
     # the player's collectible count vector (Entity_Player+0x28d8, ItemConfig-sized): a Lua
     # or pickup AddCollectible between frames changes it, and every stat follows from it
@@ -246,7 +252,7 @@ def sync_contents(g, kind, args, extra=()):
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + item_rng_blob(g, ents) + damage_blobs(g, ents)
-            + trail_blobs(g, ents) + [fortunes_blob(g)] + list(extra))
+            + trail_blobs(g, ents) + [fortunes_blob(g), pill_pool_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):

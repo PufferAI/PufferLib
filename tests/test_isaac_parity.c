@@ -912,6 +912,20 @@ static int n_list;
 // the floor's generation state (blob 9), parsed below: see import_level_state
 static void import_level_state(IsGame* g, const Blob* b);
 
+static void import_pill_pool(IsGame* g, const Rec* r) {
+    const Blob* b = rec_blob(r, 15);
+    if (b != NULL) {
+        assert(b->size == 72);
+        g->pill_rng.seed = G(uint32_t, b->b, 0);
+        g->pill_rng.s0 = G(uint32_t, b->b, 4);
+        g->pill_rng.s1 = G(uint32_t, b->b, 8);
+        g->pill_rng.s2 = G(uint32_t, b->b, 12);
+        for (int i = 0; i < 14; i++) {
+            g->pill_effect[i] = G(int32_t, b->b, 16 + 4 * i);
+        }
+    }
+}
+
 static uint64_t import_game(IsGame* g, const Rec* r) {
     save_seen(g);
     // every slot's cell-cost entry is given back: the import re-creates the NPCs (and
@@ -921,6 +935,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     memset(g->ent, 0, sizeof(g->ent));
     uint64_t desc = import_room(&g->room, r);
     import_mt(&g->mt, r);
+    import_pill_pool(g, r);
     const uint8_t* rb = rec_blob(r, 1)->b;
     const uint8_t* gb = rec_blob(r, 6)->b;
     if (rec_blob(r, 10) != NULL) {
@@ -2594,6 +2609,9 @@ static int test_frames(int argc, char** argv) {
         // weights follow from the stage's itempools.xml, not from any recorded state)
         is_player_init_stats(&g);
         is_item_pool_init(&g);
+        if (r) {
+            import_pill_pool(&g, r);
+        }
         while (r) {
             import_sounds(&dr, r);
             int normal, stage0 = g.stage;
@@ -2667,6 +2685,7 @@ static int test_states(int argc, char** argv) {
             import_game(&g, &dr.r);
             is_player_init_stats(&g);
             is_item_pool_init(&g);
+            import_pill_pool(&g, &dr.r);
             fwrite(&dr.r.held, 4, 1, f);
             fwrite(&g, sizeof(g), 1, f);
             hdr[2]++;
