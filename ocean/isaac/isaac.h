@@ -14247,11 +14247,26 @@ IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
     assert(0);
 }
 
-// Entity_Player::UseCard (the cards slice)
+// Entity_Player::UseCard: resource-doubling playing cards.
 IS_FN void is_use_card(IsGame* g, int card) {
-    (void)g;
-    (void)card;
-    assert(0);
+    IsPlayer* p = &g->player;
+    assert(g->challenge != 0x20 && !is_has_collectible(p, 0x1c3));
+    is_player_animate_pickup(g, IS_AN_UseItem);
+    switch (card) {
+    case 0x17: is_add_bombs(p, p->num_bombs ? p->num_bombs : 2); break;
+    case 0x18: is_add_coins(g, p->num_coins ? p->num_coins : 2); break;
+    case 0x19: is_add_keys(p, p->num_keys ? p->num_keys : 2); break;
+    case 0x1a:
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, p->hearts ? p->hearts : 2);
+        }
+        break;
+    default: assert(0);
+    }
+    if (is_random_n(&g->mt, 2) == 0) {
+        static const int sounds[] = {0x183, 0x184, 0x186, 0x185};
+        is_hook(g, 'Q', sounds[card - 0x17] << 16 | 900);
+    }
 }
 
 // Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
@@ -14263,8 +14278,7 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
 
 // Whether UseCard's case for this card is ported (the cards slice lists them)
 IS_FN int is_card_use_ported(int card) {
-    (void)card;
-    return 0;
+    return 0x17 <= card && card <= 0x1a;
 }
 
 // The env's mask for the pill/card button: the first pocket slot holds an item whose use
