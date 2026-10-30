@@ -2408,6 +2408,22 @@ def items_necronomicon(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def items_mr_boom(g, t, frames, rng):
+    # The bomb explodes in a populated room, with the player protected by debug 3.
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'Isaac.GetPlayer(0):AddCollectible(37, 2, true) '
+        'Isaac.Spawn(67, 0, 0, Vector(320,200), Vector(0,0), nil) return 1')
+    g.reply(["sync %d" % (1 | 16 | 32 | 64 | 1024 | 2048 | 4 | 2)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 512 if 45 <= n < 50 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def itemptr(name):
     # one tear-flag item's own trace (registered below as "items-<name>")
     def run(g, t, frames, rng):
@@ -2974,6 +2990,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-yum-heart": (items_yum_heart, ["--set-stage=1", "--set-stage-type=0"]),
     "items-guppys-paw": (items_guppys_paw, ["--set-stage=1", "--set-stage-type=0"]),
     "items-necronomicon": (items_necronomicon, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-mr-boom": (items_mr_boom, ["--set-stage=1", "--set-stage-type=0"]),
     "items-virus": (items_virus, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lucky-foot": (items_lucky_foot, ["--set-stage=1", "--set-stage-type=0"]),
     "items-moms-eye": (items_moms_eye, ["--set-stage=1", "--set-stage-type=0"]),

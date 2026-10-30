@@ -1892,6 +1892,7 @@ typedef struct IsGame {
     IsCamera cam;           // Room+0x15a8 Camera (re-created by every Room::Init)
     V2 cam_pool[IS_CAM_POOL];
     int shake;              // Game+0x1f5dc4 Game::ShakeScreen's frames left
+    int shake_camera_pending; // even Camera::Update follows the frame's sync point
     V2 shake_offset;        // Game+0x1f5dc8 the shake the renders add (the camera's ring)
     int enter_slot;         // Game+0x99fc the door slot the player entered
     int paused;             // Game::IsPaused: a transition or an overlay runs (IsFrame's gate)
@@ -14125,8 +14126,8 @@ IS_FN void is_discharge_active_item(IsGame* g) {
     p->active_busy = busy;
 }
 
-// Entity_Player::UseActiveItem: The D6, Yum Heart, Guppy's Paw and The Necronomicon.
-// Other uses and the D6's shop pedestal keep-price reroll remain unported.
+// Entity_Player::UseActiveItem: The D6, Yum Heart, Guppy's Paw, The Necronomicon and
+// Mr. Boom. Other uses and the D6's shop pedestal keep-price reroll remain unported.
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5,
         int costume) {
     IsPlayer* p = &g->player;
@@ -14136,7 +14137,8 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
     assert(g->ent[0].variant == 0);
     assert(charge == 1 && p5 == 0 && costume == 1);   // the flags the use path passes
     const IsItemCfg* c = is_item_config(id);
-    assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85 || id == 0x23));
+    assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85
+        || id == 0x23 || id == 0x25));
     if (id == 0x2d) {   // Yum Heart
         is_sound(g, 0x9d, 2);
         if (g->challenge != 0x19) {
@@ -14163,6 +14165,16 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
                 is_take_damage(g, o, 40.0f, 0, 30, 0);
             }
         }
+    } else if (id == 0x25) {   // Mr. Boom
+        assert(!is_has_collectible(p, 0x7d) && !is_has_collectible(p, 0xb6)
+            && !is_has_collectible(p, 0x34) && !is_has_collectible(p, 0x8c)
+            && !is_has_collectible(p, 0xd1) && !is_has_collectible(p, 0x100)
+            && !is_has_collectible(p, 0xdc) && !is_has_collectible(p, 0x16e)
+            && !is_has_collectible(p, 0x16f) && !is_has_collectible(p, 0x1b0)
+            && !is_has_collectible(p, 0x13b));   // GetBombFlags
+        uint32_t seed = is_mt_u32(&g->mt);
+        is_spawn(g, 4, 1, 0, g->ent[0].pos, v2(0, 0), 0, seed);
+        animate = 0;
     } else {   // The D6
         is_item_pool_reset_room_blacklist(g);
         int16_t q[IS_MAX_ENT];
@@ -14192,7 +14204,7 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
 
 // Entity_Player::control_active_item: the item button. The timed items' charge-up (they
 // assert at pickup), the second slot, the hold item 0x146, the no-charge overlays and the
-// use trinkets stay asserts; the four uses below are ported
+// use trinkets stay asserts; the five uses below are ported
 IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -14221,7 +14233,8 @@ IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
         if (c->maxcharges <= charge) {
             // ItemOverlay::Show for The Necronomicon; other overlay uses stay unported.
             assert(p->active_item == 0x69 || p->active_item == 0x2d
-                || p->active_item == 0x85 || p->active_item == 0x23);
+                || p->active_item == 0x85 || p->active_item == 0x23
+                || p->active_item == 0x25);
             if (p->active_item == 0x23) {
                 is_item_overlay_show(g, 1, 3);
             }
@@ -14255,7 +14268,7 @@ IS_FN int is_active_use_ported(const IsGame* g) {
         return 0;
     }
     return p->active_item == 0x69 || p->active_item == 0x2d || p->active_item == 0x85
-        || p->active_item == 0x23;
+        || p->active_item == 0x23 || p->active_item == 0x25;
 }
 
 // ItemPool::GetPillEffect: the run's colour -> effect table (the pills slice ports the
@@ -14387,7 +14400,7 @@ IS_FN int is_room_try_make_bridge(IsGame* g, int i) {
 IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float radius,
         int line_check, int source, uint64_t tear_flags, uint32_t dmg_flags, int friendly) {
     if (100.0f <= strength) {
-        (void)is_random_n(&g->mt, 7);   // ShakeScreen(Random(7) + 7): a camera effect
+        g->shake = (int)is_random_n(&g->mt, 7) + 7;   // Game::ShakeScreen
     }
     int16_t q[IS_MAX_ENT];
     int n = is_query_radius(g, pos, radius, -1, q);
@@ -34508,6 +34521,10 @@ IS_FN void is_render(IsGame* g) {
 // next 'F' the trace has
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
     int overlay_extra = 0;
+    if (g->shake_camera_pending) {
+        is_camera_update(g, 0);
+        g->shake_camera_pending = 0;
+    }
     g->pressed = held & ~g->held;   // Manager::IsActionTriggered's rising edges
     g->held = held;
     // Game::Update while the StageTransition runs: each pass is one paused Game::Update
@@ -34594,7 +34611,11 @@ overlay_update:
     is_minimap_update(g);
     g->frame++;
     is_level_update(g, held, 1, 0);
-    is_camera_update(g, 0);      // the even manager frame's Camera::Update
+    if (g->shake > 0) {
+        g->shake_camera_pending = 1;
+    } else {
+        is_camera_update(g, 0);
+    }
 }
 
 // ---- Env: observations ----
