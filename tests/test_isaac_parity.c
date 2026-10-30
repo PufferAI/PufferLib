@@ -553,6 +553,10 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->head_frame_delay = G(int, b, 0x25b0);
     p->damage_cooldown = G(int, b, 0x2614);
     p->player_type = G(int, b, 0x2618);
+    p->delayed_sound = G(int, b, 0x2eb0);
+    p->delayed_sound_timer = G(int, b, 0x2eb8);
+    p->delayed_sound_delay = G(int, b, 0x2ebc);
+    p->last_pill_colour = G(int, b, 0x294c);
     p->last_action_triggers = G(uint32_t, b, 0x25ec);
     p->weapon_tears = G(uint8_t, b, 0x2629);
     p->fire_delay = G(int, b, 0x26dc);
@@ -915,13 +919,16 @@ static void import_level_state(IsGame* g, const Blob* b);
 static void import_pill_pool(IsGame* g, const Rec* r) {
     const Blob* b = rec_blob(r, 15);
     if (b != NULL) {
-        assert(b->size == 72);
+        assert(b->size == 72 || b->size == 80 || b->size == 84);
         g->pill_rng.seed = G(uint32_t, b->b, 0);
         g->pill_rng.s0 = G(uint32_t, b->b, 4);
         g->pill_rng.s1 = G(uint32_t, b->b, 8);
         g->pill_rng.s2 = G(uint32_t, b->b, 12);
         for (int i = 0; i < 14; i++) {
             g->pill_effect[i] = G(int32_t, b->b, 16 + 4 * i);
+        }
+        if (b->size >= 80) {
+            g->voice_mode = G(int32_t, b->b, 76);
         }
     }
 }
@@ -1025,6 +1032,15 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
+            const Blob* pills = rec_blob(r, 16);
+            if (pills != NULL) {
+                assert(pills->size == sizeof(g->player.pill_count));
+                for (int k = 0; k < 47; k++) {
+                    g->player.pill_count[k] = G(int32_t, pills->b, 4 * k);
+                }
+            } else {
+                memset(g->player.pill_count, 0, sizeof(g->player.pill_count));
+            }
             uint64_t target = G(uint64_t, e->b, 0x2ea8);
             g->player.target_trapdoor = -1;
             if (target) {
@@ -1597,7 +1613,7 @@ static void cmp_room(Diff* d, int frame, const IsGame* gg, const IsRoom* s, cons
 }
 
 static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
-        const Blob* items) {
+        const Blob* items, const Blob* pills) {
     IsPlayer g;
     int cfg = is_config(1, G(int, b, 0x34), G(int, b, 0x38));
     import_player(&g, b, IS_TAB(IS_CONFIGS)[cfg].anm2);
@@ -1612,6 +1628,12 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
             held_game += v != 0;
         }
         cmp_i(d, "collectibles held", frame, held_sim, held_game);
+    }
+    if (pills != NULL) {
+        assert(pills->size == sizeof(s->pill_count));
+        for (int i = 0; i < 47; i++) {
+            cmp_i(d, "pill count", frame, s->pill_count[i], G(int32_t, pills->b, 4 * i));
+        }
     }
     CMP_I(movement_direction);
     CMP_I(fire_direction);
@@ -1642,6 +1664,10 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(canned_charge);
     CMP_I(canned_battery);
     CMP_I(controls_cooldown);
+    CMP_I(delayed_sound);
+    CMP_I(delayed_sound_timer);
+    CMP_I(delayed_sound_delay);
+    CMP_I(last_pill_colour);
     CMP_I(ice_frames);
     CMP_I(eye);
     CMP_I(tear_counter);
@@ -1744,7 +1770,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
         const Ent* e = &r->ents[i];
         if (e->type == 1) {
             cmp_ent(d, g, frame, &g->ent[0], e->b, r->kind == 'U' || r->kind == 'I');
-            cmp_player(d, frame, &g->player, e->b, items_of(r));
+            cmp_player(d, frame, &g->player, e->b, items_of(r), rec_blob(r, 16));
         } else if (modelled(e->type, G(int, e->b, 0x34))) {
             uint32_t seed = G(uint32_t, e->b, 0x720);
             int nth = 0;
@@ -2608,7 +2634,30 @@ static int test_frames(int argc, char** argv) {
         // imported item list (empty) and player type, and the run's item pools (their
         // weights follow from the stage's itempools.xml, not from any recorded state)
         is_player_init_stats(&g);
+        const Blob* pb = r ? rec_blob(r, 15) : NULL;
+        if (pb && pb->size >= 80 && getenv("IS_CHECK_PILL_INIT")) {
+            is_seeds_set_start(&g, G(uint32_t, pb->b, 72));
+            // StartDebug skips Game::Start's Fortunes::Init seed draw.
+            g.seeds.rng = is_rng(g.seeds.start, 0x1b);
+            for (int i = 0; i < 13; i++) {
+                (void)is_rng_next(&g.seeds.rng);
+            }
+            if (pb->size >= 84) {
+                IsRng rr = g.seeds.rng;
+                (void)is_rng_next(&rr);
+                cmp_i(&d, "initial pool seed", r->isaac_frame, is_rng_next(&rr),
+                    G(uint32_t, pb->b, 80));
+            }
+        }
         is_item_pool_init(&g);
+        if (pb && pb->size >= 80 && getenv("IS_CHECK_PILL_INIT")) {
+            for (int i = 0; i < 14; i++) {
+                cmp_i(&d, "initial pill table", r->isaac_frame, g.pill_effect[i],
+                    G(int32_t, pb->b, 16 + 4 * i));
+            }
+            cmp_i(&d, "initial pill RNG", r->isaac_frame, g.pill_rng.seed,
+                G(uint32_t, pb->b, 0));
+        }
         if (r) {
             import_pill_pool(&g, r);
         }

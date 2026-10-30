@@ -908,6 +908,9 @@ typedef struct IsPlayer {
     int total_damage_taken;         // +0x28b4
     uint32_t last_damage_flags;     // +0x28b0
     int target_trapdoor;            // +0x2ea8 the trapdoor the descent started on (-1 none)
+    int delayed_sound, delayed_sound_timer, delayed_sound_delay; // +0x2eb0, +0x2eb8/c
+    int last_pill_colour;           // +0x294c
+    int pill_count[47];             // +0x2908 per-effect use counts
     uint8_t extra_anim;             // +0x2604 an extra animation ("Hit") holds the body
     uint8_t extra_item;             // +0x2605 an item lift animation holds the body
     uint8_t controls_enabled;       // +0x740 ControlsEnabled
@@ -1785,6 +1788,7 @@ typedef struct IsGame {
     int difficulty;         // Game+0x296878: 0 normal, 1 hard, 2 greed, 3 greedier
     int victory_laps;       // Game+0x216210
     int challenge;          // Game+0x215ea0
+    int voice_mode;         // Manager+0xf0b0: pill announcement option
     uint32_t debug_flags;   // Game+0x215e60 console "debug N" bits (4: infinite HP)
     uint32_t curses;        // Game+0xc Level curses (no special-seed curses in normal runs)
     IsCRand crand;          // glibc's rand(), the curse of the maze's shuffles
@@ -3326,6 +3330,10 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
                 is_hook(g, 'U', 99);
             }
         }
+    }
+    if (p->delayed_sound_timer > 0 && --p->delayed_sound_timer == 0) {
+        is_sound(g, p->delayed_sound, 2);
+        p->delayed_sound = 0;
     }
     if (g->stage_trans_state && p->target_trapdoor >= 0) {
         V2 at = is_grid_pos(&g->room, p->target_trapdoor);
@@ -13103,8 +13111,7 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     x = is_num_held(p, 0xff);
     y = is_num_held(p, 0x14b);
     z = is_num_held(p, 0x18d);
-    // the +0x2908 statistics struct's Talisman-like fields: 0 without items
-    int stats40 = 0, stats3c = 0;
+    int stats40 = p->pill_count[16], stats3c = p->pill_count[15];
     float f57 = (float)a * 1.5f;
     f57 = f57 + ((float)n + (((float)b + (float)stats40 * 0.5f) - (float)stats3c * 0.4f)
         + (float)c + (float)d + (float)e + (float)f + (float)h + (float)i + (float)j
@@ -13567,7 +13574,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     int i28 = is_num_held(p, 0x18a);
     int i32 = is_num_held(p, 0x1c5);
     int i33 = is_num_held(p, 0x1ce);
-    int pill30 = 0, pill2c = 0;   // the +0x2908 pill-use counters (no pills modelled)
+    int pill30 = p->pill_count[12], pill2c = p->pill_count[11];
     h = h - ((float)i33
         + (((float)(((i7 + i8) - (i9 + i10)) + i11 + i12 + i13 + i14 + i15)
             + (float)pill30 * 0.5f) - (float)pill2c * 0.4f
@@ -13690,7 +13697,7 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     int y = is_num_held(p, 0x46);
     int z = is_num_held(p, 0x4f);
     int aa = is_num_held(p, 0x52);
-    int pill38 = 0, pill34 = 0;   // the +0x2908 pill-use counters (no pills modelled)
+    int pill38 = p->pill_count[14], pill34 = p->pill_count[13];
     float sum = (float)(a + b + c + e) + (float)pill38 * 0.5f;
     sum = sum - (float)pill34 * 0.4f;
     sum = sum + (float)f + (float)h + (float)i + (float)j + (float)k + (float)l
@@ -13897,8 +13904,8 @@ IS_FN void is_evaluate_luck(IsGame* g) {
     int i9 = is_num_held(p, 0x157);
     int i10 = is_num_held(p, 0x163);
     int i11 = is_num_held(p, 0x1b7);
-    float l = (float)i11 + (float)(p->luck_up + p->donate_luck + i7 + i8 + i9)
-        + p->luck_add + (float)i10;
+    float l = (float)i11 + (float)(p->pill_count[18] - p->pill_count[17]
+        + p->luck_up + p->donate_luck + i7 + i8 + i9) + p->luck_add + (float)i10;
     if (p->player_type == 8) {
         l = l - 1.0f;
     } else if (p->player_type == 0xe) {
@@ -14282,12 +14289,65 @@ IS_FN int is_pill_effect(const IsGame* g, int colour) {
     return effect;
 }
 
-// Entity_Player::UsePill (the pills slice)
+// Entity_Player::UsePill: health pills and Bombs Are Key.
 IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
-    (void)g;
-    (void)effect;
-    (void)colour;
-    assert(0);
+    IsPlayer* p = &g->player;
+    assert(g->challenge != 0x20);
+    assert((effect >= 1 && effect <= 3) || effect == 5 || effect == 6 || effect == 7
+        || (effect >= 10 && effect <= 18));
+    p->pill_count[effect]++;
+    int sound, delay;
+    if (effect == 1) {
+        (void)is_player_take_damage(g, 2.0f, 0);
+        sound = 0x149; delay = 0x3c;
+    } else if (effect == 2) {
+        is_add_soul_hearts(g, 4);
+        sound = 0x14a; delay = 0x46;
+    } else if (effect == 3) {
+        int bombs = p->num_bombs;
+        p->num_bombs = p->num_keys;
+        p->num_keys = bombs;
+        sound = 0x14c; delay = 0x46;
+    } else if (effect == 5) {
+        is_player_set_full_hearts(g);
+        sound = 0x154; delay = 0x46;
+    } else if (effect == 6) {
+        is_add_max_hearts(g, -2, 0);
+        sound = 0x156; delay = 0x37;
+    } else if (effect == 7) {
+        is_add_max_hearts(g, 2, 0);
+        sound = 0x157; delay = 0x46;
+    } else if (effect == 10) {
+        p->n_collectible[10]++;
+        p->dirty |= 0x200;
+        is_evaluate_items(g);
+        sound = 0x164; delay = 0x2d;
+    } else {
+        static const int voice_sound[8] = {
+            0x167, 0x168, 0x16b, 0x16c, 0x16f, 0x170, 0x15f, 0x160
+        };
+        p->dirty |= effect <= 12 ? 8 : effect <= 14 ? 0x10 : effect <= 16 ? 2 : 0x400;
+        sound = voice_sound[effect - 11];
+        delay = (effect & 1) ? 0x3c : 0x46;
+    }
+    int sad = effect == 1 || effect == 6 || (effect >= 11 && (effect & 1));
+    is_player_extra_animation(g, sad ? IS_AN_Sad : IS_AN_Happy, sad ? 0x10b : 0x10c);
+    if (!sad && effect != 10) {
+        is_sound(g, 0x84, 2);
+    }
+    int voice = g->voice_mode == 2
+        || (g->voice_mode == 0 && is_random_n(&g->mt, 2) == 0);
+    if (voice) {
+        if (p->delayed_sound && p->delayed_sound_timer > 0) {
+            is_sound(g, p->delayed_sound, p->delayed_sound_delay);
+        }
+        p->delayed_sound = sound;
+        p->delayed_sound_timer = delay;
+        p->delayed_sound_delay = g->voice_mode == 0 ? 0x384 : 2;
+    }
+    if (colour != 0) {
+        p->last_pill_colour = colour;
+    }
 }
 
 // Entity_Player::UseCard (the cards slice)
@@ -14299,9 +14359,42 @@ IS_FN void is_use_card(IsGame* g, int card) {
 
 // Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
 IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
-    (void)g;
-    (void)colour;
-    return 0;
+    if (colour < 1 || colour >= 14 || is_daily(g) || g->challenge == 0x20
+            || g->player.dirty != 0
+            || is_has_collectible(&g->player, 0x4b)
+            || is_has_collectible(&g->player, 0x12f)
+            || is_has_collectible(&g->player, 0x188)) {
+        return 0;
+    }
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (e->type == 3 && (e->variant == 0x70 || e->variant == 0x7d)) {
+            return 0;
+        }
+    }
+    int effect = is_pill_effect(g, colour);
+    if (effect == 3) {
+        return 1;
+    }
+    if (g->player.player_type != 0 || g->ent[0].variant != 0
+            || g->player.golden_hearts || g->player.bone_hearts
+            || is_has_collectible(&g->player, 0x1ed)) {
+        return 0;
+    }
+    if (effect >= 11 && effect <= 18) {
+        // The tested EvaluateItems path is Isaac without passive items or trinkets.
+        if (g->player.trinkets[0] || g->player.trinkets[1]
+                || g->player.tear_delay_frames > 0) {
+            return 0;
+        }
+        for (int id = 1; id < IS_MAX_COLLECTIBLE; id++) {
+            if (id != 0x69 && g->player.n_collectible[id]) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    return effect == 2 || effect == 5 || effect == 6 || effect == 7;
 }
 
 // Whether UseCard's case for this card is ported (the cards slice lists them)
