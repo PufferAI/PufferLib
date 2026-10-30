@@ -46,6 +46,9 @@ struct Log {
     float descents;         // floor: new floors reached (the trapdoor)
     float items;            // collectibles gained
     float pickups;          // coins, keys, bombs and half hearts picked up
+    float bombs;            // decisions on the use head's bomb (legal: bombs left)
+    float actives;          // decisions on its active item (legal: a ported use, charged)
+    float pocket;           // decisions on its pill/card (legal: a ported use)
     float faults;           // an unported branch ended the episode (the env's assert)
     float n;
 };
@@ -64,6 +67,9 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "descents", log->descents);
     dict_set(out, "items", log->items);
     dict_set(out, "pickups", log->pickups);
+    dict_set(out, "bombs", log->bombs);
+    dict_set(out, "actives", log->actives);
+    dict_set(out, "pocket", log->pocket);
     dict_set(out, "faults", log->faults);
     dict_set(out, "n", log->n);
 }
@@ -105,6 +111,7 @@ typedef struct Env {
     int floor_steps;        // decisions since the episode's start or its last new floor
     int items, carried;     // collectibles held, coins + keys + bombs, after the last step
     int n_items, n_pickups; // gained this episode
+    int uses[3];            // decisions on bomb, active item, pill/card this episode
     uint32_t rng;           // the env's own choices (reset layout), not the game's MT
     int resetting;          // set while isaac_step resets an episode it already logged
     float hp[IS_MAX_ENT];   // enemy HP by slot before the frame (reward bookkeeping)
@@ -284,6 +291,7 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->carried = isaac_carried(&g->player);
     env->n_items = 0;
     env->n_pickups = 0;
+    env->uses[0] = env->uses[1] = env->uses[2] = 0;
 }
 
 // The three heads' buttons (isaac.h is_action_held); the wrappers write is_action_mask's
@@ -307,6 +315,9 @@ IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault
     l->descents += env->descents;
     l->items += env->n_items;
     l->pickups += env->n_pickups;
+    l->bombs += env->uses[0];
+    l->actives += env->uses[1];
+    l->pocket += env->uses[2];
     l->faults += fault;
     l->n += 1.0f;
 }
@@ -330,6 +341,9 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
     *reward_out = 0.0f;
     *terminal_out = 2.0f;
     uint32_t held = isaac_held(action);
+    if ((int)action[2] > 0) {
+        env->uses[(int)action[2] - 1]++;
+    }
     float reward = 0.0f;
     int done = 0, cleared = 0, left = 0;
     for (int f = 0; f < c->frameskip && !done; f++) {

@@ -9539,10 +9539,10 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [201], {
-        9, 11, 21, 50, 51, 54, 60, 63, 68, 69, 70, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [199], {
+        9, 11, 21, 50, 54, 60, 63, 68, 69, 70, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 108, 112, 116, 117, 122, 125, 134, 135,
-        139, 140, 141, 142, 143, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
+        139, 140, 141, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
         217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 254, 256, 258, 260, 262, 274, 276,
@@ -9556,7 +9556,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [201], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 201; i++) {
+    for (int i = 0; i < 199; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -14167,9 +14167,8 @@ IS_FN void is_discharge_active_item(IsGame* g) {
     p->active_busy = busy;
 }
 
-// Entity_Player::UseActiveItem: The D6's reroll is ported. Every other item's use, the
-// coop babies' repeated use and the shop pedestal's keep-price reroll stay asserts (those
-// items' pickups assert as well)
+// Entity_Player::UseActiveItem: The D6, Yum Heart and Guppy's Paw. Other uses and
+// the D6's shop pedestal keep-price reroll remain unported.
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5,
         int costume) {
     IsPlayer* p = &g->player;
@@ -14179,25 +14178,43 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
     assert(g->ent[0].variant == 0);
     assert(charge == 1 && p5 == 0 && costume == 1);   // the flags the use path passes
     const IsItemCfg* c = is_item_config(id);
-    assert(c != NULL && id == 0x69);   // the other items' use cases
-    is_item_pool_reset_room_blacklist(g);
-    // case 0x69 (The D6): every pedestal in the room rerolls from the seeded pool
-    int16_t q[IS_MAX_ENT];
-    int n = is_query_type(g, 5, 100, q);
-    for (int k = 0; k < n; k++) {
-        IsEnt* o = &g->ent[q[k]];
-        IsPickup* k2 = &o->u.pickup;
-        if (!o->dead && o->subtype != 0 && (k2->options == 0 || k2->timeout < 0)) {
-            assert(k2->price == 0);   // a shop pedestal's reroll (Morph's keep-price)
-            is_pickup_morph(g, o, o->variant, 0);
-            k2->touched = 0;
+    assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85));
+    if (id == 0x2d) {   // Yum Heart
+        is_sound(g, 0x9d, 2);
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, 2);
+        }
+    } else if (id == 0x85) {   // Guppy's Paw
+        if (p->max_hearts > 1) {
+            is_sound(g, 0x9d, 2);
+            p->max_hearts -= 2;
+            int cap = is_get_effective_max_hearts(g);
+            if (p->hearts > cap) {
+                p->hearts = cap;
+            }
+            is_add_soul_hearts(g, 6);
+        } else {
+            animate = 0;
+        }
+    } else {   // The D6
+        is_item_pool_reset_room_blacklist(g);
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_type(g, 5, 100, q);
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            IsPickup* k2 = &o->u.pickup;
+            if (!o->dead && o->subtype != 0 && (k2->options == 0 || k2->timeout < 0)) {
+                assert(k2->price == 0);   // a shop pedestal's reroll (Morph's keep-price)
+                is_pickup_morph(g, o, o->variant, 0);
+                k2->touched = 0;
+            }
         }
     }
     if (animate) {
         is_player_animate_pickup(g, IS_AN_UseItem);
     }
     // the tail: the item's temporary effect (an entry that expires on the next update:
-    // for The D6 the config's cache is 0, so it sets no evaluate flag, and
+    // for these items the config's cache is 0, so it sets no evaluate flag, and
     // TriggerEffectRemoved only removes the costume) and AddCostume (cosmetic)
     assert(c->cache == 0 && c->cooldown == 0);
     if (p->dirty != 0) {
@@ -14208,7 +14225,7 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
 
 // Entity_Player::control_active_item: the item button. The timed items' charge-up (they
 // assert at pickup), the second slot, the hold item 0x146, the no-charge overlays and the
-// use trinkets stay asserts; The D6's use is ported
+// use trinkets stay asserts; The D6, Yum Heart and Guppy's Paw are ported
 IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -14236,13 +14253,12 @@ IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
         int charge = p->active_charge;
         if (c->maxcharges <= charge) {
             // the ItemOverlay::Show switch over the items that show an overlay on use,
-            // and the challenge-32 random item: The D6 is in neither
-            assert(p->active_item == 0x69);
+            // and the challenge-32 random item: the ported actives are not in the overlay list
+            assert(p->active_item == 0x69 || p->active_item == 0x2d || p->active_item == 0x85);
             assert(g->challenge != 0x20);
             is_use_active_item(g, p->active_item, 1, 1, 0, 1);
             assert(!is_has_collectible(p, 0x164));   // The Car Battery's second use
-            // a use that leaves the item state as it was discharges at once; the D6 sets
-            // no state, so the reset block (ResetItemState / "HideItem") stays unported
+            // These uses leave the item state unchanged, so they discharge at once.
             assert(state0 == 0 && p->item_state == 0);
             is_discharge_active_item(g);
         } else if (charge == 0) {
@@ -14262,13 +14278,13 @@ IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
 
 // The env's mask for the item button (isaac_env.h isaac_mask): whether a press now would
 // run a ported use. An uncharged or missing active makes the press a no-op, so it stays
-// masked too; the charged one must be an item whose UseActiveItem case is ported (The D6)
+// masked too; the charged one must be an item whose UseActiveItem case is ported.
 IS_FN int is_active_use_ported(const IsGame* g) {
     const IsPlayer* p = &g->player;
     if (p->active_item == 0 || p->active_charge < is_item_config(p->active_item)->maxcharges) {
         return 0;
     }
-    return p->active_item == 0x69;
+    return p->active_item == 0x69 || p->active_item == 0x2d || p->active_item == 0x85;
 }
 
 // ItemPool::GetPillEffect: unsupported PHD/Virgo mappings and daily challenges assert.
@@ -14350,11 +14366,26 @@ IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
     }
 }
 
-// Entity_Player::UseCard (the cards slice)
+// Entity_Player::UseCard: resource-doubling playing cards.
 IS_FN void is_use_card(IsGame* g, int card) {
-    (void)g;
-    (void)card;
-    assert(0);
+    IsPlayer* p = &g->player;
+    assert(g->challenge != 0x20 && !is_has_collectible(p, 0x1c3));
+    is_player_animate_pickup(g, IS_AN_UseItem);
+    switch (card) {
+    case 0x17: is_add_bombs(p, p->num_bombs ? p->num_bombs : 2); break;
+    case 0x18: is_add_coins(g, p->num_coins ? p->num_coins : 2); break;
+    case 0x19: is_add_keys(p, p->num_keys ? p->num_keys : 2); break;
+    case 0x1a:
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, p->hearts ? p->hearts : 2);
+        }
+        break;
+    default: assert(0);
+    }
+    if (is_random_n(&g->mt, 2) == 0) {
+        static const int sounds[] = {0x183, 0x184, 0x186, 0x185};
+        is_hook(g, 'Q', sounds[card - 0x17] << 16 | 900);
+    }
 }
 
 // Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
@@ -14399,8 +14430,7 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
 
 // Whether UseCard's case for this card is ported (the cards slice lists them)
 IS_FN int is_card_use_ported(int card) {
-    (void)card;
-    return 0;
+    return 0x17 <= card && card <= 0x1a;
 }
 
 // The env's mask for the pill/card button: the first pocket slot holds an item whose use

@@ -71,6 +71,8 @@ and compressed traces alike.
 The `effectflies`, `darkfire`, and `crispies` scenarios exercise ambient fly lifecycles,
 dark fire embers, and the Crispy's ember spawning respectively. `monstros` exercises the
 room shockwave parameters as Monstro lands.
+`items-pentagram` and `items-speed-ball` cover pedestal pickup and combat; their `-given`
+variants start with the collectible and exercise combat. Devil-room chance remains unported.
 
 ## Training
 
