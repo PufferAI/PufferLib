@@ -196,13 +196,17 @@ if __name__ == "__main__":
     ap.add_argument("checkpoint")
     ap.add_argument("--mode", choices=("run", "arena"), default="run")
     ap.add_argument("--episodes", type=int, default=0, help="stop after N (0: until Ctrl-C)")
-    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--seed", type=int, default=None,
+        help="the runs' start seeds and the policy's sampling (default: a random one)")
     ap.add_argument("--hidden", type=int, default=256)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--size", default="1280x720", help="window size")
     ap.add_argument("--no-overlay", action="store_true",
         help="no in-game overlay of the policy's outputs and recurrent state")
     a = ap.parse_args()
+    if a.seed is None:
+        a.seed = random.SystemRandom().getrandbits(31)
+    print("seed %d" % a.seed, flush=True)
     lib = load_lib()
     assert lib.isaac_play_init(a.checkpoint.encode(), a.hidden, a.layers, a.seed)
     window(*(int(v) for v in a.size.split("x")))
