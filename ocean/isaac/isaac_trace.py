@@ -1108,6 +1108,46 @@ def doorway(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def bombdoor(g, t, frames, rng):
+    # a bomb dropped just before the player walks out of the start room's first door:
+    # Room::SaveState keeps it (a visible bomb, with its tear flags, blast damage and
+    # radius) and Room::RestoreState spawns it again when the walk comes straight back
+    # through the next room's door to the start; its new fuse runs out while the player
+    # walks to the middle of the room
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    start = g.i32(g.game() + 0x99f0)
+    held, n, desc, target, door, dropped, left = 0, 0, None, None, None, False, False
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            d = g.ptr(g.room() + 8)
+            cell = g.i32(g.game() + 0x99f0)
+            if d != desc:
+                desc = d
+                left = left or cell != start
+                doors = doors_of(g)
+                back = [dd for dd in doors if left and dd[4] == start] or doors
+                slot, door = back[0][0], back[0][1]
+                off = DOOR_OFFSETS[slot % 4]
+                target = (door[0] + off[0], door[1] + off[1])
+            x, y = player_xy(g)
+            if cell == start and left:
+                held = steer(x, y, 320, 280)
+            else:
+                held = steer(x, y, target[0], target[1]) or held
+            if not left and not dropped and (x - door[0]) ** 2 + (y - door[1]) ** 2 < 70 ** 2:
+                held |= 256   # the bomb button's rising edge drops one
+                dropped = True
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, g.game(), level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+
+
 # The basement (IS_ROOMCFG pool 1, 01.basement.stb) layouts that hold a {5, 0, 0} spawn
 # entry: Room::Init's layout spawn then runs Entity_Pickup::Init's random variant roll.
 V0_LAYOUTS = (16, 19, 21, 24, 25, 26, 27, 28, 29, 30, 138, 140, 142, 143, 144, 146, 148,
@@ -3042,6 +3082,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "mulligoons": (mulligoons, ["--set-stage=1", "--set-stage-type=0"]),
     "flypoop": (flypoop, ["--set-stage=1", "--set-stage-type=0"]),
     "doorway": (doorway, ["--set-stage=1", "--set-stage-type=0"]),
+    "bombdoor": (bombdoor, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups_v0": (pickups_v0, ["--set-stage=1", "--set-stage-type=0"]),
     "boss_award": (boss_award, ["--set-stage=1", "--set-stage-type=0"]),
     "award_arcade": (award_arcade, ["--set-stage=1", "--set-stage-type=0"]),

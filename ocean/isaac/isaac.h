@@ -1604,8 +1604,12 @@ typedef struct IsSavedEnt {
     uint8_t options;                // +0x2c pickup TheresOptionsPickup
     uint32_t init_seed;             // +0x30
     uint32_t drop_seed;             // +0x34 the Drop RNG's seed
+    uint64_t tear_flags;            // +0x38 a bomb's TearFlags (bit 59 cleared)
     int spawner_type;               // +0x40
     int spawner_variant;            // +0x44
+    uint8_t is_fetus;               // +0x48 a bomb's IsFetus
+    float explosion_damage;         // +0x4c a bomb's ExplosionDamage (60 for the others)
+    float radius_mult;              // +0x50 a bomb's RadiusMultiplier (1 for the others)
     uint8_t f54;                    // +0x54
 } IsSavedEnt;
 
@@ -29940,7 +29944,14 @@ IS_FN void is_room_restore_state(IsGame* g) {
         } else if (s->type == 0x21 || s->type == 0x124) {
             e->hp = (float)(uint32_t)s->f0c;
         } else if (s->type == 4) {
-            assert(0);   // bombs
+            // Entity_Bomb::SetTearFlags (its update_bomb_layers picks the spritesheet only),
+            // IsFetus, ExplosionDamage, RadiusMultiplier and SpawnerType; Init gave the bomb a
+            // new fuse. Its SpriteScale (One times the multiplier) only draws the bomb
+            e->u.bomb.flags = s->tear_flags;
+            e->u.bomb.is_fetus = s->is_fetus;
+            e->u.bomb.explosion_damage = s->explosion_damage;
+            e->u.bomb.radius_mult = s->radius_mult;
+            e->spawner_type = s->spawner_type;
         }
     }
     d->n_saved = 0;
@@ -30021,6 +30032,9 @@ IS_FN void is_room_save_state(IsGame* g) {
         if (e->type == 5 && e->variant == 100 && e->u.pickup.timeout >= 0) {
             continue;
         }
+        if (e->type == 4 && !e->visible) {
+            continue;   // a bomb is kept only while visible
+        }
         IsSavedEnt* s = &g->lev.saved[d->saved_off + d->n_saved++];
         memset(s, 0, sizeof(*s));
         s->type = e->type;
@@ -30036,6 +30050,14 @@ IS_FN void is_room_save_state(IsGame* g) {
             s->f0c = 0.0f < e->hp ? (uint32_t)(int32_t)e->hp : 0;
         }
         s->f54 = 1;
+        s->explosion_damage = 60.0f;
+        s->radius_mult = 1.0f;
+        if (e->type == 4) {
+            s->tear_flags = e->u.bomb.flags & 0xf7ffffffffffffffull;
+            s->is_fetus = e->u.bomb.is_fetus;
+            s->explosion_damage = e->u.bomb.explosion_damage;
+            s->radius_mult = e->u.bomb.radius_mult;
+        }
         if (e->type == 5) {
             s->charge = e->u.pickup.charge;
             s->price = e->u.pickup.price;
