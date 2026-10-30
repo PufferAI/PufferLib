@@ -2245,6 +2245,19 @@ def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
 
+def items_growth_hormones(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [70])
+
+
+def items_synthoil(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [345])
+
+
+def items_stat_given(g, t, frames, rng, item):
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60,
+        post="Isaac.GetPlayer(0):AddCollectible(%d, 0, true) e.SubType = 0" % item)
+
+
 def items_pentagram(g, t, frames, rng):
     items_walk(g, t, frames, rng, [51])
 
@@ -2830,6 +2843,12 @@ def champions_die(g, t, frames, rng):
 
 
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-synthoil": (items_synthoil, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-growth-hormones-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 70),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-synthoil-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 345),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-pentagram": (items_pentagram, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pentagram-given": (items_pentagram_given, ["--set-stage=1", "--set-stage-type=0"]),
     "items-speed-ball": (items_speed_ball, ["--set-stage=1", "--set-stage-type=0"]),
