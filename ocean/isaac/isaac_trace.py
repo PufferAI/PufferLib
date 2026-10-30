@@ -2245,6 +2245,24 @@ def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
 
+def items_pentagram(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [51])
+
+
+def items_pentagram_given(g, t, frames, rng):
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60,
+        post="Isaac.GetPlayer(0):AddCollectible(51, 0, true) e.SubType = 0")
+
+
+def items_speed_ball(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [143])
+
+
+def items_speed_ball_given(g, t, frames, rng):
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60,
+        post="Isaac.GetPlayer(0):AddCollectible(143, 0, true) e.SubType = 0")
+
+
 def items_virus(g, t, frames, rng):
     items_walk(g, t, frames, rng, [13])
 
@@ -2841,6 +2859,10 @@ def champions_die(g, t, frames, rng):
 
 
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pentagram": (items_pentagram, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pentagram-given": (items_pentagram_given, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-speed-ball": (items_speed_ball, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-speed-ball-given": (items_speed_ball_given, ["--set-stage=1", "--set-stage-type=0"]),
     "babies": (babies, ["--set-stage=1", "--set-stage-type=0"]),
     "camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
     "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
