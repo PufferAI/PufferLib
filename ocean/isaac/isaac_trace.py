@@ -817,7 +817,11 @@ def pills(g, t, frames, rng):
         raise RuntimeError("effect %d absent from pill table %s" % (effect, table))
     colour = colours[0]
     print("pill colour %d effect %d" % (colour, effect))
-    if effect == 5:
+    if os.environ.get("ISAAC_PILL_LOW_HEALTH") and effect == 1:
+        g.lua("Isaac.GetPlayer(0):AddHearts(-4) return 1")
+    elif os.environ.get("ISAAC_PILL_LOW_HEALTH") and effect == 6:
+        g.lua("Isaac.GetPlayer(0):AddMaxHearts(-4, false) return 1")
+    elif effect == 5:
         g.lua("Isaac.GetPlayer(0):AddHearts(-2) return 1")
     elif effect == 3:
         g.lua("local p=Isaac.GetPlayer(0) p:AddBombs(3) p:AddKeys(2) return 1")

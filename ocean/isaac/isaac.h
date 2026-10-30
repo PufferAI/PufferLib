@@ -14290,13 +14290,15 @@ IS_FN int is_active_use_ported(const IsGame* g) {
     return p->active_item == 0x69 || p->active_item == 0x2d || p->active_item == 0x85;
 }
 
-// ItemPool::GetPillEffect: unsupported PHD/Virgo mappings and daily challenges assert.
+// ItemPool::GetPillEffect: unsupported PHD/Virgo and Zodiac mappings assert.
 IS_FN int is_pill_effect(const IsGame* g, int colour) {
     assert(0 < colour && colour < 14);
+    if (g->lin.challenge_id == 0x2a) {
+        return 4;
+    }
     assert(!is_has_collectible(&g->player, 0x4b));
     assert(!is_has_collectible(&g->player, 0x12f));
     assert(!is_has_collectible(&g->player, 0x188));
-    assert(!is_daily(g));
     int effect = g->pill_effect[colour];
     if (effect == 1 && g->player.hearts + g->player.soul_hearts < 3) {
         effect = 5;
