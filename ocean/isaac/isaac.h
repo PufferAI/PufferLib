@@ -908,6 +908,10 @@ typedef struct IsPlayer {
     int total_damage_taken;         // +0x28b4
     uint32_t last_damage_flags;     // +0x28b0
     int target_trapdoor;            // +0x2ea8 the trapdoor the descent started on (-1 none)
+    int delayed_sound, delayed_sound_timer, delayed_sound_delay; // +0x2eb0, +0x2eb8/c: the
+                                    // announcer FUN_00652e40 holds back (its +0x2eb4 volume 1)
+    int last_pill_colour;           // +0x294c
+    int pill_count[47];             // +0x2908 per-effect use counts
     uint8_t extra_anim;             // +0x2604 an extra animation ("Hit") holds the body
     uint8_t extra_item;             // +0x2605 an item lift animation holds the body
     uint8_t controls_enabled;       // +0x740 ControlsEnabled
@@ -958,7 +962,6 @@ typedef struct IsPlayer {
     // so the trace imports the states (blob 11) at every 'F'
     IsRng item_rng[IS_MAX_COLLECTIBLE];
     IsRng card_rng[55];             // Entity_Player::Init, per-card RNG vector +0x29a0
-    int delayed_sound, delayed_sound_timer, delayed_sound_delay;  // +0x2eb0..+0x2ebc
     int active_item;                // +0x27fc the active item id (the dump's
                                     // TrinketMultiplier)
     int active_charge;              // +0x2800 ActiveCharge
@@ -1787,6 +1790,7 @@ typedef struct IsGame {
     int difficulty;         // Game+0x296878: 0 normal, 1 hard, 2 greed, 3 greedier
     int victory_laps;       // Game+0x216210
     int challenge;          // Game+0x215ea0
+    int voice_mode;         // Manager+0xf0b0: pill announcement option
     uint32_t debug_flags;   // Game+0x215e60 console "debug N" bits (4: infinite HP)
     uint32_t curses;        // Game+0xc Level curses (no special-seed curses in normal runs)
     IsCRand crand;          // glibc's rand(), the curse of the maze's shuffles
@@ -1840,6 +1844,7 @@ typedef struct IsGame {
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     uint32_t held;          // the button mask of this game frame
     uint32_t pressed;       // the mask's rising edges: Manager::IsActionTriggered
+    int orbit_half_frame;   // Manager frame parity during Entity_Player::Update
     int room_bosses;        // Room+0x4168 bosses left (Room::Update recomputes it)
     int room_bosses_new;    // EntityList+0xec bosses added since the last EntityList::Update
     int treasure_visits;    // Game+0x215e78 treasure rooms visited this run
@@ -1868,6 +1873,8 @@ typedef struct IsGame {
     int last_pool;          // +0x758 the pool GetCollectible last used
     float pool_mult;        // +0x77c the special-item multiplier pick_collectible decays
     IsRng trinket_rng;      // +0x76c the trinket pool's RNG
+    IsRng pill_rng;         // +0x75c ItemPool's pill and pool initialization RNG
+    int pill_effect[14];    // +0x8ac colour-to-effect table
     IsRng fortunes_rng;     // Game+0xbb78 the Fortunes RNG (seed 0x23, Game::Start's
                             // RNG::Next of the Seeds' RNG): show_random/ShowSeed draw it
     int trinket_n;          // +0x8a8 trinkets left in the pool
@@ -3255,6 +3262,7 @@ IS_FN void is_player_update_pitfall_state(IsGame* g, uint32_t held) {
 IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
+    g->orbit_half_frame = interp;
     if (!interp) {
         is_sprite_update(&e->sprite);
         is_sprite_update(&p->item_sprite);
@@ -3337,6 +3345,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         V2 d = v2_sub(at, e->pos);
         e->pos = v2_len(d) <= 1.0f ? at : v2_add(e->pos, v2_div(d, 3.0f));
     }
+    g->orbit_half_frame = 0;
 }
 
 // ---- Player damage ----
@@ -12765,14 +12774,46 @@ IS_FN int is_item_pool_get_trinket(IsGame* g) {
     return found;
 }
 
-// ItemPool::Init's fresh state and load_pools' weights. The pool seed is the run start's
-// second Seeds RNG draw (Fortunes::Init takes the first) and the trinket pool's RNG the
-// first draw of an RNG(seed, 3). The pools' own two RNGs (+0x28/+0x38) and the pill shuffle
-// are not modelled: no ported path draws from them.
+// ItemPool::Init: the second Seeds RNG draw seeds the pool RNG; load_pools consumes two
+// draws for each of its 26 pools before the colour and unlocked-effect shuffles.
 IS_FN void is_item_pool_init(IsGame* g) {
     (void)is_rng_next(&g->seeds.rng);
     IsRng pool = is_rng(is_rng_next(&g->seeds.rng), 3);
     g->trinket_rng = is_rng(is_rng_next(&pool), 2);
+    for (int i = 0; i < 52; i++) {
+        (void)is_rng_next(&pool);
+    }
+    int colours[13], effects[47], n = 0;
+    for (int i = 0; i < 13; i++) {
+        colours[i] = i + 1;
+    }
+    for (int i = 0; i < 47; i++) {
+        int achievement = i == 28 || i == 29 ? 227 : i == 30 || i == 31 ? 228
+            : i == 43 ? 321 : i == 44 ? 325 : i == 45 ? 324 : i == 46 ? 330 : -1;
+        if ((achievement < 0 || is_unlocked(g, achievement))
+                && (i != 19 || (g->difficulty != 2 && g->difficulty != 3))) {
+            effects[n++] = i;
+        }
+    }
+    for (int i = 12; i > 0; i--) {
+        int j = (int)is_rng_int(&pool, (uint32_t)(i + 1));
+        int v = colours[i]; colours[i] = colours[j]; colours[j] = v;
+    }
+    for (int i = n - 1; i > 0; i--) {
+        int j = (int)is_rng_int(&pool, (uint32_t)(i + 1));
+        int v = effects[i]; effects[i] = effects[j]; effects[j] = v;
+    }
+    assert(n >= 13);
+    g->pill_effect[0] = -1;
+    for (int i = 0; i < 13; i++) {
+        int j = (int)is_rng_int(&pool, (uint32_t)n);
+        g->pill_effect[colours[i]] = effects[j];
+        for (int k = j + 1; k < n; k++) {
+            effects[k - 1] = effects[k];
+        }
+        n--;
+    }
+    g->pill_rng = pool;
     for (int p = 0; p < IS_N_POOLS; p++) {
         IsPool* pl = &g->pool[p];
         pl->first = IS_TAB(IS_POOLRANGE)[p][0];
@@ -13080,8 +13121,7 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     x = is_num_held(p, 0xff);
     y = is_num_held(p, 0x14b);
     z = is_num_held(p, 0x18d);
-    // the +0x2908 statistics struct's Talisman-like fields: 0 without items
-    int stats40 = 0, stats3c = 0;
+    int stats40 = p->pill_count[16], stats3c = p->pill_count[15];
     float f57 = (float)a * 1.5f;
     f57 = f57 + ((float)n + (((float)b + (float)stats40 * 0.5f) - (float)stats3c * 0.4f)
         + (float)c + (float)d + (float)e + (float)f + (float)h + (float)i + (float)j
@@ -13544,7 +13584,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     int i28 = is_num_held(p, 0x18a);
     int i32 = is_num_held(p, 0x1c5);
     int i33 = is_num_held(p, 0x1ce);
-    int pill30 = 0, pill2c = 0;   // the +0x2908 pill-use counters (no pills modelled)
+    int pill30 = p->pill_count[12], pill2c = p->pill_count[11];
     h = h - ((float)i33
         + (((float)(((i7 + i8) - (i9 + i10)) + i11 + i12 + i13 + i14 + i15)
             + (float)pill30 * 0.5f) - (float)pill2c * 0.4f
@@ -13667,7 +13707,7 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     int y = is_num_held(p, 0x46);
     int z = is_num_held(p, 0x4f);
     int aa = is_num_held(p, 0x52);
-    int pill38 = 0, pill34 = 0;   // the +0x2908 pill-use counters (no pills modelled)
+    int pill38 = p->pill_count[14], pill34 = p->pill_count[13];
     float sum = (float)(a + b + c + e) + (float)pill38 * 0.5f;
     sum = sum - (float)pill34 * 0.4f;
     sum = sum + (float)f + (float)h + (float)i + (float)j + (float)k + (float)l
@@ -13874,8 +13914,8 @@ IS_FN void is_evaluate_luck(IsGame* g) {
     int i9 = is_num_held(p, 0x157);
     int i10 = is_num_held(p, 0x163);
     int i11 = is_num_held(p, 0x1b7);
-    float l = (float)i11 + (float)(p->luck_up + p->donate_luck + i7 + i8 + i9)
-        + p->luck_add + (float)i10;
+    float l = (float)i11 + (float)(p->pill_count[18] - p->pill_count[17]
+        + p->luck_up + p->donate_luck + i7 + i8 + i9) + p->luck_add + (float)i10;
     if (p->player_type == 8) {
         l = l - 1.0f;
     } else if (p->player_type == 0xe) {
@@ -14282,21 +14322,102 @@ IS_FN int is_active_use_ported(const IsGame* g) {
         || p->active_item == 0x23 || p->active_item == 0x25;
 }
 
-// ItemPool::GetPillEffect: the run's colour -> effect table (the pills slice ports the
-// ItemPool's pill shuffle, its RNG at +0x75c)
+// ItemPool::GetPillEffect: unsupported PHD/Virgo and Zodiac mappings assert.
 IS_FN int is_pill_effect(const IsGame* g, int colour) {
-    (void)g;
-    (void)colour;
-    assert(0);
-    return 0;
+    assert(0 < colour && colour < 14);
+    assert(g->lin.challenge_id != 0x2a);   // daily challenge's Explosive Diarrhea override
+    assert(!is_has_collectible(&g->player, 0x4b));
+    assert(!is_has_collectible(&g->player, 0x12f));
+    assert(!is_has_collectible(&g->player, 0x188));
+    int effect = g->pill_effect[colour];
+    if (effect == 1 && g->player.hearts + g->player.soul_hearts < 3) {
+        effect = 5;
+    } else if (effect == 6
+            && ((g->player.max_hearts < 3 && g->player.player_type != 4)
+                || (g->player.player_type == 4 && g->player.soul_hearts < 3))) {
+        effect = 7;
+    }
+    return effect;
 }
 
-// Entity_Player::UsePill (the pills slice)
+// UsePill's and UseCard's announcer, behind the option at Manager+0xf0b0 (g->voice_mode):
+// mode 2 always speaks, mode 0 on a Random(2) of 0, mode 1 never; its replay delay is 900 in
+// mode 0, else 2. Only mode 0 is covered by traces (the env masks the others' uses)
+IS_FN int is_announcer_voice(IsGame* g) {
+    assert(g->voice_mode == 0);
+    return g->voice_mode == 2 || (g->voice_mode == 0 && is_random_n(&g->mt, 2) == 0);
+}
+
+IS_FN int is_announcer_delay(const IsGame* g) {
+    return g->voice_mode == 0 ? 0x384 : 2;
+}
+
+// FUN_00652e40: a voice still pending plays at once with its stored replay delay (900 is past
+// the 'S' hook's 8 bits: the 'Q' hook), then the new one waits `timer` updates
+// (is_player_update plays it). A timer of 0 would play it at once: no ported caller passes it
+IS_FN void is_player_delay_voice(IsGame* g, int sound, int timer) {
+    IsPlayer* p = &g->player;
+    assert(timer > 0);
+    if (p->delayed_sound != 0 && p->delayed_sound_timer > 0) {
+        is_hook(g, 'Q', p->delayed_sound << 16 | p->delayed_sound_delay);
+    }
+    p->delayed_sound = sound;
+    p->delayed_sound_timer = timer;
+    p->delayed_sound_delay = is_announcer_delay(g);
+}
+
+// Entity_Player::UsePill: health, Bombs Are Key, Pretty Fly and stat pills.
 IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
-    (void)g;
-    (void)effect;
-    (void)colour;
-    assert(0);
+    IsPlayer* p = &g->player;
+    assert(g->challenge != 0x20);
+    assert((effect >= 1 && effect <= 3) || effect == 5 || effect == 6 || effect == 7
+        || (effect >= 10 && effect <= 18));
+    p->pill_count[effect]++;
+    int sound, delay;
+    if (effect == 1) {
+        (void)is_player_take_damage(g, 2.0f, 0);
+        sound = 0x149; delay = 0x3c;
+    } else if (effect == 2) {
+        is_add_soul_hearts(g, 4);
+        sound = 0x14a; delay = 0x46;
+    } else if (effect == 3) {
+        int bombs = p->num_bombs;
+        p->num_bombs = p->num_keys;
+        p->num_keys = bombs;
+        sound = 0x14c; delay = 0x46;
+    } else if (effect == 5) {
+        is_player_set_full_hearts(g);
+        sound = 0x154; delay = 0x46;
+    } else if (effect == 6) {
+        is_add_max_hearts(g, -2, 0);
+        sound = 0x156; delay = 0x37;
+    } else if (effect == 7) {
+        is_add_max_hearts(g, 2, 0);
+        sound = 0x157; delay = 0x46;
+    } else if (effect == 10) {
+        p->n_collectible[10]++;
+        p->dirty |= 0x200;
+        is_evaluate_items(g);
+        sound = 0x164; delay = 0x2d;
+    } else {
+        static const int voice_sound[8] = {
+            0x167, 0x168, 0x16b, 0x16c, 0x16f, 0x170, 0x15f, 0x160
+        };
+        p->dirty |= effect <= 12 ? 8 : effect <= 14 ? 0x10 : effect <= 16 ? 2 : 0x400;
+        sound = voice_sound[effect - 11];
+        delay = (effect & 1) ? 0x3c : 0x46;
+    }
+    int sad = effect == 1 || effect == 6 || (effect >= 11 && (effect & 1));
+    is_player_extra_animation(g, sad ? IS_AN_Sad : IS_AN_Happy, sad ? 0x10b : 0x10c);
+    if (!sad && effect != 10) {
+        is_sound(g, 0x84, 2);
+    }
+    if (is_announcer_voice(g)) {
+        is_player_delay_voice(g, sound, delay);
+    }
+    if (colour != 0) {
+        p->last_pill_colour = colour;
+    }
 }
 
 // Entity_Player::UseCard: The Lovers, Hierophant, Justice, Temperance, Wheel and playing cards.
@@ -14343,28 +14464,59 @@ IS_FN void is_use_card(IsGame* g, int card) {
         break;
     default: assert(0);
     }
-    if (is_random_n(&g->mt, 2) == 0) {
+    if (is_announcer_voice(g)) {
         static const int sounds[] = {0x183, 0x184, 0x186, 0x185};
         if (card == 6 || card == 7 || card == 0xb || card == 0xf) {
-            if (p->delayed_sound && p->delayed_sound_timer > 0) {
-                is_hook(g, 'Q', p->delayed_sound << 16 | p->delayed_sound_delay);
-            }
-            p->delayed_sound = card == 6 ? 0x17a : card == 7 ? 0x17c
-                : card == 0xb ? 0x187 : 0x172;
-            p->delayed_sound_timer = card == 6 || card == 7 ? 0x46 : 0x3c;
-            p->delayed_sound_delay = 900;
+            is_player_delay_voice(g, card == 6 ? 0x17a : card == 7 ? 0x17c
+                : card == 0xb ? 0x187 : 0x172, card == 6 || card == 7 ? 0x46 : 0x3c);
         } else {
+            // Manager::PlaySound at once, with the announcer's replay delay
             int sound = card == 9 ? 0x15d : sounds[card - 0x17];
-            is_hook(g, 'Q', sound << 16 | 900);
+            is_hook(g, 'Q', sound << 16 | is_announcer_delay(g));
         }
     }
 }
 
 // Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
 IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
-    (void)g;
-    (void)colour;
-    return 0;
+    if (colour < 1 || colour >= 14 || is_daily(g) || g->lin.challenge_id == 0x2a
+            || g->challenge == 0x20
+            || g->player.dirty != 0
+            || is_has_collectible(&g->player, 0x4b)
+            || is_has_collectible(&g->player, 0x12f)
+            || is_has_collectible(&g->player, 0x188)) {
+        return 0;
+    }
+    for (int k = 0; k < g->n_order; k++) {
+        const IsEnt* e = &g->ent[g->order[k]];
+        if (e->type == 3 && (e->variant == 0x70 || e->variant == 0x7d)) {
+            return 0;
+        }
+    }
+    int effect = is_pill_effect(g, colour);
+    if (effect == 3) {
+        return 1;
+    }
+    if (g->player.player_type != 0 || g->ent[0].variant != 0
+            || g->player.golden_hearts || g->player.bone_hearts
+            || is_has_collectible(&g->player, 0x1ed)) {
+        return 0;
+    }
+    if (effect == 1 || effect == 10 || (effect >= 11 && effect <= 18)) {
+        // These tested damage and EvaluateItems paths have no passive items or trinkets.
+        if (g->player.trinkets[0] || g->player.trinkets[1]
+                || g->player.tear_delay_frames > 0
+                || (effect == 1 && g->player.black_hearts)) {
+            return 0;
+        }
+        for (int id = 1; id < IS_MAX_COLLECTIBLE; id++) {
+            if (id != 0x69 && g->player.n_collectible[id]) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    return effect == 2 || effect == 5 || effect == 6 || effect == 7;
 }
 
 // Whether UseCard's case for this card is ported (the cards slice lists them)
@@ -14377,7 +14529,8 @@ IS_FN int is_card_use_ported(int card) {
 // is ported, and nothing on the dispatch's path below is left unported
 IS_FN int is_pocket_use_ported(const IsGame* g) {
     const IsPlayer* p = &g->player;
-    if (p->pocket_id[0] == 0 || is_has_trinket(g, p, 0x4f)) {
+    // every pill and card ends in the announcer, traced in mode 0 only (is_announcer_voice)
+    if (p->pocket_id[0] == 0 || is_has_trinket(g, p, 0x4f) || g->voice_mode != 0) {
         return 0;
     }
     if (p->pocket_card[0] && (p->pocket_id[0] == 6 || p->pocket_id[0] == 7
@@ -14405,11 +14558,14 @@ IS_FN void is_player_control_pocket_item(IsGame* g, int interp) {
     int id = p->pocket_id[0];
     if (!p->pocket_card[0]) {
         for (int k = 0; k < g->n_order; k++) {
-            assert(g->ent[g->order[k]].type != 3);   // Entity_Familiar::TriggerPillUsed
+            const IsEnt* e = &g->ent[g->order[k]];
+            // Entity_Familiar::TriggerPillUsed is a no-op except these two variants.
+            assert(e->type != 3 || (e->variant != 0x70 && e->variant != 0x7d));
         }
         is_use_pill(g, is_pill_effect(g, id), id);
-        // then a pill that left the cache dirty (+0x27f0, p->dirty) copies it to the other
-        // players and runs EvaluateItems: the pills slice ports it with UsePill
+        if (p->dirty) {
+            is_evaluate_items(g);
+        }
         p->pocket_id[0] = p->pocket_id[1];
         p->pocket_card[0] = p->pocket_card[1];
         p->pocket_id[1] = 0;
@@ -23850,14 +24006,14 @@ IS_FN void is_familiar_add_to_orbit(IsGame* g, IsEnt* e, int layer) {
     is_familiar_recalc_orbit(g, e, layer, 1);
 }
 
-// Entity_Familiar::get_orbit_position: p plus the layer's ellipse point at the frame's
-// orbit angle. The angle is a double: -(speed * (float)frame) * pi * 0.5 + angle offset,
-// fmod 2pi (the 60 Hz frame's parity term is 0 during the even frame's EntityList pass)
+// Entity_Familiar::get_orbit_position: the manager's odd 60 Hz frame adds half a frame
+// to the game-frame orbit angle; EntityList updates run on the even frame.
 IS_FN V2 is_familiar_orbit_pos(IsGame* g, const IsEnt* e, V2 p) {
     const IsFamiliar* f = &e->u.familiar;
     assert(!is_has_trinket(g, &g->player, 0x6d));   // the taped worm's stored offset
     assert(0 <= f->orbit_layer && f->orbit_layer < 5);
-    double t = (double)(-f->orbit_speed * (float)g->frame) * 3.141592653589793 * 0.5
+    float frame = (float)g->frame + (g->orbit_half_frame ? 0.5f : 0.0f);
+    double t = (double)(-f->orbit_speed * frame) * 3.141592653589793 * 0.5
         + (double)f->orbit_angle_offset;
     float a = (float)fmod(t, 6.283185307179586);
     float sn, cs;

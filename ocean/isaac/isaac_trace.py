@@ -147,6 +147,14 @@ def fortunes_blob(g):
     return (13, a, g.read(a, 16))
 
 
+def pill_pool_blob(g):
+    # ItemPool::Init's pill RNG and colour table; these can change after initialization.
+    a = g.game() + 0xa0f0
+    return (15, a, g.read(a + 0x75c, 16) + g.read(a + 0x8ac, 56)
+        + struct.pack("<IiI", g.u32(g.game() + 0xbc44),
+            g.i32(g.ptr(G_MANAGER) + 0xf0b0), g.u32(a)))
+
+
 def item_blob(g, ents):
     # the player's collectible count vector (Entity_Player+0x28d8, ItemConfig-sized): a Lua
     # or pickup AddCollectible between frames changes it, and every stat follows from it
@@ -174,12 +182,23 @@ def item_rng_blob(g, ents):
 
 
 def card_rng_blob(g, ents):
-    # Entity_Player::Init's per-card RNGs, seeded from the unrecorded spawn seed.
+    # Entity_Player::Init's per-card RNGs, seeded from the unrecorded spawn seed (blob 17;
+    # the first card traces recorded it as 15, which the pill pool's blob also uses)
     for addr, b in ents:
         if struct.unpack_from("<i", b, 0x30)[0] == 1:
             begin, end = struct.unpack_from("<QQ", b, 0x29a0)
             assert end > begin and end - begin <= 16 * 100, (hex(begin), hex(end))
-            return [(15, addr, g.read(begin, end - begin))]
+            return [(17, addr, g.read(begin, end - begin))]
+    return []
+
+
+def pill_counts_blob(g, ents):
+    # Entity_Player::UsePill increments this ItemConfig-sized vector.
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            begin, end = struct.unpack_from("<QQ", b, 0x2908)
+            assert end - begin == 47 * 4, (hex(begin), hex(end))
+            return [(16, addr, g.read(begin, end - begin))]
     return []
 
 
@@ -257,8 +276,8 @@ def sync_contents(g, kind, args, extra=()):
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + item_rng_blob(g, ents) + card_rng_blob(g, ents)
-            + damage_blobs(g, ents)
-            + trail_blobs(g, ents) + [fortunes_blob(g)] + list(extra))
+            + pill_counts_blob(g, ents) + damage_blobs(g, ents)
+            + trail_blobs(g, ents) + [fortunes_blob(g), pill_pool_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):
@@ -799,6 +818,35 @@ def portals(g, t, frames, rng):
         g.lua("Isaac.Spawn(306, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (x, y))
     walk(g, t, frames, rng, True, 2 | 8)
+
+
+def pills(g, t, frames, rng):
+    # Pick a real run colour by effect, then press the pocket button once.
+    table = struct.unpack("<14i", g.read(g.game() + 0xa0f0 + 0x8ac, 56))
+    effect = int(os.environ.get("ISAAC_PILL_EFFECT", "3"))
+    colours = [i for i in range(1, 14) if table[i] == effect]
+    if not colours:
+        raise RuntimeError("effect %d absent from pill table %s" % (effect, table))
+    colour = colours[0]
+    print("pill colour %d effect %d" % (colour, effect))
+    if os.environ.get("ISAAC_PILL_LOW_HEALTH") and effect == 1:
+        g.lua("Isaac.GetPlayer(0):AddHearts(-4) return 1")
+    elif os.environ.get("ISAAC_PILL_LOW_HEALTH") and effect == 6:
+        g.lua("Isaac.GetPlayer(0):AddMaxHearts(-4, false) return 1")
+    elif effect == 5:
+        g.lua("Isaac.GetPlayer(0):AddHearts(-2) return 1")
+    elif effect == 3:
+        g.lua("local p=Isaac.GetPlayer(0) p:AddBombs(3) p:AddKeys(2) return 1")
+    g.lua("Isaac.GetPlayer(0):AddPill(%d) return 1" % colour)
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 1024 if n == 2 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
 
 
 def babies(g, t, frames, rng):
@@ -2948,6 +2996,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-speed-ball": (items_speed_ball, ["--set-stage=1", "--set-stage-type=0"]),
     "items-speed-ball-given": (items_speed_ball_given, ["--set-stage=1", "--set-stage-type=0"]),
     "babies": (babies, ["--set-stage=1", "--set-stage-type=0"]),
+    "pills": (pills, ["--set-stage=1", "--set-stage-type=0"]),
     "camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
     "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
