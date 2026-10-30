@@ -2257,6 +2257,24 @@ def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
 
+def items_pentagram(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [51])
+
+
+def items_pentagram_given(g, t, frames, rng):
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60,
+        post="Isaac.GetPlayer(0):AddCollectible(51, 0, true) e.SubType = 0")
+
+
+def items_speed_ball(g, t, frames, rng):
+    items_walk(g, t, frames, rng, [143])
+
+
+def items_speed_ball_given(g, t, frames, rng):
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60,
+        post="Isaac.GetPlayer(0):AddCollectible(143, 0, true) e.SubType = 0")
+
+
 def items_virus(g, t, frames, rng):
     items_walk(g, t, frames, rng, [13])
 
@@ -2352,6 +2370,35 @@ def items_use(g, t, frames, rng):
             left -= 1
             if n % 90 == 45:
                 held |= 512   # a one-frame item-button press (the D6)
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
+def items_yum_heart(g, t, frames, rng):
+    # Start wounded so the fully charged Yum Heart's healing is observable.
+    g.lua("local p=Isaac.GetPlayer(0) p:AddCollectible(45, 4, true) "
+        "p:AddHearts(-4) return 1")
+    g.reply(["sync %d" % (1 | 16 | 32 | 64 | 1024 | 2048 | 4 | 2)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 512 if 45 <= n < 50 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
+def items_guppys_paw(g, t, frames, rng):
+    # Convert all three red containers, then press again with none remaining.
+    g.lua("Isaac.GetPlayer(0):AddCollectible(133, 0, true) return 1")
+    g.reply(["sync %d" % (1 | 16 | 32 | 64 | 1024 | 2048 | 4 | 2)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 512 if n >= 45 and (n - 45) % 45 < 5 else 0
         record_sync(g, t, kind, args, held)
         g.reply(["held %d" % held])
 
@@ -2824,6 +2871,10 @@ def champions_die(g, t, frames, rng):
 
 
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pentagram": (items_pentagram, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pentagram-given": (items_pentagram_given, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-speed-ball": (items_speed_ball, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-speed-ball-given": (items_speed_ball_given, ["--set-stage=1", "--set-stage-type=0"]),
     "babies": (babies, ["--set-stage=1", "--set-stage-type=0"]),
     "camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
     "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
@@ -2915,6 +2966,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items": (items, ["--set-stage=1", "--set-stage-type=0"]),
     "items-active": (items_active, ["--set-stage=1", "--set-stage-type=0"]),
     "items-use": (items_use, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-yum-heart": (items_yum_heart, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-guppys-paw": (items_guppys_paw, ["--set-stage=1", "--set-stage-type=0"]),
     "items-virus": (items_virus, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lucky-foot": (items_lucky_foot, ["--set-stage=1", "--set-stage-type=0"]),
     "items-moms-eye": (items_moms_eye, ["--set-stage=1", "--set-stage-type=0"]),
