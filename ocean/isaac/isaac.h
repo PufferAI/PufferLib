@@ -34366,12 +34366,14 @@ IS_FN void is_level_player_inputs(IsGame* g) {
 // Entity_Player::TriggerNewStage for player 0 (variant 0, outside greed mode): the trapdoor
 // target cleared and the position (stage 1's (320, 380), otherwise the room's center); the
 // per-stage reseed from Level+0x9a10 of its Teleport!, Undefined and Cursed Eye RNGs (and
-// of one each in the trinket and card vectors, which the sim does not keep); the golden key
+// of one each in the trinket and pill vectors, which the sim does not keep); the golden key
 // and bomb and Bloody Lust's counter gone, cache flag 1 and EvaluateItems. Its familiars'
 // TriggerNewStage has none to run (Room::reset asserts on a familiar)
 IS_FN void is_player_trigger_new_stage(IsGame* g) {
     IsPlayer* p = &g->player;
     IsEnt* e = &g->ent[0];
+    p->delayed_sound = 0;
+    p->delayed_sound_timer = 0;
     p->target_trapdoor = -1;
     assert(g->difficulty < 2 && g->challenge != 0x1f);
     e->pos = g->stage == 1 ? v2(320.0f, 380.0f) : is_room_center_pos(&g->room);
