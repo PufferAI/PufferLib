@@ -22151,12 +22151,27 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     is_hook(g, 'A', s);
 }
 
+// ItemPool::ForceAddPillEffect: the colour that already shows the effect, else a Random(13)
+// of the pill RNG gives it colour 1..13. A state whose ItemPool pill state was not recorded
+// (the env's older base states) has no pill RNG: that asserts
+IS_FN int is_item_pool_force_pill_effect(IsGame* g, int effect) {
+    for (int c = 1; c < 14; c++) {
+        if (g->pill_effect[c] == effect) {
+            return c;
+        }
+    }
+    assert(g->pill_rng.seed != 0);
+    int c = (int)is_rng_int(&g->pill_rng, 0xd) + 1;
+    g->pill_effect[c] = effect;
+    return c;
+}
+
 // Entity_NPC::deathspawn_champion: the dying champion's drop. The DropSeed RNG (class
 // 0x1e) rolls the "drop allowed" gate first, then the colour's own pickups: the first
 // floors' colours (0,1,2,3,5,7,10,12,13,14,15,16,17,18,19) are the ones the stage < 5
-// roll makes; 4 (blue flies), 17 (the bomb radius effect), 18/19 (pills) and the stage-5
-// colours stay asserted (familiars, the effects slice and the ItemPool pill RNG +0x75c are
-// not in the sim). Colour 12 never gets here (its regen cycle revives it).
+// roll makes; 4 (blue flies), 17 (the bomb radius effect) and the stage-5 colours stay
+// asserted (familiars and the effects slice are not in the sim). Colour 12 never gets here
+// (its regen cycle revives it).
 IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
@@ -22252,7 +22267,18 @@ IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
         break;
     case 0x12:
     case 0x13:
-        assert(0);   // ForceAddPillEffect: the ItemPool's pill RNG (+0x75c) is unported
+        // the pill champions: a Random(5) of 0 drops the pill whose colour shows effect
+        // 0x21 (colour 0x12) or 0x20 (0x13)
+        if (is_rng_int(&e->drop_rng, 5) != 0 || !allow) {
+            return;
+        }
+        {
+            uint32_t seed = is_rng_next(&e->drop_rng);
+            int colour = is_item_pool_force_pill_effect(g,
+                n->champion_color == 0x12 ? 0x21 : 0x20);
+            V2 at = is_find_free_spawn(g, e->pos, 0.0f, 0);
+            is_spawn(g, 5, 0x46, colour, at, v2(0, 0), s, seed);
+        }
         return;
     case 0x15:
         assert(0);   // AddBlueFlies

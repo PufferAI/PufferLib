@@ -3065,6 +3065,11 @@ def champions_die(g, t, frames, rng):
             (3, 80, 40), (7, -80, 0), (10, 0, -80), (14, 100, 0),
             (15, -100, -40), (16, 40, 100), (5, 16, 0)):
         champ_at(g, colour, dx, dy)
+    shoot_nearest(g, t, frames)
+
+
+def shoot_nearest(g, t, frames):
+    # the player stands and shoots at the nearest active enemy every frame
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
     n, held = 0, 0
     while n < frames:
@@ -3079,6 +3084,19 @@ def champions_die(g, t, frames, rng):
                 'end end end return d'))
         record_sync(g, t, kind, args, held)
         g.reply(["held %d" % held])
+
+
+def champions_pills(g, t, frames, rng):
+    # the pill champions (colours 18 and 19, flies): a dying one drops, on a Random(5) of 0,
+    # the pill whose colour shows effect 0x21 / 0x20 (ItemPool::ForceAddPillEffect gives it
+    # a colour from the pill RNG while none shows it)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, ROCK_CELLS)
+    for colour, dx, dy in ((18, 60, -40), (19, -60, 40), (18, 100, 0), (19, -100, -40),
+            (18, 40, 100), (19, 0, -80), (18, -80, 0), (19, 80, 40), (18, -40, -60),
+            (19, 60, 60)):
+        champ_at(g, colour, dx, dy)
+    shoot_nearest(g, t, frames)
 
 
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
@@ -3314,7 +3332,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         explode=70), ["--set-stage=1", "--set-stage-type=0"]),
     "championsab": (champions_ab, ["--set-stage=1", "--set-stage-type=0"]),
     "championsfade": (champions_fade, ["--set-stage=1", "--set-stage-type=0"]),
-    "championsdie": (champions_die, ["--set-stage=1", "--set-stage-type=0"])}
+    "championsdie": (champions_die, ["--set-stage=1", "--set-stage-type=0"]),
+    "champions-pills": (champions_pills, ["--set-stage=1", "--set-stage-type=0"])}
 
 
 def card_use(g, t, frames, card, empty=False):
