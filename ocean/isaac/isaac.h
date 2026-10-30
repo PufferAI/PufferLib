@@ -1807,9 +1807,9 @@ typedef struct IsGame {
     int next_index;         // Room+0x15c8, the next spawned entity's Index
     int head_cycle;         // the AI's static head-animation counter (DAT_00dbab30,
                             // ai_greed_gaper's Head1..Head4 cycle)
-    // ItemOverlay (Game+0xbe08): 'state' 2 while a delay-less overlay is shown, which
-    // pauses Game::Update (only the overlay advances), and the frames it has played since
-    int overlay_state, overlay_frame;
+    // ItemOverlay (Game+0xbe08): state 1 counts down to state 2, which pauses
+    // Game::Update. overlay_frame is negative during the delay and then counts animation frames.
+    int overlay_state, overlay_frame, overlay_length;
     int stage_trans_state, stage_trans_timer, stage_trans_anim;
     // HUD+0xc2700: ui_FortunePaper.anm2, played by HUD::ShowFortuneText. HUD::Update
     // advances it once per game frame and plays sound 0xfc on its SlideIn/SlideOut
@@ -2545,14 +2545,13 @@ IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
     is_hook(g, 's', id << 8 | delay);
 }
 
-// ItemOverlay::Show: an overlay shown with no delay sets state 2, which pauses the game
-// (Game::IsPaused) until its animation ends; the ones reached so far play GiantBook.anm2's
-// "Appear" (34 frames: the layer's delays 9+15+9+1). ItemOverlay::Update runs each paused
-// Game::Update and shows the next frame
+// ItemOverlay::Show / Update: the supported GiantBook.anm2 animations are Appear
+// (34 frames) and Shake (35). A delay counts game updates before pausing the game.
 IS_FN void is_item_overlay_show(IsGame* g, int id, int delay) {
-    assert(id == 0x1d && delay == 0);   // the other overlays' animations are unported
+    assert((id == 0x1d && delay == 0) || (id == 1 && delay == 3));
     g->overlay_state = delay == 0 ? 2 : 1;
-    g->overlay_frame = 0;
+    g->overlay_frame = -delay;
+    g->overlay_length = id == 1 ? 35 : 34;
 }
 
 // Game::Spawn of a cosmetic effect, after the spawner's seed draw: Room::AddEntity still
@@ -14126,8 +14125,8 @@ IS_FN void is_discharge_active_item(IsGame* g) {
     p->active_busy = busy;
 }
 
-// Entity_Player::UseActiveItem: The D6, Yum Heart and Guppy's Paw. Other uses and
-// the D6's shop pedestal keep-price reroll remain unported.
+// Entity_Player::UseActiveItem: The D6, Yum Heart, Guppy's Paw and The Necronomicon.
+// Other uses and the D6's shop pedestal keep-price reroll remain unported.
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5,
         int costume) {
     IsPlayer* p = &g->player;
@@ -14137,7 +14136,7 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
     assert(g->ent[0].variant == 0);
     assert(charge == 1 && p5 == 0 && costume == 1);   // the flags the use path passes
     const IsItemCfg* c = is_item_config(id);
-    assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85));
+    assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85 || id == 0x23));
     if (id == 0x2d) {   // Yum Heart
         is_sound(g, 0x9d, 2);
         if (g->challenge != 0x19) {
@@ -14154,6 +14153,15 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
             is_add_soul_hearts(g, 6);
         } else {
             animate = 0;
+        }
+    } else if (id == 0x23) {   // The Necronomicon
+        is_sound(g, 0x21, 2);
+        assert(!is_has_collectible(p, 0x1b2));   // its enemy flag effect
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* o = &g->ent[g->order[k]];
+            if (is_enemy(o) && !(o->flags & 0x10)) {
+                is_take_damage(g, o, 40.0f, 0, 30, 0);
+            }
         }
     } else {   // The D6
         is_item_pool_reset_room_blacklist(g);
@@ -14184,7 +14192,7 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
 
 // Entity_Player::control_active_item: the item button. The timed items' charge-up (they
 // assert at pickup), the second slot, the hold item 0x146, the no-charge overlays and the
-// use trinkets stay asserts; The D6, Yum Heart and Guppy's Paw are ported
+// use trinkets stay asserts; the four uses below are ported
 IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -14211,9 +14219,12 @@ IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
         const IsItemCfg* c = is_item_config(p->active_item);
         int charge = p->active_charge;
         if (c->maxcharges <= charge) {
-            // the ItemOverlay::Show switch over the items that show an overlay on use,
-            // and the challenge-32 random item: the ported actives are not in the overlay list
-            assert(p->active_item == 0x69 || p->active_item == 0x2d || p->active_item == 0x85);
+            // ItemOverlay::Show for The Necronomicon; other overlay uses stay unported.
+            assert(p->active_item == 0x69 || p->active_item == 0x2d
+                || p->active_item == 0x85 || p->active_item == 0x23);
+            if (p->active_item == 0x23) {
+                is_item_overlay_show(g, 1, 3);
+            }
             assert(g->challenge != 0x20);
             is_use_active_item(g, p->active_item, 1, 1, 0, 1);
             assert(!is_has_collectible(p, 0x164));   // The Car Battery's second use
@@ -14243,7 +14254,8 @@ IS_FN int is_active_use_ported(const IsGame* g) {
     if (p->active_item == 0 || p->active_charge < is_item_config(p->active_item)->maxcharges) {
         return 0;
     }
-    return p->active_item == 0x69 || p->active_item == 0x2d || p->active_item == 0x85;
+    return p->active_item == 0x69 || p->active_item == 0x2d || p->active_item == 0x85
+        || p->active_item == 0x23;
 }
 
 // ItemPool::GetPillEffect: the run's colour -> effect table (the pills slice ports the
@@ -34481,6 +34493,7 @@ IS_FN void is_render(IsGame* g) {
 // updates of its own: the sim runs the whole walk here, so one call still ends on the
 // next 'F' the trace has
 IS_FN void is_game_update(IsGame* g, uint32_t held) {
+    int overlay_extra = 0;
     g->pressed = held & ~g->held;   // Manager::IsActionTriggered's rising edges
     g->held = held;
     // Game::Update while the StageTransition runs: each pass is one paused Game::Update
@@ -34519,10 +34532,10 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         is_minimap_update(g);
         is_camera_update(g, 0);
     }
-    // Game::Update's ItemOverlay branch: while a delay-less overlay plays, only the
-    // overlay advances and the game renders (two 60 Hz frames per game frame); the call
-    // whose animation has ended resumes the game from the frame's level update, so that
-    // frame's player interpolation update is skipped and the 'P' covers the pause
+    // Game::Update's ItemOverlay branch: only the overlay advances while it pauses the
+    // game. The call whose animation has ended resumes from the frame's level update;
+    // the 'P' hook covers the paused frames.
+overlay_update:
     while (g->overlay_state == 2) {
         is_render(g);
         is_camera_update(g, 1);
@@ -34530,13 +34543,13 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
         is_hud_update(g, 0);
         is_shake_decay(g);
         is_camera_update(g, 0);
-        if (g->overlay_frame < 34) {
+        if (g->overlay_frame < g->overlay_length) {
             g->overlay_frame++;     // ItemOverlay::Update's frame of the animation
             continue;
         }
         g->overlay_state = 0;
         g->frame++;
-        is_level_update(g, held, 2 * (g->overlay_frame + 1), 0);
+        is_level_update(g, held, 2 * (g->overlay_frame + 1) + overlay_extra, 0);
         return;
     }
     is_render(g);
@@ -34558,6 +34571,12 @@ IS_FN void is_game_update(IsGame* g, uint32_t held) {
     is_render(g);
     is_hud_update(g, 0);
     is_shake_decay(g);           // Game::Update's shake counter
+    if (g->overlay_state == 1 && ++g->overlay_frame == 0) {
+        g->overlay_state = 2;
+        is_camera_update(g, 0);
+        overlay_extra = 1;
+        goto overlay_update;
+    }
     is_minimap_update(g);
     g->frame++;
     is_level_update(g, held, 1, 0);
