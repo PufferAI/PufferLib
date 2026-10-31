@@ -2487,6 +2487,21 @@ def items_placenta_heal(g, t, frames, rng):
         g.reply(["held 0"])
 
 
+def items_ball_projectiles(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") local p=Isaac.GetPlayer(0) '
+        'p.Position=Vector(320,280) p:AddCollectible(207,0,true) '
+        'for y=250,310,10 do local e=Isaac.Spawn(9,0,0,Vector(260,y),'
+        'Vector(3,0),nil):ToProjectile() e.Height=-20 e.FallingSpeed=0 '
+        'e.FallingAccel=0 end return 1')
+    g.reply(["sync %d" % (1 | 8 | 16 | 32 | 64 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
 
 def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
@@ -2563,18 +2578,18 @@ def items_little_steven_given(g, t, frames, rng):
         g.reply(["held 64"])
 
 
-def items_little_steven_doors(g, t, frames, rng):
+def items_familiar_doors(g, t, frames, rng, item):
     seed = rng.getrandbits(32) or 1
     g.set_start_seed(seed)
     g.reply(["exec stage %d" % g.i32(g.game())])
     kind, args = g.sync()
     assert kind == "F", (kind, args)
-    g.lua("Isaac.GetPlayer(0):AddCollectible(100, 0, true) return 1")
+    g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
     doorway(g, t, frames, rng, bits=64)
 
 
-def items_little_steven_floor(g, t, frames, rng):
-    g.lua("Isaac.GetPlayer(0):AddCollectible(100, 0, true) return 1")
+def items_familiar_floor(g, t, frames, rng, item):
+    g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
     floor_transition_direct(g, t, frames, rng, bits=64)
 
 
@@ -3344,6 +3359,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         g, t, f, r, [(67, 0, 0, 320, 200)], (67,), bits=2 | 8 | 64, hp=60,
         post="Isaac.GetPlayer(0):AddCollectible(207, 0, true) e.SubType = 0"),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-ball-of-bandages-projectiles": (items_ball_projectiles,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-ball-of-bandages-doors": (lambda g, t, f, r: items_familiar_doors(g, t, f, r, 207),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-ball-of-bandages-floor": (lambda g, t, f, r: items_familiar_floor(g, t, f, r, 207),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-experimental": (lambda g, t, f, r: items_walk(g, t, f, r, [240]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-experimental-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 240),
@@ -3352,9 +3373,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
         ["--set-stage=1", "--set-stage-type=0"]),
-    "items-little-steven-doors": (items_little_steven_doors,
+    "items-little-steven-doors": (lambda g, t, f, r: items_familiar_doors(g, t, f, r, 100),
         ["--set-stage=1", "--set-stage-type=0"]),
-    "items-little-steven-floor": (items_little_steven_floor,
+    "items-little-steven-floor": (lambda g, t, f, r: items_familiar_floor(g, t, f, r, 100),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-bomb": (items_little_steven_bomb,
         ["--set-stage=1", "--set-stage-type=0"]),

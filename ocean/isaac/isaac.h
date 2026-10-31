@@ -9749,11 +9749,11 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [179], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [178], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
-        180, 191, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
+        180, 191, 199, 200, 202, 204, 205, 209, 210, 211, 212, 213, 215,
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
@@ -9766,7 +9766,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [179], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 179; i++) {
+    for (int i = 0; i < 178; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -24942,9 +24942,12 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     // an enemy shot: only the variants with a "hit" answer react to it
     if (o->type == 9 && !(o->u.proj.flags & 0x80000000)) {
         switch (v) {
+        case 0x45: case 0x46:
+            o->dead = 1;   // Entity_Familiar::handle_collision: Ball of Bandages blocks shots
+            break;
         case 0x2c: case 0x23: case 0x33: case 0x5f: case 0x2d: case 0x21: case 0x41:
         case 0x20: case 0x2a: case 0x11: case 0x4b: case 0x32: case 0x44: case 0x43:
-        case 0x53: case 0x45: case 0x46: case 0x67: case 0x68: case 0x6b: case 0x79:
+        case 0x53: case 0x67: case 0x68: case 0x6b: case 0x79:
         case 0x80: case 0x82: case 900: case 0x7e:
             assert(0);   // the deflect / "Hit" variants
         default:
@@ -28788,7 +28791,8 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
     assert(!(p->flags & 0x80000080));  // can't-hit-player, hit-enemies
     if (first || o->type != 1) {
-        assert(o->type != 3 || o->variant == 5);   // Entity_Projectile::handle_collision
+        // Entity_Projectile::handle_collision leaves these familiars to their own handler
+        assert(o->type != 3 || o->variant == 5 || o->variant == 0x45 || o->variant == 0x46);
         return 0;
     }
     e->dead = 1;
@@ -30582,7 +30586,8 @@ IS_FN void is_room_reset(IsGame* g) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
         if (s == 0 || (e->exists && e->type == 3)) {
-            assert(s == 0 || e->variant == 5);   // Entity_Familiar::TriggerNewRoom
+            // Entity_Familiar::TriggerNewRoom
+            assert(s == 0 || e->variant == 5 || e->variant == 0x45 || e->variant == 0x46);
             g->order[kept++] = s;
         }
     }
@@ -31530,7 +31535,8 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
     for (int k = 0; k < g->n_order; k++) {
         IsEnt* f = &g->ent[g->order[k]];
         if (f->exists && f->type == 3) {
-            assert(f->variant == 5);   // Entity_Familiar::TriggerNewRoom
+            // Entity_Familiar::TriggerNewRoom
+            assert(f->variant == 5 || f->variant == 0x45 || f->variant == 0x46);
             f->pos = is_familiar_spawn_pos(g, f, 0);
         }
     }
@@ -34985,7 +34991,8 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
     for (int k = 0; k < g->n_order; k++) {
         IsEnt* f = &g->ent[g->order[k]];
         if (f->exists && f->type == 3) {
-            assert(f->variant == 5);   // Entity_Familiar::TriggerNewStage
+            // Entity_Familiar::TriggerNewStage
+            assert(f->variant == 5 || f->variant == 0x45 || f->variant == 0x46);
             f->pos = is_familiar_spawn_pos(g, f, 0);
         }
     }

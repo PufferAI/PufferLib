@@ -861,8 +861,8 @@ static int modelled(int type, int variant) {
 // game frames and decide which cells are retried (a tried cell counts -0.7 instead of +1
 // towards the loop's bound), so the sim's own set has to survive the frame import: it is
 // saved per entity address (which the import rebuilds) and its seed and put back after.
-// The tear hit set at +0x770 is likewise heap-allocated. Preserve the simulated set by
-// room index and spawn seed, including tears spawned since the previous frame import.
+// The tear hit set at +0x770 and familiar contact set at +0x1100 are likewise on the
+// heap. Preserve them by room index and spawn seed across frame imports.
 typedef struct SeenState {
     uint64_t addr;
     uint32_t seed;
@@ -885,6 +885,10 @@ static void save_seen(const IsGame* g) {
         if (g->ent[s].type == 2) {
             seen_state[s].n_hit = g->ent[s].u.tear.n_hit;
             memcpy(seen_state[s].hit, g->ent[s].u.tear.hit, sizeof(seen_state[s].hit));
+        } else if (g->ent[s].type == 3) {
+            seen_state[s].n_hit = g->ent[s].u.familiar.n_hit;
+            memcpy(seen_state[s].hit, g->ent[s].u.familiar.hit,
+                sizeof(g->ent[s].u.familiar.hit));
         }
         memcpy(seen_state[s].seen, g->ent[s].u.npc.pf.seen, sizeof(seen_state[s].seen));
     }
@@ -901,6 +905,13 @@ static void keep_seen(IsGame* g) {
                     && seen_state[k].index == g->ent[s].index) {
                 g->ent[s].u.tear.n_hit = seen_state[k].n_hit;
                 memcpy(g->ent[s].u.tear.hit, seen_state[k].hit, sizeof(seen_state[k].hit));
+            }
+            if (g->ent[s].type == 3 && seen_state[k].type == 3
+                    && seen_state[k].seed == g->ent[s].init_seed
+                    && seen_state[k].index == g->ent[s].index) {
+                g->ent[s].u.familiar.n_hit = seen_state[k].n_hit;
+                memcpy(g->ent[s].u.familiar.hit, seen_state[k].hit,
+                    sizeof(g->ent[s].u.familiar.hit));
             }
             // an effect's layer offset (ANM2 LayerState, heap) drives the fly's death
             // spiral and no entity dump carries it
