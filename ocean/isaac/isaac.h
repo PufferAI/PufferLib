@@ -2718,8 +2718,10 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
                 is_random(&g->mt);
                 is_random(&g->mt);
                 is_cosmetic_effect(g, 7);
-                // the Evil Eye's (0x136) droplet tint draws a Random() of its own
-                assert(!is_has_collectible(&g->player, 0x136));
+                // Entity_Tear::Update: Eve's Mascara randomizes the droplet's tint.
+                if (e->variant != 0x1b && is_has_collectible(&g->player, 0x136)) {
+                    is_random(&g->mt);
+                }
                 is_hook(g, 'U', 7);
             }
         }
