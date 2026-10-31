@@ -2391,7 +2391,7 @@ IS_FN void is_player_control_bombs(IsGame* g, uint32_t pressed, int interp) {
     assert(!is_has_collectible(p, 0x205));   // the fast bomb
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 4, 0, 0, e->pos, v2_mul(e->vel, 0.1f), 0, seed);
-    assert(g->ent[s].u.bomb.flags == 0);
+    g->ent[s].u.bomb.flags = is_has_collectible(p, 366) ? 0x400000000ull : 0;
     if (!p->golden_bomb) {
         p->num_bombs--;
     }
@@ -9750,7 +9750,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [178], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [177], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
@@ -9758,7 +9758,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [178], {
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
-        337, 350, 353, 356, 366, 367, 371, 373, 374, 375, 376,
+        337, 350, 353, 356, 367, 371, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
         442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
@@ -9767,7 +9767,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [178], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 178; i++) {
+    for (int i = 0; i < 177; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -14938,8 +14938,7 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
         if (source >= 0 && g->ent[source].type == 4) {
             tf |= g->ent[source].u.bomb.flags;
         }
-        assert(!(tf & ~0x400000ull));   // the status effects of the other tear flags are
-                                        // item-based (0x400000 is the orange bombs' fire)
+        assert(!(tf & ~0x400400000ull));   // Game::BombDamage: other status effects
         if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
                 || e->variant == 0x3f || e->variant == 0x40)) {
             e->dead = 1;
@@ -15093,7 +15092,7 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
         g->ent[w].u.eff.timeout = 300;
         g->ent[w].u.eff.lifespan = 300;
     }
-    assert(!(tear_flags & ~0x400000ull));   // the other tear flags are item-based
+    assert(!(tear_flags & ~0x400400000ull));   // Game::BombExplosionEffects: other flags
 }
 
 // Entity_Bomb::Init: the fuse (45 frames, longer for troll bombs), the blast damage and
@@ -15219,7 +15218,25 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         is_bomb_explosion_effects(g, e->pos, b->explosion_damage, b->flags, s, b->radius_mult,
             1, 0);
         assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs
-        assert(!(b->flags & 0x400000000ull));   // scatter bombs
+        if (b->flags & 0x400000000ull) {
+            // Entity_Bomb::Update: scatter into two to four half-sized bombs.
+            int count = (int)is_random_n(&g->mt, 3) + 2;
+            for (int i = 0; i < count; i++) {
+                V2 dir = is_random_unit_vector(g);
+                uint32_t seed = is_mt_u32(&g->mt);
+                float speed = is_random(&g->mt) * 7.0f + 3.0f;
+                float offset = is_random(&g->mt) * 15.0f;
+                int child = is_spawn(g, 4, 0, 0, v2_add(e->pos, v2_mul(dir, offset)),
+                    v2_mul(dir, speed), s, seed);
+                IsEnt* c = &g->ent[child];
+                c->u.bomb.flags = b->flags & ~0x400000000ull;
+                c->u.bomb.explosion_damage = b->explosion_damage * 0.5f;
+                c->u.bomb.radius_mult = b->radius_mult * 0.5f;
+                c->size *= 0.5f;
+                c->u.bomb.arc_vel = -4.0f;
+                c->pos_offset = v2(0, -3.0f);
+            }
+        }
         e->dead = 1;
         is_sprite_play(&e->sprite, IS_AN_Explode, 0);
         assert(!(e->flags & 0x800000000ull));   // the followed bomb's target marking
