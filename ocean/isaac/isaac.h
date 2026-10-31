@@ -3192,6 +3192,19 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
     if (1.0f < v2_len_sq(shoot)) {
         shoot = v2_norm(shoot);
     }
+    // Entity_Player::control_shooting / shoot_red_candle: Ghost Pepper rolls every ten frames.
+    if (!interp && can && any && p->item_state == 0 && is_has_collectible(p, 0x1ef)
+            && is_frame(g, &g->ent[0], 10, 0) && is_random_n(&g->mt, 40) == 0) {
+        int dir = is_direction(shoot);
+        V2 axis = dir == 0 ? v2(-1, 0) : dir == 1 ? v2(0, -1)
+            : dir == 2 ? v2(1, 0) : v2(0, 1);
+        assert(!is_has_collectible(p, 0x1d1));  // Entity_Player::control_shooting
+        V2 vel = v2_add(v2_mul(axis, 14.0f), v2_mul(v2_mul(p->prev_vel, 0.5f), 2.0f));
+        int s = is_spawn(g, 1000, 0x34, 0, g->ent[0].pos, vel, 0, is_mt_u32(&g->mt));
+        g->ent[s].coll_damage = 23.0f;
+        is_effect_update(g, s);
+        is_hook(g, 'E', s);
+    }
     if (can && p->controls_enabled && p->controls_cooldown < 1 && !p->extra_anim
             && !p->extra_item) {
         is_player_fire(g, shoot, any);
@@ -9749,7 +9762,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [178], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [177], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
@@ -9761,12 +9774,12 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [178], {
         377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
         442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
-        464, 466, 479, 493, 495, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
+        464, 466, 479, 493, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 178; i++) {
+    for (int i = 0; i < 177; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -15314,6 +15327,12 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
+    if (e->variant == 0x34) {
+        // Entity_Effect::Init: the red candle flame collides with grid except pits.
+        e->grid_coll = IS_EGC_NOPITS;
+        is_hook(g, 'i', (int)(e - g->ent));
+        return;
+    }
     if (e->variant == 0x3d || e->variant == 0x43) {
         // the roundy's wave: invisible, radius 20..95 over 0x14 frames (0x43: 45..320)
         e->visible = 0;
@@ -15680,6 +15699,46 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             }
         }
         timeout = f->timeout;
+    } else if (e->variant == 0x34) {
+        // Entity_Effect::Update: the red flame damages and spends a stage on contact.
+        e->friction = e->friction * 0.95f;
+        if (is_frame(g, e, 5, e->index)) {
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_radius(g, e->pos, e->size, -1, q);
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (o->dead || o == e) {
+                    continue;
+                }
+                int old_state = f->state;
+                if (o->type == 9 || o->type == 2) {
+                    float reach = e->size + o->size;
+                    if (v2_dist_sq(e->pos, o->pos) < reach * reach) {
+                        if (o->type == 9) {
+                            is_kill(g, o);
+                        } else {
+                            o->dead = 1;
+                            f->state++;
+                        }
+                    }
+                } else if (o->type != 1000 && o->type != 1 && o->ent_coll != 0
+                        && is_take_damage(g, o, e->coll_damage, 0, 0x1e, s)) {
+                    is_sound(g, 0x2b, 10);
+                    f->state++;
+                }
+                if (f->state != old_state) {
+                    if (f->state > 4) {
+                        e->dead = 1;
+                        is_remove(e);
+                    } else {
+                        is_sprite_play(&e->sprite, IS_AN_FireStage00 + f->state - 1, 0);
+                    }
+                }
+            }
+        }
+        if (e->dead) {
+            is_remove(e);
+        }
     } else if (e->variant == 0x42) {
         // the dark fire's ember (the Crispy, a burning fireplace): its drift and its
         // sprite frame run on the Timeout/State pair its first update draws, the frame
