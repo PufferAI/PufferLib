@@ -767,6 +767,7 @@ typedef struct IsFamiliar {
     int64_t f_1140;                 // +0x1140
     uint8_t delirium;               // +0x114c SetDelirium
     int delayed_idx;                // +0x928 move_delayed's position in the cycle
+    V2 delayed_pos[60];             // +0x748 Entity_Familiar::move_delayed history
 } IsFamiliar;
 
 // Entity_Effect members (+0x740..). The creeps (variants 0x16..0x1a) and the roundy's
@@ -24861,6 +24862,23 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[0].pos), e->pos);
         is_familiar_shoot(g, e);
         break;
+    case 0x62: {
+        // Entity_Familiar::move_delayed: sample the parent into its 60-frame ring.
+        IsEnt* parent = e->parent < 0 ? &g->ent[f->player] : &g->ent[e->parent];
+        if (f->delayed_idx == -1) {
+            f->delayed_idx = 0;
+            for (int i = 0; i < 60; i++) {
+                f->delayed_pos[i] = parent->pos;
+            }
+        } else {
+            f->delayed_idx = (f->delayed_idx + 1) % 60;
+            f->delayed_pos[f->delayed_idx] = parent->pos;
+        }
+        V2 delta = v2_sub(f->delayed_pos[(f->delayed_idx + 1) % 60], e->pos);
+        e->vel = v2_add(e->vel, v2_mul(delta, 0.1f));
+        e->friction *= 0.7f;
+        break;
+    }
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -25014,7 +25032,18 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
             }
         }
     } else {
-        assert(0);   // add_to_delayed
+        // Entity_Familiar::add_to_delayed links the last delayed familiar of this player.
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_type(g, 3, -1, q);
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o != e && o->child < 0 && o->u.familiar.is_delayed
+                    && o->u.familiar.player == f->player) {
+                o->child = (int)(e - g->ent);
+                e->parent = q[k];
+                break;
+            }
+        }
     }
     // the variant's extra Init: its own counters, pickups and sub-spawns, not ported
     switch (e->variant) {
@@ -28791,8 +28820,8 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
     assert(!(p->flags & 0x80000080));  // can't-hit-player, hit-enemies
     if (first || o->type != 1) {
-        // Entity_Projectile::handle_collision leaves these familiars to their own handler
-        assert(o->type != 3 || o->variant == 5 || o->variant == 0x45 || o->variant == 0x46);
+        // Entity_Projectile::handle_collision only hits these two familiar variants.
+        assert(first || o->type != 3 || (o->variant != 0x3e && o->variant != 0x43));
         return 0;
     }
     e->dead = 1;
@@ -30586,8 +30615,6 @@ IS_FN void is_room_reset(IsGame* g) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
         if (s == 0 || (e->exists && e->type == 3)) {
-            // Entity_Familiar::TriggerNewRoom
-            assert(s == 0 || e->variant == 5 || e->variant == 0x45 || e->variant == 0x46);
             g->order[kept++] = s;
         }
     }
@@ -31536,7 +31563,38 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
         IsEnt* f = &g->ent[g->order[k]];
         if (f->exists && f->type == 3) {
             // Entity_Familiar::TriggerNewRoom
-            assert(f->variant == 5 || f->variant == 0x45 || f->variant == 0x46);
+            int v = f->variant;
+            IsFamiliar* fam = &f->u.familiar;
+            assert(v != 100 && v != 0x19 && v != 0x42 && v != 0x43
+                && v != 0x71 && v != 0x5e && v != 0x7c && v != 0x81);
+            if (v == 0x3a || v == 0x32) {
+                f->subtype = 0;
+                fam->fire_cooldown = 0;
+            } else if (v == 0x49) {
+                f->target_pos = v2(0, 0);
+            }
+            if (v == 0x2e || v == 0x2f || v == 0x47 || v == 0x48
+                    || v == 0x3a || v == 0x11 || v == 0x5d || v == 0x60) {
+                f->vel = v2(0, 0);
+            }
+            if (v == 0x3b) {
+                fam->fire_cooldown = 60;
+            } else if (v == 0x5f || v == 0x33) {
+                fam->fire_cooldown = 0;
+            } else if (v == 0x53 || v == 0x56) {
+                fam->coins = 0;
+            } else if (v == 0x55) {
+                f->target_pos = v2(0, 0);
+                fam->move_direction = 3;
+            } else if (v == 0x62 || v == 0x63 || v == 0x65 || v == 0x6a) {
+                fam->delayed_idx = -1;
+                f->vel = v2(0, 0);
+            } else if (v == 0x6f) {
+                f->target_pos = v2(0, 0);
+                fam->state = 0;
+            } else if (v == 900) {
+                f->target_pos = v2(0, 0);
+            }
             f->pos = is_familiar_spawn_pos(g, f, 0);
         }
     }
@@ -34992,7 +35050,11 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
         IsEnt* f = &g->ent[g->order[k]];
         if (f->exists && f->type == 3) {
             // Entity_Familiar::TriggerNewStage
-            assert(f->variant == 5 || f->variant == 0x45 || f->variant == 0x46);
+            if (f->variant == 0x2a) {
+                f->subtype >>= 1;
+            } else if (f->variant == 0x77) {
+                f->subtype = 0;
+            }
             f->pos = is_familiar_spawn_pos(g, f, 0);
         }
     }
