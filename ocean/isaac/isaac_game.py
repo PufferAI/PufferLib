@@ -71,8 +71,29 @@ def install():
             open(os.path.join(MODS, d, "disable.it"), "a").close()
 
 
+def steam_running():
+    # the Steam client (ubuntu12_32/steam). Without one the game's SteamAPI starts its own
+    # through steam://run inside the game's environment (the hidden Xvfb display, the
+    # sandboxed XDG dir), and the game quits; that hidden Steam then holds Steam's
+    # single-instance lock, so the desktop's own Steam no longer opens
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                argv0 = f.read().split(b"\0", 1)[0]
+        except OSError:
+            continue
+        if argv0.endswith(b"/ubuntu12_32/steam"):
+            return True
+    return False
+
+
 class IsaacGame:
     def __init__(self, args=(), port=PORT, display=DISPLAY, log=None):
+        if not steam_running():
+            raise RuntimeError("Steam is not running: start it on the desktop first (without "
+                "it the game starts its own, hidden on the virtual display)")
         install()
         if not os.path.exists("/tmp/.X11-unix/X%s" % display.lstrip(":").split(".")[0]):
             subprocess.Popen(["Xvfb", display, "-screen", "0", "1280x800x24", "-nolisten", "tcp"],

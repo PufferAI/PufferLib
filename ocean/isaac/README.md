@@ -66,7 +66,9 @@ ISAAC_PORT=47390 ISAAC_DISPLAY=:97 ISAAC_XDG=$HOME/.cache/isaac-decomp/xdg-lead 
 Scenarios (in `SCENARIOS`) spawn enemies, grid entities, items or walk through doors, then
 play random inputs. Each instance needs its own port, display and save sandbox. A trace is
 zstd-compressed in place when its recording ends (about 300x); the parity test reads raw
-and compressed traces alike.
+and compressed traces alike. The game needs a running Steam client: start Steam on the
+desktop first (`isaac_game.py` refuses otherwise; the game would start its own Steam on the
+hidden display, and that one blocks the desktop's Steam from opening).
 
 The `effectflies`, `darkfire`, and `crispies` scenarios exercise ambient fly lifecycles,
 dark fire embers, and the Crispy's ember spawning respectively. `monstros` exercises the
