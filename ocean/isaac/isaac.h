@@ -2885,10 +2885,24 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
             flags |= 0x10;
         }
     }
+    float height = p->tear_height;
+    // Entity_Player::GetTearHitParams: Blood Clot modifies the left eye's tear.
+    if (is_has_collectible(p, 0xfe)) {
+        int clot = p->eye < 0;
+        if (!clot && (p->player_type == 2 || is_has_collectible(p, 0x1bc)
+                || !p->weapon_tears || is_has_collectible(p, 0x13c))) {
+            clot = is_random_n(&g->mt, 2) == 0;
+        }
+        if (clot) {
+            dmg = dmg + 1.0f;
+            scale = scale * 1.25f;
+            height = height - 10.0f;
+        }
+    }
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 2, 0, 0, v2_add(at, vel), vel, 0, seed);
     IsEnt* e = &g->ent[s];
-    e->u.tear.height = p->tear_height;
+    e->u.tear.height = height;
     if (!(flags & 0x100000000000000ull)) {
         e->u.tear.falling_speed = is_random(&g->mt) * 0.2f - p->tear_falling_speed;
     } else {
@@ -9646,13 +9660,13 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [185], {
-        9, 11, 21, 50, 54, 60, 63, 68, 69, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [182], {
+        9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
-        217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
-        242, 243, 244, 246, 247, 248, 249, 251, 252, 254, 256, 258, 260, 262, 274, 276,
+        217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
+        242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 366, 367, 371, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
@@ -9663,7 +9677,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [185], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 185; i++) {
+    for (int i = 0; i < 182; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -14141,7 +14155,7 @@ IS_FN void is_evaluate_items(IsGame* g) {
 // transformation, whose third item adds the costume and its effect (unported, so the
 // counters are ported and their thresholds assert)
 IS_FN void is_add_transformation(IsPlayer* p, int id) {
-    static const int16_t sets[11][18] = {
+    static const int16_t sets[12][18] = {
         {145, 187, 134, 133, 81, 212, -1},                             // Guppy, +0x29e4
         {10, 151, 57, 128, 320, 248, 9, 279, 272, 148, 264, 274, 365, 364, 430, 426, 511,
             434},                                                      // Beelzebub, +0x29e8
@@ -14155,11 +14169,12 @@ IS_FN void is_add_transformation(IsPlayer* p, int id) {
         {236, 36, 291, -1},                                            // Oh Crap, +0x2a08
         {287, 34, 97, 58, 65, 78, 282, 192, 35, 33, 123, 292, 545, -1}, // Bookworm, +0x2a0c
         {171, 89, 211, 403, 288, 153, -1},                             // Spider Baby, +0x2a14
+        {13, 14, 240, 143, 70, 493, 345, 496, -1},                    // Spun, +0x29f8
     };
-    int* counts[11] = {&p->fly_e4, &p->fly_e8, &p->bob_count, &p->yes_mother_count,
+    int* counts[12] = {&p->fly_e4, &p->fly_e8, &p->bob_count, &p->yes_mother_count,
         &p->funguy_count, &p->conjoined, &p->fly_04, &p->fly_f0, &p->oh_crap_count,
-        &p->bookworm_count, &p->spider_count};
-    for (int s = 0; s < 11; s++) {
+        &p->bookworm_count, &p->spider_count, &p->damage_up_3};
+    for (int s = 0; s < 12; s++) {
         for (int k = 0; k < 18 && sets[s][k] >= 0; k++) {
             if (sets[s][k] == id) {
                 int before = *counts[s];
@@ -14271,7 +14286,34 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         if (c->type == 3) {
             is_active_item_slot(g, c, id, charge);
         } else {
-            p->dirty |= c->cache;
+            // Experimental Treatment cannot change the weapon type itself.
+            p->dirty |= id == 0xf0 ? (c->cache & 0x6ffu) : c->cache;
+        }
+    }
+    // Entity_Player::AddCollectible: shuffle seven stats, then raise four and lower two.
+    if (id == 0xf0) {
+        int stats[7] = {0, 1, 2, 3, 4, 5, 6};
+        for (int i = 6; i > 0; i--) {
+            int j = (int)is_rng_int(&p->item_rng[id], i + 1);
+            int tmp = stats[i];
+            stats[i] = stats[j];
+            stats[j] = tmp;
+        }
+        for (int i = 0; i < 6; i++) {
+            int change = i < 4 ? 1 : -1;
+            switch (stats[i]) {
+            case 0:
+                if (change > 0 || p->max_hearts + p->soul_hearts + p->bone_hearts * 2 > 2) {
+                    is_add_max_hearts(g, change * 2, 0);
+                }
+                break;
+            case 1: p->speed_up += change; break;
+            case 2: p->tears_up += change; break;
+            case 3: p->damage_up += change; break;
+            case 4: p->tear_range_modifier += change; break;
+            case 5: p->shotspeed_up += change; break;
+            case 6: p->luck_up += change; break;
+            }
         }
     }
     // Entity_Player::AddCollectible: Marbles, Polydactyly and Belly Button pickups.
