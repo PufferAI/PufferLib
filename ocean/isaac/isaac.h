@@ -2884,10 +2884,24 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
             flags |= 0x10;
         }
     }
+    float height = p->tear_height;
+    // Entity_Player::GetTearHitParams: Blood Clot modifies the left eye's tear.
+    if (is_has_collectible(p, 0xfe)) {
+        int clot = p->eye < 0;
+        if (!clot && (p->player_type == 2 || is_has_collectible(p, 0x1bc)
+                || !p->weapon_tears || is_has_collectible(p, 0x13c))) {
+            clot = is_random_n(&g->mt, 2) == 0;
+        }
+        if (clot) {
+            dmg = dmg + 1.0f;
+            scale = scale * 1.25f;
+            height = height - 10.0f;
+        }
+    }
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 2, 0, 0, v2_add(at, vel), vel, 0, seed);
     IsEnt* e = &g->ent[s];
-    e->u.tear.height = p->tear_height;
+    e->u.tear.height = height;
     if (!(flags & 0x100000000000000ull)) {
         e->u.tear.falling_speed = is_random(&g->mt) * 0.2f - p->tear_falling_speed;
     } else {
@@ -9628,13 +9642,13 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [196], {
-        9, 11, 21, 50, 54, 60, 63, 68, 69, 75,
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [194], {
+        9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
         217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
-        242, 243, 244, 246, 247, 248, 249, 251, 252, 254, 256, 258, 260, 262, 274, 276,
+        242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
         337, 343, 344, 350, 353, 354, 356, 366, 367, 370, 371, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
@@ -9645,7 +9659,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [196], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 196; i++) {
+    for (int i = 0; i < 194; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
