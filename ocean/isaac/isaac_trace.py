@@ -1944,6 +1944,13 @@ def bombs(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=45)
 
 
+def items_scatter_given(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'local p = Isaac.GetPlayer(0) p:AddCollectible(366, 0, true) '
+        'p:AddBombs(20) return 1')
+    walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=45)
+
+
 def gurdies(g, t, frames, rng):
     # Gurdy Jr. twice: subtype 2 (the small black one, which never picks the ring attack)
     # and subtype 1 (which spawns a partner on its first update and attacks once hurt);
@@ -3335,6 +3342,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-health-baseline": (lambda g, t, f, r: items_health_damage(g, t, f, r, 0),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-scatter": (lambda g, t, f, r: items_walk(g, t, f, r, [366]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-scatter-given": (items_scatter_given, ["--set-stage=1", "--set-stage-type=0"]),
     "items-placenta-heal": (items_placenta_heal,
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-marrow": (lambda g, t, f, r: items_walk(g, t, f, r, [541]),
