@@ -554,6 +554,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->controls_cooldown = G(int, b, 0x744);
     p->shooting_cooldown = G(int, b, 0x748);
     p->head_frame_delay = G(int, b, 0x25b0);
+    p->num_blue_flies = G(int, b, 0x25e0);
     p->damage_cooldown = G(int, b, 0x2614);
     p->player_type = G(int, b, 0x2618);
     p->delayed_sound = G(int, b, 0x2eb0);
@@ -1795,6 +1796,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(total_damage_taken);
     CMP_I(extra_item);
     CMP_I(num_coins);
+    CMP_I(num_blue_flies);
     CMP_I(num_keys);
     CMP_I(num_bombs);
     CMP_I(max_hearts);

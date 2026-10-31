@@ -2588,6 +2588,21 @@ def items_familiar_doors(g, t, frames, rng, item):
     doorway(g, t, frames, rng, bits=64)
 
 
+def blue_fly_doors(g, t, frames, rng):
+    seed = rng.getrandbits(32) or 1
+    g.set_start_seed(seed)
+    g.reply(["exec stage %d" % g.i32(g.game())])
+    kind, args = g.sync()
+    assert kind == "F", (kind, args)
+    g.lua("local p = Isaac.GetPlayer(0) p:AddBlueFlies(3, p.Position, nil) return 1")
+    doorway(g, t, frames, rng, bits=64)
+
+
+def blue_fly_fight(g, t, frames, rng):
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), bits=2 | 8 | 64,
+        hp=60, post="local p = Isaac.GetPlayer(0) p:AddBlueFlies(3, p.Position, nil)")
+
+
 def items_familiar_floor(g, t, frames, rng, item):
     g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
     floor_transition_direct(g, t, frames, rng, bits=64)
@@ -3248,6 +3263,12 @@ def champ_at(g, colour, dx, dy, dtype=13):
     assert int(col) == colour, (dtype, colour, col)
 
 
+def blue_fly_champion(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    champ_at(g, 4, 0, -80)
+    shoot_nearest(g, t, frames)
+
+
 def champions_die(g, t, frames, rng):
     # Entity_NPC::deathspawn_champion for every colour a stage 1-2 floor rolls: flies (their
     # doubled 3 HP dies to two tears) so all the deathspawns fit in one trace. Colour 5 must
@@ -3353,6 +3374,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-old-bandage-given": (lambda g, t, f, r: items_health_damage(g, t, f, r, 219),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "blue-fly-champion": (blue_fly_champion, ["--set-stage=1", "--set-stage-type=0"]),
+    "blue-fly-fight": (blue_fly_fight, ["--set-stage=1", "--set-stage-type=0"]),
+    "blue-fly-doors": (blue_fly_doors, ["--set-stage=1", "--set-stage-type=0"]),
     "items-obsessed-fan": (lambda g, t, f, r: items_walk(g, t, f, r, [426], 64),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-obsessed-fan-doors": (lambda g, t, f, r: items_familiar_doors(g, t, f, r, 426),
