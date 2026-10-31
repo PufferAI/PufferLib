@@ -9628,15 +9628,15 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [196], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [189], {
         9, 11, 21, 50, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 100, 106, 112, 116, 117, 122, 125, 134, 135,
-        139, 140, 141, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
-        180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
+        139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
+        180, 191, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
         217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 254, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
-        337, 343, 344, 350, 353, 354, 356, 366, 367, 370, 371, 373, 374, 375, 376,
+        337, 350, 353, 356, 366, 367, 371, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
         442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 454, 457, 458, 459, 460, 461,
@@ -9645,7 +9645,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [196], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 196; i++) {
+    for (int i = 0; i < 189; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -14256,6 +14256,34 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         } else {
             p->dirty |= c->cache;
         }
+    }
+    // Entity_Player::AddCollectible: the pickup-spawning boss items use their own RNG.
+    IsRng* rng = &p->item_rng[id];
+    if (id == 0xc4 || id == 0x8d || id == 0x157 || id == 0x158 || id == 0x172) {
+        int count = id == 0x8d ? 7 : (id == 0x158 || id == 0x172 ? 3 : 2);
+        for (int i = 0; i < count; i++) {
+            int variant = id == 0x8d ? 0x14 : id == 0x157 ? 0x1e
+                : id == 0x158 ? 0x28 : 10;
+            int subtype = id == 0xc4 ? 3 : 0;
+            if (id == 0x172) {
+                static const int heart[] = {1, 3, 6};
+                subtype = heart[is_rng_int(rng, 3)];
+            }
+            uint32_t seed = 0;
+            if (id == 0x157 || id == 0x158) {
+                seed = is_rng_next(rng);
+            }
+            V2 pos = is_find_free_spawn(g, g->ent[0].pos, 40.0f, 0);
+            if (id != 0x157 && id != 0x158) {
+                seed = is_rng_next(rng);
+            }
+            is_spawn(g, 5, variant, subtype, pos, v2(0, 0), 0, seed);
+        }
+    } else if (id == 0x162 || id == 0xc2) {
+        V2 pos = is_find_free_spawn(g, g->ent[0].pos, 40.0f, 0);
+        uint32_t seed = is_rng_next(rng);
+        int subtype = id == 0xc2 ? is_item_pool_get_card(g, is_rng_next(rng), 1, 0, 0) : 0;
+        is_spawn(g, 5, id == 0xc2 ? 300 : 0x15e, subtype, pos, v2(0, 0), 0, seed);
     }
     is_add_transformation(p, id);
     assert(!is_item_unported(id));
