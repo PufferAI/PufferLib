@@ -959,6 +959,7 @@ typedef struct IsPlayer {
     int pocket_id[2];               // +0x29b8, +0x29c0 pocket item ids
     uint8_t pocket_card[2];         // +0x29bc, +0x29c4 1 card, 0 pill
     int trinkets[2];                // +0x28b8 Trinket1, +0x28bc Trinket2
+    uint8_t swallowed_trinkets[256];  // Entity_Player +0x28c0
     // Entity_Player::Init's per-collectible RNG vector (+0x2958, one IsRng of 16 bytes
     // per collectible id): its seeds come from the spawn seed, not the entity's InitSeed,
     // so the trace imports the states (blob 11) at every 'F'
@@ -3394,10 +3395,26 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // Entity_Player::TakeDamage drops a coin per TrinketMultiplier+1 when trinket 1
     // (Swallowed Penny) is held: the pickup and its draws are not ported, so the branch
     // asserts at the damage rather than at the pickup (the pickup traces hold it)
-    assert(p->trinkets[0] != 1 && p->trinkets[1] != 1);
+    assert(p->trinkets[0] != 1 && p->trinkets[1] != 1 && !p->swallowed_trinkets[1]);
     uint32_t keep = flags & 0x20;
     if (!keep && !(flags & 0x10000)) {
         p->total_damage_taken += n;
+    }
+    if (is_has_collectible(p, 0x21a) && p->trinkets[0] != 0) {
+        assert(p->item_rng[0x21a].seed != 0);
+        if (is_rng_int(&p->item_rng[0x21a], 10) == 0) {
+            // Entity_Player::UseActiveItem(0x1df): swallow both held trinkets.
+            for (int i = 0; i < 2; i++) {
+                int id = p->trinkets[i];
+                if (id != 0) {
+                    assert(id < IS_N_TRINKETCFG);
+                    p->swallowed_trinkets[id] = 1;
+                    p->trinkets[i] = 0;
+                }
+            }
+            p->use_item_frame = 1;  // Entity_Player::UseActiveItem
+            is_sound(g, 0x1c3, 2);
+        }
     }
     is_sound(g, 0x37, 2);
     if (!keep) {
@@ -3795,7 +3812,8 @@ IS_FN IS_NOINLINE void is_npc_load_config(IsGame* g, IsEnt* e) {
                 if (g->difficulty == 3) {
                     boss_chance = 0.6f;
                 }
-                assert(g->player.trinkets[0] != 5 && g->player.trinkets[1] != 5);
+                assert(g->player.trinkets[0] != 5 && g->player.trinkets[1] != 5
+                    && !g->player.swallowed_trinkets[5]);  // Entity_NPC::Init
                 IsRng brng = is_rng(g->room.spawn_seed, 5);
                 if (is_rng_float(&brng) < boss_chance) {
                     e->subtype = is_rng_int(&brng, bc->n) + 1;
@@ -9170,15 +9188,15 @@ IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id) {
         }
     }
 slots:
-    if (is_max_trinkets(p) == 0) {
-        assert(0);  // the trinket bitfield / item queue path
+    if (0 <= id && id < IS_N_TRINKETCFG && p->swallowed_trinkets[id]) {
+        return 1;  // Entity_Player::HasTrinket's swallowed-trinket vector
     }
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < is_max_trinkets(p); i++) {
         if (p->trinkets[i] == id) {
             return 1;
         }
     }
-    return 0;
+    return p->queue_kind == 2 && p->queue_id == id;  // Entity_Player::HasTrinket
 }
 
 // Entity_Player::IsBlackHeart
@@ -9552,16 +9570,16 @@ IS_FN void is_trigger_heart_picked_up(IsGame* g) {
 
 IS_FN int is_get_max_pocket(const IsPlayer* p) {
     assert(!is_has_collectible(p, 0xfb) && !is_has_collectible(p, 0xfc)
-        && !is_has_collectible(p, 0x1a0) && !is_has_collectible(p, 0x1c6));
-    return 1;
+        && !is_has_collectible(p, 0x1a0));  // Entity_Player::GetMaxPoketItems
+    return is_has_collectible(p, 0x1c6) ? 2 : 1;
 }
 
-// Entity_Player::AddCard / AddPill: one pocket slot, spilling the old item in front
+// Entity_Player::AddCard / AddPill: slot zero is replaced when all slots are full
 IS_FN void is_add_pocket(IsGame* g, int id, int card) {
     IsPlayer* p = &g->player;
     int last = is_get_max_pocket(p) - 1;
-    if (p->pocket_id[last] != 0) {
-        int s = is_spawn(g, 5, p->pocket_card[last] ? 300 : 70, p->pocket_id[last],
+    if (p->pocket_id[0] != 0 && p->pocket_id[last] != 0) {
+        int s = is_spawn(g, 5, p->pocket_card[0] ? 300 : 70, p->pocket_id[0],
             g->ent[0].pos, v2(0, 0), 0, is_mt_u32(&g->mt));
         g->ent[s].u.pickup.delay = 4;
     }
@@ -9628,7 +9646,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [195], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [192], {
         9, 11, 21, 50, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
@@ -9639,13 +9657,13 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [195], {
         337, 343, 344, 350, 353, 354, 356, 366, 367, 370, 371, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
-        442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 454, 457, 458, 459, 460, 461,
+        442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
         464, 466, 479, 493, 495, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
-        531, 532, 534, 535, 537, 538, 541, 543, 544, 546, 549, 550, 551,
+        531, 532, 534, 535, 537, 541, 543, 544, 546, 549, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 195; i++) {
+    for (int i = 0; i < 192; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -9707,15 +9725,14 @@ effects:
     assert(id != 7 && id != 0x79);  // AddBibleUpgrade / the temporary effect
 }
 
-// Entity_Player::DropTrinket for the sim's single normal trinket: the held one becomes a
-// pickup at pos (a global MT draw for its seed)
+// Entity_Player::DropTrinket: the first held trinket becomes a pickup at pos
 IS_FN void is_drop_trinket(IsGame* g, V2 pos) {
     IsPlayer* p = &g->player;
     is_flush_queue_item(g);
     int id = p->trinkets[0];
-    assert(p->trinkets[1] == 0);
-    assert(id != 0x35 && id != 0x40 && id != 0x10);
-    p->trinkets[0] = 0;
+    assert(id != 0x35 && id != 0x40 && id != 0x10);  // DropTrinket's special trinkets
+    p->trinkets[0] = p->trinkets[1];
+    p->trinkets[1] = 0;
     if (id != 0) {
         p->dirty |= is_trinket_config(id)->cache;
         if (p->dirty) {
@@ -11382,7 +11399,7 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
             c5 = is_try_hold_trinket(g, st);
             b30 = 0;
             if (c5) {
-                if (p->trinkets[0] != 0) {
+                if (p->trinkets[0] != 0 && (max == 1 || p->trinkets[1] != 0)) {
                     is_drop_trinket(g, pe->pos);
                 }
                 p->queue_kind = 2;
@@ -14255,6 +14272,18 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
             is_active_item_slot(g, c, id, charge);
         } else {
             p->dirty |= c->cache;
+        }
+    }
+    // Entity_Player::AddCollectible: Marbles, Polydactyly and Belly Button pickups.
+    if (id == 0x21a || id == 0x1c6 || id == 0x1ca) {
+        IsRng* rng = &p->item_rng[id];
+        assert(rng->seed != 0);
+        int n = id == 0x21a ? 3 : 1;
+        for (int i = 0; i < n; i++) {
+            V2 pos = is_find_free_pickup_spawn(g, g->ent[0].pos, 40.0f, 0);
+            uint32_t seed = is_rng_next(rng);
+            int variant = id == 0x1c6 ? (is_rng_int(rng, 2) == 0 ? 300 : 70) : 0x15e;
+            is_spawn(g, 5, variant, 0, pos, v2(0, 0), 0, seed);
         }
     }
     is_add_transformation(p, id);

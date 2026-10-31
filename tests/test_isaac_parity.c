@@ -1046,6 +1046,11 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
+            const Blob* swallowed = rec_blob(r, 19);
+            if (swallowed != NULL) {
+                assert(swallowed->size <= sizeof(g->player.swallowed_trinkets));
+                memcpy(g->player.swallowed_trinkets, swallowed->b, swallowed->size);
+            }
             const Blob* pills = rec_blob(r, 16);
             if (pills != NULL) {
                 assert(pills->size == sizeof(g->player.pill_count));
@@ -1693,7 +1698,7 @@ static void cmp_room(Diff* d, int frame, const IsGame* gg, const IsRoom* s, cons
 }
 
 static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
-        const Blob* items, const Blob* pills) {
+        const Blob* items, const Blob* pills, const Blob* swallowed) {
     IsPlayer g;
     int cfg = is_config(1, G(int, b, 0x34), G(int, b, 0x38));
     import_player(&g, b, IS_TAB(IS_CONFIGS)[cfg].anm2);
@@ -1713,6 +1718,12 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
         assert(pills->size == sizeof(s->pill_count));
         for (int i = 0; i < 47; i++) {
             cmp_i(d, "pill count", frame, s->pill_count[i], G(int32_t, pills->b, 4 * i));
+        }
+    }
+    if (swallowed != NULL) {
+        assert(swallowed->size <= sizeof(s->swallowed_trinkets));
+        for (uint32_t i = 0; i < swallowed->size; i++) {
+            cmp_i(d, "swallowed trinket", frame, s->swallowed_trinkets[i], swallowed->b[i]);
         }
     }
     CMP_I(movement_direction);
@@ -1850,7 +1861,8 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
         const Ent* e = &r->ents[i];
         if (e->type == 1) {
             cmp_ent(d, g, frame, &g->ent[0], e->b, r->kind == 'U' || r->kind == 'I');
-            cmp_player(d, frame, &g->player, e->b, items_of(r), rec_blob(r, 16));
+            cmp_player(d, frame, &g->player, e->b, items_of(r), rec_blob(r, 16),
+                rec_blob(r, 19));
         } else if (modelled(e->type, G(int, e->b, 0x34))) {
             uint32_t seed = G(uint32_t, e->b, 0x720);
             int nth = 0;
