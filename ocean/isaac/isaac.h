@@ -3446,6 +3446,16 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         }
     }
     is_sound(g, 0x37, 2);
+    // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG.
+    if (is_has_collectible(p, 0xdb)) {
+        int chance = 10 - (int)(p->luck * 0.3f);
+        if (is_rng_int(&p->item_rng[0xdb], chance > 1 ? chance : 2) == 0) {
+            assert(!is_has_trinket(g, p, 0x16));  // damage-drop trinket RNG
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 pos = is_find_free_spawn(g, e->pos, 40.0f, 0);
+            is_spawn(g, 5, 10, 1, pos, v2(0, 0), 0, seed);
+        }
+    }
     if (!keep) {
         g->level_state |= 0x20;   // Level::SetStateFlag(5)
     }
@@ -9739,12 +9749,12 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [180], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [179], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
-        217, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
+        217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 366, 367, 371, 373, 374, 375, 376,
@@ -9756,7 +9766,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [180], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 180; i++) {
+    for (int i = 0; i < 179; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
