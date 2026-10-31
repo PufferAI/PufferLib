@@ -84,8 +84,9 @@ Half of all episodes end on a fault on the first floor. The faults by cause:
    Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,
    Glitter, Butt, Sad, Hot, Sticky Bombs, Bomber Boy, Bobby-Bomb, Mr. Mega), the Technology
    lasers and other weapon types (Technology, Tech.5, Tech X, Ludovico, Epic Fetus, Dr.
-   Fetus, Mom's Knife, Ipecac), survival items (Holy Mantle, Gnawed Leaf, Ankh, Lazarus'
-   Rags, Judas' Shadow, Celtic Cross, Scapular), familiar items (Best Bud, Isaac's Heart,
+   Fetus, Mom's Knife, Ipecac), survival items (Holy Mantle, Gnawed Leaf, Celtic Cross,
+   Scapular; the revives Ankh, Lazarus' Rags, Judas' Shadow, 1up!, Dead Cat and Guppy's
+   Collar wait on the death frame below), familiar items (Best Bud, Isaac's Heart,
    Big Fan, The Peeper, Hallowed Ground, Pointy Rib, Lil Spewer) and the stat and plain
    effect items (Taurus, the zodiac items, Varicose Veins, Fruit Cake, Cone Head, Metal
    Plate, ...). Census counts per item are in the inventory below.
@@ -105,6 +106,11 @@ Half of all episodes end on a fault on the first floor. The faults by cause:
    slot machines restored on re-entry, Magneto, timed actives, then pills and cards (below).
 8. **Grid**: the tinted rock burst's long path, alt rocks' farts and poison, TNT's trinket
    drop, pressure plates' morph, poop confusion.
+9. **Transformations**: the third item of a set (Mom's Heels, Lipstick and Underwear make
+   "Yes Mother?"; Guppy, Beelzebub, Fun Guy, ...) asserts in `is_add_transformation`
+   (14271, "the transformation's costume and effect"). floor17 rarely lives that long;
+   floor16f's policy, which skipped treasure rooms and lived longer, faulted there most
+   (16 of 150 census episodes).
 
 ### Tier 2: floors 3-8, which the policy reaches more as Tier 1 lands
 
@@ -365,9 +371,14 @@ Pride's baby are not.
 
 ## Known differences that are not unported content
 
-- The frame the player dies on differs (sound and RNG of the death sequence); training
-  ends the episode on that frame, so it is out of scope.
+- The frame the player dies on differs (sound and RNG of the death sequence). Training
+  ends the episode on that frame, so it matters only for what plays on past it: the
+  revive items (Ankh, Lazarus' Rags, Judas' Shadow, 1up!, Dead Cat, Guppy's Collar) cannot
+  be verified until the death sequence matches the game, which makes it their first step.
 - Rarely, attack flies the Duke spawns into its body are pushed out a few float bits
   differently (an entity collision order case, seen once with Ball of Bandages present).
-- floor16f's late training logged 4.3 collectibles per episode against floor17's 1.2: a
-  possible reward exploit not yet looked into.
+- floor16f's late training logged 4.3 collectibles per episode against floor17's 1.2. Not
+  an exploit: a census of its policy gained 3.1 per episode, all distinct (Stem Cells,
+  MEAT!, Breakfast, Jesus Juice, ...), none twice and none lost. It skipped treasure rooms
+  and lived longer (45% of its episodes faulted against floor17's 80%), and floor17's
+  faults often fall on the treasure item itself, which then never counts.
