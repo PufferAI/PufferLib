@@ -908,6 +908,7 @@ typedef struct IsPlayer {
     int bone_hearts;                // +0x38f8
     int golden_hearts;              // +0x2b48
     int num_keys, num_bombs, num_coins;  // +0x25d0 +0x25d8 +0x25dc
+    int num_blue_flies;             // +0x25e0 NumBlueFlies
     int total_damage_taken;         // +0x28b4
     uint32_t last_damage_flags;     // +0x28b0
     int target_trapdoor;            // +0x2ea8 the trapdoor the descent started on (-1 none)
@@ -22481,11 +22482,29 @@ IS_FN int is_item_pool_force_pill_effect(IsGame* g, int effect) {
     return c;
 }
 
+// Entity_Player::AddBlueFlies
+IS_FN void is_add_blue_flies(IsGame* g, int count, V2 pos, int target) {
+    if (is_has_trinket(g, &g->player, 0x5e)) {
+        count *= 2;
+    }
+    g->player.num_blue_flies += count;
+    for (int i = 0; i < count; i++) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int s = is_spawn(g, 3, 0x2b, 0, pos, v2(0, 0), 0, seed);
+        IsEnt* fly = &g->ent[s];
+        if (target >= 0 && !g->ent[target].dead) {
+            fly->target = target;
+        }
+        fly->flags &= ~4ull;
+    }
+    assert(g->player.num_blue_flies < 20);   // PersistentGameData::TryUnlock
+}
+
 // Entity_NPC::deathspawn_champion: the dying champion's drop. The DropSeed RNG (class
 // 0x1e) rolls the "drop allowed" gate first, then the colour's own pickups: the first
 // floors' colours (0,1,2,3,5,7,10,12,13,14,15,16,17,18,19) are the ones the stage < 5
-// roll makes; 4 (blue flies), 17 (the bomb radius effect) and the stage-5 colours stay
-// asserted (familiars and the effects slice are not in the sim). Colour 12 never gets here
+// roll makes; 17 (the bomb radius effect) and the stage-5 colours stay
+// asserted (the effects slice is not in the sim). Colour 12 never gets here
 // (its regen cycle revives it).
 IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -22520,7 +22539,9 @@ IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
         variant = 0x14;
         break;
     case 4:
-        assert(0);   // AddBlueFlies: type-3 familiars are not modelled by the sim
+        if (allow) {
+            is_add_blue_flies(g, 3, e->pos, -1);
+        }
         return;
     case 5:
         variant = 0x28;
@@ -24966,6 +24987,67 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[0].pos), e->pos);
         is_familiar_shoot(g, e);
         break;
+    case 0x2b: {
+        // Entity_Familiar::ai_bluefly
+        assert(!is_has_collectible(&g->player, 0xf8));
+        if (f->state > 0) {
+            f->state--;
+            e->ent_coll = f->state == 0 ? 4 : 0;
+            e->friction *= 0.96f;
+            break;
+        }
+        if (e->subtype == 1 && is_room_frame_count(g) <= 59) {
+            e->target = -1;
+            e->ent_coll = 0;
+        } else {
+            if (is_random_n(&g->mt, 3) == 0) {
+                if (e->target >= 0 && !is_vulnerable_enemy(&g->ent[e->target])) {
+                    e->target = -1;
+                }
+                if (e->target < 0 && is_frame(g, e, 13, e->index)) {
+                    int16_t q[IS_MAX_ENT];
+                    int n = is_query_radius(g, e->pos, 200.0f, -1, q);
+                    float best = 40000.0f;
+                    for (int k = 0; k < n; k++) {
+                        IsEnt* o = &g->ent[q[k]];
+                        if (is_vulnerable_enemy(o) && !(o->flags & 0x20000000)) {
+                            float a = v2_dist_sq(e->pos, o->pos);
+                            float b = v2_dist_sq(g->ent[0].pos, o->pos);
+                            if (a < best || b < best) {
+                                best = a <= b ? a : b;
+                                e->target = q[k];
+                            }
+                        }
+                    }
+                }
+            }
+            e->ent_coll = 4;
+        }
+        if (e->target < 0) {
+            if (f->orbit_layer == -1) {
+                f->orbit_layer = 1;
+                is_familiar_recalc_orbit(g, e, 1, 0);
+            }
+            e->target_pos = is_familiar_orbit_pos(g, e, g->ent[0].pos);
+        } else {
+            e->target_pos = g->ent[e->target].pos;
+            f->orbit_layer = -1;
+            is_familiar_recalc_orbit(g, e, 1, 0);
+        }
+        V2 d = v2_sub(e->target_pos, e->pos);
+        float len = v2_len(d);
+        float scale = 0.0f;
+        if (len >= 0.1f) {
+            scale = len * 0.15f;
+            if (scale >= 2.0f) {
+                scale = 2.0f;
+            }
+            scale /= len;
+        }
+        e->vel = v2_add(e->vel, v2_mul(d, scale));
+        e->friction *= 0.8f;
+        break;
+    }
     case 0x62: {
         // Entity_Familiar::move_delayed: sample the parent into its 60-frame ring.
         IsEnt* parent = e->parent < 0 ? &g->ent[f->player] : &g->ent[e->parent];
@@ -25019,8 +25101,8 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
 IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsFamiliar* f = &e->u.familiar;
     int v = e->variant;
-    assert(v != 0x2b && v != 0x49);   // the locusts' HasCollectible(0xf8) gate
-    float mult = is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f;
+    assert(v != 0x49);   // Entity_Familiar::handle_collision blue spiders
+    float mult = is_has_collectible(&g->player, v == 0x2b ? 0xf8 : 0xf7) ? 2.0f : 1.0f;
     assert(v != 0x57);   // Lil Delirium scales the damage by its own speed
     assert(v != 0x7f);   // the trinket contact effects
     assert(v != 0x5d);   // the bum friend's collide animation and gift
@@ -25033,6 +25115,8 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             seen |= f->hit[i] == o->index;
         }
         if (!seen && (v != 0x10 || e->ent_coll == 3 || e->ent_coll == 4)) {
+            assert(v != 0x2b || (o->type != 0x61 && o->type != 0x29
+                && o->type != 0xfe && o->type != 0x11b));
             assert(f->n_hit < IS_FAMILIAR_HITS);
             f->hit[f->n_hit++] = o->index;
             int done = 0;
@@ -25058,6 +25142,14 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                     assert(v != 0x6a && v != 0x79 && v != 0x80);
                 }
                 assert(v != 0x3f);   // the d10's fear
+                if (v == 0x2b) {
+                    assert(e->subtype == 0);   // Entity_Familiar::handle_collision locust effects
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 3);
+                    is_familiar_recalc_orbit(g, e, f->orbit_layer, 0);
+                    is_remove(e);
+                    g->player.num_blue_flies--;
+                }
             }
         }
     }
@@ -25151,6 +25243,29 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     }
     // the variant's extra Init: its own counters, pickups and sub-spawns, not ported
     switch (e->variant) {
+    case 0x2b: {
+        // Entity_Familiar::Init uses GetTearHitParams for the fly's damage.
+        int eye = is_random_n(&g->mt, 2) * 2 - 1;
+        IsPlayer* p = &g->player;
+        if (is_has_collectible(p, 0x67)) {
+            int n = 4 - (int)(p->luck * 0.25f);
+            is_random_n(&g->mt, n > 0 ? n : 1);
+        }
+        float damage = p->damage;
+        if (is_has_collectible(p, 0xfe)) {
+            int clot = eye < 0;
+            if (!clot && (p->player_type == 2 || is_has_collectible(p, 0x1bc)
+                    || !p->weapon_tears || is_has_collectible(p, 0x13c))) {
+                clot = is_random_n(&g->mt, 2) == 0;
+            }
+            if (clot) {
+                damage += 1.0f;
+            }
+        }
+        e->coll_damage = damage + damage;
+        assert(e->subtype == 0);   // Entity_Familiar::Init locust animations
+        break;
+    }
     case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x39: case 0x40:
     case 0x52: case 0x5a: case 0x5b: case 0x66: case 0x72:
         break;
