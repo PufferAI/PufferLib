@@ -24,6 +24,9 @@ No game data is in the repository: the tables are generated from your installed 
 - `isaac_trace.py`: records real-game traces (the game's memory at every sync point).
 - `isaac_play.py`, `isaac_play.c`: run a trained policy in the real game.
 - `tests/test_isaac_parity.c`: sim vs traces; `tests/test_isaac_gpu.cu`: device vs host.
+- `isaac_census.c`, `isaac_census.py`: a checkpoint's fault census (how its episodes end,
+  on which floor, on what unported content); `PORTING.md`: what the sim still lacks, in
+  the order to port it.
 
 ## Build and test
 

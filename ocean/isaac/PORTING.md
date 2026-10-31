@@ -1,0 +1,373 @@
+# What the simulator still lacks, and the order to port it in
+
+The sim stops at game behaviour it has not ported: an `assert` in `isaac.h` ends the
+episode (a "fault"; the trainer bootstraps the cut step, so the policy neither seeks nor
+avoids it). A fault costs the policy the rest of that run, so the fault rate and where it
+falls decide what to port next. This document is the snapshot of 31 October 2026 (after
+commit `0e824cce`, floor17's policy at 3B steps): measured faults first, then the full
+inventory. `isaac.h` line numbers are this snapshot's; search by function name once they
+drift.
+
+## Measuring
+
+- **The census** (`isaac_census.c`, `isaac_census.py`): a checkpoint plays the env's own
+  episodes (floor mode, fresh floors, the trainer's config) and every episode prints how
+  it ended, on which floor, and for a fault the `isaac.h` line and the collectible,
+  trinket or pocket item the faulting step added. Build and run as the header of
+  `isaac_census.c` shows (four processes of 500 episodes: about 15 minutes), then
+  `python3 ocean/isaac/isaac_census.py census-*.txt`.
+- **The training log** prints the fault tally by `isaac.h` line every 20,000 faults.
+- **Static inventories** (the tables below): the unported tables in `isaac.h`
+  (`IS_ITEM_UNPORTED`, `IS_TRINKET_UNPORTED`, `is_card_use_ported`, `is_pill_use_ported`),
+  the NPC dispatch (`is_npc_ai`), and the game's room and pool data. They list everything,
+  but only the census says how often each piece ends a run.
+
+## Snapshot: floor17 at 3B steps, 2,000 census episodes
+
+| ended by | episodes |
+|---|---:|
+| a fault | 1609 (80%) |
+| death | 289 (14%) |
+| the floor's timeout | 102 (5%) |
+
+| floor the episode ended on | episodes | faults | deaths | timeouts |
+|---|---:|---:|---:|---:|
+| Basement 1 | 1106 | 1030 | 49 | 27 |
+| Basement 2 | 587 | 372 | 158 | 57 |
+| Caves 1 | 304 | 205 | 81 | 18 |
+| Caves 2 | 3 | 2 | 1 | 0 |
+
+Half of all episodes end on a fault on the first floor. The faults by cause:
+
+| faults | cause | where (`isaac.h`) |
+|---:|---|---|
+| 454 | an unported collectible taken (100 different ones, 2-10 each; 106 of the treasure pool's items are unported) | `is_add_collectible` 14458 |
+| 206 | a familiar other than Little Steven or Ball of Bandages entering a new room (Robo-Baby, Dark Bum, Little C.H.A.D., Friend Zone, ...) | `is_room_reset` 30590 |
+| 124 | the devil/angel door after a won roll (a boss room cleared) | `is_room_try_spawn_devil_door` 9039 |
+| 104 | an NPC type with no AI | `is_npc_ai` 22364 |
+| 89 | an NPC in a room with water (splashes) | `is_npc_update` 22938 |
+| 57 | a champion's death spawn of blue flies (familiars) | `is_npc_champion_deathspawn` 22423 |
+| 54 | familiar AIs not ported (GB Bug, ...) | `is_familiar_update` 24865 |
+| 48 | tear flags `is_tear_hit` does not handle | `is_tear_hit` 28542 |
+| 47 | damage taken with black hearts (their explosion) | `is_player_take_damage` 3466 |
+| 45 | maggot/leech variants (troll bombs' kin, variant 2 of 237) | `is_ai_maggot_leech` 18866 |
+| 39 | Dingle variants (Dangle, subtype 2) | `is_ai_dingle` 26234 |
+| 36 | familiar inits not ported (BBF, Lost Fly, Bloodshot Eye, Punching Bag) | `is_familiar_init` 25027 |
+| 28 | a rock burst's long path (tinted rocks) | `is_rock_drop_burst` 6870 |
+| 24 | a lucky penny / coin trinket (DonateLuck) | `is_pickup_collision` 11361 |
+| 23 | champion colours 6 and 17 | `is_npc_update` 22800 |
+| 20 | timed actives (Glass Cannon, Butter Bean, Wait What?, Brown Nugget) | `is_active_item_slot` 14331 |
+| 18 | weapon types (Dr. Fetus, Mom's Knife, Ipecac, Tiny Planet) | `is_evaluate_items` 14210 |
+| 17 | the mimic chest's morph | `is_pickup_update` 11072 |
+| 16 | a fly's spit (boss projectile) | `is_ai_fly` 15858 |
+| 12 | slot machines restored on re-entry | `is_room_restore_state` 30297 |
+| 11 | delayed familiars (Obsessed Fan, Multidimensional Baby) | `is_familiar_init` 25017 |
+| 10 | locked and eternal chests | `is_pickup_collision` 11410 |
+| 8 | Magneto's pull | `is_pickup_magnet` 10895 |
+| 8 | golden hearts breaking | `is_update_golden_hearts` 9366 |
+| 7 | Libra; paired split tears; Game::Fart from alt rocks; unported trinkets | 13319, 2650, 7023, 9804 |
+| 6 or fewer | split lasers, TNT's trinket drop, Eve's Mascara, spectral tears on grid, Fistula/Squirt/Pin variants, eternal hearts at a new floor, laser familiars, red/spiked chests, pressure plates' morph, poop confusion | 2651, 7679, 2721, 2765, 23012, 16237, 28215, 34976, 24835, 11402, 9152, 6762 |
+
+## Work list, in order
+
+### Tier 1: what ends runs on floors 1-3 now (the census)
+
+1. **Familiars** (about 360 faults with the blue flies): a familiar's room change and new
+   floor for every variant whose AI is ported (`is_room_reset`,
+   `is_player_trigger_new_room`, `is_player_trigger_new_stage`), then the AIs and inits of
+   the familiars the census meets (Robo-Baby's laser, Dark Bum, Little C.H.A.D., Friend
+   Zone, BBF, Lost Fly, Bloodshot Eye, Punching Bag, GB Bug, Obsessed Fan, Multidimensional
+   Baby), the blue flies (`AddBlueFlies`: champion death spawns, items) and delayed
+   familiars.
+2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
+   mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
+   Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,
+   Glitter, Butt, Sad, Hot, Sticky Bombs, Bomber Boy, Bobby-Bomb, Mr. Mega), the Technology
+   lasers and other weapon types (Technology, Tech.5, Tech X, Ludovico, Epic Fetus, Dr.
+   Fetus, Mom's Knife, Ipecac), survival items (Holy Mantle, Gnawed Leaf, Ankh, Lazarus'
+   Rags, Judas' Shadow, Celtic Cross, Scapular), familiar items (Best Bud, Isaac's Heart,
+   Big Fan, The Peeper, Hallowed Ground, Pointy Rib, Lil Spewer) and the stat and plain
+   effect items (Taurus, the zodiac items, Varicose Veins, Fruit Cake, Cone Head, Metal
+   Plate, ...). Census counts per item are in the inventory below.
+3. **Devil and angel rooms** (124, and they follow every boss): the door on a won roll
+   (`is_room_try_spawn_devil_door` 9039), the rooms' generation and entry, deal prices
+   (`is_pickup` devil prices 11586) and the angel room's statue.
+4. **Enemies of floors 1-3** (about 300 with variants): the NPC types the census meets
+   with no AI (Caves: Mr. Mine, Tumor, Cross Stone Shooter, Dank Squirt, Gaping Maw,
+   Gurgling, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma Small,
+   Blister; the Cellar's Spit, Mega Clotty), water splashes, champion colours 6 and 17,
+   Dangle and the other maggot/leech variants, the fly's spit.
+5. **Health**: black hearts' explosion on damage, golden hearts breaking, eternal hearts at
+   a new floor.
+6. **Tears**: the remaining tear flags in `is_tear_hit`, split tears and lasers, spectral
+   tears on the grid, Eve's Mascara, Libra.
+7. **Pickups and machines**: chests (mimic, locked, eternal, red, spiked), lucky pennies,
+   slot machines restored on re-entry, Magneto, timed actives, then pills and cards (below).
+8. **Grid**: the tinted rock burst's long path, alt rocks' farts and poison, TNT's trinket
+   drop, pressure plates' morph, poop confusion.
+
+### Tier 2: floors 3-8, which the policy reaches more as Tier 1 lands
+
+- **Enemies**: the Caves are 89-96% ported by room weight, the Depths 48-55%, the Womb
+  44-48% (tables below). The largest gaps: Death's Head, Mr. Maw, Rage Creep, Fat Sack,
+  Black Bony, Blister, Baby, Wizoob, Lil' Haunt, Gaping Maw (Depths); Heart, Mask, Hanger
+  (Necropolis); Tar Boy, Gush (Dank Depths); Eye, Lump, Meatball, Homunculus, Swinger,
+  MemBrain, Mega Clotty, Flesh Death's Head, Cod Worm, Leper (Womb).
+- **Bosses** (by floor below): every floor's pool has unported bosses, and **Mom (floor
+  6), Mom's Heart and It Lives (floor 8) are not ported**.
+- **Progression**: the boss-clear reward asserts on floor 6 and from floor 8 (11660-11671);
+  the trapdoor asserts for a next stage of 10 or more (34887-34905).
+
+### Tier 3: the end of the game
+
+Sheol and Cathedral (47% and 47% of room weight ported), Dark Room and Chest (49%, 48%),
+their bosses (Satan, Isaac, ???, The Lamb), the Blue Womb (Hush; the `102.2` boss), the
+Void (Delirium), and the doors to them: Boss Rush (9043-9061), Blue Womb (9064-9084), Void
+(9087-9099). Mega Satan and the Polaroid/Negative (unported collectibles 327, 328) decide
+the path at floor 10.
+
+### Not planned
+
+Greed mode (level generation asserts at 34564), challenges, daily runs, characters other
+than Isaac, co-op: training never plays them.
+
+## Pills and cards
+
+The env masks the pill/card button unless the sim can run the use exactly, and the
+real-game runner applies the same mask, so the policy cannot use most of what it picks up
+(floor17 used its pocket 0.03 times per episode).
+
+- **Pills** (`is_pill_use_ported` 14780): of the 47 effects, Bombs Are Key is usable;
+  Balls of Steel, Full Health, Health Down and Health Up as Isaac without golden or bone
+  hearts; Bad Trip, Pretty Fly and the eight stat pills (Range, Speed, Tears, Luck Up and
+  Down) only with no passive item and no trinket, which blocks them for most of a run. The
+  other 32 effects are unported: Bad Gas, Explosive Diarrhea, I Found Pills, Puberty,
+  Telepills, 48 Hour Energy, Hematemesis, Paralysis, I Can See Forever, Pheromones,
+  Amnesia, Lemon Party, R U A Wizard, Percs, Addicted, Re-Lax, ???, One Makes You Larger,
+  One Makes You Small, Infested! and Infested?, Power Pill, Retro Vision, Friends Till The
+  End, X-Lax, Something's Wrong, I'm Drowsy, I'm Excited, Gulp, Horf, Walking On Sunshine,
+  Vurp.
+- **Cards and runes** (`is_card_use_ported` 14822): 9 of 54 are usable (V The Hierophant,
+  VI The Lovers, VIII Justice, X Wheel of Fortune, XIV Temperance, the four 2s). Unported:
+  0 The Fool, I The Magician, II The High Priestess, III The Empress, IV The Emperor, VII
+  The Chariot, IX The Hermit, XI Strength, XII The Hanged Man, XIII Death, XV The Devil,
+  XVI The Tower, XVII The Stars, XVIII The Moon, XIX The Sun, XX Judgement, XXI The World,
+  the four Aces, Joker, the runes (Hagalaz, Jera, Ehwaz, Dagaz, Ansuz, Perthro, Berkano,
+  Algiz, Blank, Black), Chaos Card, Credit Card, Rules Card, A Card Against Humanity,
+  Suicide King, Get Out Of Jail Free Card, ? Card, Dice Shard, Emergency Contact, Holy
+  Card, Huge Growth, Ancient Recall, Era Walk.
+- **The observation** shows that a pill or card is held and whether it is usable, not
+  which one: the pill's colour and identified effect and the card's id belong in it.
+
+## Inventory
+
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 178)
+
+By the first pool the item appears in; **bold** numbers are the census's faults on it.
+
+**Treasure (106):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**,
+X-Ray Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Spelunker Hat
+(91) **5**, Mr. Mega (106) **4**, Dead Bird (117) **4**, Bobby-Bomb (125) **1**, Bob's
+Curse (140) **3**, Scapular (142) **6**, Infestation (148), Tough Love (150) **5**, The
+Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider (153) **4**, Chemical Peel
+(154) **6**, The Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic Cross (162)
+**4**, Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**,
+Mom's Eyeshadow (200) **6**, Midas' Touch (202) **2**, Butt Bombs (209), Gnawed Leaf
+(210) **8**, Spiderbaby (211) **4**, Lost Contact (213) **4**, Mom's Wig (217) **9**, Sad
+Bombs (220), Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**, Piggy
+Bank (227) **3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2
+(234) **5**, E. Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Hot Bombs
+(256) **4**, Best Bud (274, familiar) **6**, Isaac's Heart (276, familiar) **6**, Big Fan
+(279, familiar) **6**, Taurus (299) **7**, Aries (300) **4**, Cancer (301) **4**, Leo
+(302) **2**, Virgo (303) **2**, Aquarius (308) **4**, Judas' Shadow (311) **7**, Holy
+Mantle (313) **7**, Cursed Eye (316) **2**, The Ludovico Technique (329) **5**, Lazarus'
+Rags (332) **6**, The Mind (333) **5**, The Soul (335) **5**, Toxic Shock (350) **3**,
+Bomber Boy (353) **6**, Scatter Bombs (366) **10**, Sticky Bombs (367) **4**, Curse of
+the Tower (371) **3**, Dead Eye (373) **8**, Holy Light (374) **4**, Host Hat (375)
+**4**, Bursting Sack (377) **3**, No. 2 (378) **5**, Friendly Ball (382, active) **5**,
+Betrayal (391) **2**, Zodiac (392) **2**, Serpent's Kiss (393) **3**, Tech X (395) **4**,
+Tractor Beam (397) **7**, God's Flesh (398) **10**, Explosivo (401) **2**, Purity (407)
+**4**, Evil Eye (410) **3**, Lusty Blood (411) **2**, Fruit Cake (418) **7**, Glitter
+Bombs (432) **6**, Lead Pencil (444) **4**, Dog Tooth (445) **4**, Dead Tooth (446)
+**6**, Linger Bean (447) **4**, Shard of Glass (448) **5**, Metal Plate (449) **2**,
+Varicose Veins (452) **7**, Cone Head (457) **2**, Sinus Infection (459) **2**, Glaucoma
+(460) **4**, Parasitoid (461) **7**, Contagion (466) **3**, Adrenaline (493), Ghost
+Pepper (495) **9**, Euthanasia (496) **3**, Camo Undies (497), Large Zit (502),
+BackStabber (506) **6**, Haemolacria (531) **5**, Lachryphagy (532) **3**, Lil Spewer
+(537, familiar) **2**, Hallowed Ground (543, familiar) **6**, Pointy Rib (544, familiar)
+**3**, Brittle Bones (549) **3**.
+
+**Shop (35):** The Compass (21), Treasure Map (54), The Ladder (60), The Battery (63), 9
+Volt (116), Mom's Purse (139), Habit (156), Mom's Key (199), Fanny Pack (204), Sharp Plug
+(205), Blue Map (246), BFFS! (247), Hive Mind (248), There's Options (249), Starter Deck
+(251), Little Baggy (252), Black Candle (260), Broken Watch (337), Car Battery (356),
+Restock (376), Pay To Play (380), Chaos (402), Spider Mod (403, familiar), More Options
+(414), Sack Head (424), Night Light (425), Jar of Flies (434, active), Tarot Cloth (451),
+Smelter (479, active), Poke Go (505), Broken Modem (514), Jumper Cables (520), Coupon
+(521, active), Schoolbag (534), Blanket (535).
+
+**Devil (14):** Dead Cat (81, familiar), Whore of Babylon (122), Guppy's Tail (134),
+Guppy's Collar (212), Goat Head (215), Contract from Below (241), Missing Page 2 (262),
+Athame (408), Empty Vessel (409), Cambion Conception (412), Black Powder (420), My Shadow
+(433), Dark Princes Crown (442), Death's List (530).
+
+**Angel (8):** Guardian Angel (112, familiar), Trinity Shield (243), Spear Of Destiny
+(400), Immaculate Conception (413), Crown Of Light (415), Circle of Protection (423),
+Glyph of Balance (464), Eucharist (499).
+
+**Secret (4):** 1up! (11, familiar), Missing No. (258), Eye of Greed (450), Dad's Ring
+(546). **Golden chest (2):** IV Bag (135, active), Head of the Keeper (429). **Curse
+(1):** Little Horn (503). **No pool (8):** Skatole (9), The Small Rock (90), Key Piece 1
+and 2 (238, 239), The Polaroid (327), The Negative (328), Broken Shovel (550, 551).
+
+### Collectibles that pick up but assert in some path
+
+| item | where (`isaac.h`) |
+|---|---|
+| The Virus (13) | 20462, 20484, 23759, 28376 |
+| Lucky Foot (46) | 12444, 12880, slot prize 12228-12231, fly/trinket RNG 12571-12572 |
+| Dr. Fetus (52), Sacred Heart (182), Strange Attractor (315) | 14519 |
+| Magneto (53) | the pickup pull 10893-10895 |
+| Money = Power (109) | coin change 9641-9642 |
+| The Jar (290) | the active swap 9969 |
+| Libra (304) | 13319, 13900, 14163 |
+| Eve's Mascara (310) | 2721 |
+| Breath of Life (326) | active use 14576 |
+| Epiphora (368) | fire delay 13482-13483 |
+| Deep Pockets (416) | 9675 |
+| Succubus (417) | 13675 |
+| Compound Fracture (453), Jacob's Ladder (494) | their tear flags in collisions 2650-2651 |
+| Fast Bombs (517) | 2390 |
+| Lil Delirium (519) | missing bodies 25153 |
+| Leprosy (525) | 25077 |
+| Cube of Meat (73), Ball of Bandages (207) | a fourth copy (level 4) 25098; Ball of Bandages' level 2 charm tear in `is_tear_hit` |
+| timed actives: The Candle (164), Red Candle (289), Butter Bean (294), The Boomerang (338), Glass Cannon (352), Wait What? (484), Brown Nugget (504), Sharp Straw (507) | `is_active_item_slot` 14331, active control 14567 |
+| actives in general | the use whitelist 14583-14587 allows 105, 45, 133, 35, 37 |
+| weapon types (the 0x100 cache: Brimstone, Technology, Mom's Knife, Dr. Fetus, Epic Fetus, Ludovico, Ipecac, Tiny Planet, ...) | `is_evaluate_items` 14210 |
+
+Temporary effects that assert while active (the item's or pill's effect, not the item
+held): Spoon Bender (3), My Reflection (5), Magic Mushroom (12), Transcendence (20), The
+Bible (33), Book of Belial (34), Kamikaze (40), Mom's Pad (41), Bob's Rotten Head (42),
+Book of Shadows (58), The Hourglass (66), Mini Mush (71), My Little Unicorn (77), The
+Nail (83), Mom's Contacts (110), Ouija Board (115), Brimstone (118), Odd Mushroom (120,
+121), Razor Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214),
+Death's Touch (237), Fire Mind (257), Proptosis (261), Unicorn Stump (298), Mysterious
+Liquid (317), The Wiz (358), Milk! (436): `isaac.h` 13459-14110, 31673.
+
+### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 47)
+
+AAA Battery (3), Broken Remote (4), Cartridge (8), Callus (14), Mom's Toenail (16), Paper
+Clip (19), Monkey Paw (20), Missing Poster (23), Mysterious Candy (25), Broken Ankh (28),
+Liberty Cap (32), Umbilical Cord (33), Red Patch (40), Isaac's Fork (46), A Missing Page
+(48), Tick (53), Maggy's Faith (55), Samson's Lock (58), Cain's Eye (59), Eve's Bird Foot
+(60), Cracked Dice (67), Faded Polaroid (69), Louse (70), Endless Nameless (79), Golden
+Horse Shoe (82), Meconium (91), Fish Tail (94), Black Tooth (95), Tonsil (97), Nose
+Goblin (98), Super Ball (99), Wish Bone (104), Bag Lunch (105), Walnut (108), the five
+Locusts (113-117), Bat Wing (118), Stem Cell (119), Hairpin (120), Wooden Cross (121),
+Butter! (122), Door Stop (124), Extension Cord (125), Finger Bone (128). The census met
+Goat Hoof, Whip Worm, Rosary Bead, Blister, Cancer, Mom's Pearl and Ouroboros Worm in
+faulting steps: ported trinkets whose effects reach other unported paths.
+
+### Pickups, chests and machines
+
+| what | where (`isaac.h`) |
+|---|---|
+| red, spiked and mimic chests; the mimic's morph | `is_pickup_collision` 11400-11402; `is_pickup_update` 11072 |
+| locked and eternal chests | `is_pickup_collision` 11409-11410 |
+| Broken Shovel's pickup | 11412-11414 |
+| lucky penny, coin trinkets | 11355-11361 |
+| Keeper's hearts | shop init 10769, free hearts 10908 |
+| item magnet, trinket pull and duplication | 10891-10895, 10911, 10929 |
+| devil deal prices, special trinket prices, the challenge room's ambush | 11586, 11551, 11162 |
+| shop pickups past kind 10 | 10420, 10834 |
+| restock machine (variant 10), Mom's dressing table (12), Greed donation machine (11) | 12198, 12696; 11949, 12738, 12742; 12042, 12086, 12655 |
+| slot and beggar payouts: per-trinket RNG, Pretty Fly, unlocked payouts, Lucky Foot, blood donation, fly payouts | 11934, 11982, 11997, 12242, 12466, 12507, 12809, 12310, 12404, 12231, 12444, 12572 |
+| slot machines restored on re-entering a room | `is_room_restore_state` 30297 |
+
+### Enemies by floor
+
+Share of each floor's normal-room weight whose NPCs all have an AI in the sim (an upper
+bound: AI dispatch, not every branch), and the largest gaps (type.variant, share of room
+weight).
+
+| floor | ported | largest gaps |
+|---|---:|---|
+| Basement | 99.99% | Blue Gaper 297 (0.01%) |
+| Cellar | 99.26% | Spit 61.1 (0.62%), Mega Clotty 282 (0.10%) |
+| Burning Basement | 99.99% | Blue Gaper 297 |
+| Caves | 96.41% | Tumor 229 (2.05%), Dank Squirt 220.1, Gaping Maw 235, Gurgling 237, Swarmer 91, Stone Grimace 42, Mr. Maw 35, Psychic Maw 26.2, Fat Sack 209 |
+| Catacombs | 95.62% | Teratoma Small 73.1 (0.87%), Tumor 229 (0.87%), Spit 61.1, Blister 303, Dank Squirt 220.1, Mr. Maw 35, Stone Grimace 42, Fat Sack 209, Gurgling 237, Pooter 14.2 |
+| Flooded Caves | 89.47% | Mr. Mine 311 (6.62%), Tumor 229 (1.80%), Cross Stone Shooter 202.10 (1.16%), Dank Squirt 220.1, Psychic Maw 26.2, Mr. Red Maw 35.2, Gurgling 237 |
+| Depths | 55.38% | Death's Head 212 (6.52%), Mr. Maw 35 (4.31%), Rage Creep 241 (3.78%), Fat Sack 209 (3.36%), Black Bony 277 (3.26%), Blister 303 (3.05%), Baby 38 (2.52%), Wizoob 219 (2.42%), Lil' Haunt 260.10 (2.31%), Gaping Maw 235 (2.10%) |
+| Necropolis | 47.69% | Death's Head 212 (6.86%), Heart 92 (5.00%), Mask 93 (4.89%), Hanger 90 (3.75%), Cross Stone Shooter 202.10 (3.54%), Blister 303, Rage Creep 241, Black Bony 277, Fat Sack 209, Lil' Haunt 260.10 |
+| Dank Depths | 54.56% | Death's Head 212 (5.27%), Black Bony 277 (3.81%), Tar Boy 307 (3.56%), Rage Creep 241 (3.51%), Gush 309 (3.12%), Fat Sack 209, Blister 303, Dank Squirt 220.1, Baby 38, Wizoob 219 |
+| Womb | 47.82% | Eye 60 (5.01%), Lump 56 (4.79%), Meatball 290 (3.79%), Homunculus 228 (3.79%), Swinger 216 (3.67%), MemBrain 57 (3.17%), Gurgling 237, Mega Clotty 282, Flesh Death's Head 286, Cod Worm 221 |
+| Utero | 43.65% | Swinger 216 (5.21%), Lump 56 (4.30%), Homunculus 228, Meatball 290, Eye 60, Gurgling 237, Mama Guts 57.1, MemBrain 57, Flesh Death's Head 286, Mega Clotty 282 |
+| Scarred Womb | 45.15% | Leper 310 (6.70%), Lump 56, Eye 60, Swinger 216, Homunculus 228, Meatball 290, MemBrain 57, Gurgling 237, Mega Clotty 282, Flesh Death's Head 286 |
+| Sheol | 47.29% | Begotten 251 (6.14%), Cross Stone Shooter 202.10, Wizoob 219, Red Ghost 285, Camillo Jr. 230, Bloodshot Eye 60.1, Evil Twin 53.1, Lil' Haunt 260.10, Black Bony 277, The Fallen 81 |
+| Cathedral | 46.51% | Wizoob 219 (7.99%), Angelic Baby 38.1 (7.03%), Cross Stone Shooter 202.10, Psy Tumor 253, Lil' Haunt 260.10, Psychic Maw 26.2, Death's Head 212, Greed 50, Red Ghost 285, Hanger 90 |
+| Dark Room | 49.36% | The Husk 67.1, Dank Death's Head 212.1, The Fallen 81, Death 66, Big Horn 411, The Stain 401, Red Ghost 285, The Adversary 268, Begotten 251, Mega Fatty 264 |
+| Chest | 47.96% | The Stain 401, Chub 28, The Forsaken 403, Polycephalus 269, Super Greed 50.1, Mega Fatty 264, Loki 69, The Husk 67.1, War 65, Pestilence 64 |
+| Void (pooled) | 67.81% | Death's Head, Cross Stone Shooter, Eye, Rage Creep, Wizoob, Lump, Black Bony, Tumor, Mr. Maw, Mega Clotty |
+
+Partly ported AIs (an identity assert inside): Pooter variant 2 (14), Psychic Maw (26.2),
+Dank Squirt (220.1), Cross Stone Shooter (202.10), Gurgling variant 2/Turdling (237),
+Dangle (261 subtype 2), The Husk (67.1), Scolex and The Frail (62.1, 62.2), Fistula
+variant 1 (71-73: Teratoma's walkers), Vis variant 22 (39/49), Little Horn and Rag Man
+variants (404, 405), Pitfall variant 3 (291).
+
+### Bosses by floor
+
+| floor | ported | not ported |
+|---|---|---|
+| 1 | Monstro, Duke of Flies, Fistula, Larry Jr., Pin, Famine, Gemini, Steven, Blighted Ovum, Headless Horseman, Widow, Gurdy, Gurdy Jr., Gurgling, Dingle, Dark One, Little Horn, Rag Man, The Hollow | Haunt, Mega Maw, Mega Fatty, The Fallen, Loki, The Forsaken; partly: Dangle, Turdling |
+| 2 | as floor 1 | as floor 1, plus Peep |
+| 3-4 | Gurdy, Gurdy Jr., Gurgling, Pin, Dark One, Little Horn, Rag Man, The Hollow, Headless Horseman, The Wretched | Chub, C.H.A.D., The Carrion Queen, Peep, Pestilence, Heart of Infamy, Mega Fatty, Mega Maw, Polycephalus, The Adversary, The Stain, The Forsaken, The Fallen, Big Horn, Rag Mega; partly: The Husk, The Frail, Dangle |
+| 5 | Monstro II, Gish, Dingle, Larry Jr., Headless Horseman | War, Loki, Lokii, The Bloat, Mask of Infamy, The Gate, The Cage, The Adversary, Brownie, Sisters Vis, The Fallen; partly: The Husk |
+| 6 | | **Mom** |
+| 7 | Blastocyst, Teratoma, Gurdy Jr., Larry Jr., Headless Horseman | Death, Conquest, Lokii, The Bloat, Daddy Long Legs, Triachnid, Mama Gurdy, Mr. Fred, Sisters Vis, The Matriarch, The Fallen; partly: Scolex, The Husk |
+| 8 | | **Mom's Heart, It Lives** |
+| 9 (Blue Womb) | | ??? (102.2), Hush |
+| 10 | | Satan, Isaac |
+| 11 | | ???, The Lamb (and Mega Satan) |
+| 12 (Void) | | Delirium |
+
+Sin and miniboss rooms: Gluttony, Envy, Wrath, Lust, Sloth, Pride and their Super
+versions, Ultra Pride, Splasher and Vis are ported; Krampus, Greed, Super Greed and Ultra
+Pride's baby are not.
+
+### What stops progression outright
+
+- The trapdoor asserts for a next stage of 10 or more (34887-34905): Sheol and Cathedral
+  cannot be reached.
+- The boss-clear reward asserts on floor 6 and from floor 8 (11660-11671): Mom's and the
+  Womb's bosses end the run when beaten.
+- The Boss Rush door (9043-9061), the Blue Womb door (9064-9084), the Void door
+  (9087-9099) and the devil/angel door on a won roll (9030-9039) assert.
+- The trapdoor rejects the Void trapdoor and the Void/Blue Womb holes (8784-8792, 8816).
+- L-shaped rooms: some geometry helpers assert for shapes 9-12 (566, 4728, 7799-7808,
+  10009).
+
+### Other systems (assert groups)
+
+| group | sites | main ones |
+|---|---:|---|
+| weapons and tear collisions | 8 | split tears and lasers 2650-2651; splash variants 2694; spectral tears on the grid 2765; the weapon block 14210; the fire-direction camera 16607 |
+| lasers | 3 | Vis sisters' laser target 4886, 5038; homing lasers 5034 |
+| familiars | 13 | multishot, laser and blue-fly shots 24617-24621; other AIs 24865; inits 25027; trinket and effect flies 25158-25160 |
+| effects | 5 | bomb and spike rocks' blast 14983; Crispy's fire 21250; Monstro II's effect 23956 |
+| grid and doors | 20 | the lucky rock 7186; the dungeon rock's trapdoor 7197; statues 7278; white poop 7642; stairs and gravity 8780, 8899 |
+| player and items | 32 | Swallowed Penny 3427; heart stats and golden hearts 9353, 9366; Schoolbag 9976, 14333; transformation effects 14271; Battery and charge trinkets 14300-14301; active uses and shop rerolls 14490, 14536 |
+| rooms and level | 32 | challenge devil chance 8983; the devil door 9039; Boss Rush, Blue Womb, Void doors; Womb and Cathedral endings 11660-11671; special grid layouts 30152-30156 |
+| status effects | 3 | poop confusion 6762; farts and poison 7023; Little Horn's charmed and confused targets 27982 |
+| pickups and slots | 31 | the table above |
+| NPCs and bosses | 26 | the dispatch's default 22364; champion death spawns 22423, 22481; the partly ported AIs above |
+
+## Known differences that are not unported content
+
+- The frame the player dies on differs (sound and RNG of the death sequence); training
+  ends the episode on that frame, so it is out of scope.
+- Rarely, attack flies the Duke spawns into its body are pushed out a few float bits
+  differently (an entity collision order case, seen once with Ball of Bandages present).
+- floor16f's late training logged 4.3 collectibles per episode against floor17's 1.2: a
+  possible reward exploit not yet looked into.

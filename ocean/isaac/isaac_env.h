@@ -31,7 +31,8 @@
 #define OBS_SIZE IS_OBS_SIZE
 #define NUM_ATNS 3
 #define ACT_SIZES {IS_ACT_MOVE, IS_ACT_SHOOT, IS_ACT_USE}
-#define ISAAC_FAULT_LINES 32768
+// per isaac.h line (the file passed 32768 lines: faults past it tallied as line 0)
+#define ISAAC_FAULT_LINES 65536
 
 struct Log {
     float perf;             // arena: rooms cleared; floor: floors beaten (their bosses dead)
