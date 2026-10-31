@@ -80,6 +80,8 @@ combat.
 `-bomb` its response to blasts, and `-doors` and `-floor` its persistence across transitions.
 `items-placenta` covers pedestal pickup; `items-placenta-given` waits for its periodic
 half-heart healing roll with health missing.
+`items-marrow` covers its bone heart and red-heart drops; `items-marrow-given` exercises
+nonlethal spike damage and bone-heart breaks.
 `bombdoor` drops a bomb by the start room's door and walks out and back (Room::SaveState and
 RestoreState keep it). `devilroll` walks a stage-2 floor without debug 3 (`walkthrough`'s
 `godmode=False`), so hits cost red hearts and the boss room's clear rolls the devil room

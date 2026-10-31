@@ -2456,17 +2456,21 @@ def items_wafer_damage(g, t, frames, rng):
 
 def items_health_damage(g, t, frames, rng, item):
     g.lua("local p=Isaac.GetPlayer(0) "
+        + "p:AddMaxHearts(8) p:AddHearts(8) "
+        + ("for i=1,30 do p:AddCollectible(46, 0, true) end " if item == 219 else "")
         + ("p:AddCollectible(%d, 0, true) " % item if item else "")
-        + "p.Position=Vector(320, 280) return 1")
+        + "p.Position=Vector(240, 280) return 1")
     grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
-    n = 0
+    n, held = 0, 0
     while n < frames:
         kind, args = g.sync()
         if kind == "F":
             n += 1
-        record_sync(g, t, kind, args, 0)
-        g.reply(["held 0"])
+            x, _ = player_xy(g)
+            held = 2 if n > 5 and x < 318 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
 
 
 def items_placenta_heal(g, t, frames, rng):

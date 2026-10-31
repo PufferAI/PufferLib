@@ -3396,6 +3396,9 @@ IS_FN void is_player_add_hearts(IsPlayer* p, int n) {
 }
 
 IS_FN void is_kill(IsGame* g, IsEnt* e);
+IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
+IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies);
+IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 
 // Entity_Player::TakeDamage for Isaac without items: whole half-hearts (at least a full
 // heart from the Womb on), soul hearts before eternal and red, invincibility per half heart
@@ -3450,8 +3453,47 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         n = 0;
     }
     if (0 < (int)n) {
-        assert(p->bone_hearts == 0 && p->black_hearts == 0);
-        if (p->soul_hearts < 1) {
+        assert(p->black_hearts == 0);  // Entity_Player::TakeDamage: black-heart explosion
+        int outer_soul = p->soul_hearts;
+        int bone_full = 0;
+        if (p->bone_hearts > 0) {
+            outer_soul = 0;
+            int i = p->bone_hearts - 1 + ((p->soul_hearts + 1) >> 1);
+            while (i >= 0 && !(p->bone_mask & (1u << (i & 31)))) {
+                outer_soul += outer_soul == 0 && (p->soul_hearts & 1) ? 1 : 2;
+                i--;
+            }
+            if (outer_soul > p->soul_hearts) {
+                outer_soul = p->soul_hearts;
+            }
+            bone_full = p->bone_hearts * 2 + p->max_hearts - 1 <= p->hearts;
+        }
+        if (outer_soul < 1) {
+            if (p->bone_hearts > 0) {
+                if (bone_full) {
+                    int remaining = 2 - (p->hearts & 1);
+                    if ((int)n > remaining) {
+                        n = remaining;
+                    }
+                } else {
+                    if (p->eternal_hearts > 0 && p->hearts < 1 && p->soul_hearts < 1
+                            && p->bone_hearts == 1) {
+                        n = (int)n > p->eternal_hearts ? n - p->eternal_hearts : 0;
+                        p->eternal_hearts = 0;
+                        if (n == 0) {
+                            goto bone_damage_done;
+                        }
+                    }
+                    assert(p->player_type != 0x10);  // Entity_Player::TakeDamage: Forgotten
+                    assert(!is_has_collectible(p, 0x225));  // bone-break tear burst
+                    p->bone_hearts--;
+                    (void)is_random(&g->mt);
+                    is_spawn_particles(g, e->pos, 0x23, 8);
+                    (void)is_random(&g->mt);
+                    is_sound(g, 0x1ce, 2);
+                    goto bone_damage_done;
+                }
+            }
             if (p->eternal_hearts > 0) {
                 n = (int)n > p->eternal_hearts ? n - p->eternal_hearts : 0;
                 p->eternal_hearts = 0;
@@ -3464,14 +3506,16 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
                 g->room.red_heart_damage = 1;
             }
         } else {
-            int s = p->soul_hearts < (int)n ? p->soul_hearts : (int)n;
-            if (p->eternal_hearts > 0 && p->hearts < 1 && p->soul_hearts - s < 1) {
+            int s = outer_soul < (int)n ? outer_soul : (int)n;
+            if (p->eternal_hearts > 0 && p->hearts < 1 && p->bone_hearts < 1
+                    && p->soul_hearts - s < 1) {
                 s = s > p->eternal_hearts ? s - p->eternal_hearts : 0;
                 p->eternal_hearts = 0;
             }
             p->soul_hearts -= s;
         }
     }
+bone_damage_done:
     if (p->hearts < 1 && p->soul_hearts < 1 && p->bone_hearts < 1) {
         if (flags & 1) {
             int cap = p->max_hearts + p->bone_hearts * 2;
@@ -3491,6 +3535,29 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         is_sprite_remove_overlay(&e->sprite);
         is_sprite_play(&e->sprite, IS_AN_Hit, 1);
         p->extra_anim = 1;
+    }
+    // Entity_Player::update_bone_hearts, called at the end of TakeDamage.
+    int limit = e->variant != 1 && p->player_type != 0x10 && p->player_type != 0x11 ? 12 : 6;
+    limit -= (p->max_hearts + p->soul_hearts + 1) >> 1;
+    if (p->bone_hearts > limit) {
+        p->bone_hearts = limit;
+    }
+    if (p->bone_hearts < 1) {
+        p->bone_hearts = 0;
+        p->bone_mask = 0;
+    } else {
+        int total = ((p->soul_hearts + 1) >> 1) + p->bone_hearts;
+        p->bone_mask &= (1u << total) - 1;
+        int missing = p->bone_hearts;
+        for (int i = 0; i < total; i++) {
+            missing -= (p->bone_mask >> i) & 1;
+        }
+        for (int i = total - 1; missing > 0 && i >= 0; i--) {
+            if (!(p->bone_mask & (1u << i))) {
+                p->bone_mask |= 1u << i;
+                missing--;
+            }
+        }
     }
     return 1;
 }
@@ -9672,7 +9739,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [181], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [180], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
@@ -9685,11 +9752,11 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [181], {
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
         442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
         464, 466, 479, 493, 495, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
-        531, 532, 534, 535, 537, 541, 543, 544, 546, 549, 550, 551,
+        531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 181; i++) {
+    for (int i = 0; i < 180; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -14300,6 +14367,15 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         } else {
             // Experimental Treatment cannot change the weapon type itself.
             p->dirty |= id == 0xf0 ? (c->cache & 0x6ffu) : c->cache;
+        }
+    }
+    // Entity_Player::AddCollectible: Marrow grants a bone heart and three red hearts.
+    if (id == 0x21d) {
+        is_add_bone_hearts(g, 1);
+        for (int i = 0; i < 3; i++) {
+            V2 pos = is_find_free_spawn(g, g->ent[0].pos, 40.0f, 0);
+            uint32_t seed = is_rng_next(&p->item_rng[id]);
+            is_spawn(g, 5, 10, 1, pos, v2(0, 0), 0, seed);
         }
     }
     // Entity_Player::AddCollectible: shuffle seven stats, then raise four and lower two.
