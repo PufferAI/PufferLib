@@ -682,11 +682,11 @@ def floor_transition(g, t, frames, rng):
     walkthrough(g, t, frames, rng, descend=True)
 
 
-def floor_transition_direct(g, t, frames, rng):
+def floor_transition_direct(g, t, frames, rng, bits=0):
     # A trapdoor in the start room opens before the player walks into it.
     grid_cells(g, [(7, 2, 17, 0, 6384, 0)])
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 300) return 1")
-    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048 | bits)])
     n, held, floor, pre = 0, 0, g.i32(g.game()), None
     while n < frames:
         kind, args = g.sync()
@@ -1123,12 +1123,12 @@ def steer(x, y, tx, ty):
     return m
 
 
-def doorway(g, t, frames, rng):
+def doorway(g, t, frames, rng, bits=0):
     # walk into the room's first door, through the room transition, and on into the next
     # room: Room::check_player_enter_door, Game::ChangeRoom / Level::ChangeRoom with
     # Room::Init, and the new room's first updates
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048 | bits)])
     held, n, rooms, desc, target = 0, 0, 0, None, None
     while n < frames:
         kind, args = g.sync()
@@ -2447,6 +2447,63 @@ def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
 
 
+def items_little_steven(g, t, frames, rng):
+    g.lua("Isaac.Spawn(5, 100, 100, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) "
+        "return 1")
+    g.reply(["sync %d" % (1 | 2 | 4 | 16 | 32 | 64 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
+def items_little_steven_given(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'Isaac.GetPlayer(0):AddCollectible(100, 0, true) '
+        'local e = Isaac.Spawn(18, 0, 0, Vector(320, 180), Vector(0, 0), nil) '
+        'e.MaxHitPoints = 300 e.HitPoints = 300 return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 64 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 64)
+        g.reply(["held 64"])
+
+
+def items_little_steven_doors(g, t, frames, rng):
+    seed = rng.getrandbits(32) or 1
+    g.set_start_seed(seed)
+    g.reply(["exec stage %d" % g.i32(g.game())])
+    kind, args = g.sync()
+    assert kind == "F", (kind, args)
+    g.lua("Isaac.GetPlayer(0):AddCollectible(100, 0, true) return 1")
+    doorway(g, t, frames, rng, bits=64)
+
+
+def items_little_steven_floor(g, t, frames, rng):
+    g.lua("Isaac.GetPlayer(0):AddCollectible(100, 0, true) return 1")
+    floor_transition_direct(g, t, frames, rng, bits=64)
+
+
+def items_little_steven_bomb(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'local p = Isaac.GetPlayer(0) p:AddCollectible(100, 0, true) '
+        'Isaac.Spawn(4, 0, 0, p.Position, Vector(0, 0), nil) return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
 def items_synthoil(g, t, frames, rng):
     items_walk(g, t, frames, rng, [345])
 
@@ -3138,6 +3195,15 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer": (items_wafer, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer-damage": (items_wafer_damage, ["--set-stage=7", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-little-steven-given": (items_little_steven_given,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-little-steven-doors": (items_little_steven_doors,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-little-steven-floor": (items_little_steven_floor,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-little-steven-bomb": (items_little_steven_bomb,
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-synthoil": (items_synthoil, ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 70),
         ["--set-stage=1", "--set-stage-type=0"]),

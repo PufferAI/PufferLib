@@ -76,6 +76,8 @@ room shockwave parameters as Monstro lands.
 `items-pentagram`, `items-speed-ball`, `items-growth-hormones`, and `items-synthoil` cover
 pedestal pickup and combat; their `-given` variants start with the collectible and exercise
 combat.
+`items-little-steven` covers its pedestal pickup, `-given` its homing tears in combat,
+`-bomb` its response to blasts, and `-doors` and `-floor` its persistence across transitions.
 `bombdoor` drops a bomb by the start room's door and walks out and back (Room::SaveState and
 RestoreState keep it). `devilroll` walks a stage-2 floor without debug 3 (`walkthrough`'s
 `godmode=False`), so hits cost red hearts and the boss room's clear rolls the devil room

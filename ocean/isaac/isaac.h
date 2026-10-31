@@ -9628,9 +9628,9 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [196], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [195], {
         9, 11, 21, 50, 54, 60, 63, 68, 69, 75,
-        76, 81, 87, 89, 90, 91, 100, 106, 112, 116, 117, 122, 125, 134, 135,
+        76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 141, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 194, 196, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
         217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 240, 241,
@@ -9645,7 +9645,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [196], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 196; i++) {
+    for (int i = 0; i < 195; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -14082,8 +14082,8 @@ IS_FN void is_player_init_stats(IsGame* g) {
 }
 
 // Entity_Player::EvaluateItems: recomputes every stat from the held collectibles behind the
-// dirty cache flags, in the game's block order. The weapon (0x100) and familiars (0x200)
-// blocks are unported and assert; tear color (0x40) is render-only and skipped.
+// dirty cache flags, in the game's block order. The weapon block (0x100) is unported;
+// the familiar block (0x200) checks held familiars, and tear color (0x40) is render-only.
 IS_FN void is_evaluate_items(IsGame* g) {
     IsPlayer* p = &g->player;
     uint32_t d = p->dirty;
@@ -14772,8 +14772,13 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
             if (strength <= 0.0f) {
                 continue;
             }
-            assert(t == 1);   // no familiars take blast damage
-            is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags);
+            if (t == 3) {
+                assert(e->variant == 5);   // Entity_Familiar::TakeDamage
+                is_take_damage(g, e, 50.0f <= strength ? 2.0f : 1.0f,
+                    dmg_flags | 0x40, 30, source);
+            } else {
+                is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags);
+            }
         } else if (t != 1000) {
             assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs' split damage
             is_take_damage(g, e, strength, dmg_flags, 30, source);
@@ -28586,7 +28591,7 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
     assert(!(p->flags & 0x80000080));  // can't-hit-player, hit-enemies
     if (first || o->type != 1) {
-        assert(o->type == 1 || (o->type != 3));
+        assert(o->type != 3 || o->variant == 5);   // Entity_Projectile::handle_collision
         return 0;
     }
     e->dead = 1;
@@ -30374,11 +30379,15 @@ IS_FN IS_NOINLINE void is_room_make_walls(IsGame* g) {
 // The Room object's reset at the top of Room::Init
 IS_FN void is_room_reset(IsGame* g) {
     is_hook(g, 'L', 0);   // discard the parity driver's old-room cosmetic list
-    // Room::reset keeps the persistent entities: a familiar follows the player into the
-    // next room (Entity_Player::TriggerNewRoom places it, Entity_Familiar::TriggerNewRoom
-    // and on a new floor ::TriggerNewStage run). The sim destroys every entity below
-    for (int s = 1; s < IS_MAX_ENT; s++) {
-        assert(!(g->ent[s].exists && g->ent[s].type == 3));   // a familiar's room change
+    // EntityList::Reset keeps persistent familiars in their existing order.
+    int kept = 0;
+    for (int k = 0; k < g->n_order; k++) {
+        int s = g->order[k];
+        IsEnt* e = &g->ent[s];
+        if (s == 0 || (e->exists && e->type == 3)) {
+            assert(s == 0 || e->variant == 5);   // Entity_Familiar::TriggerNewRoom
+            g->order[kept++] = s;
+        }
     }
     IsRoom* r = &g->room;
     // Room::reset zeroes the two ambient sound volumes (+0x3c28/+0x3c2c) and leaves the
@@ -30399,18 +30408,14 @@ IS_FN void is_room_reset(IsGame* g) {
         r->ambient_duration[i] = duration[i];
     }
     r->random_tile = -1;
-    g->n_order = 0;
-    // Room::reset's EntityList::Reset destroys the room's entities: their slots go with
-    // them (the player, slot 0, is not part of the list), Index included, so a cell space
-    // built before the reset no longer resolves to them. The room's entities then count
-    // their Index from 0 again
+    g->n_order = kept;
+    // EntityList::Reset deletes non-persistent entities and resets the spawn index.
     for (int s = 1; s < IS_MAX_ENT; s++) {
-        g->ent[s].exists = 0;
-        g->ent[s].index = -1;
+        if (!(g->ent[s].exists && g->ent[s].type == 3)) {
+            g->ent[s].exists = 0;
+            g->ent[s].index = -1;
+        }
     }
-    // the room's update list is emptied and the player is put back first without taking a
-    // spawn index (its Index stays what it was; the room's entities count from 0)
-    g->order[g->n_order++] = 0;
     g->n_effect = 0;
     g->room_enemies = g->room_enemies_new = 0;
     g->next_index = 0;
@@ -31294,8 +31299,7 @@ IS_FN void is_render_light_draws(IsGame* g) {
 // through (the furniture and trinket paths are item code). A new floor's start room has no
 // entry door (Level+0x9a00 is -1): the first door is picked, and every later one replaces
 // the pick unless its Random(7) is 0 (Entity_Player::TriggerNewStage then moves the player).
-// Below one heart a 1000.7 dust spawns at the player. The familiars' GetSpawnPos and
-// TriggerNewRoom have nothing to place: Room::reset asserts on a familiar
+// Entity_Player::TriggerNewRoom then places each familiar with GetSpawnPos(false).
 IS_FN void is_player_trigger_new_room(IsGame* g) {
     IsEnt* e = &g->ent[0];
     int slot = g->lev.enter_slot;
@@ -31326,6 +31330,13 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
     e->pos = p;
     e->vel = v2(0, 0);
     assert(!is_has_trinket(g, &g->player, 0x4b));   // EvaluateItems' trinket reroll
+    for (int k = 0; k < g->n_order; k++) {
+        IsEnt* f = &g->ent[g->order[k]];
+        if (f->exists && f->type == 3) {
+            assert(f->variant == 5);   // Entity_Familiar::TriggerNewRoom
+            f->pos = is_familiar_spawn_pos(g, f, 0);
+        }
+    }
     // Hearts + SoulHearts < 2 (but the Lost, the Forgotten and the Soul): the dust's seed,
     // its Init, then its scale (Random), rotation (Random(4)) and flip (Random(2)) and its
     // first update (its ColorMod draws nothing)
@@ -34751,8 +34762,7 @@ IS_FN void is_level_player_inputs(IsGame* g) {
 // target cleared and the position (stage 1's (320, 380), otherwise the room's center); the
 // per-stage reseed from Level+0x9a10 of its Teleport!, Undefined and Cursed Eye RNGs (and
 // of one each in the trinket and pill vectors, which the sim does not keep); the golden key
-// and bomb and Bloody Lust's counter gone, cache flag 1 and EvaluateItems. Its familiars'
-// TriggerNewStage has none to run (Room::reset asserts on a familiar)
+// and bomb and Bloody Lust's counter gone, cache flag 1 and EvaluateItems.
 IS_FN void is_player_trigger_new_stage(IsGame* g) {
     IsPlayer* p = &g->player;
     IsEnt* e = &g->ent[0];
@@ -34775,6 +34785,13 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
     p->golden_bomb = 0;
     p->bloody_lust = 0;
     is_evaluate_items(g);
+    for (int k = 0; k < g->n_order; k++) {
+        IsEnt* f = &g->ent[g->order[k]];
+        if (f->exists && f->type == 3) {
+            assert(f->variant == 5);   // Entity_Familiar::TriggerNewStage
+            f->pos = is_familiar_spawn_pos(g, f, 0);
+        }
+    }
 }
 
 // StageTransition::Update's Level::Init: the next floor's generation from the stage seed
