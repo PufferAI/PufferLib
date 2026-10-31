@@ -888,6 +888,17 @@ def flies(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2)
 
 
+def ringflies(g, t, frames, rng):
+    # a ring of ring flies (222): the first is the ring's anchor and the others orbit it;
+    # shooting them down kills the anchor at some point, and Entity::ClearReferences makes
+    # the others pick the next fly as their anchor
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(6):
+        g.lua("Isaac.Spawn(222, 0, 0, Vector(%d, 220), Vector(0, 0), nil) return 1"
+            % (300 + 8 * i))
+    walk(g, t, frames, rng, True, 2)
+
+
 def crawlers(g, t, frames, rng):
     # dips (both variants) and dart flies around the start room: the dips hop and splat,
     # the dart flies spiral in; "debug 3" keeps the run alive and the shooting kills them
@@ -3294,6 +3305,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "blastocyst-bosses": (blastocyst_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ragman-bosses": (ragman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ragman-revive": (ragman_revive, ["--set-stage=1", "--set-stage-type=0"]),
+    "ringflies": (ringflies, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),

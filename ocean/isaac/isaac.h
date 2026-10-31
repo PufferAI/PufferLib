@@ -4962,17 +4962,23 @@ IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int 
     return s;
 }
 
-// Entity::ClearReferences' effect on the beams: the refs registered by SetParent and
-// friends become NULL when the entity they name is removed (the game walks the removed
-// entity's incoming-reference set in the same frame's sweep)
-IS_FN void is_clear_laser_refs(IsGame* g, int dead) {
+// Entity::ClearReferences: the refs registered by SetParent, SetChild, SetTarget and
+// SetSpawnerEntity become NULL when the entity they name is removed (the game walks the
+// removed entity's incoming-reference set, +0x6e0, in the same frame's sweep), on every
+// kind of entity: a ring fly whose anchor fly died picks the next one, a rag pile whose Rag
+// Man is gone poofs. Only the beams did this before, and those NPCs kept the dead slot (the
+// ring flies orbited its stale position outside the room and its doors never opened)
+IS_FN void is_clear_refs(IsGame* g, int dead) {
     for (int s = 0; s < IS_MAX_ENT; s++) {
         IsEnt* e = &g->ent[s];
-        if (!e->exists || e->type != 7) {
+        if (!e->exists) {
             continue;
         }
         if (e->parent == dead) {
             e->parent = -1;
+        }
+        if (e->child == dead) {
+            e->child = -1;
         }
         if (e->spawner_ent == dead) {
             e->spawner_ent = -1;
@@ -16774,8 +16780,10 @@ IS_FN IS_NOINLINE void is_ai_ring_of_flies(IsGame* g, int s) {
             e->target_pos = g->ent[e->parent].target_pos;
             n->v1.y = g->ent[e->parent].u.npc.v1.y;
         }
-        // the orbit: (i * 2pi) / n + frame * -0.03 * pi, wrapped in double precision
-        float a = ((float)mine * 6.2831855f) / (float)nq;
+        // the orbit: (i * 2pi) / n + frame * -0.03 * pi, wrapped in double precision; the
+        // slot angle is multiplied and divided in double (cvtps2pd, mulsd, divsd), then
+        // stored as float: in float it was an ulp off for some (i, n)
+        float a = (float)(((double)(float)mine * 6.283185307179586) / (double)(float)nq);
         n->v1.x = a;
         double ang = (double)((float)g->frame * -0.03f) * 3.141592653589793 + (double)a;
         ang = is_fmod_l(ang, 6.283185307179586);
@@ -31246,7 +31254,7 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int
                     g->effect[i].ord--;
                 }
             }
-            is_clear_laser_refs(g, g->order[k]);
+            is_clear_refs(g, g->order[k]);
             is_pf_free_costs(g, g->order[k]);
         }
     }
@@ -35029,12 +35037,21 @@ overlay_update:
 //            (pill, card, usable now), a trinket and the collectibles held
 //   around: IS_OBS_EGO x IS_OBS_EGO cells centred on the player's cell, IS_OBS_EGOC
 //           channels each: the grid's five, a pressure plate not yet pressed, a grid
-//           entity tears break (poop, TNT, a fire) and a solid entity that is no live enemy
-//           (a slot machine, a shopkeeper, a stone turret); cells outside the room block
+//           entity tears break (poop, TNT, a fire) and a slot machine or beggar standing
+//           there (the NPCs, shopkeepers and turrets too, are in the enemy records); cells
+//           outside the room block
 //   plates: the IS_OBS_N_PLATE nearest pressure plates not yet pressed (present, offset)
-//   the player's offset from its cell's centre (in cells), then two zeros. The segments
-//   from around on were appended after the loadout, so the earlier features kept their
-//   indices (a graft); the 4344 floats are a multiple of 8
+//   the player's offset from its cell's centre (in cells), then two zeros
+//   hazards: the IS_OBS_N_HAZARD nearest bombs and damaging creeps (IS_OBS_HAZARD each:
+//            present, offset, the player's bomb, another bomb, a creep, the blast or creep
+//            radius, a bomb's fuse)
+//   exit: the room's trapdoor (present, open, offset)
+//   takeable: per pickup record above, whether touching it would take it now (its wait,
+//             a price the coins do not cover, hearts the health has no room for, a chest
+//             that needs a key or a blast)
+// The segments from around on were appended after the loadout, those from hazards on after
+// the padding, so every earlier feature kept its index (a graft); the 4408 floats are a
+// multiple of 8
 // Positions of records are relative to the player in units of 400 (10 cells), records
 // are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
 // the stored element type (the CUDA env defines it as bf16 before including this file).
@@ -35071,7 +35088,12 @@ overlay_update:
 #define IS_OBS_N_PLATE 4
 #define IS_OBS_PLATE 3
 #define IS_OBS_PLATE_AT (IS_OBS_EGO_AT + IS_OBS_EGO * IS_OBS_EGO * IS_OBS_EGOC)
-#define IS_OBS_SIZE (IS_OBS_PLATE_AT + IS_OBS_N_PLATE * IS_OBS_PLATE + 4)
+#define IS_OBS_N_HAZARD 6
+#define IS_OBS_HAZARD 8
+#define IS_OBS_HAZARD_AT (IS_OBS_PLATE_AT + IS_OBS_N_PLATE * IS_OBS_PLATE + 4)
+#define IS_OBS_EXIT_AT (IS_OBS_HAZARD_AT + IS_OBS_N_HAZARD * IS_OBS_HAZARD)
+#define IS_OBS_TAKE_AT (IS_OBS_EXIT_AT + 4)
+#define IS_OBS_SIZE (IS_OBS_TAKE_AT + IS_OBS_N_PICKUP)
 
 IS_FN float is_obs_clamp(float v, float lo, float hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -35093,6 +35115,52 @@ IS_FN int is_obs_live_proj(const IsEnt* e) {
 // A pickup the player can still take (an empty pedestal, collectible 0, is none)
 IS_FN int is_obs_live_pickup(const IsEnt* e) {
     return e->exists && !e->dead && e->type == 5 && !(e->variant == 100 && e->subtype == 0);
+}
+
+// A hazard of the hazard records: a live bomb (the blast to come) or a creep that damages the
+// player (red, green and yellow: 0x16..0x18; the white and black ones only slow)
+IS_FN int is_obs_live_hazard(const IsEnt* e) {
+    return e->exists && !e->dead && ((e->type == 4 && e->visible)
+        || (e->type == 1000 && (uint32_t)(e->variant - 0x16) < 3));
+}
+
+// Whether touching the pickup would take it now, as Entity_Pickup's collision decides for
+// the common cases: its wait, a price the coins do not cover (a devil deal's hearts), hearts
+// the health has no room for, a chest that needs a key (locked, eternal) or a blast (the
+// stone chest), a Sticky Nickel
+IS_FN int is_obs_pickup_takeable(const IsGame* g, const IsEnt* e) {
+    const IsPlayer* p = &g->player;
+    int v = e->variant, st = e->subtype, price = e->u.pickup.price;
+    if (0 < e->u.pickup.wait || (v == 0x14 && st == 6)) {
+        return 0;
+    }
+    if (0 < price && p->num_coins < price) {
+        return 0;
+    }
+    if (price < 0 && price != -3 && p->max_hearts < 1) {
+        return 0;
+    }
+    if (v == 10) {
+        if (st == 1 || st == 2 || st == 5 || st == 9) {
+            return is_can_pick_red_hearts(g);
+        }
+        if (st == 3 || st == 8) {
+            return is_can_pick_soul_hearts(g);
+        }
+        if (st == 6) {
+            return is_can_pick_black_hearts(g);
+        }
+        if (st == 7) {
+            return is_can_pick_golden_hearts(g);
+        }
+        if (st == 10) {
+            return is_can_pick_red_hearts(g) || is_can_pick_soul_hearts(g);
+        }
+    }
+    if (v == 0x35 || v == 0x3c) {
+        return 0 < p->num_keys;
+    }
+    return v != 0x33;
 }
 
 // The k (<= 32) nearest update-list entities of a kind (0 enemies, 1 projectiles, 2 pickups)
@@ -35151,7 +35219,7 @@ IS_FN void is_obs_cell(const IsRoom* r, int x, int y, IS_OBS_T* o, int* i) {
 }
 
 // One cell of the player-centred patch: is_obs_cell's channels, then a pressure plate not
-// yet pressed, a grid entity tears break (poop, TNT, a fire) and a solid non-enemy entity
+// yet pressed, a grid entity tears break (poop, TNT, a fire) and a slot machine or beggar
 // standing in it (`solid`, by cell); a cell outside the room blocks
 IS_FN void is_obs_ego_cell(const IsRoom* r, int x, int y, const uint8_t* solid, IS_OBS_T* o,
         int* i) {
@@ -35451,6 +35519,71 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
     is_obs_put(o, &i, (pe->pos.y - (120.0f + 40.0f * py)) / 40.0f);
     is_obs_put(o, &i, 0.0f);
     is_obs_put(o, &i, 0.0f);
+    // hazards: the nearest live bombs and damaging creeps
+    int hz[IS_OBS_N_HAZARD];
+    float hd[IS_OBS_N_HAZARD];
+    int nh = 0;
+    for (int j = 1; j < g->n_order; j++) {
+        int s = g->order[j];
+        if (!is_obs_live_hazard(&g->ent[s])) {
+            continue;
+        }
+        float dd = v2_dist_sq(g->ent[s].pos, pe->pos);
+        if (nh == IS_OBS_N_HAZARD && dd >= hd[nh - 1]) {
+            continue;
+        }
+        int q = nh < IS_OBS_N_HAZARD ? nh++ : IS_OBS_N_HAZARD - 1;
+        while (q > 0 && hd[q - 1] > dd) {
+            hd[q] = hd[q - 1];
+            hz[q] = hz[q - 1];
+            q--;
+        }
+        hd[q] = dd;
+        hz[q] = s;
+    }
+    for (int q = 0; q < IS_OBS_N_HAZARD; q++) {
+        if (q >= nh) {
+            for (int c = 0; c < IS_OBS_HAZARD; c++) {
+                is_obs_put(o, &i, 0.0f);
+            }
+            continue;
+        }
+        const IsEnt* e = &g->ent[hz[q]];
+        int bomb = e->type == 4;
+        float radius = e->size * e->u.eff.sprite_scale.x;
+        float fuse = 0.0f;
+        if (bomb) {
+            // is_bomb_explosion_effects' radius by the blast damage, times the multiplier
+            const IsBomb* b = &e->u.bomb;
+            float dmg = b->explosion_damage;
+            radius = (105.0f <= dmg ? 105.0f : 85.0f < dmg ? 90.0f : 75.0f) * b->radius_mult;
+            fuse = is_obs_clamp(b->countdown / 45.0f, 0, 2);
+        }
+        is_obs_put(o, &i, 1.0f);
+        is_obs_put(o, &i, (e->pos.x - pe->pos.x) / 400.0f);
+        is_obs_put(o, &i, (e->pos.y - pe->pos.y) / 400.0f);
+        is_obs_put(o, &i, bomb && e->spawner_type == 1);
+        is_obs_put(o, &i, bomb && e->spawner_type != 1);
+        is_obs_put(o, &i, !bomb);
+        is_obs_put(o, &i, radius / 100.0f);
+        is_obs_put(o, &i, fuse);
+    }
+    // exit: the room's trapdoor (GridEntity_TrapDoor state 1 is open; it stays shut while
+    // the player stands within 50 units of it)
+    int trap = -1;
+    for (int k = 0; k < r->w * r->h && k < IS_GRID_MAX; k++) {
+        trap = r->grid[k].type == IS_GRID_TRAPDOOR ? k : trap;
+    }
+    V2 ta = trap >= 0 ? is_grid_pos(r, trap) : pe->pos;
+    is_obs_put(o, &i, trap >= 0);
+    is_obs_put(o, &i, trap >= 0 && r->grid[trap].state == 1);
+    is_obs_put(o, &i, (ta.x - pe->pos.x) / 400.0f);
+    is_obs_put(o, &i, (ta.y - pe->pos.y) / 400.0f);
+    // takeable: per pickup record, in the pickup records' order
+    n = is_obs_nearest(g, 2, near, IS_OBS_N_PICKUP);
+    for (int k = 0; k < IS_OBS_N_PICKUP; k++) {
+        is_obs_put(o, &i, k < n && is_obs_pickup_takeable(g, &g->ent[near[k]]));
+    }
     assert(i == IS_OBS_SIZE);
 }
 
