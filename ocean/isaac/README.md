@@ -82,12 +82,6 @@ chance; the lost roll is ported, a won one (the room and its door) still asserts
 `-steven`, `-chad`, `-horseman` and `-conquest` take the bosses' own collectibles, and
 `champions-pills` the pill champions' drops. `ringflies` shoots a ring of ring flies apart
 (the anchor fly's death re-anchors the others).
-
-`frames` imports the game's state at every 'F' record, so state the sim carries across
-frames wrongly is repaired before it shows: a stale Parent link, for one, survives only
-until the next import. Such bugs only surface in the free-running env (episodes stuck in a
-room the game would open); a throwaway census run that plays the env and inspects its
-timeouts is how the stale links of ring flies and rag piles were found.
 `items-wafer` covers pickup and combat; `items-wafer-damage` checks its damage cap on spikes.
 The `pills` scenario selects a real run colour for `ISAAC_PILL_EFFECT` and presses the
 pocket button. Set `ISAAC_PILL_LOW_HEALTH=1` with effect 1 or 6 to exercise the game's
@@ -95,6 +89,12 @@ health-dependent replacement. The port covers Bad Trip, Balls of Steel, Bombs Ar
 Full Health, Health Up/Down, Pretty Fly, and range, speed, tears and luck up/down; the action
 mask restricts uses whose player, items or familiar path is not yet ported. With
 `IS_CHECK_PILL_INIT=1`, `frames` also compares the debug run's initial pill shuffle and RNG.
+
+`frames` imports the game's state at every 'F' record, so state the sim carries across
+frames wrongly is repaired before it shows: a stale Parent link, for one, survives only
+until the next import. Such bugs only surface in the free-running env (episodes stuck in a
+room the game would open); a throwaway census run that plays the env and inspects its
+timeouts is how the stale links of ring flies and rag piles were found.
 
 ## Training
 
