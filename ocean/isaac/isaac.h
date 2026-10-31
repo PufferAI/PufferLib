@@ -3419,14 +3419,6 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
 
 // ---- Player damage ----
 
-// Entity_Player::AddHearts (Isaac): red hearts, clamped to the containers plus bone hearts
-IS_FN void is_player_add_hearts(IsPlayer* p, int n) {
-    int h = n + p->hearts;
-    int cap = p->max_hearts + p->bone_hearts * 2;
-    h = h <= cap ? h : cap;
-    p->hearts = h > -1 ? h : 0;
-}
-
 IS_FN void is_kill(IsGame* g, IsEnt* e);
 IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
 IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies);
@@ -3540,7 +3532,7 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
                 n = (int)n > p->eternal_hearts ? n - p->eternal_hearts : 0;
                 p->eternal_hearts = 0;
             }
-            is_player_add_hearts(p, -(int)n);
+            is_add_hearts(g, -(int)n);
             if (!keep && n != 0 && p->hearts < p->max_hearts) {
                 // Level::SetRedHeartDamage (its Level+0x9a58 reset feeds Greed mode's waves
                 // only) and Room::SetRedHeartDamage
@@ -6149,7 +6141,7 @@ IS_FN void is_grid_hurt_surroundings_rect(IsGame* g, int i, float w, float h, fl
 // Defined in the player/pickup sections: the heart and trinket state a grid entity's
 // drops read
 IS_FN int is_get_effective_max_hearts(const IsGame* g);
-IS_FN void is_update_red_hearts(IsPlayer* p);
+IS_FN void is_update_red_hearts(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
@@ -6712,7 +6704,7 @@ IS_FN int is_tnt_hurt(IsGame* g, IsGrid* e, int dmg) {
 IS_FN void is_player_set_full_hearts(IsGame* g) {
     IsPlayer* p = &g->player;
     p->hearts = is_get_effective_max_hearts(g);
-    is_update_red_hearts(p);
+    is_update_red_hearts(g);
     is_update_golden_hearts(g);
     is_update_bone_hearts(g);
 }
@@ -9387,9 +9379,11 @@ IS_FN void is_adjust_black_hearts(IsPlayer* p) {
 }
 
 // Entity_Player::update_red_hearts: only collectible 0x1ed's dirty flags
-IS_FN void is_update_red_hearts(IsPlayer* p) {
+IS_FN void is_update_red_hearts(IsGame* g) {
+    IsPlayer* p = &g->player;
     if (is_has_collectible(p, 0x1ed)) {
-        assert(0);  // EvaluateItems is the items slice
+        p->dirty |= 1;
+        is_evaluate_items(g);
     }
 }
 
@@ -9536,7 +9530,7 @@ IS_FN void is_add_max_hearts(IsGame* g, int n, int fill) {
     }
     (void)fill;
     is_adjust_black_hearts(p);
-    is_update_red_hearts(p);
+    is_update_red_hearts(g);
     is_update_golden_hearts(g);
     is_update_bone_hearts(g);
 }
@@ -9552,7 +9546,7 @@ IS_FN void is_add_hearts(IsGame* g, int n) {
         h = cap;
     }
     p->hearts = h > -1 ? h : 0;
-    is_update_red_hearts(p);
+    is_update_red_hearts(g);
     is_update_golden_hearts(g);
     is_update_bone_hearts(g);
 }
@@ -9800,7 +9794,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         377, 378, 380, 382, 391, 392, 393, 395, 397, 400, 401, 402, 403, 407, 408,
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
         442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
-        464, 466, 479, 493, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
+        464, 466, 479, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
 
