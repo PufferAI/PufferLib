@@ -3641,6 +3641,13 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "championsdie": (champions_die, ["--set-stage=1", "--set-stage-type=0"]),
     "champions-pills": (champions_pills, ["--set-stage=1", "--set-stage-type=0"])}
 
+SCENARIOS["items-ghost-pepper"] = (
+    lambda g, t, f, r: items_walk(g, t, f, r, [495]),
+    ["--set-stage=1", "--set-stage-type=0"])
+SCENARIOS["items-ghost-pepper-given"] = (
+    lambda g, t, f, r: items_pickup_given(g, t, f, r, 495),
+    ["--set-stage=1", "--set-stage-type=0"])
+
 for _name, _item in (("marbles", 538), ("polydactyly", 454), ("belly-button", 458)):
     for _given in (False, True):
         SCENARIOS["items-" + _name + ("-given" if _given else "")] = (
