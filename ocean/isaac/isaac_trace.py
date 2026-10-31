@@ -1951,6 +1951,25 @@ def items_scatter_given(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=45)
 
 
+def items_gods_flesh_given(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'local p = Isaac.GetPlayer(0) p.Position = Vector(320, 400) '
+        'p:AddCollectible(398, 0, true) '
+        'local e = Isaac.Spawn(10, 0, 0, Vector(320, 340), Vector(0, 0), nil) '
+        'e.MaxHitPoints = 500 e.HitPoints = 500 e:AddFreeze(EntityRef(p), 1000) return 1')
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 4 | 2 | 8)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        # shoot the frozen gaper until it shrinks, then walk up into it (a shrunken
+        # non-boss dies on the player's touch)
+        held = 64 if 3 * n < 2 * frames else 64 | 4
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def gurdies(g, t, frames, rng):
     # Gurdy Jr. twice: subtype 2 (the small black one, which never picks the ring attack)
     # and subtype 1 (which spawns a partner on its first update and attacks once hurt);
@@ -3341,6 +3360,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-placenta-given": (items_placenta_heal,
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-health-baseline": (lambda g, t, f, r: items_health_damage(g, t, f, r, 0),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-gods-flesh": (lambda g, t, f, r: items_walk(g, t, f, r, [398]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-gods-flesh-given": (items_gods_flesh_given,
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-scatter": (lambda g, t, f, r: items_walk(g, t, f, r, [366]),
         ["--set-stage=1", "--set-stage-type=0"]),

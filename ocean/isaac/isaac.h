@@ -2902,8 +2902,23 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
             height = height - 10.0f;
         }
     }
+    int variant = 0;
+    if (is_has_collectible(p, 0x18e) && is_random_n(&g->mt, 10) == 0) {
+        // Entity_Player::GetTearHitParams: God's Flesh rolls once per tear.
+        // Entity_Player::GetTearHitParams: bloody shrink tears use a different variant.
+        assert(!is_has_collectible(p, 0xe6) && !is_has_collectible(p, 0xe5)
+            && !is_has_collectible(p, 7) && !is_has_collectible(p, 0x8a)
+            && !is_has_collectible(p, 0x50) && !is_has_collectible(p, 0xb7)
+            && !is_has_collectible(p, 0x5a) && !is_has_collectible(p, 0x18f)
+            && !is_has_collectible(p, 0x1b8) && !is_has_collectible(p, 0x1bb)
+            && !is_has_collectible(p, 0x1ce) && !is_has_collectible(p, 0x1bc)
+            && !is_has_effect(p, 0x22) && !is_has_effect(p, 0x7a)
+            && !is_has_effect(p, 0x7e));
+        flags |= 0x20000000000ull;
+        variant = 0x10;
+    }
     uint32_t seed = is_mt_u32(&g->mt);
-    int s = is_spawn(g, 2, 0, 0, v2_add(at, vel), vel, 0, seed);
+    int s = is_spawn(g, 2, variant, 0, v2_add(at, vel), vel, 0, seed);
     IsEnt* e = &g->ent[s];
     e->u.tear.height = height;
     if (!(flags & 0x100000000000000ull)) {
@@ -3849,6 +3864,7 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
     if (!(e->flags & 0x4000)) {
         static const uint64_t clears[12] = {0, 0, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800,
             0x1000, 0, 0};
+        e->scale_now = (e->scale_goal - e->scale_now) * 5.0f * 0.033333335f + e->scale_now;
         for (int i = 0; i < 12; i++) {
             if (e->status[i] > 0 && --e->status[i] == 0) {
                 e->flags &= ~clears[i];
@@ -3857,8 +3873,13 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
                 }
             }
         }
-        assert(e->status[11] == 0);  // shrinking (ShrinkEnd) comes only from items
-        e->scale_now = (e->scale_goal - e->scale_now) * 5.0f * 0.033333335f + e->scale_now;
+        // Entity::Update: shrink interpolation precedes ShrinkEnd.
+        if (e->status[11] == 0 && (e->flags & 0x1000000)) {
+            assert(e->config >= 0);
+            e->flags &= ~0x1000000ull;
+            e->size = IS_TAB(IS_CONFIGS)[e->config].size;
+            e->scale_goal = 1.0f;
+        }
         if (e->pause_timer > 0) {
             e->pause_timer--;
         }
@@ -9774,7 +9795,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [176], {
         242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 367, 371, 373, 374, 375, 376,
-        377, 378, 380, 382, 391, 392, 393, 395, 397, 398, 400, 401, 402, 403, 407, 408,
+        377, 378, 380, 382, 391, 392, 393, 395, 397, 400, 401, 402, 403, 407, 408,
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
         442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
         464, 466, 479, 493, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
@@ -28650,8 +28671,8 @@ IS_FN int is_can_be_damaged_from_velocity(const IsEnt* e, V2 v) {
 // Variant 1 (the Demon Baby's tear) has no branch of its own in the body either
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 1 || t->variant == 11)
-        && !(tr->tear_flags & ~0x803d7ull));
+    assert((t->variant == 0 || t->variant == 1 || t->variant == 11 || t->variant == 0x10)
+        && !(tr->tear_flags & ~0x200000803d7ull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -28699,6 +28720,19 @@ hit:
         if (is_boss(o)) {
             o->status[10] = 240;
         }
+    }
+    // Entity_Tear::ApplyTearFlagEffects and Entity::AddShrink.
+    if ((tr->tear_flags & 0x20000000000ull) && is_enemy(o) && !is_boss(o)
+            && !(o->flags & 1) && o->status[10] < 1) {
+        assert(o->child < 0);  // Entity::UpdateChildStatusEffects
+        o->status[11] = o->status[11] < 150 ? 150 : o->status[11];
+        if (!(o->flags & 0x1000000)) {
+            assert(o->config >= 0);
+            o->flags |= 0x1000000;
+            o->scale_goal = 0x1.54fdf4p-2f;
+            o->size = IS_TAB(IS_CONFIGS)[o->config].size * o->scale_now;
+        }
+        is_pf_reset_movement_target(&o->u.npc);
     }
     is_tear_trigger_collision(g, t);
     // Rubber Cement (0x80000) throws the tear back off the target; a piercing one rolls the
@@ -28774,7 +28808,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
         || t == 0x195 || t == 0x3e || t == 0xed);
-    assert(!(e->flags & 0x21000100) && !(o->flags & 0x100));
+    assert(!(e->flags & 0x20000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
         e->u.npc.i1 = 0;
@@ -28789,6 +28823,9 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             && !(e->flags & 0x20000000)) {
         return 1;
     }
+    // Entity_NPC::handle_collision: a player touching a shrunken non-boss crushes it (no
+    // trace yet)
+    assert(!((e->flags & 0x1000000) && o->type == 1 && !is_boss(e)));
     // Dart Flies pass through Ulcers (Entity_NPC::handle_collision).
     if (t == 0x100 && o->type == 0x121) {
         return 1;
