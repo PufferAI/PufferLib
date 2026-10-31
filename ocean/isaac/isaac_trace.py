@@ -207,6 +207,16 @@ def pill_counts_blob(g, ents):
     return []
 
 
+def swallowed_trinkets_blob(g, ents):
+    # Entity_Player::HasTrinket reads the byte vector at +0x28c0.
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            begin, end = struct.unpack_from("<QQ", b, 0x28c0)
+            assert 0 <= end - begin <= 256, (hex(begin), hex(end))
+            return [(19, addr, g.read(begin, end - begin))]
+    return []
+
+
 def history_blob(g):
     # Game+0xa0d8 History: the vector of 24-byte HistoryItems AddCollectible appends (the
     # collectible at +4); Room::SpawnClearAward's special boss awards look it up. An empty
@@ -291,7 +301,8 @@ def sync_contents(g, kind, args, extra=()):
     if kind == "F":
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + item_rng_blob(g, ents) + card_rng_blob(g, ents)
-            + pill_counts_blob(g, ents) + damage_blobs(g, ents) + history_blob(g)
+            + pill_counts_blob(g, ents) + swallowed_trinkets_blob(g, ents)
+            + damage_blobs(g, ents) + history_blob(g)
             + trail_blobs(g, ents) + [fortunes_blob(g), pill_pool_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
@@ -2373,7 +2384,7 @@ ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
     "split": [104], "bounce": [5], "persist": [169], "grow": [132]}
 
 
-def items_walk(g, t, frames, rng, ids, bits=0):
+def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False):
     # the pedestals are spawned before the first recorded frame: a spawn inside the command
     # loop would run its Init (and its MT draws) between frames, which the 'F' records
     # cannot replay, and the trace goes malformed from there. The player keeps returning to
@@ -2389,7 +2400,7 @@ def items_walk(g, t, frames, rng, ids, bits=0):
             % (13 if i % 2 else 18, x, y))
     x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
     g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2 | bits)])
-    held, left, n = 0, 0, 0
+    held, left, n, use = 0, 0, 0, 0
     while n < frames:
         kind, args = g.sync()
         if kind == "F":
@@ -2408,8 +2419,9 @@ def items_walk(g, t, frames, rng, ids, bits=0):
                 if left <= 0:
                     left = rng.randint(1, 10)
             left -= 1
-        record_sync(g, t, kind, args, held)
-        g.reply(["held %d" % held])
+            use = 1024 if pocket_use and n in (120, 240) else 0
+        record_sync(g, t, kind, args, held | use)
+        g.reply(["held %d" % (held | use)])
 
 
 
@@ -2445,6 +2457,49 @@ def items_wafer_damage(g, t, frames, rng):
 
 def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
+
+def items_slots_pickup(g, t, frames, item):
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'Isaac.Spawn(5,100,%d,Isaac.GetPlayer(0).Position,Vector(0,0),nil) return 1' % item)
+    g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 1 if 40 <= n < 80 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
+def items_slots(g, t, frames, rng, item, given):
+    if not given:
+        items_slots_pickup(g, t, frames, item)
+        return
+    if given:
+        g.lua("local p=Isaac.GetPlayer(0) p:AddCollectible(%d,0,true) "
+            "p:%s return 1" % (item, "AddCard(6)" if item == 454 else "AddTrinket(2)"))
+        g.lua("Isaac.GetPlayer(0).Position=Vector(160,160) return 1")
+        variant, subtype = (300, 7) if item == 454 else (350, 13)
+        g.lua("Isaac.Spawn(5,%d,%d,Isaac.GetPlayer(0).Position,Vector(0,0),nil) "
+            "return 1" % (variant, subtype))
+        if item == 538:
+            grid_cells(g, [(3, 1, 8, 0, 7300, 0)])
+    items_walk(g, t, frames, rng, [] if given else [item], pocket_use=given and item == 454)
+
+
+def items_marbles_gulp(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") local p=Isaac.GetPlayer(0) '
+        'p:AddCollectible(538,0,true) p:AddTrinket(2) p.Position=Vector(160,160) return 1')
+    grid_cells(g, [(3, 1, 8, 0, 7300, 0)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
 
 
 def items_synthoil(g, t, frames, rng):
@@ -3372,6 +3427,14 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "championsfade": (champions_fade, ["--set-stage=1", "--set-stage-type=0"]),
     "championsdie": (champions_die, ["--set-stage=1", "--set-stage-type=0"]),
     "champions-pills": (champions_pills, ["--set-stage=1", "--set-stage-type=0"])}
+
+for _name, _item in (("marbles", 538), ("polydactyly", 454), ("belly-button", 458)):
+    for _given in (False, True):
+        SCENARIOS["items-" + _name + ("-given" if _given else "")] = (
+            lambda g, t, f, r, item=_item, given=_given: items_slots(g, t, f, r, item, given),
+            ["--set-stage=1", "--set-stage-type=0"])
+SCENARIOS["items-marbles-gulp"] = (items_marbles_gulp,
+    ["--set-stage=1", "--set-stage-type=0"])
 
 
 def card_use(g, t, frames, card, empty=False):
