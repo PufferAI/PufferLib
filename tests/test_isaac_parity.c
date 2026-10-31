@@ -791,8 +791,16 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
         if (g->tag == 2) {
             import_grid(&r->grid[g->addr], g->b);
             if (r->grid[g->addr].type == IS_GRID_DOOR) {
-                int slot = r->grid[g->addr].door;
+                int slot = -1;
+                uint64_t ptr = G(uint64_t, b, 0x30 + 8 * g->addr);
+                for (int s = 0; s < 8; s++) {
+                    if (G(uint64_t, b, 0xe30 + 8 * s) == ptr) {
+                        slot = s;
+                        break;
+                    }
+                }
                 if ((uint32_t)slot < 8) {
+                    r->grid[g->addr].door = (uint8_t)slot;
                     r->door_cell[slot] = (int16_t)g->addr;
                     import_door(&r->door[slot], g->b);
                 }
@@ -1003,6 +1011,14 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
                 g->room.shape = IS_TAB(IS_ROOMCFG)[data].shape;
             }
         }
+        if (g->lev.n_room > 0) {
+            for (int slot = 0; slot < 8; slot++) {
+                if (g->room.door_cell[slot] < 0) {
+                    g->room.door_cell[slot] = (int16_t)is_door_grid_index(slot, g->room.w,
+                        g->room.h, g->room.shape);
+                }
+            }
+        }
     }
     // traces before the light pass inputs were recorded on the game's default options
     // (lighting on) in unlit, uncursed rooms
@@ -1190,6 +1206,9 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             g->devil_disabled = (uint8_t)G(int, gb, 96);
             g->last_devil_stage = G(int, gb, 100);
             g->room.red_heart_damage = (uint8_t)G(int, gb, 104);
+        }
+        if (rec_blob(r, 6)->size >= 112) {
+            g->lev.add_angel_chance = G(float, gb, 108);
         }
     }
     // the run's History (blob 18: 24-byte HistoryItems, the collectible at +4; cmp_devil
@@ -1632,7 +1651,10 @@ static void cmp_grid(Diff* d, int frame, const IsRoom* r, int i, const uint8_t* 
         IsDoor gd;
         memset(&gd, 0, sizeof(gd));
         import_door(&gd, b);
-        cmp_i(d, "slot", frame, sd->slot, gd.slot);
+        // Room::TrySpawnDevilRoomDoor never initializes the new door's Slot field.
+        if (gd.target_index != -1) {
+            cmp_i(d, "slot", frame, sd->slot, gd.slot);
+        }
         cmp_i(d, "cur_type", frame, sd->cur_type, gd.cur_type);
         cmp_i(d, "tgt_type", frame, sd->tgt_type, gd.tgt_type);
         cmp_i(d, "direction", frame, sd->direction, gd.direction);

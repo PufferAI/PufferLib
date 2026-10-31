@@ -134,7 +134,7 @@ def game_blob(g):
     # draws), Level+9 DevilRoomDisabled, Game+0x215e74 the last devil door's stage and the
     # room's red-heart damage byte (Room+0x15c0)
     room = g.room()
-    return (6, a, struct.pack("<5iI5iIfIiiQii4Iiii", g.i32(a), g.i32(a + 4),
+    return (6, a, struct.pack("<5iI5iIfIiiQii4Iiiif", g.i32(a), g.i32(a + 4),
         g.i32(a + 0x296878), g.i32(a + 0x216210), g.i32(a + 0x215ea0), g.u32(a + 0x215e60),
         g.i32(desc + 0x50) if desc else 0, g.i32(desc + 0x64) if desc else 0,
         g.i32(desc + 0x68) if desc else 0, g.i32(desc + 0x6c) if desc else 0,
@@ -142,7 +142,8 @@ def game_blob(g):
         g.i32(desc + 8) if desc else 0, g.i32(a + 0x99f8),
         struct.unpack("<Q", g.read(a + 0x9a70, 8))[0], g.i32(m + 0x228),
         g.i32(cfg + 0x3c) if cfg else 0, *struct.unpack("<4I", g.read(a + 0x99c4, 16)),
-        g.read(a + 9, 1)[0], g.i32(a + 0x215e74), g.read(room + 0x15c0, 1)[0]))
+        g.read(a + 9, 1)[0], g.i32(a + 0x215e74), g.read(room + 0x15c0, 1)[0],
+        g.f32(a + 0x99d4)))
 
 
 def fortunes_blob(g):
@@ -1083,9 +1084,8 @@ def route_first_hop(grid, nb, start, goal):
 
 def doors_of(g):
     # [(slot, position, variant, state, target)] of the room's door grid entities
-    # (GridEntity_Door: slot +0x530, variant +0xc, state +0x10, target room +0xa2c; the
-    # target is the room the walk enters, which a Curse of the Maze room swap changes
-    # under the descriptor's neighbour)
+    # (Room's door pointer array gives the slot; a newly spawned devil door's own +0x530
+    # is uninitialized). The target can change under a Curse of the Maze room swap.
     room = g.room()
     w, h = struct.unpack("<ii", g.read(room + 0x14, 8))
     rb = g.read(room, 0xe98)
@@ -1097,8 +1097,8 @@ def doors_of(g):
         b = g.read(p, 0xa40)
         if struct.unpack_from("<i", b, 0x8)[0] != 16:
             continue
-        slot, var, state = struct.unpack_from("<iii", b, 0x530)[0], \
-            struct.unpack_from("<i", b, 0xc)[0], struct.unpack_from("<i", b, 0x10)[0]
+        slot = next(s for s in range(8) if struct.unpack_from("<Q", rb, 0xe30 + 8 * s)[0] == p)
+        var, state = struct.unpack_from("<ii", b, 0xc)
         target = struct.unpack_from("<i", b, 0xa2c)[0]
         out.append((slot, (40 + 40 * (i % w), 120 + 40 * (i // w)), var, state, target))
     return out
@@ -1132,6 +1132,102 @@ def steer(x, y, tx, ty):
     elif y > ty + 6:
         m |= 4
     return m
+
+
+def devil_room(g, t, frames, rng, angel=False):
+    # Room::TrySpawnDevilRoomDoor after a real boss fight, then the special room and return.
+    g.set_start_seed(rng.getrandbits(32) or 1)
+    g.reply(["exec stage 2"])
+    kind, args = g.sync()
+    assert kind == "F", (kind, args)
+    g.lua('Isaac.ExecuteCommand("debug 3") Isaac.ExecuteCommand("debug 4") '
+        'local p = Isaac.GetPlayer(0) p:AddMaxHearts(8) p:AddHearts(8) return 1')
+    if angel:
+        g.write(g.game() + 0x99d4, struct.pack("<f", 1.0))
+    boss = g.i32(g.game() + 0x99f8)
+    cell = g.i32(g.game() + DESC_BASE + boss * DESC_STRIDE)
+    g.lua("Game():StartRoomTransition(%d, 0, 0) return 1" % cell)
+    for _ in range(100):
+        g.reply()
+        kind, args = g.sync()
+        if kind == "F" and g.i32(g.game() + 0x99f0) == cell:
+            break
+    assert g.i32(g.game() + 0x99f0) == cell
+    g.lua("for _, e in ipairs(Isaac.GetRoomEntities()) do if e:IsBoss() then "
+        "e.MaxHitPoints = 1 e.HitPoints = 1 end end return 1")
+    for _ in range(30):
+        g.reply()
+        g.sync()
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    held, n, entered, bought, left, pedestal = 0, 0, False, False, False, None
+    lastx, lasty, stuck, dodge, dodge_move = 0.0, 0.0, 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        extra = []
+        if kind == "F":
+            n += 1
+            current = g.i32(g.game() + 0x99f0)
+            if current == -1:
+                assert g.i32(g.room() + 0x10) == (15 if angel else 14)
+                entered = True
+            left |= entered and current == cell
+            x, y = player_xy(g)
+            es = enemies(g)
+            if es:
+                ex, ey = min(es, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
+                dx, dy = ex - x, ey - y
+                if abs(dx) >= abs(dy):
+                    held = (32 if dx > 0 else 16) | (8 if dy > 6 else 4 if dy < -6 else 0)
+                else:
+                    held = (128 if dy > 0 else 64) | (2 if dx > 6 else 1 if dx < -6 else 0)
+            elif current == -1 and not bought:
+                pickups = [(a, b) for a, b in g.entities()
+                    if struct.unpack_from("<ii", b, 0x30) == (5, 100)
+                    and struct.unpack_from("<i", b, 0x38)[0] != 0]
+                if pedestal is None and pickups:
+                    wafer = [a for a, b in pickups
+                        if struct.unpack_from("<i", b, 0x38)[0] == 108]
+                    pedestal = wafer[0] if angel and wafer else pickups[0][0]
+                item = next((b for a, b in pickups if a == pedestal), None)
+                if item is not None:
+                    px, py = struct.unpack_from("<ff", item, 0x660)
+                    held = steer(x, y, px, py)
+                elif pedestal is not None:
+                    bought = True
+                    held = 0
+                else:
+                    held = 0
+            elif not left:
+                target = -1 if not entered else cell
+                doors = [d for d in doors_of(g) if d[3] == 2 and d[4] == target]
+                if doors:
+                    slot, pos, _, _, _ = doors[0]
+                    off = DOOR_OFFSETS[slot % 4]
+                    held = steer(x, y, pos[0] + off[0], pos[1] + off[1]) \
+                        or DOOR_MOVES[slot % 4]
+                else:
+                    held = 0
+            else:
+                held = 0
+            if (x - lastx) ** 2 + (y - lasty) ** 2 < 4:
+                stuck += 1
+            else:
+                stuck = 0
+            lastx, lasty = x, y
+            # back in the boss room the run stands still: a dodge could walk onto the
+            # trapdoor, and the descent's floor dump is not recorded here
+            if not es and stuck > 12 and dodge == 0 and not left:
+                dodge = 20
+                dodge_move = rng.choice((1, 2, 4, 8))
+            if not es and dodge:
+                held = dodge_move
+                dodge -= 1
+            if n == 1:
+                pre = level_inputs(g, False)
+                extra = [(10, g.game(), level_blob(g, False, pre))]
+        record_sync(g, t, kind, args, held, extra)
+        g.reply(["held %d" % held])
+    print("devil room: entered=%s bought=%s left=%s" % (entered, bought, left))
 
 
 def doorway(g, t, frames, rng, bits=0):
@@ -3609,6 +3705,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # without debug 3 the enemies' hits cost red hearts (Level/Room::SetRedHeartDamage) and
     # the boss room's clear rolls the devil room chance (Room::TrySpawnDevilRoomDoor)
     "devilroll": (lambda g, t, f, r: walkthrough(g, t, f, r, godmode=False),
+        ["--set-stage=2", "--set-stage-type=0"]),
+    "devil-room": (devil_room, ["--set-stage=2", "--set-stage-type=0"]),
+    "angel-room": (lambda g, t, f, r: devil_room(g, t, f, r, True),
         ["--set-stage=2", "--set-stage-type=0"]),
     "walkthrough3": (walkthrough, ["--set-stage=3", "--set-stage-type=0"]),
     "walkthrough4": (walkthrough, ["--set-stage=4", "--set-stage-type=0"]),

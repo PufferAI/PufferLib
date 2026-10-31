@@ -8826,8 +8826,16 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     case IS_GRID_TRAPDOOR:
         is_trapdoor_update(g, i);
         break;
+    case IS_GRID_STATUE:
+        // GridEntity_Statue::Update
+        if (g->room.grid[i].state == 1) {
+            g->room.grid[i].coll = IS_GC_SOLID;
+        } else if (g->room.grid[i].state == 2) {
+            g->room.grid[i].coll = IS_GC_NONE;
+        }
+        break;
     default:
-        assert(0);  // stairs, gravity, statue
+        assert(0);  // GridEntity stairs and gravity
     }
 }
 
@@ -8945,8 +8953,21 @@ IS_FN void is_grid_init_subclass(IsGame* g, int i) {
     case IS_GRID_TRAPDOOR:
         is_trapdoor_init(g, i);
         break;
+    case IS_GRID_STATUE: {
+        // GridEntity_Statue::InitSubclass
+        IsGrid* e = &g->room.grid[i];
+        if (e->state < 1) {
+            e->state = 1;
+        }
+        if (e->state == 1 && (e->variant == 0 || e->variant == 1)) {
+            (void)is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, e->variant == 0 ? 6 : 9);
+        }
+        e->path = e->state == 1 ? 1000 : 0;
+        break;
+    }
     default:
-        assert(0);  // stairs, gravity, statue
+        assert(0);  // GridEntity stairs and gravity
     }
 }
 
@@ -8992,6 +9013,7 @@ IS_FN void is_room_spawn_clear_award(IsGame* g);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_unlocked(const IsGame* g, int id);
 IS_FN const IsRoomCfg* is_desc_cfg(IsGame* g, int idx);
+IS_FN void is_level_initialize_devil_angel_room(IsGame* g, int angel, int devil);
 
 // Room::GetAliveEnemiesCount: EntityList::Update's CanShutDoors count plus the spawns
 // since (a corpse still counts until its next update removes it)
@@ -9074,20 +9096,72 @@ IS_FN float is_room_devil_chance(const IsGame* g) {
     return c;
 }
 
-// Room::TrySpawnDevilRoomDoor(force): in the floor's last boss room the chance is rolled on
-// the level's second RNG, at the clear (force) and again at every entry into the cleared
-// room (Level::load_room). A lost roll disables the devil room for the floor (Level+9: the
-// later rolls' chance is 0); a won one builds the room (Level::InitializeDevilAngelRoom, or
-// Duality's two doors) and its door (make_door, force's dust burst): not ported
+IS_FN int is_room_make_door(IsGame* g, int slot);
+IS_FN void is_level_initialize_devil_angel_room(IsGame* g, int angel, int devil);
+
+// Room::TrySpawnDevilRoomDoor: roll on the level RNG, then choose a free compatible slot.
 IS_FN void is_room_try_spawn_devil_door(IsGame* g, int force) {
-    (void)force;
     if (!is_level_can_spawn_devil_room(g) || g->room.list_index != g->lev.last_boss) {
         return;
     }
     float chance = is_room_devil_chance(g);
     float roll = is_rng_float(&g->lev.rng2);
-    assert(!(roll < chance || 1.0f <= chance));   // the devil/angel room and its door
-    g->devil_disabled = 1;
+    if (!(roll < chance || 1.0f <= chance)) {
+        g->devil_disabled = 1;
+        return;
+    }
+    IsDesc* special = is_desc(g, -1);
+    assert(!(is_has_collectible(&g->player, 0x1f2) && special->data < 0));
+    is_level_initialize_devil_angel_room(g, 0, 0);
+    IsDesc* boss = is_desc(g, g->room_index);
+    uint64_t boss_doors = IS_TAB(IS_ROOMCFG)[boss->data].doors;
+    uint64_t special_doors = IS_TAB(IS_ROOMCFG)[special->data].doors;
+    int slot = -1;
+    int enter = g->lev.enter_slot;
+    if (g->lev.prev_room == -1 && enter >= 0 && ((boss_doors >> enter) & 1)
+            && g->room.grid[g->room.door_cell[enter]].type != IS_GRID_DOOR) {
+        slot = enter;
+    } else {
+        IsRng rng = is_rng(boss->deco_seed, 10);
+        int start = is_rng_int(&rng, 8);
+        for (int k = 0; k < 8; k++) {
+            int s = (start + k) % 8;
+            int cell = g->room.door_cell[s];
+            if (((boss_doors >> s) & 1) && ((special_doors >> ((s + 2) % 4)) & 1)
+                    && cell >= 0 && g->room.grid[cell].type != IS_GRID_DOOR) {
+                slot = s;
+                break;
+            }
+        }
+    }
+    if (slot < 0) {
+        return;
+    }
+    int type = IS_TAB(IS_ROOMCFG)[special->data].type;
+    if (type == IS_RT_DEVIL) {
+        g->lin.flags |= 0x20;
+    }
+    is_room_make_door(g, slot);
+    int cell = g->room.door_cell[slot];
+    is_door_set_room_types(g, cell, IS_RT_DEFAULT, type);
+    is_door_state(&g->room, cell)->target_index = -1;
+    is_door_open(g, cell);
+    g->last_devil_stage = g->stage;
+    if (force) {
+        is_sound(g, type == IS_RT_DEVIL ? 0x140 : 0x17, 2);
+        int n = is_random_n(&g->mt, 4) + 5;
+        for (int k = 0; k < n; k++) {
+            (void)is_mt_u32(&g->mt);
+            (void)is_random(&g->mt);
+            (void)is_random(&g->mt);
+            (void)is_random(&g->mt);
+            (void)is_random_unit_vector(g);
+            is_cosmetic_effect(g, 0x3b);
+            (void)is_random(&g->mt);
+            (void)is_random_n(&g->mt, 10);
+            is_hook(g, 'U', 0x3b);
+        }
+    }
 }
 
 // Room::TrySpawnBossRushDoor(force): the boss room of Womb 2 (stage 6, or 5 with the
@@ -11284,27 +11358,9 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
         if (is_holding_item(p)) {
             return 1;
         }
-        int need = price;
-        int effects = 0;
-        if (need < 1) {
-            if (need == -3) {
-                need = p->soul_hearts;
-                effects = 1;
-            }
-        } else {
-            if (p->num_coins < need) {
-                return 1;
-            }
-            effects = 1;
-        }
-        if (!effects) {
-            if (1 < (unsigned)(need + 2)) {
-                effects = 1;
-            } else {
-                need = p->max_hearts;
-            }
-        }
-        if (!effects && need < 1) {
+        if ((price > 0 && p->num_coins < price)
+                || (price == -3 && p->soul_hearts < 1)
+                || ((price == -1 || price == -2) && p->max_hearts < 1)) {
             return 1;
         }
     }
@@ -11526,6 +11582,21 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
                         is_sprite_set_frame_named(&e->sprite, IS_AN_Empty, 0);
                     }
                 }
+                // Entity_Pickup::handle_collision: the other options with an item poof (the
+                // effect's seed) and leave four frames later; this pedestal is no option now
+                if (k->options) {
+                    int16_t q[IS_MAX_ENT];
+                    int n = is_query_type(g, 5, 100, q);
+                    for (int j = 0; j < n; j++) {
+                        IsEnt* o2 = &g->ent[q[j]];
+                        if (o2 != e && o2->u.pickup.options && o2->subtype != 0) {
+                            (void)is_mt_u32(&g->mt);
+                            is_cosmetic_effect(g, 0xf);
+                            o2->u.pickup.timeout = 4;
+                        }
+                    }
+                    k->options = 0;
+                }
                 c5 = 1;
                 b30 = 1;
                 b4 = 1;
@@ -11639,10 +11710,21 @@ animate_remove:
         is_player_animate_pickup(g, IS_AN_Pickup);
     }
     if (price != 0) {
-        if (price < 1) {
-            assert(0);  // devil-deal prices
-        } else {
+        if (price == -1 || price == -2) {
+            is_add_max_hearts(g, price * 2, 0);
+            g->lin.f84++;
+            p->last_damage_flags |= 0x400;
+        } else if (price == -3) {
+            int soul = (p->soul_hearts + 1) / 2;
+            int red = soul < 3 ? 3 - soul : 0;
+            is_add_max_hearts(g, -2 * red, 0);
+            is_add_soul_hearts(g, -2 * (soul < 3 ? soul : 3));
+            g->lin.f84++;
+            p->last_damage_flags |= 0x400;
+        } else if (price > 0) {
             is_add_coins(g, -price);
+        } else {
+            assert(0);  // other negative prices
         }
     }
     if (vv != 100) {
@@ -30688,8 +30770,8 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         case 3000: gt = IS_GRID_PIT; d->pits_count++; break;
         case 4000: gt = IS_GRID_LOCK; break;
         case 4500: gt = IS_GRID_PRESSURE_PLATE; break;
-        case 5000: gt = IS_GRID_STATUE; assert(0); break;
-        case 5001: gt = IS_GRID_STATUE; gv = 1; assert(0); break;
+        case 5000: gt = IS_GRID_STATUE; break;
+        case 5001: gt = IS_GRID_STATUE; gv = 1; break;
         case 9000: gt = IS_GRID_TRAPDOOR; assert(0); break;
         case 9100: gt = IS_GRID_STAIRS; assert(0); break;
         case 10000: gt = IS_GRID_GRAVITY; assert(0); break;
@@ -30745,9 +30827,10 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
             d->saved_tile[tile] = 1;
         }
     }
-    if (r->type == IS_RT_ISAACS || (r->type == IS_RT_TREASURE
+    if (r->type == IS_RT_ISAACS || r->type == IS_RT_ANGEL || (r->type == IS_RT_TREASURE
             && (cfg >= 0 && IS_TAB(IS_ROOMCFG)[cfg].variant == 100))) {
-        // the "Isaac's room" pedestal marker
+        // Room::spawn_entity: the pedestals of Isaac's room, an angel room and the options
+        // treasure rooms are options (taking one makes the others leave)
         if (g->ent[s].type == 5 && g->ent[s].variant == 100) {
             g->ent[s].u.pickup.options = 1;
         }
@@ -32059,7 +32142,7 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
     if ((unsigned)(slot + 1) < 9 && g->room.door_cell[slot] >= 0) {
         p = is_grid_pos(&g->room, g->room.door_cell[slot]);
     }
-    assert(is_desc(g, g->room_index)->list_index < 0x80);
+    assert(is_desc(g, g->room_index)->list_index < 0x80 || g->room_index == -1);
     switch (slot % 4) {
     case 0: p.x += 40.0f; break;
     case 1: p.y += 40.0f; break;
@@ -32148,22 +32231,34 @@ IS_FN void is_room_load(IsGame* g) {
     assert(!is_has_trinket(g, &g->player, 0x54));   // the "compass" flag clear
     assert(!is_has_collectible(&g->player, 0x19e)); // the boss-room reroll
     assert(!(d->flags & 0x10));                     // the alternate (rerolled) layout
+    if (g->room_index == -1) {
+        d->doors = 1ull << g->lev.enter_slot;
+    }
     is_room_init(g, g->room_index);
     int cur_type = g->room.type;
-    for (int slot = 0; slot < 8; slot++) {
-        int nb = d->neighbor[slot];
-        if (nb < 0 || g->lev.grid[nb] < 0) {
-            continue;
-        }
+    if (g->room_index == -1) {
+        int slot = g->lev.enter_slot;
         int i = g->room.door_cell[slot];
-        if (i < 0 || g->room.grid[i].type != IS_GRID_DOOR) {
-            continue;
-        }
-        IsDesc* nd = is_desc(g, nb);
-        assert(nd->data >= 0);
-        is_door_state(&g->room, i)->target_index = nb;
-        is_door_set_room_types(g, i, cur_type, IS_TAB(IS_ROOMCFG)[nd->data].type);
+        assert(i >= 0 && g->room.grid[i].type == IS_GRID_DOOR);
+        is_door_set_room_types(g, i, cur_type, IS_RT_DEFAULT);
+        is_door_state(&g->room, i)->target_index = g->lev.prev_room;
         is_door_state(&g->room, i)->slot = slot;
+    } else {
+        for (int slot = 0; slot < 8; slot++) {
+            int nb = d->neighbor[slot];
+            if (nb < 0 || g->lev.grid[nb] < 0) {
+                continue;
+            }
+            int i = g->room.door_cell[slot];
+            if (i < 0 || g->room.grid[i].type != IS_GRID_DOOR) {
+                continue;
+            }
+            IsDesc* nd = is_desc(g, nb);
+            assert(nd->data >= 0);
+            is_door_state(&g->room, i)->target_index = nb;
+            is_door_set_room_types(g, i, cur_type, IS_TAB(IS_ROOMCFG)[nd->data].type);
+            is_door_state(&g->room, i)->slot = slot;
+        }
     }
     is_room_try_cleared_doors(g);
     is_player_trigger_new_room(g);
@@ -32271,8 +32366,7 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     if (L->prev_room >= 0) {
         IsDesc* pd = is_desc(g, L->prev_room);
         int nb = pd->neighbor[g->enter_slot];
-        if ((pd->doors >> g->enter_slot) & 1) {
-            assert(nb >= 0);
+        if (((IS_TAB(IS_ROOMCFG)[pd->data].doors >> g->enter_slot) & 1) && nb >= 0) {
             int br = nb;
             if (dir == 2) {
                 L->prev_room = br + 1;
@@ -32306,7 +32400,22 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
         int slot = L->enter_slot;
         if ((unsigned)(slot + 1) >= 9 || g->room.door_cell[slot] < 0
                 || g->room.grid[g->room.door_cell[slot]].type != IS_GRID_DOOR) {
-            assert(0);   // the Random(8) door fallback
+            // Level::ChangeRoom: prefer a door to a normal room in the random scan.
+            int first = is_random_n(&g->mt, 8);
+            int chosen = -1;
+            for (int k = 0; k < 8; k++) {
+                int s = (first + k) % 8;
+                int c = g->room.door_cell[s];
+                if (c >= 0 && g->room.grid[c].type == IS_GRID_DOOR) {
+                    chosen = s;
+                    if (is_door_state(&g->room, c)->tgt_type == IS_RT_DEFAULT) {
+                        break;
+                    }
+                }
+            }
+            assert(chosen >= 0);   // Level::ChangeRoom with no doors
+            slot = chosen;
+            L->enter_slot = slot;
         }
         IsDesc* nd = is_desc(g, L->current_room);
         IsGrid* door = &g->room.grid[g->room.door_cell[slot]];
@@ -32389,7 +32498,14 @@ IS_FN void is_room_check_enter_door(IsGame* g) {
         g->enter_slot = slot;
         int target = is_door_state(&g->room, i)->target_index;
         if (target == -1) {
-            assert(0);   // the devil/angel room initialisation
+            IsDesc* d = is_desc(g, -1);
+            if (d->data < 0) {
+                int angel = is_door_state(&g->room, i)->tgt_type == IS_RT_ANGEL;
+                is_level_initialize_devil_angel_room(g, angel, !angel);
+                if (!angel) {
+                    g->lin.flags |= 0x20;
+                }
+            }
         }
         // RoomTransition::Start(target, slot & 3, 0): the walk through the door
         g->trans_state = 1;
@@ -32778,6 +32894,77 @@ IS_FN IS_NOINLINE int is_random_room(IsGame* g, uint32_t seed, int lower, int st
 #endif
     }
     return pick;
+}
+
+// Level::InitializeDevilAngelRoom: the special descriptor is generated once per floor.
+IS_FN void is_level_initialize_devil_angel_room(IsGame* g, int angel, int devil) {
+    IsDesc* d = is_desc(g, -1);
+    if (d->data >= 0) {
+        return;
+    }
+    IsRng* rng = &g->lev.rng2;
+    int a = is_rng_int(rng, 4) == 0 && is_has_collectible(&g->player, 0xee);
+    int b = is_rng_int(rng, 4) == 0 && is_has_collectible(&g->player, 0xef);
+    int c = is_rng_int(rng, 2) == 0;
+    int e = is_rng_int(rng, 2) == 0 && is_has_trinket(g, &g->player, 7);
+    int f = is_rng_int(rng, 2) == 0 && g->lin.f8c > 9;
+    int h = is_rng_int(rng, 4) == 0 && (g->level_state & 2);
+    int chance = a || b || c || e || f || h;
+    int beggar = is_rng_int(rng, 10) == 0 && (g->level_state & 8);
+    int roll = is_rng_int(rng, 10);
+    if (!!(g->level_state & 8) != !!(g->level_state & 0x10)) {
+        chance = (chance || beggar) && (roll != 0 || !(g->level_state & 0x10));
+    }
+    IsRng extra = is_rng(rng->seed, 5);
+    int chosen = g->lev.add_angel_chance > 0.0f
+        && is_rng_float(&extra) < g->lev.add_angel_chance;
+    if (!chosen) {
+        chosen = (g->lin.flags & 0x20) && g->lin.f84 == 0 && chance;
+    }
+    if (is_has_collectible(&g->player, 499)) {
+        chosen = 1;
+    }
+    int stage = g->stage + ((g->curses & 2) != 0);
+    int challenge = g->challenge != 0;
+    int daily = g->lin.daily != 0;
+    int ending = challenge && g->lin.ch_a9 ? 1 : daily && g->lin.d_c8;
+    int ended = (challenge && stage >= g->lin.ch_70) || (daily && stage >= g->lin.d_c0);
+    int eligible = !(challenge || daily) || (chosen == ending && !ended);
+    int special = stage == 8 && eligible && !is_unlocked(g, 0x22);
+    int type = devil ? IS_RT_DEVIL : (chosen || angel ? IS_RT_ANGEL : IS_RT_DEVIL);
+    d->deco_seed = is_rng_next(rng);
+    d->spawn_seed = is_rng_next(rng);
+    d->award_seed = is_rng_next(rng);
+    int greed = (uint32_t)(g->difficulty - 2) < 2;
+    for (int tries = 10; tries > 0; tries--) {
+        d->data = is_random_room(g, is_rng_next(rng), 1, greed ? 0x12 : 0, type, 13,
+            special ? 100 : 0, special ? 100 : 99, 1, 10, 0, -1);
+        if (!is_level_can_spawn_devil_room(g)) {
+            break;
+        }
+        assert(d->data >= 0);
+        uint64_t boss_doors = IS_TAB(IS_ROOMCFG)[g->lev.desc[g->lev.last_boss].data].doors;
+        uint64_t room_doors = IS_TAB(IS_ROOMCFG)[d->data].doors;
+        int first = is_random_n(&g->mt, 8), count = 0;
+        for (int i = 0; i < 8; i++) {
+            int slot = (first + i) % 8;
+            if ((boss_doors & (1ull << slot)) && (room_doors & (1ull << ((slot + 2) % 4)))) {
+                count++;
+            }
+        }
+        if (count > 1) {
+            break;
+        }
+    }
+    if (type == IS_RT_DEVIL && is_unlocked(g, 0x8e) && !(g->lin.flags & 0x20000000)) {
+        int threshold = (g->lin.f84 > 0 ? 3 : 0) + (g->lin.challenge_id == 0x11 ? 11 : 1);
+        if (is_rng_int(rng, 20) < (uint32_t)threshold && !special) {
+            d->flags |= 0x10;
+            if (g->lin.challenge_id != 0x11) {
+                g->lin.flags |= 0x20000000;
+            }
+        }
+    }
 }
 
 // RoomConfig::GetStageID
@@ -35063,6 +35250,7 @@ IS_FN IS_NOINLINE void is_level_init(IsGame* g) {
     uint32_t seed = (unsigned)stage < 13 ? g->seeds.stage[stage] : 0;
     L->rng = is_rng(seed, 0x23);
     L->rng2 = is_rng(seed, 2);
+    L->add_angel_chance = 0.0f;   // Level::Init
     g->level_state = 0;
     g->devil_disabled = 0;
     is_reset_room_list(g);
@@ -35930,7 +36118,8 @@ IS_FN int is_obs_pickup_takeable(const IsGame* g, const IsEnt* e) {
     if (0 < price && p->num_coins < price) {
         return 0;
     }
-    if (price < 0 && price != -3 && p->max_hearts < 1) {
+    if (((price == -1 || price == -2) && p->max_hearts < 1)
+            || (price == -3 && p->soul_hearts < 1)) {
         return 0;
     }
     if (v == 10) {
