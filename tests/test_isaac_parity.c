@@ -608,6 +608,13 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->golden_key = G(uint8_t, b, 0x25d4);
     p->golden_bomb = G(uint8_t, b, 0x25d5);
     p->dirty = G(uint32_t, b, 0x27f0);
+    p->speed_up = G(int, b, 0x27a8);
+    p->tears_up = G(int, b, 0x27ac);
+    p->damage_up = G(int, b, 0x27b0);
+    p->tear_range_modifier = G(int, b, 0x27b4);
+    p->shotspeed_up = G(int, b, 0x27b8);
+    p->luck_up = G(int, b, 0x27bc);
+    p->damage_up_3 = G(int, b, 0x29f8);
     p->donate_luck = G(int, b, 0x27c0);
     p->trinkets[0] = G(int, b, 0x28b8);
     p->trinkets[1] = G(int, b, 0x28bc);
@@ -1105,7 +1112,8 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             int v = G(int, ib->b, 4 * k);
             if (v != g->player.n_collectible[k]) {
                 const IsItemCfg* c = is_item_config(k);
-                d |= c != NULL ? c->cache : 0;
+                // Experimental Treatment's all-cache does not change the weapon type.
+                d |= c != NULL ? (k == 0xf0 ? c->cache & 0x6ffu : c->cache) : 0;
                 g->player.n_collectible[k] = (int16_t)v;
             }
         }
