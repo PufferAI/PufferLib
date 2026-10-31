@@ -6,8 +6,11 @@
 // clang -O2 -ffp-contract=off -shared -fPIC -Wall -Wno-unused-function -Iocean/isaac \
 //     -Ibuild/isaac -Isrc ocean/isaac/isaac_play.c -lm -o build/isaac/libisaac_play.so
 #define ISAAC_IMPORT_ONLY
+#include <setjmp.h>
 #include "../../tests/test_isaac_parity.c"
 #include "puffercpu.c"
+
+#define PLAY_FAULT 0xffffffffu
 
 static IsGame play_g;
 static Rec play_rec;
@@ -16,6 +19,22 @@ static float play_obs[IS_OBS_SIZE];
 static IsObsMem play_mem;
 static int play_last[3];
 static const unsigned char* play_mask;
+static jmp_buf play_jmp;
+static int play_guarded;
+
+// glibc's assert calls this. A failed assert inside a runner call returns from that call
+// as a fault, which its caller ends the run on, as the env ends an episode on an unported
+// branch (the default abort killed the watcher). Hidden, so the library's own asserts bind
+// here and not to libc's
+__attribute__((visibility("hidden"), noreturn)) void __assert_fail(const char* expr,
+        const char* file, unsigned int line, const char* fn) {
+    fprintf(stderr, "%s:%u: %s: Assertion `%s' failed.\n", file, line, fn, expr);
+    if (!play_guarded) {
+        abort();
+    }
+    play_guarded = 0;
+    longjmp(play_jmp, 1);
+}
 
 // The checkpoint's network (the [policy] hidden_size/num_layers it was trained with)
 int isaac_play_init(const char* weights, int hidden, int layers, unsigned int seed) {
@@ -30,10 +49,16 @@ int isaac_play_init(const char* weights, int hidden, int layers, unsigned int se
     return 1;
 }
 
-// The game's state at one 'F' record (the bytes Trace.build made). The parity test's import
-// leaves the item-derived stats to EvaluateItems (it only compares them), so they are read
-// here from the player's own record: the observation sees the game's values
-void isaac_play_import(const uint8_t* rec, long len) {
+// The game's state at one 'F' record (the bytes Trace.build made); 0 on a fault. The parity
+// test's import leaves the item-derived stats to EvaluateItems (it only compares them), so
+// they are read here from the player's own record, the observation seeing the game's values;
+// the held collectibles too, before the import, which would otherwise run EvaluateItems for
+// a new one only to recompute those stats (its unported weapon block ended a watch)
+int isaac_play_import(const uint8_t* rec, long len) {
+    if (setjmp(play_jmp)) {
+        return 0;
+    }
+    play_guarded = 1;
     Trace t = {rec, rec + len};
     int ok = trace_next(&t, &play_rec);
     assert(ok && play_rec.kind == 'F' && t.p == t.end);
@@ -41,6 +66,10 @@ void isaac_play_import(const uint8_t* rec, long len) {
     // updates, which the runner never runs: a water room's drips filled the 32 slots
     // (is_drip_adopt's assert ended a watch on floor 2)
     play_g.n_effect = 0;
+    const Blob* ib = items_of(&play_rec);
+    for (int k = 0; ib != NULL && k < (int)(ib->size / 4) && k < IS_MAX_COLLECTIBLE; k++) {
+        play_g.player.n_collectible[k] = (int16_t)G(int, ib->b, 4 * k);
+    }
     import_game(&play_g, &play_rec);
     for (int k = 0; k < play_rec.n_ents; k++) {
         if (play_rec.ents[k].type != 1) {
@@ -61,13 +90,19 @@ void isaac_play_import(const uint8_t* rec, long len) {
         p->tear_poison_damage = G(float, b, 0x27f8);
         break;
     }
+    play_guarded = 0;
+    return 1;
 }
 
-// One decision from the imported state; `first` clears the recurrent state as the trainer
-// does after a terminal, and the observation's room memory as the env's reset does. The
-// observation stays in isaac_play_obs for checks; the use head is masked as the env masks it
-// (is_action_mask)
+// One decision from the imported state, its buttons or PLAY_FAULT; `first` clears the
+// recurrent state as the trainer does after a terminal, and the observation's room memory
+// as the env's reset does. The observation stays in isaac_play_obs for checks; the use head
+// is masked as the env masks it (is_action_mask)
 uint32_t isaac_play_act(int first) {
+    if (setjmp(play_jmp)) {
+        return PLAY_FAULT;
+    }
+    play_guarded = 1;
     if (first) {
         play_mem.stage = -1;
     }
@@ -81,6 +116,7 @@ uint32_t isaac_play_act(int first) {
     for (int h = 0; h < 3; h++) {
         play_last[h] = (int)act[h];
     }
+    play_guarded = 0;
     return is_action_held((int)act[0], (int)act[1], (int)act[2]);
 }
 

@@ -37,6 +37,9 @@ WAVE = [(13, 0), (18, 0), (14, 0), (14, 1)]     # isaac_reset's r % 4
 # isaac_play_status's ints: enemies, health, room index, room type, bosses, stage, cleared
 STATUS = 7
 RT_BOSS = 5         # eRoomType ROOM_BOSS
+# isaac_play_act's answer when an assert failed in the runner (isaac_play.c PLAY_FAULT; a
+# failed import answers 0): the run ends as a fault, as the env ends an episode
+FAULT = 0xFFFFFFFF
 
 
 def load_lib():
@@ -99,12 +102,15 @@ def episode(lib, path, rng, open_doors):
             continue
         ents, blobs = sync_contents(g, kind, args)
         data = bytearray(t.build(g, kind, args, 0, ents, blobs))
-        lib.isaac_play_import(bytes(data), len(data))
-        lib.isaac_play_status(status)
+        ok = lib.isaac_play_import(bytes(data), len(data))
+        if ok:
+            lib.isaac_play_status(status)
         if start is None:
             start, room = status[1], status[2]
         done = None
-        if status[2] != room:
+        if not ok:
+            done = "fault"
+        elif status[2] != room:
             done = "left"           # out through an open door (the arena has no rooms)
         elif frames > 0 and status[1] <= 0:
             done = "died"
@@ -116,6 +122,8 @@ def episode(lib, path, rng, open_doors):
             else:
                 held = lib.isaac_play_act(1 if steps == 0 else 0)
                 steps += 1
+                if held == FAULT:
+                    done, held = "fault", 0
         data[HELD_AT:HELD_AT + 4] = held.to_bytes(4, "little")
         t.write(bytes(data))
         frames += 1
@@ -161,9 +169,10 @@ def floor_episode(lib, path, rng):
             where = (g.i32(a), g.i32(a + 0x99f0))
             own = blobs + [(10, a, level_blob(g, False, level_inputs(g, False)))]
         view = t.build(g, kind, args, 0, ents, own)
-        lib.isaac_play_import(view, len(view))
+        ok = lib.isaac_play_import(view, len(view))
         data = bytearray(t.build(g, kind, args, 0, ents, own if n == 1 else blobs))
-        lib.isaac_play_status(status)
+        if ok:
+            lib.isaac_play_status(status)
         s = tuple(status)
         if stage is None or s[5] > stage:
             stage, floor_steps, boss_seen = s[5], 0, False
@@ -177,7 +186,9 @@ def floor_episode(lib, path, rng):
             boss_seen = False
         prev = s
         done = None
-        if n > 29 and s[1] <= 0:
+        if not ok:
+            done = "fault"
+        elif n > 29 and s[1] <= 0:
             done = "died"
         elif n >= 29 and (n - 29) % FRAMESKIP == 0:
             if floor_steps == FLOOR_STEPS:
@@ -186,6 +197,8 @@ def floor_episode(lib, path, rng):
                 held = lib.isaac_play_act(1 if steps == 0 else 0)
                 steps += 1
                 floor_steps += 1
+                if held == FAULT:
+                    done, held = "fault", 0
         data[HELD_AT:HELD_AT + 4] = held.to_bytes(4, "little")
         t.write(bytes(data))
         if done:
@@ -228,8 +241,8 @@ if __name__ == "__main__":
                 % (k, r["result"], r["steps"], r["frames"], r["wave"], r["hurt"]), flush=True)
         out.append(r)
     n = len(out)
-    kinds = ("died", "timeout") if a.mode == "floor" else ("cleared", "died", "left",
-        "timeout")
+    kinds = ("died", "timeout", "fault") if a.mode == "floor" else ("cleared", "died", "left",
+        "timeout", "fault")
     print("%d episodes: %s, mean steps %.1f" % (n, ", ".join("%s %d" % (k, sum(r["result"] == k
         for r in out)) for k in kinds), sum(r["steps"] for r in out) / n))
     if a.mode == "floor":

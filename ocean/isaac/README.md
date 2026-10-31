@@ -201,7 +201,10 @@ python3 ocean/isaac/isaac_watch.py checkpoints/isaac/RUN/STEPS.bin --mode arena 
 ```
 
 Each run reports the rooms it entered and cleared, the floors it beat and the stage it
-reached. The game window shows the policy's last decision on its right edge (`--no-overlay`
+reached. A failed assert in the runner's import or observation ends the run as a `fault`
+(as an unported branch ends an env episode) and the next run starts; the held items and
+stats come from the game, so items the sim has not ported play on. The game window shows
+the policy's last decision on its right edge (`--no-overlay`
 hides it): the movement and shooting probabilities with the sampled ones framed, the value
 estimate and its last 64, and the two recurrent layers' states as 16x16 heatmaps (the
 watcher sends them in a `viz` reply line, the mod draws them in `MC_POST_RENDER`; the

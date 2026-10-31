@@ -30,7 +30,8 @@ os.environ.setdefault("ISAAC_XDG", os.path.expanduser("~/.cache/isaac-decomp/xdg
 
 import ctypes
 from isaac_game import IsaacGame, SOUND, XDG, install
-from isaac_play import FLOOR_STEPS, FRAMESKIP, MAX_STEPS, RT_BOSS, STATUS, arena, load_lib
+from isaac_play import (FAULT, FLOOR_STEPS, FRAMESKIP, MAX_STEPS, RT_BOSS, STATUS, arena,
+    load_lib)
 from isaac_trace import ARENA_LUA, build_record, level_blob, level_inputs, sync_contents
 
 
@@ -96,17 +97,20 @@ class Watch:
         self.g.sync()
 
     def act(self, first):
-        # one decision; the overlay's line goes out with the next reply
+        # one decision (None on a fault); the overlay's line goes out with the next reply
         held = self.lib.isaac_play_act(first)
+        if held == FAULT:
+            return None
         if self.overlay:
             self.viz = overlay_line(self.lib, self.last, self.units, self.at)
         return held
 
     def step(self, held):
-        # answers the current 'F' and imports the next one; returns isaac_play_status's ints.
-        # The floor's state (blob 10: the view's doors and minimap) comes along on a run's
-        # first frame and at every room or floor change (Game+0, Level+0x99f0); in between
-        # only the current room's clear bit changes, and blob 6 carries it every frame
+        # answers the current 'F' and imports the next one; returns isaac_play_status's ints
+        # (None on a fault). The floor's state (blob 10: the view's doors and minimap) comes
+        # along on a run's first frame and at every room or floor change (Game+0,
+        # Level+0x99f0); in between only the current room's clear bit changes, and blob 6
+        # carries it every frame
         self.g.reply(["held %d" % held] + ([self.viz] if self.viz else []))
         self.viz = None
         kind, args = self.g.sync()
@@ -119,7 +123,8 @@ class Watch:
             self.where = where
         ents, blobs = sync_contents(self.g, kind, args, extra)
         data = build_record(self.g, kind, args, 0, ents, blobs)
-        self.lib.isaac_play_import(data, len(data))
+        if not self.lib.isaac_play_import(data, len(data)):
+            return None
         self.lib.isaac_play_status(self.status)
         self.frames += 1
         self.busy += time.perf_counter() - t0
@@ -138,6 +143,8 @@ class Watch:
         self.g.lua(ARENA_LUA)
         wave = arena(self.g, rng)
         s = self.step(0)
+        if s is None:
+            return "fault", 0, wave, 0
         start, first_room = s[1], s[2]
         held, steps, frames = 0, 0, 0
         while True:
@@ -151,9 +158,13 @@ class Watch:
                 if steps == MAX_STEPS:
                     return "timeout", steps, wave, start - s[1]
                 held = self.act(1 if steps == 0 else 0)
+                if held is None:
+                    return "fault", steps, wave, start - s[1]
                 steps += 1
             frames += 1
             s = self.step(held)
+            if s is None:
+                return "fault", steps, wave, 0
 
     def run(self, rng):
         # the training episode in this window. floors1's setup on the fresh run: the start
@@ -169,6 +180,8 @@ class Watch:
         self.where = None
         for _ in range(29):
             s = self.step(0)
+        if s is None:
+            return "fault", 0, seed, 0, 0, 0, 1
         rooms, cleared, bosses, boss_seen = {(s[5], s[2])}, 0, 0, False
         stage, held, steps, floor_steps, frames = s[5], 0, 0, 0, 0
         while True:
@@ -178,10 +191,14 @@ class Watch:
                 if floor_steps == FLOOR_STEPS:
                     return "timeout", steps, seed, len(rooms), cleared, bosses, stage
                 held = self.act(1 if steps == 0 else 0)
+                if held is None:
+                    return "fault", steps, seed, len(rooms), cleared, bosses, stage
                 steps += 1
                 floor_steps += 1
             frames += 1
             prev, s = s, self.step(held)
+            if s is None:
+                return "fault", steps, seed, len(rooms), cleared, bosses, stage
             if s[5] > stage:
                 stage, floor_steps, boss_seen = s[5], 0, False
             rooms.add((s[5], s[2]))
