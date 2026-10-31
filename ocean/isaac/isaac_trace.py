@@ -2499,6 +2499,28 @@ def items_health_damage(g, t, frames, rng, item):
         g.reply(["held %d" % held])
 
 
+def black_hearts(g, t, frames, rng):
+    # black hearts lost on spikes: each one that leaves fires The Necronomicon (40 to every
+    # enemy) under its giant book (Entity_Player::TakeDamage); the gapers are frozen and far
+    # off so only the blasts hurt them
+    g.lua("local p=Isaac.GetPlayer(0) p:AddMaxHearts(2) p:AddHearts(2) p:AddBlackHearts(6) "
+        "p.Position=Vector(240, 280) "
+        "for _, v in ipairs({{120, 160}, {520, 160}, {120, 400}}) do "
+        "local e = Isaac.Spawn(10, 0, 0, Vector(v[1], v[2]), Vector(0, 0), nil) "
+        "e.MaxHitPoints = 200 e.HitPoints = 200 e:AddFreeze(EntityRef(p), 2000) end return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            x, _ = player_xy(g)
+            held = 2 if n > 5 and x < 318 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def items_placenta_heal(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") '
         'local p=Isaac.GetPlayer(0) p:AddCollectible(218, 0, true) '
@@ -3346,6 +3368,7 @@ def champions_pills(g, t, frames, rng):
 
 
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
+    "black-hearts": (black_hearts, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer": (items_wafer, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer-damage": (items_wafer_damage, ["--set-stage=7", "--set-stage-type=0"]),
     "items-squeezy": (lambda g, t, f, r: items_walk(g, t, f, r, [196]),

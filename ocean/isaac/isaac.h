@@ -2568,13 +2568,14 @@ IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
     is_hook(g, 's', id << 8 | delay);
 }
 
-// ItemOverlay::Show / Update: the supported GiantBook.anm2 animations are Appear
-// (34 frames) and Shake (35). A delay counts game updates before pausing the game.
+// ItemOverlay::Show / Update: giantbook.xml's GiantBook.anm2 entries the sim shows, 1 (The
+// Necronomicon) and 0x10 (a black heart) playing Shake (35 frames), 0x1d Appear (34). A
+// delay counts game updates before pausing the game.
 IS_FN void is_item_overlay_show(IsGame* g, int id, int delay) {
-    assert((id == 0x1d && delay == 0) || (id == 1 && delay == 3));
+    assert((id == 0x1d && delay == 0) || (id == 1 && delay == 3) || (id == 0x10 && delay == 0));
     g->overlay_state = delay == 0 ? 2 : 1;
     g->overlay_frame = -delay;
-    g->overlay_length = id == 1 ? 35 : 34;
+    g->overlay_length = id == 0x1d ? 34 : 35;
 }
 
 // Game::Spawn of a cosmetic effect, after the spawner's seed draw: Room::AddEntity still
@@ -3250,6 +3251,8 @@ IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype);
 IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out);
 IS_FN void is_reset_item_state(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
+IS_FN void is_update_bone_hearts(IsGame* g);
+IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5, int costume);
 IS_FN int is_get_effective_max_hearts(const IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_holding_item(const IsPlayer* p);
@@ -3487,7 +3490,6 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         n = 0;
     }
     if (0 < (int)n) {
-        assert(p->black_hearts == 0);  // Entity_Player::TakeDamage: black-heart explosion
         int outer_soul = p->soul_hearts;
         int bone_full = 0;
         if (p->bone_hearts > 0) {
@@ -3541,6 +3543,21 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             }
         } else {
             int s = outer_soul < (int)n ? outer_soul : (int)n;
+            // each black half-heart the hit takes, from the outside in (IsBlackHeart: an odd
+            // index's heart bit), leaves (RemoveBlackHeart: its bit cleared, golden and bone
+            // hearts updated), shows its giant book and fires The Necronomicon
+            int soul = p->soul_hearts;
+            for (int i = soul; soul - s < i; i--) {
+                if ((i & 1) && i <= p->soul_hearts
+                        && (((uint32_t)p->black_hearts >> (((i - 1) >> 1) & 31)) & 1)) {
+                    p->black_hearts = (int)((uint32_t)p->black_hearts & ~(1u << ((i >> 1) & 31)));
+                    is_update_golden_hearts(g);
+                    is_update_bone_hearts(g);
+                    is_item_overlay_show(g, 0x10, 0);
+                    is_use_active_item(g, 0x23, 0, 1, 1, 1);
+                    soul = p->soul_hearts;
+                }
+            }
             if (p->eternal_hearts > 0 && p->hearts < 1 && p->bone_hearts < 1
                     && p->soul_hearts - s < 1) {
                 s = s > p->eternal_hearts ? s - p->eternal_hearts : 0;
@@ -14518,7 +14535,9 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
         return;
     }
     assert(g->ent[0].variant == 0);
-    assert(charge == 1 && p5 == 0 && costume == 1);   // the flags the use path passes
+    // the flags the use path passes; a black heart's Necronomicon passes AllowNonMainPlayer,
+    // which only lets another player variant use it (variant 0 is asserted above)
+    assert(charge == 1 && costume == 1);
     const IsItemCfg* c = is_item_config(id);
     assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85
         || id == 0x23 || id == 0x25));
