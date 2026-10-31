@@ -68,6 +68,29 @@ Half of all episodes end on a fault on the first floor. The faults by cause:
 | 7 | Libra; paired split tears; Game::Fart from alt rocks; unported trinkets | 13319, 2650, 7023, 9804 |
 | 6 or fewer | split lasers, TNT's trinket drop, Eve's Mascara, spectral tears on grid, Fistula/Squirt/Pin variants, eternal hearts at a new floor, laser familiars, red/spiked chests, pressure plates' morph, poop confusion | 2651, 7679, 2721, 2765, 23012, 16237, 28215, 34976, 24835, 11402, 9152, 6762 |
 
+## Progress: the first porting wave (31 October)
+
+Merged into isaac-sim, each with its traces in the shared set (now 449 frame traces):
+
+- Familiars: room and floor transitions for every familiar the sim updates; delayed
+  familiars and Obsessed Fan; blue flies (AddBlueFlies, a colour-4 champion's death spawn).
+- Collectibles: Scatter Bombs, Ghost Pepper (its red candle flame), God's Flesh (shrink
+  tears; crushing a shrunken enemy on touch still asserts), Adrenaline, Eve's Mascara.
+- Enemies: NPC water splashes.
+- Found on the way: an intact lock (key block) is a wall, not a solid rock
+  (GridEntity_Lock::InitSubclass); the unported item and trinket tables size themselves,
+  after parallel removals twice left a stale size.
+
+Open on their branches (worktrees `port-*`):
+
+- Devil and angel rooms (`isaac-port-devil`, `db2134fe`, not merged): angel-room7 passes;
+  the angel door's spawn and the transition through it differ from the game (angel-room8
+  and -22: the player update draws fewer MT values at frame 724, the door differs at 742).
+- Blue spiders (scenarios only, in `port-familiars`' working tree), which Mom's Wig,
+  Infestation 2, Spiderbaby and Bursting Sack wait on.
+- Eternal hearts at a new floor: the nightmare's render records upset the parity driver;
+  left asserted.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -376,7 +399,13 @@ Pride's baby are not.
   revive items (Ankh, Lazarus' Rags, Judas' Shadow, 1up!, Dead Cat, Guppy's Collar) cannot
   be verified until the death sequence matches the game, which makes it their first step.
 - Rarely, attack flies the Duke spawns into its body are pushed out a few float bits
-  differently (an entity collision order case, seen once with Ball of Bandages present).
+  differently (an entity collision order case: seen with Ball of Bandages and with Ghost
+  Pepper's flames present, never in a plain Duke fight; probably a freed entity slot the
+  game reuses and the sim does not).
+- Little Horn of subtype 2 draws one MT value more in the sim than in the game when it
+  dies (devil-room23, angel-room23 and -26 on `isaac-port-devil`).
+- The ambient drip scheduler of water rooms draws one value the game does not on some
+  seeds (`port-enemies`' water-investigate trace).
 - floor16f's late training logged 4.3 collectibles per episode against floor17's 1.2. Not
   an exploit: a census of its policy gained 3.1 per episode, all distinct (Stem Cells,
   MEAT!, Breakfast, Jesus Juice, ...), none twice and none lost. It skipped treasure rooms
