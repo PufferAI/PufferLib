@@ -2567,6 +2567,10 @@ def items_stat_given(g, t, frames, rng, item):
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60,
         post="Isaac.GetPlayer(0):AddCollectible(%d, 0, true) e.SubType = 0" % item)
 
+def items_pickup_given(g, t, frames, rng, item):
+    boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), bits=2 | 8 | 32,
+        hp=60, post="Isaac.GetPlayer(0):AddCollectible(%d, 0, true) e.SubType = 0" % item)
+
 
 def items_pentagram(g, t, frames, rng):
     items_walk(g, t, frames, rng, [51])
@@ -3249,6 +3253,34 @@ def champions_pills(g, t, frames, rng):
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer": (items_wafer, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer-damage": (items_wafer_damage, ["--set-stage=7", "--set-stage-type=0"]),
+    "items-squeezy": (lambda g, t, f, r: items_walk(g, t, f, r, [196]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-squeezy-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 196),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-crack-jacks": (lambda g, t, f, r: items_walk(g, t, f, r, [354]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-crack-jacks-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 354),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-match-book": (lambda g, t, f, r: items_walk(g, t, f, r, [344]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-match-book-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 344),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-magic-8-ball": (lambda g, t, f, r: items_walk(g, t, f, r, [194]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-magic-8-ball-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 194),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pageant-boy": (lambda g, t, f, r: items_walk(g, t, f, r, [141]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pageant-boy-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 141),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-latch-key": (lambda g, t, f, r: items_walk(g, t, f, r, [343]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-latch-key-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 343),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-mr-dolly": (lambda g, t, f, r: items_walk(g, t, f, r, [370]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-mr-dolly-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 370),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
