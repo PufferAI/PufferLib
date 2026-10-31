@@ -6624,7 +6624,8 @@ IS_FN int is_web_destroy(IsGrid* e) {
 
 // -- lock --
 
-// GridEntity_Lock::InitSubclass
+// GridEntity_Lock::InitSubclass: an intact lock is a wall (collision class 4: flying
+// enemies and the rest that cross solid rocks stop at it), a broken one nothing
 IS_FN void is_lock_init(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     (void)is_grid_sprite(&g->room, i, IS_ANM2_grid_grid_locks_anm2, 1);
@@ -6632,7 +6633,7 @@ IS_FN void is_lock_init(IsGame* g, int i) {
         e->coll = IS_GC_NONE;
         return;
     }
-    e->coll = IS_GC_SOLID;
+    e->coll = IS_GC_WALL;
     e->path = 4000;
 }
 
