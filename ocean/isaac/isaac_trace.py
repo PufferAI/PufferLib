@@ -2454,6 +2454,35 @@ def items_wafer_damage(g, t, frames, rng):
         record_sync(g, t, kind, args, 0)
         g.reply(["held 0"])
 
+def items_health_damage(g, t, frames, rng, item):
+    g.lua("local p=Isaac.GetPlayer(0) "
+        + ("p:AddCollectible(%d, 0, true) " % item if item else "")
+        + "p.Position=Vector(320, 280) return 1")
+    grid_cells(g, [(7, 4, 8, 0, 7300, 0)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
+def items_placenta_heal(g, t, frames, rng):
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'local p=Isaac.GetPlayer(0) p:AddCollectible(218, 0, true) '
+        'p:AddHearts(-2) return 1')
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
 
 def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
@@ -3281,6 +3310,18 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-mr-dolly-given": (lambda g, t, f, r: items_pickup_given(g, t, f, r, 370),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-placenta": (lambda g, t, f, r: items_walk(g, t, f, r, [218]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-placenta-given": (items_placenta_heal,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-health-baseline": (lambda g, t, f, r: items_health_damage(g, t, f, r, 0),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-placenta-heal": (items_placenta_heal,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-marrow": (lambda g, t, f, r: items_walk(g, t, f, r, [541]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-marrow-given": (lambda g, t, f, r: items_health_damage(g, t, f, r, 541),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-blood-clot": (lambda g, t, f, r: items_walk(g, t, f, r, [254]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-blood-clot-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 254),
@@ -3288,6 +3329,16 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-steven": (lambda g, t, f, r: items_walk(g, t, f, r, [50]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-steven-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 50),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-old-bandage": (lambda g, t, f, r: items_walk(g, t, f, r, [219]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-old-bandage-given": (lambda g, t, f, r: items_health_damage(g, t, f, r, 219),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-ball-of-bandages": (lambda g, t, f, r: items_walk(g, t, f, r, [207], 64),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-ball-of-bandages-given": (lambda g, t, f, r: boss_fight(
+        g, t, f, r, [(67, 0, 0, 320, 200)], (67,), bits=2 | 8 | 64, hp=60,
+        post="Isaac.GetPlayer(0):AddCollectible(207, 0, true) e.SubType = 0"),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-experimental": (lambda g, t, f, r: items_walk(g, t, f, r, [240]),
         ["--set-stage=1", "--set-stage-type=0"]),

@@ -3218,6 +3218,8 @@ IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype);
 IS_FN int is_query_type(const IsGame* g, int type, int variant, int16_t* out);
 IS_FN void is_reset_item_state(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
+IS_FN int is_get_effective_max_hearts(const IsGame* g);
+IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
@@ -3325,6 +3327,16 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         p->controls_cooldown -= p->controls_cooldown > 0;
         p->shooting_cooldown -= p->shooting_cooldown > 0;
         p->item_hold_cooldown -= p->item_hold_cooldown > 0;
+    }
+    // Entity_Player::update_effects: Placenta rolls even when health is already full.
+    if (!interp && is_has_collectible(p, 0xda) && is_frame(g, e, 0x708, 0)
+            && is_random_n(&g->mt, 2) != 0 && p->hearts < is_get_effective_max_hearts(g)) {
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, 1);
+        }
+        is_sound(g, 0x9d, 2);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 0x31);
     }
     if (!interp) {
         is_update_golden_hearts(g);  // Entity_Player::update_effects
@@ -9660,12 +9672,12 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [182], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [181], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
         180, 191, 199, 200, 202, 204, 205, 207, 209, 210, 211, 212, 213, 215,
-        217, 218, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
+        217, 219, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 366, 367, 371, 373, 374, 375, 376,
@@ -9677,7 +9689,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [182], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 182; i++) {
+    for (int i = 0; i < 181; i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
