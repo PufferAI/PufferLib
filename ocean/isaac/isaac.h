@@ -22952,8 +22952,13 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
     }
     is_entity_update(g, e);
     n->sprite_scale = n->scale * e->scale_now;
-    if (!is_flying(e) && e->visible && is_active_enemy(e)) {
-        assert(!(0.0f < g->room.water));  // splashes
+    // Entity_NPC::Update: moving ground enemies spawn and immediately update a splash.
+    if (!is_flying(e) && e->visible && is_active_enemy(e) && 1.0f < v2_len_sq(e->vel)
+            && 0.0f < g->room.water && is_frame(g, e, 7, e->index) && e->ent_coll != 0) {
+        is_mt_u32(&g->mt);
+        is_sound_in_init(g, 0x18e, 2);
+        is_cosmetic_effect(g, 99);
+        is_hook(g, 'U', 99);
     }
     e->stop_pos = e->pos;
 }
