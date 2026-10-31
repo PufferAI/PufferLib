@@ -9786,7 +9786,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // decompile's HasCollectible() tests name, minus the 23 the item traces verify. Every
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
-IS_TABLE(int16_t, IS_ITEM_UNPORTED, [176], {
+IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
@@ -9803,7 +9803,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [176], {
 })
 
 IS_FN int is_item_unported(int id) {
-    for (int i = 0; i < 176; i++) {
+    for (int i = 0; i < (int)(sizeof(IS_TAB(IS_ITEM_UNPORTED)) / sizeof(int16_t)); i++) {
         if (IS_TAB(IS_ITEM_UNPORTED)[i] == id) {
             return 1;
         }
@@ -9816,14 +9816,14 @@ IS_FN int is_item_unported(int id) {
 // effects): picking one up asserts. Trinket 1 (Swallowed Penny) is picked up by the
 // pickup traces and only its on-damage coin drop is unported, so that branch asserts in
 // is_player_take_damage instead
-IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [47], {
+IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
         55, 58, 59, 60, 67, 69, 70, 79, 82, 91, 94, 95, 97, 98, 99, 104,
         105, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
 })
 
 IS_FN int is_trinket_unported(int id) {
-    for (int i = 0; i < 47; i++) {
+    for (int i = 0; i < (int)(sizeof(IS_TAB(IS_TRINKET_UNPORTED)) / sizeof(int16_t)); i++) {
         if (IS_TAB(IS_TRINKET_UNPORTED)[i] == id) {
             return 1;
         }
