@@ -767,6 +767,7 @@ typedef struct IsFamiliar {
     int64_t f_1140;                 // +0x1140
     uint8_t delirium;               // +0x114c SetDelirium
     int delayed_idx;                // +0x928 move_delayed's position in the cycle
+    V2 delayed_pos[60];             // +0x748 Entity_Familiar::move_delayed history
 } IsFamiliar;
 
 // Entity_Effect members (+0x740..). The creeps (variants 0x16..0x1a) and the roundy's
@@ -24861,6 +24862,23 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[0].pos), e->pos);
         is_familiar_shoot(g, e);
         break;
+    case 0x62: {
+        // Entity_Familiar::move_delayed: sample the parent into its 60-frame ring.
+        IsEnt* parent = e->parent < 0 ? &g->ent[f->player] : &g->ent[e->parent];
+        if (f->delayed_idx == -1) {
+            f->delayed_idx = 0;
+            for (int i = 0; i < 60; i++) {
+                f->delayed_pos[i] = parent->pos;
+            }
+        } else {
+            f->delayed_idx = (f->delayed_idx + 1) % 60;
+            f->delayed_pos[f->delayed_idx] = parent->pos;
+        }
+        V2 delta = v2_sub(f->delayed_pos[(f->delayed_idx + 1) % 60], e->pos);
+        e->vel = v2_add(e->vel, v2_mul(delta, 0.1f));
+        e->friction *= 0.7f;
+        break;
+    }
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -25014,7 +25032,18 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
             }
         }
     } else {
-        assert(0);   // add_to_delayed
+        // Entity_Familiar::add_to_delayed links the last delayed familiar of this player.
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_type(g, 3, -1, q);
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o != e && o->child < 0 && o->u.familiar.is_delayed
+                    && o->u.familiar.player == f->player) {
+                o->child = (int)(e - g->ent);
+                e->parent = q[k];
+                break;
+            }
+        }
     }
     // the variant's extra Init: its own counters, pickups and sub-spawns, not ported
     switch (e->variant) {

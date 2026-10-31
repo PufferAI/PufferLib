@@ -438,6 +438,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         f->f_1140 = G(uint64_t, b, 0x1140);
         f->delirium = G(uint8_t, b, 0x114c);
         f->delayed_idx = G(int, b, 0x928);
+        for (int i = 0; i < 60; i++) {
+            f->delayed_pos[i] = G(V2, b, 0x748 + i * 8);
+        }
     }
     // Lasers and the AIs that steer by the sprite's rotation
     if (e->type == 7 || e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240
