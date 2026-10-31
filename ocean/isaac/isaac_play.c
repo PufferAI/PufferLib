@@ -13,6 +13,7 @@ static IsGame play_g;
 static Rec play_rec;
 static PufferNet* play_net;
 static float play_obs[IS_OBS_SIZE];
+static IsObsMem play_mem;
 static int play_last[3];
 static const unsigned char* play_mask;
 
@@ -63,10 +64,14 @@ void isaac_play_import(const uint8_t* rec, long len) {
 }
 
 // One decision from the imported state; `first` clears the recurrent state as the trainer
-// does after a terminal. The observation stays in isaac_play_obs for checks; the use head
-// is masked as the env masks it (is_action_mask)
+// does after a terminal, and the observation's room memory as the env's reset does. The
+// observation stays in isaac_play_obs for checks; the use head is masked as the env masks it
+// (is_action_mask)
 uint32_t isaac_play_act(int first) {
-    is_observe(&play_g, play_obs);
+    if (first) {
+        play_mem.stage = -1;
+    }
+    is_observe(&play_g, &play_mem, play_obs);
     float act[3];
     float term = first ? 1.0f : 0.0f;
     static unsigned char mask[IS_ACT_N];

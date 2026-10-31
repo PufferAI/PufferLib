@@ -100,7 +100,7 @@ static void isaac_cpu_reset(Env* env) {
     isaac_reset(env, &g_isaac.cfg, g_isaac.bases, g_isaac.n_base);
     isaac_jmp = NULL;
     env->resetting = 0;
-    is_observe(&env->g, env->agents[0].observations);
+    is_observe(&env->g, &env->mem, env->agents[0].observations);
     is_action_mask(&env->g, env->agents[0].action_mask);
 }
 

@@ -24,6 +24,7 @@
 // death ends the episode (terminal 1); a floor's timeout or a fault cuts it short (terminal
 // 2: the trainer drops the cut step and bootstraps the steps before it from the last state's
 // value, so the policy neither seeks nor avoids what the sim cannot simulate).
+// A treasure room's first entry pays reward_treasure in place of reward_room.
 #ifndef PUFFER_ISAAC_ENV_H
 #define PUFFER_ISAAC_ENV_H
 
@@ -47,6 +48,7 @@ struct Log {
     float items;            // collectibles gained
     float pickups;          // coins, keys, bombs, half hearts and pocket items picked up
     float keys;             // keys picked up
+    float treasure;         // floor: treasure rooms entered for the first time
     float bombs;            // decisions on the use head's bomb (legal: bombs left)
     float actives;          // decisions on its active item (legal: a ported use, charged)
     float pocket;           // decisions on its pill/card (legal: a ported use)
@@ -69,6 +71,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "items", log->items);
     dict_set(out, "pickups", log->pickups);
     dict_set(out, "keys", log->keys);
+    dict_set(out, "treasure", log->treasure);
     dict_set(out, "bombs", log->bombs);
     dict_set(out, "actives", log->actives);
     dict_set(out, "pocket", log->pocket);
@@ -86,6 +89,7 @@ typedef struct IsaacConfig {
     float reward_kill;
     float reward_clear;     // arena: the wave; floor: each room cleared
     float reward_room;      // floor: each room entered for the first time
+    float reward_treasure;  // floor: a treasure room entered for the first time
     float reward_boss;      // floor: the floor's bosses beaten
     float reward_descent;   // floor: each new floor reached
     float reward_item;      // each collectible gained
@@ -111,6 +115,7 @@ typedef struct Env {
     float ret;
     float hurt;
     int rooms, clears;      // floor: rooms entered for the first time, rooms cleared
+    int treasure;           // floor: treasure rooms entered for the first time
     int boss_seen;          // floor: 1 a live boss was in the boss room, 2 the floor beaten
     int bosses, descents;   // floor: floors beaten, new floors reached
     int stage;              // floor: the deepest stage reached
@@ -123,6 +128,7 @@ typedef struct Env {
     int resetting;          // set while isaac_step resets an episode it already logged
     float hp[IS_MAX_ENT];   // enemy HP by slot before the frame (reward bookkeeping)
     uint32_t id[IS_MAX_ENT];    // InitSeed + 1 of the live enemy in the slot, 0 none
+    IsObsMem mem;           // what the observation remembers of the floor's rooms
     IsGame g;
 } Env;
 
@@ -298,6 +304,8 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->ret = 0.0f;
     env->hurt = 0.0f;
     env->rooms = 1;
+    env->treasure = 0;
+    env->mem.stage = -1;
     env->clears = 0;
     env->boss_seen = 0;
     env->bosses = 0;
@@ -333,6 +341,7 @@ IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault
     l->items += env->n_items;
     l->pickups += env->n_pickups;
     l->keys += env->n_keys;
+    l->treasure += env->treasure;
     l->bombs += env->uses[0];
     l->actives += env->uses[1];
     l->pocket += env->uses[2];
@@ -346,7 +355,7 @@ IS_FN static void isaac_start(Env* env, const IsaacConfig* c, const IsGame* base
     isaac_reset(env, c, bases, n_base);
     *reward = 0.0f;
     *terminal = 0.0f;
-    is_observe(&env->g, obs);
+    is_observe(&env->g, &env->mem, obs);
 }
 
 // One decision: env.frameskip frames of the held buttons and their rewards; an episode that
@@ -388,7 +397,9 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             env->kills += kills;
         } else if (is_desc(g, g->room_index)->visited == 1) {
             // a room entered for the first time (the old room's entities left with it)
-            reward += c->reward_room;
+            int treasure = g->room.type == IS_RT_TREASURE;
+            reward += treasure ? c->reward_treasure : c->reward_room;
+            env->treasure += treasure;
             env->rooms++;
         }
         int now = isaac_health(&g->player);
@@ -443,7 +454,7 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
         isaac_reset(env, c, bases, n_base);
         env->resetting = 0;
     }
-    is_observe(g, obs);
+    is_observe(g, &env->mem, obs);
 }
 
 // An episode an unported branch ended (the env's failed assert inside isaac_step): logged
@@ -477,6 +488,7 @@ static void isaac_config(IsaacConfig* c, Dict* kwargs) {
     c->reward_kill = dict_get(kwargs, "reward_kill");
     c->reward_clear = dict_get(kwargs, "reward_clear");
     c->reward_room = dict_get(kwargs, "reward_room");
+    c->reward_treasure = dict_get(kwargs, "reward_treasure");
     c->reward_boss = dict_get(kwargs, "reward_boss");
     c->reward_descent = dict_get(kwargs, "reward_descent");
     c->reward_item = dict_get(kwargs, "reward_item");

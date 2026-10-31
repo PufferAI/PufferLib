@@ -210,6 +210,7 @@ recorder never sends one). It uses its own save and mod sandbox
 untouched), `ISAAC_DISPLAY` (default `:0`) and one sync per logic frame (about 2 ms of work
 per frame with the overlay, a few ms at room changes). `ISAAC_SOUND=1` turns the sound on;
 `--size` sets the window. A checkpoint must match the observation it was trained with
-(`IS_OBS_SIZE`, 3332 values since the Sticky Nickel feature of da56448d; 3320 before it,
-since the floor observation); older ones (2704 values) need the `isaac.h` from before
-commit 70840e5c.
+(`IS_OBS_SIZE`, 4608 values since the room memory: each minimap room's items, goods for
+sale, hearts and other pickups as the player last saw them, NetHack's object memory at room
+scale; 4408 before it). The runner keeps the memory as the env does (`IsObsMem`), cleared
+at each run's first decision.

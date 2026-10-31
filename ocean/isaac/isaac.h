@@ -35292,7 +35292,7 @@ overlay_update:
 #define IS_OBS_PROJ 9
 #define IS_OBS_DOOR 10
 #define IS_OBS_MAP 7
-#define IS_OBS_MAPC 8
+#define IS_OBS_MAPC 12
 #define IS_OBS_N_PICKUP 12
 #define IS_OBS_PICKUP 13
 #define IS_OBS_GRID_AT (IS_OBS_SELF + IS_OBS_ROOM)
@@ -35300,7 +35300,7 @@ overlay_update:
 #define IS_OBS_PROJ_AT (IS_OBS_ENEMY_AT + IS_OBS_N_ENEMY * IS_OBS_ENEMY)
 #define IS_OBS_DOOR_AT (IS_OBS_PROJ_AT + IS_OBS_N_PROJ * IS_OBS_PROJ)
 #define IS_OBS_MAP_AT (IS_OBS_DOOR_AT + 8 * IS_OBS_DOOR)
-#define IS_OBS_PICKUP_AT (IS_OBS_MAP_AT + IS_OBS_MAP * IS_OBS_MAP * IS_OBS_MAPC)
+#define IS_OBS_PICKUP_AT (IS_OBS_MAP_AT + IS_OBS_MAP * IS_OBS_MAP * IS_OBS_MAPC + 4)
 #define IS_OBS_LOAD 28
 #define IS_OBS_LOAD_AT (IS_OBS_PICKUP_AT + IS_OBS_N_PICKUP * IS_OBS_PICKUP)
 #define IS_OBS_EGO 11
@@ -35499,7 +35499,16 @@ IS_FN int is_obs_room_shown(const IsGame* g, const IsDesc* d) {
     return 0;
 }
 
-IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
+// What the player saw left in each room when it last stood there (NetHack's object memory
+// at room scale), by descriptor: items on pedestals, goods for sale, hearts and the other
+// pickups. The env and the real-game runner keep one each; a new floor forgets it, and a
+// stage of -1 makes the next observation start afresh
+typedef struct IsObsMem {
+    int stage;
+    uint8_t left[IS_LEVEL_ROOMS][4];
+} IsObsMem;
+
+IS_FN IS_NOINLINE void is_observe(const IsGame* g, IsObsMem* m, IS_OBS_T* o) {
     const IsEnt* pe = &g->ent[0];
     const IsPlayer* p = &g->player;
     const IsRoom* r = &g->room;
@@ -35624,8 +35633,24 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
         is_obs_put(o, &i, d->tgt_type > 1 && d->tgt_type != 5 && d->tgt_type != 4
             && d->tgt_type != 2 && d->tgt_type != 7 && d->tgt_type != 8);
     }
-    // minimap
+    // minimap, with what is left in each room remembered from the player's last stay
+    if (m->stage != g->stage) {
+        memset(m, 0, sizeof(*m));
+        m->stage = g->stage;
+    }
     const IsDesc* cur = is_obs_desc(g, g->room_index);
+    if (cur != NULL) {
+        uint8_t* left = m->left[cur - g->lev.desc];
+        memset(left, 0, 4);
+        for (int j = 1; j < g->n_order; j++) {
+            const IsEnt* e = &g->ent[g->order[j]];
+            if (!is_obs_live_pickup(e)) {
+                continue;
+            }
+            int c = e->u.pickup.price != 0 ? 1 : e->variant == 100 ? 0 : e->variant == 10 ? 2 : 3;
+            left[c] += left[c] < 255;
+        }
+    }
     int cx = cur != NULL && g->room_index >= 0 ? cur->grid_index % 13 : -100;
     int cy = cur != NULL && g->room_index >= 0 ? cur->grid_index / 13 : -100;
     for (int dy = -IS_OBS_MAP / 2; dy <= IS_OBS_MAP / 2; dy++) {
@@ -35644,8 +35669,24 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IS_OBS_T* o) {
             is_obs_put(o, &i, d->flags & 1);
             is_obs_put(o, &i, d == cur);
             is_obs_room_kind(is_obs_room_type(d), o, &i);
+            const uint8_t* left = m->left[d - g->lev.desc];
+            is_obs_put(o, &i, is_obs_clamp(left[0] / 2.0f, 0, 1));
+            is_obs_put(o, &i, is_obs_clamp(left[1] / 4.0f, 0, 1));
+            is_obs_put(o, &i, is_obs_clamp(left[2] / 4.0f, 0, 1));
+            is_obs_put(o, &i, is_obs_clamp(left[3] / 4.0f, 0, 1));
         }
     }
+    // the floor's totals of the same, over every room remembered (the view shows 7x7)
+    int total[4] = {0, 0, 0, 0};
+    for (int k = 0; k < IS_LEVEL_ROOMS; k++) {
+        for (int c = 0; c < 4; c++) {
+            total[c] += m->left[k][c];
+        }
+    }
+    is_obs_put(o, &i, is_obs_clamp(total[0] / 4.0f, 0, 1));
+    is_obs_put(o, &i, is_obs_clamp(total[1] / 8.0f, 0, 1));
+    is_obs_put(o, &i, is_obs_clamp(total[2] / 8.0f, 0, 1));
+    is_obs_put(o, &i, is_obs_clamp(total[3] / 8.0f, 0, 1));
     // pickups
     n = is_obs_nearest(g, 2, near, IS_OBS_N_PICKUP);
     for (int k = 0; k < IS_OBS_N_PICKUP; k++) {
