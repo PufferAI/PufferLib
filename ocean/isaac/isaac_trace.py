@@ -3375,9 +3375,10 @@ def mushrooms(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
-# Entity_NPC::MakeChampion's colour roll (its RNG(seed, 0x21)); on the recorder's stage 1
-# every stage check passes, so the colour is the RNG's first float and one table index
-def champ_color(seed):
+# Entity_NPC::MakeChampion's colour roll (its RNG(seed, 0x21)): the colour is the RNG's first
+# float and one table index; from stage 5 a roll under 0.01 is colour 6 and one under 0.05
+# one of 8, 9 and 11 (the later checks pass on the recorder's floors)
+def champ_color(seed, stage=1):
     x = seed & 0xffffffff
 
     def step():
@@ -3392,6 +3393,10 @@ def champ_color(seed):
         return struct.unpack("<f", struct.pack("<f", v))[0]
 
     r = f32(f32(step()) * f32(2.3283062e-10))
+    if 5 <= stage and r < 0.01:
+        return 6
+    if 5 <= stage and r < 0.05:
+        return (8, 9, 11)[step() % 3]
     if r < 0.15:
         return (3, 4, 12)[step() % 3]
     if 0.3 <= r:
@@ -3400,19 +3405,39 @@ def champ_color(seed):
 
 
 CHAMP_SEEDS = {}
+CHAMP_SEEDS5 = {}
 for _k in range(1, 8000):
     _s = (_k * 2654435761) & 0xffffffff
     CHAMP_SEEDS.setdefault(champ_color(_s), _s)
+    CHAMP_SEEDS5.setdefault(champ_color(_s, 5), _s)
 
 
-def champ(g, dtype, colour, x, y, variant=0):
+def champ(g, dtype, colour, x, y, variant=0, stage=1):
     # an enemy spawned and made a champion of that colour through the Lua API (the seed is
-    # the lowest whose RNG(seed, 0x21) roll gives the colour); the colour is read back so a
-    # wrong seed fails here and not as a trace difference
+    # the lowest whose RNG(seed, 0x21) roll gives the colour on that stage); the colour is
+    # read back so a wrong seed fails here and not as a trace difference
+    seeds = CHAMP_SEEDS5 if 5 <= stage else CHAMP_SEEDS
     col = g.lua("local e = Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) "
         "local n = e:ToNPC() n:MakeChampion(%d) return n:GetChampionColorIdx()"
-        % (dtype, variant, x, y, CHAMP_SEEDS[colour]))
+        % (dtype, variant, x, y, seeds[colour]))
     assert int(col) == colour, (dtype, colour, col)
+
+
+def champions_eternal(g, t, frames, rng):
+    # a colour-17 champion's first update spawns its Eternal Fly companion
+    # (Entity_NPC::Update), which the shots then meet
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    champ(g, 10, 17, 320, 200)
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def champions_invincible(g, t, frames, rng):
+    # a colour-6 champion (stage 5 on) is invincible from its first update while another
+    # enemy that shuts the doors lives
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    champ(g, 10, 6, 320, 200, stage=5)
+    spawn(g, 10, 0, 160, 360)
+    walk(g, t, frames, rng, True, 2 | 8)
 
 
 def champions_ab(g, t, frames, rng):
@@ -3862,7 +3887,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "championsab": (champions_ab, ["--set-stage=1", "--set-stage-type=0"]),
     "championsfade": (champions_fade, ["--set-stage=1", "--set-stage-type=0"]),
     "championsdie": (champions_die, ["--set-stage=1", "--set-stage-type=0"]),
-    "champions-pills": (champions_pills, ["--set-stage=1", "--set-stage-type=0"])}
+    "champions-pills": (champions_pills, ["--set-stage=1", "--set-stage-type=0"]),
+    "champions-eternal": (champions_eternal, ["--set-stage=1", "--set-stage-type=0"]),
+    "champions-invincible": (champions_invincible, ["--set-stage=5", "--set-stage-type=0"])}
 
 SCENARIOS["items-ghost-pepper"] = (
     lambda g, t, f, r: items_walk(g, t, f, r, [495]),

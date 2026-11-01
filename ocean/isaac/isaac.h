@@ -22709,7 +22709,10 @@ IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
         count = 1;
         break;
     case 0x11:
-        assert(0);   // the Attack Fly (NPC 0x12) spawn: is_ai_fly is the fliers slice
+        // an Attack Fly (NPC 0x12) where it died; the drop loop then runs once with no
+        // pickup
+        is_spawn(g, 0x12, 0, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+        count = 1;
         break;
     case 0x12:
     case 0x13:
@@ -23021,16 +23024,23 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         int k = n->appear_frame;
         if (k == 0) {
             n->state = 0;
-            // Entity_NPC::Update's first-update block (005aa4xx) also makes a colour-6
-            // champion invincible before the AI (EntityFlags = the update's starting flags
-            // | 1), spawns a colour-17 champion's Eternal Fly companion after it (RandomU32,
-            // Spawn(0x60, 0) at its position, SetParent) and cuts an enemy above 60 HP
-            // (not 0x112/0x113) by 0.85f per trinket multiplier under the Tick (trinket
-            // 0x35). No trace covers them yet. Game::AddEncounteredBoss is not modelled:
-            // only ai_delirium (the Void) and Lua read the encountered bosses
-            assert(n->champion_color != 6 && n->champion_color != 0x11);
+            // Entity_NPC::Update's first-update block (005aa4xx): a colour-6 champion starts
+            // invincible (EntityFlags = the update's starting flags | 1) before the AI and a
+            // colour-17 one spawns its Eternal Fly companion after it; an enemy above 60 HP
+            // (not 0x112/0x113) is cut by 0.85f per trinket multiplier under the Tick
+            // (trinket 0x35). Game::AddEncounteredBoss is not modelled: only ai_delirium (the
+            // Void) and Lua read the encountered bosses
+            if (n->champion_color == 6) {
+                e->invincible = 1;
+                e->flags = f0 | 1;
+            }
             assert(!is_has_trinket(g, &g->player, 0x35));
             is_npc_ai(g, s);
+            if (n->champion_color == 0x11) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 0x60, 0, 0, e->pos, v2(0, 0), s, seed);
+                g->ent[c].parent = s;
+            }
             if (e->flags & 4) {
                 n->saved_state = n->state;
                 e->visible = 0;
