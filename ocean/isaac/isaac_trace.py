@@ -2614,8 +2614,10 @@ def items_trinket_walk(g, t, frames, rng, trinket):
     items_walk(g, t, frames, rng, [])
 
 
-def walkthrough_item(g, t, frames, rng, item):
-    g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
+def walkthrough_item(g, t, frames, rng, item, lua=""):
+    # lua: more of the player's setup (hearts) after the item
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(%d, 0, true) %s return 1"
+        % (item, lua))
     walkthrough(g, t, frames, rng)
 
 
@@ -3114,14 +3116,16 @@ def items_crush(g, t, frames, rng, item):
     walk(g, t, frames, rng, bits=2 | 8 | 128)
 
 
-def items_hurt(g, t, frames, rng, ids, trinkets=(), hearts=0):
+def items_hurt(g, t, frames, rng, ids, trinkets=(), hearts=0, soul=0):
     # the on-hit items held among gapers, a fly and a pooter, without shooting so the hits
     # keep coming ("debug 3" keeps them at no heart: each still runs TakeDamage's item
-    # branches); hearts lowers the red hearts first (Scapular's last-heart save)
-    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) %s %s %s return 1' % (
-        " ".join("p:AddCollectible(%d, 0, true)" % i for i in ids),
-        " ".join("p:AddTrinket(%d)" % i for i in trinkets),
-        "p:AddHearts(%d)" % -hearts if hearts else ""))
+    # branches); soul hearts are added and red hearts taken first (Scapular's last-heart
+    # save, the heart-threshold items)
+    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) %s %s %s %s return 1'
+        % (" ".join("p:AddCollectible(%d, 0, true)" % i for i in ids),
+            " ".join("p:AddTrinket(%d)" % i for i in trinkets),
+            "p:AddSoulHearts(%d)" % soul if soul else "",
+            "p:AddHearts(%d)" % -hearts if hearts else ""))
     for cx, cy, typ in ((3, 2, 10), (9, 2, 10), (6, 5, 13), (3, 5, 14)):
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (typ, 40 + 40 * cx, 120 + 40 * cy))
@@ -3911,6 +3915,25 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-curse-tower": (lambda g, t, f, r: items_hurt(g, t, f, r, [371]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-lusty-blood": (lambda g, t, f, r: items_walk(g, t, f, r, [411]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-whore": (lambda g, t, f, r: items_hurt(g, t, f, r, [122], hearts=5),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-crown-light": (lambda g, t, f, r: items_walk(g, t, f, r, [415]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-crown-light": (lambda g, t, f, r: items_hurt(g, t, f, r, [415]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-dark-prince": (lambda g, t, f, r: items_hurt(g, t, f, r, [442], hearts=4),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-purity": (lambda g, t, f, r: items_walk(g, t, f, r, [407]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-purity": (lambda g, t, f, r: items_hurt(g, t, f, r, [407]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-empty-vessel": (lambda g, t, f, r: items_hurt(g, t, f, r, [409], hearts=6,
+        soul=4), ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-camo": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 497),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-empty-vessel": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 409,
+        'Isaac.ExecuteCommand("debug 3") p:AddSoulHearts(6) p:AddHearts(-6)'),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-spelunker": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 91),
         ["--set-stage=1", "--set-stage-type=0"]),

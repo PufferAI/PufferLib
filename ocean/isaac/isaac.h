@@ -2407,8 +2407,8 @@ IS_FN int is_effect_num(const IsPlayer* p, int id);
 IS_FN int is_find_effect(const IsPlayer* p, int item);
 IS_FN void is_add_effect(IsPlayer* p, int item);
 IS_FN void is_add_effect_cooldown(IsPlayer* p, int item, int cooldown);
-IS_FN void is_remove_effect(IsPlayer* p, int item);
-IS_FN void is_effects_update(IsPlayer* p);
+IS_FN void is_remove_effect(IsGame* g, int item);
+IS_FN void is_effects_update(IsGame* g);
 IS_FN int is_num_held(const IsPlayer* p, int id);
 
 // Entity_Player::GetBombFlags: the bomb TearFlags of the player's items (homing, poison,
@@ -2705,14 +2705,16 @@ IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
     is_hook(g, 's', id << 16 | delay);
 }
 
-// ItemOverlay::Show / Update: giantbook.xml's GiantBook.anm2 entries the sim shows, 1 (The
-// Necronomicon) and 0x10 (a black heart) playing Shake (35 frames), 0x1d Appear (34). A
-// delay counts game updates before pausing the game.
+// ItemOverlay::Show / Update: giantbook.xml's entries the sim shows: 1 (The Necronomicon)
+// and 0x10 (a black heart) playing GiantBook.anm2's Shake (35 frames), 0x1d its Appear
+// (34) and 3 (Whore of Babylon) its own anm2's Appear (62). A delay counts game updates
+// before pausing the game.
 IS_FN void is_item_overlay_show(IsGame* g, int id, int delay) {
-    assert((id == 0x1d && delay == 0) || (id == 1 && delay == 3) || (id == 0x10 && delay == 0));
+    assert((id == 0x1d && delay == 0) || (id == 1 && delay == 3) || (id == 0x10 && delay == 0)
+        || (id == 3 && delay == 3));
     g->overlay_state = delay == 0 ? 2 : 1;
     g->overlay_frame = -delay;
-    g->overlay_length = id == 0x1d ? 34 : 35;
+    g->overlay_length = id == 0x1d ? 34 : id == 3 ? 62 : 35;
 }
 
 // Game::Spawn of a cosmetic effect, after the spawner's seed draw: Room::AddEntity still
@@ -2848,22 +2850,22 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             snd = 0x96;
             v = 0x14;
             break;
-        case 0xd: case 0x17: case 0x1c: case 0x1d: {
-            // nails and razors burst Random(2) + 2 particles (0x56), the bone tear 4 tooth
-            // particles (0x23), at Random() * 3 + 2 speed; a dropped Random() follows, then
-            // the 0x61 splash
+        case 0xd: case 0x17: case 0x1c: case 0x1d: case 0x12: {
+            // nails and razors burst Random(2) + 2 particles (0x56), the diamond tear as many
+            // of its own (0x55), the bone tear 4 tooth particles (0x23), at Random() * 3 + 2
+            // speed; a dropped Random() follows, then the 0x61 splash
             snd = 0x8a;
             v = 0x61;
             (void)is_random(&g->mt);
             int bone = e->variant == 0x1d;
             int k = bone ? 4 : (int)is_random_n(&g->mt, 2) + 2;
-            is_spawn_particles(g, e->pos, bone ? 0x23 : 0x56, k);
+            is_spawn_particles(g, e->pos, bone ? 0x23 : e->variant == 0x12 ? 0x55 : 0x56, k);
             (void)is_random(&g->mt);
             break;
         }
         default:
-            // variants 4, 0x12, 0x14 and 0x1e splash with Game::SpawnParticles bursts
-            // instead of an effect entity
+            // variants 4, 0x14 and 0x1e splash with Game::SpawnParticles bursts instead of
+            // an effect entity
             assert(0);
             snd = 0;
             v = 0;
@@ -3166,8 +3168,8 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
         scale = scale * 1.25f;
     }
     // the tear's look: Cupid's Arrow and Sagittarius 0xb, 8 Inch Nails 0xd and Pupula Duplex
-    // 0xe (also twice the scale), each with its own blood look; then Strange Attractor's 3
-    // and Compound Fracture's 0x1d
+    // 0xe (also twice the scale), each with its own blood look; Crown of Light's effect 0x12;
+    // then Strange Attractor's 3 and Compound Fracture's 0x1d
     if (is_has_collectible(p, 0x30) || is_has_collectible(p, 0x132)) {
         variant = blood ? 0xc : 0xb;
     }
@@ -3177,6 +3179,9 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     if (is_has_collectible(p, 0x17b)) {
         variant = blood ? 0xf : 0xe;
         scale = scale + scale;
+    }
+    if (is_has_effect(p, 0x19f)) {
+        variant = 0x12;
     }
     if (is_has_collectible(p, 0x13b) || is_has_effect(p, 0x13b)) {
         variant = 3;
@@ -3580,6 +3585,7 @@ IS_FN int is_get_effective_max_hearts(const IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
+IS_FN IsDesc* is_desc(IsGame* g, int idx);
 IS_FN V2 is_find_free_pickup_spawn_random(IsGame* g);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags, int src);
@@ -3694,7 +3700,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         }
         p->effect_dirty = 0;
         if (!interp) {
-            is_effects_update(p);
+            is_effects_update(g);
             // Entity_Player::update_effects: Anarchist Cookbook's effect (a Curse of the
             // Tower hit) drops a troll bomb with the player's bomb flags at a random free
             // spot on every fifth frame of its countdown
@@ -3718,8 +3724,37 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 0x31);
     }
+    // Entity_Player::update_effects: Empty Vessel's effect starts with no red heart; while
+    // it lasts, every 1200th frame of an uncleared room adds Book of Shadows' shield for 300
+    // frames
+    if (!interp && !e->dead && is_has_collectible(p, 0x199)) {
+        if (is_has_effect(p, 0x199)) {
+            if (is_frame(g, e, 0x4b0, 0) && !(is_desc(g, g->room_index)->flags & 1)) {
+                is_add_effect_cooldown(p, 0x3a, 300);
+            }
+        } else if (p->hearts < 1) {
+            is_add_effect(p, 0x199);
+        }
+    }
     if (!interp) {
         is_update_golden_hearts(g);  // Entity_Player::update_effects
+    }
+    // Entity_Player::update_effects: Dark Prince's Crown's effect holds at exactly one red
+    // heart (the crown's glow and offset are cosmetic)
+    if (!interp && !e->dead && is_has_collectible(p, 0x1ba)) {
+        if (p->hearts == 2) {
+            if (!is_has_effect(p, 0x1ba)) {
+                is_add_effect(p, 0x1ba);
+            }
+        } else if (is_has_effect(p, 0x1ba)) {
+            is_remove_effect(g, 0x1ba);
+        }
+    }
+    // Entity_Player::Update: a shot (LastActionTriggers bit 4) ends Camo Undies' effect, on
+    // either update (not in challenge 0x21)
+    if (g->lin.challenge_id != 0x21 && is_has_effect(p, 0x1f1)
+            && (p->last_action_triggers & 4)) {
+        is_remove_effect(g, 0x1f1);
     }
     // the item queue flushes when the item animation finishes or when the held item's
     // null frame stops being visible (the game flushes at the 36->37 "Pickup" step)
@@ -3821,7 +3856,7 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // a Holy Mantle shield takes the hit instead: one shield off, the hit's cooldown, and
     // the room keeps it broken (the floor does with Wooden Cross)
     if (is_has_effect(p, 0x139) && !(flags & 0x20)) {
-        is_remove_effect(p, 0x139);
+        is_remove_effect(g, 0x139);
         p->damage_cooldown = (int)d * 60;
         if (is_has_trinket(g, p, 0x51)) {
             // Blind Rage doubles it (quadruples it with Mom's Box held)
@@ -3920,6 +3955,15 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     if (is_has_collectible(p, 0x173) && src_type != 4) {
         is_add_effect(p, 0x41);
     }
+    // Purity's aura ends with the hit and its stat is drawn anew (on its collectible RNG; the
+    // costume is cosmetic), and so does Crown of Light's effect
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
+        is_remove_effect(g, 0x197);
+        p->purity = (int)is_rng_int(&p->item_rng[0x197], 4);
+    }
+    if (is_has_collectible(p, 0x19f) && is_has_effect(p, 0x19f)) {
+        is_remove_effect(g, 0x19f);
+    }
     if (!keep) {
         g->level_state |= 0x20;   // Level::SetStateFlag(5)
     }
@@ -4013,6 +4057,13 @@ bone_damage_done:
             is_kill(g, e);
         }
     }
+    // Whore of Babylon at half a red heart or less (a full one for player type 5): its giant
+    // book and effect
+    if (!e->dead && (p->hearts < 2 || (p->hearts == 2 && p->player_type == 5))
+            && is_has_collectible(p, 0x7a) && !is_has_effect(p, 0x7a)) {
+        is_item_overlay_show(g, 3, 3);
+        is_add_effect(p, 0x7a);
+    }
     // at half a red heart or less: The Polaroid's and The Negative's uses (unported), then at
     // the last soul heart Cursed Skull's teleport (Game::MoveToRandomRoom, unported: the
     // pickup traces hold the trinket, so it asserts here), Umbilical Cord (unported),
@@ -4021,7 +4072,7 @@ bone_damage_done:
         assert(!is_has_trinket(g, p, 0x2b) || e->dead);
         if (is_has_collectible(p, 0x8e) && is_has_effect(p, 0x8e) && !e->dead) {
             is_add_soul_hearts(g, 2);
-            is_remove_effect(p, 0x8e);
+            is_remove_effect(g, 0x8e);
         }
     }
     p->damage_cooldown = d * 60;
@@ -10372,17 +10423,17 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
-        76, 81, 87, 89, 90, 112, 116, 117, 122, 125, 134, 135,
+        76, 81, 87, 89, 90, 112, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 155, 156, 161, 162, 168,
         180, 191, 199, 200, 202, 204, 205, 210, 211, 212, 213, 214, 215,
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
-        377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 407,
-        408, 409, 410, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433,
-        434, 440, 442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
-        464, 466, 479, 496, 497, 499, 502, 503, 505, 506, 513, 514, 520, 521, 530,
+        377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
+        410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
+        434, 440, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
+        464, 466, 479, 496, 499, 502, 503, 505, 506, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
 
@@ -13998,14 +14049,20 @@ IS_FN void is_erase_effect(IsPlayer* p, int i) {
 }
 
 // Entity_Player::TriggerEffectRemoved: past the costumes and the music pitch (cosmetic),
-// the items that act on their effect's end: Magic Mushroom's size, How to Jump's and Empty
-// Vessel's flight, Pause's frozen enemies and Taurus' familiars
-IS_FN void is_trigger_effect_removed(int item) {
-    assert(item != 0xc && item != 0x11a && item != 0x199 && item != 0x1de && item != 299);
+// the items that act on their effect's end: Empty Vessel's flight is evaluated again;
+// Magic Mushroom's size, How to Jump's flight, Pause's frozen enemies and Taurus'
+// familiars are unported
+IS_FN void is_trigger_effect_removed(IsGame* g, int item) {
+    assert(item != 0xc && item != 0x11a && item != 0x1de && item != 299);
+    if (item == 0x199 && g->ent[0].variant == 0) {
+        g->player.dirty |= 0x80;
+        is_evaluate_items(g);
+    }
 }
 
 // TemporaryEffects::RemoveEffect: one count off, the entry gone at 0
-IS_FN void is_remove_effect(IsPlayer* p, int item) {
+IS_FN void is_remove_effect(IsGame* g, int item) {
+    IsPlayer* p = &g->player;
     int i = is_find_effect(p, item);
     if (i < 0) {
         return;
@@ -14013,14 +14070,15 @@ IS_FN void is_remove_effect(IsPlayer* p, int item) {
     if (--p->effects[i].count < 1) {
         is_erase_effect(p, i);
     }
-    is_trigger_effect_removed(item);
+    is_trigger_effect_removed(g, item);
     p->effect_cache |= is_effect_item(item)->cache;
     p->effect_dirty = 1;
 }
 
 // TemporaryEffects::Update (Entity_Player::Update, not on the interpolation updates): the
 // timed effects count down and end at 0; the cache flags start over
-IS_FN void is_effects_update(IsPlayer* p) {
+IS_FN void is_effects_update(IsGame* g) {
+    IsPlayer* p = &g->player;
     p->effect_cache = 0;
     int i = 0;
     while (i < p->n_effects) {
@@ -14032,7 +14090,7 @@ IS_FN void is_effects_update(IsPlayer* p) {
         int item = t->item;
         p->effect_cache |= is_effect_item(item)->cache;
         is_erase_effect(p, i);
-        is_trigger_effect_removed(item);
+        is_trigger_effect_removed(g, item);
         p->effect_dirty = 1;
     }
 }
@@ -14050,7 +14108,7 @@ IS_FN void is_clear_temporary_effects(IsGame* g) {
         int item = p->effects[0].item;
         p->effect_cache |= is_effect_item(item)->cache;
         is_erase_effect(p, 0);
-        is_trigger_effect_removed(item);
+        is_trigger_effect_removed(g, item);
     }
     p->effect_dirty = 1;
     p->dirty |= p->effect_cache;
@@ -14161,8 +14219,9 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     if (is_has_trinket(g, p, 0x27)) {
         assert(0);  // Ouroboros Worm's 0x27fc active-item test
     }
-    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
-        assert(0);  // +0x2b28 (an active use counter)
+    // Purity's tears aura (its stat 1)
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197) && p->purity == 1) {
+        f57 = f57 - 4.0f;
     }
     if (is_has_collectible(p, 0x95) && p->weapon_tears) {
         f57 = f57 + f57 + 10.0f;
@@ -14262,7 +14321,7 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     IsPlayer* p = &g->player;
     assert(g->ent[0].variant == 0);   // a co-op baby's skin branches
     assert(g->challenge == 0);        // the challenge's damage parameters
-    assert(!is_has_effect(p, 0x22) && !is_has_effect(p, 0x7a) && !is_has_effect(p, 0x53));
+    assert(!is_has_effect(p, 0x22) && !is_has_effect(p, 0x53));
     assert(!is_has_effect(p, IS_EFFECT_TRINKET + 0x3a) && !is_has_effect(p, 0x7e)
         && !is_has_effect(p, IS_EFFECT_TRINKET + 0x28));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
@@ -14286,6 +14345,11 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     }
     if (is_has_collectible(p, 0x6d)) {
         d = (float)p->num_coins * 0.04f + d;
+    }
+    // Whore of Babylon's effect: 1.5 per count squared
+    if (is_has_effect(p, 0x7a)) {
+        int c = is_effect_num(p, 0x7a);
+        d = (float)(c * c) * 1.5f + d;
     }
     int i7 = is_num_held(p, 0x32);
     int i29 = is_num_held(p, 0x33);
@@ -14337,8 +14401,9 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
         float add = (float)is_effect_num(p, 0x19b) * 0.5f;
         d = (add < 5.0f ? add : 5.0f) + d;
     }
-    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
-        assert(0);  // the Purity counter at +0x2b28
+    // Purity's damage aura (its stat 0)
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197) && p->purity == 0) {
+        d = d + 4.0f;
     }
     if (is_has_collectible(p, 0x1ed)) {
         d = (float)(((p->max_hearts + p->bone_hearts * 2) - p->hearts) / 2) * 0.2f + d;
@@ -14457,7 +14522,6 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
 // Entity_Player::EvaluateItems' shotspeed block (cache flag 4)
 IS_FN void is_evaluate_shotspeed(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_effect(p, 0x19f) && !is_has_effect(p, 0x1ba));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x1b) && !is_has_trinket(g, p, 0x42)
         && !is_has_trinket(g, p, 0x5c));
@@ -14497,6 +14561,10 @@ IS_FN void is_evaluate_shotspeed(IsGame* g) {
     if (0 < p->shotspeed_up_2) {
         ss = ss + 0.5f;
     }
+    // Dark Prince's Crown's effect (the null item 0x2a's -1 is never added)
+    if (is_has_effect(p, 0x1ba)) {
+        ss = ss + 0.2f;
+    }
     if (is_has_collectible(p, 5) || is_has_effect(p, 5)) {
         ss = ss * 1.6f;
     }
@@ -14512,10 +14580,9 @@ IS_FN void is_evaluate_shotspeed(IsGame* g) {
 IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     IsPlayer* p = &g->player;
     assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
-    assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x19f)
-        && !is_has_effect(p, 5) && !is_has_effect(p, 0x6e) && !is_has_effect(p, 0x79)
-        && !is_has_effect(p, 0x1ba) && !is_has_effect(p, IS_EFFECT_NULL + 0x29)
-        && !is_has_effect(p, 0xd6));
+    assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 5)
+        && !is_has_effect(p, 0x6e) && !is_has_effect(p, 0x79)
+        && !is_has_effect(p, IS_EFFECT_NULL + 0x29) && !is_has_effect(p, 0xd6));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x1a) && !is_has_trinket(g, p, 0x42)
         && !is_has_trinket(g, p, 0x60) && !is_has_trinket(g, p, 0x41)
@@ -14621,8 +14688,14 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
         h = h - 5.0f;
         fs = fs + 0.5f;
     }
-    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
-        assert(0);   // the Purity counter at +0x2b28
+    // Dark Prince's Crown's effect, then Purity's range aura (its stat 3)
+    if (is_has_effect(p, 0x1ba)) {
+        h = h - 1.0f;
+        fs = fs + 1.0f;
+    }
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197) && p->purity == 3) {
+        fs = fs + 1.0f;
+        h = h - 7.0f;
     }
     h = (h - (float)p->tear_range_modifier * 0.5f) - fs * 0.5f;
     if (is_has_collectible(p, 0x95)) {
@@ -14654,7 +14727,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
 IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     IsPlayer* p = &g->player;
     assert(!is_has_effect(p, 0x42) && !is_has_effect(p, 0xc) && !is_has_effect(p, 0x47)
-        && !is_has_effect(p, 0x7a) && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x8f)
+        && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x8f)
         && !is_has_effect(p, 0x79) && !is_has_effect(p, 0x4d) && !is_has_effect(p, 0x12a)
         && !is_has_effect(p, 0x53) && !is_has_effect(p, IS_EFFECT_NULL + 0x2a));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
@@ -14742,8 +14815,9 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     if (is_has_collectible(p, 0x13a)) {
         ms = ms - 0.4f;
     }
-    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
-        assert(0);   // the Purity counter at +0x2b28
+    // Purity's speed aura (its stat 2)
+    if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197) && p->purity == 2) {
+        ms = ms + 0.5f;
     }
     ms = ms * p->speed_mult;
     if (g->challenge == 0x16) {
@@ -14869,14 +14943,15 @@ IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
 // Entity_Player::EvaluateItems' flying block (cache flag 0x80)
 IS_FN void is_evaluate_flying(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_effect(p, 0x21) && !is_has_effect(p, 0x14) && !is_has_effect(p, 0x199)
+    assert(!is_has_effect(p, 0x21) && !is_has_effect(p, 0x14)
         && !is_has_effect(p, IS_EFFECT_TRINKET + 0x76));
     int n = is_num_held(p, 0x14) + is_num_held(p, 0x52) + is_num_held(p, 0x82)
         + is_num_held(p, 0xb5) + is_num_held(p, 0xb8) + is_num_held(p, 0xb3)
         + is_num_held(p, 0x9f) + is_num_held(p, 0xb9) + is_effect_num(p, 0x14);
     int fly = n >= 1 || 3 <= p->fly_e4 || 3 <= p->fly_e8 || 3 <= p->fly_f0
         || 3 <= p->fly_04 || 3 <= p->speed_up_3 || g->ent[0].variant == 1
-        || p->player_type == 10 || p->player_type == 7 || p->player_type == 0x11;
+        || p->player_type == 10 || p->player_type == 7 || p->player_type == 0x11
+        || is_has_effect(p, 0x199);   // Empty Vessel's
     IsEnt* e = &g->ent[0];
     if (!fly) {
         p->can_fly = 0;
@@ -15223,8 +15298,13 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         uint32_t seed = is_rng_next(rng);
         int subtype = id == 0xc2 ? is_item_pool_get_card(g, is_rng_next(rng), 1, 0, 0) : 0;
         is_spawn(g, 5, id == 0xc2 ? 300 : 0x15e, subtype, pos, v2(0, 0), 0, seed);
-    } else if (id == 0x8e || id == 0x139) {
-        // Scapular's and Holy Mantle's effects start at once (the "Shimmer" is cosmetic)
+    } else if (id == 0x8e || id == 0x139 || id == 0x19f) {
+        // Scapular's, Holy Mantle's and Crown of Light's effects start at once (the
+        // "Shimmer" and the crown's glow are cosmetic)
+        is_add_effect(p, id);
+    } else if (id == 0x197) {
+        // Purity: its stat drawn on its collectible RNG, then its effect
+        p->purity = (int)is_rng_int(&p->item_rng[0x197], 4);
         is_add_effect(p, id);
     }
     is_add_transformation(p, id);
@@ -23969,6 +24049,11 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 is_npc_death_remove(g, e);
             }
         }
+    }
+    // Camo Undies' effect confuses every enemy on each update (AddConfusion with -2 and
+    // the enemy's own EntityRef)
+    if (is_has_effect(&g->player, 0x1f1)) {
+        is_add_confusion(g, e, s, -2, 0);
     }
     if (e->flags & 0x80) {
         e->friction = e->friction * 0.7f;
@@ -33193,7 +33278,7 @@ IS_FN void is_trigger_new_room_effects(IsGame* g) {
             is_add_effect(p, 0x139);
         }
     } else {
-        is_remove_effect(p, 0x139);   // (the costume goes with the last shield)
+        is_remove_effect(g, 0x139);   // (the costume goes with the last shield)
     }
     // Whore of Babylon at half a red heart or less (a full one for player type 5)
     if (is_has_collectible(p, 0x7a) && !is_has_effect(p, 0x7a)

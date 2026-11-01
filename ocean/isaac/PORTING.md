@@ -190,6 +190,12 @@ at 0:
   roll, and the bad pills turned good: the table PHD uses too), Curse of the Tower
   (Anarchist Cookbook's troll bombs for a hit that is not a bomb's) and Lusty Blood (half a
   point of damage per kill of the room, at most 5).
+- The heart-threshold effects: Whore of Babylon (at half a red heart or less: its giant book,
+  damage and speed), Crown of Light (at full red health: double damage and the diamond
+  tear, gone with a hit), Dark Prince's Crown (at exactly one red heart: tears, range, shot
+  speed), Purity (a stat drawn at the pickup and after each hit that ends the aura), Empty
+  Vessel (flight with no red heart, and Book of Shadows' shield every 1200th frame of an
+  uncleared room) and Camo Undies (each room's enemies confused until the player shoots).
 - Silently wrong before: Bloody Lust's counter never went up; Stop Watch's hit never slowed
   the room (enemies take 0.7 friction, enemy shots move at 0.7 and, once halved, fall at
   0.7); Hot Bombs' fire immunity was missing (the last batch's). Blind Rage doubles the
@@ -201,7 +207,11 @@ at 0:
   charm/fear rolls); Crow Heart on pickup, and Cursed Skull asserts at its teleport (the
   pickup traces hold it).
 - walkthrough1 on seed 3 diverges at frame 792 (43 MT draws more in the player update),
-  before this batch too: not traced down yet.
+  before this batch too. Two rooms' first-visit inits draw more values than the game's
+  (walls, grid entities, decorations): on seed 4 the room entered from room 82 (4 more,
+  then the ambient dust's seed differs) and on seed 5 room 85 (2 more; the game also has
+  a Movable TNT, 292, the sim does not). The Camo Undies and Empty Vessel walks reach them;
+  none is traced down yet.
 
 ## Work list, in order
 
@@ -299,11 +309,11 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 164)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 158)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (91):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+**Treasure (89):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
 Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
 (153) **4**, The Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic Cross (162) **4**,
@@ -320,15 +330,14 @@ Soul (335) **5**, Toxic Shock (350) **3**, Bomber Boy (353) **6**, Sticky Bombs 
 **4**, Dead Eye (373) **8**, Holy Light (374) **4**, Host Hat (375) **4**, Bursting Sack
 (377) **3**, No. 2 (378) **5**, Friendly Ball (382, active) **5**, Betrayal (391) **2**,
 Zodiac (392) **2**, Serpent's Kiss (393) **3**, Marked (394), Tech X (395) **4**, Tractor
-Beam (397) **7**, Explosivo (401) **2**, Purity (407) **4**, Evil Eye (410) **3**, Fruit
-Cake (418) **7**, Glitter Bombs (432) **6**, Kidney Stone (440), Lead Pencil (444) **4**,
-Dog Tooth (445) **4**, Dead Tooth (446) **6**, Linger Bean (447) **4**, Shard of Glass
-(448) **5**, Metal Plate (449) **2**, Varicose Veins (452) **7**, Cone Head (457) **2**,
-Sinus Infection (459) **2**, Glaucoma (460) **4**, Parasitoid (461) **7**, Contagion (466)
-**3**, Euthanasia (496) **3**, Camo Undies (497), Large Zit (502), BackStabber (506) **6**,
-Bozo (513), Haemolacria (531) **5**, Lachryphagy (532) **3**, Lil Spewer (537, familiar)
-**2**, Hallowed Ground (543, familiar) **6**, Pointy Rib (544, familiar) **3**, Brittle
-Bones (549) **3**.
+Beam (397) **7**, Explosivo (401) **2**, Evil Eye (410) **3**, Fruit Cake (418) **7**,
+Glitter Bombs (432) **6**, Kidney Stone (440), Lead Pencil (444) **4**, Dog Tooth (445)
+**4**, Dead Tooth (446) **6**, Linger Bean (447) **4**, Shard of Glass (448) **5**, Metal
+Plate (449) **2**, Varicose Veins (452) **7**, Cone Head (457) **2**, Sinus Infection (459)
+**2**, Glaucoma (460) **4**, Parasitoid (461) **7**, Contagion (466) **3**, Euthanasia (496)
+**3**, Large Zit (502), BackStabber (506) **6**, Bozo (513), Haemolacria (531) **5**,
+Lachryphagy (532) **3**, Lil Spewer (537, familiar) **2**, Hallowed Ground (543, familiar)
+**6**, Pointy Rib (544, familiar) **3**, Brittle Bones (549) **3**.
 
 **Shop (35):** The Compass (21), Treasure Map (54), The Ladder (60), The Battery (63), 9
 Volt (116), Mom's Purse (139), Habit (156), Mom's Key (199), Fanny Pack (204), Sharp Plug
@@ -339,14 +348,13 @@ Restock (376), Pay To Play (380), Chaos (402), Spider Mod (403, familiar), More 
 Smelter (479, active), Poke Go (505), Broken Modem (514), Jumper Cables (520), Coupon
 (521, active), Schoolbag (534), Blanket (535).
 
-**Devil (15):** Dead Cat (81, familiar), Whore of Babylon (122), Guppy's Tail (134),
-Guppy's Collar (212), Goat Head (215), Contract from Below (241), Missing Page 2 (262), Maw
-Of The Void (399), Athame (408), Empty Vessel (409), Cambion Conception (412), Black Powder
-(420), My Shadow (433), Dark Princes Crown (442), Death's List (530).
+**Devil (12):** Dead Cat (81, familiar), Guppy's Tail (134), Guppy's Collar (212), Goat Head
+(215), Contract from Below (241), Missing Page 2 (262), Maw Of The Void (399), Athame (408),
+Cambion Conception (412), Black Powder (420), My Shadow (433), Death's List (530).
 
-**Angel (8):** Guardian Angel (112, familiar), Trinity Shield (243), Spear Of Destiny
-(400), Immaculate Conception (413), Crown Of Light (415), Circle of Protection (423),
-Glyph of Balance (464), Eucharist (499).
+**Angel (7):** Guardian Angel (112, familiar), Trinity Shield (243), Spear Of Destiny
+(400), Immaculate Conception (413), Circle of Protection (423), Glyph of Balance (464),
+Eucharist (499).
 
 **Secret (4):** 1up! (11, familiar), Missing No. (258), Eye of Greed (450), Dad's Ring
 (546). **Golden chest (2):** IV Bag (135, active), Head of the Keeper (429). **Curse
