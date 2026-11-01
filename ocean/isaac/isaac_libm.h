@@ -63,6 +63,15 @@ static IS_FN double is_fma(double x, double y, double z) {
 #endif
 }
 
+/* IEEE sqrt rounds correctly on both sides */
+static IS_FN double is_sqrt(double x) {
+#ifdef __CUDA_ARCH__
+    return __dsqrt_rn(x);
+#else
+    return sqrt(x);
+#endif
+}
+
 /* The host's libm builds NaN results with SSE arithmetic: an invalid operation
  * yields the negative quiet NaN, and an operation on NaN operands quietens one
  * of them (payload kept, quiet bit set), the one the host's compiled code
@@ -141,4 +150,15 @@ static IS_FN float is_ff_floorf(float x) {
 }
 
 #include "../../build/isaac/isaac_libm_lgpl.h"
+
+/* The acosf the game links is glibc's SVID-compat wrapper (w_acosf_compat.c, in the
+ * default _POSIX_ mode): past |x| = 1 (infinities too, not NaNs) it returns
+ * __kernel_standard_f's NAN, the positive quiet NaN; the rest is the kernel's. */
+static IS_FN float is_ff_acosf(float x) {
+    uint32_t mag = is_asuint(x) & 0x7fffffffU;
+    if (0x3f800000U < mag && mag <= 0x7f800000U) {
+        return is_asfloat(0x7fc00000U);
+    }
+    return is_ff_ieee754_acosf(x);
+}
 #endif

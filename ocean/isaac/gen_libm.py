@@ -9,7 +9,7 @@ Setup (from the repository root; both paths are git-ignored):
 The generated build/isaac/isaac_libm_lgpl.h contains LGPL-2.1-or-later source;
 its original notices are preserved. Do not copy it into committed source.
 
-Ports sincosf/sinf/cosf/atan2f/fmodf (binary32) and sin/cos/atan2 (binary64):
+Ports sincosf/sinf/cosf/atan2f/fmodf/acosf (binary32) and sin/cos/atan2 (binary64):
 the glibc sources the host's x86_64 FMA libm variant is built from, with the
 compiler's FMA contractions and NaN payload choices written out so the CUDA
 build rounds bit-identically (target: Ryzen 5 5500, glibc 2.42, round-to-nearest

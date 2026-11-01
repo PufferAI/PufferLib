@@ -2223,6 +2223,30 @@ def fistula_zero_bosses(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32, stop=stop)
 
 
+def status_fight(g, t, frames, rng, apply, types=(10, 18), every=60):
+    # status effects on enemies: four foes (`types` alternate) get the status `apply` (Lua
+    # run on each vulnerable enemy `e`, with the player `p`) before the first record and
+    # again every `every` frames between frames ('X' records); the player walks and shoots
+    # among them
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (types[i % 2], x, y))
+    lua = ("local p = Isaac.GetPlayer(0) for _, e in ipairs(Isaac.GetRoomEntities()) do "
+        "if e:IsVulnerableEnemy() then %s end end return 1" % apply)
+    g.lua(lua)
+    frames_seen = 0
+
+    def again(g, t, args, held):
+        nonlocal frames_seen
+        frames_seen += 1
+        if frames_seen % every == 0:
+            lua_between_frames(g, t, args, held, lua)
+
+    walk(g, t, frames, rng, True, 2 | 8, between=again)
+
+
 def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None,
         cap_children=True, post=""):
     # spawn the given (type, variant, subtype, x, y) at once (as a boss room's layout
@@ -2814,28 +2838,85 @@ def items_ball_projectiles(g, t, frames, rng):
         g.reply(["held 0"])
 
 
-def items_shots(g, t, frames, rng, item, variant, every=20):
+def items_shots(g, t, frames, rng, item, variant, every=20, move=False):
     # the familiars that answer enemy shots: the item's familiar (`variant`) by a still
     # player in the room's centre (the shots' knockback must not push him out through the
     # door below the start position), and every `every` frames a ring of eight flat shots
     # closing in on it from 60 units (spawned between frames: an 'X' record, whose state the
-    # next frame starts from)
+    # next frame starts from). With variant None the rings close in on the player (whose
+    # hits make Leprosy's orbitals); with move the player walks about (turned back near the
+    # doors as walk does)
     g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) '
         'p.Position = Vector(320, 280) p:AddCollectible(%d, 0, true) return 1' % item)
-    ring = ("for _, f in ipairs(Isaac.FindByType(3, %d, -1, false, false)) do "
+    around = "{Isaac.GetPlayer(0)}" if variant is None \
+        else "Isaac.FindByType(3, %d, -1, false, false)" % variant
+    ring = ("for _, f in ipairs(%s) do "
         "for a = 0, 315, 45 do local d = Vector.FromAngle(a) "
         "local e = Isaac.Spawn(9, 0, 0, f.Position + d * 60, d * -4, nil):ToProjectile() "
-        "e.Height = -20 e.FallingSpeed = 0 e.FallingAccel = 0 end end return 1" % variant)
+        "e.Height = -20 e.FallingSpeed = 0 e.FallingAccel = 0 end end return 1" % around)
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 64 | 1024 | 2048)])
-    n = 0
+    held, left, n = 0, 0, 0
     while n < frames:
         kind, args = g.sync()
-        record_sync(g, t, kind, args, 0)
+        if kind == "F" and move:
+            if left <= 0:
+                held, left = rng.choice(MOVES), rng.randint(1, 30)
+            left -= 1
+            x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+            for (dx, dy), back in DOORS:
+                if abs(x - dx) < 70 and abs(y - dy) < 70:
+                    held, left = back, 10
+        record_sync(g, t, kind, args, held)
         if kind == "F":
             n += 1
             if n % every == 0:
-                lua_between_frames(g, t, args, 0, ring)
-        g.reply(["held 0"])
+                lua_between_frames(g, t, args, held, ring)
+        g.reply(["held %d" % held])
+
+
+def items_gb_bug(g, t, frames, rng, rerolls=False):
+    # GB Bug from the first record among gapers and attack flies the player never shoots
+    # and a grid of pennies. Its contact statuses and pickup rerolls need an uncleared room
+    # (the descriptor's flag, which spawning enemies into the start room does not reset),
+    # hence Room:SetClear(false); the headless gapers' shots need sync bit 8. Its contact
+    # set (a heap std::set the records do not carry) must be empty at the first record, so
+    # the bug starts in a corner away from the player and the foes. With rerolls the grid
+    # is denser and the player stands still, so the pennies stay for the reroll ticks (one
+    # reroll in ten twins its pickup instead)
+    g.lua('Isaac.ExecuteCommand("debug 3") Isaac.GetPlayer(0):AddCollectible(405, 0, true) '
+        'for _, e in ipairs(Isaac.GetRoomEntities()) do '
+        'if e.Type == 3 then e.Position = Vector(540, 200) end end return 1')
+    xs, ys = (range(100, 541, 55), range(180, 381, 50)) if rerolls \
+        else (range(120, 521, 80), (200, 280, 360))
+    for x in xs:
+        for y in ys:
+            g.lua("Isaac.Spawn(5, 20, 1, Vector(%d, %d), Vector(0, 0), nil) return 1"
+                % (x, y))
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % ((10, 18)[i % 2], x, y))
+    g.lua("Game():GetRoom():SetClear(false) return 1")
+    if not rerolls:
+        walk(g, t, frames, rng, False, 2 | 8 | 32)
+        return
+    # the doors stay open (SetClear does not close them): the foes may shove the idle player
+    # out, so it steps back from them as walk does
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 2 | 8 | 32)])
+    held, left, n = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            left -= 1
+            if left <= 0:
+                held = 0
+            x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+            for (dx, dy), back in DOORS:
+                if abs(x - dx) < 70 and abs(y - dy) < 70:
+                    held, left = back, 10
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
 
 
 def items_growth_hormones(g, t, frames, rng):
@@ -3906,6 +3987,14 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-farting-baby-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 404, 0x5f),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-sworn-protector-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 363, 0x53),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-slipped-rib-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 542, 0x7e),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-slipped-rib-walk-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 542, 0x7e,
+        move=True), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-leprosy-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 525, None),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-bbf": (lambda g, t, f, r: items_walk(g, t, f, r, [272]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-bloodshot-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [509]),
@@ -3920,6 +4009,28 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-punching-bag-gapers": (lambda g, t, f, r: items_walk(g, t, f, r, [281], 8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # the status effects on enemies (Entity::Add*), applied from Lua
+    "status-fear": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "e:AddFear(EntityRef(p), 150)"), ["--set-stage=1", "--set-stage-type=0"]),
+    "status-slow": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "e:AddSlowing(EntityRef(p), 150, 0.5, Color(1, 1, 1, 1, 0, 0, 0))"),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "status-freeze": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "e:AddFreeze(EntityRef(p), 150)"), ["--set-stage=1", "--set-stage-type=0"]),
+    "status-burn": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "e:AddBurn(EntityRef(p), 150, 2.0)"), ["--set-stage=1", "--set-stage-type=0"]),
+    "status-shrink": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "e:AddShrink(EntityRef(p), 150)"), ["--set-stage=1", "--set-stage-type=0"]),
+    "status-charm": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "if e.Type == 10 then e:AddCharmed(150) end"),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-gb-bug-rerolls": (lambda g, t, f, r: items_gb_bug(g, t, f, r, True),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-gb-bug": (items_gb_bug, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-peeper": (lambda g, t, f, r: items_walk(g, t, f, r, [155]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-guardian-angel": (lambda g, t, f, r: items_walk(g, t, f, r, [112]),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-champion": (blue_fly_champion, ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-fight": (blue_fly_fight, ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-doors": (blue_fly_doors, ["--set-stage=1", "--set-stage-type=0"]),

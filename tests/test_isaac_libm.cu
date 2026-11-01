@@ -8,7 +8,7 @@
  * -fno-builtin keeps the host compiler from folding the reference calls with its
  * own math (gcc folds fmodf's NaN payloads differently from the libm it links).
  *
- * sinf/cosf/sincosf are checked over all 2^32 inputs; atan2f/fmodf over all pairs
+ * sinf/cosf/sincosf/acosf are checked over all 2^32 inputs; atan2f/fmodf over all pairs
  * of a structured value set plus random pairs; the doubles over a large
  * structured and random set. The host computes the reference with the system libm
  * the game links (glibc 2.42); a kernel compares the device port bit for bit.
@@ -31,7 +31,7 @@ typedef struct {
     unsigned long long idx, in0, in1, want, got;
 } Bad;
 
-#define KINDS 6
+#define KINDS 7
 __device__ unsigned long long d_bad[KINDS];
 __device__ Bad d_rec[KINDS][RECS];
 
@@ -64,6 +64,7 @@ __global__ void k_float_unary(const uint32_t* in, const float* refs, unsigned n)
     checkf(3, i, u, refs[3 * CHUNK + i], c);
     checkf(4, i, u, refs[4 * CHUNK + i], is_ff_floorf(x));
     checkf(5, i, u, refs[5 * CHUNK + i], is_ff_truncf(x));
+    checkf(6, i, u, refs[6 * CHUNK + i], is_ff_acosf(x));
 }
 
 __global__ void k_float_pair(const uint32_t* in, const uint32_t* refs, unsigned n) {
@@ -135,12 +136,12 @@ static int report(const char* what, int kinds, const char* const* names,
 }
 
 static const char* float_unary_names[KINDS] = {"sinf", "cosf", "sincosf sin",
-    "sincosf cos", "floorf", "truncf"};
+    "sincosf cos", "floorf", "truncf", "acosf"};
 static const char* float_pair_names[KINDS] = {"atan2f", "fmodf"};
 static const char* double_unary_names[KINDS] = {"sin", "cos"};
 static const char* double_pair_names[KINDS] = {"atan2"};
 
-/* ---- all 2^32 float inputs: sinf, cosf, sincosf ---- */
+/* ---- all 2^32 float inputs: sinf, cosf, sincosf, acosf ---- */
 static unsigned long long run_float_exhaustive(unsigned long long* total, int quick) {
     static uint32_t in[CHUNK];
     static float refs[KINDS * CHUNK];
@@ -158,6 +159,7 @@ static unsigned long long run_float_exhaustive(unsigned long long* total, int qu
         float* rsc = refs + 3 * CHUNK;
         float* rfloor = refs + 4 * CHUNK;
         float* rtrunc = refs + 5 * CHUNK;
+        float* racos = refs + 6 * CHUNK;
         for (unsigned i = 0; i < n; i++) {
             uint32_t u = (uint32_t)(base + i);
             float x = is_asfloat(u);
@@ -167,6 +169,7 @@ static unsigned long long run_float_exhaustive(unsigned long long* total, int qu
             sincosf(x, &rss[i], &rsc[i]);
             rfloor[i] = floorf(x);
             rtrunc[i] = truncf(x);
+            racos[i] = acosf(x);
         }
         cudaMemcpy(din, in, n * 4, cudaMemcpyHostToDevice);
         for (int k = 0; k < KINDS; k++) {
@@ -402,6 +405,7 @@ int main(int argc, char** argv) {
     printf("  sincosf  %10llu  %llu (sin) %llu (cos)\n", nfu, fu[2], fu[3]);
     printf("  floorf   %10llu  %llu\n", nfu, fu[4]);
     printf("  truncf   %10llu  %llu\n", nfu, fu[5]);
+    printf("  acosf    %10llu  %llu\n", nfu, fu[6]);
     printf("  atan2f   %10llu  %llu\n", nfp, fp[0]);
     printf("  fmodf    %10llu  %llu\n", nfp, fp[1]);
     printf("  sin      %10llu  %llu\n", ndu, du[0]);

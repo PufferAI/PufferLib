@@ -336,17 +336,47 @@ Merged, traced on two or three seeds, the shared set at 0:
   shoot, so those traces record projectile updates, sync bit 8).
 - Not done: Anemic (collectible 214: its temporary effect 0xd6 and the creep it leaves).
 
+## Progress: status effects, GB Bug and the shot blockers (3 November)
+
+Merged, traced on two or more seeds (each path confirmed by debug counts), the shared set
+at 0:
+
+- Status effects: Entity::AddSlowing, AddFreeze, AddFear, AddBurn, AddShrink and
+  AddCharmed beside the ported poison and confusion (shared helpers: a child's status goes
+  to its parent, trinket 0x4e lengthens it, bosses get a cooldown); the burn tick (the
+  player's TearPoisonDamage every 20 frames); CalcTargetPosition's fear and shrink flight;
+  a shrunk non-boss dies touching the player; a slowed NPC's shots fly at half speed. A
+  charmed NPC targets the nearest other enemy (chosen again every 15 frames), hurts the
+  others by a quarter of its MaxHitPoints on contact and fires shots that hit enemies
+  (flag 0x80: EntityList::collide's extra space pairs them with the NPCs; 5 damage, 10
+  when large). Fear still asserts in the Dip, Fistula and Larry Jr. AIs.
+- Farting Baby's charm fart (Game::CharmFart).
+- GB Bug: move_diagonally, its contact rolls (its damage or one of the eight statuses) and
+  the pickup reroll on every 15th frame of an uncleared room (Morph; one time in ten a twin
+  instead). The Peeper shares move_diagonally and leaves the unported list (its only other
+  code is AddCollectible's sound); so does Guardian Angel (its one check, the orbit speed,
+  was ported).
+- Sworn Protector bends the enemy shots near it and leaves an eternal heart on its tenth
+  block; Leprosy's orbitals (one per hit taken, up to three; Entity_Familiar::Kill on the
+  third block each); Slipped Rib reflects the shots coming at its outer face (they then hit
+  enemies and spare the player: flags 0x80000080). acosf joins the device libm port
+  (glibc's CORE-MATH kernel behind the SVID compat wrapper, all 2^32 inputs checked).
+- Not done: the bone orbital (from UseActiveItem's corpses; its Init needs
+  GetTearHitParams), the player-tear familiars, and the tear flags that apply these
+  statuses (Mom's Contacts, Iron Bar, Mom's Perfume, Abaddon, Fire Mind, Dark Matter in
+  `is_tear_hit`), which now only need their hit branches.
+- Scenarios: `status_fight`, `items_gb_bug` (and its reroll variant with an idle player),
+  `items_shots`' ring around the player and walking mode.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
 1. **Familiars** (143 faults in the 8.7B census, before the batches above): the remaining
-   AIs by count (GB Bug: the eight contact status effects, pickup rerolls and
-   `move_diagonally`; Multidimensional Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo,
-   then 1-2 each), the other inits (Angry Fly, Lost Fly, Mom's Razor), Farting Baby's charm
-   fart (Entity::AddCharmed and the charmed NPC), Robo-Baby's laser, blue spiders (Juicy
-   Sack, Spider Mod, Spiderbaby) and the player-tear familiars (Fate's Reward, Incubus,
-   Cain's Eye: GetTearHitParams).
+   AIs by count (Multidimensional Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then
+   1-2 each), the other inits (Angry Fly, Lost Fly, Mom's Razor), Robo-Baby's laser, blue
+   spiders (Juicy Sack, Spider Mod, Spiderbaby), the player-tear familiars (Fate's Reward,
+   Incubus, Cain's Eye: GetTearHitParams) and the bone orbital.
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
    Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,
@@ -355,7 +385,7 @@ Merged, traced on two or three seeds, the shared set at 0:
    Fetus, Mom's Knife, Ipecac), survival items (Holy Mantle, Gnawed Leaf, Celtic Cross,
    Scapular; the revives Ankh, Lazarus' Rags, Judas' Shadow, 1up!, Dead Cat and Guppy's
    Collar wait on the death frame below), familiar items (Best Bud, Isaac's Heart,
-   Big Fan, The Peeper, Hallowed Ground, Pointy Rib, Lil Spewer) and the stat and plain
+   Big Fan, Hallowed Ground, Pointy Rib, Lil Spewer) and the stat and plain
    effect items (Taurus, the zodiac items, Varicose Veins, Fruit Cake, Cone Head, Metal
    Plate, ...). Census counts per item are in the inventory below.
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
@@ -432,14 +462,14 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 158)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 156)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (89):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+**Treasure (88):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
 Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
-(153) **4**, The Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic Cross (162) **4**,
+(153) **4**, Ankh (161) **5**, Celtic Cross (162) **4**,
 Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**, Mom's
 Eyeshadow (200) **6**, Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Spiderbaby (211)
 **4**, Lost Contact (213) **4**, Anemic (214), Mom's Wig (217) **9**, Sad Bombs (220),
@@ -475,9 +505,8 @@ Smelter (479, active), Poke Go (505), Broken Modem (514), Jumper Cables (520), C
 (215), Contract from Below (241), Missing Page 2 (262), Maw Of The Void (399), Athame (408),
 Cambion Conception (412), Black Powder (420), My Shadow (433), Death's List (530).
 
-**Angel (7):** Guardian Angel (112, familiar), Trinity Shield (243), Spear Of Destiny
-(400), Immaculate Conception (413), Circle of Protection (423), Glyph of Balance (464),
-Eucharist (499).
+**Angel (6):** Trinity Shield (243), Spear Of Destiny (400), Immaculate Conception (413),
+Circle of Protection (423), Glyph of Balance (464), Eucharist (499).
 
 **Secret (4):** 1up! (11, familiar), Missing No. (258), Eye of Greed (450), Dad's Ring
 (546). **Golden chest (2):** IV Bag (135, active), Head of the Keeper (429). **Curse
@@ -505,7 +534,6 @@ and 2 (238, 239), The Polaroid (327), The Negative (328), Broken Shovel (550, 55
 | Mom's Contacts (110), Iron Bar (201), Mom's Perfume (228), Abaddon (230), Fire Mind (257), Dark Matter (259), Pisces (309), 8 Inch Nails (359), Eye of Belial (462) | their tears' hit effects (freeze, confusion, fear, burn, knockback, Belial's): `is_tear_hit` |
 | Fast Bombs (517) | 2390 |
 | Lil Delirium (519) | missing bodies 25153 |
-| Leprosy (525) | 25077 |
 | Cube of Meat (73), Ball of Bandages (207) | a fourth copy (level 4) 25098; Ball of Bandages' level 2 charm tear in `is_tear_hit` |
 | timed actives: The Candle (164), Red Candle (289), Butter Bean (294), The Boomerang (338), Glass Cannon (352), Wait What? (484), Brown Nugget (504), Sharp Straw (507) | `is_active_item_slot` 14331, active control 14567 |
 | actives in general | the use whitelist 14583-14587 allows 105, 45, 133, 35, 37 |

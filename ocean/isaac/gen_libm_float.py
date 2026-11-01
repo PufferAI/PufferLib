@@ -2,9 +2,9 @@
 
 The FMA multiarch wrappers select the ordinary flt-32 sources with contraction
 on; those contractions are made explicit here, so the consuming CPU/CUDA
-translation units must disable implicit contraction. atan2f/fmodf (CORE-MATH)
-have no scalar FMA dispatch and only see the two edits that pin the NaN payload
-the host's compiled arithmetic produces (see is_op_nanf in isaac_libm.h).
+translation units must disable implicit contraction. acosf/atan2f/fmodf
+(CORE-MATH) have no scalar FMA dispatch and only see the edits that pin the NaN
+payload the host's compiled arithmetic produces (see is_op_nanf in isaac_libm.h).
 No upstream implementation or coefficient table is stored in this module.
 """
 
@@ -188,19 +188,21 @@ def generate(root: pathlib.Path) -> str:
     helpers = _functions(config, {"get_mantissa", "make_float"})
     blocks = [preprocess("\n".join(declarations)), preprocess(poly)]
     # Tables precede reduction helpers, so no CUDA extern declarations are needed.
-    for name in ("s_sincosf_data.c",):
+    for name in ("s_sincosf_data.c", "s_asincosf_data.c"):
         blocks.append(preprocess(load(name)))
     errors = _replace(errors, {
         "  float y = (x - x) / (x - x);\n"
         "  return isnan (x) ? y : with_errnof (y, EDOM);": "  return is_nan1f (x);"})
     blocks += [preprocess(reduction), preprocess(helpers), preprocess(error_notice + errors)]
     for name in ("s_sinf.c", "s_cosf.c", "s_sincosf.c", "e_atan2f.c",
-                 "e_fmodf.c"):
+                 "e_fmodf.c", "e_acosf.c"):
         text = load(name)
         # x + y / x * y only produce NaNs here; the host's compiled libm keeps
         # the first parameter, so write that out (see is_op_nanf).
         if name == "e_atan2f.c":
             text = _replace(text, {"return x + y;": "return is_op_nanf (y, x);"})
+        if name == "e_acosf.c":
+            text = _replace(text, {"return x + x; /* nan */": "return is_op_nanf (x, x);"})
         if name == "e_fmodf.c":
             text = _replace(text, {"return x * y;": "return is_op_nanf (x, y);"})
         if name == "e_fmodf.c":
@@ -261,5 +263,5 @@ static IS_FN int is_ff_isnan(float x) {
 """
     # Namespace the complete symbol map, including helpers called by later blocks.
     combined = "\n".join(blocks)
-    return ("/* glibc-2.42 binary32: FMA dispatch, generic atan2f/fmodf. */\n"
+    return ("/* glibc-2.42 binary32: FMA dispatch, generic acosf/atan2f/fmodf. */\n"
             + support + _portable(combined))
