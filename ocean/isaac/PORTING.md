@@ -463,6 +463,34 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
   only). The Swarmer (91) and Camillo Jr. (230) share the function and stay asserted.
   Scenarios: `tumors`, `psy-tumors`, `status-tumor-fear`, `status-tumor-confusion`.
 
+## Progress: the tear flags' hit effects and the explosive tear (1 November)
+
+Merged, traced on two or more seeds per path (debug counts), the shared set at 0:
+
+- Entity_Tear::ApplyTearFlagEffects (`is_tear_flag_effects`, called for a vulnerable
+  enemy after the hit's push): slow, poison, freeze, charm, confusion (150 +
+  Random(30)), fear, burn, shrink, the knockback (the tear's direction by its Mass, the
+  target's and the tear's KnockbackMultiplier) and the permanent confusion and 0x800000
+  mark (no ported item sets those two). An explosive tear gives none: its blast does.
+- Entity_Player::FireTearEx: Pisces, 8 Inch Nails and Blister triple the tear's Mass,
+  Sacred Heart's homing friction is 0.7, the KnockbackMultiplier is 3 with Blister and 2
+  with 8 Inch Nails. Sacred Heart's homing tears turned at 0.85 before.
+- Fire Mind: a burning tear rolls Random(10 - Luck * 0.7) on each hit but a fireplace's
+  and turns explosive on 0; an explosive tear dies in a blast (BombTearflagEffects, now
+  `is_bomb_tearflag_effects`, then BombDamage of its damage within 60, a poisonous one's
+  splat, the explosion effect). Game::BombDamage applies the blast's status flags (slow,
+  freeze, charm, confusion, fear, the mark, shrink) instead of asserting on them.
+- Not done: an explosive tear's hit on an enemy (the hit skips the damage block; a
+  piercing Fire Mind tear asserts on its next hit), the Midas freeze, the beam of light,
+  the subtype-2 and Ludovico paths of the blast.
+- The water rooms' drip known difference (`water-investigate`, now in the shared set)
+  was the adopted drips' list place fixed with Mr. Mine.
+- Scenarios: `items-contacts-tears`, `items-iron-bar-tears`, `items-perfume-tears`,
+  `items-dark-matter-tears`, `items-pisces-tears`, `items-nails-tears`, `items-fire-mind`,
+  `items-fire-status` (the items given from Lua: stacked pedestals pick up early in the
+  sim), `tear-blasts` and `tear-status-drops` (status tears dropped beside a gaper from
+  Lua, explosive or not).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -489,8 +517,8 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
    Small, Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, the fly's
    spit.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
-6. **Tears**: the remaining tear flags in `is_tear_hit`, split tears and lasers, spectral
-   tears on the grid, Eve's Mascara, Libra.
+6. **Tears**: the explosive tear's hit, split tears and lasers, spectral tears on the grid,
+   Eve's Mascara, Libra, the tear update's flags (Continuum, Strange Attractor, ...).
 7. **Pickups and machines**: chests (mimic, locked, eternal, red, spiked), slot machines
    restored on re-entry, Magneto, timed actives, then pills and cards (below).
 8. **Grid**: the tinted rock burst's long path, alt rocks' farts and poison, TNT's trinket
@@ -764,8 +792,9 @@ Pride's baby are not.
   game reuses and the sim does not).
 - Little Horn of subtype 2 draws one MT value more in the sim than in the game when it
   dies (devil-room23, angel-room23 and -26 on `isaac-port-devil`).
-- The ambient drip scheduler of water rooms draws one value the game does not on some
-  seeds (`port-enemies`' water-investigate trace).
+- In tear-blasts seed 4 a feared and confused Gusher's EvadeTarget finds a path in the
+  sim where the game's finds none (its pathfinder's found flag and last cell), 90 frames
+  into the statuses; not traced down.
 - A pedestal taken while the previous item is still held (two stacked pedestals,
   items-cains-eye seed 3): the sim flushes the new item on the next update, the game at
   the end of its own Pickup animation. The forced Play restarts the item animation on an

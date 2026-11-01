@@ -2475,6 +2475,42 @@ def mr_mine_bridge(g, t, frames, rng):
     walk(g, t, frames, rng, False, 2 | 8 | 128 | 256, between=bomb)
 
 
+def items_given(g, t, frames, rng, ids, foe_types=(10, 10)):
+    # the items given at once (AddCollectible from Lua before the first record: no stacked
+    # pedestals), then a walk shooting among four foes; bit 8 records the shots' updates
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("local p = Isaac.GetPlayer(0) %s return 1"
+        % " ".join("p:AddCollectible(%d, 0, true)" % i for i in ids))
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (foe_types[i % 2], x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def tear_blasts(g, t, frames, rng, flags=0x105038):
+    # tears with status flags (confusion, freeze, fear, slow, poison) dropped at rest beside
+    # a gaper every 45 frames; explosive (0x1000), they fall and blast it (Game::BombDamage's
+    # status effects), else a walking gaper takes them (ApplyTearFlagEffects)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        x, y = 160 + 100 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(10, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    n = 0
+
+    def drop(game, trace, args, held):
+        nonlocal n
+        n += 1
+        if n % 45 == 0:
+            lua_between_frames(game, trace, args, held, "for _, e in "
+                "ipairs(Isaac.GetRoomEntities()) do if e.Type == 10 then local t = "
+                "Isaac.Spawn(2, 0, 0, e.Position + Vector(30, 0), Vector(0, 0), "
+                "Isaac.GetPlayer(0)):ToTear() t.TearFlags = %d t.Height = -8 "
+                "t.FallingSpeed = 4 break end end return 1" % flags)
+
+    walk(g, t, frames, rng, False, 2 | 4 | 8, between=drop)
+
+
 def tumors(g, t, frames, rng, variant_type=229, count=3):
     # the Tumor (229) or Psy Tumor (253): the diagonal drift, the random shots and the ones
     # the damage taken brings
@@ -4106,6 +4142,30 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-gb-bug": (items_gb_bug, ["--set-stage=1", "--set-stage-type=0"]),
     "items-peeper": (lambda g, t, f, r: items_walk(g, t, f, r, [155]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    # the tear flags' hit effects (Entity_Tear::ApplyTearFlagEffects), one item each (two
+    # stacked pedestals pick up early in the sim): Mom's Contacts, Iron Bar, Mom's Perfume,
+    # Dark Matter; Pisces and 8 Inch Nails' knockback; Fire Mind. The gapers' heads become
+    # Gushers, which shoot: bit 8 records the shots' updates
+    "items-contacts-tears": (lambda g, t, f, r: items_walk(g, t, f, r, [110], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-iron-bar-tears": (lambda g, t, f, r: items_walk(g, t, f, r, [201], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-perfume-tears": (lambda g, t, f, r: items_walk(g, t, f, r, [228], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-dark-matter-tears": (lambda g, t, f, r: items_walk(g, t, f, r, [259], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pisces-tears": (lambda g, t, f, r: items_walk(g, t, f, r, [309], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-nails-tears": (lambda g, t, f, r: items_walk(g, t, f, r, [359], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-fire-mind": (lambda g, t, f, r: items_walk(g, t, f, r, [257], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Fire Mind's blasts carrying the other status tears' flags (Game::BombDamage)
+    "items-fire-status": (lambda g, t, f, r: items_given(g, t, f, r, [257, 201, 110, 228]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "tear-blasts": (tear_blasts, ["--set-stage=1", "--set-stage-type=0"]),
+    "tear-status-drops": (lambda g, t, f, r: tear_blasts(g, t, f, r, 0x104038),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-guardian-angel": (lambda g, t, f, r: items_walk(g, t, f, r, [112]),
         ["--set-stage=1", "--set-stage-type=0"]),

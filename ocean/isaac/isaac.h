@@ -2852,17 +2852,20 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
     assert(!(t->tear_flags & 0x20000000000000));   // split lasers
 }
 
+IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int source);
+IS_FN int is_has_player_form(const IsPlayer* p, int form);
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: wiggle, explosive, orbit, wait, quad
-    // split, bounce, shrink, attractor, pulse, spiral, flat, square, glow, 1 << 35,
-    // continuum, tractor beam, mysterious liquid, 1 << 44, 1 << 46, acid, laser, pop,
-    // 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8159198eaf1400ull));
+    // the flags whose Update branches are not ported: wiggle, orbit, wait, quad split,
+    // bounce, shrink, attractor, pulse, spiral, flat, square, glow, 1 << 35, continuum,
+    // tractor beam, mysterious liquid, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser
+    // shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1f8159198eaf0400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -2926,6 +2929,25 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             assert(0);
             snd = 0;
             v = 0;
+        }
+        // an explosive tear (0x1000: Fire Mind's after its roll) blasts: BombTearflagEffects,
+        // then BombDamage of its damage within 60 (line-checked, damage flags 4: Guppy's
+        // form and 0x97 would roll 0x4004), a poisonous one's splat (effect 7, updated at
+        // once), and the explosion (effect 1) instead of the splash. A subtype-2 tear and
+        // the Ludovico flag's first hops are not ported
+        if (t->tear_flags & 0x1000) {
+            assert(!(e->subtype & 2) && !(t->tear_flags & 0x1000000000000000ull));
+            assert(!is_has_player_form(&g->player, 0)
+                && !is_has_collectible(&g->player, 0x97));
+            is_bomb_tearflag_effects(g, e->pos, t->tear_flags, s);
+            is_bomb_damage(g, e->pos, e->coll_damage, 60.0f, 1, s, t->tear_flags, 4, 0);
+            if (t->tear_flags & 0x10) {
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 7);
+                (void)is_random(&g->mt);   // its scale
+                is_hook(g, 'U', 7);
+            }
+            v = 1;
         }
         if (snd != 0) {
             is_sound(g, snd, 2);
@@ -3336,6 +3358,21 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     is_tear_set_scale(e, h.scale);
     e->u.tear.falling_accel = p->tear_falling_accel;
     e->parent = 0;
+    // Pisces, 8 Inch Nails and Blister (trinket 0x4d) triple the tear's Mass (Zodiac's
+    // copy of Pisces is unported); Sacred Heart's homing friction is 0.7; the knockback
+    // multiplier is 3 with Blister, else 2 with 8 Inch Nails
+    if (is_has_collectible(p, 0x135) || is_has_collectible(p, 0x167)
+            || is_has_trinket(g, p, 0x4d)) {
+        e->mass = e->mass * 3.0f;
+    }
+    if (is_has_collectible(p, 0xb6)) {
+        e->u.tear.homing_friction = 0.7f;
+    }
+    if (is_has_trinket(g, p, 0x4d)) {
+        e->u.tear.knockback_mult = 3.0f;
+    } else if (is_has_collectible(p, 0x167)) {
+        e->u.tear.knockback_mult = 2.0f;
+    }
     e->u.tear.tear_index = p->tear_counter++;
     is_tear_update(g, s);
     e->pos = v2_sub(e->pos, e->vel);
@@ -16054,6 +16091,11 @@ IS_FN int is_room_try_make_bridge(IsGame* g, int i) {
 
 IS_FN void is_add_poison(IsGame* g, IsEnt* e, int src, int duration);
 IS_FN void is_add_confusion(IsGame* g, IsEnt* e, int src, int duration, int no_cooldown);
+IS_FN void is_add_slowing(IsGame* g, IsEnt* e, int src, int duration, float factor);
+IS_FN void is_add_freeze(IsGame* g, IsEnt* e, int src, int duration);
+IS_FN void is_add_fear(IsGame* g, IsEnt* e, int src, int duration);
+IS_FN void is_add_shrink(IsGame* g, IsEnt* e, int src, int duration);
+IS_FN void is_add_charmed(IsGame* g, IsEnt* e, int duration);
 
 // Game::BombDamage: the blast's knockback and damage to the entities in reach, then the
 // grid entities destroyed by rays from the centre. `strength` is the damage (also the
@@ -16088,9 +16130,6 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
         if (source >= 0 && g->ent[source].type == 4) {
             tf |= g->ent[source].u.bomb.flags;
         }
-        // Game::BombDamage's other status effects (slow, freeze, charm, confusion, fear,
-        // shrink) are unported; butt and scatter act elsewhere
-        assert(!(tf & ~0x420400010ull));
         if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
                 || e->variant == 0x3f || e->variant == 0x40)) {
             e->dead = 1;
@@ -16130,9 +16169,34 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
         } else if (t != 1000) {
             assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs' split damage
             is_take_damage(g, e, strength, dmg_flags, 30, source);
-            // the status effects of a non-player target past the damage
-            if ((tf & 0x10) && 9 < t) {
-                is_add_poison(g, e, source, 0x32);
+            // the status effects of a non-player target past the damage (burn and butt act
+            // in BombTearflagEffects, the knockback above)
+            if (tf != 0 && 9 < t) {
+                if (tf & 0x10) {
+                    is_add_poison(g, e, source, 0x32);
+                }
+                if (tf & 8) {
+                    is_add_slowing(g, e, source, 60, 0.9f);
+                }
+                if (tf & 0x20) {
+                    is_add_freeze(g, e, source, -50);
+                }
+                if (tf & 0x2000) {
+                    is_add_charmed(g, e, 150);
+                }
+                if (tf & 0x4000) {
+                    int r = (int)is_random_n(&g->mt, 30);
+                    is_add_confusion(g, e, source, r + 150, 0);
+                }
+                if (tf & 0x100000) {
+                    is_add_fear(g, e, source, -150);
+                }
+                if (tf & 0x8000000000ull) {
+                    e->flags |= 0x800000;
+                }
+                if (tf & 0x20000000000ull) {
+                    is_add_shrink(g, e, source, -150);
+                }
             }
         } else {
             assert(0);   // the effect variants' blast cases (bomb rocks, spike rocks)
@@ -16222,21 +16286,14 @@ IS_FN void is_spawn_explosion(IsGame* g) {
     is_cosmetic_effect(g, 1);
 }
 
-// Game::BombExplosionEffects: the reach from the blast's damage (75, 90 or 105 times the
-// radius multiplier), the damage itself, then the effects
-IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t tear_flags,
-        int source, float radius_mult, int line_check, int friendly) {
-    float radius = 105.0f;
-    if (damage < 105.0f) {
-        radius = 85.0f < damage ? 90.0f : 75.0f;
-    }
-    is_bomb_damage(g, pos, damage, radius * radius_mult, line_check, source, tear_flags, 4,
-        friendly);
-    is_spawn_explosion(g);
-    // Game::BombTearflagEffects: a butt bomb (0x20000000) hits every vulnerable enemy of the
-    // room for 10 and confuses it for 60 frames, but heals 0x192 and Dingle (0x105) by a
-    // quarter of their life when it is a bomb (not a fetus one, outside challenge 0xd); its
-    // poop overlay is visual
+// Game::BombTearflagEffects: a butt bomb (0x20000000) hits every vulnerable enemy of the
+// room for 10 and confuses it for 60 frames, but heals 0x192 and Dingle (0x105) by a
+// quarter of their life when it is a bomb (not a fetus one, outside challenge 0xd; its
+// poop overlay is visual); a burning one (0x400000) leaves a Fire effect. The sad bomb's
+// tears (0x10000000), the glitter bomb's pickups (0x40000000) and the 0x35 creep
+// (0x80000000000) are unported
+IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int source) {
+    assert(!(tear_flags & 0x80050000000ull));
     if (tear_flags & 0x20000000) {
         const IsEnt* b = source >= 0 && g->ent[source].type == 4 ? &g->ent[source] : NULL;
         int heals = b && b->variant != 0x1f && !b->u.bomb.is_fetus && g->challenge != 0xd;
@@ -16252,8 +16309,8 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
         }
     }
     if (tear_flags & 0x400000) {
-        // the orange bombs' fire: a Fire effect at the blast, SubType 1 (it burns the
-        // player) unless the bomb was the player's own or a familiar's
+        // the Fire effect's SubType 1 burns the player: not for the player's own or a
+        // familiar's blast
         int sub = 0;
         if (source >= 0) {
             const IsEnt* b = &g->ent[source];
@@ -16265,8 +16322,20 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
         g->ent[w].u.eff.timeout = 300;
         g->ent[w].u.eff.lifespan = 300;
     }
-    // Game::BombTearflagEffects' other flags (sad, glitter, the creep ones) are unported
-    assert(!(tear_flags & ~0x420400010ull));
+}
+
+// Game::BombExplosionEffects: the reach from the blast's damage (75, 90 or 105 times the
+// radius multiplier), the damage itself, then the effects
+IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t tear_flags,
+        int source, float radius_mult, int line_check, int friendly) {
+    float radius = 105.0f;
+    if (damage < 105.0f) {
+        radius = 85.0f < damage ? 90.0f : 75.0f;
+    }
+    is_bomb_damage(g, pos, damage, radius * radius_mult, line_check, source, tear_flags, 4,
+        friendly);
+    is_spawn_explosion(g);
+    is_bomb_tearflag_effects(g, pos, tear_flags, source);
 }
 
 // Entity_Bomb::Init: the fuse (45 frames, longer for troll bombs), the blast damage and
@@ -31824,13 +31893,68 @@ IS_FN int is_can_be_damaged_from_velocity(const IsEnt* e, V2 v) {
     return !(dir == 3 && v.y < 0.0f);
 }
 
+// Entity_Tear::ApplyTearFlagEffects for a tear `t` hitting a vulnerable enemy `o`: the
+// statuses its flags give (slow 0x8, poison 0x10, freeze 0x20, charm 0x2000, confusion
+// 0x4000 and for good 0x200000000000, fear 0x100000, burn 0x400000, shrink 0x20000000000;
+// an explosive tear's come with its blast instead), the knockback (0x1000000: the tear's
+// direction by its Mass, the target's and the tear's multiplier) and the 0x800000 mark
+// (0x8000000000). The Midas freeze and the beam of light are outside is_tear_hit's mask
+IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
+    uint64_t f = t->u.tear.tear_flags;
+    int src = (int)(t - g->ent);
+    if (f & 0x1000) {
+        return;
+    }
+    if (f & 8) {
+        is_add_slowing(g, o, src, 60, 0.9f);   // 0x200000000 only darkens the tint
+    }
+    if (f & 0x10) {
+        is_add_poison(g, o, src, 40);   // its 2.0 damage is never read
+    }
+    if (f & 0x20) {
+        is_add_freeze(g, o, src, -50);
+    }
+    if (f & 0x2000) {
+        is_add_charmed(g, o, 150);
+    }
+    if (f & 0x4000) {
+        int r = (int)is_random_n(&g->mt, 30);
+        is_add_confusion(g, o, src, r + 150, 0);
+    }
+    if (f & 0x200000000000ull) {
+        is_add_confusion(g, o, src, is_boss(o) ? -300 : -99999999, 0);
+    }
+    if (f & 0x100000) {
+        is_add_fear(g, o, src, -150);
+    }
+    if (f & 0x400000) {
+        is_add_burn(g, o, src, 40);
+    }
+    if ((f & 0x1000000) && !(o->flags & 0x4000000)) {
+        V2 d = v2_mul(v2_norm(t->vel), t->mass);
+        if (0.0f < o->mass) {
+            d = v2_div(d, o->mass);
+        }
+        d = v2_mul(d, t->u.tear.knockback_mult);
+        if (o->friction != 0.0f) {
+            o->vel = v2_add(o->vel, v2_div(d, o->friction));
+        }
+    }
+    if (f & 0x8000000000ull) {
+        o->flags |= 0x800000;
+    }
+    if (f & 0x20000000000ull) {
+        is_add_shrink(g, o, src, -150);
+    }
+}
+
 // Entity_Tear::handle_collision's body (FUN_006cf790) for a plain tear and enemy: the hit
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push).
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
 // 0x1000000000000000, which the mask excludes)
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x200000803d7ull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x2282015863ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -31866,25 +31990,21 @@ hit:
             tr->can_trigger_streak_end = 0;
         }
     }
+    // Fire Mind's burning tear turns explosive (0x1000) on one hit in 10 - Luck * 0.7 (at
+    // least 1) but against a fireplace; the blast at its death is not ported
+    if ((tr->tear_flags & 0x400000) && ot != 0x21) {
+        int n = 10 - (int)(0.7f * g->player.luck);
+        uint32_t r = is_random_n(&g->mt, n < 1 ? 1 : (uint32_t)n);
+        if (r == 0 && (!(tr->tear_flags & 0x1000000000000000ull)
+                || (0 <= t->parent && g->ent[t->parent].type == 1))) {
+            tr->tear_flags |= 0x1000;
+        }
+    }
     if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
     }
-    // ApplyTearFlagEffects: Entity::AddPoison for 40 frames (its 2.0 damage is never read)
-    if ((tr->tear_flags & 0x10) && is_enemy(o)) {
-        is_add_poison(g, o, (int)(t - g->ent), 40);
-    }
-    // Entity_Tear::ApplyTearFlagEffects and Entity::AddShrink.
-    if ((tr->tear_flags & 0x20000000000ull) && is_enemy(o) && !is_boss(o)
-            && !(o->flags & 1) && o->status[10] < 1) {
-        assert(o->child < 0);  // Entity::UpdateChildStatusEffects
-        o->status[11] = o->status[11] < 150 ? 150 : o->status[11];
-        if (!(o->flags & 0x1000000)) {
-            assert(o->config >= 0);
-            o->flags |= 0x1000000;
-            o->scale_goal = 0x1.54fdf4p-2f;
-            o->size = IS_TAB(IS_CONFIGS)[o->config].size * o->scale_now;
-        }
-        is_pf_reset_movement_target(&o->u.npc);
+    if (is_vulnerable_enemy(o)) {
+        is_tear_flag_effects(g, o, t);
     }
     is_tear_trigger_collision(g, t);
     // Rubber Cement (0x80000) throws the tear back off the target; a piercing one rolls the
