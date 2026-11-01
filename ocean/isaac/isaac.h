@@ -4126,6 +4126,9 @@ IS_FN void is_pf_reset(IsNpc* n);
 // PersistentGameData::Unlocked, defined with the pickups below (the boss color roll)
 IS_FN int is_unlocked(const IsGame* g, int id);
 
+// Entity_Player::Teleport, defined with the familiars below (Gurdy's room entry)
+IS_FN void is_player_teleport(IsGame* g, V2 p);
+
 // Entity_NPC::Update's boss paths and the boss AIs, defined in the boss section below
 IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
@@ -20712,8 +20715,11 @@ IS_FN void is_ai_poky(IsGame* g, int s) {
         n->state = 0x10;
     }
     if (e->dead) {
-        // the room records the cell its spawn came from (Level's Room+0xa0 set, unsaved)
-        assert(e->spawn_grid < 0);
+        // the room records the cell its layout spawn came from (its +0xa0 set)
+        if (e->spawn_grid >= 0) {
+            assert(e->spawn_grid < IS_GRID_MAX);
+            is_desc(g, g->room_index)->saved_tile[e->spawn_grid] = 1;
+        }
         if (e->variant == 0) {
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 0xf);
@@ -24554,9 +24560,13 @@ IS_FN IS_NOINLINE void is_ai_gurdy(IsGame* g, int s) {
     IsNpc* n = &e->u.npc;
     int target = is_player_target(g, e);
     if (n->state == 0) {
-        // the boss room's entry moves the players out of her cell; a spawn without a cell
-        // (SpawnGridIndex -1, e.g. from Lua) has nothing to clear
-        assert(e->spawn_grid < 0);
+        // the boss room's entry moves the player below her (to her x, y 400) when she is
+        // the layout's spawn (a Lua spawn has no cell) of a one-cell room
+        const IsDesc* d = is_desc(g, g->room_index);
+        if ((d->data < 0 || IS_TAB(IS_ROOMCFG)[d->data].shape == IS_SHAPE_1x1)
+                && e->spawn_grid >= 0) {
+            is_player_teleport(g, v2(e->pos.x, 400.0f));
+        }
         e->pos.y = e->pos.y + 25.0f;
         e->target_pos = e->pos;
         n->state = 3;
@@ -25539,6 +25549,29 @@ IS_FN V2 is_familiar_spawn_pos(IsGame* g, IsEnt* e, int randomize) {
         p = v2_add(p, v2_mul(is_random_unit_vector(g), 20.0f));
     }
     return is_clamped_position_margins(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f);
+}
+
+// Entity_Player::Teleport: the player moves to p, then its familiars that follow or orbit
+// it (and the 0x3e kind) go to their spawn spots; of the others only the 900 kind moves
+IS_FN void is_player_teleport(IsGame* g, V2 p) {
+    g->ent[0].pos = p;
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, -1, q);
+    for (int k = 0; k < n; k++) {
+        IsEnt* f = &g->ent[q[k]];
+        const IsFamiliar* fam = &f->u.familiar;
+        if (fam->player != 0) {
+            continue;
+        }
+        if (!fam->is_follower && fam->orbit_layer < 0 && f->variant != 0x3e) {
+            if (f->variant == 900) {
+                f->pos = p;
+                f->target_pos = p;
+            }
+            continue;
+        }
+        f->pos = is_familiar_spawn_pos(g, f, 0);
+    }
 }
 
 // Entity_Familiar::add_to_followers: the new familiar becomes the last link of its
@@ -31611,6 +31644,12 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
     IsDesc* d = is_desc(g, g->room_index);
     IsRng rng = is_rng(seed, 0x23);
     is_fix_spawn_entry(g, &entry, tile, seed);
+    // a layout TNT is a Movable TNT (0x124, variant and subtype 0) one time in ten
+    if (entry.type == 1300 && is_rng_int(&rng, 10) == 0) {
+        entry.type = 0x124;
+        entry.variant = 0;
+        entry.subtype = 0;
+    }
     int type = entry.type, variant = entry.variant;
     int cfg = d->data >= 0 ? d->data : -1;
     if (type > 999 || type == 0) {
@@ -31691,6 +31730,10 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         is_grid_init(g, tile, seed);      // GridEntity::Init(seed): InitSubclass, counters
         return 1;
     }
+    // the layouts' effects are type 999 (1000 and above are the grid types)
+    if (type == 999) {
+        type = 1000;
+    }
     // Room::spawn_entity's shopkeeper variants: a type 17 spawned with SubType 0 rolls
     // Random(4) for its Greed-fight form (variant 3, the achievement 0xf7), one with
     // SubType 1 for the Guy (variant 4, 0xf3). The roll draws whether or not it hits
@@ -31724,6 +31767,7 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
     V2 pos = is_grid_pos(r, tile);
     uint32_t eseed = is_rng_next(&rng);
     int s = is_spawn(g, type, variant, entry.subtype, pos, v2(0, 0), -1, eseed);
+    g->ent[s].spawn_grid = tile;      // Entity+0x648 SpawnGridIndex
     if (g->ent[s].type == 5) {
         g->ent[s].u.pickup.wait = 0;
     }
@@ -31732,10 +31776,11 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
             d->saved_tile[tile] = 1;
         }
     }
-    if (r->type == IS_RT_ISAACS || r->type == IS_RT_ANGEL || (r->type == IS_RT_TREASURE
-            && (cfg >= 0 && IS_TAB(IS_ROOMCFG)[cfg].variant == 100))) {
-        // Room::spawn_entity: the pedestals of Isaac's room, an angel room and the options
-        // treasure rooms are options (taking one makes the others leave)
+    if (r->type == IS_RT_BOSSRUSH || r->type == IS_RT_ANGEL || (r->type == IS_RT_TREASURE
+            && cfg >= 0 && (IS_TAB(IS_ROOMCFG)[cfg].subtype == 3
+            || IS_TAB(IS_ROOMCFG)[cfg].subtype == 1))) {
+        // Room::spawn_entity: the pedestals of the boss rush, an angel room and the
+        // treasure rooms of SubType 1 and 3 are options (taking one makes the others leave)
         if (g->ent[s].type == 5 && g->ent[s].variant == 100) {
             g->ent[s].u.pickup.options = 1;
         }

@@ -2629,6 +2629,14 @@ def camwalk(g, t, frames, rng):
     walkthrough(g, t, frames, rng, camp=8)
 
 
+def gurdywalk(g, t, frames, rng):
+    # the walkthrough's Caves floor up to its boss room, a one-cell Gurdy layout (36 from the
+    # room's spawn cell): her first update moves the player to her column at y 400. The
+    # player keeps moving there without shooting (record with --seed=8, 12, 33, 34 or 35:
+    # their start seeds' descriptor 0 is that room)
+    walkthrough(g, t, frames, rng, camp=0)
+
+
 def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
@@ -3812,6 +3820,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "babies": (babies, ["--set-stage=1", "--set-stage-type=0"]),
     "pills": (pills, ["--set-stage=1", "--set-stage-type=0"]),
     "camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
+    "gurdywalk": (gurdywalk, ["--set-stage=3", "--set-stage-type=0"]),
     "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
