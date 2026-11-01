@@ -2475,6 +2475,15 @@ def mr_mine_bridge(g, t, frames, rng):
     walk(g, t, frames, rng, False, 2 | 8 | 128 | 256, between=bomb)
 
 
+def tumors(g, t, frames, rng, variant_type=229, count=3):
+    # the Tumor (229) or Psy Tumor (253): the diagonal drift, the random shots and the ones
+    # the damage taken brings
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(count):
+        spawn(g, variant_type, 0, 160 + 150 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8 | 128 | 256)
+
+
 def lust_bosses(g, t, frames, rng):
     # Lust and Super Lust: the walk at the player, the plain sight speed-up and the
     # super variant's creep trail
@@ -4088,6 +4097,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "status-charm": (lambda g, t, f, r: status_fight(g, t, f, r,
         "if e.Type == 10 then e:AddCharmed(150) end"),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "status-tumor-fear": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "e:AddFear(EntityRef(p), 150)", (229, 253)), ["--set-stage=3", "--set-stage-type=0"]),
+    "status-tumor-confusion": (lambda g, t, f, r: status_fight(g, t, f, r,
+        "e:AddConfusion(EntityRef(p), 150, false)", (229, 253)),
+        ["--set-stage=3", "--set-stage-type=0"]),
     "items-gb-bug-rerolls": (lambda g, t, f, r: items_gb_bug(g, t, f, r, True),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-gb-bug": (items_gb_bug, ["--set-stage=1", "--set-stage-type=0"]),
@@ -4412,6 +4426,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "mr-mines-weak": (lambda g, t, f, r: mr_mines(g, t, f, r, hp=6),
         ["--set-stage=3", "--set-stage-type=0"]),
     "mr-mine-bridge": (mr_mine_bridge, ["--set-stage=3", "--set-stage-type=0"]),
+    "tumors": (tumors, ["--set-stage=3", "--set-stage-type=0"]),
+    "psy-tumors": (lambda g, t, f, r: tumors(g, t, f, r, 253, 2),
+        ["--set-stage=3", "--set-stage-type=0"]),
     "lust-bosses": (lust_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "envy-bosses": (envy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "sloth-bosses": (sloth_bosses, ["--set-stage=1", "--set-stage-type=0"]),

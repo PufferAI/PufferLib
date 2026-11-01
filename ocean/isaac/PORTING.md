@@ -436,7 +436,7 @@ at 0:
 - Scenarios: `dangle-bosses`, `dingle-champion-bosses`, `turdlings-bosses`,
   `gurglings-plain`.
 
-## Progress: Mr. Mine (1 November)
+## Progress: Mr. Mine and the Tumors (1 November)
 
 Merged, traced on two or more seeds per path (debug counts), the shared set at 0:
 
@@ -455,6 +455,13 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
   the drip's update), not at the list's end.
 - Scenarios: `mr-mines` (shooting, plain Caves), `mr-mines-flooded`, `mr-mines-no-pits`,
   `mr-mines-weak` (6 HP: the deaths), `mr-mine-bridge` (a bomb bridges its only pit).
+- The Tumor (229) and the Psy Tumor (253, its shots homing) in `is_ai_swarmer`: the
+  diagonal drift (Skatole's slower push, MoveRandomly when confused, the flight when
+  feared or shrunk), the nine-shot ring at the Shoot event of a ShootUp/ShootDown played
+  one frame in a hundred or every fifth frame while the damage taken is ahead of the shots
+  (V1.x; V1.y catches up by Random() + 1 steps), and the friction (0.2 under ShootDown
+  only). The Swarmer (91) and Camillo Jr. (230) share the function and stay asserted.
+  Scenarios: `tumors`, `psy-tumors`, `status-tumor-fear`, `status-tumor-confusion`.
 
 ## Work list, in order
 
@@ -476,10 +483,11 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
    effect items (Taurus, the zodiac items, Varicose Veins, Fruit Cake, Cone Head, Metal
    Plate, ...). Census counts per item are in the inventory below.
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
-4. **Enemies of floors 1-3** (about 300 with variants; The Haunt and Mr. Mine done): the
-   NPC types the census meets with no AI (Caves: Tumor, Cross Stone Shooter, Dank Squirt,
-   Gaping Maw, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma Small,
-   Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, the fly's spit.
+4. **Enemies of floors 1-3** (about 300 with variants; The Haunt, Mr. Mine and the Tumor
+   done): the NPC types the census meets with no AI (Caves: Cross Stone Shooter, Dank
+   Squirt, Gaping Maw, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma
+   Small, Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, the fly's
+   spit.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the remaining tear flags in `is_tear_hit`, split tears and lasers, spectral
    tears on the grid, Eve's Mascara, Libra.
@@ -695,7 +703,7 @@ Partly ported AIs (an identity assert inside): Pooter variant 2 (14), Psychic Ma
 Dank Squirt (220.1), Cross Stone Shooter (202.10), the Gurglings' subtype 2 (237), The
 Husk (67.1), Scolex and The Frail (62.1, 62.2), Fistula variant 1 (71-73: Teratoma's
 walkers), Vis variant 22 (39/49), Little Horn and Rag Man variants (404, 405), Pitfall
-variant 3 (291).
+variant 3 (291), `is_ai_swarmer`'s Swarmer (91) and Camillo Jr. (230).
 
 ### Bosses by floor
 

@@ -17740,6 +17740,91 @@ IS_FN IS_NOINLINE void is_ai_mr_mine(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_swarmer for the Tumor (0xe5) and the Psy Tumor (0xfd, its shots homing):
+// it drifts diagonally, pushed 0.45 a frame along its velocity's signs (0.25 with Skatole;
+// MoveRandomly when confused; feared or shrunk it also flees within 80 units), and fires a
+// nine-shot ring at the Shoot event of a ShootUp/ShootDown, which one frame in a hundred
+// plays at random and every fifth frame plays while the damage taken (V1.x, a step per
+// tenth of its health) is ahead; the eighth frame after it floats again V1.y catches up by
+// Random() + 1 steps. Friction is 0.77 a frame, times 0.2 while ShootDown is its animation
+// (not ShootUp) and 0.9 otherwise.
+IS_FN IS_NOINLINE void is_ai_swarmer(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int t = e->type;
+    // the Swarmer (0x5b: its fly spawns, its layer scale and its death's spawn) and Camillo
+    // Jr. (0xe6: the laser from its ShootPos null) are not ported
+    assert(t == 0xe5 || t == 0xfd);
+    if (n->state == 0) {
+        n->state = 4;
+        n->v1 = v2(0, 0);
+        n->state_frame = 0;
+        e->grid_coll = 3;
+        e->vel = is_random_unit_vector(g);
+        return;
+    }
+    e->friction = e->friction * 0.77f;
+    V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    if (!is_frame(g, e, 5, 0)) {
+        if (n->state_frame == 8) {
+            while (!(n->v1.x <= n->v1.y)) {
+                n->v1.y = n->v1.y + (is_random(&g->mt) + 1.0f);
+            }
+        } else if (n->state_frame == 0) {
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
+    } else if (n->v1.x < (1.0f - e->hp / e->max_hp) * 0.1f * 100.0f) {
+        n->v1.x = n->v1.x + 1.0f;
+        is_sprite_play(&e->sprite, 0.0f <= d.y ? IS_AN_ShootDown : IS_AN_ShootUp, 0);
+        e->target_pos = d;
+        e->flip_x = d.x < 0.0f;
+    }
+    if (is_random_n(&g->mt, 100) == 0 && !(e->flags & 0x1000a00)) {
+        is_sprite_play(&e->sprite, d.y < 0.0f ? IS_AN_ShootUp : IS_AN_ShootDown, 0);
+        e->target_pos = d;
+        e->flip_x = d.x < 0.0f;
+    }
+    n->state_frame++;
+    // floating again when the shot ends (or, confused, feared or shrunk, every 15 frames)
+    if (is_sprite_finished(&e->sprite, -1)
+            || ((e->flags & 0x1000a00) && is_frame(g, e, 15, e->index))) {
+        is_sprite_play(&e->sprite, d.y < 0.0f ? IS_AN_FloatUp : IS_AN_FloatDown, 0);
+        n->state_frame = 0;
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+        is_sound(g, 0x9e, 2);
+        IsParams q = is_params(g);   // Reset's Random() is the circle angle
+        q.flags = t == 0xfd;
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, e->pos, v2(10.0f, 6.0f), 9, &q, out);
+    }
+    int a = e->sprite.base.anim;
+    int down = 0 <= a && IS_TAB(IS_ANIMS)[a].name == IS_AN_ShootDown;
+    e->friction = e->friction * (down ? 0.2f : 0.9f);
+    if (e->flags & 0x200) {
+        is_pf_move_randomly(g, s, 0);
+        return;
+    }
+    float k = is_has_collectible(&g->player, 9) ? 0.25f : 0.45f;
+    V2 push = v2(k, k);
+    if (e->vel.x <= 0.0f && e->vel.x != 0.0f) {
+        push.x = -push.x;
+    }
+    if (e->vel.y <= 0.0f && e->vel.y != 0.0f) {
+        push.y = -push.y;
+    }
+    e->vel = v2_add(e->vel, v2_div(push, e->friction));
+    if (e->flags & 0x1000800) {
+        V2 to = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+        V2 away = v2(-to.x, -to.y);
+        float f = is_clamp(0.0f, 1.0f, (80.0f - v2_len(away)) * 0.02f);
+        V2 r = v2_resize(away, f);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(r, e->friction));
+        }
+    }
+}
+
 IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
     {14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
     {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14},
@@ -24051,6 +24136,12 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x137:
         is_ai_mr_mine(g, s);
+        break;
+    case 0x5b:
+    case 0xe5:
+    case 0xe6:
+    case 0xfd:
+        is_ai_swarmer(g, s);
         break;
     case 0x1a:
         is_ai_maw(g, s);
