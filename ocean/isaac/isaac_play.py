@@ -34,8 +34,10 @@ FLOOR_SYNC = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256 | 1024 | 2048
 # the syncs of the flies/pooters traces (walk(..., shoot=True, bits=2 | 8)), with the same
 SYNC = 1 | 2 | 4 | 8 | 16 | 64 | 128 | 256 | 1024 | 2048
 WAVE = [(13, 0), (18, 0), (14, 0), (14, 1)]     # isaac_reset's r % 4
-# isaac_play_status's ints: enemies, health, room index, room type, bosses, stage, cleared
-STATUS = 7
+# isaac_play_status's ints: enemies, health, room index, room type, bosses, stage, cleared,
+# dead (the game's death: its Dead flag, or no red, soul or bone hearts), then the hearts one
+# by one (red, soul, black bits, eternal, bone, containers) and the Dead flag alone
+STATUS = 15
 RT_BOSS = 5         # eRoomType ROOM_BOSS
 # isaac_play_act's answer when an assert failed in the runner (isaac_play.c PLAY_FAULT; a
 # failed import answers 0): the run ends as a fault, as the env ends an episode
@@ -112,7 +114,7 @@ def episode(lib, path, rng, open_doors):
             done = "fault"
         elif status[2] != room:
             done = "left"           # out through an open door (the arena has no rooms)
-        elif frames > 0 and status[1] <= 0:
+        elif frames > 0 and status[7]:
             done = "died"
         elif frames > 0 and status[0] == 0:
             done = "cleared"
@@ -188,7 +190,7 @@ def floor_episode(lib, path, rng):
         done = None
         if not ok:
             done = "fault"
-        elif n > 29 and s[1] <= 0:
+        elif n > 29 and s[7]:
             done = "died"
         elif n >= 29 and (n - 29) % FRAMESKIP == 0:
             if floor_steps == FLOOR_STEPS:

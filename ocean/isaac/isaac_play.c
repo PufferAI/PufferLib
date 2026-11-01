@@ -146,7 +146,11 @@ const unsigned char* isaac_play_mask(void) {
 // The env's episode bookkeeping on the imported state, ISAAC_PLAY_STATUS ints: live enemies
 // (is_obs_live_enemy, as isaac_enemies counts them), the player's health (isaac_health:
 // red, soul, eternal), the room index, the room type, the live bosses (isaac_bosses), the
-// stage and the current room's clear bit (the descriptor's flags, imported every frame)
+// stage, the current room's clear bit (the descriptor's flags, imported every frame), the
+// player's death (its entity's Dead, or Entity_Player::TakeDamage's rule: no red, soul or
+// bone hearts left; bone hearts keep a player alive, so the health sum alone misreads a
+// run whose last hearts are bones) and, for the runners' logs, the hearts one by one: red,
+// soul, the black-heart bits, eternal, bone, the containers and the entity's Dead flag
 void isaac_play_status(int* out) {
     int n = 0, bosses = 0;
     for (int k = 1; k < play_g.n_order; k++) {
@@ -155,6 +159,7 @@ void isaac_play_status(int* out) {
         bosses += is_obs_live_enemy(e) && e->u.npc.boss;
     }
     const IsPlayer* p = &play_g.player;
+    int dead = play_g.ent[0].dead;
     out[0] = n;
     out[1] = p->hearts + p->soul_hearts + p->eternal_hearts;
     out[2] = play_g.room_index;
@@ -162,6 +167,14 @@ void isaac_play_status(int* out) {
     out[4] = bosses;
     out[5] = play_g.stage;
     out[6] = is_desc(&play_g, play_g.room_index)->flags & 1;
+    out[7] = dead || (p->hearts < 1 && p->soul_hearts < 1 && p->bone_hearts < 1);
+    out[8] = p->hearts;
+    out[9] = p->soul_hearts;
+    out[10] = p->black_hearts;
+    out[11] = p->eternal_hearts;
+    out[12] = p->bone_hearts;
+    out[13] = p->max_hearts;
+    out[14] = dead;
 }
 
 const float* isaac_play_obs(void) {

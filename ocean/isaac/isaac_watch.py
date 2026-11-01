@@ -150,7 +150,7 @@ class Watch:
         while True:
             if s[2] != first_room:
                 return "left", steps, wave, start - s[1]
-            if frames > 0 and s[1] <= 0:
+            if frames > 0 and s[7]:
                 return "died", steps, wave, start - s[1]
             if frames > 0 and s[0] == 0:
                 return "cleared", steps, wave, start - s[1]
@@ -185,7 +185,9 @@ class Watch:
         rooms, cleared, bosses, boss_seen = {(s[5], s[2])}, 0, 0, False
         stage, held, steps, floor_steps, frames = s[5], 0, 0, 0, 0
         while True:
-            if s[1] <= 0:
+            if s[7]:
+                print("  death: red %d soul %d black %#x eternal %d bone %d containers %d, "
+                    "Dead %d" % s[8:15], flush=True)
                 return "died", steps, seed, len(rooms), cleared, bosses, stage
             if frames % FRAMESKIP == 0:
                 if floor_steps == FLOOR_STEPS:
