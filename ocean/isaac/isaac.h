@@ -24096,6 +24096,8 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         }
     } else {
         if (!(f & 0x100)) {
+            // +0xed8 counts the frames spent on a Punching Bag (GetPlayerTarget's decoy):
+            // past 180 the NPC ignores decoys (-1) until it has counted back to -180
             if (n->ed8 < 0xb5) {
                 if (n->ed8 < -0xb4) {
                     n->ed8 = 0;
@@ -24103,7 +24105,10 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
             } else {
                 n->ed8 = -1;
             }
-            if (n->ed8 != 0) {
+            const IsEnt* t = &g->ent[is_player_target(g, e)];
+            if (t->type == 3 && t->variant == 0x43) {
+                n->ed8++;
+            } else if (n->ed8 != 0) {
                 n->ed8--;
             }
         }

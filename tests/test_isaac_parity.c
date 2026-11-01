@@ -1414,6 +1414,7 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_I(u.npc.i1);
         CMP_I(u.npc.i2);
         CMP_I(u.npc.ed0);
+        CMP_I(u.npc.ed8);
         CMP_F(u.npc.ai_speed);
         CMP_F(u.npc.held_target.x);
         CMP_F(u.npc.held_target.y);
