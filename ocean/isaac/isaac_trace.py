@@ -1670,6 +1670,22 @@ def pile(g, t, frames, rng):
         g.reply(["held 0"])
 
 
+def lucky_penny(g, t, frames, rng):
+    # two Lucky Pennies walked over: each adds its coin, DonateLuck's luck (EvaluateItems)
+    # and the happy animation
+    g.lua("for i = 1, 2 do Isaac.Spawn(5, 20, 5, Isaac.GetPlayer(0).Position "
+        "+ Vector(60 * i, 0), Vector(0, 0), nil) end return 1")
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    n, held = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 2 if 5 < n < 90 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def pedestal(g, t, frames, rng):
     # the collectible pedestal at the standing player: the trace stops a few frames after
     # the item is queued (AddCollectible is the items slice)
@@ -2072,6 +2088,33 @@ def gemini_bosses(g, t, frames, rng):
         hp=30, variants=(0, 1), cap_children=False)
 
 
+def haunt_bosses(g, t, frames, rng, subtype, hp=60, item=0):
+    # The Haunt: immune in its skin while its Lil Haunts (25 HP, not bosses) orbit it, then
+    # it peels and floats along the top wall spitting and firing its beam down (SubType 1,
+    # the black one, throws spiders instead of the beam). SubType 0 rolls a boss colour
+    # (Entity_NPC::Init), so a normal Haunt is a matter of seeds. `item` is given first:
+    # Polyphemus kills the Lil Haunts in a hit or two, a full-health Haunt lives to attack
+    if item:
+        g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
+    boss_fight(g, t, frames, rng, [(260, 0, subtype, 320, 200)], (260,), hp=hp,
+        variants=(0,), cap_children=False)
+
+
+def lil_haunts(g, t, frames, rng):
+    # three Lil Haunts with no parent: they break away at once, chase and shoot
+    boss_fight(g, t, frames, rng, [(260, 10, 0, 200, 200), (260, 10, 0, 440, 200),
+        (260, 10, 0, 320, 360)], (260,))
+
+
+def lil_haunt_orphan(g, t, frames, rng):
+    # a Lil Haunt whose parent (a weak gaper, set from Lua) dies is killed with it
+    g.lua("local e = Isaac.Spawn(10, 0, 0, Vector(320, 200), Vector(0, 0), nil) "
+        "e.MaxHitPoints = 5 e.HitPoints = 5 "
+        "local l = Isaac.Spawn(260, 10, 0, Vector(440, 200), Vector(0, 0), nil) "
+        "l.Parent = e return 1")
+    boss_fight(g, t, frames, rng, [], (260,))
+
+
 def hollow_bosses(g, t, frames, rng):
     # The Hollow (Larry Jr. variant 1): the same chain, its dark tint and the fart
     cells = [(250, 200), (290, 200), (330, 200), (370, 200), (150, 360), (190, 360),
@@ -2250,11 +2293,6 @@ def peep_bosses(g, t, frames, rng):
 def chub_bosses(g, t, frames, rng):
     # Chub: the charge and the segmented body that follows him
     boss_fight(g, t, frames, rng, [(28, 0, 0, 320, 200)], (28,), hp=60, variants=(0,))
-
-
-def haunt_bosses(g, t, frames, rng):
-    # The Haunt: the three phases (the floating body, the charge and the little haunts)
-    boss_fight(g, t, frames, rng, [(260, 0, 0, 320, 200)], (260,), hp=60, variants=(0,))
 
 
 def monstro2_bosses(g, t, frames, rng):
@@ -2656,10 +2694,12 @@ def items_familiar_floor(g, t, frames, rng, item):
     floor_transition_direct(g, t, frames, rng, bits=64)
 
 
-def items_little_steven_bomb(g, t, frames, rng):
-    g.lua('Isaac.ExecuteCommand("debug 3") '
-        'local p = Isaac.GetPlayer(0) p:AddCollectible(100, 0, true) '
-        'Isaac.Spawn(4, 0, 0, p.Position, Vector(0, 0), nil) return 1')
+def items_familiar_bomb(g, t, frames, rng, items):
+    # a bomb at the standing player among the familiars of `items`
+    # (Entity_Familiar::TakeDamage)
+    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) '
+        + "".join("p:AddCollectible(%d, 0, true) " % i for i in items)
+        + 'Isaac.Spawn(4, 0, 0, p.Position, Vector(0, 0), nil) return 1')
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 1024 | 2048)])
     n = 0
     while n < frames:
@@ -3475,8 +3515,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-floor": (lambda g, t, f, r: items_familiar_floor(g, t, f, r, 100),
         ["--set-stage=1", "--set-stage-type=0"]),
-    "items-little-steven-bomb": (items_little_steven_bomb,
+    "items-little-steven-bomb": (lambda g, t, f, r: items_familiar_bomb(g, t, f, r, [100]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-familiars-bomb": (lambda g, t, f, r: items_familiar_bomb(g, t, f, r,
+        [8, 67, 113, 128, 435, 57]), ["--set-stage=1", "--set-stage-type=0"]),
     "items-synthoil": (items_synthoil, ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 70),
         ["--set-stage=1", "--set-stage-type=0"]),
@@ -3590,6 +3632,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups-random": (random_pickups, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups-pedestal-grid": (pedestal_grid, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
+    "lucky-penny": (lucky_penny, ["--set-stage=1", "--set-stage-type=0"]),
     "pile": (pile, ["--set-stage=1", "--set-stage-type=0"]),
     "levels": (levels, ["--set-stage=1", "--set-stage-type=0"]),
     "shoot": (shoot, ["--set-stage=1", "--set-stage-type=0"]),
@@ -3631,6 +3674,14 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "ovum-bosses": (ovum_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gemini-bosses": (gemini_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "haunt-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 0),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "haunt-black-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "haunt-polyphemus-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 0, 0, 169),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "lil-haunts": (lil_haunts, ["--set-stage=1", "--set-stage-type=0"]),
+    "lil-haunt-orphan": (lil_haunt_orphan, ["--set-stage=1", "--set-stage-type=0"]),
     "dinglepoop-bosses": (dinglepoop_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke-bosses": (duke_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke0-bosses": (duke0_bosses, ["--set-stage=1", "--set-stage-type=0"]),
@@ -3652,7 +3703,6 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "chub-bosses": (chub_bosses, ["--set-stage=1", "--set-stage-type=0"]),
-    "haunt-bosses": (haunt_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "monstro2-bosses": (monstro2_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"]),

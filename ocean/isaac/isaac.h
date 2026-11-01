@@ -2096,6 +2096,7 @@ IS_FN void is_slot_init(IsGame* g, IsEnt* e);
 IS_FN const IsItemCfg* is_item_config(int id);
 IS_FN const IsItemCfg* is_trinket_config(int id);
 IS_FN void is_evaluate_items(IsGame* g);
+IS_FN void is_player_extra_animation(IsGame* g, int anim, int sound);
 IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched);
 IS_FN int is_item_pool_get_trinket(IsGame* g);
 IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
@@ -2539,7 +2540,7 @@ IS_FN IS_NOINLINE void is_player_collide_with_grid(IsGame* g, IsEnt* e, int prob
 // game's own Lua callback points around an NPC's AI, through a hook (the surrounding draws
 // stay here) so the parity tests can replay the game's draws and check state from the
 // trace. kind: 'I' effect Init and 'U' synchronous update of the effect just spawned (arg:
-// variant), 'S' a sound (arg: id << 8 | replay delay), 'B'/'A' before/after an NPC's AI
+// variant), 'S' a sound (arg: id << 16 | replay delay), 'B'/'A' before/after an NPC's AI
 // (arg: its slot); the frame's sync points (is_game_update): 'P' after a player update
 // (arg: 1 on the odd frame), 'D' before an update-list entity's update (arg: slot; -1
 // before the collisions), 'E' after a tear's, projectile's or pickup's update (arg:
@@ -2559,13 +2560,13 @@ IS_FN void is_hook(IsGame* g, char kind, int arg) {
 
 // Manager::PlaySound
 IS_FN void is_sound(IsGame* g, int id, int delay) {
-    is_hook(g, 'S', id << 8 | delay);
+    is_hook(g, 'S', id << 16 | delay);
 }
 
 // Manager::PlaySound from inside an effect's Init: the replay draw belongs to the Init,
 // whose MT the 'I' hook takes, so only the sound's replay delay is recorded ('s')
 IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
-    is_hook(g, 's', id << 8 | delay);
+    is_hook(g, 's', id << 16 | delay);
 }
 
 // ItemOverlay::Show / Update: giantbook.xml's GiantBook.anm2 entries the sim shows, 1 (The
@@ -3645,6 +3646,7 @@ IS_FN void is_ai_rag_man(IsGame* g, int s);
 IS_FN void is_ai_pitfall(IsGame* g, int s);
 IS_FN void is_ai_pin(IsGame* g, int s);
 IS_FN void is_ai_little_horn(IsGame* g, int s);
+IS_FN void is_ai_haunt(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
@@ -11408,7 +11410,12 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
             assert(0);  // coin trinket effects
         }
         if (e->subtype == 5) {
-            assert(0);  // DonateLuck + EvaluateItems
+            // the Lucky Penny: Entity_Player::DonateLuck(1) (its luck, the luck cache
+            // dirty, EvaluateItems), the "Luck Up" text (render-only) and AnimateHappy
+            p->donate_luck += 1;
+            p->dirty |= 0x400;
+            is_evaluate_items(g);
+            is_player_extra_animation(g, IS_AN_Happy, 0x10c);
         }
         goto success;
     }
@@ -14703,14 +14710,14 @@ IS_FN int is_announcer_delay(const IsGame* g) {
     return g->voice_mode == 0 ? 0x384 : 2;
 }
 
-// FUN_00652e40: a voice still pending plays at once with its stored replay delay (900 is past
-// the 'S' hook's 8 bits: the 'Q' hook), then the new one waits `timer` updates
-// (is_player_update plays it). A timer of 0 would play it at once: no ported caller passes it
+// FUN_00652e40: a voice still pending plays at once with its stored replay delay, then the
+// new one waits `timer` updates (is_player_update plays it). A timer of 0 would play it at
+// once: no ported caller passes it
 IS_FN void is_player_delay_voice(IsGame* g, int sound, int timer) {
     IsPlayer* p = &g->player;
     assert(timer > 0);
     if (p->delayed_sound != 0 && p->delayed_sound_timer > 0) {
-        is_hook(g, 'Q', p->delayed_sound << 16 | p->delayed_sound_delay);
+        is_sound(g, p->delayed_sound, p->delayed_sound_delay);
     }
     p->delayed_sound = sound;
     p->delayed_sound_timer = timer;
@@ -14823,7 +14830,7 @@ IS_FN void is_use_card(IsGame* g, int card) {
         } else {
             // Manager::PlaySound at once, with the announcer's replay delay
             int sound = card == 9 ? 0x15d : sounds[card - 0x17];
-            is_hook(g, 'Q', sound << 16 | is_announcer_delay(g));
+            is_sound(g, sound, is_announcer_delay(g));
         }
     }
 }
@@ -15021,7 +15028,10 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
                 continue;
             }
             if (t == 3) {
-                assert(e->variant == 5);   // Entity_Familiar::TakeDamage
+                // Entity_Familiar::TakeDamage: Isaac's Heart (0x3e) passes the hit to the
+                // player and the Punching Bag (0x43) is knocked back; every other familiar
+                // takes it as an entity (with no hit points, as most have, it is ignored)
+                assert(e->variant != 0x3e && e->variant != 0x43);
                 is_take_damage(g, e, 50.0f <= strength ? 2.0f : 1.0f,
                     dmg_flags | 0x40, 30, source);
             } else {
@@ -22432,6 +22442,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0xef:
         is_ai_larryjr(g, s);
         break;
+    case 0x104:
+        is_ai_haunt(g, s);
+        break;
     case 0x105:
         is_ai_dingle(g, s);
         break;
@@ -28456,6 +28469,254 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_haunt's Lil Haunt (260.10) past its first update: it orbits its parent until
+// it breaks away (at once without one: no parent counts as a SubType 0 one with no Lil
+// Haunts), then chases the player with a shot now and then; it is immune while orbiting,
+// drifts back inside the room unless orbiting and dies with its parent
+IS_FN void is_ai_lil_haunt(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 4) {
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        is_sprite_play(&e->sprite, IS_AN_FloatChase, 0);
+        const IsEnt* p = &g->ent[is_player_target(g, e)];
+        V2 lead = v2_mul(v2_mul(p->vel, v2_len(d)), 0.5f);
+        e->vel = v2_add(e->vel, v2_mul(v2_norm(v2_add(d, lead)), 0.5f));
+        int sf = n->state_frame;
+        n->state_frame = sf + 1;
+        e->flip_x = 0.0f < e->vel.x;
+        e->friction *= 0.95f;
+        if (0x5a < sf && v2_len_sq(d) < 40000.0f && is_random_n(&g->mt, 0x32) == 0) {
+            n->state = 8;
+            V2 aim = v2_sub(v2_add(p->pos, v2_mul(p->vel, 5.0f)), e->pos);
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(aim), 10.0f), 0, &q, out);
+        }
+    } else if (n->state == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Chase, 0);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        n->state_frame = 0;
+        e->friction *= 0.5f;
+    } else if (n->state == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Float, 0);
+        int psub = 0, pcount = 0;
+        if (0 <= e->parent) {
+            // evenly spread around the parent by its Lil Haunt count (a SubType 0 parent
+            // spreads them over 3, closing to 2 between frames 90 and 150 of their own)
+            const IsEnt* par = &g->ent[e->parent];
+            psub = par->subtype;
+            pcount = par->u.npc.i1;
+            float spread = (float)pcount;
+            if (psub == 0) {
+                int fc = is_frame_count(g, e);
+                spread = 3.0f;
+                if (0x5a < fc) {
+                    spread = 2.0f;
+                    if (fc < 0x96) {
+                        spread = is_lerp(3.0f, 2.0f, (float)(fc - 0x5a) / 60.0f);
+                    }
+                }
+            }
+            float rf = (float)is_room_frame_count(g);
+            float deg = rf + rf + (float)n->i1 / spread * 360.0f - 40.0f;
+            e->pos = v2_add(par->pos, v2_mul(is_from_angle(deg), 50.0f));
+        }
+        e->friction *= 0.5f;
+        if (0.0f < e->damage_taken) {
+            e->damage_taken = 0.0f;
+            e->damage_flags = 0;
+            e->n_damage = 0;
+        }
+        if (((psub != 0 || n->i1 == 0) && 0x5a < is_frame_count(g, e))
+                || (psub == 0 && pcount < 3)) {
+            n->state = 4;
+            e->ent_coll = 4;
+        }
+    }
+    if (n->state != 3) {
+        // Vector2::Lerp(target, 0.3) in place toward the clamped position
+        V2 c = is_clamped_position_margins(&g->room, e->pos, 0.0f, 0.0f, 0.0f, 0.0f);
+        e->pos.y = (c.y - e->pos.y) * 0.3f + e->pos.y;
+        e->pos.x = (c.x - e->pos.x) * 0.3f + e->pos.x;
+    }
+    if (0 <= e->parent && g->ent[e->parent].dead) {
+        is_kill(g, e);
+    }
+}
+
+// Entity_NPC::ai_haunt: The Haunt (260.0) and its Lil Haunts (260.10). The Haunt spawns I1
+// Lil Haunts around itself (3, SubType 1 two) and stays immune in its skin while any of them
+// names it as parent (recounted every 4th frame), then peels and floats along the room's
+// top, turning at the side walls, spitting or firing its beam down (SubType 1 throws
+// spiders instead). Colours and layer alphas are render-only; the peel's Game+0x111960 flag
+// is never read. The pink Haunt (SubType 2) bounces its beams off the walls (laser
+// TearFlags 0x80000, Entity_Laser::update_laser), which the sim's beams lack
+IS_FN IS_NOINLINE void is_ai_haunt(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state_frame = 0;
+        if (e->variant == 0) {
+            assert(e->subtype != 2);
+            e->ent_coll = 2;
+            e->grid_coll = 3;
+            n->i1 = e->subtype == 1 ? 2 : 3;
+            for (int i = 0; i < n->i1; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 off = v2_mul(is_from_angle((float)i / (float)n->i1 * 360.0f), 50.0f);
+                int c = is_spawn(g, 0x104, 10, 0, v2_add(e->pos, off), v2(0, 0), s, seed);
+                g->ent[c].parent = s;
+                g->ent[c].u.npc.i1 = i;
+            }
+            e->target_pos = v2(0.3f, 0.0f);
+            e->flags |= 0x10;
+            n->state = 4;
+        } else {
+            e->flags |= 0x80000000ull;
+            e->grid_coll = 0;
+            e->ent_coll = 1;
+            n->state = 3;
+        }
+        e->invincible = 1;
+        return;
+    }
+    e->invincible = 0;
+    if (e->variant != 0) {
+        if (e->variant == 10) {
+            is_ai_lil_haunt(g, s);
+        }
+        return;
+    }
+    if (0 < n->i1 && is_frame(g, e, 4, 0)) {
+        n->i1 = 0;
+        int16_t q[IS_MAX_ENT];
+        int k = is_query_type(g, 0x104, 10, q);
+        for (int i = 0; i < k; i++) {
+            if (g->ent[q[i]].parent == s) {
+                n->i1++;
+            }
+        }
+    }
+    if ((n->state == 4 || n->state == 0x10) && 0.0f < e->damage_taken) {
+        // immune in the skin and while peeling: the queued damage is dropped
+        e->damage_taken = 0.0f;
+        e->damage_flags = 0;
+        e->n_damage = 0;
+    }
+    if (n->state == 4) {
+        if (n->i1 < 1) {
+            // its last Lil Haunt gone, the skin rises toward the top as it plays, then peels
+            e->flags &= ~0x10ull;
+            is_sprite_play(&e->sprite, IS_AN_AngrySkin, 0);
+            is_sound(g, 300, 600);
+            const IsAnimState* a = &e->sprite.base;
+            float t = a->position / (float)IS_TAB(IS_ANIMS)[a->anim].frame_num;
+            e->pos.y = (g->room.top + 20.0f - e->pos.y) * t + e->pos.y;
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Peel, 0);
+                is_sound(g, 0x13a, 2);
+                n->state = 0x10;
+            }
+            e->friction *= 0.5f;
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_IdleSkin, 0);
+            is_pf_move_randomly_boss(g, s, 0);
+            e->friction *= 0.9f;
+        }
+    } else if (n->state == 0x10) {
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+            e->ent_coll = 2;
+        }
+    } else if (n->state == 3) {
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_IdleNoSkin, 0);
+        }
+        V2 d = v2_sub(is_calc_target_position(g, e), e->pos);
+        if (fabsf(d.y) < 40.0f && is_random_n(&g->mt, 0x28) == 0) {
+            // level with the player: turn toward it with a burst
+            float tx = fabsf(e->target_pos.x), vx = fabsf(e->vel.x);
+            if (0.0f <= d.x) {
+                e->target_pos.x = tx;
+                e->vel.x = is_random(&g->mt) * 5.0f + 10.0f + vx;
+            } else {
+                e->target_pos.x = -tx;
+                e->vel.x = -vx - (is_random(&g->mt) * 5.0f + 10.0f);
+            }
+            is_sprite_play(&e->sprite, IS_AN_AngryNoSkin, 0);
+        }
+        int sf = n->state_frame;
+        n->state_frame = sf + 1;
+        if (0x3c < sf && is_random_n(&g->mt, 0x3c) == 0) {
+            if (is_random_n(&g->mt, 2) == 0) {
+                n->state = 8;
+                n->v2.x = 0.0f;
+            } else {
+                n->state = 9;
+            }
+        }
+    }
+    // the attack picked runs in the same update
+    if (n->state == 8) {
+        is_sprite_play(&e->sprite, IS_AN_SpitNoSkin, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, v2_add(e->pos, e->vel), v2(0.0f, 10.0f), 5, &q, out);
+            is_sound(g, 0x132, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 9) {
+        is_sprite_play(&e->sprite, IS_AN_LaserNoSkin, 0);
+        int shoot = is_sprite_event(&e->sprite, IS_EV_Shoot);
+        if (shoot && e->subtype == 1) {
+            // a spider halfway to the player, half the time another up to 50 away from it
+            const IsEnt* p = &g->ent[is_player_target(g, e)];
+            V2 mid = v2_add(e->pos, v2_mul(v2_sub(p->pos, e->pos), 0.5f));
+            is_npc_throw_spider(g, s, is_find_free_pickup_spawn(g, mid, 0.0f, 0), 0, -50.0f);
+            if (is_random_n(&g->mt, 2) == 0) {
+                float r = is_random(&g->mt) * 50.0f;
+                V2 u = is_random_unit_vector(g);
+                V2 at = v2_add(v2_add(e->pos, v2_mul(v2_sub(p->pos, e->pos), 0.5f)),
+                    v2_mul(u, r));
+                at = is_clamped_position_margins(&g->room, at, 0.0f, 0.0f, 0.0f, 0.0f);
+                is_npc_throw_spider(g, s, is_find_free_pickup_spawn(g, at, 0.0f, 0), 0,
+                    -50.0f);
+            }
+        } else if (shoot) {
+            // straight down
+            int l = is_laser_shoot_angle(g, 1, e->pos, 90.0f, 10, v2(0.0f, -50.0f), s);
+            g->ent[l].u.laser.depth = 3000.0f;   // DepthOffset (render only)
+            is_laser_update(g, l);
+        }
+        if (shoot) {
+            is_sound(g, 0x131, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    }
+    if (n->state == 8 || n->state == 3 || n->state == 9) {
+        e->vel = v2_add(e->vel, e->target_pos);
+        if (e->grid_hit && 0.5f < fabsf(e->grid_normal.x)) {
+            e->target_pos = v2(-e->target_pos.x, -e->target_pos.y);
+            e->vel = v2_add(e->vel, v2_mul(e->target_pos, 15.0f));
+        }
+    }
+    e->friction *= 0.96f;
+    if (n->state != 4) {
+        e->pos.y = g->room.top + 30.0f;
+    }
+}
+
 // ai_pin's trail tables by chain depth: the trail entry each body segment stands at (the
 // game's DAT_009602d0 for Pin and The Frail, DAT_00960300 for Scolex)
 IS_TABLE(int8_t, IS_PIN_TRAIL_IDX, [9], {0, 0, 2, 4, 6, 8, 0, 0, 0})
@@ -28936,7 +29197,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
         || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
-        || t == 0x195 || t == 0x3e || t == 0xed);
+        || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104);
     assert(!(e->flags & 0x20000100) && !(o->flags & 0x100));
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {

@@ -2226,28 +2226,18 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
     if (kind == 's') {
         // a sound played inside an effect's Init: the Init's MT resync took its draw, only
         // the replay delay is recorded
-        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
-        assert(id < dr.n_sounds);
-        if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
-            dr.until[id] = now + (arg & 0xff);
-        }
-        return;
-    }
-    if (kind == 'Q') {
-        // UseCard's announcer uses a replay delay too large for the ordinary sound hook.
         int id = arg >> 16, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
             dr.until[id] = now + (arg & 0xffff);
-            is_random_n(&g->mt, dr.samples[id]);
         }
         return;
     }
     if (kind == 'S') {
-        int id = arg >> 8, now = (dr.isaac_frame + dr.grid_phase) >> 1;
+        int id = arg >> 16, now = (dr.isaac_frame + dr.grid_phase) >> 1;
         assert(id < dr.n_sounds);
         if (dr.samples[id] != 0 && (dr.until[id] <= now || dr.until[id] < 0)) {
-            dr.until[id] = now + (arg & 0xff);
+            dr.until[id] = now + (arg & 0xffff);
             is_random_n(&g->mt, dr.samples[id]);
         }
         return;
