@@ -3169,11 +3169,26 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
             flags |= 0x20;
         }
     }
+    // Spider Bite: a slowing tear on Random(4 - Luck * 0.2) == 0 (Holy Light's roll before
+    // it and Ball of Tar's after it belong to unported items)
+    if (is_has_collectible(p, 0x59)) {
+        int n = 4 - (int)(p->luck * 0.2f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 8;
+        }
+    }
     // The Common Cold: a poison tear on Random(4 - Luck * 0.25) == 0
     if (is_has_collectible(p, 0x67)) {
         int n = 4 - (int)(p->luck * 0.25f);
         if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
             flags |= 0x10;
+        }
+    }
+    // Mom's Eyeshadow: a charming tear on Random(10 - Luck * 0.334) == 0
+    if (is_has_collectible(p, 0xc8)) {
+        int n = 10 - (int)(p->luck * 0.334f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x2000;
         }
     }
     // Iron Bar: a confusing tear on Random(10 - Luck * 0.334) == 0
@@ -10715,9 +10730,9 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
-        76, 81, 87, 89, 90, 116, 117, 125, 134, 135,
+        76, 81, 87, 90, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 156, 161, 162, 168,
-        180, 191, 199, 200, 202, 204, 205, 210, 211, 212, 213, 214, 215,
+        180, 191, 199, 202, 204, 205, 210, 211, 212, 213, 214, 215,
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 333, 335,

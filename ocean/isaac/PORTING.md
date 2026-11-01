@@ -480,6 +480,10 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
   `is_bomb_tearflag_effects`, then BombDamage of its damage within 60, a poisonous one's
   splat, the explosion effect). Game::BombDamage applies the blast's status flags (slow,
   freeze, charm, confusion, fear, the mark, shrink) instead of asserting on them.
+- Spider Bite and Mom's Eyeshadow leave the unported list: GetTearHitParams' slowing
+  (Random(4 - Luck * 0.2)) and charming (Random(10 - Luck * 0.334)) rolls were all they
+  lacked (their other use is the tear's tint). Scenarios `items-spider-bite-tears`,
+  `items-eyeshadow-tears`.
 - Not done: an explosive tear's hit on an enemy (the hit skips the damage block; a
   piercing Fire Mind tear asserts on its next hit), the Midas freeze, the beam of light,
   the subtype-2 and Ludovico paths of the blast.
@@ -501,7 +505,7 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
    spiders (Juicy Sack, Spider Mod, Spiderbaby), Incubus and Fate's Reward.
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
-   Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,
+   Rubber Cement, Parasitoid, Lost Contact, ...), bomb items (Scatter,
    Glitter, Butt, Sad, Hot, Sticky Bombs, Bomber Boy, Bobby-Bomb, Mr. Mega), the Technology
    lasers and other weapon types (Technology, Tech.5, Tech X, Ludovico, Epic Fetus, Dr.
    Fetus, Mom's Knife, Ipecac), survival items (Holy Mantle, Gnawed Leaf, Celtic Cross,
@@ -584,16 +588,16 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 156)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 154)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (88):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
-Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Dead Bird (117) **4**,
+**Treasure (86):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+Vision (76) **6**, Loki's Horns (87) **2**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
 (153) **4**, Ankh (161) **5**, Celtic Cross (162) **4**,
-Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**, Mom's
-Eyeshadow (200) **6**, Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Spiderbaby (211)
+Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**,
+Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Spiderbaby (211)
 **4**, Lost Contact (213) **4**, Anemic (214), Mom's Wig (217) **9**, Sad Bombs (220),
 Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**, Piggy Bank (227)
 **3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2 (234) **5**, E.
