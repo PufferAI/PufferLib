@@ -3063,19 +3063,28 @@ IS_FN V2 is_tear_inheritance(const IsPlayer* p, V2 dir) {
     return a;
 }
 
-// Entity_Player::FireTearEx for a plain shot: GetTearHitParams' damage/scale/height,
-// spawned one velocity ahead, updated once, then stepped back
-IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
+// Entity_Player::GetTearHitParams' TearParams, the parts that matter: the tear's variant,
+// TearFlags, damage, scale and height (its colour is render only)
+typedef struct IsTearHit {
+    int variant;
+    uint64_t flags;
+    float damage;
+    float scale;
+    float height;
+} IsTearHit;
+
+// Entity_Player::GetTearHitParams for the tears weapon (1) at the plain damage multiplier
+// (1.0), block by block (an unported item's block is left out: its pickup asserts). eye is
+// the side the tear leaves from (-1 the left); the luck scalings are float products,
+// truncated
+IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
     IsPlayer* p = &g->player;
-    V2 at = v2_add(pos, p->tears_offset);
     float dmg = p->damage;
     float scale = (float)((double)(dmg * 0.04f * 1.0f + 0.6f)
         + sqrt((double)(1.0f * dmg)) * 0.15000000596046448);
     uint64_t flags = p->tear_flags;
     float height = p->tear_height;
     int variant = 0;
-    // Entity_Player::GetTearHitParams block by block (an unported item's block is left out:
-    // its pickup asserts); the luck scalings are float products, truncated
     // trinket 0x1e: a poison tear on Random(10 - Luck * 0.5) == 0
     if (is_has_trinket(g, p, 0x1e)) {
         int n = 10 - (int)(p->luck * 0.5f);
@@ -3132,7 +3141,7 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     int blood = 1;
     if ((is_has_collectible(p, 0x14a) || plain) && !is_has_collectible(p, 0x1b8)
             && !is_has_collectible(p, 0x1bb) && !is_has_collectible(p, 0x1ce)) {
-        blood = is_has_collectible(p, 0x1bc) && p->eye < 0;
+        blood = is_has_collectible(p, 0x1bc) && eye < 0;
     }
     if (blood) {
         variant = variant == 0xb ? 0xc : 1;
@@ -3147,7 +3156,7 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     // Entity_Player::GetTearHitParams: Chemical Peel adds 2 damage to the left eye's tear
     // (a coin flip when the eyes do not alternate) and makes it a blood tear
     if (is_has_collectible(p, 0x9a)) {
-        int peel = p->eye < 0;
+        int peel = eye < 0;
         if (!peel && (p->player_type == 2 || is_has_collectible(p, 0x1bc)
                 || !p->weapon_tears || is_has_collectible(p, 0x13c))) {
             peel = is_random_n(&g->mt, 2) == 0;
@@ -3166,7 +3175,7 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     }
     // Entity_Player::GetTearHitParams: Blood Clot modifies the left eye's tear.
     if (is_has_collectible(p, 0xfe)) {
-        int clot = p->eye < 0;
+        int clot = eye < 0;
         if (!clot && (p->player_type == 2 || is_has_collectible(p, 0x1bc)
                 || !p->weapon_tears || is_has_collectible(p, 0x13c))) {
             clot = is_random_n(&g->mt, 2) == 0;
@@ -3262,19 +3271,29 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     if (p->player_type == 0x10 && variant != 8) {
         variant = 0x1d;
     }
+    IsTearHit h = {variant, flags, dmg, scale, height};
+    return h;
+}
+
+// Entity_Player::FireTearEx for a plain shot: GetTearHitParams' damage/scale/height,
+// spawned one velocity ahead, updated once, then stepped back
+IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
+    IsPlayer* p = &g->player;
+    IsTearHit h = is_tear_hit_params(g, p->eye);
+    V2 at = v2_add(pos, p->tears_offset);
     uint32_t seed = is_mt_u32(&g->mt);
-    int s = is_spawn(g, 2, variant, 0, v2_add(at, vel), vel, 0, seed);
+    int s = is_spawn(g, 2, h.variant, 0, v2_add(at, vel), vel, 0, seed);
     IsEnt* e = &g->ent[s];
-    e->u.tear.height = height;
-    if (!(flags & 0x100000000000000ull)) {
+    e->u.tear.height = h.height;
+    if (!(h.flags & 0x100000000000000ull)) {
         e->u.tear.falling_speed = is_random(&g->mt) * 0.2f - p->tear_falling_speed;
     } else {
         e->u.tear.falling_speed = p->tear_falling_speed;
     }
-    e->coll_damage = dmg;
-    e->u.tear.base_damage = dmg;
-    e->u.tear.tear_flags = flags;
-    is_tear_set_scale(e, scale);
+    e->coll_damage = h.damage;
+    e->u.tear.base_damage = h.damage;
+    e->u.tear.tear_flags = h.flags;
+    is_tear_set_scale(e, h.scale);
     e->u.tear.falling_accel = p->tear_falling_accel;
     e->parent = 0;
     e->u.tear.tear_index = p->tear_counter++;
@@ -26109,6 +26128,10 @@ IS_FN void is_familiar_play_float_anim(IsEnt* e, int dir) {
         return;
     }
     e->flip_x = 0;
+    // Cain's Other Eye has one Float; 0x35 and Robo-Baby float sideways unflipped
+    if (e->variant == 0x4c || ((e->variant == 0x35 || e->variant == 6) && dir < 2)) {
+        return;
+    }
     if (dir == 0) {
         e->flip_x = 1;
     }
@@ -26122,9 +26145,9 @@ IS_FN void is_familiar_play_float_anim(IsEnt* e, int dir) {
 IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, int* subtype,
         uint64_t* flags, float* dmg, float* fall_speed, float* fall_accel, float* scale) {
     int v = e->variant;
-    // Mongo Baby's copies, the player-tear familiars (GetTearHitParams: Incubus, Fate's
-    // Reward, Cain's Eye) and Bumbo's and Lil Monstro's shots are not ported
-    assert(v != 0x4a && v != 0x50 && v != 0x51 && v != 0x4c && v != 0x58 && v != 0x6c);
+    // Mongo Baby's copies, Incubus and Fate's Reward (GetTearHitParams with their own damage
+    // multiplier and eye) and Bumbo's and Lil Monstro's shots are not ported
+    assert(v != 0x4a && v != 0x50 && v != 0x51 && v != 0x58 && v != 0x6c);
     *subtype = 0;
     *flags = 0;
     *dmg = 3.5f;
@@ -26167,6 +26190,10 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, int* sub
         *dmg = 10.0f;
         *fall_speed = -0.75f;
         *scale = 1.1f;
+    } else if (v == 0x4c) {
+        // Cain's Other Eye: the damage of the player's right-eye tear (GetTearHitParams'
+        // rolls included), the plain tear's look
+        *dmg = is_tear_hit_params(g, 1).damage;
     }
 }
 
@@ -26903,6 +26930,38 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x11:
         is_familiar_move_diagonally(g, e, 1.0f);   // Peeper
         break;
+    case 0x4c:
+        // Cain's Other Eye drifts: its speed decays (0.7) but keeps a 1-unit push along its
+        // heading on each axis, the room's bounds push it back by 3, it slows again (0.8)
+        // and shoots with the player
+        e->vel = v2_mul(e->vel, 0.7f);
+        if (e->vel.x <= 0.0f) {
+            e->vel.x = e->vel.x - 1.0f;
+        } else {
+            e->vel.x = e->vel.x + 1.0f;
+        }
+        if (e->vel.y <= 0.0f) {
+            e->vel.y = e->vel.y - 1.0f;
+        } else {
+            e->vel.y = e->vel.y + 1.0f;
+        }
+        if (e->pos.x <= g->room.right) {
+            if (e->pos.x < g->room.left) {
+                e->vel.x = e->vel.x + 3.0f;
+            }
+        } else {
+            e->vel.x = e->vel.x - 3.0f;
+        }
+        if (e->pos.y <= g->room.bottom) {
+            if (e->pos.y < g->room.top) {
+                e->vel.y = e->vel.y + 3.0f;
+            }
+        } else {
+            e->vel.y = e->vel.y - 3.0f;
+        }
+        e->vel = v2_mul(e->vel, 0.8f);
+        is_familiar_shoot(g, e);
+        break;
     case 0x5d: {
         // GB Bug: on every 15th frame of an uncleared room, one time in ten, each pickup it
         // touches that can be rerolled (no pedestal, bed, 0x154 or 0x17c, no closed chest,
@@ -27402,24 +27461,10 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     // the variant's extra Init: its own counters, pickups and sub-spawns, not ported
     switch (e->variant) {
     case 0x2b: {
-        // Entity_Familiar::Init uses GetTearHitParams for the fly's damage.
-        int eye = is_random_n(&g->mt, 2) * 2 - 1;
-        IsPlayer* p = &g->player;
-        if (is_has_collectible(p, 0x67)) {
-            int n = 4 - (int)(p->luck * 0.25f);
-            is_random_n(&g->mt, n > 0 ? n : 1);
-        }
-        float damage = p->damage;
-        if (is_has_collectible(p, 0xfe)) {
-            int clot = eye < 0;
-            if (!clot && (p->player_type == 2 || is_has_collectible(p, 0x1bc)
-                    || !p->weapon_tears || is_has_collectible(p, 0x13c))) {
-                clot = is_random_n(&g->mt, 2) == 0;
-            }
-            if (clot) {
-                damage += 1.0f;
-            }
-        }
+        // Entity_Familiar::Init: the fly hits for twice the damage of a tear from a random
+        // eye (Entity_Player::GetTearHitParams, its rolls included)
+        int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+        float damage = is_tear_hit_params(g, eye).damage;
         e->coll_damage = damage + damage;
         assert(e->subtype == 0);   // Entity_Familiar::Init locust animations
         break;

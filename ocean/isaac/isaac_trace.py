@@ -4031,6 +4031,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-guardian-angel": (lambda g, t, f, r: items_walk(g, t, f, r, [112]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Cain's Other Eye with The Common Cold and Tough Love, whose GetTearHitParams rolls run
+    # for the eye's shots too
+    "items-cains-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [319, 103, 150]),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-champion": (blue_fly_champion, ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-fight": (blue_fly_fight, ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-doors": (blue_fly_doors, ["--set-stage=1", "--set-stage-type=0"]),

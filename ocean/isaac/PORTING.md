@@ -361,12 +361,18 @@ at 0:
   third block each); Slipped Rib reflects the shots coming at its outer face (they then hit
   enemies and spare the player: flags 0x80000080). acosf joins the device libm port
   (glibc's CORE-MATH kernel behind the SVID compat wrapper, all 2^32 inputs checked).
-- Not done: the bone orbital (from UseActiveItem's corpses; its Init needs
-  GetTearHitParams), the player-tear familiars, and the tear flags that apply these
-  statuses (Mom's Contacts, Iron Bar, Mom's Perfume, Abaddon, Fire Mind, Dark Matter in
-  `is_tear_hit`), which now only need their hit branches.
+- Entity_Player::GetTearHitParams is a function now (`is_tear_hit_params`, the tears weapon
+  at the plain multiplier, the eye a parameter): the player's shots, Cain's Other Eye
+  (the right eye's damage; its drift and unflipped Float/Shoot) and the blue fly's Init,
+  which before ran only two of its rolls and would desync with Mom's Contacts, Iron Bar
+  or the other rolling items held.
+- Not done: the bone orbital (Book of the Dead's corpses: the active's use and its
+  permanently charmed bonies), Incubus (GetMultiShotParams) and Fate's Reward (the
+  player's tear with its own falling speed; its multiplier is 1.0 without BFFS), and the
+  tear flags that apply these statuses (Mom's Contacts, Iron Bar, Mom's Perfume, Abaddon,
+  Fire Mind, Dark Matter in `is_tear_hit`), which now only need their hit branches.
 - Scenarios: `status_fight`, `items_gb_bug` (and its reroll variant with an idle player),
-  `items_shots`' ring around the player and walking mode.
+  `items_shots`' ring around the player and walking mode, `items-cains-eye`.
 
 ## Work list, in order
 
@@ -375,8 +381,7 @@ at 0:
 1. **Familiars** (143 faults in the 8.7B census, before the batches above): the remaining
    AIs by count (Multidimensional Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then
    1-2 each), the other inits (Angry Fly, Lost Fly, Mom's Razor), Robo-Baby's laser, blue
-   spiders (Juicy Sack, Spider Mod, Spiderbaby), the player-tear familiars (Fate's Reward,
-   Incubus, Cain's Eye: GetTearHitParams) and the bone orbital.
+   spiders (Juicy Sack, Spider Mod, Spiderbaby), Incubus and Fate's Reward.
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
    Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,
@@ -672,6 +677,11 @@ Pride's baby are not.
   dies (devil-room23, angel-room23 and -26 on `isaac-port-devil`).
 - The ambient drip scheduler of water rooms draws one value the game does not on some
   seeds (`port-enemies`' water-investigate trace).
+- A pedestal taken while the previous item is still held (two stacked pedestals,
+  items-cains-eye seed 3): the sim flushes the new item on the next update, the game at
+  the end of its own Pickup animation. The forced Play restarts the item animation on an
+  invisible frame and the sim's keyframe-table visibility sees the 1 -> 0 drop; the game's
+  GetNullFrame probably still returns the last ANM2::Update's (visible) frame.
 - floor16f's late training logged 4.3 collectibles per episode against floor17's 1.2. Not
   an exploit: a census of its policy gained 3.1 per episode, all distinct (Stem Cells,
   MEAT!, Breakfast, Jesus Juice, ...), none twice and none lost. It skipped treasure rooms
