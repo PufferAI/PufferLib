@@ -762,7 +762,8 @@ typedef struct IsFamiliar {
     int state;                      // +0x10e8
     int room_clear_count;           // +0x10ec
     V2 f_10f0;                      // +0x10f0 trinket 0x6d's orbit offset
-    int f_10f8;                     // +0x10f8
+    int f_10f8;                     // +0x10f8 (BBF: the frames until it reappears)
+    float layer_scale;              // ANM2 layer 0's scale: BBF regrows from 0 after a blast
     int32_t hit[IS_FAMILIAR_HITS];  // +0x1100 the std::set<int> of Entity::Index the
     int n_hit;                      //        familiar already damaged by contact
     int spawn_countdown;            // +0x1130 frames until Visible after a spawn
@@ -2708,13 +2709,13 @@ IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
     is_hook(g, 's', id << 16 | delay);
 }
 
-// ItemOverlay::Show / Update: giantbook.xml's entries the sim shows: 1 (The Necronomicon)
-// and 0x10 (a black heart) playing GiantBook.anm2's Shake (35 frames), 0x1d its Appear
-// (34) and 3 (Whore of Babylon) its own anm2's Appear (62). A delay counts game updates
-// before pausing the game.
+// ItemOverlay::Show / Update: giantbook.xml's entries the sim shows: 1 (The Necronomicon,
+// which Dry Baby shows without a delay) and 0x10 (a black heart) playing GiantBook.anm2's
+// Shake (35 frames), 0x1d its Appear (34) and 3 (Whore of Babylon) its own anm2's Appear
+// (62). A delay counts game updates before pausing the game.
 IS_FN void is_item_overlay_show(IsGame* g, int id, int delay) {
-    assert((id == 0x1d && delay == 0) || (id == 1 && delay == 3) || (id == 0x10 && delay == 0)
-        || (id == 3 && delay == 3));
+    assert((id == 0x1d && delay == 0) || (id == 1 && (delay == 3 || delay == 0))
+        || (id == 0x10 && delay == 0) || (id == 3 && delay == 3));
     g->overlay_state = delay == 0 ? 2 : 1;
     g->overlay_frame = -delay;
     g->overlay_length = id == 0x1d ? 34 : id == 3 ? 62 : 35;
@@ -3283,9 +3284,10 @@ IS_FN float is_map_to_range(float in, float in_min, float in_max, float out_min,
     return (out_max - out_min) * t + out_min;
 }
 
-// KAGE::Math::Vector2::GetAngleDegrees
+// KAGE::Math::Vector2::GetAngleDegrees: atan2f, then RadiansToDegrees, which scales in
+// double (cvtps2pd, mulsd, cvtpd2ps)
 IS_FN float is_angle_degrees(V2 v) {
-    return is_atan2f(v.y, v.x) * 57.29578f;
+    return (float)((double)is_atan2f(v.y, v.x) * 57.29577951308232);
 }
 
 // Entity_Player::GetMultiShotParams: the volley's shot counts and spread angles from the
@@ -10604,6 +10606,15 @@ IS_FN int is_item_visible(const IsPlayer* p) {
         i++;
     }
     return v[i];
+}
+
+// Entity_Player::IsFullSpriteRendering: an extra animation (or the item animation, unless
+// the held item is hidden) draws the whole player, head included
+IS_FN int is_full_sprite_rendering(const IsPlayer* p) {
+    if (!p->extra_anim && !p->extra_item) {
+        return 0;
+    }
+    return is_holding_item(p) ? is_item_visible(p) : 1;
 }
 
 // Entity_Player::CanPickupItem
@@ -26224,6 +26235,109 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
             is_sprite_play(&e->sprite, IS_AN_Idle, 0);
         }
         break;
+    case 0x33:
+        // Dry Baby: the Hit a blocked shot plays (is_familiar_collision) ends in a use of
+        // The Necronomicon and its giant book
+        if (is_sprite_finished(&e->sprite, IS_AN_Hit)) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            is_use_active_item(g, 0x23, 0, 1, 0, 1);
+            is_item_overlay_show(g, 1, 0);
+        }
+        is_familiar_follow_parent(g, e);
+        if (0 < f->fire_cooldown) {
+            f->fire_cooldown--;
+        }
+        break;
+    case 0x5f: {
+        // Farting Baby: the Hit a blocked shot plays ends in one of three farts (Random(3))
+        if (is_sprite_finished(&e->sprite, IS_AN_Hit)) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            uint32_t kind = is_random_n(&g->mt, 3);
+            if (kind == 0) {
+                is_game_fart(g, e->pos, 85.0f, s);
+            } else if (kind == 1) {
+                is_butter_bean_fart(g, e->pos, 120.0f, f->player, 1);
+            } else {
+                assert(0);   // Game::CharmFart: Entity::AddCharmed is unported
+            }
+        }
+        is_familiar_follow_parent(g, e);
+        if (0 < f->fire_cooldown) {
+            f->fire_cooldown--;
+        }
+        break;
+    }
+    case 0x3a:
+        // BBF bounces around the room; after its blast (is_familiar_collision) it hides
+        // until the +0x10f8 countdown runs out, reappears at the player and regrows, its
+        // contact back on once layer 0 is at full scale
+        e->grid_coll = 3;
+        if (e->subtype == 0) {
+            if (1.0f <= f->layer_scale) {
+                e->ent_coll = 3;
+            } else {
+                float grown = f->layer_scale + 0.05f;
+                f->layer_scale = grown < 1.0f ? grown : 1.0f;
+            }
+            e->visible = 1;
+            if (!v2_is_zero(e->vel)) {
+                const IsRoom* r = &g->room;
+                e->vel = v2_mul(e->vel, 0.7f);
+                e->vel.x = e->vel.x <= 0.0f ? e->vel.x - 1.0f : e->vel.x + 1.0f;
+                e->vel.y = e->vel.y <= 0.0f ? e->vel.y - 1.0f : e->vel.y + 1.0f;
+                if (r->right < e->pos.x) {
+                    e->vel.x -= 3.0f;
+                } else if (e->pos.x < r->left) {
+                    e->vel.x += 3.0f;
+                }
+                if (r->bottom < e->pos.y) {
+                    e->vel.y -= 3.0f;
+                } else if (e->pos.y < r->top) {
+                    e->vel.y += 3.0f;
+                }
+            } else {
+                e->vel = v2_mul(is_random_unit_vector(g), 10.0f);
+            }
+        } else {
+            e->ent_coll = 0;
+            e->visible = 0;
+            f->layer_scale = 0.0f;
+            e->vel = v2(0, 0);
+            if (0 < f->f_10f8 && --f->f_10f8 == 0) {
+                e->subtype = 0;
+                e->pos = g->ent[f->player].pos;
+            }
+        }
+        break;
+    case 0x74: {
+        // Bloodshot Eye orbits; every 50 frames it sheds a 3.5-damage blood tear 45 degrees
+        // off its bearing from the player, which updates at once. Its frame follows the
+        // bearing (the sprite is stopped at Init)
+        V2 d = v2_sub(e->pos, g->ent[f->player].pos);
+        float bearing = is_normalize_angle(is_angle_degrees(d) + 45.0f);
+        if (is_frame(g, e, 0x32, e->index)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 v = v2_mul(is_from_angle(is_angle_degrees(d) - 45.0f), 5.0f);
+            int t = is_spawn(g, 2, 1, 0, e->pos, v, s, seed);
+            float dmg = (is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f) * 3.5f;
+            g->ent[t].coll_damage = dmg;   // Entity_Tear::SetCollisionDamage
+            g->ent[t].u.tear.base_damage = dmg;
+            assert(!is_has_trinket(g, &g->player, 0x7f));   // the purple tint adds flag 4
+            is_tear_update(g, t);
+            is_hook(g, 'E', t);   // the tear's own update, inside the familiar's
+        }
+        is_sprite_set_frame(&e->sprite, (int)((1.0f - (bearing + 180.0f) / 360.0f) * 8.0f));
+        e->vel = v2_sub(is_familiar_orbit_pos(g, e, g->ent[f->player].pos), e->pos);
+        break;
+    }
+    case 0x44: {
+        // Guillotine: the head orbits and the player's tears leave from it
+        // (Entity_Player::SetTearsOffset)
+        V2 at = is_familiar_orbit_pos(g, e, g->ent[f->player].pos);
+        g->player.tears_offset = v2_sub(at, g->ent[f->player].pos);
+        e->vel = v2_sub(at, e->pos);
+        break;
+    }
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -26396,7 +26510,7 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             }
             if (!done) {
                 if (v != 0x75 && v != 0x21) {
-                    assert(v != 0x2a && v != 0x38 && v != 0x3a && v != 0x3b);
+                    assert(v != 0x2a && v != 0x38 && v != 0x3b);
                     is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, (int)(e - g->ent));
                     assert(v != 0x6a && v != 0x79 && v != 0x80);
                 }
@@ -26410,23 +26524,67 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                     g->player.num_blue_flies--;
                 }
             }
+            if (v == 0x3a && e->subtype == 0 && 0x15 <= is_room_frame_count(g)) {
+                // BBF's blast: 60 damage (85 with BFFS, 50 more with the bomb variants
+                // 1, 6 and 10) with the player's bomb flags; it then hides for 300 frames
+                float dmg = (mult - 1.0f) * 25.0f + 60.0f;
+                uint64_t bomb_flags = is_get_bomb_flags(&g->player);
+                int bv = is_get_bomb_variant(&g->player, 0, 0);
+                if (bv == 6 || bv == 1 || bv == 10) {
+                    dmg += 50.0f;
+                }
+                is_bomb_explosion_effects(g, e->pos, dmg, bomb_flags, (int)(e - g->ent), 1.0f,
+                    1, 0);
+                e->subtype = 1;
+                f->f_10f8 = 300;
+            }
         }
     }
-    // an enemy shot: only the variants with a "hit" answer react to it
+    // an enemy shot: the orbitals and blockers destroy it; Dry Baby and Farting Baby may play
+    // their Hit first (FireCooldown keeps them apart), which their updates answer
     if (o->type == 9 && !(o->u.proj.flags & 0x80000000)) {
+        int block = 1;
         switch (v) {
-        case 0x45: case 0x46:
-            o->dead = 1;   // Entity_Familiar::handle_collision: Ball of Bandages blocks shots
+        case 0x2c: case 0x23: case 0x2d: case 0x21: case 0x41: case 0x20: case 0x2a:
+        case 0x11: case 0x4b: case 0x44: case 0x43: case 0x45: case 0x46: case 0x67:
+        case 0x82: case 900:
             break;
-        case 0x2c: case 0x23: case 0x33: case 0x5f: case 0x2d: case 0x21: case 0x41:
-        case 0x20: case 0x2a: case 0x11: case 0x4b: case 0x32: case 0x44: case 0x43:
-        case 0x53: case 0x67: case 0x68: case 0x6b: case 0x79:
-        case 0x80: case 0x82: case 900: case 0x7e:
-            assert(0);   // the deflect / "Hit" variants
+        case 0x33:
+            if (is_random_n(&g->mt, 4) == 0 && f->fire_cooldown < 1) {
+                is_sprite_play(&e->sprite, IS_AN_Hit, 0);
+                f->fire_cooldown = 0x96;
+            }
+            break;
+        case 0x5f:
+            if (is_random_n(&g->mt, 5) == 0 && f->fire_cooldown < 1) {
+                is_sprite_play(&e->sprite, IS_AN_Hit, 0);
+                f->fire_cooldown = 0xd2;
+                is_sound(g, 0x25, 2);
+            }
+            break;
+        case 0x32:
+            block = e->subtype == 0;
+            break;
+        case 0x68:
+            block = f->fire_cooldown < 0;
+            break;
+        case 0x6b:
+            block = e->subtype == 1;
+            break;
+        case 0x53: case 0x79: case 0x80: case 0x7e:
+            // Sworn Protector's tenth block spawns an eternal heart, Leprosy and the bone
+            // orbital wear out, Slipped Rib reflects the shot
+            assert(0);
+            break;
         default:
+            block = 0;
             break;
         }
+        if (block) {
+            o->dead = 1;
+        }
     }
+    assert(v != 0x43 && v != 900);   // their answer is whether o is the player
     return 1;
 }
 
@@ -26448,6 +26606,7 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     f->shoot_direction = -1;
     f->last_direction = -1;
     f->f_10f8 = 0;
+    f->layer_scale = 1.0f;
     f->state = 0;
     f->spawn_countdown = 5;
     if (e->variant != 0x5d && e->variant != 0x11 && e->variant != 0x60) {
@@ -26528,9 +26687,19 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x39: case 0x40:
     case 0x52: case 0x5a: case 0x5b: case 0x66: case 0x72:
         break;
-    case 0x49: case 0x23: case 0x3a: case 0x43: case 0x55: case 0x73: case 0x74:
-    case 0x76: case 0x77: case 0x78: case 0x79: case 0x7a: case 0x7d: case 0x7e:
-    case 0x80: case 900:
+    case 0x23: case 0x7e:
+        // Sacrificial Dagger and Slipped Rib orbit half again as far out as their layer
+        f->orbit_dist = v2_mul(v2(IS_TAB(IS_ORBIT_DIST)[f->orbit_layer][0],
+            IS_TAB(IS_ORBIT_DIST)[f->orbit_layer][1]), 1.5f);
+        break;
+    case 0x3a:
+        e->coll_damage = 10.0f;   // BBF
+        break;
+    case 0x74:
+        is_sprite_stop(&e->sprite);   // Bloodshot Eye: its update sets the frame
+        break;
+    case 0x49: case 0x43: case 0x55: case 0x73: case 0x76: case 0x77: case 0x78:
+    case 0x79: case 0x7a: case 0x7d: case 0x80: case 900:
         assert(0);
         break;
     default:
@@ -37118,8 +37287,10 @@ IS_FN void is_minimap_update(IsGame* g) {
 
 // Game::Render's draws (every 60 Hz frame renders before it updates): Random(3) for the
 // hallucination snapshot while the room's frame count is 30, the light pass over the update
-// list, then Room::Render's glow unless the room transition renders instead (its state 2 or
-// 3). The values only move sprites, so only the draws are kept.
+// list, then Room::Render's glow and entities unless the room transition renders instead
+// (its state 2 or 3). The values only move sprites, so only the draws are kept, and the
+// one entity whose Render sets gameplay state: Guillotine's head (Entity_Familiar::Render)
+// is Visible unless the player draws his whole sprite.
 IS_FN void is_render(IsGame* g) {
     if (is_room_frame_count(g) == 30) {
         is_random_n(&g->mt, 3);
@@ -37127,6 +37298,12 @@ IS_FN void is_render(IsGame* g) {
     is_render_light_draws(g);
     if ((uint32_t)(g->trans_state - 2) >= 2) {
         is_render_glow_draws(g);
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* e = &g->ent[g->order[k]];
+            if (e->exists && e->type == 3 && e->variant == 0x44) {
+                e->visible = !is_full_sprite_rendering(&g->player);
+            }
+        }
     }
     is_hook(g, 'R', 0);
 }

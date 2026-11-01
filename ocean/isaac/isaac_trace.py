@@ -2813,6 +2813,30 @@ def items_ball_projectiles(g, t, frames, rng):
         g.reply(["held 0"])
 
 
+def items_shots(g, t, frames, rng, item, variant, every=20):
+    # the familiars that answer enemy shots: the item's familiar (`variant`) by a still
+    # player in the room's centre (the shots' knockback must not push him out through the
+    # door below the start position), and every `every` frames a ring of eight flat shots
+    # closing in on it from 60 units (spawned between frames: an 'X' record, whose state the
+    # next frame starts from)
+    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) '
+        'p.Position = Vector(320, 280) p:AddCollectible(%d, 0, true) return 1' % item)
+    ring = ("for _, f in ipairs(Isaac.FindByType(3, %d, -1, false, false)) do "
+        "for a = 0, 315, 45 do local d = Vector.FromAngle(a) "
+        "local e = Isaac.Spawn(9, 0, 0, f.Position + d * 60, d * -4, nil):ToProjectile() "
+        "e.Height = -20 e.FallingSpeed = 0 e.FallingAccel = 0 end end return 1" % variant)
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 64 | 1024 | 2048)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        record_sync(g, t, kind, args, 0)
+        if kind == "F":
+            n += 1
+            if n % every == 0:
+                lua_between_frames(g, t, args, 0, ring)
+        g.reply(["held 0"])
+
+
 def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
 
@@ -3869,6 +3893,25 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-old-bandage": (lambda g, t, f, r: items_walk(g, t, f, r, [219]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-old-bandage-given": (lambda g, t, f, r: items_health_damage(g, t, f, r, 219),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    # the shot blockers (Entity_Familiar::handle_collision), BBF's blast and Bloodshot Eye
+    "items-sacrificial-dagger": (lambda g, t, f, r: items_walk(g, t, f, r, [172]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-sacrificial-dagger-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 172, 0x23),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-guardian-angel-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 112, 0x20),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-dry-baby-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 265, 0x33),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-farting-baby-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 404, 0x5f),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bbf": (lambda g, t, f, r: items_walk(g, t, f, r, [272]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bloodshot-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [509]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-slipped-rib": (lambda g, t, f, r: items_walk(g, t, f, r, [542]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-guillotine": (lambda g, t, f, r: items_walk(g, t, f, r, [206]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-champion": (blue_fly_champion, ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-fight": (blue_fly_fight, ["--set-stage=1", "--set-stage-type=0"]),

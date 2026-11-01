@@ -278,17 +278,52 @@ each traced on two seeds, the shared set at 0:
   frames); `walkthrough-charge` empties the D6 on floors whose first room is a 2x2 or L
   room (seeds 37 and 131) or that hold a charged key (seed 2).
 
+## Progress: familiars, second batch (2 November)
+
+Merged, each traced on two seeds, the shared set at 0:
+
+- Entity_Familiar::handle_collision's enemy-shot branch: the orbitals and blockers destroy a
+  shot they touch (Sacrificial Dagger, the Cube of Meat levels, Halo of Flies, Guardian
+  Angel, Guillotine, Samson's Chains, ...; Big Chubby and two others by their state). Each
+  of them asserted; only Ball of Bandages was ported. Dry Baby (one block in four) and
+  Farting Baby (one in five) play Hit behind FireCooldown: Dry Baby's ends in The
+  Necronomicon and its giant book, Farting Baby's in a fart or a butter-bean fart. Its
+  third, the charm fart, asserts (Entity::AddCharmed is unported; its traces use seeds 3 and
+  4, where it never comes up), as do Sworn Protector's eternal heart, Leprosy's and the
+  bone orbital's wear and Slipped Rib's reflection.
+- BBF: 10 contact damage, the room-bounce AI, and the blast on a new contact after the
+  room's 20th frame (60, 85 with BFFS, 50 more with bomb variants 1, 6 and 10, with the
+  player's bomb flags). It hides for 300 frames, reappears at the player and regrows 0.05 a
+  frame, its contact off until full size: the new `layer_scale` is the ANM2 layer scale,
+  which the parity test carries across frame imports like the hit sets.
+- Sacrificial Dagger and Slipped Rib orbit at 1.5 times their layer's distance. Bloodshot
+  Eye's blood tear every 50 frames, 45 degrees off its bearing, updates at once (an 'E'
+  hook pairs that update). Guillotine moves the player's TearsOffset to its head, which
+  Entity_Familiar::Render hides while the player draws his whole sprite (a hurt or item
+  animation; `is_render` sets it).
+- KAGE::Math::Vector2::GetAngleDegrees scales the radians in double (RadiansToDegrees). The
+  sim's float multiply missed the odd angle by an ulp, here 1-8 ulps of the eye's tear
+  velocity; it also feeds the multishot spread and one NPC's spawns.
+- Parity test: familiars' sprites are imported like the player's and the enemies' (an
+  imported familiar never finished an animation, so Dry Baby's and Farting Baby's Hit never
+  ended). `items_shots` keeps the player still in the room's centre while a ring of eight
+  flat shots closes in on the familiar every 20 frames ('X' records).
+- Not done here: GB Bug (its contact rolls eight status effects; only poison and confusion
+  are ported), Punching Bag (an NPCAI_Pathfinder of its own), Headless Baby (the player's
+  red creep, 0x2e), Cain's Eye (GetTearHitParams).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
-1. **Familiars** (143 faults in the 8.7B census, before the bags and shooters above): the
-   remaining AIs by count (GB Bug: pickup rerolls and `move_diagonally`; Headless Baby: the
-   player's red creep, 0x2e, as Anemic; Farting Baby: the three farts; Multidimensional
-   Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then 1-2 each), the inits (BBF and its
-   explosion, Sacrificial Dagger, Punching Bag, Bloodshot Eye), Robo-Baby's laser, blue
-   spiders (Juicy Sack, Spider Mod, Spiderbaby) and the player-tear familiars (Fate's
-   Reward, Incubus, Cain's Eye: GetTearHitParams).
+1. **Familiars** (143 faults in the 8.7B census, before the two batches above): the
+   remaining AIs by count (GB Bug: the eight contact status effects, pickup rerolls and
+   `move_diagonally`; Headless Baby: the player's red creep, 0x2e, as Anemic; Multidimensional
+   Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then 1-2 each), Punching Bag (its init,
+   pathfinder and knockback), the other inits (Angry Fly, Lost Fly, Mom's Razor), Farting
+   Baby's charm fart (Entity::AddCharmed), Robo-Baby's laser, blue spiders (Juicy Sack,
+   Spider Mod, Spiderbaby) and the player-tear familiars (Fate's Reward, Incubus, Cain's
+   Eye: GetTearHitParams).
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
    Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,

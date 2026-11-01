@@ -433,6 +433,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         f->room_clear_count = G(int, b, 0x10ec);
         f->f_10f0 = G(V2, b, 0x10f0);
         f->f_10f8 = G(int, b, 0x10f8);
+        // the sprite's layer state is not in the record: a BBF caught regrowing after its
+        // blast would import at full scale
+        f->layer_scale = 1.0f;
         f->spawn_countdown = G(int, b, 0x1130);
         f->f_1138 = G(uint64_t, b, 0x1138);
         f->f_1140 = G(uint64_t, b, 0x1140);
@@ -447,7 +450,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
             || e->type == 241 || e->type == 242 || e->type == 304 || e->type == 281) {
         e->sprite_rotation = G(float, b, 0x4ec);
     }
-    if (e->type == 1 || is_enemy(e)) {
+    if (e->type == 1 || e->type == 3 || is_enemy(e)) {
         e->slow_speed = G(float, b, 0x6b0);
         int f = IS_TAB(IS_CONFIGS)[e->config].anm2;
         e->sprite.file = f;
@@ -904,7 +907,8 @@ static int modelled(int type, int variant) {
 // towards the loop's bound), so the sim's own set has to survive the frame import: it is
 // saved per entity address (which the import rebuilds) and its seed and put back after.
 // The tear hit set at +0x770 and familiar contact set at +0x1100 are likewise on the
-// heap. Preserve them by room index and spawn seed across frame imports.
+// heap, as is a familiar's ANM2 layer scale (BBF's regrowth). Preserve them by room index
+// and spawn seed across frame imports.
 typedef struct SeenState {
     uint64_t addr;
     uint32_t seed;
@@ -914,6 +918,7 @@ typedef struct SeenState {
     int hit[IS_MAX_ENT];
     uint64_t seen[8];
     float layer_off;
+    float layer_scale;
 } SeenState;
 static SeenState seen_state[IS_MAX_ENT];
 
@@ -931,6 +936,7 @@ static void save_seen(const IsGame* g) {
             seen_state[s].n_hit = g->ent[s].u.familiar.n_hit;
             memcpy(seen_state[s].hit, g->ent[s].u.familiar.hit,
                 sizeof(g->ent[s].u.familiar.hit));
+            seen_state[s].layer_scale = g->ent[s].u.familiar.layer_scale;
         }
         memcpy(seen_state[s].seen, g->ent[s].u.npc.pf.seen, sizeof(seen_state[s].seen));
     }
@@ -954,6 +960,7 @@ static void keep_seen(IsGame* g) {
                 g->ent[s].u.familiar.n_hit = seen_state[k].n_hit;
                 memcpy(g->ent[s].u.familiar.hit, seen_state[k].hit,
                     sizeof(g->ent[s].u.familiar.hit));
+                g->ent[s].u.familiar.layer_scale = seen_state[k].layer_scale;
             }
             // an effect's layer offset (ANM2 LayerState, heap) drives the fly's death
             // spiral and no entity dump carries it
