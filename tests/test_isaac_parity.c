@@ -529,6 +529,7 @@ static void import_damage(IsEnt* e, const Rec* r, uint64_t addr) {
                 e->damage[k].amount = G(float, bl->b, 0x38 * k);
                 e->damage[k].flags = G(uint32_t, bl->b, 0x38 * k + 4);
                 e->damage[k].src_type = G(int, bl->b, 0x38 * k + 8);
+                e->damage[k].src_variant = G(int, bl->b, 0x38 * k + 0xc);
                 e->damage[k].src_spawner = G(int, bl->b, 0x38 * k + 0x10);
             }
         }
@@ -564,6 +565,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->shooting_cooldown = G(int, b, 0x748);
     p->head_frame_delay = G(int, b, 0x25b0);
     p->num_blue_flies = G(int, b, 0x25e0);
+    p->num_blue_spiders = G(int, b, 0x25e4);
     p->damage_cooldown = G(int, b, 0x2614);
     p->player_type = G(int, b, 0x2618);
     p->delayed_sound = G(int, b, 0x2eb0);
@@ -1911,6 +1913,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(extra_item);
     CMP_I(num_coins);
     CMP_I(num_blue_flies);
+    CMP_I(num_blue_spiders);
     CMP_I(num_keys);
     CMP_I(num_bombs);
     CMP_I(max_hearts);

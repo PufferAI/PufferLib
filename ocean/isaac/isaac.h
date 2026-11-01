@@ -812,7 +812,8 @@ typedef struct IsEffect {
 typedef struct IsDamage {
     float amount;
     uint32_t flags;
-    int src_type, src_spawner;      // +0x8 +0x10 the source EntityRef's Type, SpawnerType
+    // +0x8 +0xc +0x10: the source EntityRef's Type, Variant and SpawnerType
+    int src_type, src_variant, src_spawner;
 } IsDamage;
 
 // Entity_Laser members (+0x38, +0x670, +0x740..): its own PositionOffset and DepthOffset
@@ -938,6 +939,7 @@ typedef struct IsPlayer {
     int golden_hearts;              // +0x2b48
     int num_keys, num_bombs, num_coins;  // +0x25d0 +0x25d8 +0x25dc
     int num_blue_flies;             // +0x25e0 NumBlueFlies
+    int num_blue_spiders;           // +0x25e4 NumBlueSpiders
     int total_damage_taken;         // +0x28b4
     uint32_t last_damage_flags;     // +0x28b0
     int target_trapdoor;            // +0x2ea8 the trapdoor the descent started on (-1 none)
@@ -2177,6 +2179,8 @@ IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
 IS_FN void is_familiar_init(IsGame* g, IsEnt* e);
 IS_FN void is_familiar_update(IsGame* g, int s);
+IS_FN void is_throw_blue_spider(IsGame* g, V2 pos, V2 at);
+IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players);
 IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e);
 IS_FN void is_set_active_charge(IsGame* g, int n);
 IS_FN void is_add_poison(IsGame* g, IsEnt* e, int src, int duration);
@@ -3556,11 +3560,39 @@ IS_FN void is_multishot_shot(V2 dir, float speed, int i, int weapon, const IsMul
     }
 }
 
+// Entity_Player::can_charge_isaacs_tears: a player that can shoot with the tears weapon and
+// neither Chocolate Milk nor Cursed Eye, or with no weapon flag but the charge one's
+IS_FN int is_can_charge_isaacs_tears(const IsPlayer* p) {
+    if (!p->can_shoot) {
+        return 0;
+    }
+    if (!p->weapon_tears) {
+        return !p->wflags.triple && !p->wflags.ludovico && !p->wflags.extra
+            && !p->wflags.knife && !p->wflags.ipecac && !p->wflags.charger;
+    }
+    return !is_has_collectible(p, 0x45) && !is_has_collectible(p, 0x13c);
+}
+
 // Entity_Player::fire, tears weapon, no items: a shot whenever FireDelay is below zero
 IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
     int fire_delay = p->fire_delay;
+    // Mom's Wig: on a shot's frame (FireDelay below zero; MaxFireDelay's frames for a player
+    // that cannot charge Isaac's Tears) one time in 20 - 2 Luck, a blue spider from the free
+    // spot at the player's feet while fewer than five are out (ten with Hive Mind)
+    if (is_has_collectible(p, 0xd9) && any) {
+        int can = is_can_charge_isaacs_tears(p);
+        if ((p->fire_delay < 0 && can) || (!can && is_frame(g, e, p->max_fire_delay, 0))) {
+            int n = 0x14 - (int)(p->luck + p->luck);
+            uint32_t out = (uint32_t)p->num_blue_spiders;
+            if (is_random_n(&g->mt, n < 1 ? 1 : n) == 0 && (out < 5 || ((is_has_collectible(p,
+                    0xf8) || is_has_effect(p, 0xf8)) && out < 10))) {
+                is_throw_blue_spider(g, is_find_free_pickup_spawn(g, e->pos, 0.0f, 0),
+                    v2(0, 0));
+            }
+        }
+    }
     if (p->weapon_tears && any) {
         V2 dir = is_axis_unit(shoot);
         p->firing = 1;
@@ -4089,6 +4121,15 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             is_spawn(g, 5, 10, 1, pos, v2(0, 0), 0, seed);
         }
     }
+    // Spiderbaby: one or two blue spiders (its collectible RNG) from the free spot at the
+    // player's feet. Gimpy, Piggy Bank and trinket 8 come between in the game: unported
+    if (is_has_collectible(p, 0xd3)) {
+        int k = (int)is_rng_int(&p->item_rng[0xd3], 2) + 1;
+        V2 at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 1);
+        for (int i = 0; i < k; i++) {
+            is_throw_blue_spider(g, at, v2(0, 0));
+        }
+    }
     // (Zodiac's GetZodiacEffect is asserted with the item: only the held items act)
     // Cancer: the rest of the room's hits take The Wafer's half heart
     if (is_has_collectible(p, 0x12d)) {
@@ -4378,6 +4419,7 @@ IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int 
     d->flags = flags;
     d->src_type = src >= 0 ? g->ent[src].type : 0;
     d->src_spawner = src >= 0 ? g->ent[src].spawner_type : 0;
+    d->src_variant = src >= 0 ? g->ent[src].variant : 0;
     e->n_damage++;
     e->damage_flags |= flags;
     e->damage_taken = amount + e->damage_taken;
@@ -4528,6 +4570,21 @@ IS_FN IS_NOINLINE void is_blood_explode(IsGame* g, IsEnt* e) {
 IS_FN void is_kill(IsGame* g, IsEnt* e) {
     if (e->dead) {
         return;
+    }
+    if (is_active_enemy(e)) {
+        // Entity_NPC::Kill: Gimpy's soul heart (unported) and a black heart for the queued
+        // damage flag 0x800000 (unported items) come first; with Infestation 2 a blue spider
+        // comes out unless a blue spider dealt any of the queued damage
+        assert(!(e->damage_flags & 0x800000));
+        if (is_has_collectible(&g->player, 0xea)) {
+            int spider = 0;
+            for (int i = 0; i < e->n_damage; i++) {
+                spider |= e->damage[i].src_type == 3 && e->damage[i].src_variant == 0x49;
+            }
+            if (!spider) {
+                is_throw_blue_spider(g, e->pos, v2(0, 0));
+            }
+        }
     }
     e->dead = 1;
     if (!is_boss(e) && e->type != 3) {
@@ -10751,8 +10808,8 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 90, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 156, 161, 162, 168,
-        180, 191, 199, 202, 204, 205, 210, 211, 212, 213, 214, 215,
-        217, 220, 221, 225, 227, 229, 231, 234, 236, 238, 239, 241,
+        180, 191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
+        220, 221, 225, 227, 229, 231, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
@@ -15692,8 +15749,8 @@ IS_FN void is_discharge_active_item(IsGame* g) {
     p->active_busy = busy;
 }
 
-// Entity_Player::UseActiveItem: The D6, Yum Heart, Guppy's Paw, The Necronomicon and
-// Mr. Boom. Other uses and the D6's shop pedestal keep-price reroll remain unported.
+// Entity_Player::UseActiveItem: The D6, Yum Heart, Guppy's Paw, The Necronomicon, Mr. Boom
+// and Box of Spiders. Other uses and the D6's shop pedestal keep-price reroll remain unported.
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5,
         int costume) {
     IsPlayer* p = &g->player;
@@ -15706,7 +15763,7 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
     assert(charge == 1 && costume == 1);
     const IsItemCfg* c = is_item_config(id);
     assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85
-        || id == 0x23 || id == 0x25));
+        || id == 0x23 || id == 0x25 || id == 0x120));
     if (id == 0x2d) {   // Yum Heart
         is_sound(g, 0x9d, 2);
         if (g->challenge != 0x19) {
@@ -15743,6 +15800,11 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
         uint32_t seed = is_mt_u32(&g->mt);
         is_spawn(g, 4, 1, 0, g->ent[0].pos, v2(0, 0), 0, seed);
         animate = 0;
+    } else if (id == 0x120) {   // Box of Spiders: one to four blue spiders at the feet
+        int k = (int)is_random_n(&g->mt, 4) + 1;
+        for (int i = 0; i < k; i++) {
+            is_throw_blue_spider(g, g->ent[0].pos, v2(0, 0));
+        }
     } else {   // The D6
         is_item_pool_reset_room_blacklist(g);
         int16_t q[IS_MAX_ENT];
@@ -15804,7 +15866,7 @@ IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
             // ItemOverlay::Show for The Necronomicon; other overlay uses stay unported.
             assert(p->active_item == 0x69 || p->active_item == 0x2d
                 || p->active_item == 0x85 || p->active_item == 0x23
-                || p->active_item == 0x25);
+                || p->active_item == 0x25 || p->active_item == 0x120);
             if (p->active_item == 0x23) {
                 is_item_overlay_show(g, 1, 3);
             }
@@ -24578,6 +24640,25 @@ IS_FN void is_add_blue_flies(IsGame* g, int count, V2 pos, int target) {
     assert(g->player.num_blue_flies < 20);   // PersistentGameData::TryUnlock
 }
 
+// Entity_Player::ThrowBlueSpider and Entity_Familiar::ThrowSpider: a blue spider thrown from
+// pos to at (none: the free spot by pos, up to 20 units off at random) at a 25th of the
+// distance per frame, flying ai_bluespider's arc (OrbitSpeed -8, the velocity kept in +0x10c8)
+IS_FN void is_throw_blue_spider(IsGame* g, V2 pos, V2 at) {
+    g->player.num_blue_spiders++;
+    if (at.x == 0.0f && at.y == 0.0f) {
+        float r = is_random(&g->mt);
+        V2 off = v2_mul(v2_mul(is_random_unit_vector(g), r), 20.0f);
+        at = v2_add(is_find_free_pickup_spawn(g, pos, 80.0f, 1), off);
+    }
+    V2 vel = v2_mul(v2_sub(at, pos), 0.04f);
+    uint32_t seed = is_mt_u32(&g->mt);
+    IsEnt* e = &g->ent[is_spawn(g, 3, 0x49, 0, pos, vel, 0, seed)];
+    e->flags &= ~4ull;
+    e->u.familiar.orbit_speed = -8.0f;
+    e->target_pos = at;
+    e->u.familiar.orbit_dist = vel;
+}
+
 // Entity_NPC::deathspawn_champion: the dying champion's drop. The DropSeed RNG (class
 // 0x1e) rolls the "drop allowed" gate first, then the colour's own pickups: the first
 // floors' colours (0,1,2,3,5,7,10,12,13,14,15,16,17,18,19) are the ones the stage < 5
@@ -27323,16 +27404,20 @@ IS_FN IS_NOINLINE void is_familiar_bum(IsGame* g, int s) {
     is_sprite_play(&e->sprite, IS_AN_Spawn, 1);
     int bffs = is_has_collectible(p, 0xf7);
     if (v == 0x40) {
-        // Dark Bum: three hearts (one more one time in ten without BFFS!); a spider one time
-        // in five, else a soul heart (a black heart one time in twenty)
+        // Dark Bum: three hearts (one more one time in ten without BFFS!); one time in five a
+        // spider from the drop spot, a blue one or (a coin flip) an enemy one thrown there,
+        // else a soul heart (a black heart one time in twenty)
         f->hearts -= 3;
         if (is_rng_int(&e->drop_rng, 10) == 0 && !bffs) {
             f->hearts -= 1;
         }
         if (is_rng_int(&e->drop_rng, 5) == 0) {
             V2 at = is_bum_drop_pos(g, e);
-            assert(is_rng_int(&e->drop_rng, 2) != 0);   // Entity_Player::ThrowBlueSpider
-            is_throw_spider_at(g, e->pos, s, at, 0, -30.0f);
+            if (is_rng_int(&e->drop_rng, 2) == 0) {
+                is_throw_blue_spider(g, at, v2(0, 0));
+            } else {
+                is_throw_spider_at(g, e->pos, s, at, 0, -30.0f);
+            }
             return;
         }
         int r = (int)is_rng_int(&e->drop_rng, 100);
@@ -27381,6 +27466,119 @@ IS_FN IS_NOINLINE void is_familiar_bum(IsGame* g, int s) {
     V2 at = is_bum_drop_pos(g, e);
     uint32_t seed = is_rng_next(&e->drop_rng);
     is_spawn(g, 5, var, 0, at, v2(0, 0), s, seed);
+}
+
+// Entity_Familiar::pick_enemy_target: a target that is no longer a vulnerable enemy is
+// dropped; on the interval's frames one without a target takes the vulnerable, non-friendly
+// enemy (of the enemy partition within the radius) nearest to itself or to the player
+IS_FN void is_familiar_pick_target(IsGame* g, IsEnt* e, float radius, int interval) {
+    if (e->target >= 0 && !is_vulnerable_enemy(&g->ent[e->target])) {
+        e->target = -1;
+    }
+    if (is_frame(g, e, interval, e->index) && e->target < 0) {
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_radius(g, e->pos, radius, 8, q);
+        float best = radius * radius;
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (is_vulnerable_enemy(o) && !(o->flags & 0x20000000)) {
+                float a = v2_dist_sq(e->pos, o->pos);
+                float b = v2_dist_sq(g->ent[0].pos, o->pos);
+                if (a < best || b < best) {
+                    best = a <= b ? a : b;
+                    e->target = q[k];
+                }
+            }
+        }
+    }
+}
+
+// Entity_Familiar::ai_bluespider. A thrown spider flies its arc (OrbitSpeed the vertical
+// speed, PositionOffset.Y the height, +0x10c8 the throw's velocity) through everything. On
+// the ground and past Appear it looks for an enemy within 240 one time in three, then walks to
+// its TargetPosition (+0x10f8 counts the walk down) or, idle for 15 frames, sets one: a dash
+// past the enemy (or a random spot by the player) when in range and in sight, else a hop of
+// 70 to 110 units to a free spot in sight. Hive Mind's 1.25 sprite scale is render only
+IS_FN void is_ai_bluespider(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    if (e->pos_offset.y < 0.0f || f->orbit_speed < 0.0f) {
+        e->grid_coll = 3;
+        e->ent_coll = 0;
+        e->vel = f->orbit_dist;
+        float vz = f->orbit_speed + 0.7f;
+        float y = e->pos_offset.y + vz;
+        f->orbit_speed = vz;
+        e->pos_offset.y = y;
+        if (-vz < y) {
+            e->pos_offset.y = 0.0f;
+            f->orbit_speed = 0.0f;
+            e->target_pos = v2(0, 0);
+            e->grid_coll = 5;
+            e->ent_coll = 3;
+        }
+        return;
+    }
+    if (is_sprite_playing(&e->sprite, IS_AN_Appear)) {
+        return;
+    }
+    if (is_random_n(&g->mt, 3) == 0) {
+        is_familiar_pick_target(g, e, 240.0f, 0xd);
+    }
+    const IsEnt* pl = &g->ent[0];
+    V2 to;
+    if (e->target < 0) {
+        float ry = is_random(&g->mt);
+        float rx = is_random(&g->mt);
+        to = v2_add(pl->pos, v2_mul(v2((rx + rx) - 1.0f, (ry + ry) - 1.0f), 30.0f));
+    } else {
+        to = g->ent[e->target].pos;
+    }
+    V2 d = v2_sub(to, e->pos);
+    if (e->target_pos.x != 0.0f || e->target_pos.y != 0.0f) {
+        f->f_10f8--;
+        is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        V2 w = v2_sub(e->target_pos, e->pos);
+        if (v2_len(w) < 14.0f || (v2_len(e->vel) < 3.0f && f->f_10f8 < 0)) {
+            e->target_pos = v2(0, 0);
+            f->f_10f8 = 0;
+        }
+        e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(w), 6.0f), e->friction));
+        e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+    } else {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        int idle = f->f_10f8;
+        f->f_10f8 = idle + 1;
+        if (14 <= idle) {
+            float r = is_random(&g->mt);
+            if (r * 100.0f + 100.0f <= v2_len(d)
+                    || !is_check_line(&g->room, e->pos, to, 1, 0, 0, 0)) {
+                float dist = is_random(&g->mt) * 40.0f + 70.0f;
+                V2 u = is_random_unit_vector(g);
+                V2 p = is_clamped_position_margin(&g->room, v2_add(e->pos, v2_mul(u, dist)),
+                    60.0f, 70.0f, 40.0f, 60.0f);
+                if (is_grid_collision_at(&g->room, p) == 0) {
+                    int ok = is_check_line(&g->room, p, e->pos, 0, 0, 0, 0);
+                    if (!ok && is_random_n(&g->mt, 0x14) == 0) {
+                        V2 a = v2_add(v2_mul(e->pos, 0.9f), v2_mul(p, 0.1f));
+                        V2 b = v2_add(v2_mul(p, 0.9f), v2_mul(e->pos, 0.1f));
+                        ok = is_check_line(&g->room, b, a, 1, 0, 0, 0);
+                    }
+                    if (ok) {
+                        e->target_pos = p;
+                        f->f_10f8 = 15;
+                    }
+                }
+            } else if (e->target < 0) {
+                e->target_pos = v2_add(to, v2_mul(v2_mul(pl->vel, 5.0f), 2.0f));
+            } else {
+                e->target_pos = v2_add(to, v2_mul(g->ent[e->target].vel, 5.0f));
+            }
+        }
+    }
+    e->grid_coll = 5;
+    e->ent_coll = 3;
+    e->friction *= 0.6f;
 }
 
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
@@ -27504,25 +27702,7 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
             e->ent_coll = 0;
         } else {
             if (is_random_n(&g->mt, 3) == 0) {
-                if (e->target >= 0 && !is_vulnerable_enemy(&g->ent[e->target])) {
-                    e->target = -1;
-                }
-                if (e->target < 0 && is_frame(g, e, 13, e->index)) {
-                    int16_t q[IS_MAX_ENT];
-                    int n = is_query_radius(g, e->pos, 200.0f, -1, q);
-                    float best = 40000.0f;
-                    for (int k = 0; k < n; k++) {
-                        IsEnt* o = &g->ent[q[k]];
-                        if (is_vulnerable_enemy(o) && !(o->flags & 0x20000000)) {
-                            float a = v2_dist_sq(e->pos, o->pos);
-                            float b = v2_dist_sq(g->ent[0].pos, o->pos);
-                            if (a < best || b < best) {
-                                best = a <= b ? a : b;
-                                e->target = q[k];
-                            }
-                        }
-                    }
-                }
+                is_familiar_pick_target(g, e, 200.0f, 13);
             }
             e->ent_coll = 4;
         }
@@ -27551,6 +27731,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.8f;
         break;
     }
+    case 0x49:
+        is_ai_bluespider(g, s);
+        break;
     case 0x62: {
         // Entity_Familiar::move_delayed: sample the parent into its 60-frame ring.
         IsEnt* parent = e->parent < 0 ? &g->ent[f->player] : &g->ent[e->parent];
@@ -27989,8 +28172,9 @@ IS_FN void is_familiar_kill(IsGame* g, IsEnt* e) {
 IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsFamiliar* f = &e->u.familiar;
     int v = e->variant;
-    assert(v != 0x49);   // Entity_Familiar::handle_collision blue spiders
-    float mult = is_has_collectible(&g->player, v == 0x2b ? 0xf8 : 0xf7) ? 2.0f : 1.0f;
+    // Hive Mind doubles the blue flies' and spiders' contact damage, BFFS! the others'
+    float mult = is_has_collectible(&g->player, v == 0x2b || v == 0x49 ? 0xf8 : 0xf7) ? 2.0f
+        : 1.0f;
     assert(v != 0x57);   // Lil Delirium scales the damage by its own speed
     assert(v != 0x7f);   // the trinket contact effects
     if (v == 0x5d && !(is_desc(g, g->room_index)->flags & 1)) {
@@ -28060,7 +28244,7 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             seen |= f->hit[i] == o->index;
         }
         if (!seen && (v != 0x10 || e->ent_coll == 3 || e->ent_coll == 4)) {
-            assert(v != 0x2b || (o->type != 0x61 && o->type != 0x29
+            assert((v != 0x2b && v != 0x49) || (o->type != 0x61 && o->type != 0x29
                 && o->type != 0xfe && o->type != 0x11b));
             assert(f->n_hit < IS_FAMILIAR_HITS);
             f->hit[f->n_hit++] = o->index;
@@ -28094,6 +28278,13 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                     is_familiar_recalc_orbit(g, e, f->orbit_layer, 0);
                     is_remove(e);
                     g->player.num_blue_flies--;
+                }
+                if (v == 0x49) {
+                    // the spider bursts (its effect 0x26) and is gone
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0x26);
+                    is_remove(e);
+                    g->player.num_blue_spiders--;
                 }
             }
             if (v == 0x3a && e->subtype == 0 && 0x15 <= is_room_frame_count(g)) {
@@ -28320,7 +28511,16 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
         is_sprite_play(&e->sprite, looks[e->subtype], 0);
         break;
     }
-    case 0x49: case 0x55: case 0x73: case 0x76: case 0x77: case 0x78:
+    case 0x49: {
+        // the blue spider: two and a half times the damage of a tear from a random eye, its
+        // walk counter at 0, Appear
+        int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+        e->coll_damage = is_tear_hit_params(g, eye).damage * 2.5f;
+        f->f_10f8 = 0;
+        is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+        break;
+    }
+    case 0x55: case 0x73: case 0x76: case 0x77: case 0x78:
     case 0x7a: case 0x7d: case 0x80: case 900:
         assert(0);
         break;
@@ -30695,6 +30895,7 @@ IS_FN IS_NOINLINE void is_ai_rag_man(IsGame* g, int s) {
                 if (is_take_damage(g, parent, d.amount, d.flags, 30, -1)) {
                     parent->damage[parent->n_damage - 1].src_type = d.src_type;
                     parent->damage[parent->n_damage - 1].src_spawner = d.src_spawner;
+                    parent->damage[parent->n_damage - 1].src_variant = d.src_variant;
                 }
             }
         }

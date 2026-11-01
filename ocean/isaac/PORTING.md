@@ -511,11 +511,31 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   plays FloatDown.
 - Entity_Pickup::handle_collision credits a bum (AddCoins, AddHearts, AddKeys) and the
   pickup is collected as by the player.
-- Not done: the super bum (all three held), Bumbo's coins, Dark Bum's blue spider (one
-  payout in ten: Entity_Player::ThrowBlueSpider and the blue spider's AI, which Juicy
-  Sack, Spider Mod and Spiderbaby share).
+- Not done: the super bum (all three held), Bumbo's coins.
 - Scenarios: `items-bum-friend`, `items-dark-bum`, `items-key-bum` (the bum among two rows
   of its pickups, the player standing still).
+
+## Progress: blue spiders (1 November)
+
+Merged, traced on two or more seeds (debug counts), the shared set at 0:
+
+- The blue spider (familiar 0x49): Entity_Player::ThrowBlueSpider with
+  Entity_Familiar::ThrowSpider (`is_throw_blue_spider`: the arc to a free spot by the
+  thrower, NumBlueSpiders), its Init (2.5 times a random eye's tear damage, Appear),
+  Entity_Familiar::ai_bluespider (`is_ai_bluespider`: the landing, an enemy within 240,
+  the walk, the dash and the hop) and its contact: the hit (Hive Mind's multiplier), then
+  its burst effect and Remove. Entity_Familiar::pick_enemy_target (`is_familiar_pick_target`,
+  the enemy partition) now serves the blue fly too. The test compares NumBlueSpiders and
+  imports the damage entries' source Variant.
+- Its sources: Dark Bum's coin flip, Spiderbaby (TakeDamage: one or two), Mom's Wig
+  (fire: one time in 20 - 2 Luck while fewer than five are out, behind
+  Entity_Player::can_charge_isaacs_tears), Infestation 2 (Entity_NPC::Kill: one per kill of
+  an active enemy that no blue spider damaged) and Box of Spiders (one to four). The three
+  passive items leave the unported list.
+- Not done: Juicy Sack's and Spider Mod's room-clear spiders, Louse, the death spiders of
+  the NPC flag 0x400000, the pills, cards and chests that throw them, Hive Mind's scale.
+- Scenarios: `items-spiderbaby`, `items-infestation2`, `items-moms-wig`,
+  `items-box-of-spiders`, `items-dark-bum` (seeds 2 and 3 throw one).
 
 ## Work list, in order
 
@@ -524,7 +544,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
 1. **Familiars** (143 faults in the 8.7B census, before the batches above): the remaining
    AIs by count (Multidimensional Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then
    1-2 each), the other inits (Angry Fly, Lost Fly, Mom's Razor), Robo-Baby's laser, blue
-   spiders (Dark Bum, Juicy Sack, Spider Mod, Spiderbaby), Incubus and Fate's Reward.
+   spiders' other sources (Juicy Sack, Spider Mod), Incubus and Fate's Reward.
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
    Rubber Cement, Parasitoid, Lost Contact, ...), bomb items (Scatter,
@@ -610,19 +630,18 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 153)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 150)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (85):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+**Treasure (82):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
 Vision (76) **6**, Loki's Horns (87) **2**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
 (153) **4**, Ankh (161) **5**, Celtic Cross (162) **4**,
 Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**,
-Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Spiderbaby (211)
-**4**, Lost Contact (213) **4**, Anemic (214), Mom's Wig (217) **9**, Sad Bombs (220),
-Rubber Cement (221) **6**, Gimpy (225) **5**, Piggy Bank (227)
-**3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2 (234) **5**, E.
+Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Lost Contact (213) **4**, Anemic (214),
+Sad Bombs (220), Rubber Cement (221) **6**, Gimpy (225) **5**, Piggy Bank (227) **3**,
+Monstro's Lung (229) **3**, Ball of Tar (231) **5**, E.
 Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Best Bud (274, familiar) **6**,
 Isaac's Heart (276, familiar) **6**, Big Fan (279, familiar) **6**, Taurus (299) **7**,
 Aries (300) **4**, Aquarius (308) **4**, Judas' Shadow (311) **7**, Cursed Eye (316) **2**,

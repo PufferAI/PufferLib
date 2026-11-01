@@ -2484,9 +2484,10 @@ def items_pyromaniac(g, t, frames, rng):
     walk(g, t, frames, rng, False, 2 | 8 | 128, bomb=40)
 
 
-def items_given(g, t, frames, rng, ids, foe_types=(10, 10)):
+def items_given(g, t, frames, rng, ids, foe_types=(10, 10), bits=2 | 8):
     # the items given at once (AddCollectible from Lua before the first record: no stacked
-    # pedestals), then a walk shooting among four foes; bit 8 records the shots' updates
+    # pedestals), then a walk shooting among four foes; bit 8 records the shots' updates (32
+    # the familiars')
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("local p = Isaac.GetPlayer(0) %s return 1"
         % " ".join("p:AddCollectible(%d, 0, true)" % i for i in ids))
@@ -2494,7 +2495,7 @@ def items_given(g, t, frames, rng, ids, foe_types=(10, 10)):
         x, y = 160 + 100 * i, 180 + 160 * (i % 2)
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (foe_types[i % 2], x, y))
-    walk(g, t, frames, rng, True, 2 | 8)
+    walk(g, t, frames, rng, True, bits)
 
 
 def tear_blasts(g, t, frames, rng, flags=0x105038):
@@ -3373,6 +3374,24 @@ def items_mr_boom(g, t, frames, rng):
         g.reply(["held %d" % held])
 
 
+def items_box_of_spiders(g, t, frames, rng):
+    # Box of Spiders used once beside two gapers (debug 3): one to four blue spiders thrown
+    # from the player's feet, then their hunt
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'Isaac.GetPlayer(0):AddCollectible(288, 4, true) '
+        'Isaac.Spawn(10, 0, 0, Vector(200,200), Vector(0,0), nil) '
+        'Isaac.Spawn(10, 0, 0, Vector(440,320), Vector(0,0), nil) return 1')
+    g.reply(["sync %d" % (1 | 16 | 32 | 64 | 1024 | 2048 | 4 | 2)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            held = 512 if 45 <= n < 50 else 0
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def itemptr(name):
     # one tear-flag item's own trace (registered below as "items-<name>")
     def run(g, t, frames, rng):
@@ -3455,7 +3474,7 @@ def items_crush(g, t, frames, rng, item):
     walk(g, t, frames, rng, bits=2 | 8 | 128)
 
 
-def items_hurt(g, t, frames, rng, ids, trinkets=(), hearts=0, soul=0):
+def items_hurt(g, t, frames, rng, ids, trinkets=(), hearts=0, soul=0, bits=2 | 8 | 128):
     # the on-hit items held among gapers, a fly and a pooter, without shooting so the hits
     # keep coming ("debug 3" keeps them at no heart: each still runs TakeDamage's item
     # branches); soul hearts are added and red hearts taken first (Scapular's last-heart
@@ -3468,7 +3487,7 @@ def items_hurt(g, t, frames, rng, ids, trinkets=(), hearts=0, soul=0):
     for cx, cy, typ in ((3, 2, 10), (9, 2, 10), (6, 5, 13), (3, 5, 14)):
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (typ, 40 + 40 * cx, 120 + 40 * cy))
-    walk(g, t, frames, rng, False, 2 | 8 | 128)
+    walk(g, t, frames, rng, False, bits)
 
 
 def grids(g, t, frames, rng):
@@ -4205,6 +4224,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-fire-status": (lambda g, t, f, r: items_given(g, t, f, r, [257, 201, 110, 228]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-pyromaniac": (items_pyromaniac, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-spiderbaby": (lambda g, t, f, r: items_hurt(g, t, f, r, [211], bits=2 | 8 | 32 | 128),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-infestation2": (lambda g, t, f, r: items_given(g, t, f, r, [234], bits=2 | 8 | 32),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-moms-wig": (lambda g, t, f, r: items_given(g, t, f, r, [217], bits=2 | 8 | 32),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "tear-blasts": (tear_blasts, ["--set-stage=1", "--set-stage-type=0"]),
     "tear-status-drops": (lambda g, t, f, r: tear_blasts(g, t, f, r, 0x104038),
         ["--set-stage=1", "--set-stage-type=0"]),
@@ -4471,6 +4496,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-guppys-paw": (items_guppys_paw, ["--set-stage=1", "--set-stage-type=0"]),
     "items-necronomicon": (items_necronomicon, ["--set-stage=1", "--set-stage-type=0"]),
     "items-mr-boom": (items_mr_boom, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-box-of-spiders": (items_box_of_spiders, ["--set-stage=1", "--set-stage-type=0"]),
     "items-virus": (items_virus, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lucky-foot": (items_lucky_foot, ["--set-stage=1", "--set-stage-type=0"]),
     "items-moms-eye": (items_moms_eye, ["--set-stage=1", "--set-stage-type=0"]),
