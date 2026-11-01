@@ -473,6 +473,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         n->i1 = G(int, b, 0xefc);
         n->i2 = G(int, b, 0xf00);
         n->entity_ref = addr_slot(G(uint64_t, b, 0xf28));
+        n->held_target = G(V2, b, 0xfd0);
         n->ai_speed = G(float, b, 0xfd8);
         n->scale = G(float, b, 0xfdc);
         n->sprite_scale = G(float, b, 0x4e4);
@@ -1056,6 +1057,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->room_loaded = G(uint8_t, rb, 0);
     g->room_first_visit = G(uint8_t, rb, 1);
     g->room_plates = G(uint8_t, rb, 0x416d);
+    g->room.backdrop = G(int, rb, 0x2a08);   // Room::GetBackdropType (the alt rocks' kind)
     g->room_start = G(int, rb, 0x159c);
     g->next_index = G(int, rb, 0x15c8);
     const Blob* db = rec_blob(r, 7);
@@ -1372,6 +1374,8 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_I(u.npc.i2);
         CMP_I(u.npc.ed0);
         CMP_F(u.npc.ai_speed);
+        CMP_F(u.npc.held_target.x);
+        CMP_F(u.npc.held_target.y);
         CMP_F(u.npc.pf.target.x);
         CMP_F(u.npc.pf.target.y);
         CMP_F(u.npc.pf.dir.x);

@@ -671,6 +671,7 @@ typedef struct IsNpc {
     V2 v1, v2;                      // +0xeec V1, +0xef4 V2
     int i1, i2;                     // +0xefc I1, +0xf00 I2
     int entity_ref;                 // +0xf28 EntityRef (slot, -1 none)
+    V2 held_target;                 // +0xfd0 CalcTargetPosition's target while confused
     float ai_speed;                 // +0xfd8 the walk speed an AI hands to FindGridPath
     float scale;                    // +0xfdc Scale
     float sprite_scale;             // +0x4e4 SpriteScale.x (Scale * scale_now, per update)
@@ -2381,8 +2382,81 @@ IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_has_effect(const IsPlayer* p, int id);
 IS_FN int is_num_held(const IsPlayer* p, int id);
 
+// Entity_Player::GetBombFlags: the bomb TearFlags of the player's items (homing, poison,
+// burn, Strange Attractor's pull, sad, butt, glitter, scatter, sticky)
+IS_FN uint64_t is_get_bomb_flags(const IsPlayer* p) {
+    uint64_t f = 0;
+    if (is_has_collectible(p, 0x7d) || is_has_collectible(p, 0xb6)
+            || (is_has_collectible(p, 0x34)
+                && (is_has_collectible(p, 3) || is_has_effect(p, 3)))) {
+        f = 4;
+    }
+    if (is_has_collectible(p, 0x8c)) {
+        f |= 0x10;
+    }
+    if (is_has_collectible(p, 0xd1)) {
+        f |= 0x20000000;
+    }
+    if (is_has_collectible(p, 0x100)) {
+        f |= 0x400000;
+    }
+    if (is_has_collectible(p, 0xdc)) {
+        f |= 0x10000000;
+    }
+    if (is_has_collectible(p, 0x16e)) {
+        f |= 0x400000000ull;
+    }
+    if (is_has_collectible(p, 0x16f)) {
+        f |= 0x800000000ull;
+    }
+    if (is_has_collectible(p, 0x1b0)) {
+        f |= 0x40000000;
+    }
+    if (is_has_collectible(p, 0x13b)) {
+        f |= 0x800000;
+    }
+    return f;
+}
+
+// Entity_Player::GetBombVariant: Mr. Mega's 10 (0 when `small`), which a poison bomb makes
+// 6 (else poison is 5), then Bobby-Bomb's 0xb, butt 9, hot 8, sad 7 and glitter 0xc, each
+// over the earlier
+IS_FN int is_get_bomb_variant(const IsPlayer* p, uint64_t flags, int small) {
+    int v = 0;
+    if (is_has_collectible(p, 0x6a) || (flags & 0x200)) {
+        v = small ? 0 : 10;
+    }
+    if (!is_has_collectible(p, 0x8c) && !(flags & 0x10)) {
+        if (v == 10) {
+            return 10;
+        }
+    } else {
+        if (!small && v == 10) {
+            return 6;
+        }
+        v = 5;
+    }
+    if (is_has_collectible(p, 0x7d) || (flags & 4)) {
+        v = 0xb;
+    }
+    if (is_has_collectible(p, 0xd1) || (flags & 0x20000000)) {
+        v = 9;
+    }
+    if (is_has_collectible(p, 0x100) || (flags & 0x400000)) {
+        v = 8;
+    }
+    if (is_has_collectible(p, 0xdc) || (flags & 0x10000000)) {
+        v = 7;
+    }
+    if (is_has_collectible(p, 0x1b0) || (flags & 0x40000000)) {
+        v = 0xc;
+    }
+    return v;
+}
+
 // Entity_Player::control_bombs: a triggered bomb button drops a bomb of the player's
-// variant with GetBombFlags (both item-based, so 0 and 0) and starts the 30-frame cooldown
+// variant with its GetBombFlags (SetTearFlags' bomb layers are sprites) and starts the
+// 30-frame cooldown
 IS_FN void is_player_control_bombs(IsGame* g, uint32_t pressed, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -2400,9 +2474,11 @@ IS_FN void is_player_control_bombs(IsGame* g, uint32_t pressed, int interp) {
     }
     p->bomb_cooldown = 0x1e;
     assert(!is_has_collectible(p, 0x205));   // the fast bomb
+    int variant = is_get_bomb_variant(p, 0, 0);
+    uint64_t flags = is_get_bomb_flags(p);
     uint32_t seed = is_mt_u32(&g->mt);
-    int s = is_spawn(g, 4, 0, 0, e->pos, v2_mul(e->vel, 0.1f), 0, seed);
-    g->ent[s].u.bomb.flags = is_has_collectible(p, 366) ? 0x400000000ull : 0;
+    int s = is_spawn(g, 4, variant, 0, e->pos, v2_mul(e->vel, 0.1f), 0, seed);
+    g->ent[s].u.bomb.flags = flags;
     if (!p->golden_bomb) {
         p->num_bombs--;
     }
@@ -4382,9 +4458,29 @@ IS_FN int is_get_random_player(const IsGame* g, V2 pos, float range) {
     return 0;
 }
 
-// Entity_NPC::CalcTargetPosition (unconfused, unafraid): the target player's position
-IS_FN V2 is_calc_target_position(const IsGame* g, const IsEnt* e) {
-    assert(!(e->flags & 0x1000a00));
+IS_FN V2 is_clamped_position_margin(const IsRoom* r, V2 p, float l, float t, float rr,
+    float b);
+
+// Entity_NPC::CalcTargetPosition: a confused NPC (flag 0x200) heads for a random spot
+// within 240 units (Random() * Random() * 240 along RandomUnitVector, kept inside the room
+// by its Size), redrawn every 15th frame or when none is held (+0xfd0); otherwise the
+// target player's position. The feared and shrunk branch (0x1000800, a spot away from the
+// player; not for 0x10 but variant 2, 0x16 and 0xcd) is unported
+IS_FN V2 is_calc_target_position(IsGame* g, IsEnt* e) {
+    IsNpc* n = &e->u.npc;
+    if (e->flags & 0x200) {
+        if (v2_is_zero(n->held_target) || is_frame(g, e, 0xf, 0)) {
+            float size = e->size;
+            float a = is_random(&g->mt);
+            float b = is_random(&g->mt);
+            float r = b * a * 240.0f;
+            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), r));
+            n->held_target = is_clamped_position_margin(&g->room, at, size, size, size, size);
+        }
+        return n->held_target;
+    }
+    assert(!(e->flags & 0x1000800) || (e->type == 0x10 && e->variant != 2) || e->type == 0x16
+        || e->type == 0xcd);
     return g->ent[is_player_target(g, e)].pos;
 }
 
@@ -6971,6 +7067,8 @@ IS_FN void is_poop_particles(IsGame* g, IsGrid* e, int state) {
     is_spawn_particles(g, is_grid_pos(&g->room, e->index), 0x3a, n);
 }
 
+IS_FN void is_add_confusion(IsGame* g, IsEnt* e, int src, int duration, int no_cooldown);
+
 // GridEntity_Poop::Hurt's drop half: the variant's burst sound, the effect, the cell's
 // weight, then the drop roll from the InitSeed RNG (shift 1) -- a red poop only sets its
 // respawn timer, a rainbow poop heals, the others roll a pickup or a trinket
@@ -7027,10 +7125,13 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
         is_sound(g, 0x10e, 2);
         is_player_set_full_hearts(g);
     } else if (v == 5) {
+        // every vulnerable enemy of the room takes 10 damage and 60 frames of confusion
         for (int k = 0; k < g->n_order; k++) {
             IsEnt* target = &g->ent[g->order[k]];
-            assert(!target->exists || !is_vulnerable_enemy(target));
-            // Vulnerable enemies take 10 damage and confusion; status effects are unported.
+            if (is_vulnerable_enemy(target)) {
+                is_take_damage(g, target, 10.0f, 0, 30, -1);
+                is_add_confusion(g, target, -1, 60, 0);
+            }
         }
         assert(!is_has_trinket(g, &g->player, 0x5b));
     }
@@ -7181,9 +7282,11 @@ IS_FN int is_alt_rock_type(const IsRoom* r) {
     return k < 0x14 ? IS_TAB(IS_ALT_ROCK)[k] : 1;
 }
 
+IS_FN void is_game_fart(IsGame* g, V2 pos, float radius, int src);
+
 // GridEntity_Rock::Destroy's alt-rock drop: a 1-in-200 collectible by the kind, then a
 // 1-in-40 trinket (a failed pool pick falls through), then the kind's own burst on the
-// rock's own RNG. The skull's fart is unported (its poison is the items slice)
+// rock's own RNG
 IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
     V2 pos = is_grid_pos(&g->room, i);
     int alt = is_alt_rock_type(&g->room);
@@ -7291,7 +7394,11 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
     }
     if (m == 3 || m == 1) {
         if (alt == 2) {
-            assert(0);   // Game::Fart and Entity::AddPoison (the items slice)
+            // the kind's fart (85 units, no source), and a hit on a player within 100
+            is_game_fart(g, pos, 85.0f, -1);
+            if (v2_dist_sq(g->ent[0].pos, pos) < 10000.0f) {
+                is_player_take_damage(g, 1.0f, 0);
+            }
         } else if (alt == 1) {
             // the skeleton throws 1..2 spiders at free cells around itself
             int n = (int)is_rng_int(rng, 2);
@@ -10092,11 +10199,11 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
-        76, 81, 87, 89, 90, 106, 112, 116, 117, 122, 125, 134, 135,
-        139, 140, 142, 151, 152, 153, 155, 156, 161, 162, 168,
-        180, 191, 199, 200, 202, 204, 205, 209, 210, 211, 212, 213, 215,
+        76, 81, 87, 89, 90, 112, 116, 117, 122, 125, 134, 135,
+        139, 142, 151, 152, 153, 155, 156, 161, 162, 168,
+        180, 191, 199, 200, 202, 204, 205, 210, 211, 212, 213, 215,
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
-        242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
+        242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         279, 299, 300, 301, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 367, 371, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 395, 397, 400, 401, 402, 403, 407, 408,
@@ -15270,6 +15377,9 @@ IS_FN int is_room_try_make_bridge(IsGame* g, int i) {
     return 0;
 }
 
+IS_FN void is_add_poison(IsGame* g, IsEnt* e, int src, int duration);
+IS_FN void is_add_confusion(IsGame* g, IsEnt* e, int src, int duration, int no_cooldown);
+
 // Game::BombDamage: the blast's knockback and damage to the entities in reach, then the
 // grid entities destroyed by rays from the centre. `strength` is the damage (also the
 // player's half hearts above 50), `radius` the reach; `line_check` makes the blast spare
@@ -15303,7 +15413,9 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
         if (source >= 0 && g->ent[source].type == 4) {
             tf |= g->ent[source].u.bomb.flags;
         }
-        assert(!(tf & ~0x400400000ull));   // Game::BombDamage: other status effects
+        // Game::BombDamage's other status effects (slow, freeze, charm, confusion, fear,
+        // shrink) are unported; butt and scatter act elsewhere
+        assert(!(tf & ~0x420400010ull));
         if (t == 1000 && (e->variant == 0x15 || e->variant == 0x21
                 || e->variant == 0x3f || e->variant == 0x40)) {
             e->dead = 1;
@@ -15347,6 +15459,10 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
         } else if (t != 1000) {
             assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs' split damage
             is_take_damage(g, e, strength, dmg_flags, 30, source);
+            // the status effects of a non-player target past the damage
+            if ((tf & 0x10) && 9 < t) {
+                is_add_poison(g, e, source, 0x32);
+            }
         } else {
             assert(0);   // the effect variants' blast cases (bomb rocks, spike rocks)
         }
@@ -15446,6 +15562,24 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
     is_bomb_damage(g, pos, damage, radius * radius_mult, line_check, source, tear_flags, 4,
         friendly);
     is_spawn_explosion(g);
+    // Game::BombTearflagEffects: a butt bomb (0x20000000) hits every vulnerable enemy of the
+    // room for 10 and confuses it for 60 frames, but heals 0x192 and Dingle (0x105) by a
+    // quarter of their life when it is a bomb (not a fetus one, outside challenge 0xd); its
+    // poop overlay is visual
+    if (tear_flags & 0x20000000) {
+        const IsEnt* b = source >= 0 && g->ent[source].type == 4 ? &g->ent[source] : NULL;
+        int heals = b && b->variant != 0x1f && !b->u.bomb.is_fetus && g->challenge != 0xd;
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* o = &g->ent[g->order[k]];
+            if (heals && (o->type == 0x192 || o->type == 0x105)) {
+                float hp = o->max_hp * 0.25f + o->hp;
+                o->hp = hp <= o->max_hp ? hp : o->max_hp;
+            } else if (is_vulnerable_enemy(o)) {
+                is_take_damage(g, o, 10.0f, 0, 30, source);
+                is_add_confusion(g, o, source, 60, 0);
+            }
+        }
+    }
     if (tear_flags & 0x400000) {
         // the orange bombs' fire: a Fire effect at the blast, SubType 1 (it burns the
         // player) unless the bomb was the player's own or a familiar's
@@ -15460,7 +15594,8 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
         g->ent[w].u.eff.timeout = 300;
         g->ent[w].u.eff.lifespan = 300;
     }
-    assert(!(tear_flags & ~0x400400000ull));   // Game::BombExplosionEffects: other flags
+    // Game::BombTearflagEffects' other flags (sad, glitter, the creep ones) are unported
+    assert(!(tear_flags & ~0x420400010ull));
 }
 
 // Entity_Bomb::Init: the fuse (45 frames, longer for troll bombs), the blast damage and
@@ -15544,6 +15679,9 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
     }
     assert(!b->is_fetus);   // Dr. Fetus's bombs
+    // Entity_Bomb::Update's homing (Bobby-Bomb, Sacred Heart), Strange Attractor's pull and
+    // the sticky bomb's hold on what it touched are unported
+    assert(!(b->flags & 0x800800004ull));
     assert(!(e->flags & 0x400000));   // the glitter bomb's pickup magnet
     if (b->flags & 0x400000) {
         // an orange bomb's touch burns the other side of the fight every update: a
@@ -15570,7 +15708,6 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         }
     }
     is_entity_update(g, e);
-    assert(!(e->spawner_type == 1 && (e->flags & 4)));   // Bobby bomb's target seeking
     assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x47)));
     e->vel = v2_mul(e->vel, 0.95f);
     if (v2_len_sq(e->vel) < 1.0f) {
@@ -15607,11 +15744,9 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         }
         e->dead = 1;
         is_sprite_play(&e->sprite, IS_AN_Explode, 0);
-        assert(!(e->flags & 0x800000000ull));   // the followed bomb's target marking
         assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x49)));
     } else {
         b->countdown = b->countdown - 1;
-        assert(!(e->flags & 0x800000));   // Strange Attractor
         assert(!is_has_trinket(g, &g->player, 0x3f));
     }
     if (e->variant == 4) {
@@ -18380,6 +18515,142 @@ IS_FN void is_butter_bean_fart(IsGame* g, V2 pos, float radius, int spawner, int
             o->vel = v2_add(v2_mul(o->vel, 0.5f), v2_mul(v2_div(d, len), k));
         }
     }
+}
+
+// Entity::DoesEntityShareStatus: the segmented and linked enemies whose parts share one
+// status (0x13, 0x1c, 0x23, 0x3e, 0x4f, 0x59, 0x5c, 0x5d, 0x61, 0x62, 0xd8, 0xef)
+IS_FN int is_shares_status(const IsEnt* e) {
+    int t = e->type;
+    return t == 0x13 || t == 0x1c || t == 0x23 || t == 0x3e || t == 0x4f || t == 0x59
+        || t == 0x5c || t == 0x5d || t == 0x61 || t == 0x62 || t == 0xd8 || t == 0xef;
+}
+
+// Entity::UpdateChildStatusEffects: a status-sharing entity copies its status timers (all
+// but the boss cooldown, which only passes between bosses), its status flags (0x21001fe0)
+// and its scale easing down its Child chain
+IS_FN void is_update_child_status(IsGame* g, IsEnt* e) {
+    if (!is_shares_status(e)) {
+        return;
+    }
+    for (int c = e->child; c >= 0; c = g->ent[c].child) {
+        IsEnt* o = &g->ent[c];
+        for (int i = 2; i < 12; i++) {
+            if (i != 10) {
+                o->status[i] = e->status[i];
+            }
+        }
+        o->flags = (o->flags & ~0x21001fe0ull) | (e->flags & 0x21001fe0ull);
+        o->scale_now = e->scale_now;
+        o->scale_goal = e->scale_goal;
+        if (is_boss(e) && is_boss(o)) {
+            o->status[10] = e->status[10];
+        }
+    }
+}
+
+// Entity::IgnoreEffectFromFriendly: a friendly NPC (flag 0x20000000) ignores what the
+// player's side sends: a player, familiar or knife source or spawner, a friendly source, or
+// a player's creep (a null source sends nothing of the kind)
+IS_FN int is_ignore_effect_from_friendly(const IsGame* g, const IsEnt* e, int src) {
+    if (!(e->flags & 0x20000000) || 0x3dd < (uint32_t)(e->type - 10) || src < 0) {
+        return 0;
+    }
+    const IsEnt* s = &g->ent[src];
+    if (s->spawner_type == 1 || s->type == 1 || s->type == 8 || s->spawner_type == 3
+            || s->type == 3 || (s->flags & 0x20000000)) {
+        return 1;
+    }
+    return s->type == 1000 && is_player_creep(s->variant);
+}
+
+// Entity::AddPoison: the status target (a status-sharing part's root parent) adds the
+// duration to its poison countdown (+0x60c, 120 frames at most; a negative duration is a
+// floor), gets flag 0x40 and, a boss, the 240-frame status cooldown (+0x628), then hands it
+// to its children. Trinket 0x4e doubles a non-player's duration per multiplier. The
+// poison's damage (+0x63c) is stored but never read: the tick deals the player's
+// TearPoisonDamage. The tint is cosmetic
+IS_FN void is_add_poison(IsGame* g, IsEnt* e, int src, int duration) {
+    if (is_ignore_effect_from_friendly(g, e, src)) {
+        return;
+    }
+    if (is_has_trinket(g, &g->player, 0x4e) && e->type != 1) {
+        duration = duration * is_trinket_multiplier(&g->player) * 2;
+    }
+    IsEnt* t = e;
+    if (is_shares_status(e)) {
+        while (t->parent >= 0) {
+            t = &g->ent[t->parent];
+        }
+    }
+    if (duration == 0 || (t->flags & 1) || 0 < t->status[10]) {
+        return;
+    }
+    if (duration < 1) {
+        t->status[3] = -duration <= t->status[3] ? t->status[3] : -duration;
+    } else {
+        int d = duration + t->status[3];
+        t->status[3] = d < 0x78 ? d : 0x78;
+    }
+    t->flags |= 0x40;
+    if (is_boss(t)) {
+        t->status[10] = 0xf0;
+    }
+    is_update_child_status(g, t);
+}
+
+// Entity::AddConfusion: AddPoison's rules on the confusion countdown (+0x618: 120 frames
+// at most, never shortened; a negative duration is a floor) with flag 0x200; `no_cooldown`
+// ignores the boss cooldown and sets none. The children follow even when nothing was
+// added, and a confused NPC's pathfinder drops its movement target
+IS_FN void is_add_confusion(IsGame* g, IsEnt* e, int src, int duration, int no_cooldown) {
+    if (is_ignore_effect_from_friendly(g, e, src)) {
+        return;
+    }
+    if (is_has_trinket(g, &g->player, 0x4e) && e->type != 1) {
+        duration = duration * is_trinket_multiplier(&g->player) * 2;
+    }
+    IsEnt* t = e;
+    if (is_shares_status(e)) {
+        while (t->parent >= 0) {
+            t = &g->ent[t->parent];
+        }
+    }
+    if (duration != 0 && !(t->flags & 1) && (t->status[10] < 1 || no_cooldown)) {
+        if (duration < 1) {
+            t->status[6] = -duration <= t->status[6] ? t->status[6] : -duration;
+        } else {
+            int old = t->status[6];
+            int d = duration + old;
+            d = 0x77 < d ? 0x78 : d;
+            t->status[6] = d < old ? old : d;
+        }
+        t->flags |= 0x200;
+        if (!no_cooldown && is_boss(t)) {
+            t->status[10] = 0xf0;
+        }
+    }
+    is_update_child_status(g, t);
+    if (0 < t->status[6] && (uint32_t)(t->type - 10) < 0x3de) {
+        is_pf_reset_movement_target(&t->u.npc);
+    }
+}
+
+// Game::Fart: each vulnerable enemy in reach but the source (and but a wall-bound or a
+// massless one) is poisoned for 200 frames and takes 5 damage, then RandomU32 seeds the
+// fart effect (0x22) at pos (its scale and subtype, the caller's, are cosmetic)
+IS_FN void is_game_fart(IsGame* g, V2 pos, float radius, int src) {
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_radius(g, pos, radius, -1, q);
+    for (int k = 0; k < n; k++) {
+        IsEnt* e = &g->ent[q[k]];
+        if (q[k] == src || e->grid_coll == 4 || e->mass == 0.0f || !is_vulnerable_enemy(e)) {
+            continue;
+        }
+        is_add_poison(g, e, src, 200);
+        is_take_damage(g, e, 5.0f, 0, 30, src);
+    }
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 0x22);
 }
 
 // Entity_NPC::ThrowSpider: drop a spider at the target (or a free cell near it), marking
@@ -29418,15 +29689,9 @@ hit:
     if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
     }
-    // ApplyTearFlagEffects / Entity::AddPoison.
-    if ((tr->tear_flags & 0x10) && is_enemy(o) && !(o->flags & 1)
-            && o->status[10] < 1) {
-        int duration = o->status[3] + 40;
-        o->status[3] = duration < 120 ? duration : 120;
-        o->flags |= 0x40;
-        if (is_boss(o)) {
-            o->status[10] = 240;
-        }
+    // ApplyTearFlagEffects: Entity::AddPoison for 40 frames (its 2.0 damage is never read)
+    if ((tr->tear_flags & 0x10) && is_enemy(o)) {
+        is_add_poison(g, o, (int)(t - g->ent), 40);
     }
     // Entity_Tear::ApplyTearFlagEffects and Entity::AddShrink.
     if ((tr->tear_flags & 0x20000000000ull) && is_enemy(o) && !is_boss(o)

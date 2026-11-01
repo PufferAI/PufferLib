@@ -3040,6 +3040,45 @@ def altrock(g, t, frames, rng):
     walk(g, t, frames, rng, bits=2 | 4 | 8 | 32 | 128)
 
 
+def altrock_fart(g, t, frames, rng, seed):
+    # a caves mushroom (alt kind 2) next to a bomb, its seed picked so the destroy's burst
+    # roll is the kind's fart: two boils 90 units above, out of the blast, are poisoned and
+    # hit, and the walk sometimes stands within the fart's 100-unit hit on the player
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    grid_cells(g, [(6, 3, 6, 0, seed, 0)])
+    for cx, cy in ((5, 1), (7, 1)):
+        g.lua("Isaac.Spawn(30, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (40 + 40 * cx, 120 + 40 * cy))
+    g.lua("Isaac.Spawn(4, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+        % (40 + 40 * 6, 120 + 40 * 4))
+    walk(g, t, frames, rng, bits=2 | 4 | 8 | 32 | 128)
+
+
+def items_bombs(g, t, frames, rng, item):
+    # a bomb item's bombs (one every 40 frames) among gapers and flies: the blast's status
+    # effects and the item's room-wide ones reach them
+    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) '
+        'p:AddCollectible(%d, 0, true) p:AddBombs(30) return 1' % item)
+    for cx, cy, typ in ((3, 2, 10), (9, 2, 10), (6, 5, 13), (3, 5, 13)):
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, 40 + 40 * cx, 120 + 40 * cy))
+    walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=40)
+
+
+def black_poop(g, t, frames, rng):
+    # a black poop (variant 5) under a bomb among gapers: its destroy hits every vulnerable
+    # enemy of the room for 10 and confuses it
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    grid_cells(g, [(6, 3, 14, 5, 6500, 0)])
+    for cx, cy in ((3, 2), (9, 2), (3, 5)):
+        g.lua("Isaac.Spawn(10, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (40 + 40 * cx, 120 + 40 * cy))
+    g.lua("Isaac.Spawn(4, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+        % (40 + 40 * 6, 120 + 40 * 4))
+    walk(g, t, frames, rng, bits=2 | 4 | 8 | 32 | 128)
+
+
+
 def items_crush(g, t, frames, rng, item):
     # rocks around the start room's centre for a player who breaks them by walking into
     # them (Leo, Thunder Thighs); the rock below the top row has a pit behind it, which the
@@ -3553,6 +3592,19 @@ def champions_pills(g, t, frames, rng):
 
 
 SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
+    "altrock-fart": (lambda g, t, f, r: altrock_fart(g, t, f, r, 6408),
+        ["--set-stage=3", "--set-stage-type=0"]),
+    "altrock-fart-b": (lambda g, t, f, r: altrock_fart(g, t, f, r, 6411),
+        ["--set-stage=3", "--set-stage-type=0"]),
+    "black-poop": (black_poop, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-mega-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 106),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-butt-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 209),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bobs-curse": (lambda g, t, f, r: items_bombs(g, t, f, r, 140),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hot-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 256),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "black-hearts": (black_hearts, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer": (items_wafer, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer-damage": (items_wafer_damage, ["--set-stage=7", "--set-stage-type=0"]),
