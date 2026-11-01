@@ -2123,6 +2123,9 @@ IS_FN void is_laser_init(IsGame* g, IsEnt* e);
 IS_FN void is_pickup_init(IsGame* g, IsEnt* e);
 IS_FN void is_familiar_init(IsGame* g, IsEnt* e);
 IS_FN void is_familiar_update(IsGame* g, int s);
+IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e);
+IS_FN void is_set_active_charge(IsGame* g, int n);
+IS_FN void is_add_poison(IsGame* g, IsEnt* e, int src, int duration);
 IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng);
 IS_FN void is_evaluate_familiars(IsGame* g);
 IS_FN void is_slot_init(IsGame* g, IsEnt* e);
@@ -9789,14 +9792,26 @@ IS_FN void is_room_try_trigger_shovel_quest(IsGame* g) {
     assert(0);   // Room+0x420c and the shovel quest's follow-up
 }
 
-// PlayerManager::TriggerRoomClear -> Entity_Player::TriggerRoomClear: every player's active
-// item gains a charge (two in the arcade, curse, challenge, library-like room types) and
-// the trinkets 0x48/0x2e/3 add their rolls. The sim has no items: the charge lives in the
-// items slice and nothing else here draws or spawns.
+// PlayerManager::TriggerRoomClear -> Entity_Player::TriggerRoomClear for player 0: the
+// active item gains a charge, two in the 2x2 and L rooms outside the boss rush (Isaac's
+// Tears and Breath of Life, 0x143 and 0x146, charge their own way); the charge and heart
+// trinkets (0x48, 3, 0x2e) roll their own extras there, unported. Then every familiar's
+// TriggerRoomClear in the room list's order
 IS_FN void is_player_manager_trigger_room_clear(IsGame* g) {
-    assert(!is_has_trinket(g, &g->player, 0x143) && !is_has_trinket(g, &g->player, 0x146)
-        && !is_has_trinket(g, &g->player, 0x48) && !is_has_trinket(g, &g->player, 0x2e)
-        && !is_has_trinket(g, &g->player, 3));
+    IsPlayer* p = &g->player;
+    assert(!is_has_trinket(g, p, 0x48) && !is_has_trinket(g, p, 3)
+        && !is_has_trinket(g, p, 0x2e));
+    if (p->active_item != 0x143 && p->active_item != 0x146) {
+        const IsDesc* d = is_desc(g, g->room_index);
+        int shape = d->data >= 0 ? IS_TAB(IS_ROOMCFG)[d->data].shape : IS_SHAPE_1x1;
+        int big = g->room.type != IS_RT_BOSSRUSH && IS_SHAPE_2x2 <= shape;
+        is_set_active_charge(g, p->active_charge + (big ? 2 : 1));
+    }
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_type(g, 3, -1, q);
+    for (int k = 0; k < n; k++) {
+        is_familiar_trigger_room_clear(g, &g->ent[q[k]]);
+    }
 }
 
 // Room::check_pressure_plates_triggered: HasTriggerPressurePlates, and once every plate of
@@ -10387,10 +10402,29 @@ IS_FN int is_try_use_key(IsGame* g) {
     return 1;
 }
 
-// Entity_Player::FullCharge with no active item (items are a later slice)
+// Entity_Player::FullCharge (a battery, a charged key): the active item charges to its
+// MaxCharges (0x1b9 by a quarter of it); a full one takes nothing (The Battery's overflow
+// asserts in is_set_active_charge). Returns whether it charged
 IS_FN int is_full_charge(IsGame* g) {
-    (void)g;
-    return 0;
+    IsPlayer* p = &g->player;
+    int ok = 0;
+    p->active_busy = 1;
+    if (p->active_item != 0) {
+        int max = is_item_config(p->active_item)->maxcharges;
+        if (p->active_charge < max) {
+            int n = max;
+            if (p->active_item == 0x1b9) {
+                n = (max >> 2) + p->active_charge;
+                n = max < n ? max : n;
+            }
+            is_set_active_charge(g, n);
+            ok = 1;
+        } else {
+            assert(!is_has_collectible(p, 0x3f));   // The Battery's second charge
+        }
+    }
+    p->active_busy = 0;
+    return ok;
 }
 
 // Entity_Player::TryHoldTrinket
@@ -11181,7 +11215,7 @@ IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
                 variant = 10;
             }
         } else if (hint == 2) {
-            if (f < 0.15f || (f < 0.2f && is_has_trinket(g, p, 0))) {
+            if (f < 0.15f || (f < 0.2f && is_has_trinket(g, p, 0x54))) {
                 variant = 0x14;
             } else if (f < 0.35f) {
                 variant = 0x1e;
@@ -11240,7 +11274,7 @@ IS_FN IS_NOINLINE void is_pickup_init(IsGame* g, IsEnt* e) {
             // SubType 0: the widest table, the one the layouts and the clear award use
             if (f < 0.15f) {
                 variant = 10;
-            } else if (f < 0.3f || (f < 0.35f && is_has_trinket(g, p, 0))) {
+            } else if (f < 0.3f || (f < 0.35f && is_has_trinket(g, p, 0x54))) {
                 variant = 0x14;
             } else if (f < 0.5f) {
                 variant = 0x1e;
@@ -11314,7 +11348,7 @@ three:
                 }
                 if (is_rng_int(&rng, 0x14) == 0) {
                     subtype = 6;
-                } else if (is_has_trinket(g, p, 0)
+                } else if (is_has_trinket(g, p, 0x11)
                         && is_rng_int(&rng, (uint32_t)(10 / is_trinket_multiplier(p)))
                             == 0) {
                     subtype = 6;
@@ -15657,7 +15691,7 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
     }
     for (int k = 0; k < g->n_order; k++) {
         const IsEnt* e = &g->ent[g->order[k]];
-        if (e->type == 3 && (e->variant == 0x70 || e->variant == 0x7d)) {
+        if (e->type == 3 && e->variant == 0x7d) {   // Lil Spewer's TriggerPillUsed
             return 0;
         }
     }
@@ -15726,9 +15760,23 @@ IS_FN void is_player_control_pocket_item(IsGame* g, int interp) {
     int id = p->pocket_id[0];
     if (!p->pocket_card[0]) {
         for (int k = 0; k < g->n_order; k++) {
-            const IsEnt* e = &g->ent[g->order[k]];
-            // Entity_Familiar::TriggerPillUsed is a no-op except these two variants.
-            assert(e->type != 3 || (e->variant != 0x70 && e->variant != 0x7d));
+            IsEnt* e = &g->ent[g->order[k]];
+            // Entity_Familiar::TriggerPillUsed is a no-op except two variants: Acid Baby
+            // poisons every active enemy for 40 frames (Lil Spewer's colour change is not
+            // ported)
+            if (e->type != 3) {
+                continue;
+            }
+            assert(e->variant != 0x7d);
+            if (e->variant == 0x70) {
+                for (int j = 0; j < g->n_order; j++) {
+                    IsEnt* o = &g->ent[g->order[j]];
+                    if (is_active_enemy(o)) {
+                        is_add_poison(g, o, g->order[k], 0x28);
+                    }
+                }
+                is_sprite_play(&e->sprite, IS_AN_Spawn, 0);
+            }
         }
         is_use_pill(g, is_pill_effect(g, id), id);
         if (p->dirty) {
@@ -25681,84 +25729,112 @@ IS_FN void is_familiar_play_float_anim(IsEnt* e, int dir) {
     }
 }
 
-// Entity_Familiar::fire_projectiles' tear properties for the plain shooting familiars:
-// the subtype, flags, damage, falling speed/acceleration and scale of the variant's tear
-IS_FN void is_familiar_tear_params(int variant, int *subtype, uint64_t *flags, float *dmg,
-        float *fall_speed, float *fall_accel, float *scale) {
+// Entity_Familiar::fire_projectiles' tear by variant: its tear variant, flags, damage,
+// falling speed and acceleration and scale. `roll` is Rainbow Baby's kind for the shot
+// (1..10, 0 for the others), each kind another familiar's tear; the charm tears (Ball of
+// Bandages L2-L4 and the roll's 8) draw their one-in-ten charm here. The tints are render
+// only, so Sister Maggy's and Lil Loki's red shots and the roll's 9 and 10 are plain
+IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, int* subtype,
+        uint64_t* flags, float* dmg, float* fall_speed, float* fall_accel, float* scale) {
+    int v = e->variant;
+    // Mongo Baby's copies, the player-tear familiars (GetTearHitParams: Incubus, Fate's
+    // Reward, Cain's Eye) and Bumbo's and Lil Monstro's shots are not ported
+    assert(v != 0x4a && v != 0x50 && v != 0x51 && v != 0x4c && v != 0x58 && v != 0x6c);
     *subtype = 0;
     *flags = 0;
     *dmg = 3.5f;
     *fall_speed = 0.0f;
     *fall_accel = 0.0f;
     *scale = 0.8f;
-    if (variant == 0xc) {
+    if (v == 0xc) {
         *flags = 2;
-    } else if (variant == 9) {
+    } else if (roll == 1 || v == 9) {
         *flags = 1;
-    } else if (variant == 10) {
+    } else if (roll == 2 || v == 10) {
         *subtype = 1;
         *dmg = 4.0f;
         *scale = 0.71999997f;
-    } else if (variant == 6) {
+    } else if (roll == 3) {
+        *subtype = 1;
+        *dmg = 3.0f;
+        *fall_speed = 1.2f;
+        *scale = 0.64000005f;
+    } else if (roll == 4 || v == 6) {
+        *subtype = 1;
         *dmg = 5.0f;
         *scale = 0.848f;
-    } else if (variant == 4) {
+    } else if (roll == 5 || v == 4) {
         *flags = 0x200000008ull;
-    } else if (variant == 5) {
+    } else if (roll == 6 || v == 5) {
         *flags = 4;
         *fall_speed = -3.0f;
-    } else if (variant == 0xd) {
+    } else if (roll == 7 || v == 0xd) {
         *flags = 5;
         *fall_speed = -3.0f;
-    } else if (variant == 0x2d) {
+    } else if (v == 0x2d) {
         *subtype = 1;
-    } else if (variant == 0x48) {
-        *flags = 0x2000 | 0x8000;
-    } else if (variant >= 0x46 && variant <= 0x48) {
-        *flags = 0x2000;
-    } else if (variant == 7) {
-        // the red tint is render-only
-    } else {
-        assert(variant == 1 || variant == 0x36 || variant == 0x51 || variant == 0x5c
-            || variant == 0x61 || variant == 0x4b);
+    } else if ((uint32_t)(v - 0x46) < 3 || roll == 8) {
+        int charm = is_random_n(&g->mt, 10) == 0 || roll == 8;
+        *flags = (charm ? 0x2000ull : 0) | (v == 0x48 ? 0x8000ull : 0);
+    } else if (v == 0x5c) {
+        // Seraphim's homing shot (the caller slows it and sets its homing friction)
+        *flags = 4;
+        *dmg = 10.0f;
+        *fall_speed = -0.75f;
+        *scale = 1.1f;
     }
 }
 
-// Entity_Familiar::fire_projectiles(Vector2 dir, bool): one tear 10 units ahead (plus
-// 1.2x the player's velocity), falling, damage 3.5 (x2 with BFFS!), parent the familiar.
-// The random tear index and the RandomU32 seed are the spawner's draws.
-IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir, int two) {
+// Entity_Familiar::fire_projectiles(Vector2 dir, false): the shot is 10 units a frame along
+// dir plus 1.2 times the player's velocity (Abel's aim shot subtracts it), at least 10
+// long; damage x2 with BFFS!. Rainbow Baby rolls the shot's kind first (Random(10) + 1);
+// Harlequin Baby and the roll's 9 fire two tears turned 0.2 to either side, Seraphim's is
+// slowed to 0.75. Each tear takes a RandomU32 seed, then its falling speed (Random) and
+// TearIndex (Random(2)) draws
+IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir) {
     IsPlayer* p = &g->player;
     if (g->ent[0].dead) {
         return -1;
     }
-    assert(!two);   // the two-tear spread (variants 10/0x3f/0x48/0x4a)
-    // the player's own Velocity (the entity's +0x684, not the pre-control copy), added
-    // except for variant 8's aim shot, which subtracts it
+    // the player's own Velocity (the entity's +0x684, not the pre-control copy)
     V2 pv = v2_mul(v2_mul(g->ent[0].vel, 0.6f), 2.0f);
     V2 v = e->variant == 8 ? v2_sub(v2_mul(dir, 10.0f), pv) : v2_add(v2_mul(dir, 10.0f), pv);
     if (v2_len_sq(v) < 100.0f && e->variant != 0x6c) {
         v = v2_mul(v2_norm(v), 10.0f);
     }
     float mult = is_has_collectible(p, 0xf7) ? 2.0f : 1.0f;
-    if (e->variant == 0x4a) {
-        mult = mult + mult;
-    }
+    int roll = e->variant == 0xb ? is_random_n(&g->mt, 10) + 1 : 0;
     int subtype;
     uint64_t flags;
     float dmg, fall, accel, scale;
-    is_familiar_tear_params(e->variant, &subtype, &flags, &dmg, &fall, &accel, &scale);
+    is_familiar_tear_params(g, e, roll, &subtype, &flags, &dmg, &fall, &accel, &scale);
+    if (e->variant == 0x5c) {
+        v = v2_mul(v, 0.75f);
+    }
     assert(!is_has_trinket(g, p, 0x7f));   // the purple tint adds flag 4
-    uint32_t seed = is_mt_u32(&g->mt);
-    int s = is_spawn(g, 2, subtype, 0, e->pos, v, (int)(e - g->ent), seed);
-    IsEnt* t = &g->ent[s];
-    t->u.tear.falling_speed = is_random(&g->mt) * 0.2f + fall;
-    t->u.tear.falling_accel = accel;
-    t->coll_damage = dmg * mult;
-    t->u.tear.base_damage = dmg * mult;
-    t->u.tear.tear_flags = flags;
-    is_tear_set_scale(t, scale);
-    t->u.tear.tear_index = (uint32_t)is_random_n(&g->mt, 2);
+    V2 shots[2] = {v, v};
+    int n = 1;
+    if (roll == 9 || e->variant == 10) {
+        shots[0] = v2_add(v, v2(-v.y * 0.2f, v.x * 0.2f));
+        shots[1] = v2_add(v, v2(v.y * 0.2f, -v.x * 0.2f));
+        n = 2;
+    }
+    int s = -1;
+    for (int k = 0; k < n; k++) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        s = is_spawn(g, 2, subtype, 0, e->pos, shots[k], (int)(e - g->ent), seed);
+        IsEnt* t = &g->ent[s];
+        t->u.tear.falling_speed = is_random(&g->mt) * 0.2f + fall;
+        t->u.tear.falling_accel = accel;
+        t->coll_damage = dmg * mult;
+        t->u.tear.base_damage = dmg * mult;
+        t->u.tear.tear_flags = flags;
+        is_tear_set_scale(t, scale);
+        t->u.tear.tear_index = (uint32_t)is_random_n(&g->mt, 2);
+        if (e->variant == 0x5c) {
+            t->u.tear.homing_friction = 0.7f;
+        }
+    }
     return s;
 }
 
@@ -25793,18 +25869,18 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
     if (!(0 < f->fire_cooldown)) {
         if (e->variant == 0x50) {
             assert(0);   // the multi-shot baby (GetMultiShotParams)
-        } else if (e->variant == 4 || e->variant == 6) {
-            assert(0);   // fire_laser: Entity_Laser (fliers slice)
-        } else if (e->variant == 9 || e->variant == 0x36) {
-            assert(0);   // AddBlueFlies / pick_enemy_target
+        } else if (e->variant == 6) {
+            assert(0);   // Robo-Baby's fire_laser: Entity_Laser (fliers slice)
+        } else if (e->variant == 0x36) {
+            assert(0);   // Rotten Baby's AddBlueFlies / pick_enemy_target
         } else if (e->variant == 0x61) {
             for (int k = 0; k < 4; k++) {
-                is_familiar_fire(g, e, is_axis_dir((k + dir) % 4), 0);
+                is_familiar_fire(g, e, is_axis_dir((k + dir) % 4));
             }
         } else if (e->variant == 8) {
-            is_familiar_fire(g, e, v2_norm(aim), 0);
+            is_familiar_fire(g, e, v2_norm(aim));
         } else {
-            is_familiar_fire(g, e, is_axis_dir(dir), 0);
+            is_familiar_fire(g, e, is_axis_dir(dir));
         }
         f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
         if (e->variant == 0x4a) {
@@ -25995,7 +26071,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     assert(!f->delirium);   // delirium_morph every 300 frames
     switch (e->variant) {
     case 1:
+    case 4:
     case 5:
+    case 6:
     case 7:
     case 9:
     case 10:
@@ -26008,10 +26086,18 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         is_familiar_follow_parent(g, e);
         is_familiar_shoot(g, e);
         break;
-    case 4:
-    case 6:
-        assert(0);   // fire_laser: Entity_Laser (fliers slice)
+    case 8: {
+        // Abel: Entity_Familiar::follow_position towards the player's mirror image
+        // through the room's centre, then the aimed shot
+        const IsRoom* r = &g->room;
+        V2 c = v2_add(v2(r->left, r->top),
+            v2_mul(v2(r->right - r->left, r->bottom - r->top), 0.5f));
+        V2 to = v2_sub(c, v2_sub(g->ent[f->player].pos, c));
+        e->vel = v2_mul(v2_sub(to, e->pos), 0.1f);
+        e->friction = e->friction * 0.8f;
+        is_familiar_shoot(g, e);
         break;
+    }
     case 2:
         is_ai_demonbaby(g, s);
         break;
@@ -26117,6 +26203,27 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.7f;
         break;
     }
+    case 0x14:
+    case 0x15:
+    case 0x16:
+    case 0x17:
+    case 0x39:
+    case 0x52:
+    case 0x5b:
+    case 0x72:
+        // the bags follow the player; a drop (TriggerRoomClear) plays Spawn, then they float
+        is_familiar_follow_parent(g, e);
+        if (is_sprite_finished(&e->sprite, IS_AN_Spawn)) {
+            is_sprite_play(&e->sprite, e->variant == 0x17 ? IS_AN_Float : IS_AN_FloatDown, 0);
+        }
+        break;
+    case 0x70:
+        // Acid Baby: back to Idle once whatever it plays has finished
+        is_familiar_follow_parent(g, e);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        break;
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -26143,6 +26250,106 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     is_entity_update(g, e);
     if (e->dead) {
         assert(0);   // Entity_Familiar::Remove's spawns (the effects slice)
+    }
+}
+
+// Entity_Familiar::TriggerRoomClear: every familiar counts the cleared rooms (+0x10ec). The
+// bags drop their pickup when that count crosses a multiple of 1/rate (BFFS! raises the
+// rate); Mystery Sack rolls its pickup's kind and subtype on its drop RNG every clear, Lil
+// Chest a forced pickup or nothing. A drop is a free cell near the familiar, a seed from
+// the drop RNG's next value, and the Spawn animation. Juicy Sack's and Spider Mod's blue
+// spiders and Bumbo's growth are not ported
+IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    f->room_clear_count++;
+    int bffs = is_has_collectible(&g->player, 0xf7);
+    int forced = 0, sub = 0, var = 0;
+    float rate = 0.0f;
+    switch (e->variant) {
+    case 0x14:
+        rate = bffs ? 0.42f : 0.35f;
+        var = 0x28;
+        break;
+    case 0x15:
+        rate = bffs ? 0.57f : 0.5f;
+        var = 0x14;
+        break;
+    case 0x16:
+        rate = bffs ? 0.42f : 0.35f;
+        var = 10;
+        sub = 2;
+        break;
+    case 0x17:
+        rate = bffs ? 0.22f : 0.18f;
+        var = 10;
+        sub = 3;
+        break;
+    case 0x39: {
+        rate = bffs ? 0.22f : 0.18f;
+        int kind = (int)is_rng_int(&e->drop_rng, 4);
+        if (kind == 1) {
+            sub = (int)is_rng_int(&e->drop_rng, 4) + 1;
+            var = 0x14;
+        } else if (kind == 0) {
+            sub = (int)is_rng_int(&e->drop_rng, 6) + 1;
+            var = 10;
+        } else if (kind == 2) {
+            sub = (int)is_rng_int(&e->drop_rng, 3) + 1;
+            var = 0x1e;
+        } else {
+            sub = (int)is_rng_int(&e->drop_rng, 2) + 1;
+            var = 0x28;
+        }
+        break;
+    }
+    case 0x52: {
+        int roll = (int)is_rng_int(&e->drop_rng, bffs ? 0x50 : 0x64);
+        if (0x22 < roll) {
+            return;
+        }
+        static const int16_t kinds[7] = {10, 0x14, 0x1e, 0x28, 0x5a, 300, 0x46};
+        var = roll < 10 ? 0x15e : kinds[is_rng_int(&e->drop_rng, 7)];
+        forced = 1;
+        break;
+    }
+    case 0x5b:
+        rate = bffs ? 0.22f : 0.18f;
+        var = 300;
+        break;
+    case 0x70:
+        rate = bffs ? 0.42f : 0.35f;
+        var = 0x46;
+        break;
+    case 0x72:
+        rate = bffs ? 0.22f : 0.18f;
+        var = 0x45;
+        break;
+    case 0x34:
+    case 0x58:
+    case 0x5e:
+        assert(0);   // ThrowBlueSpider (Juicy Sack, Spider Mod) and Bumbo's level counter
+        return;
+    default:
+        return;
+    }
+    int n = f->room_clear_count % 0x400;
+    if (!forced && (int)((float)n * rate) >= (int)((float)(n + 1) * rate)) {
+        return;
+    }
+    // Daemon's Tail (0x16) keeps one heart drop in five
+    if (var == 10 && is_has_trinket(g, &g->player, 0x16) && is_random_n(&g->mt, 5) != 0) {
+        return;
+    }
+    if (e->variant == 0x5b) {
+        sub = is_item_pool_get_card(g, is_rng_next(&e->drop_rng), 0, 1, 1);
+    }
+    V2 pos = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+    IsRng r = is_rng(is_rng_next(&e->drop_rng), 0x27);
+    uint32_t seed = is_rng_next(&r);
+    (void)is_spawn(g, 5, var, sub, pos, v2(0, 0), (int)(e - g->ent), seed);
+    is_sprite_play(&e->sprite, IS_AN_Spawn, 1);
+    if (e->variant == 0x16) {
+        is_sound(g, 0xdb, 2);
     }
 }
 
@@ -26355,8 +26562,8 @@ IS_TABLE(int16_t, IS_FAMILY_TABLE, [][3], {
     {94, 403, 0}, {95, 404, 0}, {97, 435, 0}, {98, 426, 0}, {99, 430, 0}, {101, 431, 0},
     {103, 474, 0}, {104, 473, 0}, {105, 469, 0}, {106, 468, 0}, {107, 470, 0},
     {108, 471, 0}, {109, 472, 0}, {110, 467, 0}, {111, 492, 0}, {112, 491, 0},
-    {116, 509, 0}, {117, 508, 0}, {118, 511, 0}, {119, 518, 0}, {122, 526, 0},
-    {123, 528, 0}, {124, 539, 0}, {125, 537, 0}, {126, 542, 0}, {127, 544, 0},
+    {114, 500, 0}, {116, 509, 0}, {117, 508, 0}, {118, 511, 0}, {119, 518, 0},
+    {122, 526, 0}, {123, 528, 0}, {124, 539, 0}, {125, 537, 0}, {126, 542, 0}, {127, 544, 0},
     {129, 543, 0}, {130, 548, 0}, {100, 436, 1}, {33, 10, 1}, {14, 117, 2},
     {60, 274, 2}, {48, 107, 1}, {78, 325, 1}, {115, 504, 1}, {120, 516, 1},
     {26, 238, 0}, {27, 239, 0}, {90, 388, 0}, {64, 278, 0}, {24, 144, 0}});

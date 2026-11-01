@@ -240,17 +240,55 @@ Room::spawn_entity against the sim's layout spawns, the shared set at 0:
   neither in the sim; on optionswalk's seed 712 a projectile update draws 3 values more
   (frame 150).
 
+## Progress: familiars (2 November)
+
+A fresh census (floor17d's policy at 8.7B steps, 1,200 episodes): faults 72%, deaths 20%,
+timeouts 8%. Familiars made 143 faults: 92 an unported AI (36 variants, 1-6 each: Abel and
+GB Bug 6, Mystery Sack 5, Lil Chest, Headless Baby and Farting Baby 4, ...), 23 an init
+(BBF, Sacrificial Dagger, Punching Bag, Bloodshot Eye), 8 a laser, 6 blue-fly shots. Merged,
+each traced on two seeds, the shared set at 0:
+
+- Entity_Player::TriggerRoomClear: the active item's room-clear charge, one (two in the 2x2
+  and L rooms outside the boss rush; Isaac's Tears and Breath of Life charge their own
+  way). It was missing, so the env's active items never recharged from a clear. Then every
+  familiar's TriggerRoomClear: the clear counter (+0x10ec) and the bags' drops on a
+  fraction of the clears (Bomb Bag, Sack of Pennies, Little C.H.A.D., The Relic, Mystery
+  Sack, Lil Chest, Rune Bag, Acid Baby, Sack of Sacks), with their update (follow, Spawn
+  and Float animations). Juicy Sack's and Spider Mod's blue spiders and Bumbo assert.
+- Entity_Player::FullCharge (batteries, the charged key) was a stub answering 0: batteries
+  could never be picked up and the charged key never charged.
+- Sack of Sacks (item 500) was missing from EvaluateItems' familiar table, so the item gave
+  nothing. Acid Baby poisons every enemy (40 frames) when a pill is used, and the env's
+  mask no longer withholds pills while it is around (Lil Spewer still does).
+- The shooting familiars follow Entity_Familiar::fire_projectiles: Little Gish (its slow
+  tears assert in `is_tear_hit`) and Ghost Baby shoot (they asserted as a laser and as blue
+  flies), Harlequin Baby fires its two tears (it fired one), Rainbow Baby rolls one of ten
+  kinds per shot, Seraphim fires homing shots of 10 (it fired plain ones), Ball of Bandages
+  L2-L4 charm one shot in ten (every shot did, with no draw), Abel mirrors the player.
+  Fate's Reward, Incubus and Cain's Eye (the player's tear parameters) and Mongo Baby
+  assert.
+- Entity_Pickup::Init's three trinket tests whose id the decompile dropped tested trinket
+  0, which any empty slot holds: the coin tables' 0x54 and Black Lipstick (0x11). So 5% of
+  random pickups were coins instead of keys and a tenth of soul hearts were black. The
+  parity test missed it because a room's pickups roll on the transition frame, which it
+  re-imports.
+- Parity test: an 'X' record is the state right after a Lua call between frames, imported
+  for the next frame (the 'F' before it still checks the frame). `familiar_clears` re-arms
+  the start room through it for a clear every few dozen frames (15-23 clears in 1,500
+  frames); `walkthrough-charge` empties the D6 on floors whose first room is a 2x2 or L
+  room (seeds 37 and 131) or that hold a charged key (seed 2).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
-1. **Familiars** (about 360 faults with the blue flies): a familiar's room change and new
-   floor for every variant whose AI is ported (`is_room_reset`,
-   `is_player_trigger_new_room`, `is_player_trigger_new_stage`), then the AIs and inits of
-   the familiars the census meets (Robo-Baby's laser, Dark Bum, Little C.H.A.D., Friend
-   Zone, BBF, Lost Fly, Bloodshot Eye, Punching Bag, GB Bug, Obsessed Fan, Multidimensional
-   Baby), the blue flies (`AddBlueFlies`: champion death spawns, items) and delayed
-   familiars.
+1. **Familiars** (143 faults in the 8.7B census, before the bags and shooters above): the
+   remaining AIs by count (GB Bug: pickup rerolls and `move_diagonally`; Headless Baby: the
+   player's red creep, 0x2e, as Anemic; Farting Baby: the three farts; Multidimensional
+   Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then 1-2 each), the inits (BBF and its
+   explosion, Sacrificial Dagger, Punching Bag, Bloodshot Eye), Robo-Baby's laser, blue
+   spiders (Juicy Sack, Spider Mod, Spiderbaby) and the player-tear familiars (Fate's
+   Reward, Incubus, Cain's Eye: GetTearHitParams).
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
    Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,

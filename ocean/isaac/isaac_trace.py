@@ -46,9 +46,11 @@ MOVES = [0, 1, 2, 4, 8, 1 | 4, 1 | 8, 2 | 4, 2 | 8, 1 | 2, 4 | 8, 15]
 
 
 def build_record(g, kind, args, held, ents, blobs=()):
-    # one record's bytes (the held mask sits at offset 9: HELD_AT)
-    a0 = args[1] if kind == "F" else args[0]
-    a1 = args[0] if kind == "F" else args[1] if len(args) > 1 else -1
+    # one record's bytes (the held mask sits at offset 9: HELD_AT); an 'X' record is an
+    # 'F' sync's state again, after a Lua call
+    f = kind in ("F", "X")
+    a0 = args[1] if f else args[0]
+    a1 = args[0] if f else args[1] if len(args) > 1 else -1
     if a0 >= 1 << 31:
         a0 -= 1 << 32
     mt, idx = g.mt()
@@ -304,6 +306,15 @@ def spawn_clear_award(g, t, held):
     g.lua("Game():GetRoom():SpawnClearAward() return 1")
     ents = g.entities()
     t.record(g, "C", [frame, g.i32(g.game() + 0x1f5db4)], held, ents, [desc_blob(g)])
+
+
+def lua_between_frames(g, t, args, held, code):
+    # a Lua call while the game waits at an 'F' sync, after its record: the 'X' record
+    # carries the whole state right after the call, which the parity test imports as the
+    # state the next frame starts from (the 'F' before it still checks the frame)
+    g.lua(code)
+    ents, blobs = sync_contents(g, "F", args)
+    t.record(g, "X", args, held, ents, blobs)
 
 
 def typed(ents, *types):
@@ -773,14 +784,16 @@ def floor_transition_direct(g, t, frames, rng, bits=0):
         g.reply(["held %d" % held])
 
 
-def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None):
+def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0, each=None,
+        between=None):
     # random 8-way walking (and with shoot, single-direction shooting) in the start room,
     # turned back near doors so the run stays in it; with award, Room::SpawnClearAward is
     # called once on the first recorded frame; with bomb, the bomb button is held for the
     # first frames of every `bomb`-frame window so its rising edge drops one (independent
     # of the movement refresh, which would otherwise swallow most presses); each(g) runs
     # (through Lua) on every 'F' frame while the game waits at the sync; stop(g) ends the
-    # trace after a frame
+    # trace after a frame; between(g, t, args, held) runs right after each 'F' record (its
+    # Lua changes go through lua_between_frames' 'X' records)
     g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | (4 if shoot else 0) | bits)])
     held, left, n = 0, 0, 0
     while n < frames:
@@ -800,6 +813,8 @@ def walk(g, t, frames, rng, shoot=False, bits=0, award=False, stop=None, bomb=0,
                 if abs(x - dx) < 70 and abs(y - dy) < 70:
                     held, left = (held & ~15) | back, 10
         record_sync(g, t, kind, args, held)
+        if kind == "F" and between is not None:
+            between(g, t, args, held)
         if kind == "F" and award:
             award = False
             spawn_clear_award(g, t, held)
@@ -920,6 +935,19 @@ def pills(g, t, frames, rng, effect=None, item=0):
             held = 1024 if n == 2 else 0
         record_sync(g, t, kind, args, held)
         g.reply(["held %d" % held])
+
+
+def pills_acid_baby(g, t, frames, rng):
+    # Acid Baby's Entity_Familiar::TriggerPillUsed: the used pill (the run's colour of the
+    # first effect the sim ports with a passive item held) poisons the four flies for 40
+    # frames
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(4):
+        g.lua("Isaac.Spawn(13, 0, 0, Vector(%d, 200), Vector(0, 0), nil) return 1"
+            % (160 + 100 * i))
+    table = struct.unpack("<14i", g.read(g.game() + 0xa0f0 + 0x8ac, 56))
+    effect = next(e for e in (3, 2, 7, 5, 6) if e in table[1:])
+    pills(g, t, frames, rng, effect, 491)
 
 
 def babies(g, t, frames, rng):
@@ -1854,6 +1882,33 @@ def clear(g, t, frames, rng):
         g.lua("Isaac.Spawn(18, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (160 + 80 * i, 200 + 80 * (i % 2)))
     walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
+def familiar_clears(g, t, frames, rng, item, lua=""):
+    # the item's familiar through many room clears: on the second frame the start room is
+    # clear (the first frame's record checks the clear itself) it is marked uncleared again
+    # (Room:SetClear(false)) with an attack fly, which the player's one-hit shots (debug 4)
+    # kill, so Room::Update's clear branch runs Entity_Player::TriggerRoomClear (the active
+    # item's charge, the familiars' triggers). The trinkets and chests the clears dropped
+    # are removed then too (the unported ones would end the trace when picked up)
+    g.lua('Isaac.ExecuteCommand("debug 3") Isaac.ExecuteCommand("debug 4") '
+        'local p = Isaac.GetPlayer(0) p:AddCollectible(%d, 0, true) %s return 1'
+        % (item, lua))
+    clear = 0
+
+    def rearm(game, trace, args, held):
+        nonlocal clear
+        is_clear = int(game.lua("return Game():GetRoom():IsClear() and 1 or 0"))
+        clear = clear + 1 if is_clear else 0
+        if clear == 2:
+            clear = 0
+            lua_between_frames(game, trace, args, held, "Game():GetRoom():SetClear(false) "
+                "Isaac.Spawn(18, 0, 0, Vector(320, 200), Vector(0, 0), nil) "
+                "for _, e in ipairs(Isaac.GetRoomEntities()) do if e.Type == 5 and "
+                "(e.Variant == 350 or e.Variant == 360 or (e.Variant >= 50 and "
+                "e.Variant <= 60)) then e:Remove() end end return 1")
+
+    walk(g, t, frames, rng, True, 2 | 8 | 32, between=rearm)
 
 
 ARENA_LUA = ("local r = Game():GetRoom() r:SetClear(false) for i = 0, 7 do "
@@ -3794,6 +3849,23 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-steven-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 50),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # the shooting familiars' tears (Entity_Familiar::fire_projectiles)
+    "items-abel": (lambda g, t, f, r: items_walk(g, t, f, r, [188]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-ghost-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [163]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-harlequin-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [167]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-rainbow-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [174]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-seraphim": (lambda g, t, f, r: items_walk(g, t, f, r, [390]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-sister-maggy": (lambda g, t, f, r: items_walk(g, t, f, r, [67]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-lil-loki": (lambda g, t, f, r: items_walk(g, t, f, r, [435]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bandages-l2": (lambda g, t, f, r: items_walk(g, t, f, r, [207, 207]),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-old-bandage": (lambda g, t, f, r: items_walk(g, t, f, r, [219]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-old-bandage-given": (lambda g, t, f, r: items_health_damage(g, t, f, r, 219),
@@ -3850,6 +3922,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-speed-ball-given": (items_speed_ball_given, ["--set-stage=1", "--set-stage-type=0"]),
     "babies": (babies, ["--set-stage=1", "--set-stage-type=0"]),
     "pills": (pills, ["--set-stage=1", "--set-stage-type=0"]),
+    "pills-acid-baby": (pills_acid_baby, ["--set-stage=1", "--set-stage-type=0"]),
     "camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdywalk": (gurdywalk, ["--set-stage=3", "--set-stage-type=0"]),
     "optionswalk": (optionswalk, ["--set-stage=1", "--set-stage-type=0"]),
@@ -3976,6 +4049,31 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-empty-vessel": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 409,
         'Isaac.ExecuteCommand("debug 3") p:AddSoulHearts(6) p:AddHearts(-6)'),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # the bags' room-clear drops (Entity_Familiar::TriggerRoomClear) in a floor walk, and
+    # the active item's room-clear charge from an emptied D6
+    "walkthrough-sack-of-pennies": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 94),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-little-chad": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 96),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-charge": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 105,
+        "p:DischargeActiveItem()"), ["--set-stage=1", "--set-stage-type=0"]),
+    # and through many clears of the start room
+    "clears-bomb-bag": (lambda g, t, f, r: familiar_clears(g, t, f, r, 131),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "clears-relic": (lambda g, t, f, r: familiar_clears(g, t, f, r, 98),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "clears-mystery-sack": (lambda g, t, f, r: familiar_clears(g, t, f, r, 271),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "clears-lil-chest": (lambda g, t, f, r: familiar_clears(g, t, f, r, 362),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "clears-rune-bag": (lambda g, t, f, r: familiar_clears(g, t, f, r, 389),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "clears-acid-baby": (lambda g, t, f, r: familiar_clears(g, t, f, r, 491),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "clears-sack-of-sacks": (lambda g, t, f, r: familiar_clears(g, t, f, r, 500),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "clears-charge": (lambda g, t, f, r: familiar_clears(g, t, f, r, 105,
+        "p:DischargeActiveItem()"), ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-spelunker": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 91),
         ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),

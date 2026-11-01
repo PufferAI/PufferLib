@@ -2358,9 +2358,14 @@ static void hook_from_trace(IsGame* g, char kind, int arg) {
 }
 
 // The recorder calls Room::SpawnClearAward through Lua between frames; a 'C' record
-// carries the state right after that call
+// carries the state right after that call. Any other Lua call between frames leaves an
+// 'X' record, the whole state right after it, which the next frame starts from
 static void clear_awards(Driver* dr, IsGame* g, Diff* d) {
     while (next_rec(dr)) {
+        if (dr->r.kind == 'X') {
+            import_game(g, &dr->r);
+            continue;
+        }
         if (dr->r.kind != 'C') {
             dr->pushed = 1;
             return;
