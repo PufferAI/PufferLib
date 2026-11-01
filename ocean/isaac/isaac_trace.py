@@ -370,8 +370,22 @@ def enemies(g):
     return out
 
 
+def pedestals(g):
+    # [(x, y)] of the room's collectible pedestals that still hold an item, through Lua
+    s = g.lua('local o={} for _,e in ipairs(Isaac.GetRoomEntities()) do '
+        'if e.Type == 5 and e.Variant == 100 and e.SubType ~= 0 then '
+        'o[#o+1]=string.format("%.0f,%.0f", e.Position.X, e.Position.Y) end end '
+        'return table.concat(o, ";")')
+    out = []
+    for e in s.split(";"):
+        if e:
+            x, y = e.split(",")
+            out.append((float(x), float(y)))
+    return out
+
+
 def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=True,
-        camp=None, backtrack=False, godmode=True):
+        camp=None, backtrack=False, godmode=True, grab=False):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -453,11 +467,17 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
             es = enemies(g)
             if camp is not None and camp_desc_of(g, cell) == camp:
                 # the target room: keep moving so the camera scrolls while its enemies
-                # shoot (no shooting back, so their AIs live)
-                if camp_left <= 0:
-                    held = rng.choice(MOVES)
-                    camp_left = rng.randint(1, 20)
-                camp_left -= 1
+                # shoot (no shooting back, so their AIs live); with grab, walk onto the
+                # nearest item pedestal first
+                peds = pedestals(g) if grab else []
+                if peds:
+                    px, py = min(peds, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
+                    held = steer(x, y, px, py)
+                else:
+                    if camp_left <= 0:
+                        held = rng.choice(MOVES)
+                        camp_left = rng.randint(1, 20)
+                    camp_left -= 1
             elif es:
                 ex, ey = min(es, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
                 # Aim along one axis and move onto its line of fire. After a long fight,
@@ -1855,7 +1875,6 @@ def arena(g, t, frames, rng):
         g.reply(["held 0"])
 
 
-
 def gushers(g, t, frames, rng):
     # the gusher family: blood shots in the direction of travel, splats, blubber's burst
     # and the black globin's body throwing spiders
@@ -2263,6 +2282,7 @@ def polycephalus_bosses(g, t, frames, rng):
     # Polycephalus: the two heads and the segments they spawn
     boss_fight(g, t, frames, rng, [(269, 0, 0, 320, 200)], (269,), hp=60)
 
+
 def dinglepoop_bosses(g, t, frames, rng):
     # a dirty poop (variant 1) 40 px from the Dingle: is_poop_update's hurt_surroundings
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -2637,6 +2657,14 @@ def gurdywalk(g, t, frames, rng):
     walkthrough(g, t, frames, rng, camp=0)
 
 
+def optionswalk(g, t, frames, rng):
+    # the walkthrough's floor up to its treasure room of SubType 1 (the one-in-a-hundred
+    # roll): its two pedestals are options, so taking one makes the other leave. The player
+    # walks onto the nearest one (record with --seed=81, 294, 394, 452, 513 or 712: their
+    # start seeds' descriptor 3 is that room)
+    walkthrough(g, t, frames, rng, camp=3, grab=True)
+
+
 def items(g, t, frames, rng):
     items_walk(g, t, frames, rng, ITEM_STATS)
 
@@ -2657,6 +2685,7 @@ def items_wafer_damage(g, t, frames, rng):
             n += 1
         record_sync(g, t, kind, args, 0)
         g.reply(["held 0"])
+
 
 def items_health_damage(g, t, frames, rng, item):
     g.lua("local p=Isaac.GetPlayer(0) "
@@ -2731,6 +2760,7 @@ def items_ball_projectiles(g, t, frames, rng):
 
 def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
+
 
 def items_slots_pickup(g, t, frames, item):
     g.lua('Isaac.ExecuteCommand("debug 3") '
@@ -2857,6 +2887,7 @@ def items_synthoil(g, t, frames, rng):
 def items_stat_given(g, t, frames, rng, item):
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), hp=60,
         post="Isaac.GetPlayer(0):AddCollectible(%d, 0, true) e.SubType = 0" % item)
+
 
 def items_pickup_given(g, t, frames, rng, item):
     boss_fight(g, t, frames, rng, [(67, 0, 0, 320, 200)], (67,), bits=2 | 8 | 32,
@@ -3821,6 +3852,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "pills": (pills, ["--set-stage=1", "--set-stage-type=0"]),
     "camwalk": (camwalk, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdywalk": (gurdywalk, ["--set-stage=3", "--set-stage-type=0"]),
+    "optionswalk": (optionswalk, ["--set-stage=1", "--set-stage-type=0"]),
     "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),

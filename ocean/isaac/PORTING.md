@@ -206,12 +206,39 @@ at 0:
   crosshair), Maw of the Void (the ring), Kidney Stone (the stone burst), Bozo (its poop and
   charm/fear rolls); Crow Heart on pickup, and Cursed Skull asserts at its teleport (the
   pickup traces hold it).
-- walkthrough1 on seed 3 diverges at frame 792 (43 MT draws more in the player update),
-  before this batch too. Two rooms' first-visit inits draw more values than the game's
-  (walls, grid entities, decorations): on seed 4 the room entered from room 82 (4 more,
-  then the ambient dust's seed differs) and on seed 5 room 85 (2 more; the game also has
-  a Movable TNT, 292, the sim does not). The Camo Undies and Empty Vessel walks reach them;
-  none is traced down yet.
+
+## Progress: room spawns (2 November)
+
+Room::spawn_entity against the sim's layout spawns, the shared set at 0:
+
+- A layout TNT (1300) is a Movable TNT (0x124, variant and subtype 0) when the spawn RNG's
+  Random(10), right after fix_spawn_entry, is 0. The sim always built the TNT grid, so such
+  a room's first visit drew the grid's two seeds more and lacked the NPC: the Camo Undies
+  and Empty Vessel walkthroughs on seeds 4 and 5 diverged there and pass now.
+- Every layout spawn records its cell in SpawnGridIndex (Entity+0x648), which the sim never
+  set. Gurdy's first update in a one-cell room moves the player to her column at y 400
+  (Entity_Player::Teleport, with its familiar moves): `gurdywalk` (a Caves walk to her boss
+  room) shows it from the left and the top doors. Poky's death keeps its cell from
+  respawning, and the ported deaths of the Guts and the Constant Stonehead run now.
+- The option pedestals (taking one makes the others leave) are the boss rush's, an angel
+  room's and those of a treasure room of SubType 1 or 3 (a floor rolls SubType 1 one time
+  in a hundred); the sim had Isaac's room and a treasure variant 100 that no config has, so
+  the env let the player take both items there. `optionswalk` (a walk to such a room that
+  takes the nearest item) shows it.
+- The layouts' effects are type 999 (spawned as 1000): the only ones, variant 0x74 in seven
+  start-room variants, assert in `is_effect_init`.
+- walkthrough1 on seed 3 diverges at its first re-entry (room 86, frame 792): the Wall Bug
+  gap of the second wave, which is wider. Room::SaveState keeps the room's ambient
+  creatures (wall bugs 0x44, worms 0x3f, also those an enemy's gibs leave, beetles 0x40,
+  0x41 and 0x45, besides the dust and flies the sim models) and the static decorations
+  (0x4a, 0x4c, 0x27, 0x74), and RestoreState brings them back; the sim spawns them as
+  cosmetics, so it restores none. They draw the global MT every frame, and worms and
+  beetles die under a moving player who does not fly (within 10 units) or near a tear
+  (+0x54b, within 5), so an exact restore needs them modelled (Init and Update).
+- Seen in this slice's walks, as before it and not traced down: on gurdywalk's seed 35 a
+  fire ember (1000.0x42) has a falling speed and a 1.3 fall acceleration in the game and
+  neither in the sim; on optionswalk's seed 712 a projectile update draws 3 values more
+  (frame 150).
 
 ## Work list, in order
 
