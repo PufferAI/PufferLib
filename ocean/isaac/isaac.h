@@ -1142,8 +1142,23 @@ typedef struct IsAnim {
     uint8_t loop;
     uint16_t first_trigger;
     uint8_t n_triggers;
-    uint8_t null_mask;          // the file's null i has frames here (ANM2::GetNullFrame)
+    uint16_t first_nanim;       // IS_NULL_ANIMS rows: the nulls with frame keys here
+    uint8_t n_nanims;
 } IsAnim;
+
+// A null's frame keys in one animation (ANM2::NullFrame): a key ends at its start plus its
+// Delay
+typedef struct IsNullAnim {
+    int8_t null;                // the file's null index
+    uint8_t n_keys;
+    uint16_t first_key;         // IS_NULL_KEYS
+} IsNullAnim;
+
+typedef struct IsNullKey {
+    float x, y;                 // XPosition/YPosition (+0x0/+0x4)
+    int16_t delay;              // +0x8
+    uint8_t visible;            // +0xc
+} IsNullKey;
 
 typedef struct IsTrigger {
     int8_t event;               // the file's EventId
@@ -1484,18 +1499,43 @@ IS_FN int is_sprite_overlay_event_seen(const IsSprite* sp, int event) {
     return id >= 0 && (sp->overlay.events_seen & (1u << (id & 31))) != 0;
 }
 
-// ANM2::GetNullFrame != NULL: the animation has frames for a null of that name
-IS_FN int is_sprite_null(const IsSprite* sp, int name) {
-    if (sp->file < 0 || sp->base.anim < 0) {
-        return 0;
+// ANM2::GetNullFrame of the file's null of that name: the frame key the animation's
+// position is in (AnimationState::advance_nulllayer_position steps past each key whose end
+// the integer position reached, Play and SetPosition start over from the first), NULL when
+// the animation has no keys for it or has not started
+IS_FN const IsNullKey* is_sprite_null_key(const IsSprite* sp, int name) {
+    if (sp->file < 0 || sp->base.anim < 0 || sp->base.position < 0.0f) {
+        return NULL;
     }
     const IsAnm2* f = &IS_TAB(IS_ANM2)[sp->file];
-    for (int i = 0; i < f->n_nulls; i++) {
+    int id = -1;
+    for (int i = 0; i < f->n_nulls && id < 0; i++) {
         if (IS_TAB(IS_ANM2_NULLS)[f->first_null + i] == name) {
-            return (IS_TAB(IS_ANIMS)[sp->base.anim].null_mask >> i) & 1;
+            id = i;
         }
     }
-    return 0;
+    const IsAnim* a = &IS_TAB(IS_ANIMS)[sp->base.anim];
+    for (int k = 0; k < a->n_nanims; k++) {
+        const IsNullAnim* na = &IS_TAB(IS_NULL_ANIMS)[a->first_nanim + k];
+        if (na->null != id) {
+            continue;
+        }
+        const IsNullKey* key = &IS_TAB(IS_NULL_KEYS)[na->first_key];
+        float at = is_floorf(sp->base.position);
+        int i = 0;
+        int end = key[0].delay;
+        while (i + 1 < na->n_keys && (float)end <= at) {
+            i++;
+            end += key[i].delay;
+        }
+        return &key[i];
+    }
+    return NULL;
+}
+
+// ANM2::GetNullFrame != NULL
+IS_FN int is_sprite_null(const IsSprite* sp, int name) {
+    return is_sprite_null_key(sp, name) != NULL;
 }
 
 // ANM2::SetLastFrame: AnimationState::SetEndPosition advances to the last frame
@@ -17438,6 +17478,268 @@ IS_FN void is_ai_corn_mine(IsGame* g, int s) {
     e->friction = e->friction * 0.1f;
 }
 
+// Entity_NPC::find_target_pit: the free pit (no bridge, its +0x1c timer run out) scoring
+// highest, 2000 less its distance from pos; given a pit to leave, only pits 60 or more from
+// the target count, each losing three times that distance (the one to leave 2000 more)
+// and gaining Random() * 500
+IS_FN int is_find_target_pit(IsGame* g, V2 pos, V2 target, int leave) {
+    IsRoom* r = &g->room;
+    int best = -1;
+    float top = -1e6f;
+    for (int i = 0; i < r->w * r->h; i++) {
+        const IsGrid* c = &r->grid[i];
+        if (0x1c0 <= i || c->type != IS_GRID_PIT || c->state != 0 || c->vardata != 0) {
+            continue;
+        }
+        V2 at = is_grid_pos(r, i);
+        float to_target = v2_dist(at, target);
+        float score = 2000.0f - v2_dist(at, pos);
+        if (0 <= leave) {
+            if (!(60.0f <= to_target)) {
+                continue;
+            }
+            score = score - to_target * 3.0f;
+            if (leave == i) {
+                score = score - 2000.0f;
+            }
+            score = is_random(&g->mt) * 500.0f + score;
+        }
+        if (top < score) {
+            top = score;
+            best = i;
+        }
+    }
+    return best;
+}
+
+// Mr. Mine's water particles (effect 99 subtype 1, 4 to 9, each updated at once) when the
+// room has water or water pits; digging in, each rolls its scale after its update
+IS_FN void is_mr_mine_particles(IsGame* g, int scale_after) {
+    int n = (int)is_random_n(&g->mt, 6) + 4;
+    for (int k = 0; k < n; k++) {
+        (void)is_random(&g->mt);            // its speed
+        (void)is_random_unit_vector(g);     // and direction
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 99);
+        is_hook(g, 'U', 99);
+        if (scale_after) {
+            (void)is_random(&g->mt);
+        }
+    }
+}
+
+// Mr. Mine's neck segment i (V1.x) sits (7 - i) / 8 of the way from the pit to the head
+// shifted by the head's NeckPos null (in sprite units: GetDistance's / 0.65), raised by the
+// null's height; while the null is hidden it waits on the pit, invisible. Without its head
+// it is removed.
+IS_FN void is_mr_mine_neck(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    if (e->parent < 0 || g->ent[e->parent].type != 0x137) {
+        is_remove(e);
+        return;
+    }
+    IsEnt* p = &g->ent[e->parent];
+    const IsNullKey* k = is_sprite_null_key(&p->sprite, IS_NU_NeckPos);
+    if (k == NULL || !k->visible) {
+        e->pos = p->target_pos;
+        e->visible = 0;
+        return;
+    }
+    V2 at = v2(k->x / 0.65f, k->y / 0.65f);
+    e->visible = 1;
+    float t = (7.0f - e->u.npc.v1.x) * 0.125f;
+    V2 d = v2_sub(v2_add(p->pos, v2(at.x, 0.0f)), p->target_pos);
+    e->vel = v2_sub(v2_add(p->target_pos, v2_mul(d, t)), e->pos);
+    e->pos_offset.y = (at.y - 14.0f) * t + 14.0f;
+}
+
+// Entity_NPC::ai_mr_mine: Mr. Mine (311) moves between the room's pits. Underground (state
+// 3) it takes the best free pit (find_target_pit, leaving the last one; with none for 30
+// frames it is removed) and digs out (6: collidable and shadowed from the Shoot event, Idle
+// after); above ground (4) it lunges (8) at the player's lead within 130 units when the line
+// is clear, pulled back to its pit until within 5 of it, and digs back in (7) after a
+// Random(30) past 16 frames, or at once after four lunges in five. Every update but a
+// lunge's holds it on its pit; each marks the pit taken for 15 frames and kills it when the
+// pit stops being one. Dying it fires nine shots. Its eight neck segments are variant 10.
+IS_FN IS_NOINLINE void is_ai_mr_mine(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsRoom* r = &g->room;
+    if (n->state == 0) {
+        if (e->variant < 10) {
+            for (int i = 0; i < 8; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 0x137, 10, 0, e->pos, v2(0, 0), s, seed);
+                IsEnt* o = &g->ent[c];
+                o->parent = s;
+                o->ent_coll = 0;
+                o->shadow = 0.0f;
+                o->visible = 0;
+                o->flags = (o->flags & ~4ull) | 0x40000;
+                o->u.npc.v1.x = (float)i;
+            }
+            e->flags &= ~4ull;
+            e->ent_coll = 0;
+            n->i1 = -1;
+            n->i2 = -1;
+            is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
+            is_sprite_set_last_frame(&e->sprite);
+        }
+        n->state = 3;
+        return;
+    }
+    if (9 < e->variant) {
+        if (e->variant == 10) {
+            is_mr_mine_neck(g, s);
+        }
+        return;
+    }
+    if (e->dead) {
+        IsParams q = is_params(g);   // Reset's Random() is the circle angle
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, e->pos, v2(8.0f, 6.0f), 9, &q, out);
+        is_sound(g, 0x92, 2);
+        return;
+    }
+    if (is_room_frame_count(g) == 0 && (e->flags & 0x20000000)) {
+        n->state = 3;
+        is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
+        is_sprite_set_last_frame(&e->sprite);
+        n->i1 = -1;
+        n->i2 = -1;
+        e->ent_coll = 0;
+    }
+    if (0 < n->projectile_cooldown) {
+        n->projectile_cooldown--;
+    }
+    int water = 0.0f < r->water || (is_desc(g, g->room_index)->flags & 0x20);
+    if (n->state == 3) {
+        int pit = n->i1;
+        if (0 <= pit && (0x1c0 <= pit || r->grid[pit].type != IS_GRID_PIT
+                || r->grid[pit].coll != IS_GC_PIT)) {
+            n->i1 = -1;
+            pit = -1;
+        }
+        if (pit < 0) {
+            V2 to = is_calc_target_position(g, e, 0.0f);
+            pit = is_find_target_pit(g, e->pos, to, n->i2);
+            n->i1 = pit;
+            if (pit < 0) {
+                n->state_frame++;
+                if (30 < n->state_frame && !(e->flags & 0x20000000)) {
+                    is_remove(e);
+                    return;
+                }
+            }
+        }
+        if (0 <= pit) {
+            n->state_frame = 0;
+            e->target_pos = is_grid_pos(r, pit);
+            e->pos = e->target_pos;
+            e->vel = v2(0, 0);
+            n->state = 6;
+            is_sprite_play(&e->sprite, IS_AN_DigOut, 0);
+            n->i2 = n->i1;
+        }
+    } else if (n->state == 6) {
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            e->ent_coll = 4;
+            e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow;
+            if (water) {
+                // the splash (its Init plays 0x18e), then the particles
+                is_mt_u32(&g->mt);
+                is_sound_in_init(g, 0x18e, 2);
+                is_cosmetic_effect(g, 99);
+                is_hook(g, 'U', 99);
+                is_mr_mine_particles(g, 0);
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->projectile_cooldown = 12;
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            n->state = 4;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 7) {
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            e->ent_coll = 0;
+            e->shadow = 0.0f;
+            if (water) {
+                is_mr_mine_particles(g, 1);
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 4) {
+        if (0 < n->projectile_cooldown) {
+            n->projectile_cooldown--;
+        }
+        float tx = g->ent[is_player_target(g, e)].pos.x;
+        e->flip_x = tx <= e->pos.x && e->pos.x != tx;
+        if (is_frame(g, e, 4, 0) && n->projectile_cooldown < 1 && !(e->flags & 0x1000a00)) {
+            IsEnt* t = &g->ent[is_player_target(g, e)];
+            V2 d = v2_sub(v2_add(t->pos, v2_mul(t->vel, 3.0f)), e->pos);
+            if (v2_len_sq(d) < 16900.0f && is_check_line(&g->room, e->pos,
+                    g->ent[is_player_target(g, e)].pos, 2, 0, 0, 0)) {
+                is_sound(g, 0xe2, 2);
+                float k = 14.0f / v2_len(d);
+                e->vel = v2_div(v2_mul(d, k), e->friction);
+                n->state = 8;
+                n->state_frame = 0;
+                n->projectile_cooldown = 30;
+                e->flip_x = d.x < 0.0f;
+            }
+        }
+        // digging in: after 16 frames a Random(30) of 0, or at once from frame 1000 (a
+        // friendly one also on a Random(50) of 0)
+        int dig = 1;
+        if (n->state_frame < 16 || (is_random_n(&g->mt, 30) != 0 && n->state_frame < 1000)) {
+            dig = (e->flags & 0x20000000) && is_random_n(&g->mt, 50) == 0;
+        }
+        if (dig) {
+            V2 to = is_calc_target_position(g, e, 0.0f);
+            int pit = is_find_target_pit(g, e->pos, to, n->i1);
+            if (0 <= pit) {
+                n->i1 = pit;
+                n->state_frame = 0;
+                is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
+                n->state = 7;
+            }
+        }
+        if (0 < n->state_frame || 0.0f < e->damage_taken) {
+            n->state_frame++;
+        }
+    } else if (n->state == 8) {
+        V2 d = v2_sub(e->target_pos, e->pos);
+        float len = v2_len(d);
+        int cd = n->projectile_cooldown;
+        if (5.0f <= len || 14 < cd) {
+            e->vel = v2_add(e->vel, v2_div(v2_mul(d, 0.7f / len), e->friction));
+            e->friction = ((float)cd * 0.0028f + 0.9f) * e->friction;
+        } else {
+            // back at its pit: Idle, digging in at once four times in five
+            int r5 = (int)is_random_n(&g->mt, 5);
+            n->state = 4;
+            n->state_frame = r5 == 0 ? 0 : 1000;
+        }
+        n->projectile_cooldown = cd - 1;
+    }
+    // outside a lunge it holds on its pit
+    if (n->state != 8 && !v2_is_zero(e->target_pos)) {
+        e->vel = v2_sub(e->target_pos, e->pos);
+    }
+    int pit = n->i1;
+    if (0 <= pit && n->state != 3 && pit < 0x1c0 && r->grid[pit].type == IS_GRID_PIT) {
+        r->grid[pit].vardata = 15;
+    }
+    if (e->ent_coll != 0 && !v2_is_zero(e->target_pos)
+            && is_grid_collision_at(r, e->target_pos) != IS_GC_PIT) {
+        is_kill(g, e);
+    }
+}
+
 IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
     {14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
     {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14},
@@ -23746,6 +24048,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x127:
         is_ai_corn_mine(g, s);
+        break;
+    case 0x137:
+        is_ai_mr_mine(g, s);
         break;
     case 0x1a:
         is_ai_maw(g, s);
@@ -31563,7 +31868,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
         || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
-        || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127);
+        || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
@@ -34258,9 +34563,12 @@ IS_FN int is_drip_land_update(float target) {
 
 // A falling drip of that kind the room already holds when its state is imported (before
 // the trace's first frame): the remaining updates until it lands follow from the state the
-// import carries, and its landing sound is scheduled from there. Drips whose landing is
-// already scheduled (by their spawn) or past (Position == TargetPosition) are left alone
-IS_FN void is_drip_adopt(IsGame* g, uint32_t seed, float y, float vy, float target) {
+// import carries, and its landing sound is scheduled from there at its place in the update
+// list (`ord`, the modelled entities before it: the sound's sample draw is part of the
+// drip's own update). Drips whose landing is already scheduled (by their spawn) or past
+// (Position == TargetPosition) are left alone
+IS_FN void is_drip_adopt(IsGame* g, uint32_t seed, float y, float vy, float target,
+        int ord) {
     if (!(0.0f < g->room.water) || y == target) {
         return;
     }
@@ -34282,7 +34590,7 @@ IS_FN void is_drip_adopt(IsGame* g, uint32_t seed, float y, float vy, float targ
     }
     assert(g->n_effect < 32);
     g->effect[g->n_effect].frame = g->frame + n;
-    g->effect[g->n_effect].ord = g->n_order;
+    g->effect[g->n_effect].ord = ord;
     g->effect[g->n_effect].sound = 0x18d;
     g->effect[g->n_effect].seed = seed;
     g->n_effect++;

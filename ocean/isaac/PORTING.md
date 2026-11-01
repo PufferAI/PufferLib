@@ -436,6 +436,26 @@ at 0:
 - Scenarios: `dangle-bosses`, `dingle-champion-bosses`, `turdlings-bosses`,
   `gurglings-plain`.
 
+## Progress: Mr. Mine (1 November)
+
+Merged, traced on two or more seeds per path (debug counts), the shared set at 0:
+
+- Mr. Mine (311, `is_ai_mr_mine`): find_target_pit (the free pits by distance; leaving one,
+  those 60 or more from the target with a Random() * 500), digging out (collidable and
+  shadowed from DigOut's Shoot event) and in, the lunge at the player's lead pulled back to
+  the pit, the pit marked taken for 15 frames, the death's nine-shot ring, its removal
+  after 30 frames without a pit and its death when its pit is bridged; the water splashes
+  (effect 99) in rooms with water or water pits. Its eight neck segments (311.10) follow
+  the head's NeckPos null.
+- ANM2 null frames: `gen_data.py` emits every animation's null keys (`IS_NULL_ANIMS`,
+  `IS_NULL_KEYS`) and `is_sprite_null_key` returns the key the animation's position is in
+  (ANM2::GetNullFrame: the keys are not interpolated); `is_sprite_null` is a test on it.
+- Parity test: a falling drip already in the room when its state is imported has its
+  landing sound scheduled at its own place in the update list (its sample draw is part of
+  the drip's update), not at the list's end.
+- Scenarios: `mr-mines` (shooting, plain Caves), `mr-mines-flooded`, `mr-mines-no-pits`,
+  `mr-mines-weak` (6 HP: the deaths), `mr-mine-bridge` (a bomb bridges its only pit).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -456,8 +476,8 @@ at 0:
    effect items (Taurus, the zodiac items, Varicose Veins, Fruit Cake, Cone Head, Metal
    Plate, ...). Census counts per item are in the inventory below.
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
-4. **Enemies of floors 1-3** (about 300 with variants; The Haunt done): the NPC types the
-   census meets with no AI (Caves: Mr. Mine, Tumor, Cross Stone Shooter, Dank Squirt,
+4. **Enemies of floors 1-3** (about 300 with variants; The Haunt and Mr. Mine done): the
+   NPC types the census meets with no AI (Caves: Tumor, Cross Stone Shooter, Dank Squirt,
    Gaping Maw, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma Small,
    Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, the fly's spit.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
@@ -649,7 +669,7 @@ Worm in faulting steps: ported trinkets whose effects reach other unported paths
 
 Share of each floor's normal-room weight whose NPCs all have an AI in the sim (an upper
 bound: AI dispatch, not every branch), and the largest gaps (type.variant, share of room
-weight).
+weight), as of 31 October: the progress sections above list what has been ported since.
 
 | floor | ported | largest gaps |
 |---|---:|---|

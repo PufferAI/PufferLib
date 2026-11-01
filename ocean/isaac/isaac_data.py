@@ -81,12 +81,15 @@ def anm2(path):
     animations = root.find('Animations')
     result = []
     for animation in animations.findall('Animation'):
-        # null_frames: which of the file's <Nulls> have frames in this animation (sampling
-        # an absent or empty one returns NULL: ANM2::GetNullFrame)
-        null_frames = [0] * len(nulls)
+        # null_keys: the frame keys (XPosition and YPosition as text, Delay, Visible) of each
+        # null with frames here; ANM2::GetNullFrame returns the key the animation's position
+        # is in, NULL for an absent or empty null
+        null_keys = []
         for n in animation.findall('NullAnimations/NullAnimation'):
-            if n.findall('Frame'):
-                null_frames[int(n.attrib['NullId'])] = 1
+            keys = [(f.attrib['XPosition'], f.attrib['YPosition'], int(f.attrib['Delay']),
+                f.attrib.get('Visible', 'true').lower() == 'true') for f in n.findall('Frame')]
+            if keys:
+                null_keys.append((int(n.attrib['NullId']), keys))
         # frames: every visual layer's frame keys (the geometry ANM2::GetTexel reads)
         frames = []
         for layer in animation.findall('LayerAnimations/LayerAnimation'):
@@ -104,7 +107,7 @@ def anm2(path):
                 for t in animation.findall('Triggers/Trigger')],
             'layers': len(animation.findall('LayerAnimations/LayerAnimation')),
             'nulls': len(animation.findall('NullAnimations/NullAnimation')),
-            'null_frames': null_frames,
+            'null_keys': null_keys,
         })
     return {
         'fps': number(root.find('Info').attrib['Fps']),

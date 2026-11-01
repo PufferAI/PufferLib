@@ -2441,6 +2441,40 @@ def gurglings_plain(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 128 | 256)
 
 
+def mr_mines(g, t, frames, rng, shoot=True, pits=True, hp=0):
+    # Mr. Mine (311): two of them moving between five pits, lunging and digging in and out
+    # (with the water's splashes in the Flooded Caves); without pits they never come up
+    # and are removed; `hp` caps their health so the shots kill them (the death's ring)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    if pits:
+        rocks(g, [((3, 2), 7), ((11, 2), 7), ((3, 6), 7), ((11, 6), 7), ((7, 2), 7)])
+    for x in (200, 440):
+        code = "local e = Isaac.Spawn(311, 0, 0, Vector(%d, 280), Vector(0, 0), nil)" % x
+        if hp:
+            code += " e.MaxHitPoints = %d e.HitPoints = %d" % (hp, hp)
+        g.lua(code + " return 1")
+    walk(g, t, frames, rng, shoot, 2 | 8 | 128 | 256)
+
+
+def mr_mine_bridge(g, t, frames, rng):
+    # Mr. Mine on the room's only pit; on the 90th frame a bomb left of the rock beside the
+    # pit blows the rock into it (Room::TryMakeBridge): its pit gone, Mr. Mine dies (or,
+    # underground, gives up and is removed)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    rocks(g, [((5, 2), 7), ((4, 2), 2)])
+    spawn(g, 311, 0, 440, 280)
+    n = 0
+
+    def bomb(game, trace, args, held):
+        nonlocal n
+        n += 1
+        if n == 90:
+            lua_between_frames(game, trace, args, held, "Isaac.Spawn(4, 0, 0, "
+                "Vector(160, 200), Vector(0, 0), nil) return 1")
+
+    walk(g, t, frames, rng, False, 2 | 8 | 128 | 256, between=bomb)
+
+
 def lust_bosses(g, t, frames, rng):
     # Lust and Super Lust: the walk at the player, the plain sight speed-up and the
     # super variant's creep trail
@@ -4370,6 +4404,14 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "turdlings-bosses": (turdlings_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurglings-plain": (gurglings_plain, ["--set-stage=1", "--set-stage-type=0"]),
+    "mr-mines": (mr_mines, ["--set-stage=3", "--set-stage-type=0"]),
+    "mr-mines-flooded": (lambda g, t, f, r: mr_mines(g, t, f, r, False),
+        ["--set-stage=3", "--set-stage-type=2"]),
+    "mr-mines-no-pits": (lambda g, t, f, r: mr_mines(g, t, f, r, True, False),
+        ["--set-stage=3", "--set-stage-type=0"]),
+    "mr-mines-weak": (lambda g, t, f, r: mr_mines(g, t, f, r, hp=6),
+        ["--set-stage=3", "--set-stage-type=0"]),
+    "mr-mine-bridge": (mr_mine_bridge, ["--set-stage=3", "--set-stage-type=0"]),
     "lust-bosses": (lust_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "envy-bosses": (envy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "sloth-bosses": (sloth_bosses, ["--set-stage=1", "--set-stage-type=0"]),

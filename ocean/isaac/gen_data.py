@@ -125,7 +125,7 @@ def anm2s(data):
     out += ["    IS_N_EVENT_NAMES = %d" % len(event_names), "};", "enum {"]
     out += ["    %s = %d," % (nu[n], nu_id[n]) for n in sorted(null_names)]
     out += ["    IS_N_NULL_NAMES = %d" % len(null_names), "};"]
-    frows, arows, trows, erows, nrows = [], [], [], [], []
+    frows, arows, trows, erows, nrows, narows, krows = [], [], [], [], [], [], []
     for f in files:
         a = data["anm2"][f]
         anims = a["animations"]
@@ -140,12 +140,17 @@ def anm2s(data):
         erows += ["%s" % ev[events[i]] for i in range(len(events))]
         nrows += ["%s" % nu[nulls[i]] for i in range(len(nulls))]
         for x in anims:
-            mask = 0
-            for i, present in enumerate(x["null_frames"]):
-                if present:
-                    mask |= 1 << i
-            arows.append("{%s, %d, %d, %d, %d, %d}" % (an[x["name"]], x["frame_num"],
-                x["loop"], len(trows), len(x["triggers"]), mask))
+            # the nulls with frame keys here, each key's end its start plus its Delay
+            # (advance_nulllayer_position steps past a key whose end the position reached)
+            first_nanim = len(narows)
+            for null, keys in x["null_keys"]:
+                assert len(keys) < 256 and all(k[2] > 0 for k in keys), f
+                narows.append("{%d, %d, %d}" % (null, len(keys), len(krows)))
+                krows += ["{%s, %s, %d, %d}" % (f32(kx), f32(ky), delay, visible)
+                    for kx, ky, delay, visible in keys]
+            arows.append("{%s, %d, %d, %d, %d, %d, %d}" % (an[x["name"]], x["frame_num"],
+                x["loop"], len(trows), len(x["triggers"]), first_nanim,
+                len(narows) - first_nanim))
             trows += ["{%d, %d}" % t for t in x["triggers"]]
     index = {f: i for i, f in enumerate(files)}
     doors = [f for f in files if f.startswith("grid/") or f.startswith("ui/")]
@@ -156,7 +161,8 @@ def anm2s(data):
     out += ["};"]
     out += ["#define IS_N_ANM2 %d" % len(files), "#define IS_N_ANIMS %d" % len(arows),
         "#define IS_N_TRIGGERS %d" % len(trows), "#define IS_N_ANM2_EVENTS %d" % len(erows),
-        "#define IS_N_ANM2_NULLS %d" % len(nrows)]
+        "#define IS_N_ANM2_NULLS %d" % len(nrows), "#define IS_N_NULL_ANIMS %d" % len(narows),
+        "#define IS_N_NULL_KEYS %d" % len(krows)]
     out += ["IS_TABLE(IsAnm2, IS_ANM2, [IS_N_ANM2], {"] + ["    %s" % r for r in frows] + ["})"]
     out += ["IS_TABLE(IsAnim, IS_ANIMS, [IS_N_ANIMS], {"]
     out += ["    " + ", ".join(arows[i:i + 6]) + "," for i in range(0, len(arows), 6)] + ["})"]
@@ -166,6 +172,10 @@ def anm2s(data):
     out += ["    " + ", ".join(erows[i:i + 6]) + "," for i in range(0, len(erows), 6)] + ["})"]
     out += ["IS_TABLE(int16_t, IS_ANM2_NULLS, [IS_N_ANM2_NULLS], {"]
     out += ["    " + ", ".join(nrows[i:i + 8]) + "," for i in range(0, len(nrows), 8)] + ["})"]
+    out += ["IS_TABLE(IsNullAnim, IS_NULL_ANIMS, [IS_N_NULL_ANIMS], {"]
+    out += ["    " + ", ".join(narows[i:i + 8]) + "," for i in range(0, len(narows), 8)] + ["})"]
+    out += ["IS_TABLE(IsNullKey, IS_NULL_KEYS, [IS_N_NULL_KEYS], {"]
+    out += ["    " + ", ".join(krows[i:i + 4]) + "," for i in range(0, len(krows), 4)] + ["})"]
     return out, index
 
 
