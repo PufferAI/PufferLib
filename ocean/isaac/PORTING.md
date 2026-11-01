@@ -495,6 +495,25 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
   sim), `tear-blasts` and `tear-status-drops` (status tears dropped beside a gaper from
   Lua, explosive or not).
 
+## Progress: the bums (1 November)
+
+Merged, traced on two or more seeds (debug counts), the shared set at 0:
+
+- Entity_Familiar::ai_bumfriend (`is_familiar_bum`) for Bum Friend, Dark Bum and Key Bum:
+  the trail behind the player and the bums before it, the nearest unpriced pickup of its
+  kind within 200 every fifth frame, Entity::Collide on reaching it, PreSpawn near the
+  player with enough held, and Spawn's payment and reward from its DropSeed: Bum Friend's
+  trinket, pill, card, heart, key or bomb (trinket 0x16's roll), Dark Bum's soul or black
+  heart or hostile spider, Key Bum's chest and the keys it wants next (State). Their Init
+  plays FloatDown.
+- Entity_Pickup::handle_collision credits a bum (AddCoins, AddHearts, AddKeys) and the
+  pickup is collected as by the player.
+- Not done: the super bum (all three held), Bumbo's coins, Dark Bum's blue spider (one
+  payout in ten: Entity_Player::ThrowBlueSpider and the blue spider's AI, which Juicy
+  Sack, Spider Mod and Spiderbaby share).
+- Scenarios: `items-bum-friend`, `items-dark-bum`, `items-key-bum` (the bum among two rows
+  of its pickups, the player standing still).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -502,7 +521,7 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
 1. **Familiars** (143 faults in the 8.7B census, before the batches above): the remaining
    AIs by count (Multidimensional Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then
    1-2 each), the other inits (Angry Fly, Lost Fly, Mom's Razor), Robo-Baby's laser, blue
-   spiders (Juicy Sack, Spider Mod, Spiderbaby), Incubus and Fate's Reward.
+   spiders (Dark Bum, Juicy Sack, Spider Mod, Spiderbaby), Incubus and Fate's Reward.
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
    Rubber Cement, Parasitoid, Lost Contact, ...), bomb items (Scatter,

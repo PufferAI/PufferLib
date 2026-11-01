@@ -12198,9 +12198,33 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
         }
         return 1;
     }
-    (void)first;
     int price = k->price;
     int c5 = 0, b30 = 0, b4 = 0, v;  // v: declared before the gotos (C++ for nvcc)
+    if (o->type == 3 && !first) {
+        // the bums take their pickups (Entity_Familiar::AddCoins, AddHearts, AddKeys: a key
+        // of another kind than 1 or 3 adds none) and the pickup is collected as by the
+        // player; any other familiar contact takes nothing
+        int fv = o->variant, sub = e->subtype, take = 0;
+        if ((fv == 0x18 || fv == 0x58 || fv == 0x66) && e->variant == 0x14) {
+            assert(fv != 0x58);   // Bumbo's AddCoins levels it up
+            static const int8_t coin_value[7] = {1, 5, 10, 2, 1, 5, 0};
+            assert(1 <= sub && sub <= 7);
+            o->u.familiar.coins += coin_value[sub - 1];
+            take = 1;
+        } else if ((fv == 0x40 || fv == 0x66) && e->variant == 10) {
+            int add = sub == 2 ? 1 : sub == 1 || sub == 9 ? 2 : sub == 5 ? 4 : 0;
+            o->u.familiar.hearts += add;
+            take = add != 0;
+        } else if ((fv == 0x5a || fv == 0x66) && e->variant == 0x1e && sub != 2) {
+            o->u.familiar.keys += sub == 1 ? 1 : sub == 3 ? 2 : 0;
+            take = 1;
+        }
+        if (take) {
+            assert(price == 0);   // a priced pickup's tail animates the player
+            goto success;
+        }
+        goto tail;
+    }
     if (o->type != 1) {
         // pickup vs pickup: no acquisition; the response predicate still decides the push
         goto tail;
@@ -27161,6 +27185,185 @@ IS_FN void is_ai_punchingbag(IsGame* g, int s) {
     e->friction = e->friction * 0.8f;
 }
 
+IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b);
+
+// Entity_Familiar::ai_bumfriend's reward spot: the free pickup cell nearest the point
+// halfway between the bum and the player
+IS_FN V2 is_bum_drop_pos(IsGame* g, const IsEnt* e) {
+    V2 mid = v2_add(v2_mul(e->pos, 0.5f), v2_mul(g->ent[e->u.familiar.player].pos, 0.5f));
+    return is_find_free_pickup_spawn(g, mid, 0.0f, 0);
+}
+
+// Entity_Familiar::ai_bumfriend for Bum Friend (0x18: coins), Dark Bum (0x40: red hearts)
+// and Key Bum (0x5a: keys). Without a live target it trails the player, behind the last
+// bum before it in the familiar list (80 units out, 50 behind a bum), and near the player
+// holding enough (more than 5 coins, 2 hearts or State keys) turns FloatDown into
+// PreSpawn; every fifth frame without a target it takes the nearest of its pickups within
+// 200 (unpriced and alive; one in its contact set only when a nickel). It flies at a
+// target until within 10 units, then collides with it (the pickup's handler credits it;
+// a sticky nickel goes to the contact set and is let go). PreSpawn's end plays Spawn and
+// pays for a reward from its DropSeed, dropped between it and the player
+IS_FN IS_NOINLINE void is_familiar_bum(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    IsPlayer* p = &g->player;
+    const IsEnt* pl = &g->ent[f->player];
+    int v = e->variant;
+    // the super bum (all three held: their pickups and rewards in one) is not ported
+    assert(v != 0x66);
+    int requery = 0;
+    IsEnt* t = 0 <= e->target ? &g->ent[e->target] : NULL;
+    if (t == NULL || t->dead) {
+        V2 follow = pl->pos;
+        float near = 80.0f;
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 3, -1, q);
+        for (int k = 0; k < nq && q[k] != s; k++) {
+            int ov = g->ent[q[k]].variant;
+            if (ov == 0x18 || ov == 0x40 || ov == 0x5a || ov == 0x66 || ov == 0x58) {
+                follow = g->ent[q[k]].pos;
+                near = 50.0f;
+            }
+        }
+        V2 d = v2_sub(follow, e->pos);
+        float lf = v2_len(d);
+        float lp = v2_len(v2_sub(pl->pos, e->pos));
+        if (80.0f <= lp) {
+            if (near < lf) {
+                e->vel = v2_add(e->vel, v2_mul(v2_div(d, lf), 0.8f));
+            }
+        } else if (5 < f->coins || 2 < f->hearts || f->state < f->keys) {
+            if (is_sprite_playing(&e->sprite, IS_AN_FloatDown)) {
+                is_sprite_play(&e->sprite, IS_AN_PreSpawn, 1);
+            }
+        }
+        e->friction = e->friction * 0.8f;
+        requery = is_frame(g, e, 5, 0) && e->target < 0;
+    } else if (100.0f <= v2_len_sq(v2_sub(t->pos, e->pos))) {
+        e->vel = v2_add(e->vel, v2_mul(v2_norm(v2_sub(t->pos, e->pos)), 1.1f));
+        e->friction = e->friction * 0.8f;
+        requery = is_frame(g, e, 5, 0) && e->target < 0;
+    } else {
+        is_collide(g, e, t);
+        int dead = t->dead;
+        if (dead) {
+            e->target = -1;
+        }
+        if (0 <= e->target && t->type == 5 && t->variant == 0x14 && t->subtype == 6) {
+            int seen = 0;
+            for (int i = 0; i < f->n_hit; i++) {
+                seen |= f->hit[i] == t->index;
+            }
+            if (!seen) {
+                assert(f->n_hit < IS_FAMILIAR_HITS);
+                f->hit[f->n_hit++] = t->index;
+            }
+            e->target = -1;
+        }
+        e->friction = e->friction * 0.8f;
+        requery = dead ? e->target < 0 : is_frame(g, e, 5, 0) && e->target < 0;
+    }
+    if (requery) {
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, 200.0f, 0x10, q);
+        float best = 40000.0f;
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o->type != 5) {
+                continue;
+            }
+            int pv = o->variant, ps = o->subtype;
+            int wants = ((v == 0x18 || v == 0x66) && pv == 0x14)
+                || ((v == 0x40 || v == 0x66) && pv == 10
+                    && (ps == 1 || ps == 2 || ps == 5 || ps == 9))
+                || ((v == 0x5a || v == 0x66) && pv == 0x1e && ps != 2);
+            if (!wants || o->dead || o->u.pickup.price != 0) {
+                continue;
+            }
+            int seen = 0;
+            for (int i = 0; i < f->n_hit; i++) {
+                seen |= f->hit[i] == o->index;
+            }
+            if (seen && (pv != 0x14 || ps != 2)) {
+                continue;
+            }
+            float dd = v2_dist_sq(e->pos, o->pos);
+            if (best <= dd) {
+                continue;
+            }
+            e->target = q[k];
+            best = dd;
+        }
+    }
+    if (!is_sprite_finished(&e->sprite, IS_AN_PreSpawn)) {
+        if (is_sprite_finished(&e->sprite, IS_AN_Spawn)) {
+            is_sprite_play(&e->sprite, IS_AN_FloatDown, 0);
+        }
+        return;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Spawn, 1);
+    int bffs = is_has_collectible(p, 0xf7);
+    if (v == 0x40) {
+        // Dark Bum: three hearts (one more one time in ten without BFFS!); a spider one time
+        // in five, else a soul heart (a black heart one time in twenty)
+        f->hearts -= 3;
+        if (is_rng_int(&e->drop_rng, 10) == 0 && !bffs) {
+            f->hearts -= 1;
+        }
+        if (is_rng_int(&e->drop_rng, 5) == 0) {
+            V2 at = is_bum_drop_pos(g, e);
+            assert(is_rng_int(&e->drop_rng, 2) != 0);   // Entity_Player::ThrowBlueSpider
+            is_throw_spider_at(g, e->pos, s, at, 0, -30.0f);
+            return;
+        }
+        int r = (int)is_rng_int(&e->drop_rng, 100);
+        V2 at = is_bum_drop_pos(g, e);
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        is_spawn(g, 5, 10, r < 5 ? 6 : 3, at, v2(0, 0), s, seed);
+        return;
+    }
+    if (v == 0x5a) {
+        // Key Bum: four keys (three with BFFS!) and a chest; State, the keys it wants next,
+        // rerolls to 2..5 (2..4)
+        int r = (int)is_rng_int(&e->drop_rng, bffs ? 3 : 4);
+        f->keys -= bffs ? 3 : 4;
+        f->state = r + 2;
+        f->keys = f->keys < 0 ? 0 : f->keys;
+        static const int16_t chests[3] = {0x32, 0x3c, 0x168};
+        V2 at = is_bum_drop_pos(g, e);
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        int c = (int)is_rng_int(&e->drop_rng, 3);
+        is_spawn(g, 5, chests[c], 0, at, v2(0, 0), -1, seed);
+        return;
+    }
+    // Bum Friend: three coins (and a Random(2) more without BFFS!); a trinket, pill or card
+    // one time in two, else a heart, key or bomb (trinket 0x16 turns most hearts into keys
+    // or bombs)
+    if (!bffs) {
+        int c = f->coins;
+        f->coins = (c - 3) - (int)is_rng_int(&e->drop_rng, 2);
+    } else {
+        f->coins -= 3;
+    }
+    int var;
+    if (is_rng_int(&e->drop_rng, 2) != 0) {
+        if (is_rng_int(&e->drop_rng, 3) == 0) {
+            var = 0x15e;
+        } else {
+            var = is_rng_int(&e->drop_rng, 2) == 0 ? 0x46 : 300;
+        }
+    } else {
+        int r = (int)is_rng_int(&e->drop_rng, 3);
+        if (r == 0 && is_has_trinket(g, p, 0x16) && is_random_n(&g->mt, 5) != 0) {
+            r = (int)is_rng_int(&e->drop_rng, 2) + 1;
+        }
+        var = r == 1 ? 0x1e : r == 2 ? 0x28 : 10;
+    }
+    V2 at = is_bum_drop_pos(g, e);
+    uint32_t seed = is_rng_next(&e->drop_rng);
+    is_spawn(g, 5, var, 0, at, v2(0, 0), s, seed);
+}
+
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
 IS_FN void is_familiar_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -27605,6 +27808,12 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         is_familiar_move_diagonally(g, e, 1.0f);
         break;
     }
+    case 0x18:
+    case 0x40:
+    case 0x5a:
+    case 0x66:
+        is_familiar_bum(g, s);
+        break;
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -28065,8 +28274,11 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
         assert(e->subtype == 0);   // Entity_Familiar::Init locust animations
         break;
     }
-    case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x39: case 0x40:
-    case 0x52: case 0x5a: case 0x5b: case 0x66: case 0x72:
+    case 0x14: case 0x15: case 0x16: case 0x17: case 0x39:
+    case 0x52: case 0x5b: case 0x72:
+        break;
+    case 0x18: case 0x40: case 0x5a: case 0x66:
+        is_sprite_play(&e->sprite, IS_AN_FloatDown, 0);   // the bums
         break;
     case 0x23: case 0x7e:
         // Sacrificial Dagger and Slipped Rib orbit half again as far out as their layer

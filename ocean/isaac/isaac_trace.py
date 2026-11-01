@@ -3028,6 +3028,27 @@ def items_gb_bug(g, t, frames, rng, rerolls=False):
         g.reply(["held %d" % held])
 
 
+def items_bum(g, t, frames, rng, item, pickup):
+    # a bum (Bum Friend 144, Dark Bum 278, Key Bum 388) given from Lua among two rows of its
+    # pickups (variant, subtype) while the player stands still in the middle: the bum fetches
+    # them (Entity::Collide credits it) and comes back to pay out its rewards; bit 32 records
+    # the familiar's updates
+    g.lua('Isaac.ExecuteCommand("debug 3") Isaac.GetPlayer(0):AddCollectible(%d, 0, true) '
+        'return 1' % item)
+    for x in range(120, 521, 80):
+        for y in (200, 360):
+            g.lua("Isaac.Spawn(5, %d, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+                % (pickup[0], pickup[1], x, y))
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 2 | 8 | 32)])
+    n = 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+        record_sync(g, t, kind, args, 0)
+        g.reply(["held 0"])
+
+
 def items_growth_hormones(g, t, frames, rng):
     items_walk(g, t, frames, rng, [70])
 
@@ -4141,6 +4162,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-gb-bug-rerolls": (lambda g, t, f, r: items_gb_bug(g, t, f, r, True),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-gb-bug": (items_gb_bug, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bum-friend": (lambda g, t, f, r: items_bum(g, t, f, r, 144, (20, 1)),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-dark-bum": (lambda g, t, f, r: items_bum(g, t, f, r, 278, (10, 1)),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-key-bum": (lambda g, t, f, r: items_bum(g, t, f, r, 388, (30, 1)),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-peeper": (lambda g, t, f, r: items_walk(g, t, f, r, [155]),
         ["--set-stage=1", "--set-stage-type=0"]),
     # the tear flags' hit effects (Entity_Tear::ApplyTearFlagEffects), one item each (two
