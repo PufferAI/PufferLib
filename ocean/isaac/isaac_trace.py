@@ -2475,6 +2475,15 @@ def mr_mine_bridge(g, t, frames, rng):
     walk(g, t, frames, rng, False, 2 | 8 | 128 | 256, between=bomb)
 
 
+def items_pyromaniac(g, t, frames, rng):
+    # Pyromaniac given with ten bombs and two red hearts short (no debug 3: the blasts
+    # really hit the player): the walk drops a bomb every 40 frames, each blast at its feet
+    # heals a heart until the hearts are full, then does nothing
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(223, 0, true) p:AddBombs(10) "
+        "p:AddHearts(-4) return 1")
+    walk(g, t, frames, rng, False, 2 | 8 | 128, bomb=40)
+
+
 def items_given(g, t, frames, rng, ids, foe_types=(10, 10)):
     # the items given at once (AddCollectible from Lua before the first record: no stacked
     # pedestals), then a walk shooting among four foes; bit 8 records the shots' updates
@@ -4195,6 +4204,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Fire Mind's blasts carrying the other status tears' flags (Game::BombDamage)
     "items-fire-status": (lambda g, t, f, r: items_given(g, t, f, r, [257, 201, 110, 228]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pyromaniac": (items_pyromaniac, ["--set-stage=1", "--set-stage-type=0"]),
     "tear-blasts": (tear_blasts, ["--set-stage=1", "--set-stage-type=0"]),
     "tear-status-drops": (lambda g, t, f, r: tear_blasts(g, t, f, r, 0x104038),
         ["--set-stage=1", "--set-stage-type=0"]),

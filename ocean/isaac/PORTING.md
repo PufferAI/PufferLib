@@ -480,6 +480,9 @@ Merged, traced on two or more seeds per path (debug counts), the shared set at 0
   `is_bomb_tearflag_effects`, then BombDamage of its damage within 60, a poisonous one's
   splat, the explosion effect). Game::BombDamage applies the blast's status flags (slow,
   freeze, charm, confusion, fear, the mark, shrink) instead of asserting on them.
+- Pyromaniac leaves the unported list: Entity_Player::TakeDamage's branch (fire does
+  nothing; a blast heals a heart below full health, with its heart effect, and does
+  nothing at full). Scenario `items-pyromaniac` (bombs at the player's feet, no debug 3).
 - Spider Bite and Mom's Eyeshadow leave the unported list: GetTearHitParams' slowing
   (Random(4 - Luck * 0.2)) and charming (Random(10 - Luck * 0.334)) rolls were all they
   lacked (their other use is the tear's tint). Scenarios `items-spider-bite-tears`,
@@ -607,18 +610,18 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 154)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 153)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (86):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+**Treasure (85):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
 Vision (76) **6**, Loki's Horns (87) **2**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
 (153) **4**, Ankh (161) **5**, Celtic Cross (162) **4**,
 Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**,
 Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Spiderbaby (211)
 **4**, Lost Contact (213) **4**, Anemic (214), Mom's Wig (217) **9**, Sad Bombs (220),
-Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**, Piggy Bank (227)
+Rubber Cement (221) **6**, Gimpy (225) **5**, Piggy Bank (227)
 **3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2 (234) **5**, E.
 Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Best Bud (274, familiar) **6**,
 Isaac's Heart (276, familiar) **6**, Big Fan (279, familiar) **6**, Taurus (299) **7**,

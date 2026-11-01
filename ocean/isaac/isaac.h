@@ -3941,6 +3941,25 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
     int src_type = src < 0 ? 0 : g->ent[src].type;
+    // Pyromaniac: fire does nothing; a blast heals a full heart (and shows its heart effect
+    // 0x31; no heal in challenge 25), or does nothing at full red health. Isaac's Heart,
+    // trinket 0x6c's blast drops and Host Hat come before it in the game: all unported
+    if (is_has_collectible(p, 0xdf)) {
+        if (flags & 2) {
+            return 0;
+        }
+        if (flags & 4) {
+            if (is_get_effective_max_hearts(g) <= p->hearts) {
+                return 0;
+            }
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0x31);
+            if (g->challenge != 25) {
+                is_add_hearts(g, 2);
+            }
+            return 0;
+        }
+    }
     // Hot Bombs make fire harmless
     if (is_has_collectible(p, 0x100) && (flags & 2)) {
         return 0;
@@ -10733,7 +10752,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         76, 81, 87, 90, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 156, 161, 162, 168,
         180, 191, 199, 202, 204, 205, 210, 211, 212, 213, 214, 215,
-        217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
+        217, 220, 221, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
