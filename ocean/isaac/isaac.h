@@ -2181,6 +2181,7 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e);
 IS_FN void is_familiar_update(IsGame* g, int s);
 IS_FN void is_throw_blue_spider(IsGame* g, V2 pos, V2 at);
 IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players);
+IS_FN V2 is_random_unit_vector(IsGame* g);
 IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e);
 IS_FN void is_set_active_charge(IsGame* g, int n);
 IS_FN void is_add_poison(IsGame* g, IsEnt* e, int src, int duration);
@@ -4111,6 +4112,14 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // the Stompy transformation's shockwave (a fifth of the hits once the counter passes 2)
     // is unported
     assert(p->stompy_count <= 2);
+    // Celtic Cross: one time in 5 - Luck * 0.15 (at least 1), Book of Shadows' shield for
+    // Celtic Cross's own cooldown. The items between it and Old Bandage are unported
+    if (is_has_collectible(p, 0xa2)) {
+        int c = 5 - (int)(p->luck * 0.15f);
+        if (is_random_n(&g->mt, c < 1 ? 1 : c) == 0) {
+            is_add_effect_cooldown(p, 0x3a, is_item_config(0xa2)->cooldown);
+        }
+    }
     // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG.
     if (is_has_collectible(p, 0xdb)) {
         int chance = 10 - (int)(p->luck * 0.3f);
@@ -4121,8 +4130,30 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             is_spawn(g, 5, 10, 1, pos, v2(0, 0), 0, seed);
         }
     }
+    // Gimpy: one time in 10 - Luck * 0.4 (at least 2, its collectible RNG) a soul heart at a
+    // free spot by the player
+    if (is_has_collectible(p, 0xe1)) {
+        int chance = 10 - (int)(p->luck * 0.4f);
+        if (is_rng_int(&p->item_rng[0xe1], chance > 1 ? chance : 2) == 0) {
+            assert(!is_has_trinket(g, p, 0x16));  // damage-drop trinket RNG
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 pos = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+            is_spawn(g, 5, 10, 3, pos, v2(0, 0), 0, seed);
+        }
+    }
+    // Piggy Bank: one or two pennies (none or one for the Keeper), each on its collectible
+    // RNG's next seed, flung from the player at a random 2 units per frame
+    if (is_has_collectible(p, 0xe3)) {
+        IsRng* rng = &p->item_rng[0xe3];
+        int k = (int)is_rng_int(rng, 2) + (p->player_type == 0xe ? 0 : 1);
+        for (int i = 0; i < k; i++) {
+            uint32_t seed = is_rng_next(rng);
+            V2 v = v2_mul(is_random_unit_vector(g), 2.0f);
+            is_spawn(g, 5, 0x14, 1, e->pos, v, 0, seed);
+        }
+    }
     // Spiderbaby: one or two blue spiders (its collectible RNG) from the free spot at the
-    // player's feet. Gimpy, Piggy Bank and trinket 8 come between in the game: unported
+    // player's feet. Trinket 8 comes between in the game: unported
     if (is_has_collectible(p, 0xd3)) {
         int k = (int)is_rng_int(&p->item_rng[0xd3], 2) + 1;
         V2 at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 1);
@@ -4572,9 +4603,18 @@ IS_FN void is_kill(IsGame* g, IsEnt* e) {
         return;
     }
     if (is_active_enemy(e)) {
-        // Entity_NPC::Kill: Gimpy's soul heart (unported) and a black heart for the queued
-        // damage flag 0x800000 (unported items) come first; with Infestation 2 a blue spider
-        // comes out unless a blue spider dealt any of the queued damage
+        // Entity_NPC::Kill: Gimpy's half heart one time in 100 (20 for a max HP from 10, 10
+        // from 30) on the DropSeed, then a black heart for the queued damage flag 0x800000
+        // (unported items); with Infestation 2 a blue spider comes out unless a blue spider
+        // dealt any of the queued damage
+        if (is_has_collectible(&g->player, 0xe1)) {
+            uint32_t m = e->max_hp < 10.0f ? 100 : e->max_hp < 30.0f ? 0x14 : 10;
+            if (is_rng_int(&e->drop_rng, m) == 0) {
+                assert(!is_has_trinket(g, &g->player, 0x16));   // its Random(10) gate
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_spawn(g, 5, 10, 2, e->pos, v2(0, 0), -1, seed);
+            }
+        }
         assert(!(e->damage_flags & 0x800000));
         if (is_has_collectible(&g->player, 0xea)) {
             int spider = 0;
@@ -10807,9 +10847,9 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 90, 116, 117, 125, 134, 135,
-        139, 151, 152, 153, 156, 161, 162, 168,
+        139, 151, 152, 153, 156, 161, 168,
         180, 191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
-        220, 221, 225, 227, 229, 231, 236, 238, 239, 241,
+        220, 221, 229, 231, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 367, 373, 374, 375, 376,

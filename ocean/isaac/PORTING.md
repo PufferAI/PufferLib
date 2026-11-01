@@ -537,6 +537,20 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
 - Scenarios: `items-spiderbaby`, `items-infestation2`, `items-moms-wig`,
   `items-box-of-spiders`, `items-dark-bum` (seeds 2 and 3 throw one).
 
+## Progress: Celtic Cross, Gimpy, Piggy Bank (1 November)
+
+Merged, traced on two or more seeds (debug counts), the shared set at 0:
+
+- Entity_Player::TakeDamage's branches: Celtic Cross (one time in 5 - Luck * 0.15, Book
+  of Shadows' shield for Celtic Cross's own cooldown), Gimpy (a soul heart one time in
+  10 - Luck * 0.4 on its RNG) and Piggy Bank (one or two pennies flung from the player,
+  none or one for the Keeper); Entity_NPC::Kill's Gimpy half heart (one time in 100, 20
+  or 10 by the enemy's max HP, on its DropSeed). Trinket 0x16's extra roll stays asserted.
+- Scenarios: `items-celtic-cross`, `items-piggy-bank` (the hurt walk), `items-gimpy`
+  (twelve gapers shot down). The recorder's update bits are 4 tears, 8 projectiles, 16
+  effects, 32 pickups, 64 familiars, 128 bombs and 256 lasers; a scenario that spawns
+  pickups needs 32, since the test expects every pickup's update record.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -630,17 +644,17 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 150)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 147)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (82):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+**Treasure (79):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
 Vision (76) **6**, Loki's Horns (87) **2**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
-(153) **4**, Ankh (161) **5**, Celtic Cross (162) **4**,
+(153) **4**, Ankh (161) **5**,
 Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**,
 Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Lost Contact (213) **4**, Anemic (214),
-Sad Bombs (220), Rubber Cement (221) **6**, Gimpy (225) **5**, Piggy Bank (227) **3**,
+Sad Bombs (220), Rubber Cement (221) **6**,
 Monstro's Lung (229) **3**, Ball of Tar (231) **5**, E.
 Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Best Bud (274, familiar) **6**,
 Isaac's Heart (276, familiar) **6**, Big Fan (279, familiar) **6**, Taurus (299) **7**,

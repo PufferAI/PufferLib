@@ -2484,10 +2484,21 @@ def items_pyromaniac(g, t, frames, rng):
     walk(g, t, frames, rng, False, 2 | 8 | 128, bomb=40)
 
 
+def items_gimpy(g, t, frames, rng):
+    # Gimpy among twelve gapers shot down (debug 3): each kill rolls its half heart (one time
+    # in 20 for a gaper's 10 hit points), each hit taken its soul heart
+    g.lua('Isaac.ExecuteCommand("debug 3") Isaac.GetPlayer(0):AddCollectible(225, 0, true) '
+        'return 1')
+    for i in range(12):
+        g.lua("Isaac.Spawn(10, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (120 + 80 * (i % 6), 200 + 120 * (i // 6)))
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def items_given(g, t, frames, rng, ids, foe_types=(10, 10), bits=2 | 8):
     # the items given at once (AddCollectible from Lua before the first record: no stacked
     # pedestals), then a walk shooting among four foes; bit 8 records the shots' updates (32
-    # the familiars')
+    # the pickups', 64 the familiars')
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     g.lua("local p = Isaac.GetPlayer(0) %s return 1"
         % " ".join("p:AddCollectible(%d, 0, true)" % i for i in ids))
@@ -4224,12 +4235,17 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-fire-status": (lambda g, t, f, r: items_given(g, t, f, r, [257, 201, 110, 228]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-pyromaniac": (items_pyromaniac, ["--set-stage=1", "--set-stage-type=0"]),
-    "items-spiderbaby": (lambda g, t, f, r: items_hurt(g, t, f, r, [211], bits=2 | 8 | 32 | 128),
+    "items-spiderbaby": (lambda g, t, f, r: items_hurt(g, t, f, r, [211],
+        bits=2 | 8 | 32 | 64 | 128), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-infestation2": (lambda g, t, f, r: items_given(g, t, f, r, [234],
+        bits=2 | 8 | 32 | 64), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-moms-wig": (lambda g, t, f, r: items_given(g, t, f, r, [217], bits=2 | 8 | 32 | 64),
         ["--set-stage=1", "--set-stage-type=0"]),
-    "items-infestation2": (lambda g, t, f, r: items_given(g, t, f, r, [234], bits=2 | 8 | 32),
+    "items-celtic-cross": (lambda g, t, f, r: items_hurt(g, t, f, r, [162]),
         ["--set-stage=1", "--set-stage-type=0"]),
-    "items-moms-wig": (lambda g, t, f, r: items_given(g, t, f, r, [217], bits=2 | 8 | 32),
+    "items-piggy-bank": (lambda g, t, f, r: items_hurt(g, t, f, r, [227], bits=2 | 8 | 32 | 128),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-gimpy": (items_gimpy, ["--set-stage=1", "--set-stage-type=0"]),
     "tear-blasts": (tear_blasts, ["--set-stage=1", "--set-stage-type=0"]),
     "tear-status-drops": (lambda g, t, f, r: tear_blasts(g, t, f, r, 0x104038),
         ["--set-stage=1", "--set-stage-type=0"]),
