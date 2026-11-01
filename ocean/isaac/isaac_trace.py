@@ -218,6 +218,24 @@ def swallowed_trinkets_blob(g, ents):
     return []
 
 
+def effects_blob(g, ents):
+    # Entity_Player+0x2780: the TemporaryEffects vector of 16-byte {ItemConfig::Item*,
+    # count, cooldown} entries (blob 20); each Item pointer is replaced by the Item's i32
+    # ItemType (+0) and id (+4), which name it in the sim
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] == 1:
+            begin, end = struct.unpack_from("<QQ", b, 0x2780)
+            assert 0 <= end - begin <= 16 * 16 and (end - begin) % 16 == 0, (
+                hex(begin), hex(end))
+            raw = g.read(begin, end - begin) if end > begin else b""
+            out = b""
+            for k in range(0, len(raw), 16):
+                item, count, cooldown = struct.unpack_from("<Qii", raw, k)
+                out += g.read(item, 8) + struct.pack("<ii", count, cooldown)
+            return [(20, addr, out)]
+    return []
+
+
 def history_blob(g):
     # Game+0xa0d8 History: the vector of 24-byte HistoryItems AddCollectible appends (the
     # collectible at +4); Room::SpawnClearAward's special boss awards look it up. An empty
@@ -303,6 +321,7 @@ def sync_contents(g, kind, args, extra=()):
         return ents, (room_blobs(g) + [desc_blob(g), sound_blob(g), game_blob(g)]
             + item_blob(g, ents) + item_rng_blob(g, ents) + card_rng_blob(g, ents)
             + pill_counts_blob(g, ents) + swallowed_trinkets_blob(g, ents)
+            + effects_blob(g, ents)
             + damage_blobs(g, ents) + history_blob(g)
             + trail_blobs(g, ents) + [fortunes_blob(g), pill_pool_blob(g)] + list(extra))
     if kind == "P":
@@ -850,16 +869,20 @@ def portals(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
-def pills(g, t, frames, rng):
-    # Pick a real run colour by effect, then press the pocket button once.
+def pills(g, t, frames, rng, effect=None, item=0):
+    # Pick a real run colour by effect, then press the pocket button once (with item, a
+    # collectible held first: Virgo's remap turns the effect into its good counterpart)
     table = struct.unpack("<14i", g.read(g.game() + 0xa0f0 + 0x8ac, 56))
-    effect = int(os.environ.get("ISAAC_PILL_EFFECT", "3"))
+    if effect is None:
+        effect = int(os.environ.get("ISAAC_PILL_EFFECT", "3"))
     colours = [i for i in range(1, 14) if table[i] == effect]
     if not colours:
         raise RuntimeError("effect %d absent from pill table %s" % (effect, table))
     colour = colours[0]
     print("pill colour %d effect %d" % (colour, effect))
-    if os.environ.get("ISAAC_PILL_LOW_HEALTH") and effect == 1:
+    if item:
+        g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
+    if (os.environ.get("ISAAC_PILL_LOW_HEALTH") or item) and effect == 1:
         g.lua("Isaac.GetPlayer(0):AddHearts(-4) return 1")
     elif os.environ.get("ISAAC_PILL_LOW_HEALTH") and effect == 6:
         g.lua("Isaac.GetPlayer(0):AddMaxHearts(-4, false) return 1")
@@ -3078,7 +3101,6 @@ def black_poop(g, t, frames, rng):
     walk(g, t, frames, rng, bits=2 | 4 | 8 | 32 | 128)
 
 
-
 def items_crush(g, t, frames, rng, item):
     # rocks around the start room's centre for a player who breaks them by walking into
     # them (Leo, Thunder Thighs); the rock below the top row has a pit behind it, which the
@@ -3090,6 +3112,20 @@ def items_crush(g, t, frames, rng, item):
         (3, 4, 2, 0, 6206, 0), (11, 4, 2, 0, 6207, 0), (7, 6, 2, 0, 6208, 0)]
     grid_cells(g, cells)
     walk(g, t, frames, rng, bits=2 | 8 | 128)
+
+
+def items_hurt(g, t, frames, rng, ids, trinkets=(), hearts=0):
+    # the on-hit items held among gapers, a fly and a pooter, without shooting so the hits
+    # keep coming ("debug 3" keeps them at no heart: each still runs TakeDamage's item
+    # branches); hearts lowers the red hearts first (Scapular's last-heart save)
+    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) %s %s %s return 1' % (
+        " ".join("p:AddCollectible(%d, 0, true)" % i for i in ids),
+        " ".join("p:AddTrinket(%d)" % i for i in trinkets),
+        "p:AddHearts(%d)" % -hearts if hearts else ""))
+    for cx, cy, typ in ((3, 2, 10), (9, 2, 10), (6, 5, 13), (3, 5, 14)):
+        g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, 40 + 40 * cx, 120 + 40 * cy))
+    walk(g, t, frames, rng, False, 2 | 8 | 128)
 
 
 def grids(g, t, frames, rng):
@@ -3845,6 +3881,36 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-leo-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 302),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-thighs-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 314),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-holy-mantle": (lambda g, t, f, r: items_hurt(g, t, f, r, [313]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-scapular": (lambda g, t, f, r: items_hurt(g, t, f, r, [142], hearts=5),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-cancer": (lambda g, t, f, r: items_hurt(g, t, f, r, [301]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-virgo": (lambda g, t, f, r: items_hurt(g, t, f, r, [303]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-bloody-lust": (lambda g, t, f, r: items_hurt(g, t, f, r, [157]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-stop-watch": (lambda g, t, f, r: items_hurt(g, t, f, r, [232]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-hurt-blind-rage": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (81,)),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-hurt-fish-head": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (29,)),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-holy-mantle": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 313),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-scapular": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 142),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-stop-watch": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 232),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "pills-virgo": (lambda g, t, f, r: pills(g, t, f, r, 1, 303),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "pills-virgo-health": (lambda g, t, f, r: pills(g, t, f, r, 6, 303),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-curse-tower": (lambda g, t, f, r: items_hurt(g, t, f, r, [371]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-lusty-blood": (lambda g, t, f, r: items_walk(g, t, f, r, [411]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-spelunker": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 91),
         ["--set-stage=1", "--set-stage-type=0"]),

@@ -639,6 +639,12 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->item_sprite.speed = G(float, b, 0x750 + 0x4d8);
     import_anim(&p->item_sprite.base, b, 0x750, 0x10, IS_TAB(IS_ANM2)[file].first_anim);
     import_anim(&p->item_sprite.overlay, b, 0x750, 0x230, IS_TAB(IS_ANM2)[file].first_anim);
+    // TemporaryEffects' cache flags and dirty byte (the vector comes from blob 20), the
+    // broken-mantle mark and Purity's stat
+    p->effect_cache = G(uint32_t, b, 0x2778);
+    p->effect_dirty = G(uint8_t, b, 0x2798);
+    p->mantle_used = G(uint8_t, b, 0x2610);
+    p->purity = G(int, b, 0x2b28);
 }
 
 // Room object + grid entity blobs of an 'F' record; returns the RoomDescriptor pointer
@@ -649,6 +655,25 @@ static const Blob* rec_blob(const Rec* r, uint32_t tag) {
         }
     }
     return NULL;
+}
+
+// The player's TemporaryEffects vector (blob 20: per effect the item's i32 ItemType and id,
+// then its count and cooldown); a trace without it has none
+static void import_effects(IsPlayer* p, const Blob* bl) {
+    p->n_effects = 0;
+    if (bl == NULL) {
+        return;
+    }
+    assert(bl->size % 16 == 0 && bl->size / 16 <= IS_MAX_TEMP_EFFECTS);
+    for (uint32_t k = 0; k < bl->size / 16; k++) {
+        int type = G(int, bl->b, 16 * k);
+        int id = G(int, bl->b, 16 * k + 4);
+        IsTempEffect* t = &p->effects[p->n_effects++];
+        t->item = (int16_t)(type == 2 ? IS_EFFECT_TRINKET + id
+            : type == 0 ? IS_EFFECT_NULL + id : id);
+        t->count = G(int, bl->b, 16 * k + 8);
+        t->cooldown = G(int, bl->b, 16 * k + 12);
+    }
 }
 
 // The trace's collectible counts (blob 8, absent in traces without it)
@@ -1105,6 +1130,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         }
         if (e->type == 1) {
             import_player(&g->player, e->b, g->ent[slot[i]].sprite.file);
+            import_effects(&g->player, rec_blob(r, 20));
             const Blob* swallowed = rec_blob(r, 19);
             if (swallowed != NULL) {
                 assert(swallowed->size <= sizeof(g->player.swallowed_trinkets));
@@ -1767,7 +1793,7 @@ static void cmp_room(Diff* d, int frame, const IsGame* gg, const IsRoom* s, cons
 }
 
 static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
-        const Blob* items, const Blob* pills, const Blob* swallowed) {
+        const Blob* items, const Blob* pills, const Blob* swallowed, const Blob* effects) {
     IsPlayer g;
     int cfg = is_config(1, G(int, b, 0x34), G(int, b, 0x38));
     import_player(&g, b, IS_TAB(IS_CONFIGS)[cfg].anm2);
@@ -1795,6 +1821,20 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
             cmp_i(d, "swallowed trinket", frame, s->swallowed_trinkets[i], swallowed->b[i]);
         }
     }
+    if (effects != NULL) {
+        import_effects(&g, effects);
+        cmp_i(d, "temporary effects", frame, s->n_effects, g.n_effects);
+        for (int k = 0; k < s->n_effects && k < g.n_effects; k++) {
+            cmp_i(d, "temporary effect item", frame, s->effects[k].item, g.effects[k].item);
+            cmp_i(d, "temporary effect count", frame, s->effects[k].count, g.effects[k].count);
+            cmp_i(d, "temporary effect cooldown", frame, s->effects[k].cooldown,
+                g.effects[k].cooldown);
+        }
+    }
+    CMP_I(effect_cache);
+    CMP_I(effect_dirty);
+    CMP_I(mantle_used);
+    CMP_I(purity);
     CMP_I(movement_direction);
     CMP_I(fire_direction);
     CMP_I(head_direction);
@@ -1932,7 +1972,7 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
         if (e->type == 1) {
             cmp_ent(d, g, frame, &g->ent[0], e->b, r->kind == 'U' || r->kind == 'I');
             cmp_player(d, frame, &g->player, e->b, items_of(r), rec_blob(r, 16),
-                rec_blob(r, 19));
+                rec_blob(r, 19), rec_blob(r, 20));
         } else if (modelled(e->type, G(int, e->b, 0x34))) {
             uint32_t seed = G(uint32_t, e->b, 0x720);
             int nth = 0;

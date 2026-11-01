@@ -902,6 +902,19 @@ typedef struct IsEnt {
     } u;
 } IsEnt;
 
+// TemporaryEffects::TemporaryEffect: an item config the player has the effect of, how many
+// times it was added and the frames it has left (0 or less: until it is removed). The
+// config is a collectible id, IS_EFFECT_TRINKET + a trinket id or IS_EFFECT_NULL + a null
+// item id (the game compares the ItemConfig::Item pointer)
+#define IS_MAX_TEMP_EFFECTS 16
+#define IS_EFFECT_TRINKET 0x1000
+#define IS_EFFECT_NULL 0x2000
+typedef struct IsTempEffect {
+    int16_t item;       // +0x0 the ItemConfig::Item
+    int count;          // +0x8
+    int cooldown;       // +0xc
+} IsTempEffect;
+
 // Entity_Player members on top of IsEnt
 typedef struct IsPlayer {
     int max_hearts, hearts;         // +0x25b4 MaxHearts, +0x25b8 Hearts (half hearts)
@@ -1050,6 +1063,16 @@ typedef struct IsPlayer {
     int shotspeed_up_2;             // +0x2acc
     int luck_up_2;                  // +0x2ad0
     int bloody_lust_2;              // +0x2ab0
+    // TemporaryEffects (+0x2778): the effects in the order they were added; a change ORs
+    // the item's cache flags into effect_cache and sets effect_dirty, which the next
+    // Entity_Player::Update turns into an EvaluateItems
+    IsTempEffect effects[IS_MAX_TEMP_EFFECTS];  // +0x2780 the vector
+    int n_effects;
+    uint32_t effect_cache;          // +0x2778
+    uint8_t effect_dirty;           // +0x2798
+    uint8_t mantle_used;            // +0x2610 a Holy Mantle shield broke in this room
+    int purity;                     // +0x2b28 Purity's stat (0 damage, 1 tears, 2 speed,
+                                    // 3 range)
 } IsPlayer;
 
 // Entity_Player::GetMultiShotParams' output: the volley's shot counts and spread angles
@@ -2380,6 +2403,12 @@ IS_FN void is_sound(IsGame* g, int id, int delay);
 IS_FN void is_hud_show_fortune(IsGame* g, int anim);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_has_effect(const IsPlayer* p, int id);
+IS_FN int is_effect_num(const IsPlayer* p, int id);
+IS_FN int is_find_effect(const IsPlayer* p, int item);
+IS_FN void is_add_effect(IsPlayer* p, int item);
+IS_FN void is_add_effect_cooldown(IsPlayer* p, int item, int cooldown);
+IS_FN void is_remove_effect(IsPlayer* p, int item);
+IS_FN void is_effects_update(IsPlayer* p);
 IS_FN int is_num_held(const IsPlayer* p, int id);
 
 // Entity_Player::GetBombFlags: the bomb TearFlags of the player's items (homing, poison,
@@ -3546,12 +3575,14 @@ IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5, int costume);
 IS_FN void is_add_blue_flies(IsGame* g, int count, V2 pos, int target);
+IS_FN void is_add_soul_hearts(IsGame* g, int n);
 IS_FN int is_get_effective_max_hearts(const IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_holding_item(const IsPlayer* p);
 IS_FN int is_item_visible(const IsPlayer* p);
+IS_FN V2 is_find_free_pickup_spawn_random(IsGame* g);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
-IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags);
+IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags, int src);
 
 // Entity_Player::PlayExtraAnimation: the body animation holds the player (extraAnimation
 // set, itemAnimation cleared and the item's animation reset)
@@ -3590,7 +3621,7 @@ IS_FN void is_player_update_pitfall_state(IsGame* g, uint32_t held) {
     }
     if (is_sprite_finished(&e->sprite, IS_AN_FallIn) && p->pit_state == 1) {
         p->pit_state = 2;
-        is_player_take_damage(g, 1.0f, 0x80000);
+        is_player_take_damage(g, 1.0f, 0x80000, -1);
     }
     if (p->pit_state == 2) {
         p->pit_timer++;
@@ -3655,6 +3686,27 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         p->controls_cooldown -= p->controls_cooldown > 0;
         p->shooting_cooldown -= p->shooting_cooldown > 0;
         p->item_hold_cooldown -= p->item_hold_cooldown > 0;
+        // a change of the temporary effects re-evaluates their items' stats, then (not on the
+        // interpolation updates) TemporaryEffects::Update counts them down
+        if (p->effect_dirty) {
+            p->dirty |= p->effect_cache;
+            is_evaluate_items(g);
+        }
+        p->effect_dirty = 0;
+        if (!interp) {
+            is_effects_update(p);
+            // Entity_Player::update_effects: Anarchist Cookbook's effect (a Curse of the
+            // Tower hit) drops a troll bomb with the player's bomb flags at a random free
+            // spot on every fifth frame of its countdown
+            int ci = is_find_effect(p, 0x41);
+            int t = ci < 0 ? 0 : p->effects[ci].cooldown;
+            if (ci >= 0 && t == (t / 5) * 5) {
+                V2 at = is_find_free_pickup_spawn_random(g);
+                uint32_t seed = is_mt_u32(&g->mt);
+                int b = is_spawn(g, 4, 3, 0, at, v2(0, 0), 0, seed);
+                g->ent[b].u.bomb.flags = is_get_bomb_flags(p);
+            }
+        }
     }
     // Entity_Player::update_effects: Placenta rolls even when health is already full.
     if (!interp && is_has_collectible(p, 0xda) && is_frame(g, e, 0x708, 0)
@@ -3718,26 +3770,73 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
 IS_FN void is_kill(IsGame* g, IsEnt* e);
 IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies);
 
-// Entity_Player::TakeDamage for Isaac without items: whole half-hearts (at least a full
-// heart from the Womb on), soul hearts before eternal and red, invincibility per half heart
-IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t flags) {
+// Entity_Player::TakeDamage: whole half-hearts (at least a full heart from the Womb on),
+// soul hearts before eternal and red, invincibility per half heart. `src` is the slot of
+// the damage source (-1: none), whose type the EntityRef carries
+IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t flags, int src) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
+    int src_type = src < 0 ? 0 : g->ent[src].type;
+    // Hot Bombs make fire harmless
+    if (is_has_collectible(p, 0x100) && (flags & 2)) {
+        return 0;
+    }
     uint32_t d = (uint32_t)(int)(amount + 0.5f);
     uint32_t n = d;
     if ((6 < g->stage || 0 < g->victory_laps) && g->stage_type != 3) {
         n = 1 < (int)d ? d : 2;
     }
-    // Entity_Player::TakeDamage: The Wafer caps positive damage at one half-heart.
-    if (is_has_collectible(p, 0x6c) && 0 < (int)n) {
+    // The Wafer (or its effect, Cancer's) caps positive damage at one half-heart.
+    if ((is_has_collectible(p, 0x6c) || is_has_effect(p, 0x6c)) && 0 < (int)n) {
         n = 1;
+    }
+    // the null item 0x1d's effect and the Keeper (type 0xe) take at least a full heart
+    if ((is_has_effect(p, IS_EFFECT_NULL + 0x1d) && (int)n < 2) || p->player_type == 0xe) {
+        n = 2;
     }
     if (flags & 0x200000) {
         n = 0;
     }
-    if ((0 < p->damage_cooldown || amount <= 0.0f) && !(flags & 0x200000)) {
+    // the shields: the invincibility effects (Book of Shadows' 0x3a, 0x5d, 0x4d, 0x12a,
+    // 0x2c), A Pony's dash (item state 0x82), Gnawed Leaf's statue, the held 0x146 without
+    // charge and a Taurus charge that has frames left
+    int shielded = is_has_effect(p, 0x3a) || is_has_effect(p, 0x5d) || is_has_effect(p, 0x4d)
+        || is_has_effect(p, 0x12a) || is_has_effect(p, 0x2c)
+        || (p->item_state == 0x82 && p->item_state_timer != 0)
+        || (is_has_collectible(p, 0xd2) && e->mass == 1000.0f && !(flags & 0x20))
+        || (is_has_effect(p, 0x146) && p->active_charge < 1);
+    if (!shielded && is_has_effect(p, 299)) {
+        shielded = p->effects[is_find_effect(p, 299)].cooldown != 0;
+    }
+    if (flags & 0x2000) {
+        shielded = 0;
+    }
+    if ((0 < p->damage_cooldown || amount <= 0.0f || shielded) && !(flags & 0x200000)) {
         return 0;
     }
+    // Stop Watch: the first hit of the room starts its slowing effect (the music is cosmetic)
+    if (is_has_collectible(p, 0xe8) && e->variant == 0 && !is_has_effect(p, 0xe8)) {
+        is_add_effect(p, 0xe8);
+    }
+    // a Holy Mantle shield takes the hit instead: one shield off, the hit's cooldown, and
+    // the room keeps it broken (the floor does with Wooden Cross)
+    if (is_has_effect(p, 0x139) && !(flags & 0x20)) {
+        is_remove_effect(p, 0x139);
+        p->damage_cooldown = (int)d * 60;
+        if (is_has_trinket(g, p, 0x51)) {
+            // Blind Rage doubles it (quadruples it with Mom's Box held)
+            p->damage_cooldown = p->damage_cooldown * (p->active_item == 0x1b7 ? 4 : 2);
+        }
+        if (!is_has_trinket(g, p, 0x79)) {
+            p->mantle_used = 1;
+        } else {
+            g->level_state |= 0x8000;   // Level::SetStateFlag(15)
+        }
+        e->flags &= ~0x1000000000ull;
+        return 0;
+    }
+    // +0x3900: Hallowed Ground's aura blocks half the hits (on its collectible RNG)
+    assert(!p->ludovico_hold);
     p->last_damage_flags = flags;
     // Entity_Player::TakeDamage drops a coin per TrinketMultiplier+1 when trinket 1
     // (Swallowed Penny) is held: the pickup and its draws are not ported, so the branch
@@ -3759,16 +3858,37 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
                     p->trinkets[i] = 0;
                 }
             }
+            // the use's tail: Smelter's temporary effect (no cache flags, no cooldown)
+            is_add_effect(p, 0x1df);
             p->use_item_frame = 1;  // Entity_Player::UseActiveItem
             is_sound(g, 0x1c3, 2);
         }
     }
-    is_sound(g, 0x37, 2);
+    // the hurt sound (The Nail's effect picks one of two at random)
+    if (!is_has_effect(p, 0x53)) {
+        is_sound(g, 0x37, 2);
+    } else {
+        int r = (int)is_random_n(&g->mt, 2);
+        is_sound(g, r == 0 ? 0x6a : 0x68, 2);
+    }
+    // Mom's and Mom's Heart's hits add their laugh at a random delay
+    if (src_type == 0x2d || src_type == 0x4e) {
+        int r = (int)is_random_n(&g->mt, 0x82);
+        is_sound(g, src_type == 0x2d ? 0x54 : 0x56, r + 0x32);
+    }
+    // Fish Head: one or two blue flies (twice as many with Mom's Box held)
+    if (is_has_trinket(g, p, 0x1d)) {
+        int r = (int)is_random_n(&g->mt, 2);
+        is_add_blue_flies(g, (p->active_item == 0x1b7 ? 2 : 1) * (r + 1), e->pos, -1);
+    }
     // Infestation: 1 to 3 blue flies (Random(3) + 1) at the player, aimed at nothing
     if (is_has_collectible(p, 0x94)) {
         int k = (int)is_random_n(&g->mt, 3);
         is_add_blue_flies(g, k + 1, e->pos, -1);
     }
+    // Leprosy's orbitals (AddLeprocy) and the Stompy transformation's shockwave (a fifth of
+    // the hits once the counter passes 2) are unported
+    assert(!is_has_collectible(p, 0x20d) && p->stompy_count <= 2);
     // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG.
     if (is_has_collectible(p, 0xdb)) {
         int chance = 10 - (int)(p->luck * 0.3f);
@@ -3778,6 +3898,27 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             V2 pos = is_find_free_spawn(g, e->pos, 40.0f, 0);
             is_spawn(g, 5, 10, 1, pos, v2(0, 0), 0, seed);
         }
+    }
+    // (Zodiac's GetZodiacEffect is asserted with the item: only the held items act)
+    // Cancer: the rest of the room's hits take The Wafer's half heart
+    if (is_has_collectible(p, 0x12d)) {
+        is_add_effect(p, 0x6c);
+    }
+    // Virgo: a 1 in (4 - luck * 0.3, at least 1) chance of Book of Shadows' shield
+    if (is_has_collectible(p, 0x12f)) {
+        int c = 4 - (int)(p->luck * 0.3f);
+        if (is_rng_int(&p->item_rng[0x12f], c < 1 ? 1 : c) == 0) {
+            is_add_effect(p, 0x3a);
+        }
+    }
+    // Bloody Lust: its counter (the damage) goes up and its effect re-evaluates it
+    if (is_has_collectible(p, 0x9d)) {
+        is_add_effect(p, 0x9d);
+        p->bloody_lust++;
+    }
+    // Curse of the Tower: for a hit that is not a bomb's, Anarchist Cookbook's effect
+    if (is_has_collectible(p, 0x173) && src_type != 4) {
+        is_add_effect(p, 0x41);
     }
     if (!keep) {
         g->level_state |= 0x20;   // Level::SetStateFlag(5)
@@ -3872,9 +4013,24 @@ bone_damage_done:
             is_kill(g, e);
         }
     }
+    // at half a red heart or less: The Polaroid's and The Negative's uses (unported), then at
+    // the last soul heart Cursed Skull's teleport (Game::MoveToRandomRoom, unported: the
+    // pickup traces hold the trinket, so it asserts here), Umbilical Cord (unported),
+    // Scapular's two soul hearts for its effect and Monkey Paw (unported)
+    if (p->hearts < 2 && (p->soul_hearts < 1 || (p->hearts < 1 && p->soul_hearts == 1))) {
+        assert(!is_has_trinket(g, p, 0x2b) || e->dead);
+        if (is_has_collectible(p, 0x8e) && is_has_effect(p, 0x8e) && !e->dead) {
+            is_add_soul_hearts(g, 2);
+            is_remove_effect(p, 0x8e);
+        }
+    }
     p->damage_cooldown = d * 60;
     e->flags &= ~0x1000000000ull;
-    // Entity_Player::PlayExtraAnimation("Hit") (unless challenge 3)
+    if (is_has_trinket(g, p, 0x51)) {
+        // Blind Rage doubles it (quadruples it with Mom's Box held)
+        p->damage_cooldown = p->damage_cooldown * (p->active_item == 0x1b7 ? 4 : 2);
+    }
+    // Entity_Player::PlayExtraAnimation("Hit") (unless challenge 3) and ResetItemState
     if (g->challenge != 3) {
         p->extra_item = 0;
         is_sprite_reset(&p->item_sprite);   // PlayExtraAnimation resets the item ANM2
@@ -3883,6 +4039,8 @@ bone_damage_done:
         is_sprite_play(&e->sprite, IS_AN_Hit, 1);
         p->extra_anim = 1;
     }
+    is_reset_item_state(g);
+    is_update_golden_hearts(g);
     // Entity_Player::update_bone_hearts, called at the end of TakeDamage.
     int limit = e->variant != 1 && p->player_type != 0x10 && p->player_type != 0x11 ? 12 : 6;
     limit -= (p->max_hearts + p->soul_hearts + 1) >> 1;
@@ -4543,8 +4701,8 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     // The eternal fire's shot (0x8000) only clears the grid collision class below. 0x100
     // is the trail effect a dead shot leaves (handled below with 0x104). GHOST (0x10) makes
     // the shot pass the walls and GREED (0x200) is the colour-3 champion's coin theft
-    // (is_proj_hit)
-    assert(!(p->flags & ~0xab13ull));
+    // (is_proj_hit); 0x1000000 marks a shot the Stop Watch/Hourglass effects slowed (below)
+    assert(!(p->flags & ~0x100ab13ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
     if (v == 1) {
@@ -4562,6 +4720,13 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     }
     e->shadow = p->scale * IS_TAB(IS_CONFIGS)[e->config].shadow;
     V2 saved = e->vel;
+    // Stop Watch's (0xe8) and The Hourglass' (0x42) effects: Entity::Update moves the shot
+    // at 0.7 of its speed unless its parent is friendly (0x20000000)
+    int slowed = (is_has_effect(&g->player, 0xe8) || is_has_effect(&g->player, 0x42))
+        && (e->parent < 0 || !(g->ent[e->parent].flags & 0x20000000));
+    if (slowed) {
+        e->vel = v2_mul(e->vel, 0.7f);
+    }
     is_entity_update(g, e);
     e->vel = saved;
     if (e->dead) {
@@ -4621,7 +4786,17 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
         e->vel = v2_mul(v2_norm(v2_add(v2_mul(r, 0.5f), t)), speed);
     }
     p->falling_speed = p->falling_speed * 0.9f + 0.1f + p->falling_accel;
-    p->height = p->height + p->falling_speed;
+    // the same effects' first slowed update halves the shot's speed for good and marks it
+    // (0x1000000); a marked shot falls at 0.7 of its falling speed (the tint is cosmetic)
+    if (slowed && !(p->flags & 0x1000000)) {
+        p->flags |= 0x1000000;
+        e->vel = v2_mul(e->vel, 0.5f);
+    }
+    if (p->flags & 0x1000000) {
+        p->height = p->falling_speed * 0.7f + p->height;
+    } else {
+        p->height = p->height + p->falling_speed;
+    }
     if (-50.0f <= p->height) {
         e->ent_coll = 4;
         e->grid_coll = (p->flags & 0x40003810) == 0 ? IS_EGC_BULLET : IS_EGC_NONE;
@@ -5142,7 +5317,7 @@ IS_FN void is_laser_do_damage(IsGame* g, int s, int os, float dmg, int full) {
     IsEnt* o = &g->ent[os];
     assert(e->subtype == 0);   // a circle laser (SubType 1..3) is the player's
     if (o->type == 1) {
-        is_player_take_damage(g, 1.0f, 8);
+        is_player_take_damage(g, 1.0f, 8, e->spawner_ent);   // the laser's SpawnerEntity
     } else {
         assert(o->type != 3);   // a familiar's damage goes through its own child entity
         is_take_damage(g, o, dmg, full ? 0x4008 : 8, 0x1e, s);
@@ -7397,7 +7572,7 @@ IS_FN IS_NOINLINE void is_rock_alt_drop(IsGame* g, int i, IsRng* rng) {
             // the kind's fart (85 units, no source), and a hit on a player within 100
             is_game_fart(g, pos, 85.0f, -1);
             if (v2_dist_sq(g->ent[0].pos, pos) < 10000.0f) {
-                is_player_take_damage(g, 1.0f, 0);
+                is_player_take_damage(g, 1.0f, 0, -1);
             }
         } else if (alt == 1) {
             // the skeleton throws 1..2 spiders at free cells around itself
@@ -7811,7 +7986,7 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
     if (e->invincible) {
         return;
     }
-    int taken = e->type == 1 ? is_player_take_damage(g, damage, flags)
+    int taken = e->type == 1 ? is_player_take_damage(g, damage, flags, -1)
         : is_take_damage(g, e, damage, flags, 0x1e, -1);
     if (!taken) {
         return;
@@ -9095,7 +9270,7 @@ IS_FN void is_door_update(IsGame* g, int i) {
             && d->tgt_type == IS_RT_DEFAULT;
         if ((curse || dark) && (g->ent[0].grid_coll == IS_EGC_GROUND
                 || g->room.type == IS_RT_CURSE || dark)) {
-            is_player_take_damage(g, 1.0f, 0x10000);
+            is_player_take_damage(g, 1.0f, 0x10000, -1);
         }
     }
     // a challenge room that can no longer be opened shuts its door again
@@ -9373,8 +9548,6 @@ IS_FN int is_level_can_spawn_devil_room(IsGame* g) {
     }
     return 1 < n;
 }
-
-IS_FN int is_effect_num(const IsPlayer* p, int id);
 
 // Room::GetDevilRoomChance, added up in float as the game does. Challenge 0x11's flag byte
 // (Game+0x215e6b) and Greed mode's waves are not modelled
@@ -10200,16 +10373,16 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 112, 116, 117, 122, 125, 134, 135,
-        139, 142, 151, 152, 153, 155, 156, 161, 162, 168,
-        180, 191, 199, 200, 202, 204, 205, 210, 211, 212, 213, 215,
+        139, 151, 152, 153, 155, 156, 161, 162, 168,
+        180, 191, 199, 200, 202, 204, 205, 210, 211, 212, 213, 214, 215,
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
-        279, 299, 300, 301, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
-        337, 350, 353, 356, 367, 371, 373, 374, 375, 376,
-        377, 378, 380, 382, 391, 392, 393, 395, 397, 400, 401, 402, 403, 407, 408,
-        409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
-        442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
-        464, 466, 479, 496, 497, 499, 502, 503, 505, 506, 514, 520, 521, 530,
+        279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 333, 335,
+        337, 350, 353, 356, 367, 373, 374, 375, 376,
+        377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 407,
+        408, 409, 410, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433,
+        434, 440, 442, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
+        464, 466, 479, 496, 497, 499, 502, 503, 505, 506, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
 
@@ -10224,13 +10397,13 @@ IS_FN int is_item_unported(int id) {
 
 // The trinkets whose behaviour outside EvaluateItems the sim does not model (on damage,
 // on kill, room clear, new room, chest/slot/key interactions, their own per-frame
-// effects): picking one up asserts. Trinket 1 (Swallowed Penny) is picked up by the
-// pickup traces and only its on-damage coin drop is unported, so that branch asserts in
-// is_player_take_damage instead
+// effects): picking one up asserts. Trinkets 1 (Swallowed Penny) and 43 (Cursed Skull) are
+// picked up by the pickup traces and only their on-damage effects are unported, so those
+// branches assert in is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
         55, 58, 59, 60, 67, 69, 70, 79, 82, 91, 94, 95, 97, 98, 99, 104,
-        105, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
+        105, 107, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
 })
 
 IS_FN int is_trinket_unported(int id) {
@@ -10570,6 +10743,17 @@ IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players) {
         }
     }
     return cur;
+}
+
+// Room::FindFreePickupSpawnPosition(): a free spot within a random distance (up to the
+// room's longer side) of the room's centre
+IS_FN V2 is_find_free_pickup_spawn_random(IsGame* g) {
+    const IsRoom* r = &g->room;
+    float t = is_random(&g->mt);
+    V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
+    float m = d.y <= d.x ? d.x : d.y;
+    V2 c = v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
+    return is_find_free_pickup_spawn(g, c, t * m, 0);
 }
 
 // Entity_Pickup::PlayDropSound
@@ -13248,7 +13432,8 @@ IS_FN IS_NOINLINE int is_slot_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
         if (v == 3 || v == 4 || v == 1 || v == 8 || v == 10 || v == 11) {
             is_add_coins(g, -1);
         } else if (v == 2 || v == 5) {
-            (void)is_player_take_damage(g, 1.0f, g->challenge == 0x1e ? 0x820 : 0x20);
+            (void)is_player_take_damage(g, 1.0f, g->challenge == 0x1e ? 0x820 : 0x20,
+                (int)(e - g->ent));
             // variant 2: PersistentGameData::IncreaseEventCounter(0x11, 1): read-only
         } else if (v == 7) {
             is_add_keys(p, -1);
@@ -13752,18 +13937,126 @@ IS_FN uint32_t is_room_get_seeded_collectible(IsGame* g, uint32_t seed) {
     return is_item_pool_get_collectible(g, p, 1, seed);
 }
 
-// TemporaryEffects::GetEffectNum / HasEffect: the sim models no temporary effects, and every
-// item that adds one is in AddCollectible's effect switch (asserted there), so 0 is exact
-IS_FN int is_effect_num(const IsPlayer* p, int id) {
-    (void)p;
-    (void)id;
-    return 0;
+// TemporaryEffects (Entity_Player+0x2778): an effect's item config (the sim has none for
+// the null items, which nothing it ports adds)
+IS_FN const IsItemCfg* is_effect_item(int item) {
+    assert(item < IS_EFFECT_NULL);
+    const IsItemCfg* c = item >= IS_EFFECT_TRINKET
+        ? is_trinket_config(item - IS_EFFECT_TRINKET) : is_item_config(item);
+    assert(c != NULL);
+    return c;
 }
 
-IS_FN int is_has_effect(const IsPlayer* p, int id) {
-    (void)p;
-    (void)id;
-    return 0;
+IS_FN int is_find_effect(const IsPlayer* p, int item) {
+    for (int i = 0; i < p->n_effects; i++) {
+        if (p->effects[i].item == item) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// TemporaryEffects::GetEffectNum / HasEffect: a collectible id, or IS_EFFECT_TRINKET /
+// IS_EFFECT_NULL plus the id for the trinket and null item overloads
+IS_FN int is_effect_num(const IsPlayer* p, int item) {
+    int i = is_find_effect(p, item);
+    return i < 0 ? 0 : p->effects[i].count;
+}
+
+IS_FN int is_has_effect(const IsPlayer* p, int item) {
+    return is_find_effect(p, item) >= 0;
+}
+
+// TemporaryEffects::AddEffect: a new entry starts at count 1 with the given cooldown, an
+// entry the list has counts up and adds the cooldown to its own (the costume is cosmetic)
+IS_FN void is_add_effect_cooldown(IsPlayer* p, int item, int cooldown) {
+    int i = is_find_effect(p, item);
+    if (i < 0) {
+        assert(p->n_effects < IS_MAX_TEMP_EFFECTS);
+        IsTempEffect* t = &p->effects[p->n_effects++];
+        t->item = (int16_t)item;
+        t->count = 1;
+        t->cooldown = cooldown;
+    } else {
+        p->effects[i].count++;
+        p->effects[i].cooldown += cooldown;
+    }
+    p->effect_cache |= is_effect_item(item)->cache;
+    p->effect_dirty = 1;
+}
+
+// the id overloads of AddEffect: the effect lasts the config's cooldown (+0x48)
+IS_FN void is_add_effect(IsPlayer* p, int item) {
+    is_add_effect_cooldown(p, item, is_effect_item(item)->cooldown);
+}
+
+IS_FN void is_erase_effect(IsPlayer* p, int i) {
+    for (int k = i + 1; k < p->n_effects; k++) {
+        p->effects[k - 1] = p->effects[k];
+    }
+    p->n_effects--;
+}
+
+// Entity_Player::TriggerEffectRemoved: past the costumes and the music pitch (cosmetic),
+// the items that act on their effect's end: Magic Mushroom's size, How to Jump's and Empty
+// Vessel's flight, Pause's frozen enemies and Taurus' familiars
+IS_FN void is_trigger_effect_removed(int item) {
+    assert(item != 0xc && item != 0x11a && item != 0x199 && item != 0x1de && item != 299);
+}
+
+// TemporaryEffects::RemoveEffect: one count off, the entry gone at 0
+IS_FN void is_remove_effect(IsPlayer* p, int item) {
+    int i = is_find_effect(p, item);
+    if (i < 0) {
+        return;
+    }
+    if (--p->effects[i].count < 1) {
+        is_erase_effect(p, i);
+    }
+    is_trigger_effect_removed(item);
+    p->effect_cache |= is_effect_item(item)->cache;
+    p->effect_dirty = 1;
+}
+
+// TemporaryEffects::Update (Entity_Player::Update, not on the interpolation updates): the
+// timed effects count down and end at 0; the cache flags start over
+IS_FN void is_effects_update(IsPlayer* p) {
+    p->effect_cache = 0;
+    int i = 0;
+    while (i < p->n_effects) {
+        IsTempEffect* t = &p->effects[i];
+        if (t->cooldown < 1 || --t->cooldown != 0) {
+            i++;
+            continue;
+        }
+        int item = t->item;
+        p->effect_cache |= is_effect_item(item)->cache;
+        is_erase_effect(p, i);
+        is_trigger_effect_removed(item);
+        p->effect_dirty = 1;
+    }
+}
+
+// Entity_Player::ClearTemporaryEffects (each room exit): TemporaryEffects::ClearEffects ends
+// them all and their cache flags re-evaluate the items. The temporary heart containers it
+// also takes back (+0x2aa0) come from uses the sim does not port
+IS_FN void is_clear_temporary_effects(IsGame* g) {
+    IsPlayer* p = &g->player;
+    if (p->n_effects == 0) {
+        return;
+    }
+    p->effect_cache = 0;
+    while (p->n_effects > 0) {
+        int item = p->effects[0].item;
+        p->effect_cache |= is_effect_item(item)->cache;
+        is_erase_effect(p, 0);
+        is_trigger_effect_removed(item);
+    }
+    p->effect_dirty = 1;
+    p->dirty |= p->effect_cache;
+    if (p->dirty != 0) {
+        is_evaluate_items(g);
+    }
 }
 
 // Entity_Player::NumCollectibleHeld: an active item and the temporary-effect collectibles
@@ -13970,8 +14263,8 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     assert(g->ent[0].variant == 0);   // a co-op baby's skin branches
     assert(g->challenge == 0);        // the challenge's damage parameters
     assert(!is_has_effect(p, 0x22) && !is_has_effect(p, 0x7a) && !is_has_effect(p, 0x53));
-    assert(!is_has_effect(p, 0x19b) && !is_has_effect(p, 0x3a) && !is_has_effect(p, 0x7e)
-        && !is_has_effect(p, 0x28));
+    assert(!is_has_effect(p, IS_EFFECT_TRINKET + 0x3a) && !is_has_effect(p, 0x7e)
+        && !is_has_effect(p, IS_EFFECT_TRINKET + 0x28));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x50) && !is_has_trinket(g, p, 0x23)
         && !is_has_trinket(g, p, 0x5c));
@@ -14038,6 +14331,11 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     }
     if (0 < p->damage_up_2) {
         d = d + 2.0f;
+    }
+    // Lusty Blood's effect: half a point per kill of the room, at most 5 (minss)
+    if (is_has_effect(p, 0x19b)) {
+        float add = (float)is_effect_num(p, 0x19b) * 0.5f;
+        d = (add < 5.0f ? add : 5.0f) + d;
     }
     if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197)) {
         assert(0);  // the Purity counter at +0x2b28
@@ -14216,7 +14514,8 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
     assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x19f)
         && !is_has_effect(p, 5) && !is_has_effect(p, 0x6e) && !is_has_effect(p, 0x79)
-        && !is_has_effect(p, 0x1ba) && !is_has_effect(p, 0x29) && !is_has_effect(p, 0xd6));
+        && !is_has_effect(p, 0x1ba) && !is_has_effect(p, IS_EFFECT_NULL + 0x29)
+        && !is_has_effect(p, 0xd6));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x1a) && !is_has_trinket(g, p, 0x42)
         && !is_has_trinket(g, p, 0x60) && !is_has_trinket(g, p, 0x41)
@@ -14357,7 +14656,7 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     assert(!is_has_effect(p, 0x42) && !is_has_effect(p, 0xc) && !is_has_effect(p, 0x47)
         && !is_has_effect(p, 0x7a) && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x8f)
         && !is_has_effect(p, 0x79) && !is_has_effect(p, 0x4d) && !is_has_effect(p, 0x12a)
-        && !is_has_effect(p, 0x53) && !is_has_effect(p, 0x2a));
+        && !is_has_effect(p, 0x53) && !is_has_effect(p, IS_EFFECT_NULL + 0x2a));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x25) && !is_has_trinket(g, p, 0x5c));
     assert(!is_has_collectible(p, 0x130));   // Libra
@@ -14571,7 +14870,7 @@ IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
 IS_FN void is_evaluate_flying(IsGame* g) {
     IsPlayer* p = &g->player;
     assert(!is_has_effect(p, 0x21) && !is_has_effect(p, 0x14) && !is_has_effect(p, 0x199)
-        && !is_has_effect(p, 0x76));
+        && !is_has_effect(p, IS_EFFECT_TRINKET + 0x76));
     int n = is_num_held(p, 0x14) + is_num_held(p, 0x52) + is_num_held(p, 0x82)
         + is_num_held(p, 0xb5) + is_num_held(p, 0xb8) + is_num_held(p, 0xb3)
         + is_num_held(p, 0x9f) + is_num_held(p, 0xb9) + is_effect_num(p, 0x14);
@@ -14924,6 +15223,9 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         uint32_t seed = is_rng_next(rng);
         int subtype = id == 0xc2 ? is_item_pool_get_card(g, is_rng_next(rng), 1, 0, 0) : 0;
         is_spawn(g, 5, id == 0xc2 ? 300 : 0x15e, subtype, pos, v2(0, 0), 0, seed);
+    } else if (id == 0x8e || id == 0x139) {
+        // Scapular's and Holy Mantle's effects start at once (the "Shimmer" is cosmetic)
+        is_add_effect(p, id);
     }
     is_add_transformation(p, id);
     assert(!is_item_unported(id));
@@ -15015,10 +15317,12 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
     if (animate) {
         is_player_animate_pickup(g, IS_AN_UseItem);
     }
-    // the tail: the item's temporary effect (an entry that expires on the next update:
-    // for these items the config's cache is 0, so it sets no evaluate flag, and
-    // TriggerEffectRemoved only removes the costume) and AddCostume (cosmetic)
+    // the tail: the item's temporary effect, for its config's cooldown (none: until the room
+    // is left). The ported items' configs have neither cache flags nor a cooldown, so the
+    // effect only sits in the list (TriggerEffectRemoved then only removes the costume);
+    // AddCostume is cosmetic
     assert(c->cache == 0 && c->cooldown == 0);
+    is_add_effect(p, id);
     if (p->dirty != 0) {
         is_evaluate_items(g);
     }
@@ -15094,14 +15398,23 @@ IS_FN int is_active_use_ported(const IsGame* g) {
         || p->active_item == 0x23 || p->active_item == 0x25;
 }
 
-// ItemPool::GetPillEffect: unsupported PHD/Virgo and Zodiac mappings assert.
+// ItemPool::GetPillEffect: PHD and Virgo turn a bad effect into its good counterpart (the
+// first match of the game's two 14-entry tables); Zodiac's mappings assert.
 IS_FN int is_pill_effect(const IsGame* g, int colour) {
+    static const int8_t bad[14] = {6, 17, 13, 11, 15, 25, 1, 27, 29, 31, 37, 22, 39, 42};
+    static const int8_t good[14] = {7, 18, 14, 12, 16, 23, 2, 36, 28, 19, 23, 24, 40, 41};
     assert(0 < colour && colour < 14);
     assert(g->lin.challenge_id != 0x2a);   // daily challenge's Explosive Diarrhea override
-    assert(!is_has_collectible(&g->player, 0x4b));
-    assert(!is_has_collectible(&g->player, 0x12f));
     assert(!is_has_collectible(&g->player, 0x188));
     int effect = g->pill_effect[colour];
+    if (is_has_collectible(&g->player, 0x4b) || is_has_collectible(&g->player, 0x12f)) {
+        for (int i = 0; i < 14; i++) {
+            if (bad[i] == effect) {
+                effect = good[i];
+                break;
+            }
+        }
+    }
     if (effect == 1 && g->player.hearts + g->player.soul_hearts < 3) {
         effect = 5;
     } else if (effect == 6
@@ -15147,7 +15460,7 @@ IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
     p->pill_count[effect]++;
     int sound, delay;
     if (effect == 1) {
-        (void)is_player_take_damage(g, 2.0f, 0);
+        (void)is_player_take_damage(g, 2.0f, 0, 0);   // the player's own EntityRef
         sound = 0x149; delay = 0x3c;
     } else if (effect == 2) {
         is_add_soul_hearts(g, 4);
@@ -15249,13 +15562,13 @@ IS_FN void is_use_card(IsGame* g, int card) {
     }
 }
 
-// Whether UsePill's case for this colour's effect is ported (the pills slice lists them)
+// Whether UsePill's case for this colour's effect is ported (the pills slice lists them);
+// the effect is the one PHD/Virgo remap to (PHD's other effects keep it out)
 IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
     if (colour < 1 || colour >= 14 || is_daily(g) || g->lin.challenge_id == 0x2a
             || g->challenge == 0x20
             || g->player.dirty != 0
             || is_has_collectible(&g->player, 0x4b)
-            || is_has_collectible(&g->player, 0x12f)
             || is_has_collectible(&g->player, 0x188)) {
         return 0;
     }
@@ -15454,7 +15767,7 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
                 is_take_damage(g, e, 50.0f <= strength ? 2.0f : 1.0f,
                     dmg_flags | 0x40, 30, source);
             } else {
-                is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags);
+                is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags, source);
             }
         } else if (t != 1000) {
             assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs' split damage
@@ -15703,7 +16016,7 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
             IsEnt* pl = &g->ent[0];
             float reach = e->size + pl->size + 1.5f;
             if (v2_dist_sq(e->pos, pl->pos) < reach * reach) {
-                (void)is_player_take_damage(g, e->coll_damage, 2);
+                (void)is_player_take_damage(g, e->coll_damage, 2, s);
             }
         }
     }
@@ -16203,7 +16516,7 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             const IsEnt* pl = &g->ent[0];
             float reach = e->size + pl->size + 10.0f;
             if (v2_dist_sq(pl->pos, e->pos) < reach * reach) {
-                (void)is_player_take_damage(g, 1.0f, 2);
+                (void)is_player_take_damage(g, 1.0f, 2, s);
             }
         }
         timeout = f->timeout;
@@ -16295,7 +16608,7 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                         return;   // a whole Update return: the tail is skipped
                     }
                     if (v2_len(d) < reach) {
-                        is_player_take_damage(g, 1.0f, 0x10);
+                        is_player_take_damage(g, 1.0f, 0x10, s);
                     }
                 }
             }
@@ -19121,7 +19434,7 @@ IS_FN IS_NOINLINE void is_ai_dummy(IsGame* g, int s) {
         is_sound(g, 0xf9, 2);
         is_sound(g, 0x102, 2);
         if (near) {
-            (void)is_player_take_damage(g, e->coll_damage, 0);
+            (void)is_player_take_damage(g, e->coll_damage, 0, s);
         }
     }
     if (is_sprite_finished(&e->sprite, -1)) {
@@ -22669,13 +22982,7 @@ IS_FN IS_NOINLINE void is_ai_pride(IsGame* g, int s) {
                 bvar = 3;
             }
             if (bvar >= 0) {
-                // Room::FindFreePickupSpawnPosition(): a random point of the room's bounds
-                float r = is_random(&g->mt);
-                V2 d = v2_sub(v2(g->room.right, g->room.bottom),
-                    v2(g->room.left, g->room.top));
-                float m = d.y <= d.x ? d.x : d.y;
-                V2 c = v2_add(v2(g->room.left, g->room.top), v2_mul(d, 0.5f));
-                V2 at = is_find_free_pickup_spawn(g, c, r * m, 0);
+                V2 at = is_find_free_pickup_spawn_random(g);
                 int cell = is_grid_index(&g->room, at);
                 if ((uint32_t)cell < 0x1c0) {
                     g->room.grid[cell].path = 900;
@@ -23639,6 +23946,12 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 is_cosmetic_effect(g, 0x2b);
             }
             assert(!(e->flags & 0x400));  // midas: coins
+            // PlayerManager::TriggerEnemyDeath (an enemy without flag 0x40000): Lusty
+            // Blood's effect counts the kill, then Charm of the Vampire's 13th kill heals
+            // (The Gamekid's effect heal and the trinket rolls are unported)
+            if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x19b)) {
+                is_add_effect(&g->player, 0x19b);
+            }
             if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x3e)) {
                 if (++g->player.vampire_kills > 12) {
                     is_sound(g, 0x9d, 2);
@@ -23658,6 +23971,12 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         }
     }
     if (e->flags & 0x80) {
+        e->friction = e->friction * 0.7f;
+    }
+    // Stop Watch's (0xe8) and The Hourglass' (0x42) effects slow the enemies (as would the
+    // Broken Watch's slow motion, asserted where the AIs read it); the tint is cosmetic
+    if ((is_has_effect(&g->player, 0xe8) || is_has_effect(&g->player, 0x42))
+            && (!(e->flags & 0x20000001) || e->type == 0xd4)) {
         e->friction = e->friction * 0.7f;
     }
     if (n->champion) {
@@ -26020,7 +26339,7 @@ IS_FN void is_evaluate_familiars(IsGame* g) {
     // these trinkets, so their count is 0 (check_familiar draws nothing for a 0 count)
     assert(!is_has_trinket(g, p, 0x36));
     assert(!is_has_trinket(g, p, 0x39));
-    assert(!is_has_effect(p, 0x3c));
+    assert(!is_has_effect(p, IS_EFFECT_TRINKET + 0x3c));
 }
 
 // Entity_Player::check_familiar(familiar variant, count, RNG): removes the extras and
@@ -29869,7 +30188,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if (!first && o->type == 1) {
         assert(!is_has_collectible(&g->player, 0x179));
         if (0.0f < e->coll_damage) {
-            is_player_take_damage(g, e->coll_damage, 0);
+            is_player_take_damage(g, e->coll_damage, 0, (int)(e - g->ent));
         }
         if (is_has_collectible(&g->player, 13) && !(e->flags & 1)) {
             e->flags |= 0x800000;
@@ -29921,7 +30240,8 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if (!(p->flags & 2)) {
         uint32_t flags = (uint32_t)((((int)p->flags << 16) >> 31) & 2);
         assert(!is_has_collectible(&g->player, 0xf2));   // its damage roll
-        hurt = is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags);
+        hurt = is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags,
+            (int)(e - g->ent));
     }
     if ((p->flags & 0x200) && hurt && 1 <= g->player.num_coins) {
         is_add_coins(g, -1);
@@ -32488,11 +32808,7 @@ IS_FN IS_NOINLINE void is_room_falling_ambient(IsGame* g) {
     // the sacrifice room's troll bombs: one at a random point of the room every 5 frames
     if (r->bomb_timer > 0) {
         if (r->bomb_timer == (r->bomb_timer / 5) * 5) {
-            float t = is_random(&g->mt);
-            V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
-            float m = d.y <= d.x ? d.x : d.y;
-            V2 c = v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
-            V2 at = is_find_free_pickup_spawn(g, c, t * m, 0);
+            V2 at = is_find_free_pickup_spawn_random(g);
             uint32_t seed = is_mt_u32(&g->mt);
             is_spawn(g, 4, 3, 0, at, v2(0, 0), -1, seed);
         }
@@ -32840,22 +33156,84 @@ IS_FN void is_level_update_visibility(IsGame* g) {
     assert(!is_has_collectible(&g->player, 0x4c));
 }
 
-// Entity_Player::TriggerRoomExit(false): the room change ends the player's item state —
-// the queued item flushes, the item ANM2 unloads (so the held item stops showing), the
-// ItemState resets. The compass/charm/size temporary effects are item-based and unported.
-IS_FN void is_player_trigger_room_exit(IsGame* g) {
+// Entity_Player::TriggerRoomExit: the room change ends the player's item state — the
+// queued item flushes, the item ANM2 unloads (so the held item stops showing), the
+// temporary effects end and the ItemState resets; TriggerRoomExit(false) also clears the
+// broken-mantle mark (Game::SaveState's TriggerRoomExit(true) keeps it). The compass/size
+// effects' undo, the lent collectible at +0x25fc and Breath of Life's carried-over effect
+// are unported (nothing in the sim adds them)
+IS_FN void is_player_trigger_room_exit(IsGame* g, int keep_mantle) {
     IsPlayer* p = &g->player;
     is_flush_queue_item(g);
     is_sprite_reset(&p->item_sprite);
     p->extra_item = 0;
+    if (!keep_mantle) {
+        p->mantle_used = 0;
+    }
     assert(!is_has_effect(p, 0x15) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
-        && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x76));
-    p->item_state = 0;
+        && !is_has_effect(p, 0x78) && !is_has_effect(p, IS_EFFECT_TRINKET + 0x76));
+    assert(!is_has_effect(p, 0x146));
+    is_clear_temporary_effects(g);
+    is_reset_item_state(g);
+    p->item_state_timer = 0;   // +0x280c
+}
+
+// Entity_Player::TriggerNewRoom_TemporaryEffects (PlayerManager's, after Level::ChangeRoom's
+// load_room and after the floor's Level::Init): the per-room effects come back. Liberty
+// Cap's random effect (trinket 0x20) and Taurus' charge are unported
+IS_FN void is_trigger_new_room_effects(IsGame* g) {
+    IsPlayer* p = &g->player;
+    assert(!is_has_trinket(g, p, 0x20) && !is_has_collectible(p, 299));
+    if (!p->mantle_used) {
+        // Holy Mantle's shield, and Blanket's in a boss room
+        if (is_has_collectible(p, 0x139) && !is_has_effect(p, 0x139)) {
+            is_add_effect(p, 0x139);
+        }
+        if (is_has_collectible(p, 0x217) && g->room.type == IS_RT_BOSS) {
+            is_add_effect(p, 0x139);
+        }
+    } else {
+        is_remove_effect(p, 0x139);   // (the costume goes with the last shield)
+    }
+    // Whore of Babylon at half a red heart or less (a full one for player type 5)
+    if (is_has_collectible(p, 0x7a) && !is_has_effect(p, 0x7a)
+            && (p->hearts < 2 || (p->hearts == 2 && p->player_type == 5))) {
+        is_add_effect(p, 0x7a);
+    }
+    // Empty Vessel with no red hearts
+    if (is_has_collectible(p, 0x199) && !is_has_effect(p, 0x199) && p->hearts < 1) {
+        is_add_effect(p, 0x199);
+    }
+    // Scapular's save, every room
+    if (is_has_collectible(p, 0x8e)) {
+        is_add_effect(p, 0x8e);
+    }
+    // Purity's aura (update_purity_sprite is cosmetic)
+    if (is_has_collectible(p, 0x197) && !is_has_effect(p, 0x197)) {
+        is_add_effect(p, 0x197);
+    }
+    // Crown of Light at full red health, Dark Prince's Crown at one red heart
+    if (is_has_collectible(p, 0x19f) && !is_has_effect(p, 0x19f)
+            && is_get_effective_max_hearts(g) <= p->hearts) {
+        is_add_effect(p, 0x19f);
+    }
+    if (is_has_collectible(p, 0x1ba) && !is_has_effect(p, 0x1ba) && p->hearts == 2) {
+        is_add_effect(p, 0x1ba);
+    }
+    // Wooden Cross: a shield per floor until one breaks (Level state flag 15)
+    if (is_has_trinket(g, p, 0x79) && !(g->level_state & 0x8000)) {
+        is_add_effect(p, 0x139);
+    }
+    // Camo Undies
+    if (g->ent[0].variant == 0 && is_has_collectible(p, 0x1f1)) {
+        is_add_effect(p, 0x1f1);
+    }
+    p->mantle_used = 0;
 }
 
 IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     IsLevel* L = &g->lev;
-    is_player_trigger_room_exit(g);   // Game::ChangeRoom's player loop
+    is_player_trigger_room_exit(g, 0);   // Game::ChangeRoom's player loop
     // Game::ChangeRoom's StoreGlowingHourGlassState -> Game::SaveState clears the state
     // (GameState::Clear's draws) and saves the room; Level::ChangeRoom then saves the same
     // room once more at its top, after it has read the current index
@@ -32909,6 +33287,7 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
     // (change_room sets ControlsEnabled before it and clears it again after)
     g->player.controls_enabled = 1;
     is_room_load(g);
+    is_trigger_new_room_effects(g);   // PlayerManager::TriggerNewRoom_TemporaryEffects
     // the entry door: a new room's door stays shut while the room is not cleared, and a
     // door back into a visited room locks
     if (L->current_room >= 0) {
@@ -36204,7 +36583,7 @@ IS_FN void is_stage_transition_start(IsGame* g, int mode, int anim) {
     g->stage_trans_anim = anim;
     g->ent[0].vel = v2(0, 0);
     g->player.controls_enabled = 0;
-    is_player_trigger_room_exit(g);
+    is_player_trigger_room_exit(g, 0);
     is_game_state_clear_draws(g);
     is_room_save_state(g);
 }
@@ -36289,6 +36668,7 @@ IS_FN void is_level_init_next(IsGame* g) {
     is_level_update_visibility(g);
     is_player_trigger_new_stage(g);
     is_game_state_clear_draws(g);
+    is_player_trigger_room_exit(g, 1);   // Game::SaveState's PlayerManager::StoreGameState
     is_room_save_state(g);
     is_camera_update(g, 0);
 }
@@ -36333,10 +36713,12 @@ IS_FN void is_stage_transition_update(IsGame* g, uint32_t held) {
         // Game+0x215e7c/+0x215e80: the two-floor counters of two unlocks (persistent data)
         is_level_init_next(g);
         is_level_update(g, held, 0, 1);
-        // Manager::SaveGameState -> Game::SaveState; PlayerManager's
-        // TriggerNewRoom_TemporaryEffects only acts for items the sim asserts on
+        // Manager::SaveGameState -> Game::SaveState (its PlayerManager::StoreGameState runs
+        // TriggerRoomExit(true)), then PlayerManager::TriggerNewRoom_TemporaryEffects
         is_game_state_clear_draws(g);
+        is_player_trigger_room_exit(g, 1);
         is_room_save_state(g);
+        is_trigger_new_room_effects(g);
     } else if (st == 3) {
         if (t > 0x31) {
             t = 0;

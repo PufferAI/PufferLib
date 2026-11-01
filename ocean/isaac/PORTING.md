@@ -172,6 +172,37 @@ Merged, each new item traced on two seeds, the shared set at 0 (520 frame traces
   and the creeps at the blast) assert; Sacred Heart's bombs used to drop as plain ones.
 - The parity test imports the room's backdrop (the alt rocks' kind read 0 before).
 
+## Progress: temporary effects (2 November)
+
+Merged, each item traced on two seeds (on-hit walks and floor walkthroughs), the shared set
+at 0:
+
+- TemporaryEffects (Entity_Player+0x2778) is modelled: the item effects with their count
+  and countdown, the cache flags a change collects and Entity_Player::Update's EvaluateItems
+  of them, TemporaryEffects::Update's countdown, the clearing at every room exit
+  (TriggerRoomExit, also Game::SaveState's) and TriggerNewRoom_TemporaryEffects' re-grant
+  after each room load and at a floor's start; a used active item adds its own entry. The
+  recorder dumps the vector (blob 20) and the parity test compares it every frame. The
+  trinket and null-item effects some asserts named as collectibles (Samson's Lock, Red
+  Patch, Bat Wing, trinket 60, null items 41/42) use their own ids now.
+- Holy Mantle (the room's shield), Scapular (two soul hearts at the last one, once a room),
+  Cancer (The Wafer's cap for the room), Virgo (Book of Shadows' 300-frame shield on a luck
+  roll, and the bad pills turned good: the table PHD uses too), Curse of the Tower
+  (Anarchist Cookbook's troll bombs for a hit that is not a bomb's) and Lusty Blood (half a
+  point of damage per kill of the room, at most 5).
+- Silently wrong before: Bloody Lust's counter never went up; Stop Watch's hit never slowed
+  the room (enemies take 0.7 friction, enemy shots move at 0.7 and, once halved, fall at
+  0.7); Hot Bombs' fire immunity was missing (the last batch's). Blind Rage doubles the
+  invincibility and Fish Head adds blue flies to a hit.
+- `is_player_take_damage` takes the source's slot (the EntityRef): Curse of the Tower skips
+  bomb hits, and Mom's and Mom's Heart's hits laugh.
+- Guarded now, as they picked up with paths missing: Anemic (its creep trail), Marked (the
+  crosshair), Maw of the Void (the ring), Kidney Stone (the stone burst), Bozo (its poop and
+  charm/fear rolls); Crow Heart on pickup, and Cursed Skull asserts at its teleport (the
+  pickup traces hold it).
+- walkthrough1 on seed 3 diverges at frame 792 (43 MT draws more in the player update),
+  before this batch too: not traced down yet.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -268,37 +299,36 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 165)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 164)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (93):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+**Treasure (91):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
 Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Dead Bird (117) **4**,
-Bobby-Bomb (125) **1**, Scapular (142) **6**, The Mulligan (151) **2**, Technology 2 (152)
-**3**, Mutant Spider (153) **4**, The Peeper (155, familiar) **3**, Ankh (161) **5**,
-Celtic Cross (162) **4**, Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar
-Bill (191) **4**, Mom's Eyeshadow (200) **6**, Midas' Touch (202) **2**, Gnawed Leaf (210)
-**8**, Spiderbaby (211) **4**, Lost Contact (213) **4**, Mom's Wig (217) **9**, Sad Bombs
-(220), Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**, Piggy Bank
-(227) **3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2 (234)
-**5**, E. Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Best Bud (274,
-familiar) **6**, Isaac's Heart (276, familiar) **6**, Big Fan (279, familiar) **6**,
-Taurus (299) **7**, Aries (300) **4**, Cancer (301) **4**, Virgo (303) **2**, Aquarius
-(308) **4**, Judas' Shadow (311) **7**, Holy Mantle (313) **7**, Cursed Eye (316) **2**,
+Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
+(153) **4**, The Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic Cross (162) **4**,
+Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**, Mom's
+Eyeshadow (200) **6**, Midas' Touch (202) **2**, Gnawed Leaf (210) **8**, Spiderbaby (211)
+**4**, Lost Contact (213) **4**, Anemic (214), Mom's Wig (217) **9**, Sad Bombs (220),
+Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**, Piggy Bank (227)
+**3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2 (234) **5**, E.
+Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Best Bud (274, familiar) **6**,
+Isaac's Heart (276, familiar) **6**, Big Fan (279, familiar) **6**, Taurus (299) **7**,
+Aries (300) **4**, Aquarius (308) **4**, Judas' Shadow (311) **7**, Cursed Eye (316) **2**,
 The Ludovico Technique (329) **5**, Lazarus' Rags (332) **6**, The Mind (333) **5**, The
 Soul (335) **5**, Toxic Shock (350) **3**, Bomber Boy (353) **6**, Sticky Bombs (367)
-**4**, Curse of the Tower (371) **3**, Dead Eye (373) **8**, Holy Light (374) **4**, Host
-Hat (375) **4**, Bursting Sack (377) **3**, No. 2 (378) **5**, Friendly Ball (382, active)
-**5**, Betrayal (391) **2**, Zodiac (392) **2**, Serpent's Kiss (393) **3**, Tech X (395)
-**4**, Tractor Beam (397) **7**, Explosivo (401) **2**, Purity (407) **4**, Evil Eye (410)
-**3**, Lusty Blood (411) **2**, Fruit Cake (418) **7**, Glitter Bombs (432) **6**, Lead
-Pencil (444) **4**, Dog Tooth (445) **4**, Dead Tooth (446) **6**, Linger Bean (447)
-**4**, Shard of Glass (448) **5**, Metal Plate (449) **2**, Varicose Veins (452) **7**,
-Cone Head (457) **2**, Sinus Infection (459) **2**, Glaucoma (460) **4**, Parasitoid (461)
-**7**, Contagion (466) **3**, Euthanasia (496) **3**, Camo Undies (497), Large Zit (502),
-BackStabber (506) **6**, Haemolacria (531) **5**, Lachryphagy (532) **3**, Lil Spewer
-(537, familiar) **2**, Hallowed Ground (543, familiar) **6**, Pointy Rib (544, familiar)
-**3**, Brittle Bones (549) **3**.
+**4**, Dead Eye (373) **8**, Holy Light (374) **4**, Host Hat (375) **4**, Bursting Sack
+(377) **3**, No. 2 (378) **5**, Friendly Ball (382, active) **5**, Betrayal (391) **2**,
+Zodiac (392) **2**, Serpent's Kiss (393) **3**, Marked (394), Tech X (395) **4**, Tractor
+Beam (397) **7**, Explosivo (401) **2**, Purity (407) **4**, Evil Eye (410) **3**, Fruit
+Cake (418) **7**, Glitter Bombs (432) **6**, Kidney Stone (440), Lead Pencil (444) **4**,
+Dog Tooth (445) **4**, Dead Tooth (446) **6**, Linger Bean (447) **4**, Shard of Glass
+(448) **5**, Metal Plate (449) **2**, Varicose Veins (452) **7**, Cone Head (457) **2**,
+Sinus Infection (459) **2**, Glaucoma (460) **4**, Parasitoid (461) **7**, Contagion (466)
+**3**, Euthanasia (496) **3**, Camo Undies (497), Large Zit (502), BackStabber (506) **6**,
+Bozo (513), Haemolacria (531) **5**, Lachryphagy (532) **3**, Lil Spewer (537, familiar)
+**2**, Hallowed Ground (543, familiar) **6**, Pointy Rib (544, familiar) **3**, Brittle
+Bones (549) **3**.
 
 **Shop (35):** The Compass (21), Treasure Map (54), The Ladder (60), The Battery (63), 9
 Volt (116), Mom's Purse (139), Habit (156), Mom's Key (199), Fanny Pack (204), Sharp Plug
@@ -309,10 +339,10 @@ Restock (376), Pay To Play (380), Chaos (402), Spider Mod (403, familiar), More 
 Smelter (479, active), Poke Go (505), Broken Modem (514), Jumper Cables (520), Coupon
 (521, active), Schoolbag (534), Blanket (535).
 
-**Devil (14):** Dead Cat (81, familiar), Whore of Babylon (122), Guppy's Tail (134),
-Guppy's Collar (212), Goat Head (215), Contract from Below (241), Missing Page 2 (262),
-Athame (408), Empty Vessel (409), Cambion Conception (412), Black Powder (420), My Shadow
-(433), Dark Princes Crown (442), Death's List (530).
+**Devil (15):** Dead Cat (81, familiar), Whore of Babylon (122), Guppy's Tail (134),
+Guppy's Collar (212), Goat Head (215), Contract from Below (241), Missing Page 2 (262), Maw
+Of The Void (399), Athame (408), Empty Vessel (409), Cambion Conception (412), Black Powder
+(420), My Shadow (433), Dark Princes Crown (442), Death's List (530).
 
 **Angel (8):** Guardian Angel (112, familiar), Trinity Shield (243), Spear Of Destiny
 (400), Immaculate Conception (413), Crown Of Light (415), Circle of Protection (423),
@@ -350,16 +380,17 @@ and 2 (238, 239), The Polaroid (327), The Negative (328), Broken Shovel (550, 55
 | actives in general | the use whitelist 14583-14587 allows 105, 45, 133, 35, 37 |
 | weapon types (the 0x100 cache: Brimstone, Technology, Mom's Knife, Dr. Fetus, Epic Fetus, Ludovico, Ipecac, Tiny Planet, ...) | `is_evaluate_items` 14210 |
 
-Temporary effects that assert while active (the item's or pill's effect, not the item
-held): Spoon Bender (3), My Reflection (5), Magic Mushroom (12), Transcendence (20), The
-Bible (33), Book of Belial (34), Kamikaze (40), Mom's Pad (41), Bob's Rotten Head (42),
-Book of Shadows (58), The Hourglass (66), Mini Mush (71), My Little Unicorn (77), The
-Nail (83), Mom's Contacts (110), Ouija Board (115), Brimstone (118), Odd Mushroom (120,
-121), Razor Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214),
-Death's Touch (237), Fire Mind (257), Proptosis (261), Unicorn Stump (298), Mysterious
-Liquid (317), The Wiz (358), Milk! (436): `isaac.h` 13459-14110, 31673.
+Temporary effects whose stat blocks assert while one is active (the item's, card's or
+pill's effect, not the item held): Spoon Bender (3), My Reflection (5), Magic Mushroom
+(12), Transcendence (20), The Bible (33), Book of Belial (34), Kamikaze (40), Mom's Pad
+(41), Bob's Rotten Head (42), The Hourglass (66), Mini Mush (71), My Little Unicorn (77),
+The Nail (83), Mom's Contacts (110), Ouija Board (115), Odd Mushroom (120, 121), Razor
+Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214), Death's Touch
+(237), Fire Mind (257), Proptosis (261), Unicorn Stump (298), Mysterious Liquid (317), The
+Wiz (358), Milk! (436), the trinket effects of Red Patch, Samson's Lock, trinket 60 and
+Bat Wing, and the null items 41 and 42: the `is_evaluate_*` asserts.
 
-### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 47)
+### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 48)
 
 AAA Battery (3), Broken Remote (4), Cartridge (8), Callus (14), Mom's Toenail (16), Paper
 Clip (19), Monkey Paw (20), Missing Poster (23), Mysterious Candy (25), Broken Ankh (28),
@@ -367,11 +398,11 @@ Liberty Cap (32), Umbilical Cord (33), Red Patch (40), Isaac's Fork (46), A Miss
 (48), Tick (53), Maggy's Faith (55), Samson's Lock (58), Cain's Eye (59), Eve's Bird Foot
 (60), Cracked Dice (67), Faded Polaroid (69), Louse (70), Endless Nameless (79), Golden
 Horse Shoe (82), Meconium (91), Fish Tail (94), Black Tooth (95), Tonsil (97), Nose
-Goblin (98), Super Ball (99), Wish Bone (104), Bag Lunch (105), Walnut (108), the five
-Locusts (113-117), Bat Wing (118), Stem Cell (119), Hairpin (120), Wooden Cross (121),
-Butter! (122), Door Stop (124), Extension Cord (125), Finger Bone (128). The census met
-Goat Hoof, Whip Worm, Rosary Bead, Blister, Cancer, Mom's Pearl and Ouroboros Worm in
-faulting steps: ported trinkets whose effects reach other unported paths.
+Goblin (98), Super Ball (99), Wish Bone (104), Bag Lunch (105), Crow Heart (107), Walnut
+(108), the five Locusts (113-117), Bat Wing (118), Stem Cell (119), Hairpin (120), Wooden
+Cross (121), Butter! (122), Door Stop (124), Extension Cord (125), Finger Bone (128). The
+census met Goat Hoof, Whip Worm, Rosary Bead, Blister, Cancer, Mom's Pearl and Ouroboros
+Worm in faulting steps: ported trinkets whose effects reach other unported paths.
 
 ### Pickups, chests and machines
 
