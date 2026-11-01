@@ -14586,7 +14586,6 @@ IS_FN int is_num_held(const IsPlayer* p, int id) {
 // multipliers and adds, then the truncation and the TearDelayMultiplier divisor.
 IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_collectible(p, 0x130));   // 20/20 forces the tear statistics dirty
     int a, b, c, d, e, f, h, i, j, k, l, m, n, o, q, r, s, t, u, v, w, x, y, z;
     a = is_effect_num(p, 6) + is_num_held(p, 6);
     b = is_num_held(p, 0x20);
@@ -15188,7 +15187,6 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
         && !is_has_effect(p, 0x53) && !is_has_effect(p, IS_EFFECT_NULL + 0x2a));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x25) && !is_has_trinket(g, p, 0x5c));
-    assert(!is_has_collectible(p, 0x130));   // Libra
     float m = 0.0f;
     if (p->player_type < 0x12) {
         m = IS_TAB(IS_PLAYER_SPEED_BASE)[p->player_type];
@@ -15450,10 +15448,23 @@ IS_FN void is_evaluate_luck(IsGame* g) {
     p->luck = l;
 }
 
-// Entity_Player::EvaluateItems' closing clamps and the dirty flag reset
+// Entity_Player::EvaluateItems' closing block: Libra's rebalance, the clamps and the dirty
+// flag reset
 IS_FN void is_evaluate_tail(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_collectible(p, 0x130));   // Libra's rebalance
+    // Libra: the damage, speed, tear height and tears (1 / MaxFireDelay), each placed on its
+    // own scale (InverseLerp), all take their average's place on their scales (Lerp)
+    if (is_has_collectible(p, 0x130) && (p->dirty & 0x1b)) {
+        float a = is_inverse_lerp(3.5f, 4.5f, p->damage);
+        float b = is_inverse_lerp(1.0f, 1.15f, p->move_speed);
+        float c = is_inverse_lerp(-23.75f, -26.25f, p->tear_height);
+        float d = is_inverse_lerp(0.1f, 0.11111111f, 1.0f / (float)p->max_fire_delay);
+        float t = (((a + b) + c) + d) * 0.25f;
+        p->damage = is_lerp(3.5f, 4.5f, t);
+        p->move_speed = is_lerp(1.0f, 1.15f, t);
+        p->tear_height = is_lerp(-23.75f, -26.25f, t);
+        p->max_fire_delay = (int)(1.0f / is_lerp(0.1f, 0.11111111f, t));
+    }
     int fd = p->max_fire_delay;
     float ms = 2.0f;
     if (p->move_speed < 2.0f) {
@@ -15501,6 +15512,12 @@ IS_FN void is_evaluate_items(IsGame* g) {
     IsPlayer* p = &g->player;
     uint32_t d = p->dirty;
     assert(!(d & 0x100));   // the weapon-type flags at +0x2628
+    // Libra: any of the damage, fire delay, range and speed flags marks all four, for the
+    // rebalance at the end (the Zodiac's Libra is unported with the Zodiac)
+    if (is_has_collectible(p, 0x130) && (d & 0x1b)) {
+        d |= 0x1b;
+        p->dirty = d;
+    }
     if (d & 2) {
         is_evaluate_fire_delay(g);
     }

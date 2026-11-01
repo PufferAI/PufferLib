@@ -550,6 +550,11 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   (twelve gapers shot down). The recorder's update bits are 4 tears, 8 projectiles, 16
   effects, 32 pickups, 64 familiars, 128 bombs and 256 lasers; a scenario that spawns
   pickups needs 32, since the test expects every pickup's update record.
+- Libra: EvaluateItems marks the damage, fire delay, range and speed blocks dirty
+  together, then its closing block averages the four on their own scales (InverseLerp,
+  Lerp: damage 3.5..4.5, speed 1..1.15, tear height -23.75..-26.25, tears 0.1..0.111),
+  summed damage, speed, height, tears. Scenario `items-libra` (with The Halo, SMB Super
+  Fan and Wooden Spoon stacked).
 
 ## Work list, in order
 
@@ -578,7 +583,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
    spit.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the explosive tear's hit, split tears and lasers, spectral tears on the grid,
-   Eve's Mascara, Libra, the tear update's flags (Continuum, Strange Attractor, ...).
+   Eve's Mascara, the tear update's flags (Continuum, Strange Attractor, ...).
 7. **Pickups and machines**: chests (mimic, locked, eternal, red, spiked), slot machines
    restored on re-entry, Magneto, timed actives, then pills and cards (below).
 8. **Grid**: the tinted rock burst's long path, alt rocks' farts and poison, TNT's trinket
@@ -704,7 +709,6 @@ and 2 (238, 239), The Polaroid (327), The Negative (328), Broken Shovel (550, 55
 | Magneto (53) | the pickup pull 10893-10895 |
 | Money = Power (109) | coin change 9641-9642 |
 | The Jar (290) | the active swap 9969 |
-| Libra (304) | 13319, 13900, 14163 |
 | Eve's Mascara (310) | 2721 |
 | Breath of Life (326) | active use 14576 |
 | Epiphora (368) | fire delay 13482-13483 |
@@ -864,3 +868,7 @@ Pride's baby are not.
   MEAT!, Breakfast, Jesus Juice, ...), none twice and none lost. It skipped treasure rooms
   and lived longer (45% of its episodes faulted against floor17's 80%), and floor17's
   faults often fall on the treasure item itself, which then never counts.
+- A hit and a stacked pedestal's touch in one frame (items-libra seed 2, an attack fly):
+  the sim takes the pedestal at once, its hit having reset the item ANM2 first; the game
+  waits until its item flush's 30-frame ItemHoldCooldown ends, so its pedestal check
+  probably comes before the fly's hit in that frame's collision order.
