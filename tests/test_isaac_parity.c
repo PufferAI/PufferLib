@@ -619,6 +619,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->shotspeed_up = G(int, b, 0x27b8);
     p->luck_up = G(int, b, 0x27bc);
     p->damage_up_3 = G(int, b, 0x29f8);
+    p->stompy_count = G(int, b, 0x2a18);
     p->donate_luck = G(int, b, 0x27c0);
     p->trinkets[0] = G(int, b, 0x28b8);
     p->trinkets[1] = G(int, b, 0x28bc);

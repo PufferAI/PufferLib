@@ -1044,6 +1044,7 @@ typedef struct IsPlayer {
     int funguy_count;               // +0x29ec the Fun Guy transformation counter
     int oh_crap_count;              // +0x2a08 the Oh Crap transformation counter
     int spider_count;               // +0x2a14 the spider-baby transformation counter
+    int stompy_count;               // +0x2a18 the Stompy transformation counter
     int damage_up_2;                // +0x2ac0
     int shotspeed_up_2;             // +0x2acc
     int luck_up_2;                  // +0x2ad0
@@ -2472,8 +2473,16 @@ IS_FN IS_NOINLINE void is_player_control_movement(IsEnt* e, IsPlayer* p, uint32_
     e->vel.y = (e->flags & 0x8000) && !p->can_fly ? vy + 0.225f : fric * vy;
 }
 
+IS_FN IsGrid* is_grid_entity(IsRoom* r, int i);
+IS_FN int is_grid_destroy(IsGame* g, int i, int bomb);
+IS_FN int is_room_try_make_bridge(IsGame* g, int i);
+IS_FN V2 is_axis_unit(V2 v);
+
 // Entity::PlayerCollideWithGrid: perimeter samples in blocking cells sum to an inward
-// normal; inward velocity is cancelled and the position bisected out along it
+// normal; inward velocity is cancelled and the position bisected out along it. Leo and
+// Thunder Thighs crush the solid grid entity a sample walks into (so do The Nail's effect,
+// a raised Notched Axe and the Leo zodiac, none of which the sim's player has):
+// GridEntity::Destroy(false), a bridge over the pit beyond it, and no push from that sample
 IS_FN IS_NOINLINE void is_player_collide_with_grid(IsGame* g, IsEnt* e, int probe) {
     const IsRoom* r = &g->room;
     const IsUnit* u = is_unit(e->n_points);
@@ -2493,6 +2502,8 @@ IS_FN IS_NOINLINE void is_player_collide_with_grid(IsGame* g, IsEnt* e, int prob
             e->pos = clamped;
         }
     }
+    int crush = !probe && (is_has_collectible(&g->player, 0x12e)
+        || is_has_collectible(&g->player, 0x13a));
     V2 sum = v2(0, 0);
     for (int k = 0; k < e->n_points; k++) {
         V2 pt = is_point(u, k, e->size, e->size_multi);
@@ -2502,6 +2513,18 @@ IS_FN IS_NOINLINE void is_player_collide_with_grid(IsGame* g, IsEnt* e, int prob
             continue;
         }
         int c = is_special_grid_collision(r, at);
+        if (crush && (c == IS_GC_OBJECT || c == IS_GC_SOLID)) {
+            IsGrid* ge = is_grid_entity(&g->room, i);
+            if (ge && ge->coll == IS_GC_SOLID && is_grid_destroy(g, i, 0)) {
+                V2 gp = is_grid_pos(r, i);
+                V2 d = v2_mul(is_axis_unit(v2_sub(gp, e->pos)), 40.0f);
+                int bi = is_grid_index(r, v2_add(gp, d));
+                if (bi >= 0) {
+                    is_room_try_make_bridge(g, bi);
+                }
+                continue;
+            }
+        }
         int add = e->grid_coll == IS_EGC_WALLS ? c == IS_GC_WALL
             || (c == IS_GC_SOLID && r->grid[i].type == IS_GRID_DOOR)
             : e->grid_coll == IS_EGC_GROUND && c != IS_GC_NONE && c != IS_GC_WALL_EXCEPT_PLAYER;
@@ -10069,12 +10092,12 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
-        76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
+        76, 81, 87, 89, 90, 106, 112, 116, 117, 122, 125, 134, 135,
         139, 140, 142, 151, 152, 153, 155, 156, 161, 162, 168,
         180, 191, 199, 200, 202, 204, 205, 209, 210, 211, 212, 213, 215,
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
-        279, 299, 300, 301, 302, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
+        279, 299, 300, 301, 303, 308, 311, 313, 316, 327, 328, 329, 332, 333, 335,
         337, 350, 353, 356, 367, 371, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 395, 397, 400, 401, 402, 403, 407, 408,
         409, 410, 411, 412, 413, 414, 415, 418, 420, 423, 424, 425, 429, 432, 433, 434,
@@ -14577,7 +14600,7 @@ IS_FN void is_evaluate_items(IsGame* g) {
 // transformation, whose third item adds the costume and its effect (unported, so the
 // counters are ported and their thresholds assert)
 IS_FN void is_add_transformation(IsPlayer* p, int id) {
-    static const int16_t sets[12][18] = {
+    static const int16_t sets[13][18] = {
         {145, 187, 134, 133, 81, 212, -1},                             // Guppy, +0x29e4
         {10, 151, 57, 128, 320, 248, 9, 279, 272, 148, 264, 274, 365, 364, 430, 426, 511,
             434},                                                      // Beelzebub, +0x29e8
@@ -14592,11 +14615,12 @@ IS_FN void is_add_transformation(IsPlayer* p, int id) {
         {287, 34, 97, 58, 65, 78, 282, 192, 35, 33, 123, 292, 545, -1}, // Bookworm, +0x2a0c
         {171, 89, 211, 403, 288, 153, -1},                             // Spider Baby, +0x2a14
         {13, 14, 240, 143, 70, 493, 345, 496, -1},                    // Spun, +0x29f8
+        {12, 302, -1},                                                 // Stompy, +0x2a18
     };
-    int* counts[12] = {&p->fly_e4, &p->fly_e8, &p->bob_count, &p->yes_mother_count,
+    int* counts[13] = {&p->fly_e4, &p->fly_e8, &p->bob_count, &p->yes_mother_count,
         &p->funguy_count, &p->conjoined, &p->fly_04, &p->fly_f0, &p->oh_crap_count,
-        &p->bookworm_count, &p->spider_count, &p->damage_up_3};
-    for (int s = 0; s < 12; s++) {
+        &p->bookworm_count, &p->spider_count, &p->damage_up_3, &p->stompy_count};
+    for (int s = 0; s < 13; s++) {
         for (int k = 0; k < 18 && sets[s][k] >= 0; k++) {
             if (sets[s][k] == id) {
                 int before = *counts[s];
@@ -32543,13 +32567,12 @@ IS_FN void is_uncover_hidden_door(IsGame* g, int room, int slot) {
     }
 }
 
-// Level::UpdateVisibility: the descriptors' DisplayFlags (the minimap, visual) and, for a
-// player holding a map item (collectible 0x4c or 0x5b, or Level+0x11 CanSeeEverything,
-// which no ported item sets), the "?" effect over an unexplored secret door: that branch
-// spawns effect 0x24, hides the door (variant 0) and plays sound 0x21
+// Level::UpdateVisibility: the descriptors' DisplayFlags (the minimap, visual: Spelunker
+// Hat (0x5b) only shows more of it) and, for X-Ray Vision (0x4c) or Level+0x11
+// CanSeeEverything (which no ported item sets), the "?" effect over an unexplored secret
+// door: that branch spawns effect 0x24, hides the door (variant 0) and plays sound 0x21
 IS_FN void is_level_update_visibility(IsGame* g) {
-    assert(!is_has_collectible(&g->player, 0x4c)
-        && !is_has_collectible(&g->player, 0x5b));
+    assert(!is_has_collectible(&g->player, 0x4c));
 }
 
 // Entity_Player::TriggerRoomExit(false): the room change ends the player's item state —

@@ -3040,6 +3040,19 @@ def altrock(g, t, frames, rng):
     walk(g, t, frames, rng, bits=2 | 4 | 8 | 32 | 128)
 
 
+def items_crush(g, t, frames, rng, item):
+    # rocks around the start room's centre for a player who breaks them by walking into
+    # them (Leo, Thunder Thighs); the rock below the top row has a pit behind it, which the
+    # crush bridges when it is walked into from below
+    g.lua('Isaac.ExecuteCommand("debug 3") '
+        'Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1' % item)
+    cells = [(5, 3, 2, 0, 6200, 0), (7, 2, 2, 0, 6201, 0), (7, 1, 7, 0, 6202, 0),
+        (9, 3, 2, 0, 6203, 0), (5, 5, 2, 0, 6204, 0), (9, 5, 2, 0, 6205, 0),
+        (3, 4, 2, 0, 6206, 0), (11, 4, 2, 0, 6207, 0), (7, 6, 2, 0, 6208, 0)]
+    grid_cells(g, cells)
+    walk(g, t, frames, rng, bits=2 | 8 | 128)
+
+
 def grids(g, t, frames, rng):
     # the grid entities a player's bombs destroy in the start room: the poop variants that
     # need no other slice (red, golden, rainbow, black), webs, pits, a TNT block and a lock
@@ -3776,6 +3789,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-fire-mind": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 257),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-leo-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 302),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-thighs-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 314),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-spelunker": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 91),
         ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
     "maze": (maze, ["--set-stage=1", "--set-stage-type=0"]),

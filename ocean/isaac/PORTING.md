@@ -154,6 +154,11 @@ Merged, each new item traced on two seeds, the shared set at 0 (520 frame traces
   one. The hit-only effects (freeze, confusion, fear, burn, knockback) already asserted in
   `is_tear_hit`; items with them are traced shooting at walls (`items_walk(...,
   foes=False)`).
+- Spelunker Hat (Level::UpdateVisibility: only the minimap's DisplayFlags) and Leo. Leo
+  and Thunder Thighs crush the rocks they walk into (Entity::PlayerCollideWithGrid:
+  Destroy(false) and a bridge over the pit beyond); Thunder Thighs used to pick up
+  without it. The Stompy counter (Magic Mushroom, Leo) is counted; the pill that also
+  feeds it is unported, so it stays below the transformation.
 
 ## Work list, in order
 
@@ -251,38 +256,38 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 171)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 169)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (99):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
-Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Spelunker Hat (91)
-**5**, Mr. Mega (106) **4**, Dead Bird (117) **4**, Bobby-Bomb (125) **1**, Bob's Curse
-(140) **3**, Scapular (142) **6**, The Mulligan (151) **2**, Technology 2 (152) **3**,
-Mutant Spider (153) **4**, The Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic
-Cross (162) **4**, Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191)
-**4**, Mom's Eyeshadow (200) **6**, Midas' Touch (202) **2**, Butt Bombs (209), Gnawed
-Leaf (210) **8**, Spiderbaby (211) **4**, Lost Contact (213) **4**, Mom's Wig (217) **9**,
-Sad Bombs (220), Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**,
-Piggy Bank (227) **3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2
-(234) **5**, E. Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Hot Bombs (256)
-**4**, Best Bud (274, familiar) **6**, Isaac's Heart (276, familiar) **6**, Big Fan (279,
-familiar) **6**, Taurus (299) **7**, Aries (300) **4**, Cancer (301) **4**, Leo (302)
-**2**, Virgo (303) **2**, Aquarius (308) **4**, Judas' Shadow (311) **7**, Holy Mantle
-(313) **7**, Cursed Eye (316) **2**, The Ludovico Technique (329) **5**, Lazarus' Rags
-(332) **6**, The Mind (333) **5**, The Soul (335) **5**, Toxic Shock (350) **3**, Bomber
-Boy (353) **6**, Sticky Bombs (367) **4**, Curse of the Tower (371) **3**, Dead Eye (373)
-**8**, Holy Light (374) **4**, Host Hat (375) **4**, Bursting Sack (377) **3**, No. 2
-(378) **5**, Friendly Ball (382, active) **5**, Betrayal (391) **2**, Zodiac (392) **2**,
-Serpent's Kiss (393) **3**, Tech X (395) **4**, Tractor Beam (397) **7**, Explosivo (401)
-**2**, Purity (407) **4**, Evil Eye (410) **3**, Lusty Blood (411) **2**, Fruit Cake (418)
-**7**, Glitter Bombs (432) **6**, Lead Pencil (444) **4**, Dog Tooth (445) **4**, Dead
-Tooth (446) **6**, Linger Bean (447) **4**, Shard of Glass (448) **5**, Metal Plate (449)
-**2**, Varicose Veins (452) **7**, Cone Head (457) **2**, Sinus Infection (459) **2**,
-Glaucoma (460) **4**, Parasitoid (461) **7**, Contagion (466) **3**, Euthanasia (496)
-**3**, Camo Undies (497), Large Zit (502), BackStabber (506) **6**, Haemolacria (531)
-**5**, Lachryphagy (532) **3**, Lil Spewer (537, familiar) **2**, Hallowed Ground (543,
-familiar) **6**, Pointy Rib (544, familiar) **3**, Brittle Bones (549) **3**.
+**Treasure (97):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Mr. Mega (106) **4**,
+Dead Bird (117) **4**, Bobby-Bomb (125) **1**, Bob's Curse (140) **3**, Scapular (142)
+**6**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider (153) **4**, The
+Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic Cross (162) **4**, Epic Fetus (168)
+**3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**, Mom's Eyeshadow (200) **6**,
+Midas' Touch (202) **2**, Butt Bombs (209), Gnawed Leaf (210) **8**, Spiderbaby (211)
+**4**, Lost Contact (213) **4**, Mom's Wig (217) **9**, Sad Bombs (220), Rubber Cement
+(221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**, Piggy Bank (227) **3**, Monstro's
+Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2 (234) **5**, E. Coli (236) **2**,
+Infamy (242) **4**, Tech.5 (244) **7**, Hot Bombs (256) **4**, Best Bud (274, familiar)
+**6**, Isaac's Heart (276, familiar) **6**, Big Fan (279, familiar) **6**, Taurus (299)
+**7**, Aries (300) **4**, Cancer (301) **4**, Virgo (303) **2**, Aquarius (308) **4**,
+Judas' Shadow (311) **7**, Holy Mantle (313) **7**, Cursed Eye (316) **2**, The Ludovico
+Technique (329) **5**, Lazarus' Rags (332) **6**, The Mind (333) **5**, The Soul (335)
+**5**, Toxic Shock (350) **3**, Bomber Boy (353) **6**, Sticky Bombs (367) **4**, Curse of
+the Tower (371) **3**, Dead Eye (373) **8**, Holy Light (374) **4**, Host Hat (375) **4**,
+Bursting Sack (377) **3**, No. 2 (378) **5**, Friendly Ball (382, active) **5**, Betrayal
+(391) **2**, Zodiac (392) **2**, Serpent's Kiss (393) **3**, Tech X (395) **4**, Tractor
+Beam (397) **7**, Explosivo (401) **2**, Purity (407) **4**, Evil Eye (410) **3**, Lusty
+Blood (411) **2**, Fruit Cake (418) **7**, Glitter Bombs (432) **6**, Lead Pencil (444)
+**4**, Dog Tooth (445) **4**, Dead Tooth (446) **6**, Linger Bean (447) **4**, Shard of
+Glass (448) **5**, Metal Plate (449) **2**, Varicose Veins (452) **7**, Cone Head (457)
+**2**, Sinus Infection (459) **2**, Glaucoma (460) **4**, Parasitoid (461) **7**,
+Contagion (466) **3**, Euthanasia (496) **3**, Camo Undies (497), Large Zit (502),
+BackStabber (506) **6**, Haemolacria (531) **5**, Lachryphagy (532) **3**, Lil Spewer
+(537, familiar) **2**, Hallowed Ground (543, familiar) **6**, Pointy Rib (544, familiar)
+**3**, Brittle Bones (549) **3**.
 
 **Shop (35):** The Compass (21), Treasure Map (54), The Ladder (60), The Battery (63), 9
 Volt (116), Mom's Purse (139), Habit (156), Mom's Key (199), Fanny Pack (204), Sharp Plug
