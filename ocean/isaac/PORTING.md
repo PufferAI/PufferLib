@@ -83,13 +83,49 @@ Merged into isaac-sim, each with its traces in the shared set (now 449 frame tra
 
 Open on their branches (worktrees `port-*`):
 
-- Devil and angel rooms (`isaac-port-devil`, `db2134fe`, not merged): angel-room7 passes;
-  the angel door's spawn and the transition through it differ from the game (angel-room8
-  and -22: the player update draws fewer MT values at frame 724, the door differs at 742).
 - Blue spiders (scenarios only, in `port-familiars`' working tree), which Mom's Wig,
   Infestation 2, Spiderbaby and Bursting Sack wait on.
 - Eternal hearts at a new floor: the nightmare's render records upset the parity driver;
   left asserted.
+
+## Progress: the second wave (1 November)
+
+A fresh census (floor17b's policy at 3.1B steps, 1,200 episodes, before this wave): faults
+73% (from 80%), deaths 23%, timeouts 5%. Familiars that no longer fault on a room change
+now reach their unported AI, so the familiar-AI line grew (54 to 99) while the transition
+line went away. Merged since, all at 0 with the shared set (472 frame traces):
+
+- Black hearts' explosion (the Necronomicon under its giant book).
+- The Haunt (260.0) and its Lil Haunts (260.10), the black one throwing spiders; the pink
+  one (SubType 2) asserts: its beams bounce (laser TearFlags 0x80000).
+- The Lucky Penny (DonateLuck); blasts on every familiar but Isaac's Heart and the
+  Punching Bag (Entity_Familiar::TakeDamage).
+- Devil and angel rooms: the door after a boss, the rooms' generation, the angel room's
+  options and the devil deals' heart prices.
+- Found on the way:
+  - Room::SaveState drops an emptied chest or pedestal. The sim kept the empty pedestal,
+    and its restore rolled a new item: re-entering a treasure room gave another item.
+  - Room+0xe30's door pointers are modelled (a restored door is not a door until
+    make_door takes it up).
+  - The sound hook carries 16-bit replay delays (The Haunt's skin sound waits 600).
+  - Entity_Pickup::SetPrice's overlay.
+
+Faults per 1,200 episodes the census named before this wave and which it removes: the
+devil door 81, The Haunt 26, the Lucky Penny 18, blasts on familiars 15. Next by the same
+census: unported collectibles 279; familiar AIs 99 (Headless Baby, Mongo Baby, Abel, Jaw
+Bone, Little C.H.A.D., ???'s Only Friend, YO LISTEN!, Depression, Bum Friend, Lil Chest:
+2-6 each); NPCs with no AI 87 less The Haunt (Mr. Mine 21, Tumor 11, Gaping Maw 5); the
+Turdlings (237.2) 22; Dangle (261.1) 17; tear flags 27; a rock burst's long path 20;
+champion colours 6 and 17 20; familiar inits 16; weapon types 14; timed actives 13.
+
+Known gaps (parity only, nothing asserts):
+
+- Re-entering a room whose first visit spawned Wall Bugs (1000.0x44): the game saves them
+  as entities and restores them (a seed and two Init draws each); the sim spawns them as
+  cosmetics, so it restores none. angel-room22 and devil-room22 diverge there; angel-room8
+  by one draw of a decoration restored the same way.
+- Little Horn's SubType 2 death draws one value more in the game (devil-room23,
+  angel-room23 and -26).
 
 ## Work list, in order
 
@@ -113,20 +149,17 @@ Open on their branches (worktrees `port-*`):
    Big Fan, The Peeper, Hallowed Ground, Pointy Rib, Lil Spewer) and the stat and plain
    effect items (Taurus, the zodiac items, Varicose Veins, Fruit Cake, Cone Head, Metal
    Plate, ...). Census counts per item are in the inventory below.
-3. **Devil and angel rooms** (124, and they follow every boss): the door on a won roll
-   (`is_room_try_spawn_devil_door` 9039), the rooms' generation and entry, deal prices
-   (`is_pickup` devil prices 11586) and the angel room's statue.
-4. **Enemies of floors 1-3** (about 300 with variants): the NPC types the census meets
-   with no AI (Caves: Mr. Mine, Tumor, Cross Stone Shooter, Dank Squirt, Gaping Maw,
-   Gurgling, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma Small,
-   Blister; the Cellar's Spit, Mega Clotty), water splashes, champion colours 6 and 17,
-   Dangle and the other maggot/leech variants, the fly's spit.
-5. **Health**: black hearts' explosion on damage, golden hearts breaking, eternal hearts at
-   a new floor.
+3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
+4. **Enemies of floors 1-3** (about 300 with variants; The Haunt done): the NPC types the
+   census meets with no AI (Caves: Mr. Mine, Tumor, Cross Stone Shooter, Dank Squirt,
+   Gaping Maw, Gurgling, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma
+   Small, Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, Dangle
+   (261.1) and the Turdlings (237.2), the fly's spit.
+5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the remaining tear flags in `is_tear_hit`, split tears and lasers, spectral
    tears on the grid, Eve's Mascara, Libra.
-7. **Pickups and machines**: chests (mimic, locked, eternal, red, spiked), lucky pennies,
-   slot machines restored on re-entry, Magneto, timed actives, then pills and cards (below).
+7. **Pickups and machines**: chests (mimic, locked, eternal, red, spiked), slot machines
+   restored on re-entry, Magneto, timed actives, then pills and cards (below).
 8. **Grid**: the tinted rock burst's long path, alt rocks' farts and poison, TNT's trinket
    drop, pressure plates' morph, poop confusion.
 9. **Transformations**: the third item of a set (Mom's Heels, Lipstick and Underwear make
@@ -139,7 +172,7 @@ Open on their branches (worktrees `port-*`):
 
 - **Enemies**: the Caves are 89-96% ported by room weight, the Depths 48-55%, the Womb
   44-48% (tables below). The largest gaps: Death's Head, Mr. Maw, Rage Creep, Fat Sack,
-  Black Bony, Blister, Baby, Wizoob, Lil' Haunt, Gaping Maw (Depths); Heart, Mask, Hanger
+  Black Bony, Blister, Baby, Wizoob, Gaping Maw (Depths); Heart, Mask, Hanger
   (Necropolis); Tar Boy, Gush (Dank Depths); Eye, Lump, Meatball, Homunculus, Swinger,
   MemBrain, Mega Clotty, Flesh Death's Head, Cod Worm, Leper (Womb).
 - **Bosses** (by floor below): every floor's pool has unported bosses, and **Mom (floor
