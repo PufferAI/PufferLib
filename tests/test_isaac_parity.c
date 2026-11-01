@@ -780,6 +780,7 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
     for (int i = 0; i < 8; i++) {
         r->door_cell[i] = -1;
     }
+    r->door_made = 0;
     for (int i = 0; i < IS_MAX_GRID_ANIM; i++) {
         r->anim[i].cell = -1;   // sim-internal sprite pool (empty)
     }
@@ -802,6 +803,7 @@ static uint64_t import_room(IsRoom* r, const Rec* rec) {
                 if ((uint32_t)slot < 8) {
                     r->grid[g->addr].door = (uint8_t)slot;
                     r->door_cell[slot] = (int16_t)g->addr;
+                    r->door_made |= (uint8_t)(1u << slot);
                     import_door(&r->door[slot], g->b);
                 }
             } else if (r->grid[g->addr].type == IS_GRID_PRESSURE_PLATE
@@ -1016,6 +1018,21 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
                 if (g->room.door_cell[slot] < 0) {
                     g->room.door_cell[slot] = (int16_t)is_door_grid_index(slot, g->room.w,
                         g->room.h, g->room.shape);
+                }
+            }
+            // a door cell outside Room's door pointers (one a grid restore brought back that
+            // no make_door took up) still belongs to the slot whose wall cell it is in
+            for (int k = 0; k < r->n_blobs; k++) {
+                const Blob* gr = &r->blobs[k];
+                if (gr->tag != 2 || g->room.grid[gr->addr].type != IS_GRID_DOOR) {
+                    continue;
+                }
+                for (int slot = 0; slot < 8; slot++) {
+                    if (g->room.door_cell[slot] == (int16_t)gr->addr
+                            && !((g->room.door_made >> slot) & 1)) {
+                        g->room.grid[gr->addr].door = (uint8_t)slot;
+                        import_door(&g->room.door[slot], gr->b);
+                    }
                 }
             }
         }

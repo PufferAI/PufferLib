@@ -493,7 +493,9 @@ typedef struct IsRoom {
     uint8_t red_heart_damage;   // Room+0x15c0 Room::SetRedHeartDamage (the player lost a red
                                 // heart in this room: the devil chance's no-hit bonus)
     V2 render_origin;       // +0x15b0 GetRenderPosition((-20, 60), false) = (19, -8)
-    int16_t door_cell[8];   // Room+0xe30 door grid entities (-1 elsewhere)
+    int16_t door_cell[8];   // the slots' wall cells (Room::GetDoorGridIndex; -1 elsewhere)
+    uint8_t door_made;      // Room+0xe30's door pointers: the slots make_door filled since
+                            // Init (a restored door cell is not one until make_door)
     IsDoor door[8];         // the doors' own state (see IsDoor)
     IsGridAnim anim[IS_MAX_GRID_ANIM];  // the grid sprites whose clock is gameplay
     uint8_t destroy_pending[IS_GRID_MAX];  // Room+0x4178 queued grid destroys
@@ -1478,8 +1480,10 @@ IS_FN void is_anim_clear(IsAnimState* s) {
     s->events_seen = 0;
 }
 
+// ANM2::RemoveOverlay: the overlay state unselected, its position -1
 IS_FN void is_sprite_remove_overlay(IsSprite* sp) {
     is_anim_clear(&sp->overlay);
+    sp->overlay.position = -1.0f;
 }
 
 // ANM2::Load: both states unselected, loaded (PlaybackSpeed and the rest survive)
@@ -6204,11 +6208,12 @@ IS_FN IsDoor* is_door_state(IsRoom* r, int i) {
 }
 
 // Room::GetDoor(slot): the slot's door grid entity or NULL — the game's Room+0xe30 pointer
-// array, which holds a slot only while its grid entity lives (a slot whose cell holds a
-// wall or a rock again has no door to close or to spawn near)
+// array, which make_door fills (a door the grid restore brought back is not in it yet) and
+// which holds a slot only while its grid entity lives (a slot whose cell holds a wall or a
+// rock again has no door to close or to spawn near)
 IS_FN IsGrid* is_room_get_door(IsRoom* r, int slot) {
     int i = r->door_cell[slot];
-    if (i < 0 || r->grid[i].type != IS_GRID_DOOR) {
+    if (!((r->door_made >> slot) & 1) || i < 0 || r->grid[i].type != IS_GRID_DOOR) {
         return NULL;
     }
     return &r->grid[i];
@@ -9119,16 +9124,15 @@ IS_FN void is_room_try_spawn_devil_door(IsGame* g, int force) {
     int slot = -1;
     int enter = g->lev.enter_slot;
     if (g->lev.prev_room == -1 && enter >= 0 && ((boss_doors >> enter) & 1)
-            && g->room.grid[g->room.door_cell[enter]].type != IS_GRID_DOOR) {
+            && is_room_get_door(&g->room, enter) == NULL) {
         slot = enter;
     } else {
         IsRng rng = is_rng(boss->deco_seed, 10);
         int start = is_rng_int(&rng, 8);
         for (int k = 0; k < 8; k++) {
             int s = (start + k) % 8;
-            int cell = g->room.door_cell[s];
             if (((boss_doors >> s) & 1) && ((special_doors >> ((s + 2) % 4)) & 1)
-                    && cell >= 0 && g->room.grid[cell].type != IS_GRID_DOOR) {
+                    && is_room_get_door(&g->room, s) == NULL) {
                 slot = s;
                 break;
             }
@@ -9172,9 +9176,7 @@ IS_FN void is_room_try_spawn_boss_rush_door(IsGame* g, int force) {
         return;
     }
     for (int s = 0; s < 8; s++) {
-        if (g->room.door_cell[s] >= 0
-                && g->room.grid[g->room.door_cell[s]].type == IS_GRID_DOOR
-                && g->room.door[s].target_index == -5) {
+        if (is_room_get_door(&g->room, s) != NULL && g->room.door[s].target_index == -5) {
             return;   // the boss rush door is already there
         }
     }
@@ -9199,9 +9201,7 @@ IS_FN void is_room_try_spawn_blue_womb_door(IsGame* g, int force, int ignore_tim
         return;
     }
     for (int s = 0; s < 8; s++) {
-        if (g->room.door_cell[s] >= 0
-                && g->room.grid[g->room.door_cell[s]].type == IS_GRID_DOOR
-                && g->room.door[s].target_index == -8) {
+        if (is_room_get_door(&g->room, s) != NULL && g->room.door[s].target_index == -8) {
             return;
         }
     }
@@ -9299,9 +9299,8 @@ IS_FN void is_room_update_clear(IsGame* g) {
             // Manager+0xefe8 (the room-clear music flag) is not modelled
             for (int s = 0; s < 8; s++) {
                 // the game walks Room's door array (+0xe30), which only holds real doors
-                int c = r->door_cell[s];
-                if (c >= 0 && r->grid[c].type == IS_GRID_DOOR) {
-                    is_door_open(g, c);
+                if (is_room_get_door(r, s) != NULL) {
+                    is_door_open(g, r->door_cell[s]);
                 }
             }
             if ((is_desc(g, g->room_index)->flags & 1) == 0) {
@@ -10355,9 +10354,11 @@ IS_FN void is_pickup_set_price(IsGame* g, IsEnt* e, int price) {
     if (price == 0) {
         if (e->variant == 100 && g->room.type != 0x10) {
             is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, 0);
         }
         return;
     }
+    is_sprite_remove_overlay(&e->sprite);   // a priced pickup shows no altar
     if (e->variant == 100) {
         is_sprite_set_frame_named(&e->sprite, IS_AN_ShopIdle, 0);
     } else {
@@ -31017,8 +31018,18 @@ IS_FN void is_room_save_state(IsGame* g) {
         if (!is_should_save(e->type, e->variant, e->spawner_type, d->flags & 1)) {
             continue;
         }
-        if (e->type == 5 && e->variant == 100 && e->u.pickup.timeout >= 0) {
-            continue;
+        if (e->type == 5) {
+            // an emptied chest or pedestal (SubType 0) is not kept, and neither is a timed
+            // collectible; a closing eternal chest is, with default pickup fields
+            int v = e->variant;
+            if ((v == 0x32 || v == 0x33 || v == 0x34 || v == 0x35 || v == 0x36 || v == 0x3c
+                    || v == 0x168 || v == 100) && e->subtype == 0) {
+                assert(!(v == 0x35 && 0 < e->u.pickup.c44));   // Room::SaveState
+                continue;
+            }
+            if (v == 100 && e->u.pickup.timeout >= 0) {
+                continue;
+            }
         }
         if (e->type == 4 && !e->visible) {
             continue;   // a bomb is kept only while visible
@@ -31061,21 +31072,25 @@ IS_FN void is_room_save_state(IsGame* g) {
     }
 }
 
-// Room::make_door(slot): CreateGridEntity(DOOR) in the slot's wall cell, then its Init
+// Room::make_door(slot): unless the slot already has its door pointer, the door grid
+// entity in the slot's wall cell (the one a grid restore brought back, or a new one by
+// CreateGridEntity), then its Init on a fresh seed and SetDirection
 IS_FN int is_room_make_door(IsGame* g, int slot) {
     IsRoom* r = &g->room;
-    if (r->door_cell[slot] >= 0 && r->grid[r->door_cell[slot]].type == IS_GRID_DOOR) {
+    if (is_room_get_door(r, slot) != NULL) {
         return 0;
     }
     int i = r->door_cell[slot];
     assert(i >= 0);
-    is_grid_create(g, i, IS_GRID_DOOR);
-    r->grid[i].variant = 0;
-    r->grid[i].state = 0;
+    if (r->grid[i].type != IS_GRID_DOOR) {
+        is_grid_create(g, i, IS_GRID_DOOR);
+        r->grid[i].variant = 0;
+        r->grid[i].state = 0;
+    }
     uint32_t seed = is_mt_u32(&g->mt);
     is_grid_init(g, i, seed);
     r->door[slot].direction = slot % 4;  // SetDirection (the sprite rotation is visual)
-    r->door_cell[slot] = (int16_t)i;
+    r->door_made |= (uint8_t)(1u << slot);
     return 1;
 }
 
@@ -31605,6 +31620,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     for (int slot = 0; slot < 8; slot++) {
         r->door_cell[slot] = (int16_t)is_door_grid_index(slot, r->w, r->h, shape);
     }
+    r->door_made = 0;   // Room::Init empties the door pointers
     is_room_boss_ids(g);
     {
         int i = (r->w > 1 && r->h > 1) ? r->w + 1 : -1;
@@ -31722,16 +31738,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     }
     for (int slot = 0; slot < 8; slot++) {
         if ((d->doors >> slot) & 1) {
-            int i = r->door_cell[slot];
-            if (i >= 0 && r->grid[i].type == IS_GRID_DOOR) {
-                // Restoring the grid does not populate Room's door pointers. make_door
-                // finds the restored door in its cell and initializes it a second time.
-                uint32_t seed = is_mt_u32(&g->mt);
-                is_grid_init(g, i, seed);
-                r->door[slot].direction = slot % 4;
-            } else {
-                is_room_make_door(g, slot);
-            }
+            is_room_make_door(g, slot);
         }
     }
     is_room_try_mega_satan_door(g);
@@ -32250,7 +32257,8 @@ IS_FN void is_room_load(IsGame* g) {
                 continue;
             }
             int i = g->room.door_cell[slot];
-            if (i < 0 || g->room.grid[i].type != IS_GRID_DOOR) {
+            // the slot's door pointer: a restored door no make_door took up is skipped
+            if (is_room_get_door(&g->room, slot) == NULL) {
                 continue;
             }
             IsDesc* nd = is_desc(g, nb);
