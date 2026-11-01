@@ -4915,10 +4915,16 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     // 0x80000000 one that cannot hit the player (Slipped Rib's reflection: is_proj_hit)
     assert(!(p->flags & ~0x8100ab93ull));
     int v = e->variant;
-    assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 6);
+    assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 5 || v == 6);
     if (v == 1) {
         if (p->anim_key != 100) {
             p->anim_key = 100;  // ANM2::Play("Move"): cosmetic
+        }
+    } else if (v == 5) {
+        if (p->anim_key != 300) {
+            // the corn's sprite: "Big%02d" or "Small%02d" by size, Random(4) + 1
+            (void)is_random_n(&g->mt, 4);
+            p->anim_key = 300;
         }
     } else {
         int k = (int)(p->scale * 3.0f + 3.0f);
@@ -4952,9 +4958,14 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
             is_random(&g->mt);  // the shard speed factor
             is_spawn_particles(g, e->pos, 0x23, 8);
         } else {
+            if (v == 5) {
+                // the corn shot breaks into four kernels before its splash
+                is_random(&g->mt);  // the kernel speed factor
+                is_spawn_particles(g, e->pos, 0x3a, 4);
+            }
             // the splash: seed, effect Init, its rotation, the sound
             is_mt_u32(&g->mt);
-            is_cosmetic_effect(g, v == 4 ? 0xd : v == 6 ? 0x66 : 0xb);
+            is_cosmetic_effect(g, v == 4 ? 0xd : v == 5 ? 0x2b : v == 6 ? 0x66 : 0xb);
             is_random_n(&g->mt, 4);
             is_sound(g, -5.0f < p->height ? 0x102 : 0x96, 2);
         }
@@ -16445,9 +16456,11 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     f->sprite_scale = v2(1, 1);
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
-    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2e) {
-        // the creeps and the player's red creep (0x2e): gone after 0x7d frames unless the
-        // spawner lengthens it (the mega clotty does), and they reach the tail's Mass/ent_coll.
+    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2e
+            || e->variant == 0x5e) {
+        // the creeps, the player's red creep (0x2e) and the slippery brown creep (0x5e):
+        // gone after 0x7d frames unless the spawner lengthens it (the mega clotty does), and
+        // they reach the tail's Mass/ent_coll.
         // Trinket 0x6a makes a player creep 1.75 times bigger
         f->timeout = 0x7d;
         assert(e->variant != 0x20);   // the lost-contact creep
@@ -16893,8 +16906,8 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         }
         timeout = f->timeout;
     } else {
-        // the creeps: 0x16..0x1a and the player's red creep (0x2e)
-        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e);
+        // the creeps: 0x16..0x1a, the player's red creep (0x2e) and the slippery one (0x5e)
+        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e || e->variant == 0x5e);
         if (f->state == 0) {
             is_effect_creep_first(g, e);
             if (e->variant == 0x2e) {
@@ -16925,6 +16938,23 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                 float reach = r + o->size;
                 if (v2_len_sq(d) < reach * reach) {
                     is_take_damage(g, o, e->coll_damage, 0x50, 10, s);
+                }
+            }
+        } else if (e->variant == 0x5e) {
+            // the slippery creep: a random lifetime when no parent set one, and the player
+            // standing on it (its texel) slides (flag 0x8000000: the ice movement)
+            if (f->timeout == 0 && e->parent < 0) {
+                f->timeout = (int)is_random_n(&g->mt, 0x1e);
+            }
+            const IsEnt* pl = &g->ent[0];
+            if (!pl->dead && pl->ent_coll != 0 && pl->grid_coll == IS_EGC_GROUND
+                    && !is_has_trinket(g, &g->player, 0xe)) {
+                V2 d = v2_sub(pl->pos, e->pos);
+                if (v2_len(d) < e->size * f->sprite_scale.x + pl->size) {
+                    V2 q = is_effect_screen_pos(pl->pos);
+                    if (is_effect_texel(e, q, is_effect_screen_pos(e->pos))) {
+                        g->ent[0].flags |= 0x8000000;
+                    }
                 }
             }
         } else if (e->variant <= 0x18) {
@@ -17360,6 +17390,52 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
     if (0.0f < e->damage_taken && is_random_n(&g->mt, 2) == 0) {
         is_sound(g, 0x3c, 0xf);  // the squish, at 0.8 pitch
     }
+}
+
+// Entity_NPC::ai_corn_mine: Dangle's Corn Mine (0x127) arms when its target comes within
+// 60 units (its Pulse jumps ahead to frame 50) or after 180 frames; at the Pulse's end (or
+// killed) it dies in a fart, a 40-strength blast of its own size and eight corn shots that
+// hit enemies too
+IS_FN void is_ai_corn_mine(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    uint32_t st = n->state;
+    if (st == 0) {
+        e->flags |= 0x90001;
+        n->state = 3;
+        return;
+    }
+    int burst;
+    if (st == 3) {
+        if (v2_dist(is_calc_target_position(g, e, 0.0f), e->pos) < 60.0f) {
+            is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
+            is_sprite_set_frame(&e->sprite, 0x32);
+            n->state = 8;
+        }
+        n->state_frame++;
+        if (n->state_frame < 0xb5) {
+            burst = n->state == 8 || e->dead;
+        } else {
+            n->state = 8;
+            burst = 1;
+        }
+    } else {
+        burst = st == 8 || e->dead;
+    }
+    if (burst) {
+        is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
+        if (is_sprite_finished(&e->sprite, -1) || e->dead) {
+            is_kill(g, e);
+            is_game_fart(g, e->pos, 85.0f, s);
+            is_bomb_damage(g, e->pos, 40.0f, e->size, 0, s, 0, 4, 0);
+            IsParams q = is_params(g);
+            q.flags = 0x80;
+            q.variant = 5;
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+        }
+    }
+    e->friction = e->friction * 0.1f;
 }
 
 IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
@@ -20393,17 +20469,16 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
 // Dank (0x17/2) variants, the 0x37 chargers, the Spitty (0x1f) and the Holy Leech (0xf3).
 // A dead 0x37 with a variant explodes (BombDamage 40/60, line-checked, flags 4) into an
 // explosion; the Drowned Charger fires an eight-shot on death and walks slower; the Dank
-// Charger charges along v1, steers by it and leaves a creep. The 0xed boss shares this
-// function in the game and stays asserted, as does the climbable host (0x191).
+// Charger charges along v1, steers by it and leaves a creep. The 0xed family shares it: the
+// Gurgling (0), the Gurglings boss (1) and the Turdlings (2), the climbable host (0x191)
+// stays asserted.
 IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
     assert(t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3 || t == 0xed);
-    // the Gurglings boss (0xed variant 1, subtypes 0 and 1); the Gurgling (0), the Turdling
-    // (2: the slippery creep 0x5e, its Dips and the fart) and subtype 2 (its damage cap on
-    // its own kind and the troll bombs) have no trace
-    assert(t != 0xed || (e->variant == 1 && e->subtype != 2));
+    // the 0xed subtype 2 (its damage cap on its own kind and the troll bombs) has no trace
+    assert(t != 0xed || e->subtype != 2);
     for (int i = 0; i < g->n_order; i++) {
         assert(g->ent[g->order[i]].type != 0x191);  // the climbable host
     }
@@ -20502,16 +20577,44 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     int attack = dir == 0 ? IS_AN_Attack_Hori : dir == 1 ? IS_AN_Attack_Up
         : IS_AN_Attack_Down;
     if (n->state == 3) {
-        // the Gurgling's stop after a charge: at its 10th frame the subtype-0 boss lets out
-        // Attack Flies while a fresh Random(3) stays above their count, then walks again
+        // the Gurgling's stop after a charge: at its 10th frame the Gurgling fires a ring of
+        // shots, the Turdling throws four brown dips out of its sides (0.1 HP each; a fart
+        // instead with nine enemies alive) and the subtype-0 Gurglings boss lets out Attack
+        // Flies while a fresh Random(3) stays above their count; then it walks again
         e->friction = e->friction * 0.85f;
-        if (is_sprite_frame(&e->sprite) == 10 && e->subtype == 0) {
-            for (uint32_t k = 0; k < (uint32_t)is_random_n(&g->mt, 3); k++) {
-                V2 u = is_random_unit_vector(g);
-                uint32_t seed = is_mt_u32(&g->mt);
-                int f = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v2_mul(u, 40.0f)),
-                    v2_mul(u, 2.0f), s, seed);
-                g->ent[f].flags &= ~4ull;
+        if (t == 0xed && is_sprite_frame(&e->sprite) == 10) {
+            if (e->variant == 0) {
+                is_sound(g, 0xb2, 2);
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(7.5f, 6.0f), 9, &q, out);
+            } else if (e->variant == 2) {
+                if (is_room_alive_count(g) < 9) {
+                    for (int k = 0; k < 4; k++) {
+                        V2 d = is_from_angle((float)k * 90.0f);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        V2 at = v2_add(e->pos, v2_mul(d, e->size + 5.0f));
+                        int c = is_spawn(g, 0xd9, 2, 0, at, v2_mul(d, 10.0f), s, seed);
+                        IsEnt* o = &g->ent[c];
+                        o->flags &= ~4ull;
+                        if (o->friction != 0.0f) {
+                            o->vel = v2_add(o->vel, v2_div(v2_mul(d, 10.0f), o->friction));
+                        }
+                        o->hp = 0.1f;
+                        is_npc_update(g, c);
+                    }
+                    is_sound(g, 0xed, 10);
+                } else {
+                    is_butter_bean_fart(g, e->pos, 120.0f, s, 1);
+                }
+            } else if (e->subtype == 0) {
+                for (uint32_t k = 0; k < (uint32_t)is_random_n(&g->mt, 3); k++) {
+                    V2 u = is_random_unit_vector(g);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int f = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v2_mul(u, 40.0f)),
+                        v2_mul(u, 2.0f), s, seed);
+                    g->ent[f].flags &= ~4ull;
+                }
             }
         }
         if (is_sprite_finished(&e->sprite, -1)) {
@@ -20672,12 +20775,22 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
 next:
     n->state_frame++;
     if (t == 0xed && 9.0f < v2_len_sq(e->vel) && is_frame(g, e, 5, 0)) {
-        // the Gurgling's trail: a splat, and while it charges the boss's red creep (1.23x,
-        // updated at once; subtype 1's charges leave none)
+        // the Gurgling's trail: a splat, and (always for the Gurgling, while charging for
+        // the bosses, none for the subtype-1 Gurglings) a creep, 1.23x and updated at once:
+        // the red 0x16, the Turdling's slippery 0x5e with a fart one time in three
         is_make_splat(g, e->pos, is_random(&g->mt) * 0.39f + 0.2f);
-        if (n->state == 8 && e->subtype == 0) {
+        if ((e->variant == 0 || n->state == 8) && (!n->boss || e->subtype == 0)) {
+            int cv = 0x16;
+            if (e->variant == 2) {
+                cv = 0x5e;
+                if (is_random_n(&g->mt, 3) == 0) {
+                    (void)is_random(&g->mt);   // the fart's pitch
+                    (void)is_random(&g->mt);   // and volume
+                    is_sound(g, 0x25, 2);
+                }
+            }
             uint32_t seed = is_mt_u32(&g->mt);
-            int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, seed);
+            int w = is_spawn(g, 1000, cv, 0, e->pos, v2(0, 0), s, seed);
             g->ent[w].u.eff.sprite_scale = v2(1.23f, 1.23f);
             g->ent[w].u.eff.rotation = 0.0f;
             is_effect_update(g, w);
@@ -23630,6 +23743,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xd9:
         is_ai_dip(g, s);
+        break;
+    case 0x127:
+        is_ai_corn_mine(g, s);
         break;
     case 0x1a:
         is_ai_maw(g, s);
@@ -28697,12 +28813,15 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
 // player (each slide can leave a poop behind; after two of them it tires), a spit shot or a
 // whistle that spawns dips. A whistle only adds more while more than four enemies are alive
 // (the spawn cap counts the room's enemies); the dips go to a free pickup cell 60 px away.
-// The variant-1 body (its tint, the fart, its fly spawn and the offset dip spawn) is not
-// reached by a trace and stays asserted.
+// Dangle (variant 1) is quicker to act, spits corn (projectile variant 5), leaves Corn
+// Mines instead of poops, farts and drops slippery creep as it slides (once), throws its
+// brown dips at the player and rests half as long. The subtype-2 champion slides faster,
+// spits an eight-shot ring and whistles up spiders
 IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(e->variant == 0 && e->subtype != 2);
+    assert(e->variant == 0 || e->subtype == 0);   // Dangle's champions have no trace
+    int dangle = e->variant == 1;
     int16_t out[IS_MAX_SHOTS];
     if (n->state == 0) {
         n->state = 3;
@@ -28718,10 +28837,10 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
         int sf = n->state_frame;
         n->state_frame = sf + 1;
-        if (0x1e < sf) {
-            int go = is_random_n(&g->mt, 0x14) == 0;
+        if ((dangle ? 0xf : 0x1e) < sf) {
+            int go = is_random_n(&g->mt, dangle ? 10 : 0x14) == 0;
             if (!go && 0.0f < e->damage_taken) {
-                go = is_random_n(&g->mt, 10) == 0;
+                go = is_random_n(&g->mt, dangle ? 5 : 10) == 0;
             }
             if (go) {
                 int k = is_random_n(&g->mt, 3);
@@ -28740,7 +28859,14 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
         V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
         if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
             IsParams q = is_params(g);
-            is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(d), 10.0f), 2, &q, out);
+            q.variant = dangle ? 5 : 0;
+            if (e->subtype == 2) {
+                q.falling_speed_mod = -1.0f;
+                q.falling_accel_mod = 0.001f;
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+            } else {
+                is_fire_projectiles(g, s, e->pos, v2_mul(v2_norm(d), 10.0f), 2, &q, out);
+            }
             is_sound(g, 0x12f, 2);
         }
         if (is_sprite_event_seen(&e->sprite, IS_EV_Shoot)) {
@@ -28755,24 +28881,44 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
             is_sprite_play(&e->sprite, IS_AN_Slide, 0);
             if (is_sprite_event(&e->sprite, IS_EV_Slide)) {
                 V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
-                e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 10.0f));
+                e->vel = v2_add(e->vel, v2_mul(v2_norm(d), e->subtype == 2 ? 15.0f : 10.0f));
                 is_sound(g, 0x12d, 0x1e);
                 if (n->i1 == 0 && is_random_n(&g->mt, 5) == 0) {
-                    int i = is_grid_index(&g->room, e->pos);
-                    assert(0 <= i && i < IS_GRID_MAX);  // SpawnGridEntity(-1) reports it
-                    int t = g->room.grid[i].type;
-                    if ((t == IS_GRID_NULL || t == IS_GRID_DECORATION
-                            || t == IS_GRID_SPIDERWEB) && g->room.type != 0x10) {
-                        is_grid_spawn(g, i, IS_GRID_POOP, 0, is_rng_next(&e->drop_rng), 0);
+                    if (!dangle) {
+                        int i = is_grid_index(&g->room, e->pos);
+                        assert(0 <= i && i < IS_GRID_MAX);  // SpawnGridEntity(-1) reports it
+                        int t = g->room.grid[i].type;
+                        if ((t == IS_GRID_NULL || t == IS_GRID_DECORATION
+                                || t == IS_GRID_SPIDERWEB) && g->room.type != 0x10) {
+                            is_grid_spawn(g, i, IS_GRID_POOP, 0, is_rng_next(&e->drop_rng),
+                                0);
+                        }
+                    } else {
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        (void)is_spawn(g, 0x127, 0, 0, e->pos, v2(0, 0), s, seed);
                     }
                     is_sound(g, 0x25, 2);
                 }
             }
             e->friction = e->friction * 0.98f;
             if (is_sprite_event_seen(&e->sprite, IS_EV_Slide)) {
-                V2 r = v2_resize(e->vel, 1.0f);
+                V2 r = v2_resize(e->vel, e->subtype == 2 ? 1.5f : 1.0f);
                 if (e->friction != 0.0f) {
                     e->vel = v2_add(e->vel, v2_div(r, e->friction));
+                }
+                if (dangle) {
+                    // Dangle farts every other frame of the slide and leaves slippery creep
+                    // (the plain creep 0x17 or 0x19 for flags 0x40 and 0x80)
+                    if (is_frame(g, e, 2, e->index)) {
+                        is_game_fart(g, e->pos, e->size + 20.0f, s);
+                    }
+                    int cv = (e->flags & 0x80) ? 0x19 : (e->flags & 0x40) ? 0x17 : 0x5e;
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int c = is_spawn(g, 1000, cv, 0, e->pos, v2(0, 0), s, seed);
+                    float k = is_random(&g->mt) * 0.25f + 0.75f;
+                    g->ent[c].u.eff.sprite_scale = v2(k, k);
+                    is_effect_update(g, c);
+                    is_hook(g, 'E', c);
                 }
             }
             e->flip_x = 0.0f < e->vel.x;
@@ -28781,7 +28927,8 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
                 is_make_splat(g, e->pos, f * 0.5f + 0.2f);
             }
             if (is_sprite_finished(&e->sprite, -1) || (e->flags & 0x1000a00)) {
-                if (n->i1 < (e->subtype == 1 ? 3 : 2)) {
+                int reps = e->subtype == 1 ? 3 : e->subtype == 2 ? 0 : (dangle ? 1 : 2);
+                if (n->i1 < reps) {
                     int k = is_random_n(&g->mt, 4);
                     n->i1++;
                     n->state_frame = k + 0xc;
@@ -28820,17 +28967,34 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
         }
     } else if (st == 9) {
         is_sprite_play(&e->sprite, IS_AN_Whistle, 0);
-        is_sound(g, 0x13b, 0x3c);
+        is_sound(g, dangle ? 0x19d : 0x13b, 0x3c);
         // the spawn cap: more than four enemies alive and six already out (subtype 1
-        // always takes it); subtype 0 lets dips out, subtype 1 drops a poop
+        // always takes it); subtype 0 lets dips out (Dangle throws its brown ones at the
+        // player), subtype 1 drops a poop, subtype 2 lets out one or two spiders
         if (is_sprite_event(&e->sprite, IS_EV_Spawn)
                 && !((4 < is_room_alive_count(g) || e->subtype == 1) && 5 < n->i2)) {
             if (e->subtype == 0) {
                 int k = is_random_n(&g->mt, 2);
                 for (int i = 0; i < k + 1; i++) {
-                    uint32_t seed = is_mt_u32(&g->mt);
-                    V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
-                    is_spawn(g, 0xd9, 0, 0, at, v2(0, 0), s, seed);
+                    if (dangle) {
+                        V2 dir = v2_norm(v2_sub(is_calc_target_position(g, e, 0.0f), e->pos));
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        float r = is_random(&g->mt) * 10.0f;
+                        V2 u = v2_mul(is_random_unit_vector(g), r);
+                        V2 at = v2_add(v2_add(e->pos, v2_mul(dir, 30.0f)), u);
+                        int c = is_spawn(g, 0xd9, 2, 0, at, v2(0, 0), s, seed);
+                        IsEnt* o = &g->ent[c];
+                        if (o->friction != 0.0f) {
+                            o->vel = v2_add(o->vel, v2_div(v2_mul(dir, 15.0f), o->friction));
+                        }
+                        o->flags &= ~4ull;
+                        is_npc_update(g, c);
+                        o->u.npc.state = 4;
+                    } else {
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                        is_spawn(g, 0xd9, 0, 0, at, v2(0, 0), s, seed);
+                    }
                 }
             } else if (e->subtype == 1) {
                 V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
@@ -28841,6 +29005,15 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
                         && g->room.type != 0x10) {
                     is_grid_spawn(g, i, IS_GRID_POOP, 1, is_rng_next(&e->drop_rng), 0);
                     n->i2++;
+                }
+            } else {
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                is_spawn(g, 0x55, 0, 0, at, v2(0, 0), s, seed);
+                if (is_random_n(&g->mt, 2) == 0) {
+                    seed = is_mt_u32(&g->mt);
+                    at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                    is_spawn(g, 0x55, 0, 0, at, v2(0, 0), s, seed);
                 }
             }
             is_sound(g, 0x48, 2);
@@ -28866,6 +29039,9 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
     } else if (st == 0x10) {
         is_sprite_play(&e->sprite, IS_AN_Tired, 0);
         int wait = is_random_n(&g->mt, 0x1e) + 0x3c;
+        if (dangle) {
+            wait = wait / 2;
+        }
         int sf = n->state_frame;
         n->state_frame = sf + 1;
         if (wait < sf) {
@@ -31387,7 +31563,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
         || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
-        || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104);
+        || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
@@ -31478,6 +31654,14 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     // two ring-of-flies bodies ignore each other (its pair rule, past the 0x15 group)
     if (t == 0xde && ot2 == 0xde) {
         return 1;
+    }
+    // Dingle (and 0x192) ignores its Corn Mines; a Corn Mine the player touches dies (its
+    // next update bursts it)
+    if ((t == 0x105 || t == 0x192) && ot2 == 0x127) {
+        return 1;
+    }
+    if (t == 0x127 && ot2 == 1) {
+        is_kill(g, e);
     }
     if (!first && o->type == 1) {
         assert(!is_has_collectible(&g->player, 0x179));

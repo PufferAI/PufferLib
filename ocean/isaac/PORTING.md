@@ -172,7 +172,7 @@ Merged, each new item traced on two seeds, the shared set at 0 (520 frame traces
   and the creeps at the blast) assert; Sacred Heart's bombs used to drop as plain ones.
 - The parity test imports the room's backdrop (the alt rocks' kind read 0 before).
 
-## Progress: temporary effects (2 November)
+## Progress: temporary effects (1 November)
 
 Merged, each item traced on two seeds (on-hit walks and floor walkthroughs), the shared set
 at 0:
@@ -207,7 +207,7 @@ at 0:
   charm/fear rolls); Crow Heart on pickup, and Cursed Skull asserts at its teleport (the
   pickup traces hold it).
 
-## Progress: room spawns (2 November)
+## Progress: room spawns (1 November)
 
 Room::spawn_entity against the sim's layout spawns, the shared set at 0:
 
@@ -240,7 +240,7 @@ Room::spawn_entity against the sim's layout spawns, the shared set at 0:
   neither in the sim; on optionswalk's seed 712 a projectile update draws 3 values more
   (frame 150).
 
-## Progress: familiars (2 November)
+## Progress: familiars (1 November)
 
 A fresh census (floor17d's policy at 8.7B steps, 1,200 episodes): faults 72%, deaths 20%,
 timeouts 8%. Familiars made 143 faults: 92 an unported AI (36 variants, 1-6 each: Abel and
@@ -278,7 +278,7 @@ each traced on two seeds, the shared set at 0:
   frames); `walkthrough-charge` empties the D6 on floors whose first room is a 2x2 or L
   room (seeds 37 and 131) or that hold a charged key (seed 2).
 
-## Progress: familiars, second batch (2 November)
+## Progress: familiars, second batch (1 November)
 
 Merged, each traced on two seeds, the shared set at 0:
 
@@ -312,7 +312,7 @@ Merged, each traced on two seeds, the shared set at 0:
   are ported), Punching Bag (an NPCAI_Pathfinder of its own), Headless Baby (the player's
   red creep, 0x2e), Cain's Eye (GetTearHitParams).
 
-## Progress: Headless Baby and the Punching Bag (2 November)
+## Progress: Headless Baby and the Punching Bag (1 November)
 
 Merged, traced on two or three seeds, the shared set at 0:
 
@@ -336,7 +336,7 @@ Merged, traced on two or three seeds, the shared set at 0:
   shoot, so those traces record projectile updates, sync bit 8).
 - Not done: Anemic (collectible 214: its temporary effect 0xd6 and the creep it leaves).
 
-## Progress: status effects, GB Bug and the shot blockers (3 November)
+## Progress: status effects, GB Bug and the shot blockers (1 November)
 
 Merged, traced on two or more seeds (each path confirmed by debug counts), the shared set
 at 0:
@@ -374,6 +374,68 @@ at 0:
 - Scenarios: `status_fight`, `items_gb_bug` (and its reroll variant with an idle player),
   `items_shots`' ring around the player and walking mode, `items-cains-eye`.
 
+## Snapshot: floor18 at 1.5B steps, 2,000 census episodes
+
+floor18's policy (checkpoint at 1.55B steps) on the build of the batch above:
+
+| ended by | episodes |
+|---|---:|
+| a fault | 1158 (58%) |
+| death | 723 (36%) |
+| the floor's timeout | 119 (6%) |
+
+| floor the episode ended on | episodes | faults | deaths | timeouts |
+|---|---:|---:|---:|---:|
+| Basement 1 | 961 | 786 | 146 | 29 |
+| Basement 2 | 589 | 157 | 372 | 60 |
+| Caves 1 | 440 | 210 | 200 | 30 |
+| Caves 2 | 10 | 5 | 5 | 0 |
+
+| faults | cause | where |
+|---:|---|---|
+| 397 | an unported collectible taken (Pyromaniac, Lazarus' Rags, Technology, Glass Cannon 9 each; Isaac's Heart, Shard of Glass, Tractor Beam 8; Best Bud, Libra, Parasitoid, 3 Dollar Bill, X-Ray Vision, Gnawed Leaf, Friendly Ball 7) | `is_add_collectible` |
+| 135 | an NPC type with no AI: Mr. Mine (311) 55, Tumor (229) 32, then Peep, The Stain, Gaping Maw, Rag Mega, The Forsaken, Big Horn | `is_npc_ai` |
+| 102 | familiar AIs: Dark Bum, Key Bum, Bum Friend, Lil' Brimstone, Robo-Baby 2.0 (7-8 each), Daddy's Foot, Lil' Haunt, YO LISTEN!, Hushy, Jaw Bone, Multidimensional Baby | `is_familiar_update` |
+| 51 | Dangle (261.1) and the subtype-2 Dingle | `is_ai_dingle` |
+| 47 | the Turdlings (237.2), the Gurglings' subtype 2, the plain Gurgling (237.0) | `is_ai_maggot_leech` |
+| 44 | tear flags at the tear's update (Continuum, Cricket's Body, Mysterious Liquid, Strange Attractor) | `is_tear_update` |
+| 33 | tear flags at the hit (the status tears; tear variants 9 and 10) | `is_tear_hit` |
+| 33 | a tinted rock's burst | `is_rock_drop_burst` |
+| 23 | a fly's spit | `is_ai_fly` |
+| 22 | timed actives (Glass Cannon, Butter Bean, Wait What?, Sharp Straw) | `is_active_item_slot` |
+| 21 | weapon types (Ipecac, Dr. Fetus, Mom's Knife, Tiny Planet) | `is_evaluate_items` |
+| 21 | familiars entering a new room (Sissy Longlegs, Mystery Egg, Holy Water, Punching Bag) | `is_player_trigger_new_room` |
+| 19 | the mimic chest's morph | `is_pickup_update` |
+| 25 | locked and eternal chests (18), red and spiked chests (7) | `is_pickup_collision` |
+| 15 | slot machines restored on re-entry | `is_room_restore_state` |
+| 13 | unported trinkets | `is_add_trinket` |
+| 10 | Dank Squirt (220.1) | `is_ai_squirt` |
+| 9 each | spectral tears on the grid; The Haunt's subtype 2 | `is_tear_update`, `is_ai_haunt` |
+| 8 or fewer | golden hearts breaking, room shapes 9 and up, Libra, TNT's trinket drop, the Lost Fly and Angry Fly inits, split lasers, Scolex and The Frail, Magneto, Lil Gurdy, the Fistula's walkers, Robo-Baby's laser, Leprosy's contact | |
+
+## Progress: the Dingle and Gurgling families (1 November)
+
+Merged, traced on two or more seeds (each path confirmed by debug counts), the shared set
+at 0:
+
+- Dangle (261.1) and the subtype-2 Dingle in `is_ai_dingle`: the corn shots (projectile
+  variant 5: its animation, the particles and splash of its death), the subtype-2
+  eight-shot ring, the faster slides, Dangle's Corn Mine (0x127, `is_ai_corn_mine`: its
+  pulse and burst; the player's touch kills it and the Dingle passes through it), the farts
+  with their slippery creep, Dangle's thrown Dip and the subtype-2 spiders.
+- The slippery creep (effect 0x5e): its timeout and the player's slide (flag 0x8000000).
+- The Gurgling family in `is_ai_maggot_leech`: the plain Gurgling (237.0: a nine-shot
+  ring at each stop and a red creep trail) and the Turdlings (237.2: a slippery creep
+  trail with a fart sound one time in three, and at each stop four Dips of 0.1 HP thrown
+  out while fewer than nine enemies live, ButterBeanFart otherwise).
+- The parity test no longer compares a creep's height and fall: Entity_Effect::Init
+  leaves them alone, so a recycled effect object keeps its previous occupant's values (a
+  corn particle's fall showed on a Turdling's creep).
+- Not done: the Gurglings' subtype 2 (its damage cap on its own kind and the troll bombs)
+  and Dangle's champion subtypes.
+- Scenarios: `dangle-bosses`, `dingle-champion-bosses`, `turdlings-bosses`,
+  `gurglings-plain`.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -396,9 +458,8 @@ at 0:
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
 4. **Enemies of floors 1-3** (about 300 with variants; The Haunt done): the NPC types the
    census meets with no AI (Caves: Mr. Mine, Tumor, Cross Stone Shooter, Dank Squirt,
-   Gaping Maw, Gurgling, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma
-   Small, Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, Dangle
-   (261.1) and the Turdlings (237.2), the fly's spit.
+   Gaping Maw, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma Small,
+   Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, the fly's spit.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the remaining tear flags in `is_tear_hit`, split tears and lasers, spectral
    tears on the grid, Eve's Mascara, Libra.
@@ -611,18 +672,18 @@ weight).
 | Void (pooled) | 67.81% | Death's Head, Cross Stone Shooter, Eye, Rage Creep, Wizoob, Lump, Black Bony, Tumor, Mr. Maw, Mega Clotty |
 
 Partly ported AIs (an identity assert inside): Pooter variant 2 (14), Psychic Maw (26.2),
-Dank Squirt (220.1), Cross Stone Shooter (202.10), Gurgling variant 2/Turdling (237),
-Dangle (261 subtype 2), The Husk (67.1), Scolex and The Frail (62.1, 62.2), Fistula
-variant 1 (71-73: Teratoma's walkers), Vis variant 22 (39/49), Little Horn and Rag Man
-variants (404, 405), Pitfall variant 3 (291).
+Dank Squirt (220.1), Cross Stone Shooter (202.10), the Gurglings' subtype 2 (237), The
+Husk (67.1), Scolex and The Frail (62.1, 62.2), Fistula variant 1 (71-73: Teratoma's
+walkers), Vis variant 22 (39/49), Little Horn and Rag Man variants (404, 405), Pitfall
+variant 3 (291).
 
 ### Bosses by floor
 
 | floor | ported | not ported |
 |---|---|---|
-| 1 | Monstro, Duke of Flies, Fistula, Larry Jr., Pin, Famine, Gemini, Steven, Blighted Ovum, Headless Horseman, Widow, Gurdy, Gurdy Jr., Gurgling, Dingle, Dark One, Little Horn, Rag Man, The Hollow | Haunt, Mega Maw, Mega Fatty, The Fallen, Loki, The Forsaken; partly: Dangle, Turdling |
+| 1 | Monstro, Duke of Flies, Fistula, Larry Jr., Pin, Famine, Gemini, Steven, Blighted Ovum, Headless Horseman, Widow, Gurdy, Gurdy Jr., Gurgling, Turdling, Dingle, Dangle, Dark One, Little Horn, Rag Man, The Hollow, The Haunt | Mega Maw, Mega Fatty, The Fallen, Loki, The Forsaken; partly: The Haunt (subtype 2) |
 | 2 | as floor 1 | as floor 1, plus Peep |
-| 3-4 | Gurdy, Gurdy Jr., Gurgling, Pin, Dark One, Little Horn, Rag Man, The Hollow, Headless Horseman, The Wretched | Chub, C.H.A.D., The Carrion Queen, Peep, Pestilence, Heart of Infamy, Mega Fatty, Mega Maw, Polycephalus, The Adversary, The Stain, The Forsaken, The Fallen, Big Horn, Rag Mega; partly: The Husk, The Frail, Dangle |
+| 3-4 | Gurdy, Gurdy Jr., Gurgling, Dangle, Pin, Dark One, Little Horn, Rag Man, The Hollow, Headless Horseman, The Wretched | Chub, C.H.A.D., The Carrion Queen, Peep, Pestilence, Heart of Infamy, Mega Fatty, Mega Maw, Polycephalus, The Adversary, The Stain, The Forsaken, The Fallen, Big Horn, Rag Mega; partly: The Husk, The Frail |
 | 5 | Monstro II, Gish, Dingle, Larry Jr., Headless Horseman | War, Loki, Lokii, The Bloat, Mask of Infamy, The Gate, The Cage, The Adversary, Brownie, Sisters Vis, The Fallen; partly: The Husk |
 | 6 | | **Mom** |
 | 7 | Blastocyst, Teratoma, Gurdy Jr., Larry Jr., Headless Horseman | Death, Conquest, Lokii, The Bloat, Daddy Long Legs, Triachnid, Mama Gurdy, Mr. Fred, Sisters Vis, The Matriarch, The Fallen; partly: Scolex, The Husk |

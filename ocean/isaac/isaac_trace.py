@@ -2411,6 +2411,36 @@ def dingle_bosses(g, t, frames, rng):
         bits=2 | 8 | 128 | 256)
 
 
+def dangle_bosses(g, t, frames, rng):
+    # Dangle (Dingle's variant 1): corn shots, Corn Mines, the fart and slippery creep of its
+    # slide and the brown dips it throws
+    boss_fight(g, t, frames, rng, [(261, 1, 0, 320, 200)], (261,), hp=60,
+        bits=2 | 8 | 128 | 256)
+
+
+def dingle_champion_bosses(g, t, frames, rng):
+    # the subtype-2 Dingle: the eight-shot ring, the faster slides and the spiders
+    boss_fight(g, t, frames, rng, [(261, 0, 2, 320, 200)], (261,), hp=60,
+        bits=2 | 8 | 128 | 256)
+
+
+def turdlings_bosses(g, t, frames, rng):
+    # the Turdlings (0xed variant 2): the charges' slippery creep and farts, and the brown
+    # dips thrown out at each stop
+    boss_fight(g, t, frames, rng, [(237, 2, 0, 260, 200), (237, 2, 0, 380, 260)], (237,),
+        hp=60, variants=(2,), bits=2 | 8 | 128 | 256)
+
+
+def gurglings_plain(g, t, frames, rng):
+    # three plain Gurglings (0xed variant 0): the creep trail and the ring at each stop
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(3):
+        x, y = 160 + 150 * i, 180 + 160 * (i % 2)
+        g.lua("Isaac.Spawn(237, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8 | 128 | 256)
+
+
 def lust_bosses(g, t, frames, rng):
     # Lust and Super Lust: the walk at the player, the plain sight speed-up and the
     # super variant's creep trail
@@ -4335,6 +4365,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-bosses": (dingle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "dangle-bosses": (dangle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "dingle-champion-bosses": (dingle_champion_bosses,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "turdlings-bosses": (turdlings_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "gurglings-plain": (gurglings_plain, ["--set-stage=1", "--set-stage-type=0"]),
     "lust-bosses": (lust_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "envy-bosses": (envy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "sloth-bosses": (sloth_bosses, ["--set-stage=1", "--set-stage-type=0"]),

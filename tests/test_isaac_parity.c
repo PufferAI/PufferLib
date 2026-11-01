@@ -885,15 +885,21 @@ static void import_mt(IsMt* m, const Rec* r) {
     m->mti = r->mt_index;
 }
 
+// The creeps (0x16..0x1a), the player's red creep (0x2e) and the slippery creep (0x5e).
+// Entity_Effect::Init leaves their height and fall alone and their update never reads them,
+// so a recycled effect object keeps its previous occupant's values there.
+static int effect_creep(int variant) {
+    return (uint32_t)(variant - 0x16) < 5 || variant == 0x2e || variant == 0x5e;
+}
+
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the creeps (0x16..0x1a) and the player's red creep (0x2e), the roundy's waves (0x3d,
-    // 0x43), the ambient dust (0x15), the Duke of Flies' fly (0x21), the gaper's blood
-    // explosion (0x33), the red candle flame (0x34), and the dark fire's ember (0x42)
-    return (uint32_t)(variant - 0x16) < 5 || variant == 0x2e || variant == 0x3d
-        || variant == 0x43 || variant == 0x15 || variant == 0x21 || variant == 0x33
-        || variant == 0x34 || variant == 0x42;
+    // the creeps, the roundy's waves (0x3d, 0x43), the ambient dust (0x15), the Duke of
+    // Flies' fly (0x21), the gaper's blood explosion (0x33), the red candle flame (0x34),
+    // and the dark fire's ember (0x42)
+    return effect_creep(variant) || variant == 0x3d || variant == 0x43 || variant == 0x15
+        || variant == 0x21 || variant == 0x33 || variant == 0x34 || variant == 0x42;
 }
 
 static int modelled(int type, int variant) {
@@ -1520,9 +1526,11 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_I(ent_coll);
         CMP_I(grid_coll);
         CMP_F(friction);
-        CMP_F(u.eff.height);
-        CMP_F(u.eff.falling_speed);
-        CMP_F(u.eff.falling_accel);
+        if (!effect_creep(s->variant)) {
+            CMP_F(u.eff.height);
+            CMP_F(u.eff.falling_speed);
+            CMP_F(u.eff.falling_accel);
+        }
         CMP_F(u.eff.sprite_scale.x);
         CMP_F(u.eff.sprite_scale.y);
         CMP_I(u.eff.state);
