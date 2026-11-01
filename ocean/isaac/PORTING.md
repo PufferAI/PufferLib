@@ -312,18 +312,41 @@ Merged, each traced on two seeds, the shared set at 0:
   are ported), Punching Bag (an NPCAI_Pathfinder of its own), Headless Baby (the player's
   red creep, 0x2e), Cain's Eye (GetTearHitParams).
 
+## Progress: Headless Baby and the Punching Bag (2 November)
+
+Merged, traced on two or three seeds, the shared set at 0:
+
+- The player's red creep (effect 0x2e): the creeps' Init and first update (frame 0,
+  stopped), 2 damage (its CollisionDamage) with flags 0x50 and a 10-frame countdown to each
+  grounded vulnerable enemy within Size times SpriteScale (the vertical offset counts 1.75
+  times), and, a player creep, it outlives the room's clear. Trinket 0x6a makes player
+  creeps 1.75 times bigger (it asserted on every creep). Headless Baby leaves a blood splat
+  every third frame and this creep on three even frames in five.
+- The Punching Bag: the NPCAI_Pathfinder is now the first member of IsNpc and of
+  IsFamiliar, a common initial sequence of IsEnt's union, so the pathfinder code steers the
+  bag unchanged. ai_punchingbag evades the mean position of the threats within 50 units
+  (enemies, fireplaces, bombs, the red poops in the cells around it; with none the game
+  evades NaN, which the sim follows) and otherwise stands and walks to random spots in
+  turns. It is invincible; Entity_Familiar::TakeDamage knocks it 5 units away from blasts,
+  enemy contact and enemy shots; it is pushed by everything but the player.
+- Entity_NPC::GetPlayerTarget: an NPC's own Target comes first, and an NPC whose +0xed8 is
+  not negative chases a Punching Bag nearer than the player (a decoy). A charmed NPC
+  asserts there (it would pick the nearest other enemy).
+- Scenarios: `items_walk`'s `foe_types` (gapers for ground effects; the gushers they become
+  shoot, so those traces record projectile updates, sync bit 8).
+- Not done: Anemic (collectible 214: its temporary effect 0xd6 and the creep it leaves).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
-1. **Familiars** (143 faults in the 8.7B census, before the two batches above): the
-   remaining AIs by count (GB Bug: the eight contact status effects, pickup rerolls and
-   `move_diagonally`; Headless Baby: the player's red creep, 0x2e, as Anemic; Multidimensional
-   Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo, then 1-2 each), Punching Bag (its init,
-   pathfinder and knockback), the other inits (Angry Fly, Lost Fly, Mom's Razor), Farting
-   Baby's charm fart (Entity::AddCharmed), Robo-Baby's laser, blue spiders (Juicy Sack,
-   Spider Mod, Spiderbaby) and the player-tear familiars (Fate's Reward, Incubus, Cain's
-   Eye: GetTearHitParams).
+1. **Familiars** (143 faults in the 8.7B census, before the batches above): the remaining
+   AIs by count (GB Bug: the eight contact status effects, pickup rerolls and
+   `move_diagonally`; Multidimensional Baby, Mongo Baby, Robo-Baby 2.0, Papa Fly, Bumbo,
+   then 1-2 each), the other inits (Angry Fly, Lost Fly, Mom's Razor), Farting Baby's charm
+   fart (Entity::AddCharmed and the charmed NPC), Robo-Baby's laser, blue spiders (Juicy
+   Sack, Spider Mod, Spiderbaby) and the player-tear familiars (Fate's Reward, Incubus,
+   Cain's Eye: GetTearHitParams).
 2. **Collectibles** (454): the treasure pool first (it is what the policy now takes), by
    mechanism so each group shares its machinery: tear-effect items (Ghost Pepper, Dead Eye,
    Rubber Cement, Mom's Eyeshadow, Parasitoid, Lost Contact, ...), bomb items (Scatter,

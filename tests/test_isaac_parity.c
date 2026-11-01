@@ -201,6 +201,28 @@ static void import_anim(IsAnimState* s, const uint8_t* b, int anm2, int st, int 
     s->events_seen = G(uint32_t, b, anm2 + st + 0x21c);
 }
 
+// An NPCAI_Pathfinder at `at` (Entity_NPC+0x748, Entity_Familiar+0x930). FindGridPath's
+// cost cells (the game's int32 array at +0x30) are imported by import_game into IsGame's
+// pool: their negative visited marks steer the follow-up steps, so they are sim state the
+// trace has to carry
+static void import_pf(IsPf* pf, const uint8_t* b, int at) {
+    pf->target = G(V2, b, at + 0x8);
+    pf->dir = G(V2, b, at + 0x10);
+    pf->axis = G(int, b, at + 0x18);
+    pf->axis_stuck = G(int, b, at + 0x1c);
+    pf->frame = G(int, b, at + 0x20);
+    pf->grid = G(int, b, at + 0x24);
+    pf->repath = G(int, b, at + 0x28);
+    pf->random = G(int, b, at + 0x2c);
+    pf->direct = G(uint8_t, b, at + 0x730);
+    pf->found = G(uint8_t, b, at + 0x731);
+    pf->last = G(V2, b, at + 0x734);
+    pf->crush = G(uint8_t, b, at + 0x73c);
+    pf->evade = G(int, b, at + 0x740);
+    pf->penalty = G(float, b, at + 0x744);
+    pf->fear = G(float, b, at + 0x748);
+}
+
 static void import_ent(IsEnt* e, const uint8_t* b) {
     memset(e, 0, sizeof(*e));
     e->index = G(int, b, 0x28);
@@ -444,6 +466,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         for (int i = 0; i < 60; i++) {
             f->delayed_pos[i] = G(V2, b, 0x748 + i * 8);
         }
+        import_pf(&f->pf, b, 0x930);
     }
     // Lasers and the AIs that steer by the sprite's rotation
     if (e->type == 7 || e->type == 0x19 || e->type == 27 || e->type == 225 || e->type == 240
@@ -492,25 +515,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         n->regen = G(int, b, 0x1054);
         n->boss_color = G(int, b, 0x1058);
         n->group = G(int, b, 0x105c);
-        IsPf* pf = &n->pf;
-        pf->target = G(V2, b, 0x750);
-        pf->dir = G(V2, b, 0x758);
-        pf->axis = G(int, b, 0x760);
-        pf->axis_stuck = G(int, b, 0x764);
-        pf->frame = G(int, b, 0x768);
-        pf->grid = G(int, b, 0x76c);
-        pf->repath = G(int, b, 0x770);
-        pf->random = G(int, b, 0x774);
-        pf->direct = G(uint8_t, b, 0xe78);
-        pf->found = G(uint8_t, b, 0xe79);
-        pf->last = G(V2, b, 0xe7c);
-        pf->crush = G(uint8_t, b, 0xe84);
-        pf->evade = G(int, b, 0xe88);
-        pf->penalty = G(float, b, 0xe8c);
-        pf->fear = G(float, b, 0xe90);
-        // FindGridPath's cost cells (the game's int32 array at +0x30) are imported by
-        // import_game into IsGame's pool: their negative visited marks steer the
-        // follow-up steps, so they are sim state the trace has to carry
+        import_pf(&n->pf, b, 0x748);
     }
 }
 
@@ -882,12 +887,12 @@ static void import_mt(IsMt* m, const Rec* r) {
 // The whole modelled state of an 'F' record: room, MT, player and the update list
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
-    // the creeps (0x16..0x1a), the roundy's waves (0x3d, 0x43), the ambient dust (0x15),
-    // the Duke of Flies' fly (0x21), the gaper's blood explosion (0x33), the red candle
-    // flame (0x34), and the dark fire's ember (0x42)
-    return (uint32_t)(variant - 0x16) < 5 || variant == 0x3d || variant == 0x43
-        || variant == 0x15 || variant == 0x21 || variant == 0x33 || variant == 0x34
-        || variant == 0x42;
+    // the creeps (0x16..0x1a) and the player's red creep (0x2e), the roundy's waves (0x3d,
+    // 0x43), the ambient dust (0x15), the Duke of Flies' fly (0x21), the gaper's blood
+    // explosion (0x33), the red candle flame (0x34), and the dark fire's ember (0x42)
+    return (uint32_t)(variant - 0x16) < 5 || variant == 0x2e || variant == 0x3d
+        || variant == 0x43 || variant == 0x15 || variant == 0x21 || variant == 0x33
+        || variant == 0x34 || variant == 0x42;
 }
 
 static int modelled(int type, int variant) {
@@ -1124,11 +1129,14 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             continue;
         }
         import_ent(&g->ent[slot[i]], e->b);
-        if (is_enemy(&g->ent[slot[i]])) {
-            // the pathfinder's cells, int32 in the game's NPCAI_Pathfinder, int16 here
+        const IsEnt* ie = &g->ent[slot[i]];
+        if (is_enemy(ie) || (ie->type == 3 && ie->variant == 0x43)) {
+            // the pathfinder's cells, int32 in the game's NPCAI_Pathfinder, int16 here (the
+            // Punching Bag's pathfinder is the familiar's at +0x930)
+            int at = ie->type == 3 ? 0x960 : 0x778;
             int16_t* costs = is_pf_costs(g, slot[i]);
             for (int k = 0; k < IS_GRID_MAX; k++) {
-                costs[k] = (int16_t)G(int32_t, e->b, 0x778 + 4 * k);
+                costs[k] = (int16_t)G(int32_t, e->b, at + 4 * k);
             }
         }
         import_damage(&g->ent[slot[i]], r, e->addr);

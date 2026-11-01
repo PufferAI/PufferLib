@@ -656,8 +656,11 @@ typedef struct IsPf {
 // up to index 8 are read
 #define IS_TRAIL 16
 
-// Entity_NPC members
+// Entity_NPC members. The pathfinder comes first: IsFamiliar starts with one too, so
+// within IsEnt's union the two share it as a common initial sequence and the
+// NPCAI_Pathfinder code, which reads e->u.npc.pf, steers the Punching Bag as well
 typedef struct IsNpc {
+    IsPf pf;                        // +0x748 NPCAI_Pathfinder
     int state_frame;                // +0x740 StateFrame
     uint32_t state;                 // +0xec8 State (1 appearing, 0x11/0x12 dying)
     uint32_t saved_state;           // +0xecc state restored after appearing
@@ -688,7 +691,6 @@ typedef struct IsNpc {
     int regen;                      // +0x1054 regenerating-champion frames (0 off)
     V2 trail_pos[IS_TRAIL], trail_vel[IS_TRAIL];    // +0xf30, +0xf80 larryjr's/pin's trails
     int n_trail;                    // their deques' size (the game's only grows)
-    IsPf pf;                        // +0x748 NPCAI_Pathfinder
 } IsNpc;
 
 // Entity_Pickup members (+0xc28..); the price display is a second ANM2 at +0x740 that
@@ -742,8 +744,10 @@ typedef struct IsBomb {
 
 // Entity_Familiar members (+0x740..). The layout's named members end at RoomClearCount;
 // the offsets in between are the game's unnamed fields (the orbit distance vector, the
-// spawn countdown, the delirium flag and move_delayed's ring index)
+// spawn countdown, the delirium flag and move_delayed's ring index). The NPCAI_Pathfinder
+// comes first, as in IsNpc (see there)
 typedef struct IsFamiliar {
+    IsPf pf;                        // +0x930 NPCAI_Pathfinder (the Punching Bag's)
     int player;                     // +0x740 Player (slot)
     int fire_cooldown;              // +0x10b0 FireCooldown (negative while charging)
     int head_frame_delay;           // +0x10b4 HeadFrameDelay
@@ -4126,7 +4130,7 @@ bone_damage_done:
 // ---- NPCs ----
 
 // NPCAI_Pathfinder::Reset, defined in the pathfinder section below (Entity_NPC::Init)
-IS_FN void is_pf_reset(IsNpc* n);
+IS_FN void is_pf_reset(IsPf* pf);
 
 // PersistentGameData::Unlocked, defined with the pickups below (the boss color roll)
 IS_FN int is_unlocked(const IsGame* g, int id);
@@ -4232,6 +4236,24 @@ IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int 
     e->damage_flags |= flags;
     e->damage_taken = amount + e->damage_taken;
     return 1;
+}
+
+// Entity_Familiar::TakeDamage: a familiar takes the hit as an entity, with flag 0x40 (most
+// have no hit points, so nothing is taken); the Punching Bag, hit, is knocked 5 units away
+// from where the source's EntityRef was made (a null ref sits at the origin)
+IS_FN int is_familiar_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags,
+        int countdown, int src) {
+    assert(e->variant != 0x3e);   // Isaac's Heart hands the hit to the player
+    assert(!(g->challenge == 0x1e && e->variant == 0x43));   // so does that challenge's bag
+    int taken = is_take_damage(g, e, amount, flags | 0x40, countdown, src);
+    if (taken && e->variant == 0x43) {
+        V2 from = src >= 0 ? g->ent[src].pos : v2(0, 0);
+        V2 knock = v2_mul(v2_norm(v2_sub(e->pos, from)), 5.0f);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(knock, e->friction));
+        }
+    }
+    return taken;
 }
 
 // Entity::HasMortalDamage
@@ -4615,7 +4637,7 @@ IS_FN void is_npc_morph(IsGame* g, int s, int type, int variant, int subtype, in
     is_entity_load_config(g, e);
     is_npc_load_config(g, e);
     e->hp = e->max_hp < e->hp ? e->max_hp : e->hp;
-    is_pf_reset(n);
+    is_pf_reset(&n->pf);
 }
 
 // Entity_NPC::Init
@@ -4654,15 +4676,35 @@ IS_FN void is_npc_init(IsGame* g, IsEnt* e) {
     n->ee4 = 0;
     n->ed0 = 0;
     n->ai_speed = 1.0f;
-    is_pf_reset(n);
+    is_pf_reset(&n->pf);
     if (n->boss) {
         g->room_bosses++;   // Room::TriggerBossSpawn
     }
 }
 
-// Entity_NPC::GetPlayerTarget for one player and an uncharmed NPC
+// Entity_NPC::GetPlayerTarget for one player and an uncharmed NPC: its own Target if set,
+// else the player, unless a Punching Bag is nearer and the NPC follows decoys (its +0xed8
+// not negative, not friendly, not 0xd5). The player's own decoys (GetNPCTarget's +0x26a8
+// to +0x26b8) are not modelled
 IS_FN int is_player_target(const IsGame* g, const IsEnt* e) {
-    return 0;
+    if (e->type == 0x35) {
+        return 0;
+    }
+    assert(!(e->flags & 0x100));   // a charmed NPC targets the nearest other enemy
+    if (e->target >= 0) {
+        return e->target;
+    }
+    int t = 0;
+    if (e->type != 0xd5 && 0 <= e->u.npc.ed8 && !(e->flags & 0x20000000)) {
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_type(g, 3, 0x43, q);
+        for (int k = 0; k < n; k++) {
+            if (v2_dist_sq(e->pos, g->ent[q[k]].pos) < v2_dist_sq(e->pos, g->ent[t].pos)) {
+                t = q[k];
+            }
+        }
+    }
+    return t;
 }
 
 // Game::GetRandomPlayer: a shuffled copy of the player list, the first player within
@@ -5903,22 +5945,23 @@ IS_FN void is_pf_free_costs(IsGame* g, int s) {
     }
 }
 
-IS_FN void is_pf_reset(IsNpc* n) {
-    n->pf.grid = -1;
-    n->pf.repath = 0;
-    n->pf.random = 0;
-    n->pf.direct = 0;
-    n->pf.found = 0;
-    n->pf.last = v2(0, 0);
-    n->pf.evade = 0;
-    n->pf.penalty = 0.0f;
-    n->pf.fear = 0.0f;
-    n->pf.axis = -1;
-    n->pf.axis_stuck = 0;
-    n->pf.frame = -1;
-    n->pf.crush = 0;
-    n->pf.target = v2(0, 0);
-    n->pf.dir = v2(0, 0);
+// NPCAI_Pathfinder::Reset (its constructor ends with it too)
+IS_FN void is_pf_reset(IsPf* pf) {
+    pf->grid = -1;
+    pf->repath = 0;
+    pf->random = 0;
+    pf->direct = 0;
+    pf->found = 0;
+    pf->last = v2(0, 0);
+    pf->evade = 0;
+    pf->penalty = 0.0f;
+    pf->fear = 0.0f;
+    pf->axis = -1;
+    pf->axis_stuck = 0;
+    pf->frame = -1;
+    pf->crush = 0;
+    pf->target = v2(0, 0);
+    pf->dir = v2(0, 0);
 }
 
 // NPCAI_Pathfinder::UpdateGridIndex
@@ -15902,12 +15945,8 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
                 continue;
             }
             if (t == 3) {
-                // Entity_Familiar::TakeDamage: Isaac's Heart (0x3e) passes the hit to the
-                // player and the Punching Bag (0x43) is knocked back; every other familiar
-                // takes it as an entity (with no hit points, as most have, it is ignored)
-                assert(e->variant != 0x3e && e->variant != 0x43);
-                is_take_damage(g, e, 50.0f <= strength ? 2.0f : 1.0f,
-                    dmg_flags | 0x40, 30, source);
+                is_familiar_take_damage(g, e, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags,
+                    30, source);
             } else {
                 is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags, source);
             }
@@ -16280,13 +16319,15 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     f->sprite_scale = v2(1, 1);
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
-    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20) {
-        // the creeps: gone after 0x7d frames unless the spawner lengthens it (the mega
-        // clotty does), and they reach the tail's Mass/ent_coll
+    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2e) {
+        // the creeps and the player's red creep (0x2e): gone after 0x7d frames unless the
+        // spawner lengthens it (the mega clotty does), and they reach the tail's Mass/ent_coll.
+        // Trinket 0x6a makes a player creep 1.75 times bigger
         f->timeout = 0x7d;
-        assert(e->variant == 0x16 || e->variant == 0x17 || e->variant == 0x18
-            || e->variant == 0x19 || e->variant == 0x1a);  // 0x20 is the lost-contact creep
-        assert(!is_has_trinket(g, &g->player, 0x6a));   // its creeps are 1.75x bigger
+        assert(e->variant != 0x20);   // the lost-contact creep
+        if (is_player_creep(e->variant) && is_has_trinket(g, &g->player, 0x6a)) {
+            f->scale = f->scale * 1.75f;
+        }
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
@@ -16726,10 +16767,14 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         }
         timeout = f->timeout;
     } else {
-        // the creeps: 0x16..0x1a
-        assert((uint32_t)(e->variant - 0x16) < 5);
+        // the creeps: 0x16..0x1a and the player's red creep (0x2e)
+        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e);
         if (f->state == 0) {
             is_effect_creep_first(g, e);
+            if (e->variant == 0x2e) {
+                is_sprite_set_frame(&e->sprite, 0);
+                is_sprite_stop(&e->sprite);
+            }
         }
         if (e->dead) {
             // a dead creep shrinks away, its scale 0.98 per update, then is removed
@@ -16737,6 +16782,24 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             f->state++;
             if (0x28 < f->state) {
                 is_remove(e);
+            }
+        } else if (e->variant == 0x2e) {
+            // its CollisionDamage (2) to each grounded vulnerable enemy it reaches, the
+            // reach squashed vertically, every 10 frames per enemy
+            float r = e->size * f->sprite_scale.x;
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_radius(g, e->pos, r, 8, q);
+            for (int k = 0; k < n; k++) {
+                IsEnt* o = &g->ent[q[k]];
+                if (!is_vulnerable_enemy(o) || is_flying(o)) {
+                    continue;
+                }
+                V2 d = v2_sub(o->pos, e->pos);
+                d.y = d.y * 1.75f;
+                float reach = r + o->size;
+                if (v2_len_sq(d) < reach * reach) {
+                    is_take_damage(g, o, e->coll_damage, 0x50, 10, s);
+                }
             }
         } else if (e->variant <= 0x18) {
             const IsEnt* pl = &g->ent[0];
@@ -16779,8 +16842,10 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                 }
             }
         }
-        // they only survive while the room still has enemies and is not cleared yet
-        if (!(e->flags & 0x20000000) && (is_desc(g, g->room_index)->flags & 1)
+        // the enemies' creeps only survive while the room still has enemies and is not
+        // cleared yet
+        if (!(e->flags & 0x20000000) && !is_player_creep(e->variant)
+                && (is_desc(g, g->room_index)->flags & 1)
                 && g->room_enemies + g->room_enemies_new < 1) {
             e->dead = 1;
         }
@@ -23930,7 +23995,7 @@ IS_FN IS_NOINLINE void is_npc_champion_update(IsGame* g, int s) {
                 if (t == 0x56 || t == 0x22 || t == 0x36 || t == 0xf6 || t == 0x1d) {
                     e->target_pos = v2(0, 0);
                 }
-                is_pf_reset(n);
+                is_pf_reset(&n->pf);
             }
         }
     }
@@ -26029,6 +26094,89 @@ IS_FN void is_ai_chubby(IsGame* g, int s) {
     e->ent_coll = coll;
 }
 
+// Entity_Familiar::ai_punchingbag: with an enemy within 50 units the bag stops walking
+// (SubType 1 becomes 0) and evades the mean position of the threats: the unfriendly
+// vulnerable enemies, fireplaces and bombs among them, then the red poops in the cells 50
+// units around it (each cell once, in index order: a std::set). Otherwise it stands
+// (SubType 0) and walks to a random spot of the room (SubType 1) in turns, 15 + Random(30)
+// and 15 + Random(20) frames each
+IS_FN void is_ai_punchingbag(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    const IsRoom* r = &g->room;
+    assert(g->challenge != 0x1e);   // that challenge's bag dies with the player (0xdead)
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_radius(g, e->pos, 50.0f, 8, q);
+    if (nq != 0) {
+        if (e->subtype == 1) {
+            e->subtype = 0;
+            is_pf_reset(&f->pf);
+        }
+        V2 sum = v2(0, 0);
+        int n = 0;
+        for (int k = 0; k < nq; k++) {
+            const IsEnt* o = &g->ent[q[k]];
+            if ((is_vulnerable_enemy(o) && !(o->flags & 0x20000000)) || o->type == 0x21
+                    || o->type == 4) {
+                sum = v2_add(sum, o->pos);
+                n++;
+            }
+        }
+        int cells[8];
+        int nc = 0;
+        for (int i = 0; i < 8; i++) {
+            V2 at = v2_add(e->pos, v2_mul(is_from_angle((float)i * 45.0f), 50.0f));
+            int c = is_grid_index(r, at);
+            int k = nc;
+            while (0 < k && c < cells[k - 1]) {
+                k--;
+            }
+            if (k == 0 || cells[k - 1] != c) {
+                memmove(&cells[k + 1], &cells[k], (size_t)(nc - k) * sizeof(int));
+                cells[k] = c;
+                nc++;
+            }
+        }
+        for (int i = 0; i < nc; i++) {
+            int c = cells[i];
+            if ((uint32_t)c <= 0x1bf && r->grid[c].type == IS_GRID_POOP
+                    && r->grid[c].variant == 1) {
+                sum = v2_add(sum, is_grid_entity_pos(r, c));
+                n++;
+            }
+        }
+        is_pf_evade_target(g, s, v2_div(sum, (float)n));
+    }
+    if (e->subtype == 0) {
+        if (f->f_10f8-- < 1) {
+            e->subtype = 1;
+            f->f_10f8 = (int)is_random_n(&g->mt, 0x1e) + 0xf;
+            V2 size = v2(r->right - r->left, r->bottom - r->top);
+            float ry = is_random(&g->mt);
+            float rx = is_random(&g->mt);
+            e->target_pos = v2_add(v2(r->left, r->top), v2(rx * size.x, ry * size.y));
+        }
+    } else if (e->subtype == 1) {
+        is_pf_find_grid_path(g, s, e->target_pos, 0.8f, 0, 1);
+        if (f->f_10f8-- < 1) {
+            int wait = (int)is_random_n(&g->mt, 0x14);
+            e->subtype = 0;
+            f->f_10f8 = wait + 0xf;
+            is_pf_reset(&f->pf);
+        }
+    }
+    if (v2_len_sq(e->vel) <= 1.0f) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    } else {
+        is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        e->flip_x = e->vel.x < 0.0f;
+    }
+    e->visible = 1;
+    e->grid_coll = 5;
+    e->ent_coll = 3;
+    e->friction = e->friction * 0.8f;
+}
+
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
 IS_FN void is_familiar_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -26338,6 +26486,28 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->vel = v2_sub(at, e->pos);
         break;
     }
+    case 0x43:
+        is_ai_punchingbag(g, s);
+        break;
+    case 0x37:
+        // Headless Baby: a blood splat every third frame and, on three even frames in five,
+        // red creep (0x2e), each at a random sprite scale and updated at once
+        is_familiar_follow_parent(g, e);
+        if (is_frame(g, e, 3, 0)) {
+            (void)is_random(&g->mt);   // the splat's scale
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 7);
+            is_hook(g, 'U', 7);
+        }
+        if (is_frame(g, e, 2, 0) && 1 < is_random_n(&g->mt, 5)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 1000, 0x2e, 0, e->pos, v2(0, 0), s, seed);
+            float k = is_random(&g->mt) * 0.5f + 0.2f;
+            g->ent[c].u.eff.sprite_scale = v2(k, k);
+            is_effect_update(g, c);
+            is_hook(g, 'E', c);   // the creep's own update, inside the familiar's
+        }
+        break;
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -26469,8 +26639,9 @@ IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e) {
 
 // Entity_Familiar::handle_collision's body (FUN_0057e680) for the plain familiars: the
 // BFFS! size multiplier, the contact damage dealt once per enemy Index (the +0x1100 set)
-// and the variants' exceptions. Every path this port reaches returns 1: a familiar is
-// never pushed by what it hits, and only some variants hurt by contact at all
+// and the variants' exceptions. A familiar is never pushed by what it hits (it answers 1),
+// but the Punching Bag and the Forgotten's body answer whether o is the player, so
+// anything else pushes them; only some variants hurt by contact at all
 IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsFamiliar* f = &e->u.familiar;
     int v = e->variant;
@@ -26479,8 +26650,9 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     assert(v != 0x57);   // Lil Delirium scales the damage by its own speed
     assert(v != 0x7f);   // the trinket contact effects
     assert(v != 0x5d);   // the bum friend's collide animation and gift
+    int answer = v == 0x43 || v == 900 ? o->type == 1 : 1;
     if (!first) {
-        return 1;
+        return answer;
     }
     if (is_vulnerable_enemy(o) && (0.0f < e->coll_damage || v == 0x21 || v == 0x7e)) {
         int seen = 0;
@@ -26584,8 +26756,7 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             o->dead = 1;
         }
     }
-    assert(v != 0x43 && v != 900);   // their answer is whether o is the player
-    return 1;
+    return answer;
 }
 
 // Entity_Familiar::Init: the members' defaults, the follower/orbit attachment and the
@@ -26607,6 +26778,7 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     f->last_direction = -1;
     f->f_10f8 = 0;
     f->layer_scale = 1.0f;
+    is_pf_reset(&f->pf);   // the NPCAI_Pathfinder member's constructor
     f->state = 0;
     f->spawn_countdown = 5;
     if (e->variant != 0x5d && e->variant != 0x11 && e->variant != 0x60) {
@@ -26698,7 +26870,10 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     case 0x74:
         is_sprite_stop(&e->sprite);   // Bloodshot Eye: its update sets the frame
         break;
-    case 0x49: case 0x43: case 0x55: case 0x73: case 0x76: case 0x77: case 0x78:
+    case 0x43:
+        e->invincible = 1;   // the Punching Bag: hits only knock it about
+        break;
+    case 0x49: case 0x55: case 0x73: case 0x76: case 0x77: case 0x78:
     case 0x79: case 0x7a: case 0x7d: case 0x80: case 900:
         assert(0);
         break;
@@ -30700,6 +30875,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             is_kill(g, e);
         }
     }
+    // the second call hits the Punching Bag (or Isaac's Heart) with the contact damage
+    if (!first && o->type == 3 && (o->variant == 0x43 || o->variant == 0x3e)) {
+        is_familiar_take_damage(g, o, e->coll_damage, 0, 0x1e, (int)(e - g->ent));
+    }
     // Gurdy Jr.'s slide kills the pooters out of its back
     if (t == 0x63 && o->type == 0xe && e->u.npc.state == 8) {
         is_kill(g, o);
@@ -30720,13 +30899,21 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
 
 // Entity_Projectile::handle_collision's body (FUN_006b9d70) for a plain enemy shot: it dies
 // on the player and hurts by a half heart (a full one when large); a GREED shot (a
-// colour-3 champion's) steals a coin and scatters the player's coins around
+// colour-3 champion's) steals a coin and scatters the player's coins around. Of the
+// familiars it only hits the Punching Bag and Isaac's Heart, the same way
 IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
     assert(!(p->flags & 0x80000080));  // can't-hit-player, hit-enemies
+    if (!first && o->type == 3 && (o->variant == 0x3e || o->variant == 0x43)) {
+        e->dead = 1;
+        if (!(p->flags & 2)) {
+            assert(!is_has_collectible(&g->player, 0xf2));   // its damage roll
+            is_familiar_take_damage(g, o, p->scale <= 1.15f ? 1.0f : 2.0f, 0, 0x1e,
+                (int)(e - g->ent));
+        }
+        return 0;
+    }
     if (first || o->type != 1) {
-        // Entity_Projectile::handle_collision only hits these two familiar variants.
-        assert(first || o->type != 3 || (o->variant != 0x3e && o->variant != 0x43));
         return 0;
     }
     e->dead = 1;

@@ -2642,14 +2642,15 @@ ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
     "split": [104], "bounce": [5], "persist": [169], "grow": [132]}
 
 
-def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True):
+def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True,
+        foe_types=(18, 13)):
     # the pedestals are spawned before the first recorded frame: a spawn inside the command
     # loop would run its Init (and its MT draws) between frames, which the 'F' records
     # cannot replay, and the trace goes malformed from there. The player keeps returning to
     # the pedestal stack (they are all at its start position), picking one up per item
-    # animation while it walks and shoots among flies (or at the walls without foes: an
-    # item whose hit effects are not ported still fires and splashes); "debug 3" keeps the
-    # run alive.
+    # animation while it walks and shoots among flies (`foe_types` alternate; gapers for the
+    # ground effects that skip flying enemies) or at the walls without foes (an item whose
+    # hit effects are not ported still fires and splashes); "debug 3" keeps the run alive.
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for i in ids:
         g.lua("Isaac.Spawn(5, 100, %d, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) "
@@ -2657,7 +2658,7 @@ def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True):
     for i in range(4 if foes else 0):
         x, y = 160 + 100 * i, 180 + 160 * (i % 2)
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
-            % (13 if i % 2 else 18, x, y))
+            % (foe_types[i % 2], x, y))
     x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
     g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2 | bits)])
     held, left, n, use = 0, 0, 0, 0
@@ -3913,6 +3914,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-guillotine": (lambda g, t, f, r: items_walk(g, t, f, r, [206]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-headless-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [269], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-punching-bag": (lambda g, t, f, r: items_walk(g, t, f, r, [281]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-punching-bag-gapers": (lambda g, t, f, r: items_walk(g, t, f, r, [281], 8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-champion": (blue_fly_champion, ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-fight": (blue_fly_fight, ["--set-stage=1", "--set-stage-type=0"]),
     "blue-fly-doors": (blue_fly_doors, ["--set-stage=1", "--set-stage-type=0"]),
