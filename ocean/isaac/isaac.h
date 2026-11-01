@@ -2052,8 +2052,12 @@ IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtyp
     e->stop_pos = v2(0, 0);
 }
 
-// Entity_Tear::reset_sprite_scale's gameplay part: collision radius from the scale
+// Entity_Tear::reset_sprite_scale's gameplay part: Death's Touch's scythe (variant 8)
+// doubles its own Scale, then the collision radius follows the scale
 IS_FN void is_tear_reset_scale(IsEnt* e) {
+    if (e->variant == 8) {
+        e->u.tear.scale = e->u.tear.scale + e->u.tear.scale;
+    }
     const IsConfig* c = &IS_TAB(IS_CONFIGS)[e->config];
     is_set_size(e, c->size * e->u.tear.scale, e->size_multi, c->n_points);
 }
@@ -2614,6 +2618,8 @@ IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, fl
 IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
     int crush);
 IS_FN void is_tear_update(IsGame* g, int s);
+IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
+IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
@@ -2665,6 +2671,11 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
+    // the flags whose Update branches are not ported: wiggle, explosive, orbit, wait, quad
+    // split, bounce, shrink, attractor, pulse, spiral, flat, square, glow, 1 << 35,
+    // continuum, tractor beam, mysterious liquid, 1 << 44, 1 << 46, acid, laser, pop,
+    // 1 << 57, laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1f8159198eaf1400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -2696,9 +2707,35 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             snd = 0x96;
             v = 0xb;
             break;
+        case 2:
+            // Tough Love's tooth: eight tooth particles at Random() * 3 + 2 speed, a dropped
+            // Random(), then the 0x61 splash
+            snd = 0xb5;
+            v = 0x61;
+            (void)is_random(&g->mt);
+            is_spawn_particles(g, e->pos, 0x23, 8);
+            (void)is_random(&g->mt);
+            break;
+        case 8:
+            snd = 0x96;
+            v = 0x14;
+            break;
+        case 0xd: case 0x17: case 0x1c: case 0x1d: {
+            // nails and razors burst Random(2) + 2 particles (0x56), the bone tear 4 tooth
+            // particles (0x23), at Random() * 3 + 2 speed; a dropped Random() follows, then
+            // the 0x61 splash
+            snd = 0x8a;
+            v = 0x61;
+            (void)is_random(&g->mt);
+            int bone = e->variant == 0x1d;
+            int k = bone ? 4 : (int)is_random_n(&g->mt, 2) + 2;
+            is_spawn_particles(g, e->pos, bone ? 0x23 : 0x56, k);
+            (void)is_random(&g->mt);
+            break;
+        }
         default:
-            // variants 2, 4, 8, 0xd, 0x12, 0x14, 0x17, 0x1c, 0x1d and 0x1e splash with
-            // Game::SpawnParticles bursts instead of an effect entity
+            // variants 4, 0x12, 0x14 and 0x1e splash with Game::SpawnParticles bursts
+            // instead of an effect entity
             assert(0);
             snd = 0;
             v = 0;
@@ -2888,14 +2925,98 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     float scale = (float)((double)(dmg * 0.04f * 1.0f + 0.6f)
         + sqrt((double)(1.0f * dmg)) * 0.15000000596046448);
     uint64_t flags = p->tear_flags;
-    // GetTearHitParams: The Common Cold rolls separately for each tear.
+    float height = p->tear_height;
+    int variant = 0;
+    // Entity_Player::GetTearHitParams block by block (an unported item's block is left out:
+    // its pickup asserts); the luck scalings are float products, truncated
+    // trinket 0x1e: a poison tear on Random(10 - Luck * 0.5) == 0
+    if (is_has_trinket(g, p, 0x1e)) {
+        int n = 10 - (int)(p->luck * 0.5f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x10;
+        }
+    }
+    // trinket 0x1f: a piercing spectral tear (variant 0xb) on the same roll
+    if (is_has_trinket(g, p, 0x1f)) {
+        int n = 10 - (int)(p->luck * 0.5f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 3;
+            variant = 0xb;
+        }
+    }
+    // Mom's Contacts: a freezing tear on Random(5 - Luck * 0.15, 2 at the least) == 0
+    if (is_has_collectible(p, 0x6e) || is_has_effect(p, 0x6e)) {
+        int n = 5 - (int)(p->luck * 0.15f);
+        if (is_random_n(&g->mt, n > 1 ? n : 2) == 0) {
+            flags |= 0x20;
+        }
+    }
+    // The Common Cold: a poison tear on Random(4 - Luck * 0.25) == 0
     if (is_has_collectible(p, 0x67)) {
         int n = 4 - (int)(p->luck * 0.25f);
         if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
             flags |= 0x10;
         }
     }
-    float height = p->tear_height;
+    // Iron Bar: a confusing tear on Random(10 - Luck * 0.334) == 0
+    if (is_has_collectible(p, 0xc9) || is_has_effect(p, 0xc9)) {
+        int n = 10 - (int)(p->luck * 0.334f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x4000;
+        }
+    }
+    // Soy Milk halves the scale and Dead Onion adds half
+    if (is_has_collectible(p, 0x14a)) {
+        scale = scale * 0.5f;
+    }
+    if (is_has_collectible(p, 0x150)) {
+        scale = scale * 1.5f;
+    }
+    // the blood check (its bVar5): a blood item makes a blood tear (variant 1, 0xc for the
+    // trinket's 0xb) unless Soy Milk (0x14a) holds it back, 0x1b8, 0x1bb and 0x1ce always
+    // do, and 0x1bc does for the left eye's tear (the co-op baby's skin 0xd is never the
+    // player)
+    int plain = !is_has_collectible(p, 0xe6) && !is_has_collectible(p, 0xe5)
+        && !is_has_collectible(p, 7) && !is_has_collectible(p, 0x8a)
+        && !is_has_collectible(p, 0x50) && !is_has_collectible(p, 0xb7)
+        && !is_has_effect(p, 0x22) && !is_has_collectible(p, 0x5a)
+        && !is_has_effect(p, 0x7a) && !is_has_effect(p, 0x7e)
+        && !is_has_collectible(p, 399);
+    int blood = 1;
+    if ((is_has_collectible(p, 0x14a) || plain) && !is_has_collectible(p, 0x1b8)
+            && !is_has_collectible(p, 0x1bb) && !is_has_collectible(p, 0x1ce)) {
+        blood = is_has_collectible(p, 0x1bc) && p->eye < 0;
+    }
+    if (blood) {
+        variant = variant == 0xb ? 0xc : 1;
+    }
+    // Mom's Perfume and Abaddon: Random(100 - Luck) < 15 makes a fearful tear
+    if (is_has_collectible(p, 0xe4) || is_has_collectible(p, 0xe6)) {
+        int n = 100 - (int)p->luck;
+        if (is_random_n(&g->mt, n > 0 ? n : 1) < 0xf) {
+            flags |= 0x100000;
+        }
+    }
+    // Entity_Player::GetTearHitParams: Chemical Peel adds 2 damage to the left eye's tear
+    // (a coin flip when the eyes do not alternate) and makes it a blood tear
+    if (is_has_collectible(p, 0x9a)) {
+        int peel = p->eye < 0;
+        if (!peel && (p->player_type == 2 || is_has_collectible(p, 0x1bc)
+                || !p->weapon_tears || is_has_collectible(p, 0x13c))) {
+            peel = is_random_n(&g->mt, 2) == 0;
+        }
+        if (peel) {
+            dmg = dmg + 2.0f;
+            if (!blood) {
+                variant = 1;
+                blood = 1;
+            }
+        }
+    }
+    // Sulfuric Acid: an acid tear on Random(4) == 0
+    if (is_has_collectible(p, 0x1cf) && is_random_n(&g->mt, 4) == 0) {
+        flags |= 0x1000000000000ull;
+    }
     // Entity_Player::GetTearHitParams: Blood Clot modifies the left eye's tear.
     if (is_has_collectible(p, 0xfe)) {
         int clot = p->eye < 0;
@@ -2909,20 +3030,87 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
             height = height - 10.0f;
         }
     }
-    int variant = 0;
+    // Proptosis doubles the scale and Pisces adds a quarter
+    if (is_has_collectible(p, 0x105) || is_has_effect(p, 0x105)) {
+        scale = scale + scale;
+    }
+    if (is_has_collectible(p, 0x135)) {
+        scale = scale * 1.25f;
+    }
+    // the tear's look: Cupid's Arrow and Sagittarius 0xb, 8 Inch Nails 0xd and Pupula Duplex
+    // 0xe (also twice the scale), each with its own blood look; then Strange Attractor's 3
+    // and Compound Fracture's 0x1d
+    if (is_has_collectible(p, 0x30) || is_has_collectible(p, 0x132)) {
+        variant = blood ? 0xc : 0xb;
+    }
+    if (is_has_collectible(p, 0x167)) {
+        variant = blood ? 0x17 : 0xd;
+    }
+    if (is_has_collectible(p, 0x17b)) {
+        variant = blood ? 0xf : 0xe;
+        scale = scale + scale;
+    }
+    if (is_has_collectible(p, 0x13b) || is_has_effect(p, 0x13b)) {
+        variant = 3;
+    }
+    if (is_has_collectible(p, 0x1c5)) {
+        variant = 0x1d;
+    }
     if (is_has_collectible(p, 0x18e) && is_random_n(&g->mt, 10) == 0) {
-        // Entity_Player::GetTearHitParams: God's Flesh rolls once per tear.
-        // Entity_Player::GetTearHitParams: bloody shrink tears use a different variant.
-        assert(!is_has_collectible(p, 0xe6) && !is_has_collectible(p, 0xe5)
-            && !is_has_collectible(p, 7) && !is_has_collectible(p, 0x8a)
-            && !is_has_collectible(p, 0x50) && !is_has_collectible(p, 0xb7)
-            && !is_has_collectible(p, 0x5a) && !is_has_collectible(p, 0x18f)
-            && !is_has_collectible(p, 0x1b8) && !is_has_collectible(p, 0x1bb)
-            && !is_has_collectible(p, 0x1ce) && !is_has_collectible(p, 0x1bc)
-            && !is_has_effect(p, 0x22) && !is_has_effect(p, 0x7a)
-            && !is_has_effect(p, 0x7e));
+        // Entity_Player::GetTearHitParams: God's Flesh rolls once per tear; a blood tear
+        // shrinks as variant 0x11
         flags |= 0x20000000000ull;
-        variant = 0x10;
+        variant = blood ? 0x11 : 0x10;
+    }
+    // Pop! (0x21, 0x22 bloody), Fire Mind's 5 and Mysterious Liquid's 7
+    if (is_has_collectible(p, 0x211)) {
+        variant = blood ? 0x22 : 0x21;
+    }
+    if (is_has_collectible(p, 0x101) || is_has_effect(p, 0x101)) {
+        variant = 5;
+    }
+    if (is_has_collectible(p, 0x13d) || is_has_effect(p, 0x13d)) {
+        variant = 7;
+    }
+    // Dark Matter: variant 6, and a fearful tear on Random(3 - Luck * 0.1) == 0
+    if (is_has_collectible(p, 0x103) || is_has_effect(p, 0x103)) {
+        variant = 6;
+        int n = 3 - (int)(p->luck * 0.1f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x100000;
+        }
+    }
+    // Death's Touch
+    if (is_has_collectible(p, 0xed) || is_has_effect(p, 0xed)) {
+        variant = 8;
+    }
+    // Tough Love's tooth tear (variant 2) on Random(10 - Luck) == 0, at 3.2 times the
+    // player's damage
+    if (is_has_collectible(p, 0x96) || is_has_effect(p, 0x96)) {
+        int n = 10 - (int)p->luck;
+        if (is_random_n(&g->mt, n < 0 ? 0 : (uint32_t)n) == 0) {
+            variant = 2;
+            dmg = p->damage * 3.2f;
+        }
+    }
+    // Apple: Random(15 - Luck) == 0 makes a razor (0x1c) of 4 times the player's damage
+    if (is_has_collectible(p, 0x1bb)) {
+        int n = 15 - (int)p->luck;
+        if (is_random_n(&g->mt, n < 0 ? 0 : (uint32_t)n) == 0) {
+            variant = 0x1c;
+            dmg = p->damage * 4.0f;
+        }
+    }
+    // the tears weapon: an explosive tear at 0.4 of the scale, a quad split at 1.2, and the
+    // Forgotten's bone tear
+    if ((flags & 0x1000000000001000ull) == 0x1000) {
+        scale = scale * 0.4f;
+    }
+    if ((flags & 0x1000000000040000ull) == 0x40000) {
+        scale = scale * 1.2f;
+    }
+    if (p->player_type == 0x10 && variant != 8) {
+        variant = 0x1d;
     }
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 2, variant, 0, v2_add(at, vel), vel, 0, seed);
@@ -3258,6 +3446,7 @@ IS_FN void is_reset_item_state(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5, int costume);
+IS_FN void is_add_blue_flies(IsGame* g, int count, V2 pos, int target);
 IS_FN int is_get_effective_max_hearts(const IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
 IS_FN int is_holding_item(const IsPlayer* p);
@@ -3428,9 +3617,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
 // ---- Player damage ----
 
 IS_FN void is_kill(IsGame* g, IsEnt* e);
-IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
 IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies);
-IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 
 // Entity_Player::TakeDamage for Isaac without items: whole half-hearts (at least a full
 // heart from the Womb on), soul hearts before eternal and red, invincibility per half heart
@@ -3478,6 +3665,11 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         }
     }
     is_sound(g, 0x37, 2);
+    // Infestation: 1 to 3 blue flies (Random(3) + 1) at the player, aimed at nothing
+    if (is_has_collectible(p, 0x94)) {
+        int k = (int)is_random_n(&g->mt, 3);
+        is_add_blue_flies(g, k + 1, e->pos, -1);
+    }
     // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG.
     if (is_has_collectible(p, 0xdb)) {
         int chance = 10 - (int)(p->luck * 0.3f);
@@ -9878,7 +10070,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 21, 54, 60, 63, 68, 69, 75,
         76, 81, 87, 89, 90, 91, 106, 112, 116, 117, 122, 125, 134, 135,
-        139, 140, 142, 148, 150, 151, 152, 153, 154, 155, 156, 161, 162, 168,
+        139, 140, 142, 151, 152, 153, 155, 156, 161, 162, 168,
         180, 191, 199, 200, 202, 204, 205, 209, 210, 211, 212, 213, 215,
         217, 220, 221, 223, 225, 227, 229, 231, 234, 236, 238, 239, 241,
         242, 243, 244, 246, 247, 248, 249, 251, 252, 256, 258, 260, 262, 274, 276,
@@ -14554,6 +14746,13 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
             case 6: p->luck_up += change; break;
             }
         }
+    }
+    // Entity_Player::AddCollectible: Abaddon trades every red heart and container for six
+    // black hearts (Isaac has no secondary player to clear)
+    if (id == 0xe6) {
+        p->hearts = 0;
+        p->max_hearts = 0;
+        is_add_black_hearts(g, 12);
     }
     // Entity_Player::AddCollectible: Marbles, Polydactyly and Belly Button pickups.
     if (id == 0x21a || id == 0x1c6 || id == 0x1ca) {
@@ -29152,11 +29351,11 @@ IS_FN int is_can_be_damaged_from_velocity(const IsEnt* e, V2 v) {
 
 // Entity_Tear::handle_collision's body (FUN_006cf790) for a plain tear and enemy: the hit
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push).
-// Variant 1 (the Demon Baby's tear) has no branch of its own in the body either
+// Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
+// 0x1000000000000000, which the mask excludes)
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert((t->variant == 0 || t->variant == 1 || t->variant == 11 || t->variant == 0x10)
-        && !(tr->tear_flags & ~0x200000803d7ull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x200000803d7ull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -32135,6 +32334,15 @@ IS_FN void is_render_light_draws(IsGame* g) {
     }
 }
 
+// Room::Render's Random() and RandomUnitVector(): a player holding Hot Bombs (0x100) or Fire
+// Mind (0x101) glows on every render of the room, lit or not
+IS_FN void is_render_glow_draws(IsGame* g) {
+    if (is_has_collectible(&g->player, 0x100) || is_has_collectible(&g->player, 0x101)) {
+        is_mt_u32(&g->mt);
+        is_mt_u32(&g->mt);
+    }
+}
+
 // Entity_Player::TriggerNewRoom: the player is placed 40 units inside the door it came
 // through (the furniture and trinket paths are item code). A new floor's start room has no
 // entry door (Level+0x9a00 is -1): the first door is picked, and every later one replaces
@@ -32485,8 +32693,9 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
         // Room::PlayMusic: the treasure room's first visit rolls its jingle variant
         is_random_n(&g->mt, 4);
     }
-    // the room change's own PreRenderShadows of the new room
+    // the room change's own PreRenderShadows and Room::Render of the new room
     is_render_light_draws(g);
+    is_render_glow_draws(g);
 }
 
 // Room::check_player_enter_door: the player standing in an open door starts the walk
@@ -32579,6 +32788,7 @@ IS_FN void is_transition_frame(IsGame* g, uint32_t held) {
         }
         g->ent[0].visible = 0;
         is_render_light_draws(g);          // PreRenderShadows of the room being left
+        is_render_glow_draws(g);           // and its Room::Render
         g->trans_state = 3;
         is_change_room(g, g->trans_target, held);
         g->trans_fade = (float)g->trans_timer / (float)g->trans_dur;
@@ -35900,13 +36110,17 @@ IS_FN void is_minimap_update(IsGame* g) {
 }
 
 // Game::Render's draws (every 60 Hz frame renders before it updates): Random(3) for the
-// hallucination snapshot while the room's frame count is 30, then the light pass over the
-// update list. The values only move sprites, so only the draws are kept.
+// hallucination snapshot while the room's frame count is 30, the light pass over the update
+// list, then Room::Render's glow unless the room transition renders instead (its state 2 or
+// 3). The values only move sprites, so only the draws are kept.
 IS_FN void is_render(IsGame* g) {
     if (is_room_frame_count(g) == 30) {
         is_random_n(&g->mt, 3);
     }
     is_render_light_draws(g);
+    if ((uint32_t)(g->trans_state - 2) >= 2) {
+        is_render_glow_draws(g);
+    }
     is_hook(g, 'R', 0);
 }
 

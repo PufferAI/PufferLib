@@ -2544,17 +2544,19 @@ ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
     "split": [104], "bounce": [5], "persist": [169], "grow": [132]}
 
 
-def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False):
+def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True):
     # the pedestals are spawned before the first recorded frame: a spawn inside the command
     # loop would run its Init (and its MT draws) between frames, which the 'F' records
     # cannot replay, and the trace goes malformed from there. The player keeps returning to
     # the pedestal stack (they are all at its start position), picking one up per item
-    # animation while it walks and shoots among flies; "debug 3" keeps the run alive.
+    # animation while it walks and shoots among flies (or at the walls without foes: an
+    # item whose hit effects are not ported still fires and splashes); "debug 3" keeps the
+    # run alive.
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for i in ids:
         g.lua("Isaac.Spawn(5, 100, %d, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) "
             "return 1" % i)
-    for i in range(4):
+    for i in range(4 if foes else 0):
         x, y = 160 + 100 * i, 180 + 160 * (i % 2)
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (13 if i % 2 else 18, x, y))
@@ -2583,6 +2585,15 @@ def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False):
         record_sync(g, t, kind, args, held | use)
         g.reply(["held %d" % (held | use)])
 
+
+def items_trinket_walk(g, t, frames, rng, trinket):
+    g.lua("Isaac.GetPlayer(0):AddTrinket(%d) return 1" % trinket)
+    items_walk(g, t, frames, rng, [])
+
+
+def walkthrough_item(g, t, frames, rng, item):
+    g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
+    walkthrough(g, t, frames, rng)
 
 
 def camwalk(g, t, frames, rng):
@@ -3587,6 +3598,50 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-adrenaline-damage": (lambda g, t, f, r: items_health_damage(g, t, f, r, 493),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-infestation": (lambda g, t, f, r: items_walk(g, t, f, r, [148]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-infestation-damage": (lambda g, t, f, r: items_health_damage(g, t, f, r, 148),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-martyr": (lambda g, t, f, r: items_walk(g, t, f, r, [7]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pact": (lambda g, t, f, r: items_walk(g, t, f, r, [80]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-chemical-peel": (lambda g, t, f, r: items_walk(g, t, f, r, [154]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-tough-love": (lambda g, t, f, r: items_walk(g, t, f, r, [150]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-soy-milk": (lambda g, t, f, r: items_walk(g, t, f, r, [330]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-dead-onion": (lambda g, t, f, r: items_walk(g, t, f, r, [336]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-sagittarius": (lambda g, t, f, r: items_walk(g, t, f, r, [306]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pupula": (lambda g, t, f, r: items_walk(g, t, f, r, [379]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-deaths-touch": (lambda g, t, f, r: items_walk(g, t, f, r, [237]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-apple": (lambda g, t, f, r: items_walk(g, t, f, r, [443]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-pinky-eye": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 30),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-push-pin": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 31),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-contacts-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [110], foes=False),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-iron-bar-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [201], foes=False),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-perfume-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [228], foes=False),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-abaddon-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [230], foes=False),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-pisces-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [309], foes=False),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-nails-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [359], foes=False),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-fire-mind-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [257], foes=False),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-dark-matter-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [259],
+        foes=False), ["--set-stage=1", "--set-stage-type=0"]),
     "items-mascara": (lambda g, t, f, r: items_walk(g, t, f, r, [310]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-mascara-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 310),
@@ -3720,6 +3775,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "award-conquest": (lambda g, t, f, r: award_room(g, t, f, r, 5, 0x26), ["--set-stage=1",
         "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-fire-mind": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 257),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "floors1": (floors, ["--set-stage=1", "--set-stage-type=0"]),
     "maze": (maze, ["--set-stage=1", "--set-stage-type=0"]),
     "mazewalk": (lambda g, t, f, r: walkthrough(g, t, f, r, curse=0x20),

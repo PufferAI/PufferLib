@@ -127,6 +127,34 @@ Known gaps (parity only, nothing asserts):
 - Little Horn's SubType 2 death draws one value more in the game (devil-room23,
   angel-room23 and -26).
 
+## Progress: collectibles (1 November)
+
+Merged, each new item traced on two seeds, the shared set at 0 (520 frame traces):
+
+- Infestation's blue flies on damage, Chemical Peel's left-eye tear and Tough Love's tooth
+  tears (and the tooth's splash: eight particles and effect 0x61).
+- The parity test compares every entity's Variant. Until now the frame import overwrote a
+  tear's variant with the game's, so the fire code's choice was never checked: the sim
+  fired plain tears for Blood of the Martyr, The Pact and the other blood items, and
+  Cupid's Arrow's arrow only came from the import.
+- Entity_Player::GetTearHitParams in full for every collectible that picks up: the blood
+  check; the per-tear rolls of trinkets 30 and 31, Mom's Contacts, Iron Bar, Mom's Perfume
+  and Abaddon, Sulfuric Acid, Dark Matter and Apple; the scales of Soy Milk, Dead Onion,
+  Proptosis, Pisces, Pupula Duplex and the explosive and quad-split tears; the looks of
+  Cupid's Arrow, Sagittarius, 8 Inch Nails, Pupula Duplex, Strange Attractor, Compound
+  Fracture, Pop!, Fire Mind, Mysterious Liquid, Dark Matter and Death's Touch. Every
+  multiply is single precision (the binary's constants are floats).
+- Death's Touch's scythe doubles its own Scale (Entity_Tear::reset_sprite_scale);
+  Abaddon's pickup trades the red hearts for six black ones; Room::Render's glow around a
+  player holding Fire Mind or Hot Bombs draws twice a render (not while the room
+  transition renders instead).
+- `is_tear_update` asserts on the flags whose Entity_Tear::Update branches are not ported:
+  such a tear (explosive, wait, quad split, orbit, bounce, shrink, attractor, glow,
+  continuum, acid, laser, pop, flat stone, Ludovico) used to fly and splash like a plain
+  one. The hit-only effects (freeze, confusion, fear, burn, knockback) already asserted in
+  `is_tear_hit`; items with them are traced shooting at walls (`items_walk(...,
+  foes=False)`).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -223,41 +251,38 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 178)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 171)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (106):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**,
-X-Ray Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Spelunker Hat
-(91) **5**, Mr. Mega (106) **4**, Dead Bird (117) **4**, Bobby-Bomb (125) **1**, Bob's
-Curse (140) **3**, Scapular (142) **6**, Infestation (148), Tough Love (150) **5**, The
-Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider (153) **4**, Chemical Peel
-(154) **6**, The Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic Cross (162)
-**4**, Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**,
-Mom's Eyeshadow (200) **6**, Midas' Touch (202) **2**, Butt Bombs (209), Gnawed Leaf
-(210) **8**, Spiderbaby (211) **4**, Lost Contact (213) **4**, Mom's Wig (217) **9**, Sad
-Bombs (220), Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**, Piggy
-Bank (227) **3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2
-(234) **5**, E. Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Hot Bombs
-(256) **4**, Best Bud (274, familiar) **6**, Isaac's Heart (276, familiar) **6**, Big Fan
-(279, familiar) **6**, Taurus (299) **7**, Aries (300) **4**, Cancer (301) **4**, Leo
-(302) **2**, Virgo (303) **2**, Aquarius (308) **4**, Judas' Shadow (311) **7**, Holy
-Mantle (313) **7**, Cursed Eye (316) **2**, The Ludovico Technique (329) **5**, Lazarus'
-Rags (332) **6**, The Mind (333) **5**, The Soul (335) **5**, Toxic Shock (350) **3**,
-Bomber Boy (353) **6**, Scatter Bombs (366) **10**, Sticky Bombs (367) **4**, Curse of
-the Tower (371) **3**, Dead Eye (373) **8**, Holy Light (374) **4**, Host Hat (375)
-**4**, Bursting Sack (377) **3**, No. 2 (378) **5**, Friendly Ball (382, active) **5**,
-Betrayal (391) **2**, Zodiac (392) **2**, Serpent's Kiss (393) **3**, Tech X (395) **4**,
-Tractor Beam (397) **7**, God's Flesh (398) **10**, Explosivo (401) **2**, Purity (407)
-**4**, Evil Eye (410) **3**, Lusty Blood (411) **2**, Fruit Cake (418) **7**, Glitter
-Bombs (432) **6**, Lead Pencil (444) **4**, Dog Tooth (445) **4**, Dead Tooth (446)
-**6**, Linger Bean (447) **4**, Shard of Glass (448) **5**, Metal Plate (449) **2**,
-Varicose Veins (452) **7**, Cone Head (457) **2**, Sinus Infection (459) **2**, Glaucoma
-(460) **4**, Parasitoid (461) **7**, Contagion (466) **3**, Adrenaline (493), Ghost
-Pepper (495) **9**, Euthanasia (496) **3**, Camo Undies (497), Large Zit (502),
-BackStabber (506) **6**, Haemolacria (531) **5**, Lachryphagy (532) **3**, Lil Spewer
-(537, familiar) **2**, Hallowed Ground (543, familiar) **6**, Pointy Rib (544, familiar)
-**3**, Brittle Bones (549) **3**.
+**Treasure (99):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+Vision (76) **6**, Loki's Horns (87) **2**, Spider Bite (89) **3**, Spelunker Hat (91)
+**5**, Mr. Mega (106) **4**, Dead Bird (117) **4**, Bobby-Bomb (125) **1**, Bob's Curse
+(140) **3**, Scapular (142) **6**, The Mulligan (151) **2**, Technology 2 (152) **3**,
+Mutant Spider (153) **4**, The Peeper (155, familiar) **3**, Ankh (161) **5**, Celtic
+Cross (162) **4**, Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191)
+**4**, Mom's Eyeshadow (200) **6**, Midas' Touch (202) **2**, Butt Bombs (209), Gnawed
+Leaf (210) **8**, Spiderbaby (211) **4**, Lost Contact (213) **4**, Mom's Wig (217) **9**,
+Sad Bombs (220), Rubber Cement (221) **6**, Pyromaniac (223) **6**, Gimpy (225) **5**,
+Piggy Bank (227) **3**, Monstro's Lung (229) **3**, Ball of Tar (231) **5**, Infestation 2
+(234) **5**, E. Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Hot Bombs (256)
+**4**, Best Bud (274, familiar) **6**, Isaac's Heart (276, familiar) **6**, Big Fan (279,
+familiar) **6**, Taurus (299) **7**, Aries (300) **4**, Cancer (301) **4**, Leo (302)
+**2**, Virgo (303) **2**, Aquarius (308) **4**, Judas' Shadow (311) **7**, Holy Mantle
+(313) **7**, Cursed Eye (316) **2**, The Ludovico Technique (329) **5**, Lazarus' Rags
+(332) **6**, The Mind (333) **5**, The Soul (335) **5**, Toxic Shock (350) **3**, Bomber
+Boy (353) **6**, Sticky Bombs (367) **4**, Curse of the Tower (371) **3**, Dead Eye (373)
+**8**, Holy Light (374) **4**, Host Hat (375) **4**, Bursting Sack (377) **3**, No. 2
+(378) **5**, Friendly Ball (382, active) **5**, Betrayal (391) **2**, Zodiac (392) **2**,
+Serpent's Kiss (393) **3**, Tech X (395) **4**, Tractor Beam (397) **7**, Explosivo (401)
+**2**, Purity (407) **4**, Evil Eye (410) **3**, Lusty Blood (411) **2**, Fruit Cake (418)
+**7**, Glitter Bombs (432) **6**, Lead Pencil (444) **4**, Dog Tooth (445) **4**, Dead
+Tooth (446) **6**, Linger Bean (447) **4**, Shard of Glass (448) **5**, Metal Plate (449)
+**2**, Varicose Veins (452) **7**, Cone Head (457) **2**, Sinus Infection (459) **2**,
+Glaucoma (460) **4**, Parasitoid (461) **7**, Contagion (466) **3**, Euthanasia (496)
+**3**, Camo Undies (497), Large Zit (502), BackStabber (506) **6**, Haemolacria (531)
+**5**, Lachryphagy (532) **3**, Lil Spewer (537, familiar) **2**, Hallowed Ground (543,
+familiar) **6**, Pointy Rib (544, familiar) **3**, Brittle Bones (549) **3**.
 
 **Shop (35):** The Compass (21), Treasure Map (54), The Ladder (60), The Battery (63), 9
 Volt (116), Mom's Purse (139), Habit (156), Mom's Key (199), Fanny Pack (204), Sharp Plug
@@ -299,6 +324,8 @@ and 2 (238, 239), The Polaroid (327), The Negative (328), Broken Shovel (550, 55
 | Deep Pockets (416) | 9675 |
 | Succubus (417) | 13675 |
 | Compound Fracture (453), Jacob's Ladder (494) | their tear flags in collisions 2650-2651 |
+| Anti-Gravity (222), Cricket's Body (224), Proptosis (261), Strange Attractor (315), Mysterious Liquid (317), Godhead (331), Continuum (369), Sulfuric Acid (463), Technology Zero (524), Pop! (529), Trisagion (533), Flat Stone (540) | their tear flags' Entity_Tear::Update branches: `is_tear_update` |
+| Mom's Contacts (110), Iron Bar (201), Mom's Perfume (228), Abaddon (230), Fire Mind (257), Dark Matter (259), Pisces (309), 8 Inch Nails (359), Eye of Belial (462) | their tears' hit effects (freeze, confusion, fear, burn, knockback, Belial's): `is_tear_hit` |
 | Fast Bombs (517) | 2390 |
 | Lil Delirium (519) | missing bodies 25153 |
 | Leprosy (525) | 25077 |

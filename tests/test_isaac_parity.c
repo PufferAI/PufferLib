@@ -1343,6 +1343,7 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
     CMP_F(size);
     CMP_F(coll_damage);
     CMP_I(index);
+    CMP_I(variant);
     if (s->type == 1) {
         CMP_F(grid_normal.x);
         CMP_F(grid_normal.y);
