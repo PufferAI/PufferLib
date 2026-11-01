@@ -6920,10 +6920,11 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
         (void)is_rock_drop_dir(g, pos, rng3);
         // the long path: then the held trinkets' extra drops (0x2d a card, 0x2c a pill, 0x29
         // a bomb, 0x22 a heart, 0x24 a key, each on its own Random(2); ids from the binary)
-        // and 0x2a's extra pickup. Unverified: the tintedrocks traces differ at the blast
-        // (the order its grid pass destroys the rocks in), so it stays asserted
+        // and 0x2a's extra pickup. With no trinket it is only the direction draw above, and
+        // tintedrocks recordings ran it 13 times at 0, but a later one diverges at a blast
+        // breaking two tinted rocks that both take it (the game's particles and burst
+        // pickups interleave differently), so it stays asserted
         assert(0);
-        n += is_has_trinket(g, &g->player, 0x2a) ? 1 : 0;
     }
     for (int k = 0; k < n; k++) {
         float f = is_rng_float(rng);
