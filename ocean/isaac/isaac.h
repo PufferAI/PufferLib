@@ -10846,7 +10846,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
-        76, 81, 87, 90, 116, 117, 125, 134, 135,
+        81, 87, 90, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 156, 161, 168,
         180, 191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
         220, 221, 229, 231, 236, 238, 239, 241,
@@ -15690,6 +15690,10 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
             p->dirty |= id == 0xf0 ? (c->cache & 0x6ffu) : c->cache;
         }
     }
+    // Entity_Player::AddCollectible: X-Ray Vision shows the room's secret doors at once
+    if (id == 0x4c) {
+        is_level_update_visibility(g);
+    }
     // Entity_Player::AddCollectible: The Peeper pops out (a sound: its sample draw)
     if (id == 0x9b) {
         is_sound(g, 0xed, 2);
@@ -16772,12 +16776,13 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         return;
     }
     // the room's ambient dust (0x15), the Duke of Flies' fly (0x21), the gaper's blood
-    // explosion (0x33) and the dark fire (0x42): Init sets nothing the sim reads past the
-    // defaults (the 0x21's "White" animation is a stage-id sprite swap, the 0x15 sets
-    // field_0x680, which nothing reads, and the 0x42's State/Timeout are drawn by its
-    // first update; the 0x33's spawner passes SubType 1 for its player damage)
+    // explosion (0x33), X-Ray Vision's wall hole (0x24) and the dark fire (0x42): Init sets
+    // nothing the sim reads past the defaults (the 0x21's "White" animation and the 0x24's
+    // sheets are stage sprite swaps, the 0x15 sets field_0x680, which nothing reads, and
+    // the 0x42's State/Timeout are drawn by its first update; the 0x33's spawner passes
+    // SubType 1 for its player damage)
     assert(e->variant == 0x15 || e->variant == 0x21 || e->variant == 0x33
-        || e->variant == 0x42);
+        || e->variant == 0x24 || e->variant == 0x42);
     if (e->variant == 0x15 || e->variant == 0x21) {
         e->mass = 1.0f;
         e->ent_coll = 4;
@@ -17191,6 +17196,19 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             is_remove(e);
         }
         timeout = f->timeout;
+    } else if (e->variant == 0x24) {
+        // X-Ray Vision's wall hole: when its Appearing ends it blows the door under it open
+        // (closed again in an uncleared room) and goes
+        if (is_sprite_finished(&e->sprite, -1)) {
+            int i = is_grid_index(&g->room, e->pos);
+            if (i >= 0 && g->room.grid[i].type == IS_GRID_DOOR) {
+                is_door_try_blow_open(g, i, 0);
+                if (!(is_desc(g, g->room_index)->flags & 1)) {
+                    is_door_close(g, i, 0);
+                }
+            }
+            is_remove(e);
+        }
     } else {
         // the creeps: 0x16..0x1a, the player's red creep (0x2e) and the slippery one (0x5e)
         assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e || e->variant == 0x5e);
@@ -35717,11 +35735,36 @@ IS_FN void is_uncover_hidden_door(IsGame* g, int room, int slot) {
 }
 
 // Level::UpdateVisibility: the descriptors' DisplayFlags (the minimap, visual: Spelunker
-// Hat (0x5b) only shows more of it) and, for X-Ray Vision (0x4c) or Level+0x11
-// CanSeeEverything (which no ported item sets), the "?" effect over an unexplored secret
-// door: that branch spawns effect 0x24, hides the door (variant 0) and plays sound 0x21
+// Hat (0x5b) only shows more of it) and, with X-Ray Vision (0x4c; Level+0x11
+// CanSeeEverything, which no ported item sets, does the same), each door into or out of a
+// secret room that can be blown open (any door on stage 0xb): a hidden one (variant 7)
+// gets the "?" effect 0x24, turns into variant 0 (a door the room opens) and plays sound
+// 0x21 ten frames later
 IS_FN void is_level_update_visibility(IsGame* g) {
-    assert(!is_has_collectible(&g->player, 0x4c));
+    if (!is_has_collectible(&g->player, 0x4c)) {
+        return;
+    }
+    int cur = g->room.type;
+    for (int slot = 0; slot < 8; slot++) {
+        int c = g->room.door_cell[slot];
+        if (c < 0 || g->room.grid[c].type != IS_GRID_DOOR) {
+            continue;
+        }
+        const IsDoor* d = is_door_state(&g->room, c);
+        if (d->target_index < 0) {
+            continue;
+        }
+        if ((uint32_t)(d->tgt_type - IS_RT_SECRET) >= 2 && cur != IS_RT_SECRET
+                && cur != IS_RT_SUPERSECRET) {
+            continue;
+        }
+        if ((g->stage == 0xb || is_door_can_blow_open(g, c)) && g->room.grid[c].variant == 7) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 1000, 0x24, 0, is_grid_pos(&g->room, c), v2(0, 0), -1, seed);
+            g->room.grid[c].variant = 0;
+            is_sound(g, 0x21, 10);
+        }
+    }
 }
 
 // Entity_Player::TriggerRoomExit: the room change ends the player's item state — the
@@ -35900,6 +35943,8 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
             }
         }
     }
+    // Level::ChangeRoom's tail
+    is_level_update_visibility(g);
     // Game::ChangeRoom's Level::Update: the new room's first update in the same frame
     // (its player update is the 'P' of this transition frame, which the 'G' hook has
     // already put the frame counter on)

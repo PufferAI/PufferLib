@@ -898,10 +898,11 @@ static int effect_creep(int variant) {
 // (only the entity types the sim has are kept, in the game's order)
 static int effect_modelled(int variant) {
     // the creeps, the roundy's waves (0x3d, 0x43), the ambient dust (0x15), the Duke of
-    // Flies' fly (0x21), the gaper's blood explosion (0x33), the red candle flame (0x34),
-    // and the dark fire's ember (0x42)
+    // Flies' fly (0x21), X-Ray Vision's wall hole (0x24), the gaper's blood explosion
+    // (0x33), the red candle flame (0x34), and the dark fire's ember (0x42)
     return effect_creep(variant) || variant == 0x3d || variant == 0x43 || variant == 0x15
-        || variant == 0x21 || variant == 0x33 || variant == 0x34 || variant == 0x42;
+        || variant == 0x21 || variant == 0x24 || variant == 0x33 || variant == 0x34
+        || variant == 0x42;
 }
 
 static int modelled(int type, int variant) {

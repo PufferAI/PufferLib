@@ -565,6 +565,11 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   the minimap's icons) set DisplayFlags, which the sim does not model; holding Compass or
   The Mind only skips trinket 0x3b's compass roll, which stays asserted.
 - Scenarios: `items-maps` (all four taken), `items-the-mind-floor` (a floor change).
+- X-Ray Vision: Level::UpdateVisibility (on taking it, at the end of Level::ChangeRoom and
+  of a floor's Level::Init, after a blow-open) turns each hidden door (variant 7) into or
+  out of a secret room that can be blown open into variant 0, with sound 0x21, and spawns
+  the wall hole effect 0x24 there (now modelled: when its 29-frame Appearing ends it blows
+  the door open, closing it again in an uncleared room). Scenario `walkthrough-xray`.
 
 ## Work list, in order
 
@@ -659,12 +664,12 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 143)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 142)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (78):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
-Vision (76) **6**, Loki's Horns (87) **2**, Dead Bird (117) **4**,
+**Treasure (77):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**,
+Loki's Horns (87) **2**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
 (153) **4**, Ankh (161) **5**,
 Epic Fetus (168) **3**, The Black Bean (180) **6**, 3 Dollar Bill (191) **4**,
@@ -882,3 +887,8 @@ Pride's baby are not.
   the sim takes the pedestal at once, its hit having reset the item ANM2 first; the game
   waits until its item flush's 30-frame ItemHoldCooldown ends, so its pedestal check
   probably comes before the fly's hit in that frame's collision order.
+- Re-entering a room right after a first visit to the treasure room next to it (seed 3 of
+  `walkthrough1` and of `walkthrough-xray`: 86, treasure room 87, 86 again), the game runs
+  Room::Init's first-visit decorations once more (the same wall bugs, 0x44); the sim's
+  VisitedCount says visited. The game gates the block on the descriptor's +0x4c as the sim
+  does and resets it nowhere but in debug code; not traced down.
