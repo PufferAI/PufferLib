@@ -556,7 +556,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   summed damage, speed, height, tears. Scenario `items-libra` (with The Halo, SMB Super
   Fan and Wooden Spoon stacked).
 
-## Progress: the map items, X-Ray Vision, the stone heads (2 November)
+## Progress: the map items, X-Ray Vision, the stone heads, Smart Fly (2 November)
 
 Merged, traced on two or more seeds (debug counts), the shared set at 0:
 
@@ -576,6 +576,11 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   tears and projectiles at 0.9 pulled toward it within 300, off once the room's pressure
   plates are pressed); Brimstone Head (203) stays asserted (its lasers). Scenario
   `grimaces`.
+- The Smart Fly (familiar 0x32): Entity_Familiar::ai_smartfly (the orbit, then the enemy
+  within 200 once its SubType is 1, the blue fly's pull) and
+  Entity_Familiar::TriggerPlayerDamaged on every familiar in Entity_Player::TakeDamage
+  (the Smart Fly's SubType 1; the other variants' parts stay asserted). Scenario
+  `items-smart-fly`.
 
 ## Work list, in order
 

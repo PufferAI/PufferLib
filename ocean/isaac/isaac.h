@@ -4191,6 +4191,21 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     if (is_has_collectible(p, 0x19f) && is_has_effect(p, 0x19f)) {
         is_remove_effect(g, 0x19f);
     }
+    // Entity_Familiar::TriggerPlayerDamaged on every familiar (EntityList::QueryType 3): the
+    // Smart Fly turns on the room's enemies (SubType 1); the drop of Holy Water and 0x64,
+    // Mystery Egg's crack and 0x81's spawn are unported (their AIs assert too)
+    {
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 3, -1, q);
+        for (int k = 0; k < nq; k++) {
+            IsEnt* f = &g->ent[q[k]];
+            int v = f->variant;
+            assert(!((v == 100 || v == 0x19) && f->subtype == 0) && v != 0x7c && v != 0x81);
+            if (v == 0x32) {
+                f->subtype = 1;
+            }
+        }
+    }
     if (!keep) {
         g->level_state |= 0x20;   // Level::SetStateFlag(5)
     }
@@ -27909,6 +27924,41 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
                 is_familiar_recalc_orbit(g, e, 1, 0);
             }
             e->target_pos = is_familiar_orbit_pos(g, e, g->ent[0].pos);
+        } else {
+            e->target_pos = g->ent[e->target].pos;
+            f->orbit_layer = -1;
+            is_familiar_recalc_orbit(g, e, 1, 0);
+        }
+        V2 d = v2_sub(e->target_pos, e->pos);
+        float len = v2_len(d);
+        float scale = 0.0f;
+        if (len >= 0.1f) {
+            scale = len * 0.15f;
+            if (scale >= 2.0f) {
+                scale = 2.0f;
+            }
+            scale /= len;
+        }
+        e->vel = v2_add(e->vel, v2_mul(d, scale));
+        e->friction *= 0.8f;
+        break;
+    }
+    case 0x32: {
+        // Entity_Familiar::ai_smartfly: it orbits the player (layer 0, then 1 once it has
+        // chased) until the player is hurt (SubType 1), then flies at the enemies within 200
+        if (e->subtype == 1) {
+            is_familiar_pick_target(g, e, 200.0f, 13);
+        }
+        if (e->target < 0) {
+            if (f->orbit_layer == -1) {
+                f->orbit_layer = 1;
+                is_familiar_recalc_orbit(g, e, 1, 0);
+            }
+            e->target_pos = is_familiar_orbit_pos(g, e, g->ent[f->player].pos);
+            V2 near = v2_sub(e->target_pos, e->pos);
+            if (v2_len(near) < 20.0f) {
+                e->vel = v2_mul(near, 0.9f);
+            }
         } else {
             e->target_pos = g->ent[e->target].pos;
             f->orbit_layer = -1;
