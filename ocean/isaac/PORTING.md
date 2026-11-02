@@ -556,7 +556,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   summed damage, speed, height, tears. Scenario `items-libra` (with The Halo, SMB Super
   Fan and Wooden Spoon stacked).
 
-## Progress: map items, X-Ray Vision, stone heads, Smart Fly, Samson's Chains (2 November)
+## Progress: map items, X-Ray Vision, stone heads, three familiars (2 November)
 
 Merged, traced on two or more seeds (debug counts), the shared set at 0:
 
@@ -585,6 +585,10 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   70 and past 100, the 0.8836 damping, 20 units from the other balls; the leash at 120
   never triggered in the traces, the pull keeps it inside). Scenarios
   `items-samsons-chains`, `items-samsons-chains-run`.
+- Daddy Longlegs' foot (familiar 0x10): Entity_Familiar::ai_daddy_legs (the enemy within
+  365 led by both velocities, the leg or arm stomp from Idle within 30, its hit frames
+  10..31 with EntityCollisionClass 3 and the 100-frame cooldown, the follow from 80).
+  Scenario `items-daddy-longlegs`.
 
 ## Work list, in order
 

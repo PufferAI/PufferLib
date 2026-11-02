@@ -27943,6 +27943,54 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.8f;
         break;
     }
+    case 0x10: {
+        // Entity_Familiar::ai_daddy_legs: off cooldown it steers at the enemy within 365 (led
+        // by both velocities) and stomps one within 30 from its Idle (leg or arm, then its
+        // facing, two coin flips); without a target (or 3+ frames after a stomp) it follows
+        // the player from 80 away. Frames 10..31 of a stomp hit (EntityCollisionClass 3),
+        // halve its speed and restart the 100-frame cooldown; otherwise it glides at 0.9
+        int follow = 1;
+        if (f->fire_cooldown == 0) {
+            is_familiar_pick_target(g, e, 365.0f, 13);
+            if (e->target >= 0) {
+                const IsEnt* t = &g->ent[e->target];
+                V2 d = v2_sub(t->pos, e->pos);
+                float dsq = v2_len_sq(d);
+                d = v2_add(d, v2_sub(v2_mul(t->vel, 5.0f), v2_mul(e->vel, 5.0f)));
+                e->vel = v2_add(e->vel, v2_norm(d));
+                if (dsq < 900.0f && is_sprite_playing(&e->sprite, IS_AN_Idle)) {
+                    int leg = is_random_n(&g->mt, 2) == 0;
+                    is_sprite_play(&e->sprite, leg ? IS_AN_StompLeg : IS_AN_StompArm, 0);
+                    e->flip_x = is_random_n(&g->mt, 2) == 0;
+                }
+                follow = 0;
+            }
+        } else if (e->target >= 0 && 0x61u < (uint32_t)(f->fire_cooldown - 1)) {
+            follow = 0;
+        }
+        if (follow) {
+            V2 d = v2_sub(g->ent[f->player].pos, e->pos);
+            if (6400.0f < v2_len_sq(d)) {
+                e->vel = v2_add(e->vel, v2_norm(d));
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        if (0 < f->fire_cooldown) {
+            f->fire_cooldown--;
+        }
+        int frame = is_sprite_frame(&e->sprite);
+        if (9 < frame && frame < 0x20) {
+            e->ent_coll = 3;
+            e->vel = v2_mul(e->vel, 0.5f);
+            f->fire_cooldown = 100;
+        } else {
+            e->ent_coll = 0;
+            e->vel = v2_mul(e->vel, 0.9f);
+        }
+        break;
+    }
     case 0x32: {
         // Entity_Familiar::ai_smartfly: it orbits the player (layer 0, then 1 once it has
         // chased) until the player is hurt (SubType 1), then flies at the enemies within 200
