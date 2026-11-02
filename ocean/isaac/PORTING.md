@@ -589,6 +589,11 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   365 led by both velocities, the leg or arm stomp from Idle within 30, its hit frames
   10..31 with EntityCollisionClass 3 and the 100-frame cooldown, the follow from 80).
   Scenario `items-daddy-longlegs`.
+- The tinted and super special rocks' burst takes its long path (two in three: one more
+  drop direction; the trinkets' extra drops stay asserted). Its asserted "interleaving"
+  was the sim's: the burst's pickups had their immediate update without its
+  MC_POST_PICKUP_UPDATE record. Scenario `tintedrocks` (seeds 5, 7, 8; 1-4 reach the
+  locked chest's collision, which is unported).
 
 ## Work list, in order
 
@@ -620,8 +625,8 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
    Eve's Mascara, the tear update's flags (Continuum, Strange Attractor, ...).
 7. **Pickups and machines**: chests (mimic, locked, eternal, red, spiked), slot machines
    restored on re-entry, Magneto, timed actives, then pills and cards (below).
-8. **Grid**: the tinted rock burst's long path, alt rocks' farts and poison, TNT's trinket
-   drop, pressure plates' morph, poop confusion.
+8. **Grid**: alt rocks' farts and poison, TNT's trinket drop, pressure plates' morph, poop
+   confusion.
 9. **Transformations**: the third item of a set (Mom's Heels, Lipstick and Underwear make
    "Yes Mother?"; Guppy, Beelzebub, Fun Guy, ...) asserts in `is_add_transformation`
    (14271, "the transformation's costume and effect"). floor17 rarely lives that long;
@@ -911,3 +916,7 @@ Pride's baby are not.
   Room::Init's first-visit decorations once more (the same wall bugs, 0x44); the sim's
   VisitedCount says visited. The game gates the block on the descriptor's +0x4c as the sim
   does and resets it nowhere but in debug code; not traced down.
+- A bomb that breaks a tinted rock two cells from the left door (`tintedrocks` seed 6, test
+  frame 872): the game also spawns seven rock particles and six dust clouds (0x3b) there,
+  which the sim does not (13 entity indices, no MT difference); probably the door's
+  TryBlowOpen from the explosion. Not traced down.

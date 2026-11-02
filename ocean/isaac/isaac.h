@@ -7861,19 +7861,21 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
     if (is_rng_int(rng, 10) == 0 && is_unlocked(g, 0xc)
             && !is_has_collectible(&g->player, 0x5a)) {
         int s = is_spawn(g, 5, 100, 0x5a, pos, v2(0, 0), 0, is_rng_next(rng));
-        is_pickup_update(g, s);
+        if (is_pickup_update(g, s)) {
+            is_hook(g, 'E', s);
+        }
         return;
     }
     int n = base;
     if (is_rng_int(rng, 3) != 0) {
+        // the long path: a drop direction, then the held trinkets' extra drops (0x2d a card,
+        // 0x2c a pill, 0x29 a bomb, 0x22 a heart, 0x24 a key, each on its own Random(2);
+        // unported) and 0x2a's extra pickup (unported: the count stays the base one)
         (void)is_rock_drop_dir(g, pos, rng3);
-        // the long path: then the held trinkets' extra drops (0x2d a card, 0x2c a pill, 0x29
-        // a bomb, 0x22 a heart, 0x24 a key, each on its own Random(2); ids from the binary)
-        // and 0x2a's extra pickup. With no trinket it is only the direction draw above, and
-        // tintedrocks recordings ran it 13 times at 0, but a later one diverges at a blast
-        // breaking two tinted rocks that both take it (the game's particles and burst
-        // pickups interleave differently), so it stays asserted
-        assert(0);
+        const IsPlayer* p = &g->player;
+        assert(!is_has_trinket(g, p, 0x2d) && !is_has_trinket(g, p, 0x2c)
+            && !is_has_trinket(g, p, 0x29) && !is_has_trinket(g, p, 0x22)
+            && !is_has_trinket(g, p, 0x24) && !is_has_trinket(g, p, 0x2a));
     }
     for (int k = 0; k < n; k++) {
         float f = is_rng_float(rng);
@@ -7882,7 +7884,9 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
         if (f < 0.6f) {
             assert(!is_has_trinket(g, &g->player, 0x16));
             int s = is_spawn(g, 5, 10, 3, pos, vel, 0, is_rng_next(rng));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
             if (is_rng_int(rng, 2) == 0) {
                 n--;
             }
@@ -7893,11 +7897,15 @@ IS_FN void is_rock_drop_burst(IsGame* g, int i, int base, IsRng* rng, IsRng* rng
             // the first drop's chest (0x32 below 0.71, else the locked 0x3c) ends the
             // burst: Destroy returns after its update
             int s = is_spawn(g, 5, f < 0.71f ? 0x32 : 0x3c, 0, pos, vel, 0, is_rng_next(rng));
-            is_pickup_update(g, s);
+            if (is_pickup_update(g, s)) {
+                is_hook(g, 'E', s);
+            }
             return;
         }
         int s = is_spawn(g, 5, variant, 0, pos, vel, 0, is_rng_next(rng));
-        is_pickup_update(g, s);
+        if (is_pickup_update(g, s)) {
+            is_hook(g, 'E', s);
+        }
     }
 }
 
