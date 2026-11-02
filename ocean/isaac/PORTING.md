@@ -556,7 +556,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   summed damage, speed, height, tears. Scenario `items-libra` (with The Halo, SMB Super
   Fan and Wooden Spoon stacked).
 
-## Progress: the map items, X-Ray Vision, the stone heads, Smart Fly (2 November)
+## Progress: map items, X-Ray Vision, stone heads, Smart Fly, Samson's Chains (2 November)
 
 Merged, traced on two or more seeds (debug counts), the shared set at 0:
 
@@ -581,6 +581,10 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   Entity_Familiar::TriggerPlayerDamaged on every familiar in Entity_Player::TakeDamage
   (the Smart Fly's SubType 1; the other variants' parts stay asserted). Scenario
   `items-smart-fly`.
+- Samson's Chains' ball (familiar 0x4b): Entity_Familiar::ai_samsons_chain (the pull past
+  70 and past 100, the 0.8836 damping, 20 units from the other balls; the leash at 120
+  never triggered in the traces, the pull keeps it inside). Scenarios
+  `items-samsons-chains`, `items-samsons-chains-run`.
 
 ## Work list, in order
 

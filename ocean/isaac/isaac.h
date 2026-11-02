@@ -27978,6 +27978,51 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.8f;
         break;
     }
+    case 0x4b: {
+        // Entity_Familiar::ai_samsons_chain: the ball drags after the player (a pull past 70
+        // and a strong one past 100, only sideways in a crawlspace), damped by 0.8836, kept
+        // 20 apart from the other balls and within 120 of the player: put back on that
+        // circle when its cell is free, else slowed to 5
+        V2 d = v2_sub(g->ent[f->player].pos, e->pos);
+        float len = v2_len(d);
+        if (0.01f < len) {
+            float hard = (len - 100.0f) * 1.6f;
+            float k = (len - 70.0f) * 0.1f;
+            if (k <= 0.0f) {
+                k = 0.0f;
+            }
+            k = (0.0f < hard ? hard : 0.0f) + k;
+            V2 pull = v2_mul(v2_norm(d), k);
+            if (g->room.type == 0x10) {
+                e->vel.x = e->vel.x + pull.x;
+            } else {
+                e->vel = v2_add(e->vel, pull);
+            }
+        }
+        e->vel = v2_mul(e->vel, 0.8836f);
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 3, e->variant, q);
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o == e) {
+                continue;
+            }
+            V2 away = v2_sub(e->pos, o->pos);
+            float gap = 20.0f - v2_len(away);
+            e->vel = v2_add(e->vel, v2_resize(away, 0.0f <= gap ? gap * 0.1f : 0.0f));
+        }
+        if (14400.0f < v2_len_sq(d)) {
+            V2 at = v2_sub(g->ent[f->player].pos, v2_resize(d, 120.0f));
+            if (is_grid_collision_at(&g->room, at) == 0) {
+                e->pos = at;
+                e->vel = v2(0, 0);
+            } else {
+                float sp = v2_len(e->vel);
+                e->vel = v2_resize(e->vel, sp <= 5.0f ? sp : 5.0f);
+            }
+        }
+        break;
+    }
     case 0x49:
         is_ai_bluespider(g, s);
         break;
