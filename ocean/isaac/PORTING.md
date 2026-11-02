@@ -556,6 +556,16 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   summed damage, speed, height, tears. Scenario `items-libra` (with The Halo, SMB Super
   Fan and Wooden Spoon stacked).
 
+## Progress: the map items (2 November)
+
+Merged, traced on two or more seeds (debug counts), the shared set at 0:
+
+- The Compass, Treasure Map, Blue Map and The Mind leave the unported list: their only
+  effects (Level::ApplyCompassEffect, ApplyMapEffect, ApplyBlueMapEffect at a new floor,
+  the minimap's icons) set DisplayFlags, which the sim does not model; holding Compass or
+  The Mind only skips trinket 0x3b's compass roll, which stays asserted.
+- Scenarios: `items-maps` (all four taken), `items-the-mind-floor` (a floor change).
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
@@ -649,11 +659,11 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 147)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 143)
 
 By the first pool the item appears in; **bold** numbers are the census's faults on it.
 
-**Treasure (79):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
+**Treasure (78):** Technology (68) **8**, Chocolate Milk (69) **4**, PHD (75) **5**, X-Ray
 Vision (76) **6**, Loki's Horns (87) **2**, Dead Bird (117) **4**,
 Bobby-Bomb (125) **1**, The Mulligan (151) **2**, Technology 2 (152) **3**, Mutant Spider
 (153) **4**, Ankh (161) **5**,
@@ -664,7 +674,7 @@ Monstro's Lung (229) **3**, Ball of Tar (231) **5**, E.
 Coli (236) **2**, Infamy (242) **4**, Tech.5 (244) **7**, Best Bud (274, familiar) **6**,
 Isaac's Heart (276, familiar) **6**, Big Fan (279, familiar) **6**, Taurus (299) **7**,
 Aries (300) **4**, Aquarius (308) **4**, Judas' Shadow (311) **7**, Cursed Eye (316) **2**,
-The Ludovico Technique (329) **5**, Lazarus' Rags (332) **6**, The Mind (333) **5**, The
+The Ludovico Technique (329) **5**, Lazarus' Rags (332) **6**, The
 Soul (335) **5**, Toxic Shock (350) **3**, Bomber Boy (353) **6**, Sticky Bombs (367)
 **4**, Dead Eye (373) **8**, Holy Light (374) **4**, Host Hat (375) **4**, Bursting Sack
 (377) **3**, No. 2 (378) **5**, Friendly Ball (382, active) **5**, Betrayal (391) **2**,
@@ -678,9 +688,9 @@ Plate (449) **2**, Varicose Veins (452) **7**, Cone Head (457) **2**, Sinus Infe
 Lachryphagy (532) **3**, Lil Spewer (537, familiar) **2**, Hallowed Ground (543, familiar)
 **6**, Pointy Rib (544, familiar) **3**, Brittle Bones (549) **3**.
 
-**Shop (35):** The Compass (21), Treasure Map (54), The Ladder (60), The Battery (63), 9
+**Shop (32):** The Ladder (60), The Battery (63), 9
 Volt (116), Mom's Purse (139), Habit (156), Mom's Key (199), Fanny Pack (204), Sharp Plug
-(205), Blue Map (246), BFFS! (247), Hive Mind (248), There's Options (249), Starter Deck
+(205), BFFS! (247), Hive Mind (248), There's Options (249), Starter Deck
 (251), Little Baggy (252), Black Candle (260), Broken Watch (337), Car Battery (356),
 Restock (376), Pay To Play (380), Chaos (402), Spider Mod (403, familiar), More Options
 (414), Sack Head (424), Night Light (425), Jar of Flies (434, active), Tarot Cloth (451),

@@ -10845,13 +10845,13 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // other id only contributes to EvaluateItems, whose unported branches assert there. The
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
-        9, 11, 21, 54, 60, 63, 68, 69, 75,
+        9, 11, 60, 63, 68, 69, 75,
         76, 81, 87, 90, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 156, 161, 168,
         180, 191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
         220, 221, 229, 231, 236, 238, 239, 241,
-        242, 243, 244, 246, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
-        279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 333, 335,
+        242, 243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
+        279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 335,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
@@ -39194,9 +39194,11 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
     assert(g->difficulty < 2 && g->challenge != 0x1f);
     e->pos = g->stage == 1 ? v2(320.0f, 380.0f) : is_room_center_pos(&g->room);
     assert(p->eternal_hearts == 0);     // the eternal heart's conversion (ItemOverlay 0xd)
-    assert(!is_has_collectible(p, 0x36) && !is_has_collectible(p, 0x14d)
-        && !is_has_collectible(p, 0xf6) && !is_has_collectible(p, 0x15)
-        && !is_has_trinket(g, p, 0x3b));     // the map, blue map and compass effects
+    // the Treasure Map's, Blue Map's and Compass's effects (The Mind's are all three) only
+    // set the minimap's DisplayFlags; without Compass or The Mind, trinket 0x3b's Luck roll
+    // for the compass is unported
+    assert(is_has_collectible(p, 0x15) || is_has_collectible(p, 0x14d)
+        || !is_has_trinket(g, p, 0x3b));
     assert(!is_has_trinket(g, p, 0x37) && !is_has_collectible(p, 0x102)
         && !is_has_collectible(p, 0x188) && !is_has_trinket(g, p, 0x77));
     IsRng r = is_rng(g->lev.placement_seed, 2);
