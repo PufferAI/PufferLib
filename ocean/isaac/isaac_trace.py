@@ -886,6 +886,18 @@ def stoneheads(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def grimaces(g, t, frames, rng):
+    # Stone Grimace and Vomit Grimace (42.0, 42.1) shooting at the player while a gaper
+    # lives, and the two Gaping Maws (235, 236) pulling the player and its tears
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for typ, var, x, y in ((42, 0, 120, 160), (42, 1, 520, 160), (235, 0, 200, 360),
+            (236, 0, 440, 360)):
+        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (typ, var, x, y))
+    g.lua("Isaac.Spawn(10, 0, 0, Vector(320, 300), Vector(0, 0), nil) return 1")
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def gurgles(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for i in range(6):
@@ -4323,6 +4335,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "prides": (prides, ["--set-stage=1", "--set-stage-type=0"]),
     "guts": (guts, ["--set-stage=1", "--set-stage-type=0"]),
     "stoneheads": (stoneheads, ["--set-stage=1", "--set-stage-type=0"]),
+    "grimaces": (grimaces, ["--set-stage=1", "--set-stage-type=0"]),
     "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
     "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),

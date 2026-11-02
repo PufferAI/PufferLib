@@ -24103,6 +24103,123 @@ IS_FN IS_NOINLINE void is_ai_constant_stonehead(IsGame* g, int s) {
     is_room_set_grid_path(&g->room, n->pf.grid, e->dead ? 900 : 3000);
 }
 
+// Entity_NPC::ai_stonehead for Stone Grimace (0x2a) and the Gaping Maws (0xeb, the broken
+// 0xec; Brimstone Head 0xcb's lasers are unported). Held in its cell (its velocity back to
+// it, the cell's path weight 3000, 900 once dead), a grimace shoots at the player while the
+// room has enemies, then closes its eyes; a maw pulls the players (0.6) and the tears and
+// projectiles (0.9) within 300 toward it, the broken one 150 of every 240 frames, until the
+// room's pressure plates are pressed. Its first update returns before acting
+IS_FN IS_NOINLINE void is_ai_stonehead(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    assert(e->type != 0xcb);   // Brimstone Head: Entity_Laser::ShootAngle
+    int init = n->state == 0;
+    if (init) {
+        is_pf_update_grid_index(g, e);
+        e->target_pos = is_grid_pos(&g->room, n->pf.grid);
+        e->flags |= 0x40000001ull;
+        e->invincible = 1;
+        n->state = 3;
+        if (e->type == 0xeb) {
+            is_sprite_play(&e->sprite, IS_AN_Effect, 0);
+            is_sprite_play_overlay(&e->sprite, IS_AN_Sucking, 0);
+        }
+    }
+    is_room_set_grid_path(&g->room, n->pf.grid, e->dead ? 900 : 3000);
+    int plates = (is_desc(g, g->room_index)->flags & 2) != 0;
+    int active = 0, off = 0;
+    if (e->type == 0xec) {
+        int t = n->state_frame % 0xf0;
+        if ((t == 0 && plates) || (t != 0 && (t == 0x96 || plates))) {
+            if (n->state != 0x10) {
+                if (plates) {
+                    n->state = 0x10;
+                }
+                is_sprite_remove_overlay(&e->sprite);
+                is_sprite_play(&e->sprite, IS_AN_TurnOff, 0);
+                if (init) {
+                    e->flags &= ~4ull;
+                    is_sprite_set_last_frame(&e->sprite);
+                }
+            }
+        } else if (t == 0) {
+            is_sprite_play(&e->sprite, IS_AN_TurnOn, 0);
+        }
+        if (is_sprite_finished(&e->sprite, IS_AN_TurnOn)) {
+            is_sprite_play(&e->sprite, IS_AN_Effect, 0);
+            is_sprite_play_overlay(&e->sprite, IS_AN_Sucking, 0);
+        }
+        active = is_sprite_overlay_playing(&e->sprite, IS_AN_Sucking);
+    } else if (e->type == 0xeb) {
+        active = !plates;
+        off = plates && n->state != 0x10;
+    } else if (n->state != 0x10) {
+        active = (0 < is_alive_enemy_count(g, e) || 0 < g->room.clear_countdown) && !plates;
+        off = !active;
+    }
+    if (off) {
+        // TurnOff (a maw) or CloseEyes (a grimace); on the first update at its last frame
+        n->state = 0x10;
+        is_sprite_remove_overlay(&e->sprite);
+        is_sprite_play(&e->sprite, e->type == 0xeb ? IS_AN_TurnOff : IS_AN_CloseEyes, 0);
+        if (init) {
+            e->flags &= ~4ull;
+            is_sprite_set_last_frame(&e->sprite);
+            return;
+        }
+    } else if (init) {
+        return;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+    if (e->dead && e->spawn_grid >= 0) {
+        assert(e->spawn_grid < IS_GRID_MAX);
+        is_desc(g, g->room_index)->saved_tile[e->spawn_grid] = 1;
+    }
+    if (active && e->type == 0x2a) {
+        // the stone shooter's arc; the Vomit Grimace (variant 1) lobs slower, bigger shots
+        float r = is_random(&g->mt);
+        IsParams q = is_params_angle(r);
+        q.height_mod = 13.0f;
+        q.falling_speed_mod = -4.0f;
+        q.falling_accel_mod = -0.05f;
+        q.velocity_multi = 1.07f;
+        if (e->variant == 1) {
+            q.velocity_multi = 0.5885f;
+            q.scale = 1.6f;
+            q.falling_speed_mod = -30.5f;
+            q.flags = 2;
+            q.falling_accel_mod = 0.92f;
+        }
+        if (is_try_shoot(g, s, 240.0f, 12, 7, 0, 0, &q)) {
+            is_sprite_play(&e->sprite, IS_AN_Shoot, 1);
+        } else {
+            if (n->projectile_delay == 0) {
+                is_sound(g, 0x106, 2);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            }
+        }
+    } else if (active) {
+        for (int k = 0; k < g->n_order; k++) {
+            IsEnt* o = &g->ent[g->order[k]];
+            if (o->dead || (o->type != 1 && o->type != 2 && o->type != 9)) {
+                continue;
+            }
+            V2 d = v2_norm(v2_sub(e->pos, o->pos));
+            float strength = o->type == 1 ? 0.6f : 0.9f;
+            float pull = ((300.0f - v2_len(v2_sub(e->pos, o->pos))) * strength) / 300.0f;
+            pull = pull <= 0.0f ? 0.0f : pull;
+            pull = strength <= pull ? strength : pull;
+            d = v2_mul(d, pull);
+            if (o->friction != 0.0f) {
+                o->vel = v2_add(o->vel, v2_div(d, o->friction));
+            }
+        }
+    }
+    n->state_frame++;
+}
+
 // Entity_NPC::ai_wrath.
 IS_FN IS_NOINLINE void is_ai_wrath(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -24513,6 +24630,11 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xca:
         is_ai_constant_stonehead(g, s);
+        break;
+    case 0x2a:
+    case 0xeb:
+    case 0xec:
+        is_ai_stonehead(g, s);
         break;
     case 0x57:
         is_ai_gurgle(g, s);
@@ -32601,7 +32723,8 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x34 || t == 0x2b || t == 0x43 || t == 0x12b || t == 0xe7 || t == 0x11
         || t == 0x10b || t == 0x2e || t == 0x2f || t == 0x33 || t == 0x4a || t == 0x4b
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
-        || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137);
+        || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
+        || t == 0x2a || t == 0xeb || t == 0xec);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

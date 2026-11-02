@@ -556,7 +556,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   summed damage, speed, height, tears. Scenario `items-libra` (with The Halo, SMB Super
   Fan and Wooden Spoon stacked).
 
-## Progress: the map items (2 November)
+## Progress: the map items, X-Ray Vision, the stone heads (2 November)
 
 Merged, traced on two or more seeds (debug counts), the shared set at 0:
 
@@ -570,6 +570,12 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   out of a secret room that can be blown open into variant 0, with sound 0x21, and spawns
   the wall hole effect 0x24 there (now modelled: when its 29-frame Appearing ends it blows
   the door open, closing it again in an uncleared room). Scenario `walkthrough-xray`.
+- Entity_NPC::ai_stonehead (`is_ai_stonehead`) for Stone Grimace (42: Shoot with the stone
+  shooter's arc, the Vomit Grimace's slower lobbed shots; CloseEyes once no enemy is left)
+  and the Gaping Maws (235, and 236 on 150 of every 240 frames: the players at 0.6 and the
+  tears and projectiles at 0.9 pulled toward it within 300, off once the room's pressure
+  plates are pressed); Brimstone Head (203) stays asserted (its lasers). Scenario
+  `grimaces`.
 
 ## Work list, in order
 
@@ -593,7 +599,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
 4. **Enemies of floors 1-3** (about 300 with variants; The Haunt, Mr. Mine and the Tumor
    done): the NPC types the census meets with no AI (Caves: Cross Stone Shooter, Dank
-   Squirt, Gaping Maw, Stone Grimace, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma
+   Squirt, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma
    Small, Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, the fly's
    spit.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
