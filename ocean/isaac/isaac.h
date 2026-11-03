@@ -523,6 +523,57 @@ IS_FN V2 is_grid_pos(const IsRoom* r, int i) {
     return v2((float)(i % r->w) * 40.0f + 40.0f, (float)(i / r->w) * 40.0f + 120.0f);
 }
 
+IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
+    {14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
+    {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14},
+})
+
+// Room::GetLRoomAreaDesc for the L shapes (9-12): the room's two rectangles, the upper as
+// a[0..3] and the lower as a[4..7] (x0, y0, x1, y1), the corner tiles' centres (from
+// Room::GetLRoomTileDesc) pushed out by 20
+IS_FN void is_l_room_area(const IsRoom* r, float a[8]) {
+    const int8_t* t = IS_TAB(IS_L_ROOM_TILES)[r->shape - 9];
+    for (int k = 0; k < 4; k++) {
+        V2 c = is_grid_pos(r, t[2 * k] + t[2 * k + 1] * r->w);
+        float d = k & 1 ? 20.0f : -20.0f;
+        a[2 * k] = c.x + d;
+        a[2 * k + 1] = c.y + d;
+    }
+}
+
+// Room::GetClampedPosition: the room's bounds less the margins. In an L room the area's
+// rectangles shrink by them (LRoomAreaDesc::Expand by the negated margins, the shared edge
+// then the narrower rectangle's) and a point in the missing quarter moves to the nearer of
+// its two inner edges
+IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr,
+        float b) {
+    V2 q = p;
+    q.x = q.x < r->left + l ? r->left + l : q.x > r->right - rr ? r->right - rr : q.x;
+    q.y = q.y < r->top + t ? r->top + t : q.y > r->bottom - b ? r->bottom - b : q.y;
+    if ((uint32_t)(r->shape - 9) < 4) {
+        float a[8];
+        is_l_room_area(r, a);
+        float left0 = a[0] + l, right0 = a[2] - rr, bottom0 = a[3] - b;
+        float left1 = a[4] + l, top1 = a[5] + t, right1 = a[6] - rr;
+        if (right1 - left1 <= right0 - left0) {
+            top1 = bottom0;
+        }
+        float edge = r->shape == 9 ? left0 : r->shape == 10 ? right0
+            : r->shape == 11 ? left1 : right1;
+        int inside_x = (r->shape == 9 || r->shape == 11) ? q.x < edge : q.x > edge;
+        int inside_y = r->shape < 11 ? q.y < top1 : q.y > top1;
+        if (inside_x && inside_y) {
+            float dx = fabsf(q.x - edge), dy = fabsf(q.y - top1);
+            if (dx < dy) {
+                q.x = edge;
+            } else {
+                q.y = top1;
+            }
+        }
+    }
+    return q;
+}
+
 // Room::GetGridCollision(int); callers keep i < w*h
 IS_FN int is_grid_collision(const IsRoom* r, int i) {
     if (i < 0) {
@@ -549,34 +600,7 @@ IS_FN int is_special_grid_collision(const IsRoom* r, V2 p) {
 
 // Room::GetClampedPosition with zero margins (the collision callers' form)
 IS_FN V2 is_clamped_position(const IsRoom* r, V2 p) {
-    p.x = p.x < r->left ? r->left : p.x > r->right ? r->right : p.x;
-    p.y = p.y < r->top ? r->top : p.y > r->bottom ? r->bottom : p.y;
-    if (r->shape < 9) {
-        return p;
-    }
-    // L rooms: the missing quadrant's boundaries are x 580, y 420 (zero margins)
-    float bx = 580.0f, by = 420.0f;
-    int in_x = r->shape == 9 || r->shape == 11 ? p.x < bx : p.x > bx;
-    int in_y = r->shape <= 10 ? p.y < by : p.y > by;
-    if (in_x && in_y) {
-        float dx = r->shape == 9 || r->shape == 11 ? bx - p.x : p.x - bx;
-        float dy = r->shape <= 10 ? by - p.y : p.y - by;
-        if (dx < dy) {
-            p.x = bx;
-        } else {
-            p.y = by;
-        }
-    }
-    return p;
-}
-
-// Room::GetClampedPosition(pos, mx, my): the simple (non-L) room clamp with margins.
-// L rooms need the descriptor's shape, which the sim's rooms do not carry (always 1)
-IS_FN V2 is_clamped_margin(const IsRoom* r, V2 p, float mx, float my) {
-    assert(r->shape < 9);
-    p.x = p.x < r->left + mx ? r->left + mx : p.x > r->right - mx ? r->right - mx : p.x;
-    p.y = p.y < r->top + my ? r->top + my : p.y > r->bottom - my ? r->bottom - my : p.y;
-    return p;
+    return is_clamped_position_margins(r, p, 0.0f, 0.0f, 0.0f, 0.0f);
 }
 
 // Entity::SetSize samples n perimeter points, even indices first, then odd ones.
@@ -2807,8 +2831,6 @@ IS_FN int is_vulnerable_enemy(const IsEnt* e);
 IS_FN int is_slot_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
         int src);
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
-IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr,
-    float b);
 IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
     int crush);
 IS_FN void is_tear_update(IsGame* g, int s);
@@ -5111,9 +5133,6 @@ IS_FN int is_get_random_player(const IsGame* g, V2 pos, float range) {
     return 0;
 }
 
-IS_FN V2 is_clamped_position_margin(const IsRoom* r, V2 p, float l, float t, float rr,
-    float b);
-
 // Entity_NPC::CalcTargetPosition: a confused NPC (flag 0x200) heads for a random spot
 // within 240 units (Random() * Random() * 240 along RandomUnitVector, kept inside the room
 // by its Size), redrawn every 15th frame or when none is held (+0xfd0). A feared or shrunk
@@ -5130,7 +5149,7 @@ IS_FN V2 is_calc_target_position(IsGame* g, IsEnt* e, float dist) {
             float b = is_random(&g->mt);
             float r = b * a * 240.0f;
             V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), r));
-            n->held_target = is_clamped_position_margin(&g->room, at, size, size, size, size);
+            n->held_target = is_clamped_position_margins(&g->room, at, size, size, size, size);
         }
         return n->held_target;
     }
@@ -5143,7 +5162,7 @@ IS_FN V2 is_calc_target_position(IsGame* g, IsEnt* e, float dist) {
         d = v2_resize(d, dist);
     }
     V2 away = v2_sub(e->pos, d);
-    V2 at = is_clamped_position_margin(&g->room, away, size, size, size, size);
+    V2 at = is_clamped_position_margins(&g->room, away, size, size, size, size);
     if (away.x == at.x && away.y == at.y) {
         n->held_target = v2(0, 0);
         return at;
@@ -5156,7 +5175,7 @@ IS_FN V2 is_calc_target_position(IsGame* g, IsEnt* e, float dist) {
     }
     float k = is_random(&g->mt) * 100.0f;
     V2 spot = v2_sub(e->pos, v2_mul(is_random_unit_vector(g), k));
-    n->held_target = is_clamped_position_margin(&g->room, spot, size, size, size, size);
+    n->held_target = is_clamped_position_margins(&g->room, spot, size, size, size, size);
     return n->held_target;
 }
 
@@ -5652,9 +5671,7 @@ IS_FN int is_try_shoot(IsGame* g, int s, float range, int cooldown, int delay, i
 
 // ---- Lasers (Entity_Laser) ----
 
-// Room::GetClampedPosition's margins form (the flying enemies' section) and
 // Vector2::FromAngle (the pickups' section)
-IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr, float b);
 IS_FN V2 is_from_angle(float deg);
 
 // Entity_Laser::IsPlayerLaser: a beam of the player's team, by its parent or its spawner
@@ -6327,7 +6344,7 @@ IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies) 
         is_sincosf(is_degrees_to_radians(deg), &sn, &cs);
         V2 cand = v2_add(pos, v2_mul(v2(cs, sn), radius));
         at = cand;
-        V2 cl = is_clamped_margin(r, at, 0.0f, 0.0f);
+        V2 cl = is_clamped_position(r, at);
         if (cl.x != at.x || cl.y != at.y) {
             continue;
         }
@@ -6346,7 +6363,7 @@ IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies) 
             }
         }
     }
-    V2 cl = is_clamped_margin(r, pos, 20.0f, 20.0f);
+    V2 cl = is_clamped_position_margins(r, pos, 20.0f, 20.0f, 20.0f, 20.0f);
     return is_grid_pos(r, is_grid_index(r, cl));
 }
 
@@ -8901,18 +8918,45 @@ IS_FN IS_NOINLINE void is_plate_reward_monster(IsGame* g, IsRng* rng, int* type,
     *variant = v;
 }
 
-// Room::GetCenterPos: the geometric centre of the room's bounds (the 2x2 rooms' fixed
-// centre cells need their shape, which the state import does not carry)
+// Room::GetCenterPos: the geometric centre of the room's bounds; an L room's is a fixed
+// cell of its larger part
 IS_FN V2 is_room_center_pos(const IsRoom* r) {
-    assert(r->shape < 9);
+    if ((uint32_t)(r->shape - 9) < 4) {
+        static const int cells[4] = {0x148, 0x13b, 0x84, 0x77};
+        return is_grid_pos(r, cells[r->shape - 9]);
+    }
     V2 d = v2_sub(v2(r->right, r->bottom), v2(r->left, r->top));
     return v2_add(v2(r->left, r->top), v2_mul(d, 0.5f));
 }
-// Room::GetRandomPosition: a point between the room's bounds (Random() feeds X, then Y,
-// through Lerp), clamped by the margin. The 2x2 rooms' area walk stays unported
+
+// Room::GetRandomPosition(margin): two draws (X, then Y) lerped between the room's
+// bounds, then GetClampedPosition with the margin on all four sides. An L room samples its
+// area instead (LRoomAreaDesc::Expand by the margin itself, which grows it): one draw picks
+// the upper rectangle by its share of the area, two more place the point in the rectangle
+// (LRoomAreaDesc::GetRandomPos)
 IS_FN V2 is_room_get_random_position(IsGame* g, float margin) {
     const IsRoom* r = &g->room;
-    assert(r->shape < 9);
+    if ((uint32_t)(r->shape - 9) < 4) {
+        float a[8];
+        is_l_room_area(r, a);
+        for (int k = 0; k < 8; k++) {
+            a[k] = k & 2 ? a[k] + margin : a[k] - margin;
+        }
+        if (a[2] - a[0] < a[6] - a[4]) {
+            a[3] = a[5];
+        } else {
+            a[5] = a[3];
+        }
+        float ax = a[2] - a[0], ay = a[3] - a[1], bx = a[6] - a[4], by = a[7] - a[5];
+        float area = fabsf(ax * ay);
+        float pick = is_random(&g->mt);
+        float fx = is_random(&g->mt);
+        float fy = is_random(&g->mt);
+        if (pick < area / (fabsf(bx * by) + area)) {
+            return v2(fx * ax + a[0], ay * fy + a[1]);
+        }
+        return v2(fx * bx + a[4], by * fy + a[5]);
+    }
     float fx = is_random(&g->mt);
     float fy = is_random(&g->mt);
     float y = is_lerp(r->top, r->bottom, fy);
@@ -11215,16 +11259,6 @@ IS_FN V2 is_random_unit_vector_seed(uint32_t seed) {
     return v2(c, s);
 }
 
-// Room::GetClampedPosition with margins (the L-room corner boundaries are the
-// zero-margin ones; no trace uses an L room)
-IS_FN V2 is_clamped_position_margin(const IsRoom* r, V2 p, float l, float t, float rr,
-        float b) {
-    p.x = p.x < r->left + l ? r->left + l : p.x > r->right - rr ? r->right - rr : p.x;
-    p.y = p.y < r->top + t ? r->top + t : p.y > r->bottom - b ? r->bottom - b : p.y;
-    assert(r->shape < 9);
-    return p;
-}
-
 // Room::GetShopItemPrice: 5 for most wares, 3 for the half hearts, 15 for a collectible
 // outside a devil room and heart prices inside one (-1 one heart, -2 two, -3 soul hearts
 // when the player has none). No items: NumCollectibleHeld(0x40) is 0, so the count is 1.
@@ -11309,7 +11343,7 @@ IS_FN V2 is_find_free_pickup_spawn(IsGame* g, V2 p, float radius, int players) {
         }
         tries--;
         if (tries == -1) {
-            V2 cl = is_clamped_position_margin(room, p, 20.0f, 20.0f, 20.0f, 20.0f);
+            V2 cl = is_clamped_position_margins(room, p, 20.0f, 20.0f, 20.0f, 20.0f);
             return is_grid_pos(room, is_grid_index(room, cl));
         }
         radius = radius <= 500.0f ? radius + 5.0f : 5.0f;
@@ -18216,45 +18250,6 @@ IS_FN IS_NOINLINE void is_ai_swarmer(IsGame* g, int s) {
     }
 }
 
-IS_TABLE(int8_t, IS_L_ROOM_TILES, [4][8], {
-    {14, 1, 26, 7, 1, 8, 26, 14}, {1, 1, 13, 7, 1, 8, 26, 14},
-    {1, 1, 26, 7, 14, 8, 26, 14}, {1, 1, 26, 7, 1, 8, 13, 14},
-})
-
-// Room::GetClampedPosition, including the missing quadrant of L-shaped rooms.
-IS_FN V2 is_clamped_position_margins(const IsRoom* r, V2 p, float l, float t, float rr, float b) {
-    V2 q = p;
-    q.x = q.x < r->left + l ? r->left + l : q.x > r->right - rr ? r->right - rr : q.x;
-    q.y = q.y < r->top + t ? r->top + t : q.y > r->bottom - b ? r->bottom - b : q.y;
-    if ((uint32_t)(r->shape - 9) < 4) {
-        const int8_t* a = IS_TAB(IS_L_ROOM_TILES)[r->shape - 9];
-        V2 p0 = is_grid_pos(r, a[0] + a[1] * r->w);
-        V2 p1 = is_grid_pos(r, a[2] + a[3] * r->w);
-        V2 p2 = is_grid_pos(r, a[4] + a[5] * r->w);
-        V2 p3 = is_grid_pos(r, a[6] + a[7] * r->w);
-        float left0 = p0.x - 20.0f + l, right0 = p1.x + 20.0f - rr;
-        float bottom0 = p1.y + 20.0f - b;
-        float left1 = p2.x - 20.0f + l, top1 = p2.y - 20.0f + t;
-        float right1 = p3.x + 20.0f - rr;
-        if (right1 - left1 <= right0 - left0) {
-            top1 = bottom0;
-        }
-        float edge = r->shape == 9 ? left0 : r->shape == 10 ? right0
-            : r->shape == 11 ? left1 : right1;
-        int inside_x = (r->shape == 9 || r->shape == 11) ? q.x < edge : q.x > edge;
-        int inside_y = r->shape < 11 ? q.y < top1 : q.y > top1;
-        if (inside_x && inside_y) {
-            float dx = fabsf(q.x - edge), dy = fabsf(q.y - top1);
-            if (dx < dy) {
-                q.x = edge;
-            } else {
-                q.y = top1;
-            }
-        }
-    }
-    return q;
-}
-
 // Entity_NPC::ai_maw for the maw (26) and the red maw (variant 1, whose death bursts into
 // a ring of shots); variant 2 is a red maw that keeps an eternalfly child, not ported
 IS_FN void is_ai_maw(IsGame* g, int s) {
@@ -18659,7 +18654,7 @@ IS_FN void is_camera_init(IsGame* g) {
         // an L room's 20-unit clamp needs LRoomAreaDesc (unported): the plain room clamp
         // keeps the camera inside; the margin only shifts it near the corner
         p = g->room.shape < 9
-            ? is_clamped_position_margin(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f)
+            ? is_clamped_position_margins(&g->room, p, 20.0f, 20.0f, 20.0f, 20.0f)
             : is_clamped_position(&g->room, p);
         c->pos = is_cam_clamped_to_room(g, p);
     }
@@ -21721,19 +21716,6 @@ IS_FN int is_full_health(const IsEnt* e) {
     return e->max_hp <= e->hp;
 }
 
-// Room::GetRandomPosition(margin): two draws, a lerp inside the room's clamp rectangle,
-// then GetClampedPosition with the margin on all four sides. Only the flat rooms: an L or
-// I room samples its area rectangle instead.
-IS_FN V2 is_room_random_position(IsGame* g, float margin) {
-    const IsRoom* r = &g->room;
-    assert(r->shape < 9);
-    float rx = is_random(&g->mt);
-    float ry = is_random(&g->mt);
-    ry = is_lerp(r->top, r->bottom, ry);
-    rx = is_lerp(r->left, r->right, rx);
-    return is_clamped_position_margin(r, v2(rx, ry), margin, margin, margin, margin);
-}
-
 // Entity_NPC::ai_globin: the globin family (24 Globin, 278 Black Globin). It walks at the
 // player (fleeing when frightened) at a speed set by its type and variant; the black
 // globin throws a spider at the player whenever 5 HP of damage landed on it. On death the
@@ -22363,7 +22345,7 @@ IS_FN void is_ai_fred(IsGame* g, int s) {
                 is_fire_projectiles(g, s, e->pos, v2(7.0f, 0.0f), 6, &q, out);
             }
         }
-        V2 p = is_room_random_position(g, 20.0f);
+        V2 p = is_room_get_random_position(g, 20.0f);
         float d2 = v2_len_sq(v2_sub(p, g->ent[is_player_target(g, e)].pos));
         if (d2 <= 16900.0f || 1e+06f <= d2) {
             return;
@@ -22495,7 +22477,7 @@ IS_FN void is_ai_para_bite(IsGame* g, int s) {
         if (st == 6) {
             // pick the cell to come up on: a free cell near the player
             is_sprite_play(&e->sprite, IS_AN_DigIn, 0);
-            V2 p = is_room_random_position(g, 20.0f);
+            V2 p = is_room_get_random_position(g, 20.0f);
             V2 d = v2_sub(p, g->ent[is_player_target(g, e)].pos);
             float d2 = v2_len_sq(d);
             if (16900.0f < d2 && d2 < 1e+06f) {
@@ -27399,10 +27381,9 @@ IS_FN void is_ai_demonbaby(IsGame* g, int s) {
     is_familiar_play_float_anim(e, 3);
 }
 
-// Room::IsPositionInRoom: the L/2x2 shapes test the clamped position, the rest the box
+// Room::IsPositionInRoom: an L room tests the clamped position, the rest the box
 IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m) {
     if ((uint32_t)(r->shape - 9) < 4) {
-        assert(r->shape < 9);
         V2 c = is_clamped_position_margins(r, p, m, m, m, m);
         return c.x == p.x && c.y == p.y;
     }
@@ -27562,7 +27543,7 @@ IS_FN void is_familiar_move_diagonally(IsGame* g, IsEnt* e, float speed) {
     } else {
         e->vel.y = (float)((double)e->vel.y + dy);
     }
-    V2 in = is_clamped_position_margin(&g->room, e->pos, 0.0f, 0.0f, 0.0f, 0.0f);
+    V2 in = is_clamped_position(&g->room, e->pos);
     if (in.x < e->pos.x) {
         e->vel.x = e->vel.x - speed * 3.0f;
     } else if (e->pos.x < in.x) {
@@ -27939,7 +27920,7 @@ IS_FN void is_ai_bluespider(IsGame* g, int s) {
                     || !is_check_line(&g->room, e->pos, to, 1, 0, 0, 0)) {
                 float dist = is_random(&g->mt) * 40.0f + 70.0f;
                 V2 u = is_random_unit_vector(g);
-                V2 p = is_clamped_position_margin(&g->room, v2_add(e->pos, v2_mul(u, dist)),
+                V2 p = is_clamped_position_margins(&g->room, v2_add(e->pos, v2_mul(u, dist)),
                     60.0f, 70.0f, 40.0f, 60.0f);
                 if (is_grid_collision_at(&g->room, p) == 0) {
                     int ok = is_check_line(&g->room, p, e->pos, 0, 0, 0, 0);
@@ -30396,7 +30377,7 @@ IS_FN IS_NOINLINE void is_ai_dingle(IsGame* g, int s) {
                 // it hit a wall: it teleports to a random cell, and a bigger splat is put on
                 // a wall or door cell in the direction it came in from (cosmetic; the
                 // effect's second update is a recorded one)
-                e->target_pos = is_room_random_position(g, 0.0f);
+                e->target_pos = is_room_get_random_position(g, 0.0f);
                 is_sound(g, 0x48, 2);
                 float f = is_random(&g->mt);
                 float m = f * 40.0f * -0.6f;
