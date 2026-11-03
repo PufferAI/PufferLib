@@ -17402,6 +17402,9 @@ IS_FN void is_ai_eternalfly(IsGame* g, int s) {
     e->friction *= 0.9f;
 }
 
+IS_FN int is_fire_boss_projectiles(IsGame* g, int npc, int n, V2 target, float speed,
+    const IsParams* q);
+
 // Entity_NPC::ai_fly for the black fly (13), the pooter (14), the attack fly (18), the
 // sucker (61), the moter (80), the level-2 fly (214) and the full fly (249), without
 // Skatole or Guppy's player form and not one of ???'s flies
@@ -17425,7 +17428,20 @@ IS_FN IS_NOINLINE void is_ai_fly(IsGame* g, int s) {
                 IsParams q = is_params(g);
                 is_fire_projectiles(g, s, e->pos, v2(8, 0), 6, &q, out);
             } else if (e->variant == 1) {
-                assert(0);  // the spit's boss projectile: with the explosion work
+                // one boss shot at the player (Entity_NPC::fire_boss_projectiles at 10),
+                // then slowed to 0.55 and made a big, lobbed one: flag 2, scale 1.6, the
+                // falling acceleration 0.3 less and the falling speed 0.7 of it less 13
+                float r = is_random(&g->mt);
+                IsParams q = is_params_angle(r);
+                int p = is_fire_boss_projectiles(g, s, 1, g->ent[is_player_target(g, e)].pos,
+                    10.0f, &q);
+                IsEnt* pe = &g->ent[p];
+                IsProj* pp = &pe->u.proj;
+                pp->flags |= 2;
+                pp->scale = 1.6f;
+                pp->falling_accel = pp->falling_accel - 0.3f;
+                pe->vel = v2_mul(pe->vel, 0.55f);
+                pp->falling_speed = pp->falling_speed * 0.7f - 13.0f;
             }
         } else if (t == 80 && -20.0f < e->hp) {
             // the moter splits into two attack flies thrown to either side

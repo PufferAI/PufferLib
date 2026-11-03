@@ -594,6 +594,10 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   was the sim's: the burst's pickups had their immediate update without its
   MC_POST_PICKUP_UPDATE record. Scenario `tintedrocks` (seeds 5, 7, 8; 1-4 reach the
   locked chest's collision, which is unported).
+- The Spit's (61.1) death shot: one Entity_NPC::fire_boss_projectiles shot at the player,
+  slowed to 0.55 and made a big lobbed EXPLODE one (scale 1.6, falling acceleration 0.3
+  less, falling speed 0.7 of it less 13), whose death blast was already ported. Scenario
+  `spits`.
 
 ## Work list, in order
 
@@ -618,8 +622,7 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
 4. **Enemies of floors 1-3** (about 300 with variants; The Haunt, Mr. Mine and the Tumor
    done): the NPC types the census meets with no AI (Caves: Cross Stone Shooter, Dank
    Squirt, Mr. Maw, Psychic Maw, Fat Sack, Swarmer, Teratoma
-   Small, Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17, the fly's
-   spit.
+   Small, Blister; the Cellar's Spit, Mega Clotty), champion colours 6 and 17.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the explosive tear's hit, split tears and lasers, spectral tears on the grid,
    Eve's Mascara, the tear update's flags (Continuum, Strange Attractor, ...).

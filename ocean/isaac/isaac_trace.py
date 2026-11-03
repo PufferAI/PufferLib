@@ -898,6 +898,14 @@ def grimaces(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def spits(g, t, frames, rng):
+    # three Spits (61.1) shot down: each one's death fires its big exploding boss shot
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for x, y in ((160, 200), (480, 200), (320, 360)):
+        g.lua("Isaac.Spawn(61, 1, 0, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def gurgles(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for i in range(6):
@@ -4344,6 +4352,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "guts": (guts, ["--set-stage=1", "--set-stage-type=0"]),
     "stoneheads": (stoneheads, ["--set-stage=1", "--set-stage-type=0"]),
     "grimaces": (grimaces, ["--set-stage=1", "--set-stage-type=0"]),
+    "spits": (spits, ["--set-stage=1", "--set-stage-type=0"]),
     "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
     "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
