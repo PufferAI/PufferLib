@@ -11631,7 +11631,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
         337, 353, 356, 376,
-        377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
+        378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 444, 450, 451, 452, 459,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
@@ -24184,7 +24184,17 @@ IS_FN void is_ai_brain(IsGame* g, int s) {
 IS_FN IS_NOINLINE void is_ai_spider(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(!is_has_collectible(&g->player, 0x179));
+    // Bursting Sack: in State 0 or at FrameCount 1 a spider whose anm2 has an "_inert" twin
+    // (085.000 and 094.000 only) loads it and replays the animation it was on; the twins'
+    // animations match the originals', so the sprite keeps its file
+    if (is_has_collectible(&g->player, 0x179) && (e->type == 0x55 || e->type == 0x5e)
+            && (n->state == 0 || is_frame_count(g, e) == 1)) {
+        int anim = e->sprite.base.anim;
+        is_sprite_load(&e->sprite, e->sprite.file);
+        if (anim >= 0) {
+            is_sprite_play(&e->sprite, anim, 0);
+        }
+    }
     if (n->state == 0) {
         n->state = 4;
         n->state_frame = 0;
@@ -36419,8 +36429,13 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if (t == 0x127 && ot2 == 1) {
         is_kill(g, e);
     }
+    // Bursting Sack: the spiders (0x55, 0x5e, 0xce, 0xcf, 0xd7, 0xfa) still push the player
+    // but never touch it (the rest of the contact is skipped)
+    if (o->type == 1 && is_has_collectible(&g->player, 0x179) && (t == 0x55 || t == 0x5e
+            || t == 0xce || t == 0xcf || t == 0xd7 || t == 0xfa)) {
+        return 0;
+    }
     if (!first && o->type == 1) {
-        assert(!is_has_collectible(&g->player, 0x179));
         if (0.0f < e->coll_damage) {
             is_player_take_damage(g, e->coll_damage, 0, (int)(e - g->ent));
         }

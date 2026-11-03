@@ -4775,6 +4775,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # when the shooting stops
     "items-dead-tooth": (lambda g, t, f, r: items_walk(g, t, f, r, [446], bits=8 | 16,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Bursting Sack (377): the spiders (85) and big spiders (94) reload their inert sprite and
+    # push the player without hurting it
+    "items-bursting-sack": (lambda g, t, f, r: items_walk(g, t, f, r, [377], bits=2,
+        foe_types=(85, 94)), ["--set-stage=1", "--set-stage-type=0"]),
     # Glaucoma (460): one tear in twenty confuses the gaper it hits for good
     "items-glaucoma": (lambda g, t, f, r: items_walk(g, t, f, r, [460], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
