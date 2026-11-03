@@ -4735,6 +4735,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Best Bud (274): a gaper's hit adds its effect, the room's fast orbiting fly (3.60)
     "items-best-bud": (lambda g, t, f, r: items_walk(g, t, f, r, [274], bits=8 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Dead Bird (117): a gaper's hit adds its effect, the room's bird (3.14) chasing enemies
+    "items-dead-bird": (lambda g, t, f, r: items_walk(g, t, f, r, [117], bits=8 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Loki's Horns (87): on Random(8 - Luck) == 0 a shot adds tears backwards and to both
     # sides (with Mom's Eye, whose roll comes first, in items-lokis-horns-eye)
     "items-lokis-horns": (lambda g, t, f, r: items_walk(g, t, f, r, [87], bits=8),

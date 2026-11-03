@@ -4603,13 +4603,17 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // is unported
     assert(p->stompy_count <= 2);
     // Celtic Cross: one time in 5 - Luck * 0.15 (at least 1), Book of Shadows' shield for
-    // Celtic Cross's own cooldown. Dead Bird's effect (0x75), between it and Best Bud, is
-    // unported
+    // Celtic Cross's own cooldown
     if (is_has_collectible(p, 0xa2)) {
         int c = 5 - (int)(p->luck * 0.15f);
         if (is_random_n(&g->mt, c < 1 ? 1 : c) == 0) {
             is_add_effect_cooldown(p, 0x3a, is_item_config(0xa2)->cooldown);
         }
+    }
+    // Dead Bird: the hit adds its effect (0x75), the room's bird (familiar 0xe); its costume
+    // only draws
+    if (is_has_collectible(p, 0x75)) {
+        is_add_effect(p, 0x75);
     }
     // Best Bud: the hit adds its effect (0x112), the room's orbiting fly (familiar 0x3c)
     if (is_has_collectible(p, 0x112)) {
@@ -11516,7 +11520,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
-        81, 116, 117, 125, 134, 135,
+        81, 116, 125, 134, 135,
         139, 151, 152, 161, 168,
         191, 199, 202, 205, 212, 213, 215,
         220, 229, 236, 238, 239, 241,
@@ -30441,9 +30445,12 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
                 e->size);
         }
         break;
+    case 0xe:
+    case 0xf:
     case 0x3f: {
-        // Entity_Familiar::ai_bird for Lil' Haunt: it chases the enemy within 100 or follows
-        // the player from 80 away, damped by 0.9 (its alpha fade is render only)
+        // Entity_Familiar::ai_bird for Dead Bird (0xe), 0xf and Lil' Haunt (0x3f): it chases
+        // the enemy within 100 or follows the player from 80 away, damped by 0.9 (Lil'
+        // Haunt's alpha fade is render only)
         is_familiar_pick_target(g, e, 100.0f, 13);
         if (e->target < 0) {
             V2 d = v2_sub(g->ent[f->player].pos, e->pos);
@@ -30453,7 +30460,13 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         } else {
             e->vel = v2_add(e->vel, v2_norm(v2_sub(g->ent[e->target].pos, e->pos)));
         }
-        is_sprite_play(&e->sprite, e->target < 0 ? IS_AN_Float : IS_AN_FloatChase, 0);
+        if (e->variant == 0xe) {
+            is_sprite_play(&e->sprite, IS_AN_Flying, 0);
+        } else if (e->variant == 0xf) {
+            is_sprite_play(&e->sprite, IS_AN_FlyingTransparent, 0);
+        } else {
+            is_sprite_play(&e->sprite, e->target < 0 ? IS_AN_Float : IS_AN_FloatChase, 0);
+        }
         e->flip_x = 0.0f < e->vel.x;
         e->vel = v2_mul(e->vel, 0.9f);
         break;
