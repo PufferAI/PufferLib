@@ -4488,6 +4488,7 @@ IS_FN void is_ai_widow(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
+IS_FN void is_ai_pestilence(IsGame* g, int s);
 IS_FN void is_ai_gemini(IsGame* g, int s);
 IS_FN void is_ai_larryjr(IsGame* g, int s);
 IS_FN void is_ai_dingle(IsGame* g, int s);
@@ -24864,6 +24865,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x60:
         is_ai_eternalfly(g, s);
         break;
+    case 0x40:
+        is_ai_pestilence(g, s);
+        break;
     case 0x3f:
         is_ai_famine(g, s);
         break;
@@ -26719,6 +26723,151 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
         return;
     }
     n->state_frame = n->state_frame + 1;
+}
+
+// Entity_NPC::ai_pestilence: Pestilence (0x40) walks the axes (Walk at 3 per unit), leaves
+// a creep scaled 2 every 7th frame (green; white 0x19 for SubType 1) and, SubType 0, a cloud
+// puff every 3rd. In State 4 a 1-in-40 roll with under 4 enemies in the room starts Attack2
+// (State 13), else a 1-in-20 roll within 230 of the player starts Attack1 (State 8, facing
+// him). Attack1's frame 22 fires a 10-speed acid shot that explodes, scale 1.6, falling
+// 0.3 faster from 0.7 of its speed less 13 (SubType 1: a mode-9 burst 30 above him); State
+// 4 again at frame 41. Attack2's frame 25 puts two Chargers or two Spitties (Random(2)) 10
+// to either side (SubType 1: one Trite); State 4 at frame 58. Below half health his head
+// bursts off once (I1 1, the pathfinder's target reset): headless, he drifts with
+// MoveRandomlyBoss, Attack1 fires at frame 9 (State 4 at 30) and Attack2's frame 25 adds
+// two attack flies 40 ahead and behind (SubType 1: a spider thrown at frame 18)
+IS_FN IS_NOINLINE void is_ai_pestilence(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;   // and its tint (render only)
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    if (is_frame(g, e, 3, 0) && e->subtype == 0) {
+        (void)is_random(&g->mt);   // the puff's scale
+        is_mt_u32(&g->mt);
+        (void)is_random_unit_vector(g);
+        is_cosmetic_effect(g, 7);
+        is_hook(g, 'U', 7);   // updated at once
+    }
+    if (n->i1 == 0 && e->hp / e->max_hp < 0.5f) {
+        // the head's explosion at its sprite layer (cosmetic), the gibs
+        n->i1 = 1;
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 1);
+        is_blood_explode(g, e);
+        is_pf_reset_movement_target(n);
+    }
+    if (is_frame(g, e, 7, 0)) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 1000, e->subtype == 0 ? 0x17 : 0x19, 0, e->pos, v2(0, 0), s,
+            seed);
+        g->ent[c].u.eff.sprite_scale = v2(2.0f, 2.0f);
+        is_effect_update(g, c);
+        is_hook(g, 'E', c);
+    }
+    V2 target = g->ent[is_player_target(g, e)].pos;
+    V2 d = v2_sub(target, e->pos);
+    if (n->i1 != 0 && n->i1 != 1) {
+        return;
+    }
+    int headless = n->i1 == 1;
+    if (n->state == 4) {
+        if (headless) {
+            is_pf_move_randomly_boss(g, s, 0);
+        } else {
+            is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+            is_anim_walkframe(n, e, IS_AN_Walk, IS_AN_Walk, 3.0f);
+        }
+        if (is_random_n(&g->mt, 0x28) == 0 && g->room_enemies_new + g->room_enemies < 4) {
+            n->state = 0xd;
+            n->state_frame = 0;
+            is_sprite_play(&e->sprite, headless ? IS_AN_HeadlessAttack2 : IS_AN_Attack2, 1);
+            return;
+        }
+        if (is_random_n(&g->mt, 0x14) != 0 || 230.0f <= v2_len(d)) {
+            return;
+        }
+        n->state = 8;
+        n->state_frame = 0;
+        if (!headless) {
+            e->flip_x = d.x < 0.0f;
+        }
+        is_sprite_play(&e->sprite, headless ? IS_AN_HeadlessAttack1 : IS_AN_Attack1, 1);
+        return;
+    }
+    if (n->state == 8) {
+        int f = n->state_frame++;
+        if (f == (headless ? 9 : 0x16)) {
+            is_sound(g, 0x68, 2);
+            IsParams q = is_params(g);
+            if (e->subtype == 0) {
+                int p = is_fire_boss_projectiles(g, s, 1, target, 10.0f, &q);
+                IsProj* pr = &g->ent[p].u.proj;
+                pr->flags |= 6;   // ACID_GREEN | EXPLODE
+                pr->falling_accel = pr->falling_accel - 0.3f;
+                pr->scale = 1.6f;
+                pr->falling_speed = 0.7f * pr->falling_speed - 13.0f;
+            } else {
+                int16_t out[IS_MAX_SHOTS];
+                (void)is_fire_projectiles(g, s, v2_add(e->pos, v2(0.0f, -30.0f)),
+                    v2(8.0f, 6.0f), 9, &q, out);
+            }
+            return;
+        }
+        if (n->state_frame < (headless ? 0x1e : 0x29)) {
+            return;
+        }
+        n->state = 4;
+        return;
+    }
+    if (n->state != 0xd) {
+        return;
+    }
+    int f = n->state_frame++;
+    if (!headless && f == 0x19) {
+        is_sound(g, 0x72, 2);
+        is_sound(g, 0x109, 2);
+        V2 v = v2_mul(is_random_unit_vector(g), 10.0f);
+        if (e->subtype == 0) {
+            int type = is_random_n(&g->mt, 2) == 0 ? 0x17 : 0x1f;
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, type, 0, 0, v2_add(e->pos, v), v2(0, 0), s, seed);
+            seed = is_mt_u32(&g->mt);
+            is_spawn(g, type, 0, 0, v2_sub(e->pos, v), v2(0, 0), s, seed);
+        } else {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0x1d, 1, 0, v2_add(e->pos, v), v2(0, 0), s, seed);
+        }
+        return;
+    }
+    if (headless && f == 0x19 && e->subtype == 0) {
+        is_sound(g, 0x9e, 2);
+        V2 v = v2_add(v2_mul(is_random_unit_vector(g), 10.0f),
+            v2(e->flip_x ? -40.0f : 40.0f, 0.0f));
+        uint32_t seed = is_mt_u32(&g->mt);
+        int a = is_spawn(g, 0x12, 0, 0, v2_add(e->pos, v), v2(0, 0), s, seed);
+        seed = is_mt_u32(&g->mt);
+        int b = is_spawn(g, 0x12, 0, 0, v2_sub(e->pos, v), v2(0, 0), s, seed);
+        g->ent[a].x54c = 1;
+        g->ent[b].x54c = 1;
+        g->ent[a].flags &= ~4ull;
+        g->ent[b].flags &= ~4ull;
+        return;
+    }
+    if (headless && n->state_frame == 0x13) {
+        if (e->subtype == 1) {
+            is_sound(g, 0x9e, 2);
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 70.0f, 0);
+            is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+        }
+        return;
+    }
+    if (n->state_frame < 0x3a) {
+        return;
+    }
+    n->state = 4;
 }
 
 // Entity_NPC::ai_famine: Famine (0x3f) hovers in the room's upper half (his Y is clamped

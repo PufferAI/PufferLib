@@ -2442,6 +2442,13 @@ def famine_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(63, 0, 0, 320, 200)], (63,), hp=60)
 
 
+def pestilence_bosses(g, t, frames, rng, subtype=0):
+    # Pestilence: the axis walk with its creep and puffs, the acid shot (SubType 1: the
+    # burst), the Chargers/Spitties (a Trite) and, below half health, the headless drift
+    # with its attack flies (a spider)
+    boss_fight(g, t, frames, rng, [(64, 0, subtype, 320, 200)], (64,), hp=60)
+
+
 def widow_bosses(g, t, frames, rng):
     # Widow: the charge across the room and the spiders/flies it lets out
     boss_fight(g, t, frames, rng, [(100, 0, 0, 320, 200)], (100,), hp=60)
@@ -4682,6 +4689,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "duke0-bosses": (duke0_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke1-bosses": (duke1_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "famine-bosses": (famine_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "pestilence-bosses": (pestilence_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "pestilence-bosses-1": (lambda g, t, f, r: pestilence_bosses(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-bosses": (dingle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
