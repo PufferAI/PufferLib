@@ -29966,6 +29966,48 @@ IS_FN int is_tear_multidimensional_copy(IsGame* g, int s, int spawner) {
     return c;
 }
 
+// Entity_Familiar::fire_brimstone for Lil' Brimstone: while the player lives, a brimstone beam
+// (ShootAngle variant 1, timeout 10) at its LastDirection's angle, offset (dir.x * 10,
+// -19 - |dir.x| * 4), of 3.5 damage (twice with BFFS!), updated at once (its scale, depth and
+// the head's shoot frames only draw); trinket 0x7f's homing beam would be a sampled one
+IS_FN void is_familiar_fire_brimstone(IsGame* g, int s, V2 dir) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    if (g->ent[0].dead) {
+        return;
+    }
+    assert(!is_has_trinket(g, &g->player, 0x7f));
+    V2 off = v2(dir.x * 10.0f, (float)(-19.0 - (double)fabsf(dir.x) * 4.0));
+    float angle = (float)f->last_direction * 90.0f - 180.0f;
+    int l = is_laser_shoot_angle(g, 1, e->pos, angle, 10, off, s);
+    g->ent[l].coll_damage = (is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f) * 3.5f;
+    is_laser_update(g, l);
+    f->head_frame_delay = 0x1e;
+}
+
+// Entity_Familiar::ai_lil_brimstone for Lil' Brimstone (0x3d): it charges while the player
+// shoots (FireCooldown counting down), and when the shooting stops with the charge spent it
+// fires the way it last faced; its head frames only draw
+IS_FN void is_familiar_ai_lil_brimstone(IsGame* g, int s) {
+    IsFamiliar* f = &g->ent[s].u.familiar;
+    const IsPlayer* p = &g->player;
+    int dir = p->fire_direction;
+    if ((v2_len(p->shoot_input) < 0.5f && !p->shoot_opposite) || dir == -1) {
+        if (f->fire_cooldown < 0 && f->last_direction != -1) {
+            is_familiar_fire_brimstone(g, s, is_axis_dir(f->last_direction));
+        }
+        f->fire_cooldown = 0x1e;
+    } else {
+        f->fire_cooldown--;
+        f->last_direction = dir;
+    }
+    if (f->head_frame_delay < 9) {
+        f->head_frame_delay = 8;
+    } else {
+        f->head_frame_delay--;
+    }
+}
+
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
 IS_FN void is_familiar_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -30628,6 +30670,10 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x5a:
     case 0x66:
         is_familiar_bum(g, s);
+        break;
+    case 0x3d:
+        is_familiar_follow_parent(g, e);
+        is_familiar_ai_lil_brimstone(g, s);
         break;
     default:
         assert(0);   // the other familiars' AIs

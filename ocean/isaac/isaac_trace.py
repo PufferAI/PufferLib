@@ -4725,6 +4725,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # flies or spiders a hit gapers hatch
     "items-parasitoid": (lambda g, t, f, r: items_walk(g, t, f, r, [461], bits=8 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Lil' Brimstone (275): the familiar charges while the player shoots and fires its
+    # brimstone beam when the shooting stops, through the gapers
+    "items-lil-brimstone": (lambda g, t, f, r: items_walk(g, t, f, r, [275],
+        bits=8 | 64 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
