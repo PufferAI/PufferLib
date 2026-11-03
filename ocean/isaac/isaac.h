@@ -8292,7 +8292,9 @@ IS_FN int is_grid_destroy(IsGame* g, int i, int bomb) {
     case IS_GRID_ROCK_SS:
         return is_rock_destroy(g, i, bomb);
     case IS_GRID_DOOR:
-        return is_door_try_blow_open(g, i, bomb);
+        // GridEntity_Door::Destroy ignores its argument: TryBlowOpen(true), a blast's
+        // particles and dust included
+        return is_door_try_blow_open(g, i, 1);
     case IS_GRID_STATUE:
         assert(0);  // their Destroy (drops, blow-open) is unported
     default:

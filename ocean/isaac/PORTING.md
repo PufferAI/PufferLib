@@ -592,8 +592,12 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
 - The tinted and super special rocks' burst takes its long path (two in three: one more
   drop direction; the trinkets' extra drops stay asserted). Its asserted "interleaving"
   was the sim's: the burst's pickups had their immediate update without its
-  MC_POST_PICKUP_UPDATE record. Scenario `tintedrocks` (seeds 5, 7, 8; 1-4 reach the
-  locked chest's collision, which is unported).
+  MC_POST_PICKUP_UPDATE record. Scenario `tintedrocks` (seeds 5-8; 1-4 reach the locked
+  chest's collision, which is unported).
+- A blast that reaches a door: GridEntity_Door::Destroy ignores its argument and calls
+  TryBlowOpen(true), so a blown door (or a hidden one a blast uncovers) spawns its
+  particles and dust; the sim passed the destroy's own flag (0 from Game::BombDamage).
+  Found in `tintedrocks` seed 6.
 - The Spit's (61.1) death shot: one Entity_NPC::fire_boss_projectiles shot at the player,
   slowed to 0.55 and made a big lobbed EXPLODE one (scale 1.6, falling acceleration 0.3
   less, falling speed 0.7 of it less 13), whose death blast was already ported. Scenario
@@ -914,12 +918,9 @@ Pride's baby are not.
   the sim takes the pedestal at once, its hit having reset the item ANM2 first; the game
   waits until its item flush's 30-frame ItemHoldCooldown ends, so its pedestal check
   probably comes before the fly's hit in that frame's collision order.
-- Re-entering a room right after a first visit to the treasure room next to it (seed 3 of
-  `walkthrough1` and of `walkthrough-xray`: 86, treasure room 87, 86 again), the game runs
-  Room::Init's first-visit decorations once more (the same wall bugs, 0x44); the sim's
-  VisitedCount says visited. The game gates the block on the descriptor's +0x4c as the sim
-  does and resets it nowhere but in debug code; not traced down.
-- A bomb that breaks a tinted rock two cells from the left door (`tintedrocks` seed 6, test
-  frame 872): the game also spawns seven rock particles and six dust clouds (0x3b) there,
-  which the sim does not (13 entity indices, no MT difference); probably the door's
-  TryBlowOpen from the explosion. Not traced down.
+- Re-entering a room whose first visit spawned wall bugs (effect 0x44, the decorations of
+  Room::Init's first-visit block; seed 3 of `walkthrough1` and of `walkthrough-xray`):
+  Room::SaveState keeps the live ones (Room::ShouldSaveEntity: a decoration without a
+  spawner) and RestoreState spawns them again, which the sim does not, since its wall bugs
+  are cosmetic and never saved. Modelling them needs their update (the crawl along the
+  walls, its draws, the death by a dead tear within 1); gameplay is not affected.
