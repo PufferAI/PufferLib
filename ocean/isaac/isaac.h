@@ -5268,6 +5268,11 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
                     }
                 }
             }
+            if (e->damage[i].flags & 0x4000) {
+                // DAMAGE_SPAWN_FLY (The Mulligan's hits): a blue fly from the player, its
+                // target this entity
+                (void)is_add_blue_flies(g, 1, g->ent[0].pos, (int)(e - g->ent));
+            }
         }
     }
     e->n_damage = 0;
@@ -11583,7 +11588,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
         81, 116, 125, 134, 135,
-        139, 151, 152, 161, 168,
+        139, 152, 161, 168,
         191, 199, 202, 205, 212, 213, 215,
         220, 229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
@@ -35984,6 +35989,14 @@ hit:
     }
     // the damage path belongs to the tears that do not blast on contact (but Ludovico's)
     int plain = (tr->tear_flags & 0x1000000000001000ull) != 0x1000;
+    // the hit's damage flags: with The Mulligan (0x97) one hit in six (but a familiar's
+    // tear's) spawns a fly (DAMAGE_SPAWN_FLY, 0x4000, applied by Entity::Update's queue);
+    // Beelzebub's form, which would roll its own, is never complete here
+    uint32_t dflags = 0;
+    if (plain && is_has_collectible(&g->player, 0x97) && t->spawner_type != 3
+            && is_random_n(&g->mt, 6) == 0) {
+        dflags = 0x4000;
+    }
     if (plain && is_enemy(o)) {
         // an armoured knight only takes the hits that come at the side it faces (a
         // piercing tear and tear flag 1 against 0x12e skip the test)
@@ -36003,7 +36016,7 @@ hit:
                 }
                 mult = 2.0f;
             }
-            is_take_damage(g, o, mult * t->coll_damage, 0, 0x1e, (int)(t - g->ent));
+            is_take_damage(g, o, mult * t->coll_damage, dflags, 0x1e, (int)(t - g->ent));
             // Euthanasia's needle (1 << 52) kills an active non-boss enemy (but 0x196)
             // outright and bursts into ten of the player's tears (FireTear: not an eye
             // tear, no tractor beam, no streak end) from its spot, 1.355 times the scale and
