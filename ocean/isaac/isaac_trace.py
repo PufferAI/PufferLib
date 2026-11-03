@@ -4586,6 +4586,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # off the flies)
     "items-rubber-cement": (lambda g, t, f, r: items_walk(g, t, f, r, [221], bits=8),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Contagion (466): the room's first kill farts (poison) and marks the gapers within 85
+    # contagious, whose deaths fart in turn
+    "items-contagion": (lambda g, t, f, r: items_walk(g, t, f, r, [466], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

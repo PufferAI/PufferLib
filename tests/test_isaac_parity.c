@@ -1106,6 +1106,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     g->room_loaded = G(uint8_t, rb, 0);
     g->room_first_visit = G(uint8_t, rb, 1);
     g->room_plates = G(uint8_t, rb, 0x416d);
+    g->first_enemy_dead = G(uint8_t, rb, 0x41b0);
     g->room.backdrop = G(int, rb, 0x2a08);   // Room::GetBackdropType (the alt rocks' kind)
     g->room_start = G(int, rb, 0x159c);
     g->next_index = G(int, rb, 0x15c8);

@@ -1939,6 +1939,7 @@ typedef struct IsGame {
     uint8_t room_loaded;    // Room+0 set once Room::Init has placed the room's entities
     uint8_t room_first_visit;   // Room+1
     uint8_t room_plates;    // Room+0x416d HasTriggerPressurePlates
+    uint8_t first_enemy_dead;   // Room+0x41b0 FirstEnemyDead: an NPC's death removal ran
     int room_start;         // Room+0x159c game frame the room began (Room::GetFrameCount)
     uint32_t shop_discount; // RoomDescriptor+0x10c ShopItemDiscountIdx
     int next_index;         // Room+0x15c8, the next spawned entity's Index
@@ -11182,7 +11183,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
         434, 440, 444, 445, 446, 447, 448, 449, 450, 451, 452, 459, 460, 461,
-        464, 466, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
+        464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
 
@@ -25670,8 +25671,27 @@ IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::trigger_death_remove for a plain enemy: a champion's deathspawn, then the
-// removal (no item effects)
+// Entity_NPC::trigger_death_remove's tail, after the removal: Contagion (0x1d2) farts at the
+// room's first death and at a contagious enemy's (flag 0x200000000), marking the other
+// vulnerable enemies within 85 contagious; then the room's FirstEnemyDead
+IS_FN void is_npc_death_tail(IsGame* g, IsEnt* e) {
+    if (is_has_collectible(&g->player, 0x1d2)
+            && ((e->flags & 0x200000000ull) || !g->first_enemy_dead)) {
+        is_game_fart(g, e->pos, 85.0f, (int)(e - g->ent));
+        int16_t out[IS_MAX_ENT];
+        int n = is_query_radius(g, e->pos, 85.0f, 8, out);
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[out[k]];
+            if (o != e && is_vulnerable_enemy(o)) {
+                o->flags |= 0x200000000ull;
+            }
+        }
+    }
+    g->first_enemy_dead = 1;
+}
+
+// Entity_NPC::trigger_death_remove for a plain enemy: a champion's deathspawn, the dropped
+// pickup of flag 0x800000, the removal and the tail
 IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
     assert(!e->u.npc.boss);
     if (e->u.npc.champion) {
@@ -25683,6 +25703,7 @@ IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
         is_spawn(g, 5, 10, 6, pos, v2(0, 0), -1, seed);
     }
     is_remove(e);
+    is_npc_death_tail(g, e);
 }
 
 // Entity_NPC::trigger_death_remove: bosses announce their death to the room first
@@ -26490,15 +26511,16 @@ IS_FN void is_boss_deathspawn(IsGame* g, int s) {
     assert(g->room.type != 0xf && g->room.type != 0xd && g->room.type != 8);
 }
 
-// Entity_NPC::trigger_death_remove for a boss: its deathspawn, then the plain removal (the
-// item-granted spider/pickup drops and the Hush exceptions stay asserted)
+// Entity_NPC::trigger_death_remove for a boss: its deathspawn, then the plain removal and
+// tail (the item-granted spider/pickup drops and the Hush exceptions stay asserted)
 IS_FN void is_boss_death_remove(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     is_boss_deathspawn(g, s);
     assert(!(e->flags & 0x400000) && !(e->flags & 0x800000));
-    assert(!is_has_collectible(&g->player, 0x1b2) && !is_has_collectible(&g->player, 0x1d2));
+    assert(!is_has_collectible(&g->player, 0x1b2));
     assert(e->type != 0x197);
     is_remove(e);
+    is_npc_death_tail(g, e);
 }
 
 // Entity_NPC::Update's death animation (state 0x11/0x12, which only bosses enter): the
@@ -37464,6 +37486,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
     r->list_index = d->list_index;
     g->room_start = g->frame;      // Room+0x159c
     g->room_plates = 0;            // Room+0x416d
+    g->first_enemy_dead = 0;       // Room+0x41b0
     for (int k = 0; k < IS_MAX_GRID_ANIM; k++) {
         r->anim[k].cell = -1;
     }
