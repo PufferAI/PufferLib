@@ -3571,6 +3571,12 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
     if (blood) {
         variant = variant == 0xb ? 0xc : 1;
     }
+    // Glaucoma: Random(20) == 0 makes a tear that confuses for good (flag 1 << 45), variant
+    // 0x18 (0x19 a blood one)
+    if (is_has_collectible(p, 0x1cc) && is_random_n(&g->mt, 0x14) == 0) {
+        flags |= 0x200000000000ull;
+        variant = blood ? 0x19 : 0x18;
+    }
     // Mom's Perfume and Abaddon: Random(100 - Luck) < 15 makes a fearful tear
     if (is_has_collectible(p, 0xe4) || is_has_collectible(p, 0xe6)) {
         int n = 100 - (int)p->luck;
@@ -11596,7 +11602,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 353, 356, 374, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
-        434, 440, 444, 446, 450, 451, 452, 459, 460,
+        434, 440, 444, 446, 450, 451, 452, 459,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 546, 549, 550, 551,
 })
