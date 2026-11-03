@@ -608,7 +608,8 @@ typedef struct IsTear {
     float homing_friction;          // +0x74c
     float scale, base_scale;        // +0x750 +0x754
     uint64_t tear_flags;            // +0x758 TearFlags
-    int wait_frames;                // +0x760
+    int wait_frames;                // +0x760 WaitFrames
+    V2 wait_vel;                    // +0x764 the velocity kept while it waits
     uint32_t tear_index;            // +0x7a0
     float base_damage;              // +0x7a4
     float knockback_mult;           // +0x7b0
@@ -2168,6 +2169,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
     t->tear_flags = 0;
     t->wait_frames = 0;
     t->displacement = v2(0, 0);
+    t->wait_vel = v2(0, 0);
     t->can_trigger_streak_end = 1;
     t->death_reason = 0;
 }
@@ -2894,12 +2896,33 @@ IS_FN void is_update_strange_attractor(IsGame* g, V2 pos) {
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: wiggle, orbit, wait, bounce, shrink,
-    // pulse, spiral, flat, square, glow, 1 << 35, continuum, tractor beam, mysterious liquid,
+    // the flags whose Update branches are not ported: wiggle, orbit, bounce, shrink, pulse,
+    // spiral, flat, square, glow, 1 << 35, continuum, tractor beam, mysterious liquid,
     // 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8159198e2b0400ull));
+    assert(!(t->tear_flags & 0x1f8159198e290400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
+    }
+    if (t->tear_flags & 0x20000) {
+        // Anti-Gravity: the tear stops for 90 frames, keeping its velocity
+        t->wait_frames = 0x5a;
+        t->tear_flags &= ~0x20000ull;
+        t->wait_vel = e->vel;
+        e->vel = v2(0.0f, 0.0f);
+    } else if (0 < t->wait_frames) {
+        // it flies off when the frames run out, or at once when its player (or its
+        // familiar's) stops firing, and bobs 0.5 up or down by 15-frame halves
+        int parent = e->parent < 0 ? 0 : g->ent[e->parent].type;
+        if ((parent == 1 || parent == 3) && g->player.fire_direction == -1) {
+            t->wait_frames = 0;
+        } else {
+            t->wait_frames--;
+        }
+        if (t->wait_frames == 0) {
+            e->vel = v2_add(e->vel, t->wait_vel);
+            t->wait_vel = v2(0.0f, 0.0f);
+        }
+        t->height = (t->wait_frames / 15 & 1) == 0 ? t->height + 0.5f : t->height - 0.5f;
     }
     if (e->dead) {
         // the death splash: the switch on Variant picks the impact sound and the effect

@@ -292,6 +292,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         t->base_scale = G(float, b, 0x754);
         t->tear_flags = G(uint64_t, b, 0x758);
         t->wait_frames = G(int, b, 0x760);
+        t->wait_vel = G(V2, b, 0x764);
         t->tear_index = G(uint32_t, b, 0x7a0);
         t->base_damage = G(float, b, 0x7a4);
         t->knockback_mult = G(float, b, 0x7b0);
@@ -1669,6 +1670,9 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_F(u.tear.falling_speed);
         CMP_F(u.tear.homing_friction);
         CMP_I(u.tear.tear_flags);
+        CMP_I(u.tear.wait_frames);
+        CMP_F(u.tear.wait_vel.x);
+        CMP_F(u.tear.wait_vel.y);
         CMP_I(target);
         CMP_F(u.tear.scale);
         CMP_F(u.tear.base_scale);
