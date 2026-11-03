@@ -11562,7 +11562,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         220, 229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
-        337, 350, 353, 356, 367, 374, 376,
+        337, 353, 356, 367, 374, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
         434, 440, 444, 445, 446, 450, 451, 452, 459, 460,
@@ -26710,6 +26710,16 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                     is_cosmetic_effect(g, 0x31);
                 }
             }
+            // Toxic Shock: the dying enemy leaves green creep (0x35) sized 0.05 of its Size,
+            // updated at once
+            if (is_has_collectible(&g->player, 0x15e)) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 1000, 0x35, 0, e->pos, v2(0, 0), -1, seed);
+                float k = 0.05f * e->size;
+                g->ent[w].u.eff.sprite_scale = v2(k, k);
+                is_effect_update(g, w);
+                is_hook(g, 'E', w);
+            }
             if (n->boss || e->type == 0x1c) {
                 // bosses play a death animation first (state 0x12)
                 n->state = 0x12;
@@ -26718,6 +26728,13 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 is_npc_death_remove(g, e);
             }
         }
+    }
+    // Toxic Shock: on the room's first frame each vulnerable enemy is poisoned by itself
+    // for 40 frames (AddPoison's damage, 2, is never read; the player's tint and the
+    // room's green poop layer only draw)
+    if (is_room_frame_count(g) == 0 && is_has_collectible(&g->player, 0x15e)
+            && is_vulnerable_enemy(e)) {
+        is_add_poison(g, e, s, 0x28);
     }
     // Camo Undies' effect confuses every enemy on each update (AddConfusion with -2 and
     // the enemy's own EntityRef)
