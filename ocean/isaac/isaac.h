@@ -3510,8 +3510,15 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
             flags |= 0x20;
         }
     }
-    // Spider Bite: a slowing tear on Random(4 - Luck * 0.2) == 0 (Holy Light's roll before
-    // it belongs to an unported item)
+    // Holy Light (its item or effect): a tear with the beam of light (1 << 37) on
+    // Random(10 - Luck * 0.9, 2 at the least) == 0
+    if (is_has_collectible(p, 0x176) || is_has_effect(p, 0x176)) {
+        int n = 10 - (int)(0.9f * p->luck);
+        if (is_random_n(&g->mt, n > 1 ? n : 2) == 0) {
+            flags |= 0x2000000000ull;
+        }
+    }
+    // Spider Bite: a slowing tear on Random(4 - Luck * 0.2) == 0
     if (is_has_collectible(p, 0x59)) {
         int n = 4 - (int)(p->luck * 0.2f);
         if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
@@ -11599,7 +11606,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         220, 229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
-        337, 353, 356, 374, 376,
+        337, 353, 356, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 444, 446, 450, 451, 452, 459,
@@ -17748,6 +17755,12 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
+    if (e->variant == 0x13) {
+        // Crack the Sky's beam of light: 20 damage unless its spawner sets its own
+        e->coll_damage = 20.0f;
+        is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
+        return;
+    }
     if (e->variant == 0x25 || e->variant == 0x5a) {
         // Holy Water's creep (0x25) and Milk!'s puddle (0x5a): 290 frames of life (Timeout
         // and LifeSpan); trinket 0x6a makes them 1.75 times bigger as player creeps
@@ -18207,6 +18220,46 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                     is_door_close(g, i, 0);
                 }
             }
+            is_remove(e);
+        }
+    } else if (e->variant == 0x13) {
+        // Crack the Sky's beam of light: "Spotlight" from its first update; on each of its
+        // third frames (by Index) while SubType < 2 it hits what stands within its Size, but
+        // its parent's kind: the player for 2 (unless the beam is the player's) and every NPC
+        // past type 9, after a random eye's GetTearHitParams (its draws), for the beam's
+        // damage plus the tear's when the beam is the player's, else 2. SubType 1 (Holy
+        // Light's beam) hits once; the beam is removed when its animation ends
+        if (f->state == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Spotlight, 0);
+            f->state++;
+        }
+        if (is_frame(g, e, 3, e->index) && e->subtype < 2) {
+            int src = e->parent >= 0 ? e->parent : s;
+            const IsEnt* par = &g->ent[src];
+            int mine = par->type == 1;
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_radius(g, e->pos, e->size, -1, q);
+            for (int j = 0; j < n; j++) {
+                IsEnt* o = &g->ent[q[j]];
+                if (o == par || o->dead || o->ent_coll == 0 || !(0.0f < o->max_hp)
+                        || o->type == par->type) {
+                    continue;
+                }
+                if (o->type == 1) {
+                    if (!mine) {
+                        (void)is_player_take_damage(g, 2.0f, 0, src);
+                    }
+                } else if (9 < o->type) {
+                    int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+                    float dmg = is_tear_hit_params(g, eye).damage;
+                    is_take_damage(g, o, mine ? e->coll_damage + dmg : 2.0f, 0, 0x1e, src);
+                }
+            }
+            if (e->subtype == 1) {
+                e->subtype = 2;
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
             is_remove(e);
         }
     } else if (e->variant == 0x25 || e->variant == 0x5a) {
@@ -35902,7 +35955,8 @@ IS_FN int is_can_be_damaged_from_velocity(const IsEnt* e, V2 v) {
 // 0x4000 and for good 0x200000000000, fear 0x100000, burn 0x400000, shrink 0x20000000000;
 // an explosive tear's come with its blast instead), the knockback (0x1000000: the tear's
 // direction by its Mass, the target's and the tear's multiplier) and the 0x800000 mark
-// (0x8000000000). The Midas freeze and the beam of light are outside is_tear_hit's mask
+// (0x8000000000), and Holy Light's beam of light (1 << 37). The Midas freeze is outside
+// is_tear_hit's mask
 IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
     uint64_t f = t->u.tear.tear_flags;
     int src = (int)(t - g->ent);
@@ -35950,6 +36004,17 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
     if (f & 0x20000000000ull) {
         is_add_shrink(g, o, src, -150);
     }
+    if (f & 0x2000000000ull) {
+        // the beam of light: Crack the Sky's effect (0x13) on the enemy, the player's (its
+        // parent), of three times the tear's damage, Size 100, SubType 1 (a single hit)
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x13, 0, o->pos, v2(0, 0), src, seed);
+        IsEnt* b = &g->ent[w];
+        b->parent = 0;
+        b->coll_damage = t->coll_damage * 3.0f;
+        is_set_size(b, 100.0f, v2(1, 1), IS_TAB(IS_CONFIGS)[b->config].n_points);
+        b->subtype = 1;
+    }
 }
 
 // Entity_Tear::handle_collision's body (FUN_006cf790) for a plain tear and enemy: the hit
@@ -35958,10 +36023,11 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
 // 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
 // (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Mysterious
-// Liquid (1 << 43) and Pop! (1 << 56) act in the tear's own update only
+// Liquid (1 << 43) and Pop! (1 << 56) act in the tear's own update only, Holy Light's beam
+// (1 << 37) in ApplyTearFlagEffects
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x110ae9201fd73ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x110aeb201fd73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.

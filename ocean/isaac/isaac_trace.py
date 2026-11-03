@@ -4767,6 +4767,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Glaucoma (460): one tear in twenty confuses the gaper it hits for good
     "items-glaucoma": (lambda g, t, f, r: items_walk(g, t, f, r, [460], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Holy Light (374): a lucky tear calls a beam of light (1000.19) down on the gaper it
+    # hits, striking everything within 100 once
+    "items-holy-light": (lambda g, t, f, r: items_walk(g, t, f, r, [374], bits=8 | 16,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Loki's Horns (87): on Random(8 - Luck) == 0 a shot adds tears backwards and to both
     # sides (with Mom's Eye, whose roll comes first, in items-lokis-horns-eye)
     "items-lokis-horns": (lambda g, t, f, r: items_walk(g, t, f, r, [87], bits=8),
