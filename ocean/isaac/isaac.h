@@ -4242,12 +4242,16 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     assert(p->stompy_count <= 2);
     // Celtic Cross: one time in 5 - Luck * 0.15 (at least 1), Book of Shadows' shield for
     // Celtic Cross's own cooldown. Of the items between it and Old Bandage, Dead Bird, Best
-    // Bud, Habit, Anemic and Fanny Pack are unported
+    // Bud and Anemic are unported
     if (is_has_collectible(p, 0xa2)) {
         int c = 5 - (int)(p->luck * 0.15f);
         if (is_random_n(&g->mt, c < 1 ? 1 : c) == 0) {
             is_add_effect_cooldown(p, 0x3a, is_item_config(0xa2)->cooldown);
         }
+    }
+    // Habit: the hit charges the active item by one
+    if (is_has_collectible(p, 0x9c)) {
+        is_set_active_charge(g, p->active_charge + 1);
     }
     // The Black Bean: a fart at the player (Game::Fart, 85); with Ghost Pepper also a red
     // candle flame against this update's movement input (up without one)
@@ -4257,6 +4261,16 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             V2 m = p->move_input;
             is_shoot_red_candle(g, v2_is_zero(m) ? v2(0.0f, -1.0f) : v2(-m.x, -m.y));
         }
+    }
+    // Fanny Pack: on a Random(2) other than 0, a heart, coin, key or bomb (Random(4)) at a
+    // free spot within 40 of the player
+    if (is_has_collectible(p, 0xcc) && is_random_n(&g->mt, 2) != 0) {
+        static const int16_t kinds[4] = {10, 0x14, 0x1e, 0x28};
+        uint32_t k = is_random_n(&g->mt, 4);
+        assert(k != 0 || !is_has_trinket(g, p, 0x16));   // Mom's Pearl rerolls the heart
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+        is_spawn(g, 5, kinds[k], 0, at, v2(0, 0), 0, seed);
     }
     // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG.
     if (is_has_collectible(p, 0xdb)) {
@@ -11106,8 +11120,8 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
         81, 87, 116, 117, 125, 134, 135,
-        139, 151, 152, 153, 156, 161, 168,
-        191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
+        139, 151, 152, 153, 161, 168,
+        191, 199, 202, 205, 210, 212, 213, 214, 215,
         220, 221, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 300, 308, 311, 316, 327, 328, 329, 332,

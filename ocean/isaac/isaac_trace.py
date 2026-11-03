@@ -4685,6 +4685,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-infamy-bag": (lambda g, t, f, r: items_hurt(g, t, f, r, [242, 281],
         bits=2 | 8 | 64 | 128), ["--set-stage=1", "--set-stage-type=0"]),
+    # Habit (156) charging an empty D6 (105) a bar per hit; Fanny Pack (204) dropping a
+    # heart, coin, key or bomb on half the hits
+    "items-hurt-habit": (lambda g, t, f, r: items_hurt(g, t, f, r, [105, 156]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-fanny-pack": (lambda g, t, f, r: items_hurt(g, t, f, r, [204],
+        bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-crown-light": (lambda g, t, f, r: items_hurt(g, t, f, r, [415]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-dark-prince": (lambda g, t, f, r: items_hurt(g, t, f, r, [442], hearts=4),
