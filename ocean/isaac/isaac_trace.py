@@ -4665,6 +4665,13 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-host-hat": (items_host_hat, ["--set-stage=1", "--set-stage-type=0"]),
     "items-gnawed-leaf": (items_gnawed_leaf, ["--set-stage=1", "--set-stage-type=0"]),
+    # Head of the Keeper (429): coin tears (2.20, the coin burst at their death) dropping a
+    # penny at a free spot on one hit in 20, among gapers
+    "items-head-of-the-keeper": (lambda g, t, f, r: items_walk(g, t, f, r, [429], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Mutant Spider (153): four tears a shot (GetMultiShotParams) at the slower fire rate
+    "items-mutant-spider": (lambda g, t, f, r: items_walk(g, t, f, r, [153], bits=8),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

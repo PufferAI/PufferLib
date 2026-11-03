@@ -3038,22 +3038,25 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             snd = 0x96;
             v = 0x14;
             break;
-        case 0xd: case 0x17: case 0x1c: case 0x1d: case 0x12: {
+        case 0xd: case 0x17: case 0x1c: case 0x1d: case 0x12: case 0x14: {
             // nails and razors burst Random(2) + 2 particles (0x56), the diamond tear as many
-            // of its own (0x55), the bone tear 4 tooth particles (0x23), at Random() * 3 + 2
-            // speed; a dropped Random() follows, then the 0x61 splash
+            // of its own (0x55), the coin tear Random(2) + 4 coins (0x62), the bone tear 4
+            // tooth particles (0x23), at Random() * 3 + 2 speed; a dropped Random() follows,
+            // then the 0x61 splash
             snd = 0x8a;
             v = 0x61;
             (void)is_random(&g->mt);
             int bone = e->variant == 0x1d;
-            int k = bone ? 4 : (int)is_random_n(&g->mt, 2) + 2;
-            is_spawn_particles(g, e->pos, bone ? 0x23 : e->variant == 0x12 ? 0x55 : 0x56, k);
+            int coin = e->variant == 0x14;
+            int k = bone ? 4 : (int)is_random_n(&g->mt, 2) + (coin ? 4 : 2);
+            is_spawn_particles(g, e->pos,
+                bone ? 0x23 : coin ? 0x62 : e->variant == 0x12 ? 0x55 : 0x56, k);
             (void)is_random(&g->mt);
             break;
         }
         default:
-            // variants 4, 0x14 and 0x1e splash with Game::SpawnParticles bursts instead of
-            // an effect entity
+            // variants 4 and 0x1e splash with Game::SpawnParticles bursts instead of an
+            // effect entity
             assert(0);
             snd = 0;
             v = 0;
@@ -3524,6 +3527,12 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
         if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
             flags |= 0x100000;
         }
+    }
+    // Head of the Keeper: a coin tear (variant 0x14) with flag 1 << 42, a penny on one hit
+    // in 20 (is_tear_hit)
+    if (is_has_collectible(p, 0x1ad) || is_has_effect(p, 0x1ad)) {
+        flags |= 0x40000000000ull;
+        variant = 0x14;
     }
     // Death's Touch
     if (is_has_collectible(p, 0xed) || is_has_effect(p, 0xed)) {
@@ -11273,14 +11282,14 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
         81, 87, 116, 117, 125, 134, 135,
-        139, 151, 152, 153, 161, 168,
+        139, 151, 152, 161, 168,
         191, 199, 202, 205, 212, 213, 214, 215,
         220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 308, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 374, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
-        410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
+        410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
         434, 440, 444, 445, 446, 448, 449, 450, 451, 452, 459, 460, 461,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
@@ -35039,7 +35048,7 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // 0x1000000000000000, which the mask excludes)
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x102282015863ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x102682015863ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -35063,6 +35072,14 @@ IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     assert(tr->n_hit < IS_MAX_ENT);
     tr->hit[tr->n_hit++] = o->index;
 hit:
+    // Head of the Keeper's coin tear (1 << 42): a penny at a free spot within 40 of a
+    // vulnerable enemy on Random(20) == 0
+    if ((tr->tear_flags & 0x40000000000ull) && is_vulnerable_enemy(o)
+            && is_random_n(&g->mt, 0x14) == 0) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 at = is_find_free_pickup_spawn(g, o->pos, 40.0f, 0);
+        is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
+    }
     if (is_enemy(o)) {
         // an armoured knight only takes the hits that come at the side it faces (a
         // piercing tear and tear flag 1 against 0x12e skip the test)
