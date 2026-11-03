@@ -31118,6 +31118,20 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
             e->vel = v2(0, 0);
         }
         break;
+    case 0x34:
+        // Juicy Sack follows the player and lays Parasitoid's white creep (0x2c, its own
+        // spawn) on every 4th frame, sized Random() * 0.5 + 0.2 and updated at once
+        is_sprite_play(&e->sprite, IS_AN_FloatDown, 0);
+        is_familiar_follow_parent(g, e);
+        if (is_frame(g, e, 4, 0)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int w = is_spawn(g, 1000, 0x2c, 0, e->pos, v2(0, 0), s, seed);
+            float k = is_random(&g->mt) * 0.5f + 0.2f;
+            g->ent[w].u.eff.sprite_scale = v2(k, k);
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+        }
+        break;
     case 0x7f: {
         // Pointy Rib swings out from the player toward where it shoots (else the head's axis,
         // else down): its reach rides a sine of the game frame (20 to 120), its angle eases
@@ -31259,10 +31273,18 @@ IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e) {
         rate = bffs ? 0.22f : 0.18f;
         var = 0x45;
         break;
-    case 0x34:
+    case 0x34: {
+        // Juicy Sack: Random(2) + 1 blue spiders (one more with BFFS!), each thrown to a free
+        // spot by the sack
+        int n = (int)is_rng_int(&e->drop_rng, 2) + 2 - !bffs;
+        for (int k = 0; k < n; k++) {
+            is_throw_blue_spider(g, is_find_free_pickup_spawn(g, e->pos, 0.0f, 0), v2(0, 0));
+        }
+        return;
+    }
     case 0x58:
     case 0x5e:
-        assert(0);   // ThrowBlueSpider (Juicy Sack, Spider Mod) and Bumbo's level counter
+        assert(0);   // ThrowBlueSpider (Spider Mod) and Bumbo's level counter
         return;
     default:
         return;

@@ -4751,6 +4751,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # (harder the faster the player moves along it), chipping the grid under it
     "items-pointy-rib": (lambda g, t, f, r: items_walk(g, t, f, r, [544], bits=8 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Juicy Sack (266): the sack lays white creep (1000.44) every 4th frame, slowing the
+    # gapers on it
+    "items-juicy-sack": (lambda g, t, f, r: items_walk(g, t, f, r, [266], bits=8 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Loki's Horns (87): on Random(8 - Luck) == 0 a shot adds tears backwards and to both
     # sides (with Mom's Eye, whose roll comes first, in items-lokis-horns-eye)
     "items-lokis-horns": (lambda g, t, f, r: items_walk(g, t, f, r, [87], bits=8),
@@ -4887,6 +4891,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Dog Tooth (445): entering a room beside an unvisited secret room (or over a
     # crawlspace rock) queues its howl (the player's delayed voice)
     "walkthrough-dog-tooth": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 445),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    # Juicy Sack (266) over a floor: every cleared room throws one or two blue spiders
+    "walkthrough-juicy-sack": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 266, bits=64),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-leo-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 302),
         ["--set-stage=1", "--set-stage-type=0"]),
