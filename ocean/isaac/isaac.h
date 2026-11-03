@@ -10356,8 +10356,9 @@ IS_FN void is_player_manager_trigger_room_clear(IsGame* g) {
 }
 
 // Room::check_pressure_plates_triggered: HasTriggerPressurePlates, and once every plate of
-// the room is pressed the descriptor's "plates done" bit (2) plus the fireplaces' morph.
-// Room::check_player_enter_door that follows it belongs to the rooms slice.
+// the room is pressed the descriptor's "plates done" bit (2), the red fireplaces turned
+// into normal ones and the purple into blue ones (Entity_NPC::Morph, State 0, updated at
+// once). Room::check_player_enter_door that follows it belongs to the rooms slice.
 IS_FN void is_room_check_pressure_plates(IsGame* g) {
     IsRoom* r = &g->room;
     if (is_desc(g, g->room_index)->flags & 2) {
@@ -10377,9 +10378,20 @@ IS_FN void is_room_check_pressure_plates(IsGame* g) {
     }
     is_desc(g, g->room_index)->flags |= 2;
     for (int k = 0; k < g->n_order; k++) {
-        const IsEnt* e = &g->ent[g->order[k]];
-        if (is_enemy(e) && e->type == 0x21 && (e->variant == 1 || e->variant == 3)) {
-            assert(0);   // Entity_NPC::Morph and the fireplace's AI are unported
+        int s = g->order[k];
+        IsEnt* e = &g->ent[s];
+        if (!is_enemy(e) || e->type != 0x21) {
+            continue;
+        }
+        if (e->variant == 1) {
+            is_npc_morph(g, s, 0x21, 0, 0, -1);
+            e->u.npc.state = 0;
+            is_npc_update(g, s);
+        }
+        if (e->variant == 3) {
+            is_npc_morph(g, s, e->type, 2, 0, -1);
+            e->u.npc.state = 0;
+            is_npc_update(g, s);
         }
     }
 }

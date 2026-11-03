@@ -2570,6 +2570,17 @@ def strange_attractor(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32 | 128, bomb=90)
 
 
+def plates_fires(g, t, frames, rng):
+    # a pressure plate beside the player with red (33.1) and purple (33.3) fireplaces along
+    # the room's top: stepping on it marks the room's plates done, turns the red fires into
+    # normal ones and the purple into blue ones (Entity_NPC::Morph), each updated at once
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GridSpawn(20, 0, Vector(320, 320), true) return 1")
+    for i, v in enumerate((1, 1, 3, 3)):
+        spawn(g, 33, v, 160 + 100 * i, 200)
+    walk(g, t, frames, rng, False, 2 | 8)
+
+
 def tear_blasts(g, t, frames, rng, flags=0x105038):
     # tears with status flags (confusion, freeze, fear, slow, poison) dropped at rest beside
     # a gaper every 45 frames; explosive (0x1000), they fall and blast it (Game::BombDamage's
@@ -4332,6 +4343,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-bobs-brain": (lambda g, t, f, r: items_given(g, t, f, r, [273],
         bits=2 | 8 | 64), ["--set-stage=1", "--set-stage-type=0"]),
+    "plates-fires": (plates_fires, ["--set-stage=1", "--set-stage-type=0"]),
     "items-libra": (lambda g, t, f, r: items_walk(g, t, f, r, [304, 101, 189, 27]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-maps": (lambda g, t, f, r: items_walk(g, t, f, r, [21, 54, 246, 333]),
