@@ -309,6 +309,23 @@ IS_FN float is_normalize_angle(float a) {
     return a;
 }
 
+// InterpolateAngle: from a toward b (both normalized first) by t of the shorter way round,
+// normalized
+IS_FN float is_interpolate_angle(float a, float b, float t) {
+    a = is_normalize_angle(a);
+    b = is_normalize_angle(b);
+    float d = b - a;
+    if (180.0f < fabsf(d)) {
+        if (a < b) {
+            a = a + 360.0f;
+            d = b - a;
+        } else {
+            d = (b + 360.0f) - a;
+        }
+    }
+    return is_normalize_angle(d * t + a);
+}
+
 // floor and trunc are exact per IEEE; the device port works on the bits, like the
 // host's roundsd path.
 IS_FN float is_floorf(float x) {
@@ -835,6 +852,7 @@ typedef struct IsFamiliar {
     int32_t hit[IS_FAMILIAR_HITS];  // +0x1100 the std::set<int> of Entity::Index the
     int n_hit;                      //        familiar already damaged by contact
     int spawn_countdown;            // +0x1130 frames until Visible after a spawn
+    float layer_rotation;           // ANM2 layer 0's rotation: Pointy Rib stabs along it
     int64_t f_1138;                 // +0x1138 the blue fly a variant 9/0x36 spawned
     int64_t f_1140;                 // +0x1140
     uint8_t delirium;               // +0x114c SetDelirium
@@ -11572,7 +11590,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
         434, 440, 444, 446, 450, 451, 452, 459, 460,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
-        531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
+        531, 532, 534, 535, 537, 543, 546, 549, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
@@ -31100,6 +31118,37 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
             e->vel = v2(0, 0);
         }
         break;
+    case 0x7f: {
+        // Pointy Rib swings out from the player toward where it shoots (else the head's axis,
+        // else down): its reach rides a sine of the game frame (20 to 120), its angle eases
+        // 0.4 of the way round, it moves 0.8 of the way there (friction 0.7), and every 7th
+        // frame it damages the grid under it (its sprite's rotation only draws)
+        const IsPlayer* p = &g->player;
+        V2 dir = p->shoot_input;
+        if (dir.x == 0.0f && dir.y == 0.0f) {
+            dir = is_axis_dir(p->head_direction);
+            if (dir.x == 0.0f && dir.y == 0.0f) {
+                dir = v2(0.0f, 1.0f);
+            }
+        }
+        float wave = (float)is_sin((double)((float)g->frame / 30.0f) * 3.141592653589793);
+        float reach = is_map_to_range(wave, -1.0f, 1.0f, 20.0f, 120.0f, 1);
+        f->orbit_angle_offset = is_interpolate_angle(f->orbit_angle_offset,
+            is_angle_degrees(dir), 0.4f);
+        V2 at = v2_add(g->ent[f->player].pos,
+            v2_mul(is_from_angle(f->orbit_angle_offset), reach));
+        e->vel = v2_mul(v2_sub(at, e->pos), 0.8f);
+        e->friction = e->friction * 0.7f;
+        f->layer_rotation = is_normalize_angle(
+            is_angle_degrees(v2_sub(e->pos, g->ent[f->player].pos)) - 90.0f);
+        if (is_frame(g, e, 7, 0)) {
+            int i = is_grid_index(&g->room, e->pos);
+            if (i >= 0) {
+                is_room_damage_grid(g, i, 1);
+            }
+        }
+        break;
+    }
     case 0x76:
         is_ai_angry_fly(g, s);
         break;
@@ -31270,7 +31319,26 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     float mult = is_has_collectible(&g->player, v == 0x2b || v == 0x49 ? 0xf8 : 0xf7) ? 2.0f
         : 1.0f;
     assert(v != 0x57);   // Lil Delirium scales the damage by its own speed
-    assert(v != 0x7f);   // the trinket contact effects
+    // Pointy Rib (0x7f) stabs each enemy (or 0x21/0x124/0xf5) once per hit set (cleared on
+    // its 7th frames) for the tear damage of a random eye (GetTearHitParams; the weapon type
+    // only tints) times the multiplier plus a tenth of the player's speed along the rib (up
+    // to 1), on either call of the pair
+    if (v == 0x7f && is_enemy(o) && (is_vulnerable_enemy(o) || o->type == 0x21
+            || o->type == 0x124 || o->type == 0xf5)) {
+        int seen = 0;
+        for (int i = 0; i < f->n_hit; i++) {
+            seen |= f->hit[i] == o->index;
+        }
+        if (!seen) {
+            assert(f->n_hit < IS_FAMILIAR_HITS);
+            f->hit[f->n_hit++] = o->index;
+            V2 dir = is_from_angle(f->layer_rotation);
+            float along = is_clamp(0.0f, 1.0f, 0.1f * v2_dot(g->ent[f->player].vel, dir));
+            int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+            float dmg = is_tear_hit_params(g, eye).damage;
+            is_take_damage(g, o, (mult + along) * dmg, 0, 0x1e, (int)(e - g->ent));
+        }
+    }
     if (v == 0x5d && !(is_desc(g, g->room_index)->flags & 1)) {
         // GB Bug, on both calls of a pair: its contact set clears on every 7th frame; a new
         // contact, one time in ten with a vulnerable enemy, deals its contact damage or (a

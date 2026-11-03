@@ -4747,6 +4747,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Angry Fly (511): the fly circles a random gaper (the player once they are gone)
     "items-angry-fly": (lambda g, t, f, r: items_walk(g, t, f, r, [511], bits=8 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Pointy Rib (544): the rib swings out along the shots and stabs the gapers it reaches
+    # (harder the faster the player moves along it), chipping the grid under it
+    "items-pointy-rib": (lambda g, t, f, r: items_walk(g, t, f, r, [544], bits=8 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Loki's Horns (87): on Random(8 - Luck) == 0 a shot adds tears backwards and to both
     # sides (with Mom's Eye, whose roll comes first, in items-lokis-horns-eye)
     "items-lokis-horns": (lambda g, t, f, r: items_walk(g, t, f, r, [87], bits=8),
