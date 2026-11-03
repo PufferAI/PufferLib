@@ -7222,6 +7222,7 @@ IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
 IS_FN int is_pickup_update(IsGame* g, int s);
 IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
+IS_FN V2 is_airborne_pickup_velocity(IsGame* g, V2 pos);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
@@ -8802,8 +8803,18 @@ IS_FN void is_tnt_update(IsGame* g, int i) {
             is_spawn_particles(g, pos, 0x1b, n);
             IsRng rng = is_rng(e->init_seed, 1);
             if (is_rng_int(&rng, 100) == 0) {
-                (void)is_rng_int(&rng, 2);
-                assert(0);   // ItemPool::RemoveTrinket(0x32/0x29): the items slice
+                // one blast in a hundred throws a trinket out while the pool still holds
+                // it: 0x32 on a coin flip, else (or when 0x32 is gone) 0x29
+                int id = 0;
+                if (is_rng_int(&rng, 2) == 0 && is_item_pool_remove_trinket(g, 0x32)) {
+                    id = 0x32;
+                } else if (is_item_pool_remove_trinket(g, 0x29)) {
+                    id = 0x29;
+                }
+                if (id != 0) {
+                    V2 v = is_airborne_pickup_velocity(g, pos);
+                    (void)is_spawn(g, 5, 0x15e, id, pos, v, -1, is_mt_u32(&g->mt));
+                }
             }
             e->path = 900;
         }

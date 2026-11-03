@@ -2172,6 +2172,15 @@ def jumpingspiders(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def tnt_drops(g, t, frames, rng):
+    # 24 TNT barrels (grid 12) blown up by the walk's bombs: each blast's 1-in-100 roll on
+    # its seed throws trinket 0x32 or 0x29 out of the pool
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddBombs(30) return 1")
+    rocks(g, [((cx, cy), 12) for cx in (1, 3, 5, 9, 11, 13) for cy in (1, 2, 4, 5)])
+    walk(g, t, frames, rng, False, 2 | 32 | 128, bomb=60)
+
+
 def bombs(g, t, frames, rng):
     # the player's bombs: dropping them next to enemies (a boom fly, hoppers, a host and a
     # black maw) and next to blastable grid entities (poop, webs, TNT), so the fuse, the
@@ -4674,6 +4683,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
+    "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "teratoma-bosses": (teratoma_bosses, ["--set-stage=1", "--set-stage-type=0"]),
