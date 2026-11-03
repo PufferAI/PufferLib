@@ -28176,6 +28176,31 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.8f;
         break;
     }
+    case 0x6b:
+        // Hushy drifts diagonally (1.3) until the player fires; it then stops (friction
+        // 0.85, kept off the walls by its size) and blocks shots until the firing ends
+        if (e->subtype == 0) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Phase2, 0);
+            }
+            is_familiar_move_diagonally(g, e, 1.3f);
+            if (g->player.fire_direction != -1) {
+                e->subtype = 1;
+                is_sprite_play(&e->sprite, IS_AN_RevertToPhase1, 0);
+            }
+        } else if (e->subtype == 1) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            }
+            if (g->player.fire_direction == -1) {
+                e->subtype = 0;
+                is_sprite_play(&e->sprite, IS_AN_Phase2Start, 0);
+            }
+            e->friction = e->friction * 0.85f;
+            e->pos = is_clamped_position_margins(&g->room, e->pos, e->size, e->size, e->size,
+                e->size);
+        }
+        break;
     case 0x3f: {
         // Entity_Familiar::ai_bird for Lil' Haunt: it chases the enemy within 100 or follows
         // the player from 80 away, damped by 0.9 (its alpha fade is render only)
