@@ -3469,6 +3469,18 @@ def items_backstabber(g, t, frames, rng):
     items_walk(g, t, frames, rng, [506], bits=8, foe_types=(29, 13))
 
 
+def items_host_hat(g, t, frames, rng):
+    # Host Hat (375): the player's own blasts do nothing (a bomb every 150 frames), and one
+    # projectile hit in five (Random(5) drawn on every hit) turns back as three of the
+    # player's tears, among pooters
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(375, 0, false) p:AddBombs(10) "
+        "return 1")
+    for i in range(3):
+        spawn(g, 14, 0, 160 + 150 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=150)
+
+
 def items_linger_bean(g, t, frames, rng):
     # Linger Bean (447): with a shoot key held throughout (its direction changing), a brown
     # cloud (1000.105) at the player every 450 held updates, hitting the maggots inside it
@@ -4626,6 +4638,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # and the misses on the walls, rocks and floor that roll to clear them
     "items-dead-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [373], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-host-hat": (items_host_hat, ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

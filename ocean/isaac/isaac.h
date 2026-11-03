@@ -4204,8 +4204,8 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     IsPlayer* p = &g->player;
     int src_type = src < 0 ? 0 : g->ent[src].type;
     // Pyromaniac: fire does nothing; a blast heals a full heart (and shows its heart effect
-    // 0x31; no heal in challenge 25), or does nothing at full red health. Isaac's Heart,
-    // trinket 0x6c's blast drops and Host Hat come before it in the game: all unported
+    // 0x31; no heal in challenge 25), or does nothing at full red health. Isaac's Heart and
+    // trinket 0x6c's blast drops come before it in the game: unported
     if (is_has_collectible(p, 0xdf)) {
         if (flags & 2) {
             return 0;
@@ -4222,12 +4222,30 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             return 0;
         }
     }
+    // Host Hat: a blast does nothing (its guard animation only draws)
+    if (is_has_collectible(p, 0x177) && (flags & 4)) {
+        return 0;
+    }
     // Hot Bombs make fire harmless
     if (is_has_collectible(p, 0x100) && (flags & 2)) {
         return 0;
     }
+    // Host Hat: one hit in five (Random(5), drawn on every hit) by a projectile is turned
+    // back as three of the player's tears (FireTear: not an eye tear, no tractor beam) at
+    // 10 against the projectile's velocity, 15 degrees apart, and does nothing (its
+    // animation only draws)
+    if (is_has_collectible(p, 0x177)) {
+        uint32_t r = is_random_n(&g->mt, 5);
+        if (r == 0 && src_type == 9) {
+            V2 back = v2_mul(v2_resize(g->ent[src].vel, 10.0f), -1.0f);
+            is_player_fire_tear(g, e->pos, v2_rotated(back, -15.0f), 3);
+            is_player_fire_tear(g, e->pos, back, 3);
+            is_player_fire_tear(g, e->pos, v2_rotated(back, 15.0f), 3);
+            return 0;
+        }
+    }
     // Cone Head shrugs off one hit in five (its collectible RNG; the blue tint only draws).
-    // Host Hat's and Metal Plate's blocks come before it in the game: unported
+    // Metal Plate's block comes before it in the game: unported
     if (is_has_collectible(p, 0x1c9) && is_rng_int(&p->item_rng[0x1c9], 5) == 0) {
         return 0;
     }
@@ -11244,7 +11262,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 308, 311, 316, 327, 328, 329, 332,
-        337, 350, 353, 356, 367, 374, 375, 376,
+        337, 350, 353, 356, 367, 374, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
         434, 440, 444, 445, 446, 448, 449, 450, 451, 452, 459, 460, 461,
