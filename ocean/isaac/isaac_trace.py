@@ -4679,6 +4679,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # The Soul (335): the enemies and shots within 80 of the player pushed off it
     "items-hurt-the-soul": (lambda g, t, f, r: items_hurt(g, t, f, r, [335]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Infamy (242): half the shots blocked on the player and (with the Punching Bag, 281)
+    # on the bag, by opposite Random(2) outcomes
+    "items-hurt-infamy": (lambda g, t, f, r: items_hurt(g, t, f, r, [242]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-hurt-infamy-bag": (lambda g, t, f, r: items_hurt(g, t, f, r, [242, 281],
+        bits=2 | 8 | 64 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-crown-light": (lambda g, t, f, r: items_hurt(g, t, f, r, [415]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-dark-prince": (lambda g, t, f, r: items_hurt(g, t, f, r, [442], hearts=4),

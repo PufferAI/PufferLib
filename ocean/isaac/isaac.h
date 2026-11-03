@@ -11109,7 +11109,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         139, 151, 152, 153, 156, 161, 168,
         191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
         220, 221, 229, 231, 236, 238, 239, 241,
-        242, 243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
+        243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 300, 308, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
@@ -34604,11 +34604,12 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
 // Entity_Projectile::handle_collision's body (FUN_006b9d70) for a plain enemy shot: it dies
 // on the player and hurts by a half heart (a full one when large); a GREED shot (a
 // colour-3 champion's) steals a coin and scatters the player's coins around. Of the
-// familiars it only hits the Punching Bag and Isaac's Heart, the same way. A shot that hits
-// enemies (flag 0x80, a charmed NPC's) dies on a vulnerable enemy other than its shooter
-// and hurts it by 5 (10 when large) on the pair's first call; one that cannot hit the
-// player (0x80000000, Slipped Rib's reflection) passes the player, those familiars and the
-// friendly enemies
+// familiars it only hits the Punching Bag and Isaac's Heart, the same way. Infamy blocks
+// half the hits on those (a Random(2) other than 0) and on the player (one of 0). A shot
+// that hits enemies (flag 0x80, a charmed NPC's) dies on a vulnerable enemy other than its
+// shooter and hurts it by 5 (10 when large) on the pair's first call; one that cannot hit
+// the player (0x80000000, Slipped Rib's reflection) passes the player, those familiars and
+// the friendly enemies
 IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsProj* p = &e->u.proj;
     int harmless = (p->flags & 0x80000000) != 0;
@@ -34635,9 +34636,10 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         }
         e->dead = 1;
         if (!(p->flags & 2)) {
-            assert(!is_has_collectible(&g->player, 0xf2));   // its damage roll
-            is_familiar_take_damage(g, o, p->scale <= 1.15f ? 1.0f : 2.0f, 0, 0x1e,
-                (int)(e - g->ent));
+            if (!is_has_collectible(&g->player, 0xf2) || is_random_n(&g->mt, 2) == 0) {
+                is_familiar_take_damage(g, o, p->scale <= 1.15f ? 1.0f : 2.0f, 0, 0x1e,
+                    (int)(e - g->ent));
+            }
         }
         return 0;
     }
@@ -34651,9 +34653,10 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     int hurt = 0;
     if (!(p->flags & 2)) {
         uint32_t flags = (uint32_t)((((int)p->flags << 16) >> 31) & 2);
-        assert(!is_has_collectible(&g->player, 0xf2));   // its damage roll
-        hurt = is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags,
-            (int)(e - g->ent));
+        if (!is_has_collectible(&g->player, 0xf2) || is_random_n(&g->mt, 2) != 0) {
+            hurt = is_player_take_damage(g, p->scale <= 1.15f ? 1.0f : 2.0f, flags,
+                (int)(e - g->ent));
+        }
     }
     if ((p->flags & 0x200) && hurt && 1 <= g->player.num_coins) {
         is_add_coins(g, -1);
