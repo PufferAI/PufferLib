@@ -2681,6 +2681,13 @@ def ragman_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(405, 0, 0, 320, 180)], (405,), hp=60, variants=(0,))
 
 
+def ragmega_bosses(g, t, frames, rng, hp=60):
+    # Rag Mega (409 variant 0): the diagonal bounce, its three balls (409.1) breaking off at
+    # 75/50/25% health, the rag lings of Attack01, the Cover and, once a rag ling lies in a
+    # pile, the Rebirth Pillars (409.2) of Attack02 that revive it
+    boss_fight(g, t, frames, rng, [(409, 0, 0, 320, 200)], (409,), hp=hp, variants=(0,))
+
+
 def ragman_revive(g, t, frames, rng):
     # Rag Man (405 variant 0, 400 HP) while the player stands still and shoots along the
     # axis of its nearest standing rag ling (246 variant 1; standing still keeps the walk
@@ -4719,6 +4726,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "blastocyst-bosses": (blastocyst_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ragman-bosses": (ragman_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ragman-revive": (ragman_revive, ["--set-stage=1", "--set-stage-type=0"]),
+    "ragmega-bosses": (ragmega_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "ragmega-long": (lambda g, t, f, r: ragmega_bosses(g, t, f, r, 300),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "ringflies": (ringflies, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),

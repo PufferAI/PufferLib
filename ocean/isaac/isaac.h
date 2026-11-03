@@ -4489,6 +4489,7 @@ IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
 IS_FN void is_ai_pestilence(IsGame* g, int s);
+IS_FN void is_ai_rag_mega(IsGame* g, int s);
 IS_FN void is_ai_gemini(IsGame* g, int s);
 IS_FN void is_ai_larryjr(IsGame* g, int s);
 IS_FN void is_ai_dingle(IsGame* g, int s);
@@ -24865,6 +24866,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x60:
         is_ai_eternalfly(g, s);
         break;
+    case 0x199:
+        is_ai_rag_mega(g, s);
+        break;
     case 0x40:
         is_ai_pestilence(g, s);
         break;
@@ -26868,6 +26872,286 @@ IS_FN IS_NOINLINE void is_ai_pestilence(IsGame* g, int s) {
         return;
     }
     n->state = 4;
+}
+
+// Entity_NPC::ai_rag_mega for Rag Mega's balls (409.1): spawned with their index in I1,
+// they orbit him 50 away (two degrees a frame, the index's share of the circle by his I1,
+// the count still attached), easing in over 30 frames whenever that count changes. The
+// third breaks off below 75% of his health, the second below 50%, all of them below 25%,
+// pushed off by 10; a free ball chases the player (half a unit, its 0.85 damping undone)
+// at Mass 8 and keeps 100 away from the others. Without him a ball dies; each frame it
+// trails a cosmetic effect
+IS_FN void is_rag_mega_ball(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        e->pos_offset.y = -40.0f;   // and its tint (render only)
+        n->state = 3;
+        n->i2 = 3;
+        return;
+    }
+    if (n->state == 4) {
+        e->friction = e->friction * 0.8f;
+        V2 d = v2_sub(is_calc_target_position(g, e, 0.0f), e->pos);
+        e->vel = v2_div(e->vel, 0.85f);
+        if (e->friction != 0.0f) {
+            e->vel = v2_add(e->vel, v2_div(v2_mul(v2_norm(d), 0.5f), e->friction));
+        }
+        e->mass = 8.0f;
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, e->type, e->variant, q);
+        for (int k = 0; k < nq; k++) {
+            const IsEnt* o = &g->ent[q[k]];
+            if (o == e || !(v2_dist(e->pos, o->pos) < 100.0f)) {
+                continue;
+            }
+            V2 away = v2_sub(e->pos, o->pos);
+            away = v2_resize(away, 100.0f - v2_len(away));
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(v2_mul(away, 0.003f), e->friction));
+            }
+        }
+    } else if (n->state == 3) {
+        if (e->parent >= 0) {
+            IsEnt* pe = &g->ent[e->parent];
+            int count = pe->u.npc.i1;
+            float ratio = pe->hp / pe->max_hp;
+            int orbit = 0;
+            if (0.25f <= ratio) {
+                if (0.5f <= ratio) {
+                    if (ratio < 0.75f && n->i1 == 2) {
+                        n->state = 4;
+                        pe->u.npc.i1--;
+                    }
+                } else if (0 < n->i1) {
+                    n->state = 4;
+                    pe->u.npc.i1 = count - 1;
+                }
+                orbit = n->state != 4;
+            } else {
+                n->state = 4;
+            }
+            if (orbit) {
+                if (count != n->i2) {
+                    n->state_frame = 0x19;
+                    n->i2 = count;
+                }
+                int div = 0 < count ? count : 1;
+                float fc = (float)is_frame_count(g, e);
+                V2 at = v2_add(pe->pos, v2_mul(is_from_angle(fc + fc
+                    + ((float)n->i1 / (float)div) * 360.0f), 50.0f));
+                e->vel = v2_mul(v2_sub(at, e->pos), 1.0f - (float)n->state_frame / 30.0f);
+            } else {
+                V2 off = v2_resize(v2_sub(e->pos, pe->pos), 10.0f);
+                if (e->friction != 0.0f) {
+                    e->vel = v2_add(e->vel, v2_div(off, e->friction));
+                }
+            }
+        }
+        if (0 < n->state_frame) {
+            n->state_frame--;
+        }
+    }
+    if (e->parent < 0) {
+        is_kill(g, e);
+    }
+    // the trail (1000.0x58, SubType 1): its seed, then its velocity's draws
+    is_mt_u32(&g->mt);
+    is_cosmetic_effect(g, 0x58);
+    (void)is_random(&g->mt);
+    (void)is_random_unit_vector(g);
+    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+}
+
+// Entity_NPC::ai_rag_mega: Rag Mega (409.0), his balls (409.1, is_rag_mega_ball) and the
+// Rebirth Pillars (409.2). He bounces diagonally inside the room (kept 40 below its top,
+// 0.4 a frame against friction 0.8, 0.9 more for SubType 2; a feared one also flees within
+// 180, a confused one wanders). His first update throws out the three balls. In State 4 he
+// rolls Attack01 (one in 100 per rag ling, under three of them: at frame 20 two silent
+// explosions and a rag ling dropped below him), Attack02 (one in 70 while a rag ling lies
+// in a pile: three pillars flung out at frame 20), Cover (one in 45: invincible for 60 to
+// 89 frames, then until Uncover's frame 20) or walks. A pillar revives the piled rag lings
+// within 40 and heals the others by a quarter, and is gone at a wall or when it has played
+IS_FN IS_NOINLINE void is_ai_rag_mega(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    const IsRoom* r = &g->room;
+    if (e->variant == 1) {
+        is_rag_mega_ball(g, s);
+        return;
+    }
+    if (e->variant == 2) {
+        n->state = 3;
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 0xf6, 1, q);
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (!(v2_dist(e->pos, o->pos) < 40.0f)) {
+                continue;
+            }
+            if (o->u.npc.state == 0x10) {
+                o->u.npc.state = 2;
+            } else {
+                float hp = o->max_hp * 0.25f + o->hp;
+                o->hp = hp <= o->max_hp ? hp : o->max_hp;
+            }
+        }
+        if (e->grid_hit) {
+            is_remove(e);
+        }
+        is_sprite_play(&e->sprite, IS_AN_Rebirth_Pillar, 0);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_remove(e);
+        }
+        return;
+    }
+    if (e->variant != 0) {
+        return;
+    }
+    e->grid_coll = 3;
+    e->pos = is_clamped_position_margins(r, e->pos, 0.0f, 40.0f, 0.0f, 0.0f);
+    if (e->pos.x == r->right) {
+        e->vel.x = -1.0f;
+    }
+    if (e->pos.x == r->left) {
+        e->vel.x = 1.0f;
+    }
+    if (e->pos.y == r->bottom) {
+        e->vel.y = -1.0f;
+    }
+    if (e->pos.y == r->top + 40.0f) {
+        e->vel.y = 1.0f;
+    }
+    if (!(e->flags & 0x200) || (e->flags & 0x100)) {
+        V2 dir = v2(0.0f < e->vel.x ? 1.0f : -1.0f, 0.1f <= e->vel.y ? 1.0f : -1.0f);
+        e->friction = e->friction * 0.8f;
+        e->vel = v2_add(e->vel, v2_div(v2_mul(dir, 0.4f), e->friction));
+        if (e->subtype == 2) {
+            e->friction = e->friction * 0.9f;
+        }
+        if (e->flags & 0x1000800) {
+            V2 t = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+            V2 away = v2(-t.x, -t.y);
+            float k = is_clamp(0.0f, 1.0f, (180.0f - v2_len(away)) * 0.02f);
+            V2 push = v2_resize(away, k);
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(push, e->friction));
+            }
+        }
+    } else {
+        e->friction = e->friction * 0.8f;
+        if (e->subtype == 2) {
+            e->friction = e->friction * 0.9f;
+        }
+        is_pf_move_randomly(g, s, 0);
+    }
+    switch (n->state) {
+    case 0:
+        for (int i = 0; i < 3; i++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 at = v2_add(e->pos, v2_mul(is_from_angle(((float)i / 3.0f) * 360.0f), 50.0f));
+            int b = is_spawn(g, 0x199, 1, 0, at, v2(0, 0), s, seed);
+            IsEnt* be = &g->ent[b];
+            be->parent = s;
+            be->u.npc.i1 = i;
+            be->flags &= ~4ull;
+            be->invincible = 1;
+            be->grid_coll = 0;
+            be->ent_coll = 2;
+            is_npc_update(g, b);
+        }
+        n->i1 = 3;
+        n->state = 4;   // and his tint (render only)
+        break;
+    case 4: {
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 0xf6, 1, q);
+        int piled = 0;
+        for (int k = 0; k < nq && !piled; k++) {
+            piled = g->ent[q[k]].u.npc.state == 0x10;
+        }
+        if (is_random_n(&g->mt, (uint32_t)nq * 100) == 0 && nq < 3) {
+            n->state = 0xd;
+            is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+        } else if (is_random_n(&g->mt, 0x46) == 0 && piled) {
+            n->state = 0xe;
+            is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
+        } else if (is_random_n(&g->mt, 0x2d) == 0) {
+            n->state = 8;
+            is_sprite_play(&e->sprite, IS_AN_Cover, 1);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        }
+        n->state_frame = 0;
+        break;
+    }
+    case 8: {
+        int f = n->state_frame;
+        if (is_sprite_finished(&e->sprite, IS_AN_Cover)) {
+            is_sprite_play(&e->sprite, IS_AN_Covered, 0);
+            f = (int)is_random_n(&g->mt, 0x1e) + 0x3c;
+            e->invincible = 1;
+            n->state_frame = f;
+        }
+        if (0 < f) {
+            n->state_frame = f - 1;
+            if (f - 1 == 0) {
+                is_sprite_play(&e->sprite, IS_AN_Uncover, 0);
+            }
+            return;
+        }
+        if (0x14 < is_sprite_frame(&e->sprite)) {
+            e->invincible = 0;
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        break;
+    }
+    case 0xd:
+        if (n->state_frame == 0x14) {
+            is_sound(g, 0x6c, 2);
+            for (int j = 0; j < 2; j++) {
+                // an explosion at either side, updated at once: a 0x199 spawner's is silent
+                is_mt_u32(&g->mt);
+                g->next_index++;
+                is_hook(g, 'I', 1);
+                is_hook(g, 'U', 1);
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 0xf6, 1, 0, v2_add(e->pos, v2(0.0f, 10.0f)), v2(0.0f, 10.0f), s,
+                seed);
+            g->ent[c].parent = s;
+            g->ent[c].flags &= ~4ull;
+        }
+        n->state_frame++;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        break;
+    case 0xe:
+        if (n->state_frame == 0x14) {
+            float a = is_random(&g->mt);
+            for (int j = 0; j < 3; j++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 v = v2_mul(is_from_angle(((float)j / 3.0f) * 360.0f + a * 360.0f), 10.0f);
+                int p = is_spawn(g, 0x199, 2, 0, e->pos, v, s, seed);
+                IsEnt* pe = &g->ent[p];
+                pe->parent = s;
+                pe->flags &= ~4ull;
+                pe->ent_coll = 0;
+                pe->grid_coll = 3;
+                pe->shadow = 0.0f;
+                is_npc_update(g, p);
+            }
+        }
+        n->state_frame++;
+        is_sprite_play(&e->sprite, IS_AN_Rebirth, 0);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        break;
+    }
 }
 
 // Entity_NPC::ai_famine: Famine (0x3f) hovers in the room's upper half (his Y is clamped
