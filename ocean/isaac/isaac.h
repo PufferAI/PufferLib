@@ -6729,6 +6729,9 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
         if (e->target == dead) {
             e->target = -1;
         }
+        if (e->type == 4 && e->u.bomb.follow == dead) {
+            e->u.bomb.follow = -1;   // the sticky bomb's set_entity_ref
+        }
     }
 }
 
@@ -11585,7 +11588,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         220, 229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
-        337, 353, 356, 367, 374, 376,
+        337, 353, 356, 374, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 444, 446, 450, 451, 452, 459, 460,
@@ -17557,9 +17560,8 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
     }
     assert(!b->is_fetus);   // Dr. Fetus's bombs
-    // Entity_Bomb::Update's homing (Bobby-Bomb, Sacred Heart) and the sticky bomb's hold on
-    // what it touched are unported
-    assert(!(b->flags & 0x800000004ull));
+    // Entity_Bomb::Update's homing (Bobby-Bomb, Sacred Heart) is unported
+    assert(!(b->flags & 4));
     assert(!(e->flags & 0x400000));   // the glitter bomb's pickup magnet
     if (b->flags & 0x400000) {
         // an orange bomb's touch burns the other side of the fight every update: a
@@ -17622,6 +17624,10 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         }
         e->dead = 1;
         is_sprite_play(&e->sprite, IS_AN_Explode, 0);
+        // a sticky bomb's target is marked to burst into blue spiders when it dies
+        if ((b->flags & 0x800000000ull) && b->follow >= 0) {
+            g->ent[b->follow].flags |= 0x400000;
+        }
         assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x49)));
     } else {
         b->countdown = b->countdown - 1;
@@ -17653,9 +17659,17 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
     if (g->room.type == 0x10) {
         e->vel.y = e->vel.y + 0.9f;
     }
-    assert(b->follow < 0);   // a bomb carried by another entity
-    if (e->grid_coll == IS_EGC_NONE) {
-        e->grid_coll = IS_EGC_GROUND;
+    if (b->follow < 0) {
+        if (e->grid_coll == IS_EGC_NONE) {
+            e->grid_coll = IS_EGC_GROUND;
+        }
+    } else {
+        // a bomb held by an entity (a sticky bomb's target) rides along at its offset
+        const IsEnt* t = &g->ent[b->follow];
+        e->vel = t->vel;
+        e->pos = v2_add(t->pos, e->target_pos);
+        e->ent_coll = 0;
+        e->grid_coll = IS_EGC_NONE;
     }
     if (!e->visible) {
         e->ent_coll = 0;
@@ -26376,6 +26390,23 @@ IS_FN void is_npc_death_tail(IsGame* g, IsEnt* e) {
     g->first_enemy_dead = 1;
 }
 
+// Entity_NPC::trigger_death_remove's flag drops: a sticky bomb's mark (0x400000) bursts into
+// Random(5) + 2 blue spiders, and flag 0x800000 drops a black heart one time in five (its
+// DropSeed) on a free tile
+IS_FN void is_npc_death_drops(IsGame* g, IsEnt* e) {
+    if (e->flags & 0x400000) {
+        int n = (int)is_random_n(&g->mt, 5) + 2;
+        for (int k = 0; k < n; k++) {
+            is_throw_blue_spider(g, e->pos, v2(0, 0));
+        }
+    }
+    if ((e->flags & 0x800000) && is_rng_int(&e->drop_rng, 5) == 0) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 pos = is_find_free_tile(&g->room, e->pos, 0.0f);
+        is_spawn(g, 5, 10, 6, pos, v2(0, 0), -1, seed);
+    }
+}
+
 // Entity_NPC::trigger_death_remove for a plain enemy: a champion's deathspawn, the dropped
 // pickup of flag 0x800000, the removal and the tail
 IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
@@ -26383,11 +26414,7 @@ IS_FN void is_npc_death_remove(IsGame* g, IsEnt* e) {
     if (e->u.npc.champion) {
         is_npc_champion_deathspawn(g, (int)(e - g->ent));
     }
-    if ((e->flags & 0x800000) && is_rng_int(&e->drop_rng, 5) == 0) {
-        uint32_t seed = is_mt_u32(&g->mt);
-        V2 pos = is_find_free_tile(&g->room, e->pos, 0.0f);
-        is_spawn(g, 5, 10, 6, pos, v2(0, 0), -1, seed);
-    }
+    is_npc_death_drops(g, e);
     is_remove(e);
     is_npc_death_tail(g, e);
 }
@@ -27214,12 +27241,12 @@ IS_FN void is_boss_deathspawn(IsGame* g, int s) {
     assert(g->room.type != 0xf && g->room.type != 0xd && g->room.type != 8);
 }
 
-// Entity_NPC::trigger_death_remove for a boss: its deathspawn, then the plain removal and
-// tail (the item-granted spider/pickup drops and the Hush exceptions stay asserted)
+// Entity_NPC::trigger_death_remove for a boss: its deathspawn, the flags' drops, then the
+// plain removal and tail (Jar of Flies' fly and the Hush exceptions stay asserted)
 IS_FN void is_boss_death_remove(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     is_boss_deathspawn(g, s);
-    assert(!(e->flags & 0x400000) && !(e->flags & 0x800000));
+    is_npc_death_drops(g, e);
     assert(!is_has_collectible(&g->player, 0x1b2));
     assert(e->type != 0x197);
     is_remove(e);
@@ -36404,7 +36431,13 @@ IS_FN IS_NOINLINE int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
                 b->countdown = 0;   // a fire bomb lights on contact
             }
         }
-        assert(!(b->flags & 0x800000000ull));   // the "sticky bomb" target lock
+        // a sticky bomb (0x800000000) holds on to the first living enemy it touches (not
+        // 0x21 or 0x11), at its offset (Entity::set_entity_ref)
+        if ((b->flags & 0x800000000ull) && is_enemy(o) && !o->dead && ot != 0x21 && ot != 0x11
+                && b->follow < 0) {
+            b->follow = (int)(o - g->ent);
+            e->target_pos = v2_sub(e->pos, o->pos);
+        }
         if (!(b->flags & 0x800001000ull) && vuln && !o->dead && 0.0f < e->coll_damage) {
             // a bomb with collision damage (the orange bombs) burns once, then is spent
             (void)is_take_damage(g, o, e->coll_damage, 0, 0x1e, (int)(e - g->ent));

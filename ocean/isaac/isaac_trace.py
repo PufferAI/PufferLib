@@ -4350,6 +4350,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-glitter-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 432),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Sticky Bombs (367): the bomb holds on to the first enemy it touches, whose death then
+    # bursts into blue spiders
+    "items-sticky-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 367),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "black-hearts": (black_hearts, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer": (items_wafer, ["--set-stage=1", "--set-stage-type=0"]),
     "items-wafer-damage": (items_wafer_damage, ["--set-stage=7", "--set-stage-type=0"]),
