@@ -4672,6 +4672,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Mutant Spider (153): four tears a shot (GetMultiShotParams) at the slower fire rate
     "items-mutant-spider": (lambda g, t, f, r: items_walk(g, t, f, r, [153], bits=8),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Serpent's Kiss (393): poison tears marking their target (15%) and the poisoning,
+    # marking touch; a marked gaper drops a black heart on one death in five
+    "items-serpents-kiss": (lambda g, t, f, r: items_walk(g, t, f, r, [393], bits=8 | 32,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

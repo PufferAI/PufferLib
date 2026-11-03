@@ -3355,6 +3355,10 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
             flags |= 0x10;
         }
     }
+    // Serpent's Kiss: a poison tear that marks its target (1 << 39) on Random(100) < 15
+    if (is_has_collectible(p, 0x189) && is_random_n(&g->mt, 100) < 0xf) {
+        flags |= 0x8000000010ull;
+    }
     // trinket 0x1f: a piercing spectral tear (variant 0xb) on the same roll
     if (is_has_trinket(g, p, 0x1f)) {
         int n = 10 - (int)(p->luck * 0.5f);
@@ -11288,7 +11292,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 308, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 374, 376,
-        377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
+        377, 378, 380, 382, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
         434, 440, 444, 445, 446, 448, 449, 450, 451, 452, 459, 460, 461,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
@@ -35331,7 +35335,9 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         if (0.0f < e->coll_damage) {
             is_player_take_damage(g, e->coll_damage, 0, (int)(e - g->ent));
         }
-        if (is_has_collectible(&g->player, 13) && !(e->flags & 1)) {
+        // The Virus or Serpent's Kiss: the touched enemy is poisoned and marked (0x800000)
+        if ((is_has_collectible(&g->player, 13) || is_has_collectible(&g->player, 0x189))
+                && !(e->flags & 1)) {
             e->flags |= 0x800000;
             if (e->status[10] < 1) {
                 assert(e->child < 0);   // UpdateChildStatusEffects
