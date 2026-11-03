@@ -29522,6 +29522,61 @@ IS_FN void is_ai_bluebabyfriend(IsGame* g, IsEnt* e) {
     e->vel = v2_add(e->vel, v2_mul(v2_sub(in, e->pos), 0.5f));
 }
 
+// Entity_Familiar::ai_angry_fly: the Angry Fly circles a target. It keeps one that stays a
+// vulnerable enemy (otherwise it looks again on every 150th frame of its own, and every 30th
+// while it circles the player): the new target is a Random pick of the room's active
+// enemies, else the player. The flies on one target share its circle (spaced by their
+// QueryType order) 65 out (around a boss pulsing over the first 30 of every 150 game frames)
+// and turning 3.6 degrees a game frame; the fly moves 0.22 of the way there, at most 10
+IS_FN void is_ai_angry_fly(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    const IsFamiliar* f = &e->u.familiar;
+    int pick = e->target < 0;
+    if (!pick) {
+        if (e->target == f->player && is_frame(g, e, 0x1e, e->index)) {
+            pick = 1;
+        } else if (!is_vulnerable_enemy(&g->ent[e->target]) && is_frame(g, e, 0x96, e->index)) {
+            pick = 1;
+        }
+    }
+    if (pick) {
+        int16_t list[IS_MAX_ENT];
+        int n = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            if (is_active_enemy(&g->ent[g->order[k]])) {
+                list[n++] = g->order[k];
+            }
+        }
+        e->target = n != 0 ? list[is_random_n(&g->mt, n)] : f->player;
+    }
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_type(g, 3, 0x76, q);
+    float angle = 0.0f;
+    if (nq != 0) {
+        int idx = 0, same = 1;
+        for (int k = 0; k < nq; k++) {
+            if (q[k] == s) {
+                idx = k;
+            } else {
+                same += g->ent[q[k]].target == e->target;
+            }
+        }
+        angle = ((float)idx * 360.0f) / (float)same;
+    }
+    angle = is_normalize_angle(angle);
+    const IsEnt* t = &g->ent[e->target];
+    float radius = 65.0f;
+    if (is_boss(t) && g->frame % 0x96 < 0x1e) {
+        float a = fabsf((float)(g->frame % 0x96) / 30.0f - 0.5f);
+        radius = radius * (a + a);
+    }
+    V2 at = v2_add(t->pos, v2_mul(is_from_angle((float)g->frame * 3.6f + angle), radius));
+    e->vel = v2_mul(v2_sub(at, e->pos), 0.22f);
+    if (100.0f < v2_len_sq(e->vel)) {
+        e->vel = v2_resize(e->vel, 10.0f);
+    }
+}
+
 // Entity_Familiar::ai_robobaby2: Robo-Baby 2.0 flies where the shoot buttons point while the
 // player's controls are on (the push normalized past length 1, then times 1.25): it keeps the
 // velocity along the push and 0.8 of the rest, adds (3 plus a fifth of any motion against
@@ -31045,6 +31100,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
             e->vel = v2(0, 0);
         }
         break;
+    case 0x76:
+        is_ai_angry_fly(g, s);
+        break;
     case 0x35:
         is_ai_robobaby2(g, e);
         break;
@@ -31590,7 +31648,9 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
         f->move_direction = 3;
         e->target_pos = v2(0, 0);
         break;
-    case 0x73: case 0x76: case 0x77: case 0x78:
+    case 0x76:
+        break;   // the Angry Fly's PositionOffset (-24 up) only draws
+    case 0x73: case 0x77: case 0x78:
     case 0x7a: case 0x7d: case 0x80: case 900:
         assert(0);
         break;
