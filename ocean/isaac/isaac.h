@@ -21057,6 +21057,81 @@ IS_FN IS_NOINLINE void is_ai_hush_gaper(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_blister: the Blister (303). It idles Random(30) frames, then hops along
+// one axis toward its child (else the player target), at most 40 px (TargetPosition a
+// fifth of the offset, the hop slowing over its animation) or, one time in ten without a
+// child, spits a Dark Ball (404.1) at 4 that becomes its child. Dead over open floor it
+// leaves a Sack (30.2) at half its health
+IS_FN IS_NOINLINE void is_ai_blister(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        n->state_frame = (int)is_random_n(&g->mt, 0x1e);
+        return;
+    }
+    if (n->state == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        if (n->state_frame-- < 0) {
+            int tgt = e->child >= 0 ? e->child : is_player_target(g, e);
+            V2 d = v2_sub(e->pos, g->ent[tgt].pos);
+            if (fabsf(d.x) <= fabsf(d.y)) {
+                float y = d.y <= 0.0f ? (-40.0f <= d.y ? d.y : -40.0f)
+                    : (d.y <= 40.0f ? d.y : 40.0f);
+                d = v2(0.0f, y);
+            } else {
+                float x = d.x <= 0.0f ? (-40.0f <= d.x ? d.x : -40.0f)
+                    : (d.x <= 40.0f ? d.x : 40.0f);
+                d = v2(x, 0.0f);
+            }
+            e->target_pos = v2_mul(v2(-d.x, -d.y), 0.2f);
+            if (is_random_n(&g->mt, 10) == 0 && e->child < 0) {
+                n->state = 8;
+                is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+            } else {
+                n->state = 6;
+                is_sprite_play(&e->sprite, IS_AN_Hop, 0);
+            }
+        }
+        e->friction = e->friction * 0.6f;
+    } else if (n->state == 6) {
+        int anim = e->sprite.base.anim;
+        int num = anim >= 0 ? IS_TAB(IS_ANIMS)[anim].frame_num : 0;
+        float k = 1.0f - (float)is_sprite_frame(&e->sprite) / (float)num;
+        e->vel = v2_mul(e->target_pos, k);
+        if (is_sprite_frame(&e->sprite) == 0x11) {
+            is_sound(g, 0x45, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->state_frame = (int)is_random_n(&g->mt, 0x1e);
+        }
+        e->friction = e->friction * 0.9f;
+    } else if (n->state == 8) {
+        if (is_sprite_event(&e->sprite, IS_EV_Shot)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 v = v2_resize(e->target_pos, 4.0f);
+            int c = is_spawn(g, 0x194, 1, 0, v2_add(e->pos, v2(0.0f, 1.0f)), v, s, seed);
+            g->ent[c].flags &= ~4ull;
+            g->ent[c].spawner_ent = s;
+            e->child = c;
+            (void)is_random(&g->mt);
+            is_sound(g, 0x19e, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->state_frame = (int)is_random_n(&g->mt, 0x1e);
+        }
+        e->friction = e->friction * 0.7f;
+    }
+    if (e->dead && is_grid_collision_at(&g->room, e->pos) == 0) {
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        int c = is_spawn(g, 0x1e, 2, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[c].flags &= ~4ull;
+        g->ent[c].hp = g->ent[c].max_hp * 0.5f;
+    }
+}
+
 // Entity_NPC::ai_dummy: the Nerve Ending (231): it never leaves its spawn (its velocity
 // is the way back to TargetPosition); variant 1 swings at a player beside it and hits on
 // the swing's Hit event
@@ -24985,6 +25060,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x129:
         is_ai_hush_gaper(g, s);
+        break;
+    case 0x12f:
+        is_ai_blister(g, s);
         break;
     case 0xdc:
         is_ai_squirt(g, s);
@@ -34805,7 +34883,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
-        || t == 0x191 || t == 0x44 || t == 0x129);
+        || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

@@ -2532,6 +2532,15 @@ def blue_gapers(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def blisters(g, t, frames, rng):
+    # Blisters (303): the axis hops toward the player, the Dark Ball (404.1) they spit and
+    # chase, and the Sack (30.2) each leaves at half health when shot dead
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(3):
+        spawn(g, 303, 0, 160 + 150 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def gurglings_plain(g, t, frames, rng):
     # three plain Gurglings (0xed variant 0): the creep trail and the ring at each stop
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -4877,6 +4886,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "bloat-bosses-1": (lambda g, t, f, r: peep_bosses(g, t, f, r, 1, 1),
         ["--set-stage=1", "--set-stage-type=0"]),
     "blue-gapers": (blue_gapers, ["--set-stage=1", "--set-stage-type=0"]),
+    "blisters": (blisters, ["--set-stage=1", "--set-stage-type=0"]),
     "gurglings-plain": (gurglings_plain, ["--set-stage=1", "--set-stage-type=0"]),
     "mr-mines": (mr_mines, ["--set-stage=3", "--set-stage-type=0"]),
     "mr-mines-flooded": (lambda g, t, f, r: mr_mines(g, t, f, r, False),
