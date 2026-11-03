@@ -5391,6 +5391,18 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     } else if (!(p->flags & 0x20000)) {
         e->ent_coll = 0;
     }
+    // The Soul: one time in three a shot within 80 of the player is pushed off it by
+    // (80 - distance) * Random() * 0.1 + 0.05
+    if (is_has_collectible(&g->player, 0x14f)) {
+        V2 pp = g->ent[0].pos;
+        float d2 = v2_dist_sq(pp, e->pos);
+        if (d2 < 6400.0f && is_random_n(&g->mt, 3) == 0) {
+            float dist = sqrtf(d2);
+            float r = is_random(&g->mt);
+            e->vel = v2_add(e->vel, v2_resize(v2_sub(e->pos, pp),
+                (80.0f - dist) * r * 0.1f + 0.05f));
+        }
+    }
     if (-5.0f < p->height || (e->grid_hit && -50.0f <= p->height)) {
         e->dead = 1;
     }
@@ -11098,7 +11110,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
         220, 221, 229, 231, 236, 238, 239, 241,
         242, 243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
-        299, 300, 308, 311, 316, 327, 328, 329, 332, 335,
+        299, 300, 308, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
@@ -25743,6 +25755,20 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
         // normal room with a non-flying player is marked stuck (then loses the doors) when
         // no path to the player exists
         if (!e->dead) {
+            // The Soul: one time in three (drawn before the vulnerability check) a
+            // vulnerable enemy within 80 of the player is pushed off it by
+            // (80 - distance) * Random() * 0.1 * its speed * 0.2 + 0.05
+            if (is_has_collectible(&g->player, 0x14f)) {
+                V2 pp = g->ent[0].pos;
+                float d2 = v2_dist_sq(pp, e->pos);
+                if (d2 < 6400.0f && is_random_n(&g->mt, 3) == 0 && is_vulnerable_enemy(e)) {
+                    float dist = sqrtf(d2);
+                    float r = is_random(&g->mt);
+                    float speed = v2_len(e->vel);
+                    e->vel = v2_add(e->vel, v2_resize(v2_sub(e->pos, pp),
+                        (80.0f - dist) * r * 0.1f * speed * 0.2f + 0.05f));
+                }
+            }
             assert(is_flying(e) || g->room.type != 0x10);  // crawlspace ladders
         }
         int rf = g->room_loaded ? g->frame - g->room_start : -1;
