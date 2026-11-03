@@ -12371,22 +12371,19 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
         goto tail;
     }
     if (!is_can_pickup_item(g)) {
+        // a player that cannot pick up items still takes coins, keys, grab bags, the hearts
+        // but the eternal one (4) and the bombs but the troll ones (3, 5); anything else
+        // waits unless the player is dead
         int v = e->variant;
-        int go = 0;
+        int blocked = 0;
         if (v == 10) {
-            if (e->subtype == 4) {
-                go = 1;
-            }
-        } else if (v != 0x14) {
-            if (v == 0x28) {
-                if (e->subtype == 5 || e->subtype == 3) {
-                    go = 1;
-                }
-            } else if (v != 0x45 && v != 0x1e) {
-                go = 1;
-            }
+            blocked = e->subtype == 4;
+        } else if (v == 0x28) {
+            blocked = e->subtype == 5 || e->subtype == 3;
+        } else if (v != 0x14 && v != 0x45 && v != 0x1e) {
+            blocked = 1;
         }
-        if (!go && !pe->dead) {
+        if (blocked && !pe->dead) {
             return price != 0;
         }
     }

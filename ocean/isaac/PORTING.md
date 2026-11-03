@@ -598,6 +598,11 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   TryBlowOpen(true), so a blown door (or a hidden one a blast uncovers) spawns its
   particles and dust; the sim passed the destroy's own flag (0 from Game::BombDamage).
   Found in `tintedrocks` seed 6.
+- Entity_Pickup::handle_collision's CanPickupItem gate was inverted: a player who cannot
+  pick up items (an extra animation other than Hit without a held item, or the death)
+  still takes coins, keys, grab bags, hearts but the eternal one and bombs but the troll
+  ones, while collectibles, chests, cards and the rest wait; the sim did the opposite.
+  Checked against the disassembly (0x64ff8a); no recorded trace reaches the gate yet.
 - The Spit's (61.1) death shot: one Entity_NPC::fire_boss_projectiles shot at the player,
   slowed to 0.55 and made a big lobbed EXPLODE one (scale 1.6, falling acceleration 0.3
   less, falling speed 0.7 of it less 13), whose death blast was already ported. Scenario
