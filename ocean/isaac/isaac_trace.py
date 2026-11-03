@@ -4622,6 +4622,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-aries": (lambda g, t, f, r: items_walk(g, t, f, r, [300], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-linger-bean": (items_linger_bean, ["--set-stage=1", "--set-stage-type=0"]),
+    # Dead Eye (373): two charges per hit on a gaper (the damage up 12.5% each, 8 at most)
+    # and the misses on the walls, rocks and floor that roll to clear them
+    "items-dead-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [373], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

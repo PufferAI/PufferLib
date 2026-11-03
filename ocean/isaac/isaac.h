@@ -1104,7 +1104,8 @@ typedef struct IsPlayer {
     int damage_up_2;                // +0x2ac0
     int shotspeed_up_2;             // +0x2acc
     int luck_up_2;                  // +0x2ad0
-    int bloody_lust_2;              // +0x2ab0
+    int dead_eye_charge;            // +0x2ab0 Dead Eye's charge (8 at most)
+    int dead_eye_misses;            // +0x2ab4 the misses since its last hit
     // TemporaryEffects (+0x2778): the effects in the order they were added; a change ORs
     // the item's cache flags into effect_cache and sets effect_dirty, which the next
     // Entity_Player::Update turns into an EvaluateItems
@@ -2921,6 +2922,46 @@ IS_FN void is_update_strange_attractor(IsGame* g, V2 pos) {
     }
 }
 
+// Entity_Player::AddDeadEyeCharge: a hit raises the charge (8 at most, re-evaluating the
+// damage) and forgets the misses
+IS_FN void is_add_dead_eye_charge(IsGame* g) {
+    IsPlayer* p = &g->player;
+    if (p->dead_eye_charge < 8) {
+        p->dirty |= 1;
+        p->dead_eye_charge++;
+        is_evaluate_items(g);
+    }
+    p->dead_eye_misses = 0;
+}
+
+// Entity_Player::ClearDeadEyeCharge: a miss drops the charge on Random(100) below 20, 33 at
+// the second miss in a row and 50 from the third (always with the Forgotten's bone)
+IS_FN void is_clear_dead_eye_charge(IsGame* g) {
+    IsPlayer* p = &g->player;
+    if (p->dead_eye_charge != 0) {
+        int m = ++p->dead_eye_misses;
+        uint32_t chance = m == 1 ? 0x14 : m == 2 ? 0x21 : 0x32;
+        if (p->wflags.bone) {
+            chance = 100;
+        }
+        if (is_random_n(&g->mt, 100) < chance) {
+            p->dirty |= 1;
+            p->dead_eye_misses = 0;
+            p->dead_eye_charge = 0;
+            is_evaluate_items(g);
+        }
+    }
+}
+
+// A player's tear that ends its life on the floor or a grid (but a poop or TNT) without
+// having hit an enemy is Dead Eye's miss (TriggerNonEnemyTearHit only acts in challenge 0x1d)
+IS_FN void is_tear_streak_end(IsGame* g, IsEnt* e) {
+    if (0 <= e->parent && g->ent[e->parent].type == 1 && e->u.tear.can_trigger_streak_end
+            && is_has_collectible(&g->player, 0x175)) {
+        is_clear_dead_eye_charge(g);
+    }
+}
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
@@ -3212,11 +3253,17 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
                     break;
                 }
             }
+            // the miss: not over a poop (0xe) or TNT (0xc)
+            int at = is_grid_index(r, e->pos);
+            if (at < 0 || (r->grid[at].type != IS_GRID_POOP && r->grid[at].type != IS_GRID_TNT)) {
+                is_tear_streak_end(g, e);
+            }
         }
     } else {
         t->death_reason |= 4;
         e->dead = 1;
         is_tear_trigger_collision(g, e);
+        is_tear_streak_end(g, e);
     }
     float sc = 1.0f * t->base_scale;
     t->scale = 0.01f < sc ? sc : 0.01f;
@@ -3514,10 +3561,16 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
 }
 
 // Entity_Player::FireTearEx for a plain shot: GetTearHitParams' damage/scale/height,
-// spawned one velocity ahead, updated once, then stepped back
-IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
+// spawned one velocity ahead, updated once, then stepped back. fire holds FireTearEx's
+// flags: 2 drops the tractor beam flag (1 << 40) and 4 keeps the tear from ending a streak
+// (1 skips Evil Eye's roll, an unported item's, and 8 turns variant 0x26 into 0x23: no
+// caller here passes it)
+IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
     IsPlayer* p = &g->player;
     IsTearHit h = is_tear_hit_params(g, p->eye);
+    if (fire & 2) {
+        h.flags &= ~0x10000000000ull;
+    }
     V2 at = v2_add(pos, p->tears_offset);
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 2, h.variant, 0, v2_add(at, vel), vel, 0, seed);
@@ -3534,6 +3587,9 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel) {
     is_tear_set_scale(e, h.scale);
     e->u.tear.falling_accel = p->tear_falling_accel;
     e->parent = 0;
+    if (fire & 4) {
+        e->u.tear.can_trigger_streak_end = 0;
+    }
     // Pisces, 8 Inch Nails and Blister (trinket 0x4d) triple the tear's Mass (Zodiac's
     // copy of Pisces is unported); Sacred Heart's homing friction is 0.7; the knockback
     // multiplier is 3 with Blister, else 2 with 8 Inch Nails
@@ -3765,7 +3821,7 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             if (is_has_collectible(p, 0x37)) {
                 int n = 2 - (int)(p->luck * 0.5f);
                 if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
-                    is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed));
+                    is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed), 6);
                 }
             }
             float f = is_random(&g->mt);
@@ -3789,10 +3845,10 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                 for (int i = 0; i < ms.per_row; i++) {
                     V2 off, vel;
                     is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
-                    is_player_fire_tear(g, v2_add(at, off), vel);
+                    is_player_fire_tear(g, v2_add(at, off), vel, 0);
                 }
             } else {
-                is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed));
+                is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed), 0);
             }
         }
     }
@@ -11188,7 +11244,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 308, 311, 316, 327, 328, 329, 332,
-        337, 350, 353, 356, 367, 373, 374, 375, 376,
+        337, 350, 353, 356, 367, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
         434, 440, 444, 445, 446, 448, 449, 450, 451, 452, 459, 460, 461,
@@ -15327,7 +15383,7 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
         poison = poison * 0.2f;
     }
     if (is_has_collectible(p, 0x175)) {
-        float m = (float)p->bloody_lust_2 * 0.125f + 1.0f;
+        float m = (float)p->dead_eye_charge * 0.125f + 1.0f;
         d = d * m;
         poison = m * poison;
     }
@@ -35003,13 +35059,18 @@ hit:
                 float r = is_random(&g->mt);
                 for (int i = 0; i < 10; i++) {
                     V2 v = v2_resize(is_from_angle(((float)i / 10.0f + r) * 360.0f), 10.0f);
-                    IsEnt* c = &g->ent[is_player_fire_tear(g, t->pos, v)];
-                    c->u.tear.can_trigger_streak_end = 0;
+                    IsEnt* c = &g->ent[is_player_fire_tear(g, t->pos, v, 7)];
                     is_tear_set_scale(c, c->u.tear.scale * 1.355f);
                     c->u.tear.tear_flags &= ~0x10000000000000ull;
                 }
             }
             tr->can_trigger_streak_end = 0;
+            // Dead Eye's charge for a hit on an active enemy (again below, as the tear dies or
+            // passes through)
+            if (is_active_enemy(o) && 0 <= t->parent && g->ent[t->parent].type == 1
+                    && is_has_collectible(&g->player, 0x175)) {
+                is_add_dead_eye_charge(g);
+            }
         }
     }
     // Fire Mind's burning tear turns explosive (0x1000) on one hit in 10 - Luck * 0.7 (at
@@ -35054,7 +35115,10 @@ hit:
             is_tear_set_scale(t, left * t->u.tear.base_scale / dmg);
             tr->can_trigger_streak_end = 0;
         }
-        assert(!is_has_collectible(&g->player, 0x175));   // AddDeadEyeCharge
+        if (0 <= t->parent && g->ent[t->parent].type == 1
+                && is_has_collectible(&g->player, 0x175)) {
+            is_add_dead_eye_charge(g);   // the hit's second charge
+        }
         return 1;
     }
     // spectral/continuum, the Stone Grimace-like 0x12e, and the sticking variant 9 tears
@@ -35071,6 +35135,9 @@ hit:
     t->pos = v2_add(t->pos, v2_mul(o->vel, 0.8f));
     tr->death_reason |= 8;
     t->dead = 1;
+    if (0 <= t->parent && g->ent[t->parent].type == 1 && is_has_collectible(&g->player, 0x175)) {
+        is_add_dead_eye_charge(g);   // the hit's second charge
+    }
     return 0;
 }
 
