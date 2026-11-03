@@ -921,6 +921,18 @@ def spits(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def chests(g, t, frames, rng):
+    # three mimic chests (5.54) and three spiked chests (5.52) around the room and a walk
+    # among them (debug 3): a mimic within 50 of the player shows its spikes, and a spiked
+    # chest the player touches opens and hurts
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for k, (x, y) in enumerate(((200, 200), (320, 200), (440, 200), (200, 340), (320, 340),
+            (440, 340))):
+        g.lua("Isaac.Spawn(5, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (54 if k < 3 else 52, x, y))
+    walk(g, t, frames, rng, False, 2 | 8 | 32)
+
+
 def gurgles(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for i in range(6):
@@ -4737,6 +4749,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "stoneheads": (stoneheads, ["--set-stage=1", "--set-stage-type=0"]),
     "grimaces": (grimaces, ["--set-stage=1", "--set-stage-type=0"]),
     "spits": (spits, ["--set-stage=1", "--set-stage-type=0"]),
+    "chests": (chests, ["--set-stage=1", "--set-stage-type=0"]),
     "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
     "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),

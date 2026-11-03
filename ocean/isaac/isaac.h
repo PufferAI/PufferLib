@@ -12768,7 +12768,14 @@ IS_FN IS_NOINLINE int is_pickup_update(IsGame* g, int s) {
         assert(0);  // the bed's stage transition
     }
     if (e->variant == 0x36 && e->subtype == 1 && k->delay < 1 && e->ent_coll != 0) {
-        assert(0);  // the mimic chest morph
+        // the mimic shows its spikes to a player within 50: it becomes a spiked chest
+        // (Morph keeps its SubType, not its price), Idle, collidable with everything
+        if (v2_dist_sq(g->ent[0].pos, e->pos) < 2500.0f) {
+            is_pickup_morph(g, e, 0x34, e->subtype);
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            e->ent_coll = 4;
+            is_sound(g, 0xcd, 2);
+        }
     }
     return 1;
 }
@@ -12793,8 +12800,9 @@ IS_FN V2 is_chest_dir(IsGame* g, const IsEnt* e, IsRng* rng) {
     return dir;
 }
 
-// Entity_Pickup::TryOpenChest for the normal chest (variant 50): the contents spawn from
-// the chest's drop RNG; the item-pool and trinket-effect branches are not ported
+// Entity_Pickup::TryOpenChest for the plain, spiked and mimic chests (50, 52, 54), which
+// share their contents: they spawn from the chest's drop RNG; the item-pool and the
+// unported trinkets' branches are not ported
 IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
     IsRng pos_rng = is_rng(e->drop_rng.seed, 4);
     if (e->subtype == 0) {
@@ -12803,7 +12811,7 @@ IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
     e->subtype = 0;
     is_sprite_play(&e->sprite, IS_AN_Open, 1);
     is_sound(g, 0x16, 2);
-    assert(e->variant == 0x32);  // other chest variants are other slices
+    assert(e->variant == 0x32 || e->variant == 0x34 || e->variant == 0x36);
     if (is_rng_int(&e->drop_rng, 5) == 0) {
         V2 dir = is_chest_dir(g, e, &pos_rng);
         int v = is_rng_int(&e->drop_rng, 2) != 0 ? 0x46 : 0x15e;
@@ -12828,6 +12836,13 @@ IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
     if (r3 != 0) {
         (void)is_chest_dir(g, e, &pos_rng);
         cnt = (cnt + 1) - 1;  // no trinket 0x2a
+    }
+    // Poker Chip (trinket 0x4c): a coin flip on the drop RNG's current seed (shift 7)
+    // doubles the contents or swaps them for an attack fly
+    if (is_has_trinket(g, &g->player, 0x4c)) {
+        IsRng r7 = is_rng(e->drop_rng.seed, 7);
+        assert(is_rng_int(&r7, 2) == 0);   // the attack fly, its update and the player push
+        cnt = cnt * 2;
     }
     for (int i = 0; i < cnt; i++) {
         float f2 = is_rng_float(&e->drop_rng);
@@ -13105,10 +13120,12 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
         goto tail;
     }
     if (v == 0x32 || v == 0x168 || v == 0x34 || v == 0x36) {
-        if (v != 0x32) {
-            assert(0);  // red/spiked/mimic chests are other slices
+        assert(v != 0x168);  // the red chest's contents are another slice
+        // a spiked chest that opens hurts a touching player by a half heart (DAMAGE_CHEST)
+        if (is_try_open_chest(g, e) && v == 0x34
+                && v2_len(v2_sub(pe->pos, e->pos)) <= pe->size + e->size) {
+            is_player_take_damage(g, 1.0f, 0x100000, slot);
         }
-        (void)is_try_open_chest(g, e);
         b30 = 1;
         c5 = 0;
         goto tail;
