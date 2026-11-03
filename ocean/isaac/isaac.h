@@ -35616,7 +35616,11 @@ IS_FN void is_room_restore_state(IsGame* g) {
                 is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, (int32_t)s->f0c);
             }
         } else if (s->type == 6) {
-            assert(0);   // slots
+            // a slot gets its paid-ins back (the restock machine, 10, its inserts too)
+            e->u.slot.paid = (int)s->f0c;
+            if (e->variant == 10) {
+                e->u.slot.inserts = s->charge;
+            }
         } else if (s->type == 1000) {
             if (s->variant == 0x15 || s->variant == 0x21 || s->variant == 0x3f
                     || s->variant == 0x40 || s->variant == 0x41 || s->variant == 0x45) {
@@ -35730,6 +35734,10 @@ IS_FN void is_room_save_state(IsGame* g) {
                 continue;
             }
         }
+        if (e->type == 6 && (e->u.slot.state == 3 || e->u.slot.state == 4)
+                && e->variant != 8) {
+            continue;   // a broken slot or a gone beggar is not kept (the 8 is)
+        }
         if (e->type == 4 && !e->visible) {
             continue;   // a bomb is kept only while visible
         }
@@ -35744,6 +35752,12 @@ IS_FN void is_room_save_state(IsGame* g) {
         s->drop_seed = e->drop_rng.seed;
         s->spawner_type = e->spawner_type;
         s->spawner_variant = e->spawner_variant;
+        if (e->type == 6) {
+            s->f0c = (uint32_t)e->u.slot.paid;
+            if (e->variant == 10) {
+                s->charge = e->u.slot.inserts;
+            }
+        }
         if (e->type == 0x21 || e->type == 0x124) {
             s->f0c = 0.0f < e->hp ? (uint32_t)(int32_t)e->hp : 0;
         }

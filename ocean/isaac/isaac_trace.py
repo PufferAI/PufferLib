@@ -3378,6 +3378,24 @@ def items_restore(g, t, frames, rng):
 
     walkthrough(g, t, frames, rng, spawn=spawn_pedestal, backtrack=True)
 
+
+def slots_restore(g, t, frames, rng):
+    # slots left in the start room and found again: Room::SaveState keeps a slot's paid-ins
+    # (the restock machine's inserts too) and drops a broken one. A slot machine, a beggar
+    # and a restock machine (6.10) stand in the walk's way, with coins to pay them
+    spawned = False
+
+    def spawn_slots(game, cell):
+        nonlocal spawned
+        if not spawned:
+            game.lua("Isaac.GetPlayer(0):AddCoins(30) "
+                "Isaac.Spawn(6, 1, 0, Vector(240, 260), Vector(0, 0), nil) "
+                "Isaac.Spawn(6, 4, 0, Vector(400, 260), Vector(0, 0), nil) "
+                "Isaac.Spawn(6, 10, 0, Vector(320, 200), Vector(0, 0), nil) return 1")
+            spawned = True
+
+    walkthrough(g, t, frames, rng, spawn=spawn_slots, backtrack=True)
+
 # the familiars the sim drives: the shooting followers Brother Bobby (8, variant 1) and
 # Sister Maggy (67, 7), Demon Baby (113, 2), Little Chubby (88, 3) and the orbiting Forever
 # Alone (128, 0x1e)
@@ -4669,6 +4687,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-vampire": (items_vampire, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lucky-award": (items_lucky_award, ["--set-stage=1", "--set-stage-type=0"]),
     "items-restore": (items_restore, ["--set-stage=1", "--set-stage-type=0"]),
+    "slots-restore": (slots_restore, ["--set-stage=1", "--set-stage-type=0"]),
     "familiars": (familiars, ["--set-stage=1", "--set-stage-type=0"]),
     "items-pierce": (itemptr("pierce"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-homing": (itemptr("homing"), ["--set-stage=1", "--set-stage-type=0"]),
