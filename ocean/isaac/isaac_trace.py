@@ -4714,6 +4714,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-lokis-horns-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [87, 55], bits=8),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Parasitoid (461): egg tears (2.27) leaving white creep where they burst, and the blue
+    # flies or spiders a hit gapers hatch
+    "items-parasitoid": (lambda g, t, f, r: items_walk(g, t, f, r, [461], bits=8 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

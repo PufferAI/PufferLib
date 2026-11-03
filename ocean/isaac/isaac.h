@@ -3566,6 +3566,16 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
             dmg = p->damage * 4.0f;
         }
     }
+    // Parasitoid: an egg tear (variant 0x1b, flag 1 << 47) at twice the height on
+    // Random(7 - Luck, 2 at the least) == 0
+    if (is_has_collectible(p, 0x1cd)) {
+        int n = 7 - (int)p->luck;
+        if (is_random_n(&g->mt, n < 2 ? 2 : (uint32_t)n) == 0) {
+            flags |= 0x800000000000ull;
+            variant = 0x1b;
+            height = height + height;
+        }
+    }
     // the tears weapon: an explosive tear at 0.4 of the scale, a quad split at 1.2, and the
     // Forgotten's bone tear
     if ((flags & 0x1000000000001000ull) == 0x1000) {
@@ -3998,7 +4008,7 @@ IS_FN void is_reset_item_state(IsGame* g);
 IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5, int costume);
-IS_FN void is_add_blue_flies(IsGame* g, int count, V2 pos, int target);
+IS_FN int is_add_blue_flies(IsGame* g, int count, V2 pos, int target);
 IS_FN void is_add_soul_hearts(IsGame* g, int n);
 IS_FN int is_get_effective_max_hearts(const IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
@@ -11393,7 +11403,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 350, 353, 356, 367, 374, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
-        434, 440, 444, 445, 446, 450, 451, 452, 459, 460, 461,
+        434, 440, 444, 445, 446, 450, 451, 452, 459, 460,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
@@ -17479,10 +17489,11 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     f->sprite_scale = v2(1, 1);
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
-    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2d
-            || e->variant == 0x2e || e->variant == 0x36 || e->variant == 0x5e) {
-        // the creeps, Ball of Tar's (0x2d), the player's red creep (0x2e), Aquarius' (0x36)
-        // and the slippery brown creep (0x5e):
+    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2c
+            || e->variant == 0x2d || e->variant == 0x2e || e->variant == 0x36
+            || e->variant == 0x5e) {
+        // the creeps, Parasitoid's white one (0x2c), Ball of Tar's (0x2d), the player's red
+        // creep (0x2e), Aquarius' (0x36) and the slippery brown creep (0x5e):
         // gone after 0x7d frames unless the spawner lengthens it (the mega clotty does), and
         // they reach the tail's Mass/ent_coll.
         // Trinket 0x6a makes a player creep 1.75 times bigger
@@ -17989,14 +18000,14 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         e->vel = v2_mul(e->vel, 0.7f);
         e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 0, 0, 0);
     } else {
-        // the creeps: 0x16..0x1a, Ball of Tar's (0x2d, its animation stopped on frame 2), the
-        // player's red creep (0x2e), Aquarius' (0x36, its lifetime halved at its first
-        // update) and the slippery one (0x5e)
-        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2d || e->variant == 0x2e
-            || e->variant == 0x36 || e->variant == 0x5e);
+        // the creeps: 0x16..0x1a, Parasitoid's (0x2c), Ball of Tar's (0x2d, its animation
+        // stopped on frame 2), the player's red creep (0x2e), Aquarius' (0x36, its lifetime
+        // halved at its first update) and the slippery one (0x5e)
+        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2c || e->variant == 0x2d
+            || e->variant == 0x2e || e->variant == 0x36 || e->variant == 0x5e);
         if (f->state == 0) {
             is_effect_creep_first(g, e);
-            if (e->variant == 0x2e || e->variant == 0x36) {
+            if (e->variant == 0x2c || e->variant == 0x2e || e->variant == 0x36) {
                 is_sprite_set_frame(&e->sprite, 0);
                 is_sprite_stop(&e->sprite);
             } else if (e->variant == 0x2d) {
@@ -18014,10 +18025,10 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             if (0x28 < f->state) {
                 is_remove(e);
             }
-        } else if (e->variant == 0x2d || e->variant == 0x2e || e->variant == 0x36) {
+        } else if ((uint32_t)(e->variant - 0x2c) < 3 || e->variant == 0x36) {
             // its CollisionDamage (2) to each grounded vulnerable enemy it reaches, the reach
-            // squashed vertically, every 10 frames per enemy; Ball of Tar's (0x2d) slows it
-            // instead (two frames at 0.9; the tint only draws)
+            // squashed vertically, every 10 frames per enemy; Parasitoid's (0x2c) and Ball of
+            // Tar's (0x2d) slow it instead (two frames at 0.9; the tint only draws)
             float r = e->size * f->sprite_scale.x;
             int16_t q[IS_MAX_ENT];
             int n = is_query_radius(g, e->pos, r, 8, q);
@@ -18030,7 +18041,7 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                 d.y = d.y * 1.75f;
                 float reach = r + o->size;
                 if (v2_len_sq(d) < reach * reach) {
-                    if (e->variant == 0x2d) {
+                    if (e->variant != 0x2e && e->variant != 0x36) {
                         is_add_slowing(g, o, s, -1, 0.9f);
                     } else {
                         is_take_damage(g, o, e->coll_damage, 0x50, 10, s);
@@ -25888,15 +25899,16 @@ IS_FN int is_item_pool_force_pill_effect(IsGame* g, int effect) {
     return c;
 }
 
-// Entity_Player::AddBlueFlies
-IS_FN void is_add_blue_flies(IsGame* g, int count, V2 pos, int target) {
+// Entity_Player::AddBlueFlies: the last fly spawned
+IS_FN int is_add_blue_flies(IsGame* g, int count, V2 pos, int target) {
     if (is_has_trinket(g, &g->player, 0x5e)) {
         count *= 2;
     }
     g->player.num_blue_flies += count;
+    int s = -1;
     for (int i = 0; i < count; i++) {
         uint32_t seed = is_mt_u32(&g->mt);
-        int s = is_spawn(g, 3, 0x2b, 0, pos, v2(0, 0), 0, seed);
+        s = is_spawn(g, 3, 0x2b, 0, pos, v2(0, 0), 0, seed);
         IsEnt* fly = &g->ent[s];
         if (target >= 0 && !g->ent[target].dead) {
             fly->target = target;
@@ -25904,6 +25916,7 @@ IS_FN void is_add_blue_flies(IsGame* g, int count, V2 pos, int target) {
         fly->flags &= ~4ull;
     }
     assert(g->player.num_blue_flies < 20);   // PersistentGameData::TryUnlock
+    return s;
 }
 
 // Entity_Player::ThrowBlueSpider and Entity_Familiar::ThrowSpider: a blue spider thrown from
@@ -35301,7 +35314,7 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // (0x800000) act in the tear's own update only
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10268201dc73ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10a68201dc73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -35387,6 +35400,38 @@ hit:
         if (r == 0 && (!(tr->tear_flags & 0x1000000000000000ull)
                 || (0 <= t->parent && g->ent[t->parent].type == 1))) {
             tr->tear_flags |= 0x1000;
+        }
+    }
+    // Parasitoid's egg (1 << 47): a white creep (0x2c) at the tear, updated at once; on an
+    // enemy that is vulnerable or shuts the doors, a dropped Random(), and one or two blue
+    // flies (Random(2) == 0) launched at the player 24 degrees either way at 10..14 with
+    // State 20..29, else one or two blue spiders thrown at free spots by the player
+    if (plain && (tr->tear_flags & 0x800000000000ull)) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x2c, 0, t->pos, v2(0, 0), -1, seed);
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
+        if (is_vulnerable_enemy(o) || is_can_shut_doors(o)) {
+            (void)is_random(&g->mt);
+            is_sound(g, 0xb5, 2);
+            V2 from = v2_sub(t->pos, t->vel);
+            const IsEnt* pl = &g->ent[0];
+            if (is_random_n(&g->mt, 2) == 0) {
+                int k = (int)is_random_n(&g->mt, 2);
+                for (int i = 0; i <= k; i++) {
+                    IsEnt* fly = &g->ent[is_add_blue_flies(g, 1, from, (int)(o - g->ent))];
+                    float a = is_random(&g->mt) * 48.0f - 24.0f;
+                    V2 dir = v2_rotated(v2_norm(v2_sub(pl->pos, t->pos)), a);
+                    fly->vel = v2_mul(dir, is_random(&g->mt) * 4.0f + 10.0f);
+                    fly->u.familiar.state = (int)is_random_n(&g->mt, 10) + 0x14;
+                }
+            } else {
+                int k = (int)is_random_n(&g->mt, 2);
+                for (int i = 0; i <= k; i++) {
+                    V2 at = is_find_free_pickup_spawn(g, pl->pos, 0.0f, 0);
+                    is_throw_blue_spider(g, v2_sub(t->pos, t->vel), at);
+                }
+            }
         }
     }
     if (plain && (ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
