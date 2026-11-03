@@ -1106,6 +1106,7 @@ typedef struct IsPlayer {
     int luck_up_2;                  // +0x2ad0
     int dead_eye_charge;            // +0x2ab0 Dead Eye's charge (8 at most)
     int dead_eye_misses;            // +0x2ab4 the misses since its last hit
+    int leaf_frames;                // +0x25e8 Gnawed Leaf's updates without an action
     // TemporaryEffects (+0x2778): the effects in the order they were added; a change ORs
     // the item's cache flags into effect_cache and sets effect_dirty, which the next
     // Entity_Player::Update turns into an EvaluateItems
@@ -4068,6 +4069,21 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         }
         if (p->fire_direction != -1) {
             p->last_action_triggers |= 4;
+        }
+        // Gnawed Leaf: past 60 updates without an action (LastActionTriggers) the player
+        // turns to stone (Mass 1000, which TakeDamage's shields read, and a poof 0xf of
+        // subtype 2 updated at once; the costume only draws); an action ends it, restoring
+        // the config's Mass. The statue's hold on the tears belongs to Marked's branch
+        if (!is_has_collectible(p, 0xd2) || p->last_action_triggers != 0) {
+            if (e->mass == 1000.0f) {
+                e->mass = IS_TAB(IS_CONFIGS)[e->config].mass;
+            }
+            p->leaf_frames = 0;
+        } else if (0x3c < p->leaf_frames++ && e->mass != 1000.0f) {
+            e->mass = 1000.0f;
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xf);
+            is_hook(g, 'U', 0xf);
         }
         p->damage_cooldown -= p->damage_cooldown > 0;
         p->controls_cooldown -= p->controls_cooldown > 0;
@@ -11258,7 +11274,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
         81, 87, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 161, 168,
-        191, 199, 202, 205, 210, 212, 213, 214, 215,
+        191, 199, 202, 205, 212, 213, 214, 215,
         220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 308, 311, 316, 327, 328, 329, 332,

@@ -3469,6 +3469,31 @@ def items_backstabber(g, t, frames, rng):
     items_walk(g, t, frames, rng, [506], bits=8, foe_types=(29, 13))
 
 
+def items_gnawed_leaf(g, t, frames, rng):
+    # Gnawed Leaf (210): 120 idle frames (the statue past 60 idle updates: Mass 1000, its
+    # poof, the gapers' hits shielded) then 60 of walking and shooting (the statue ends)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddCollectible(210, 0, false) return 1")
+    for i in range(3):
+        spawn(g, 10, 0, 160 + 150 * i, 180 + 160 * (i % 2))
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 4 | 2 | 8)])
+    held, n = 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if n % 180 < 120:
+                held = 0
+            elif n % 180 == 120 or n % 15 == 0:
+                held = rng.choice(MOVES[1:]) | rng.choice([16, 32, 64, 128])
+            x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+            for (dx, dy), back in DOORS:
+                if held and abs(x - dx) < 70 and abs(y - dy) < 70:
+                    held = (held & ~15) | back
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def items_host_hat(g, t, frames, rng):
     # Host Hat (375): the player's own blasts do nothing (a bomb every 150 frames), and one
     # projectile hit in five (Random(5) drawn on every hit) turns back as three of the
@@ -4639,6 +4664,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-dead-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [373], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-host-hat": (items_host_hat, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-gnawed-leaf": (items_gnawed_leaf, ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
