@@ -18449,13 +18449,18 @@ IS_FN IS_NOINLINE void is_ai_swarmer(IsGame* g, int s) {
 }
 
 // Entity_NPC::ai_maw for the maw (26) and the red maw (variant 1, whose death bursts into
-// a ring of shots); variant 2 is a red maw that keeps an eternalfly child, not ported
+// a ring of shots); variant 2 shoots bigger spectral shots and keeps an Eternal Fly (96),
+// spawned at its first update, as its child
 IS_FN void is_ai_maw(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
         n->state = 4;
-        assert(e->variant != 2);  // spawns an eternalfly (type 96): not ported
+        if (e->variant == 2) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 0x60, 0, 0, e->pos, v2(0, 0), s, seed);
+            g->ent[c].parent = s;
+        }
         return;
     }
     e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);

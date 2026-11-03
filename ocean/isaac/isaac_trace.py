@@ -2841,11 +2841,12 @@ def monstro2_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(43, 0, 0, 320, 200)], (43,), hp=60, bits=2 | 8 | 256)
 
 
-def maws(g, t, frames, rng):
+def maws(g, t, frames, rng, variants=(0, 1)):
     # maws and red maws around the start room: they track the player, spit, and the red
-    # ones burst into a ring of shots when killed; "debug 3" keeps the run alive
+    # ones burst into a ring of shots when killed (variant 2 keeps an Eternal Fly child);
+    # "debug 3" keeps the run alive
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    wave = [(26, 0), (26, 1), (26, 0), (26, 1), (26, 0), (26, 1)]
+    wave = [(26, variants[i % len(variants)]) for i in range(6)]
     for i, (typ, var) in enumerate(wave):
         x, y = 120 + 80 * i, 180 + 160 * (i % 2)
         g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
@@ -4835,6 +4836,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "dank-squirts": (lambda g, t, f, r: squirts(g, t, f, r, 1),
         ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
+    "maws-eternal": (lambda g, t, f, r: maws(g, t, f, r, (2,)),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
