@@ -603,6 +603,36 @@ IS_FN V2 is_clamped_position(const IsRoom* r, V2 p) {
     return is_clamped_position_margins(r, p, 0.0f, 0.0f, 0.0f, 0.0f);
 }
 
+// Room::ScreenWrapPosition: a point past the margins moves by the margined room's width or
+// height to the far side: vertically when the clamp moved only y, or both with x at least as
+// far as y, else horizontally
+IS_FN V2 is_screen_wrap_position(const IsRoom* r, V2 p, float l, float t, float rr, float b) {
+    V2 c = is_clamped_position_margins(r, p, l, t, rr, b);
+    if (c.x == p.x && c.y == p.y) {
+        return p;
+    }
+    V2 d = v2_sub(c, p);
+    int horizontal = 1;
+    if (d.y != 0.0f) {
+        horizontal = d.x == 0.0f ? 0 : fabsf(d.x) < fabsf(d.y);
+    }
+    V2 lo = v2_add(v2(r->left, r->top), v2(l, t));
+    V2 hi = v2_sub(v2(r->right, r->bottom), v2(rr, b));
+    float w = hi.x - lo.x, h = hi.y - lo.y;
+    if (horizontal) {
+        if (p.x < c.x) {
+            p.x = p.x + w;
+        } else if (c.x < p.x) {
+            p.x = p.x - w;
+        }
+    } else if (p.y < c.y) {
+        p.y = p.y + h;
+    } else if (c.y < p.y) {
+        p.y = p.y - h;
+    }
+    return p;
+}
+
 // Entity::SetSize samples n perimeter points, even indices first, then odd ones.
 // The unit table holds (cosf, sinf) of each sample angle for every n in use.
 #define IS_MAX_POINTS 64
@@ -2970,9 +3000,9 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
     // the flags whose Update branches are not ported: wiggle, orbit, shrink, pulse, spiral,
-    // flat, square, glow, 1 << 35, continuum, tractor beam, mysterious liquid, 1 << 44,
-    // 1 << 46, acid, laser, pop, 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8159198e210400ull));
+    // flat, square, glow, 1 << 35, tractor beam, mysterious liquid, 1 << 44, 1 << 46, acid,
+    // laser, pop, 1 << 57, laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1f8159098e210400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3281,6 +3311,14 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         f = f + t->falling_accel;
         t->falling_speed = f;
         t->height = t->height + f;
+    }
+    // Continuum (1 << 36): 100 units out of the room the tear wraps to the far side (its
+    // color cycle only draws; with the tractor beam a wrapped tear would return to the
+    // parent)
+    if (t->tear_flags & 0x1000000000ull) {
+        V2 w = is_screen_wrap_position(&g->room, e->pos, -100.0f, -100.0f, -100.0f, -100.0f);
+        assert(!(t->tear_flags & 0x10000000000ull) || (w.x == e->pos.x && w.y == e->pos.y));
+        e->pos = w;
     }
 }
 
@@ -35456,11 +35494,11 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push);
 // an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
-// 0x1000000000000000, which the mask excludes); the quad split (0x40000) and the attractor
-// (0x800000) act in the tear's own update only
+// 0x1000000000000000, which the mask excludes); the quad split (0x40000), the attractor
+// (0x800000) and Continuum (1 << 36) act in the tear's own update only
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10a68201dc73ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10a69201dc73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
