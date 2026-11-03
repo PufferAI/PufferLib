@@ -3758,6 +3758,17 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
     p->fire_delay = fire_delay;
 }
 
+// Entity_Player::shoot_red_candle: a red candle flame (effect 0x34, 23 contact damage,
+// updated at once) at 14 along dir plus the player's velocity before its movement
+IS_FN void is_shoot_red_candle(IsGame* g, V2 dir) {
+    uint32_t seed = is_mt_u32(&g->mt);
+    V2 vel = v2_add(v2_mul(dir, 14.0f), v2_mul(v2_mul(g->player.prev_vel, 0.5f), 2.0f));
+    int s = is_spawn(g, 1000, 0x34, 0, g->ent[0].pos, vel, 0, seed);
+    g->ent[s].coll_damage = 23.0f;
+    is_effect_update(g, s);
+    is_hook(g, 'E', s);
+}
+
 // Entity_Player::control_shooting, no items
 IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int interp) {
     IsPlayer* p = &g->player;
@@ -3815,18 +3826,14 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
     if (1.0f < v2_len_sq(shoot)) {
         shoot = v2_norm(shoot);
     }
-    // Entity_Player::control_shooting / shoot_red_candle: Ghost Pepper rolls every ten frames.
+    // Entity_Player::control_shooting: Ghost Pepper rolls every ten frames.
     if (!interp && can && any && p->item_state == 0 && is_has_collectible(p, 0x1ef)
             && is_frame(g, &g->ent[0], 10, 0) && is_random_n(&g->mt, 40) == 0) {
         int dir = is_direction(shoot);
         V2 axis = dir == 0 ? v2(-1, 0) : dir == 1 ? v2(0, -1)
             : dir == 2 ? v2(1, 0) : v2(0, 1);
         assert(!is_has_collectible(p, 0x1d1));  // Entity_Player::control_shooting
-        V2 vel = v2_add(v2_mul(axis, 14.0f), v2_mul(v2_mul(p->prev_vel, 0.5f), 2.0f));
-        int s = is_spawn(g, 1000, 0x34, 0, g->ent[0].pos, vel, 0, is_mt_u32(&g->mt));
-        g->ent[s].coll_damage = 23.0f;
-        is_effect_update(g, s);
-        is_hook(g, 'E', s);
+        is_shoot_red_candle(g, axis);
     }
     if (can && p->controls_enabled && p->controls_cooldown < 1 && !p->extra_anim
             && !p->extra_item) {
@@ -4081,6 +4088,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
 
 IS_FN void is_kill(IsGame* g, IsEnt* e);
 IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies);
+IS_FN void is_game_fart(IsGame* g, V2 pos, float radius, int src);
 
 // Entity_Player::TakeDamage: whole half-hearts (at least a full heart from the Womb on),
 // soul hearts before eternal and red, invincibility per half heart. `src` is the slot of
@@ -4110,6 +4118,11 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     }
     // Hot Bombs make fire harmless
     if (is_has_collectible(p, 0x100) && (flags & 2)) {
+        return 0;
+    }
+    // Cone Head shrugs off one hit in five (its collectible RNG; the blue tint only draws).
+    // Host Hat's and Metal Plate's blocks come before it in the game: unported
+    if (is_has_collectible(p, 0x1c9) && is_rng_int(&p->item_rng[0x1c9], 5) == 0) {
         return 0;
     }
     uint32_t d = (uint32_t)(int)(amount + 0.5f);
@@ -4228,11 +4241,21 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // is unported
     assert(p->stompy_count <= 2);
     // Celtic Cross: one time in 5 - Luck * 0.15 (at least 1), Book of Shadows' shield for
-    // Celtic Cross's own cooldown. The items between it and Old Bandage are unported
+    // Celtic Cross's own cooldown. Of the items between it and Old Bandage, Dead Bird, Best
+    // Bud, Habit, Anemic and Fanny Pack are unported
     if (is_has_collectible(p, 0xa2)) {
         int c = 5 - (int)(p->luck * 0.15f);
         if (is_random_n(&g->mt, c < 1 ? 1 : c) == 0) {
             is_add_effect_cooldown(p, 0x3a, is_item_config(0xa2)->cooldown);
+        }
+    }
+    // The Black Bean: a fart at the player (Game::Fart, 85); with Ghost Pepper also a red
+    // candle flame against this update's movement input (up without one)
+    if (is_has_collectible(p, 0xb4)) {
+        is_game_fart(g, e->pos, 85.0f, 0);
+        if (is_has_collectible(p, 0x1ef)) {
+            V2 m = p->move_input;
+            is_shoot_red_candle(g, v2_is_zero(m) ? v2(0.0f, -1.0f) : v2(-m.x, -m.y));
         }
     }
     // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG.
@@ -8042,8 +8065,6 @@ IS_FN int is_alt_rock_type(const IsRoom* r) {
     return k < 0x14 ? IS_TAB(IS_ALT_ROCK)[k] : 1;
 }
 
-IS_FN void is_game_fart(IsGame* g, V2 pos, float radius, int src);
-
 // GridEntity_Rock::Destroy's alt-rock drop: a 1-in-200 collectible by the kind, then a
 // 1-in-40 trinket (a failed pool pick falls through), then the kind's own burst on the
 // rock's own RNG
@@ -11074,14 +11095,14 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
         81, 87, 90, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 156, 161, 168,
-        180, 191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
+        191, 199, 202, 204, 205, 210, 212, 213, 214, 215,
         220, 221, 229, 231, 236, 238, 239, 241,
         242, 243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         279, 299, 300, 308, 311, 316, 327, 328, 329, 332, 335,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
-        434, 440, 444, 445, 446, 447, 448, 449, 450, 451, 452, 457, 459, 460, 461,
+        434, 440, 444, 445, 446, 447, 448, 449, 450, 451, 452, 459, 460, 461,
         464, 466, 479, 496, 499, 502, 503, 505, 506, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
