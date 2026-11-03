@@ -3128,7 +3128,13 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             int i = is_grid_index(&g->room, e->pos);
             if (i >= 0) {
                 is_room_damage_grid(g, i, 1);
-                assert(g->room.grid[i].type != 3);  // spectral tear grid trigger (grid slice)
+                // over a solid grid entity (GridEntity+0x40, collision class 3) the tear
+                // runs its collision effects, the Ludovico tear excepted
+                const IsGrid* ge = i < 0x1c0 ? is_grid_entity(&g->room, i) : 0;
+                if (ge != 0 && ge->coll == IS_GC_SOLID
+                        && !(t->tear_flags & 0x1000000000000000ull)) {
+                    is_tear_trigger_collision(g, e);
+                }
             }
         }
     }

@@ -2648,6 +2648,16 @@ def timed_actives(g, t, frames, rng):
     items_walk(g, t, frames, rng, [484, 352], foes=False)
 
 
+def spectral_rocks(g, t, frames, rng):
+    # Ouija Board (115) and The Parasite (104) among rocks and metal blocks: a spectral tear
+    # over a solid grid entity runs its collision effects (the split) one frame in four
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(115, 0, true) "
+        "p:AddCollectible(104, 0, true) return 1")
+    rocks(g, [((x, y), 2 + (x + y) % 2) for x in (3, 5, 7, 9, 11) for y in (1, 5)])
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def tear_blasts(g, t, frames, rng, flags=0x105038):
     # tears with status flags (confusion, freeze, fear, slow, poison) dropped at rest beside
     # a gaper every 45 frames; explosive (0x1000), they fall and blast it (Game::BombDamage's
@@ -4448,6 +4458,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "plates-fires": (plates_fires, ["--set-stage=1", "--set-stage-type=0"]),
     "sissy-longlegs": (sissy_longlegs, ["--set-stage=1", "--set-stage-type=0"]),
     "timed-actives": (timed_actives, ["--set-stage=1", "--set-stage-type=0"]),
+    "spectral-rocks": (spectral_rocks, ["--set-stage=1", "--set-stage-type=0"]),
     "items-libra": (lambda g, t, f, r: items_walk(g, t, f, r, [304, 101, 189, 27]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-maps": (lambda g, t, f, r: items_walk(g, t, f, r, [21, 54, 246, 333]),
