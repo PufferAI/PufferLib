@@ -19170,8 +19170,9 @@ IS_FN IS_NOINLINE void is_ai_ring_of_flies(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::ai_boomfly for the boom fly (25), the red boom fly (variant 1        ) and the
-// drowned boom fly (variant 2): it drifts and bursts into a blast when it dies
+// Entity_NPC::ai_boomfly for the boom fly (25), the red boom fly (variant 1) and the drowned
+// boom fly (variant 2): it drifts (confused, it wanders: MoveRandomly) and bursts into a
+// blast when it dies
 IS_FN void is_ai_boomfly(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     if (e->u.npc.state == 0) {
@@ -19209,7 +19210,7 @@ IS_FN void is_ai_boomfly(IsGame* g, int s) {
             }
         }
     } else {
-        assert(0);   // NPCAI_Pathfinder::MoveRandomly (the scared boom fly)
+        is_pf_move_randomly(g, s, 0);
     }
     if (e->dead) {
         if (e->variant == 0) {
