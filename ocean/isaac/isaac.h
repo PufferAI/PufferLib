@@ -12800,9 +12800,105 @@ IS_FN V2 is_chest_dir(IsGame* g, const IsEnt* e, IsRng* rng) {
     return dir;
 }
 
+// TryOpenChest's item morph and LAB_006494a1: the chest becomes a pedestal of the pool's
+// item (the seed from its drop RNG) with its Alternates frame, a player within 40 is pushed
+// out of it and it waits 20 frames
+IS_FN void is_chest_item_morph(IsGame* g, IsEnt* e, int pool, int frame) {
+    e->target_pos = e->pos;
+    uint32_t seed = is_rng_next(&e->drop_rng);
+    int id = (int)is_item_pool_get_collectible(g, pool, 1, seed);
+    is_pickup_morph(g, e, 100, id);
+    is_sprite_set_overlay_frame(&e->sprite, IS_AN_Alternates, frame);
+    IsEnt* p = &g->ent[0];
+    V2 d = v2_sub(e->pos, p->pos);
+    if (v2_len_sq(d) < 1600.0f) {
+        float k = (40.0f - v2_len(d)) * 0.4f;
+        p->vel = v2_mul(v2_sub(p->vel, v2_mul(v2_norm(d), k)), 0.5f);
+    }
+    e->u.pickup.wait = 0x14;
+}
+
+// TryOpenChest's count modifiers past the pickup count: the unported trinkets' extra
+// drops, Mom's Key's doubling (unported), then Poker Chip (trinket 0x4c): a coin flip on
+// the drop RNG's current seed (shift 7) doubles the contents or swaps them for an attack fly
+IS_FN int is_chest_poker_chip(IsGame* g, const IsEnt* e, int cnt) {
+    if (is_has_trinket(g, &g->player, 0x4c)) {
+        IsRng r7 = is_rng(e->drop_rng.seed, 7);
+        assert(is_rng_int(&r7, 2) == 0);   // the attack fly, its update and the player push
+        cnt = cnt * 2;
+    }
+    return cnt;
+}
+
+// the locked, eternal (and bomb) chests' contents (LAB_00649412): on stage 11 a
+// treasure-pool item; else one time in five a golden-chest-pool item, one time in five a
+// trinket or a card, else Random(7) pickups (at least 2) whose chests end the roll
+IS_FN void is_open_locked_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
+    int v = e->variant;
+    if (g->stage == 0xb) {
+        is_chest_item_morph(g, e, 0, g->stage_type == 0 ? 5 : 4);
+        return;
+    }
+    if (is_rng_int(&e->drop_rng, 5) == 0) {
+        int greed = (uint32_t)(g->difficulty - 2) < 2;
+        is_chest_item_morph(g, e, greed ? 0x18 : 8, v == 0x33 ? 6 : v == 0x35 ? 8 : 4);
+        return;
+    }
+    if (is_rng_int(&e->drop_rng, 5) == 0) {
+        V2 dir = is_chest_dir(g, e, pos_rng);
+        int kind = is_rng_int(&e->drop_rng, 2) == 0 ? 0x15e : 300;
+        is_spawn(g, 5, kind, 0, e->pos, v2_mul(dir, 0.4f), -1, is_rng_next(&e->drop_rng));
+        return;
+    }
+    int cnt = is_rng_int(&e->drop_rng, 7);
+    int r3 = is_rng_int(&e->drop_rng, 3);
+    cnt = cnt < 2 ? 2 : cnt;
+    if (r3 != 0) {
+        (void)is_chest_dir(g, e, pos_rng);
+    }
+    cnt = is_chest_poker_chip(g, e, cnt);
+    for (int i = 0; i < cnt; i++) {
+        float f = is_rng_float(&e->drop_rng);
+        if (f < 0.35f) {
+            int m = is_rng_int(&e->drop_rng, 3);
+            for (int j = 0; j < m + 1; j++) {
+                V2 dir = is_chest_dir(g, e, pos_rng);
+                is_spawn(g, 5, 0x14, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+            }
+            continue;
+        }
+        if (f < 0.55f) {
+            V2 dir = is_chest_dir(g, e, pos_rng);
+            is_spawn(g, 5, 10, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+            if (is_rng_int(&e->drop_rng, 2) == 0) {
+                cnt--;
+            }
+            continue;
+        }
+        if (f < 0.7f) {
+            V2 dir = is_chest_dir(g, e, pos_rng);
+            is_spawn(g, 5, 0x1e, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+            continue;
+        }
+        int daily = is_daily(g) == 7 && (e->drop_rng.seed & 1) == 0;
+        int kind = 0x28;   // a bomb, or the chest that ends the contents
+        if ((i == 0 && f < 0.71f) || daily) {
+            kind = 0x32;
+        } else if (!((0.72f <= f || i != 0) && !daily)) {
+            kind = 0x3c;
+        }
+        V2 dir = is_chest_dir(g, e, pos_rng);
+        is_spawn(g, 5, kind, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+        if (kind != 0x28) {
+            return;
+        }
+    }
+}
+
 // Entity_Pickup::TryOpenChest for the plain, spiked and mimic chests (50, 52, 54), which
-// share their contents: they spawn from the chest's drop RNG; the item-pool and the
-// unported trinkets' branches are not ported
+// share their contents, and the locked and eternal ones (60, 53); the contents spawn from
+// the chest's drop RNG. An eternal chest is empty one time in four, else it closes again
+// after 60 frames
 IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
     IsRng pos_rng = is_rng(e->drop_rng.seed, 4);
     if (e->subtype == 0) {
@@ -12811,11 +12907,28 @@ IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
     e->subtype = 0;
     is_sprite_play(&e->sprite, IS_AN_Open, 1);
     is_sound(g, 0x16, 2);
-    assert(e->variant == 0x32 || e->variant == 0x34 || e->variant == 0x36);
+    int v = e->variant;
+    if (v == 0x35 || v == 0x3c) {
+        is_sound(g, 0x9c, 2);   // and a persistent event counter (not run state)
+        if (v == 0x35 && g->stage != 0xb && is_rng_int(&e->drop_rng, 4) == 0) {
+            e->u.pickup.c44 = 0;
+            return 1;
+        }
+        is_open_locked_chest(g, e, &pos_rng);
+        if (e->variant == 0x35) {
+            e->u.pickup.c44 = 0x3c;
+        }
+        return 1;
+    }
+    assert(v == 0x32 || v == 0x34 || v == 0x36);
+    if (g->stage == 0xb) {
+        is_chest_item_morph(g, e, 0, g->stage_type == 0 ? 5 : 4);
+        return 1;
+    }
     if (is_rng_int(&e->drop_rng, 5) == 0) {
         V2 dir = is_chest_dir(g, e, &pos_rng);
-        int v = is_rng_int(&e->drop_rng, 2) != 0 ? 0x46 : 0x15e;
-        is_spawn(g, 5, v, 0, e->pos, v2_mul(dir, 0.4f), -1, is_rng_next(&e->drop_rng));
+        int kind = is_rng_int(&e->drop_rng, 2) != 0 ? 0x46 : 0x15e;
+        is_spawn(g, 5, kind, 0, e->pos, v2_mul(dir, 0.4f), -1, is_rng_next(&e->drop_rng));
         return 1;
     }
     float f = is_rng_float(&e->drop_rng);
@@ -12835,15 +12948,8 @@ IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
     int cnt = n < 2 ? 2 : n;
     if (r3 != 0) {
         (void)is_chest_dir(g, e, &pos_rng);
-        cnt = (cnt + 1) - 1;  // no trinket 0x2a
     }
-    // Poker Chip (trinket 0x4c): a coin flip on the drop RNG's current seed (shift 7)
-    // doubles the contents or swaps them for an attack fly
-    if (is_has_trinket(g, &g->player, 0x4c)) {
-        IsRng r7 = is_rng(e->drop_rng.seed, 7);
-        assert(is_rng_int(&r7, 2) == 0);   // the attack fly, its update and the player push
-        cnt = cnt * 2;
-    }
+    cnt = is_chest_poker_chip(g, e, cnt);
     for (int i = 0; i < cnt; i++) {
         float f2 = is_rng_float(&e->drop_rng);
         if (f2 < 0.35f) {
@@ -13131,7 +13237,17 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
         goto tail;
     }
     if (v == 0x3c || v == 0x35) {
-        assert(0);  // locked/eternal chests are other slices
+        // a locked or eternal chest opens with a key or the golden key (Paper Clip, trinket
+        // 0x13, would open it for free: unported); without one the touch only pushes
+        if (e->subtype == 0 || !is_try_use_key(g)) {
+            b30 = 0;
+            c5 = 0;
+            goto tail;
+        }
+        (void)is_try_open_chest(g, e);
+        b30 = 1;
+        c5 = 0;
+        goto tail;
     }
     if (v == 0x6e || v == 100) {
         if (v == 0x6e) {

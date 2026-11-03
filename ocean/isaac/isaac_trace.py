@@ -921,15 +921,15 @@ def spits(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
-def chests(g, t, frames, rng):
-    # three mimic chests (5.54) and three spiked chests (5.52) around the room and a walk
-    # among them (debug 3): a mimic within 50 of the player shows its spikes, and a spiked
-    # chest the player touches opens and hurts
-    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    for k, (x, y) in enumerate(((200, 200), (320, 200), (440, 200), (200, 340), (320, 340),
-            (440, 340))):
+def chests(g, t, frames, rng, kinds=(54, 54, 54, 52, 52, 52)):
+    # chests around the room and a walk among them (debug 3, five keys): a mimic (54)
+    # within 50 of the player shows its spikes, a spiked chest (52) the player touches
+    # opens and hurts, a locked (60) or eternal (53) one takes a key
+    g.lua('Isaac.ExecuteCommand("debug 3") Isaac.GetPlayer(0):AddKeys(5) return 1')
+    spots = ((200, 200), (320, 200), (440, 200), (200, 340), (320, 340), (440, 340))
+    for (x, y), kind in zip(spots, kinds):
         g.lua("Isaac.Spawn(5, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
-            % (54 if k < 3 else 52, x, y))
+            % (kind, x, y))
     walk(g, t, frames, rng, False, 2 | 8 | 32)
 
 
@@ -4750,6 +4750,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "grimaces": (grimaces, ["--set-stage=1", "--set-stage-type=0"]),
     "spits": (spits, ["--set-stage=1", "--set-stage-type=0"]),
     "chests": (chests, ["--set-stage=1", "--set-stage-type=0"]),
+    "chests-locked": (lambda g, t, f, r: chests(g, t, f, r, (60, 60, 60, 53, 53, 50)),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
     "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),
