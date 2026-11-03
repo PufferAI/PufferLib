@@ -2530,6 +2530,7 @@ IS_FN V2 is_player_movement_input(uint32_t held) {
 
 IS_FN void is_sound(IsGame* g, int id, int delay);
 IS_FN void is_hud_show_fortune(IsGame* g, int anim);
+IS_FN int is_query_radius(const IsGame* g, V2 pos, float rad, int mask, int16_t* out);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_has_effect(const IsPlayer* p, int id);
 IS_FN int is_effect_num(const IsPlayer* p, int id);
@@ -3000,9 +3001,9 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
     // the flags whose Update branches are not ported: wiggle, pulse, spiral, flat, square,
-    // glow, 1 << 35, tractor beam, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser shot,
-    // flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8151098e000400ull));
+    // glow, 1 << 35, tractor beam, 1 << 44, 1 << 46, acid, laser, 1 << 57, laser shot, flat
+    // stone and Ludovico's
+    assert(!(t->tear_flags & 0x1e8151098e000400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3286,6 +3287,39 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     if (t->tear_flags & 0x800000) {
         is_update_strange_attractor(g, e->pos);
     }
+    // Pop! (1 << 56): the tears bounce off each other. Each tear within 4 sizes spawned no
+    // later (Index) that overlaps 0.9 of the two sizes trades velocity with it along the
+    // normal (times 1.1), and both move half the overlap apart (sound 0x1ca); the tear then
+    // keeps 0.96 of its friction
+    if ((t->tear_flags & 0x1100000000000000ull) == 0x100000000000000ull) {
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_radius(g, e->pos, 4.0f * e->size, 4, q);
+        for (int k = 0; k < n; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            if (o->type != 2 || (uint32_t)e->index < (uint32_t)o->index) {
+                continue;
+            }
+            V2 d = v2_sub(e->pos, o->pos);
+            float reach = (o->size + e->size) * 0.9f;
+            if (!(v2_len_sq(d) <= reach * reach) || v2_len_sq(d) == 0.0f) {
+                continue;
+            }
+            V2 nrm = v2_norm(d);
+            float a = v2_dot(e->vel, nrm);
+            float b = v2_dot(o->vel, nrm);
+            V2 mine = v2_add(e->vel, v2_mul(v2_mul(nrm, b - a), 1.1f));
+            V2 theirs = v2_add(o->vel, v2_mul(v2_mul(nrm, a - b), 1.1f));
+            float push = (reach - v2_len(d)) * 0.5f;
+            V2 here = v2_add(e->pos, v2_mul(nrm, push));
+            V2 there = v2_sub(o->pos, v2_mul(nrm, push));
+            e->vel = mine;
+            o->vel = theirs;
+            e->pos = here;
+            o->pos = there;
+            is_sound(g, 0x1ca, 2);
+        }
+        e->friction = 0.96f * e->friction;
+    }
     const IsRoom* r = &g->room;
     float h = t->height;
     if (h <= -5.0f && (t->tear_flags & 0x80000)) {
@@ -3349,7 +3383,9 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     V2 saved = e->pos;
     is_entity_integrate(e);
     t->displacement = v2_sub(e->pos, saved);
-    if (t->wait_frames < 1 && !e->dead) {
+    // a Pop! tear only falls once it has (nearly) stopped
+    if (t->wait_frames < 1 && !e->dead && (!(t->tear_flags & 0x100000000000000ull)
+            || 0.01f > v2_len_sq(e->vel))) {
         float f = t->falling_speed * 0.9f + 0.1f;
         t->falling_speed = f;
         f = f + t->falling_accel;
@@ -35545,11 +35581,11 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
 // 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
-// (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36) and
-// Mysterious Liquid (1 << 43) act in the tear's own update only
+// (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Mysterious
+// Liquid (1 << 43) and Pop! (1 << 56) act in the tear's own update only
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10ae9201fd73ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x110ae9201fd73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.

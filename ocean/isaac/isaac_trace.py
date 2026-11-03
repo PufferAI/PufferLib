@@ -4729,6 +4729,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Tiny Planet (233): spectral, slow-falling tears that orbit the player toward a 150 ring
     "items-tiny-planet": (lambda g, t, f, r: items_walk(g, t, f, r, [233], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Pop! (529): eyeball tears that bounce off each other and only fall once stopped
+    "items-pop": (lambda g, t, f, r: items_walk(g, t, f, r, [529], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Loki's Horns (87): on Random(8 - Luck) == 0 a shot adds tears backwards and to both
     # sides (with Mom's Eye, whose roll comes first, in items-lokis-horns-eye)
     "items-lokis-horns": (lambda g, t, f, r: items_walk(g, t, f, r, [87], bits=8),
