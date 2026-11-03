@@ -18317,7 +18317,8 @@ IS_FN void is_ai_maw(IsGame* g, int s) {
 }
 
 // Entity_NPC::ai_squirt for the squirt (220): it winds up (the horizontal squirt leaves a
-// trail of its own effects), slides at the player and dies into two dips
+// trail of its own effects), slides at the player and dies into two dips (the Dank Squirt,
+// variant 1, into two Clots, 15.1)
 IS_FN IS_NOINLINE void is_ai_squirt(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
@@ -18326,11 +18327,12 @@ IS_FN IS_NOINLINE void is_ai_squirt(IsGame* g, int s) {
         return;
     }
     if (e->dead) {
-        assert(e->variant == 0);  // variant 1 spawns hoppies (type 15): not ported
+        int type = e->variant == 1 ? 0xf : 0xd9;
+        int variant = e->variant == 1 ? 1 : 0;
         uint32_t seed = is_mt_u32(&g->mt);
-        is_spawn(g, 0xd9, 0, 0, v2_add(e->pos, v2(10, 0)), v2(0, 0), s, seed);
+        is_spawn(g, type, variant, 0, v2_add(e->pos, v2(10, 0)), v2(0, 0), s, seed);
         seed = is_mt_u32(&g->mt);
-        is_spawn(g, 0xd9, 0, 0, v2_add(e->pos, v2(-10, 0)), v2(0, 0), s, seed);
+        is_spawn(g, type, variant, 0, v2_add(e->pos, v2(-10, 0)), v2(0, 0), s, seed);
         return;
     }
     e->friction = e->friction * 0.95f;

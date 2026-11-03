@@ -1746,16 +1746,14 @@ def leapers(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
-def squirts(g, t, frames, rng):
+def squirts(g, t, frames, rng, variant=0):
     # four squirts around the start room; the shooting kills them, which spawns two dips
-    # each (a variant 1 squirt spawns clotties instead, which needs the pathfinder AI, so
-    # only variant 0 is spawned here); "debug 3" keeps the run alive
+    # each (two Clots, 15.1, from the Dank Squirt, variant 1); "debug 3" keeps the run alive
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
-    wave = [(220, 0), (220, 0), (220, 0), (220, 0)]
-    for i, (typ, var) in enumerate(wave):
+    for i in range(4):
         x, y = 160 + 120 * i, 180 + 160 * (i % 2)
-        g.lua("Isaac.Spawn(%d, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
-            % (typ, var, x, y))
+        g.lua("Isaac.Spawn(220, %d, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (variant, x, y))
     walk(g, t, frames, rng, True, 2 | 8)
 
 
@@ -4653,6 +4651,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-persist": (itemptr("persist"), ["--set-stage=1", "--set-stage-type=0"]),
     "items-grow": (itemptr("grow"), ["--set-stage=1", "--set-stage-type=0"]),
     "squirts": (squirts, ["--set-stage=1", "--set-stage-type=0"]),
+    "dank-squirts": (lambda g, t, f, r: squirts(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
