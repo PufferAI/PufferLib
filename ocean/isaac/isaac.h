@@ -11378,8 +11378,9 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // and tear-flag blocks nor the fire/tear path handle (AddCollectible's effect switch --
 // extra hearts, level reveals, per-item RNGs, active charges -- plus the per-frame,
 // on-hit, on-damage, room-clear and use effects of the other items), from the 282 ids the
-// decompile's HasCollectible() tests name, minus the 25 the item traces verify. Every
-// other id only contributes to EvaluateItems, whose unported branches assert there. The
+// decompile's HasCollectible() tests name, minus the ones the sim ports. Every other id only
+// contributes to EvaluateItems, whose unported branches assert there; an active whose only
+// gameplay is its use is not here either (the env masks the unported uses). The
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
@@ -11390,7 +11391,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 374, 376,
-        377, 378, 380, 382, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
+        377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
         434, 440, 444, 445, 446, 450, 451, 452, 459, 460, 461,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
