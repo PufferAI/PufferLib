@@ -4871,6 +4871,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # dying one leaves green creep (1000.53)
     "walkthrough-toxic-shock": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 350),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Dog Tooth (445): entering a room beside an unvisited secret room (or over a
+    # crawlspace rock) queues its howl (the player's delayed voice)
+    "walkthrough-dog-tooth": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 445),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-leo-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 302),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-thighs-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 314),

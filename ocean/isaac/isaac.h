@@ -11565,7 +11565,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 353, 356, 367, 374, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
-        434, 440, 444, 445, 446, 450, 451, 452, 459, 460,
+        434, 440, 444, 446, 450, 451, 452, 459, 460,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
@@ -16906,9 +16906,9 @@ IS_FN int is_announcer_delay(const IsGame* g) {
 }
 
 // FUN_00652e40: a voice still pending plays at once with its stored replay delay, then the
-// new one waits `timer` updates (is_player_update plays it). A timer of 0 would play it at
-// once: no ported caller passes it
-IS_FN void is_player_delay_voice(IsGame* g, int sound, int timer) {
+// new one waits `timer` updates (is_player_update plays it), keeping `replay` as its own.
+// A timer of 0 would play it at once: no ported caller passes it
+IS_FN void is_player_delay_voice(IsGame* g, int sound, int timer, int replay) {
     IsPlayer* p = &g->player;
     assert(timer > 0);
     if (p->delayed_sound != 0 && p->delayed_sound_timer > 0) {
@@ -16916,7 +16916,7 @@ IS_FN void is_player_delay_voice(IsGame* g, int sound, int timer) {
     }
     p->delayed_sound = sound;
     p->delayed_sound_timer = timer;
-    p->delayed_sound_delay = is_announcer_delay(g);
+    p->delayed_sound_delay = replay;
 }
 
 // Entity_Player::UsePill: health, Bombs Are Key, Pretty Fly and stat pills.
@@ -16966,7 +16966,7 @@ IS_FN void is_use_pill(IsGame* g, int effect, int colour) {
         is_sound(g, 0x84, 2);
     }
     if (is_announcer_voice(g)) {
-        is_player_delay_voice(g, sound, delay);
+        is_player_delay_voice(g, sound, delay, is_announcer_delay(g));
     }
     if (colour != 0) {
         p->last_pill_colour = colour;
@@ -17021,7 +17021,8 @@ IS_FN void is_use_card(IsGame* g, int card) {
         static const int sounds[] = {0x183, 0x184, 0x186, 0x185};
         if (card == 6 || card == 7 || card == 0xb || card == 0xf) {
             is_player_delay_voice(g, card == 6 ? 0x17a : card == 7 ? 0x17c
-                : card == 0xb ? 0x187 : 0x172, card == 6 || card == 7 ? 0x46 : 0x3c);
+                : card == 0xb ? 0x187 : 0x172, card == 6 || card == 7 ? 0x46 : 0x3c,
+                is_announcer_delay(g));
         } else {
             // Manager::PlaySound at once, with the announcer's replay delay
             int sound = card == 9 ? 0x15d : sounds[card - 0x17];
@@ -38942,6 +38943,29 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
     int c = is_grid_index(&g->room, e->pos);
     assert(c < 0 || g->room.grid[c].type != IS_GRID_POOP
         || (pl->can_fly && g->room.grid[c].variant != 1));
+    // Dog Tooth: a howl (sound 0x1ba, 30 updates on) when a door not yet open leads to an
+    // unvisited secret or super secret room, and another (0x1b9, 60 on) over the room's
+    // crawlspace rock still standing (a rock or a bomb rock); the item text and the toxic
+    // poop layer before it only draw
+    if (is_has_collectible(&g->player, 0x1bd)) {
+        IsRoom* r = &g->room;
+        for (int k = 0; k < 8; k++) {
+            const IsGrid* d = is_room_get_door(r, k);
+            if (d == NULL || d->state == 2
+                    || (r->door[k].tgt_type != 7 && r->door[k].tgt_type != 8)) {
+                continue;
+            }
+            if (is_desc(g, r->door[k].target_index)->visited == 0) {
+                is_player_delay_voice(g, 0x1ba, 0x1e, 2);
+                break;
+            }
+        }
+        int i = r->dungeon_rock;
+        if (0 <= i && i < 0x1c0
+                && (r->grid[i].type == IS_GRID_ROCK || r->grid[i].type == IS_GRID_ROCK_BOMB)) {
+            is_player_delay_voice(g, 0x1b9, 0x3c, 2);
+        }
+    }
 }
 
 // Level::load_room's cleared-room doors (the same four Room::Update calls after the clear)
@@ -42541,15 +42565,17 @@ IS_FN void is_level_player_inputs(IsGame* g) {
     in->trinket_mult = is_trinket_multiplier(p);
 }
 
-// Entity_Player::TriggerNewStage for player 0 (variant 0, outside greed mode): the trapdoor
-// target cleared and the position (stage 1's (320, 380), otherwise the room's center); the
-// per-stage reseed from Level+0x9a10 of its Teleport!, Undefined and Cursed Eye RNGs (and
-// of one each in the trinket and pill vectors, which the sim does not keep); the golden key
-// and bomb and Bloody Lust's counter gone, cache flag 1 and EvaluateItems.
+// Entity_Player::TriggerNewStage for player 0 (variant 0, outside greed mode): a pending
+// voice dropped, the trapdoor target cleared and the position (stage 1's (320, 380),
+// otherwise the room's center); the per-stage reseed from Level+0x9a10 of its Teleport!,
+// Undefined and Cursed Eye RNGs (and of one each in the trinket and pill vectors, which the
+// sim does not keep); the golden key and bomb and Bloody Lust's counter gone, cache flag 1
+// and EvaluateItems.
 IS_FN void is_player_trigger_new_stage(IsGame* g) {
     IsPlayer* p = &g->player;
     IsEnt* e = &g->ent[0];
-    assert(p->delayed_sound_timer == 0);  // TriggerNewStage's voice reset is unverified
+    p->delayed_sound = 0;
+    p->delayed_sound_timer = 0;
     p->target_trapdoor = -1;
     assert(g->difficulty < 2 && g->challenge != 0x1f);
     e->pos = g->stage == 1 ? v2(320.0f, 380.0f) : is_room_center_pos(&g->room);
