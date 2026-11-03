@@ -396,7 +396,7 @@ def pedestals(g):
 
 
 def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=True,
-        camp=None, backtrack=False, godmode=True, grab=False):
+        camp=None, backtrack=False, godmode=True, grab=False, items=(), bits=0):
     # a doorway walk across the whole real floor the recorder launched on (--set-stage=N):
     # at every room the walk picks a door whose target was never visited yet (a
     # depth-first walk of the floor), shoots the room clear (debug 4's one-hit kills,
@@ -415,9 +415,11 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
         g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     if onehit:
         g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    for item in items:
+        g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
     if callable(camp):
         camp = camp(g)   # a camp room picked on the floor just generated
-    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
+    g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048 | bits)])
     held, n, cell, target = 0, 0, -1, None
     parents, visits, hop, camp_left = {}, {}, -1, 0
     lastx, lasty, stuck, fight, wander = 0.0, 0.0, 0, 0, 0
@@ -4860,6 +4862,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-lroom": (lroom_camp, ["--set-stage=1", "--set-stage-type=0"]),
+    # Robo-Baby 2.0 (267) camping in the floor's first L room (enemies at full health): its
+    # technology beams end at the L's notch (Entity_Laser::CalculateEndPoint's L cut)
+    "walkthrough-lroom-lasers": (lambda g, t, f, r: walkthrough(g, t, f, r,
+        camp=first_l_room, onehit=False, items=(267,), bits=64 | 256),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-fire-mind": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 257),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-leo-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 302),

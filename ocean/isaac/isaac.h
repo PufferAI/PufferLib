@@ -6285,10 +6285,13 @@ IS_FN void is_laser_spawn_impact(IsGame* g, int s) {
 // Entity_Laser::CalculateEndPoint: the beam's far end. The start is clamped a unit inside
 // the room grown by the margin; the 1200-unit ray from it is then cut along its own line at
 // the first boundary of that box it crosses (so an angled beam ends where it leaves the box,
-// not at the corner its clamped coordinates would give), and the result is clamped
+// not at the corner its clamped coordinates would give), and the result is clamped. In an L
+// room the beam is cut again at the missing quarter's inner edges (the corner of
+// Room::GetLRoomAreaDesc's rectangles, moved by the offset and the margin): first at the
+// vertical edge, else (the end not past the horizontal one) at the horizontal edge; shape
+// 9's start is first clamped into the room, and the end is clamped into the L
 IS_FN V2 is_laser_end_point(const IsGame* g, V2 start, V2 dir, V2 off, float margin) {
     const IsRoom* r = &g->room;
-    assert((uint32_t)(r->shape - 9) > 3);   // an L-shaped room cuts its notches as well
     // the players' clip is challenge 30's (Pitch Black)
     assert(g->challenge != 0x1e);
     float minx = (r->left - off.x) - margin;
@@ -6331,7 +6334,40 @@ IS_FN V2 is_laser_end_point(const IsGame* g, V2 start, V2 dir, V2 off, float mar
     a.x = a.x <= minx ? minx : a.x;
     a.y = maxy <= a.y ? maxy : a.y;
     a.y = a.y <= miny ? miny : a.y;
-    return a;
+    if ((uint32_t)(r->shape - 9) > 3) {
+        return a;
+    }
+    float ar[8];
+    is_l_room_area(r, ar);
+    float m = margin;
+    int left = r->shape == 9 || r->shape == 11, top = r->shape < 11;
+    if (r->shape == 9) {
+        p = is_clamped_position_margins(r, p, (-m - off.x) + 1.0f, (-m - off.y) + 1.0f,
+            (off.x - m) + 1.0f, (off.y - m) + 1.0f);
+    }
+    float ex = r->shape == 9 ? (ar[0] - off.x) - m : r->shape == 10 ? (ar[2] - off.x) + m
+        : r->shape == 11 ? (ar[4] - off.x) - m : (ar[6] - off.x) + m;
+    float ey = top ? (ar[3] - off.y) - m : (ar[3] - off.y) + m;
+    int cut = left ? !(ex <= a.x || a.x == p.x || p.x <= ex)
+        : !(a.x <= ex || a.x == p.x || ex <= p.x);
+    if (cut) {
+        float yy = (a.y - p.y) * (ex - p.x) / (a.x - p.x) + p.y;
+        if (top ? ey <= yy : yy <= ey) {
+            cut = 0;
+        } else {
+            a.y = yy;
+            a.x = ex;
+        }
+    }
+    if ((cut || (top ? !(ey <= a.y) : !(a.y <= ey)))
+            && a.y != p.y && (top ? ey < p.y : p.y < ey)) {
+        float xx = (a.x - p.x) * (ey - p.y) / (a.y - p.y) + p.x;
+        if (left ? xx < ex : ex < xx) {
+            a.y = ey;
+            a.x = xx;
+        }
+    }
+    return is_clamped_position_margins(r, a, -m - off.x, -m - off.y, off.x - m, off.y - m);
 }
 
 // Entity_Laser::do_damage: the player always takes a point of damage per hit (flags 8, 30
@@ -42614,7 +42650,16 @@ IS_FN void is_stage_transition_update(IsGame* g, uint32_t held) {
         assert(st == 4);
         is_player_update(g, held, 0);
         is_hook(g, 'P', 2);
-        assert(g->overlay_state == 0);  // ItemOverlay::Update of a shown overlay
+        // ItemOverlay::Update: a shown overlay (the eternal heart's, from TriggerNewStage)
+        // plays on and is hidden once finished; a delayed one would count its delay down
+        assert(g->overlay_state != 1);
+        if (g->overlay_state == 2) {
+            if (g->overlay_frame < g->overlay_length) {
+                g->overlay_frame++;
+            } else {
+                g->overlay_state = 0;
+            }
+        }
         if (is_extra_animation_finished(p)) {
             g->stage_trans_state = 0;
             p->controls_enabled = 1;
