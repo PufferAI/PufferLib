@@ -21356,17 +21356,16 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
 // A dead 0x37 with a variant explodes (BombDamage 40/60, line-checked, flags 4) into an
 // explosion; the Drowned Charger fires an eight-shot on death and walks slower; the Dank
 // Charger charges along v1, steers by it and leaves a creep. The 0xed family shares it: the
-// Gurgling (0), the Gurglings boss (1) and the Turdlings (2). With The Stain (0x191, not in
-// State 0x10) in the room they all head for the nearest one (its position is their charge
-// target); on it (within its size, its Y stretched by 1/0.6) they climb: friction 0.85, no
-// charge starts and a running one ends.
+// Gurgling (0), the Gurglings boss (1) and the Turdlings (2); the subtype-2 bosses drop
+// troll bombs, whose blasts hurt them for 5. With The Stain (0x191, not in State 0x10) in
+// the room they all head for the nearest one (its position is their charge target); on it
+// (within its size, its Y stretched by 1/0.6) they climb: friction 0.85, no charge starts
+// and a running one ends.
 IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
     assert(t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3 || t == 0xed);
-    // the 0xed subtype 2 (its damage cap on its own kind and the troll bombs) has no trace
-    assert(t != 0xed || e->subtype != 2);
     int host = -1;
     {
         int16_t q[IS_MAX_ENT];
@@ -21393,6 +21392,13 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             IsParams q = is_params(g);   // Reset's Random() is the circle angle
             int16_t out[IS_MAX_SHOTS];
             is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 7, &q, out);
+        }
+    }
+    if (t == 0xed && n->boss && e->subtype == 2) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if ((e->damage[i].flags & 4) && e->damage[i].src_spawner == t) {
+                e->damage[i].amount = 5.0f;
+            }
         }
     }
     if (n->state == 0) {
@@ -21697,25 +21703,37 @@ next:
     n->state_frame++;
     if (t == 0xed && 9.0f < v2_len_sq(e->vel) && is_frame(g, e, 5, 0)) {
         // the Gurgling's trail: a splat, and (always for the Gurgling, while charging for
-        // the bosses, none for the subtype-1 Gurglings) a creep, 1.23x and updated at once:
-        // the red 0x16, the Turdling's slippery 0x5e with a fart one time in three
+        // the bosses) a creep for all but the boss subtypes, 1.23x and updated at once: the
+        // red 0x16, the Turdling's slippery 0x5e with a fart one time in three; the
+        // subtype-2 bosses drop a troll bomb (player-only collision) on every 15th frame
+        // instead and mark its cell
         is_make_splat(g, e->pos, is_random(&g->mt) * 0.39f + 0.2f);
-        if ((e->variant == 0 || n->state == 8) && (!n->boss || e->subtype == 0)) {
-            int cv = 0x16;
-            if (e->variant == 2) {
-                cv = 0x5e;
-                if (is_random_n(&g->mt, 3) == 0) {
-                    (void)is_random(&g->mt);   // the fart's pitch
-                    (void)is_random(&g->mt);   // and volume
-                    is_sound(g, 0x25, 2);
+        if (e->variant == 0 || n->state == 8) {
+            if (!n->boss || e->subtype == 0) {
+                int cv = 0x16;
+                if (e->variant == 2) {
+                    cv = 0x5e;
+                    if (is_random_n(&g->mt, 3) == 0) {
+                        (void)is_random(&g->mt);   // the fart's pitch
+                        (void)is_random(&g->mt);   // and volume
+                        is_sound(g, 0x25, 2);
+                    }
+                }
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 1000, cv, 0, e->pos, v2(0, 0), s, seed);
+                g->ent[w].u.eff.sprite_scale = v2(1.23f, 1.23f);
+                g->ent[w].u.eff.rotation = 0.0f;
+                is_effect_update(g, w);
+                is_hook(g, 'E', w);
+            } else if (e->subtype == 2 && is_frame(g, e, 0xf, 0)) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int b = is_spawn(g, 4, 3, 0, e->pos, v2(0, 0), s, seed);
+                g->ent[b].ent_coll = 1;
+                int cell = is_grid_index(&g->room, e->pos);
+                if ((uint32_t)cell < 0x1c0) {
+                    is_room_set_grid_path(&g->room, cell, 900);
                 }
             }
-            uint32_t seed = is_mt_u32(&g->mt);
-            int w = is_spawn(g, 1000, cv, 0, e->pos, v2(0, 0), s, seed);
-            g->ent[w].u.eff.sprite_scale = v2(1.23f, 1.23f);
-            g->ent[w].u.eff.rotation = 0.0f;
-            is_effect_update(g, w);
-            is_hook(g, 'E', w);
         }
     }
 }

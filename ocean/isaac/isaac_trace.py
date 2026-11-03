@@ -2507,6 +2507,13 @@ def turdlings_bosses(g, t, frames, rng):
         hp=60, variants=(2,), bits=2 | 8 | 128 | 256)
 
 
+def gurglings_troll_bosses(g, t, frames, rng):
+    # the subtype-2 Gurglings boss (0xed variant 1): a troll bomb dropped on every 15th frame
+    # of its charges, whose blasts hurt it (and its kind) for 5
+    boss_fight(g, t, frames, rng, [(237, 1, 2, 260, 200), (237, 1, 2, 380, 260)], (237,),
+        hp=60, variants=(1,), bits=2 | 8 | 128 | 256)
+
+
 def gurglings_plain(g, t, frames, rng):
     # three plain Gurglings (0xed variant 0): the creep trail and the ring at each stop
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -4787,6 +4794,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-champion-bosses": (dingle_champion_bosses,
         ["--set-stage=1", "--set-stage-type=0"]),
     "turdlings-bosses": (turdlings_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "gurglings-troll-bosses": (gurglings_troll_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurglings-plain": (gurglings_plain, ["--set-stage=1", "--set-stage-type=0"]),
     "mr-mines": (mr_mines, ["--set-stage=3", "--set-stage-type=0"]),
     "mr-mines-flooded": (lambda g, t, f, r: mr_mines(g, t, f, r, False),
