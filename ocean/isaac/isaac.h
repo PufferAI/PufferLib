@@ -2999,10 +2999,10 @@ IS_FN void is_tear_streak_end(IsGame* g, IsEnt* e) {
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: wiggle, orbit, shrink, pulse, spiral,
-    // flat, square, glow, 1 << 35, tractor beam, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57,
-    // laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8151098e210400ull));
+    // the flags whose Update branches are not ported: wiggle, orbit, pulse, spiral, flat,
+    // square, glow, 1 << 35, tractor beam, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser
+    // shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1f8151098e010400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3218,6 +3218,16 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     if ((t->tear_flags & 0x80) && t->wait_frames < 1) {
         e->coll_damage = v2_len(t->displacement) * 0.014f + e->coll_damage;
         t->base_scale = t->base_scale + 0.01f;
+    }
+    // Proptosis (0x200000): out of its wait the tear sheds 0.09 scale and 0.1 damage an
+    // update and dies (death reason 0x10) below 0.25 scale or at 0.1 damage
+    if ((t->tear_flags & 0x200000) && t->wait_frames < 1) {
+        t->base_scale = t->base_scale - 0.09f;
+        e->coll_damage = e->coll_damage - 0.1f;
+        if (t->base_scale < 0.25f || !(0.1f < e->coll_damage)) {
+            e->dead = 1;
+            t->death_reason |= 0x10;
+        }
     }
     if (t->tear_flags & 1) {
         e->grid_coll = IS_EGC_NONE;
@@ -35514,11 +35524,11 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
 // 0x1000000000000000, which the mask excludes); the quad split (0x40000), the attractor
-// (0x800000), Continuum (1 << 36) and Mysterious Liquid (1 << 43) act in the tear's own
-// update only
+// (0x800000), Proptosis (0x200000), Continuum (1 << 36) and Mysterious Liquid (1 << 43)
+// act in the tear's own update only
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10ae9201dc73ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10ae9201fc73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.

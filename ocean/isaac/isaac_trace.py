@@ -4722,6 +4722,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # walking it every 30 frames
     "items-mysterious-liquid": (lambda g, t, f, r: items_walk(g, t, f, r, [317], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Proptosis (261): double-size, double-damage tears that shed 0.09 scale and 0.1 damage
+    # an update until they die short of the walls
+    "items-proptosis": (lambda g, t, f, r: items_walk(g, t, f, r, [261], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Loki's Horns (87): on Random(8 - Luck) == 0 a shot adds tears backwards and to both
     # sides (with Mom's Eye, whose roll comes first, in items-lokis-horns-eye)
     "items-lokis-horns": (lambda g, t, f, r: items_walk(g, t, f, r, [87], bits=8),
