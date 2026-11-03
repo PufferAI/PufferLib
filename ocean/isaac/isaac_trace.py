@@ -4481,6 +4481,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-experimental-given": (lambda g, t, f, r: items_stat_given(g, t, f, r, 240),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Ipecac (149): EvaluateItems' weapon block (the tears) and its lobbed, poisoning and
+    # explosive tears among gapers
+    "items-ipecac": (lambda g, t, f, r: items_walk(g, t, f, r, [149], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

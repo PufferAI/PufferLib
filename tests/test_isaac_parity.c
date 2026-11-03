@@ -1221,8 +1221,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             int v = G(int, ib->b, 4 * k);
             if (v != g->player.n_collectible[k]) {
                 const IsItemCfg* c = is_item_config(k);
-                // Experimental Treatment's all-cache does not change the weapon type.
-                d |= c != NULL ? (k == 0xf0 ? c->cache & 0x6ffu : c->cache) : 0;
+                d |= c != NULL ? c->cache : 0;
                 g->player.n_collectible[k] = (int16_t)v;
             }
         }

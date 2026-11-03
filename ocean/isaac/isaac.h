@@ -1044,19 +1044,19 @@ typedef struct IsPlayer {
     int bone_mask;                  // +0x38fc bone heart bitmask
     uint8_t golden_key;             // +0x25d4
     uint8_t golden_bomb;            // +0x25d5
-    // the weapon-type flags of the +0x2628 block and the item counters EvaluateItems
-    // reads; only the tears weapon (0x2629) is imported, the rest stay 0 because the items
-    // that set them are asserted
+    // the weapon-type flags (+0x2628 + WeaponType) of EvaluateItems' weapon block: the sim
+    // ports the tears weapon (0x2629) alone, the others stay 0 (their items and characters
+    // assert)
     struct {
-        int8_t triple;              // +0x262a
-        int8_t quad;                // +0x262d
-        int8_t extra;               // +0x262f
-        int8_t ludovico;            // +0x2631
-        int8_t charger;             // +0x2632
-        int8_t ipecac;              // +0x2630 Ipecac's lobbed tears
-        int8_t tech;                // +0x262b Technology (a fire-direction weapon)
-        int8_t knife;               // +0x262c Mom's Knife (a fire-direction weapon)
-        int8_t techx;               // +0x262e Tech X (a fire-direction weapon)
+        int8_t brimstone;           // +0x262a Brimstone, Azazel (2)
+        int8_t bombs;               // +0x262d Dr. Fetus (5)
+        int8_t lungs;               // +0x262f Monstro's Lung (7)
+        int8_t techx;               // +0x2631 Tech X (9)
+        int8_t bone;                // +0x2632 the Forgotten's bone (10)
+        int8_t ludovico;            // +0x2630 the Ludovico Technique (8)
+        int8_t laser;               // +0x262b Technology (3, a fire-direction weapon)
+        int8_t knife;               // +0x262c Mom's Knife (4, a fire-direction weapon)
+        int8_t rockets;             // +0x262e Epic Fetus (6, a fire-direction weapon)
     } wflags;
     int tears_up;                   // +0x27ac the pill/card tears modifier
     int conjoined;                  // +0x2a00 the familiar-items transformation counter
@@ -3676,8 +3676,8 @@ IS_FN int is_can_charge_isaacs_tears(const IsPlayer* p) {
         return 0;
     }
     if (!p->weapon_tears) {
-        return !p->wflags.triple && !p->wflags.ludovico && !p->wflags.extra
-            && !p->wflags.knife && !p->wflags.ipecac && !p->wflags.charger;
+        return !p->wflags.brimstone && !p->wflags.techx && !p->wflags.lungs
+            && !p->wflags.knife && !p->wflags.ludovico && !p->wflags.bone;
     }
     return !is_has_collectible(p, 0x45) && !is_has_collectible(p, 0x13c);
 }
@@ -14897,15 +14897,15 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
         } else if (is_has_collectible(p, 0x34)) {
             f52 = 10.0f;
         }
-        if (p->wflags.extra) {   // +0x262f
+        if (p->wflags.lungs) {   // +0x262f
             f52 = f52 * 0.5f;
         }
         f57 = f57 + 10.0f + f52;
     }
-    if (!p->wflags.triple) {        // +0x262a
-        if (p->wflags.quad) {       // +0x262d
+    if (!p->wflags.brimstone) {        // +0x262a
+        if (p->wflags.bombs) {       // +0x262d
             f57 = f57 * 2.5f;
-        } else if (p->wflags.charger) {     // +0x2632
+        } else if (p->wflags.bone) {     // +0x2632
             f57 = f57 + f57;
         }
     } else {
@@ -14936,8 +14936,8 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     if (is_has_collectible(p, 0x136)) {
         f57 = f57 + f57;
     }
-    if (!p->wflags.extra) {
-        if (p->wflags.ludovico && is_has_collectible(p, 0xe5)) {   // +0x2631
+    if (!p->wflags.lungs) {
+        if (p->wflags.techx && is_has_collectible(p, 0xe5)) {   // +0x2631
             f57 = f57 * 3.1f;
         }
     } else {
@@ -14945,7 +14945,7 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     }
     f52 = f57;
     if (is_has_collectible(p, 0x14a)) {
-        if (!p->wflags.quad) {
+        if (!p->wflags.bombs) {
             f52 = (f57 - 6.0f) * 0.25f;
         } else if (!is_has_collectible(p, 0x95)) {
             f52 = f140;
@@ -15097,7 +15097,7 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     if (is_has_collectible(p, 0x45) && is_has_collectible(p, 0x14a)) {
         d = d + 5.0f;
     }
-    if (p->wflags.charger && is_has_collectible(p, 0x72)) {
+    if (p->wflags.bone && is_has_collectible(p, 0x72)) {
         d = d + 4.0f;
     }
     if (is_has_collectible(p, 0x105) || is_has_effect(p, 0x105)) {
@@ -15122,11 +15122,11 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
         d = cl * d + half;
     }
     if (pt == 7) {
-        if (p->wflags.triple && !is_has_collectible(p, 0x76)
+        if (p->wflags.brimstone && !is_has_collectible(p, 0x76)
                 && is_has_collectible(p, 0x149)) {
             d = d * 0.5f;
         }
-    } else if (p->wflags.triple && is_has_collectible(p, 0x44)) {
+    } else if (p->wflags.brimstone && is_has_collectible(p, 0x44)) {
         d = d * 1.5f;
     }
     if (is_has_collectible(p, 0x213)) {
@@ -15134,7 +15134,7 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     }
     float poison = d;
     if (is_has_collectible(p, 0x95)) {
-        if (!p->wflags.triple && !p->wflags.extra && !p->wflags.quad && !p->wflags.ludovico) {
+        if (!p->wflags.brimstone && !p->wflags.lungs && !p->wflags.bombs && !p->wflags.techx) {
             d = d + 4.0f;
         } else {
             d = d + 40.0f;
@@ -15521,13 +15521,13 @@ IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
     }
     if (is_has_collectible(p, 0xb9) || is_has_collectible(p, 0x73)
             || is_has_collectible(p, 0x9f) || is_has_effect(p, 0x73)
-            || p->wflags.ipecac || is_has_collectible(p, 0x150)
+            || p->wflags.ludovico || is_has_collectible(p, 0x150)
             || is_has_collectible(p, 0x17b) || is_has_collectible(p, 0x166)
             || is_has_effect(p, 0x166) || p->player_type == 10 || p->player_type == 0x11) {
         f |= 1;   // spectral
     }
     if (is_has_collectible(p, 0x30) || is_has_collectible(p, 0xed) || is_has_effect(p, 0xed)
-            || is_has_collectible(p, 0x132) || p->wflags.ipecac
+            || is_has_collectible(p, 0x132) || p->wflags.ludovico
             || is_has_collectible(p, 0x150)) {
         f |= 2;   // piercing
     }
@@ -15712,12 +15712,26 @@ IS_FN void is_player_init_stats(IsGame* g) {
 }
 
 // Entity_Player::EvaluateItems: recomputes every stat from the held collectibles behind the
-// dirty cache flags, in the game's block order. The weapon block (0x100) is unported;
-// the familiar block (0x200) checks held familiars, and tear color (0x40) is render-only.
+// dirty cache flags, in the game's block order. The weapon block (0x100) ports the tears
+// alone; the familiar block (0x200) checks held familiars, and tear color (0x40) is
+// render-only.
 IS_FN void is_evaluate_items(IsGame* g) {
     IsPlayer* p = &g->player;
     uint32_t d = p->dirty;
-    assert(!(d & 0x100));   // the weapon-type flags at +0x2628
+    if (d & 0x100) {
+        // the weapon-type flags (+0x2628 + WeaponType): the Forgotten's bone, Azazel's
+        // Brimstone and the weapon items (Epic Fetus, Haemolacria, Mom's Knife, Dr. Fetus,
+        // Brimstone, Tech X, Technology, the Ludovico Technique, Monstro's Lung) are
+        // unported; the rest is the tears alone, whose player has none of the weapon
+        // entities (+0x2640, +0x2668, +0x26d0) a change of the flags resets
+        static const int16_t weapons[9] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x18b, 0x44, 0x149,
+            0xe5};
+        assert(p->player_type != 0x10 && p->player_type != 7);
+        for (int k = 0; k < 9; k++) {
+            assert(!is_has_collectible(p, weapons[k]));
+        }
+        p->weapon_tears = 1;
+    }
     // Libra: any of the damage, fire delay, range and speed flags marks all four, for the
     // rebalance at the end (the Zodiac's Libra is unported with the Zodiac)
     if (is_has_collectible(p, 0x130) && (d & 0x1b)) {
@@ -15752,7 +15766,6 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x400) {
         is_evaluate_luck(g);
     }
-    assert(!(d & ~0x6ffu));   // 0x100: the weapon block
     is_evaluate_tail(g);
 }
 
@@ -15890,8 +15903,7 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         if (c->type == 3) {
             is_active_item_slot(g, c, id, charge);
         } else {
-            // Experimental Treatment cannot change the weapon type itself.
-            p->dirty |= id == 0xf0 ? (c->cache & 0x6ffu) : c->cache;
+            p->dirty |= c->cache;
         }
     }
     // Entity_Player::AddCollectible: X-Ray Vision shows the room's secret doors at once
@@ -18758,11 +18770,11 @@ IS_FN void is_camera_update(IsGame* g, int interp) {
     // the aim drag; the fire-direction weapons (Technology, Mom's Knife, Tech X, Ipecac,
     // Ludovico, ...) replace the shooting input with their own direction (the items slice)
     V2 drag = v2_mul(p->shoot_input, 35.0f);
-    if (p->wflags.ipecac || p->wflags.quad || p->wflags.triple || p->wflags.tech
-            || p->wflags.knife || p->wflags.techx) {
+    if (p->wflags.ludovico || p->wflags.bombs || p->wflags.brimstone || p->wflags.laser
+            || p->wflags.knife || p->wflags.rockets) {
         assert(0);   // the fire-direction weapons' camera drag
     }
-    if (p->item_state == 0x31 || (p->wflags.triple
+    if (p->item_state == 0x31 || (p->wflags.brimstone
             && !is_has_collectible(p, 0x149) && is_extra_animation_finished(p))) {
         // a player laser (Laser 1 / Brimstone 3 spawned by the player) holds the drag at
         // the last fire direction
