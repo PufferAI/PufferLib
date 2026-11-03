@@ -4692,6 +4692,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # frame, hurting the gapers that walk it
     "items-aquarius": (lambda g, t, f, r: items_walk(g, t, f, r, [308], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Ball of Tar (231): its slowing tears and the tar creep (1000.45) laid on every other
+    # frame, slowing the gapers that walk it
+    "items-ball-of-tar": (lambda g, t, f, r: items_walk(g, t, f, r, [231], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

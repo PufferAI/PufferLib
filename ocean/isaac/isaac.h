@@ -3375,11 +3375,18 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
         }
     }
     // Spider Bite: a slowing tear on Random(4 - Luck * 0.2) == 0 (Holy Light's roll before
-    // it and Ball of Tar's after it belong to unported items)
+    // it belongs to an unported item)
     if (is_has_collectible(p, 0x59)) {
         int n = 4 - (int)(p->luck * 0.2f);
         if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
             flags |= 8;
+        }
+    }
+    // Ball of Tar: a slowing, darkened tear (8, 0x200000000) on Random(10 - Luck * 0.5) == 0
+    if (is_has_collectible(p, 0xe7)) {
+        int n = 10 - (int)(p->luck * 0.5f);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x200000008ull;
         }
     }
     // The Common Cold: a poison tear on Random(4 - Luck * 0.25) == 0
@@ -4156,6 +4163,18 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         is_sound(g, 0x9d, 2);
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 0x31);
+    }
+    // Entity_Player::update_effects: Ball of Tar leaves its creep (0x2d) at the player on
+    // every other frame, three times in five (Random(5) > 1), sized Random() * 0.5 + 0.2 and
+    // updated at once
+    if (!interp && is_has_collectible(p, 0xe7) && is_frame(g, e, 2, 0)
+            && 1 < is_random_n(&g->mt, 5)) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x2d, 0, e->pos, v2(0, 0), 0, seed);
+        float k = is_random(&g->mt) * 0.5f + 0.2f;
+        g->ent[w].u.eff.sprite_scale = v2(k, k);
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
     }
     // Entity_Player::update_effects: Aquarius leaves its creep (0x36) at the player on every
     // other frame, four times in five, sized Random() * 0.5 + 0.2 and updated at once
@@ -11350,7 +11369,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         81, 87, 116, 117, 125, 134, 135,
         139, 151, 152, 161, 168,
         191, 199, 202, 205, 212, 213, 215,
-        220, 229, 231, 236, 238, 239, 241,
+        220, 229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 374, 376,
@@ -17309,10 +17328,10 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     f->sprite_scale = v2(1, 1);
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
-    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2e
-            || e->variant == 0x36 || e->variant == 0x5e) {
-        // the creeps, the player's red creep (0x2e), Aquarius' (0x36) and the slippery brown
-        // creep (0x5e):
+    if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2d
+            || e->variant == 0x2e || e->variant == 0x36 || e->variant == 0x5e) {
+        // the creeps, Ball of Tar's (0x2d), the player's red creep (0x2e), Aquarius' (0x36)
+        // and the slippery brown creep (0x5e):
         // gone after 0x7d frames unless the spawner lengthens it (the mega clotty does), and
         // they reach the tail's Mass/ent_coll.
         // Trinket 0x6a makes a player creep 1.75 times bigger
@@ -17819,14 +17838,18 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         e->vel = v2_mul(e->vel, 0.7f);
         e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 0, 0, 0);
     } else {
-        // the creeps: 0x16..0x1a, the player's red creep (0x2e), Aquarius' (0x36, its
-        // lifetime halved at its first update) and the slippery one (0x5e)
-        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e || e->variant == 0x36
-            || e->variant == 0x5e);
+        // the creeps: 0x16..0x1a, Ball of Tar's (0x2d, its animation stopped on frame 2), the
+        // player's red creep (0x2e), Aquarius' (0x36, its lifetime halved at its first
+        // update) and the slippery one (0x5e)
+        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2d || e->variant == 0x2e
+            || e->variant == 0x36 || e->variant == 0x5e);
         if (f->state == 0) {
             is_effect_creep_first(g, e);
             if (e->variant == 0x2e || e->variant == 0x36) {
                 is_sprite_set_frame(&e->sprite, 0);
+                is_sprite_stop(&e->sprite);
+            } else if (e->variant == 0x2d) {
+                is_sprite_set_frame(&e->sprite, 2);
                 is_sprite_stop(&e->sprite);
             }
             if (e->variant == 0x36) {
@@ -17840,9 +17863,10 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             if (0x28 < f->state) {
                 is_remove(e);
             }
-        } else if (e->variant == 0x2e || e->variant == 0x36) {
-            // its CollisionDamage (2) to each grounded vulnerable enemy it reaches, the
-            // reach squashed vertically, every 10 frames per enemy
+        } else if (e->variant == 0x2d || e->variant == 0x2e || e->variant == 0x36) {
+            // its CollisionDamage (2) to each grounded vulnerable enemy it reaches, the reach
+            // squashed vertically, every 10 frames per enemy; Ball of Tar's (0x2d) slows it
+            // instead (two frames at 0.9; the tint only draws)
             float r = e->size * f->sprite_scale.x;
             int16_t q[IS_MAX_ENT];
             int n = is_query_radius(g, e->pos, r, 8, q);
@@ -17855,7 +17879,11 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                 d.y = d.y * 1.75f;
                 float reach = r + o->size;
                 if (v2_len_sq(d) < reach * reach) {
-                    is_take_damage(g, o, e->coll_damage, 0x50, 10, s);
+                    if (e->variant == 0x2d) {
+                        is_add_slowing(g, o, s, -1, 0.9f);
+                    } else {
+                        is_take_damage(g, o, e->coll_damage, 0x50, 10, s);
+                    }
                 }
             }
         } else if (e->variant == 0x5e) {
