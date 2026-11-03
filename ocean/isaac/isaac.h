@@ -3966,6 +3966,18 @@ IS_FN int is_can_charge_isaacs_tears(const IsPlayer* p) {
     return !is_has_collectible(p, 0x45) && !is_has_collectible(p, 0x13c);
 }
 
+// Entity_Player+0x26a0: Dead Tooth's aura, the effect 0x6a the player raised (the game's
+// reference clears when the aura is removed)
+IS_FN int is_dead_tooth_aura_out(const IsGame* g) {
+    for (int s = 0; s < IS_MAX_ENT; s++) {
+        const IsEnt* e = &g->ent[s];
+        if (e->exists && e->type == 1000 && e->variant == 0x6a && e->parent == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // Entity_Player::fire, tears weapon, no items: a shot whenever FireDelay is below zero
 IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
     IsEnt* e = &g->ent[0];
@@ -3985,6 +3997,16 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                     v2(0, 0));
             }
         }
+    }
+    // Dead Tooth: firing raises its aura (effect 0x6a at the player, its own, scale 0.8,
+    // updated at once) unless one is out
+    if (is_has_collectible(p, 0x1be) && any && !is_dead_tooth_aura_out(g)) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x6a, 0, e->pos, v2(0, 0), 0, seed);
+        g->ent[w].u.eff.sprite_scale = v2_mul(v2(1, 1), 0.8f);
+        g->ent[w].parent = 0;
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
     }
     if (p->weapon_tears && any) {
         V2 dir = is_axis_unit(shoot);
@@ -11611,7 +11633,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 353, 356, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
-        434, 440, 444, 446, 450, 451, 452, 459,
+        434, 440, 444, 450, 451, 452, 459,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 546, 549, 550, 551,
 })
@@ -17757,6 +17779,12 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
+    if (e->variant == 0x6a) {
+        // Dead Tooth's aura: Appear first (its offset and depth only draw)
+        is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+        is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
+        return;
+    }
     if (e->variant == 0x13) {
         // Crack the Sky's beam of light: 20 damage unless its spawner sets its own
         e->coll_damage = 20.0f;
@@ -18223,6 +18251,37 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                 }
             }
             is_remove(e);
+        }
+    } else if (e->variant == 0x6a) {
+        // Dead Tooth's aura rides on its parent (its velocity the way there); alive it plays
+        // Appear then Loop, poisons each vulnerable enemy within 50 on its every 7th frame (by
+        // Index; 40 frames, AddPoison's damage 2 never read) and dies once its player stops
+        // shooting; dead, it is removed when its Dissappear has played
+        if (e->parent >= 0) {
+            e->vel = v2_sub(g->ent[e->parent].pos, e->pos);
+        }
+        if (!e->dead) {
+            if (is_sprite_finished(&e->sprite, IS_AN_Appear)) {
+                is_sprite_play(&e->sprite, IS_AN_Loop, 0);
+            }
+            if (is_frame(g, e, 7, e->index)) {
+                int16_t q[IS_MAX_ENT];
+                int n = is_query_radius(g, e->pos, 50.0f, 8, q);
+                for (int j = 0; j < n; j++) {
+                    IsEnt* o = &g->ent[q[j]];
+                    if (is_vulnerable_enemy(o)) {
+                        is_add_poison(g, o, s, 0x28);
+                    }
+                }
+            }
+            if (e->parent >= 0 && g->ent[e->parent].type == 1 && g->player.fire_direction == -1) {
+                e->dead = 1;
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Dissappear, 0);
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_remove(e);
+            }
         }
     } else if (e->variant == 0x13) {
         // Crack the Sky's beam of light: "Spotlight" from its first update; on each of its

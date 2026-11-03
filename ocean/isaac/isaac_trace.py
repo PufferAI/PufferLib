@@ -4771,6 +4771,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # The Mulligan (151): one tear hit in six spawns a blue fly that goes for the gaper
     "items-mulligan": (lambda g, t, f, r: items_walk(g, t, f, r, [151], bits=8 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Dead Tooth (446): shooting raises a poisoning aura (1000.106) around the player, gone
+    # when the shooting stops
+    "items-dead-tooth": (lambda g, t, f, r: items_walk(g, t, f, r, [446], bits=8 | 16,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Glaucoma (460): one tear in twenty confuses the gaper it hits for good
     "items-glaucoma": (lambda g, t, f, r: items_walk(g, t, f, r, [460], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
