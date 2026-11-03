@@ -3000,9 +3000,9 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
     // the flags whose Update branches are not ported: wiggle, orbit, shrink, pulse, spiral,
-    // flat, square, glow, 1 << 35, tractor beam, mysterious liquid, 1 << 44, 1 << 46, acid,
-    // laser, pop, 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8159098e210400ull));
+    // flat, square, glow, 1 << 35, tractor beam, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57,
+    // laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1f8151098e210400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3026,6 +3026,19 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             t->wait_vel = v2(0.0f, 0.0f);
         }
         t->height = (t->wait_frames / 15 & 1) == 0 ? t->height + 0.5f : t->height - 0.5f;
+    }
+    // Mysterious Liquid (1 << 43): a dead tear (not an explosive one, nor variant 4) leaves
+    // green creep (0x35) where it is, kept 15 inside the room, sized 0.4 of the tear's scale
+    // and updated at once
+    if ((t->tear_flags & 0x80000000000ull) && e->dead && !(t->tear_flags & 0x1000)
+            && e->variant != 4) {
+        V2 at = is_clamped_position_margins(&g->room, e->pos, 15.0f, 15.0f, 15.0f, 15.0f);
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x35, 0, at, v2(0, 0), -1, seed);
+        float k = 0.4f * t->scale;
+        g->ent[w].u.eff.sprite_scale = v2(k, k);
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
     }
     if (e->dead) {
         // the death splash: the switch on Variant picks the impact sound and the effect
@@ -17528,10 +17541,11 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
     if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2c
-            || e->variant == 0x2d || e->variant == 0x2e || e->variant == 0x36
-            || e->variant == 0x5e) {
+            || e->variant == 0x2d || e->variant == 0x2e || e->variant == 0x35
+            || e->variant == 0x36 || e->variant == 0x5e) {
         // the creeps, Parasitoid's white one (0x2c), Ball of Tar's (0x2d), the player's red
-        // creep (0x2e), Aquarius' (0x36) and the slippery brown creep (0x5e):
+        // creep (0x2e), Mysterious Liquid's green one (0x35), Aquarius' (0x36) and the
+        // slippery brown creep (0x5e):
         // gone after 0x7d frames unless the spawner lengthens it (the mega clotty does), and
         // they reach the tail's Mass/ent_coll.
         // Trinket 0x6a makes a player creep 1.75 times bigger
@@ -18039,13 +18053,15 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 0, 0, 0);
     } else {
         // the creeps: 0x16..0x1a, Parasitoid's (0x2c), Ball of Tar's (0x2d, its animation
-        // stopped on frame 2), the player's red creep (0x2e), Aquarius' (0x36, its lifetime
-        // halved at its first update) and the slippery one (0x5e)
+        // stopped on frame 2), the player's red creep (0x2e), Mysterious Liquid's (0x35),
+        // Aquarius' (0x36, its lifetime halved at its first update) and the slippery one (0x5e)
         assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2c || e->variant == 0x2d
-            || e->variant == 0x2e || e->variant == 0x36 || e->variant == 0x5e);
+            || e->variant == 0x2e || e->variant == 0x35 || e->variant == 0x36
+            || e->variant == 0x5e);
         if (f->state == 0) {
             is_effect_creep_first(g, e);
-            if (e->variant == 0x2c || e->variant == 0x2e || e->variant == 0x36) {
+            if (e->variant == 0x2c || e->variant == 0x2e || e->variant == 0x35
+                    || e->variant == 0x36) {
                 is_sprite_set_frame(&e->sprite, 0);
                 is_sprite_stop(&e->sprite);
             } else if (e->variant == 0x2d) {
@@ -18063,10 +18079,11 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             if (0x28 < f->state) {
                 is_remove(e);
             }
-        } else if ((uint32_t)(e->variant - 0x2c) < 3 || e->variant == 0x36) {
+        } else if ((uint32_t)(e->variant - 0x2c) < 3 || e->variant == 0x35 || e->variant == 0x36) {
             // its CollisionDamage (2) to each grounded vulnerable enemy it reaches, the reach
-            // squashed vertically, every 10 frames per enemy; Parasitoid's (0x2c) and Ball of
-            // Tar's (0x2d) slow it instead (two frames at 0.9; the tint only draws)
+            // squashed vertically, every 10 frames per enemy (the green creep's every 30, no
+            // damage flags); Parasitoid's (0x2c) and Ball of Tar's (0x2d) slow it instead (two
+            // frames at 0.9; the tint only draws)
             float r = e->size * f->sprite_scale.x;
             int16_t q[IS_MAX_ENT];
             int n = is_query_radius(g, e->pos, r, 8, q);
@@ -18079,7 +18096,9 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                 d.y = d.y * 1.75f;
                 float reach = r + o->size;
                 if (v2_len_sq(d) < reach * reach) {
-                    if (e->variant != 0x2e && e->variant != 0x36) {
+                    if (e->variant == 0x35) {
+                        is_take_damage(g, o, e->coll_damage, 0, 0x1e, s);
+                    } else if (e->variant != 0x2e && e->variant != 0x36) {
                         is_add_slowing(g, o, s, -1, 0.9f);
                     } else {
                         is_take_damage(g, o, e->coll_damage, 0x50, 10, s);
@@ -35495,10 +35514,11 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
 // 0x1000000000000000, which the mask excludes); the quad split (0x40000), the attractor
-// (0x800000) and Continuum (1 << 36) act in the tear's own update only
+// (0x800000), Continuum (1 << 36) and Mysterious Liquid (1 << 43) act in the tear's own
+// update only
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10a69201dc73ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10ae9201dc73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
