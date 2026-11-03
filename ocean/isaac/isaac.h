@@ -15791,9 +15791,8 @@ IS_FN void is_add_transformation(IsPlayer* p, int id) {
     }
 }
 
-// Entity_Player::IsItemTimed: the active items whose charge fills on its own, which the
-// item's use path (Entity_Player::control_active_item) drives; that path is not ported, so
-// picking one up asserts
+// Entity_Player::IsItemTimed: the active items whose charge fills on its own, one a call of
+// Entity_Player::control_active_item (their uses are unported: the env masks them)
 IS_FN int is_item_timed(int id) {
     return id == 0x121 || id == 0xa4 || id == 0x152 || id == 0x126 || id == 0x1e4
         || id == 0x160 || id == 0x1fb || id == 0x1f8;
@@ -15845,7 +15844,6 @@ IS_FN void is_reset_item_state(IsGame* g) {
 // active item's stats come from the slot, not from the pickup
 IS_FN void is_active_item_slot(IsGame* g, const IsItemCfg* c, int id, int charge) {
     IsPlayer* p = &g->player;
-    assert(!is_item_timed(id));
     // the Schoolbag's second slot: item 0x216 is unported (it asserts at pickup)
     assert(p->canned_item == 0 && !is_has_collectible(p, 0x216));
     p->battery_charge = 0;
@@ -16101,9 +16099,9 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
     p->use_item_frame = 1;
 }
 
-// Entity_Player::control_active_item: the item button. The timed items' charge-up (they
-// assert at pickup), the second slot, the hold item 0x146, the no-charge overlays and the
-// use trinkets stay asserts; the five uses below are ported
+// Entity_Player::control_active_item: the item button. A timed item charges one a call up to
+// its MaxCharges (then The Battery's charge fills); the second slot, the hold item 0x146,
+// the no-charge overlays and the use trinkets stay asserts; the five uses below are ported
 IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -16113,7 +16111,14 @@ IS_FN void is_player_control_active_item(IsGame* g, uint32_t held, int interp) {
     }
     int charge0 = p->active_charge;
     if (!(e->flags & 0x4000)) {
-        assert(!is_item_timed(p->active_item));   // HasTimedItem: they charge here
+        if (is_item_timed(p->active_item)) {   // HasTimedItem
+            int max = is_item_config(p->active_item)->maxcharges;
+            if (p->active_charge < max) {
+                p->active_charge++;
+            } else if (is_has_collectible(p, 0x3f) && p->battery_charge < max) {
+                p->battery_charge++;
+            }
+        }
         assert(p->canned_item == 0);              // the Schoolbag's second item
         if (p->active_item != 0) {
             // the sub-charge block: only 9 Volt's +0x74 reaches it
