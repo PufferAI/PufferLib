@@ -30080,7 +30080,6 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
         is_npc_trail_push(n, e->pos, vel);
     }
     e->friction = e->friction * 0.8f;
-    is_larryjr_death_spawn(g, s);
 }
 
 // Entity_NPC::ai_dingle: Dingle (0x105). It idles a random while, then picks a slide at the

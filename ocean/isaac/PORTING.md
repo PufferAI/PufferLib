@@ -608,6 +608,16 @@ Merged, traced on two or more seeds (debug counts), the shared set at 0:
   less, falling speed 0.7 of it less 13), whose death blast was already ported. Scenario
   `spits`.
 
+## Progress: The Hollow's subtypes (3 November)
+
+- Entity_NPC::ai_larryjr's last block (LAB_005f3054: The Hollow's subtype 1, 2 and 3
+  leave a Charger, a Boom Fly or a penny) runs only on death; the alive update's friction
+  (0x5f32ee) jumps past it to the epilogue. The sim also ran it at the end of every alive
+  update, so a Hollow with those subtypes spawned one per segment per frame until the
+  room's 128 entity slots ran out (four census episodes). Checked against the
+  disassembly; the recorded Hollows (`hollow-bosses`) are subtype 0, which spawns nothing
+  either way.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
