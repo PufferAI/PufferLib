@@ -25114,6 +25114,13 @@ IS_FN void is_throw_blue_spider(IsGame* g, V2 pos, V2 at) {
     e->u.familiar.orbit_dist = vel;
 }
 
+// Entity_Player::AddBlueSpider: a blue spider spawned standing at pos (no throw)
+IS_FN void is_add_blue_spider(IsGame* g, V2 pos) {
+    g->player.num_blue_spiders++;
+    uint32_t seed = is_mt_u32(&g->mt);
+    g->ent[is_spawn(g, 3, 0x49, 0, pos, v2(0, 0), 0, seed)].flags &= ~4ull;
+}
+
 // Entity_NPC::deathspawn_champion: the dying champion's drop. The DropSeed RNG (class
 // 0x1e) rolls the "drop allowed" gate first, then the colour's own pickups: the first
 // floors' colours (0,1,2,3,5,7,10,12,13,14,15,16,17,18,19) are the ones the stage < 5
@@ -28581,6 +28588,65 @@ IS_FN void is_ai_punchingbag(IsGame* g, int s) {
     e->friction = e->friction * 0.8f;
 }
 
+// Entity_Familiar::ai_sissy_longlegs: the Punching Bag's stand and walk turns (no walking
+// while Spawn plays). With enemies in the room State counts down from 150 + Random(300)
+// (BFFS!: 120 + Random(210)); at its end, with under 5 blue spiders (10 with Hive Mind),
+// it plays Spawn, whose event adds a blue spider at it. BFFS!'s 1.25 scale is render only
+IS_FN void is_ai_sissy_longlegs(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    const IsRoom* r = &g->room;
+    IsPlayer* p = &g->player;
+    if (e->subtype == 0) {
+        if (f->f_10f8-- < 1) {
+            e->subtype = 1;
+            f->f_10f8 = (int)is_random_n(&g->mt, 0x1e) + 0xf;
+            V2 size = v2(r->right - r->left, r->bottom - r->top);
+            float ry = is_random(&g->mt);
+            float rx = is_random(&g->mt);
+            e->target_pos = v2_add(v2(r->left, r->top), v2(rx * size.x, ry * size.y));
+        }
+    } else if (e->subtype == 1) {
+        if (!is_sprite_playing(&e->sprite, IS_AN_Spawn)) {
+            is_pf_find_grid_path(g, s, e->target_pos, 0.8f, 0, 1);
+        }
+        if (f->f_10f8-- < 1) {
+            int wait = (int)is_random_n(&g->mt, 0x14);
+            e->subtype = 0;
+            f->f_10f8 = wait + 0xf;
+            is_pf_reset(&f->pf);
+        }
+    }
+    if (!is_sprite_playing(&e->sprite, IS_AN_Spawn)
+            || is_sprite_finished(&e->sprite, IS_AN_Spawn)) {
+        if (v2_len_sq(e->vel) <= 1.0f) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Walking, 0);
+            e->flip_x = e->vel.x < 0.0f;
+        }
+    }
+    e->visible = 1;
+    e->grid_coll = 5;
+    e->ent_coll = 3;
+    e->friction = e->friction * 0.7f;
+    if (0 < g->room_enemies_new + g->room_enemies && --f->state < 0) {
+        if (is_has_collectible(p, 0xf8) || is_has_effect(p, 0xf8)) {
+            f->state = (int)is_random_n(&g->mt, 0xd2) + 0x78;
+        } else {
+            f->state = (int)is_random_n(&g->mt, 300) + 0x96;
+        }
+        uint32_t n = (uint32_t)p->num_blue_spiders;
+        if (n < 5 || (is_has_collectible(p, 0xd9) && n < 10)) {
+            is_sprite_play(&e->sprite, IS_AN_Spawn, 0);
+            e->friction = e->friction * 0.6f;
+        }
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Spawn)) {
+        is_add_blue_spider(g, e->pos);
+    }
+}
+
 IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b);
 
 // Entity_Familiar::ai_bumfriend's reward spot: the free pickup cell nearest the point
@@ -29373,6 +29439,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->vel = v2_sub(at, e->pos);
         break;
     }
+    case 0x42:
+        is_ai_sissy_longlegs(g, s);
+        break;
     case 0x43:
         is_ai_punchingbag(g, s);
         break;

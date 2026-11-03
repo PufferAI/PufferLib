@@ -2622,6 +2622,17 @@ def plates_fires(g, t, frames, rng):
     walk(g, t, frames, rng, False, 2 | 8)
 
 
+def sissy_longlegs(g, t, frames, rng):
+    # Sissy Longlegs (280) among gapers the player leaves alone: it walks and stands in turns
+    # and, while the room has enemies, plays Spawn every 150 + Random(300) frames (the first
+    # at once), whose event adds a blue spider (AddBlueSpider); the spiders hunt the gapers
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddCollectible(280, 0, true) return 1")
+    for i in range(6):
+        spawn(g, 10, 0, 160 + 70 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, False, 2 | 8 | 64)
+
+
 def tear_blasts(g, t, frames, rng, flags=0x105038):
     # tears with status flags (confusion, freeze, fear, slow, poison) dropped at rest beside
     # a gaper every 45 frames; explosive (0x1000), they fall and blast it (Game::BombDamage's
@@ -4416,6 +4427,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lost-fly": (lambda g, t, f, r: items_given(g, t, f, r, [365],
         bits=2 | 8 | 64), ["--set-stage=1", "--set-stage-type=0"]),
     "plates-fires": (plates_fires, ["--set-stage=1", "--set-stage-type=0"]),
+    "sissy-longlegs": (sissy_longlegs, ["--set-stage=1", "--set-stage-type=0"]),
     "items-libra": (lambda g, t, f, r: items_walk(g, t, f, r, [304, 101, 189, 27]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-maps": (lambda g, t, f, r: items_walk(g, t, f, r, [21, 54, 246, 333]),
@@ -4621,8 +4633,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-little-chad": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 96),
         ["--set-stage=1", "--set-stage-type=0"]),
-    # Entity_Familiar::TriggerNewRoom's walk to a random spot for the Punching Bag
+    # Entity_Familiar::TriggerNewRoom's walk to a random spot for the Punching Bag and
+    # Sissy Longlegs (and her blue spiders in the rooms with enemies)
     "walkthrough-punching-bag": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 281),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-sissy-longlegs": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 280),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-charge": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 105,
         "p:DischargeActiveItem()"), ["--set-stage=1", "--set-stage-type=0"]),
