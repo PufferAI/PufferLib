@@ -26014,12 +26014,108 @@ IS_FN void is_room_ambient_sounds(IsGame* g, int paused) {
     is_set_ambient(g, 1, 4, fly);
 }
 
+// Room::TriggerBossDeath's branch for the deadly sins (0x2e..0x34), Krampus (0x51 variant 1)
+// and 0x26 variant 2, off the drop RNG `rng`: the sin 0x2e variant 2 leaves trinket 61 and
+// Krampus Lump of Coal or Head of Krampus (Random(2)). A sin drops its collectible (a super
+// sin, variant 1, its own) on a Random(4) of 0, a super sin also on a Random(7) of 0;
+// otherwise its consumables: a card (Sloth, Pride), a pill (Lust), two bombs (Wrath) or two
+// hearts (Gluttony) flung apart at 5, 4 + Random(5) coins at 2..7 (Greed) or a troll bomb
+// (Envy), aimed by the boss's InitSeed (class 0x15). Greed's collectible is Head of the
+// Keeper or the Coupon on a Random(100) (super: 50) of 0 while the pool still holds them.
+// The save writes (AddMiniBoss, TryUnlock) are left out
+IS_FN void is_sin_deathspawn(IsGame* g, int s, IsRng* rng) {
+    IsEnt* e = &g->ent[s];
+    int type = e->type, variant = e->variant;
+    if (variant == 2 && type == 0x2e) {
+        uint32_t seed = is_rng_next(rng);
+        V2 at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+        is_spawn(g, 5, 0x15e, 0x3d, at, v2(0, 0), s, seed);
+        return;
+    }
+    int item = 0;
+    V2 at;
+    uint32_t seed;
+    if (variant == 1 && type == 0x51) {
+        at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+        item = is_rng_int(rng, 2) == 0 ? 0x84 : 0x125;
+        seed = is_rng_next(rng);
+    } else {
+        int super = variant == 1;
+        if (is_rng_int(rng, 4) != 0 && (is_rng_int(rng, 7) != 0 || !super)) {
+            int kind = 0;
+            switch (type) {
+            case 0x2e: case 0x34: kind = 300; break;
+            case 0x2f: kind = 0x46; break;
+            case 0x30: kind = 0x28; break;
+            case 0x31: kind = 10; break;
+            case 0x32: kind = 0x14; break;
+            case 0x33:
+                seed = is_rng_next(rng);
+                is_spawn(g, 5, 0x28, 3, e->pos, v2(0, 0), s, seed);
+                break;
+            }
+            IsRng aim = is_rng(e->init_seed, 0x15);
+            if (kind == 0x28 || kind == 10) {
+                V2 v = v2_mul(is_unit_vector_seed(is_rng_next(&aim)), 5.0f);
+                seed = is_rng_next(rng);
+                is_spawn(g, 5, kind, 0, e->pos, v, s, seed);
+                // Mom's Pearl drops the second heart on its trinket RNG's Random(2)
+                assert(kind != 10 || !is_has_trinket(g, &g->player, 0x16));
+                seed = is_rng_next(rng);
+                is_spawn(g, 5, kind, 0, e->pos, v2_mul(v, -1.0f), s, seed);
+            } else if (kind == 0x14) {
+                int n = (int)is_rng_int(rng, 5) + 4;
+                for (int i = 0; i < n; i++) {
+                    float speed = is_random(&g->mt) * 5.0f + 2.0f;
+                    V2 v = v2_mul(is_unit_vector_seed(is_rng_next(&aim)), speed);
+                    seed = is_rng_next(rng);
+                    is_spawn(g, 5, 0x14, 0, e->pos, v, s, seed);
+                }
+            } else if (kind != 0) {
+                at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+                seed = is_rng_next(rng);
+                is_spawn(g, 5, kind, 0, at, v2(0, 0), s, seed);
+            }
+            return;
+        }
+        switch (type) {
+        case 0x2e: item = super ? 0x8c : 0x2a; break;
+        case 0x2f: item = super ? 0x2d : 0xd; break;
+        case 0x30: item = super ? 0x6a : 0x25; break;
+        case 0x31: item = super ? 0x81 : 0xf; break;
+        case 0x32: {
+            int odds = 100;
+            item = 0x40;
+            if (super) {
+                odds = 0x32;
+                item = is_unlocked(g, 10) ? 0x4a : 0x40;
+            }
+            if (is_rng_int(rng, odds) == 0 && is_item_pool_remove_collectible(g, 0x1ad)) {
+                item = 0x1ad;
+            } else if (is_rng_int(rng, odds) == 0 && is_unlocked(g, 0x16c)
+                    && is_item_pool_remove_collectible(g, 0x209)) {
+                item = 0x209;
+            }
+            break;
+        }
+        case 0x33: item = variant % 10 != 1 ? 0x31 : 0x80; break;
+        case 0x34: item = super ? 0x51 : 0x41; break;
+        }
+        at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+        seed = is_rng_next(rng);
+    }
+    assert(item != 0);   // 0x26 variant 2's pedestal rolls its item from the pool
+    is_spawn(g, 5, 100, item, at, v2(0, 0), s, seed);
+    is_item_pool_remove_collectible(g, item);
+}
+
 // Room::TriggerBossDeath: the last boss left in the room drops its deathspawn. In a boss
 // room that is the room's own heart drop (one heart per cleared boss room, two while the
 // room-clear unlock is missing; the 0x11 rooms roll their count from Random(2) once
 // unlocked), plus the one heart a non-zero SubType asks for (black for the skeleton
-// colors). The subtype-0 collectible pedestal and the 0x10f/0x110 (The Lamb / ???) spawns
-// are still asserted. PersistentGameData::AddBoss only writes unlock bytes.
+// colors); the deadly sins and Krampus drop their own (is_sin_deathspawn). The subtype-0
+// collectible pedestal and the 0x10f/0x110 (The Lamb / ???) spawns are still asserted.
+// PersistentGameData::AddBoss only writes unlock bytes.
 IS_FN void is_boss_deathspawn(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
@@ -26039,12 +26135,13 @@ IS_FN void is_boss_deathspawn(IsGame* g, int s) {
     IsRng rng = is_rng(g->room.spawn_seed, 0x1e);
     if ((uint32_t)(type - 0x2e) < 7 || (variant == 1 && type == 0x51)
             || (variant == 2 && type == 0x26)) {
-        assert(0);  // the deadly sins' own deathspawn
+        is_sin_deathspawn(g, s, &rng);
+        return;
     }
     if ((g->room.type == 0x11 || g->room.type == 5) && g->difficulty != 1) {
         int n_hearts = is_unlocked(g, 0x21) ? 1 : 2;
         if (g->room.type == 0x11) {
-            uint32_t r = is_random_n(&g->mt, 2);
+            uint32_t r = is_rng_int(&rng, 2);   // the drop RNG's Random(2), not the MT's
             n_hearts = is_unlocked(g, 0x21) ? (int)r : 1;
         }
         IsRng drng = is_rng(e->init_seed, 0x1a);
