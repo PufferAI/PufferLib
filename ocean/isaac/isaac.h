@@ -2860,6 +2860,34 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
 IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int source);
 IS_FN int is_has_player_form(const IsPlayer* p, int form);
 
+// Game::UpdateStrangeAttractor: every vulnerable enemy and every free pickup (an opened
+// chest excepted) within 250 of the tear or bomb is pulled toward it, 40 (an enemy) or 10
+// over the distance (5 at least), divided by its Friction
+IS_FN void is_update_strange_attractor(IsGame* g, V2 pos) {
+    for (int k = 0; k < g->n_order; k++) {
+        IsEnt* o = &g->ent[g->order[k]];
+        if (o->type == 5) {
+            int v = o->variant;
+            if (o->u.pickup.price != 0
+                    || ((v == 0x32 || v == 0x3c || v == 0x168) && o->subtype == 0)) {
+                continue;
+            }
+        } else if (!is_vulnerable_enemy(o)) {
+            continue;
+        }
+        V2 d = v2_sub(pos, o->pos);
+        if (62500.0f <= v2_len_sq(d)) {
+            continue;
+        }
+        float len = v2_len(d);
+        float l = 5.0f <= len ? len : 5.0f;
+        V2 pull = v2_mul(v2_norm(d), (is_enemy(o) ? 40.0f : 10.0f) / l);
+        if (o->friction != 0.0f) {
+            o->vel = v2_add(o->vel, v2_div(pull, o->friction));
+        }
+    }
+}
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
@@ -2867,10 +2895,10 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
     // the flags whose Update branches are not ported: wiggle, orbit, wait, quad split,
-    // bounce, shrink, attractor, pulse, spiral, flat, square, glow, 1 << 35, continuum,
-    // tractor beam, mysterious liquid, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser
-    // shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8159198eaf0400ull));
+    // bounce, shrink, pulse, spiral, flat, square, glow, 1 << 35, continuum, tractor beam,
+    // mysterious liquid, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser shot, flat stone
+    // and Ludovico's
+    assert(!(t->tear_flags & 0x1f8159198e2f0400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3043,6 +3071,9 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         } else if (g->frame - e->birth_frame == 0) {
             t->falling_speed = t->falling_speed * 1.5f;
         }
+    }
+    if (t->tear_flags & 0x800000) {
+        is_update_strange_attractor(g, e->pos);
     }
     const IsRoom* r = &g->room;
     float h = t->height;
@@ -16622,9 +16653,9 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
     }
     assert(!b->is_fetus);   // Dr. Fetus's bombs
-    // Entity_Bomb::Update's homing (Bobby-Bomb, Sacred Heart), Strange Attractor's pull and
-    // the sticky bomb's hold on what it touched are unported
-    assert(!(b->flags & 0x800800004ull));
+    // Entity_Bomb::Update's homing (Bobby-Bomb, Sacred Heart) and the sticky bomb's hold on
+    // what it touched are unported
+    assert(!(b->flags & 0x800000004ull));
     assert(!(e->flags & 0x400000));   // the glitter bomb's pickup magnet
     if (b->flags & 0x400000) {
         // an orange bomb's touch burns the other side of the fight every update: a
@@ -16690,6 +16721,9 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x49)));
     } else {
         b->countdown = b->countdown - 1;
+        if (b->flags & 0x800000) {
+            is_update_strange_attractor(g, e->pos);
+        }
         assert(!is_has_trinket(g, &g->player, 0x3f));
     }
     if (e->variant == 4) {

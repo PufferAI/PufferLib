@@ -2542,6 +2542,19 @@ def jaw_bone(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32 | 64)
 
 
+def strange_attractor(g, t, frames, rng):
+    # Strange Attractor (315): its tears and bombs (one every 90 frames) pull the gapers, the
+    # free coins and keys and the closed chest within 250
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(315, 0, true) p:AddBombs(20) return 1")
+    for i in range(4):
+        spawn(g, 10, 0, 160 + 100 * i, 180 + 160 * (i % 2))
+    for i, v in enumerate((20, 30, 50, 20, 30)):
+        g.lua("Isaac.Spawn(5, %d, 1, Vector(%d, 260), Vector(0, 0), nil) return 1"
+            % (v, 140 + 90 * i))
+    walk(g, t, frames, rng, True, 2 | 8 | 32 | 128, bomb=90)
+
+
 def tear_blasts(g, t, frames, rng, flags=0x105038):
     # tears with status flags (confusion, freeze, fear, slow, poison) dropped at rest beside
     # a gaper every 45 frames; explosive (0x1000), they fall and blast it (Game::BombDamage's
@@ -4290,6 +4303,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-lil-haunt": (lambda g, t, f, r: items_given(g, t, f, r, [277],
         bits=2 | 8 | 64), ["--set-stage=1", "--set-stage-type=0"]),
     "jaw-bone": (jaw_bone, ["--set-stage=1", "--set-stage-type=0"]),
+    "strange-attractor": (strange_attractor, ["--set-stage=1", "--set-stage-type=0"]),
     "items-libra": (lambda g, t, f, r: items_walk(g, t, f, r, [304, 101, 189, 27]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-maps": (lambda g, t, f, r: items_walk(g, t, f, r, [21, 54, 246, 333]),
