@@ -27440,6 +27440,36 @@ IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m) {
     return p.y <= r->bottom - m;
 }
 
+// Entity_Familiar::ai_bluebabyfriend: ???'s Only Friend flies where the shoot buttons
+// point (Manager::GetActionValue 4 to 7). A wall hit takes 0.12 off its speed; one axis
+// alone halves the other axis's velocity and adds a tenth of 0.3 per whole unit along it,
+// pushing against the motion adds a fifth of it, then the push (3 plus those) drives it,
+// damped to 0.775, and half the way back into the room is added
+IS_FN void is_ai_bluebabyfriend(IsGame* g, IsEnt* e) {
+    float x = (0.0f - is_btn(g->held, IS_BTN_SHOOTLEFT)) + is_btn(g->held, IS_BTN_SHOOTRIGHT);
+    float y = (0.0f - is_btn(g->held, IS_BTN_SHOOTUP)) + is_btn(g->held, IS_BTN_SHOOTDOWN);
+    if (e->grid_hit) {
+        e->vel = v2_mul(e->vel, 0.88f);
+    }
+    float vx = e->vel.x, vy = e->vel.y, boost = 0.0f;
+    if (x != 0.0f && y == 0.0f) {
+        vy = vy * 0.5f;
+        boost = (float)abs((int)vx) * 0.3f * 0.1f;
+    } else if (y != 0.0f && x == 0.0f) {
+        vx = vx * 0.5f;
+        boost = (float)abs((int)vy) * 0.3f * 0.1f;
+    }
+    float brake = -(x * vx + y * vy) * 0.2f;
+    if (brake <= 0.0f || brake != brake) {
+        brake = 0.0f;
+    }
+    float k = (brake + boost + 3.0f) * 0.8f;
+    e->vel.x = (x * k + vx) * 0.775f;
+    e->vel.y = (y * k + vy) * 0.775f;
+    V2 in = is_clamped_position(&g->room, e->pos);
+    e->vel = v2_add(e->vel, v2_mul(v2_sub(in, e->pos), 0.5f));
+}
+
 // Entity_Familiar::ai_chubby: Little Chubby (and Big Chubby, 0x68) follows the player and
 // charges along the shoot direction when the button is held (GridCollisionClass 4 while
 // charging, the grid under it damaged, the velocity halved until it stops). Bob's Brain
@@ -28176,6 +28206,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.8f;
         break;
     }
+    case 0x4d:
+        is_ai_bluebabyfriend(g, e);
+        break;
     case 0x6b:
         // Hushy drifts diagonally (1.3) until the player fires; it then stops (friction
         // 0.85, kept off the walls by its size) and blocks shots until the firing ends
