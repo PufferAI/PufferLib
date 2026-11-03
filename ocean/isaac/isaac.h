@@ -1450,6 +1450,13 @@ IS_FN void is_sprite_set_frame_named(IsSprite* sp, int name, int n) {
     }
 }
 
+// ANM2::SetOverlayFrame(name, n): the overlay selected and positioned (not stopped)
+IS_FN void is_sprite_set_overlay_frame_named(IsSprite* sp, int name, int n) {
+    if (is_anim_select(sp, &sp->overlay, name)) {
+        is_anim_set_position(&sp->overlay, (float)n);
+    }
+}
+
 IS_FN int is_sprite_frame(const IsSprite* sp) {
     return sp->base.anim < 0 ? -1 : (int)is_floorf(sp->base.position);
 }
@@ -20998,6 +21005,58 @@ IS_FN IS_NOINLINE void is_ai_greed_gaper(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_hush_gaper: the Blue Gaper (297). Hits whose source its kind spawned are
+// dropped. Spawned in the room's first frame it walks at once (its walk and head frames
+// reset), later it first plays its appearance (WalkVertAppear, HeadAppear) without
+// collision. It walks the target path at 0.6 (afraid, it evades and slows) and, with the
+// target in plain sight, gasps one time in thirty
+IS_FN IS_NOINLINE void is_ai_hush_gaper(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (0.0f < e->damage_taken) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].src_spawner == e->type) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    if (n->state == 0) {
+        if (is_room_frame_count(g) == 0) {
+            n->state = 4;
+            n->state_frame = 0;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_set_overlay_frame_named(&e->sprite, IS_AN_Head, 0);
+        } else {
+            e->flags &= ~4ull;
+            n->state = 0x10;
+            is_sprite_play(&e->sprite, IS_AN_WalkVertAppear, 0);
+            is_sprite_play_overlay(&e->sprite, IS_AN_HeadAppear, 0);
+            e->ent_coll = 0;
+        }
+    }
+    if (n->state == 0x10) {
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+            n->state_frame = 0;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_WalkVert, 0);
+            is_sprite_set_overlay_frame_named(&e->sprite, IS_AN_Head, 0);
+            e->ent_coll = 4;
+        }
+        return;
+    }
+    is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    n->ai_speed = 0.6f;
+    if (!(e->flags & 0x1000800)) {
+        is_pf_find_grid_path(g, s, is_calc_target_position(g, e, 0.0f), 0.6f, 900, 1);
+    } else {
+        is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+        e->friction = e->friction * 0.8f;
+    }
+    if (n->pf.direct != 0 && is_random_n(&g->mt, 0x1e) == 0) {
+        is_sound(g, 0xa5, 0x78);
+    }
+}
+
 // Entity_NPC::ai_dummy: the Nerve Ending (231): it never leaves its spawn (its velocity
 // is the way back to TargetPosition); variant 1 swings at a player beside it and hits on
 // the swing's Hit event
@@ -24923,6 +24982,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x44:
         is_ai_peep(g, s);
+        break;
+    case 0x129:
+        is_ai_hush_gaper(g, s);
         break;
     case 0xdc:
         is_ai_squirt(g, s);
@@ -34743,7 +34805,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
-        || t == 0x191 || t == 0x44);
+        || t == 0x191 || t == 0x44 || t == 0x129);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

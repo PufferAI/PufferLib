@@ -2523,6 +2523,15 @@ def peep_bosses(g, t, frames, rng, variant=0, subtype=0):
         variants=(variant,), bits=2 | 8 | 128 | 256)
 
 
+def blue_gapers(g, t, frames, rng):
+    # Blue Gapers (297): Hush's gapers, spawned after the room's first frame, play their
+    # appearance, then walk the target path and gasp at a player in sight
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(3):
+        spawn(g, 297, 0, 160 + 150 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def gurglings_plain(g, t, frames, rng):
     # three plain Gurglings (0xed variant 0): the creep trail and the ring at each stop
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -2810,11 +2819,6 @@ def littlehorn_bosses(g, t, frames, rng):
 def gurdy_bosses(g, t, frames, rng):
     # Gurdy: the pooter spawns from her back, the fly swarms and the triple shot
     boss_fight(g, t, frames, rng, [(36, 0, 0, 320, 190)], (36,), hp=60)
-
-
-def peep_bosses(g, t, frames, rng):
-    # Peep: the hops, the four eye shots and the two eyes that come out of him
-    boss_fight(g, t, frames, rng, [(68, 0, 0, 320, 200)], (68,), hp=60, variants=(0,))
 
 
 def chub_bosses(g, t, frames, rng):
@@ -4872,6 +4876,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "bloat-bosses-1": (lambda g, t, f, r: peep_bosses(g, t, f, r, 1, 1),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "blue-gapers": (blue_gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "gurglings-plain": (gurglings_plain, ["--set-stage=1", "--set-stage-type=0"]),
     "mr-mines": (mr_mines, ["--set-stage=3", "--set-stage-type=0"]),
     "mr-mines-flooded": (lambda g, t, f, r: mr_mines(g, t, f, r, False),
@@ -4898,7 +4903,6 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "ringflies": (ringflies, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
-    "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "chub-bosses": (chub_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "monstro2-bosses": (monstro2_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
