@@ -2658,6 +2658,20 @@ def spectral_rocks(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def magneto(g, t, frames, rng):
+    # Magneto (53): the free coins, keys, bombs and the hearts the player can take fly to it
+    # over a row of rocks (Entity_Pickup::update_magnet_effect); at full health the red
+    # heart stays, and so does the battery without an active item to charge
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddCollectible(53, 0, true) return 1")
+    rocks(g, [((x, 3), 2) for x in (2, 4, 6, 8, 10, 12)])
+    kinds = ((20, 1), (30, 1), (40, 1), (10, 1), (10, 3), (10, 6), (90, 1))
+    for i, (v, st) in enumerate(kinds):
+        g.lua("Isaac.Spawn(5, %d, %d, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (v, st, 100 + 60 * i, 200 + 100 * (i % 2)))
+    walk(g, t, frames, rng, False, 2 | 8 | 32)
+
+
 def tear_blasts(g, t, frames, rng, flags=0x105038):
     # tears with status flags (confusion, freeze, fear, slow, poison) dropped at rest beside
     # a gaper every 45 frames; explosive (0x1000), they fall and blast it (Game::BombDamage's
@@ -4459,6 +4473,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "sissy-longlegs": (sissy_longlegs, ["--set-stage=1", "--set-stage-type=0"]),
     "timed-actives": (timed_actives, ["--set-stage=1", "--set-stage-type=0"]),
     "spectral-rocks": (spectral_rocks, ["--set-stage=1", "--set-stage-type=0"]),
+    "magneto": (magneto, ["--set-stage=1", "--set-stage-type=0"]),
     "items-libra": (lambda g, t, f, r: items_walk(g, t, f, r, [304, 101, 189, 27]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-maps": (lambda g, t, f, r: items_walk(g, t, f, r, [21, 54, 246, 333]),

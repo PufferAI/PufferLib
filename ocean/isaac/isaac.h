@@ -12218,16 +12218,71 @@ IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype) {
     is_pickup_set_price(g, e, 0);   // Morph's SetPrice with its keep-price flag clear
 }
 
-// Entity_Pickup::update_magnet_effect: without the Magnet item/trinket only the grid
-// class reset runs (the attraction and duplicate spawns are item paths)
+// Entity_Player::NeedsCharge: an active item with charges whose charge is below its
+// MaxCharges, or with The Battery (0x3f) whose battery charge is
+IS_FN int is_needs_charge(const IsGame* g) {
+    const IsPlayer* p = &g->player;
+    if (p->active_item == 0) {
+        return 0;
+    }
+    int max = is_item_config(p->active_item)->maxcharges;
+    if (max == 0) {
+        return 0;
+    }
+    if (p->active_charge < max) {
+        return 1;
+    }
+    return is_has_collectible(p, 0x3f) && p->battery_charge < max;
+}
+
+// Entity_Pickup::update_magnet_effect: Magneto (0x35) and trinket 0x44 pull every free pickup
+// the player could take (a heart its CanPick* allows, a key, bomb or coin, a battery while
+// an active item needs charge), trinket 6 the free coins alone: half the unit vector to the
+// player is added, the velocity scales by 0.8 and the pickup flies over obstacles (grid
+// class 3). Without a magnet that class goes back to 5. The game's bone heart check sits
+// under the golden heart's (it never runs), and its pull toward other players of type 0x12
+// needs a second player
 IS_FN void is_pickup_magnet(IsGame* g, IsEnt* e) {
     IsPlayer* p = &g->player;
-    if (is_has_collectible(p, 0x35) || is_has_trinket(g, p, 0x44)
-            || is_has_trinket(g, p, 6)) {
-        assert(0);
+    int pull;
+    if (is_has_collectible(p, 0x35) || is_has_trinket(g, p, 0x44)) {
+        if (e->u.pickup.price != 0) {
+            return;
+        }
+        int v = e->variant;
+        if (v == 10) {
+            int st = e->subtype;
+            pull = 1;
+            if (st == 1 || st == 2 || st == 5 || st == 9 || st == 10) {
+                pull = is_can_pick_red_hearts(g);
+            }
+            if (pull && (st == 8 || st == 3 || st == 10)) {
+                pull = is_can_pick_soul_hearts(g);
+            }
+            if (pull && st == 6) {
+                pull = is_can_pick_black_hearts(g);
+            }
+            if (pull && st == 7) {
+                pull = is_can_pick_golden_hearts(g);
+            }
+        } else {
+            pull = v == 0x1e || v == 0x28 || v == 0x14 || (v == 0x5a && is_needs_charge(g));
+        }
+    } else if (is_has_trinket(g, p, 6)) {
+        if (e->u.pickup.price != 0 || e->variant != 0x14) {
+            return;
+        }
+        pull = 1;
+    } else {
+        if (e->grid_coll == IS_EGC_WALLS) {
+            e->grid_coll = IS_EGC_GROUND;
+        }
+        return;
     }
-    if (e->grid_coll == IS_EGC_WALLS) {
-        e->grid_coll = IS_EGC_GROUND;
+    if (pull) {
+        V2 to = v2_norm(v2_sub(g->ent[0].pos, e->pos));
+        e->vel = v2_mul(v2_add(e->vel, v2_mul(to, 0.5f)), 0.8f);
+        e->grid_coll = IS_EGC_WALLS;
     }
 }
 
