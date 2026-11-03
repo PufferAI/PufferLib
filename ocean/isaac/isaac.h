@@ -28543,10 +28543,12 @@ IS_FN void is_ai_bluebabyfriend(IsGame* g, IsEnt* e) {
     float vx = e->vel.x, vy = e->vel.y, boost = 0.0f;
     if (x != 0.0f && y == 0.0f) {
         vy = vy * 0.5f;
-        boost = (float)abs((int)vx) * 0.3f * 0.1f;
+        int iv = (int)vx;   // abs((int)vx)
+        boost = (float)(iv < 0 ? -iv : iv) * 0.3f * 0.1f;
     } else if (y != 0.0f && x == 0.0f) {
         vx = vx * 0.5f;
-        boost = (float)abs((int)vy) * 0.3f * 0.1f;
+        int iv = (int)vy;
+        boost = (float)(iv < 0 ? -iv : iv) * 0.3f * 0.1f;
     }
     float brake = -(x * vx + y * vy) * 0.2f;
     if (brake <= 0.0f || brake != brake) {
