@@ -3416,6 +3416,17 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
     if (is_has_collectible(p, 0x13b) || is_has_effect(p, 0x13b)) {
         variant = 3;
     }
+    // Euthanasia: a needle (flag 1 << 52, variant 0x1f) at three times the damage on
+    // Random(30 - (int)(Luck + Luck), 1 at the least) == 0 (Sinus Infection's roll after it
+    // belongs to an unported item)
+    if (is_has_collectible(p, 0x1f0)) {
+        int n = 0x1e - (int)(p->luck + p->luck);
+        if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
+            flags |= 0x10000000000000ull;
+            variant = 0x1f;
+            dmg = dmg * 3.0f;
+        }
+    }
     if (is_has_collectible(p, 0x1c5)) {
         variant = 0x1d;
     }
@@ -4879,8 +4890,20 @@ IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
         // stored but not read here)
         is_take_damage(g, e, g->player.tear_poison_damage, 0x8000, 30, -1);
     }
-    // bleeding out: a tenth of MaxHitPoints and three blood drops every 150 frames
-    assert((e->flags & 0x4000) || !(e->flags & 0x400000000ull));
+    // bleeding out (BackStabber's flag): on every 150th frame a tenth of MaxHitPoints, then
+    // three blood particles (1000.5, subtypes 0-2) each updated at once (their tints and the
+    // entity's are visual)
+    if (!(e->flags & 0x4000) && (e->flags & 0x400000000ull)
+            && is_frame(g, e, 0x96, e->index)) {
+        is_take_damage(g, e, 0.1f * e->max_hp, 0, 0x1e, -1);
+        for (int i = 0; i < 3; i++) {
+            is_mt_u32(&g->mt);
+            (void)is_random_unit_vector(g);   // the velocity, (1, 0.5) * 5
+            (void)is_random_unit_vector(g);   // the offset, half the Size
+            is_cosmetic_effect(g, 5);
+            is_hook(g, 'U', 5);
+        }
+    }
 }
 
 // Entity_NPC::Redirect (defined with Room::SpawnEntity's entry fixups)
@@ -11137,7 +11160,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
         434, 440, 444, 445, 446, 447, 448, 449, 450, 451, 452, 459, 460, 461,
-        464, 466, 479, 496, 499, 502, 503, 505, 506, 513, 514, 520, 521, 530,
+        464, 466, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
 
@@ -34828,7 +34851,7 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // 0x1000000000000000, which the mask excludes)
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x2282015863ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x102282015863ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -34860,7 +34883,34 @@ hit:
             hurt = is_can_be_damaged_from_velocity(o, t->vel);
         }
         if (hurt) {
-            is_take_damage(g, o, 1.0f * t->coll_damage, 0, 0x1e, (int)(t - g->ent));
+            // BackStabber (0x1fa): a vulnerable enemy hit from behind (its velocity along
+            // the tear's) takes double damage and, but a boss, bleeds out (the tint is
+            // visual)
+            float mult = 1.0f;
+            if (is_has_collectible(&g->player, 0x1fa) && is_vulnerable_enemy(o)
+                    && 0.0f < v2_dot(o->vel, t->vel)) {
+                if (!is_boss(o)) {
+                    o->flags |= 0x400000000ull;
+                }
+                mult = 2.0f;
+            }
+            is_take_damage(g, o, mult * t->coll_damage, 0, 0x1e, (int)(t - g->ent));
+            // Euthanasia's needle (1 << 52) kills an active non-boss enemy (but 0x196)
+            // outright and bursts into ten of the player's tears (FireTear: not an eye
+            // tear, no tractor beam, no streak end) from its spot, 1.355 times the scale and
+            // without the needle flag
+            if ((tr->tear_flags & 0x10000000000000ull) && is_active_enemy(o) && !is_boss(o)
+                    && ot != 0x196) {
+                is_kill(g, o);
+                float r = is_random(&g->mt);
+                for (int i = 0; i < 10; i++) {
+                    V2 v = v2_resize(is_from_angle(((float)i / 10.0f + r) * 360.0f), 10.0f);
+                    IsEnt* c = &g->ent[is_player_fire_tear(g, t->pos, v)];
+                    c->u.tear.can_trigger_streak_end = 0;
+                    is_tear_set_scale(c, c->u.tear.scale * 1.355f);
+                    c->u.tear.tear_flags &= ~0x10000000000000ull;
+                }
+            }
             tr->can_trigger_streak_end = 0;
         }
     }

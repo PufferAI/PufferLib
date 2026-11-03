@@ -3455,6 +3455,20 @@ def items_moms_eye(g, t, frames, rng):
     items_walk(g, t, frames, rng, [55])
 
 
+def items_euthanasia(g, t, frames, rng):
+    # Euthanasia (496) at 12 luck (DonateLuck): one tear in six a needle at three times the
+    # damage, which kills the gaper it hits outright and bursts into ten tears
+    g.lua("Isaac.GetPlayer(0):DonateLuck(12) return 1")
+    items_walk(g, t, frames, rng, [496], bits=8, foe_types=(10, 10))
+
+
+def items_backstabber(g, t, frames, rng):
+    # BackStabber (506): a tear that hits a hopper or fly from behind (their velocities
+    # agree) deals double damage and makes it bleed out (a tenth of its health and three
+    # blood particles every 150 frames)
+    items_walk(g, t, frames, rng, [506], bits=8, foe_types=(29, 13))
+
+
 def items_vampire(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 4") return 1')
     for i in range(24):
@@ -4566,6 +4580,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # explosive tears among gapers
     "items-ipecac": (lambda g, t, f, r: items_walk(g, t, f, r, [149], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-euthanasia": (items_euthanasia, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-backstabber": (items_backstabber, ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
