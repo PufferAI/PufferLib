@@ -4670,6 +4670,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-crown-light": (lambda g, t, f, r: items_walk(g, t, f, r, [415]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # The Small Rock (90): its stats and blood tears; Big Fan (279): the layer-1 orbital at a
+    # third of the speed, its contact damage and the shots it blocks
+    "items-small-rock": (lambda g, t, f, r: items_walk(g, t, f, r, [90]),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-big-fan": (lambda g, t, f, r: items_given(g, t, f, r, [279], foe_types=(14, 10),
+        bits=2 | 8 | 64), ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-crown-light": (lambda g, t, f, r: items_hurt(g, t, f, r, [415]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-hurt-dark-prince": (lambda g, t, f, r: items_hurt(g, t, f, r, [442], hearts=4),
