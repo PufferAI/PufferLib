@@ -637,6 +637,7 @@ typedef struct IsTear {
     uint32_t tear_index;            // +0x7a0
     float base_damage;              // +0x7a4
     float knockback_mult;           // +0x7b0
+    uint8_t multidim;               // +0x7b8 a Multidimensional Baby copied it already
     uint32_t death_reason;          // +0x7c0: 1 grid, 2 wall, 4 floor, 8 enemy
     uint8_t can_trigger_streak_end; // +0x16b0
     V2 displacement;                // +0x16b4 PositionDisplacement
@@ -29137,6 +29138,71 @@ IS_FN void is_ai_bluespider(IsGame* g, int s) {
     e->friction *= 0.6f;
 }
 
+// Entity_Familiar::move_delayed: the parent's (else the player's) position sampled into a
+// ring of `len` (filled at once on the first call); the familiar takes a tenth of the way
+// to the oldest sample, friction 0.7
+IS_FN void is_familiar_move_delayed(IsGame* g, IsEnt* e, int len) {
+    IsFamiliar* f = &e->u.familiar;
+    IsEnt* parent = e->parent < 0 ? &g->ent[f->player] : &g->ent[e->parent];
+    if (f->delayed_idx == -1) {
+        f->delayed_idx = 0;
+        for (int i = 0; i < len; i++) {
+            f->delayed_pos[i] = parent->pos;
+        }
+    } else {
+        f->delayed_idx = (f->delayed_idx + 1) % len;
+        f->delayed_pos[f->delayed_idx] = parent->pos;
+    }
+    V2 delta = v2_sub(f->delayed_pos[(f->delayed_idx + 1) % len], e->pos);
+    e->vel = v2_add(e->vel, v2_mul(delta, 0.1f));
+    e->friction *= 0.7f;
+}
+
+// Entity_Tear::ChangeVariant: Entity::load_entity_config for the new variant, its collision
+// damage, grid class and scale kept, and the scale's size again (the sprite only draws)
+IS_FN void is_tear_change_variant(IsGame* g, IsEnt* e, int variant) {
+    float damage = e->coll_damage;
+    int grid = e->grid_coll;
+    float scale = e->u.tear.scale;
+    e->variant = variant;
+    is_entity_load_config(g, e);
+    e->u.tear.scale = scale;
+    is_tear_reset_scale(e);
+    e->coll_damage = damage;
+    e->grid_coll = grid;
+}
+
+// Entity_Tear::MakeMultidimensionalCopy: a tear (variant 0x15 but for the balloon tears
+// 0x23, 0x25 and 0x26) at s's position and velocity, spawned off s's DropSeed by
+// `spawner`, with its height, fall, homing friction, scale, flags, wait frames, index,
+// damage, knockback, multidimensional flag and wait velocity (the rotation and Dead Eye's
+// intensity only draw)
+IS_FN int is_tear_multidimensional_copy(IsGame* g, int s, int spawner) {
+    IsEnt* e = &g->ent[s];
+    const IsTear* t = &e->u.tear;
+    int v = e->variant;
+    if (v != 0x25 && v != 0x23 && v != 0x26) {
+        v = 0x15;
+    }
+    int c = is_spawn(g, 2, v, e->subtype, e->pos, e->vel, spawner, e->drop_rng.seed);
+    IsEnt* o = &g->ent[c];
+    IsTear* ct = &o->u.tear;
+    ct->height = t->height;
+    ct->falling_speed = t->falling_speed;
+    ct->falling_accel = t->falling_accel;
+    ct->homing_friction = t->homing_friction;
+    is_tear_set_scale(o, t->scale);
+    ct->tear_flags = t->tear_flags;
+    ct->wait_frames = t->wait_frames;
+    ct->tear_index = t->tear_index;
+    o->coll_damage = e->coll_damage;
+    ct->base_damage = e->coll_damage;
+    ct->knockback_mult = t->knockback_mult;
+    ct->multidim = t->multidim;
+    ct->wait_vel = t->wait_vel;
+    return c;
+}
+
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
 IS_FN void is_familiar_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -29492,21 +29558,43 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x49:
         is_ai_bluespider(g, s);
         break;
-    case 0x62: {
-        // Entity_Familiar::move_delayed: sample the parent into its 60-frame ring.
-        IsEnt* parent = e->parent < 0 ? &g->ent[f->player] : &g->ent[e->parent];
-        if (f->delayed_idx == -1) {
-            f->delayed_idx = 0;
-            for (int i = 0; i < 60; i++) {
-                f->delayed_pos[i] = parent->pos;
+    case 0x62:
+        is_familiar_move_delayed(g, e, 60);
+        break;
+    case 0x65: {
+        // Multidimensional Baby trails like 0x62; a tear within its size (but variant 9)
+        // that it has not copied yet speeds up by 1.333 (its wait velocity while it
+        // waits), rises by half, steps 5 to one side and leaves a copy 10 to the other,
+        // updated at once
+        is_familiar_move_delayed(g, e, 60);
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, e->size, 4, q);
+        for (int k = 0; k < nq; k++) {
+            IsEnt* o = &g->ent[q[k]];
+            IsTear* t = &o->u.tear;
+            if (o->type != 2 || o->variant == 9 || t->multidim) {
+                continue;
             }
-        } else {
-            f->delayed_idx = (f->delayed_idx + 1) % 60;
-            f->delayed_pos[f->delayed_idx] = parent->pos;
+            t->multidim = 1;
+            V2 v;
+            if (t->wait_frames < 1) {
+                v = o->vel;
+                o->vel = v2_mul(v, 1.333f);
+            } else {
+                v = t->wait_vel;
+                t->wait_vel = v2_mul(v, 1.333f);
+            }
+            t->height = t->height * 1.5f;
+            V2 side = v2_norm(v2_rotated(v, 90.0f));
+            o->pos = v2_sub(o->pos, v2_mul(side, 5.0f));
+            if (o->variant != 0x23 && o->variant != 0x25 && o->variant != 0x26) {
+                is_tear_change_variant(g, o, 0x15);
+            }
+            int c = is_tear_multidimensional_copy(g, q[k], o->parent);
+            g->ent[c].parent = o->parent;
+            g->ent[c].pos = v2_add(o->pos, v2_mul(side, 10.0f));
+            is_tear_update(g, c);
         }
-        V2 delta = v2_sub(f->delayed_pos[(f->delayed_idx + 1) % 60], e->pos);
-        e->vel = v2_add(e->vel, v2_mul(delta, 0.1f));
-        e->friction *= 0.7f;
         break;
     }
     case 0x14:

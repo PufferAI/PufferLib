@@ -296,6 +296,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         t->tear_index = G(uint32_t, b, 0x7a0);
         t->base_damage = G(float, b, 0x7a4);
         t->knockback_mult = G(float, b, 0x7b0);
+        t->multidim = G(uint8_t, b, 0x7b8);
         t->death_reason = G(uint32_t, b, 0x7c0);
         t->can_trigger_streak_end = G(uint8_t, b, 0x16b0);
         t->displacement = G(V2, b, 0x16b4);
@@ -1677,6 +1678,7 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_F(u.tear.base_scale);
         CMP_I(u.tear.death_reason);
         CMP_I(u.tear.tear_index);
+        CMP_I(u.tear.multidim);
         CMP_F(u.tear.displacement.x);
         CMP_F(u.tear.displacement.y);
         CMP_F(pre_grid_vel.x);
