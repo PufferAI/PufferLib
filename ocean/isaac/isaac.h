@@ -3839,10 +3839,27 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             int hfd = (int)((float)p->max_fire_delay * 0.45f) + 7;
             p->head_frame_delay = 10 < hfd ? hfd : 11;
             V2 v = v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir));
+            // Ipecac's lobbed shot leaves at Random() * 0.2 + 0.7 of that speed
+            if (is_has_collectible(p, 0x95)) {
+                v = v2_mul(v, is_random(&g->mt) * 0.2f + 0.7f);
+            }
+            // Mom's Eye: a tear backwards on Random(2 - Luck * 0.5) == 0; Loki's Horns rolls
+            // Random(8 - Luck) == 0 when Mom's Eye is missing or misses, for the same tear
+            // and two more to the sides (FireTear: no tractor beam, no streak end)
+            int extra = 0;
             if (is_has_collectible(p, 0x37)) {
                 int n = 2 - (int)(p->luck * 0.5f);
-                if (is_random_n(&g->mt, n > 0 ? n : 1) == 0) {
-                    is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed), 6);
+                extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+            }
+            if (!extra && is_has_collectible(p, 0x57)) {
+                int n = 8 - (int)p->luck;
+                extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+            }
+            if (extra) {
+                is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed), 6);
+                if (is_has_collectible(p, 0x57)) {
+                    is_player_fire_tear(g, e->pos, v2_mul(v2(-v.y, v.x), p->shot_speed), 6);
+                    is_player_fire_tear(g, e->pos, v2_mul(v2(v.y, -v.x), p->shot_speed), 6);
                 }
             }
             float f = is_random(&g->mt);
@@ -11366,7 +11383,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
-        81, 87, 116, 117, 125, 134, 135,
+        81, 116, 117, 125, 134, 135,
         139, 151, 152, 161, 168,
         191, 199, 202, 205, 212, 213, 215,
         220, 229, 236, 238, 239, 241,
@@ -35143,12 +35160,13 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 }
 
 // Entity_Tear::handle_collision's body (FUN_006cf790) for a plain tear and enemy: the hit
-// once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push).
+// once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push);
+// an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
 // 0x1000000000000000, which the mask excludes)
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x102682015863ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x102682015873ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -35180,7 +35198,9 @@ hit:
         V2 at = is_find_free_pickup_spawn(g, o->pos, 40.0f, 0);
         is_spawn(g, 5, 0x14, 1, at, v2(0, 0), -1, seed);
     }
-    if (is_enemy(o)) {
+    // the damage path belongs to the tears that do not blast on contact (but Ludovico's)
+    int plain = (tr->tear_flags & 0x1000000000001000ull) != 0x1000;
+    if (plain && is_enemy(o)) {
         // an armoured knight only takes the hits that come at the side it faces (a
         // piercing tear and tear flag 1 against 0x12e skip the test)
         int hurt = 1;
@@ -35225,8 +35245,8 @@ hit:
         }
     }
     // Fire Mind's burning tear turns explosive (0x1000) on one hit in 10 - Luck * 0.7 (at
-    // least 1) but against a fireplace; the blast at its death is not ported
-    if ((tr->tear_flags & 0x400000) && ot != 0x21) {
+    // least 1) but against a fireplace: its next hit and its death blast (is_tear_update)
+    if (plain && (tr->tear_flags & 0x400000) && ot != 0x21) {
         int n = 10 - (int)(0.7f * g->player.luck);
         uint32_t r = is_random_n(&g->mt, n < 1 ? 1 : (uint32_t)n);
         if (r == 0 && (!(tr->tear_flags & 0x1000000000000000ull)
@@ -35234,11 +35254,22 @@ hit:
             tr->tear_flags |= 0x1000;
         }
     }
-    if ((ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
+    if (plain && (ot == 0xe || ot == 0x12) && !(tr->tear_flags & 0x202)) {
         o->vel = v2_add(o->vel, v2_mul(t->vel, 0.5f));
     }
     if (is_vulnerable_enemy(o)) {
         is_tear_flag_effects(g, o, t);
+    }
+    if (!plain) {
+        // an explosive tear dies on the body (death reason 0x28) without its trigger
+        // collision; its blast comes at its death (is_tear_update)
+        tr->death_reason |= 0x28;
+        t->dead = 1;
+        if (0 <= t->parent && g->ent[t->parent].type == 1
+                && is_has_collectible(&g->player, 0x175)) {
+            is_add_dead_eye_charge(g);
+        }
+        return 0;
     }
     is_tear_trigger_collision(g, t);
     // Rubber Cement (0x80000) throws the tear back off the target; a piercing one rolls the
