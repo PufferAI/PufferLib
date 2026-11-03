@@ -4590,6 +4590,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # contagious, whose deaths fart in turn
     "items-contagion": (lambda g, t, f, r: items_walk(g, t, f, r, [466], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Aries (300): the speed up, and the 18-damage ram of a player faster than 4 into the
+    # gapers
+    "items-aries": (lambda g, t, f, r: items_walk(g, t, f, r, [300], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

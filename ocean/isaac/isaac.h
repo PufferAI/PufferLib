@@ -11178,7 +11178,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         191, 199, 202, 205, 210, 212, 213, 214, 215,
         220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
-        299, 300, 308, 311, 316, 327, 328, 329, 332,
+        299, 308, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
@@ -35170,6 +35170,13 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                     e->status[10] = 240;
                 }
             }
+        }
+        // Aries (300): a player faster than 4 rams the enemy for 18 (damage flags 0x40);
+        // the temporary effects' 40-damage rams before it (0x4d, 0x5d, 0x53 and Taurus'
+        // 299) belong to masked actives and an unported item
+        if (!(e->flags & 0x10) && is_has_collectible(&g->player, 300)
+                && 4.0f < v2_len(o->vel)) {
+            is_take_damage(g, e, 18.0f, 0x40, 0x1e, (int)(o - g->ent));
         }
         if (e->x54c) {
             is_kill(g, e);
