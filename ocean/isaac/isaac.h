@@ -27395,16 +27395,37 @@ IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m) {
 
 // Entity_Familiar::ai_chubby: Little Chubby (and Big Chubby, 0x68) follows the player and
 // charges along the shoot direction when the button is held (GridCollisionClass 4 while
-// charging, the grid under it damaged, the velocity halved until it stops). Jaw Bone (0x82)
-// is thrown instead: it grabs the last free basic pickup it overlaps and carries it, turns
-// back at a wall, out of the room or with its cargo, and comes back at 10 until within 40,
-// where it drops the cargo and rests 30 frames
+// charging, the grid under it damaged, the velocity halved until it stops). Bob's Brain
+// (0x3b) charges the same way unless another one is out, and after its blast (SubType 1)
+// it follows hidden for 301 frames, leaves a poof, steps SubType up to 4 and reappears.
+// Jaw Bone (0x82) is thrown instead: it grabs the last free basic pickup it overlaps and
+// carries it, turns back at a wall, out of the room or with its cargo, and comes back at 10
+// until within 40, where it drops the cargo and rests 30 frames
 IS_FN void is_ai_chubby(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     IsPlayer* p = &g->player;
     int v = e->variant;
-    assert(e->subtype == 0);   // the chubby's "appear" sub-state
+    if (e->subtype != 0) {
+        e->ent_coll = 0;
+        e->visible = 0;
+        is_familiar_follow_parent(g, e);
+        if (3 < e->subtype) {
+            e->subtype = 0;
+            f->fire_cooldown = v == 0x3b ? 0x3c : 0;
+            is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+            return;
+        }
+        if (f->state++ < 0x12d) {
+            return;
+        }
+        if (e->subtype == 1) {
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xf);
+        }
+        e->subtype++;
+        return;
+    }
     e->visible = 1;
     f->state = 0;
     int dir = p->fire_direction;
@@ -27490,7 +27511,18 @@ IS_FN void is_ai_chubby(IsGame* g, int s) {
     if (v != 0x82) {
         e->flip_x = dir == 0;
     }
-    assert(v != 0x3b);   // the twins' shared charge check
+    if (v == 0x3b) {
+        // one Bob's Brain at a time: none charges while another (SubType 0) is out
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_type(g, 3, 0x3b, q);
+        for (int k = 0; k < n; k++) {
+            const IsEnt* o = &g->ent[q[k]];
+            if (o->u.familiar.fire_cooldown < 0 && o->subtype == 0) {
+                e->ent_coll = coll;
+                return;
+            }
+        }
+    }
     if (0 < f->fire_cooldown) {
         e->ent_coll = coll;
         return;
@@ -28785,7 +28817,7 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             }
             if (!done) {
                 if (v != 0x75 && v != 0x21) {
-                    assert(v != 0x2a && v != 0x38 && v != 0x3b);
+                    assert(v != 0x2a && v != 0x38);
                     is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, (int)(e - g->ent));
                     assert(v != 0x6a && v != 0x79 && v != 0x80);
                 }
@@ -28812,9 +28844,11 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             if (v == 0x82) {
                 f->fire_cooldown = -2;
             }
-            if (v == 0x3a && e->subtype == 0 && 0x15 <= is_room_frame_count(g)) {
-                // BBF's blast: 60 damage (85 with BFFS, 50 more with the bomb variants
-                // 1, 6 and 10) with the player's bomb flags; it then hides for 300 frames
+            if ((v == 0x3a || v == 0x3b) && e->subtype == 0 && 0x15 <= is_room_frame_count(g)) {
+                // BBF's and Bob's Brain's blast: 60 damage (85 with BFFS, 50 more with the
+                // bomb variants 1, 6 and 10) with the player's bomb flags; BBF then hides for
+                // 300 frames, the brain poisons the enemy (80 frames, 160 with BFFS) and
+                // counts its State from 0
                 float dmg = (mult - 1.0f) * 25.0f + 60.0f;
                 uint64_t bomb_flags = is_get_bomb_flags(&g->player);
                 int bv = is_get_bomb_variant(&g->player, 0, 0);
@@ -28824,7 +28858,12 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                 is_bomb_explosion_effects(g, e->pos, dmg, bomb_flags, (int)(e - g->ent), 1.0f,
                     1, 0);
                 e->subtype = 1;
-                f->f_10f8 = 300;
+                if (v == 0x3a) {
+                    f->f_10f8 = 300;
+                } else {
+                    is_add_poison(g, o, (int)(e - g->ent), (int)(mult * 80.0f));
+                    f->state = 0;
+                }
             }
         }
     }
