@@ -3661,6 +3661,11 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
             dmg = dmg * 3.0f;
         }
     }
+    // Lost Contact (or its temporary effect): the shielded tear, variant 10 (Explosivo's
+    // roll before it belongs to an unported item)
+    if (is_has_collectible(p, 0xd5) || is_has_effect(p, 0xd5)) {
+        variant = 10;
+    }
     if (is_has_collectible(p, 0x1c5)) {
         variant = 0x1d;
     }
@@ -11626,7 +11631,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69,
         81, 116, 125, 134, 135,
         139, 152, 161, 168,
-        191, 199, 202, 205, 212, 213, 215,
+        191, 199, 202, 205, 212, 215,
         220, 229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
@@ -36091,14 +36096,14 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // Entity_Tear::handle_collision's body (FUN_006cf790) for a plain tear and enemy: the hit
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push);
 // an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
-// Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
+// Only variant 9 branches in the body (10 against shots only; 2's and 0x1e's particles need flag
 // 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
 // (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Mysterious
 // Liquid (1 << 43) and Pop! (1 << 56) act in the tear's own update only, Holy Light's beam
 // (1 << 37) in ApplyTearFlagEffects
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x110aeb201fd73ffull));
+    assert(t->variant != 9 && !(tr->tear_flags & ~0x110aeb201fd73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -36108,8 +36113,21 @@ IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
         }
         assert(!o->u.bomb.is_fetus);   // a Dr. Fetus bomb shrugs off enemy tears
     }
-    if (ot == 0x197 || ot == 0x123 || ot == 0x19b || ot == 9) {
+    if (ot == 0x197 || ot == 0x123 || ot == 0x19b) {
         assert(0);
+    }
+    // a shot (Lost Contact's pass) dies on a variant 10 tear, or on one whose owner (a tear
+    // parent's own parent) is the player or familiar 0x50; any other tear passes it
+    if (ot == 9) {
+        int own = t->parent;
+        if (0 <= own && g->ent[own].type == 2) {
+            own = g->ent[own].parent;
+        }
+        if (t->variant != 10 && (own < 0 || (g->ent[own].type != 1
+                && (g->ent[own].type != 3 || g->ent[own].variant != 0x50)))) {
+            return 1;
+        }
+        o->dead = 1;
     }
     for (int i = 0; i < tr->n_hit; i++) {
         if (tr->hit[i] == o->index) {
@@ -37155,7 +37173,9 @@ IS_FN void is_collide_all(IsGame* g) {
     is_space_collide_self(g, pr, sk);
     is_space_collide(g, pr, sh, sn);
     // the shots against the tears with Lost Contact
-    assert(!is_has_collectible(&g->player, 0xd5));
+    if (is_has_collectible(&g->player, 0xd5)) {
+        is_space_collide(g, pr, sp, st);
+    }
     for (int k = 0; k < g->n_order; k++) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
