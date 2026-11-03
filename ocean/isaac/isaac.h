@@ -6103,17 +6103,17 @@ IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s, int interpolated)
     }
     if (l->rotating) {
         if (l->rot_delay == 0) {
+            // half the speed per update, while the remaining degrees keep the sign they
+            // started the update with (a zero stops at once)
             float rd = l->rot_degrees;
-            int left = 0;
-            if (rd > 0.0f || rd < 0.0f) {
+            if (rd != 0.0f) {
                 float half = l->rot_speed * 0.5f;
                 float ang = half + l->angle;
                 l->rot_degrees = rd - half;
                 l->angle = ang;
                 e->sprite_rotation = is_normalize_angle(ang - 90.0f);
-                left = l->rot_degrees > 0.0f || l->rot_degrees < 0.0f;
             }
-            if (!left) {
+            if (0.0f <= rd ? !(0.0f < l->rot_degrees) : !(l->rot_degrees < 0.0f)) {
                 l->rotating = 0;
             }
         } else {
@@ -19355,6 +19355,57 @@ IS_FN void is_ai_boomfly(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_deaths_head for Death's Head (212.0, invincible: flag 1), the Dank Death's
+// Head (212.1) and the Flesh Death's Head (286). Each starts on a random unit velocity and
+// bounces diagonally like a boom fly (confused, it wanders: MoveRandomly). All but the
+// Dank one fade out (state 0x12, sound 0x13c, no collision) once no enemy is left alive
+// (with the room's pressure plates, only while its clear countdown is below 9), and the
+// Flesh one bursts into a ring of shots (mode 9, its circle angle Random() * 360 - 180)
+// then or when it dies. The tints only draw
+IS_FN IS_NOINLINE void is_ai_deaths_head(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        e->grid_coll = 3;
+        if (e->type == 0xd4 && e->variant == 0) {
+            e->invincible = 1;
+            e->flags |= 1;
+        }
+        e->vel = is_random_unit_vector(g);
+        return;
+    }
+    e->friction = e->friction * 0.9f;
+    if (n->state == 4) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+    }
+    if (is_alive_enemy_count(g, e) < 1 && (!g->room_plates || g->room.clear_countdown < 9)
+            && n->state != 0x12 && !(e->type == 0xd4 && e->variant == 1)) {
+        n->state = 0x12;
+        n->state_frame = 0;
+        is_sound(g, 0x13c, 0x3c);
+        e->ent_coll = 0;
+    }
+    if (!(e->flags & 0x200)) {
+        V2 acc = v2(0.45f, 0.45f);
+        if (e->vel.x <= 0.0f && e->vel.x != 0.0f) {
+            acc.x = -acc.x;
+        }
+        if (e->vel.y <= 0.0f && e->vel.y != 0.0f) {
+            acc.y = -acc.y;
+        }
+        e->vel = v2_add(e->vel, v2_div(acc, e->friction));
+    } else {
+        is_pf_move_randomly(g, s, 0);
+    }
+    if ((e->dead || n->state == 0x12) && e->type == 0x11e) {
+        IsParams q = is_params(g);
+        q.circle_angle = is_random(&g->mt) * 360.0f - 180.0f;
+        int16_t out[IS_MAX_SHOTS];
+        is_fire_projectiles(g, s, e->pos, v2(7.0f, 6.0f), 9, &q, out);
+    }
+}
+
 // Entity_NPC::ai_host for the host (27) and the red host (variant 1): it hides while its
 // damage is queued, then shoots a pair of shots at a range, and turns red when bombed
 IS_FN IS_NOINLINE void is_ai_host(IsGame* g, int s) {
@@ -24069,23 +24120,24 @@ IS_FN void is_ai_crispy(IsGame* g, int s) {
     e->friction = (burn * 0.15f + 0.8f) * e->friction;
 }
 
-// Entity_NPC::ai_bony_skinny: Bony (0xe2: the walking bones that shoot) and Bony2 (0xe3,
-// which plays the same walk), the Drowned/Burning Bony variants. The 0xe2 walks at the
-// player, fires a variant-1 bone when its Attack animation's Shoot event fires and, on
-// death, either morphs into 0xe3 or bursts into attack flies. The Crispy (0xe2 variant 2)
-// is ai_crispy. 0x115 (the scarred bony) is not on floors 1-6 and stays asserted.
+// Entity_NPC::ai_bony_skinny: the Skinny (0xe2) walks the target path, leaving small blood
+// creeps; Bony (0xe3) and Black Bony (0x115) wander axis-aligned and, with the player lined
+// up within 200, throw a bone (a variant-1 shot) at their Attack's Shoot event, Black Bony
+// three times (the attack replayed twice), and Black Bony dies in a 40/60 blast (its crater
+// saved). A dead 0xe2 variant 1 morphs into 0xe3 or bursts into attack flies. The Crispy
+// (0xe2 variant 2) is ai_crispy.
 IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
-    assert(t == 0xe2 || t == 0xe3);
+    assert(t == 0xe2 || t == 0xe3 || t == 0x115);
     assert(!(t == 0xe2 && e->variant == 2));   // ai_crispy's dark fire: the effects slice
     if (n->state == 0) {
         n->state = 4;
         if (t == 0xe2) {
             is_sprite_play_overlay(&e->sprite, IS_AN_Head, 0);
         }
-        if (t == 0xe3) {
+        if (t == 0xe3 || t == 0x115) {
             e->flags |= 0x10000;
         }
         return;
@@ -24114,7 +24166,7 @@ IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
                 wf->timeout = 0x1e;
                 wf->lifespan = 0x1e;
             }
-        } else if (t == 0xe3) {
+        } else if (t == 0xe3 || t == 0x115) {
             if (is_frame(g, e, 0x1e, e->index) && is_random_n(&g->mt, 3) == 0) {
                 is_sound(g, 0x74, 0x78);
             }
@@ -24173,7 +24225,9 @@ IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
         }
         if (is_sprite_finished(&e->sprite, -1)) {
             if (t == 0x115 && n->state_frame < 2) {
-                assert(0);   // the scarred bony replays its animation twice
+                // Black Bony replays its attack (forced) twice
+                is_sprite_play(&e->sprite, IS_TAB(IS_ANIMS)[e->sprite.base.anim].name, 1);
+                n->state_frame++;
             } else {
                 n->state = 4;
             }
@@ -24198,6 +24252,14 @@ IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
                 g->ent[fly].flags &= ~4ull;
             }
         }
+    } else if (e->dead && t == 0x115) {
+        // Black Bony's death blast: a 40/60 BombDamage, then its crater (saved) and
+        // explosion
+        is_bomb_damage(g, e->pos, 40.0f, 60.0f, 1, s, 0, 4, 0);
+        is_save_effect(g, 0x12, is_mt_u32(&g->mt));
+        is_cosmetic_effect(g, 0x12);
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 1);
     }
     e->friction = e->friction * 0.8f;
 }
@@ -25069,6 +25131,10 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x12f:
         is_ai_blister(g, s);
         break;
+    case 0xd4:
+    case 0x11e:
+        is_ai_deaths_head(g, s);
+        break;
     case 0xdc:
         is_ai_squirt(g, s);
         break;
@@ -25225,6 +25291,7 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xe2:
     case 0xe3:
+    case 0x115:
         if (g->ent[s].type == 0xe2 && g->ent[s].variant == 2) {
             is_ai_crispy(g, s);
         } else {
@@ -34888,7 +34955,8 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
-        || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f);
+        || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
+        || t == 0x11e);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
@@ -34978,6 +35046,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     // two ring-of-flies bodies ignore each other (its pair rule, past the 0x15 group)
     if (t == 0xde && ot2 == 0xde) {
+        return 1;
+    }
+    // a Death's Head (212) ignores every other body (LAB_005af42a)
+    if (t == 0xd4 && ot2 != 0xd4) {
         return 1;
     }
     // Dingle (and 0x192) ignores its Corn Mines; a Corn Mine the player touches dies (its

@@ -2541,6 +2541,25 @@ def blisters(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def black_bonies(g, t, frames, rng):
+    # Black Bonies (277): the Bony walk, three bone throws per attack, and the 40/60 blast
+    # (with its saved crater) each dies in
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(3):
+        spawn(g, 277, 0, 160 + 150 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
+def deaths_heads(g, t, frames, rng):
+    # Death's Heads: the invincible one (212.0), two Dank ones (212.1) the shots kill and a
+    # Flesh one (286); the diagonal bounce, then the fade-out of all but the Dank ones once
+    # no enemy is left, the Flesh one bursting into its ring
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i, (tp, v) in enumerate([(212, 0), (212, 1), (212, 1), (286, 0)]):
+        spawn(g, tp, v, 160 + 110 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 def gurglings_plain(g, t, frames, rng):
     # three plain Gurglings (0xed variant 0): the creep trail and the ring at each stop
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -4890,6 +4909,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "blue-gapers": (blue_gapers, ["--set-stage=1", "--set-stage-type=0"]),
     "blisters": (blisters, ["--set-stage=1", "--set-stage-type=0"]),
+    "black-bonies": (black_bonies, ["--set-stage=1", "--set-stage-type=0"]),
+    "deaths-heads": (deaths_heads, ["--set-stage=1", "--set-stage-type=0"]),
     "gurglings-plain": (gurglings_plain, ["--set-stage=1", "--set-stage-type=0"]),
     "mr-mines": (mr_mines, ["--set-stage=3", "--set-stage-type=0"]),
     "mr-mines-flooded": (lambda g, t, f, r: mr_mines(g, t, f, r, False),
