@@ -4676,6 +4676,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # marking touch; a marked gaper drops a black heart on one death in five
     "items-serpents-kiss": (lambda g, t, f, r: items_walk(g, t, f, r, [393], bits=8 | 32,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Metal Plate (449): one pooter shot in four (its collectible RNG, drawn on every hit)
+    # turns back as a homing, confusing tear
+    "items-metal-plate": (lambda g, t, f, r: items_walk(g, t, f, r, [449], bits=8,
+        foe_types=(14, 14)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

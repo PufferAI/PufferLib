@@ -4273,8 +4273,19 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             return 0;
         }
     }
-    // Cone Head shrugs off one hit in five (its collectible RNG; the blue tint only draws).
-    // Metal Plate's block comes before it in the game: unported
+    // Metal Plate: one hit in four (its collectible RNG, drawn on every hit) by a projectile
+    // fires a homing, confusing tear (0x4004) back at 10 against the projectile's velocity
+    // (FireTear: not an eye tear, no tractor beam, no streak end), updated once more, and
+    // does nothing (the tear's grey tint only draws)
+    if (is_has_collectible(p, 0x1c1) && is_rng_int(&p->item_rng[0x1c1], 4) == 0
+            && src_type == 9) {
+        V2 back = v2_mul(v2_resize(g->ent[src].vel, 10.0f), -1.0f);
+        int c = is_player_fire_tear(g, e->pos, back, 7);
+        g->ent[c].u.tear.tear_flags |= 0x4004;
+        is_tear_update(g, c);
+        return 0;
+    }
+    // Cone Head shrugs off one hit in five (its collectible RNG; the blue tint only draws)
     if (is_has_collectible(p, 0x1c9) && is_rng_int(&p->item_rng[0x1c9], 5) == 0) {
         return 0;
     }
@@ -11294,7 +11305,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 350, 353, 356, 367, 374, 376,
         377, 378, 380, 382, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
-        434, 440, 444, 445, 446, 448, 449, 450, 451, 452, 459, 460, 461,
+        434, 440, 444, 445, 446, 448, 450, 451, 452, 459, 460, 461,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
