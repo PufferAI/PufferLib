@@ -11468,7 +11468,9 @@ IS_FN void is_add_coins(IsGame* g, int n) {
     int c = n + p->num_coins;
     p->num_coins = c < 99 ? (c < 1 ? 0 : c) : 99;
     if (is_has_collectible(p, 0x6d)) {
-        assert(0);  // EvaluateItems
+        // Money = Power: the damage follows the coins at once (cache flag 1, EvaluateItems)
+        p->dirty |= 1;
+        is_evaluate_items(g);
     }
     if (is_has_collectible(p, 0x1f5)) {
         assert(0);  // Keeper's sack thresholds

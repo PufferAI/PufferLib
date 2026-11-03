@@ -1791,6 +1791,13 @@ def pickups(g, t, frames, rng):
     walk(g, t, frames, rng, bits=32, award=True)
 
 
+def pickups_item(g, t, frames, rng, item):
+    # the pickups scenario holding an item that answers the pickups (Money = Power's damage
+    # follows every coin)
+    g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
+    pickups(g, t, frames, rng)
+
+
 def slot_variant(g, t, frames, rng, variant, coins=40, keys=4, bombs=4, explode=0):
     # a slot (6) of one variant in the middle of the start room. The player starts below it
     # and steers into it, so every contact buys (coins, keys or bombs) and the payment
@@ -5061,6 +5068,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "leeches": (leeches, ["--set-stage=1", "--set-stage-type=0"]),
     "spittingmaggots": (spittingmaggots, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups": (pickups, ["--set-stage=1", "--set-stage-type=0"]),
+    "pickups-money-power": (lambda g, t, f, r: pickups_item(g, t, f, r, 109),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "pickups-random": (random_pickups, ["--set-stage=1", "--set-stage-type=0"]),
     "pickups-pedestal-grid": (pedestal_grid, ["--set-stage=1", "--set-stage-type=0"]),
     "pedestal": (pedestal, ["--set-stage=1", "--set-stage-type=0"]),
