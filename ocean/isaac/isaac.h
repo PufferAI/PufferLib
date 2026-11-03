@@ -2894,11 +2894,10 @@ IS_FN void is_update_strange_attractor(IsGame* g, V2 pos) {
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: wiggle, orbit, wait, quad split,
-    // bounce, shrink, pulse, spiral, flat, square, glow, 1 << 35, continuum, tractor beam,
-    // mysterious liquid, 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser shot, flat stone
-    // and Ludovico's
-    assert(!(t->tear_flags & 0x1f8159198e2f0400ull));
+    // the flags whose Update branches are not ported: wiggle, orbit, wait, bounce, shrink,
+    // pulse, spiral, flat, square, glow, 1 << 35, continuum, tractor beam, mysterious liquid,
+    // 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1f8159198e2b0400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -2984,6 +2983,39 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         }
         if (snd != 0) {
             is_sound(g, snd, 2);
+        }
+        if (t->tear_flags & 0x40000) {
+            // Cricket's Body: four tears at right angles (the first in a random direction
+            // at the dying tear's speed, 10 when it rests) start a step back with half the
+            // damage, 0.6 of the scale and half the player's tear height, each updated at
+            // once. Flat Stone's bounce (another flag mask) never reaches here
+            const IsPlayer* p = &g->player;
+            V2 d = is_random_unit_vector(g);
+            d = v2_mul(d, v2_len_sq(e->vel) < 0.1f ? 10.0f : v2_len(e->vel));
+            for (int i = 0; i < 4; i++) {
+                V2 cv = i < 2 ? d : v2(d.y, -d.x);
+                if (i & 1) {
+                    cv = v2(-cv.x, -cv.y);
+                }
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, 2, e->variant, 0, v2_sub(e->pos, e->vel), cv, e->parent,
+                    seed);
+                IsEnt* ce = &g->ent[c];
+                ce->u.tear.height = p->tear_height * 0.5f;
+                ce->u.tear.falling_accel = t->falling_accel;
+                float fs = p->tear_falling_speed;
+                if (0.0f < fs) {
+                    fs = fs * 0.3f;
+                }
+                ce->u.tear.falling_speed = is_random(&g->mt) * 0.2f - fs;
+                ce->coll_damage = e->coll_damage * 0.5f;
+                ce->u.tear.base_damage = ce->coll_damage;
+                ce->u.tear.tear_flags = t->tear_flags & 0xe5fdfffffffbffbfull;
+                is_tear_set_scale(ce, t->scale * 0.6f);
+                ce->parent = e->parent;
+                is_tear_update(g, c);
+                is_hook(g, 'E', c);   // the child's own update, inside the parent's
+            }
         }
         if (v != 0) {
             is_mt_u32(&g->mt);
