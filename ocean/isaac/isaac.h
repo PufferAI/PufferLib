@@ -28908,6 +28908,34 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.8f;
         break;
     }
+    case 0x55: {
+        // Entity_Familiar::ai_lost_fly: Lost Fly crawls along the walls, 3 a frame from its
+        // TargetPosition: blocked ahead it turns left and waits, at an outside corner (open
+        // diagonally ahead to its right, closed to its right) it turns right. State keeps
+        // the cell it started in, the only one whose crossing is not checked
+        if (v2_is_zero(e->target_pos)) {
+            e->target_pos = e->pos;
+            f->state = is_grid_index(&g->room, e->pos);
+        }
+        e->friction = e->friction * 0.6f;
+        e->pos = e->target_pos;
+        V2 step = v2_mul(is_axis_dir(f->move_direction), 3.0f);
+        int i = is_grid_index(&g->room, v2_add(e->pos, step));
+        if (i != f->state) {
+            if (1 < (uint32_t)is_grid_collision(&g->room, i)) {
+                f->move_direction = (f->move_direction + 3) % 4;
+                break;
+            }
+            V2 side = v2_mul(is_axis_dir((f->move_direction + 1) % 4), 3.0f);
+            if ((uint32_t)is_grid_collision_at(&g->room, v2_add(v2_add(e->pos, side), step)) < 2
+                    && 1 < (uint32_t)is_grid_collision_at(&g->room, v2_add(e->pos, side))) {
+                f->move_direction = (f->move_direction + 1) % 4;
+            }
+        }
+        e->target_pos = v2_add(e->target_pos, step);
+        e->vel = step;
+        break;
+    }
     case 0x4d:
         is_ai_bluebabyfriend(g, e);
         break;
@@ -29891,7 +29919,12 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
         is_sprite_play(&e->sprite, IS_AN_Appear, 0);
         break;
     }
-    case 0x55: case 0x73: case 0x76: case 0x77: case 0x78:
+    case 0x55:
+        // Lost Fly starts along the room's bottom (MoveDirection 3) from where it spawns
+        f->move_direction = 3;
+        e->target_pos = v2(0, 0);
+        break;
+    case 0x73: case 0x76: case 0x77: case 0x78:
     case 0x7a: case 0x7d: case 0x80: case 900:
         assert(0);
         break;
