@@ -27966,6 +27966,23 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         e->friction *= 0.8f;
         break;
     }
+    case 0x3f: {
+        // Entity_Familiar::ai_bird for Lil' Haunt: it chases the enemy within 100 or follows
+        // the player from 80 away, damped by 0.9 (its alpha fade is render only)
+        is_familiar_pick_target(g, e, 100.0f, 13);
+        if (e->target < 0) {
+            V2 d = v2_sub(g->ent[f->player].pos, e->pos);
+            if (6400.0f < v2_len_sq(d)) {
+                e->vel = v2_add(e->vel, v2_norm(d));
+            }
+        } else {
+            e->vel = v2_add(e->vel, v2_norm(v2_sub(g->ent[e->target].pos, e->pos)));
+        }
+        is_sprite_play(&e->sprite, e->target < 0 ? IS_AN_Float : IS_AN_FloatChase, 0);
+        e->flip_x = 0.0f < e->vel.x;
+        e->vel = v2_mul(e->vel, 0.9f);
+        break;
+    }
     case 0x10: {
         // Entity_Familiar::ai_daddy_legs: off cooldown it steers at the enemy within 365 (led
         // by both velocities) and stomps one within 30 from its Idle (leg or arm, then its
@@ -28633,7 +28650,10 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                     is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, (int)(e - g->ent));
                     assert(v != 0x6a && v != 0x79 && v != 0x80);
                 }
-                assert(v != 0x3f);   // the d10's fear
+                // Lil' Haunt frightens the enemy it hits one time in ten
+                if (v == 0x3f && is_random_n(&g->mt, 10) == 0) {
+                    is_add_fear(g, o, (int)(e - g->ent), -0x96);
+                }
                 if (v == 0x2b) {
                     assert(e->subtype == 0);   // Entity_Familiar::handle_collision locust effects
                     is_mt_u32(&g->mt);
