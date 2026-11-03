@@ -29108,6 +29108,30 @@ IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir) {
     return s;
 }
 
+// Entity_Familiar::fire_laser for the laser babies: while the player lives, a OneHit
+// technology beam (ShootAngle variant 2, timeout 3) along dir's axis, offset (0, -23) +
+// (-dir.y * 9 + 2 dir.x, -8 - 2 dir.x), of 3.5 damage (twice with BFFS!, twice more for
+// variant 0x4a), updated at once (its depth only draws); trinket 0x7f's homing beam would
+// be a sampled one
+IS_FN void is_familiar_fire_laser(IsGame* g, IsEnt* e, V2 dir) {
+    if (g->ent[0].dead) {
+        return;
+    }
+    assert(e->variant != 0x50);   // the multi-shot baby's FireTechLaser
+    assert(!is_has_trinket(g, &g->player, 0x7f));
+    float x2 = dir.x + dir.x;
+    V2 off = v2_add(v2(0.0f, -23.0f), v2(-dir.y * 9.0f + x2, -8.0f - x2));
+    float angle = (float)is_direction(dir) * 90.0f - 180.0f;
+    int l = is_laser_shoot_angle(g, 2, e->pos, angle, 3, off, (int)(e - g->ent));
+    g->ent[l].u.laser.one_hit = 1;
+    float mult = is_has_collectible(&g->player, 0xf7) ? 2.0f : 1.0f;
+    if (e->variant == 0x4a) {
+        mult = mult + mult;
+    }
+    g->ent[l].coll_damage = mult * 3.5f;
+    is_laser_update(g, l);
+}
+
 // Entity_Familiar::shoot: the familiar fires along the player's head direction, half a
 // second apart (0x1e frames, 0x3c for variant 0x51)
 IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
@@ -29140,7 +29164,7 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
         if (e->variant == 0x50) {
             assert(0);   // the multi-shot baby (GetMultiShotParams)
         } else if (e->variant == 6) {
-            assert(0);   // Robo-Baby's fire_laser: Entity_Laser (fliers slice)
+            is_familiar_fire_laser(g, e, is_axis_dir(dir));
         } else if (e->variant == 0x36) {
             assert(0);   // Rotten Baby's AddBlueFlies / pick_enemy_target
         } else if (e->variant == 0x61) {
@@ -29255,6 +29279,79 @@ IS_FN void is_ai_bluebabyfriend(IsGame* g, IsEnt* e) {
     e->vel.y = (y * k + vy) * 0.775f;
     V2 in = is_clamped_position(&g->room, e->pos);
     e->vel = v2_add(e->vel, v2_mul(v2_sub(in, e->pos), 0.5f));
+}
+
+// Entity_Familiar::ai_robobaby2: Robo-Baby 2.0 flies where the shoot buttons point while the
+// player's controls are on (the push normalized past length 1, then times 1.25): it keeps the
+// velocity along the push and 0.8 of the rest, adds (3 plus a fifth of any motion against
+// the push) * 0.425 along it, damps to 0.775 and adds half the way back into the room. Every
+// 10th frame it fires fire_laser along the axis of the nearest vulnerable enemy within 200
+// in a clear line (after a pick the game compares the distances against the picked enemy's
+// position, not its offset)
+IS_FN void is_ai_robobaby2(IsGame* g, IsEnt* e) {
+    IsFamiliar* f = &e->u.familiar;
+    const IsPlayer* p = &g->player;
+    V2 dir = v2(0, 0);
+    if (p->controls_enabled && p->controls_cooldown < 1) {
+        dir.x = (0.0f - is_btn(g->held, IS_BTN_SHOOTLEFT)) + is_btn(g->held, IS_BTN_SHOOTRIGHT);
+        dir.y = (0.0f - is_btn(g->held, IS_BTN_SHOOTUP)) + is_btn(g->held, IS_BTN_SHOOTDOWN);
+        if (1.0f < v2_len(dir)) {
+            dir = v2_norm(dir);
+        }
+    }
+    dir.y = dir.y * 1.25f;
+    dir.x = dir.x * 1.25f;
+    if (dir.x == 0.0f && dir.y == 0.0f) {
+        f->move_direction = 3;
+    } else if (fabsf(dir.x) <= fabsf(dir.y)) {
+        f->move_direction = 0.0f < dir.y ? 3 : 1;
+    } else {
+        f->move_direction = 0.0f < dir.x ? 2 : 0;
+    }
+    if (dir.x != 0.0f || dir.y != 0.0f) {
+        V2 along = v2_mul(dir, v2_dot(dir, e->vel));
+        V2 rest = v2_mul(v2_sub(e->vel, along), 0.79999995f);
+        e->vel = v2_add(along, rest);
+    }
+    float brake = v2_dot(dir, e->vel) * -0.2f;
+    if (!(0.0f < brake)) {   // maxss against 0
+        brake = 0.0f;
+    }
+    e->vel = v2_add(e->vel, v2_mul(dir, (brake + 3.0f) * 0.425f));
+    e->vel = v2_mul(e->vel, 0.775f);
+    V2 in = is_clamped_position(&g->room, e->pos);
+    e->vel = v2_add(e->vel, v2_mul(v2_sub(in, e->pos), 0.5f));
+    if (is_frame(g, e, 10, 0)) {
+        int16_t q[IS_MAX_ENT];
+        int n = is_query_radius(g, e->pos, 200.0f, 8, q);
+        V2 best = v2(1000.0f, 1000.0f);
+        const IsEnt* target = NULL;
+        for (int k = 0; k < n; k++) {
+            const IsEnt* o = &g->ent[q[k]];
+            if (!is_vulnerable_enemy(o) || (o->flags & 0x20000000)) {
+                continue;
+            }
+            if (v2_len_sq(best) <= v2_len_sq(v2_sub(o->pos, e->pos))
+                    || !is_check_line(&g->room, e->pos, o->pos, 3, 0, 0, 0)) {
+                continue;
+            }
+            best = o->pos;
+            target = o;
+        }
+        if (target != NULL) {
+            V2 d = v2_sub(target->pos, e->pos);
+            if (fabsf(d.x) <= fabsf(d.y)) {
+                f->shoot_direction = 0.0f < d.y ? 3 : 1;
+            } else {
+                f->shoot_direction = 0.0f < d.x ? 2 : 0;
+            }
+            f->head_frame_delay = 0xd;
+            is_familiar_fire_laser(g, e, is_axis_dir(f->shoot_direction));
+        }
+    }
+    if (0 < f->head_frame_delay) {
+        f->head_frame_delay--;
+    }
 }
 
 // Entity_Familiar::ai_chubby: Little Chubby (and Big Chubby, 0x68) follows the player and
@@ -30670,6 +30767,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x5a:
     case 0x66:
         is_familiar_bum(g, s);
+        break;
+    case 0x35:
+        is_ai_robobaby2(g, e);
         break;
     case 0x3d:
         is_familiar_follow_parent(g, e);

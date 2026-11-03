@@ -4729,6 +4729,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # brimstone beam when the shooting stops, through the gapers
     "items-lil-brimstone": (lambda g, t, f, r: items_walk(g, t, f, r, [275],
         bits=8 | 64 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0
+    # (267) flies where the shoot buttons point and beams the nearest gaper every 10th frame
+    "items-robo-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [95],
+        bits=8 | 64 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-robo-baby-2": (lambda g, t, f, r: items_walk(g, t, f, r, [267],
+        bits=8 | 64 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
