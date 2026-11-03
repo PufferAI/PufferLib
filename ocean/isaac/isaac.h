@@ -4075,6 +4075,15 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
             is_remove_effect(g, 0x1ba);
         }
     }
+    // Entity_Player::update_effects: Linger Bean puts a brown cloud (effect 0x69) at the
+    // player on the first two frames of every 450 the shoot keys stay held (outside a stage
+    // transition, with the controls and the shooting free)
+    if (!interp && is_has_collectible(p, 0x1bf) && !g->stage_trans_state
+            && p->controls_enabled && p->controls_cooldown < 1 && p->shooting_cooldown < 1
+            && (uint32_t)p->shoot_frames % 0x1c2 < 2 && 1 < (uint32_t)p->shoot_frames) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        is_spawn(g, 1000, 0x69, 0, e->pos, v2(0, 0), 0, seed);
+    }
     // Entity_Player::Update: a shot (LastActionTriggers bit 4) ends Camo Undies' effect, on
     // either update (not in challenge 0x21)
     if (g->lin.challenge_id != 0x21 && is_has_effect(p, 0x1f1)
@@ -11182,7 +11191,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 350, 353, 356, 367, 373, 374, 375, 376,
         377, 378, 380, 382, 391, 392, 393, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 429, 432, 433,
-        434, 440, 444, 445, 446, 447, 448, 449, 450, 451, 452, 459, 460, 461,
+        434, 440, 444, 445, 446, 448, 449, 450, 451, 452, 459, 460, 461,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
@@ -17165,13 +17174,14 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         return;
     }
     // the room's ambient dust (0x15), the Duke of Flies' fly (0x21), the gaper's blood
-    // explosion (0x33), X-Ray Vision's wall hole (0x24) and the dark fire (0x42): Init sets
-    // nothing the sim reads past the defaults (the 0x21's "White" animation and the 0x24's
-    // sheets are stage sprite swaps, the 0x15 sets field_0x680, which nothing reads, and
-    // the 0x42's State/Timeout are drawn by its first update; the 0x33's spawner passes
-    // SubType 1 for its player damage)
+    // explosion (0x33), X-Ray Vision's wall hole (0x24), the dark fire (0x42) and Linger
+    // Bean's cloud (0x69): Init sets nothing the sim reads past the defaults (the 0x21's
+    // "White" animation and the 0x24's sheets are stage sprite swaps, the 0x15 sets
+    // field_0x680, which nothing reads, the 0x42's State/Timeout are drawn by its first
+    // update and the 0x69's PoofStart is its default animation, its RenderZOffset visual;
+    // the 0x33's spawner passes SubType 1 for its player damage)
     assert(e->variant == 0x15 || e->variant == 0x21 || e->variant == 0x33
-        || e->variant == 0x24 || e->variant == 0x42);
+        || e->variant == 0x24 || e->variant == 0x42 || e->variant == 0x69);
     if (e->variant == 0x15 || e->variant == 0x21) {
         e->mass = 1.0f;
         e->ent_coll = 4;
@@ -17598,6 +17608,50 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             }
             is_remove(e);
         }
+    } else if (e->variant == 0x69) {
+        // Linger Bean's cloud: past its PoofStart it loops for 450 frames, hitting each
+        // vulnerable enemy within 50 on every 7th frame with the player's tear damage
+        // (GetTearHitParams, its rolls included) and drifting with the tears through it;
+        // dead, it plays PoofEnd and goes. It slows by 0.7 and stays inside the room
+        if (!e->dead) {
+            if (f->state == 0) {
+                if (is_sprite_finished(&e->sprite, -1)) {
+                    is_sprite_play(&e->sprite, IS_AN_PoofLoop, 0);
+                    f->state++;
+                }
+            } else {
+                int16_t out[IS_MAX_ENT];
+                if (is_frame(g, e, 7, e->index)) {
+                    int n = is_query_radius(g, e->pos, 50.0f, 8, out);
+                    for (int k = 0; k < n; k++) {
+                        IsEnt* o = &g->ent[out[k]];
+                        if (is_vulnerable_enemy(o)) {
+                            IsTearHit h = is_tear_hit_params(g, 1);
+                            is_take_damage(g, o, h.damage, 0, 0x1e, s);
+                        }
+                    }
+                }
+                int n = is_query_radius(g, e->pos, 50.0f, 4, out);
+                for (int k = 0; k < n; k++) {
+                    const IsEnt* o = &g->ent[out[k]];
+                    if (o->type == 2) {
+                        float near = 1.0f - v2_dist(o->pos, e->pos) / 50.0f;
+                        e->vel = v2_add(e->vel, v2_mul(v2_mul(o->vel, near), 0.1f));
+                    }
+                }
+                f->state++;
+                if (0x1c2 < f->state) {
+                    e->dead = 1;
+                }
+            }
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_PoofEnd, 0);
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_remove(e);
+            }
+        }
+        e->vel = v2_mul(e->vel, 0.7f);
+        e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 0, 0, 0);
     } else {
         // the creeps: 0x16..0x1a, the player's red creep (0x2e) and the slippery one (0x5e)
         assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e || e->variant == 0x5e);

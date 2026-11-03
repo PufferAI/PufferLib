@@ -3469,6 +3469,33 @@ def items_backstabber(g, t, frames, rng):
     items_walk(g, t, frames, rng, [506], bits=8, foe_types=(29, 13))
 
 
+def items_linger_bean(g, t, frames, rng):
+    # Linger Bean (447): with a shoot key held throughout (its direction changing), a brown
+    # cloud (1000.105) at the player every 450 held updates, hitting the maggots inside it
+    # with the tear damage and drifting with the tears; slow maggots, since a hit's
+    # animation would release the shooting
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddCollectible(447, 0, false) return 1")
+    for i in range(3):
+        spawn(g, 21, 0, 160 + 150 * i, 180 + 160 * (i % 2))
+    g.reply(["sync %d" % (1 | 16 | 1024 | 2048 | 4 | 2 | 8)])
+    held, left, n = 0, 0, 0
+    while n < frames:
+        kind, args = g.sync()
+        if kind == "F":
+            n += 1
+            if left <= 0:
+                held = rng.choice(MOVES) | rng.choice([16, 32, 64, 128])
+                left = rng.randint(1, 30)
+            left -= 1
+            x, y = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
+            for (dx, dy), back in DOORS:
+                if abs(x - dx) < 70 and abs(y - dy) < 70:
+                    held, left = (held & ~15) | back, 10
+        record_sync(g, t, kind, args, held)
+        g.reply(["held %d" % held])
+
+
 def items_vampire(g, t, frames, rng):
     g.lua('Isaac.ExecuteCommand("debug 4") return 1')
     for i in range(24):
@@ -4594,6 +4621,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # gapers
     "items-aries": (lambda g, t, f, r: items_walk(g, t, f, r, [300], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-linger-bean": (items_linger_bean, ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
