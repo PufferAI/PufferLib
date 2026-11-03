@@ -5239,12 +5239,13 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
     // enemy shot never does (its collision target is the player); the shot keeps them.
     // The eternal fire's shot (0x8000) only clears the grid collision class below. 0x100
-    // is the trail effect a dead shot leaves (handled below with 0x104). GHOST (0x10) makes
-    // the shot pass the walls and GREED (0x200) is the colour-3 champion's coin theft
+    // and ACID_GREEN (4) are the trail creep a dead shot leaves (handled below with 0x104),
+    // ACCELERATE (0x8000000) scales its velocity by Acceleration each update. GHOST (0x10)
+    // makes the shot pass the walls and GREED (0x200) is the colour-3 champion's coin theft
     // (is_proj_hit); 0x1000000 marks a shot the Stop Watch/Hourglass effects slowed (below)
     // and 0x80 a shot that hits enemies (a charmed NPC's: is_proj_hit, the collision filter),
     // 0x80000000 one that cannot hit the player (Slipped Rib's reflection: is_proj_hit)
-    assert(!(p->flags & ~0x8100ab93ull));
+    assert(!(p->flags & ~0x8900ab97ull));
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 5 || v == 6);
     if (v == 1) {
@@ -5301,10 +5302,11 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
             is_sound(g, -5.0f < p->height ? 0x102 : 0x96, 2);
         }
         if (p->flags & 0x104) {
-            // the dead shot's trail: the real creep 0x16 (0x17 with flag 4, which the mask
-            // above leaves out) whose SpriteScale is 3, updated at once, then a blood
-            // splat of scale Random()+0.8 (cosmetic: the 'I'/'U' hooks take its draws)
-            int w = is_spawn(g, 1000, 0x16, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+            // the dead shot's trail: the real creep 0x16 (0x17, green, with flag 4) whose
+            // SpriteScale is 3, updated at once, then a blood splat of scale Random()+0.8
+            // (cosmetic: the 'I'/'U' hooks take its draws)
+            int w = is_spawn(g, 1000, (p->flags & 4) ? 0x17 : 0x16, 0, e->pos, v2(0, 0), s,
+                is_mt_u32(&g->mt));
             g->ent[w].spawner_type = e->spawner_type;
             g->ent[w].spawner_variant = e->spawner_variant;
             g->ent[w].u.eff.sprite_scale = v2(3.0f, 3.0f);
@@ -5337,6 +5339,9 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
         }
         float speed = v2_len(e->vel);
         e->vel = v2_mul(v2_norm(v2_add(v2_mul(r, 0.5f), t)), speed);
+    }
+    if (p->flags & 0x8000000) {
+        e->vel = v2_mul(e->vel, p->accel);
     }
     p->falling_speed = p->falling_speed * 0.9f + 0.1f + p->falling_accel;
     // the same effects' first slowed update halves the shot's speed for good and marks it
@@ -21334,8 +21339,10 @@ IS_FN IS_NOINLINE void is_ai_mulligan(IsGame* g, int s) {
 // A dead 0x37 with a variant explodes (BombDamage 40/60, line-checked, flags 4) into an
 // explosion; the Drowned Charger fires an eight-shot on death and walks slower; the Dank
 // Charger charges along v1, steers by it and leaves a creep. The 0xed family shares it: the
-// Gurgling (0), the Gurglings boss (1) and the Turdlings (2), the climbable host (0x191)
-// stays asserted.
+// Gurgling (0), the Gurglings boss (1) and the Turdlings (2). With The Stain (0x191, not in
+// State 0x10) in the room they all head for the nearest one (its position is their charge
+// target); on it (within its size, its Y stretched by 1/0.6) they climb: friction 0.85, no
+// charge starts and a running one ends.
 IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
@@ -21343,8 +21350,22 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
     assert(t == 0x15 || t == 0x17 || t == 0x37 || t == 0x1f || t == 0xf3 || t == 0xed);
     // the 0xed subtype 2 (its damage cap on its own kind and the troll bombs) has no trace
     assert(t != 0xed || e->subtype != 2);
-    for (int i = 0; i < g->n_order; i++) {
-        assert(g->ent[g->order[i]].type != 0x191);  // the climbable host
+    int host = -1;
+    {
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 0x191, -1, q);
+        float best = 0.0f;
+        for (int k = 0; k < nq; k++) {
+            const IsEnt* h = &g->ent[q[k]];
+            if (h->u.npc.state == 0x10) {
+                continue;
+            }
+            float d2 = v2_dist_sq(h->pos, e->pos);
+            if (d2 < best || host < 0) {
+                host = q[k];
+                best = d2;
+            }
+        }
     }
     if (e->dead) {
         if (t == 0x37 && e->variant != 0) {
@@ -21386,6 +21407,16 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             }
         }
         return;
+    }
+    int climbing = 0;
+    if (host >= 0) {
+        // the climb's sprite offset, rotation and depth only draw it
+        const IsEnt* h = &g->ent[host];
+        V2 d = v2_sub(v2(h->pos.x, h->pos.y / 0.6f), v2(e->pos.x, e->pos.y / 0.6f));
+        if (v2_len(d) < h->size) {
+            climbing = 1;
+            e->friction = e->friction * 0.85f;
+        }
     }
     int fly = t == 0x17 && e->variant == 2;
     int charge = t == 0x17 || t == 0x37 || t == 0xed;
@@ -21486,7 +21517,13 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
         }
     } else if (n->state == 4) {
         is_sprite_play(&e->sprite, move, 0);
-        is_pf_move_randomly_axis_aligned(g, s, speed, 0);
+        if (host < 0) {
+            is_pf_move_randomly_axis_aligned(g, s, speed, 0);
+        } else {
+            is_pf_find_grid_path(g, s, g->ent[host].pos, speed * 1.4f, 0, 1);
+            float l = v2_len(e->vel);
+            e->vel = v2_mul(is_axis_unit(e->vel), l);
+        }
         e->friction = e->friction * 0.85f;
         e->vel.y = e->vel.y * 0.9647058f;
         if (charge && is_frame(g, e, 4, e->index)) {
@@ -21496,11 +21533,14 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             V2 lead = v2_mul(v2_mul(g->ent[player].vel, random), 16.0f);
             V2 target = v2_add(is_calc_target_position(g, e, 0.0f), lead);
             target = is_clamped_position_margins(&g->room, target, 20, 20, 20, 20);
+            if (host >= 0) {
+                target = g->ent[host].pos;
+            }
             V2 d = v2_sub(target, cell);
             if ((fabsf(d.x) < 20.0f || fabsf(d.y) < 20.0f)
                     && (t == 0x37 || v2_len_sq(d) < 40000.0f)
                     && is_check_line(&g->room, cell, target, t == 0x37 ? 2 : 0, 0, 0, 0)
-                    && !(e->flags & 0x1000a00)) {
+                    && !(e->flags & 0x1000a00) && !climbing) {
                 is_sound(g, t == 0x37 ? 0xdd : t == 0xed ? 0x39 : 0xe0, 20);
                 n->v1 = v2_mul(is_axis_unit(d), t == 0x37 ? 1.55f : 1.3f);
                 if (t == 0xed && n->boss && e->subtype == 1) {
@@ -21589,7 +21629,7 @@ IS_FN IS_NOINLINE void is_ai_maggot_leech(IsGame* g, int s) {
             // the reset when the charge hit a wall, a tear or too slowly; the Gurgling
             // stops (state 3) instead
             if (e->grid_hit || (e->flags & 0x1000a00)
-                    || ((e->flags & 0x80) && v2_len(e->vel) < 3.0f)) {
+                    || ((e->flags & 0x80) && v2_len(e->vel) < 3.0f) || climbing) {
                 is_pf_reset_movement_target(n);
                 if (t == 0xed) {
                     is_sprite_play(&e->sprite, IS_AN_Stop, 0);
