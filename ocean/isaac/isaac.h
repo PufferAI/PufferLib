@@ -36129,12 +36129,15 @@ IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
         }
         o->dead = 1;
     }
+    // an enemy already in the hit set is skipped by the spectral, piercing, Polyphemus
+    // (0x200), Rubber Cement (0x80000), booger (1 << 46) and Ludovico tears; others hit it
+    // again
     for (int i = 0; i < tr->n_hit; i++) {
         if (tr->hit[i] == o->index) {
-            if (tr->tear_flags & 3) {
+            if (tr->tear_flags & 0x1000400000080203ull) {
                 return 1;
             }
-            goto hit;  // piercing tears skip enemies they hit; plain ones hit again
+            goto hit;
         }
     }
     assert(tr->n_hit < IS_MAX_ENT);
