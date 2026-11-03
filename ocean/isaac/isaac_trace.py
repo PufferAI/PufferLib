@@ -415,6 +415,8 @@ def walkthrough(g, t, frames, rng, descend=False, curse=0, spawn=None, onehit=Tr
         g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     if onehit:
         g.lua('Isaac.ExecuteCommand("debug 4") return 1')
+    if callable(camp):
+        camp = camp(g)   # a camp room picked on the floor just generated
     g.reply(["sync %d" % (1 | 2 | 4 | 8 | 16 | 32 | 1024 | 2048)])
     held, n, cell, target = 0, 0, -1, None
     parents, visits, hop, camp_left = {}, {}, -1, 0
@@ -551,6 +553,19 @@ def camp_desc_of(g, cell):
     if cell < 0 or cell >= 169:
         return -2
     return struct.unpack("<i", g.read(a + 0x9708 + 4 * cell, 4))[0]
+
+
+def first_l_room(g):
+    # the descriptor of the floor's first L-shaped room (its RoomConfig's Shape, +0x3c, 9
+    # to 12)
+    a = g.game()
+    for d in sorted(set(c for c in struct.unpack("<169i", g.read(a + 0x9708, 169 * 4))
+            if c >= 0)):
+        data = struct.unpack("<Q", g.read(a + DESC_BASE + d * DESC_STRIDE + 0x10, 8))[0]
+        if data and 9 <= g.i32(data + 0x3c) <= 12:
+            print("camping in L room descriptor %d" % d)
+            return d
+    raise RuntimeError("no L room on this floor: record another --seed")
 
 
 def player_addr(g):
@@ -2905,6 +2920,13 @@ def camwalk(g, t, frames, rng):
     walkthrough(g, t, frames, rng, camp=8)
 
 
+def lroom_camp(g, t, frames, rng):
+    # the walkthrough's floor up to its first L-shaped room, where the player keeps moving
+    # without shooting so its enemies live: Room::GetClampedPosition with margins,
+    # IsPositionInRoom and GetRandomPosition over the L area, GetCenterPos's fixed cell
+    walkthrough(g, t, frames, rng, camp=first_l_room)
+
+
 def gurdywalk(g, t, frames, rng):
     # the walkthrough's Caves floor up to its boss room, a one-cell Gurdy layout (36 from the
     # room's spawn cell): her first update moves the player to her column at y 400. The
@@ -4449,6 +4471,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "award-conquest": (lambda g, t, f, r: award_room(g, t, f, r, 5, 0x26), ["--set-stage=1",
         "--set-stage-type=0"]),
     "walkthrough1": (walkthrough, ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-lroom": (lroom_camp, ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-fire-mind": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 257),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-leo-rocks": (lambda g, t, f, r: items_crush(g, t, f, r, 302),
