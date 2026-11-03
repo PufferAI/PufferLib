@@ -3407,6 +3407,13 @@ def items_familiar_floor(g, t, frames, rng, item):
     floor_transition_direct(g, t, frames, rng, bits=64)
 
 
+def eternal_heart_floor(g, t, frames, rng):
+    # an eternal heart carried into the next floor: TriggerNewStage turns it into a filled
+    # heart container behind ItemOverlay 0xd's 62 frames
+    g.lua("Isaac.GetPlayer(0):AddEternalHearts(1) return 1")
+    floor_transition_direct(g, t, frames, rng)
+
+
 def items_familiar_bomb(g, t, frames, rng, items):
     # a bomb at the standing player among the familiars of `items`
     # (Entity_Familiar::TakeDamage)
@@ -4726,6 +4733,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-floor": (lambda g, t, f, r: items_familiar_floor(g, t, f, r, 100),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "eternal-heart-floor": (eternal_heart_floor, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-bomb": (lambda g, t, f, r: items_familiar_bomb(g, t, f, r, [100]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-familiars-bomb": (lambda g, t, f, r: items_familiar_bomb(g, t, f, r,

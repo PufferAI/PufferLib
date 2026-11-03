@@ -2806,14 +2806,14 @@ IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
 
 // ItemOverlay::Show / Update: giantbook.xml's entries the sim shows: 1 (The Necronomicon,
 // which Dry Baby shows without a delay) and 0x10 (a black heart) playing GiantBook.anm2's
-// Shake (35 frames), 0x1d its Appear (34) and 3 (Whore of Babylon) its own anm2's Appear
-// (62). A delay counts game updates before pausing the game.
+// Shake (35 frames), 0x1d its Appear (34), and 3 (Whore of Babylon) and 0xd (the eternal
+// heart) their own anm2's Appear (62). A delay counts game updates before pausing the game.
 IS_FN void is_item_overlay_show(IsGame* g, int id, int delay) {
     assert((id == 0x1d && delay == 0) || (id == 1 && (delay == 3 || delay == 0))
-        || (id == 0x10 && delay == 0) || (id == 3 && delay == 3));
+        || (id == 0x10 && delay == 0) || (id == 3 && delay == 3) || (id == 0xd && delay == 0));
     g->overlay_state = delay == 0 ? 2 : 1;
     g->overlay_frame = -delay;
-    g->overlay_length = id == 0x1d ? 34 : id == 3 ? 62 : 35;
+    g->overlay_length = id == 0x1d ? 34 : id == 3 || id == 0xd ? 62 : 35;
 }
 
 // Game::Spawn of a cosmetic effect, after the spawner's seed draw: Room::AddEntity still
@@ -42212,7 +42212,16 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
     p->target_trapdoor = -1;
     assert(g->difficulty < 2 && g->challenge != 0x1f);
     e->pos = g->stage == 1 ? v2(320.0f, 380.0f) : is_room_center_pos(&g->room);
-    assert(p->eternal_hearts == 0);     // the eternal heart's conversion (ItemOverlay 0xd)
+    // the eternal heart turns into a heart container (ItemOverlay 0xd), filled but in
+    // challenge 0x19
+    if (0 < p->eternal_hearts) {
+        p->eternal_hearts = 0;
+        is_item_overlay_show(g, 0xd, 0);
+        is_add_max_hearts(g, 2, 0);
+        if (g->challenge != 0x19) {
+            is_add_hearts(g, 2);
+        }
+    }
     // the Treasure Map's, Blue Map's and Compass's effects (The Mind's are all three) only
     // set the minimap's DisplayFlags; without Compass or The Mind, trinket 0x3b's Luck roll
     // for the compass is unported
