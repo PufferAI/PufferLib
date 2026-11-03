@@ -2926,10 +2926,10 @@ IS_FN void is_update_strange_attractor(IsGame* g, V2 pos) {
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: wiggle, orbit, bounce, shrink, pulse,
-    // spiral, flat, square, glow, 1 << 35, continuum, tractor beam, mysterious liquid,
-    // 1 << 44, 1 << 46, acid, laser, pop, 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1f8159198e290400ull));
+    // the flags whose Update branches are not ported: wiggle, orbit, shrink, pulse, spiral,
+    // flat, square, glow, 1 << 35, continuum, tractor beam, mysterious liquid, 1 << 44,
+    // 1 << 46, acid, laser, pop, 1 << 57, laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1f8159198e210400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3168,7 +3168,29 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     }
     const IsRoom* r = &g->room;
     float h = t->height;
-    if (h <= -5.0f) {
+    if (h <= -5.0f && (t->tear_flags & 0x80000)) {
+        // Rubber Cement: a tear in flight bounces off the grid (NOPITS, WALLS when spectral)
+        // at the speed it had, damaging the first breakable its collision points touch from
+        // where it was; the bounce drops the tractor beam flag and forgets the enemies hit
+        e->grid_coll = (t->tear_flags & 1) ? IS_EGC_WALLS : IS_EGC_NOPITS;
+        if (e->grid_hit) {
+            float dmg = e->coll_damage;
+            if (e->n_points != 0) {
+                const IsUnit* u = is_unit(e->n_points);
+                for (int k = 0; k < e->n_points; k++) {
+                    V2 at = v2_add(v2_sub(e->pos, e->vel),
+                        is_point(u, k, e->size, e->size_multi));
+                    int cell = is_grid_index(r, at);
+                    if (cell >= 0 && is_room_damage_grid(g, cell, 1 + (10.0f < dmg))) {
+                        break;
+                    }
+                }
+            }
+            e->vel = v2_mul(v2_norm(e->vel), v2_len(e->pre_grid_vel));
+            t->tear_flags &= ~0x10000000000ull;
+            t->n_hit = 0;
+        }
+    } else if (h <= -5.0f) {
         int i = is_grid_index(r, e->pos);
         int c = is_grid_collision(r, i);
         int wall = c == IS_GC_WALL || c == IS_GC_WALL_EXCEPT_PLAYER;
@@ -11153,7 +11175,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         81, 87, 116, 117, 125, 134, 135,
         139, 151, 152, 153, 161, 168,
         191, 199, 202, 205, 210, 212, 213, 214, 215,
-        220, 221, 229, 231, 236, 238, 239, 241,
+        220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 300, 308, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 373, 374, 375, 376,

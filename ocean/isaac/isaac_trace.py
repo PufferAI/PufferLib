@@ -4582,6 +4582,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-euthanasia": (items_euthanasia, ["--set-stage=1", "--set-stage-type=0"]),
     "items-backstabber": (items_backstabber, ["--set-stage=1", "--set-stage-type=0"]),
+    # Rubber Cement (221): the tears bounce off the walls and rocks they hit in flight (and
+    # off the flies)
+    "items-rubber-cement": (lambda g, t, f, r: items_walk(g, t, f, r, [221], bits=8),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
