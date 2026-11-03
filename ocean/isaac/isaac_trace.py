@@ -2514,6 +2514,15 @@ def gurglings_troll_bosses(g, t, frames, rng):
         hp=60, variants=(1,), bits=2 | 8 | 128 | 256)
 
 
+def peep_bosses(g, t, frames, rng, variant=0, subtype=0):
+    # Peep (68.0) or The Bloat (68.1): the jump and its landing, the rings, the creep, The
+    # Bloat's beams when the player lines up and the eyes popping out (68.10, 68.11), which
+    # bounce around until their parent dies; subtype 1 drips creep (Peep) or lobs shots and
+    # calls chargers (The Bloat)
+    boss_fight(g, t, frames, rng, [(68, variant, subtype, 320, 200)], (68,), hp=60,
+        variants=(variant,), bits=2 | 8 | 128 | 256)
+
+
 def gurglings_plain(g, t, frames, rng):
     # three plain Gurglings (0xed variant 0): the creep trail and the ring at each stop
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
@@ -4856,6 +4865,13 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "turdlings-bosses": (turdlings_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurglings-troll-bosses": (gurglings_troll_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "peep-bosses": (peep_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "peep-bosses-1": (lambda g, t, f, r: peep_bosses(g, t, f, r, 0, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "bloat-bosses": (lambda g, t, f, r: peep_bosses(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "bloat-bosses-1": (lambda g, t, f, r: peep_bosses(g, t, f, r, 1, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "gurglings-plain": (gurglings_plain, ["--set-stage=1", "--set-stage-type=0"]),
     "mr-mines": (mr_mines, ["--set-stage=3", "--set-stage-type=0"]),
     "mr-mines-flooded": (lambda g, t, f, r: mr_mines(g, t, f, r, False),

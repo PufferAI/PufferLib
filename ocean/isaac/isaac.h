@@ -4537,6 +4537,7 @@ IS_FN void is_ai_rag_mega(IsGame* g, int s);
 IS_FN void is_ai_polycephalus(IsGame* g, int s);
 IS_FN void is_ai_gemini(IsGame* g, int s);
 IS_FN void is_ai_larryjr(IsGame* g, int s);
+IS_FN void is_ai_peep(IsGame* g, int s);
 IS_FN void is_ai_dingle(IsGame* g, int s);
 IS_FN void is_ai_duke(IsGame* g, int s);
 IS_FN void is_ai_dark_one(IsGame* g, int s);
@@ -24920,6 +24921,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x1a:
         is_ai_maw(g, s);
         break;
+    case 0x44:
+        is_ai_peep(g, s);
+        break;
     case 0xdc:
         is_ai_squirt(g, s);
         break;
@@ -31656,6 +31660,279 @@ IS_FN IS_NOINLINE void is_ai_larryjr(IsGame* g, int s) {
     e->friction = e->friction * 0.8f;
 }
 
+// ai_peep's eye slant: (I2 degrees, from its float, + 45) in double, rounded to a float
+IS_FN float is_peep_eye_angle(int i2) {
+    return (float)((double)(float)i2 * 3.141592653589793 / 180.0 + 0.7853981633974483);
+}
+
+// The Bloat's lobbed boss shot: its params' Random(), then Entity_NPC::fire_boss_projectiles
+// at 10 toward the player target (when `aim`, picked after that draw) or a random way, then
+// flag 2, scale 1.6, the falling acceleration 0.3 less and the falling speed 0.7 of it less
+// 13 (the tint only draws)
+IS_FN void is_bloat_lob(IsGame* g, int s, int aim) {
+    IsParams q = is_params_angle(is_random(&g->mt));
+    V2 at = aim ? g->ent[is_player_target(g, &g->ent[s])].pos : v2(0, 0);
+    int p = is_fire_boss_projectiles(g, s, 1, at, 10.0f, &q);
+    IsProj* pp = &g->ent[p].u.proj;
+    pp->flags |= 2;
+    pp->scale = 1.6f;
+    pp->falling_accel = pp->falling_accel - 0.3f;
+    pp->falling_speed = pp->falling_speed * 0.7f - 13.0f;
+}
+
+// Entity_NPC::ai_peep for Peep (68.0), The Bloat (68.1) and their eyes (68.10, 68.11). The
+// boss drifts (MoveRandomlyBoss) and from its walk jumps on a Random(23) of 0 (lunging at
+// the target from frame 30, its landing a ring or, for The Bloat, ten creeps and a ring or
+// three lobbed boss shots) or attacks on a Random(20) of 0 (Random(2): Attack01's ring at
+// frame 38, else Attack02's creep over frames 31..39); The Bloat beams down or sideways when
+// the target lines up. Peep's subtype 1 rolls its attacks one walk frame in three and drips
+// creep every 13th room frame. Every frame it splats, and its eyes pop out (both at once
+// for The Bloat and the subtype 2, else one below 2/3 of its health and two below 1/3). An
+// eye bounces at a slant, re-aimed when its x speed turns positive (or its y speed does
+// while x does not), and dies with its parent. Sprite sheets, tints and the landing's
+// shockwave only draw
+IS_FN IS_NOINLINE void is_ai_peep(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        if (9 < e->variant) {
+            e->flags |= 1;
+            e->invincible = 1;
+            e->grid_coll = 3;
+            return;
+        }
+        if (e->variant == 1 && g->challenge == 0x20 && g->stage == 6 && g->room.type == 5
+                && e->spawner_type != e->type) {
+            // that challenge's Bloat brings a second one
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 40.0f));
+            is_spawn(g, e->type, e->variant, e->subtype, at, e->vel, s, seed);
+        }
+        return;
+    }
+    V2 target = is_calc_target_position(g, e, 0.0f);
+    V2 lead = v2_mul(g->ent[is_player_target(g, e)].vel, 2.0f);
+    if (9 < e->variant) {
+        is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        if (e->parent < 0 || g->ent[e->parent].dead) {
+            is_kill(g, e);
+        }
+        if (is_random_n(&g->mt, 4) == 0) {
+            is_make_splat(g, e->pos, is_random(&g->mt) * 0.3f + 0.3f);
+        }
+        V2 v = e->vel;
+        int right = 0.0f < v.x;
+        int keep = (v.x <= 0.0f || 0.0f < n->v1.x) && (v.y <= 0.0f || 0.0f < n->v1.y);
+        if (!keep) {
+            n->i2 = (int)is_random_n(&g->mt, 0x1f) - 0xf;
+        }
+        double ang = (double)is_peep_eye_angle(n->i2);
+        double sn = is_sin(ang);
+        double cs = is_cos(ang);
+        double y = v.y <= 0.0f ? -sn : sn;
+        double x = right ? cs : -cs;
+        V2 d = v2((float)(x * 0.636396050453186), (float)(y * 0.636396050453186));
+        e->friction = e->friction * 0.9f;
+        e->vel = v2_add(e->vel, v2_div(d, e->friction));
+        n->v1 = e->vel;
+        return;
+    }
+    int drip = e->variant == 0;
+    if (e->ent_coll != 0) {
+        if (e->variant != 0 || e->subtype != 1) {
+            e->friction = e->friction * 0.6f;
+        } else {
+            e->friction = e->friction * 0.8f;
+        }
+    }
+    if (drip && e->subtype == 1 && is_room_frame_count(g) % 13 == 0) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int c = is_spawn(g, 1000, 0x18, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[c].u.eff.sprite_scale = v2(1.6f, 1.6f);
+        is_effect_update(g, c);
+        is_hook(g, 'E', c);
+    }
+    int16_t out[IS_MAX_SHOTS];
+    switch (n->state) {
+    case 4:
+        is_pf_move_randomly_boss(g, s, 0);
+        is_sprite_play(&e->sprite, IS_AN_Walk, 0);
+        n->state_frame = 0;
+        if (e->variant != 0 || e->subtype != 1 || is_random_n(&g->mt, 3) != 0) {
+            if (is_random_n(&g->mt, 0x17) == 0) {
+                n->state = 6;
+            }
+            if (is_random_n(&g->mt, 0x14) == 0) {
+                n->state = is_random_n(&g->mt, 2) == 0 ? 8 : 0xd;
+            }
+            if (e->variant == 1) {
+                if (fabsf(((e->pos.y - target.y) - 20.0f) - lead.y * 5.0f) < 20.0f) {
+                    n->state = 10;
+                }
+                if (fabsf((e->pos.x - target.x) - lead.x * 5.0f) < 40.0f
+                        && e->pos.y < target.y) {
+                    n->state = 9;
+                }
+            }
+        }
+        break;
+    case 6:
+        if (n->state_frame == 0) {
+            is_sprite_play(&e->sprite, IS_AN_JumpUp, 1);
+            is_sound(g, 0xf, 2);
+        }
+        n->state_frame++;
+        if (!is_sprite_finished(&e->sprite, -1)) {
+            if (0x1d < n->state_frame) {
+                e->ent_coll = 0;
+                if (n->state_frame == 0x1e) {
+                    e->vel = v2_mul(v2_sub(target, e->pos), 0.033f);
+                }
+            }
+        } else {
+            n->state_frame = 0;
+            n->state = 7;
+        }
+        break;
+    case 7:
+        if (n->state_frame == 0) {
+            is_sprite_play(&e->sprite, IS_AN_JumpDown, 1);
+        }
+        n->state_frame++;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        if (0x1b < n->state_frame) {
+            e->ent_coll = 4;
+            if (n->state_frame == 0x1c) {
+                is_sound(g, 0x30, 2);
+                IsParams q = is_params(g);
+                if (e->variant == 1) {
+                    for (int k = 0; k < 10; k++) {
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        float r = is_random(&g->mt) * 100.0f;
+                        V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), r));
+                        int c = is_spawn(g, 1000, 0x16, 0, at, v2(0, 0), s, seed);
+                        g->ent[c].u.eff.sprite_scale = v2(2.0f, 2.0f);
+                    }
+                    if (e->subtype == 0) {
+                        is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+                    } else {
+                        for (int k = 0; k < 3; k++) {
+                            is_bloat_lob(g, s, k == 0);
+                        }
+                    }
+                } else {
+                    is_fire_projectiles(g, s, e->pos, v2(10.0f, 12.0f), 9, &q, out);
+                }
+            }
+        }
+        break;
+    case 8:
+        if (n->state_frame == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
+            is_sound(g, 0xf, 2);
+        }
+        n->state_frame++;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        if (n->state_frame == 0x26) {
+            is_sound(g, 0x30, 2);
+            IsParams q = is_params(g);
+            if (e->variant == 1) {
+                if (e->subtype == 0) {
+                    is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f), 8, &q, out);
+                } else {
+                    for (int k = 0; k < 2; k++) {
+                        is_bloat_lob(g, s, 0);
+                    }
+                }
+            } else {
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 8.0f), 9, &q, out);
+            }
+        }
+        break;
+    case 9:
+    case 10: {
+        int down = n->state == 9;
+        if (n->state_frame == 0) {
+            is_sprite_play(&e->sprite, down ? IS_AN_AttackAlt01 : IS_AN_AttackAlt02, 1);
+        }
+        n->state_frame++;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        if (n->state_frame == 10) {
+            // two beams out of the eyes: down (90) from (+-15, -40), else to either side
+            // (180 and 0) from (+-20, -15); their depth only draws
+            int a, b;
+            if (down) {
+                a = is_laser_shoot_angle(g, 1, v2_add(e->pos, v2(-15.0f, -40.0f)), 90.0f,
+                    0x28, v2(0.0f, -25.0f), s);
+                b = is_laser_shoot_angle(g, 1, v2_add(e->pos, v2(15.0f, -40.0f)), 90.0f,
+                    0x28, v2(0.0f, -25.0f), s);
+            } else {
+                a = is_laser_shoot_angle(g, 1, v2_add(e->pos, v2(-20.0f, -15.0f)), 180.0f,
+                    0x28, v2(0.0f, -60.0f), s);
+                b = is_laser_shoot_angle(g, 1, v2_add(e->pos, v2(20.0f, -15.0f)), 0.0f,
+                    0x28, v2(0.0f, -60.0f), s);
+            }
+            is_laser_update(g, a);
+            is_laser_update(g, b);
+        }
+        break;
+    }
+    case 0xd:
+        if (n->state_frame == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
+        }
+        n->state_frame++;
+        if (n->state_frame == 10) {
+            is_sound(g, 0x95, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        if ((uint32_t)(n->state_frame - 0x1f) < 9) {
+            (void)is_random_unit_vector(g);   // a spot 100 (150) away it never uses
+            if (e->variant == 1 && e->subtype == 1 && n->state_frame == 0x1f) {
+                for (int k = 0; k < 2; k++) {
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 50.0f, 0);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    is_spawn(g, 0x17, 0, 0, at, v2(0, 0), s, seed);
+                }
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            float r = is_random(&g->mt) * 100.0f;
+            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), r));
+            int c = is_spawn(g, 1000, e->variant == 1 ? 0x16 : 0x18, 0, at, v2(0, 0), s, seed);
+            float sc = e->variant == 1 ? 2.6f : 2.0f;
+            g->ent[c].u.eff.sprite_scale = v2(sc, sc);
+            is_effect_update(g, c);
+            is_hook(g, 'E', c);
+        }
+        break;
+    }
+    // the drip: a splat (its spot, a random 2 off just below, and Peep's tint only draw)
+    is_make_splat(g, e->pos, is_random(&g->mt) * 0.5f + 0.2f);
+    (void)is_random_unit_vector(g);
+    int want = 2 - (int)((e->hp * 3.0f) / e->max_hp);
+    if (1 < want || e->variant == 1 || e->subtype == 2) {
+        want = 2;
+    }
+    while (n->i1 < want) {
+        is_sound(g, 0xed, 2);
+        n->i1++;
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 30.0f));
+        int c = is_spawn(g, e->type, e->variant + 10, 0, at, v2(0, 0), s, seed);
+        g->ent[c].u.npc.boss_color = n->boss_color;
+        g->ent[c].parent = s;
+    }
+}
+
 // Entity_NPC::ai_dingle: Dingle (0x105). It idles a random while, then picks a slide at the
 // player (each slide can leave a poop behind; after two of them it tires), a spit shot or a
 // whistle that spawns dips. A whistle only adds more while more than four enemies are alive
@@ -34464,7 +34741,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x4c || t == 0x4d || t == 0x52 || t == 0x53 || t == 0x123 || t == 0x194
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
-        || t == 0x191);
+        || t == 0x191 || t == 0x44);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
