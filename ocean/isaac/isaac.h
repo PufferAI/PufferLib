@@ -11587,7 +11587,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         299, 311, 316, 327, 328, 329, 332,
         337, 353, 356, 367, 374, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
-        410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
+        410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 444, 446, 450, 451, 452, 459, 460,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 546, 549, 550, 551,
@@ -17400,11 +17400,11 @@ IS_FN void is_spawn_explosion(IsGame* g) {
 // Game::BombTearflagEffects: a butt bomb (0x20000000) hits every vulnerable enemy of the
 // room for 10 and confuses it for 60 frames, but heals 0x192 and Dingle (0x105) by a
 // quarter of their life when it is a bomb (not a fetus one, outside challenge 0xd; its
-// poop overlay is visual); a burning one (0x400000) leaves a Fire effect. The sad bomb's
-// tears (0x10000000), the glitter bomb's pickups (0x40000000) and the 0x35 creep
-// (0x80000000000) are unported
+// poop overlay is visual); a burning one (0x400000) leaves a Fire effect; a glitter one
+// (0x40000000) may throw a random pickup and charm an enemy. The sad bomb's tears
+// (0x10000000) and the 0x35 creep (0x80000000000) are unported
 IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int source) {
-    assert(!(tear_flags & 0x80050000000ull));
+    assert(!(tear_flags & 0x80010000000ull));
     if (tear_flags & 0x20000000) {
         const IsEnt* b = source >= 0 && g->ent[source].type == 4 ? &g->ent[source] : NULL;
         int heals = b && b->variant != 0x1f && !b->u.bomb.is_fetus && g->challenge != 0xd;
@@ -17432,6 +17432,33 @@ IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int 
         int w = is_spawn(g, 1000, 0x33, sub, pos, v2(0, 0), source, seed);
         g->ent[w].u.eff.timeout = 300;
         g->ent[w].u.eff.lifespan = 300;
+    }
+    if (tear_flags & 0x40000000) {
+        // one time in four a random pickup (SubType 1, 3 in the greed modes) thrown at 3,
+        // its seed the source's drop RNG (else RandomU32); 15 times in 100 the first
+        // vulnerable uncharmed enemy, else the last vulnerable one, is charmed 150 frames
+        if (is_random_n(&g->mt, 4) == 0) {
+            uint32_t seed = source >= 0 ? is_rng_next(&g->ent[source].drop_rng)
+                : is_mt_u32(&g->mt);
+            V2 v = v2_mul(is_random_unit_vector(g), 3.0f);
+            int sub = (uint32_t)(g->difficulty - 2) < 2 ? 3 : 1;
+            (void)is_spawn(g, 5, 0, sub, pos, v, source, seed);
+        }
+        if (is_random_n(&g->mt, 100) < 0xf) {
+            IsEnt* pick = NULL;
+            for (int k = 0; k < g->n_order; k++) {
+                IsEnt* o = &g->ent[g->order[k]];
+                if (is_vulnerable_enemy(o)) {
+                    pick = o;
+                    if (!(o->flags & 0x100)) {
+                        break;
+                    }
+                }
+            }
+            if (pick != NULL) {
+                is_add_charmed(g, pick, 0x96);
+            }
+        }
     }
 }
 
