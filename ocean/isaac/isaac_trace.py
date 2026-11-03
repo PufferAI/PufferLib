@@ -4680,6 +4680,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # turns back as a homing, confusing tear
     "items-metal-plate": (lambda g, t, f, r: items_walk(g, t, f, r, [449], bits=8,
         foe_types=(14, 14)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Anemic (214): the range down, and each pooter hit's effect: blood splats every third
+    # frame and the player's red creep (Random(5) on even frames) along the path
+    "items-anemic": (lambda g, t, f, r: items_walk(g, t, f, r, [214], bits=8,
+        foe_types=(14, 14)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,

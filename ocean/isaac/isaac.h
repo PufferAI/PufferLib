@@ -4122,6 +4122,29 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
                 int b = is_spawn(g, 4, 3, 0, at, v2(0, 0), 0, seed);
                 g->ent[b].u.bomb.flags = is_get_bomb_flags(p);
             }
+            // Entity_Player::update_effects: Anemic's effect leaves, on every third frame of
+            // its countdown, a cosmetic blood splat (7, its Random() scale drawn before the
+            // seed) and, on even ones, the player's red creep (0x2e) on Random(5) == 0, sized
+            // Random() * 0.5 + 0.2 and updated at once
+            int ai = is_find_effect(p, 0xd6);
+            if (ai >= 0) {
+                int c = p->effects[ai].cooldown;
+                if (c == (c / 3) * 3) {
+                    (void)is_random(&g->mt);
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 7);
+                    is_hook(g, 'U', 7);
+                    c = p->effects[ai].cooldown;
+                }
+                if ((c & 1) == 0 && is_random_n(&g->mt, 5) == 0) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int w = is_spawn(g, 1000, 0x2e, 0, e->pos, v2(0, 0), 0, seed);
+                    float k = is_random(&g->mt) * 0.5f + 0.2f;
+                    g->ent[w].u.eff.sprite_scale = v2(k, k);
+                    is_effect_update(g, w);
+                    is_hook(g, 'E', w);
+                }
+            }
         }
     }
     // Entity_Player::update_effects: Placenta rolls even when health is already full.
@@ -4405,8 +4428,8 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // is unported
     assert(p->stompy_count <= 2);
     // Celtic Cross: one time in 5 - Luck * 0.15 (at least 1), Book of Shadows' shield for
-    // Celtic Cross's own cooldown. Of the items between it and Old Bandage, Dead Bird, Best
-    // Bud and Anemic are unported
+    // Celtic Cross's own cooldown. Of the items between it and Old Bandage, Dead Bird and
+    // Best Bud are unported
     if (is_has_collectible(p, 0xa2)) {
         int c = 5 - (int)(p->luck * 0.15f);
         if (is_random_n(&g->mt, c < 1 ? 1 : c) == 0) {
@@ -4425,6 +4448,10 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             V2 m = p->move_input;
             is_shoot_red_candle(g, v2_is_zero(m) ? v2(0.0f, -1.0f) : v2(-m.x, -m.y));
         }
+    }
+    // Anemic: the hit starts its effect (its creep trail: the player's update)
+    if (is_has_collectible(p, 0xd6)) {
+        is_add_effect(p, 0xd6);
     }
     // Fanny Pack: on a Random(2) other than 0, a heart, coin, key or bomb (Random(4)) at a
     // free spot within 40 of the player
@@ -11298,7 +11325,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69, 75,
         81, 87, 116, 117, 125, 134, 135,
         139, 151, 152, 161, 168,
-        191, 199, 202, 205, 212, 213, 214, 215,
+        191, 199, 202, 205, 212, 213, 215,
         220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
         299, 308, 311, 316, 327, 328, 329, 332,
@@ -15529,7 +15556,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
     assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 5)
         && !is_has_effect(p, 0x6e) && !is_has_effect(p, 0x79)
-        && !is_has_effect(p, IS_EFFECT_NULL + 0x29) && !is_has_effect(p, 0xd6));
+        && !is_has_effect(p, IS_EFFECT_NULL + 0x29));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x1a) && !is_has_trinket(g, p, 0x42)
         && !is_has_trinket(g, p, 0x60) && !is_has_trinket(g, p, 0x41)
