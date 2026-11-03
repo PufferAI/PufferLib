@@ -2172,6 +2172,17 @@ def jumpingspiders(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def golden_hearts(g, t, frames, rng):
+    # golden hearts crumbling as the gapers' hits empty their containers (no debug 3: the
+    # hearts must really drop): the coin poof, the coins thrown out and the enemies within
+    # 80 turned to gold (Midas freeze), whose deaths drop pennies
+    g.lua("local p = Isaac.GetPlayer(0) p:AddMaxHearts(12, false) p:AddHearts(12) "
+        "p:AddGoldenHearts(6) return 1")
+    for i in range(4):
+        spawn(g, 10, 0, 160 + 100 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8 | 32)
+
+
 def tnt_drops(g, t, frames, rng):
     # 24 TNT barrels (grid 12) blown up by the walk's bombs: each blast's 1-in-100 roll on
     # its seed throws trinket 0x32 or 0x29 out of the pool
@@ -4705,6 +4716,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
+    "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "teratoma-bosses": (teratoma_bosses, ["--set-stage=1", "--set-stage-type=0"]),

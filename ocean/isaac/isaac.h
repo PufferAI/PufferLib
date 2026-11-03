@@ -7222,7 +7222,7 @@ IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN int is_try_use_key(IsGame* g);
 IS_FN int is_pickup_update(IsGame* g, int s);
 IS_FN int is_item_pool_remove_trinket(IsGame* g, int id);
-IS_FN V2 is_airborne_pickup_velocity(IsGame* g, V2 pos);
+IS_FN V2 is_random_pickup_velocity(IsGame* g, V2 pos, int airborne);
 IS_FN V2 is_random_unit_vector_seed(uint32_t seed);
 IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_door_try_blow_open(IsGame* g, int i, int from_explosion);
@@ -8812,7 +8812,7 @@ IS_FN void is_tnt_update(IsGame* g, int i) {
                     id = 0x29;
                 }
                 if (id != 0) {
-                    V2 v = is_airborne_pickup_velocity(g, pos);
+                    V2 v = is_random_pickup_velocity(g, pos, 1);
                     (void)is_spawn(g, 5, 0x15e, id, pos, v, -1, is_mt_u32(&g->mt));
                 }
             }
@@ -10611,8 +10611,13 @@ IS_FN void is_update_red_hearts(IsGame* g) {
     }
 }
 
+IS_FN void is_reset_status_immunity(IsGame* g, IsEnt* e);
+IS_FN void is_add_midas_freeze(IsGame* g, IsEnt* e, int src, int duration);
+
 // Entity_Player::update_golden_hearts: golden hearts crumble when the health slot count
-// drops (the coin/particle burst belongs to the damage slice)
+// drops: a sound and a coin poof (updated at once), then for each lost heart its coin
+// particles and three to eight coins thrown out, and the vulnerable enemies within 80 turn
+// to gold (Entity::ResetStatusImmunity, then AddMidasFreeze for 180 frames)
 IS_FN void is_update_golden_hearts(IsGame* g) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -10620,7 +10625,35 @@ IS_FN void is_update_golden_hearts(IsGame* g) {
         int h = p->max_hearts <= p->hearts ? p->max_hearts : p->hearts;
         int slots = (h + 1) / 2 + (p->soul_hearts + 1) / 2 + p->bone_hearts;
         if (slots < p->golden_slots) {
-            assert(0);  // golden hearts crumble (damage slice)
+            is_sound(g, 0x1ab, 2);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xf);
+            is_hook(g, 'U', 0xf);
+            int lost = p->golden_slots - slots;
+            p->golden_hearts = p->golden_hearts - lost;
+            if (p->golden_hearts < 0) {
+                p->golden_hearts = 0;
+            }
+            for (int k = 0; k < lost; k++) {
+                (void)is_random(&g->mt);   // the particles' speed
+                is_spawn_particles(g, e->pos, 0x5f, 10);
+                int n = (int)is_random_n(&g->mt, 6) + 3;
+                for (int c = 0; c < n; c++) {
+                    float sc = is_random(&g->mt) * 0.66f + 0.33f;
+                    V2 v = v2_mul(is_random_pickup_velocity(g, e->pos, 0), sc);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    (void)is_spawn(g, 5, 0x14, 0, v2_add(e->pos, v), v, 0, seed);
+                }
+            }
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_radius(g, e->pos, 80.0f, 8, q);
+            for (int k = 0; k < nq; k++) {
+                IsEnt* o = &g->ent[q[k]];
+                if (is_vulnerable_enemy(o)) {
+                    is_reset_status_immunity(g, o);
+                    is_add_midas_freeze(g, o, 0, 0xb4);
+                }
+            }
         }
         p->golden_slots = slots;
     }
@@ -20234,6 +20267,36 @@ IS_FN void is_add_freeze(IsGame* g, IsEnt* e, int src, int duration) {
     is_update_child_status(g, t);
 }
 
+// Entity::ResetStatusImmunity: the status cooldown (+0x628) cleared, the children told
+IS_FN void is_reset_status_immunity(IsGame* g, IsEnt* e) {
+    e->status[10] = 0;
+    is_update_child_status(g, e);
+}
+
+// Entity::AddMidasFreeze: a target without a Midas countdown (+0x61c) or status cooldown
+// is frozen (AddFreeze, the same duration), counts the duration down with flag 0x400 and,
+// a boss, gets the 240-frame cooldown; the 0xf5 only changes variant. The tint is cosmetic
+IS_FN void is_add_midas_freeze(IsGame* g, IsEnt* e, int src, int duration) {
+    if (is_ignore_effect_from_friendly(g, e, src)) {
+        return;
+    }
+    duration = is_status_duration(g, e, duration);
+    IsEnt* t = is_status_target(g, e);
+    if (0 < duration && t->status[7] == 0 && t->status[10] < 1) {
+        if (t->type == 0xf5) {
+            t->variant = 1;
+            return;
+        }
+        is_add_freeze(g, t, src, duration);
+        t->status[7] = duration + t->status[7];
+        t->flags |= 0x400;
+        if (is_boss(t)) {
+            t->status[10] = 0xf0;
+        }
+    }
+    is_update_child_status(g, t);
+}
+
 // Entity::AddFear: the fear countdown (+0x620, 120 at most), flag 0x800; a boss's cooldown is
 // 90 frames in challenge 0x1e when the player frightened it. A frightened NPC's pathfinder
 // drops its movement target
@@ -24543,12 +24606,20 @@ IS_FN IS_NOINLINE void is_ai_pride(IsGame* g, int s) {
     n->state_frame++;
 }
 
-// Entity_Pickup::get_random_pickup_velocity, airborne pickup type.
-IS_FN V2 is_airborne_pickup_velocity(IsGame* g, V2 pos) {
+// Entity_Pickup::get_random_pickup_velocity (no RNG of its own): up to ten 5-unit random
+// directions until seven of them reach a clear line, 0.4 of it in a challenge room (type
+// 0xb); the airborne type flattens Y to a fifth plus 3 instead
+IS_FN V2 is_random_pickup_velocity(IsGame* g, V2 pos, int airborne) {
     V2 v = v2(0, 0);
     for (int i = 0; i < 10; i++) {
         v = v2_mul(is_random_unit_vector(g), 5.0f);
-        v.y = v.y * 0.2f + 3.0f;
+        if (!airborne) {
+            if (g->room.type == 0xb) {
+                v = v2_mul(v, 0.4f);
+            }
+        } else {
+            v.y = v.y * 0.2f + 3.0f;
+        }
         if (is_check_line(&g->room, pos, v2_add(pos, v2_mul(v, 7.0f)), 1, 0, 0, 0)) {
             break;
         }
@@ -24612,7 +24683,7 @@ IS_FN IS_NOINLINE void is_ai_movable_tnt(IsGame* g, int s) {
             (void)is_random(&g->mt);
             int count = is_random_n(&g->mt, 3) + 2;
             is_spawn_particles(g, e->pos, 0x1b, count);
-            (void)is_airborne_pickup_velocity(g, e->pos);
+            (void)is_random_pickup_velocity(g, e->pos, 1);
             if (is_rng_int(&e->drop_rng, 100) == 0) {
                 int id = 0;
                 if (is_rng_int(&e->drop_rng, 2) == 0
@@ -24622,7 +24693,7 @@ IS_FN IS_NOINLINE void is_ai_movable_tnt(IsGame* g, int s) {
                     id = 0x29;
                 }
                 if (id != 0) {
-                    V2 vel = is_airborne_pickup_velocity(g, e->pos);
+                    V2 vel = is_random_pickup_velocity(g, e->pos, 1);
                     uint32_t seed = is_mt_u32(&g->mt);
                     (void)is_spawn(g, 5, 0x15e, id, e->pos, vel, -1, seed);
                 }
@@ -25541,7 +25612,16 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 is_mt_u32(&g->mt);
                 is_cosmetic_effect(g, 0x2b);
             }
-            assert(!(e->flags & 0x400));  // midas: coins
+            if (e->flags & 0x400) {
+                // a gold enemy (Midas freeze) bursts into one to three pennies
+                int k = (int)is_random_n(&g->mt, 3) + 1;
+                for (int i = 0; i < k; i++) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    float sp = is_random(&g->mt) * 3.0f;
+                    V2 v = v2_mul(is_random_unit_vector(g), sp);
+                    (void)is_spawn(g, 5, 0x14, 1, e->pos, v, -1, seed);
+                }
+            }
             // PlayerManager::TriggerEnemyDeath (an enemy without flag 0x40000): Lusty
             // Blood's effect counts the kill, then Charm of the Vampire's 13th kill heals
             // (The Gamekid's effect heal and the trinket rolls are unported)
