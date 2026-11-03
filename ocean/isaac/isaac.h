@@ -4157,6 +4157,17 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         is_mt_u32(&g->mt);
         is_cosmetic_effect(g, 0x31);
     }
+    // Entity_Player::update_effects: Aquarius leaves its creep (0x36) at the player on every
+    // other frame, four times in five, sized Random() * 0.5 + 0.2 and updated at once
+    if (!interp && is_has_collectible(p, 0x134) && is_frame(g, e, 2, 0)
+            && is_random_n(&g->mt, 5) != 0) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x36, 0, e->pos, v2(0, 0), 0, seed);
+        float k = is_random(&g->mt) * 0.5f + 0.2f;
+        g->ent[w].u.eff.sprite_scale = v2(k, k);
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
+    }
     // Entity_Player::update_effects: Empty Vessel's effect starts with no red heart; while
     // it lasts, every 1200th frame of an uncleared room adds Book of Shadows' shield for 300
     // frames
@@ -4533,6 +4544,19 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     }
     if (is_has_collectible(p, 0x19f) && is_has_effect(p, 0x19f)) {
         is_remove_effect(g, 0x19f);
+    }
+    // Shard of Glass: on its collectible RNG, a red heart (5.10.1) at a free spot within 40
+    // on Random(4) == 0, then Anemic's effect on Random(10) == 0 (Cambion's conception, Maw
+    // of the Void and My Shadow come before it: unported)
+    if (is_has_collectible(p, 0x1c0)) {
+        if (is_rng_int(&p->item_rng[0x1c0], 4) == 0) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+            is_spawn(g, 5, 10, 1, at, v2(0, 0), 0, seed);
+        }
+        if (is_rng_int(&p->item_rng[0x1c0], 10) == 0) {
+            is_add_effect(p, 0xd6);
+        }
     }
     // Entity_Familiar::TriggerPlayerDamaged on every familiar (EntityList::QueryType 3): the
     // Smart Fly turns on the room's enemies (SubType 1); the drop of Holy Water and 0x64,
@@ -11328,11 +11352,11 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         191, 199, 202, 205, 212, 213, 215,
         220, 229, 231, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
-        299, 308, 311, 316, 327, 328, 329, 332,
+        299, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 374, 376,
         377, 378, 380, 382, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 432, 433,
-        434, 440, 444, 445, 446, 448, 450, 451, 452, 459, 460, 461,
+        434, 440, 444, 445, 446, 450, 451, 452, 459, 460, 461,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 544, 546, 549, 550, 551,
 })
@@ -17286,8 +17310,9 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
     e->grid_coll = IS_EGC_NONE;   // Entity_Effect's own load_entity_config
     e->ent_coll = 0;
     if ((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x20 || e->variant == 0x2e
-            || e->variant == 0x5e) {
-        // the creeps, the player's red creep (0x2e) and the slippery brown creep (0x5e):
+            || e->variant == 0x36 || e->variant == 0x5e) {
+        // the creeps, the player's red creep (0x2e), Aquarius' (0x36) and the slippery brown
+        // creep (0x5e):
         // gone after 0x7d frames unless the spawner lengthens it (the mega clotty does), and
         // they reach the tail's Mass/ent_coll.
         // Trinket 0x6a makes a player creep 1.75 times bigger
@@ -17794,13 +17819,18 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         e->vel = v2_mul(e->vel, 0.7f);
         e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 0, 0, 0);
     } else {
-        // the creeps: 0x16..0x1a, the player's red creep (0x2e) and the slippery one (0x5e)
-        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e || e->variant == 0x5e);
+        // the creeps: 0x16..0x1a, the player's red creep (0x2e), Aquarius' (0x36, its
+        // lifetime halved at its first update) and the slippery one (0x5e)
+        assert((uint32_t)(e->variant - 0x16) < 5 || e->variant == 0x2e || e->variant == 0x36
+            || e->variant == 0x5e);
         if (f->state == 0) {
             is_effect_creep_first(g, e);
-            if (e->variant == 0x2e) {
+            if (e->variant == 0x2e || e->variant == 0x36) {
                 is_sprite_set_frame(&e->sprite, 0);
                 is_sprite_stop(&e->sprite);
+            }
+            if (e->variant == 0x36) {
+                f->timeout = f->timeout / 2;
             }
         }
         if (e->dead) {
@@ -17810,7 +17840,7 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
             if (0x28 < f->state) {
                 is_remove(e);
             }
-        } else if (e->variant == 0x2e) {
+        } else if (e->variant == 0x2e || e->variant == 0x36) {
             // its CollisionDamage (2) to each grounded vulnerable enemy it reaches, the
             // reach squashed vertically, every 10 frames per enemy
             float r = e->size * f->sprite_scale.x;

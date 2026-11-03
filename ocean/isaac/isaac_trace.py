@@ -4684,6 +4684,14 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # frame and the player's red creep (Random(5) on even frames) along the path
     "items-anemic": (lambda g, t, f, r: items_walk(g, t, f, r, [214], bits=8,
         foe_types=(14, 14)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Shard of Glass (448): on each pooter hit, its collectible RNG's red heart (one in four)
+    # and Anemic's effect (one in ten: the splats and the red creep)
+    "items-shard-of-glass": (lambda g, t, f, r: items_walk(g, t, f, r, [448], bits=8 | 32,
+        foe_types=(14, 14)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Aquarius (308): the holy water creep (1000.54, half the lifetime) laid on every other
+    # frame, hurting the gapers that walk it
+    "items-aquarius": (lambda g, t, f, r: items_walk(g, t, f, r, [308], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-growth-hormones": (items_growth_hormones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven": (items_little_steven, ["--set-stage=1", "--set-stage-type=0"]),
     "items-little-steven-given": (items_little_steven_given,
