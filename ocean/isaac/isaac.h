@@ -11601,7 +11601,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // gameplay is its use is not here either (the env masks the unported uses). The
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
-        9, 11, 60, 63, 68, 69, 75,
+        9, 11, 60, 63, 68, 69,
         81, 116, 125, 134, 135,
         139, 152, 161, 168,
         191, 199, 202, 205, 212, 213, 215,
