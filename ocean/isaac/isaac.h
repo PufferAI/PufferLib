@@ -27323,22 +27323,69 @@ IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m) {
     return p.y <= r->bottom - m;
 }
 
-// Entity_Familiar::ai_chubby: Little Chubby follows the player and charges along the shoot
-// direction when the button is held (GridCollisionClass 4 while charging, the grid under it
-// damaged, the velocity halved until it stops)
+// Entity_Familiar::ai_chubby: Little Chubby (and Big Chubby, 0x68) follows the player and
+// charges along the shoot direction when the button is held (GridCollisionClass 4 while
+// charging, the grid under it damaged, the velocity halved until it stops). Jaw Bone (0x82)
+// is thrown instead: it grabs the last free basic pickup it overlaps and carries it, turns
+// back at a wall, out of the room or with its cargo, and comes back at 10 until within 40,
+// where it drops the cargo and rests 30 frames
 IS_FN void is_ai_chubby(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     IsPlayer* p = &g->player;
-    assert(e->subtype == 0 && e->variant != 0x82);   // the chubby's "appear" sub-state
+    int v = e->variant;
+    assert(e->subtype == 0);   // the chubby's "appear" sub-state
     e->visible = 1;
     f->state = 0;
     int dir = p->fire_direction;
     if (f->fire_cooldown < 0) {
-        if (abs((int)e->vel.y) < abs((int)e->vel.x)) {
-            if (e->variant == 0x68 || e->variant == 3) {
-                e->flip_x = e->vel.x < 0.0f;
+        if (v == 0x82) {
+            is_sprite_play(&e->sprite, IS_AN_Throw, 0);
+            if (e->target < 0) {
+                int16_t q[IS_MAX_ENT];
+                int n = is_query_radius(g, e->pos, e->size, 0x10, q);
+                for (int k = 0; k < n; k++) {
+                    const IsEnt* o = &g->ent[q[k]];
+                    int ov = o->variant;
+                    if (o->type == 5 && (ov == 10 || ov == 0x14 || ov == 0x5a || ov == 0x28
+                            || ov == 0x1e || ov == 0x46 || ov == 300 || ov == 0x15e
+                            || ov == 0x45) && o->u.pickup.price == 0) {
+                        e->target = q[k];
+                    }
+                }
+            } else {
+                IsEnt* o = &g->ent[e->target];
+                o->pos = e->pos;
+                o->vel = e->vel;
+                o->grid_coll = 0;
             }
+            if (f->fire_cooldown == -2) {
+                V2 d = v2_sub(g->ent[f->player].pos, e->pos);
+                if (v2_len_sq(d) < 1600.0f) {
+                    f->fire_cooldown = 0x1e;
+                    if (e->target >= 0) {
+                        g->ent[e->target].grid_coll = 3;
+                        e->target = -1;
+                    }
+                    int md = is_direction(e->vel);
+                    is_sprite_play(&e->sprite, md == 3 ? IS_AN_FloatDown
+                        : md == 1 ? IS_AN_FloatUp : IS_AN_FloatSide, 0);
+                    if (md != 3 && md != 1) {
+                        e->flip_x = md == 0;
+                    }
+                }
+                e->vel = v2_mul(v2_norm(d), 10.0f);
+            } else if (e->grid_hit || !is_position_in_room(&g->room, e->pos, -100.0f)
+                    || e->target >= 0) {
+                e->grid_coll = 0;
+                e->vel = v2_mul(e->vel, 0.5f);
+                f->fire_cooldown = -2;
+            }
+            e->ent_coll = 4;
+            return;
+        }
+        if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+            e->flip_x = e->vel.x < 0.0f;
         }
         if (e->grid_hit || f->fire_cooldown < -1
                 || !is_position_in_room(&g->room, e->pos, -100.0f)) {
@@ -27349,39 +27396,52 @@ IS_FN void is_ai_chubby(IsGame* g, int s) {
             int next = f->fire_cooldown - 1;
             f->fire_cooldown = -0xb < next ? next : 0x1e;
         }
-        e->ent_coll = 3 + (e->variant == 0x68);
+        e->ent_coll = 3 + (v == 0x68);
         return;
     }
     is_familiar_follow_parent(g, e);
+    if (v == 0x82 && 4.0f < v2_len_sq(e->vel)) {
+        int md = is_direction(e->vel);
+        is_sprite_play(&e->sprite, md == 3 ? IS_AN_FloatDown
+            : md == 1 ? IS_AN_FloatUp : IS_AN_FloatSide, 0);
+        if (md != 3 && md != 1) {
+            e->flip_x = md == 0;
+        }
+    }
     if (0 < f->fire_cooldown) {
         f->fire_cooldown--;
     }
-    // the shared tail's EntityCollisionClass (4 only for the 0x82's throw)
-    int coll = e->variant == 0x82 ? 4 : 0;
+    // the shared tail's EntityCollisionClass (4 for Jaw Bone)
+    int coll = v == 0x82 ? 4 : 0;
     if (dir == -1) {
         e->ent_coll = coll;
         return;
     }
-    e->flip_x = dir == 0;
-    assert(e->variant != 0x3b);   // the twins' shared charge check
+    if (v != 0x82) {
+        e->flip_x = dir == 0;
+    }
+    assert(v != 0x3b);   // the twins' shared charge check
     if (0 < f->fire_cooldown) {
         e->ent_coll = coll;
         return;
     }
-    float speed = e->variant == 0x68 ? 3.0f : 10.0f;
+    float speed = v == 0x68 ? 3.0f : 10.0f;
     f->fire_cooldown = -1;
-    e->grid_coll = e->variant == 0x82 ? 3 : 4;   // the tail's class
+    e->grid_coll = v == 0x82 ? 3 : 4;   // the tail's class
     e->vel = v2_mul(is_axis_dir(dir), speed);
-    // the charge keeps only the player's Velocity along its axis
+    // the charge keeps only the player's Velocity across its axis
     V2 pv = (dir == 2 || dir == 0) ? v2(0.0f, g->ent[0].vel.y)
         : v2(g->ent[0].vel.x, 0.0f);
-    V2 pvel = e->variant == 0x68 ? v2_mul(v2_mul(pv, 0.2f), 2.0f)
+    V2 pvel = v == 0x68 ? v2_mul(v2_mul(pv, 0.2f), 2.0f)
         : v2_mul(v2_mul(pv, 0.6f), 2.0f);
     e->vel = v2_add(e->vel, pvel);
     if (v2_len_sq(e->vel) < speed * speed) {
         e->vel = v2_mul(v2_norm(e->vel), speed);
     }
     e->friction = 1.0f;
+    if (v == 0x82) {
+        e->target = -1;
+    }
     e->ent_coll = coll;
 }
 
@@ -27902,6 +27962,7 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 3:
     case 0x3b:
     case 0x68:
+    case 0x82:
         is_ai_chubby(g, s);
         break;
     case 0x1e:
@@ -28629,19 +28690,27 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             assert(f->n_hit < IS_FAMILIAR_HITS);
             f->hit[f->n_hit++] = o->index;
             int done = 0;
+            int guts = o->type == 0xd || o->type == 0xe || o->type == 0x12 || o->type == 0x50
+                || o->type == 0xde || o->type == 0x100 || o->type == 0x128;
             switch (v) {
             case 0x3c: case 0x21: case 0xf: case 0xe: case 0x4f: case 0x4d: case 3:
             case 0x68: case 0x2c: case 0x2d: case 0x2e: case 0x2f: case 0x20:
             case 0x53: case 0x79: case 0x7e:
                 // these remove the guts, gushers and friends outright, without damage
-                if (o->type == 0xd || o->type == 0xe || o->type == 0x12 || o->type == 0x50
-                        || o->type == 0xde || o->type == 0x100 || o->type == 0x128) {
+                if (guts) {
                     is_kill(g, o);
                     done = 1;
                 }
                 break;
-            default:
-                assert(v != 0x82);   // the super bum's FireCooldown gate
+            case 0x82:
+                // Jaw Bone does the same only while thrown (FireCooldown -1); at rest it does
+                // nothing, and any contact sends it back (FireCooldown -2, below)
+                if (f->fire_cooldown != -1) {
+                    done = 1;
+                } else if (guts) {
+                    is_kill(g, o);
+                    done = 1;
+                }
                 break;
             }
             if (!done) {
@@ -28669,6 +28738,9 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                     is_remove(e);
                     g->player.num_blue_spiders--;
                 }
+            }
+            if (v == 0x82) {
+                f->fire_cooldown = -2;
             }
             if (v == 0x3a && e->subtype == 0 && 0x15 <= is_room_frame_count(g)) {
                 // BBF's blast: 60 damage (85 with BFFS, 50 more with the bomb variants

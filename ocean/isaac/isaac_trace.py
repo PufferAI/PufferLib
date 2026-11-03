@@ -2529,6 +2529,19 @@ def items_given(g, t, frames, rng, ids, foe_types=(10, 10), bits=2 | 8):
     walk(g, t, frames, rng, True, bits)
 
 
+def jaw_bone(g, t, frames, rng):
+    # Jaw Bone (548) thrown along the shots: it grabs a free coin or key it overlaps and
+    # carries it back to the player, and its throw hits the gapers (any contact sends it back)
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.GetPlayer(0):AddCollectible(548, 0, true) return 1")
+    for i in range(4):
+        spawn(g, 10, 0, 160 + 100 * i, 180 + 160 * (i % 2))
+    for i in range(6):
+        g.lua("Isaac.Spawn(5, %d, 1, Vector(%d, %d), Vector(0, 0), nil) return 1"
+            % (30 if i % 2 else 20, 140 + 75 * i, 200 + 60 * (i % 3)))
+    walk(g, t, frames, rng, True, 2 | 8 | 32 | 64)
+
+
 def tear_blasts(g, t, frames, rng, flags=0x105038):
     # tears with status flags (confusion, freeze, fear, slow, poison) dropped at rest beside
     # a gaper every 45 frames; explosive (0x1000), they fall and blast it (Game::BombDamage's
@@ -4276,6 +4289,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=2 | 8 | 64), ["--set-stage=1", "--set-stage-type=0"]),
     "items-lil-haunt": (lambda g, t, f, r: items_given(g, t, f, r, [277],
         bits=2 | 8 | 64), ["--set-stage=1", "--set-stage-type=0"]),
+    "jaw-bone": (jaw_bone, ["--set-stage=1", "--set-stage-type=0"]),
     "items-libra": (lambda g, t, f, r: items_walk(g, t, f, r, [304, 101, 189, 27]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-maps": (lambda g, t, f, r: items_walk(g, t, f, r, [21, 54, 246, 333]),
