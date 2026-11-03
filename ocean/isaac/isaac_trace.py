@@ -2258,6 +2258,21 @@ def fistula_zero_bosses(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32, stop=stop)
 
 
+def teratoma_bosses(g, t, frames, rng):
+    # Teratoma (71.1): the masses split like Fistula's, and each small one that dies on a
+    # free cell throws two spiders (85) out of itself
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    g.lua("Isaac.Spawn(71, 1, 0, Vector(320, 180), Vector(0, 0), nil) return 1")
+    cleared = 0
+
+    def stop(g):
+        nonlocal cleared
+        cleared = 0 if typed(g.entities(), 71, 72, 73, 85) else cleared + 1
+        return cleared == 30
+
+    walk(g, t, frames, rng, True, 2 | 8 | 32, stop=stop)
+
+
 def status_fight(g, t, frames, rng, apply, types=(10, 18), every=60):
     # status effects on enemies: four foes (`types` alternate) get the status `apply` (Lua
     # run on each vulnerable enemy `e`, with the player `p`) before the first record and
@@ -4642,6 +4657,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "teratoma-bosses": (teratoma_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "darkone-bosses": (darkone_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "megamaw-bosses": (megamaw_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "polycephalus-bosses": (polycephalus_bosses, ["--set-stage=1", "--set-stage-type=0"]),

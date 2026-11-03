@@ -25644,7 +25644,40 @@ IS_FN void is_ai_fistula(IsGame* g, int s) {
         if ((uint32_t)idx < 0x1c0 && g->room.grid[idx].path == 3000 && e->variant != 1) {
             return;
         }
-        assert(e->variant != 1);  // variant 1 spawns two walkers
+        if (e->variant == 1) {
+            // Teratoma's small mass: unless its cell blocks, two spiders leap out of it, to
+            // a free spot near the point halfway to the player (70) and one near it (100),
+            // each landing cell weighted 900 (ThrowSpider's leap, inlined: the spider spawns
+            // on the spot and is moved back, 10 up from its own offset, no collision reset)
+            if (is_grid_collision_at(&g->room, e->pos) != 0) {
+                return;
+            }
+            for (int k = 0; k < 2; k++) {
+                V2 at;
+                if (k == 0) {
+                    V2 pt = g->ent[is_player_target(g, e)].pos;
+                    at = is_find_free_pickup_spawn(g, v2_mul(v2_add(e->pos, pt), 0.5f), 70.0f,
+                        0);
+                } else {
+                    at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                }
+                int sp = is_spawn(g, 0x55, 0, 0, at, v2(0, 0), s, is_mt_u32(&g->mt));
+                int i = is_grid_index(&g->room, at);
+                if ((uint32_t)i < 0x1c0) {
+                    g->room.grid[i].path = 900;
+                }
+                IsEnt* q = &g->ent[sp];
+                q->target_pos = q->pos;
+                q->pos = e->pos;
+                q->u.npc.state = 6;
+                q->pos_offset.y = q->pos_offset.y - 10.0f;
+                q->vel = v2_mul(v2_sub(q->target_pos, q->pos), 0.04f);
+                q->u.npc.v1 = q->vel;
+                q->flags &= ~4ull;
+                q->u.npc.v2.y = -8.0f;
+            }
+            return;
+        }
         int type = e->subtype == 1 ? 25 : 23;
         if (type != 25 && is_grid_collision_at(&g->room, e->pos) != 0) {
             return;
