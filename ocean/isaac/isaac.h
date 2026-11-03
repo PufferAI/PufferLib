@@ -4730,16 +4730,21 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             is_add_effect(p, 0xd6);
         }
     }
-    // Entity_Familiar::TriggerPlayerDamaged on every familiar (EntityList::QueryType 3): the
-    // Smart Fly turns on the room's enemies (SubType 1); the drop of Holy Water and 0x64,
-    // Mystery Egg's crack and 0x81's spawn are unported (their AIs assert too)
+    // Entity_Familiar::TriggerPlayerDamaged on every familiar (EntityList::QueryType 3):
+    // Holy Water's and Milk!'s vials drop (SubType 1, their "Drop"), the Smart Fly turns on
+    // the room's enemies (SubType 1); Mystery Egg's crack and 0x81's spawn are unported
+    // (their AIs assert too)
     {
         int16_t q[IS_MAX_ENT];
         int nq = is_query_type(g, 3, -1, q);
         for (int k = 0; k < nq; k++) {
             IsEnt* f = &g->ent[q[k]];
             int v = f->variant;
-            assert(!((v == 100 || v == 0x19) && f->subtype == 0) && v != 0x7c && v != 0x81);
+            if ((v == 100 || v == 0x19) && f->subtype == 0) {
+                is_sprite_play(&f->sprite, IS_AN_Drop, 0);
+                f->subtype = 1;
+            }
+            assert(v != 0x7c && v != 0x81);
             if (v == 0x32) {
                 f->subtype = 1;
             }
@@ -15611,7 +15616,11 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     if (is_has_collectible(p, 0x135)) {
         f57 = f57 - 1.0f;
     }
-    assert(!is_has_effect(p, 0x1b4));   // its +8 counter
+    // Milk!'s effect: two frames off per count
+    if (is_has_effect(p, 0x1b4)) {
+        float n = (float)is_effect_num(p, 0x1b4);
+        f57 = f57 - (n + n);
+    }
     if (is_has_collectible(p, 0x136)) {
         f57 = f57 + f57;
     }
@@ -17669,6 +17678,17 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
+    if (e->variant == 0x25 || e->variant == 0x5a) {
+        // Holy Water's creep (0x25) and Milk!'s puddle (0x5a): 290 frames of life (Timeout
+        // and LifeSpan); trinket 0x6a makes them 1.75 times bigger as player creeps
+        f->timeout = 0x122;
+        f->lifespan = 0x122;
+        if (is_has_trinket(g, &g->player, 0x6a)) {
+            f->scale = f->scale * 1.75f;
+        }
+        is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
+        return;
+    }
     if (e->variant == 0x34) {
         // Entity_Effect::Init: the red candle flame collides with grid except pits.
         e->grid_coll = IS_EGC_NOPITS;
@@ -18117,6 +18137,41 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                     is_door_close(g, i, 0);
                 }
             }
+            is_remove(e);
+        }
+    } else if (e->variant == 0x25 || e->variant == 0x5a) {
+        // Holy Water's creep (0x25) and Milk!'s puddle (0x5a) grow over the first 15 frames
+        // of their life and shrink over the last 65 (SpriteScale, times their Scale); the
+        // holy water hurts each grounded vulnerable enemy it reaches (the reach squashed
+        // vertically) by its CollisionDamage every 10 frames per enemy; a dead one is removed
+        int t = f->timeout;
+        float k;
+        if (t < f->lifespan - 0xe) {
+            k = 1.0f;
+            if (t < 0x41) {
+                k = (float)t / 65.0f;
+            }
+        } else {
+            k = (float)(f->lifespan - t) / 15.0f;
+        }
+        f->sprite_scale = v2_mul(v2(k, k), f->scale);
+        if (e->variant != 0x5a) {
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_radius(g, e->pos, k * e->size * f->scale, 8, q);
+            for (int j = 0; j < n; j++) {
+                IsEnt* o = &g->ent[q[j]];
+                if (!is_vulnerable_enemy(o) || is_flying(o)) {
+                    continue;
+                }
+                V2 d = v2_sub(o->pos, e->pos);
+                d.y = d.y * 1.75f;
+                float reach = e->size * k * f->scale + o->size;
+                if (v2_len_sq(d) < reach * reach) {
+                    is_take_damage(g, o, e->coll_damage, 0x40, 10, s);
+                }
+            }
+        }
+        if (e->dead) {
             is_remove(e);
         }
     } else if (e->variant == 0x69) {
@@ -30963,6 +31018,33 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x66:
         is_familiar_bum(g, s);
         break;
+    case 0x19:
+    case 100:
+        // Holy Water (0x19) and Milk! (100) follow the player until a hit drops them: once
+        // the drop has played the vial hides at (0, 0) (sound 0x33) and leaves Holy Water's
+        // creep (0x25, its own spawn) or, with Milk!'s effect (0x1b4) added, a puddle (0x5a),
+        // updated at once; a new room brings the vial back
+        if (e->subtype == 0) {
+            is_familiar_follow_parent(g, e);
+        } else if (is_sprite_finished(&e->sprite, IS_AN_Drop)) {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            e->visible = 0;
+            is_sound(g, 0x33, 2);
+            int w;
+            if (e->variant == 0x19) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                w = is_spawn(g, 1000, 0x25, 0, e->pos, v2(0, 0), s, seed);
+            } else {
+                is_add_effect(&g->player, 0x1b4);
+                uint32_t seed = is_mt_u32(&g->mt);
+                w = is_spawn(g, 1000, 0x5a, 0, e->pos, v2(0, 0), -1, seed);
+            }
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+            e->pos = v2(0, 0);
+            e->vel = v2(0, 0);
+        }
+        break;
     case 0x35:
         is_ai_robobaby2(g, e);
         break;
@@ -31376,10 +31458,18 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     return answer;
 }
 
-// Entity_Familiar::Init: the members' defaults, the follower/orbit attachment and the
-// variant's extra setup
+// Entity_Familiar::Init: the config's ANM2 playing its default animation, the members'
+// defaults, the follower/orbit attachment and the variant's extra setup
 IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     IsFamiliar* f = &e->u.familiar;
+    if (e->config >= 0 && IS_TAB(IS_CONFIGS)[e->config].anm2 >= 0) {
+        const IsAnm2* a = &IS_TAB(IS_ANM2)[IS_TAB(IS_CONFIGS)[e->config].anm2];
+        is_sprite_load(&e->sprite, IS_TAB(IS_CONFIGS)[e->config].anm2);
+        if (a->default_anim >= 0) {
+            is_sprite_play(&e->sprite, IS_TAB(IS_ANIMS)[a->first_anim + a->default_anim].name,
+                0);
+        }
+    }
     f->player = 0;
     f->fire_cooldown = 0;
     f->head_frame_delay = 0;
@@ -38880,8 +38970,12 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
             // Entity_Familiar::TriggerNewRoom
             int v = f->variant;
             IsFamiliar* fam = &f->u.familiar;
-            assert(v != 100 && v != 0x19 && v != 0x71 && v != 0x5e && v != 0x7c && v != 0x81);
-            if (v == 0x3a || v == 0x32) {
+            assert(v != 0x71 && v != 0x5e && v != 0x7c && v != 0x81);
+            if (v == 100 || v == 0x19) {
+                f->subtype = 0;
+                f->visible = 1;
+                is_sprite_play(&f->sprite, IS_AN_Idle, 0);
+            } else if (v == 0x3a || v == 0x32) {
                 f->subtype = 0;
                 fam->fire_cooldown = 0;
             } else if (v == 0x49) {

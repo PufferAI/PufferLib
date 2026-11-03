@@ -4738,6 +4738,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Dead Bird (117): a gaper's hit adds its effect, the room's bird (3.14) chasing enemies
     "items-dead-bird": (lambda g, t, f, r: items_walk(g, t, f, r, [117], bits=8 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Holy Water (178) and Milk! (436): a gaper's hit drops the vial, which leaves holy water
+    # creep (1000.37) hurting the gapers, or a milk puddle (1000.90) and Milk!'s tears effect
+    "items-holy-water": (lambda g, t, f, r: items_walk(g, t, f, r, [178], bits=8 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-milk": (lambda g, t, f, r: items_walk(g, t, f, r, [436], bits=8 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Loki's Horns (87): on Random(8 - Luck) == 0 a shot adds tears backwards and to both
     # sides (with Mom's Eye, whose roll comes first, in items-lokis-horns-eye)
     "items-lokis-horns": (lambda g, t, f, r: items_walk(g, t, f, r, [87], bits=8),
