@@ -35163,10 +35163,11 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // once per enemy, damage through TakeDamage, the tear dies (returns 0: bodies still push);
 // an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
 // Only variants 9 and 10 branch in the body (2's and 0x1e's particles need flag
-// 0x1000000000000000, which the mask excludes)
+// 0x1000000000000000, which the mask excludes); the quad split (0x40000) and the attractor
+// (0x800000) act in the tear's own update only
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x102682015873ffull));
+    assert(t->variant != 9 && t->variant != 10 && !(tr->tear_flags & ~0x10268201dc73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
