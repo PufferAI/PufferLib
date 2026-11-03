@@ -4603,13 +4603,17 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // is unported
     assert(p->stompy_count <= 2);
     // Celtic Cross: one time in 5 - Luck * 0.15 (at least 1), Book of Shadows' shield for
-    // Celtic Cross's own cooldown. Of the items between it and Old Bandage, Dead Bird and
-    // Best Bud are unported
+    // Celtic Cross's own cooldown. Dead Bird's effect (0x75), between it and Best Bud, is
+    // unported
     if (is_has_collectible(p, 0xa2)) {
         int c = 5 - (int)(p->luck * 0.15f);
         if (is_random_n(&g->mt, c < 1 ? 1 : c) == 0) {
             is_add_effect_cooldown(p, 0x3a, is_item_config(0xa2)->cooldown);
         }
+    }
+    // Best Bud: the hit adds its effect (0x112), the room's orbiting fly (familiar 0x3c)
+    if (is_has_collectible(p, 0x112)) {
+        is_add_effect(p, 0x112);
     }
     // Habit: the hit charges the active item by one
     if (is_has_collectible(p, 0x9c)) {
@@ -11516,7 +11520,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         139, 151, 152, 161, 168,
         191, 199, 202, 205, 212, 213, 215,
         220, 229, 236, 238, 239, 241,
-        243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 274, 276,
+        243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
         337, 350, 353, 356, 367, 374, 376,
         377, 378, 380, 391, 392, 394, 395, 397, 399, 400, 401, 402, 403, 408,
