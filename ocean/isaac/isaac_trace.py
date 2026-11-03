@@ -4621,6 +4621,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-little-chad": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 96),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Entity_Familiar::TriggerNewRoom's walk to a random spot for the Punching Bag
+    "walkthrough-punching-bag": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 281),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-charge": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 105,
         "p:DischargeActiveItem()"), ["--set-stage=1", "--set-stage-type=0"]),
     # and through many clears of the start room

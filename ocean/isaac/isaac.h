@@ -37039,13 +37039,24 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
             // Entity_Familiar::TriggerNewRoom
             int v = f->variant;
             IsFamiliar* fam = &f->u.familiar;
-            assert(v != 100 && v != 0x19 && v != 0x42 && v != 0x43
-                && v != 0x71 && v != 0x5e && v != 0x7c && v != 0x81);
+            assert(v != 100 && v != 0x19 && v != 0x71 && v != 0x5e && v != 0x7c && v != 0x81);
             if (v == 0x3a || v == 0x32) {
                 f->subtype = 0;
                 fam->fire_cooldown = 0;
             } else if (v == 0x49) {
                 f->target_pos = v2(0, 0);
+            } else if (v == 0x42 || v == 0x43) {
+                // Sissy Longlegs and the Punching Bag walk to a random spot of the room (the
+                // second Random() is its x) for 70 + Random(60) frames, at full health
+                const IsRoom* r = &g->room;
+                f->subtype = 1;
+                is_pf_reset(&fam->pf);
+                V2 size = v2(r->right - r->left, r->bottom - r->top);
+                float ry = is_random(&g->mt);
+                float rx = is_random(&g->mt);
+                f->target_pos = v2_add(v2(r->left, r->top), v2(rx * size.x, ry * size.y));
+                fam->f_10f8 = (int)is_random_n(&g->mt, 0x3c) + 0x46;
+                f->hp = f->max_hp;
             }
             if (v == 0x2e || v == 0x2f || v == 0x47 || v == 0x48
                     || v == 0x3a || v == 0x11 || v == 0x5d || v == 0x60) {
