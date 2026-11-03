@@ -2405,9 +2405,10 @@ def megamaw_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(262, 0, 0, 320, 200)], (262,), hp=60)
 
 
-def polycephalus_bosses(g, t, frames, rng):
-    # Polycephalus: the two heads and the segments they spawn
-    boss_fight(g, t, frames, rng, [(269, 0, 0, 320, 200)], (269,), hp=60)
+def polycephalus_bosses(g, t, frames, rng, typ=269, subtype=0):
+    # Polycephalus (269; SubType 2 brings a twin) or The Stain (401): the burrow, the
+    # surfacing attacks, the worms/chargers they summon and The Stain's creep and volleys
+    boss_fight(g, t, frames, rng, [(typ, 0, subtype, 320, 200)], (typ,), hp=60)
 
 
 def dinglepoop_bosses(g, t, frames, rng):
@@ -4679,6 +4680,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "darkone-bosses": (darkone_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "megamaw-bosses": (megamaw_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "polycephalus-bosses": (polycephalus_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "polycephalus-bosses-2": (lambda g, t, f, r: polycephalus_bosses(g, t, f, r, 269, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "stain-bosses": (lambda g, t, f, r: polycephalus_bosses(g, t, f, r, 401, 0),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "stain-bosses-1": (lambda g, t, f, r: polycephalus_bosses(g, t, f, r, 401, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "hollow-bosses": (hollow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "ovum-bosses": (ovum_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
