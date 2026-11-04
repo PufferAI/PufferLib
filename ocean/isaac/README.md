@@ -76,6 +76,8 @@ hidden display, and that one blocks the desktop's Steam from opening).
 The `effectflies`, `darkfire`, and `crispies` scenarios exercise ambient fly lifecycles,
 dark fire embers, and the Crispy's ember spawning respectively. `monstros` exercises the
 room shockwave parameters as Monstro lands.
+`bighorn-bosses` exercises Big Horn and its holes; `bighorn-bombs-bosses` places bombs during
+the fight.
 `items-pentagram`, `items-speed-ball`, `items-growth-hormones`, and `items-synthoil` cover
 pedestal pickup and combat; their `-given` variants start with the collectible and exercise
 combat.

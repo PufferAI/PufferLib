@@ -2346,7 +2346,7 @@ def status_fight(g, t, frames, rng, apply, types=(10, 18), every=60):
 
 
 def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None,
-        cap_children=True, post=""):
+        cap_children=True, post="", bomb=0):
     # spawn the given (type, variant, subtype, x, y) at once (as a boss room's layout
     # does), then walk and shoot until every boss of the family is gone for 30 frames.
     # `hp` caps each boss's MaxHitPoints (a shorter fight keeps the trace small; only the
@@ -2383,7 +2383,7 @@ def boss_fight(g, t, frames, rng, spawns, types, bits=2 | 8, hp=0, variants=None
         cleared = 0 if alive(g) else cleared + 1
         return cleared == 30
 
-    walk(g, t, frames, rng, True, bits, stop=stop,
+    walk(g, t, frames, rng, True, bits, stop=stop, bomb=bomb,
         each=each if hp and cap_children else None)
 
 
@@ -2494,6 +2494,15 @@ def husk_bosses(g, t, frames, rng, subtype=0):
     # Fly for SubType 1) and the ten boss shots; SubType 2 only pushes and shoots
     boss_fight(g, t, frames, rng, [(67, 1, subtype, 320, 200)], (67,), hp=60,
         post="e.SubType = %d" % subtype)
+
+
+def bighorn_bosses(g, t, frames, rng, bomb=0):
+    # Big Horn (411.0) makes small and big holes (411.1/2); bombs can fall into them
+    # and be swallowed or held by the boss.
+    if bomb:
+        g.lua("Isaac.GetPlayer(0):AddBombs(99) return 1")
+    boss_fight(g, t, frames, rng, [(411, 0, 0, 320, 200)], (411,), hp=60,
+        variants=(0,), bits=2 | 8 | 128, bomb=bomb)
 
 
 def famine_bosses(g, t, frames, rng):
@@ -5203,6 +5212,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "husk-bosses-1": (lambda g, t, f, r: husk_bosses(g, t, f, r, 1),
         ["--set-stage=1", "--set-stage-type=0"]),
     "husk-bosses-2": (lambda g, t, f, r: husk_bosses(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "bighorn-bosses": (bighorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "bighorn-bombs-bosses": (lambda g, t, f, r: bighorn_bosses(g, t, f, r, 60),
         ["--set-stage=1", "--set-stage-type=0"]),
     "famine-bosses": (famine_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pestilence-bosses": (pestilence_bosses, ["--set-stage=1", "--set-stage-type=0"]),
