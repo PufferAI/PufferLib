@@ -32708,11 +32708,12 @@ IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
     return n;
 }
 
-// Entity_NPC::ai_duke: the Duke's drifting body and its orbiting and ambient flies
+// Entity_NPC::ai_duke: the Duke's (variant 0) and the Husk's (1) drifting body and their
+// orbiting and ambient flies
 IS_FN void is_ai_duke(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(e->variant == 0 && e->subtype <= 2);   // the Husk (variant 1) is not ported
+    assert(e->variant <= 1 && e->subtype <= 2);
     e->grid_coll = IS_EGC_WALLS;
     e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 40, 0, 0);
     if (e->pos.x == g->room.right) e->vel.x = -1.0f;
@@ -32722,8 +32723,15 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
     e->friction = e->friction * 0.8f;
     if (!(e->flags & 0x200) || (e->flags & 0x100)) {
         V2 d = v2(e->vel.x > 0.0f ? 1.0f : -1.0f, e->vel.y >= 0.1f ? 1.0f : -1.0f);
-        e->vel = v2_add(e->vel, v2_div(v2_mul(d, 0.4f), e->friction));
-        if (e->subtype == 2) e->friction = e->friction * 0.9f;
+        // the drift's push: the Duke's 0.4, the Husk's 0.8 (1.1 for SubType 2, 0.5 for 1)
+        float push = 0.4f;
+        if (e->variant == 1) {
+            push = e->subtype == 2 ? 1.1f : e->subtype == 1 ? 0.5f : 0.8f;
+        }
+        e->vel = v2_add(e->vel, v2_div(v2_mul(d, push), e->friction));
+        if (e->variant == 0 && e->subtype == 2) {
+            e->friction = e->friction * 0.9f;
+        }
         if (e->flags & 0x1000800) {
             V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
             float k = (180.0f - v2_len(d)) * 0.02f;
@@ -32733,7 +32741,9 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
             }
         }
     } else {
-        if (e->subtype == 2) e->friction = e->friction * 0.9f;
+        if (e->variant == 0 && e->subtype == 2) {
+            e->friction = e->friction * 0.9f;
+        }
         is_pf_move_randomly(g, s, 0);
     }
     int16_t group[IS_MAX_ENT];
@@ -32743,19 +32753,26 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
     if (state == 0) {
         n->state = 4;
     } else if (state == 4) {
-        if (is_random_n(&g->mt, 0x28) == 0 && count + ng < 9) {
+        // Attack01 on Random(0x28) == 0 and Attack02 on Random(0x46) == 0 (never for the
+        // SubType-2 Husk); else Attack03 on Random(0x2d) == 0 with a big enough swarm (not
+        // the SubType-1 Duke), else on Random(0x46) == 0 for the Husks and the SubType-1
+        // Duke, else on Random(0x14) == 0 for the SubType-2 Husk
+        int husk2 = e->variant == 1 && e->subtype == 2;
+        if (is_random_n(&g->mt, 0x28) == 0 && count + ng < 9 && !husk2) {
             n->state = 0xd;
             is_sprite_play(&e->sprite, IS_AN_Attack01, 1);
-        } else if (is_random_n(&g->mt, 0x46) == 0 && count - ng < 10) {
+        } else if (is_random_n(&g->mt, 0x46) == 0 && count - ng < 10 && !husk2) {
             n->state = 0xe;
             is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
         } else {
-            // Random(0x2d) opens Attack03 on a big enough swarm; otherwise (and always for
-            // subtype 1) a Random(0x46), whose 0 opens it for subtype 1 only
-            int attack = is_random_n(&g->mt, 0x2d) == 0 && ng >= 5 && count - ng <= 4
-                && e->subtype != 1;
-            if (!attack) {
-                attack = is_random_n(&g->mt, 0x46) == 0 && e->subtype == 1;
+            int attack = 1;
+            if (is_random_n(&g->mt, 0x2d) != 0 || ng < 5 || 4 < count - ng
+                    || (e->variant == 0 && e->subtype == 1)) {
+                if (is_random_n(&g->mt, 0x46) == 0) {
+                    attack = e->variant == 1 || e->subtype == 1;
+                } else {
+                    attack = husk2 && is_random_n(&g->mt, 0x14) == 0;
+                }
             }
             if (attack) {
                 n->state = 8;
@@ -32785,7 +32802,12 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
                 f->vel = v2_add(f->vel, v2_div(v2_resize(d, 3.0f), f->friction));
             }
         }
-        if (e->subtype == 1) {
+        if (e->variant == 1) {
+            // the Husk's nine-shot from 40 above it
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, v2_sub(e->pos, v2(0, 40.0f)), v2(8.0f, 8.0f), 9, &q, out);
+        } else if (e->subtype == 1) {
             // the subtype-1 Duke's nine-shot after the push
             IsParams q = is_params(g);
             int16_t out[IS_MAX_SHOTS];
@@ -32800,13 +32822,27 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
             is_hook(g, 'I', 1);
             is_hook(g, 'U', 1);
         }
-        for (int j = 0; j < 3; j++) {
-            V2 p = v2_add(e->pos, v2(j == 0 ? 0.0f : j == 1 ? 10.0f : -10.0f, 20.0f));
-            int f = is_spawn(g, 0x12, 0, 0, p, v2(0, 0), s, is_mt_u32(&g->mt));
-            g->ent[f].u.npc.group = e->index;
-            g->ent[f].parent = s;
-            g->ent[f].x54c = 1;
-            g->ent[f].flags &= ~4ull;
+        if (e->variant == 1 && e->subtype == 1) {
+            // the SubType-1 Husk drops a Boom Fly (0x19) instead of its flies
+            is_spawn(g, 0x19, 0, 0, v2_add(e->pos, v2(0, 20.0f)), v2(0, 0), s,
+                is_mt_u32(&g->mt));
+        } else {
+            // the Duke's three attack flies, the Husk's two and a spider thrown at a free
+            // spot within 70 of the midpoint to its target
+            for (int j = 0; j < (e->variant == 0 ? 3 : 2); j++) {
+                V2 p = v2_add(e->pos, v2(j == 0 ? 0.0f : j == 1 ? 10.0f : -10.0f, 20.0f));
+                int f = is_spawn(g, 0x12, 0, 0, p, v2(0, 0), s, is_mt_u32(&g->mt));
+                g->ent[f].u.npc.group = e->index;
+                g->ent[f].parent = s;
+                g->ent[f].x54c = 1;
+                g->ent[f].flags &= ~4ull;
+            }
+            if (e->variant == 1) {
+                V2 mid = v2_add(v2_mul(g->ent[is_player_target(g, e)].pos, 0.5f),
+                    v2_mul(e->pos, 0.5f));
+                V2 at = is_find_free_pickup_spawn(g, mid, 70.0f, 0);
+                is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+            }
         }
         int16_t flies[IS_MAX_ENT];
         if (is_query_type(g, 1000, 0x21, flies) < 25) {
@@ -32825,19 +32861,25 @@ IS_FN void is_ai_duke(IsGame* g, int s) {
         }
     } else if (state == 0xe && n->state_frame == 0x12) {
         is_sound(g, 0x6a, 2);
-        // ebx = 0x50, its low byte 0x12 unless SubType 1, cmove 0x3d for SubType 2: a big
-        // Attack Fly (subtype 0), a Moter (1) or a Sucker (2)
-        int f = is_spawn(g, e->subtype == 1 ? 0x50 : e->subtype == 2 ? 0x3d : 0x12, 0, 0,
-            v2_add(e->pos, v2(0, 20)), v2(0, 0), s,
-            is_mt_u32(&g->mt));
-        IsEnt* child = &g->ent[f];
-        child->flags &= ~4ull;
-        child->x54c = 1;
-        if (e->subtype == 0) {
-            child->u.npc.scale *= 1.25f;
-            child->u.npc.sprite_scale = child->u.npc.scale * child->scale_now;
-            child->max_hp *= 1.8f;
-            child->hp *= 1.8f;
+        if (e->variant == 0) {
+            // ebx = 0x50, its low byte 0x12 unless SubType 1, cmove 0x3d for SubType 2: a big
+            // Attack Fly (subtype 0), a Moter (1) or a Sucker (2)
+            int f = is_spawn(g, e->subtype == 1 ? 0x50 : e->subtype == 2 ? 0x3d : 0x12, 0, 0,
+                v2_add(e->pos, v2(0, 20)), v2(0, 0), s,
+                is_mt_u32(&g->mt));
+            IsEnt* child = &g->ent[f];
+            child->flags &= ~4ull;
+            child->x54c = 1;
+            if (e->subtype == 0) {
+                child->u.npc.scale *= 1.25f;
+                child->u.npc.sprite_scale = child->u.npc.scale * child->scale_now;
+                child->max_hp *= 1.8f;
+                child->hp *= 1.8f;
+            }
+        } else {
+            // the Husk's ten boss shots at its target (ProjectileParams' defaults)
+            IsParams q = is_params(g);
+            is_fire_boss_projectiles(g, s, 10, g->ent[is_player_target(g, e)].pos, 0.0f, &q);
         }
     }
     if (state != 4) {

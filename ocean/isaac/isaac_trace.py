@@ -2488,6 +2488,14 @@ def duke1_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(67, 0, 1, 320, 200)], (67,), hp=60)
 
 
+def husk_bosses(g, t, frames, rng, subtype=0):
+    # The Husk (the Duke's variant 1), its SubType set after the spawn: the faster drift,
+    # the nine-shot from above at the fly push, two attack flies and a thrown spider (a Boom
+    # Fly for SubType 1) and the ten boss shots; SubType 2 only pushes and shoots
+    boss_fight(g, t, frames, rng, [(67, 1, subtype, 320, 200)], (67,), hp=60,
+        post="e.SubType = %d" % subtype)
+
+
 def famine_bosses(g, t, frames, rng):
     # Famine: the gallop, the jump and the four-shot spread
     boss_fight(g, t, frames, rng, [(63, 0, 0, 320, 200)], (63,), hp=60)
@@ -5191,6 +5199,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "duke-bosses": (duke_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke0-bosses": (duke0_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "duke1-bosses": (duke1_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "husk-bosses": (husk_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "husk-bosses-1": (lambda g, t, f, r: husk_bosses(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "husk-bosses-2": (lambda g, t, f, r: husk_bosses(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "famine-bosses": (famine_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pestilence-bosses": (pestilence_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pestilence-bosses-1": (lambda g, t, f, r: pestilence_bosses(g, t, f, r, 1),
