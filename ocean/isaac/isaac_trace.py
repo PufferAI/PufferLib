@@ -4355,6 +4355,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-hot-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 256),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bomber-boy": (lambda g, t, f, r: items_bombs(g, t, f, r, 353),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-glitter-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 432),
         ["--set-stage=1", "--set-stage-type=0"]),
     # Sticky Bombs (367): the bomb holds on to the first enemy it touches, whose death then

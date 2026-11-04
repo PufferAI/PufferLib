@@ -889,8 +889,10 @@ typedef struct IsEffect {
 typedef struct IsDamage {
     float amount;
     uint32_t flags;
-    // +0x8 +0xc +0x10: the source EntityRef's Type, Variant and SpawnerType
-    int src_type, src_variant, src_spawner;
+    // +0x8 +0xc +0x10: the source EntityRef's Type, Variant and SpawnerType; +0x30 its
+    // entity, as the slot (-1: a null ref)
+    int src_type, src_variant;
+    int16_t src_spawner, src;
 } IsDamage;
 
 // Entity_Laser members (+0x38, +0x670, +0x740..): its own PositionOffset and DepthOffset
@@ -5144,6 +5146,7 @@ IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int 
     d->src_type = src >= 0 ? g->ent[src].type : 0;
     d->src_spawner = src >= 0 ? g->ent[src].spawner_type : 0;
     d->src_variant = src >= 0 ? g->ent[src].variant : 0;
+    d->src = (int16_t)src;
     e->n_damage++;
     e->damage_flags |= flags;
     e->damage_taken = amount + e->damage_taken;
@@ -11710,7 +11713,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         220, 229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
-        337, 353, 356, 376,
+        337, 356, 376,
         378, 380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 444, 450, 451, 452,
@@ -17403,8 +17406,17 @@ IS_FN IS_NOINLINE void is_bomb_damage(IsGame* g, V2 pos, float strength, float r
                 is_player_take_damage(g, 50.0f <= strength ? 2.0f : 1.0f, dmg_flags, source);
             }
         } else if (t != 1000) {
-            assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs' split damage
-            is_take_damage(g, e, strength, dmg_flags, 30, source);
+            // Bomber Boy: every entry the blast's source already queued on the target
+            // halves the damage again (its cross of blasts in one update)
+            float amount = strength;
+            if (is_has_collectible(&g->player, 0x161) && e->n_damage != 0) {
+                int same = 0;
+                for (int i = 0; i < e->n_damage; i++) {
+                    same += e->damage[i].src == source;
+                }
+                amount = strength / (float)(uint32_t)(1u << same);
+            }
+            is_take_damage(g, e, amount, dmg_flags, 30, source);
             // the status effects of a non-player target past the damage (burn and butt act
             // in BombTearflagEffects, the knockback above)
             if (tf != 0 && 9 < t) {
@@ -17724,7 +17736,21 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         // the fuse ran out: the blast, then the death animation
         is_bomb_explosion_effects(g, e->pos, b->explosion_damage, b->flags, s, b->radius_mult,
             1, 0);
-        assert(!is_has_collectible(&g->player, 0x161));   // Ghost Bombs
+        // Bomber Boy: a player's or familiar's bomb also blasts 40 and 80 left, right, up and
+        // down, wherever that is inside the room
+        if (is_has_collectible(&g->player, 0x161) && (e->spawner_type == 3
+                || e->spawner_type == 1)) {
+            static const V2 cross[8] = {{-40, 0}, {-80, 0}, {40, 0}, {80, 0}, {0, -40},
+                {0, -80}, {0, 40}, {0, 80}};
+            for (int i = 0; i < 8; i++) {
+                V2 at = v2_add(e->pos, cross[i]);
+                V2 in = is_clamped_position_margins(&g->room, at, 0.0f, 0.0f, 0.0f, 0.0f);
+                if (in.x == at.x && in.y == at.y) {
+                    is_bomb_explosion_effects(g, at, b->explosion_damage, b->flags, s,
+                        b->radius_mult, 1, 0);
+                }
+            }
+        }
         if (b->flags & 0x400000000ull) {
             // Entity_Bomb::Update: scatter into two to four half-sized bombs.
             int count = (int)is_random_n(&g->mt, 3) + 2;

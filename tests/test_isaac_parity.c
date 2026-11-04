@@ -536,6 +536,7 @@ static void import_damage(IsEnt* e, const Rec* r, uint64_t addr) {
                 e->damage[k].src_type = G(int, bl->b, 0x38 * k + 8);
                 e->damage[k].src_variant = G(int, bl->b, 0x38 * k + 0xc);
                 e->damage[k].src_spawner = G(int, bl->b, 0x38 * k + 0x10);
+                e->damage[k].src = (int16_t)addr_slot(G(uint64_t, bl->b, 0x38 * k + 0x30));
             }
         }
     }
