@@ -4969,6 +4969,14 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             is_add_effect(p, 0xd6);
         }
     }
+    // Varicose Veins: Tammy's Head's use (its ring of tears, no animation), then, without
+    // Anemic's effect on, that effect for 60 frames on Random(5) == 0 of its collectible RNG
+    if (is_has_collectible(p, 0x1c4)) {
+        is_use_active_item(g, 0x26, 0, 1, 0, 1);
+        if (!is_has_effect(p, 0xd6) && is_rng_int(&p->item_rng[0x1c4], 5) == 0) {
+            is_add_effect_cooldown(p, 0xd6, 0x3c);
+        }
+    }
     // Entity_Familiar::TriggerPlayerDamaged on every familiar (EntityList::QueryType 3):
     // Holy Water's and Milk!'s vials drop (SubType 1, their "Drop"), the Smart Fly turns on
     // the room's enemies (SubType 1); Mystery Egg's crack and 0x81's spawn are unported
@@ -11825,7 +11833,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 356, 376,
         380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
-        434, 440, 450, 451, 452,
+        434, 440, 450, 451,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 546, 550, 551,
 })
@@ -16969,8 +16977,9 @@ IS_FN void is_discharge_active_item(IsGame* g) {
     p->active_busy = busy;
 }
 
-// Entity_Player::UseActiveItem: The D6, Yum Heart, Guppy's Paw, The Necronomicon, Mr. Boom
-// and Box of Spiders. Other uses and the D6's shop pedestal keep-price reroll remain unported.
+// Entity_Player::UseActiveItem: The D6, Yum Heart, Guppy's Paw, The Necronomicon, Mr. Boom,
+// Box of Spiders and Tammy's Head (Varicose Veins' hit). Other uses and the D6's shop
+// pedestal keep-price reroll remain unported.
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5,
         int costume) {
     IsPlayer* p = &g->player;
@@ -16983,7 +16992,7 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
     assert(charge == 1 && costume == 1);
     const IsItemCfg* c = is_item_config(id);
     assert(c != NULL && (id == 0x69 || id == 0x2d || id == 0x85
-        || id == 0x23 || id == 0x25 || id == 0x120));
+        || id == 0x23 || id == 0x25 || id == 0x120 || id == 0x26));
     if (id == 0x2d) {   // Yum Heart
         is_sound(g, 0x9d, 2);
         if (g->challenge != 0x19) {
@@ -17020,6 +17029,20 @@ IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5
         uint32_t seed = is_mt_u32(&g->mt);
         is_spawn(g, 4, 1, 0, g->ent[0].pos, v2(0, 0), 0, seed);
         animate = 0;
+    } else if (id == 0x26) {
+        // Tammy's Head, the tears weapon's ring: ten of the player's tears (FireTear: an eye
+        // tear, no tractor beam) at 10 from a random turn, 1.355 times their scale and 25
+        // stronger (the Ludovico, Brimstone, laser and knife rings are unported weapons')
+        assert(!p->wflags.ludovico && !p->wflags.brimstone && !p->wflags.laser
+            && !p->wflags.knife);
+        float r = is_random(&g->mt);
+        for (int i = 0; i < 10; i++) {
+            V2 v = v2_resize(is_from_angle(((float)i / 10.0f + r) * 360.0f), 10.0f);
+            IsEnt* t = &g->ent[is_player_fire_tear(g, g->ent[0].pos, v, 2)];
+            is_tear_set_scale(t, t->u.tear.scale * 1.355f);
+            t->coll_damage = t->coll_damage + 25.0f;
+            t->u.tear.base_damage = t->coll_damage;
+        }
     } else if (id == 0x120) {   // Box of Spiders: one to four blue spiders at the feet
         int k = (int)is_random_n(&g->mt, 4) + 1;
         for (int i = 0; i < k; i++) {

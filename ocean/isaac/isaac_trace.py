@@ -2202,12 +2202,14 @@ def golden_hearts(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 32)
 
 
-def brittle_bones(g, t, frames, rng):
-    # Brittle Bones (549) with three empty bone hearts (no debug 3: the gapers' hits must
-    # break them): each break throws a ring of ten bone tears that split in two on what they
-    # hit, and raises the tears
-    g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(549, 0, true) "
-        "p:AddMaxHearts(12, false) p:AddHearts(12) p:AddBoneHearts(3) return 1")
+def items_hurt(g, t, frames, rng, item, bones=0):
+    # an item that answers the player's hits (no debug 3: the gapers' hits must land), with
+    # twelve more red half hearts and `bones` empty bone hearts: Brittle Bones breaks those
+    # into rings of bone tears that split on what they hit, Varicose Veins fires Tammy's
+    # Head's ring at every hit
+    g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(%d, 0, true) "
+        "p:AddMaxHearts(12, false) p:AddHearts(12) p:AddBoneHearts(%d) return 1"
+        % (item, bones))
     for i in range(4):
         spawn(g, 10, 0, 160 + 100 * i, 180 + 160 * (i % 2))
     walk(g, t, frames, rng, True, 2 | 4)
@@ -5159,7 +5161,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
-    "items-brittle-bones": (brittle_bones, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-brittle-bones": (lambda g, t, f, r: items_hurt(g, t, f, r, 549, bones=3),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-varicose-veins": (lambda g, t, f, r: items_hurt(g, t, f, r, 452),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "teratoma-bosses": (teratoma_bosses, ["--set-stage=1", "--set-stage-type=0"]),
