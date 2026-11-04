@@ -2896,9 +2896,10 @@ def gurdy_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(36, 0, 0, 320, 190)], (36,), hp=60)
 
 
-def chub_bosses(g, t, frames, rng):
-    # Chub: the charge and the segmented body that follows him
-    boss_fight(g, t, frames, rng, [(28, 0, 0, 320, 200)], (28,), hp=60, variants=(0,))
+def chub_bosses(g, t, frames, rng, variant=0, subtype=0):
+    # Chub, C.H.A.D. and The Carrion Queen: their charges and segmented bodies
+    boss_fight(g, t, frames, rng, [(28, variant, subtype, 320, 200)], (28,), hp=60,
+        variants=(variant,), post="e.SubType = %d" % subtype)
 
 
 def monstro2_bosses(g, t, frames, rng):
@@ -5286,6 +5287,16 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "littlehorn-bosses": (littlehorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdy-bosses": (gurdy_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "chub-bosses": (chub_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "chub-bosses-1": (lambda g, t, f, r: chub_bosses(g, t, f, r, 0, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "chad-bosses": (lambda g, t, f, r: chub_bosses(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "chad-bosses-1": (lambda g, t, f, r: chub_bosses(g, t, f, r, 1, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "carrion-queen-bosses": (lambda g, t, f, r: chub_bosses(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "carrion-queen-bosses-1": (lambda g, t, f, r: chub_bosses(g, t, f, r, 2, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "monstro2-bosses": (monstro2_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "monstros": (monstros, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdies": (gurdies, ["--set-stage=1", "--set-stage-type=0"]),
