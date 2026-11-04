@@ -2909,6 +2909,9 @@ IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, i
 IS_FN void is_tear_update(IsGame* g, int s);
 IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
+IS_FN void is_add_fear(IsGame* g, IsEnt* e, int src, int duration);
+IS_FN void is_add_charmed(IsGame* g, IsEnt* e, int duration);
+IS_FN int is_grid_spawn(IsGame* g, int i, int type, int variant, uint32_t seed, int vardata);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
@@ -4624,6 +4627,22 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
             is_remove_effect(g, 0x1ba);
         }
     }
+    // Entity_Player::update_effects: Bozo, every fifth frame, gives each vulnerable enemy of
+    // the room's update list a Random(700) == 0 chance of 220 frames of fear (Random(2) != 0)
+    // or of charm
+    if (!interp && is_has_collectible(p, 0x201) && is_frame(g, e, 5, 0)) {
+        int n = g->n_order;
+        for (int k = 0; k < n; k++) {
+            IsEnt* t = &g->ent[g->order[k]];
+            if (is_vulnerable_enemy(t) && is_random_n(&g->mt, 700) == 0) {
+                if (is_random_n(&g->mt, 2) != 0) {
+                    is_add_fear(g, t, 0, 0xdc);
+                } else {
+                    is_add_charmed(g, t, 0xdc);
+                }
+            }
+        }
+    }
     // Entity_Player::update_effects: Linger Bean puts a brown cloud (effect 0x69) at the
     // player on the first two frames of every 450 the shoot keys stay held (outside a stage
     // transition, with the controls and the shooting free)
@@ -5029,6 +5048,20 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         is_use_active_item(g, 0x26, 0, 1, 0, 1);
         if (!is_has_effect(p, 0xd6) && is_rng_int(&p->item_rng[0x1c4], 5) == 0) {
             is_add_effect_cooldown(p, 0xd6, 0x3c);
+        }
+    }
+    // Bozo: Random(20) == 0 of its collectible RNG drops a rainbow poop (variant 4) on the
+    // player's cell when that holds nothing, a decoration or a spider web, outside the
+    // crawlspace (room type 0x10); the honk is a sound
+    if (is_has_collectible(p, 0x201) && is_rng_int(&p->item_rng[0x201], 0x14) == 0) {
+        IsRoom* r = &g->room;
+        int i = is_grid_index(r, e->pos);
+        if ((i < 0 || 0x1bf < i || r->grid[i].type == IS_GRID_NULL
+                || r->grid[i].type == IS_GRID_DECORATION || r->grid[i].type == IS_GRID_SPIDERWEB)
+                && r->type != 0x10) {
+            uint32_t seed = is_rng_next(&p->item_rng[0x201]);
+            assert(0 <= i && i <= 0x1bf);   // SpawnGridEntity reads outside the grid
+            is_grid_spawn(g, i, IS_GRID_POOP, 4, seed, 0);
         }
     }
     // Entity_Familiar::TriggerPlayerDamaged on every familiar (EntityList::QueryType 3):
@@ -11900,7 +11933,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 450, 451,
-        464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
+        464, 479, 499, 502, 503, 505, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 546, 550, 551,
 })
 

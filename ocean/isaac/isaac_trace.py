@@ -5197,6 +5197,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Varicose Veins (452): every hit fires Tammy's Head's ring of tears
     "items-varicose-veins": (lambda g, t, f, r: items_hurt(g, t, f, r, [452]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Bozo (513): each hit's rainbow poop roll, every fifth frame's fear/charm rolls
+    "items-bozo": (lambda g, t, f, r: items_hurt(g, t, f, r, [513]),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "teratoma-bosses": (teratoma_bosses, ["--set-stage=1", "--set-stage-type=0"]),
