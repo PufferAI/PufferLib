@@ -425,6 +425,8 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         import_anim(&e->sprite.base, b, 0x48, 0x10, IS_TAB(IS_ANM2)[f].first_anim);
         import_anim(&e->sprite.overlay, b, 0x48, 0x230, IS_TAB(IS_ANM2)[f].first_anim);
         IsBomb* bb = &e->u.bomb;
+        bb->pit_state = G(int, b, 0x730);
+        bb->pit_timer = G(int, b, 0x734);
         bb->countdown = G(int, b, 0x740);
         bb->c744 = G(int, b, 0x744);
         bb->explosion_damage = G(float, b, 0x748);
@@ -1575,6 +1577,8 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_F(friction);
         CMP_F(mass);
         CMP_F(shadow);
+        CMP_I(u.bomb.pit_state);
+        CMP_I(u.bomb.pit_timer);
         CMP_I(u.bomb.countdown);
         CMP_I(u.bomb.c744);
         CMP_F(u.bomb.explosion_damage);

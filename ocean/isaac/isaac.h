@@ -810,7 +810,7 @@ typedef struct IsSlot {
     int16_t jam_count;      // +0x756 frames since the last touch
 } IsSlot;
 
-// Entity_Bomb members (+0x740..)
+// Entity_Bomb members, including Entity's pitfall state (+0x730..)
 typedef struct IsBomb {
     int countdown;                  // +0x740 ExplosionCountdown
     int c744;                       // +0x744 (the toddler bombs' second fuse)
@@ -824,6 +824,7 @@ typedef struct IsBomb {
     int follow;                     // +0x768 the entity a carried bomb tracks
     int c770;                       // +0x770 the player's bomb counter entry
     uint8_t c774, c775;             // +0x774, +0x775
+    int pit_state, pit_timer;       // +0x730, +0x734
 } IsBomb;
 
 // Entity_Familiar members (+0x740..). The layout's named members end at RoomClearCount;
@@ -5245,6 +5246,7 @@ IS_FN void is_ai_rag_man(IsGame* g, int s);
 IS_FN void is_ai_pitfall(IsGame* g, int s);
 IS_FN void is_ai_pin(IsGame* g, int s);
 IS_FN void is_ai_little_horn(IsGame* g, int s);
+IS_FN void is_ai_big_horn(IsGame* g, int s);
 IS_FN void is_ai_haunt(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
@@ -17837,6 +17839,8 @@ IS_FN void is_bomb_explosion_effects(IsGame* g, V2 pos, float damage, uint64_t t
 IS_FN void is_bomb_init(IsGame* g, IsEnt* e) {
     IsBomb* b = &e->u.bomb;
     int v = e->variant;
+    b->pit_state = 0;
+    b->pit_timer = 0;
     b->explosion_damage = 60.0f;
     b->countdown = 0x2d;
     if (v == 6 || v == 1 || v == 10) {
@@ -17877,6 +17881,31 @@ IS_FN void is_bomb_make_hot(IsEnt* e) {
     e->coll_damage = 1.0f;
 }
 
+// Entity_Bomb__AnimatePitfallIn.c:9-12
+IS_FN void is_bomb_animate_pitfall_in(IsEnt* e) {
+    e->ent_coll = 0;
+    e->u.bomb.pit_state = 1;
+    e->u.bomb.pit_timer = 0;
+    is_sprite_play(&e->sprite, IS_AN_Collect, 0);
+}
+
+// Entity_Bomb__UpdatePitfallState.c:11-22
+IS_FN void is_bomb_update_pitfall_state(IsEnt* e) {
+    IsBomb* b = &e->u.bomb;
+    if (b->pit_state != 0 && !e->dead) {
+        e->friction *= 0.6f;
+        if (b->countdown > 0) {
+            b->countdown++;
+        }
+        if (is_sprite_finished(&e->sprite, -1) && b->pit_state == 1) {
+            b->pit_state = 2;
+            if (e->parent < 0) {
+                is_remove(e);
+            }
+        }
+    }
+}
+
 // Entity_Bomb::Update for the plain bomb: the animation, the fall arc (PositionOffset.Y
 // with its bounce), the fuse, the blast, the velocity damping and the collision classes
 IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
@@ -17886,8 +17915,8 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
     if (fc == 1) {
         assert(!(e->flags & 0x800000000000000ull));   // the cursed-bomb arc
     }
-    // UpdatePitfallState only acts inside a pit (the pitfall state is not modelled)
-    if (e->visible && !e->dead) {
+    is_bomb_update_pitfall_state(e);
+    if (e->visible && b->pit_state == 0 && !e->dead) {
         float y = e->pos_offset.y;
         float vy = b->arc_vel;
         if (y < 0.0f || vy < 0.0f) {
@@ -17908,7 +17937,7 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
             }
         }
     }
-    if (is_sprite_finished(&e->sprite, -1) && e->variant != 2) {
+    if (is_sprite_finished(&e->sprite, -1) && e->variant != 2 && b->pit_state == 0) {
         is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
     }
     assert(!b->is_fetus);   // Dr. Fetus's bombs
@@ -18008,7 +18037,9 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
             }
         }
         e->dead = 1;
-        is_sprite_play(&e->sprite, IS_AN_Explode, 0);
+        if (b->pit_state == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Explode, 0);
+        }
         // a sticky bomb's target is marked to burst into blue spiders when it dies
         if ((b->flags & 0x800000000ull) && b->follow >= 0) {
             g->ent[b->follow].flags |= 0x400000;
@@ -26628,6 +26659,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x194:
         is_ai_little_horn(g, s);
         break;
+    case 0x19b:
+        is_ai_big_horn(g, s);
+        break;
     case 0x123:
         is_ai_pitfall(g, s);
         break;
@@ -27764,8 +27798,16 @@ IS_FN void is_npc_death_anim(IsGame* g, int s) {
             }
         } else if (e->type == 0x19b && e->variant == 2) {
             e->visible = 0;
-        } else if (e->type == 0x19b) {
-            assert(0);   // Great Gideon's "HandDeath"/"SmallHoleClose" by the Bomb layer
+        } else if (e->type == 0x19b && e->variant == 1) {
+            // The Bomb layer has visible frames throughout the hand attacks and no frames
+            // in the hole animations (411.000_bighorn.anm2).
+            int anim = sp->base.anim < 0 ? -1 : IS_TAB(IS_ANIMS)[sp->base.anim].name;
+            int hand = anim == IS_AN_HandSlap || anim == IS_AN_HandBigBomb
+                || anim == IS_AN_HandBombs || anim == IS_AN_HandThrow;
+            assert(hand || anim == -1 || anim == IS_AN_Appear || anim == IS_AN_SmallHoleOpen
+                || anim == IS_AN_SmallHoleClose);
+            is_sprite_play(sp, hand && sp->base.position >= 0.0f
+                ? IS_AN_HandDeath : IS_AN_SmallHoleClose, 0);
         } else {
             is_sprite_play(sp, IS_AN_Death, 0);
         }
@@ -35547,6 +35589,573 @@ IS_FN IS_NOINLINE void is_ai_pitfall(IsGame* g, int s) {
     }
 }
 
+// BigHorn_PlayerHoleCheck
+IS_FN void is_big_horn_player_hole_check(IsGame* g, IsEnt* e) {
+    V2 a = v2(e->pos.x / e->size_multi.x, e->pos.y / e->size_multi.y);
+    IsEnt* p = &g->ent[0];
+    V2 b = v2(p->pos.x / e->size_multi.x, p->pos.y / e->size_multi.y);
+    if (v2_dist_sq(a, b) < e->size * e->size && !is_flying(p)
+            && g->player.pit_state == 0) {
+        is_player_animate_pitfall_in(p, &g->player);
+    }
+}
+
+// BigHorn_BombHoleCheck: a captured bomb is chained, otherwise it falls away.
+IS_FN int is_big_horn_bomb_hole_check(IsGame* g, IsEnt* e, int hold) {
+    V2 a = v2(e->pos.x / e->size_multi.x, e->pos.y / e->size_multi.y);
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_type(g, 4, -1, q);
+    int count = 0;
+    for (int i = 0; i < nq; i++) {
+        IsEnt* bomb = &g->ent[q[i]];
+        V2 b = v2(bomb->pos.x / e->size_multi.x, bomb->pos.y / e->size_multi.y);
+        if (v2_dist_sq(a, b) < e->size * e->size && bomb->u.bomb.pit_state == 0) {
+            is_bomb_animate_pitfall_in(bomb);
+            if (hold) {
+                if (e->child >= 0) {
+                    bomb->child = e->child;
+                }
+                e->child = q[i];
+            } else {
+                bomb->parent = -1;
+            }
+            count++;
+        }
+    }
+    return count;
+}
+
+// Entity_NPC::bighorn_swallow_bombs
+IS_FN void is_big_horn_swallow_bombs(IsGame* g, IsEnt* e) {
+    int16_t q[IS_MAX_ENT];
+    int nq = is_query_type(g, 4, -1, q);
+    for (int i = 0; i < nq; i++) {
+        IsEnt* bomb = &g->ent[q[i]];
+        float radius = e->size * 0.5f;
+        if (v2_dist_sq(v2_add(e->pos, v2(0.0f, 30.0f)), bomb->pos) < radius * radius
+                && bomb->u.bomb.pit_state == 0 && bomb->vel.y < -0.1f && e->child < 0) {
+            e->u.npc.i1++;
+            is_bomb_animate_pitfall_in(bomb);
+            e->child = q[i];
+            is_sprite_play(&e->sprite, IS_AN_BombDizzy, 0);
+            is_sound(g, 0x9d, 0);
+            break;
+        }
+    }
+}
+
+// Entity_NPC::bighorn_hold_bombs; DepthOffset only draws.
+IS_FN void is_big_horn_hold_bombs(IsGame* g, IsEnt* e) {
+    int first = e->child;
+    int cur = first;
+    while (cur >= 0) {
+        IsEnt* bomb = &g->ent[cur];
+        bomb->ent_coll = 0;
+        if (bomb->u.bomb.pit_state == 2) {
+            bomb->pos = e->pos;
+            first = e->child;
+        }
+        int next = g->ent[first].child;
+        if (cur == next) {
+            break;
+        }
+        cur = next;
+    }
+}
+
+// Entity_NPC::ai_big_horn, body. DepthOffset only draws.
+IS_FN void is_ai_big_horn_body(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    if (n->state == 0) {
+        e->size_multi = v2(0.95f, 0.38f);
+        is_sprite_play(sp, IS_AN_Appear, 0);
+        n->state = 3;
+        is_sound(g, 0xe, 2);
+        return;
+    }
+    int player_in_hole = g->player.pit_state != 0 && g->player.pit_state != 3;
+    if (n->state == 3) {
+        int sf = n->state_frame;
+        if (is_sprite_finished(sp, -1) && sf == 0) {
+            is_sprite_play(sp, IS_AN_Idle, 0);
+            e->ent_coll = 4;
+            e->invincible = 0;
+            n->state_frame++;
+        } else if (sf > 0) {
+            n->state_frame = sf + 1;
+            if (sf > 15) {
+                is_sprite_play(sp, IS_AN_PopDown, 0);
+                if (is_sprite_finished(sp, -1)) {
+                    is_sprite_play(sp, IS_AN_BigHoleClose, 0);
+                    n->state = 4;
+                    n->state_frame = 0;
+                }
+            }
+        }
+    } else if (n->state == 4) {
+        int sf = n->state_frame;
+        if (sf == 0) {
+            e->ent_coll = 0;
+            if (!is_sprite_finished(sp, -1)) {
+                if (e->damage_taken > 0.0f) {
+                    for (int i = 0; i < e->n_damage; i++) {
+                        if (!(e->damage[i].flags & 0x2000)) {
+                            e->damage[i].amount *= 0.0f;
+                        }
+                    }
+                }
+            } else {
+                n->state_frame++;
+                int count = (int)is_random_n(&g->mt, 2) + (g->room.shape >= 8 ? 4 : 2);
+                for (int i = 0; i < count; i++) {
+                    (void)is_random_n(&g->mt, 0x15e);
+                    for (int attempt = 1; attempt <= 50; attempt++) {
+                        V2 at = is_room_get_random_position(g, 0.0f);
+                        float m = e->size * 0.75f;
+                        at = is_clamped_position_margins(&g->room, at, m, m, m, m);
+                        int bad = 0;
+                        for (int j = 0; j < g->n_order; j++) {
+                            IsEnt* o = &g->ent[g->order[j]];
+                            if (is_active_enemy(o) && o->type == 0x19b && o->variant == 1
+                                    && v2_dist_sq(o->pos, at) < (e->size + e->size)
+                                        * (e->size + e->size)) {
+                                bad = 1;
+                                break;
+                            }
+                        }
+                        if (bad) {
+                            continue;
+                        }
+                        int sub = 0;
+                        if (i < 2) {
+                            uint32_t roll = is_random_n(&g->mt, 100);
+                            sub = (roll < 50 ? 1 : roll < 90 ? 3 : 5) + i;
+                        }
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int w = is_spawn(g, 0x19b, 1, sub, at, v2(0, 0), s, seed);
+                        IsEnt* hole = &g->ent[w];
+                        hole->flags &= ~4ull;
+                        hole->max_hp = e->max_hp;
+                        hole->hp = e->hp;
+                        hole->parent = s;
+                        break;
+                    }
+                }
+            }
+        } else {
+            n->state_frame = sf + 1;
+            if (sf < 106 || is_sprite_finished(sp, IS_AN_BigHoleOpen)) {
+                if (is_sprite_finished(sp, IS_AN_BigHoleOpen) && !player_in_hole) {
+                    e->ent_coll = 4;
+                    e->invincible = 0;
+                    if (e->child < 0) {
+                        if (n->i1 < 1) {
+                            n->state = 13;
+                            is_sprite_play(sp, IS_AN_PopUp, 0);
+                            is_sound(g, 0xe, 2);
+                        } else {
+                            n->state = 16;
+                            is_sprite_play(sp, IS_AN_PopUpDizzy, 0);
+                            n->i2 = 150;
+                            n->i1 = 0;
+                        }
+                        n->state_frame = 0;
+                    } else {
+                        if (n->state_frame % 5 == 0) {
+                            int c = e->child;
+                            IsEnt* bomb = &g->ent[c];
+                            e->child = bomb->child;
+                            bomb->pos = e->pos;
+                            bomb->u.bomb.pit_state = 0;
+                            bomb->u.bomb.pit_timer = 0;
+                            is_bomb_update(g, c);
+                            is_hook(g, 'E', c);
+                            is_remove(bomb);
+                        }
+                        is_big_horn_hold_bombs(g, e);
+                    }
+                }
+            } else if (!is_sprite_playing(sp, IS_AN_BigHoleOpen)) {
+                for (int attempt = 1; attempt <= 50; attempt++) {
+                    float h = e->size * 1.15f;
+                    float v = e->size * 0.45f;
+                    V2 at = is_room_get_random_position(g, 0.0f);
+                    at = is_clamped_position_margins(&g->room, at, h, v, h, v);
+                    int bad = 0;
+                    for (int j = 0; j < g->n_order; j++) {
+                        IsEnt* o = &g->ent[g->order[j]];
+                        if (o->type != 4 && (!is_active_enemy(o) || o == e
+                                || (o->type != 0x19b && o->type != 0x194))) {
+                            continue;
+                        }
+                        float radius = e->size + o->size;
+                        if (v2_dist_sq(o->pos, at) < radius * radius) {
+                            bad = 1;
+                            break;
+                        }
+                    }
+                    if (!bad) {
+                        is_sprite_play(sp, IS_AN_BigHoleOpen, 0);
+                        e->pos = at;
+                        break;
+                    }
+                }
+            }
+        }
+    } else if (n->state == 13) {
+        if (n->state_frame == 0) {
+            if (is_sprite_finished(sp, -1)) {
+                if (e->size < g->room.bottom - e->pos.y) {
+                    uint32_t roll = is_random_n(&g->mt, 100);
+                    is_sprite_play(sp, roll < 35 ? IS_AN_Charge2
+                        : roll < 40 ? IS_AN_Charge3 : IS_AN_Charge, 0);
+                    n->state_frame++;
+                } else {
+                    n->state = 3;
+                }
+                e->invincible = 0;
+                e->ent_coll = 4;
+            }
+        } else {
+            n->state_frame++;
+            if (is_sprite_event(sp, IS_EV_Shoot)) {
+                V2 dirs[3] = {v2(5.0f, 5.0f), v2(15.0f, 7.0f), v2(-15.0f, 7.0f)};
+                if (is_sprite_playing(sp, IS_AN_Charge) && g->ent[0].pos.x < e->pos.x) {
+                    dirs[0].x = -dirs[0].x;
+                }
+                int charge2 = is_sprite_playing(sp, IS_AN_Charge2);
+                int count = charge2 ? 2 : is_sprite_playing(sp, IS_AN_Charge3) ? 3 : 1;
+                for (int i = 0; i < count; i++) {
+                    V2 v = dirs[charge2 ? i + 1 : i];
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int w = is_spawn(g, 0x194, 1, charge2 || i > 1,
+                        v2_add(e->pos, v2_mul(v, 2.0f)), v, s, seed);
+                    IsEnt* ball = &g->ent[w];
+                    ball->flags &= ~4ull;
+                    is_npc_set_scale(ball, 1.5f);
+                    is_set_size(ball, ball->size * 1.5f, v2(1.0f, 1.0f),
+                        IS_TAB(IS_CONFIGS)[ball->config].n_points);
+                }
+                is_sound(g, 0xf, 2);
+            }
+            if (is_sprite_event_seen(sp, IS_EV_Shoot)) {
+                is_big_horn_swallow_bombs(g, e);
+            }
+            is_big_horn_hold_bombs(g, e);
+            if (is_sprite_finished(sp, -1)) {
+                if (e->child < 0) {
+                    if (n->i1 < 1) {
+                        n->state = 3;
+                    } else {
+                        n->state_frame = 1;
+                        n->state = 16;
+                        is_sprite_play(sp, IS_AN_DizzyLoop, 0);
+                        n->i2 = 150;
+                        n->i1 = 0;
+                    }
+                } else {
+                    int c = e->child;
+                    IsEnt* bomb = &g->ent[c];
+                    e->invincible = 0;
+                    e->child = -1;
+                    bomb->pos = e->pos;
+                    bomb->u.bomb.pit_state = 0;
+                    bomb->u.bomb.pit_timer = 0;
+                    is_bomb_update(g, c);
+                    is_hook(g, 'E', c);
+                    is_remove(bomb);
+                }
+            }
+        }
+    } else if (n->state == 16) {
+        e->ent_coll = 4;
+        if (n->state_frame == 0) {
+            if (is_sprite_finished(sp, -1)) {
+                n->state_frame++;
+                is_sprite_play(sp, IS_AN_DizzyLoop, 0);
+            }
+        } else {
+            if (e->damage_taken > 0.0f) {
+                for (int i = 0; i < e->n_damage; i++) {
+                    e->damage[i].amount *= 1.2f;
+                }
+            }
+            if (n->i2-- < 1) {
+                if (is_sprite_finished(sp, IS_AN_DizzyEnd)) {
+                    n->state = 3;
+                    n->state_frame = 0;
+                    n->i2 = 0;
+                } else if (!is_sprite_playing(sp, IS_AN_DizzyEnd)) {
+                    is_sprite_play(sp, IS_AN_DizzyEnd, 0);
+                    is_sound(g, 0xe, 2);
+                }
+            }
+        }
+    }
+    if (e->dead) {
+        while (e->child >= 0) {
+            IsEnt* child = &g->ent[e->child];
+            e->child = child->child;
+            is_remove(child);
+        }
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_type(g, 0x19b, -1, q);
+        for (int i = 0; i < nq; i++) {
+            IsEnt* hole = &g->ent[q[i]];
+            if (hole != e && hole->variant != 0 && hole->parent == s && !hole->dead) {
+                is_kill(g, hole);
+            }
+        }
+    }
+    e->friction = 0.0f;
+}
+
+// Entity_NPC::ai_big_horn, Small Hole. DepthOffset and the Hole layer only draw.
+IS_FN void is_ai_big_horn_small(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    if (n->state == 0) {
+        e->size_multi = v2(1.0f, 0.4f);
+        n->can_shut_doors = 0;
+        e->invincible = 1;
+        is_sprite_play(sp, IS_AN_SmallHoleOpen, 1);
+        e->ent_coll = 0;
+        unsigned sub = (unsigned)e->subtype;
+        if (sub == 0) {
+            n->state = 3;
+        } else {
+            if (sub & 1) {
+                e->flip_x = 1;
+            }
+            n->state = sub < 3 ? 8 : sub < 5 ? 9 : sub < 7 ? 10 : 3;
+        }
+        if (is_random_n(&g->mt, 2) != 0) {
+            n->i2 = 30;
+        }
+        e->flags |= 0x10000;   // LAB_005ec0c9
+        return;
+    }
+    if (e->parent < 0) {
+        is_remove(e);
+        return;
+    }
+    IsEnt* parent = &g->ent[e->parent];
+    if (e->hp < parent->hp) {
+        parent->hp = e->hp;
+    } else {
+        e->hp = parent->hp;
+    }
+    if (e->dead) {
+        is_kill(g, parent);
+    }
+    if (n->state == 8) {
+        int sf = n->state_frame;
+        if (sf == 0) {
+            if (is_sprite_finished(sp, -1) && n->i2-- < 0) {
+                e->invincible = 0;
+                e->ent_coll = 4;
+                e->coll_damage = 1.0f;
+                is_sprite_play(sp, IS_AN_HandSlap, 0);
+                e->target = 0;
+                n->state_frame = 1;
+            }
+        } else if (sf > 0) {
+            if (sf == 2) {
+                e->vel = v2_mul(v2_norm(v2_sub(g->ent[e->target].pos, e->pos)), 3.0f);
+            } else {
+                e->vel = v2_mul(e->vel, 0.0f);
+            }
+            if (is_sprite_event(sp, IS_EV_Move)) {
+                n->state_frame = 2;
+            } else if (is_sprite_event(sp, IS_EV_Stop)) {
+                n->state_frame = 1;
+            }
+            if (is_sprite_event(sp, IS_EV_Slam)) {
+                const IsNullKey* k = is_sprite_null_key(sp, IS_NU_Slam);
+                assert(k != NULL);
+                IsEnt* player = &g->ent[0];
+                V2 d = v2_sub(player->pos, v2_add(e->pos, v2(k->x, k->y)));
+                if (v2_len_sq(d) < 4900.0f) {
+                    is_player_take_damage(g, 1.0f, 0, s);
+                    if (player->mass != 0.0f) {
+                        player->vel = v2_add(player->vel,
+                            v2_div(v2_mul(v2_norm(d), 5.0f), player->mass));
+                    }
+                }
+                is_sound(g, 0x30, 2);
+            }
+            if (is_sprite_finished(sp, -1)) {
+                is_remove(e);
+            }
+        }
+    } else if (n->state == 3) {
+        if (n->state_frame == 0) {
+            if (is_sprite_finished(sp, -1)) {
+                n->state_frame++;
+                e->coll_damage = 1.0f;
+                e->ent_coll = 3;
+                if (is_unlocked(g, 0x21) && is_random_n(&g->mt, 100) < 8
+                        && 0.6f < parent->hp / parent->max_hp) {
+                    int found = 0;
+                    for (int i = 0; i < g->n_order; i++) {
+                        IsEnt* o = &g->ent[g->order[i]];
+                        if (is_active_enemy(o) && o->type == 0x194 && o->variant == 0) {
+                            found = 1;
+                        }
+                    }
+                    if (!found) {
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int w = is_spawn(g, 0x194, 0, 0, e->pos, v2(0, 0), e->parent, seed);
+                        IsEnt* little = &g->ent[w];
+                        little->flags &= ~4ull;
+                        little->max_hp *= 0.5f;
+                        little->hp = little->max_hp;
+                        little->u.npc.state = 6;
+                        little->u.npc.state_frame = 1;
+                        is_npc_update(g, w);
+                    }
+                }
+            }
+        } else if (sp->base.anim >= 0 && is_anim_is(&sp->base, IS_AN_SmallHoleOpen)) {
+            is_big_horn_player_hole_check(g, e);
+            n->i1 += is_big_horn_bomb_hole_check(g, e, 0);
+            int sf = n->state_frame++;
+            if (sf > 30 && (g->player.pit_state == 0 || g->player.pit_state == 3)) {
+                if (n->i1 == 1) {
+                    n->state = 9;
+                } else if (n->i1 < 2) {
+                    is_sprite_play(sp, IS_AN_SmallHoleClose, 0);
+                } else {
+                    n->state = 10;
+                }
+                n->state_frame = 0;
+                n->i1 = 0;
+            }
+        } else {
+            e->ent_coll = 0;
+            if (is_sprite_finished(sp, -1)) {
+                is_remove(e);
+            }
+        }
+    } else if (n->state == 9 || n->state == 10) {
+        if (n->state_frame == 0) {
+            if (is_sprite_finished(sp, -1)) {
+                e->invincible = 0;
+                e->ent_coll = 4;
+                e->coll_damage = 1.0f;
+                is_sprite_play(sp, n->state == 9 ? IS_AN_HandBigBomb : IS_AN_HandBombs, 0);
+                n->state_frame++;
+            }
+        } else if (n->state_frame == 1) {
+            if (is_sprite_event(sp, IS_EV_Shoot)) {
+                int many = n->state == 10;
+                V2 vel = v2_mul(v2_norm(v2_sub(g->ent[0].pos, e->pos)),
+                    many ? 12.0f : 15.0f);
+                V2 origin = v2_add(e->pos, v2(vel.x * 3.0f, vel.y));
+                int count = 1;
+                float angle = 0.0f, step = 0.0f;
+                if (many) {
+                    if (is_random_n(&g->mt, 100) < 10) {
+                        count = 5;
+                        step = -72.0f;
+                    } else {
+                        count = 3;
+                        angle = -80.0f;
+                        step = 80.0f;
+                    }
+                }
+                for (int i = 0; i < count; i++) {
+                    uint32_t roll = is_random_n(&g->mt, 100);
+                    int variant = roll < 10 ? 4 : roll < 30 ? 8 : 3;
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    V2 v = many ? v2_rotated(vel, angle) : vel;
+                    V2 off = many ? v2_rotated(v2_mul(vel, 2.5f), angle)
+                        : v2_mul(vel, 2.0f);
+                    int w = is_spawn(g, 4, variant, 0, v2_add(origin, off), v, s, seed);
+                    g->ent[w].flags &= ~4ull;
+                    g->ent[w].u.bomb.flags = roll >= 10 && roll < 30 ? 0x400000 : 0;
+                    angle += step;
+                }
+                is_sound(g, 0xfc, 2);
+            }
+            if (is_sprite_finished(sp, -1)) {
+                is_remove(e);
+            }
+        }
+    }
+    if (n->state != 8 || n->state_frame < 1) {
+        e->friction = 0.0f;
+    }
+}
+
+// Entity_NPC::ai_big_horn
+IS_FN IS_NOINLINE void is_ai_big_horn(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (e->variant == 1) {
+        is_ai_big_horn_small(g, s);
+        return;
+    }
+    if (e->variant == 0) {
+        is_ai_big_horn_body(g, s);
+        return;
+    }
+    assert(e->variant == 2);   // ai_big_horn: other variants
+    if (n->state == 0) {
+        is_sprite_play(&e->sprite, IS_AN_BigHoleOpen, 1);
+        n->state = 3;
+        n->can_shut_doors = 0;
+        e->invincible = 1;
+        e->coll_damage = 0.0f;
+        e->size_multi = v2(1.0f, 0.4f);
+        e->ent_coll = 3;
+        e->flags |= 0x10000;   // LAB_005ec0c9; DepthOffset only draws
+        return;
+    }
+    if (e->parent < 0) {
+        is_remove(e);
+        return;
+    }
+    IsEnt* parent = &g->ent[e->parent];
+    if (e->hp < parent->hp) {
+        parent->hp = e->hp;
+    } else {
+        e->hp = parent->hp;
+    }
+    if (e->dead) {
+        is_kill(g, parent);
+    }
+    if (n->state == 3) {
+        if (n->state_frame == 0) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state_frame++;
+            }
+        } else if (e->sprite.base.anim >= 0
+                && is_anim_is(&e->sprite.base, IS_AN_BigHoleOpen)) {
+            is_big_horn_player_hole_check(g, e);
+            n->i1 += is_big_horn_bomb_hole_check(g, e, 0);
+            int sf = n->state_frame++;
+            if (sf > 60 && (g->player.pit_state == 0 || g->player.pit_state == 3)) {
+                is_sprite_play(&e->sprite, IS_AN_BigHoleClose, 0);
+            }
+        } else if (is_sprite_finished(&e->sprite, -1)) {
+            is_remove(e);
+            if (n->i1 > 0) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                V2 at = is_room_get_random_position(g, 0.0f);
+                int slot = is_spawn(g, 0x19b, 1, n->i1 == 1 ? 2 : 3, at, v2(0, 0), s,
+                    seed);
+                g->ent[slot].flags &= ~4ull;
+            }
+            n->i1 = 0;
+        }
+    }
+    e->friction = 0.0f;
+}
+
 // Entity_NPC::ai_little_horn: the boss (404 variant 0) and the black ball it spits out
 // (404 variant 1). The boss idles with a drifting v1 direction and evades the players and
 // bombs, then teleports (state 6/0x10), shoots a ball (8), drops bombs (9/10) or summons
@@ -35565,38 +36174,45 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
             return;
         }
         n->state_frame++;
-        assert(e->subtype == 0);
-        e->friction = e->friction * 0.8f;
-        V2 d = v2_sub(is_calc_target_position(g, e, 0.0f), e->pos);
-        e->vel = v2_div(e->vel, 0.85f);
-        V2 acc = v2_mul(v2_mul(v2_norm(d), 0.5f), n->scale);
-        if (e->friction != 0.0f) {
-            e->vel = v2_add(e->vel, v2_div(acc, e->friction));
-        }
-        e->mass = 8.0f;
-        int16_t q[IS_MAX_ENT];
-        int nq = is_query_type(g, 0x194, 1, q);
-        for (int i = 0; i < nq; i++) {
-            IsEnt* o = &g->ent[q[i]];
-            if (o == e || !(v2_dist(e->pos, o->pos) < 100.0f)) {
-                continue;
-            }
-            V2 dd = v2_sub(e->pos, o->pos);
-            dd = v2_resize(dd, 100.0f - v2_len(dd));
+        if (e->subtype == 1) {
+            // ai_little_horn.c:212-218; the Big Horn ball travels at constant speed.
+            e->friction = 1.0f;
+            e->mass = 8.0f;
+            e->vel = v2_mul(v2_norm(e->vel), 10.0f);
+        } else {
+            assert(e->subtype == 0);   // other ball subtypes are not modelled
+            e->friction = e->friction * 0.8f;
+            V2 d = v2_sub(is_calc_target_position(g, e, 0.0f), e->pos);
+            e->vel = v2_div(e->vel, 0.85f);
+            V2 acc = v2_mul(v2_mul(v2_norm(d), 0.5f), n->scale);
             if (e->friction != 0.0f) {
-                e->vel = v2_add(e->vel, v2_div(v2_mul(dd, 0.003f), e->friction));
+                e->vel = v2_add(e->vel, v2_div(acc, e->friction));
             }
-        }
-        nq = is_query_type(g, 4, -1, q);
-        for (int i = 0; i < nq; i++) {
-            IsEnt* o = &g->ent[q[i]];
-            if (o == e || !(v2_dist(e->pos, o->pos) < 100.0f)) {
-                continue;
+            e->mass = 8.0f;
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_type(g, 0x194, 1, q);
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (o == e || !(v2_dist(e->pos, o->pos) < 100.0f)) {
+                    continue;
+                }
+                V2 dd = v2_sub(e->pos, o->pos);
+                dd = v2_resize(dd, 100.0f - v2_len(dd));
+                if (e->friction != 0.0f) {
+                    e->vel = v2_add(e->vel, v2_div(v2_mul(dd, 0.003f), e->friction));
+                }
             }
-            V2 dd = v2_sub(e->pos, o->pos);
-            dd = v2_resize(dd, 100.0f - v2_len(dd));
-            if (e->friction != 0.0f) {
-                e->vel = v2_add(e->vel, v2_div(v2_mul(dd, 0.01f), e->friction));
+            nq = is_query_type(g, 4, -1, q);
+            for (int i = 0; i < nq; i++) {
+                IsEnt* o = &g->ent[q[i]];
+                if (o == e || !(v2_dist(e->pos, o->pos) < 100.0f)) {
+                    continue;
+                }
+                V2 dd = v2_sub(e->pos, o->pos);
+                dd = v2_resize(dd, 100.0f - v2_len(dd));
+                if (e->friction != 0.0f) {
+                    e->vel = v2_add(e->vel, v2_div(v2_mul(dd, 0.01f), e->friction));
+                }
             }
         }
         // three dark puffs off its tail, each with its own seed, speed and direction; the
@@ -36553,7 +37169,10 @@ IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
         }
         assert(!o->u.bomb.is_fetus);   // a Dr. Fetus bomb shrugs off enemy tears
     }
-    if (ot == 0x197 || ot == 0x123 || ot == 0x19b) {
+    if (ot == 0x19b && o->invincible) {
+        return 1;
+    }
+    if (ot == 0x197 || ot == 0x123) {
         assert(0);
     }
     // a shot (Lost Contact's pass) dies on a variant 10 tear, or on one whose owner (a tear
@@ -36819,7 +37438,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
-        || t == 0x11e);
+        || t == 0x11e || t == 0x19b);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
@@ -36834,6 +37453,17 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     if (t == 0x27 && e->variant == 0x16 && is_active_enemy(o)
             && !(e->flags & 0x20000000)) {
+        return 1;
+    }
+    // Little Horn and Big Horn's holes do not collide; its spawned balls ignore bombs.
+    if (t == 0x194 && ((o->type == 0x19b && o->variant != 0)
+            || (o->type == 4 && e->spawner_type == 0x19b))) {
+        return 1;
+    }
+    if (t == 0x194 && o->type == 0x19b && e->spawner_type == 0x19b
+            && e->u.npc.state_frame > 30) {
+        is_kill(g, e);
+        is_take_damage(g, o, 10.0f, 0, 0x1e, -1);
         return 1;
     }
     // Entity_NPC::handle_collision: a player touching a shrunken non-boss crushes it
@@ -37066,6 +37696,9 @@ IS_FN int is_proj_hit(IsGame* g, IsEnt* e, IsEnt* o, int first) {
 // bounces off, and the handler's pair cases
 IS_FN IS_NOINLINE int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     IsBomb* b = &e->u.bomb;
+    if (b->pit_state != 0) {
+        return 1;   // Entity_Bomb__handle_collision.c:40-42
+    }
     int ot = o->type;
     if (ot == 2 || ot == 4) {
         if (e->pos_offset.y <= -3.0f) {
