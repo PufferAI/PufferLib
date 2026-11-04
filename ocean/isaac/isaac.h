@@ -30886,6 +30886,56 @@ IS_FN void is_familiar_ai_lil_brimstone(IsGame* g, int s) {
     }
 }
 
+// Entity_Familiar::ai_lil_gurdy: while its player shoots Lil Gurdy charges (FireCooldown
+// counts up, "ChargeStart" then "Charging", the direction kept); on the release it dashes
+// that way at 20 plus the player's velocity (State 1, the charge capped at 150), spending 10
+// of it an update for a push of 5 along its velocity until it slows below 1 ("DashStop"). At
+// rest it drifts back toward a player more than 100 away (its flip only draws)
+IS_FN void is_ai_lil_gurdy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    const IsEnt* pe = &g->ent[f->player];
+    if (f->state == 0) {
+        int dir = g->player.fire_direction;
+        if (dir == -1) {
+            if (f->fire_cooldown < 1) {
+                if (is_sprite_finished(&e->sprite, -1)) {
+                    is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+                }
+            } else {
+                f->state = 1;
+                f->fire_cooldown = f->fire_cooldown < 0x96 ? f->fire_cooldown : 0x96;
+                V2 push = v2_add(v2_mul(is_axis_dir(f->last_direction), 20.0f), pe->vel);
+                e->vel = v2_add(e->vel, push);
+                is_sprite_play(&e->sprite, IS_AN_Dashing, 0);
+            }
+        } else {
+            if (f->fire_cooldown == 0) {
+                is_sprite_play(&e->sprite, IS_AN_ChargeStart, 0);
+            }
+            f->last_direction = dir;
+            f->fire_cooldown++;
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Charging, 0);
+            }
+        }
+        if (f->state == 0 && 10000.0f < v2_dist_sq(pe->pos, e->pos)) {
+            e->vel = v2_add(e->vel, v2_resize(v2_sub(pe->pos, e->pos), 0.5f));
+        }
+    } else if (f->state == 1) {
+        if (0 < f->fire_cooldown) {
+            f->fire_cooldown -= 10;
+            e->vel = v2_add(e->vel, v2_resize(e->vel, 5.0f));
+        }
+        if (v2_len_sq(e->vel) < 1.0f) {
+            f->state = 0;
+            f->fire_cooldown = 0;
+            is_sprite_play(&e->sprite, IS_AN_DashStop, 0);
+        }
+    }
+    e->friction = e->friction * 0.95f;
+}
+
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
 IS_FN void is_familiar_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -31640,6 +31690,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         is_familiar_follow_parent(g, e);
         is_familiar_ai_lil_brimstone(g, s);
         break;
+    case 0x57:
+        is_ai_lil_gurdy(g, s);
+        break;
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -31807,7 +31860,11 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     // Hive Mind doubles the blue flies' and spiders' contact damage, BFFS! the others'
     float mult = is_has_collectible(&g->player, v == 0x2b || v == 0x49 ? 0xf8 : 0xf7) ? 2.0f
         : 1.0f;
-    assert(v != 0x57);   // Lil Delirium scales the damage by its own speed
+    // Lil Gurdy hits only while it dashes (State 1), by its speed over 15 (twice at most)
+    if (v == 0x57) {
+        mult = e->u.familiar.state == 1 ? is_clamp(0.0f, 2.0f, v2_len(e->vel) / 15.0f) * mult
+            : 0.0f;
+    }
     // Pointy Rib (0x7f) stabs each enemy (or 0x21/0x124/0xf5) once per hit set (cleared on
     // its 7th frames) for the tear damage of a random eye (GetTearHitParams; the weapon type
     // only tints) times the multiplier plus a tenth of the player's speed along the rib (up

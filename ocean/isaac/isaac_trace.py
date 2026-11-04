@@ -4787,6 +4787,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Angry Fly (511): the fly circles a random gaper (the player once they are gone)
     "items-angry-fly": (lambda g, t, f, r: items_walk(g, t, f, r, [511], bits=8 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Lil Gurdy (384): it charges while the player shoots and dashes on the release, hitting
+    # the gapers by its speed
+    "items-lil-gurdy": (lambda g, t, f, r: items_walk(g, t, f, r, [384], bits=2 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Pointy Rib (544): the rib swings out along the shots and stabs the gapers it reaches
     # (harder the faster the player moves along it), chipping the grid under it
     "items-pointy-rib": (lambda g, t, f, r: items_walk(g, t, f, r, [544], bits=8 | 64,
