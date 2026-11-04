@@ -2908,9 +2908,9 @@ IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
-// its own splash (0x800000000000000) splits only while it still falls. The other split
-// flags are not ported: 0x2000000000000 spawns two tears in random directions,
-// 0x20000000000000 fires three lasers.
+// its own splash (0x800000000000000) splits only while it still falls. A bone tear (1 << 49)
+// in the air breaks into two of its variant in random directions at its speed; the
+// 0x20000000000000 flag's three lasers are not ported.
 IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
     IsTear* t = &e->u.tear;
     int splash = e->dead && (t->tear_flags & 0x800000000000000)
@@ -2946,7 +2946,28 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
             perp = v2(-perp.x, -perp.y);
         }
     }
-    assert(!(t->tear_flags & 0x2000000000000));    // paired split tears
+    // the bone tear's two halves: half the damage, its height and falling speed, without
+    // the bone and Ludovico flags (nor 0x1000 when it splashed), its parent's, updated at
+    // once (the broken-bone sheet of variant 0x1d only draws)
+    if ((t->tear_flags & 0x2000000000000ull) && t->height < -5.0f) {
+        for (int i = 0; i < 2; i++) {
+            float len = v2_len(e->vel);
+            V2 v = v2_mul(is_random_unit_vector(g), len);
+            uint32_t seed = is_mt_u32(&g->mt);
+            int s = is_spawn(g, 2, e->variant, 0, v2_sub(e->pos, e->vel), v, e->parent,
+                seed);
+            IsEnt* c = &g->ent[s];
+            c->u.tear.height = t->height;
+            c->u.tear.falling_speed = t->falling_speed;
+            c->coll_damage = e->coll_damage * 0.5f;
+            c->u.tear.base_damage = c->coll_damage;
+            c->u.tear.tear_flags = t->tear_flags
+                & (splash ? 0xeffdffffffffefffull : 0xeffdffffffffffffull);
+            c->parent = e->parent;
+            is_tear_update(g, s);
+            is_hook(g, 'E', s);   // the child's own update, inside the parent's
+        }
+    }
     assert(!(t->tear_flags & 0x20000000000000));   // split lasers
 }
 
@@ -4611,6 +4632,33 @@ IS_FN void is_kill(IsGame* g, IsEnt* e);
 IS_FN V2 is_find_free_spawn(const IsGame* g, V2 pos, float radius, int enemies);
 IS_FN void is_game_fart(IsGame* g, V2 pos, float radius, int src);
 
+// Entity_Player::TakeDamage's broken bone heart with Brittle Bones: ten bone tears (variant
+// 0x1d, flag 1 << 49) in a ring at 10 from a random turn, each with a random eye's params at
+// 1.355 times the scale and twice the damage plus 22, the player's, updated at once; the
+// broken count (+0x2a90) raises the tears through EvaluateItems
+IS_FN void is_brittle_bones(IsGame* g) {
+    IsPlayer* p = &g->player;
+    V2 at = g->ent[0].pos;
+    float turn = is_random(&g->mt) * 360.0f;
+    for (int i = 0; i < 10; i++) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 v = v2_mul(is_from_angle(((float)i / 10.0f + turn) * 360.0f), 10.0f);
+        int s = is_spawn(g, 2, 0x1d, 0, at, v, 0, seed);
+        IsTearHit q = is_tear_hit_params(g, (int)is_random_n(&g->mt, 2) * 2 - 1);
+        IsEnt* c = &g->ent[s];
+        c->u.tear.tear_flags = q.flags | 0x2000000000000ull;
+        is_tear_set_scale(c, q.scale * 1.355f);
+        c->coll_damage = q.damage + q.damage + 22.0f;
+        c->u.tear.base_damage = c->coll_damage;
+        c->u.tear.height = q.height;
+        c->parent = 0;
+        is_tear_update(g, s);
+    }
+    p->tear_delay_short++;
+    p->dirty |= 2;
+    is_evaluate_items(g);
+}
+
 // Entity_Player::TakeDamage: whole half-hearts (at least a full heart from the Womb on),
 // soul hearts before eternal and red, invincibility per half heart. `src` is the slot of
 // the damage source (-1: none), whose type the EntityRef carries
@@ -4976,12 +5024,14 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
                         }
                     }
                     assert(p->player_type != 0x10);  // Entity_Player::TakeDamage: Forgotten
-                    assert(!is_has_collectible(p, 0x225));  // bone-break tear burst
                     p->bone_hearts--;
                     (void)is_random(&g->mt);
                     is_spawn_particles(g, e->pos, 0x23, 8);
                     (void)is_random(&g->mt);
                     is_sound(g, 0x1ce, 2);
+                    if (is_has_collectible(p, 0x225)) {
+                        is_brittle_bones(g);
+                    }
                     goto bone_damage_done;
                 }
             }
@@ -11774,7 +11824,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 450, 451, 452,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
-        531, 532, 534, 535, 537, 543, 546, 549, 550, 551,
+        531, 532, 534, 535, 537, 543, 546, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
@@ -36260,7 +36310,7 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && !(tr->tear_flags & ~0x110eeba01fd73ffull));
+    assert(t->variant != 9 && !(tr->tear_flags & ~0x112eeba01fd73ffull));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
