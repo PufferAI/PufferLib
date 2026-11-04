@@ -3869,6 +3869,40 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
     is_tear_update(g, s);
     e->pos = v2_sub(e->pos, e->vel);
     p->shots++;
+    // Lead Pencil: every 15th shot adds twelve tears of the other eye's params at twice their
+    // damage, up to 3.5 off the shot's velocity, sized (Random(2) * 0.4 + 0.9 + Random() *
+    // 0.05) of their scale, each updated once and stepped back; without Ipecac they then fall
+    // harder (0.5 more acceleration, a speed of 5 up to 15 less than the player's)
+    if (is_has_collectible(p, 0x1bc) && (uint32_t)p->shots % 15 == 0) {
+        for (int i = 0; i < 12; i++) {
+            IsTearHit q = is_tear_hit_params(g, -p->eye);
+            float r = is_random(&g->mt);
+            V2 u = is_random_unit_vector(g);
+            V2 v = v2_add(vel, v2_mul(v2_mul(u, r), 3.5f));
+            uint32_t sd = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 2, q.variant, 0, v2_add(at, v), v, 0, sd);
+            IsEnt* ce = &g->ent[c];
+            ce->u.tear.height = q.height;
+            ce->coll_damage = q.damage + q.damage;
+            ce->u.tear.base_damage = ce->coll_damage;
+            ce->u.tear.tear_flags = q.flags;
+            float k = (float)is_random_n(&g->mt, 2);
+            float r2 = is_random(&g->mt);
+            is_tear_set_scale(ce, (k * 0.4f + 0.9f + r2 * 0.05f) * q.scale);
+            ce->parent = 0;
+            ce->u.tear.tear_index = p->tear_counter++;
+            ce->u.tear.can_trigger_streak_end = 0;
+            ce->u.tear.falling_speed = is_random(&g->mt) * 0.2f - p->tear_falling_speed;
+            ce->u.tear.falling_accel = p->tear_falling_accel;
+            is_tear_update(g, c);
+            ce->pos = v2_sub(ce->pos, ce->vel);
+            if (!is_has_collectible(p, 0x95)) {
+                ce->u.tear.falling_accel = 0.5f + p->tear_falling_accel;
+                ce->u.tear.falling_speed = 5.0f
+                    + (p->tear_falling_speed - is_random(&g->mt) * 15.0f);
+            }
+        }
+    }
     return s;
 }
 
@@ -4094,7 +4128,7 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
         if (p->fire_delay < 0) {
             fire_delay = p->max_fire_delay;
             p->eye = -p->eye;
-            if (p->player_type == 2) {
+            if (p->player_type == 2 || is_has_collectible(p, 0x1bc)) {
                 p->eye = 1;
             }
             int hfd = (int)((float)p->max_fire_delay * 0.45f) + 7;
@@ -11738,7 +11772,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 356, 376,
         380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
-        434, 440, 444, 450, 451, 452,
+        434, 440, 450, 451, 452,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 546, 549, 550, 551,
 })
