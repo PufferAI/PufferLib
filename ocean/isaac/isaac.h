@@ -2912,6 +2912,7 @@ IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN void is_add_fear(IsGame* g, IsEnt* e, int src, int duration);
 IS_FN void is_add_charmed(IsGame* g, IsEnt* e, int duration);
 IS_FN int is_grid_spawn(IsGame* g, int i, int type, int variant, uint32_t seed, int vardata);
+IS_FN int is_room_frame_count(const IsGame* g);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
@@ -4567,6 +4568,16 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
                 }
             }
         }
+    }
+    // Entity_Player::update_effects: 3 Dollar Bill, on every 180th frame of the room
+    // (add_dollar_bill_effect), adds the effect of one of 18 items (Random(18) into the table
+    // at 0x964b20) for 180 frames, then EvaluateItems (the effect's own cache flags apply
+    // on the next update, through the temporary effects' dirty flag)
+    if (!interp && is_has_collectible(p, 0xbf) && is_room_frame_count(g) % 0xb4 == 0) {
+        static const int16_t bill[18] = {1, 2, 3, 5, 6, 0x2e, 0x35, 0x6e, 0x73, 0x8f, 0x96,
+            0xc9, 0x105, 0x101, 0x103, 0x13d, 0xed, 0xf5};
+        is_add_effect_cooldown(p, bill[is_random_n(&g->mt, 0x12)], 0xb4);
+        is_evaluate_items(g);
     }
     // Entity_Player::update_effects: Placenta rolls even when health is already full.
     if (!interp && is_has_collectible(p, 0xda) && is_frame(g, e, 0x708, 0)
@@ -11929,7 +11940,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69,
         81, 116, 134, 135,
         139, 152, 161, 168,
-        191, 199, 202, 205, 212, 215,
+        199, 202, 205, 212, 215,
         229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
@@ -16296,8 +16307,9 @@ IS_FN void is_evaluate_shotspeed(IsGame* g) {
 IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     IsPlayer* p = &g->player;
     assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
-    assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 5)
-        && !is_has_effect(p, 0x6e) && !is_has_effect(p, 0x79)
+    // the effects of My Reflection (5) and Mom's Contacts (0x6e), 3 Dollar Bill's, count in
+    // the sums below; the other mushrooms' effects and null effect 0x29 (height - 30) do not
+    assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
         && !is_has_effect(p, IS_EFFECT_NULL + 0x29));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x1a) && !is_has_trinket(g, p, 0x42)
@@ -16443,7 +16455,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
 IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     IsPlayer* p = &g->player;
     assert(!is_has_effect(p, 0x42) && !is_has_effect(p, 0xc) && !is_has_effect(p, 0x47)
-        && !is_has_effect(p, 0x78) && !is_has_effect(p, 0x8f)
+        && !is_has_effect(p, 0x78)
         && !is_has_effect(p, 0x79) && !is_has_effect(p, 0x4d) && !is_has_effect(p, 0x12a)
         && !is_has_effect(p, 0x53) && !is_has_effect(p, IS_EFFECT_NULL + 0x2a));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
@@ -16552,9 +16564,7 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
 // Entity_Player::EvaluateItems' tearflag block (cache flag 0x20)
 IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_effect(p, 3) && !is_has_effect(p, 0xc0) && !is_has_effect(p, 0xed)
-        && !is_has_effect(p, 5) && !is_has_effect(p, 0x73) && !is_has_effect(p, 0x166)
-        && !is_has_effect(p, 0x101) && !is_has_effect(p, 0x13d) && !is_has_effect(p, 0x105));
+    assert(!is_has_effect(p, 0xc0) && !is_has_effect(p, 0x166));
     assert(!is_has_trinket(g, p, 10) && !is_has_trinket(g, p, 0x1a)
         && !is_has_trinket(g, p, 9) && !is_has_trinket(g, p, 0x4d)
         && !is_has_trinket(g, p, 0xb) && !is_has_trinket(g, p, 0xc)

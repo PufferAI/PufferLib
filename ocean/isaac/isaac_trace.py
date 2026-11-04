@@ -5201,6 +5201,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Bozo (513): each hit's rainbow poop roll, every fifth frame's fear/charm rolls
     "items-bozo": (lambda g, t, f, r: items_hurt(g, t, f, r, [513]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # 3 Dollar Bill (191): a random item's effect on every 180th room frame
+    "items-3-dollar-bill": (lambda g, t, f, r: items_walk(g, t, f, r, [191], bits=8 | 16),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-bosses": (fistula_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "fistula-zero-bosses": (fistula_zero_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "teratoma-bosses": (teratoma_bosses, ["--set-stage=1", "--set-stage-type=0"]),
