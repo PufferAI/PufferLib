@@ -3877,6 +3877,13 @@ def grids(g, t, frames, rng):
     walk(g, t, frames, rng, bits=2 | 8 | 128, bomb=40)
 
 
+def grids_trinket(g, t, frames, rng, trinket):
+    # the grids scenario holding a trinket that answers the poops (Petrified Poop: half of
+    # them drop something)
+    g.lua("Isaac.GetPlayer(0):AddTrinket(%d) return 1" % trinket)
+    grids(g, t, frames, rng)
+
+
 def shootpoopgrid(g, t, frames, rng, typ=14, variant=0):
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
     grid_cells(g, [(9, 4, typ, variant, 7200, 0)])
@@ -4882,6 +4889,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "gurdywalk": (gurdywalk, ["--set-stage=3", "--set-stage-type=0"]),
     "optionswalk": (optionswalk, ["--set-stage=1", "--set-stage-type=0"]),
     "grids": (grids, ["--set-stage=1", "--set-stage-type=0"]),
+    "grids-petrified-poop": (lambda g, t, f, r: grids_trinket(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "movable_tnt": (movable_tnt, ["--set-stage=1", "--set-stage-type=0"]),
     "wrath": (wrath, ["--set-stage=1", "--set-stage-type=0"]),
     "prides": (prides, ["--set-stage=1", "--set-stage-type=0"]),

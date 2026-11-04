@@ -8571,6 +8571,7 @@ IS_FN void is_poop_particles(IsGame* g, IsGrid* e, int state) {
 }
 
 IS_FN void is_add_confusion(IsGame* g, IsEnt* e, int src, int duration, int no_cooldown);
+IS_FN int is_trinket_multiplier(const IsPlayer* p);
 
 // GridEntity_Poop::Hurt's drop half: the variant's burst sound, the effect, the cell's
 // weight, then the drop roll from the InitSeed RNG (shift 1) -- a red poop only sets its
@@ -8585,9 +8586,18 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
     e->coll = 0;
     int v = e->variant;
     if (v == 0 || v == 2 || v == 6) {
-        // the drop chance is 10% (Swallowed Penny 0xec/trinkets 0x18/2 change it)
-        assert(!is_has_trinket(g, &g->player, 0x18) && !is_has_trinket(g, &g->player, 2));
+        // the drop chance: 10%, 30% with Butt Penny (trinket 0x18), 50% with Petrified Poop
+        // (2), a raised one divided by the trinket multiplier (E. Coli's 0xec drop is unported)
         float thr = 0.1f;
+        if (is_has_trinket(g, &g->player, 0x18)) {
+            thr = 0.3f;
+        }
+        if (is_has_trinket(g, &g->player, 2)) {
+            thr = 0.5f;
+        }
+        if (thr != 0.1f) {
+            thr = thr / (float)is_trinket_multiplier(&g->player);
+        }
         float f = is_rng_float(&rng);
         if (thr <= f || (f = is_rng_float(&rng), 0.01f <= f && e->reduced_spawn != 0)) {
             assert(!is_has_collectible(&g->player, 0xec));   // the "collected" drop
@@ -8596,7 +8606,8 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
             uint32_t seed = is_mt_u32(&g->mt);
             (void)is_spawn(g, 5, 0x15e, 2, pos, v2(0, 0), -1, seed);
         } else if (is_rng_float(&rng) < 0.25f) {
-            assert(!is_has_trinket(g, &g->player, 0x16));   // Swallowed Penny's coins
+            // Daemon's Tail (0x16) and Butt Penny roll their own (unmodelled) trinket RNGs
+            assert(!is_has_trinket(g, &g->player, 0x16));
             assert(!is_has_trinket(g, &g->player, 0x18));
             is_spawn(g, 5, 10, 0, pos, v2(0, 0), 0, is_rng_next(&rng));
         } else {
