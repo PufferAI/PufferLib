@@ -3843,14 +3843,17 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
 
 // Entity_Player::FireTearEx for a plain shot: GetTearHitParams' damage/scale/height,
 // spawned one velocity ahead, updated once, then stepped back. fire holds FireTearEx's
-// flags: 2 drops the tractor beam flag (1 << 40) and 4 keeps the tear from ending a streak
-// (1 skips Evil Eye's roll, an unported item's, and 8 turns variant 0x26 into 0x23: no
-// caller here passes it)
+// flags: 2 drops the tractor beam flag (1 << 40), 4 keeps the tear from ending a streak and
+// 8 turns variant 0x26 into 0x23 (1 skips Evil Eye's roll, an unported item's: no caller here
+// passes it)
 IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
     IsPlayer* p = &g->player;
     IsTearHit h = is_tear_hit_params(g, p->eye);
     if (fire & 2) {
         h.flags &= ~0x10000000000ull;
+    }
+    if ((fire & 8) && h.variant == 0x26) {
+        h.variant = 0x23;
     }
     V2 at = v2_add(pos, p->tears_offset);
     uint32_t seed = is_mt_u32(&g->mt);
@@ -11813,10 +11816,10 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 68, 69,
-        81, 116, 125, 134, 135,
+        81, 116, 134, 135,
         139, 152, 161, 168,
         191, 199, 202, 205, 212, 215,
-        220, 229, 236, 238, 239, 241,
+        229, 236, 238, 239, 241,
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
         337, 356, 376,
@@ -17644,10 +17647,10 @@ IS_FN void is_spawn_explosion(IsGame* g) {
 // room for 10 and confuses it for 60 frames, but heals 0x192 and Dingle (0x105) by a
 // quarter of their life when it is a bomb (not a fetus one, outside challenge 0xd; its
 // poop overlay is visual); a burning one (0x400000) leaves a Fire effect; a glitter one
-// (0x40000000) may throw a random pickup and charm an enemy. The sad bomb's tears
-// (0x10000000) and the 0x35 creep (0x80000000000) are unported
+// (0x40000000) may throw a random pickup and charm an enemy; a sad one (0x10000000) fires a
+// ring of the player's tears. The 0x35 creep (0x80000000000) is unported
 IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int source) {
-    assert(!(tear_flags & 0x80010000000ull));
+    assert(!(tear_flags & 0x80000000000ull));
     if (tear_flags & 0x20000000) {
         const IsEnt* b = source >= 0 && g->ent[source].type == 4 ? &g->ent[source] : NULL;
         int heals = b && b->variant != 0x1f && !b->u.bomb.is_fetus && g->challenge != 0xd;
@@ -17660,6 +17663,27 @@ IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int 
                 is_take_damage(g, o, 10.0f, 0, 30, source);
                 is_add_confusion(g, o, source, 60, 0);
             }
+        }
+    }
+    // the sad bomb: ten of the player's tears (FireTearEx's flags 0xa) leave the blast at ten
+    // times the shot speed from a random turn, at 1.355 times their scale and 25 stronger,
+    // their TargetPosition the blast (Brimstone's, the knife's and the lasers' rings belong
+    // to unported weapons)
+    if (tear_flags & 0x10000000) {
+        const IsPlayer* p = &g->player;
+        float speed = p->shot_speed;
+        float turn = is_random(&g->mt) * 360.0f;
+        assert(!is_has_collectible(p, 0x76) && !p->wflags.brimstone
+            && !is_has_collectible(p, 0x72) && !p->wflags.knife
+            && !is_has_collectible(p, 0x44) && !p->wflags.laser
+            && !is_has_collectible(p, 0x18b) && !p->wflags.techx);
+        for (int i = 0; i < 10; i++) {
+            V2 v = v2_mul(is_from_angle((float)i * 360.0f / 10.0f + turn), speed * 10.0f);
+            IsEnt* c = &g->ent[is_player_fire_tear(g, pos, v, 0xa)];
+            is_tear_set_scale(c, c->u.tear.scale * 1.355f);
+            c->coll_damage = c->coll_damage + 25.0f;
+            c->u.tear.base_damage = c->coll_damage;
+            c->target_pos = pos;
         }
     }
     if (tear_flags & 0x400000) {
@@ -17800,8 +17824,6 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Pulse, 0);
     }
     assert(!b->is_fetus);   // Dr. Fetus's bombs
-    // Entity_Bomb::Update's homing (Bobby-Bomb, Sacred Heart) is unported
-    assert(!(b->flags & 4));
     assert(!(e->flags & 0x400000));   // the glitter bomb's pickup magnet
     if (b->flags & 0x400000) {
         // an orange bomb's touch burns the other side of the fight every update: a
@@ -17828,6 +17850,27 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
         }
     }
     is_entity_update(g, e);
+    // Bobby-Bomb's or Sacred Heart's homing (flag 4) on a player's bomb: with no Target it
+    // takes each vulnerable unfriendly enemy within 150 of five steps ahead that passes
+    // Random(2) != 0 on its 5th frames (by Index) and a clear line, the last one kept; with
+    // one, one update in two (Random(2) == 0) it turns 1.33 toward it
+    if (e->spawner_type == 1 && (b->flags & 4)) {
+        if (e->target < 0) {
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_radius(g, v2_add(e->pos, v2_mul(e->vel, 5.0f)), 150.0f, 8, q);
+            for (int i = 0; i < nq; i++) {
+                const IsEnt* o = &g->ent[q[i]];
+                if (is_vulnerable_enemy(o) && !(o->flags & 0x20000000)
+                        && is_random_n(&g->mt, 2) != 0 && is_frame(g, e, 5, e->index)
+                        && is_check_line(&g->room, e->pos, o->pos, 1, 0, 0, 0)) {
+                    e->target = q[i];
+                }
+            }
+        } else if (is_random_n(&g->mt, 2) == 0) {
+            V2 d = v2_norm(v2_sub(e->pos, g->ent[e->target].pos));
+            e->vel = v2_sub(e->vel, v2_mul(d, 1.33f));
+        }
+    }
     assert(!(e->spawner_type == 1 && is_has_trinket(g, &g->player, 0x47)));
     e->vel = v2_mul(e->vel, 0.95f);
     if (v2_len_sq(e->vel) < 1.0f) {
