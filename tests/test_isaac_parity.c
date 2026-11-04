@@ -298,6 +298,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         t->knockback_mult = G(float, b, 0x7b0);
         t->multidim = G(uint8_t, b, 0x7b8);
         t->death_reason = G(uint32_t, b, 0x7c0);
+        t->stick_target = addr_slot(G(uint64_t, b, 0x7c8));
+        t->stick_diff = G(V2, b, 0x7d0);
+        t->stick_timer = G(int, b, 0x7d8);
         t->can_trigger_streak_end = G(uint8_t, b, 0x16b0);
         t->displacement = G(V2, b, 0x16b4);
     }
@@ -1680,6 +1683,13 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_I(u.tear.death_reason);
         CMP_I(u.tear.tear_index);
         CMP_I(u.tear.multidim);
+        CMP_I(u.tear.stick_target);
+        CMP_F(u.tear.stick_diff.x);
+        CMP_F(u.tear.stick_diff.y);
+        // Entity_Tear::Init leaves StickTimer as it was: only a stuck tear's counts
+        if (s->u.tear.stick_target >= 0) {
+            CMP_I(u.tear.stick_timer);
+        }
         CMP_F(u.tear.displacement.x);
         CMP_F(u.tear.displacement.y);
         CMP_F(pre_grid_vel.x);

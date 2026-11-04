@@ -4782,6 +4782,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Lost Contact (213): the player's variant 10 tears kill the pooters' (14) shots they meet
     "items-lost-contact": (lambda g, t, f, r: items_walk(g, t, f, r, [213], bits=4 | 8,
         foe_types=(14, 14)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Explosivo (401): one tear in four sticks to the gaper it hits and blows up 90 frames
+    # later; Sinus Infection (459): one in five sticks as a booger, hitting again every 30
+    "items-explosivo": (lambda g, t, f, r: items_walk(g, t, f, r, [401], bits=2 | 4,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-sinus-infection": (lambda g, t, f, r: items_walk(g, t, f, r, [459], bits=2 | 4,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Glaucoma (460): one tear in twenty confuses the gaper it hits for good
     "items-glaucoma": (lambda g, t, f, r: items_walk(g, t, f, r, [460], bits=8,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
