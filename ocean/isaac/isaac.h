@@ -38546,7 +38546,8 @@ IS_FN void is_room_restore_effects(IsGame* g) {
 }
 
 // Room::SaveState: the per-cell grid state, the entities that outlive the room, and the
-// clear award when the room was cleared as the player left
+// clear the room missed when the player left during its clear countdown: the players'
+// TriggerRoomClear and the clear award (no doors; ScoreSheet::AddClearedRoom is score only)
 IS_FN void is_room_save_state(IsGame* g) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, g->room_index);
@@ -38558,8 +38559,9 @@ IS_FN void is_room_save_state(IsGame* g) {
         r->clear_countdown = 0;
         d->flags |= 1;
         d->clear_count = n + 1;
-        // ScoreSheet::AddClearedRoom, the clear award and the devil/boss-rush doors
-        assert(0);
+        assert(g->difficulty < 2);   // greed mode's room-type-1 exception and wave counter
+        is_player_manager_trigger_room_clear(g);
+        is_room_spawn_clear_award(g);
     }
     d->n_saved = 0;
     if (d->grid_off < 0) {
