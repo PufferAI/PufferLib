@@ -24563,8 +24563,9 @@ IS_FN IS_NOINLINE void is_ai_spider(IsGame* g, int s) {
             } else {
                 e->vel = n->v1;
                 n->v2.y = n->v2.y + 0.7f;
-                // Room::GetBrokenWatchState: the Broken Watch's slow motion
-                assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+                // Room::GetBrokenWatchState: 2 (slow motion) in challenge 0x16, else the room's
+                // +0x15c4, which Room::Init zeroes and only Lua's SetBrokenWatchState sets
+                assert(g->challenge != 0x16);
                 e->pos_offset.y = e->pos_offset.y + n->v2.y;
                 e->ent_coll = 0;
                 e->grid_coll = 3;
@@ -24586,7 +24587,7 @@ IS_FN IS_NOINLINE void is_ai_spider(IsGame* g, int s) {
             }
             e->vel = n->v1;
             n->v2.y = n->v2.y + 0.7f;
-            assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+            assert(g->challenge != 0x16);   // Room::GetBrokenWatchState, as above
             e->pos_offset.y = e->pos_offset.y + n->v2.y;
             if (-n->v2.y < e->pos_offset.y) {
                 e->pos_offset.y = 0.0f;
@@ -28327,8 +28328,9 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     e->friction = e->friction * 0.9f;
     V2 target = is_calc_target_position(g, e, 0.0f);
     assert(e->type == 0x14 || e->type == 0x2b);
-    // Room::GetBrokenWatchState: the Broken Watch item's slow-motion state
-    assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+    // Room::GetBrokenWatchState: 2 (slow motion) in challenge 0x16, else the room's +0x15c4,
+    // which Room::Init zeroes and only Lua's SetBrokenWatchState sets
+    assert(g->challenge != 0x16);
     if (e->type == 0x2b && (n->state == 4 || n->state == 7)
             && n->state_frame == (n->state == 4 ? 0x17 : 0x21)) {
         // the hopper sweep: every 0x3d-variant-0 hopper within 70 px takes 30 damage
@@ -36302,8 +36304,9 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
         if (60 < n->n_trail) {
             n->n_trail = 30;   // the game's erase(begin + 30, end)
         }
-        // Room::GetBrokenWatchState: the Broken Watch's slow motion
-        assert(!is_has_collectible(&g->player, 0xd) && g->challenge != 0x16);
+        // Room::GetBrokenWatchState: 2 (slow motion) in challenge 0x16, else the room's
+        // +0x15c4, which Room::Init zeroes and only Lua's SetBrokenWatchState sets
+        assert(g->challenge != 0x16);
         n->v1.y = n->v1.y + 0.4f;
         if (e->pos_offset.y <= 16.0f && e->pos_offset.y != 16.0f) {
             // surfacing: rise until the offset crosses 8, when the tail erupts
