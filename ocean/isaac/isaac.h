@@ -5376,6 +5376,7 @@ IS_FN void is_ai_pitfall(IsGame* g, int s);
 IS_FN void is_ai_pin(IsGame* g, int s);
 IS_FN void is_ai_little_horn(IsGame* g, int s);
 IS_FN void is_ai_big_horn(IsGame* g, int s);
+IS_FN void is_ai_forsaken(IsGame* g, int s);
 IS_FN void is_ai_haunt(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
@@ -27393,6 +27394,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x195:
         is_ai_rag_man(g, s);
         break;
+    case 0x193:
+        is_ai_forsaken(g, s);
+        break;
     case 0x194:
         is_ai_little_horn(g, s);
         break;
@@ -27948,9 +27952,15 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 n->state = 1;
             }
         } else if (k == 1) {
-            // the appear poof (cosmetic)
+            // the appear poof (cosmetic), then The Stain's and The Forsaken's sounds
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 0xf);
+            if (e->type == 0x191) {
+                is_sound(g, 0x40, 2);
+                is_sound(g, 0x1a3, 2);
+            } else if (e->type == 0x193) {
+                is_sound(g, 0x1a1, 2);
+            }
         } else if (k == 4) {
             if (e->type != 0x3e) {
                 e->visible = 1;
@@ -37351,6 +37361,203 @@ IS_FN IS_NOINLINE void is_ai_big_horn(IsGame* g, int s) {
     e->friction = 0.0f;
 }
 
+// Entity_NPC::ai_forsaken: The Forsaken (0x193; SubType 1, the black one, summons Black
+// Bonies instead of Bonies and never blasts). Its summon (state 0xd) puts a Bony 70 px away
+// while its group (the summons tagged with its Index) is empty (or holds one under a
+// quarter of its health) or after a faded touch (I2); it then fades out, drifts faded to
+// the room's centre (an L room's fixed cell) and fades in (state 0x10), and goes on to
+// blast four actively rotating Brimstone beams (8), to summon two Dank Death's Heads when
+// no unfriendly one is left (0xe), or to idle (3). Outside the fade-in and the blast it
+// drifts with MoveRandomlyBoss. The tint set on its first update only draws.
+IS_FN IS_NOINLINE void is_ai_forsaken(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    int black = e->subtype == 1;
+    if (n->state == 0) {
+        n->state = 0xd;
+        n->state_frame = 0;
+        e->grid_coll = 3;
+        return;
+    }
+    n->state_frame++;
+    int16_t q[IS_MAX_ENT];
+    int ng = is_query_group(g, e->index, q);
+    int heads = 0;
+    int nh = is_query_type(g, 0xd4, -1, q);
+    for (int k = 0; k < nh; k++) {
+        heads += !(g->ent[q[k]].flags & 0x20000000);
+    }
+    int st = n->state;
+    int moving = 1;
+    int done = 0;
+    if (st == 3) {
+        is_sprite_play(sp, IS_AN_Idle, 0);
+        if (0x96 < n->state_frame) {
+            n->state_frame = 0;
+            n->state = 0xd;
+        }
+    } else if (st == 0xd || st == 0xe) {
+        // the summon's sound plays when the animation switches to it
+        int cur = sp->base.anim < 0 ? -1 : IS_TAB(IS_ANIMS)[sp->base.anim].name;
+        if (cur != IS_AN_Summon) {
+            is_sound(g, 0x1a1, 2);
+        }
+        is_sprite_play(sp, IS_AN_Summon, 0);
+        if (st == 0xd) {
+            float quarter = e->max_hp * 0.25f;
+            int low = e->hp <= quarter && quarter != e->hp;
+            if ((ng < low + 1 || n->i2 != 0) && is_sprite_event(sp, IS_EV_Summon)) {
+                if (n->i2 != 0) {
+                    n->i2 = 0;
+                }
+                V2 at = v2_add(v2_mul(is_random_unit_vector(g), 70.0f), e->pos);
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, black ? 0x115 : 0xe3, 0, 0, at, v2(0, 0), s, seed);
+                g->ent[c].u.npc.group = e->index;
+            }
+        } else if (is_sprite_event(sp, IS_EV_Summon)) {
+            for (int k = 0; k < 2; k++) {
+                V2 at = v2_add(v2_mul(is_random_unit_vector(g), 70.0f), e->pos);
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_spawn(g, 0xd4, 1, 0, at, v2(0, 0), s, seed);
+            }
+        }
+        done = is_sprite_finished(sp, -1);
+        if (done) {
+            n->state_frame = 0;
+            n->i1 = 0;
+            n->state = 0x10;
+        }
+    } else if (st == 0x10) {
+        if (n->i1 == 0) {
+            is_sprite_play(sp, IS_AN_FadeOut, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->state_frame = 0;
+                n->i1 = 1;
+                e->invincible = 1;
+                e->ent_coll = 0;
+                n->i2 = 0;
+            }
+        } else if (n->i1 == 1) {
+            // a faded touch of the nearest player (I2) sends it back to summoning
+            is_sprite_play(sp, IS_AN_Faded, 0);
+            const IsEnt* p = &g->ent[0];
+            n->i2 = v2_dist(p->pos, e->pos) < e->size + p->size;
+            if (ng == 0 || n->i2 != 0) {
+                n->state_frame = 0;
+                n->i1 = 2;
+            }
+        } else if (n->i1 == 2) {
+            is_sprite_play(sp, IS_AN_Faded, 0);
+            IsRoom* r = &g->room;
+            V2 to = is_room_center_pos(r);
+            if (r->shape == 0xb) {
+                to = is_grid_pos(r, 0x84);
+            } else if (r->shape == 0xc) {
+                to = is_grid_pos(r, 0x77);
+            } else if (r->shape == 9) {
+                to = is_grid_pos(r, 0x148);
+            } else if (r->shape == 10) {
+                to = is_grid_pos(r, 0x13b);
+            }
+            V2 push = v2_mul(v2_norm(v2_sub(to, e->pos)), 1.2f);
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(push, e->friction));
+            }
+            if (3.2f < v2_len(e->vel)) {
+                e->vel = v2_resize(e->vel, 3.2f);
+            }
+            if (0x78 < n->state_frame || v2_dist(to, e->pos) < 45.0f) {
+                n->state_frame = 0;
+                n->i1 = 3;
+                e->invincible = 0;
+                e->ent_coll = 4;
+            }
+        } else if (n->i1 == 3) {
+            moving = 0;
+            is_sprite_play(sp, IS_AN_FadeIn, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->state_frame = 0;
+                n->i1 = 0;
+                if (n->i2 == 0 || 3 < ng) {
+                    if (!black) {
+                        n->state = 8;
+                        is_sound(g, 0x1a2, 2);
+                    } else {
+                        n->state = heads == 0 ? 0xe : 3;
+                    }
+                } else {
+                    n->state = 0xd;
+                }
+            }
+        }
+    } else if (st == 8 && (uint32_t)n->i1 < 3) {
+        moving = 0;
+        if (n->i1 == 0) {
+            is_sprite_play(sp, IS_AN_BlastStart, 0);
+            if (is_sprite_event(sp, IS_EV_Blast)) {
+                // the beams turn 1800 degrees after 15..44 frames at +-2 a step (+25% per
+                // group member), or with another enemy's rotating beam's speed after 5..14
+                int delay = (int)is_random_n(&g->mt, 0x1e) + 0xf;
+                float speed = is_random_n(&g->mt, 2) != 0 ? 2.0f : -2.0f;
+                speed = speed * ((float)ng * 0.25f + 1.0f);
+                int nl = is_query_type(g, 7, -1, q);
+                for (int k = 0; k < nl; k++) {
+                    const IsEnt* b = &g->ent[q[k]];
+                    const IsLaser* bl = &b->u.laser;
+                    if (bl->rotating && bl->rot_speed != 0.0f && 0 <= b->parent
+                            && is_enemy(&g->ent[b->parent]) && b->parent != s) {
+                        speed = bl->rot_speed;
+                        delay = (int)is_random_n(&g->mt, 10) + 5;
+                        break;
+                    }
+                }
+                V2 t = g->ent[is_player_target(g, e)].pos;
+                float ang = is_angle_degrees(v2_sub(t, e->pos));
+                float r = is_random(&g->mt);
+                // the compiler hoists the shared part of each beam's angle out of the loop
+                float base = (ang + 180.0f) + (r * 60.0f - 30.0f);
+                for (int k = 0; k < 4; k++) {
+                    int l = is_laser_shoot_angle(g, 1, v2_add(e->pos, v2(0.0f, -30.0f)),
+                        (float)k * 120.0f + base, 0x78, v2(0.0f, 0.0f), s);
+                    // Entity_Laser::SetActiveRotation(delay, 1800, speed, false)
+                    IsLaser* L = &g->ent[l].u.laser;
+                    L->rotating = 1;
+                    L->rot_delay = delay;
+                    L->rot_degrees = 1800.0f;
+                    L->rot_speed = speed;
+                    is_laser_update(g, l);
+                }
+            }
+            if (is_sprite_finished(sp, -1)) {
+                n->state_frame = 0;
+                n->i1 = 1;
+            }
+        } else if (n->i1 == 1) {
+            e->friction = e->friction * 0.9f;
+            is_sprite_play(sp, IS_AN_Blasting, 0);
+            if (0x78 < n->state_frame) {
+                n->state_frame = 0;
+                n->i1 = 2;
+            }
+        } else {
+            is_sprite_play(sp, IS_AN_BlastEnd, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->state_frame = 0;
+                n->i1 = 0;
+                n->state = 3;
+            }
+        }
+    }
+    if (moving) {
+        is_pf_move_randomly_boss(g, s, 0);
+        e->friction = e->friction * 0.9f;
+    } else {
+        e->friction = 0.7f * e->friction * 0.9f;
+    }
+}
+
 // Entity_NPC::ai_little_horn: the boss (404 variant 0) and the black ball it spits out
 // (404 variant 1). The boss idles with a drifting v1 direction and evades the players and
 // bombs, then teleports (state 6/0x10), shoots a ball (8), drops bombs (9/10) or summons
@@ -38825,7 +39032,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
-        || t == 0x11e || t == 0x19b);
+        || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

@@ -2517,6 +2517,14 @@ def husk_bosses(g, t, frames, rng, subtype=0):
         post="e.SubType = %d" % subtype)
 
 
+def forsaken_bosses(g, t, frames, rng, subtype=0):
+    # The Forsaken (403; SubType 1 is the black one): the Bony (Black Bony) summons, the faded
+    # drift to the room's centre, the four rotating Brimstone beams (SubType 0) and the Dank
+    # Death's Heads (SubType 1)
+    boss_fight(g, t, frames, rng, [(403, 0, subtype, 320, 200)], (403,), bits=2 | 8 | 256,
+        hp=200, post="e.SubType = %d" % subtype)
+
+
 def bighorn_bosses(g, t, frames, rng, bomb=0):
     # Big Horn (411.0) makes small and big holes (411.1/2); bombs can fall into them
     # and be swallowed or held by the boss.
@@ -5272,6 +5280,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "husk-bosses-1": (lambda g, t, f, r: husk_bosses(g, t, f, r, 1),
         ["--set-stage=1", "--set-stage-type=0"]),
     "husk-bosses-2": (lambda g, t, f, r: husk_bosses(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "forsaken-bosses": (forsaken_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "forsaken-bosses-1": (lambda g, t, f, r: forsaken_bosses(g, t, f, r, 1),
         ["--set-stage=1", "--set-stage-type=0"]),
     "bighorn-bosses": (bighorn_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "bighorn-bombs-bosses": (lambda g, t, f, r: bighorn_bosses(g, t, f, r, 60),
