@@ -2528,6 +2528,16 @@ def pin_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(62, 0, 0, 320, 200)], (62,), hp=60)
 
 
+def scolex_bosses(g, t, frames, rng):
+    # Scolex (Pin variant 1): its burrowing chain and laser attack
+    boss_fight(g, t, frames, rng, [(62, 1, 0, 320, 200)], (62,), hp=60)
+
+
+def frail_bosses(g, t, frames, rng):
+    # The Frail (Pin variant 2): its burrowing chain and laser attack
+    boss_fight(g, t, frames, rng, [(62, 2, 0, 320, 200)], (62,), hp=60)
+
+
 def dingle_bosses(g, t, frames, rng):
     # Dingle: the charges, the four Dingle flies, the poop spray and its bombs
     boss_fight(g, t, frames, rng, [(261, 0, 0, 320, 200)], (261,), hp=60,
@@ -5246,6 +5256,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "widow-bosses": (widow_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "scolex-bosses": (scolex_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "frail-bosses": (frail_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-bosses": (dingle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dangle-bosses": (dangle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-champion-bosses": (dingle_champion_bosses,

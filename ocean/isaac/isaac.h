@@ -6049,7 +6049,9 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     // (is_proj_hit); 0x1000000 marks a shot the Stop Watch/Hourglass effects slowed (below)
     // and 0x80 a shot that hits enemies (a charmed NPC's: is_proj_hit, the collision filter),
     // 0x80000000 one that cannot hit the player (Slipped Rib's reflection: is_proj_hit)
-    assert(!(p->flags & ~0x8900ab97ull));
+    assert(!(p->flags & ~0x8901ab9full));
+    assert(!(p->flags & 0x10008) || e->spawner_type == 0x3e);
+    // Entity_Projectile::Update: other spawners' 8/0x10000 branches are not ported.
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 5 || v == 6);
     if (v == 1) {
@@ -6119,6 +6121,41 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 7);
             is_hook(g, 'U', 7);
+        }
+        if (p->flags & 8) {
+            int w = is_spawn(g, 1000, 0x19, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+            g->ent[w].u.eff.sprite_scale = v2(2.0f, 2.0f);
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+        }
+        if (p->flags & 0x10000) {
+            V2 vel = v2(v2_len(e->vel), 0.0f);
+            if (is_random_n(&g->mt, 2) == 0) {
+                vel = v2_rotated(vel, 45.0f);
+            }
+            if (v2_len_sq(vel) < 25.0f) {
+                vel = v2_mul(vel, 1.6f);
+            }
+            for (int i = 0; i < 4; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, e->type, e->variant, 0, v2_sub(e->pos, e->vel), vel,
+                    -1, seed);
+                IsEnt* child = &g->ent[c];
+                IsProj* cp = &child->u.proj;
+                child->spawner_type = e->spawner_type;
+                child->spawner_variant = e->spawner_variant;
+                cp->falling_accel = 0.1f;
+                cp->falling_speed = -3.0f;
+                float height = p->height * 0.6f;
+                cp->height = height < -23.0f ? height : -23.0f;
+                cp->flags = p->flags & ~0x10000ull;
+                float scale = p->scale - 0.667f;
+                cp->scale = scale > 1.0f ? scale : 1.0f;
+                child->parent = e->parent;
+                is_proj_update(g, c);
+                is_hook(g, 'E', c);
+                vel = v2(vel.y, -vel.x);
+            }
         }
         is_remove(e);
         return;
@@ -27319,7 +27356,9 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, 0xf);
         } else if (k == 4) {
-            e->visible = 1;
+            if (e->type != 0x3e) {
+                e->visible = 1;
+            }
             if (is_sprite_find(&e->sprite, IS_AN_Appear) >= 0) {
                 is_sprite_remove_overlay(&e->sprite);
                 is_sprite_play(&e->sprite, IS_AN_Appear, 1);
@@ -37304,6 +37343,7 @@ IS_FN IS_NOINLINE void is_ai_haunt(IsGame* g, int s) {
 // ai_pin's trail tables by chain depth: the trail entry each body segment stands at (the
 // game's DAT_009602d0 for Pin and The Frail, DAT_00960300 for Scolex)
 IS_TABLE(int8_t, IS_PIN_TRAIL_IDX, [9], {0, 0, 2, 4, 6, 8, 0, 0, 0})
+IS_TABLE(int8_t, IS_SCOLEX_TRAIL_IDX, [10], {0, 0, 3, 6, 10, 14, 18, 21, 23, 0})
 
 // Entity_NPC::ai_pin: Pin (62 variant 0), the worm whose head burrows under the floor and
 // erupts with a shot. At its first update the head spawns six segments chained by
@@ -37312,14 +37352,13 @@ IS_TABLE(int8_t, IS_PIN_TRAIL_IDX, [9], {0, 0, 2, 4, 6, 8, 0, 0, 0})
 // head's states are 3 (above the floor), 4 (digging, steering so it surfaces near the
 // player) and 8 (Attack1, one homing shot at its 0x2e-th frame); every segment follows
 // the head's position/offset trails (the deques at NPC+0xf30/+0xf80) at a fixed depth
-// and the tail burrows in after it. Scolex (variant 1) and The Frail (variant 2), whose
-// states 9/10 are the laser attacks, are not ported. RenderZOffset (depth * 5, negated
-// while sinking), swap_ground_sprites (spritesheet swaps) and the tail's layer offsets
-// are render only.
-IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
+// and the tail burrows in after it. Scolex has nine segments, different trails and attacks;
+// The Frail has two phases, with second-phase laser attacks asserted. RenderZOffset,
+// swap_ground_sprites and the tail's layer offsets only draw.
+IS_FN IS_NOINLINE void is_ai_pin_body(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
-    assert(e->variant == 0);   // Scolex and The Frail are not ported
+    assert(e->variant <= 2);   // ai_pin: unknown variant
     int depth = 0;
     for (int p = e->parent; p >= 0; p = g->ent[p].parent) {
         depth++;
@@ -37336,12 +37375,21 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
         n->state = 3;
         n->i1 = 0;
         e->flags = (e->flags & ~4ull) | 0x40000ull;
+        if (e->variant == 2) {
+            e->flags |= 0x10000ull;
+            e->hp *= 0.5f;
+            e->max_hp *= 0.5f;
+        }
         int prev = s;
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < (e->variant == 1 ? 9 : 6); i++) {
             uint32_t seed = is_mt_u32(&g->mt);
-            int c = is_spawn(g, 0x3e, e->variant, 0, e->pos, v2(0, 0), prev, seed);
+            int c = is_spawn(g, 0x3e, e->variant, 0, e->pos, v2(0, 0),
+                e->variant == 0 ? prev : s, seed);
             IsEnt* ch = &g->ent[c];
             ch->flags &= ~4ull;
+            if (e->variant == 2) {
+                ch->flags |= 0x10000ull;
+            }
             ch->visible = 0;
             ch->parent = prev;
             ch->max_hp = e->max_hp;
@@ -37349,6 +37397,35 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
             g->ent[prev].child = c;
             ch->u.npc.state = 3;
             prev = c;
+        }
+        if (e->variant != 0) {
+            tail = prev;
+        }
+    }
+    if (e->variant == 2 && e->subtype == 1 && (int16_t)n->i2 == 0) {
+        float hp = IS_TAB(IS_CONFIGS)[e->config].base_hp;
+        for (int c = root; c >= 0; c = g->ent[c].child) {
+            IsEnt* p = &g->ent[c];
+            uint32_t i2 = (uint32_t)p->u.npc.i2;
+            p->u.npc.i2 = (int)((i2 & 0xffff0000u) | ((i2 + 1u) & 0xffffu));
+            p->dead = 0;
+            p->max_hp = hp;
+            p->hp = hp;
+            is_sprite_update(&p->sprite);  // spritesheet swaps only draw
+        }
+    }
+    if (root == tail && e->variant != 0) {
+        e->flags &= ~0x40000ull;
+        is_kill(g, e);
+        return;
+    }
+    if (e->variant == 1 && e->child != tail && n->state != 8) {
+        for (int i = 0; i < e->n_damage; i++) {
+            IsDamage* d = &e->damage[i];
+            if (d->src_type != e->type) {
+                e->damage_taken = e->damage_taken - (d->amount + 0.0001f);
+                d->amount = 0.0f;
+            }
         }
     }
     if (s != root) {
@@ -37359,7 +37436,7 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
             e->shadow = 0.0f;
             int sf = n->state_frame + 1;
             n->state_frame = sf;
-            if (sf == 0xf) {
+            if (sf == (e->variant == 1 ? 0x19 : 0xf)) {
                 is_sprite_play(&e->sprite, IS_AN_HoleClose, 1);
             }
             if (is_sprite_finished(&e->sprite, -1)) {
@@ -37378,8 +37455,29 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
             e->ent_coll = 0;
             return;
         }
-        is_sprite_play(&e->sprite, IS_AN_Body2Wiggle, 0);
-        int idx = IS_TAB(IS_PIN_TRAIL_IDX)[depth];
+        int anim = IS_AN_Body2Wiggle;
+        if (e->variant == 1) {
+            if (depth == 2 || depth == 7) {
+                anim = IS_AN_Body3Wiggle;
+            } else if (depth == 8) {
+                anim = IS_AN_TailWiggle;
+            }
+        } else if (e->variant == 2) {
+            if ((int16_t)n->i2 == 0) {
+                if (depth == 2 || depth >= 4) {
+                    anim = IS_AN_Body3Wiggle;
+                }
+            } else if (depth == 1 || depth == 3) {
+                anim = IS_AN_Body1Wiggle;
+            } else if (depth == 4) {
+                anim = IS_AN_Body3Wiggle;
+            } else if (depth == 5) {
+                anim = IS_AN_TailWiggleUp;
+            }
+        }
+        is_sprite_play(&e->sprite, anim, 0);
+        int idx = e->variant == 1 ? IS_TAB(IS_SCOLEX_TRAIL_IDX)[depth]
+            : IS_TAB(IS_PIN_TRAIL_IDX)[depth];
         const IsNpc* rn = &g->ent[root].u.npc;
         if (rn->n_trail <= idx) {
             return;
@@ -37394,7 +37492,7 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
             e->ent_coll = 4;
             e->visible = e->pos_offset.y < 24.0f;
         }
-        if (depth == 4) {
+        if (e->variant != 1 && depth == 4) {
             // the fourth segment fires diagonally while the head is deep underground
             if (0 < n->projectile_cooldown) {
                 n->projectile_cooldown--;
@@ -37403,6 +37501,9 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
             if (r == 0 && e->pos_offset.y < -20.0f && n->projectile_cooldown == 0) {
                 n->projectile_cooldown = 0x1e;
                 IsParams q = is_params(g);
+                if (e->variant == 2 && (int16_t)n->i2 == 1) {
+                    q.flags = 0x10000;
+                }
                 int16_t out[IS_MAX_SHOTS];
                 (void)is_fire_projectiles(g, s, e->pos, v2(5.0f, 0.0f), 7, &q, out);
             }
@@ -37422,8 +37523,10 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
         }
     }
     uint32_t u = n->state;
-    assert(u == 3 || u == 4 || u == 8);   // 9/10 are Scolex's and The Frail's
-    if (u == 8) {
+    assert(u == 3 || u == 4 || u == 8 || u == 9 || u == 10);
+    assert(u != 10 && !(e->variant == 2 && (int16_t)n->i2 == 1 && u == 8));
+    // ai_pin: The Frail's second-phase laser attacks need the laser port.
+    if (u == 8 || u == 9) {
         // Attack1: the pose, then the tuned shot at its 0x2e-th frame
         g->ent[tail].visible = 0;
         e->ent_coll = 4;
@@ -37432,12 +37535,33 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
         e->vel = v2(0, 0);
         e->pos_offset.y = 0.0f;
         int sf = n->state_frame;
-        if (sf == 0x2e) {
-            // SubType 1 would fire a (8, 6) volley from 20 px below instead; Pin's config
-            // has no <color> list, so load_entity_config never rolls a boss colour
-            assert(e->subtype == 0);
+        if (u == 9 && sf == (e->variant == 2 ? 0x2f : 0x14)) {
             is_sound(g, 0xb2, 2);
-            is_sound(g, 0x19, 2);
+            is_sound(g, 0x75, 2);
+            IsParams q = is_params(g);
+            q.height_mod = -40.0f;
+            if (e->variant == 2) {
+                q.flags = 0x80000008;
+                (void)is_fire_boss_projectiles(g, s, 12, v2(0, 0), 7.0f, &q);
+            } else {
+                (void)is_fire_boss_projectiles(g, s, 15,
+                    g->ent[is_player_target(g, e)].pos, 0.0f, &q);
+            }
+            sf = n->state_frame + 1;
+        } else if (u == 8 && (sf == 0x2e ||
+                (e->variant == 1 && (sf == 0x2f || sf == 0x30)))) {
+            if (e->variant == 0 && e->subtype == 1) {
+                is_sound(g, 0xb2, 2);
+                is_sound(g, 0x19, 2);
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                (void)is_fire_projectiles(g, s, v2_add(e->pos, v2(0, -20.0f)),
+                    v2(8.0f, 6.0f), 9, &q, out);
+                n->state_frame++;
+                return;
+            }
+            is_sound(g, 0xb2, 2);
+            is_sound(g, e->variant == 0 ? 0x19 : 0xd, 2);
             IsParams q = is_params_angle(is_random(&g->mt));
             int last = is_fire_boss_projectiles(g, s, 1,
                 g->ent[is_player_target(g, e)].pos, 10.0f, &q);
@@ -37488,6 +37612,8 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
             e->ent_coll = 4;
             if (0.0f < e->vel.y) {
                 is_sprite_play(&e->sprite, IS_AN_HeadWiggle, 0);
+            } else if (e->variant == 2) {
+                is_sprite_play(&e->sprite, IS_AN_HeadWiggleUp, 0);
             } else {
                 is_sprite_play(&e->sprite, IS_AN_Body1Wiggle, 0);
             }
@@ -37538,15 +37664,36 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
     // state 3: above the floor; a random pick sends it either into the floor again or
     // into Attack1 (I1 4 is a fresh surface, 8 came out of Attack1)
     int r = (int)is_random_n(&g->mt, 2);
-    if (r == 0) {
-        int i1 = n->i1;
-        if (i1 != 0 && i1 != 8 && i1 != 9 && i1 != 10) {
+    int pick = 0;
+    if (r == 0 && n->i1 != 8 && n->i1 != 9 && n->i1 != 10) {
+        pick = n->i1;
+    } else if (n->i1 == 9 && e->variant == 2 && (int16_t)n->i2 == 1) {
+        pick = (int)is_random_n(&g->mt, 5);
+    }
+    if (pick != 0) {
+        if (e->variant == 1 || (e->variant == 2 && (int16_t)n->i2 == 1)) {
+            r = (int)is_random_n(&g->mt, 2);
+            if (r == 0 && n->i1 != 9) {
+                n->i1 = 9;
+                n->state = 9;
+                is_sprite_play(&e->sprite, IS_AN_Attack2, 1);
+            } else if (e->variant == 2 && (int16_t)n->i2 == 1) {
+                r = (int)is_random_n(&g->mt, 2);
+                n->i1 = r == 0 ? 8 : 10;
+                n->state = n->i1;
+                is_sprite_play(&e->sprite, IS_AN_Attack3Start, 1);
+            } else {
+                n->i1 = 8;
+                n->state = 8;
+                is_sprite_play(&e->sprite, IS_AN_Attack1, 1);
+            }
+        } else {
             n->i1 = 8;
             n->state = 8;
             is_sprite_play(&e->sprite, IS_AN_Attack1, 1);
-            n->state_frame = 0;
-            return;
         }
+        n->state_frame = 0;
+        return;
     }
     if (10 < is_frame_count(g, e)) {
         is_sound(g, 0x40, 2);
@@ -37565,7 +37712,11 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
     V2 d = v2_sub(e->target_pos, e->pos);
     float dist = v2_len(d);
     if (1.0f < fabsf(dist)) {
-        e->vel = v2_mul(v2_div(d, dist), 8.0f);
+        float speed = 8.0f;
+        if (e->variant == 2) {
+            speed = is_random_n(&g->mt, 2) == 0 ? 10.0f : 6.0f;
+        }
+        e->vel = v2_mul(v2_div(d, dist), speed);
     }
     n->state = 4;
     g->ent[tail].pos = v2_add(e->pos, e->vel);
@@ -37574,6 +37725,67 @@ IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
     n->n_trail = 0;   // both deques are cleared, then the head's entry is pushed
     n->v1 = v2(0.0f, -2.0f - dist * 0.02f);
     is_npc_trail_push(n, e->pos, e->pos_offset);
+}
+
+IS_FN void is_ai_pin(IsGame* g, int s) {
+    is_ai_pin_body(g, s);
+    IsEnt* e = &g->ent[s];
+    if (e->variant != 2 || !e->dead) {
+        return;
+    }
+    IsNpc* n = &e->u.npc;
+    int root = s;
+    while (g->ent[root].parent >= 0) {
+        root = g->ent[root].parent;
+    }
+    if (root == s && e->child < 0) {
+        return;
+    }
+    if (e->variant == 2 && e->dead) {
+        if ((int16_t)n->i2 == 0) {
+            is_sound(g, 0x1c, 2);
+            float hp = IS_TAB(IS_CONFIGS)[e->config].base_hp;
+            for (int c = root; c >= 0; c = g->ent[c].child) {
+                IsEnt* p = &g->ent[c];
+                uint32_t i2 = (uint32_t)p->u.npc.i2;
+                p->u.npc.i2 = (int)((i2 & 0xffff0000u) | ((i2 + 1u) & 0xffffu));
+                p->dead = 0;
+                p->max_hp = hp;
+                p->hp = hp;
+                is_sprite_update(&p->sprite);  // spritesheet swaps only draw
+                p->damage_taken = 0.0f;
+                p->damage_flags = 0;
+                p->n_damage = 0;
+                for (int i = 0; i < 3; i++) {
+                    (void)is_random(&g->mt);
+                    int k = (int)is_random_n(&g->mt, 3);
+                    if (k == 2 && c != root) {
+                        (void)is_random_n(&g->mt, 2);
+                    }
+                    (void)is_mt_u32(&g->mt);
+                    (void)is_random_unit_vector(g);
+                    (void)is_random_unit_vector(g);
+                    is_cosmetic_effect(g, 5);
+                }
+                (void)is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0x4d);
+            }
+        } else {
+            int count = (int)is_random_n(&g->mt, 4) + 3;
+            for (int i = 0; i < count; i++) {
+                (void)is_random(&g->mt);
+                (void)is_random_unit_vector(g);
+                (void)is_mt_u32(&g->mt);
+                (void)is_random(&g->mt);
+                (void)is_random_unit_vector(g);
+                is_cosmetic_effect(g, 0x3b);
+                (void)is_random(&g->mt);
+                (void)is_random_n(&g->mt, 15);
+                (void)is_random(&g->mt);
+                is_hook(g, 'U', 0x3b);
+            }
+        }
+    }
 }
 
 // ---- Entity collision (EntityList::collide, collision.md) ----
