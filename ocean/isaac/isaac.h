@@ -7673,6 +7673,36 @@ IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int 
     return s;
 }
 
+// Entity_Player::FireTechLaser: the player's thin beam (variant 2, 3 frames) from pos along
+// dir, OneHit as asked, GridCollisionClass 6. Kind 2 (the forehead's) takes a random tear
+// flag on Random(100) < 5, the others the player's flags; kind 1 (the right eye's) deals the
+// player's Damage, the others a random eye's GetTearHitParams damage (the laser weapon's
+// differs from the tears' only in the scale). `offset` is get_laser_offset's for the kind:
+// its costume nulls are unported, so callers pass the offset they then set themselves.
+// The colour and the eye's depth only draw.
+IS_FN int is_fire_tech_laser(IsGame* g, V2 pos, int kind, V2 dir, int one_hit, V2 offset) {
+    IsPlayer* p = &g->player;
+    float angle = is_radians_to_degrees((float)is_atan2((double)dir.y, (double)dir.x));
+    int s = is_laser_shoot_angle(g, 2, pos, angle, 3, offset, 0);
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    l->one_hit = (uint8_t)one_hit;
+    uint64_t flags = p->tear_flags;
+    if (kind == 2 && is_random_n(&g->mt, 100) < 5) {
+        flags = 1ull << (is_random_n(&g->mt, 0x3c) & 0x3f);
+    }
+    l->tear_flags = flags;
+    l->sample_flags = flags;
+    if (kind == 1) {
+        e->coll_damage = p->damage;
+    } else {
+        int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+        e->coll_damage = is_tear_hit_params(g, eye).damage;
+    }
+    e->grid_coll = 6;
+    return s;
+}
+
 // Entity::ClearReferences: the refs registered by SetParent, SetChild, SetTarget and
 // SetSpawnerEntity become NULL when the entity they name is removed (the game walks the
 // removed entity's incoming-reference set, +0x6e0, in the same frame's sweep), on every
@@ -32537,6 +32567,42 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
             if (i >= 0) {
                 is_room_damage_grid(g, i, 1);
             }
+        }
+        break;
+    }
+    case 0x6e: {
+        // Finger! swings around the player toward where it shoots (else the head's axis,
+        // else down): its angle eases 0.3 of the way round, it pulls 0.3 of the way to 50 px
+        // out (friction 0.7) and points away from the player; every third frame it fires
+        // the player's forehead beam outward, made invisible, 10 px up, 0.8 wide, a tenth of
+        // the tear damage (GetTearHitParams, laser weapon, right eye), flagless, walls only
+        const IsPlayer* p = &g->player;
+        V2 dir = p->shoot_input;
+        if (dir.x == 0.0f && dir.y == 0.0f) {
+            dir = is_axis_dir(p->head_direction);
+            if (dir.x == 0.0f && dir.y == 0.0f) {
+                dir = v2(0.0f, 1.0f);
+            }
+        }
+        f->orbit_angle_offset = is_interpolate_angle(f->orbit_angle_offset,
+            is_angle_degrees(dir), 0.3f);
+        V2 at = v2_add(g->ent[f->player].pos,
+            v2_mul(is_from_angle(f->orbit_angle_offset), 50.0f));
+        e->vel = v2_add(e->vel, v2_mul(v2_sub(at, e->pos), 0.3f));
+        e->friction = e->friction * 0.7f;
+        V2 out = v2_sub(e->pos, g->ent[f->player].pos);
+        e->sprite_rotation = is_normalize_angle(is_angle_degrees(out) - 90.0f);
+        if (is_frame(g, e, 3, 0)) {
+            int l = is_fire_tech_laser(g, e->pos, 2, v2_norm(out), 1, v2(0.0f, -10.0f));
+            IsEnt* le = &g->ent[l];
+            le->u.laser.offset = v2(0.0f, -10.0f);
+            le->u.laser.sprite_scale = 0.8f;
+            le->visible = 0;
+            le->coll_damage = 0.1f * is_tear_hit_params(g, 1).damage;
+            le->grid_coll = 3;
+            le->u.laser.tear_flags = 0;
+            le->u.laser.sample_flags = 0;
+            is_laser_update(g, l);
         }
         break;
     }
