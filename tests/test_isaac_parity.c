@@ -614,6 +614,9 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
         p->no2_frames = (uint16_t)(n2 < 151 ? n2 : 151);
     }
     p->tear_delay_short = G(int16_t, b, 0x2a90);
+    p->epiphora_timer = (int16_t)G(int, b, 0x2aa4);
+    p->epiphora_grace = (int8_t)G(int, b, 0x2aa8);
+    p->epiphora_dir = (int8_t)G(int, b, 0x2aac);
     p->max_hearts = G(int, b, 0x25b4);
     p->hearts = G(int, b, 0x25b8);
     p->eternal_hearts = G(int, b, 0x25bc);
@@ -1928,6 +1931,9 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(shoot_frames);
     CMP_I(no2_frames);
     CMP_I(tear_delay_short);
+    CMP_I(epiphora_timer);
+    CMP_I(epiphora_grace);
+    CMP_I(epiphora_dir);
     CMP_F(last_fire_dir.x);
     CMP_F(last_fire_dir.y);
     CMP_I(hearts);

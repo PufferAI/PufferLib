@@ -1038,6 +1038,8 @@ typedef struct IsPlayer {
     int player_type;                // +0x2618 PlayerType
     uint32_t last_action_triggers;  // +0x25ec LastActionTriggers: 2 moved, 4 shot
     uint8_t weapon_tears;           // +0x2629 (weapon type flags +0x2628 + WeaponType)
+    int8_t epiphora_grace;          // +0x2aa8 Epiphora's frames after a shot (-1: turned)
+    int16_t epiphora_timer;         // +0x2aa4 Epiphora's same-direction frames (270 at most)
     int fire_delay, max_fire_delay; // +0x26dc FireDelay (counts to -1), +0x26e0 MaxFireDelay
     float shot_speed;               // +0x26e4 ShotSpeed
     int tear_counter;               // +0x26ec
@@ -1065,6 +1067,7 @@ typedef struct IsPlayer {
     int item_hold_cooldown;         // +0x2a84 ItemHoldCooldown
     int bomb_cooldown;              // +0x281c BombCooldown (30 after a drop)
     uint8_t can_shoot;              // +0x2a25 CanShoot
+    int8_t epiphora_dir;            // +0x2aac Epiphora's direction (Init -1)
     int shots;                      // +0x2aec tears fired
     int shoot_frames;               // +0x2af0 frames the shoot keys were held
     // pickups and pocket items (the item animation's own ANM2 is at +0x750)
@@ -3848,6 +3851,11 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
 // passes it)
 IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
     IsPlayer* p = &g->player;
+    // Epiphora: the shot turns (Random() * 16 - 8) degrees per full 90 of its timer, over 3
+    if (is_has_collectible(p, 0x170) && 0 < p->epiphora_timer) {
+        float r = is_random(&g->mt);
+        vel = v2_rotated(vel, ((r * 16.0f - 8.0f) * (float)(p->epiphora_timer / 0x5a)) / 3.0f);
+    }
     IsTearHit h = is_tear_hit_params(g, p->eye);
     if (fire & 2) {
         h.flags &= ~0x10000000000ull;
@@ -4278,6 +4286,51 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
     }
     if (p->shooting_cooldown > 0) {
         can = 0;
+    }
+    // Epiphora: with the shooting free (CanShoot, no item lift or extra animation, no stage
+    // transition, the controls free) its timer (270 at most, the fire delay re-evaluated on
+    // every 90th) counts the updates spent shooting one way: on the tears weapon a shot keeps
+    // it 10 more updates while FireDelay runs and a turn resets it; another weapon counts
+    // while the aim matches the last input. A reset re-evaluates the fire delay
+    if (can && !p->extra_anim && !p->extra_item && !g->stage_trans_state
+            && p->controls_enabled && p->controls_cooldown < 1 && is_has_collectible(p, 0x170)) {
+        int count;
+        if (0 < p->epiphora_grace) {
+            p->epiphora_grace--;
+        }
+        if (!p->weapon_tears) {
+            p->epiphora_grace = 0;
+        } else if (!any || p->epiphora_dir == -1 || is_direction(shoot) == p->epiphora_dir) {
+            if (0 < p->fire_delay) {
+                p->epiphora_grace = 10;
+            }
+            if (any) {
+                p->epiphora_dir = (int8_t)is_direction(shoot);
+            }
+        } else {
+            p->epiphora_grace = -1;
+            p->epiphora_dir = (int8_t)is_direction(shoot);
+        }
+        if (p->epiphora_grace == 0) {
+            count = any && (is_direction(shoot) == is_direction(p->shoot_input)
+                || v2_is_zero(p->shoot_input));
+        } else {
+            count = 0 < p->epiphora_grace;
+        }
+        if (count) {
+            if (!(g->ent[0].flags & 0x4000) && p->epiphora_timer < 0x10e) {
+                p->epiphora_timer++;
+                if (p->epiphora_timer % 0x5a == 0) {
+                    p->dirty |= 2;
+                    is_evaluate_items(g);
+                }
+            }
+        } else {
+            p->dirty |= 2;
+            p->epiphora_timer = 0;
+            p->epiphora_dir = -1;
+            is_evaluate_items(g);
+        }
     }
     if (shoot.x != 0.0f || shoot.y != 0.0f) {
         if (fabsf(shoot.x) <= fabsf(shoot.y)) {
@@ -15917,8 +15970,9 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     if (is_has_trinket(g, p, 0x5c)) {
         assert(0);  // Cancer's TrinketMultiplier loop
     }
+    // Epiphora: each full 90 of its timer takes a sixth off the delay (half at 270)
     if (is_has_collectible(p, 0x170)) {
-        assert(0);  // +0x2aa4 / the Wavy Cap timer
+        f52 = f52 * (1.0f - ((float)(p->epiphora_timer / 0x5a) / 3.0f) * 0.5f);
     }
     assert(p->delay_frames <= 0);   // +0x2af8 / +0x2afc
     assert(g->ent[0].variant == 0);  // a co-op baby's own delay caps assert below
