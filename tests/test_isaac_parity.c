@@ -395,6 +395,9 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         l->angle = G(float, b, 0x74c);
         l->last_angle = G(float, b, 0x750);
         l->tear_flags = G(uint64_t, b, 0x758);
+        l->sample_flags = G(uint64_t, b, 0x788);
+        l->homing = -1;
+        l->bounce = (int16_t)addr_slot(G(uint64_t, b, 0x828));
         l->timeout = G(int, b, 0x760);
         l->first_update = G(uint8_t, b, 0x764);
         l->sample = G(uint8_t, b, 0x765);
@@ -565,6 +568,41 @@ static void import_trail(IsEnt* e, const Rec* r, uint64_t addr) {
         }
         return;
     }
+}
+
+// Blob 21 carries the four vectors in HomingLaser, whose backing memory is outside
+// the entity snapshot. Older traces have no such blob.
+static const Blob* homing_blob(const Rec* r, uint64_t addr) {
+    for (int i = 0; i < r->n_blobs; i++) {
+        if (r->blobs[i].tag == 21 && r->blobs[i].addr == addr) {
+            return &r->blobs[i];
+        }
+    }
+    return NULL;
+}
+
+static void decode_homing(IsHomingLaser* h, const uint8_t* b, const Blob* bl) {
+    h->start = G(V2, b, 0x770);
+    h->end = G(V2, b, 0x778);
+    h->radius = G(float, b, 0x780);
+    h->laser_type = G(int, b, 0x7d8);
+    h->length = G(float, b, 0x7dc);
+    int* counts[] = {&h->sample_count, &h->original_count, &h->previous_count,
+        &h->bezier_count};
+    void* arrays[] = {h->samples, h->original, h->previous, h->bezier};
+    const int stride[] = {8, 8, 8, 24}, limits[] = {
+        IS_HOMING_SAMPLES, IS_HOMING_SAMPLES, IS_HOMING_SAMPLES, IS_HOMING_BEZIER_POINTS};
+    uint32_t pos = 0;
+    for (int i = 0; i < 4; i++) {
+        assert(pos + 4 <= bl->size);
+        uint32_t n = G(uint32_t, bl->b, pos);
+        pos += 4;
+        assert(n <= (uint32_t)limits[i] && pos + n * stride[i] <= bl->size);
+        *counts[i] = (int)n;
+        memcpy(arrays[i], bl->b + pos, n * stride[i]);
+        pos += n * stride[i];
+    }
+    assert(pos == bl->size);
 }
 
 static void import_player(IsPlayer* p, const uint8_t* b, int file) {
@@ -1051,6 +1089,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
     // their costs) from the trace
     memset(g->pf_cost_own, 0, sizeof(g->pf_cost_own));
     memset(g->pf_cost_used, 0, sizeof(g->pf_cost_used));
+    memset(g->homing, 0, sizeof(g->homing));
     memset(g->ent, 0, sizeof(g->ent));
     uint64_t desc = import_room(&g->room, r);
     import_mt(&g->mt, r);
@@ -1167,6 +1206,12 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
             }
         }
         import_damage(&g->ent[slot[i]], r, e->addr);
+        if (e->type == 7) {
+            const Blob* hb = homing_blob(r, e->addr);
+            if (hb != NULL) {
+                decode_homing(is_homing_alloc(g, &g->ent[slot[i]].u.laser), e->b, hb);
+            }
+        }
         if (e->type == 0x13 || e->type == 0x59 || e->type == 0xef || e->type == 0x3e) {
             import_trail(&g->ent[slot[i]], r, e->addr);
         }
@@ -1338,6 +1383,53 @@ static void cmp_i(Diff* d, const char* what, int frame, long sim, long game) {
         d->bad++;
         if (d->printed++ < diff_cap) {
             printf("  frame %d %s: sim %ld game %ld\n", frame, what, sim, game);
+        }
+    }
+}
+
+static void cmp_homing_v2(Diff* d, int frame, const char* name, V2 sim, V2 game) {
+    cmp_f(d, name, frame, sim.x, game.x);
+    cmp_f(d, name, frame, sim.y, game.y);
+}
+
+static void cmp_homing(Diff* d, const IsGame* g, int frame, const IsEnt* e,
+        const Ent* recorded, const Rec* r) {
+    const Blob* bl = homing_blob(r, recorded->addr);
+    if (bl == NULL) {
+        return;
+    }
+    int index = e->u.laser.homing;
+    cmp_i(d, "homing present", frame, index >= 0, 1);
+    if (index < 0) {
+        return;
+    }
+    assert(index < IS_MAX_HOMING_LASERS && g->homing[index].used);
+    const IsHomingLaser* s = &g->homing[index];
+    IsHomingLaser t = {0};
+    decode_homing(&t, recorded->b, bl);
+    cmp_homing_v2(d, frame, "homing start", s->start, t.start);
+    cmp_homing_v2(d, frame, "homing end", s->end, t.end);
+    cmp_f(d, "homing radius", frame, s->radius, t.radius);
+    cmp_f(d, "homing length", frame, s->length, t.length);
+    cmp_i(d, "homing laser type", frame, s->laser_type, t.laser_type);
+    const int ns[] = {s->sample_count, s->original_count, s->previous_count, s->bezier_count};
+    const int nt[] = {t.sample_count, t.original_count, t.previous_count, t.bezier_count};
+    const V2* vs[] = {s->samples, s->original, s->previous};
+    const V2* vt[] = {t.samples, t.original, t.previous};
+    const char* names[] = {"homing samples", "homing original", "homing previous",
+        "homing bezier"};
+    for (int i = 0; i < 4; i++) {
+        cmp_i(d, names[i], frame, ns[i], nt[i]);
+        assert(ns[i] >= 0 && ns[i] <= (i == 3 ? IS_HOMING_BEZIER_POINTS : IS_HOMING_SAMPLES));
+        int n = ns[i] < nt[i] ? ns[i] : nt[i];
+        for (int j = 0; j < n; j++) {
+            if (i < 3) {
+                cmp_homing_v2(d, frame, names[i], vs[i][j], vt[i][j]);
+            } else {
+                cmp_homing_v2(d, frame, names[i], s->bezier[j].pos, t.bezier[j].pos);
+                cmp_homing_v2(d, frame, names[i], s->bezier[j].in, t.bezier[j].in);
+                cmp_homing_v2(d, frame, names[i], s->bezier[j].out, t.bezier[j].out);
+            }
         }
     }
 }
@@ -1644,6 +1736,8 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_F(u.laser.angle);
         CMP_F(u.laser.last_angle);
         CMP_I(u.laser.tear_flags);
+        CMP_I(u.laser.sample_flags);
+        CMP_I(u.laser.bounce);
         CMP_I(u.laser.timeout);
         CMP_I(u.laser.first_update);
         CMP_I(u.laser.sample);
@@ -2055,6 +2149,9 @@ static void cmp_record(Diff* d, const IsGame* g, const Rec* r) {
             }
             if (s >= 0) {
                 cmp_ent(d, g, frame, &g->ent[s], e->b, r->kind == 'U' || r->kind == 'I');
+                if (e->type == 7) {
+                    cmp_homing(d, g, frame, &g->ent[s], e, r);
+                }
             }
         }
     }

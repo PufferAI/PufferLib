@@ -299,6 +299,25 @@ def trail_blobs(g, ents):
     return out
 
 
+def homing_blobs(g, ents):
+    # Entity_Laser's HomingLaser vectors are heap-backed, unlike its inline state.
+    out = []
+    for addr, b in ents:
+        if struct.unpack_from("<i", b, 0x30)[0] != 7 or not b[0x765]:
+            continue
+        parts = []
+        for off, stride, limit in ((0x790, 8, 51), (0x7a8, 8, 51),
+                                   (0x7c0, 8, 51), (0x7e0, 24, 130)):
+            begin, end = struct.unpack_from("<QQ", b, off)
+            size = end - begin
+            assert 0 <= size <= stride * limit and size % stride == 0
+            parts.append(struct.pack("<I", size // stride))
+            if size:
+                parts.append(g.read(begin, size))
+        out.append((21, addr, b"".join(parts)))
+    return out
+
+
 def spawn_clear_award(g, t, held):
     # Room:SpawnClearAward through Lua while the game waits at an 'F' sync; the 'C'
     # record carries the state right after the call
@@ -334,7 +353,8 @@ def sync_contents(g, kind, args, extra=()):
             + pill_counts_blob(g, ents) + swallowed_trinkets_blob(g, ents)
             + effects_blob(g, ents)
             + damage_blobs(g, ents) + history_blob(g)
-            + trail_blobs(g, ents) + [fortunes_blob(g), pill_pool_blob(g)] + list(extra))
+            + trail_blobs(g, ents) + homing_blobs(g, ents)
+            + [fortunes_blob(g), pill_pool_blob(g)] + list(extra))
     if kind == "P":
         return typed(ents, 1, 2), []
     if kind in ("I", "R"):
@@ -342,7 +362,8 @@ def sync_contents(g, kind, args, extra=()):
     # only the NPC/tear/projectile the sync is about: the player's own state is recorded at
     # every player update and every 'F' frame, and its 0x3918-byte copy in each of these
     # records was most of a boss fight's file size
-    return seeded(ents, args[0]), []
+    ents = seeded(ents, args[0])
+    return ents, homing_blobs(g, ents)
 
 
 def record_sync(g, t, kind, args, held, extra=()):
@@ -2405,10 +2426,10 @@ def gemini_bosses(g, t, frames, rng):
 
 def haunt_bosses(g, t, frames, rng, subtype, hp=60, item=0):
     # The Haunt: immune in its skin while its Lil Haunts (25 HP, not bosses) orbit it, then
-    # it peels and floats along the top wall spitting and firing its beam down (SubType 1,
-    # the black one, throws spiders instead of the beam). SubType 0 rolls a boss colour
-    # (Entity_NPC::Init), so a normal Haunt is a matter of seeds. `item` is given first:
-    # Polyphemus kills the Lil Haunts in a hit or two, a full-health Haunt lives to attack
+    # it peels and floats along the top wall spitting and firing its beam down. SubType 1
+    # throws spiders; SubType 2 fires an aimed spiral and two bouncing diagonal beams.
+    # SubType 0 rolls a boss colour (Entity_NPC::Init), so a normal Haunt depends on seeds.
+    # Polyphemus kills the Lil Haunts quickly while a full-health Haunt lives to attack.
     if item:
         g.lua("Isaac.GetPlayer(0):AddCollectible(%d, 0, true) return 1" % item)
     boss_fight(g, t, frames, rng, [(260, 0, subtype, 320, 200)], (260,), hp=hp,
@@ -4603,6 +4624,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "status-boomfly-confusion": (lambda g, t, f, r: status_fight(g, t, f, r,
         "e:AddConfusion(EntityRef(p), 150, false)", (25, 25)),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Jacob's Ladder: tear collisions fire short sampled lasers (bit 256 records them).
+    "items-jacobs-ladder": (lambda g, t, f, r: items_given(g, t, f, r, [494],
+        bits=2 | 8 | 256), ["--set-stage=1", "--set-stage-type=0"]),
     "items-gb-bug-rerolls": (lambda g, t, f, r: items_gb_bug(g, t, f, r, True),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-gb-bug": (items_gb_bug, ["--set-stage=1", "--set-stage-type=0"]),
@@ -5233,6 +5257,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "haunt-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 0),
         ["--set-stage=1", "--set-stage-type=0"]),
     "haunt-black-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "haunt-pink-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 2, 0, 169),
         ["--set-stage=1", "--set-stage-type=0"]),
     "haunt-polyphemus-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 0, 0, 169),
         ["--set-stage=1", "--set-stage-type=0"]),

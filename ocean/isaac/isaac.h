@@ -896,6 +896,21 @@ typedef struct IsDamage {
     int16_t src_spawner, src;
 } IsDamage;
 
+#define IS_MAX_HOMING_LASERS 16
+#define IS_HOMING_SAMPLES 51
+#define IS_HOMING_BEZIER_POINTS 6
+typedef struct IsBezierPoint {
+    V2 pos, in, out;
+} IsBezierPoint;
+typedef struct IsHomingLaser {
+    int used;
+    V2 start, end;
+    float radius, length;
+    int laser_type, bezier_count, sample_count, original_count, previous_count;
+    IsBezierPoint bezier[IS_HOMING_BEZIER_POINTS];
+    V2 samples[IS_HOMING_SAMPLES], original[IS_HOMING_SAMPLES], previous[IS_HOMING_SAMPLES];
+} IsHomingLaser;
+
 // Entity_Laser members (+0x38, +0x670, +0x740..): its own PositionOffset and DepthOffset
 // (the base entity's, which only beams use) and the beam's geometry and state
 typedef struct IsLaser {
@@ -907,6 +922,7 @@ typedef struct IsLaser {
     float angle;                    // +0x74c AngleDegrees
     float last_angle;               // +0x750 LastAngleDegrees
     uint64_t tear_flags;            // +0x758 TearFlags
+    uint64_t sample_flags;          // +0x788 sampled beam flags
     int timeout;                    // +0x760 Timeout: counts to 0, then the beam removes
     uint8_t first_update;           // +0x764 FirstUpdate
     uint8_t sample;                 // +0x765 SampleLaser: a HomingLaser beam (player-only)
@@ -928,6 +944,8 @@ typedef struct IsLaser {
     uint8_t one_hit;                // +0x879 OneHit: the damage clears after the first hit
     uint8_t grid_hit;               // +0x87a the beam's own grid hit flag (sampled beams)
     uint8_t c87b;                   // +0x87b play_sound's played flag
+    int8_t homing;                  // index in IsGame::homing, -1 if absent
+    int16_t bounce;                 // +0x828 bounced laser reference
 } IsLaser;
 
 // Entity (base class). Comments give the game's member offsets.
@@ -2112,7 +2130,30 @@ typedef struct IsGame {
         } path;
         IsLevelGen gen;
     } scratch;
+    IsHomingLaser homing[IS_MAX_HOMING_LASERS];
 } IsGame;
+
+IS_FN IsHomingLaser* is_homing_alloc(IsGame* g, IsLaser* l) {
+    assert(l->homing < 0);
+    int i = 0;
+    while (i < IS_MAX_HOMING_LASERS && g->homing[i].used) {
+        i++;
+    }
+    assert(i < IS_MAX_HOMING_LASERS);
+    IsHomingLaser* h = &g->homing[i];
+    memset(h, 0, sizeof(*h));
+    h->used = 1;
+    l->homing = (int8_t)i;
+    return h;
+}
+
+IS_FN void is_homing_release(IsGame* g, IsLaser* l) {
+    if (l->homing >= 0) {
+        assert(l->homing < IS_MAX_HOMING_LASERS && g->homing[l->homing].used);
+        g->homing[l->homing].used = 0;
+        l->homing = -1;
+    }
+}
 
 // Entity::SetSize: the samples only depend on (size, multi, n), so only those are kept
 IS_FN void is_set_size(IsEnt* e, float size, V2 multi, int n) {
@@ -2180,6 +2221,10 @@ IS_FN void is_entity_init(IsGame* g, IsEnt* e, int type, int variant, int subtyp
     e->init_seed = seed;
     e->type = type;
     e->variant = variant;
+    if (type == 7) {
+        e->u.laser.homing = -1;
+        e->u.laser.bounce = -1;
+    }
     e->drop_rng = is_rng(seed, 30);
     is_entity_load_config(g, e);
     e->sprite.file = -1;
@@ -2244,6 +2289,16 @@ IS_FN void is_tear_set_scale(IsEnt* e, float s) {
     is_tear_reset_scale(e);
 }
 
+// Entity_Tear::SetHeight also sets the offset used by effects spawned at the tear.
+IS_FN void is_tear_set_height(IsEnt* e, float height) {
+    e->u.tear.height = height;
+    if (e->u.tear.falling_accel <= 0.001f) {
+        float above = height + 8.5f;
+        height = height * 0.5f - 15.0f + (above > 0.0f ? above * above : 0.0f);
+    }
+    e->pos_offset.y = height;
+}
+
 // Entity_Tear::Init
 IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
     IsTear* t = &e->u.tear;
@@ -2253,7 +2308,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
     float u = is_random(&g->mt);
     t->falling_accel = 0.0f;
     t->falling_speed = (u - 0.5f) * 0.2f;
-    t->height = -23.0f;
+    is_tear_set_height(e, -23.0f);
     t->homing_friction = 0.85f;
     t->scale = 1.0f;
     t->base_scale = 1.0f;
@@ -2334,6 +2389,9 @@ IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel
     // IS_MAX_ENT slots (the most a real trace has held is 89)
     assert(s < IS_MAX_ENT);
     IsEnt* e = &g->ent[s];
+    if (e->type == 7) {
+        is_homing_release(g, &e->u.laser);
+    }
     is_pf_free_costs(g, s);   // the slot's old NPC hands its cell costs back
     memset(e, 0, sizeof(*e));
     is_entity_init(g, e, type, variant, subtype, seed);
@@ -2913,12 +2971,16 @@ IS_FN void is_add_fear(IsGame* g, IsEnt* e, int src, int duration);
 IS_FN void is_add_charmed(IsGame* g, IsEnt* e, int duration);
 IS_FN int is_grid_spawn(IsGame* g, int i, int type, int variant, uint32_t seed, int vardata);
 IS_FN int is_room_frame_count(const IsGame* g);
+IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int timeout,
+    V2 offset, int parent);
+IS_FN void is_laser_update(IsGame* g, int s);
+IS_FN float is_radians_to_degrees(float rad);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
 // its own splash (0x800000000000000) splits only while it still falls. A bone tear (1 << 49)
-// in the air breaks into two of its variant in random directions at its speed; the
-// 0x20000000000000 flag's three lasers are not ported.
+// in the air breaks into two of its variant in random directions at its speed. Jacob's
+// Ladder fires one or two short homing lasers from the collision point.
 IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
     IsTear* t = &e->u.tear;
     int splash = e->dead && (t->tear_flags & 0x800000000000000)
@@ -2932,7 +2994,7 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
             IsEnt* c = &g->ent[s];
             uint64_t flags;
             if (splash) {
-                c->u.tear.height = -5.1f;
+                is_tear_set_height(c, -5.1f);
                 c->u.tear.falling_accel = 2.0f;
                 c->u.tear.falling_speed = t->falling_speed;
                 c->coll_damage = e->coll_damage * 0.25f;
@@ -2940,7 +3002,7 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
                 is_tear_set_scale(c, t->scale * 0.5f);
                 flags = t->tear_flags & 0xe5ffffffffffefffull;
             } else {
-                c->u.tear.height = t->height / 1.5f;
+                is_tear_set_height(c, t->height / 1.5f);
                 c->u.tear.falling_speed = t->falling_speed;
                 c->coll_damage = e->coll_damage * 0.5f;
                 c->u.tear.base_damage = c->coll_damage;
@@ -2965,7 +3027,7 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
             int s = is_spawn(g, 2, e->variant, 0, v2_sub(e->pos, e->vel), v, e->parent,
                 seed);
             IsEnt* c = &g->ent[s];
-            c->u.tear.height = t->height;
+            is_tear_set_height(c, t->height);
             c->u.tear.falling_speed = t->falling_speed;
             c->coll_damage = e->coll_damage * 0.5f;
             c->u.tear.base_damage = c->coll_damage;
@@ -2976,7 +3038,28 @@ IS_FN void is_tear_trigger_collision(IsGame* g, IsEnt* e) {
             is_hook(g, 'E', s);   // the child's own update, inside the parent's
         }
     }
-    assert(!(t->tear_flags & 0x20000000000000));   // split lasers
+    if ((t->tear_flags & 0x20000000000000ull) && t->height < -5.0f) {
+        int count = (int)is_random_n(&g->mt, 2) + 1;
+        for (int i = 0; i < count; i++) {
+            V2 at = is_clamped_position_margins(&g->room, e->pos, 1, 1, 1, 1);
+            float angle = is_random(&g->mt);
+            if (at.x == e->pos.x && at.y == e->pos.y) {
+                angle = angle * 360.0f - 180.0f;
+            } else {
+                V2 d = v2_sub(at, e->pos);
+                float inward = is_radians_to_degrees((float)is_atan2(d.y, d.x));
+                angle = is_normalize_angle(is_random(&g->mt) * 180.0f + inward - 90.0f);
+            }
+            int s = is_laser_shoot_angle(g, 2, at, angle, 3, e->pos_offset, e->parent);
+            IsEnt* laser = &g->ent[s];
+            laser->u.laser.tear_flags |= 5;
+            laser->u.laser.sample_flags = laser->u.laser.tear_flags;
+            laser->u.laser.one_hit = 1;
+            laser->target_pos = at;
+            laser->coll_damage = e->coll_damage * 0.5f;
+            is_laser_update(g, s);
+        }
+    }
 }
 
 IS_FN void is_bomb_tearflag_effects(IsGame* g, V2 pos, uint64_t tear_flags, int source);
@@ -3082,7 +3165,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             e->vel = v2_add(e->vel, t->wait_vel);
             t->wait_vel = v2(0.0f, 0.0f);
         }
-        t->height = (t->wait_frames / 15 & 1) == 0 ? t->height + 0.5f : t->height - 0.5f;
+        is_tear_set_height(e, (t->wait_frames / 15 & 1) == 0
+            ? t->height + 0.5f : t->height - 0.5f);
     }
     // Mysterious Liquid (1 << 43): a dead tear (not an explosive one, nor variant 4) leaves
     // green creep (0x35) where it is, kept 15 inside the room, sized 0.4 of the tear's scale
@@ -3200,7 +3284,7 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
                 int c = is_spawn(g, 2, e->variant, 0, v2_sub(e->pos, e->vel), cv, e->parent,
                     seed);
                 IsEnt* ce = &g->ent[c];
-                ce->u.tear.height = p->tear_height * 0.5f;
+                is_tear_set_height(ce, p->tear_height * 0.5f);
                 ce->u.tear.falling_accel = t->falling_accel;
                 float fs = p->tear_falling_speed;
                 if (0.0f < fs) {
@@ -3496,7 +3580,7 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         t->falling_speed = f;
         f = f + t->falling_accel;
         t->falling_speed = f;
-        t->height = t->height + f;
+        is_tear_set_height(e, t->height + f);
     }
     // Continuum (1 << 36): 100 units out of the room the tear wraps to the far side (its
     // color cycle only draws; with the tractor beam a wrapped tear would return to the
@@ -3872,7 +3956,7 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
     uint32_t seed = is_mt_u32(&g->mt);
     int s = is_spawn(g, 2, h.variant, 0, v2_add(at, vel), vel, 0, seed);
     IsEnt* e = &g->ent[s];
-    e->u.tear.height = h.height;
+    is_tear_set_height(e, h.height);
     if (!(h.flags & 0x100000000000000ull)) {
         e->u.tear.falling_speed = is_random(&g->mt) * 0.2f - p->tear_falling_speed;
     } else {
@@ -3919,7 +4003,7 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
             uint32_t sd = is_mt_u32(&g->mt);
             int c = is_spawn(g, 2, q.variant, 0, v2_add(at, v), v, 0, sd);
             IsEnt* ce = &g->ent[c];
-            ce->u.tear.height = q.height;
+            is_tear_set_height(ce, q.height);
             ce->coll_damage = q.damage + q.damage;
             ce->u.tear.base_damage = ce->coll_damage;
             ce->u.tear.tear_flags = q.flags;
@@ -4737,7 +4821,7 @@ IS_FN void is_brittle_bones(IsGame* g) {
         is_tear_set_scale(c, q.scale * 1.355f);
         c->coll_damage = q.damage + q.damage + 22.0f;
         c->u.tear.base_damage = c->coll_damage;
-        c->u.tear.height = q.height;
+        is_tear_set_height(c, q.height);
         c->parent = 0;
         is_tear_update(g, s);
     }
@@ -6767,6 +6851,8 @@ IS_FN V2 is_laser_end_point(const IsGame* g, V2 start, V2 dir, V2 off, float mar
     return is_clamped_position_margins(r, a, -m - off.x, -m - off.y, off.x - m, off.y - m);
 }
 
+IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m);
+
 // Entity_Laser::do_damage: the player always takes a point of damage per hit (flags 8, 30
 // frames), everything else the beam's CollisionDamage; OneHit clears it after the hit
 IS_FN void is_laser_do_damage(IsGame* g, int s, int os, float dmg, int full) {
@@ -6777,16 +6863,44 @@ IS_FN void is_laser_do_damage(IsGame* g, int s, int os, float dmg, int full) {
         is_player_take_damage(g, 1.0f, 8, e->spawner_ent);   // the laser's SpawnerEntity
     } else {
         assert(o->type != 3);   // a familiar's damage goes through its own child entity
-        is_take_damage(g, o, dmg, full ? 0x4008 : 8, 0x1e, s);
+        is_take_damage(g, o, dmg, full ? 0x4008 : 8, 0x1e, e->spawner_ent);
     }
-    // the rider flags of a player laser's hits (slow, poison, freeze, ...) are the items'
-    assert(e->spawner_type != 1);
+    if (e->spawner_type == 1) {
+        int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+        IsTearHit hit = is_tear_hit_params(g, eye);
+        assert(!(hit.flags & (0x8ull | 0x10ull | 0x20ull | 0x2000ull | 0x4000ull
+            | 0x200000000000ull | 0x100000ull | 0x400000ull | 0x20000000000ull)));
+    }
 }
 
 // Entity_Laser::damage_grid: only a player beam damages the grid entities it crosses
 IS_FN void is_laser_damage_grid(IsGame* g, int s, int dmg, V2 off) {
     IsEnt* e = &g->ent[s];
-    assert(!e->u.laser.sample);   // sampled beams sweep their samples instead
+    if (e->u.laser.sample) {
+        IsLaser* l = &e->u.laser;
+        assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
+        IsHomingLaser* h = &g->homing[l->homing];
+        assert(h->sample_count >= 2);
+        uint8_t cells[IS_GRID_MAX] = {0};
+        for (int j = 2; j < h->sample_count; j++) {
+            int i = is_grid_index(&g->room, v2_add(h->samples[j], off));
+            if (i >= 0 && is_grid_collision(&g->room, i) > 1) {
+                cells[i] = 1;
+            }
+        }
+        V2 d = v2_sub(h->samples[h->sample_count - 1], h->samples[h->sample_count - 2]);
+        V2 tip = v2_add(h->samples[h->sample_count - 2], v2_mul(v2_norm(d), 35.0f));
+        int i = is_grid_index(&g->room, v2_add(tip, off));
+        if (i >= 0) {
+            cells[i] = 1;
+        }
+        for (i = 0; i < IS_GRID_MAX; i++) {
+            if (cells[i]) {
+                is_room_damage_grid(g, i, dmg);
+            }
+        }
+        return;
+    }
     if (!is_laser_is_player(g, e)) {
         return;
     }
@@ -6805,13 +6919,329 @@ IS_FN void is_laser_damage_grid(IsGame* g, int s, int dmg, V2 off) {
     }
 }
 
+// HomingLaser's cubic curve uses single-precision coefficients and Vector2 operations.
+IS_FN V2 is_homing_bezier_pos(float t, const IsBezierPoint* a, const IsBezierPoint* b) {
+    float u = 1.0f - t;
+    float c0 = u * u * u, c1 = u * u * 3.0f * t;
+    float c2 = u * 3.0f * t * t, c3 = t * t * t;
+    return v2_add(v2_add(v2_add(v2_mul(a->pos, c0), v2_mul(a->out, c1)),
+        v2_mul(b->in, c2)), v2_mul(b->pos, c3));
+}
+
+IS_FN V2 is_homing_path_pos(const IsHomingLaser* h, float t) {
+    assert(h->bezier_count >= 2);
+    float x = (float)(h->bezier_count - 1) * t;
+    int i = (int)x;
+    if (i < 0) {
+        return h->bezier[0].pos;
+    }
+    if (i >= h->bezier_count - 1) {
+        return h->bezier[h->bezier_count - 1].pos;
+    }
+    return is_homing_bezier_pos(x - (float)i, &h->bezier[i], &h->bezier[i + 1]);
+}
+
+IS_FN float is_homing_point_segment_distance_sq(V2 p, V2 a, V2 b, float* t) {
+    V2 d = v2_sub(b, a);
+    float len = v2_len_sq(d), k = 0.0f;
+    V2 delta;
+    if (len == 0.0f) {
+        delta = v2_sub(p, a);
+    } else {
+        k = v2_dot(v2_sub(p, a), d) / len;
+        if (k < 0.0f) {
+            k = 0.0f;
+            delta = v2_sub(p, a);
+        } else if (k <= 1.0f) {
+            delta = v2_sub(p, v2_add(a, v2_mul(d, k)));
+        } else {
+            k = 1.0f;
+            delta = v2_sub(p, b);
+        }
+    }
+    if (t) {
+        *t = k;
+    }
+    return v2_len_sq(delta);
+}
+
+IS_FN float is_homing_distance_from_bezier_sq(V2 p, const IsBezierPoint* a,
+        const IsBezierPoint* b, float* t, int steps) {
+    assert(steps > 0);
+    V2 prev = is_homing_bezier_pos(0.0f, a, b);
+    float best = 1000000.0f, best_t = 0.0f, prev_t = 0.0f;
+    for (int i = 1; i <= steps; i++) {
+        float next_t = (float)i / (float)steps, segment_t;
+        V2 next = is_homing_bezier_pos(next_t, a, b);
+        float d = is_homing_point_segment_distance_sq(p, prev, next, &segment_t);
+        if (d < best) {
+            best_t = (next_t - prev_t) * segment_t + prev_t;
+            best = v2_len_sq(v2_sub(p, is_homing_bezier_pos(best_t, a, b)));
+        }
+        prev = next;
+        prev_t = next_t;
+    }
+    if (t) {
+        *t = best_t;
+    }
+    return best;
+}
+
+IS_FN void is_homing_calculate_tangents(IsHomingLaser* h) {
+    int n = h->bezier_count;
+    if (n < 2) {
+        return;
+    }
+    IsBezierPoint* p = h->bezier;
+    V2 axis = is_axis_unit(v2_sub(p[0].out, p[0].pos));
+    V2 first = v2_sub(p[1].pos, p[0].pos);
+    p[0].out = v2_add(p[0].pos, v2_mul(axis, v2_len(first) * 0.5f));
+    p[1].in = v2_sub(p[1].pos, v2_mul(axis, v2_len(first) * 0.5f));
+    for (int i = 1; i < n - 1; i++) {
+        V2 next = v2_sub(p[i + 1].pos, p[i].pos);
+        V2 prev = v2_sub(p[i - 1].pos, p[i].pos);
+        axis = is_axis_unit(v2_add(v2_norm(next), v2_norm(prev)));
+        axis = v2(axis.y, -axis.x);
+        if (v2_dot(axis, prev) < 0.0f) {
+            axis = v2(-axis.x, -axis.y);
+        }
+        if (v2_dot(v2_sub(p[i].pos, p[i - 1].pos),
+                v2_sub(p[i - 1].out, p[i - 1].pos)) < 0.0f) {
+            axis = v2_mul(axis, 2.0f);
+        }
+        p[i].out = v2_add(p[i].pos, v2_mul(v2_mul(axis, -v2_len(next)), 0.5f));
+        p[i].in = v2_add(p[i].pos, v2_mul(v2_mul(axis, v2_len(prev)), 0.5f));
+    }
+    V2 last = v2_sub(p[n - 2].pos, p[n - 1].pos);
+    if (fabsf(last.y) < fabsf(last.x)) {
+        last.y = 0.0f;
+    } else {
+        last.x = 0.0f;
+    }
+    p[n - 1].in = v2_add(p[n - 1].pos, v2_mul(last, 0.5f));
+}
+
+IS_FN void is_homing_compute_bezier(IsGame* g, IsHomingLaser* h, int type, int owner) {
+    assert(type == 0 || type == 1);   // HomingLaser::ComputeBezier targeted types
+    if (h->bezier_count == 0) {
+        V2 mid = v2_mul(v2_add(h->start, h->end), 0.5f);
+        h->bezier[0] = (IsBezierPoint){h->start, h->start, mid};
+        h->bezier[1] = (IsBezierPoint){h->end, mid, h->end};
+        h->bezier_count = 2;
+    }
+    if (type == 0) {
+        return;
+    }
+    if (type == 1) {
+        int candidates[IS_MAX_ENT], count = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            int s = g->order[k];
+            IsEnt* e = &g->ent[s];
+            if (s != owner && is_vulnerable_enemy(e) && !(e->flags & 0x20000000)) {
+                candidates[count++] = s;
+            }
+        }
+        if (h->bezier_count == 2) {
+            int changed;
+            do {
+                changed = 0;
+                for (int i = 0; i < h->bezier_count - 1 && !changed; i++) {
+                    IsBezierPoint* a = &h->bezier[i];
+                    IsBezierPoint* b = &h->bezier[i + 1];
+                    if (v2_dist_sq(a->pos, b->pos) < 14400.0f) {
+                        continue;
+                    }
+                    for (int j = 0; j < count; j++) {
+                        V2 p = g->ent[candidates[j]].pos;
+                        if (is_homing_distance_from_bezier_sq(p, a, b, NULL, 5)
+                                    < h->radius * h->radius
+                                && 0.0f < v2_dot(v2_sub(p, a->pos), v2_sub(a->out, a->pos))
+                                && 6400.0f < v2_dist_sq(p, a->pos)
+                                && 6400.0f < v2_dist_sq(p, b->pos)) {
+                            memmove(&h->bezier[i + 2], &h->bezier[i + 1],
+                                (size_t)(h->bezier_count - i - 1) * sizeof(IsBezierPoint));
+                            h->bezier[i + 1] = (IsBezierPoint){p, {0, 0}, {0, 0}};
+                            h->bezier_count++;
+                            memmove(&candidates[j], &candidates[j + 1],
+                                (size_t)(count - j - 1) * sizeof(int));
+                            count--;
+                            is_homing_calculate_tangents(h);
+                            changed = 1;
+                            break;
+                        }
+                    }
+                }
+            } while (changed && h->bezier_count < 6);
+        } else if (h->bezier_count > 2) {
+            int changed = 0;
+            for (int i = 1; i < h->bezier_count - 1; i++) {
+                for (int j = 0; j < count; j++) {
+                    V2 p = g->ent[candidates[j]].pos;
+                    if (is_homing_distance_from_bezier_sq(p, &h->bezier[i],
+                            &h->bezier[i + 1], NULL, 5) < h->radius * h->radius) {
+                        h->bezier[i].pos = p;
+                        memmove(&candidates[j], &candidates[j + 1],
+                            (size_t)(count - j - 1) * sizeof(int));
+                        count--;
+                        changed = 1;
+                        break;
+                    }
+                }
+            }
+            if (changed) {
+                is_homing_calculate_tangents(h);
+            }
+        }
+        return;
+    }
+}
+
+IS_FN void is_homing_calculate_samples(IsHomingLaser* h, float smoothing) {
+    assert(h->bezier_count >= 2);
+    float lengths[IS_HOMING_BEZIER_POINTS];
+    lengths[0] = 0.0f;
+    h->length = 0.0f;
+    for (int i = 1; i < h->bezier_count; i++) {
+        float len = 0.0f, t = 0.0f;
+        for (int j = 1; j <= 10; j++) {
+            V2 a = is_homing_bezier_pos(t, &h->bezier[i - 1], &h->bezier[i]);
+            t = (float)j / 10.0f;
+            V2 b = is_homing_bezier_pos(t, &h->bezier[i - 1], &h->bezier[i]);
+            len = v2_len(v2_sub(b, a)) + len;
+        }
+        lengths[i] = len;
+        h->length = h->length + len;
+    }
+    if (h->length != 0.0f) {
+        lengths[0] = lengths[0] / h->length;
+        for (int i = 1; i < h->bezier_count; i++) {
+            lengths[i] = lengths[i] / h->length + lengths[i - 1];
+        }
+    }
+    V2 points[IS_HOMING_SAMPLES];
+    int segment = 0, last = h->bezier_count - 1;
+    for (int i = 0; i < IS_HOMING_SAMPLES; i++) {
+        float fraction = (float)i / (float)(IS_HOMING_SAMPLES - 1), t = fraction;
+        if (segment < last && lengths[segment] < fraction) {
+            float a = lengths[segment];
+            for (;;) {
+                int next = segment + 1;
+                float b = lengths[next];
+                t = (float)segment / (float)last + ((fraction - a) / (b - a)) / (float)last;
+                if (last <= next || !(b < fraction)) {
+                    break;
+                }
+                segment = next;
+                a = b;
+            }
+        }
+        points[i] = is_homing_path_pos(h, t);
+    }
+    if (h->previous_count != IS_HOMING_SAMPLES) {
+        memcpy(h->previous, points, sizeof(points));
+        h->previous_count = IS_HOMING_SAMPLES;
+    } else {
+        if (h->laser_type != 1) {
+            smoothing = is_lerp(0.0f, smoothing, is_clamp(0.0f, 1.0f, h->length / 200.0f));
+        }
+        for (int i = 0; i < IS_HOMING_SAMPLES; i++) {
+            float k = h->laser_type == 1 ? smoothing
+                : 1.0f - ((float)i / (float)(IS_HOMING_SAMPLES - 1)) * smoothing;
+            h->previous[i] = v2_add(h->previous[i],
+                v2_mul(v2_sub(points[i], h->previous[i]), k));
+        }
+    }
+    memcpy(h->samples, h->previous, sizeof(h->samples));
+    h->sample_count = IS_HOMING_SAMPLES;
+}
+
+IS_FN void is_homing_optimize_samples(IsHomingLaser* h, float tolerance) {
+    h->original_count = h->sample_count;
+    memcpy(h->original, h->samples, (size_t)h->sample_count * sizeof(V2));
+    int i = 1;
+    while (i < h->sample_count - 1) {
+        V2 a = v2_norm(v2_sub(h->samples[i], h->samples[i - 1]));
+        V2 b = v2_norm(v2_sub(h->samples[i + 1], h->samples[i]));
+        if (tolerance <= fabsf(1.0f - v2_dot(a, b))) {
+            i++;
+        } else {
+            memmove(&h->samples[i], &h->samples[i + 1],
+                (size_t)(h->sample_count - i - 1) * sizeof(V2));
+            h->sample_count--;
+        }
+    }
+}
+
 // Entity_Laser::damage_entities: the straight beam's collision, an oriented box check
 // along the beam (in double: LaserLength + |PositionOffset.Y| against the along distance)
 IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
-    assert(!l->sample);   // a sampled beam tests its samples (HomingLaser)
-    assert(e->spawner_type != 1);   // a player beam's damage modifiers are the items'
+    if (e->spawner_type == 1) {
+        assert(!is_has_player_form(&g->player, 0) && !is_has_collectible(&g->player, 0x97));
+    }
+    if (l->sample) {
+        assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
+        IsHomingLaser* h = &g->homing[l->homing];
+        assert(h->sample_count >= 2);
+        assert(!(l->tear_flags & (0x800000ull | 0x1000000ull | 0x80000000000ull)));
+        int16_t targets[IS_MAX_ENT];
+        int count = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            int os = g->order[k];
+            IsEnt* o = &g->ent[os];
+            assert(!(o->type == 9 && is_has_collectible(&g->player, 0xd5)));
+            if ((o->type == 1000 && (o->variant == 0x15 || o->variant == 0x21
+                    || o->variant == 0x3f || o->variant == 0x40))
+                    || is_laser_can_damage(g, e, os)) {
+                targets[count++] = os;
+            }
+        }
+        for (int k = 0; k < count; k++) {
+            int os = targets[k];
+            IsEnt* o = &g->ent[os];
+            float walked = 0.0f;
+            for (int j = 0; j + 1 < h->sample_count; j++) {
+                V2 a = h->samples[j], b = h->samples[j + 1];
+                V2 segment = v2_sub(b, a);
+                float len = v2_len(segment), t;
+                if (j + 2 == h->sample_count && e->parent >= 0) {
+                    int pt = g->ent[e->parent].type;
+                    if (pt == 0x3e) {
+                        b = v2_add(a, v2_resize(segment, 300.0f));
+                    } else if (pt == 1 && l->max_distance <= 0.0f && !l->grid_hit
+                            && is_position_in_room(&g->room, a, 0.0f)) {
+                        b = is_laser_end_point(g, a, v2_norm(segment), v2(0, 0), 0.0f);
+                    }
+                }
+                float d2 = is_homing_point_segment_distance_sq(o->pos, a, b, &t);
+                float reach = o->size + e->size;
+                int hit = d2 < reach * reach;
+                if (!hit && j == 0 && (e->variant == 1 || e->variant == 3)) {
+                    V2 start = v2_sub(a, v2_mul(is_from_angle(l->angle), 16.0f));
+                    hit = v2_dist_sq(start, o->pos) < reach * reach;
+                }
+                if (hit) {
+                    if (o->type == 1000 || o->type == 9) {
+                        o->dead = 1;
+                    } else {
+                        float amount = dmg;
+                        float distance = len * t + walked;
+                        if (l->tear_flags & 0x80) {
+                            amount *= distance >= 1000.0f ? 6.0f : distance * 5.0f / 1000.0f + 1.0f;
+                        }
+                        if (l->tear_flags & 0x200000) {
+                            amount *= distance >= 300.0f ? 0.0f : (1.0f - distance / 300.0f) * 2.0f;
+                        }
+                        is_laser_do_damage(g, s, os, amount > 0.1f ? amount : 0.1f, 0);
+                    }
+                    break;
+                }
+                walked += len;
+            }
+        }
+        return;
+    }
     V2 dir = is_from_angle(l->angle);
     int n = g->n_order;
     for (int k = 0; k < n; k++) {
@@ -6838,23 +7268,175 @@ IS_FN void is_laser_damage(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
     assert(e->subtype == 0);
-    assert(!(l->tear_flags & 0x200080));   // the distance-scaled beams are circle lasers
+    // The distance multiplier in damage() applies only to circle lasers.
     V2 off = v2_mul(l->offset, 0.8f);
     is_laser_damage_grid(g, s, 1, off);
+    if (l->sample) {
+        assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
+        is_homing_optimize_samples(&g->homing[l->homing], 0.001f);
+    }
     is_laser_damage_entities(g, s, e->coll_damage);
     if (l->one_hit) {
         e->coll_damage = 0.0f;
     }
 }
 
-// Entity_Laser::update_laser for a straight beam: the parent follow, variant 2's angle
-// jitter, the endpoint along the room's clamp, the max distance and the beam length, the
-// parent's death, the shrink, then the damage, the timeout and the active rotation. The
-// sampled beams (HomingLaser) are player-only and stay asserted.
+// Entity_Laser::update_laser's reflected beam probes the wall in six-degree steps.
+IS_FN void is_laser_bounce(IsGame* g, int s, IsHomingLaser* h) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    assert(h->sample_count >= 2);
+    V2 end = h->samples[h->sample_count - 1];
+    float length = v2_len(v2_sub(end, h->samples[0]));
+    V2 normal = v2(0, 0);
+    V2 off = v2_mul(l->offset, 0.4f);
+    V2 clamped = is_clamped_position(&g->room, end);
+    for (int i = 0; i < 360; i += 6) {
+        V2 step = v2_mul(is_from_angle((float)i), 20.0f);
+        V2 at = v2_add(v2_add(clamped, step), off);
+        int c = is_grid_collision(&g->room, is_grid_index(&g->room, at));
+        int blocked = c == IS_GC_PIT ? e->grid_coll == IS_EGC_GROUND
+            : c == IS_GC_OBJECT || c == IS_GC_SOLID
+                ? (uint32_t)(e->grid_coll - 4) < 3
+                : c == IS_GC_WALL || c == IS_GC_WALL_EXCEPT_PLAYER
+                    ? (uint32_t)(e->grid_coll - 3) < 4 : 0;
+        if (blocked) {
+            normal = v2_add(normal, step);
+        }
+    }
+    V2 segment = v2_sub(end, h->samples[h->sample_count - 2]);
+    normal = v2_norm(normal);
+    float factor = 2.0f;
+    if (e->parent >= 0 && g->ent[e->parent].type == 0x104
+            && g->ent[e->parent].subtype == 2) {
+        float d = v2_len(v2_sub(e->pos, end));
+        d = d < 0.0f ? 0.0f : d > 250.0f ? 250.0f : d;
+        factor = factor - (1.0f - d / 250.0f);
+    }
+    V2 reflected = v2_sub(segment, v2_mul(v2_mul(normal, v2_dot(segment, normal)), factor));
+    float angle = is_angle_degrees(reflected);
+    int child = l->bounce;
+    int created = 0;
+    if (child < 0) {
+        if (v2_is_zero(normal)) {
+            return;
+        }
+        child = is_laser_shoot_angle(g, e->variant, end, angle, l->timeout, l->offset,
+            e->parent);
+        l->bounce = (int16_t)child;
+        g->ent[child].parent = s;
+        g->ent[child].u.laser.multidim = l->multidim;
+        g->ent[child].u.laser.c878 = l->c878;
+        g->ent[child].spawner_type = e->spawner_type;
+        created = 1;
+    }
+    IsEnt* b = &g->ent[child];
+    IsLaser* bl = &b->u.laser;
+    bl->tear_flags = l->tear_flags & ~0x80000ull;
+    bl->sample_flags = bl->tear_flags;
+    b->coll_damage = e->coll_damage * 0.5f;
+    bl->no_follow = 1;
+    bl->depth = l->depth;
+    bl->timeout = l->timeout;
+    b->pos = end;
+    bl->start_angle = angle;
+    bl->last_angle = bl->angle;
+    bl->angle = angle;
+    b->grid_coll = e->grid_coll;
+    b->sprite_rotation = angle - 90.0f;
+    b->ent_coll = e->ent_coll;
+    bl->one_hit = l->one_hit;
+    bl->shrink = l->shrink;
+    b->visible = e->visible;
+    if (l->max_distance > 0.0f) {
+        float remaining = l->max_distance - length;
+        bl->max_distance = remaining > 10.0f ? remaining : 10.0f;
+    } else {
+        bl->max_distance = 0.0f;
+    }
+    if (created) {
+        is_laser_update(g, child);
+    }
+}
+
+// Entity_Laser::update_laser: rebuild and smooth the sampled path.
+IS_FN void is_laser_sample(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
+    IsHomingLaser* h = &g->homing[l->homing];
+    if (l->homing_type == 1 && !l->first_update) {
+        assert(!(l->tear_flags & 0x80000000000ull));   // sampled end effect
+        return;
+    }
+    if (l->angle != l->last_angle && e->variant != 1 && e->variant != 5
+            && e->variant != 8 && e->variant != 9) {
+        h->bezier_count = 0;
+        h->sample_count = 0;
+        h->original_count = 0;
+        h->previous_count = 0;
+    }
+    V2 dir = is_from_angle(l->angle);
+    assert(e->variant == 1 || e->variant == 2);   // other beam animation layer offsets
+    // The thick beam's layer 0 has height 32 and YPosition -16; the thin beam has one layer.
+    V2 tip = e->variant == 1 ? v2_mul(dir, 16.0f) : v2(0, 0);
+    V2 start = v2_add(e->pos, tip);
+    l->end = is_laser_end_point(g, start, dir, l->offset, 20.0f);
+    if (l->max_distance > 0.0f
+            && l->max_distance * l->max_distance < v2_dist_sq(l->end, start)) {
+        l->end = v2_add(start, v2_resize(v2_sub(l->end, start), l->max_distance));
+    }
+    h->bezier_count = 0;
+    if (v2_dot(tip, v2_sub(l->end, start)) < 0.0f) {
+        l->end = v2_add(v2_add(start, tip), v2_resize(tip, 0.1f));
+    }
+    h->start = v2_add(start, tip);
+    h->end = l->end;
+    assert(!(l->tear_flags & 0x10000));   // HomingLaser::Orbit
+    assert(!(l->tear_flags & 0x100));   // HomingLaser::UTurn
+    int kind = (l->tear_flags & 4) ? 1 : l->homing_type == 1 ? 4
+        : l->homing_type == 2 ? 5 : 0;
+    assert(kind != 5);   // HomingLaser::ComputeBezier player-targeted homing
+    is_homing_compute_bezier(g, h, kind, e->parent);
+    float smoothing = e->variant == 2 ? 0.7f : l->homing_type == 2 ? 1.0f
+        : l->max_distance <= 0.0f ? 0.9f : 0.63f;
+    is_homing_calculate_samples(h, smoothing);
+    assert(!(l->tear_flags & 0x80000000ull));   // HomingLaser::ApplyHook
+    assert(!(l->tear_flags & 0x400));   // HomingLaser::ApplyWiggle
+    if (e->grid_coll != IS_EGC_NONE && !(l->tear_flags & 1)) {
+        V2 off = v2_mul(l->offset, 0.4f);
+        for (int i = 2; i < h->sample_count; i++) {
+            V2 at = v2_add(h->samples[i], off);
+            int c = is_grid_collision(&g->room, is_grid_index(&g->room, at));
+            if (e->grid_coll == IS_EGC_NOPITS && c != IS_GC_WALL
+                    && c > 1 && c != IS_GC_WALL_EXCEPT_PLAYER) {
+                h->sample_count = i;
+                l->grid_hit = 1;
+                break;
+            }
+        }
+    }
+    assert(g->challenge != 0x1e);   // HomingLaser::CollideWithPlayer
+    if (e->spawner_type == 1 || e->spawner_type == 3) {
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* o = &g->ent[g->order[k]];
+            assert(o->type != 3 || (o->variant != 0x65 && o->variant != 0x7b));
+            // HomingLaser::ClipSamplesToEntity splits the beam at these familiars.
+        }
+    }
+    if (l->tear_flags & 0x80000) {
+        is_laser_bounce(g, s, h);
+    }
+    // The head effect's scale, offset and rotation only draw.
+    assert(!(e->spawner_type == 1 && (e->variant == 1 || e->variant == 6
+        || e->variant == 9)));   // Entity_Laser::update_laser impact particles
+}
+
+// Entity_Laser::update_laser: follow the parent, update the beam geometry and damage,
+// then advance its timeout and active rotation.
 IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s, int interpolated) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
-    assert(!l->sample);
     assert(e->subtype == 0);
     if (0 <= e->parent && !l->no_follow) {
         if (!v2_is_zero(e->target_pos)) {
@@ -6875,7 +7457,9 @@ IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s, int interpolated)
         l->angle = (is_random(&g->mt) - is_random(&g->mt)) * 3.0f + l->start_angle;
     }
     int v = e->variant;
-    if ((uint32_t)(v - 1) < 3 || v == 5 || v == 7 || v == 8 || v == 9) {
+    if (l->sample) {
+        is_laser_sample(g, s);
+    } else if ((uint32_t)(v - 1) < 3 || v == 5 || v == 7 || v == 8 || v == 9) {
         V2 start = v2_add(e->pos, l->offset);
         V2 dir = is_from_angle(l->angle);
         if (e->grid_coll == 6) {
@@ -6918,6 +7502,8 @@ IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s, int interpolated)
     if (!interpolated && e->variant != 7 && !e->dead
             && is_frame(g, e, 2, 0) && 0 < is_frame_count(g, e)) {
         is_laser_damage(g, s);
+    } else if (l->sample) {
+        is_homing_optimize_samples(&g->homing[l->homing], 0.001f);
     }
     if (!interpolated && 0 < l->timeout && l->timeout-- == 1) {
         if (v == 9 || v == 1 || v == 3 || (v == 6 && e->spawner_type == 1)) {
@@ -7027,7 +7613,14 @@ IS_FN IS_NOINLINE void is_laser_init_laser(IsGame* g, int s) {
         } else {
             sampled = l->rotating;
         }
-        assert(!sampled);   // the sampled HomingLaser beams are unported
+        if (sampled) {
+            assert(e->subtype == 0);   // Entity_Laser::update_circle_laser
+            l->sample = 1;
+            IsHomingLaser* h = is_homing_alloc(g, l);
+            h->radius = l->homing_type == 1 ? 400.0f : 120.0f;
+            is_laser_update_laser(g, s, 0);
+            return;
+        }
     }
     V2 start = v2_add(e->pos, l->offset);
     if (e->grid_coll == 6) {
@@ -7111,6 +7704,9 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
         }
         if (e->type == 0x1c && e->u.npc.entity_ref == dead) {
             e->u.npc.entity_ref = -1;   // Chub's swallowed entity
+        }
+        if (e->type == 7 && e->u.laser.bounce == dead) {
+            e->u.laser.bounce = -1;
         }
     }
 }
@@ -31082,7 +31678,7 @@ IS_FN int is_tear_multidimensional_copy(IsGame* g, int s, int spawner) {
     int c = is_spawn(g, 2, v, e->subtype, e->pos, e->vel, spawner, e->drop_rng.seed);
     IsEnt* o = &g->ent[c];
     IsTear* ct = &o->u.tear;
-    ct->height = t->height;
+    is_tear_set_height(o, t->height);
     ct->falling_speed = t->falling_speed;
     ct->falling_accel = t->falling_accel;
     ct->homing_friction = t->homing_friction;
@@ -31581,7 +32177,7 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
                 v = t->wait_vel;
                 t->wait_vel = v2_mul(v, 1.333f);
             }
-            t->height = t->height * 1.5f;
+            is_tear_set_height(o, t->height * 1.5f);
             V2 side = v2_norm(v2_rotated(v, 90.0f));
             o->pos = v2_sub(o->pos, v2_mul(side, 5.0f));
             if (o->variant != 0x23 && o->variant != 0x25 && o->variant != 0x26) {
@@ -37171,22 +37767,20 @@ IS_FN void is_ai_lil_haunt(IsGame* g, int s) {
 }
 
 // Entity_NPC::ai_haunt: The Haunt (260.0) and its Lil Haunts (260.10). The Haunt spawns I1
-// Lil Haunts around itself (3, SubType 1 two) and stays immune in its skin while any of them
-// names it as parent (recounted every 4th frame), then peels and floats along the room's
-// top, turning at the side walls, spitting or firing its beam down (SubType 1 throws
-// spiders instead). Colours and layer alphas are render-only; the peel's Game+0x111960 flag
-// is never read. The pink Haunt (SubType 2) bounces its beams off the walls (laser
-// TearFlags 0x80000, Entity_Laser::update_laser), which the sim's beams lack
+// Lil Haunts around itself (3, SubType 1 two, SubType 2 one) and stays immune in its skin
+// while any of them names it as parent (recounted every 4th frame), then peels and floats
+// along the room's top, turning at the side walls, spitting or firing its beam down
+// (SubType 1 throws spiders instead; SubType 2 fires bouncing beams). Colours and layer
+// alphas are render-only; the peel's Game+0x111960 flag is never read.
 IS_FN IS_NOINLINE void is_ai_haunt(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
         n->state_frame = 0;
         if (e->variant == 0) {
-            assert(e->subtype != 2);
             e->ent_coll = 2;
             e->grid_coll = 3;
-            n->i1 = e->subtype == 1 ? 2 : 3;
+            n->i1 = e->subtype == 1 ? 2 : e->subtype == 2 ? 1 : 3;
             for (int i = 0; i < n->i1; i++) {
                 uint32_t seed = is_mt_u32(&g->mt);
                 V2 off = v2_mul(is_from_angle((float)i / (float)n->i1 * 360.0f), 50.0f);
@@ -37286,7 +37880,19 @@ IS_FN IS_NOINLINE void is_ai_haunt(IsGame* g, int s) {
     // the attack picked runs in the same update
     if (n->state == 8) {
         is_sprite_play(&e->sprite, IS_AN_SpitNoSkin, 0);
-        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+        if (e->subtype == 2 && is_sprite_event_seen(&e->sprite, IS_EV_Shoot)
+                && !is_sprite_event_seen(&e->sprite, IS_EV_Stop) && is_frame(g, e, 2, 0)) {
+            IsParams q = is_params(g);
+            q.falling_accel_mod = -0.1f;
+            float sign = is_frame(g, e, 4, 0) ? 1.0f : -1.0f;
+            float angle = (n->v2.x * 0.5f * sign + 0.5f) * 120.0f - 60.0f;
+            V2 d = v2_sub(is_calc_target_position(g, e, 0.0f), e->pos);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, v2_add(e->pos, e->vel),
+                v2_rotated(v2_resize(d, 10.0f), angle), 0, &q, out);
+            is_sound(g, 0x132, 2);
+            n->v2.x += 0.125f;
+        } else if (e->subtype != 2 && is_sprite_event(&e->sprite, IS_EV_Shoot)) {
             IsParams q = is_params(g);
             int16_t out[IS_MAX_SHOTS];
             is_fire_projectiles(g, s, v2_add(e->pos, e->vel), v2(0.0f, 10.0f), 5, &q, out);
@@ -37312,6 +37918,15 @@ IS_FN IS_NOINLINE void is_ai_haunt(IsGame* g, int s) {
                 at = is_clamped_position_margins(&g->room, at, 0.0f, 0.0f, 0.0f, 0.0f);
                 is_npc_throw_spider(g, s, is_find_free_pickup_spawn(g, at, 0.0f, 0), 0,
                     -50.0f);
+            }
+        } else if (shoot && e->subtype == 2) {
+            for (int i = 0; i < 2; i++) {
+                int l = is_laser_shoot_angle(g, 1, e->pos, 135.0f - (float)i * 90.0f, 10,
+                    v2(0.0f, -50.0f), s);
+                g->ent[l].u.laser.depth = 3000.0f;
+                g->ent[l].u.laser.tear_flags = 0x80000;
+                g->ent[l].u.laser.sample_flags = 0x80000;
+                is_laser_update(g, l);
             }
         } else if (shoot) {
             // straight down
@@ -37930,7 +38545,8 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && !(tr->tear_flags & ~0x112eeba01fd73ffull));
+    assert(t->variant != 9
+        && !(tr->tear_flags & ~(0x112eeba01fd73ffull | 0x20000000000000ull)));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -40341,6 +40957,9 @@ IS_FN void is_room_reset(IsGame* g) {
     // EntityList::Reset deletes non-persistent entities and resets the spawn index.
     for (int s = 1; s < IS_MAX_ENT; s++) {
         if (!(g->ent[s].exists && g->ent[s].type == 3)) {
+            if (g->ent[s].type == 7) {
+                is_homing_release(g, &g->ent[s].u.laser);
+            }
             g->ent[s].exists = 0;
             g->ent[s].index = -1;
         }
@@ -41181,6 +41800,9 @@ IS_FN IS_NOINLINE void is_level_update(IsGame* g, uint32_t held, int pdelta, int
                 }
             }
             is_clear_refs(g, g->order[k]);
+            if (g->ent[g->order[k]].type == 7) {
+                is_homing_release(g, &g->ent[g->order[k]].u.laser);
+            }
             is_pf_free_costs(g, g->order[k]);
         }
     }

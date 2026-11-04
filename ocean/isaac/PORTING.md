@@ -8,6 +8,11 @@ commit `0e824cce`, floor17's policy at 3B steps): measured faults first, then th
 inventory. `isaac.h` line numbers are this snapshot's; search by function name once they
 drift.
 
+Sampled lasers, the pink Haunt's bouncing beams, and Jacob's Ladder's split beams have
+simulation paths and trace scenarios pending game-trace parity. The sampled pool holds 16
+beams; circle lasers, targeted homing types, beam-splitting familiars and several item
+effects still assert.
+
 ## Measuring
 
 - **The census** (`isaac_census.c`, `isaac_census.py`): a checkpoint plays the env's own
