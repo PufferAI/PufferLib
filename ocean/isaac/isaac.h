@@ -7733,8 +7733,8 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
         if (e->type == 2 && e->u.tear.stick_target == dead) {
             e->u.tear.stick_target = -1;   // the sticky tear's StickTarget
         }
-        if (e->type == 0x1c && e->u.npc.entity_ref == dead) {
-            e->u.npc.entity_ref = -1;   // Chub's swallowed entity
+        if (10 <= e->type && e->type < 1000 && e->u.npc.entity_ref == dead) {
+            e->u.npc.entity_ref = -1;   // Chub's swallowed entity, The Frail's beam
         }
         if (e->type == 7 && e->u.laser.bounce == dead) {
             e->u.laser.bounce = -1;
@@ -38233,6 +38233,114 @@ IS_FN IS_NOINLINE void is_ai_haunt(IsGame* g, int s) {
 IS_TABLE(int8_t, IS_PIN_TRAIL_IDX, [9], {0, 0, 2, 4, 6, 8, 0, 0, 0})
 IS_TABLE(int8_t, IS_SCOLEX_TRAIL_IDX, [10], {0, 0, 3, 6, 10, 14, 18, 21, 23, 0})
 
+// Entity_NPC::ai_pin's Attack3 (The Frail's second phase, states 8 and 10): from
+// "Attack3Start" it charges ("Attack3Charge", aiming V2.x at the target), then counts I2's
+// high half down. State 8 counts 0x50 and, while more than 20 are left, holds one Brimstone
+// beam (60 frames) on EntityRef that eases 0.05 of the way to the target (by the remaining
+// step under a degree); state 10 counts 0x78, re-aims at 110 and 60 and fires a 20-frame
+// beam at 100 and 50. The beam rides 70 px up and 25 px to its side (minus 5). Each finished
+// animation replays the shoot animation facing the beam (or the target); at zero it plays
+// "Attack3End" and goes back to state 3. The eyes' glow and the beam's depth only draw.
+IS_FN void is_pin_attack3(IsGame* g, int s, int tail) {
+    static const int shoot[8] = {IS_AN_Attack3ShootLeft, IS_AN_Attack3ShootUpLeft,
+        IS_AN_Attack3ShootUp, IS_AN_Attack3ShootUpRight, IS_AN_Attack3ShootRight,
+        IS_AN_Attack3ShootDownRight, IS_AN_Attack3ShootDown, IS_AN_Attack3ShootDownLeft};
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    V2 to = v2_sub(is_calc_target_position(g, e, 0.0f), e->pos);
+    float ang = is_angle_degrees(to);
+    if (n->entity_ref >= 0) {
+        ang = g->ent[n->entity_ref].u.laser.angle;
+    }
+    if (n->state_frame == 0) {
+        is_sprite_play(&e->sprite, IS_AN_Attack3Start, 0);
+        g->ent[tail].visible = 0;
+        e->ent_coll = 4;
+        e->visible = 1;
+        e->shadow = 0.0f;
+        e->vel = v2(0, 0);
+        e->pos_offset.y = 0.0f;
+    } else if (n->state_frame == 2) {
+        int16_t c = (int16_t)((uint32_t)n->i2 >> 16);
+        int beam = -1, created = 0;
+        if (n->state == 8) {
+            if (0x14 < c) {
+                if (n->entity_ref < 0) {
+                    created = 1;
+                    n->entity_ref = is_laser_shoot_angle(g, 1, e->pos, n->v2.x, 0x3c,
+                        v2(0.0f, 0.0f), s);
+                }
+                beam = n->entity_ref;
+                IsEnt* le = &g->ent[beam];
+                IsLaser* l = &le->u.laser;
+                float a = is_interpolate_angle(l->angle, is_angle_degrees(to), 0.05f);
+                float diff = is_normalize_angle(a - l->angle);
+                if (fabsf(diff) < 1.0f) {
+                    if (0.0f < diff) {
+                        a = is_normalize_angle(l->angle + (1.0f < diff ? 1.0f : diff));
+                    } else {
+                        a = is_normalize_angle(l->angle - (-diff <= 1.0f ? -diff : 1.0f));
+                    }
+                }
+                // Entity_Laser::SetAngleDegrees
+                l->start_angle = a;
+                l->last_angle = l->angle;
+                l->angle = a;
+                le->sprite_rotation = a - 90.0f;
+            }
+        } else if (c == 0x6e || c == 0x3c) {
+            n->v2.x = is_angle_degrees(v2_sub(is_calc_target_position(g, e, 0.0f), e->pos));
+        } else if (c == 100 || c == 0x32) {
+            beam = is_laser_shoot_angle(g, 1, e->pos, n->v2.x, 0x14, v2(0.0f, 0.0f), s);
+            n->entity_ref = beam;
+        }
+        if (beam >= 0) {
+            // the beam leaves the side it points to (Entity::get_movement_direction)
+            IsLaser* l = &g->ent[beam].u.laser;
+            V2 d = is_from_angle(l->angle);
+            float side = 0.0f;
+            if (fabsf(d.y) < fabsf(d.x)) {
+                side = 0.0f <= d.x ? 25.0f : -25.0f;
+            }
+            l->offset = v2(side - 5.0f, -70.0f);
+            if (created) {
+                is_laser_update(g, beam);
+            }
+        }
+        c = (int16_t)(c - 1);
+        n->i2 = (int)(((uint32_t)n->i2 & 0xffffu) | ((uint32_t)(uint16_t)c << 16));
+        if (c < 1) {
+            n->state_frame++;
+            is_sprite_play(&e->sprite, IS_AN_Attack3End, 0);
+        }
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        int sf = n->state_frame;
+        if (sf == 1) {
+            n->state_frame = 2;
+            uint32_t count = n->state != 8 ? 0x78u : 0x50u;
+            n->i2 = (int)(((uint32_t)n->i2 & 0xffffu) | (count << 16));
+            is_sound(g, 0x75, 2);
+        }
+        if (sf == 1 || sf == 2) {
+            int k = (int)(is_normalize_angle((ang + 45.0f) - 22.5f) + 180.0f);
+            is_sprite_play(&e->sprite, shoot[k < 1 ? 0 : k < 0x167 ? k / 0x2d : 7], 1);
+        } else if (sf == 0) {
+            is_sprite_play(&e->sprite, IS_AN_Attack3Charge, 0);
+            n->state_frame++;
+            n->v2.x = is_angle_degrees(v2_sub(is_calc_target_position(g, e, 0.0f), e->pos));
+            is_sound(g, 0x1a8, 2);
+        } else {
+            n->state = 3;
+            e->target_pos = is_calc_target_position(g, e, 0.0f);
+            n->state_frame = 0;
+            e->visible = 0;
+            e->ent_coll = 0;
+        }
+    }
+    e->vel = v2(0, 0);
+}
+
 // Entity_NPC::ai_pin: Pin (62 variant 0), the worm whose head burrows under the floor and
 // erupts with a shot. At its first update the head spawns six segments chained by
 // parent/child links and the chain shares one health pool: the lowest (HP - queued
@@ -38241,7 +38349,7 @@ IS_TABLE(int8_t, IS_SCOLEX_TRAIL_IDX, [10], {0, 0, 3, 6, 10, 14, 18, 21, 23, 0})
 // player) and 8 (Attack1, one homing shot at its 0x2e-th frame); every segment follows
 // the head's position/offset trails (the deques at NPC+0xf30/+0xf80) at a fixed depth
 // and the tail burrows in after it. Scolex has nine segments, different trails and attacks;
-// The Frail has two phases, with second-phase laser attacks asserted. RenderZOffset,
+// The Frail has two phases, the second with the beam attacks (is_pin_attack3). RenderZOffset,
 // swap_ground_sprites and the tail's layer offsets only draw.
 IS_FN IS_NOINLINE void is_ai_pin_body(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -38412,8 +38520,10 @@ IS_FN IS_NOINLINE void is_ai_pin_body(IsGame* g, int s) {
     }
     uint32_t u = n->state;
     assert(u == 3 || u == 4 || u == 8 || u == 9 || u == 10);
-    assert(u != 10 && !(e->variant == 2 && (int16_t)n->i2 == 1 && u == 8));
-    // ai_pin: The Frail's second-phase laser attacks need the laser port.
+    if (u == 10 || (u == 8 && e->variant == 2 && (int16_t)n->i2 == 1)) {
+        is_pin_attack3(g, s, tail);
+        return;
+    }
     if (u == 8 || u == 9) {
         // Attack1: the pose, then the tuned shot at its 0x2e-th frame
         g->ent[tail].visible = 0;

@@ -2562,9 +2562,11 @@ def scolex_bosses(g, t, frames, rng):
     boss_fight(g, t, frames, rng, [(62, 1, 0, 320, 200)], (62,), hp=60)
 
 
-def frail_bosses(g, t, frames, rng):
-    # The Frail (Pin variant 2): its burrowing chain and laser attack
-    boss_fight(g, t, frames, rng, [(62, 2, 0, 320, 200)], (62,), hp=60)
+def frail_bosses(g, t, frames, rng, subtype=0):
+    # The Frail (Pin variant 2): its burrowing chain, its revival into the second phase and
+    # that phase's held and fired Brimstone beams (Attack3); SubType 1 is the black one
+    boss_fight(g, t, frames, rng, [(62, 2, subtype, 320, 200)], (62,), hp=60,
+        bits=2 | 8 | 256, post="e.SubType = %d" % subtype)
 
 
 def dingle_bosses(g, t, frames, rng):
@@ -5299,6 +5301,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "pin-bosses": (pin_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "scolex-bosses": (scolex_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "frail-bosses": (frail_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "frail-bosses-1": (lambda g, t, f, r: frail_bosses(g, t, f, r, 1),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-bosses": (dingle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dangle-bosses": (dangle_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "dingle-champion-bosses": (dingle_champion_bosses,
