@@ -36160,8 +36160,7 @@ IS_FN IS_NOINLINE void is_ai_big_horn(IsGame* g, int s) {
 // (404 variant 1). The boss idles with a drifting v1 direction and evades the players and
 // bombs, then teleports (state 6/0x10), shoots a ball (8), drops bombs (9/10) or summons
 // pitfalls (0xd under itself, 0xe as a ring towards the player). The ball homes on the
-// player and away from the other balls and bombs, and leaves dark puffs; subtype 1's
-// orange-bomb variants are not in the entity configs.
+// player and away from other balls and bombs; subtype 1 travels straight at speed 10.
 IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
