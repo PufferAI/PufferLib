@@ -609,6 +609,10 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->can_shoot = G(uint8_t, b, 0x2a25);
     p->shots = G(int, b, 0x2aec);
     p->shoot_frames = G(int, b, 0x2af0);
+    {
+        int n2 = G(int, b, 0x2ab8);   // No. 2's counter: the sim's stops at 151
+        p->no2_frames = (uint16_t)(n2 < 151 ? n2 : 151);
+    }
     p->max_hearts = G(int, b, 0x25b4);
     p->hearts = G(int, b, 0x25b8);
     p->eternal_hearts = G(int, b, 0x25bc);
@@ -1921,6 +1925,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(tear_counter);
     CMP_I(shots);
     CMP_I(shoot_frames);
+    CMP_I(no2_frames);
     CMP_F(last_fire_dir.x);
     CMP_F(last_fire_dir.y);
     CMP_I(hearts);

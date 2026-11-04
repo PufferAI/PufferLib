@@ -1050,6 +1050,7 @@ typedef struct IsPlayer {
     int8_t eye;                     // +0x27f4 alternating tear eye (+1/-1)
     int item_state;                 // +0x2808 ItemState
     uint8_t firing;                 // +0x2824 set when a shot is attempted
+    uint16_t no2_frames;            // +0x2ab8 No. 2's held-shooting frames (stops at 151)
     int movement_direction;         // +0x282c MovementDirection: -1, 0 left, 1 up, 2 right, 3 down
     int head_direction;             // +0x2830 HeadDirection
     int fire_direction;             // +0x2834 FireDirection
@@ -4193,6 +4194,27 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
         remember = 0;
     }
     int can = p->can_shoot;
+    // No. 2: the shoot keys held 150 updates on end (outside a stage transition, with the
+    // controls and the shooting free) drop a butt bomb (variant 9, the player's bomb flags
+    // and 0x20000000) at a tenth of the player's velocity, and Ghost Pepper a flame against
+    // the movement input (else up). The game's int counter is only ever tested for 150
+    if (is_has_collectible(p, 0x17a) && !g->stage_trans_state && p->controls_enabled
+            && p->controls_cooldown < 1 && p->shooting_cooldown < 1) {
+        if (!any) {
+            p->no2_frames = 0;
+        } else if (p->no2_frames < 151 && ++p->no2_frames == 150) {
+            const IsEnt* pe = &g->ent[0];
+            uint64_t flags = is_get_bomb_flags(p);
+            uint32_t seed = is_mt_u32(&g->mt);
+            int b = is_spawn(g, 4, 9, 0, pe->pos, v2_mul(pe->vel, 0.1f), 0, seed);
+            g->ent[b].u.bomb.flags = flags | 0x20000000;
+            is_sound(g, 0x25, 2);
+            if (is_has_collectible(p, 0x1ef)) {
+                V2 m = p->move_input;
+                is_shoot_red_candle(g, m.x == 0.0f && m.y == 0.0f ? v2(0, -1) : v2(-m.x, -m.y));
+            }
+        }
+    }
     if (p->controls_enabled && p->controls_cooldown < 1 && p->shooting_cooldown < 1) {
         p->shoot_frames = any ? p->shoot_frames + 1 : 0;
     }
@@ -11714,7 +11736,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
         337, 356, 376,
-        378, 380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
+        380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 444, 450, 451, 452,
         464, 479, 499, 502, 503, 505, 513, 514, 520, 521, 530,
