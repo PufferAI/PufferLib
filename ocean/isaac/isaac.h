@@ -1072,6 +1072,7 @@ typedef struct IsPlayer {
     int8_t eye;                     // +0x27f4 alternating tear eye (+1/-1)
     int item_state;                 // +0x2808 ItemState
     uint8_t firing;                 // +0x2824 set when a shot is attempted
+    int8_t tech5_timer;             // +0x26e8 Tech.5's countdown (an int, 0..15)
     uint16_t no2_frames;            // +0x2ab8 No. 2's held-shooting frames (stops at 151)
     int movement_direction;         // +0x282c MovementDirection: -1, 0 left, 1 up, 2 right, 3 down
     int head_direction;             // +0x2830 HeadDirection
@@ -4590,6 +4591,26 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
     }
     if (1.0f < v2_len_sq(shoot)) {
         shoot = v2_norm(shoot);
+    }
+    // Entity_Player::control_shooting: Tech.5, in the plain item state, counts its update
+    // countdown down (both updates) and at 0 reloads it to 15 and, on Random(3) != 0 while a
+    // shot is aimed, fires the player's forehead beam (FireTechLaser kind 2, OneHit) along the
+    // shot's axis, 0.8 wide, updated at once, holding the head 5 frames
+    if (p->item_state == 0 && can && is_has_collectible(p, 0xf4)) {
+        if (p->tech5_timer < 1) {
+            p->tech5_timer = 0xf;
+            if ((shoot.x != 0.0f || shoot.y != 0.0f) && is_random_n(&g->mt, 3) != 0) {
+                assert(!is_has_collectible(p, 0x1d1));   // Analog Stick's raw direction
+                V2 dir = is_axis_unit(shoot);
+                int l = is_fire_tech_laser(g, g->ent[0].pos, 2, dir, 1,
+                    is_laser_offset(g, 2, dir));
+                g->ent[l].u.laser.sprite_scale = 0.8f;
+                is_laser_update(g, l);
+                p->head_frame_delay = 5;
+            }
+        } else {
+            p->tech5_timer--;
+        }
     }
     // Entity_Player::control_shooting: Ghost Pepper rolls every ten frames.
     if (!interp && can && any && p->item_state == 0 && is_has_collectible(p, 0x1ef)
@@ -12789,7 +12810,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         139, 152, 161, 168,
         199, 202, 205, 212, 215,
         229, 236, 238, 239, 241,
-        243, 244, 247, 248, 249, 251, 252, 258, 260, 262, 276,
+        243, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
         337, 356, 376,
         380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,

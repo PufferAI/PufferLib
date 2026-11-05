@@ -4870,6 +4870,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-technology-loki": (lambda g, t, f, r: items_walk(g, t, f, r, [68, 87],
         bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Tech.5 (244): a forehead beam on Random(3) != 0 every 16th update while shooting tears
+    "items-tech5": (lambda g, t, f, r: items_walk(g, t, f, r, [244], bits=2 | 4 | 256,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Epiphora (368): shooting one way speeds the tears up (every 90 frames, three steps)
     # and spreads them; a turn resets it
     "items-epiphora": (lambda g, t, f, r: items_walk(g, t, f, r, [368], bits=4,
