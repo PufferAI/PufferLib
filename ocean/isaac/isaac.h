@@ -7354,7 +7354,7 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
         assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
         IsHomingLaser* h = &g->homing[l->homing];
         assert(h->sample_count >= 2);
-        assert(!(l->tear_flags & (0x800000ull | 0x1000000ull | 0x80000000000ull)));
+        int attract = (l->tear_flags & 0x800000) != 0;
         int16_t targets[IS_MAX_ENT];
         int count = 0;
         for (int k = 0; k < g->n_order; k++) {
@@ -7366,10 +7366,39 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
                     || is_laser_can_damage(g, e, os)) {
                 targets[count++] = os;
             }
+            // a Strange Attractor beam (0x800000) pulls each pickup toward the nearest point
+            // of the first segment with one under 200 px: 150 (over its Mass) over that
+            // distance (10 at the least), through its Friction
+            if (attract && o->type == 5) {
+                V2 pull = v2(0.0f, 0.0f);
+                float best = 1e6f;
+                for (int j = 0; j + 1 < h->sample_count; j++) {
+                    V2 a = h->samples[j], b = h->samples[j + 1];
+                    float t;
+                    float d2 = is_homing_point_segment_distance_sq(o->pos, a, b, &t);
+                    if (d2 < 40000.0f && d2 < best) {
+                        pull = v2_sub(v2_add(a, v2_mul(v2_sub(b, a), t)), o->pos);
+                        best = d2;
+                    }
+                    if (pull.x != 0.0f || pull.y != 0.0f) {
+                        float len = v2_len(pull);
+                        len = 10.0f <= len ? len : 10.0f;
+                        pull = v2_norm(pull);
+                        float k2 = o->mass != 0.0f ? 150.0f / o->mass : 150.0f;
+                        V2 push = v2_mul(pull, k2 / len);
+                        if (o->friction != 0.0f) {
+                            o->vel = v2_add(o->vel, v2_div(push, o->friction));
+                        }
+                        break;
+                    }
+                }
+            }
         }
         for (int k = 0; k < count; k++) {
             int os = targets[k];
             IsEnt* o = &g->ent[os];
+            V2 pull = v2(0.0f, 0.0f);
+            float best = 1e6f;
             float walked = 0.0f;
             for (int j = 0; j + 1 < h->sample_count; j++) {
                 V2 a = h->samples[j], b = h->samples[j + 1];
@@ -7385,6 +7414,12 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
                     }
                 }
                 float d2 = is_homing_point_segment_distance_sq(o->pos, a, b, &t);
+                // the attractor's nearest point is on the plain segment, at the t found
+                if (attract && is_vulnerable_enemy(o) && !o->dead && os != e->parent
+                        && d2 < 40000.0f && d2 < best) {
+                    pull = v2_sub(v2_add(a, v2_mul(segment, t)), o->pos);
+                    best = d2;
+                }
                 float reach = o->size + e->size;
                 int hit = d2 < reach * reach;
                 if (!hit && j == 0 && (e->variant == 1 || e->variant == 3)) {
@@ -7392,6 +7427,17 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
                     hit = v2_dist_sq(start, o->pos) < reach * reach;
                 }
                 if (hit) {
+                    // Mysterious Liquid's beam (1 << 43): green creep (0x35) at the target,
+                    // kept 15 inside the room, 0.4 sized and updated at once, every 5th frame
+                    if ((l->tear_flags & 0x80000000000ull) && is_frame(g, e, 5, e->index)) {
+                        V2 at = is_clamped_position_margins(&g->room, o->pos, 15.0f, 15.0f,
+                            15.0f, 15.0f);
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int w = is_spawn(g, 1000, 0x35, 0, at, v2(0, 0), -1, seed);
+                        g->ent[w].u.eff.sprite_scale = v2(0.4f, 0.4f);
+                        is_effect_update(g, w);
+                        is_hook(g, 'E', w);
+                    }
                     if (o->type == 1000 || o->type == 9) {
                         o->dead = 1;
                     } else {
@@ -7404,10 +7450,34 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
                             amount *= distance >= 300.0f ? 0.0f : (1.0f - distance / 300.0f) * 2.0f;
                         }
                         is_laser_do_damage(g, s, os, amount > 0.1f ? amount : 0.1f, 0);
+                        // the knockback beam (0x1000000) pushes the target along the segment:
+                        // 51 over its Mass, through its Friction (unless it ignores knockback)
+                        if ((l->tear_flags & 0x1000000) && !(o->flags & 0x4000000)) {
+                            V2 push = v2_norm(segment);
+                            if (0.0f < o->mass) {
+                                push = v2_div(push, o->mass);
+                            }
+                            push = v2_mul(push, 51.0f);
+                            if (o->friction != 0.0f) {
+                                o->vel = v2_add(o->vel, v2_div(push, o->friction));
+                            }
+                        }
                     }
                     break;
                 }
                 walked += len;
+            }
+            // the attractor then pulls the enemy toward its nearest point: 30 plus 50 over its
+            // Mass (1 for none), both over that distance (5 at the least), through its Friction
+            if (pull.x != 0.0f || pull.y != 0.0f) {
+                float len = v2_len(pull);
+                len = 5.0f <= len ? len : 5.0f;
+                pull = v2_norm(pull);
+                float mass = o->mass == 0.0f ? 1.0f : o->mass;
+                V2 push = v2_add(v2_mul(pull, 50.0f / mass / len), v2_mul(pull, 30.0f / len));
+                if (o->friction != 0.0f) {
+                    o->vel = v2_add(o->vel, v2_div(push, o->friction));
+                }
             }
         }
         return;
