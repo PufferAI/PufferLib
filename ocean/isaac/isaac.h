@@ -5515,6 +5515,9 @@ IS_FN int is_unlocked(const IsGame* g, int id);
 // Entity_Player::Teleport, defined with the familiars below (Gurdy's room entry)
 IS_FN void is_player_teleport(IsGame* g, V2 p);
 
+// Entity_NPC::ThrowSpider, defined with the spider throwers below (Mega Maw's summon)
+IS_FN void is_throw_spider(IsGame* g, int s, V2 at, V2 target, int big, float height);
+
 // Entity_NPC::Update's boss paths and the boss AIs, defined in the boss section below
 IS_FN void is_npc_death_anim(IsGame* g, int s);
 IS_FN void is_boss_death_remove(IsGame* g, int s);
@@ -6294,23 +6297,27 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsProj* p = &e->u.proj;
     assert(!(e->flags & 0x20));   // frozen
-    // MIGAN (0x800) and CHARM (0x2000) only act where a tear damages an enemy, which an
-    // enemy shot never does (its collision target is the player); the shot keeps them.
-    // The eternal fire's shot (0x8000) only clears the grid collision class below. 0x100
-    // and ACID_GREEN (4) are the trail creep a dead shot leaves (handled below with 0x104),
+    // ORBIT_CW/CCW (0x800/0x1000) circle the shot's TargetPosition (below); they, GHOST (0x10)
+    // and NO_WALL_COLLIDE (0x2000) clear its grid collision class (FIRE, 0x8000, is not read
+    // here). 0x100 and ACID_GREEN (4) are the trail creep a dead shot leaves (handled below
+    // with 0x104).
     // ACCELERATE (0x8000000) scales its velocity by Acceleration each update. GHOST (0x10)
     // makes the shot pass the walls and GREED (0x200) is the colour-3 champion's coin theft
     // (is_proj_hit); 0x1000000 marks a shot the Stop Watch/Hourglass effects slowed (below)
     // and 0x80 a shot that hits enemies (a charmed NPC's: is_proj_hit, the collision filter),
     // 0x80000000 one that cannot hit the player (Slipped Rib's reflection: is_proj_hit)
-    assert(!(p->flags & ~0x8901ab9full));
+    assert(!(p->flags & ~0x8901bb9full));
     assert(!(p->flags & 0x10008) || e->spawner_type == 0x3e);
     // Entity_Projectile::Update: other spawners' 8/0x10000 branches are not ported.
     int v = e->variant;
-    assert(v == 0 || v == 1 || v == 3 || v == 4 || v == 5 || v == 6);
+    assert(v == 0 || v == 1 || v == 2 || v == 3 || v == 4 || v == 5 || v == 6);
     if (v == 1) {
         if (p->anim_key != 100) {
             p->anim_key = 100;  // ANM2::Play("Move"): cosmetic
+        }
+    } else if (v == 2) {
+        if (p->anim_key != 200) {
+            p->anim_key = 200;  // ANM2::Play("Flickering"), its blend mode: cosmetic
         }
     } else if (v == 5) {
         if (p->anim_key != 300) {
@@ -6349,6 +6356,10 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
             // the psychic horf's shot bursts into eight shards
             is_random(&g->mt);  // the shard speed factor
             is_spawn_particles(g, e->pos, 0x23, 8);
+        } else if (v == 2) {
+            // the fire shot's poof (0xf) 10 above it, its tint cosmetic; no splash sound
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xf);
         } else {
             if (v == 5) {
                 // the corn shot breaks into four kernels before its splash
@@ -22071,6 +22082,184 @@ IS_FN IS_NOINLINE void is_ai_black_maw(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_mega_maw: the boss starts 60 up (not as Delirium's form, +0xf04) and is
+// pulled back to that spot every frame. Idle (state 3), on its 20th frames (10th under 30%
+// health), it spits (8: 15 boss shots) at a player 40 below it on a Random(4); otherwise
+// Random(3) (always for SubType 2) leads to a Summon (0xd: SummonTell, then a hopper hopping
+// 150 down, or SubType 2's spiders) when the room has few enemies, on twice those frames and
+// a Random(2), else to a FireRing (9). SubType 0's and 2's rings are orbiting fire shots
+// (variant 2) that hit enemies too; SubType 1's are patterned (their flags assert there)
+IS_FN IS_NOINLINE void is_ai_mega_maw(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int16_t out[IS_MAX_SHOTS];
+    int spiders = e->subtype == 2;
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        e->pos.y = e->pos.y - 60.0f;
+        e->target_pos = e->pos;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    e->vel = v2_sub(e->target_pos, e->pos);
+    if (n->state == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        int k = e->hp / e->max_hp < 0.3f ? 10 : 0x14;
+        if (e->subtype != 1) {
+            float y = g->ent[is_player_target(g, e)].pos.y - 40.0f;
+            if (e->pos.y < y && is_frame(g, e, k, 0) && is_random_n(&g->mt, 4) == 0) {
+                n->state = 8;
+                n->i1 = 0;
+                return;
+            }
+            if (e->subtype == 2 || !is_frame(g, e, k, 0) || is_random_n(&g->mt, 3) != 0) {
+                int enemies = g->room_enemies_new + g->room_enemies;
+                if (0 < enemies && spiders * 2 + 4 < enemies) {
+                    return;
+                }
+                if (!is_frame(g, e, k * 2, 0) || is_random_n(&g->mt, 2) != 0) {
+                    return;
+                }
+                n->state = 0xd;
+                n->i1 = 0;
+                return;
+            }
+        }
+        n->state = 9;
+        n->i1 = 0;
+        return;
+    }
+    if (n->state == 0xd) {
+        if (n->i1 == 0) {
+            is_sprite_play(&e->sprite, IS_AN_SummonTell, 0);
+            is_sound(g, 0x138, 0x3c);
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->i1 = 1;
+            }
+            return;
+        }
+        if (n->i1 != 1) {
+            return;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Summon, 0);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            if (spiders) {
+                V2 at = is_find_free_pickup_spawn(g, g->ent[is_player_target(g, e)].pos, 0.0f, 0);
+                is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                if (is_random_n(&g->mt, 2) == 0) {
+                    at = is_find_free_pickup_spawn(g, g->ent[is_player_target(g, e)].pos, 0.0f, 0);
+                    is_throw_spider(g, s, e->pos, at, 0, -30.0f);
+                }
+            } else {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int h = is_spawn(g, 0x1d, 0, 0, e->pos, v2(0, 0), s, seed);
+                IsEnt* he = &g->ent[h];
+                he->target_pos = is_find_free_pickup_spawn(g, v2_add(e->pos, v2(0.0f, 150.0f)),
+                    40.0f, 0);
+                he->u.npc.state = 4;
+                he->u.npc.state_frame = 5;
+                is_sprite_play(&he->sprite, IS_AN_Hop, 1);
+                is_sprite_set_frame(&he->sprite, 5);
+            }
+            is_sound(g, 0x72, 2);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->i1 = 0;
+        }
+        return;
+    }
+    if (n->state == 8) {
+        is_sprite_play(&e->sprite, IS_AN_Spit, 0);
+        is_sound(g, 0x136, 0x3c);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            V2 t = g->ent[is_player_target(g, e)].pos;
+            V2 d = v2_norm(v2_sub(t, e->pos));
+            if (v2_dot(v2(0.0f, 1.0f), d) < 0.3f) {
+                t.y = t.y + 100.0f;
+            }
+            IsParams q = is_params(g);
+            is_fire_boss_projectiles(g, s, 0xf, t, 0.0f, &q);
+            is_sound(g, 0x72, 2);
+        }
+    } else if (n->state == 9) {
+        is_sprite_play(&e->sprite, IS_AN_FireRing, 0);
+        int shoot = is_sprite_event(&e->sprite, IS_EV_Shoot);
+        if (shoot && e->subtype == 1) {
+            IsParams q = is_params(g);
+            q.target = e->pos;
+            q.scale = q.scale * 1.5f;
+            q.falling_speed_mod = -1.0f;
+            int r = (int)is_random_n(&g->mt, 4);
+            if (r == 1) {
+                q.flags |= 0x40;   // BOOMERANG
+                q.circle_angle = is_normalize_angle(is_random(&g->mt) * 360.0f);
+                for (int i = 0; i < 4; i++) {
+                    is_fire_projectiles(g, s, e->pos, v2((float)(12 - i * 2), 10.0f), 9, &q,
+                        out);
+                }
+            } else if (r == 0) {
+                q.flags = q.flags | 0x2000 | (is_random_n(&g->mt, 2) != 0 ? 0x1000 : 0x800);
+                is_fire_projectiles(g, s, e->pos, v2(15.0f, 9.0f), 9, &q, out);
+            } else if (r == 2) {
+                q.flags |= 0x402000;   // MEGA_WIGGLE, NO_WALL_COLLIDE
+                q.dir_limit = v2_norm(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos));
+                q.dot_limit = 0.3f;
+                float speed = 4.0f;
+                for (int i = 0; i < 7; i++) {
+                    is_fire_projectiles(g, s, e->pos, v2(speed, 10.0f), 9, &q, out);
+                    q.wiggle_offset = q.wiggle_offset + 2;
+                    speed = speed + 1.0f;
+                }
+            } else {
+                // CURVE_RIGHT/LEFT, NO_WALL_COLLIDE
+                q.flags = q.flags | 0x2000 | (is_random_n(&g->mt, 2) != 0 ? 0x80000 : 0x40000);
+                q.dir_limit = v2_norm(v2_sub(g->ent[is_player_target(g, e)].pos, e->pos));
+                q.dot_limit = 0.25f;
+                q.curving = 0.005f;
+                q.falling_accel_mod = -0.003f;
+                for (int i = 0; i < 4; i++) {
+                    is_fire_projectiles(g, s, e->pos, v2((float)(12 - i * 2), 10.0f), 9, &q,
+                        out);
+                }
+            }
+        } else if (shoot) {
+            // fire shots (the params' GridCollision off, which fire_projectiles never reads)
+            // that orbit the boss (ORBIT_CW/CCW) through the walls and hit enemies (0x2080)
+            is_sound(g, 0x130, 2);
+            IsParams q = is_params(g);
+            q.variant = 2;
+            q.height_mod = 18.5f;
+            q.falling_accel_mod = -0.06f;
+            q.falling_speed_mod = -2.0f;
+            q.flags = 0x2080;
+            q.target = e->pos;
+            q.velocity_multi = 1.05f;
+            int r = (int)is_random_n(&g->mt, 4);
+            if (r == 1) {
+                q.flags |= 0x1000;
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 9.0f), 9, &q, out);
+            } else if (r == 0) {
+                q.flags |= 0x800;
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 9.0f), 9, &q, out);
+            } else if (r == 2) {
+                q.flags |= 0x800;
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 5.0f), 9, &q, out);
+                q.flags |= 0x1000;
+                is_fire_projectiles(g, s, e->pos, v2(7.0f, 5.0f), 9, &q, out);
+            } else {
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 9.0f), 9, &q, out);
+            }
+        }
+    } else {
+        return;
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        n->state = 3;
+    }
+}
+
 // Entity_NPC::ai_hopper for the hopper (29), the trite (29 variant 1), the leaper (34),
 // the flaming hopper (54), the keeper (86), the ragling (246), the Rag Man's rag ling
 // (246 variant 1) and the ministro (305). A sum of fire damage turns a hopper into a
@@ -27714,6 +27903,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x3e:
         is_ai_pin(g, s);
+        break;
+    case 0x106:
+        is_ai_mega_maw(g, s);
         break;
     case 0x21:
         is_ai_fireplace(g, s);
@@ -39623,7 +39815,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
-        || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3);
+        || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
@@ -39724,6 +39916,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     }
     // two ring-of-flies bodies ignore each other (its pair rule, past the 0x15 group)
     if (t == 0xde && ot2 == 0xde) {
+        return 1;
+    }
+    // a hopper ignores Mega Maw and The Gate (0x106/0x107) unless one of them is charmed
+    if (t == 0x1d && (uint32_t)(ot2 - 0x106) < 2 && !charmed) {
         return 1;
     }
     // a Death's Head (212) ignores every other body (LAB_005af42a)

@@ -2471,9 +2471,11 @@ def darkone_bosses(g, t, frames, rng):
         bits=2 | 8 | 256)
 
 
-def megamaw_bosses(g, t, frames, rng):
-    # Mega Maw: the charge with its open mouth and the spit
-    boss_fight(g, t, frames, rng, [(262, 0, 0, 320, 200)], (262,), hp=60)
+def megamaw_bosses(g, t, frames, rng, subtype=0):
+    # Mega Maw (262): the spit, the hopper summon and the fire rings orbiting it (fire shots
+    # that hit enemies too); SubType 2 throws spiders instead and never fires a ring
+    boss_fight(g, t, frames, rng, [(262, 0, subtype, 320, 200)], (262,), hp=200,
+        post="e.SubType = %d" % subtype)
 
 
 def polycephalus_bosses(g, t, frames, rng, typ=269, subtype=0):
@@ -5278,6 +5280,8 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "teratoma-bosses": (teratoma_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "darkone-bosses": (darkone_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "megamaw-bosses": (megamaw_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "megamaw-bosses-2": (lambda g, t, f, r: megamaw_bosses(g, t, f, r, 2),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "polycephalus-bosses": (polycephalus_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "polycephalus-bosses-2": (lambda g, t, f, r: polycephalus_bosses(g, t, f, r, 269, 2),
         ["--set-stage=1", "--set-stage-type=0"]),
