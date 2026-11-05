@@ -31447,7 +31447,27 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
     e->flip_x = dir == 0;
     if (!(0 < f->fire_cooldown)) {
         if (e->variant == 0x50) {
-            assert(0);   // the multi-shot baby (GetMultiShotParams)
+            // Incubus: the player's multishot volley, each slot's GetMultiShotPositionVelocity
+            // for the tears weapon along the axis at 10 (speed 1) fired at a tenth of its
+            // velocity and moved by its offset (with the tears or bone weapon, Epic Fetus or
+            // the Ludovico Technique). The Technology and Dr. Fetus volleys (fire_laser,
+            // fire_bombs) and Cursed Eye's two trailing tears are not ported
+            assert(!p->wflags.laser && !p->wflags.bombs);
+            IsMultiShot ms;
+            is_get_multishot_params(g, &ms);
+            V2 axis = v2_mul(is_axis_dir(dir), 10.0f);
+            if (p->weapon_tears || p->wflags.bone || is_has_collectible(p, 0xa8)
+                    || is_has_collectible(p, 0x149)) {
+                assert(!is_has_collectible(p, 0x13c));
+                for (int i = 0; i < ms.count; i++) {
+                    V2 off, vel;
+                    is_multishot_shot(axis, 1.0f, i, 1, &ms, &off, &vel);
+                    int t = is_familiar_fire(g, e, v2_mul(vel, 0.1f));
+                    if (t >= 0) {
+                        g->ent[t].pos = v2_add(g->ent[t].pos, off);
+                    }
+                }
+            }
         } else if (e->variant == 6) {
             is_familiar_fire_laser(g, e, is_axis_dir(dir));
         } else if (e->variant == 0x36) {
@@ -31464,6 +31484,8 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
         f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
         if (e->variant == 0x4a) {
             f->fire_cooldown = 0xf;
+        } else if (e->variant == 0x50) {
+            f->fire_cooldown = p->max_fire_delay + 1;
         }
         f->head_frame_delay = 0x12;
     }
@@ -32561,6 +32583,15 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x5c:
     case 0x61:
         is_familiar_follow_parent(g, e);
+        is_familiar_shoot(g, e);
+        break;
+    case 0x50:
+        // Incubus follows the player and fires with its weapon: Brimstone's and Tech X's
+        // (ai_lil_brimstone), Monstro's Lung's and Mom's Knife's are not ported (nor is
+        // Chocolate Milk's charged shot, an unported item's); the rest is shoot's
+        is_familiar_follow_parent(g, e);
+        assert(!g->player.wflags.brimstone && !g->player.wflags.techx
+            && !g->player.wflags.lungs && !g->player.wflags.knife);
         is_familiar_shoot(g, e);
         break;
     case 8: {
