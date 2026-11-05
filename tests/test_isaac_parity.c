@@ -471,7 +471,7 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         // blast would import at full scale
         f->layer_scale = 1.0f;
         f->spawn_countdown = G(int, b, 0x1130);
-        f->f_1138 = G(uint64_t, b, 0x1138);
+        f->fly = addr_slot(G(uint64_t, b, 0x1138));
         f->f_1140 = G(uint64_t, b, 0x1140);
         f->delirium = G(uint8_t, b, 0x114c);
         f->delayed_idx = G(int, b, 0x928);
@@ -1613,7 +1613,7 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_F(u.familiar.f_10f0.y);
         CMP_I(u.familiar.f_10f8);
         CMP_I(u.familiar.spawn_countdown);
-        CMP_I(u.familiar.f_1138);
+        CMP_I(u.familiar.fly);
         CMP_I(u.familiar.f_1140);
         CMP_I(u.familiar.delirium);
         CMP_I(u.familiar.delayed_idx);

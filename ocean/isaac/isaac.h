@@ -858,7 +858,7 @@ typedef struct IsFamiliar {
     int n_hit;                      //        familiar already damaged by contact
     int spawn_countdown;            // +0x1130 frames until Visible after a spawn
     float layer_rotation;           // ANM2 layer 0's rotation: Pointy Rib stabs along it
-    int64_t f_1138;                 // +0x1138 the blue fly a variant 9/0x36 spawned
+    int64_t fly;                    // +0x1138 Rotten Baby's blue fly (set_fly_ref; slot, -1 none)
     int64_t f_1140;                 // +0x1140
     uint8_t delirium;               // +0x114c SetDelirium
     int delayed_idx;                // +0x928 move_delayed's position in the cycle
@@ -1019,7 +1019,8 @@ typedef struct IsEnt {
 // times it was added and the frames it has left (0 or less: until it is removed). The
 // config is a collectible id, IS_EFFECT_TRINKET + a trinket id or IS_EFFECT_NULL + a null
 // item id (the game compares the ItemConfig::Item pointer)
-#define IS_MAX_TEMP_EFFECTS 16
+// (the game's vector is unbounded: 3 Dollar Bill alone keeps up to 18 effects alive)
+#define IS_MAX_TEMP_EFFECTS 32
 #define IS_EFFECT_TRINKET 0x1000
 #define IS_EFFECT_NULL 0x2000
 typedef struct IsTempEffect {
@@ -8089,6 +8090,9 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
         }
         if (e->type == 7 && e->u.laser.bounce == dead) {
             e->u.laser.bounce = -1;
+        }
+        if (e->type == 3 && e->u.familiar.fly == dead) {
+            e->u.familiar.fly = -1;   // Rotten Baby's set_fly_ref
         }
     }
 }
@@ -31503,6 +31507,8 @@ IS_FN void is_familiar_fire_laser(IsGame* g, IsEnt* e, V2 dir) {
     is_laser_update(g, l);
 }
 
+IS_FN void is_familiar_pick_target(IsGame* g, IsEnt* e, float radius, int interval);  // below
+
 // Entity_Familiar::increase_mongo_idx: after each shot Mongo Baby moves its copy (SubType) to
 // the next baby of its table the player holds (Brother Bobby, Demon Baby, Little Gish, Little
 // Steven, Robo-Baby, Sister Maggy, Ghost Baby, Harlequin Baby, Rainbow Baby, Rotten Baby,
@@ -31552,6 +31558,7 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
     }
     e->flip_x = dir == 0;
     if (!(0 < f->fire_cooldown)) {
+        int fired = 1;
         if (e->variant == 0x50) {
             // Incubus: the player's multishot volley, each slot's GetMultiShotPositionVelocity
             // for the tears weapon along the axis at 10 (speed 1) fired at a tenth of its
@@ -31577,7 +31584,15 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
         } else if (e->variant == 6 || copy == 4) {
             is_familiar_fire_laser(g, e, is_axis_dir(dir));
         } else if (e->variant == 0x36 || copy == 9) {
-            assert(0);   // Rotten Baby's AddBlueFlies / pick_enemy_target
+            // Rotten Baby (and Mongo Baby's copy): while its blue fly lives it holds its fire
+            // (no cooldown either), else it picks an enemy within 200 (pick_enemy_target) and
+            // sends a blue fly (AddBlueFlies) at it, remembering the fly (set_fly_ref)
+            if (0 <= f->fly) {
+                fired = 0;
+            } else {
+                is_familiar_pick_target(g, e, 200.0f, 1);
+                f->fly = is_add_blue_flies(g, 1, e->pos, e->target);
+            }
         } else if (e->variant == 0x61) {
             for (int k = 0; k < 4; k++) {
                 is_familiar_fire(g, e, is_axis_dir((k + dir) % 4));
@@ -31587,13 +31602,15 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
         } else {
             is_familiar_fire(g, e, is_axis_dir(dir));
         }
-        f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
-        if (e->variant == 0x4a) {
-            f->fire_cooldown = 0xf;
-        } else if (e->variant == 0x50) {
-            f->fire_cooldown = p->max_fire_delay + 1;
+        if (fired) {
+            f->fire_cooldown = e->variant == 0x51 ? 0x3c : 0x1e;
+            if (e->variant == 0x4a) {
+                f->fire_cooldown = 0xf;
+            } else if (e->variant == 0x50) {
+                f->fire_cooldown = p->max_fire_delay + 1;
+            }
+            f->head_frame_delay = 0x12;
         }
-        f->head_frame_delay = 0x12;
         is_increase_mongo_idx(g, e);
     }
     // LAB_0058165b: the shot/float animation (a shot's own frame decrements the delay it
@@ -34156,7 +34173,7 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     f->keys = 0;
     f->room_clear_count = 0;
     f->f_10f0 = v2(0, 0);
-    f->f_1138 = 0;
+    f->fly = -1;
     f->f_1140 = 0;
     f->delayed_idx = -1;
     if (e->variant == 0x2e || e->variant == 0x2f || e->variant == 0x47 || e->variant == 0x30

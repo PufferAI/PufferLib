@@ -4999,6 +4999,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=2 | 4 | 64, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-mongo-robo": (lambda g, t, f, r: items_walk(g, t, f, r, [322, 95],
         bits=2 | 64 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Rotten Baby (268): instead of a shot, a blue fly at the enemy picked within 200, none
+    # while the last one lives
+    "items-rotten-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [268], bits=2 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0
     # (267) flies where the shoot buttons point and beams the nearest gaper every 10th frame
     "items-robo-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [95],
