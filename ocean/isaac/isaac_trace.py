@@ -3179,6 +3179,12 @@ def walkthrough_item(g, t, frames, rng, item, lua="", **walk):
     walkthrough(g, t, frames, rng, **walk)
 
 
+def walkthrough_trinket(g, t, frames, rng, trinket, **walk):
+    # the walkthrough holding a trinket whose effect needs the floor's uncleared rooms
+    g.lua("Isaac.GetPlayer(0):AddTrinket(%d) return 1" % trinket)
+    walkthrough(g, t, frames, rng, **walk)
+
+
 def camwalk(g, t, frames, rng):
     # the walkthrough's floor up to its big room whose Ulcer (289) attacks: the player
     # keeps moving there without shooting, so the enemy's update asks
@@ -5099,6 +5105,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # dying one leaves green creep (1000.53)
     "walkthrough-toxic-shock": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 350),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Louse (trinket 70): in an uncleared room, a blue spider on its 900th frames one time in
+    # two (its 1800th always); no one-hit kills, so the rooms stay uncleared longer
+    "walkthrough-louse": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 70,
+        onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
     # Dog Tooth (445): entering a room beside an unvisited secret room (or over a
     # crawlspace rock) queues its howl (the player's delayed voice)
     "walkthrough-dog-tooth": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 445),

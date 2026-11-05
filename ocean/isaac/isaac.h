@@ -4919,6 +4919,20 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
             is_add_effect(p, 0x199);
         }
     }
+    // Entity_Player::update_effects: Louse (trinket 0x46), in an uncleared room, throws a blue
+    // spider (two with Mom's Box as the active item) on its 900th frames (offset by the room's
+    // SpawnSeed % 1800) one time in two, and on its 1800th always
+    if (!interp && is_has_trinket(g, p, 0x46) && !(is_desc(g, g->room_index)->flags & 1)) {
+        int off = (int)(is_desc(g, g->room_index)->spawn_seed % 0x708);
+        if ((is_frame(g, e, 900, off) && is_random_n(&g->mt, 2) == 0)
+                || is_frame(g, e, 0x708, off)) {
+            is_sound(g, 0xb5, 2);
+            int spiders = (p->active_item == 0x1b7) + 1;
+            for (int i = 0; i < spiders; i++) {
+                is_throw_blue_spider(g, e->pos, v2(0, 0));
+            }
+        }
+    }
     if (!interp) {
         is_update_golden_hearts(g);  // Entity_Player::update_effects
     }
@@ -12969,7 +12983,7 @@ IS_FN int is_item_unported(int id) {
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
-        55, 58, 59, 60, 67, 69, 70, 79, 82, 91, 94, 95, 97, 99, 104,
+        55, 58, 59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
         105, 107, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
 })
 
