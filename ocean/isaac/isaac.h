@@ -5162,10 +5162,6 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // +0x3900: Hallowed Ground's aura blocks half the hits (on its collectible RNG)
     assert(!p->ludovico_hold);
     p->last_damage_flags = flags;
-    // Entity_Player::TakeDamage drops a coin per TrinketMultiplier+1 when trinket 1
-    // (Swallowed Penny) is held: the pickup and its draws are not ported, so the branch
-    // asserts at the damage rather than at the pickup (the pickup traces hold it)
-    assert(p->trinkets[0] != 1 && p->trinkets[1] != 1 && !p->swallowed_trinkets[1]);
     uint32_t keep = flags & 0x20;
     if (!keep && !(flags & 0x10000)) {
         p->total_damage_taken += n;
@@ -5253,6 +5249,16 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // Anemic: the hit starts its effect (its creep trail: the player's update)
     if (is_has_collectible(p, 0xd6)) {
         is_add_effect(p, 0xd6);
+    }
+    // Swallowed Penny (trinket 1): a penny per hit (two with Mom's Box as the active item),
+    // flung at Random() * 5 + 2 along a RandomUnitVector
+    if (is_has_trinket(g, p, 1)) {
+        int coins = (p->active_item == 0x1b7) + 1;
+        for (int i = 0; i < coins; i++) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            float speed = is_random(&g->mt) * 5.0f + 2.0f;
+            is_spawn(g, 5, 0x14, 0, e->pos, v2_mul(is_random_unit_vector(g), speed), 0, seed);
+        }
     }
     // Fanny Pack: on a Random(2) other than 0, a heart, coin, key or bomb (Random(4)) at a
     // free spot within 40 of the player
@@ -12958,9 +12964,9 @@ IS_FN int is_item_unported(int id) {
 
 // The trinkets whose behaviour outside EvaluateItems the sim does not model (on damage,
 // on kill, room clear, new room, chest/slot/key interactions, their own per-frame
-// effects): picking one up asserts. Trinkets 1 (Swallowed Penny) and 43 (Cursed Skull) are
-// picked up by the pickup traces and only their on-damage effects are unported, so those
-// branches assert in is_player_take_damage instead
+// effects): picking one up asserts. Trinket 43 (Cursed Skull) is picked up by the pickup
+// traces and only its on-damage effect is unported, so that branch asserts in
+// is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
         55, 58, 59, 60, 67, 69, 70, 79, 82, 91, 94, 95, 97, 99, 104,
