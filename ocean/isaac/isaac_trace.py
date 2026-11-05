@@ -4629,6 +4629,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         move=True), ["--set-stage=1", "--set-stage-type=0"]),
     "items-leprosy-shots": (lambda g, t, f, r: items_shots(g, t, f, r, 525, None),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Leprosy (525) among gapers: each orbital's thirtieth contact hit wears it out
+    "items-leprosy": (lambda g, t, f, r: items_walk(g, t, f, r, [525], bits=2 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-bbf": (lambda g, t, f, r: items_walk(g, t, f, r, [272]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-bloodshot-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [509]),
@@ -5336,6 +5339,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
     "items-brittle-bones": (brittle_bones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-sulfuric-acid": (sulfuric_acid, ["--set-stage=1", "--set-stage-type=0"]),
+    # Sulfuric Acid (463) among gapers: the acid tears also hit enemies (the flag only acts
+    # where a tear dies on a grid)
+    "items-sulfuric-acid-foes": (lambda g, t, f, r: items_walk(g, t, f, r, [463], bits=2 | 4,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-midas-touch": (midas_touch, ["--set-stage=1", "--set-stage-type=0"]),
     # Varicose Veins (452): every hit fires Tammy's Head's ring of tears
     "items-varicose-veins": (lambda g, t, f, r: items_hurt(g, t, f, r, [452]),

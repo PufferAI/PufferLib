@@ -33951,7 +33951,28 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                 if (v != 0x75 && v != 0x21) {
                     assert(v != 0x2a && v != 0x38);
                     is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, (int)(e - g->ent));
-                    assert(v != 0x6a && v != 0x79 && v != 0x80);
+                    // the hit's tail: the Shade counts the damage it dealt in State
+                    // (truncated); Leprosy wears out on its thirtieth hit; Bone Orbital knocks
+                    // the enemy 10 away from the player and wears out on its second
+                    if (v == 0x6a) {
+                        f->state += (int)(mult * e->coll_damage);
+                    } else if (v == 0x79) {
+                        f->state++;
+                        if (0x1d < f->state) {
+                            g->player.leprosy--;   // Entity_Player::RemoveLeprocy
+                            is_familiar_kill(g, e);
+                        }
+                    } else if (v == 0x80) {
+                        V2 d = v2_sub(o->pos, g->ent[f->player].pos);
+                        V2 push = v2_mul(v2_norm(d), 10.0f);
+                        if (o->friction != 0.0f) {
+                            o->vel = v2_add(o->vel, v2_div(push, o->friction));
+                        }
+                        f->state += 3;
+                        if (5 < f->state) {
+                            is_familiar_kill(g, e);
+                        }
+                    }
                 }
                 // Lil' Haunt frightens the enemy it hits one time in ten
                 if (v == 0x3f && is_random_n(&g->mt, 10) == 0) {
@@ -39965,13 +39986,13 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // Only variant 9 branches in the body (10 against shots only; 2's and 0x1e's particles need
 // flag 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
 // (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Mysterious
-// Liquid (1 << 43), Technology Zero (1 << 55) and Pop! (1 << 56) act in the tear's own
-// update only, Holy Light's beam (1 << 37) in ApplyTearFlagEffects. The sticky tears
-// (1 << 35, 1 << 46) stick here
+// Liquid (1 << 43), Sulfuric Acid's acid (1 << 48), Technology Zero (1 << 55) and Pop!
+// (1 << 56) act in the tear's own update only, Holy Light's beam (1 << 37) in
+// ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
     assert(t->variant != 9 && !(tr->tear_flags
-        & ~(0x112eeba01fd73ffull | 0x20000000000000ull | 0x80000000000000ull)));
+        & ~(0x113eeba01fd73ffull | 0x20000000000000ull | 0x80000000000000ull)));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
