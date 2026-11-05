@@ -23532,6 +23532,178 @@ IS_FN IS_NOINLINE void is_ai_hush_gaper(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_mr_maw: Mr. Maw (35: body 0, head 1), Mr. Red Maw (body 2, head 3) and the
+// neck (10). The body's first update spawns its head (the head's Child the body, the body's
+// Parent the head; colliding with the player's side (class 2) and the walls, updated at
+// once) and eight hidden necks (the body their Parent, V1.x their place, no appearance,
+// no shadow), every part spared the death triggers (0x40000); the RenderZOffsets only
+// draw. The body walks at the player along FindGridPath (0.6, the red one 0.8; afraid, it
+// evades and slows), dragging the head along. Every 4th frame the head lunges at 14 at
+// where the player will be in three frames when that is within 130 and in sight (CheckLine
+// mode 2): the body stops (state 8: friction cut, frame held) for a 30-frame cooldown the
+// head counts down while it is pulled back (0.7, friction rising with the cooldown) until
+// it is within 5 with under 15 frames left. The necks show only then, strung between the
+// two. A dead head (or one time in a thousand) turns the body into a gusher (11) and itself
+// into a maw (26; the red one a red maw, after four shots at 8); a dead body turns the head
+// into one; a part left alone morphs the same way and the necks remove themselves
+IS_FN IS_NOINLINE void is_ai_mr_maw(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    int v = e->variant;
+    if (n->state == 0) {
+        if (v == 2 || v == 0) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int h = is_spawn(g, 0x23, v + 1, 0, e->pos, v2(0, 0), s, seed);
+            IsEnt* he = &g->ent[h];
+            he->child = s;
+            he->ent_coll = 2;
+            he->grid_coll = IS_EGC_WALLS;
+            e->parent = h;
+            is_npc_update(g, h);
+            for (int i = 0; i < 8; i++) {
+                seed = is_mt_u32(&g->mt);
+                int k = is_spawn(g, 0x23, 10, 0, e->pos, v2(0, 0), s, seed);
+                IsEnt* ke = &g->ent[k];
+                ke->parent = s;
+                ke->ent_coll = 0;
+                ke->shadow = 0.0f;
+                ke->visible = 0;
+                ke->flags = (ke->flags & ~4ull) | 0x40000;
+                ke->u.npc.v1.x = (float)i;
+            }
+        }
+        e->flags |= 0x40000;
+        n->state = 4;
+        return;
+    }
+    if (v == 3 || v == 1) {
+        if (is_random_n(&g->mt, 10) == 0) {
+            float f = is_random(&g->mt);
+            is_make_splat(g, e->pos, f * 0.5f + 0.2f);
+        }
+        int b = e->child;
+        if (!e->dead && is_random_n(&g->mt, 1000) != 0) {
+            // with its body: the lunge or the pull back (alone, the morph below)
+            if (b >= 0) {
+                IsEnt* be = &g->ent[b];
+                IsNpc* bn = &be->u.npc;
+                bn->projectile_cooldown--;
+                if (bn->state != 4) {
+                    if (bn->state != 8) {
+                        return;
+                    }
+                    V2 d = v2_sub(be->pos, e->pos);
+                    float len = v2_len(d);
+                    if (len < 5.0f && bn->projectile_cooldown < 0xf) {
+                        bn->state = 4;
+                        return;
+                    }
+                    e->vel = v2_add(e->vel, v2_div(v2_mul(d, 0.7f / len), e->friction));
+                    e->friction = ((float)bn->projectile_cooldown * 0.0028f + 0.9f) * e->friction;
+                    return;
+                }
+                if (!is_frame(g, e, 4, 0) || (e->flags & 0x1000a00)) {
+                    return;
+                }
+                const IsEnt* pl = &g->ent[is_player_target(g, e)];
+                V2 d = v2_sub(v2_add(pl->pos, v2_mul(pl->vel, 3.0f)), e->pos);
+                if (16900.0f <= v2_len_sq(d)
+                        || !is_check_line(&g->room, e->pos, pl->pos, 2, 0, 0, 0)) {
+                    return;
+                }
+                is_sound(g, 0xe2, 2);
+                e->vel = v2_div(v2_mul(d, 14.0f / v2_len(d)), e->friction);
+                bn->projectile_cooldown = 0x1e;
+                bn->state = 8;
+                return;
+            }
+        } else if (b >= 0) {
+            // the body becomes a gusher at full health (its tint only draws)
+            IsEnt* be = &g->ent[b];
+            is_npc_morph(g, b, 0xb, 0, 0, n->champion_color);
+            be->ent_coll = 4;
+            be->hp = be->max_hp;
+        }
+        if (e->dead && v == 3) {
+            int16_t out[IS_MAX_SHOTS];
+            IsParams q = is_params(g);
+            is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 6, &q, out);
+            is_sound(g, 0x92, 2);
+        }
+        e->flags &= ~0x40000ull;
+        is_npc_morph(g, s, 0x1a, v != 1, 0, n->champion_color);
+        e->ent_coll = 4;
+        e->hp = e->max_hp;
+        return;
+    }
+    if (v != 10) {
+        if (v != 2 && v != 0) {
+            return;
+        }
+        if (n->state == 4) {
+            is_anim_walkframe(n, e, IS_AN_MrMawBodyHori, IS_AN_MrMawBodyVert, 0.1f);
+            if (!(e->flags & 0x1000800)) {
+                float speed = v == 2 ? 0.8f : 0.6f;
+                is_pf_find_grid_path(g, s, is_calc_target_position(g, e, 0.0f), speed, 900, 1);
+            } else {
+                is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+                e->friction = e->friction * 0.8f;
+            }
+            if (n->pf.direct != 0 && v == 0 && is_random_n(&g->mt, 3) == 0) {
+                is_sound(g, 0xa5, 0x28);
+            }
+            if (e->parent >= 0) {
+                IsEnt* he = &g->ent[e->parent];
+                he->vel = v2_sub(v2_add(e->pos, e->vel), he->pos);
+                he->flip_x = e->flip_x;
+            }
+        } else {
+            e->friction = e->friction * 0.7f;
+            if (e->sprite.base.anim >= 0) {
+                int name = IS_TAB(IS_ANIMS)[e->sprite.base.anim].name;
+                is_sprite_set_frame_named(&e->sprite, name, 0);
+            }
+        }
+        int h = e->parent;
+        if (e->dead) {
+            if (h >= 0) {
+                IsEnt* he = &g->ent[h];
+                is_npc_morph(g, h, 0x1a, v != 0, 0, n->champion_color);
+                he->ent_coll = 4;
+                he->hp = he->max_hp;
+            }
+            return;
+        }
+        if (h < 0) {
+            // the headless body becomes a gusher at full health (its tint only draws)
+            is_npc_morph(g, s, 0xb, 0, 0, n->champion_color);
+            e->hp = e->max_hp;
+        }
+        return;
+    }
+    int b = e->parent;
+    if (b < 0 || g->ent[b].type != 0x23 || g->ent[b].parent < 0) {
+        is_remove(e);
+        return;
+    }
+    const IsEnt* be = &g->ent[b];
+    if (be->u.npc.state != 8) {
+        e->visible = 0;
+        return;
+    }
+    const IsEnt* he = &g->ent[be->parent];
+    e->visible = 1;
+    V2 d = v2_sub(be->pos, he->pos);
+    float len = v2_len(d);
+    float k = n->v1.x;
+    float along = (7.0f - k) * 0.125f;
+    float arc = k - 4.0f;
+    float sag = 100.0f - len;
+    sag = 0.0f < sag ? sag : 0.0f;
+    e->pos.x = be->pos.x - d.x * along;
+    e->pos.y = be->pos.y - along * d.y - 31.0f + (16.0f - arc * arc) * sag / 100.0f + k + 5.0f;
+}
+
 // Entity_NPC::ai_blister: the Blister (303). It idles Random(30) frames, then hops along
 // one axis toward its child (else the player target), at most 40 px (TargetPosition a
 // fifth of the offset, the hop slowing over its animation) or, one time in ten without a
@@ -27906,6 +28078,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x106:
         is_ai_mega_maw(g, s);
+        break;
+    case 0x23:
+        is_ai_mr_maw(g, s);
         break;
     case 0x21:
         is_ai_fireplace(g, s);
@@ -39815,7 +39990,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
-        || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106);
+        || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

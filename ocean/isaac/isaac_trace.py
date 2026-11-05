@@ -2964,6 +2964,17 @@ def maws(g, t, frames, rng, variants=(0, 1)):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def mr_maws(g, t, frames, rng):
+    # Mr. Maws (35.0) and Mr. Red Maws (35.2): the body walks at the player dragging its head,
+    # which lunges on its neck (35.10) and is pulled back; a killed head leaves a gusher and
+    # a (red) maw, the red one's four shots first, a killed body a maw; "debug 3" keeps the
+    # run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i, var in enumerate((0, 2, 0, 2)):
+        spawn(g, 35, var, 160 + 100 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 # ---- level dumps ----
 # Every (stage, stage type) a normal run can generate; the console command "stage N[a|b]"
 # sets type 0/1/2 and calls Level::Init
@@ -5262,6 +5273,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "maws": (maws, ["--set-stage=1", "--set-stage-type=0"]),
     "maws-eternal": (lambda g, t, f, r: maws(g, t, f, r, (2,)),
         ["--set-stage=1", "--set-stage-type=0"]),
+    "mr-maws": (mr_maws, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
