@@ -32882,6 +32882,70 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         }
         break;
     }
+    case 0x6f: {
+        // YO LISTEN! (ai_yo_listen) picks a secret when it has no target: a secret or super
+        // secret room's door not open (state 2), the crawlspace rock, an intact tinted or
+        // super secret rock at Room+0xe90; Random(count) of them (State 1 for the only one),
+        // else it wanders (State 2) to Room::GetRandomPosition. The cooldown (150) then runs
+        // out to re-pick. Seeking, it steps up to 1 toward the target; wandering, it turns
+        // its heading 0.1 to 0.3 of the way (0.5 a push) and re-rolls a spot every 30 to 90
+        // frames. Its highlight only draws
+        IsRoom* r = &g->room;
+        if (v2_is_zero(e->target_pos) && f->state < 2) {
+            V2 spots[10];
+            int n = 0;
+            for (int i = 0; i < 8; i++) {
+                int c = r->door_cell[i];
+                if ((r->door_made & (1 << i)) && c >= 0 && r->grid[c].state != 2
+                        && (r->door[i].tgt_type == 7 || r->door[i].tgt_type == 8)) {
+                    spots[n++] = is_grid_pos(r, c);
+                }
+            }
+            if (0 <= r->dungeon_rock) {
+                spots[n++] = is_grid_pos(r, r->dungeon_rock);
+            }
+            int t = r->random_tile;
+            if (0 <= t && t < 0x1c0 && (r->grid[t].type == IS_GRID_ROCKT
+                    || r->grid[t].type == IS_GRID_ROCK_SS) && r->grid[t].state == 1) {
+                spots[n++] = is_grid_pos(r, t);
+            }
+            if (n == 0) {
+                f->state = 2;
+                e->target_pos = is_room_get_random_position(g, 0.0f);
+            } else {
+                e->target_pos = spots[is_random_n(&g->mt, (uint32_t)n)];
+                f->state = n == 1;
+            }
+            f->fire_cooldown = 0x96;
+        }
+        V2 to = v2_sub(e->target_pos, e->pos);
+        if (f->state == 2) {
+            if (v2_len_sq(e->vel) < 1.0f) {
+                e->vel = v2_add(e->vel, v2_resize(to, 0.5f));
+            } else {
+                float want = is_angle_degrees(to);
+                float k = is_random(&g->mt) * 0.2f + 0.1f;
+                float a = is_interpolate_angle(is_angle_degrees(e->vel), want, k);
+                float len = v2_len(to);
+                e->vel = v2_add(e->vel, v2_mul(is_from_angle(a), 0.5f < len ? 0.5f : len));
+            }
+            e->friction = e->friction * 0.8f;
+            if (0 < f->fire_cooldown && --f->fire_cooldown == 0) {
+                e->target_pos = is_room_get_random_position(g, 0.0f);
+                f->fire_cooldown = ((int)is_random_n(&g->mt, 3) + 1) * 0x1e;
+            }
+        } else {
+            if (1.0f < v2_len_sq(to)) {
+                to = v2_resize(to, 1.0f);
+            }
+            e->vel = v2_add(e->vel, to);
+            e->friction = e->friction * 0.8f;
+            if (0 < f->fire_cooldown && --f->fire_cooldown == 0) {
+                e->target_pos = v2(0.0f, 0.0f);
+            }
+        }
+        break;
+    }
     case 0x76:
         is_ai_angry_fly(g, s);
         break;

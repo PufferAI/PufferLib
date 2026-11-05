@@ -4860,6 +4860,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # every third frame (a tenth of the tear damage)
     "items-finger": (lambda g, t, f, r: items_walk(g, t, f, r, [467], bits=2 | 64 | 256,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # YO LISTEN! (492): the fairy seeks the room's secrets (secret doors, the crawlspace rock,
+    # the tinted rock) or wanders to random spots
+    "items-yo-listen": (lambda g, t, f, r: items_walk(g, t, f, r, [492], bits=2 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Technology Zero (524): each tear links to its nearest tear with a thin beam that
     # follows both (re-aimed on the odd frames too) and goes past 350
     "items-technology-zero": (lambda g, t, f, r: items_walk(g, t, f, r, [524],
