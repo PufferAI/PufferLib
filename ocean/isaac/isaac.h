@@ -32882,6 +32882,80 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         }
         break;
     }
+    case 0x63: {
+        // Papa Fly (ai_papa_fly): every 30th frame it targets the last vulnerable unfriendly
+        // enemy within 150 it has a line to (CheckLine mode 3): "Attack", its head held 12
+        // frames, facing it, aiming 8 at it. On "Shoot" it fires a tear at 8 toward the
+        // target (else along the aim), falling at 1.2, with a random eye's GetTearHitParams
+        // damage (twice with BFFS!). Then Update falls through to the Shade's movement: the
+        // player's position 30 frames late, the walk/fly animations (absent from Papa Fly's
+        // ANM2: only their FlipX counts) and the animation's speed from its velocity
+        const IsPlayer* p = &g->player;
+        if (is_frame(g, e, 0x1e, 0)) {
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_radius(g, e->pos, 150.0f, 8, q);
+            int tgt = -1;
+            for (int k = 0; k < n; k++) {
+                IsEnt* o = &g->ent[q[k]];
+                if (is_vulnerable_enemy(o) && !(o->flags & 0x20000000)
+                        && is_check_line(&g->room, e->pos, o->pos, 3, 0, 0, 0)) {
+                    tgt = q[k];
+                }
+            }
+            if (tgt >= 0) {
+                V2 d = v2_sub(g->ent[tgt].pos, e->pos);
+                f->head_frame_delay = 0xc;
+                is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+                e->flip_x = d.x < 0.0f;
+                e->target_pos = v2_mul(v2_norm(d), 8.0f);
+                e->target = tgt;
+            }
+        }
+        if (f->head_frame_delay < 1) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Fly, 0);
+            }
+        } else {
+            f->head_frame_delay--;
+        }
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            V2 aim = e->target_pos;
+            if (e->target >= 0) {
+                aim = v2_mul(v2_norm(v2_sub(g->ent[e->target].pos, e->pos)), 8.0f);
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            int t = is_spawn(g, 2, 0, 0, e->pos, aim, s, seed);
+            IsEnt* tear = &g->ent[t];
+            tear->u.tear.falling_speed = 1.2f;
+            float mult = is_has_collectible(p, 0xf7) ? 2.0f : 1.0f;
+            int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+            float dmg = is_tear_hit_params(g, eye).damage * mult;
+            tear->coll_damage = dmg;
+            tear->u.tear.base_damage = dmg;
+            assert(!is_has_trinket(g, p, 0x7f));   // Baby-Bender's homing (flag 4)
+        }
+        if (e->sprite.base.anim >= 0 && IS_TAB(IS_ANIMS)[e->sprite.base.anim].loop) {
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
+        assert(e->subtype == 0 && f->state <= 0x29a);   // the Shade's SubType-1 branch
+        is_familiar_move_delayed(g, e, 0x1e);
+        int dir = is_direction(e->vel);
+        if (!(v2_len_sq(e->vel) < 1.0f) && dir != 3 && dir != 1) {
+            e->flip_x = dir == 0;
+        }
+        if (is_sprite_playing(&e->sprite, -1)) {
+            float v = v2_len(e->vel) * 0.5f;
+            float k = 1.0f;
+            if (v < 2.3f) {
+                k = is_map_to_range(v, 1.0f, 2.3f, 0.5f, 1.0f, 1);
+            }
+            if (6.0f < v) {
+                k = is_map_to_range(v, 6.0f, 10.0f, 1.0f, 2.0f, 1);
+            }
+            e->sprite.speed = k;
+        }
+        break;
+    }
     case 0x6f: {
         // YO LISTEN! (ai_yo_listen) picks a secret when it has no target: a secret or super
         // secret room's door not open (state 2), the crawlspace rock, an intact tinted or
