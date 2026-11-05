@@ -4330,6 +4330,32 @@ IS_FN int is_dead_tooth_aura_out(const IsGame* g) {
     return 0;
 }
 
+// Entity_Player::do_zit_effect (Large Zit): Random(3) + 1 white creeps (0x2c, no spawner)
+// along dir, each 10 to 85 (Random() * 75 + 10) from the player, then a slowing tear (flag 8)
+// of twice the player's damage at half scale along dir at 10 plus the movement
+// inheritance, times ShotSpeed, updated at once (its tint only draws)
+IS_FN void is_zit_effect(IsGame* g, V2 dir) {
+    const IsPlayer* p = &g->player;
+    const IsEnt* pe = &g->ent[0];
+    int n = (int)is_random_n(&g->mt, 3) + 1;
+    for (int i = 0; i < n; i++) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        float f = is_random(&g->mt);
+        V2 at = v2_add(pe->pos, v2_resize(dir, f * 75.0f + 10.0f));
+        is_spawn(g, 1000, 0x2c, 0, at, v2(0, 0), -1, seed);
+    }
+    V2 v = v2_mul(v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir)), p->shot_speed);
+    uint32_t seed = is_mt_u32(&g->mt);
+    int t = is_spawn(g, 2, 0, 0, pe->pos, v, 0, seed);
+    IsEnt* te = &g->ent[t];
+    te->coll_damage = p->damage + p->damage;
+    te->u.tear.base_damage = te->coll_damage;
+    te->u.tear.tear_flags = 8;
+    is_tear_set_scale(te, 0.5f);
+    is_tear_update(g, t);
+    is_hook(g, 'E', t);
+}
+
 // Entity_Player::fire, tears weapon, no items: a shot whenever FireDelay is below zero
 IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
     IsEnt* e = &g->ent[0];
@@ -4359,6 +4385,12 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
         g->ent[w].parent = 0;
         is_effect_update(g, w);
         is_hook(g, 'E', w);
+    }
+    // Large Zit: a firing frame on the 30th, on a Random(3) of 0, sprays its creep and tear
+    // along the shot
+    if (is_has_collectible(p, 0x1f6) && any && is_frame(g, e, 0x1e, 0)
+            && is_random_n(&g->mt, 3) == 0) {
+        is_zit_effect(g, shoot);
     }
     if (p->weapon_tears && any) {
         V2 dir = is_axis_unit(shoot);
@@ -5323,6 +5355,10 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         if (!is_has_effect(p, 0xd6) && is_rng_int(&p->item_rng[0x1c4], 5) == 0) {
             is_add_effect_cooldown(p, 0xd6, 0x3c);
         }
+    }
+    // Large Zit: a hit sprays its creep and tear in a random direction (Random() * 360)
+    if (is_has_collectible(p, 0x1f6)) {
+        is_zit_effect(g, is_from_angle(is_random(&g->mt) * 360.0f));
     }
     // Bozo: Random(20) == 0 of its collectible RNG drops a rainbow poop (variant 4) on the
     // player's cell when that holds nothing, a decoration or a spider web, outside the
@@ -12907,7 +12943,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 450, 451,
-        464, 479, 499, 502, 503, 505, 514, 520, 521, 530,
+        464, 479, 499, 503, 505, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 543, 546, 550, 551,
 })
 

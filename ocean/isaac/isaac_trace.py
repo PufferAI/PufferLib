@@ -5311,6 +5311,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Varicose Veins (452): every hit fires Tammy's Head's ring of tears
     "items-varicose-veins": (lambda g, t, f, r: items_hurt(g, t, f, r, [452]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Large Zit (502): a firing frame on the 30th sprays white creep and a slowing tear along
+    # the shot one time in three, every hit does so in a random direction
+    "items-large-zit": (lambda g, t, f, r: items_walk(g, t, f, r, [502], bits=2 | 4 | 16,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-large-zit-hurt": (lambda g, t, f, r: items_hurt(g, t, f, r, [502],
+        bits=2 | 4 | 8 | 16 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     # Bozo (513): each hit's rainbow poop roll, every fifth frame's fear/charm rolls
     "items-bozo": (lambda g, t, f, r: items_hurt(g, t, f, r, [513]),
         ["--set-stage=1", "--set-stage-type=0"]),
