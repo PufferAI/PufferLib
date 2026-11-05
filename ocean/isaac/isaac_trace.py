@@ -4987,6 +4987,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Gemini (318): the familiar charges the enemies near the player on a leash of 150
     "items-gemini": (lambda g, t, f, r: items_walk(g, t, f, r, [318], bits=2 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Depression (469): the follower lays Aquarius' creep on most third frames
+    "items-depression": (lambda g, t, f, r: items_walk(g, t, f, r, [469], bits=2 | 16 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0
     # (267) flies where the shoot buttons point and beams the nearest gaper every 10th frame
     "items-robo-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [95],

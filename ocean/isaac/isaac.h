@@ -33601,6 +33601,20 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x4f:
         is_familiar_ai_gemini(g, s);
         break;
+    case 0x69: {
+        // Depression follows the player and, on every third frame, four times in five lays
+        // Aquarius' creep (0x36) at Random() * 0.5 + 0.2 of its size, updated at once
+        is_familiar_follow_parent(g, e);
+        if (is_frame(g, e, 3, 0) && is_random_n(&g->mt, 5) != 0) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int w = is_spawn(g, 1000, 0x36, 0, e->pos, v2(0, 0), s, seed);
+            float k = is_random(&g->mt) * 0.5f + 0.2f;
+            g->ent[w].u.eff.sprite_scale = v2(k, k);
+            is_effect_update(g, w);
+            is_hook(g, 'E', w);
+        }
+        break;
+    }
     case 0x57:
         is_ai_lil_gurdy(g, s);
         break;
