@@ -2234,6 +2234,13 @@ def brittle_bones(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 4)
 
 
+def sulfuric_acid(g, t, frames, rng):
+    # Sulfuric Acid (463): one tear in four is acid and destroys the grid it dies on; rocks
+    # on the start cell's row and column (and two off them) to shoot at, no foes
+    rocks(g, [((4, 4), 2), ((10, 4), 2), ((7, 2), 2), ((7, 6), 2), ((3, 2), 2), ((11, 6), 2)])
+    items_walk(g, t, frames, rng, [463], foes=False)
+
+
 def tnt_drops(g, t, frames, rng):
     # 24 TNT barrels (grid 12) blown up by the walk's bombs: each blast's 1-in-100 roll on
     # its seed throws trinket 0x32 or 0x29 out of the pool
@@ -5292,6 +5299,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
     "items-brittle-bones": (brittle_bones, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-sulfuric-acid": (sulfuric_acid, ["--set-stage=1", "--set-stage-type=0"]),
     # Varicose Veins (452): every hit fires Tammy's Head's ring of tears
     "items-varicose-veins": (lambda g, t, f, r: items_hurt(g, t, f, r, [452]),
         ["--set-stage=1", "--set-stage-type=0"]),

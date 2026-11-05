@@ -2830,6 +2830,7 @@ IS_FN IS_NOINLINE void is_player_control_movement(IsEnt* e, IsPlayer* p, uint32_
 
 IS_FN IsGrid* is_grid_entity(IsRoom* r, int i);
 IS_FN int is_grid_destroy(IsGame* g, int i, int bomb);
+IS_FN int is_room_destroy_grid(IsGame* g, int i, int bomb);
 IS_FN int is_room_try_make_bridge(IsGame* g, int i);
 IS_FN V2 is_axis_unit(V2 v);
 
@@ -3175,8 +3176,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
     // the flags whose Update branches are not ported: wiggle, pulse, spiral, flat, square,
-    // glow, tractor beam, 1 << 44, acid, 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1e0111018e000400ull));
+    // glow, tractor beam, 1 << 44, 1 << 57, laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1e0011018e000400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3617,6 +3618,10 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             int at = is_grid_index(r, e->pos);
             if (at < 0 || (r->grid[at].type != IS_GRID_POOP && r->grid[at].type != IS_GRID_TNT)) {
                 is_tear_streak_end(g, e);
+            }
+            // Sulfuric Acid's acid tear (1 << 48) destroys the grid it dies on
+            if ((t->tear_flags & 0x1000000000000ull) && 0 <= at) {
+                is_room_destroy_grid(g, at, 0);
             }
         }
     } else {
