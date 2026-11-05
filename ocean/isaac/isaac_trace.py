@@ -4864,6 +4864,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # follows both (re-aimed on the odd frames too) and goes past 350
     "items-technology-zero": (lambda g, t, f, r: items_walk(g, t, f, r, [524],
         bits=2 | 4 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Technology (68): the laser weapon's thin beam from the left eye's costume null on every
+    # shot; with Loki's Horns (87) its extra beams backwards and to the sides
+    "items-technology": (lambda g, t, f, r: items_walk(g, t, f, r, [68], bits=2 | 256,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-technology-loki": (lambda g, t, f, r: items_walk(g, t, f, r, [68, 87],
+        bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Epiphora (368): shooting one way speeds the tears up (every 90 frames, three steps)
     # and spreads them; a turn resets it
     "items-epiphora": (lambda g, t, f, r: items_walk(g, t, f, r, [368], bits=4,

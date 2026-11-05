@@ -622,6 +622,15 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->last_pill_colour = G(int, b, 0x294c);
     p->last_action_triggers = G(uint32_t, b, 0x25ec);
     p->weapon_tears = G(uint8_t, b, 0x2629);
+    p->wflags.brimstone = G(int8_t, b, 0x262a);
+    p->wflags.laser = G(int8_t, b, 0x262b);
+    p->wflags.knife = G(int8_t, b, 0x262c);
+    p->wflags.bombs = G(int8_t, b, 0x262d);
+    p->wflags.rockets = G(int8_t, b, 0x262e);
+    p->wflags.lungs = G(int8_t, b, 0x262f);
+    p->wflags.ludovico = G(int8_t, b, 0x2630);
+    p->wflags.techx = G(int8_t, b, 0x2631);
+    p->wflags.bone = G(int8_t, b, 0x2632);
     p->fire_delay = G(int, b, 0x26dc);
     p->tear_counter = G(int, b, 0x26ec);
     p->eye = G(int8_t, b, 0x27f4);
@@ -2010,6 +2019,8 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     cmp_f(d, "luck", frame, s->luck, G(float, b, 0x27e8));
     cmp_i(d, "can_fly", frame, s->can_fly, G(uint8_t, b, 0x27ec));
     cmp_f(d, "tear_poison_damage", frame, s->tear_poison_damage, G(float, b, 0x27f8));
+    cmp_i(d, "weapon_tears", frame, s->weapon_tears, G(uint8_t, b, 0x2629));
+    cmp_i(d, "weapon_laser", frame, s->wflags.laser, G(int8_t, b, 0x262b));
     CMP_I(head_frame_delay);
     CMP_I(item_state);
     CMP_I(item_state_timer);

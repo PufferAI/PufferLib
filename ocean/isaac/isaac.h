@@ -4221,8 +4221,9 @@ IS_FN IS_NOINLINE void is_get_multishot_params(IsGame* g, IsMultiShot* o) {
         i = count;
     }
 
-    if (i <= 0) {
-        return;   // no multishot: the single shot path fires
+    if (i < 1) {
+        o->count = 1;   // a single shot
+        i = 1;
     }
     if (p->conjoined < 3) {
         o->last = 0;
@@ -4400,14 +4401,56 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             }
             IsMultiShot ms;
             is_get_multishot_params(g, &ms);
-            if (0 < ms.per_row) {
-                for (int i = 0; i < ms.per_row; i++) {
-                    V2 off, vel;
-                    is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
-                    is_player_fire_tear(g, v2_add(at, off), vel, 0);
-                }
-            } else {
-                is_player_fire_tear(g, at, v2_mul(v2_rotated(v, 0.0f), p->shot_speed), 0);
+            for (int i = 0; i < ms.count; i++) {
+                V2 off, vel;
+                is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
+                is_player_fire_tear(g, v2_add(at, off), vel, 0);
+            }
+        }
+    }
+    // the laser weapon (Technology without the Ludovico Technique): on a shot every multishot
+    // slot fires the player's left-eye thin beam (FireTechLaser kind 0, OneHit) from its
+    // offset along its velocity, each updated at once; Mom's Eye (Random(2 - Luck * 0.5) ==
+    // 0) or else Loki's Horns (Random(8 - Luck) == 0) adds Mom's Eye's beam backwards, and
+    // Loki's Horns two more to the sides. The head waits MaxFireDelay * 0.45 + 7 frames
+    if (p->wflags.laser && any && p->fire_delay < 0) {
+        assert(!is_has_collectible(p, 0x149));   // the Ludovico Technique's held beam
+        assert(!is_has_collectible(p, 0xe5));    // Monstro's Lung's beams
+        fire_delay = p->max_fire_delay;
+        p->head_frame_delay = (int)((float)p->max_fire_delay * 0.45f) + 7;
+        V2 dir = is_axis_unit(shoot);
+        if (is_has_collectible(p, 0x1d1)) {
+            dir = v2_norm(shoot);   // Analog Stick
+        }
+        IsMultiShot ms;
+        is_get_multishot_params(g, &ms);
+        for (int i = 0; i < ms.count; i++) {
+            V2 off, vel;
+            is_multishot_shot(dir, p->shot_speed, i, 3, &ms, &off, &vel);
+            int l = is_fire_tech_laser(g, v2_add(e->pos, off), 0, vel, 1,
+                is_laser_offset(g, 0, vel));
+            is_laser_update(g, l);
+        }
+        int extra = 0;
+        if (is_has_collectible(p, 0x37)) {
+            int n = 2 - (int)(p->luck * 0.5f);
+            extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+        }
+        if (!extra && is_has_collectible(p, 0x57)) {
+            int n = 8 - (int)p->luck;
+            extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+        }
+        if (extra) {
+            V2 back = v2_mul(dir, -1.0f);
+            is_laser_update(g, is_fire_tech_laser(g, e->pos, 5, back, 1,
+                is_laser_offset(g, 5, back)));
+            if (is_has_collectible(p, 0x57)) {
+                V2 side = v2(dir.y, -dir.x);
+                is_laser_update(g, is_fire_tech_laser(g, e->pos, 5, side, 1,
+                    is_laser_offset(g, 5, side)));
+                side = v2(-dir.y, dir.x);
+                is_laser_update(g, is_fire_tech_laser(g, e->pos, 5, side, 1,
+                    is_laser_offset(g, 5, side)));
             }
         }
     }
@@ -12741,7 +12784,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // gameplay is its use is not here either (the env masks the unported uses). The
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
-        9, 11, 60, 63, 68, 69,
+        9, 11, 60, 63, 69,
         81, 116, 134, 135,
         139, 152, 161, 168,
         199, 202, 205, 212, 215,
@@ -17590,16 +17633,16 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x100) {
         // the weapon-type flags (+0x2628 + WeaponType): the Forgotten's bone, Azazel's
         // Brimstone and the weapon items (Epic Fetus, Haemolacria, Mom's Knife, Dr. Fetus,
-        // Brimstone, Tech X, Technology, the Ludovico Technique, Monstro's Lung) are
-        // unported; the rest is the tears alone, whose player has none of the weapon
-        // entities (+0x2640, +0x2668, +0x26d0) a change of the flags resets
-        static const int16_t weapons[9] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x18b, 0x44, 0x149,
-            0xe5};
+        // Brimstone, Tech X, the Ludovico Technique, Monstro's Lung) are unported; past them
+        // Technology alone is the laser weapon (3), the rest the tears (1). The player has
+        // none of the weapon entities (+0x2640, +0x2668, +0x26d0) a change of the flags resets
+        static const int16_t weapons[8] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x18b, 0x149, 0xe5};
         assert(p->player_type != 0x10 && p->player_type != 7);
-        for (int k = 0; k < 9; k++) {
+        for (int k = 0; k < 8; k++) {
             assert(!is_has_collectible(p, weapons[k]));
         }
-        p->weapon_tears = 1;
+        p->wflags.laser = (int8_t)is_has_collectible(p, 0x44);
+        p->weapon_tears = !p->wflags.laser;
     }
     // Libra: any of the damage, fire delay, range and speed flags marks all four, for the
     // rebalance at the end (the Zodiac's Libra is unported with the Zodiac)
@@ -20983,12 +21026,14 @@ IS_FN void is_camera_update(IsGame* g, int interp) {
     IsCamera* c = &g->cam;
     IsPlayer* p = &g->player;
     const IsEnt* e0 = &g->ent[0];
-    // the aim drag; the fire-direction weapons (Technology, Mom's Knife, Tech X, Ipecac,
-    // Ludovico, ...) replace the shooting input with their own direction (the items slice)
+    // the aim drag; Ludovico's, Epic Fetus' and Mom's Knife's weapons (and Dr. Fetus',
+    // Technology's or Brimstone's with the Ludovico Technique) pull it toward their weapon
+    // entity instead (the items slice)
     V2 drag = v2_mul(p->shoot_input, 35.0f);
-    if (p->wflags.ludovico || p->wflags.bombs || p->wflags.brimstone || p->wflags.laser
-            || p->wflags.knife || p->wflags.rockets) {
-        assert(0);   // the fire-direction weapons' camera drag
+    int ludo = is_has_collectible(p, 0x149);
+    if (p->wflags.ludovico || (p->wflags.bombs && ludo) || (p->wflags.laser && ludo)
+            || (p->wflags.brimstone && ludo) || p->wflags.rockets || p->wflags.knife) {
+        assert(0);   // the weapon entity's camera drag
     }
     if (p->item_state == 0x31 || (p->wflags.brimstone
             && !is_has_collectible(p, 0x149) && is_extra_animation_finished(p))) {
