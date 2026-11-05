@@ -12899,7 +12899,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 69,
         81, 116, 134, 135,
         139, 152, 161, 168,
-        199, 202, 205, 212, 215,
+        199, 205, 212, 215,
         229, 236, 238, 239, 241,
         243, 247, 248, 249, 251, 252, 258, 260, 262, 276,
         299, 311, 316, 327, 328, 329, 332,
@@ -40453,7 +40453,31 @@ IS_FN IS_NOINLINE int is_bomb_collision(IsGame* g, IsEnt* e, IsEnt* o, int first
 
 IS_FN int is_handle_collision(IsGame* g, IsEnt* a, IsEnt* b, int first) {
     if (a->type == 1) {
-        return 0;  // Entity_Player::handle_collision: only item effects on enemies
+        // Entity_Player::handle_collision on a vulnerable enemy: during A Pony's dash (item
+        // state 0x82) it takes 40 and the push is skipped; otherwise Midas' Touch turns it
+        // to gold for 90 frames and hits it for the player's coins, Little Horn adds 3.5 (and
+        // the co-op baby skin 0xc 10: no player is one); flags 0x40, a 15-frame countdown
+        if (!is_vulnerable_enemy(b)) {
+            return 0;
+        }
+        const IsPlayer* p = &g->player;
+        int src = (int)(a - g->ent);
+        if (p->item_state == 0x82 && p->item_state_timer != 0) {
+            is_take_damage(g, b, 40.0f, 0x40, 0xf, src);
+            return 1;
+        }
+        float dmg = 0.0f;
+        if (is_has_collectible(p, 0xca)) {
+            is_add_midas_freeze(g, b, src, 0x5a);
+            dmg = (float)p->num_coins + 0.0f;
+        }
+        if (is_has_collectible(p, 0x1f7)) {
+            dmg = dmg + 3.5f;
+        }
+        if (0.0f < dmg) {
+            is_take_damage(g, b, dmg, 0x40, 0xf, src);
+        }
+        return 0;
     }
     if (a->type == 9) {
         return is_proj_hit(g, a, b, first);

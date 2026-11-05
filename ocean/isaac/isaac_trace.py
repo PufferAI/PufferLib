@@ -2241,6 +2241,13 @@ def sulfuric_acid(g, t, frames, rng):
     items_walk(g, t, frames, rng, [463], foes=False)
 
 
+def midas_touch(g, t, frames, rng):
+    # Midas' Touch (202): an enemy the player touches turns to gold for 90 frames and takes
+    # the player's coins in damage (15 given first); a gold enemy that dies bursts into pennies
+    g.lua("Isaac.GetPlayer(0):AddCoins(15) return 1")
+    items_walk(g, t, frames, rng, [202], bits=2 | 32, foe_types=(10, 10))
+
+
 def tnt_drops(g, t, frames, rng):
     # 24 TNT barrels (grid 12) blown up by the walk's bombs: each blast's 1-in-100 roll on
     # its seed throws trinket 0x32 or 0x29 out of the pool
@@ -5300,6 +5307,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
     "items-brittle-bones": (brittle_bones, ["--set-stage=1", "--set-stage-type=0"]),
     "items-sulfuric-acid": (sulfuric_acid, ["--set-stage=1", "--set-stage-type=0"]),
+    "items-midas-touch": (midas_touch, ["--set-stage=1", "--set-stage-type=0"]),
     # Varicose Veins (452): every hit fires Tammy's Head's ring of tears
     "items-varicose-veins": (lambda g, t, f, r: items_hurt(g, t, f, r, [452]),
         ["--set-stage=1", "--set-stage-type=0"]),
