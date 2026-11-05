@@ -31270,8 +31270,8 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mu
         int* subtype, uint64_t* flags, float* dmg, float* fall_speed, float* fall_accel,
         float* scale) {
     int v = e->variant;
-    // Mongo Baby's copies and Bumbo's and Lil Monstro's shots are not ported
-    assert(v != 0x4a && v != 0x58 && v != 0x6c);
+    // Mongo Baby's copies and Bumbo's shots are not ported
+    assert(v != 0x4a && v != 0x58);
     *subtype = 0;
     *flags = 0;
     *dmg = 3.5f;
@@ -31334,6 +31334,16 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mu
         *scale = h.scale;
         *fall_speed = -g->player.tear_falling_speed;
         *fall_accel = g->player.tear_falling_accel;
+    } else if (v == 0x6c) {
+        // Lil Monstro: a blood tear (variant 1) of Random(2)'s size class with a Random()
+        // spread of scale, falling from a Random() height (its velocity's spread is drawn
+        // before these, in is_familiar_fire)
+        int k = (int)is_random_n(&g->mt, 2);
+        float f = is_random(&g->mt);
+        *subtype = 1;
+        *scale = (f * 0.05f + ((float)k * 0.4f + 0.9f)) * 0.8f;
+        *fall_speed = 0.0f - (is_random(&g->mt) * 15.0f + 5.0f);
+        *fall_accel = 0.5f;
     }
 }
 
@@ -31356,6 +31366,11 @@ IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir) {
     }
     float mult = is_has_collectible(p, 0xf7) ? 2.0f : 1.0f;
     int roll = e->variant == 0xb ? is_random_n(&g->mt, 10) + 1 : 0;
+    if (e->variant == 0x6c) {
+        // Lil Monstro's spread: a RandomUnitVector times Random(), doubled
+        float r = is_random(&g->mt);
+        v = v2_add(v, v2_mul(v2_mul(is_random_unit_vector(g), r), 2.0f));
+    }
     int subtype;
     uint64_t flags;
     float dmg, fall, accel, scale;
@@ -32444,23 +32459,42 @@ IS_FN void is_familiar_fire_brimstone(IsGame* g, int s, V2 dir) {
     f->head_frame_delay = 0x1e;
 }
 
-// Entity_Familiar::ai_lil_brimstone for Lil' Brimstone (0x3d): it charges while the player
-// shoots (FireCooldown counting down), and when the shooting stops with the charge spent it
-// fires the way it last faced; its head frames only draw
+// Entity_Familiar::ai_lil_brimstone for Lil' Brimstone (0x3d) and Lil Monstro (0x6c): it
+// charges while the player shoots (FireCooldown counting down), and when the shooting stops
+// with the charge spent it fires the way it last faced: the beam, or Lil Monstro's twelve
+// tears at 0.7 (each with its own spread) and its cough (Random(2): sound 0xc, else 0xb)
+// with the shoot pose held 15 frames. Out of a pose the head floats along the player's head
+// direction, else holds its charge pose: only their FlipX counts (the frames only draw)
 IS_FN void is_familiar_ai_lil_brimstone(IsGame* g, int s) {
-    IsFamiliar* f = &g->ent[s].u.familiar;
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
     const IsPlayer* p = &g->player;
     int dir = p->fire_direction;
     if ((v2_len(p->shoot_input) < 0.5f && !p->shoot_opposite) || dir == -1) {
         if (f->fire_cooldown < 0 && f->last_direction != -1) {
-            is_familiar_fire_brimstone(g, s, is_axis_dir(f->last_direction));
+            if (e->variant == 0x6c) {
+                for (int k = 0; k < 12; k++) {
+                    is_familiar_fire(g, e, v2_mul(is_axis_dir(f->last_direction), 0.7f));
+                }
+                is_sound(g, is_random_n(&g->mt, 2) == 0 ? 0xc : 0xb, 2);
+                f->head_frame_delay = 0xf;
+                is_familiar_play_shoot_anim(e, f->last_direction);
+            } else {
+                is_familiar_fire_brimstone(g, s, is_axis_dir(f->last_direction));
+            }
         }
         f->fire_cooldown = 0x1e;
+        dir = -1;
     } else {
         f->fire_cooldown--;
         f->last_direction = dir;
     }
     if (f->head_frame_delay < 9) {
+        if (dir == -1) {
+            is_familiar_play_float_anim(e, p->head_direction);
+        } else {
+            e->flip_x = f->last_direction == 0;   // play_charge_anim
+        }
         f->head_frame_delay = 8;
     } else {
         f->head_frame_delay--;
@@ -33451,6 +33485,10 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         is_ai_robobaby2(g, e);
         break;
     case 0x3d:
+        is_familiar_follow_parent(g, e);
+        is_familiar_ai_lil_brimstone(g, s);
+        break;
+    case 0x6c:
         is_familiar_follow_parent(g, e);
         is_familiar_ai_lil_brimstone(g, s);
         break;
