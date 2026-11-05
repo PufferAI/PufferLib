@@ -12983,7 +12983,7 @@ IS_FN int is_item_unported(int id) {
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
-        55, 58, 59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
+        58, 59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
         105, 107, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
 })
 
@@ -46955,8 +46955,12 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
     // for the compass is unported
     assert(is_has_collectible(p, 0x15) || is_has_collectible(p, 0x14d)
         || !is_has_trinket(g, p, 0x3b));
-    assert(!is_has_trinket(g, p, 0x37) && !is_has_collectible(p, 0x102)
-        && !is_has_collectible(p, 0x188) && !is_has_trinket(g, p, 0x77));
+    // Maggy's Faith (trinket 0x37): an eternal heart (two with Mom's Box as the active item)
+    if (is_has_trinket(g, p, 0x37)) {
+        is_add_eternal_hearts(g, (p->active_item == 0x1b7) + 1);
+    }
+    assert(!is_has_collectible(p, 0x102) && !is_has_collectible(p, 0x188)
+        && !is_has_trinket(g, p, 0x77));
     IsRng r = is_rng(g->lev.placement_seed, 2);
     p->item_rng[0x2c] = is_rng(is_rng_next(&r), 0xc);
     p->item_rng[0x144] = is_rng(is_rng_next(&r), 0xc);

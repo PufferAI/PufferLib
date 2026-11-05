@@ -5109,6 +5109,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # two (its 1800th always); no one-hit kills, so the rooms stay uncleared longer
     "walkthrough-louse": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 70,
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    # Maggy's Faith (trinket 55): the walk descends, and the next floor's TriggerNewStage adds
+    # an eternal heart
+    "walkthrough-maggys-faith": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 55,
+        descend=True), ["--set-stage=1", "--set-stage-type=0"]),
     # Dog Tooth (445): entering a room beside an unvisited secret room (or over a
     # crawlspace rock) queues its howl (the player's delayed voice)
     "walkthrough-dog-tooth": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 445),
