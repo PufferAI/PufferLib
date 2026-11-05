@@ -31331,8 +31331,13 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mu
         int* subtype, uint64_t* flags, float* dmg, float* fall_speed, float* fall_accel,
         float* scale) {
     int v = e->variant;
-    // Mongo Baby's copies and Bumbo's shots are not ported
-    assert(v != 0x4a && v != 0x58);
+    // Mongo Baby's copy (its SubType, the index into increase_mongo_idx's table) takes the
+    // copied baby's tear: Little Gish's (2), Little Steven's (3), Robo-Baby's (4), Ghost
+    // Baby's (6), Harlequin Baby's (7); a copied Rainbow Baby's (8) roll past 2 is always
+    // the third kind, the rest are plain (their tints only draw)
+    int c = v == 0x4a ? (int)e->subtype : -1;
+    // Bumbo's shots are not ported
+    assert(v != 0x58);
     *subtype = 0;
     *flags = 0;
     *dmg = 3.5f;
@@ -31341,24 +31346,24 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mu
     *scale = 0.8f;
     if (v == 0xc) {
         *flags = 2;
-    } else if (roll == 1 || v == 9) {
+    } else if (roll == 1 || v == 9 || c == 6) {
         *flags = 1;
-    } else if (roll == 2 || v == 10) {
+    } else if (roll == 2 || v == 10 || c == 7) {
         *subtype = 1;
         *dmg = 4.0f;
         *scale = 0.71999997f;
-    } else if (roll == 3) {
+    } else if (roll == 3 || c == 8) {
         *subtype = 1;
         *dmg = 3.0f;
         *fall_speed = 1.2f;
         *scale = 0.64000005f;
-    } else if (roll == 4 || v == 6) {
+    } else if (roll == 4 || v == 6 || c == 4) {
         *subtype = 1;
         *dmg = 5.0f;
         *scale = 0.848f;
-    } else if (roll == 5 || v == 4) {
+    } else if (roll == 5 || v == 4 || c == 2) {
         *flags = 0x200000008ull;
-    } else if (roll == 6 || v == 5) {
+    } else if (roll == 6 || v == 5 || c == 3) {
         *flags = 4;
         *fall_speed = -3.0f;
     } else if (roll == 7 || v == 0xd) {
@@ -31410,10 +31415,11 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mu
 
 // Entity_Familiar::fire_projectiles(Vector2 dir, false): the shot is 10 units a frame along
 // dir plus 1.2 times the player's velocity (Abel's aim shot subtracts it), at least 10
-// long; damage x2 with BFFS!. Rainbow Baby rolls the shot's kind first (Random(10) + 1);
-// Harlequin Baby and the roll's 9 fire two tears turned 0.2 to either side, Seraphim's is
-// slowed to 0.75. Each tear takes a RandomU32 seed, then its falling speed (Random) and
-// TearIndex (Random(2)) draws
+// long; damage x2 with BFFS! (twice more for Mongo Baby). Rainbow Baby (and Mongo Baby
+// copying it) rolls the shot's kind first (Random(10) + 1); Harlequin Baby (and its copy)
+// and the roll's 9 fire two tears turned 0.2 to either side, Seraphim's is slowed to 0.75.
+// Each tear takes a RandomU32 seed, then its falling speed (Random) and TearIndex
+// (Random(2)) draws
 IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir) {
     IsPlayer* p = &g->player;
     if (g->ent[0].dead) {
@@ -31426,7 +31432,11 @@ IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir) {
         v = v2_mul(v2_norm(v), 10.0f);
     }
     float mult = is_has_collectible(p, 0xf7) ? 2.0f : 1.0f;
-    int roll = e->variant == 0xb ? is_random_n(&g->mt, 10) + 1 : 0;
+    if (e->variant == 0x4a) {
+        mult = mult + mult;
+    }
+    int copy = e->variant == 0x4a ? (int)e->subtype : -1;
+    int roll = e->variant == 0xb || copy == 8 ? is_random_n(&g->mt, 10) + 1 : 0;
     if (e->variant == 0x6c) {
         // Lil Monstro's spread: a RandomUnitVector times Random(), doubled
         float r = is_random(&g->mt);
@@ -31445,7 +31455,7 @@ IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir) {
     assert(!is_has_trinket(g, p, 0x7f));   // the purple tint adds flag 4
     V2 shots[2] = {v, v};
     int n = 1;
-    if (roll == 9 || e->variant == 10) {
+    if (roll == 9 || e->variant == 10 || copy == 7) {
         shots[0] = v2_add(v, v2(-v.y * 0.2f, v.x * 0.2f));
         shots[1] = v2_add(v, v2(v.y * 0.2f, -v.x * 0.2f));
         n = 2;
@@ -31493,6 +31503,26 @@ IS_FN void is_familiar_fire_laser(IsGame* g, IsEnt* e, V2 dir) {
     is_laser_update(g, l);
 }
 
+// Entity_Familiar::increase_mongo_idx: after each shot Mongo Baby moves its copy (SubType) to
+// the next baby of its table the player holds (Brother Bobby, Demon Baby, Little Gish, Little
+// Steven, Robo-Baby, Sister Maggy, Ghost Baby, Harlequin Baby, Rainbow Baby, Rotten Baby,
+// Lil Loki), cycling; holding none leaves 0
+IS_FN void is_increase_mongo_idx(IsGame* g, IsEnt* e) {
+    static const int16_t copies[11] = {8, 113, 99, 100, 95, 67, 163, 167, 174, 268, 435};
+    if (e->variant != 0x4a) {
+        return;
+    }
+    uint32_t u = (uint32_t)e->subtype;
+    e->subtype = 0;
+    for (int k = 0; k < 11; k++) {
+        u = (uint32_t)((int)(u + 1) % 11);
+        if (is_has_collectible(&g->player, copies[u])) {
+            e->subtype = (int)u;
+            return;
+        }
+    }
+}
+
 // Entity_Familiar::shoot: the familiar fires along the player's head direction, half a
 // second apart (0x1e frames, 0x3c for variant 0x51)
 IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
@@ -31504,7 +31534,7 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
     if (0 < f->fire_cooldown) {
         f->fire_cooldown--;
     }
-    assert(e->variant != 0x4a);   // the mongo baby's subtype weapon
+    int copy = e->variant == 0x4a ? (int)e->subtype : -1;   // Mongo Baby's copied baby
     int dir = p->fire_direction;   // the familiar reads FireDirection, not HeadDirection
     if (dir == -1) {
         if (f->head_frame_delay < 0) {
@@ -31544,9 +31574,9 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
                     }
                 }
             }
-        } else if (e->variant == 6) {
+        } else if (e->variant == 6 || copy == 4) {
             is_familiar_fire_laser(g, e, is_axis_dir(dir));
-        } else if (e->variant == 0x36) {
+        } else if (e->variant == 0x36 || copy == 9) {
             assert(0);   // Rotten Baby's AddBlueFlies / pick_enemy_target
         } else if (e->variant == 0x61) {
             for (int k = 0; k < 4; k++) {
@@ -31564,6 +31594,7 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
             f->fire_cooldown = p->max_fire_delay + 1;
         }
         f->head_frame_delay = 0x12;
+        is_increase_mongo_idx(g, e);
     }
     // LAB_0058165b: the shot/float animation (a shot's own frame decrements the delay it
     // just set, 0x12 -> 0x11)
@@ -31611,7 +31642,7 @@ IS_FN void is_ai_demonbaby(IsGame* g, int s) {
             is_tear_set_scale(tear, 0.9f);
             assert(!is_has_trinket(g, &g->player, 0x7f));
         }
-        assert(e->variant != 0x4a);   // increase_mongo_idx
+        is_increase_mongo_idx(g, e);
     }
     if (0 < f->head_frame_delay) {
         f->head_frame_delay--;
@@ -32748,6 +32779,17 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     }
     case 2:
         is_ai_demonbaby(g, s);
+        break;
+    case 0x4a:
+        // Mongo Baby: as Demon Baby while copying it (SubType 1), or while the player holds
+        // Demon Baby and is not shooting; otherwise it follows and shoots its copy's shot
+        if (e->subtype == 1 || (is_has_collectible(&g->player, 0x71)
+                && g->player.fire_direction == -1)) {
+            is_ai_demonbaby(g, s);
+        } else {
+            is_familiar_follow_parent(g, e);
+            is_familiar_shoot(g, e);
+        }
         break;
     case 3:
     case 0x3b:

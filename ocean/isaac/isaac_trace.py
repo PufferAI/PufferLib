@@ -4990,6 +4990,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Depression (469): the follower lays Aquarius' creep on most third frames
     "items-depression": (lambda g, t, f, r: items_walk(g, t, f, r, [469], bits=2 | 16 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Mongo Baby (322) copies the held babies in turn: Rainbow Baby's (174) roll (past 2 always
+    # the third kind) and Robo-Baby's (95) beam, at twice the damage
+    "items-mongo-rainbow": (lambda g, t, f, r: items_walk(g, t, f, r, [322, 174],
+        bits=2 | 4 | 64, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-mongo-robo": (lambda g, t, f, r: items_walk(g, t, f, r, [322, 95],
+        bits=2 | 64 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0
     # (267) flies where the shoot buttons point and beams the nearest gaper every 10th frame
     "items-robo-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [95],
