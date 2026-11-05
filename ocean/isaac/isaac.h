@@ -32520,6 +32520,51 @@ IS_FN void is_familiar_fire_brimstone(IsGame* g, int s, V2 dir) {
     f->head_frame_delay = 0x1e;
 }
 
+// Entity_Familiar::ai_gemini for the Gemini familiar (0x4f): it looks for an enemy from the
+// player's position (pick_enemy_target within 180, 225 with BFFS!, every frame); without one
+// it counts its FireCooldown down and follows. With one (FireCooldown 15) it charges it,
+// except past 150 (187.5) from the player, where the leash pulls it back (0.9 of the gap to
+// the leash's end, then the part of its velocity heading away turned back) and a target
+// beyond the search radius from the player is dropped; its velocity then damps by 0.9. Its
+// rage poses only draw
+IS_FN void is_familiar_ai_gemini(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    int bffs = is_has_collectible(&g->player, 0xf7);
+    float radius = bffs ? 225.0f : 180.0f;
+    float leash = bffs ? 187.5f : 150.0f;
+    V2 pp = g->ent[0].pos;
+    V2 dir = v2_sub(pp, e->pos);
+    float len = v2_len(dir);
+    dir = v2_div(dir, len);
+    V2 saved = e->pos;
+    e->pos = pp;
+    is_familiar_pick_target(g, e, radius, 1);
+    e->pos = saved;
+    if (e->target < 0) {
+        if (0 < f->fire_cooldown) {
+            f->fire_cooldown--;
+        }
+        is_familiar_follow_parent(g, e);
+        return;
+    }
+    f->fire_cooldown = 0xf;
+    if (leash < len) {
+        V2 end = v2_sub(pp, v2_resize(dir, leash));
+        e->vel = v2_add(e->vel, v2_mul(v2_sub(end, e->pos), 0.9f));
+        float q = v2_dot(v2(-dir.x, -dir.y), e->vel) / v2_len(e->vel);
+        if (0.0f <= q) {
+            e->vel = v2_add(e->vel, v2_resize(dir, q));
+        }
+        if (radius < v2_len(v2_sub(pp, g->ent[e->target].pos))) {
+            e->target = -1;
+        }
+    } else {
+        e->vel = v2_add(e->vel, v2_norm(v2_sub(g->ent[e->target].pos, e->pos)));
+    }
+    e->vel = v2_mul(e->vel, 0.9f);
+}
+
 // Entity_Familiar::ai_lil_brimstone for Lil' Brimstone (0x3d) and Lil Monstro (0x6c): it
 // charges while the player shoots (FireCooldown counting down), and when the shooting stops
 // with the charge spent it fires the way it last faced: the beam, or Lil Monstro's twelve
@@ -33552,6 +33597,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x6c:
         is_familiar_follow_parent(g, e);
         is_familiar_ai_lil_brimstone(g, s);
+        break;
+    case 0x4f:
+        is_familiar_ai_gemini(g, s);
         break;
     case 0x57:
         is_ai_lil_gurdy(g, s);
