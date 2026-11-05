@@ -689,6 +689,7 @@ typedef struct IsTear {
     int stick_target;               // +0x7c8 StickTarget (slot, -1: none)
     V2 stick_diff;                  // +0x7d0 its offset from the target
     int stick_timer;                // +0x7d8 StickTimer
+    int tz_laser, tz_partner;       // +0x7e0, +0x7e8 Technology Zero's beam and partner tear
     uint8_t can_trigger_streak_end; // +0x16b0
     V2 displacement;                // +0x16b4 PositionDisplacement
     int n_hit;                      // +0x770 std::set<int> of hit entity Indexes
@@ -1651,6 +1652,33 @@ IS_FN int is_sprite_null(const IsSprite* sp, int name) {
     return is_sprite_null_key(sp, name) != NULL;
 }
 
+// ANM2::GetNullFrame(anim, null, key): the file's first animation of that name, its keys
+// for the file's null of that name (the last one so named), the key-th of them; NULL when
+// any is missing
+IS_FN const IsNullKey* is_anm2_null_key(int file, int anim, int name, int key) {
+    const IsAnm2* f = &IS_TAB(IS_ANM2)[file];
+    int id = -1;
+    for (int i = 0; i < f->n_nulls; i++) {
+        if (IS_TAB(IS_ANM2_NULLS)[f->first_null + i] == name) {
+            id = i;
+        }
+    }
+    for (int k = 0; k < f->n_anims; k++) {
+        const IsAnim* a = &IS_TAB(IS_ANIMS)[f->first_anim + k];
+        if (a->name != anim) {
+            continue;
+        }
+        for (int j = 0; j < a->n_nanims && id >= 0; j++) {
+            const IsNullAnim* na = &IS_TAB(IS_NULL_ANIMS)[a->first_nanim + j];
+            if (na->null == id) {
+                return key < na->n_keys ? &IS_TAB(IS_NULL_KEYS)[na->first_key + key] : NULL;
+            }
+        }
+        return NULL;
+    }
+    return NULL;
+}
+
 // ANM2::SetLastFrame: AnimationState::SetEndPosition advances to the last frame
 IS_FN void is_sprite_set_last_frame(IsSprite* sp) {
     if (sp->base.anim >= 0) {
@@ -2323,6 +2351,8 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
     t->stick_target = -1;
     t->stick_diff = v2(0, 0);
     t->stick_timer = 0;
+    t->tz_laser = -1;
+    t->tz_partner = -1;
 }
 
 IS_FN void is_npc_init(IsGame* g, IsEnt* e);
@@ -2975,6 +3005,10 @@ IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int 
     V2 offset, int parent);
 IS_FN void is_laser_update(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
+IS_FN int is_fire_tech_laser(IsGame* g, V2 pos, int kind, V2 dir, int one_hit, V2 offset);
+IS_FN V2 is_laser_offset(IsGame* g, int kind, V2 dir);
+IS_FN void is_remove(IsEnt* e);
+IS_FN float is_angle_degrees(V2 v);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
@@ -3140,9 +3174,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
     // the flags whose Update branches are not ported: wiggle, pulse, spiral, flat, square,
-    // glow, tractor beam, 1 << 44, acid, laser, 1 << 57, laser shot, flat stone and
-    // Ludovico's
-    assert(!(t->tear_flags & 0x1e8111018e000400ull));
+    // glow, tractor beam, 1 << 44, acid, 1 << 57, laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1e0111018e000400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3180,6 +3213,78 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         g->ent[w].u.eff.sprite_scale = v2(k, k);
         is_effect_update(g, w);
         is_hook(g, 'E', w);
+    }
+    // Technology Zero (1 << 55): a tear with no partner pairs with the nearest other tear
+    // QueryRadius(350) finds (DistanceSquared under 129600) unless that one's partner is
+    // this tear, and without a beam fires the player's left-eye thin beam at it (FireTechLaser
+    // kind 0 on a coin flip's eye, not OneHit): SubType 4, spectral, parented to the tear but
+    // not following it. While the tear and its partner live, the beam aims from the tear's
+    // next position (offset and velocity added) at the partner's, reaches that far, gets
+    // three more frames and goes past 350 (a new one updates at once); a dead tear or partner
+    // removes it (its reference clears with the frame's removals)
+    if (t->tear_flags & 0x80000000000000ull) {
+        int fresh = 0;
+        if (t->tz_partner < 0) {
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_radius(g, e->pos, 350.0f, -1, q);
+            float best = 129600.0f;
+            int mate = -1;
+            for (int k = 0; k < nq; k++) {
+                const IsEnt* o = &g->ent[q[k]];
+                if (q[k] != s && o->type == 2) {
+                    float d2 = v2_dist_sq(o->pos, e->pos);
+                    if (d2 < best) {
+                        mate = q[k];
+                        best = d2;
+                    }
+                }
+            }
+            if (mate >= 0 && g->ent[mate].u.tear.tz_partner != s) {
+                V2 from = v2_add(v2_add(e->pos, e->vel), e->pos_offset);
+                V2 d = v2_sub(v2_add(g->ent[mate].pos, g->ent[mate].pos_offset), from);
+                fresh = t->tz_laser < 0;
+                if (fresh) {
+                    (void)is_random_n(&g->mt, 2);   // the left eye's coin flip (depth only)
+                    V2 dir = v2_norm(d);
+                    int b = is_fire_tech_laser(g, e->pos, 0, dir, 0, is_laser_offset(g, 0, dir));
+                    IsEnt* be = &g->ent[b];
+                    be->subtype = 4;
+                    be->u.laser.tear_flags = 1;
+                    be->u.laser.sample_flags = 1;
+                    be->parent = s;
+                    be->u.laser.no_follow = 1;
+                    t->tz_laser = b;
+                }
+                t->tz_partner = mate;
+            }
+        }
+        int live = !e->dead && t->tz_partner >= 0 && !g->ent[t->tz_partner].dead;
+        if (!live && t->tz_laser >= 0) {
+            is_remove(&g->ent[t->tz_laser]);
+        }
+        if (t->tz_laser >= 0 && t->tz_partner >= 0) {
+            IsEnt* be = &g->ent[t->tz_laser];
+            IsLaser* l = &be->u.laser;
+            const IsEnt* m = &g->ent[t->tz_partner];
+            V2 from = v2_add(v2_add(e->pos, e->vel), e->pos_offset);
+            V2 d = v2_sub(v2_add(m->pos, m->pos_offset), from);
+            float len = v2_len(d);
+            // Entity_Laser::SetAngleDegrees
+            float a = is_angle_degrees(d);
+            l->start_angle = a;
+            l->last_angle = l->angle;
+            l->angle = a;
+            be->sprite_rotation = a - 90.0f;
+            l->max_distance = len;
+            l->timeout = 3;
+            be->pos = v2_sub(v2_add(v2_add(e->pos, e->pos_offset), e->vel), l->offset);
+            if (350.0f < len) {
+                is_remove(be);
+            }
+            if (fresh) {
+                is_laser_update(g, t->tz_laser);
+            }
+        }
     }
     if (e->dead) {
         // the death splash: the switch on Variant picks the impact sound and the effect
@@ -6859,7 +6964,7 @@ IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m);
 IS_FN void is_laser_do_damage(IsGame* g, int s, int os, float dmg, int full) {
     IsEnt* e = &g->ent[s];
     IsEnt* o = &g->ent[os];
-    assert(e->subtype == 0);   // a circle laser (SubType 1..3) is the player's
+    assert(e->subtype == 0 || e->subtype == 4);   // a circle laser (1..3) is the player's
     if (o->type == 1) {
         is_player_take_damage(g, 1.0f, 8, e->spawner_ent);   // the laser's SpawnerEntity
     } else {
@@ -7268,7 +7373,7 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
 IS_FN void is_laser_damage(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
-    assert(e->subtype == 0);
+    assert(e->subtype == 0 || e->subtype == 4);   // not a circle laser
     // The distance multiplier in damage() applies only to circle lasers.
     V2 off = v2_mul(l->offset, 0.8f);
     is_laser_damage_grid(g, s, 1, off);
@@ -7438,7 +7543,7 @@ IS_FN void is_laser_sample(IsGame* g, int s) {
 IS_FN IS_NOINLINE void is_laser_update_laser(IsGame* g, int s, int interpolated) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
-    assert(e->subtype == 0);
+    assert(e->subtype == 0 || e->subtype == 4);   // not a circle laser
     if (0 <= e->parent && !l->no_follow) {
         if (!v2_is_zero(e->target_pos)) {
             e->pos = e->target_pos;
@@ -7615,7 +7720,7 @@ IS_FN IS_NOINLINE void is_laser_init_laser(IsGame* g, int s) {
             sampled = l->rotating;
         }
         if (sampled) {
-            assert(e->subtype == 0);   // Entity_Laser::update_circle_laser
+            assert(e->subtype == 0 || e->subtype == 4);   // Entity_Laser::update_circle_laser
             l->sample = 1;
             IsHomingLaser* h = is_homing_alloc(g, l);
             h->radius = l->homing_type == 1 ? 400.0f : 120.0f;
@@ -7673,13 +7778,42 @@ IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int 
     return s;
 }
 
+// Entity_Player::get_laser_offset: get_costume_null_pos(the kind's null, true, dir) over 0.65
+// (GetDistance). The null is key 1 of the head animation dir faces (Up/Down when |x| <= |y|)
+// in the player's sprite, overridden by a worn costume's: Technology's, the one costume with
+// such a null, worn while held. It scales by SpriteScale and the head layer's scale around
+// (0, -5), both 1: the items that resize the player (AddCollectible's Magic Mushroom, Leo,
+// Mini Mush and Binky) are unported here. Mom's Eye's null faces backwards; the mouth's
+// kinds (the Brimstone costumes) and the tractor's are unported
+IS_FN V2 is_laser_offset(IsGame* g, int kind, V2 dir) {
+    static const int names[7] = {IS_NU_LeftEye, IS_NU_RightEye, IS_NU_Forehead, -1, -1,
+        IS_NU_MomsEye, -1};
+    const IsPlayer* p = &g->player;
+    assert(0 <= kind && kind < 7 && names[kind] >= 0);
+    assert(!is_has_collectible(p, 0xc) && !is_has_collectible(p, 0x12e)
+        && !is_has_collectible(p, 0x47) && !is_has_collectible(p, 0x1b6));
+    assert(g->ent[0].variant == 0 && !(dir.x == 0.0f && dir.y == 0.0f));
+    V2 d = kind == 5 ? v2_mul(dir, -1.0f) : dir;
+    int anim = fabsf(d.x) <= fabsf(d.y) ? (d.y < 0.0f ? IS_AN_HeadUp : IS_AN_HeadDown)
+        : (0.0f <= d.x ? IS_AN_HeadRight : IS_AN_HeadLeft);
+    int file = IS_TAB(IS_CONFIGS)[g->ent[0].config].anm2;   // the player's own sprite
+    const IsNullKey* k = is_anm2_null_key(file, anim, names[kind], 1);
+    if (is_has_collectible(p, 0x44)) {
+        const IsNullKey* c = is_anm2_null_key(IS_ANM2_characters_068_technology_anm2, anim,
+            names[kind], 1);
+        k = c != NULL ? c : k;
+    }
+    assert(k != NULL);   // the player's sprite has every head animation's nulls
+    return v2(k->x / 0.65f, k->y / 0.65f);
+}
+
 // Entity_Player::FireTechLaser: the player's thin beam (variant 2, 3 frames) from pos along
 // dir, OneHit as asked, GridCollisionClass 6. Kind 2 (the forehead's) takes a random tear
 // flag on Random(100) < 5, the others the player's flags; kind 1 (the right eye's) deals the
 // player's Damage, the others a random eye's GetTearHitParams damage (the laser weapon's
-// differs from the tears' only in the scale). `offset` is get_laser_offset's for the kind:
-// its costume nulls are unported, so callers pass the offset they then set themselves.
-// The colour and the eye's depth only draw.
+// differs from the tears' only in the scale). `offset` is get_laser_offset's for the kind
+// (is_laser_offset), or what the caller sets right after. The colour and the eye's depth
+// only draw.
 IS_FN int is_fire_tech_laser(IsGame* g, V2 pos, int kind, V2 dir, int one_hit, V2 offset) {
     IsPlayer* p = &g->player;
     float angle = is_radians_to_degrees((float)is_atan2((double)dir.y, (double)dir.x));
@@ -7732,6 +7866,12 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
         }
         if (e->type == 2 && e->u.tear.stick_target == dead) {
             e->u.tear.stick_target = -1;   // the sticky tear's StickTarget
+        }
+        if (e->type == 2 && e->u.tear.tz_laser == dead) {
+            e->u.tear.tz_laser = -1;   // Technology Zero's beam and partner
+        }
+        if (e->type == 2 && e->u.tear.tz_partner == dead) {
+            e->u.tear.tz_partner = -1;
         }
         if (10 <= e->type && e->type < 1000 && e->u.npc.entity_ref == dead) {
             e->u.npc.entity_ref = -1;   // Chub's swallowed entity, The Frail's beam
@@ -38924,12 +39064,13 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // Only variant 9 branches in the body (10 against shots only; 2's and 0x1e's particles need
 // flag 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
 // (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Mysterious
-// Liquid (1 << 43) and Pop! (1 << 56) act in the tear's own update only, Holy Light's beam
-// (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
+// Liquid (1 << 43), Technology Zero (1 << 55) and Pop! (1 << 56) act in the tear's own
+// update only, Holy Light's beam (1 << 37) in ApplyTearFlagEffects. The sticky tears
+// (1 << 35, 1 << 46) stick here
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9
-        && !(tr->tear_flags & ~(0x112eeba01fd73ffull | 0x20000000000000ull)));
+    assert(t->variant != 9 && !(tr->tear_flags
+        & ~(0x112eeba01fd73ffull | 0x20000000000000ull | 0x80000000000000ull)));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -46171,6 +46312,39 @@ IS_FN void is_render(IsGame* g) {
     is_hook(g, 'R', 0);
 }
 
+// Entity_Tear::Interpolate's Technology Zero step (FUN_006c5af0, before the tear's own
+// Entity::Interpolate): on the odd manager frame a linked tear re-aims its beam as its update
+// does (no timeout, no 350 cut), from its logic position at the partner's. A partner earlier
+// in the update list has already moved half its step (Entity::Interpolate: Velocity times
+// Friction over 2, unless EntityFlags 2; its grid check after the move is left out); those
+// moves are reverted before the next logic update. k is the tear's place in the list
+IS_FN void is_tear_interpolate_tech_zero(IsGame* g, int s, int k) {
+    IsEnt* e = &g->ent[s];
+    IsTear* t = &e->u.tear;
+    if (!(t->tear_flags & 0x80000000000000ull) || t->tz_laser < 0 || t->tz_partner < 0) {
+        return;
+    }
+    const IsEnt* m = &g->ent[t->tz_partner];
+    V2 at = m->pos;
+    for (int j = 1; j < k; j++) {
+        if (g->order[j] == t->tz_partner && !(m->flags & 2)) {
+            at = v2_add(at, v2_div(v2_mul(m->vel, m->friction), 2.0f));
+        }
+    }
+    IsEnt* be = &g->ent[t->tz_laser];
+    IsLaser* l = &be->u.laser;
+    V2 from = v2_add(v2_add(e->pos, e->vel), e->pos_offset);
+    V2 d = v2_sub(v2_add(at, m->pos_offset), from);
+    // Entity_Laser::SetAngleDegrees
+    float a = is_angle_degrees(d);
+    l->start_angle = a;
+    l->last_angle = l->angle;
+    l->angle = a;
+    be->sprite_rotation = a - 90.0f;
+    l->max_distance = v2_len(d);
+    be->pos = v2_sub(v2_add(v2_add(e->pos, e->pos_offset), e->vel), l->offset);
+}
+
 // One logic frame (two 60 Hz manager frames, each rendering first): the odd frame only
 // updates the player (its interpolation update and grid collision); the even frame
 // advances the frame counter and runs Level::Update (Room::Update, see is_level_update).
@@ -46245,12 +46419,15 @@ overlay_update:
     is_player_update(g, held, 1);
     is_hook(g, 'P', 1);
     is_player_collide_with_grid(g, &g->ent[0], 0);
-    // Entity_Laser::Interpolate runs update_laser on the odd manager frame. Position is
-    // reverted before the next logic update, but fade and rotation changes persist.
+    // Entity_Tear::Interpolate's beam re-aim, then Entity_Laser::Interpolate's update_laser on
+    // the odd manager frame, in the update list's order. Position is reverted before the
+    // next logic update, but fade and rotation changes persist.
     for (int k = 1; k < g->n_order; k++) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
-        if (e->exists && e->type == 7 && !e->u.laser.first_update) {
+        if (e->exists && e->type == 2) {
+            is_tear_interpolate_tech_zero(g, s, k);
+        } else if (e->exists && e->type == 7 && !e->u.laser.first_update) {
             V2 pos = e->pos;
             is_laser_update_laser(g, s, 1);
             e->pos = pos;

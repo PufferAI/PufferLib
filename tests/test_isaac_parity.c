@@ -301,6 +301,8 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         t->stick_target = addr_slot(G(uint64_t, b, 0x7c8));
         t->stick_diff = G(V2, b, 0x7d0);
         t->stick_timer = G(int, b, 0x7d8);
+        t->tz_laser = addr_slot(G(uint64_t, b, 0x7e0));
+        t->tz_partner = addr_slot(G(uint64_t, b, 0x7e8));
         t->can_trigger_streak_end = G(uint8_t, b, 0x16b0);
         t->displacement = G(V2, b, 0x16b4);
     }
@@ -1791,6 +1793,8 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_I(u.tear.tear_index);
         CMP_I(u.tear.multidim);
         CMP_I(u.tear.stick_target);
+        CMP_I(u.tear.tz_laser);
+        CMP_I(u.tear.tz_partner);
         CMP_F(u.tear.stick_diff.x);
         CMP_F(u.tear.stick_diff.y);
         // Entity_Tear::Init leaves StickTimer as it was: only a stuck tear's counts

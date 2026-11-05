@@ -111,6 +111,10 @@ def anm2s(data):
     files = sorted(({anm2_file(e, data) for e in data["entities"]}
         | {f for f in data["anm2"] if f.startswith("grid/")}
         | {"ui/ui_fortunepaper.anm2", "ui/boss/versusscreen.anm2"}) & set(data["anm2"]))
+    # the costume ANM2s whose nulls gameplay reads (Entity_Player::get_costume_null_pos for
+    # the beams' offsets), after the sorted ones so every other index stays put
+    costumes = [f for f in ["characters/068_technology.anm2"] if f in data["anm2"]]
+    files += costumes
     anim_names = {a["name"] for f in files for a in data["anm2"][f]["animations"]}
     event_names = {n for f in files for n in data["anm2"][f]["events"].values()}
     null_names = {n for f in files for n in data["anm2"][f]["nulls"].values()}
@@ -153,7 +157,7 @@ def anm2s(data):
                 len(narows) - first_nanim))
             trows += ["{%d, %d}" % t for t in x["triggers"]]
     index = {f: i for i, f in enumerate(files)}
-    doors = [f for f in files if f.startswith("grid/") or f.startswith("ui/")]
+    doors = [f for f in files if f.startswith("grid/") or f.startswith("ui/") or f in costumes]
     anm2_id = ident("IS_ANM2_", doors)
     out += ["enum {  // the grid entities' own sprites (the door kinds, the plate, the fire)",
         "             // and the HUD's and the room transition's own ANM2s"]
