@@ -15836,13 +15836,10 @@ IS_FN IS_NOINLINE void is_slot_update(IsGame* g, int s) {
                 break;
             }
             if (is_rng_int(&e->drop_rng, 0xf) == 0) {
-                // History::HasCollectible(0x87) and PersistentGameData::Unlocked(0x93) are
-                // save state no trace carries: the recording sandbox's save has neither, so
-                // the rare 0x77 never replaces 0x87
-                int item;
-                (void)is_rng_int(&e->drop_rng, 2);
-                assert(!is_unlocked(g, 0x93));
-                item = 0x87;
+                // the IV Bag (0x87), or the Blood Bag (0x77) when it is unlocked (0x93) and
+                // either a Random(2) is 0 or the run already had the IV Bag (History)
+                int r = (int)is_rng_int(&e->drop_rng, 2);
+                int item = (r == 0 || g->history[0x87]) && is_unlocked(g, 0x93) ? 0x77 : 0x87;
                 is_remove(e);
                 (void)is_mt_u32(&g->mt);
                 is_cosmetic_effect(g, 1);
