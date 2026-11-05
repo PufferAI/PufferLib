@@ -4881,6 +4881,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # enemies it sees within 150, its animation sped by its speed
     "items-papa-fly": (lambda g, t, f, r: items_walk(g, t, f, r, [430], bits=2 | 4 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Fate's Reward (361): the follower fires the player's own tears (a random eye's
+    # GetTearHitParams) every 60 frames along the fire direction
+    "items-fates-reward": (lambda g, t, f, r: items_walk(g, t, f, r, [361], bits=2 | 4 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Technology Zero (524): each tear links to its nearest tear with a thin beam that
     # follows both (re-aimed on the odd frames too) and goes past 350
     "items-technology-zero": (lambda g, t, f, r: items_walk(g, t, f, r, [524],

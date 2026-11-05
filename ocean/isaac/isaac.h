@@ -3750,15 +3750,15 @@ typedef struct IsTearHit {
     float height;
 } IsTearHit;
 
-// Entity_Player::GetTearHitParams for the tears weapon (1) at the plain damage multiplier
-// (1.0), block by block (an unported item's block is left out: its pickup asserts). eye is
-// the side the tear leaves from (-1 the left); the luck scalings are float products,
-// truncated
-IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
+// Entity_Player::GetTearHitParams for the tears weapon (1) at the damage multiplier mult
+// (which only scales the tear: the damage returned is the player's), block by block (an
+// unported item's block is left out: its pickup asserts). eye is the side the tear leaves
+// from (-1 the left); the luck scalings are float products, truncated
+IS_FN IsTearHit is_tear_hit_params_mult(IsGame* g, int eye, float mult) {
     IsPlayer* p = &g->player;
     float dmg = p->damage;
-    float scale = (float)((double)(dmg * 0.04f * 1.0f + 0.6f)
-        + sqrt((double)(1.0f * dmg)) * 0.15000000596046448);
+    float scale = (float)((double)(dmg * 0.04f * mult + 0.6f)
+        + sqrt((double)(mult * dmg)) * 0.15000000596046448);
     uint64_t flags = p->tear_flags;
     float height = p->tear_height;
     int variant = 0;
@@ -4037,6 +4037,11 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
     }
     IsTearHit h = {variant, flags, dmg, scale, height};
     return h;
+}
+
+// GetTearHitParams at the plain damage multiplier (1.0)
+IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
+    return is_tear_hit_params_mult(g, eye, 1.0f);
 }
 
 // Entity_Player::FireTearEx for a plain shot: GetTearHitParams' damage/scale/height,
@@ -31258,13 +31263,15 @@ IS_FN void is_familiar_play_float_anim(IsEnt* e, int dir) {
 // falling speed and acceleration and scale. `roll` is Rainbow Baby's kind for the shot
 // (1..10, 0 for the others), each kind another familiar's tear; the charm tears (Ball of
 // Bandages L2-L4 and the roll's 8) draw their one-in-ten charm here. The tints are render
-// only, so Sister Maggy's and Lil Loki's red shots and the roll's 9 and 10 are plain
-IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, int* subtype,
-        uint64_t* flags, float* dmg, float* fall_speed, float* fall_accel, float* scale) {
+// only, so Sister Maggy's and Lil Loki's red shots and the roll's 9 and 10 are plain.
+// `mult` is the shot's damage multiplier (BFFS!), which Incubus and Fate's Reward also
+// hand to GetTearHitParams
+IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mult,
+        int* subtype, uint64_t* flags, float* dmg, float* fall_speed, float* fall_accel,
+        float* scale) {
     int v = e->variant;
-    // Mongo Baby's copies, Incubus and Fate's Reward (GetTearHitParams with their own damage
-    // multiplier and eye) and Bumbo's and Lil Monstro's shots are not ported
-    assert(v != 0x4a && v != 0x50 && v != 0x51 && v != 0x58 && v != 0x6c);
+    // Mongo Baby's copies and Bumbo's and Lil Monstro's shots are not ported
+    assert(v != 0x4a && v != 0x58 && v != 0x6c);
     *subtype = 0;
     *flags = 0;
     *dmg = 3.5f;
@@ -31311,6 +31318,22 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, int* sub
         // Cain's Other Eye: the damage of the player's right-eye tear (GetTearHitParams'
         // rolls included), the plain tear's look
         *dmg = is_tear_hit_params(g, 1).damage;
+    } else if (v == 0x50 || v == 0x51) {
+        // Incubus and Fate's Reward: a random eye's player tear (GetTearHitParams at the
+        // shot's multiplier) less Mulligan (0x800), the HP drop (0x8000) and 1 << 60,
+        // explosive (0x1000) with Ipecac, at the player's tear falling speed (negated) and
+        // acceleration
+        int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
+        IsTearHit h = is_tear_hit_params_mult(g, eye, mult);
+        *subtype = h.variant;
+        *dmg = h.damage;
+        *flags = h.flags & 0xefffffffffff77ffull;
+        if (is_has_collectible(&g->player, 0x95)) {
+            *flags |= 0x1000;
+        }
+        *scale = h.scale;
+        *fall_speed = -g->player.tear_falling_speed;
+        *fall_accel = g->player.tear_falling_accel;
     }
 }
 
@@ -31336,7 +31359,10 @@ IS_FN int is_familiar_fire(IsGame* g, IsEnt* e, V2 dir) {
     int subtype;
     uint64_t flags;
     float dmg, fall, accel, scale;
-    is_familiar_tear_params(g, e, roll, &subtype, &flags, &dmg, &fall, &accel, &scale);
+    is_familiar_tear_params(g, e, roll, mult, &subtype, &flags, &dmg, &fall, &accel, &scale);
+    // the Balloon Tear's (0x23) arc from TearHeight and ShotSpeed: no ported item's
+    // GetTearHitParams gives that variant
+    assert(subtype != 0x23);
     if (e->variant == 0x5c) {
         v = v2_mul(v, 0.75f);
     }
