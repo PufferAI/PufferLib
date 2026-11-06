@@ -3892,15 +3892,15 @@ def altrock_fart(g, t, frames, rng, seed):
     walk(g, t, frames, rng, bits=2 | 4 | 8 | 32 | 128)
 
 
-def items_bombs(g, t, frames, rng, item):
-    # a bomb item's bombs (one every 40 frames) among gapers and flies: the blast's status
-    # effects and the item's room-wide ones reach them
+def items_bombs(g, t, frames, rng, item, every=40):
+    # a bomb item's bombs (one every `every` frames) among gapers and flies: the blast's
+    # status effects and the item's room-wide ones reach them
     g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) '
         'p:AddCollectible(%d, 0, true) p:AddBombs(30) return 1' % item)
     for cx, cy, typ in ((3, 2, 10), (9, 2, 10), (6, 5, 13), (3, 5, 13)):
         g.lua("Isaac.Spawn(%d, 0, 0, Vector(%d, %d), Vector(0, 0), nil) return 1"
             % (typ, 40 + 40 * cx, 120 + 40 * cy))
-    walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=40)
+    walk(g, t, frames, rng, True, 2 | 8 | 128, bomb=every)
 
 
 def black_poop(g, t, frames, rng):
@@ -4458,6 +4458,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=3", "--set-stage-type=0"]),
     "black-poop": (black_poop, ["--set-stage=1", "--set-stage-type=0"]),
     "items-mega-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 106),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    # Fast Bombs (517): no bomb cooldown, so a press every 6 frames drops a bomb each time
+    "items-fast-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 517, every=6),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-butt-bombs": (lambda g, t, f, r: items_bombs(g, t, f, r, 209),
         ["--set-stage=1", "--set-stage-type=0"]),

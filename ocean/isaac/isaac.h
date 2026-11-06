@@ -2744,7 +2744,7 @@ IS_FN int is_get_bomb_variant(const IsPlayer* p, uint64_t flags, int small) {
 
 // Entity_Player::control_bombs: a triggered bomb button drops a bomb of the player's
 // variant with its GetBombFlags (SetTearFlags' bomb layers are sprites) and starts the
-// 30-frame cooldown
+// 30-frame cooldown (none with Fast Bombs)
 IS_FN void is_player_control_bombs(IsGame* g, uint32_t pressed, int interp) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -2760,8 +2760,8 @@ IS_FN void is_player_control_bombs(IsGame* g, uint32_t pressed, int interp) {
     if (!(0 < p->num_bombs || p->golden_bomb) || 0 < p->bomb_cooldown) {
         return;
     }
-    p->bomb_cooldown = 0x1e;
-    assert(!is_has_collectible(p, 0x205));   // the fast bomb
+    // Fast Bombs: no cooldown (MakeFastBomb only picks the bomb's sprite layers)
+    p->bomb_cooldown = is_has_collectible(p, 0x205) ? 0 : 0x1e;
     int variant = is_get_bomb_variant(p, 0, 0);
     uint64_t flags = is_get_bomb_flags(p);
     uint32_t seed = is_mt_u32(&g->mt);
