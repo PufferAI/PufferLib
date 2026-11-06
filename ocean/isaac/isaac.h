@@ -20225,16 +20225,18 @@ IS_FN IS_NOINLINE void is_ai_fly(IsGame* g, int s) {
     }
     if (e->type == 14) {
         // the pooter shoots at the player in range: the attack animation, the shot when
-        // its delay runs out, and it slows while reloading
+        // its delay runs out, and it slows while reloading. A variant past 1 (layouts place
+        // 14.2, which has no config of its own) has no shot at all: no params, no try
         if (n->projectile_delay == 0) {
             is_sound(g, 0xb2, 2);
         }
-        assert(e->variant == 0 || e->variant == 1);
-        IsParams q = is_params(g);
-        if (is_try_shoot(g, s, 200.0f, 4, 7, 0, e->variant, &q)) {
-            is_sprite_play(&e->sprite, IS_AN_Attack, 0);
-            n->state = 8;
-            e->flip_x = g->ent[is_player_target(g, e)].pos.x - e->pos.x < 0.0f;
+        if (e->variant == 0 || e->variant == 1) {
+            IsParams q = is_params(g);
+            if (is_try_shoot(g, s, 200.0f, 4, 7, 0, e->variant, &q)) {
+                is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+                n->state = 8;
+                e->flip_x = g->ent[is_player_target(g, e)].pos.x - e->pos.x < 0.0f;
+            }
         }
         if (0 < n->projectile_cooldown) {
             e->friction = e->friction * 0.8f;
