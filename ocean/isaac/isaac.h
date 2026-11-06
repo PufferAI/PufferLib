@@ -6116,23 +6116,26 @@ IS_FN IS_NOINLINE void is_npc_load_config(IsGame* g, IsEnt* e) {
         if (0.0f < e->coll_damage) {
             e->coll_damage = 2.0f;
         }
-        float r = is_rng_float(&rng);
-        int col;
-        if (!(0.01f <= r) && !(g->stage < 5)) {
-            col = 6;
-        } else if (!(0.05f <= r) && !(g->stage < 5)) {
-            static const int8_t k[3] = {8, 9, 11};
-            col = k[is_rng_int(&rng, 3)];
-        } else if (r < 0.15f) {
-            static const int8_t k[3] = {3, 4, 12};
-            col = k[is_rng_int(&rng, 3)];
-        } else if (r < 0.3f) {
-            col = 14 + is_rng_int(&rng, 6);
-        } else if (0.35f <= r || g->stage < 5) {
-            static const int8_t k[7] = {0, 1, 2, 5, 7, 10, 13};
-            col = k[is_rng_int(&rng, 7)];
-        } else {
-            col = 20 + is_rng_int(&rng, 4);
+        // a preset colour (a morph's or a portal's) is kept; only an unset one is rolled
+        int col = n->champion_color;
+        if (col < 0) {
+            float r = is_rng_float(&rng);
+            if (!(0.01f <= r) && !(g->stage < 5)) {
+                col = 6;
+            } else if (!(0.05f <= r) && !(g->stage < 5)) {
+                static const int8_t k[3] = {8, 9, 11};
+                col = k[is_rng_int(&rng, 3)];
+            } else if (r < 0.15f) {
+                static const int8_t k[3] = {3, 4, 12};
+                col = k[is_rng_int(&rng, 3)];
+            } else if (r < 0.3f) {
+                col = 14 + is_rng_int(&rng, 6);
+            } else if (0.35f <= r || g->stage < 5) {
+                static const int8_t k[7] = {0, 1, 2, 5, 7, 10, 13};
+                col = k[is_rng_int(&rng, 7)];
+            } else {
+                col = 20 + is_rng_int(&rng, 4);
+            }
         }
         if (col == 12 && (e->type == 0xf2 || e->type == 0xf0 || e->type == 0xf1
                 || e->type == 0x130)) {
@@ -27262,7 +27265,19 @@ IS_FN IS_NOINLINE void is_ai_portal(IsGame* g, int s) {
         int child = is_spawn(g, type, variant, 0, e->pos, v2(0, 0), s, seed);
         assert(child >= 0);
         IsEnt* o = &g->ent[child];
-        assert(!n->champion && !(e->flags & 0x100));
+        assert(!(e->flags & 0x100));   // a charmed portal's child: AddCharmed(-1), unported
+        // the child takes the portal's champion and colour when its config allows champions,
+        // then load_entity_config runs again (for a plain portal that changes nothing: a
+        // child spawned in a loaded room never rolls a champion of its own)
+        if (n->champion) {
+            int cfg = is_config(type, variant, 0);
+            if (cfg >= 0 && IS_TAB(IS_CONFIGS)[cfg].champion) {
+                o->u.npc.champion = 1;
+                o->u.npc.champion_color = n->champion_color;
+            }
+            is_entity_load_config(g, o);
+            is_npc_load_config(g, o);
+        }
         if (o->hp > o->max_hp) {
             o->hp = o->max_hp;
         }
