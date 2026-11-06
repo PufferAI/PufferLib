@@ -5068,6 +5068,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "chests": (chests, ["--set-stage=1", "--set-stage-type=0"]),
     "chests-locked": (lambda g, t, f, r: chests(g, t, f, r, (60, 60, 60, 53, 53, 50)),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # red chests (360): pedestals, spiders, a mega troll bomb, blue flies or spiders, soul
+    # hearts, troll bomb pickups or pills (a devil room teleport asserts)
+    "chests-red": (lambda g, t, f, r: chests(g, t, f, r, (360, 360, 360, 360, 360, 360)),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "gurgles": (gurgles, ["--set-stage=1", "--set-stage-type=0"]),
     "portals": (portals, ["--set-stage=1", "--set-stage-type=0"]),
     "parentflies": (parentflies, ["--set-stage=1", "--set-stage-type=0"]),

@@ -14512,6 +14512,68 @@ IS_FN int is_chest_poker_chip(IsGame* g, const IsEnt* e, int cnt) {
     return cnt;
 }
 
+// the red chest's contents (0x168): one time in ten a pedestal of the red chest pool (9);
+// else, past the devil room teleport (Random(18) == 0: StartRoomTransition, unported), one
+// time in five two spiders (one toward the middle of the chest and GetNPCTarget, one to a
+// free cell), one in five a mega troll bomb at a free spot within 20, one in five three blue
+// flies or three blue spiders, then by Random(3) one or two soul hearts, two troll bomb
+// pickups 10 to either side (their seeds from the MT) or two pills
+IS_FN void is_open_red_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
+    if (is_rng_int(&e->drop_rng, 10) == 0) {
+        is_chest_item_morph(g, e, 9, 5);
+        return;
+    }
+    int devil = is_rng_int(&e->drop_rng, 0x12) == 0;
+    assert(!devil);   // QueryRoomTypeIndex(DEVIL) unless it is this room, StartRoomTransition
+    (void)devil;
+    if (is_rng_int(&e->drop_rng, 5) == 0) {
+        int t = 0 <= g->player.decoy ? g->player.decoy : 0;   // GetNPCTarget
+        V2 mid = v2_mul(v2_add(e->pos, g->ent[t].pos), 0.5f);
+        V2 at = is_find_free_pickup_spawn(g, mid, 70.0f, 0);
+        int s = (int)(e - g->ent);
+        is_throw_spider_at(g, e->pos, s, at, 0, -30.0f);
+        is_throw_spider_at(g, e->pos, s, v2(0, 0), 0, -30.0f);
+        return;
+    }
+    if (is_rng_int(&e->drop_rng, 5) == 0) {
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        V2 at = is_find_free_pickup_spawn(g, e->pos, 20.0f, 0);
+        is_spawn(g, 4, 4, 0, at, v2(0, 0), -1, seed);
+        return;
+    }
+    if (is_rng_int(&e->drop_rng, 5) == 0) {
+        if (is_rng_int(&e->drop_rng, 2) == 0) {
+            (void)is_add_blue_flies(g, 3, e->pos, -1);
+        } else {
+            for (int k = 0; k < 3; k++) {
+                is_throw_blue_spider(g, e->pos, v2(0, 0));
+            }
+        }
+        return;
+    }
+    assert(!is_has_trinket(g, &g->player, 0x16));   // Daemon's Tail's own rolls
+    int r = is_rng_int(&e->drop_rng, 3);
+    if (r == 0) {
+        int n = is_rng_int(&e->drop_rng, 2) + 1;
+        for (int k = 0; k < n; k++) {
+            V2 dir = is_chest_dir(g, e, pos_rng);
+            is_spawn(g, 5, 10, 3, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+        }
+    } else if (r == 1) {
+        for (int k = 0; k < 2; k++) {
+            V2 dir = is_chest_dir(g, e, pos_rng);
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 at = v2_add(e->pos, v2(k == 0 ? 10.0f : -10.0f, 0.0f));
+            is_spawn(g, 5, 0x28, 3, at, dir, -1, seed);
+        }
+    } else {
+        for (int k = 0; k < 2; k++) {
+            V2 dir = is_chest_dir(g, e, pos_rng);
+            is_spawn(g, 5, 0x46, 0, e->pos, dir, -1, is_rng_next(&e->drop_rng));
+        }
+    }
+}
+
 // the locked, eternal (and bomb) chests' contents (LAB_00649412): on stage 11 a
 // treasure-pool item; else one time in five a golden-chest-pool item, one time in five a
 // trinket or a card, else Random(7) pickups (at least 2) whose chests end the roll
@@ -14578,9 +14640,9 @@ IS_FN void is_open_locked_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
 }
 
 // Entity_Pickup::TryOpenChest for the plain, spiked and mimic chests (50, 52, 54), which
-// share their contents, and the locked and eternal ones (60, 53); the contents spawn from
-// the chest's drop RNG. An eternal chest is empty one time in four, else it closes again
-// after 60 frames
+// share their contents, the red chest (360) and the locked and eternal ones (60, 53); the
+// contents spawn from the chest's drop RNG. An eternal chest is empty one time in four,
+// else it closes again after 60 frames
 IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
     IsRng pos_rng = is_rng(e->drop_rng.seed, 4);
     if (e->subtype == 0) {
@@ -14600,6 +14662,10 @@ IS_FN int is_try_open_chest(IsGame* g, IsEnt* e) {
         if (e->variant == 0x35) {
             e->u.pickup.c44 = 0x3c;
         }
+        return 1;
+    }
+    if (v == 0x168) {
+        is_open_red_chest(g, e, &pos_rng);
         return 1;
     }
     assert(v == 0x32 || v == 0x34 || v == 0x36);
@@ -14908,7 +14974,6 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
         goto tail;
     }
     if (v == 0x32 || v == 0x168 || v == 0x34 || v == 0x36) {
-        assert(v != 0x168);  // the red chest's contents are another slice
         // a spiked chest that opens hurts a touching player by a half heart (DAMAGE_CHEST)
         if (is_try_open_chest(g, e) && v == 0x34
                 && v2_len(v2_sub(pe->pos, e->pos)) <= pe->size + e->size) {
