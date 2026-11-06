@@ -32151,6 +32151,79 @@ IS_FN void is_familiar_move_diagonally(IsGame* g, IsEnt* e, float speed) {
     e->target_pos = e->vel;
 }
 
+// Entity_Familiar::ai_meatboy: Cube of Meat's walking forms (0x2e, 0x2f) and Leech (0x38).
+// A leech without a parent links behind the first leech with a parent and no child (else
+// the player) and follows its parent, the others the player. Each picks an enemy within
+// 15 * CollisionDamage + 65 on every 13th frame and, farther than 20 from it (80 from the
+// one it follows), takes the grid path at 0.83 of its speed (2.2, Meat Boy's 1.8). Meat
+// Boy's forms splat blood one time in four (cosmetic, its draws kept); the animation
+// follows the velocity (a leech's also whether it chases, at rest its frame 0)
+IS_FN void is_ai_meatboy(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    V2 at = g->ent[0].pos;
+    if (e->variant == 0x38) {
+        if (e->parent < 0) {
+            int16_t q[IS_MAX_ENT];
+            int n = is_query_type(g, 3, 0x38, q);
+            for (int k = 0; k < n; k++) {
+                IsEnt* o = &g->ent[q[k]];
+                if (0 <= o->parent && o->child < 0) {
+                    e->parent = q[k];
+                    o->child = s;
+                    at = o->pos;
+                    break;
+                }
+            }
+            if (e->parent < 0) {
+                e->parent = e->u.familiar.player;
+            }
+        } else {
+            at = g->ent[e->parent].pos;
+        }
+    }
+    is_familiar_pick_target(g, e, 15.0f * e->coll_damage + 65.0f, 0xd);
+    float reach = 6400.0f;
+    if (0 <= e->target) {
+        at = g->ent[e->target].pos;
+        reach = 400.0f;
+    }
+    int chase = 0;
+    if (reach < v2_len_sq(v2_sub(at, e->pos))) {
+        float speed = e->variant == 0x38 || e->variant == 0x2f ? 2.2f : 1.8f;
+        is_pf_find_grid_path(g, s, at, speed * 0.83f, 0, 1);
+        chase = 0 <= e->target;
+    }
+    if ((e->variant == 0x2e || e->variant == 0x2f) && is_random_n(&g->mt, 4) == 0) {
+        is_mt_u32(&g->mt);
+        is_cosmetic_effect(g, 7);
+        (void)is_random(&g->mt);   // the splat's scale
+        is_hook(g, 'U', 7);
+    }
+    e->friction = e->friction * 0.85f;
+    if (!(2.0f <= v2_len(e->vel))) {
+        if (e->variant == 0x38) {
+            is_sprite_set_frame(&e->sprite, 0);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        }
+        return;
+    }
+    if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+        if (e->variant == 0x38) {
+            is_sprite_play(&e->sprite, chase ? IS_AN_Attack_Hori : IS_AN_Move_Hori, 0);
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_WalkHori, 0);
+        }
+        e->flip_x = e->vel.x < 0.0f;
+    } else if (e->variant != 0x38) {
+        is_sprite_play(&e->sprite, IS_AN_WalkVert, 0);
+    } else if (chase) {
+        is_sprite_play(&e->sprite, 0.0f < e->vel.y ? IS_AN_Attack_Down : IS_AN_Attack_Up, 0);
+    } else {
+        is_sprite_play(&e->sprite, 0.0f < e->vel.y ? IS_AN_Move_Down : IS_AN_Move_Up, 0);
+    }
+}
+
 // Entity_Familiar::ai_punchingbag: with an enemy within 50 units the bag stops walking
 // (SubType 1 becomes 0) and evades the mean position of the threats: the unfriendly
 // vulnerable enemies, fireplaces and bombs among them, then the red poops in the cells 50
@@ -33782,6 +33855,11 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x57:
         is_ai_lil_gurdy(g, s);
         break;
+    case 0x2e:
+    case 0x2f:
+    case 0x38:
+        is_ai_meatboy(g, s);
+        break;
     case 0x3e:
         // Isaac's Heart: no follower (no Parent), it trails the player itself
         assert(g->challenge != 0x1e);   // follow_parent's own course for that challenge
@@ -34077,7 +34155,7 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             }
             if (!done) {
                 if (v != 0x75 && v != 0x21) {
-                    assert(v != 0x2a && v != 0x38);
+                    assert(v != 0x2a);
                     is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, (int)(e - g->ent));
                     // the hit's tail: the Shade counts the damage it dealt in State
                     // (truncated); Leprosy wears out on its thirtieth hit; Bone Orbital knocks
@@ -34105,6 +34183,15 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                 // Lil' Haunt frightens the enemy it hits one time in ten
                 if (v == 0x3f && is_random_n(&g->mt, 10) == 0) {
                     is_add_fear(g, o, (int)(e - g->ent), -0x96);
+                }
+                // Leech: an enemy it gave mortal damage heals the living player a red heart
+                // (not in challenge 0x19; the heart effect 0x31 is cosmetic)
+                if (v == 0x38 && is_mortal_damage(o) && !g->ent[0].dead) {
+                    if (g->challenge != 0x19) {
+                        is_add_hearts(g, 1);
+                    }
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0x31);
                 }
                 if (v == 0x2b) {
                     assert(e->subtype == 0);   // Entity_Familiar::handle_collision locust effects
