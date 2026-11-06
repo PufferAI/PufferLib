@@ -1195,6 +1195,7 @@ typedef struct IsPlayer {
     uint8_t effect_dirty;           // +0x2798
     uint8_t mantle_used;            // +0x2610 a Holy Mantle shield broke in this room
     int decoy;                      // +0x26a8 GetNPCTarget's decoy, Isaac's Heart (slot, -1 none)
+    float taurus_speed;             // +0x27e0 Taurus' speed ramp (update_effects)
     int purity;                     // +0x2b28 Purity's stat (0 damage, 1 tears, 2 speed,
                                     // 3 range)
 } IsPlayer;
@@ -2662,6 +2663,12 @@ IS_FN void is_add_effect_cooldown(IsPlayer* p, int item, int cooldown);
 IS_FN void is_remove_effect(IsGame* g, int item);
 IS_FN void is_effects_update(IsGame* g);
 IS_FN int is_num_held(const IsPlayer* p, int id);
+
+// Taurus' charge: its effect re-added with a 180-frame cooldown, while that runs
+IS_FN int is_taurus_charging(const IsPlayer* p) {
+    int i = is_find_effect(p, 299);
+    return 0 <= i && p->effects[i].cooldown != 0;
+}
 
 // Entity_Player::GetBombFlags: the bomb TearFlags of the player's items (homing, poison,
 // burn, Strange Attractor's pull, sad, butt, glitter, scatter, sticky)
@@ -4530,7 +4537,8 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
         shoot = v2((0.0f - is_btn(held, IS_BTN_SHOOTLEFT)) + is_btn(held, IS_BTN_SHOOTRIGHT),
             (0.0f - is_btn(held, IS_BTN_SHOOTUP)) + is_btn(held, IS_BTN_SHOOTDOWN));
     }
-    if (p->shooting_cooldown > 0) {
+    // a charge drops the aim too (Taurus'; the unicorns' and Notched Axe's state are masked)
+    if (p->shooting_cooldown > 0 || is_taurus_charging(p)) {
         any = 0;
         shoot = v2(0, 0);
     }
@@ -4841,6 +4849,21 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
                 int b = is_spawn(g, 4, 3, 0, at, v2(0, 0), 0, seed);
                 g->ent[b].u.bomb.flags = is_get_bomb_flags(p);
             }
+            // Entity_Player::update_effects: a charge (Taurus'; My Little Unicorn's and The
+            // Gamekid's belong to masked actives) flashes the player: past its last 30
+            // frames, on every 4th, a random tint from Random(6), Random(5), Random(4),
+            // Random(3) and Random(2), each drawn while the one before is not 0 (the color
+            // and the music's pitch are cosmetic)
+            if (is_taurus_charging(p)) {
+                int c = p->effects[is_find_effect(p, 299)].cooldown;
+                if (30 < c && (c & 3) == 0) {
+                    for (uint32_t k = 6; 2 <= k; k--) {
+                        if (is_random_n(&g->mt, k) == 0) {
+                            break;
+                        }
+                    }
+                }
+            }
             // Entity_Player::update_effects: Anemic's effect leaves, on every third frame of
             // its countdown, a cosmetic blood splat (7, its Random() scale drawn before the
             // seed) and, on even ones, the player's red creep (0x2e) on Random(5) == 0, sized
@@ -4897,6 +4920,30 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         g->ent[w].u.eff.sprite_scale = v2(k, k);
         is_effect_update(g, w);
         is_hook(g, 'E', w);
+    }
+    // Entity_Player::update_effects: Taurus' effect (added on a room's first visit) ramps
+    // the speed up by 1/450 a frame (then EvaluateItems) while the room holds enemies or the
+    // speed is 2 already; at exactly 2 the effect turns into the charge (re-added with 180
+    // frames). With no enemies under 2 the effect ends, and with it gone the ramp drops back
+    // to 0 (the tints are cosmetic)
+    if (!interp) {
+        if (!is_has_effect(p, 299)) {
+            if (is_has_collectible(p, 299) && p->taurus_speed != 0.0f) {
+                p->dirty |= 0x10;
+                p->taurus_speed = 0.0f;
+                is_evaluate_items(g);
+            }
+        } else if (0 < g->room_enemies_new + g->room_enemies || 2.0f <= p->move_speed) {
+            p->dirty |= 0x10;
+            p->taurus_speed = 0.0022222223f + p->taurus_speed;
+            is_evaluate_items(g);
+            if (p->move_speed == 2.0f && p->effects[is_find_effect(p, 299)].cooldown == 0) {
+                is_remove_effect(g, 299);
+                is_add_effect_cooldown(p, 299, 0xb4);
+            }
+        } else {
+            is_remove_effect(g, 299);
+        }
     }
     // Entity_Player::update_effects: Aquarius leaves its creep (0x36) at the player on every
     // other frame, four times in five, sized Random() * 0.5 + 0.2 and updated at once
@@ -4989,6 +5036,14 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         }
     }
     p->held_visible = vis;
+    // Entity_Player::Update: a charge (Taurus'; the unicorns' are masked) damages the grid
+    // entity 40 units ahead along the velocity, on both updates
+    if (!e->dead && is_taurus_charging(p)) {
+        int i = is_grid_index(&g->room, v2_add(e->pos, v2_mul(v2_norm(e->vel), 40.0f)));
+        if (0 <= i) {
+            is_room_damage_grid(g, i, 1);
+        }
+    }
     // Entity_Player::UpdateFootEffects: every 6th frame (IsFrame skips flagged updates)
     // a moving player leaves a footprint, and splashes in rooms with water (cosmetic)
     if (!interp && e->variant == 0 && is_frame(g, e, 6, 0) && !p->can_fly
@@ -5149,8 +5204,8 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         || (p->item_state == 0x82 && p->item_state_timer != 0)
         || (is_has_collectible(p, 0xd2) && e->mass == 1000.0f && !(flags & 0x20))
         || (is_has_effect(p, 0x146) && p->active_charge < 1);
-    if (!shielded && is_has_effect(p, 299)) {
-        shielded = p->effects[is_find_effect(p, 299)].cooldown != 0;
+    if (!shielded) {
+        shielded = is_taurus_charging(p);
     }
     if (flags & 0x2000) {
         shielded = 0;
@@ -12985,7 +13040,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         199, 205, 212, 215,
         229, 236, 238, 239, 241,
         243, 247, 248, 249, 251, 252, 258, 260, 262,
-        299, 311, 316, 327, 328, 329, 332,
+        311, 316, 327, 328, 329, 332,
         337, 356, 376,
         380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
@@ -16810,12 +16865,12 @@ IS_FN void is_erase_effect(IsPlayer* p, int i) {
     p->n_effects--;
 }
 
-// Entity_Player::TriggerEffectRemoved: past the costumes and the music pitch (cosmetic),
-// the items that act on their effect's end: Empty Vessel's flight is evaluated again;
-// Magic Mushroom's size, How to Jump's flight, Pause's frozen enemies and Taurus'
-// familiars are unported
+// Entity_Player::TriggerEffectRemoved: past the costumes, the music pitch and Taurus' color
+// reset (cosmetic), the items that act on their effect's end: Empty Vessel's flight is
+// evaluated again; Magic Mushroom's size, How to Jump's flight and Pause's frozen enemies
+// are unported
 IS_FN void is_trigger_effect_removed(IsGame* g, int item) {
-    assert(item != 0xc && item != 0x11a && item != 0x1de && item != 299);
+    assert(item != 0xc && item != 0x11a && item != 0x1de);
     if (item == 0x199 && g->ent[0].variant == 0) {
         g->player.dirty |= 0x80;
         is_evaluate_items(g);
@@ -17568,6 +17623,9 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
     if (is_has_collectible(p, 299)) {
         ms = ms - 0.3f;
+        if (is_has_effect(p, 299)) {
+            ms = ms + p->taurus_speed;   // the ramp (update_effects)
+        }
     }
     if (is_has_collectible(p, 300)) {
         ms = ms + 0.25f;
@@ -40461,12 +40519,16 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                 }
             }
         }
-        // Aries (300): a player faster than 4 rams the enemy for 18 (damage flags 0x40);
-        // the temporary effects' 40-damage rams before it (0x4d, 0x5d, 0x53 and Taurus'
-        // 299) belong to masked actives and an unported item
-        if (!(e->flags & 0x10) && is_has_collectible(&g->player, 300)
-                && 4.0f < v2_len(o->vel)) {
-            is_take_damage(g, e, 18.0f, 0x40, 0x1e, (int)(o - g->ent));
+        // a charge rams the enemy for 40, then Aries (300) for 18 when the player is faster
+        // than 4 (damage flags 0x40 both); the charges are Taurus' (299 with its cooldown
+        // running) and the masked actives' and an unported item's (0x4d, 0x5d, 0x53)
+        if (!(e->flags & 0x10)) {
+            if (is_taurus_charging(&g->player)) {
+                is_take_damage(g, e, 40.0f, 0x40, 0x1e, (int)(o - g->ent));
+            }
+            if (is_has_collectible(&g->player, 300) && 4.0f < v2_len(o->vel)) {
+                is_take_damage(g, e, 18.0f, 0x40, 0x1e, (int)(o - g->ent));
+            }
         }
         if (e->x54c) {
             is_kill(g, e);
@@ -43663,10 +43725,10 @@ IS_FN void is_player_trigger_room_exit(IsGame* g, int keep_mantle) {
 
 // Entity_Player::TriggerNewRoom_TemporaryEffects (PlayerManager's, after Level::ChangeRoom's
 // load_room and after the floor's Level::Init): the per-room effects come back. Liberty
-// Cap's random effect (trinket 0x20) and Taurus' charge are unported
+// Cap's random effect (trinket 0x20) is unported
 IS_FN void is_trigger_new_room_effects(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_trinket(g, p, 0x20) && !is_has_collectible(p, 299));
+    assert(!is_has_trinket(g, p, 0x20));
     if (!p->mantle_used) {
         // Holy Mantle's shield, and Blanket's in a boss room
         if (is_has_collectible(p, 0x139) && !is_has_effect(p, 0x139)) {
@@ -43677,6 +43739,13 @@ IS_FN void is_trigger_new_room_effects(IsGame* g) {
         }
     } else {
         is_remove_effect(g, 0x139);   // (the costume goes with the last shield)
+    }
+    // Taurus: the ramp starts over (the tint is cosmetic), and a first visit adds its effect
+    if (is_has_collectible(p, 299)) {
+        p->taurus_speed = 0.0f;
+        if (g->room_first_visit) {
+            is_add_effect(p, 299);
+        }
     }
     // Whore of Babylon at half a red heart or less (a full one for player type 5)
     if (is_has_collectible(p, 0x7a) && !is_has_effect(p, 0x7a)

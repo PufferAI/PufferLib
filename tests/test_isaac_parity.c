@@ -722,6 +722,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->effect_dirty = G(uint8_t, b, 0x2798);
     p->mantle_used = G(uint8_t, b, 0x2610);
     p->decoy = addr_slot(G(uint64_t, b, 0x26a8));   // Isaac's Heart
+    p->taurus_speed = G(float, b, 0x27e0);
     p->purity = G(int, b, 0x2b28);
 }
 
@@ -2003,6 +2004,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(effect_dirty);
     CMP_I(mantle_used);
     CMP_I(decoy);
+    CMP_F(taurus_speed);
     CMP_I(purity);
     CMP_I(leprosy);
     CMP_I(movement_direction);

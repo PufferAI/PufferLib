@@ -5128,6 +5128,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # dying one leaves green creep (1000.53)
     "walkthrough-toxic-shock": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 350),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Taurus (299): a first visit's effect ramps the speed up while the room holds enemies;
+    # at 2 the charge (180 frames) rams them for 40, breaks the grid ahead, holds the shots
+    # and flashes (its tints drawn from the MT); no one-hit kills, so the rooms last
+    "walkthrough-taurus": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 299,
+        onehit=False, bits=2), ["--set-stage=1", "--set-stage-type=0"]),
     # Louse (trinket 70): in an uncleared room, a blue spider on its 900th frames one time in
     # two (its 1800th always); no one-hit kills, so the rooms stay uncleared longer
     "walkthrough-louse": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 70,
