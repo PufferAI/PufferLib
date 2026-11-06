@@ -5003,6 +5003,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # while the last one lives
     "items-rotten-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [268], bits=2 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Isaac's Heart (276): the enemies chase the heart trailing the player (GetNPCTarget's
+    # decoy) and the player takes only the hits the heart hands over
+    "items-isaacs-heart": (lambda g, t, f, r: items_walk(g, t, f, r, [276], bits=2 | 64,
+        foe_types=(18, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0
     # (267) flies where the shoot buttons point and beams the nearest gaper every 10th frame
     "items-robo-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [95],

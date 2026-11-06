@@ -1194,6 +1194,7 @@ typedef struct IsPlayer {
     uint32_t effect_cache;          // +0x2778
     uint8_t effect_dirty;           // +0x2798
     uint8_t mantle_used;            // +0x2610 a Holy Mantle shield broke in this room
+    int decoy;                      // +0x26a8 GetNPCTarget's decoy, Isaac's Heart (slot, -1 none)
     int purity;                     // +0x2b28 Purity's stat (0 damage, 1 tears, 2 speed,
                                     // 3 range)
 } IsPlayer;
@@ -5063,9 +5064,13 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
     int src_type = src < 0 ? 0 : g->ent[src].type;
+    // Isaac's Heart: the player takes only the hits its heart hands over (flag 0x800)
+    if (is_has_collectible(p, 0x114) && !(flags & 0x800)) {
+        return 0;
+    }
     // Pyromaniac: fire does nothing; a blast heals a full heart (and shows its heart effect
-    // 0x31; no heal in challenge 25), or does nothing at full red health. Isaac's Heart and
-    // trinket 0x6c's blast drops come before it in the game: unported
+    // 0x31; no heal in challenge 25), or does nothing at full red health. Trinket 0x6c's
+    // blast drops come before it in the game: unported
     if (is_has_collectible(p, 0xdf)) {
         if (flags & 2) {
             return 0;
@@ -5694,12 +5699,15 @@ IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int 
     return 1;
 }
 
-// Entity_Familiar::TakeDamage: a familiar takes the hit as an entity, with flag 0x40 (most
+// Entity_Familiar::TakeDamage: Isaac's Heart hands the hit to its player (flag 0x800 added,
+// the player's TakeDamage); any other familiar takes it as an entity, with flag 0x40 (most
 // have no hit points, so nothing is taken); the Punching Bag, hit, is knocked 5 units away
 // from where the source's EntityRef was made (a null ref sits at the origin)
 IS_FN int is_familiar_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags,
         int countdown, int src) {
-    assert(e->variant != 0x3e);   // Isaac's Heart hands the hit to the player
+    if (e->variant == 0x3e) {
+        return is_player_take_damage(g, amount, flags | 0x800, src);
+    }
     assert(!(g->challenge == 0x1e && e->variant == 0x43));   // so does that challenge's bag
     int taken = is_take_damage(g, e, amount, flags | 0x40, countdown, src);
     if (taken && e->variant == 0x43) {
@@ -6211,8 +6219,9 @@ IS_FN int is_entity_connected(const IsGame* g, const IsEnt* e, const IsEnt* o) {
 // every 15th frame (or with none held): the nearest other enemy that is vulnerable, active,
 // older than a frame, not connected to it and not friendly, a charmed one counting 400 units
 // farther. Then its own Target if set, else the player, unless a Punching Bag is nearer and
-// the NPC follows decoys (its +0xed8 not negative, not friendly, not 0xd5). The player's own
-// decoys (GetNPCTarget's +0x26a8 to +0x26b8) are not modelled
+// the NPC follows decoys (its +0xed8 not negative, not friendly, not 0xd5). A player target
+// then hands over to the player's decoy (GetNPCTarget): Isaac's Heart (+0x26a8); Best
+// Friend's (+0x26b8) is unported and nothing sets +0x26b0
 IS_FN int is_player_target(IsGame* g, IsEnt* e) {
     if (e->type == 0x35) {
         return 0;
@@ -6250,6 +6259,9 @@ IS_FN int is_player_target(IsGame* g, IsEnt* e) {
                 t = q[k];
             }
         }
+    }
+    if (t == 0 && 0 <= g->player.decoy) {
+        t = g->player.decoy;
     }
     return t;
 }
@@ -6882,9 +6894,9 @@ IS_FN int is_laser_is_player(const IsGame* g, const IsEnt* e) {
     return e->spawner_type == 1 || e->spawner_type == 3;
 }
 
-// Entity_Laser::CanDamageEntity: an enemy beam hits the player and vulnerable enemies, a
-// player beam the enemies (and 0x21/0xf5/0x124 on contact), and a charmed spawner's beam
-// reaches across teams; a familiar of variant 0x3e/0x43 is always hit
+// Entity_Laser::CanDamageEntity: an enemy beam hits the player, vulnerable enemies and the
+// familiars of variant 0x3e/0x43, a player beam the enemies (and 0x21/0xf5/0x124 on
+// contact), and a charmed spawner's beam reaches across teams
 IS_FN int is_laser_can_damage(const IsGame* g, const IsEnt* e, int os) {
     const IsEnt* o = &g->ent[os];
     int own = 0, cross = 0;
@@ -6904,7 +6916,7 @@ IS_FN int is_laser_can_damage(const IsGame* g, const IsEnt* e, int os) {
     if ((e->parent != os && !o->dead && o->ent_coll != 0 && 0.0f < o->max_hp) || special) {
         if (own != t || cross) {
             if (!is_laser_is_player(g, e)) {
-                hit = t == 1 || is_vulnerable_enemy(o);
+                hit = special || t == 1 || is_vulnerable_enemy(o);
             } else {
                 int v = is_vulnerable_enemy(o);
                 if (!v || (o->flags & 0x20000000)) {
@@ -7102,15 +7114,21 @@ IS_FN V2 is_laser_end_point(const IsGame* g, V2 start, V2 dir, V2 off, float mar
 IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m);
 
 // Entity_Laser::do_damage: the player always takes a point of damage per hit (flags 8, 30
-// frames), everything else the beam's CollisionDamage; OneHit clears it after the hit
+// frames), and Isaac's Heart hands it one (flags 0x808); everything else takes the beam's
+// CollisionDamage (a familiar, the Punching Bag, as a familiar); OneHit clears it after the
+// hit
 IS_FN void is_laser_do_damage(IsGame* g, int s, int os, float dmg, int full) {
     IsEnt* e = &g->ent[s];
     IsEnt* o = &g->ent[os];
     assert(e->subtype == 0 || e->subtype == 4);   // a circle laser (1..3) is the player's
     if (o->type == 1) {
         is_player_take_damage(g, 1.0f, 8, e->spawner_ent);   // the laser's SpawnerEntity
+    } else if (o->type == 3 && o->variant == 0x3e) {
+        is_player_take_damage(g, 1.0f, 0x808, e->spawner_ent);
+    } else if (o->type == 3) {
+        // that challenge's Punching Bag goes to the player too: asserted there
+        is_familiar_take_damage(g, o, dmg, full ? 0x4008 : 8, 0x1e, e->spawner_ent);
     } else {
-        assert(o->type != 3);   // a familiar's damage goes through its own child entity
         is_take_damage(g, o, dmg, full ? 0x4008 : 8, 0x1e, e->spawner_ent);
     }
     if (e->spawner_type == 1) {
@@ -8094,6 +8112,9 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
         if (e->type == 3 && e->u.familiar.fly == dead) {
             e->u.familiar.fly = -1;   // Rotten Baby's set_fly_ref
         }
+    }
+    if (g->player.decoy == dead) {
+        g->player.decoy = -1;   // Isaac's Heart's set_entity_ref
     }
 }
 
@@ -10455,7 +10476,9 @@ IS_FN void is_grid_hurt_func(IsGame* g, int i, IsEnt* e, float damage, int dmg,
     if (e->invincible) {
         return;
     }
+    // the entity's own TakeDamage (a familiar's hands Isaac's Heart's hit to the player)
     int taken = e->type == 1 ? is_player_take_damage(g, damage, flags, -1)
+        : e->type == 3 ? is_familiar_take_damage(g, e, damage, flags, 0x1e, -1)
         : is_take_damage(g, e, damage, flags, 0x1e, -1);
     if (!taken) {
         return;
@@ -12961,7 +12984,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         139, 152, 161, 168,
         199, 205, 212, 215,
         229, 236, 238, 239, 241,
-        243, 247, 248, 249, 251, 252, 258, 260, 262, 276,
+        243, 247, 248, 249, 251, 252, 258, 260, 262,
         299, 311, 316, 327, 328, 329, 332,
         337, 356, 376,
         380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
@@ -33674,6 +33697,12 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x57:
         is_ai_lil_gurdy(g, s);
         break;
+    case 0x3e:
+        // Isaac's Heart: no follower (no Parent), it trails the player itself
+        assert(g->challenge != 0x1e);   // follow_parent's own course for that challenge
+        is_familiar_follow_parent(g, e);
+        is_sprite_play(&e->sprite, IS_AN_FloatDown, 0);
+        break;
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -34277,7 +34306,11 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
         return;   // the locusts stop before the friendly flag
     }
     e->flags |= 0x200000;
-    if (e->variant == 0x3e || e->variant == 0x4b) {
+    if (e->variant == 0x3e) {
+        // Isaac's Heart becomes its player's decoy (+0x26a8, set_entity_ref)
+        g->player.decoy = (int)(e - g->ent);
+        e->ent_coll = 4;
+    } else if (e->variant == 0x4b) {
         e->ent_coll = 4;
     }
 }
