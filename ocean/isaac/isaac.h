@@ -41846,8 +41846,11 @@ after_pickup:;
         // the .stb rooms carry 0 there (LoadStageBinary sets bits 2 and 3, read_room clears
         // the field), so the rolls below always run
         if (type == 9000) {
-            // the trapdoor (Level::IsNextStageAvailable and the womb special case)
-            assert(0);
+            // the trapdoor stays one; an angel room's, an error room's of stages 8 and 9 (on
+            // a Random(2) and the challenge gates) and one from stage 10 of an alternate
+            // floor become the heaven light door (999.0x27): unported
+            assert(rtype != 15 && !(rtype == 3 && (uint32_t)(s21 - 8) < 2));
+            assert(s21 < 10 || stage_type == 0);
         }
         if (type == 5 || type == 6 || (uint32_t)(type - 1) < 999) {
             if (type == 5) {
@@ -42158,7 +42161,12 @@ IS_FN IS_NOINLINE int is_spawn_entity(IsGame* g, int tile, IsRoomEntry entry, ui
         case 4500: gt = IS_GRID_PRESSURE_PLATE; break;
         case 5000: gt = IS_GRID_STATUE; break;
         case 5001: gt = IS_GRID_STATUE; gv = 1; break;
-        case 9000: gt = IS_GRID_TRAPDOOR; assert(0); break;
+        case 9000:
+            // Level::IsNextStageAvailable holds in a normal run below stage 11 (else the
+            // trapdoor turns into a cobweb, unported with the challenge and daily gates)
+            assert(g->stage != 11 && g->challenge == 0 && g->lin.daily == 0);
+            gt = IS_GRID_TRAPDOOR;
+            break;
         case 9100: gt = IS_GRID_STAIRS; assert(0); break;
         case 10000: gt = IS_GRID_GRAVITY; assert(0); break;
         default: assert(0);   // another layout type
