@@ -2966,12 +2966,14 @@ IS_FN void is_sound_in_init(IsGame* g, int id, int delay) {
 }
 
 // ItemOverlay::Show / Update: giantbook.xml's entries the sim shows: 1 (The Necronomicon,
-// which Dry Baby shows without a delay) and 0x10 (a black heart) playing GiantBook.anm2's
-// Shake (35 frames), 0x1d its Appear (34), and 3 (Whore of Babylon) and 0xd (the eternal
-// heart) their own anm2's Appear (62). A delay counts game updates before pausing the game.
+// which Dry Baby shows without a delay), 0x10 (a black heart) and 0x23 (Betrayal) playing
+// GiantBook.anm2's Shake (35 frames), 0x1d its Appear (34), and 3 (Whore of Babylon) and 0xd
+// (the eternal heart) their own anm2's Appear (62). A delay counts game updates before
+// pausing the game.
 IS_FN void is_item_overlay_show(IsGame* g, int id, int delay) {
     assert((id == 0x1d && delay == 0) || (id == 1 && (delay == 3 || delay == 0))
-        || (id == 0x10 && delay == 0) || (id == 3 && delay == 3) || (id == 0xd && delay == 0));
+        || (id == 0x10 && delay == 0) || (id == 3 && delay == 3) || (id == 0xd && delay == 0)
+        || (id == 0x23 && delay == 3));
     g->overlay_state = delay == 0 ? 2 : 1;
     g->overlay_frame = -delay;
     g->overlay_length = id == 0x1d ? 34 : id == 3 || id == 0xd ? 62 : 35;
@@ -5406,6 +5408,31 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     // Curse of the Tower: for a hit that is not a bomb's, Anarchist Cookbook's effect
     if (is_has_collectible(p, 0x173) && src_type != 4) {
         is_add_effect(p, 0x41);
+    }
+    // Betrayal: with two or more live enemies in the room's update list (not 0x21 or 0x11),
+    // each is charmed for 150 frames, and the overlay (0x23) shows if one was not charmed
+    // before its turn (trinket 0x43's dice come before it in the game: unported)
+    if (is_has_collectible(p, 0x187)) {
+        int16_t q[IS_MAX_ENT];
+        int n = 0;
+        for (int k = 0; k < g->n_order; k++) {
+            const IsEnt* o = &g->ent[g->order[k]];
+            if (is_enemy(o) && !o->dead && o->type != 0x21 && o->type != 0x11) {
+                q[n++] = g->order[k];
+            }
+        }
+        if (1 < n) {
+            int fresh = 0;
+            for (int k = 0; k < n; k++) {
+                if (!(g->ent[q[k]].flags & 0x100)) {
+                    fresh = 1;
+                }
+                is_add_charmed(g, &g->ent[q[k]], 0x96);
+            }
+            if (fresh) {
+                is_item_overlay_show(g, 0x23, 3);
+            }
+        }
     }
     // Purity's aura ends with the hit and its stat is drawn anew (on its collectible RNG; the
     // costume is cosmetic), and so does Crown of Light's effect
@@ -13042,7 +13069,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 247, 248, 249, 251, 252, 258, 260, 262,
         311, 316, 327, 328, 329, 332,
         337, 356, 376,
-        380, 391, 392, 394, 395, 397, 399, 400, 402, 403, 408,
+        380, 392, 394, 395, 397, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,

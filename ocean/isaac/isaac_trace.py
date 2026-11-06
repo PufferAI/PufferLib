@@ -4718,6 +4718,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-celtic-cross": (lambda g, t, f, r: items_hurt(g, t, f, r, [162]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Betrayal (391): each hit charms the room's enemies for 150 frames (two at least), and
+    # the first charm of a hit shows its giant book, pausing the game
+    "items-betrayal": (lambda g, t, f, r: items_hurt(g, t, f, r, [391]),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-piggy-bank": (lambda g, t, f, r: items_hurt(g, t, f, r, [227], bits=2 | 8 | 32 | 128),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-gimpy": (items_gimpy, ["--set-stage=1", "--set-stage-type=0"]),
