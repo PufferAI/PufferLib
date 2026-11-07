@@ -4919,6 +4919,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Mutant Spider (153): four tears a shot (GetMultiShotParams) at the slower fire rate
     "items-mutant-spider": (lambda g, t, f, r: items_walk(g, t, f, r, [153], bits=8),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # The Inner Eye (2): three tears a shot, all from the player's position (more than one
+    # shot drops the eye's muzzle offset)
+    "items-inner-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [2], bits=4,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Serpent's Kiss (393): poison tears marking their target (15%) and the poisoning,
     # marking touch; a marked gaper drops a black heart on one death in five
     "items-serpents-kiss": (lambda g, t, f, r: items_walk(g, t, f, r, [393], bits=8 | 32,
@@ -5037,6 +5041,13 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "items-monstros-lung-moms-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [229, 55],
         bits=2 | 4, foe_types=(10, 10), shoot_hold=50),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Chocolate Milk (69): a held shot charges up to MaxFireDelay (2.5 times the tears'), the
+    # release fires one tear whose damage scales with the charge (0.1 to 4 times); with Soy
+    # Milk (330) the tears fire as usual. The player holds each shot 20 frames
+    "items-chocolate-milk": (lambda g, t, f, r: items_walk(g, t, f, r, [69], bits=2 | 4,
+        foe_types=(10, 10), shoot_hold=20), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-chocolate-milk-soy-milk": (lambda g, t, f, r: items_walk(g, t, f, r, [69, 330],
+        bits=2 | 4, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Tech.5 (244): a forehead beam on Random(3) != 0 every 16th update while shooting tears
     "items-tech5": (lambda g, t, f, r: items_walk(g, t, f, r, [244], bits=2 | 4 | 256,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),

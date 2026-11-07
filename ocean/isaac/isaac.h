@@ -4215,7 +4215,22 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
         float r = is_random(&g->mt);
         vel = v2_rotated(vel, ((r * 16.0f - 8.0f) * (float)(p->epiphora_timer / 0x5a)) / 3.0f);
     }
+    // Kidney Stone's burst (its countdown above 0 and below its length less 1) turns the shot
+    // by (Random() * 24 - 12) degrees times the share of the burst left
+    if (0 < p->kidney_burst && p->kidney_burst < p->kidney_burst_len - 1) {
+        float r = is_random(&g->mt);
+        vel = v2_rotated(vel, ((r * 24.0f - 12.0f) * (float)p->kidney_burst)
+            / (float)p->kidney_burst_len);
+    }
+    // Chocolate Milk (without Soy Milk): GetTearHitParams sees the Damage times the charge's
+    // share of MaxFireDelay times 4, kept within 0.1 and 4
+    float damage = p->damage;
+    if (is_has_collectible(p, 0x45) && !is_has_collectible(p, 0x14a)) {
+        float k = ((float)p->charge * 4.0f) / (float)p->max_fire_delay;
+        p->damage = is_clamp(0.1f, 4.0f, k) * damage;
+    }
     IsTearHit h = is_tear_hit_params(g, p->eye);
+    p->damage = damage;
     if (fire & 2) {
         h.flags &= ~0x10000000000ull;
     }
@@ -4573,10 +4588,40 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             && is_random_n(&g->mt, 3) == 0) {
         is_zit_effect(g, shoot);
     }
-    if (p->weapon_tears && any) {
-        V2 dir = is_axis_unit(shoot);
-        p->firing = 1;
-        if (p->fire_delay < 0) {
+    // The tears weapon fires when its fire delay is out while shooting, and Chocolate Milk
+    // (without Soy Milk) charges it instead: a held shot counts up to MaxFireDelay (not while
+    // the player is frozen, 0x4000; the head waits 1), any release drops the charge, and a
+    // release with some charge fires once the delay is out, along the last shot's axis, from
+    // the player, for either eye with Technology 2, the head waiting 8 (FireTearEx scales the
+    // damage by the charge). Kidney Stone's burst lets go at min(MaxFireDelay, 5) of it
+    if (p->weapon_tears) {
+        assert(!is_has_collectible(p, 0x13c));   // Cursed Eye's charged shot
+        int choco = is_has_collectible(p, 0x45) && !is_has_collectible(p, 0x14a);
+        int shooting = any;
+        if (0 < p->kidney_burst && choco) {
+            int m = 4 < p->max_fire_delay ? 5 : p->max_fire_delay;
+            if (m <= charge) {
+                shooting = 0;
+            }
+        }
+        int shot = 0;
+        if (!choco) {
+            if (shooting) {
+                p->firing = 1;
+                shot = p->fire_delay < 0;
+            }
+        } else if (!shooting) {
+            p->firing = 1;
+            shot = p->fire_delay < 0 && 1 <= charge;
+        } else {
+            if (charge < p->max_fire_delay && !(e->flags & 0x4000)) {
+                charge++;
+            }
+            p->head_frame_delay = 1;
+        }
+        if (shot) {
+            V2 aim = choco ? p->last_fire_dir : shoot;
+            V2 dir = is_has_collectible(p, 0x1d1) ? v2_norm(aim) : is_axis_unit(aim);
             fire_delay = p->max_fire_delay;
             p->eye = -p->eye;
             if (p->player_type == 2 || is_has_collectible(p, 0x1bc)) {
@@ -4584,9 +4629,12 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             }
             int hfd = (int)((float)p->max_fire_delay * 0.45f) + 7;
             p->head_frame_delay = 10 < hfd ? hfd : 11;
+            if (choco) {
+                p->head_frame_delay = 8;
+            }
             // Technology 2's beam is the right eye: a right-eye shot (eye 1) fires no tears
-            // (Cursed Eye's and Chocolate Milk's charged shots still would; both unported)
-            if (!is_has_collectible(p, 0x98) || p->eye < 0) {
+            // but the charged ones (Cursed Eye's is unported)
+            if (!is_has_collectible(p, 0x98) || p->eye < 0 || choco) {
                 if (is_has_collectible(p, 0x98)) {
                     p->eye = -1;
                 }
@@ -4596,12 +4644,18 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                     v = v2_mul(v, is_random(&g->mt) * 0.2f + 0.7f);
                 }
                 is_moms_eye_tears(g, v);
+                // GetMultiShotParams ran at fire's start; the eye's muzzle offset (along the
+                // eye side of the shot, Random() * 0.2 + 0.3 of its velocity) stays off with
+                // Polyphemus, Ipecac, a charged shot or more than one shot
+                IsMultiShot ms;
+                is_get_multishot_params(g, &ms);
                 float f = is_random(&g->mt);
                 f = f * 0.2f + 0.3f;
                 V2 at;
                 at.y = (float)p->eye * v.x * f + e->pos.y;
                 at.x = e->pos.x - v.y * (float)p->eye * f;
-                if (is_has_collectible(p, 0xa9) || is_has_collectible(p, 0x95)) {
+                if (is_has_collectible(p, 0xa9) || is_has_collectible(p, 0x95) || choco
+                        || 1 < ms.count) {
                     at = e->pos;
                 }
                 if (is_has_collectible(p, 6) || is_has_effect(p, 6)
@@ -4611,14 +4665,15 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                         p->head_frame_delay = 16;
                     }
                 }
-                IsMultiShot ms;
-                is_get_multishot_params(g, &ms);
                 for (int i = 0; i < ms.count; i++) {
                     V2 off, vel;
                     is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
                     is_player_fire_tear(g, v2_add(at, off), vel, 0);
                 }
             }
+        }
+        if (choco && !shooting) {
+            charge = 0;
         }
     }
     // the laser weapon (Technology without the Ludovico Technique): on a shot every multishot
@@ -13835,7 +13890,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 // gameplay is its use is not here either (the env masks the unported uses). The
 // transformation-counter sets are not here: is_add_transformation counts those
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
-        9, 11, 60, 63, 69,
+        9, 11, 60, 63,
         81, 116, 134, 135,
         139, 161, 168,
         199, 205, 212, 215,
@@ -18662,13 +18717,19 @@ IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
     if (is_has_collectible(p, 5) || is_has_effect(p, 5)) {
         f |= 0x100;   // boomerang
     }
-    if (is_has_collectible(p, 0x95) && !is_has_collectible(p, 0x21c)) {
+    // Ipecac: not with the Ludovico Technique's tear unless Flat Stone (0x21c) is held too
+    if (is_has_collectible(p, 0x95)
+            && (!p->wflags.ludovico || is_has_collectible(p, 0x21c))) {
         f |= 0x1010;   // poison + explosive
     }
     if (is_has_collectible(p, 0xe9)) {
         f |= 0x10001;   // spectral + orbit
     }
-    if (is_has_collectible(p, 0xde)) {
+    // Anti-Gravity: not with the Ludovico Technique or Monstro's Lung, nor with the tears
+    // weapon's charge shots (Cursed Eye, Chocolate Milk)
+    if (is_has_collectible(p, 0xde) && !p->wflags.ludovico && !p->wflags.lungs
+            && (!p->weapon_tears || (!is_has_collectible(p, 0x13c)
+            && !is_has_collectible(p, 0x45)))) {
         f |= 0x20000;   // wait
     }
     if (is_has_collectible(p, 0xe0)) {
@@ -34395,11 +34456,12 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         break;
     case 0x50:
         // Incubus follows the player and fires with its weapon: Brimstone's and Tech X's
-        // (ai_lil_brimstone), Monstro's Lung's and Mom's Knife's are not ported (nor is
-        // Chocolate Milk's charged shot, an unported item's); the rest is shoot's
+        // (ai_lil_brimstone), Monstro's Lung's, Mom's Knife's and the tears weapon's
+        // Chocolate Milk shot (shoot_chocolate_milk) are not ported; the rest is shoot's
         is_familiar_follow_parent(g, e);
         assert(!g->player.wflags.brimstone && !g->player.wflags.techx
             && !g->player.wflags.lungs && !g->player.wflags.knife);
+        assert(!(g->player.weapon_tears && is_has_collectible(&g->player, 0x45)));
         is_familiar_shoot(g, e);
         break;
     case 8: {
