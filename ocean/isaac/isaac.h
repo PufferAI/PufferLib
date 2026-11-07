@@ -2125,7 +2125,8 @@ typedef struct IsGame {
     int room_enemies_new;   // Room+0x16b4 enemies added since the last EntityList::Update
     uint32_t held;          // the button mask of this game frame
     uint32_t pressed;       // the mask's rising edges: Manager::IsActionTriggered
-    int orbit_half_frame;   // Manager frame parity during Entity_Player::Update
+    int orbit_half_frame;   // Manager frame parity during Entity_Player::Update (the orbits
+                            // and the spiral tears add half a frame on the odd one)
     int room_bosses;        // Room+0x4168 bosses left (Room::Update recomputes it)
     int room_bosses_new;    // EntityList+0xec bosses added since the last EntityList::Update
     int treasure_visits;    // Game+0x215e78 treasure rooms visited this run
@@ -3068,6 +3069,7 @@ IS_FN void is_remove(IsEnt* e);
 IS_FN float is_angle_degrees(V2 v);
 IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b);
 IS_FN void is_butter_bean_fart(IsGame* g, V2 pos, float radius, int spawner, int splash);
+IS_FN int is_frame_count(const IsGame* g, const IsEnt* e);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
@@ -3226,15 +3228,37 @@ IS_FN void is_tear_streak_end(IsGame* g, IsEnt* e) {
     }
 }
 
+// Entity_Tear::offset_spiral_tear (Ring Worm: rate 0.7, 20 along, 10 across) and
+// offset_big_spiral_tear (Ouroboros Worm: 0.2, 15 and 15): an angle of the frame count (half
+// a frame more on the manager's odd frame) times the rate, a quarter turn on and mirrored
+// when the tear flies mostly sideways, whose (cos, sin) scale the normalized velocity and
+// its perpendicular component-wise into the tear's offset
+IS_FN void is_tear_offset_spiral(const IsGame* g, IsEnt* e, float rate, float along,
+        float across) {
+    float f = (float)is_frame_count(g, e) + (float)(g->orbit_half_frame ? 1 : 0) * 0.5f;
+    if (fabsf(e->vel.y) < fabsf(e->vel.x)) {
+        f = (float)((double)(-f * rate) + 1.5707963267948966);
+    } else {
+        f = f * rate;
+    }
+    float sn, cs;
+    is_sincosf(f, &sn, &cs);
+    V2 n = v2_norm(e->vel);
+    V2 perp = v2(n.y, -n.x);
+    V2 a = v2_mul(v2(cs * n.x, sn * n.y), along);
+    V2 b = v2_mul(v2(cs * perp.x, sn * perp.y), across);
+    e->pos = v2_add(e->pos, v2_add(a, b));
+}
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: wiggle, pulse, spiral, flat, square,
-    // glow, 1 << 44, 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1e0010018e000400ull));
+    // the flags whose Update branches are not ported: glow, 1 << 57, laser shot, flat stone
+    // and Ludovico's
+    assert(!(t->tear_flags & 0x1e00000100000000ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3498,6 +3522,26 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         e->exists = 0;
         return;
     }
+    // Hook Worm's square path (0x80000000): the velocity turns a quarter, (x, y) to (y, -x),
+    // on frame 3, then every 22 frames from frame 5 back, to (-y, x), on the 0th and 7th
+    // and on again on the 10th and 19th
+    if (t->tear_flags & 0x80000000ull) {
+        int fc = is_frame_count(g, e);
+        if (2 < fc) {
+            if (fc < 5) {
+                if (fc == 3) {
+                    e->vel = v2(e->vel.y, -e->vel.x);
+                }
+            } else {
+                int k = (fc - 5) % 0x16;
+                if (k == 0 || k == 7) {
+                    e->vel = v2(-e->vel.y, e->vel.x);
+                } else if (k == 10 || k == 0x13) {
+                    e->vel = v2(e->vel.y, -e->vel.x);
+                }
+            }
+        }
+    }
     // Tiny Planet's orbit (0x10000), with no Target: the tear turns about its parent (or its
     // TargetPosition) at its own speed, along the tangent (its side by TearIndex's parity)
     // plus a pull of (150 - distance) * 0.05 toward the 150 ring; a tear with both 1 << 40
@@ -3592,6 +3636,23 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         } else if (g->frame - e->birth_frame == 0) {
             t->falling_speed = t->falling_speed * 1.5f;
         }
+    }
+    // Wiggle Worm (0x400): the tear sways across its path by sin(frame * 0.7) of half its
+    // speed (5 at most)
+    if (t->tear_flags & 0x400) {
+        V2 side = v2_norm(v2(e->vel.y, -e->vel.x));
+        float amp = 0.5f * v2_len(e->vel);
+        amp = amp < 5.0f ? amp : 5.0f;
+        float k = (float)(is_sin((double)((float)is_frame_count(g, e) * 0.7f)) * (double)amp);
+        e->pos = v2_add(e->pos, v2_mul(side, k));
+    }
+    // Ring Worm (0x4000000) and Ouroboros Worm (1 << 44): Entity_Tear::offset_spiral_tear
+    // and offset_big_spiral_tear
+    if (t->tear_flags & 0x4000000) {
+        is_tear_offset_spiral(g, e, 0.7f, 20.0f, 10.0f);
+    }
+    if (t->tear_flags & 0x100000000000ull) {
+        is_tear_offset_spiral(g, e, 0.2f, 15.0f, 15.0f);
     }
     if (t->tear_flags & 0x800000) {
         is_update_strange_attractor(g, e->pos);
@@ -3710,12 +3771,21 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         is_tear_trigger_collision(g, e);
         is_tear_streak_end(g, e);
     }
-    // Explosivo's stuck tear swells to three times its scale as its timer runs out
+    // Explosivo's stuck tear swells to three times its scale as its timer runs out; Pulse
+    // Worm's (0x2000000) then pulses by sin(frame * 0.7) * 0.3 + 1.3. Flat Worm's tear
+    // (0x8000000, not variant 4) is half again as tall (SizeMulti (1, 1.5))
     float grow = 1.0f;
     if ((t->tear_flags & 0x800000000ull) && 0 <= t->stick_target && 0 < t->stick_timer) {
         float k = 1.0f - (float)t->stick_timer
             / ((t->tear_flags & 0x1000000000000000ull) ? 15.0f : 90.0f);
         grow = k + k + grow;
+    }
+    if (t->tear_flags & 0x2000000) {
+        double sn = is_sin((double)((float)is_frame_count(g, e) * 0.7f));
+        grow = (float)((double)grow * (sn * 0.30000001192092896 + 1.2999999523162842));
+    }
+    if ((t->tear_flags & 0x8000000) && e->variant != 4) {
+        e->size_multi = v2(1.0f, 1.5f);
     }
     float sc = grow * t->base_scale;
     t->scale = 0.01f < sc ? sc : 0.01f;
@@ -17938,8 +18008,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
         && !is_has_effect(p, IS_EFFECT_NULL + 0x29));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
-        && !is_has_trinket(g, p, 0x1a) && !is_has_trinket(g, p, 0x42)
-        && !is_has_trinket(g, p, 0x60) && !is_has_trinket(g, p, 0x41)
+        && !is_has_trinket(g, p, 0x42) && !is_has_trinket(g, p, 0x41)
         && !is_has_trinket(g, p, 0x5c));
     assert(g->ent[0].variant == 0);
     assert(g->challenge == 0);
@@ -18069,6 +18138,16 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     if (is_has_collectible(p, 0xd6) || is_has_effect(p, 0xd6)) {
         h = h - 5.0f;
     }
+    // Hook Worm (trinket 0x1a, with the tears weapon) and Ouroboros Worm (0x60), Mom's Box
+    // as the active item doubling each
+    int box = p->active_item == 0x1b7;
+    if (is_has_trinket(g, p, 0x1a) && p->weapon_tears) {
+        h = h - (box ? 20.0f : 10.0f);
+    }
+    if (is_has_trinket(g, p, 0x60)) {
+        h = h - (box ? 8.0f : 4.0f);
+        fs = (box ? 4.0f : 2.0f) + fs;
+    }
     h = h * p->tear_height_mult;
     if (-5.0f < h) {
         h = -5.0f;
@@ -18193,10 +18272,6 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
 IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
     IsPlayer* p = &g->player;
     assert(!is_has_effect(p, 0xc0) && !is_has_effect(p, 0x166));
-    assert(!is_has_trinket(g, p, 10) && !is_has_trinket(g, p, 0x1a)
-        && !is_has_trinket(g, p, 9) && !is_has_trinket(g, p, 0x4d)
-        && !is_has_trinket(g, p, 0xb) && !is_has_trinket(g, p, 0xc)
-        && !is_has_trinket(g, p, 0x60));
     assert(g->ent[0].variant == 0);
     uint64_t f = 0;
     if (is_has_collectible(p, 0xb6) || is_has_collectible(p, 3) || is_has_effect(p, 0xc0)
@@ -18254,8 +18329,28 @@ IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
     if (is_has_collectible(p, 0x13b)) {
         f |= 0x800000;   // attractor
     }
-    if (is_has_zodiac(p, 0x135) || is_has_collectible(p, 0x167)) {
-        f |= 0x1000000;   // knockback
+    if (is_has_zodiac(p, 0x135) || is_has_collectible(p, 0x167) || is_has_trinket(g, p, 0x4d)) {
+        f |= 0x1000000;   // knockback (Blister's too)
+    }
+    // the worm trinkets: Wiggle (10), Hook (0x1a), Pulse (9), Ring (0xb), Flat (0xc) and
+    // Ouroboros Worm (0x60, spectral too)
+    if (is_has_trinket(g, p, 10)) {
+        f |= 0x400;
+    }
+    if (is_has_trinket(g, p, 0x1a)) {
+        f |= 0x80000000ull;
+    }
+    if (is_has_trinket(g, p, 9)) {
+        f |= 0x2000000;
+    }
+    if (is_has_trinket(g, p, 0xb)) {
+        f |= 0x4000000;
+    }
+    if (is_has_trinket(g, p, 0xc)) {
+        f |= 0x8000000;
+    }
+    if (is_has_trinket(g, p, 0x60)) {
+        f |= 0x100000000001ull;
     }
     if (is_has_collectible(p, 0x14b)) {
         f |= 0x100000000ull;   // glow
@@ -41250,12 +41345,13 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // flag 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
 // (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Tractor
 // Beam (1 << 40), Mysterious Liquid (1 << 43), Sulfuric Acid's acid (1 << 48), Technology
-// Zero (1 << 55) and Pop! (1 << 56) act in the tear's own update only, Holy Light's beam
+// Zero (1 << 55), Pop! (1 << 56) and the worm trinkets' paths (0x400, 0x2000000, 0x4000000,
+// 0x8000000, 0x80000000, 1 << 44) act in the tear's own update only, Holy Light's beam
 // (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
     assert(t->variant != 9 && !(tr->tear_flags
-        & ~(0x113efba01fd73ffull | 0x20000000000000ull | 0x80000000000000ull)));
+        & ~(0x113ffba8ffd77ffull | 0x20000000000000ull | 0x80000000000000ull)));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
