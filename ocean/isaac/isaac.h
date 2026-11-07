@@ -4510,8 +4510,33 @@ IS_FN void is_zit_effect(IsGame* g, V2 dir) {
     is_hook(g, 'E', t);
 }
 
-// Entity_Player::fire: the tears, Technology and Tech X weapons; the FireDelay and the charge
-// counter (+0x2634) the weapons leave are stored at the end
+// fire's extra tears for the tears weapon and Monstro's Lung: Mom's Eye fires one backwards on
+// Random(2 - Luck * 0.5) == 0; Loki's Horns rolls Random(8 - Luck) == 0 when Mom's Eye is
+// missing or misses, for the same tear and two more to the sides (FireTear: no tractor beam,
+// no streak end), all at the shot speed from the player
+IS_FN void is_moms_eye_tears(IsGame* g, V2 v) {
+    const IsPlayer* p = &g->player;
+    V2 pos = g->ent[0].pos;
+    int extra = 0;
+    if (is_has_collectible(p, 0x37)) {
+        int n = 2 - (int)(p->luck * 0.5f);
+        extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+    }
+    if (!extra && is_has_collectible(p, 0x57)) {
+        int n = 8 - (int)p->luck;
+        extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+    }
+    if (extra) {
+        is_player_fire_tear(g, pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed), 6);
+        if (is_has_collectible(p, 0x57)) {
+            is_player_fire_tear(g, pos, v2_mul(v2(-v.y, v.x), p->shot_speed), 6);
+            is_player_fire_tear(g, pos, v2_mul(v2(v.y, -v.x), p->shot_speed), 6);
+        }
+    }
+}
+
+// Entity_Player::fire: the tears, Technology, Monstro's Lung and Tech X weapons; the
+// FireDelay and the charge counter (+0x2634) the weapons leave are stored at the end
 IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
@@ -4570,26 +4595,7 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                 if (is_has_collectible(p, 0x95)) {
                     v = v2_mul(v, is_random(&g->mt) * 0.2f + 0.7f);
                 }
-                // Mom's Eye: a tear backwards on Random(2 - Luck * 0.5) == 0; Loki's Horns
-                // rolls Random(8 - Luck) == 0 when Mom's Eye is missing or misses, for the
-                // same tear and two more to the sides (FireTear: no tractor beam, no streak
-                // end)
-                int extra = 0;
-                if (is_has_collectible(p, 0x37)) {
-                    int n = 2 - (int)(p->luck * 0.5f);
-                    extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
-                }
-                if (!extra && is_has_collectible(p, 0x57)) {
-                    int n = 8 - (int)p->luck;
-                    extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
-                }
-                if (extra) {
-                    is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed), 6);
-                    if (is_has_collectible(p, 0x57)) {
-                        is_player_fire_tear(g, e->pos, v2_mul(v2(-v.y, v.x), p->shot_speed), 6);
-                        is_player_fire_tear(g, e->pos, v2_mul(v2(v.y, -v.x), p->shot_speed), 6);
-                    }
-                }
+                is_moms_eye_tears(g, v);
                 float f = is_random(&g->mt);
                 f = f * 0.2f + 0.3f;
                 V2 at;
@@ -4659,6 +4665,68 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                 is_laser_update(g, is_fire_tech_laser(g, e->pos, 5, side, 1,
                     is_laser_offset(g, 5, side)));
             }
+        }
+    }
+    // Monstro's Lung (the weapon 7): a held shot charges up to MaxFireDelay (not while the
+    // player is frozen, 0x4000; the head waits 1); letting go with the full charge resets the
+    // fire delay and shoots along the last shot's axis at 10 plus the movement inheritance
+    // (Ipecac's at 0.7 to 0.9 of it): Mom's Eye's and Loki's Horns' tears, then per multishot
+    // row, turned across the rows' spread, ceil((12 + count * 12 / 5) / rows) tears at the
+    // shot speed plus up to 3.5 at random. Each falls 0.5 faster, from 5 above the player's
+    // falling speed less up to 15 (neither with Ipecac nor a 1 << 59 tear), at 0.9 or 1.3 of
+    // its scale plus up to 0.05. Any release drops the charge; the animations only draw
+    if (p->wflags.lungs) {
+        V2 dir = is_axis_unit(p->last_fire_dir);
+        if (is_has_collectible(p, 0x1d1)) {
+            dir = v2_norm(p->last_fire_dir);   // Analog Stick
+        }
+        if (!any) {
+            if (p->max_fire_delay <= charge) {
+                fire_delay = p->max_fire_delay;
+                int hfd = (int)((float)fire_delay * 0.45f) + 7;
+                p->head_frame_delay = 10 < hfd ? hfd : 11;
+                V2 v = v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir));
+                if (is_has_collectible(p, 0x95)) {
+                    v = v2_mul(v, is_random(&g->mt) * 0.2f + 0.7f);
+                }
+                is_moms_eye_tears(g, v);
+                // (Haemolacria's 5 or 7 and Dr. Fetus' 5 bombs are other weapons' items)
+                int n = 12;
+                IsMultiShot ms;
+                is_get_multishot_params(g, &ms);
+                int per = (int)ceilf((float)(n + (int)((float)ms.count * ((float)n / 5.0f)))
+                    / (float)ms.rows);
+                for (int row = 0; row < ms.rows; row++) {
+                    float a = 0.0f;
+                    if (ms.rows != 1) {
+                        a = is_map_to_range((float)row, 0.0f, (float)ms.rows - 1.0f, -ms.lateral,
+                            ms.lateral, 1);
+                    }
+                    V2 d = v2_rotated(v, a);
+                    for (int k = 0; k < per; k++) {
+                        float f = is_random(&g->mt);
+                        V2 u = is_random_unit_vector(g);
+                        V2 vel = v2_add(v2_mul(d, p->shot_speed), v2_mul(v2_mul(u, f), 3.5f));
+                        IsEnt* t = &g->ent[is_player_fire_tear(g, e->pos, vel, 1)];
+                        if (!is_has_collectible(p, 0x95)
+                                && !(t->u.tear.tear_flags & 0x800000000000000ull)) {
+                            t->u.tear.falling_accel = 0.5f + p->tear_falling_accel;
+                            float r = is_random(&g->mt);
+                            t->u.tear.falling_speed = 5.0f + (p->tear_falling_speed - r * 15.0f);
+                        }
+                        float s = t->u.tear.scale;
+                        float b = (float)is_random_n(&g->mt, 2);
+                        float c = is_random(&g->mt);
+                        is_tear_set_scale(t, ((b * 0.4f + 0.9f) + c * 0.05f) * s);
+                    }
+                }
+            }
+            charge = 0;
+        } else {
+            if (charge < p->max_fire_delay && !(e->flags & 0x4000)) {
+                charge++;
+            }
+            p->head_frame_delay = 1;
         }
     }
     // Tech X (the weapon 9): a held shot charges up to three times MaxFireDelay (not while the
@@ -13771,7 +13839,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         81, 116, 134, 135,
         139, 161, 168,
         199, 205, 212, 215,
-        229, 236, 238, 239, 241,
+        236, 238, 239, 241,
         243, 247, 248, 249, 251, 252, 258, 260, 262,
         311, 316, 327, 328, 329, 332,
         337, 356, 376,
@@ -18792,19 +18860,21 @@ IS_FN void is_evaluate_items(IsGame* g) {
     if (d & 0x100) {
         // the weapon-type flags (+0x2628 + WeaponType): the Forgotten's bone, Azazel's
         // Brimstone and the weapon items (Epic Fetus, Haemolacria, Mom's Knife, Dr. Fetus,
-        // Brimstone, the Ludovico Technique, Monstro's Lung) are unported; past them Tech X is
-        // its own weapon (9), Technology alone the laser weapon (3), the rest the tears (1).
-        // The player has none of the weapon entities (+0x2640, +0x2668, +0x26d0) a change of
-        // the flags resets
-        static const int16_t weapons[7] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x149, 0xe5};
+        // Brimstone, the Ludovico Technique) are unported; past them Tech X is its own
+        // weapon (9), then Technology the laser weapon (3), then Monstro's Lung its own (7),
+        // else the tears (1). The player has none of the weapon entities (+0x2640, +0x2668,
+        // +0x26d0) a change of the flags resets
+        static const int16_t weapons[6] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x149};
         assert(p->player_type != 0x10 && p->player_type != 7);
-        for (int k = 0; k < 7; k++) {
+        for (int k = 0; k < 6; k++) {
             assert(!is_has_collectible(p, weapons[k]));
         }
         p->wflags.techx = (int8_t)is_has_collectible(p, 0x18b);
         p->wflags.laser = (int8_t)is_has_collectible(p, 0x44);
         assert(!(p->wflags.techx && p->wflags.laser));   // Tech X's rings with Technology
-        p->weapon_tears = !p->wflags.laser && !p->wflags.techx;
+        p->wflags.lungs = (int8_t)(!p->wflags.techx && !p->wflags.laser
+            && is_has_collectible(p, 0xe5));
+        p->weapon_tears = !p->wflags.laser && !p->wflags.techx && !p->wflags.lungs;
     }
     // Libra: any of the damage, fire delay, range and speed flags marks all four, for the
     // rebalance at the end

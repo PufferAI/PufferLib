@@ -3154,7 +3154,7 @@ ITEM_FLAGS = {"pierce": [48], "homing": [3], "spectral": [115], "poison": [103],
 
 
 def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True,
-        foe_types=(18, 13)):
+        foe_types=(18, 13), shoot_hold=0):
     # the pedestals are spawned before the first recorded frame: a spawn inside the command
     # loop would run its Init (and its MT draws) between frames, which the 'F' records
     # cannot replay, and the trace goes malformed from there. The player keeps returning to
@@ -3162,6 +3162,8 @@ def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True,
     # animation while it walks and shoots among flies (`foe_types` alternate; gapers for the
     # ground effects that skip flying enemies) or at the walls without foes (an item whose
     # hit effects are not ported still fires and splashes); "debug 3" keeps the run alive.
+    # shoot_hold: hold one random shoot direction that many frames, then let go for ten (the
+    # charge weapons fire on the release)
     g.lua('Isaac.ExecuteCommand("debug 3") return 1')
     for i in ids:
         g.lua("Isaac.Spawn(5, 100, %d, Isaac.GetPlayer(0).Position, Vector(0, 0), nil) "
@@ -3172,7 +3174,7 @@ def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True,
             % (foe_types[i % 2], x, y))
     x0, y0 = struct.unpack_from("<ff", typed(g.entities(), 1)[0][1], 0x660)
     g.reply(["sync %d" % (1 | 16 | 32 | 1024 | 2048 | 4 | 2 | bits)])
-    held, left, n, use = 0, 0, 0, 0
+    held, left, n, use, aim = 0, 0, 0, 0, 16
     while n < frames:
         kind, args = g.sync()
         if kind == "F":
@@ -3192,6 +3194,11 @@ def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True,
                     left = rng.randint(1, 10)
             left -= 1
             use = 1024 if pocket_use and n in (120, 240) else 0
+            if shoot_hold:
+                phase = n % (shoot_hold + 10)
+                if phase == 0:
+                    aim = rng.choice([16, 32, 64, 128])
+                held = (held & ~240) | (aim if phase < shoot_hold else 0)
         record_sync(g, t, kind, args, held | use)
         g.reply(["held %d" % (held | use)])
 
@@ -5013,13 +5020,23 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Tech X (395): a held shot charges, a release past MaxFireDelay fires a ring (a circle
     # laser) of radius 20 to 80 that flies until near a wall; with Spoon Bender (3) its
-    # points take the flies, with Lump of Coal (132) it widens away from the player
+    # points take the flies, with Lump of Coal (132) it widens away from the player. The
+    # player holds each shot 25 frames
     "items-tech-x": (lambda g, t, f, r: items_walk(g, t, f, r, [395], bits=2 | 256,
-        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+        foe_types=(10, 10), shoot_hold=25), ["--set-stage=1", "--set-stage-type=0"]),
     "items-tech-x-spoon-bender": (lambda g, t, f, r: items_walk(g, t, f, r, [395, 3],
-        bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+        bits=2 | 256, foe_types=(10, 10), shoot_hold=25),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "items-tech-x-lump-of-coal": (lambda g, t, f, r: items_walk(g, t, f, r, [395, 132],
-        bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+        bits=2 | 256, foe_types=(10, 10), shoot_hold=25),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    # Monstro's Lung (229): a shot held MaxFireDelay (4.3 times the tears') fires 14 tears at
+    # once on the release, Mom's Eye's (55) backwards too. The player holds each shot 50
+    "items-monstros-lung": (lambda g, t, f, r: items_walk(g, t, f, r, [229], bits=2 | 4,
+        foe_types=(10, 10), shoot_hold=50), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-monstros-lung-moms-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [229, 55],
+        bits=2 | 4, foe_types=(10, 10), shoot_hold=50),
+        ["--set-stage=1", "--set-stage-type=0"]),
     # Tech.5 (244): a forehead beam on Random(3) != 0 every 16th update while shooting tears
     "items-tech5": (lambda g, t, f, r: items_walk(g, t, f, r, [244], bits=2 | 4 | 256,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
