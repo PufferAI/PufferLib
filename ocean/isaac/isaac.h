@@ -13415,7 +13415,7 @@ IS_FN int is_item_unported(int id) {
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
         59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
-        105, 107, 108, 113, 114, 115, 116, 117, 118, 119, 121, 122, 124, 125, 128,
+        105, 107, 108, 117, 118, 119, 121, 122, 124, 125, 128,
 })
 
 IS_FN int is_trinket_unported(int id) {
@@ -34893,12 +34893,25 @@ IS_FN int is_familiar_collision(IsGame* g, IsEnt* e, IsEnt* o, int first) {
                     is_cosmetic_effect(g, 0x31);
                 }
                 if (v == 0x2b) {
-                    assert(e->subtype == 0);   // Entity_Familiar::handle_collision locust effects
                     is_mt_u32(&g->mt);
                     is_cosmetic_effect(g, 3);
                     is_familiar_recalc_orbit(g, e, f->orbit_layer, 0);
                     is_remove(e);
                     g->player.num_blue_flies--;
+                    // the locusts' tail (their SubType): War blasts with the player's bomb
+                    // flags for (mult - 1) * 25 + 60, Pestilence poisons for 40 frames, Famine
+                    // slows (0.9) for 300, Death hits again for the same damage
+                    int src = (int)(e - g->ent);
+                    if (e->subtype == 1) {
+                        is_bomb_explosion_effects(g, e->pos, (mult - 1.0f) * 25.0f + 60.0f,
+                            is_get_bomb_flags(&g->player), src, 1.0f, 1, 0);
+                    } else if (e->subtype == 2) {
+                        is_add_poison(g, o, src, 0x28);
+                    } else if (e->subtype == 3) {
+                        is_add_slowing(g, o, src, 300, 0.9f);
+                    } else if (e->subtype == 4) {
+                        is_take_damage(g, o, mult * e->coll_damage, 0, 0x1e, src);
+                    }
                 }
                 if (v == 0x49) {
                     // the spider bursts (its effect 0x26) and is gone
@@ -35116,11 +35129,11 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
     switch (e->variant) {
     case 0x2b: {
         // Entity_Familiar::Init: the fly hits for twice the damage of a tear from a random
-        // eye (Entity_Player::GetTearHitParams, its rolls included)
+        // eye (Entity_Player::GetTearHitParams, its rolls included); a locust (SubType 1 to
+        // 5) only plays its own animation
         int eye = (int)is_random_n(&g->mt, 2) * 2 - 1;
         float damage = is_tear_hit_params(g, eye).damage;
         e->coll_damage = damage + damage;
-        assert(e->subtype == 0);   // Entity_Familiar::Init locust animations
         break;
     }
     case 0x14: case 0x15: case 0x16: case 0x17: case 0x39:
@@ -44398,6 +44411,24 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
         if (0 <= i && i < 0x1c0
                 && (r->grid[i].type == IS_GRID_ROCK || r->grid[i].type == IS_GRID_ROCK_BOMB)) {
             is_player_delay_voice(g, 0x1b9, 0x3c, 2);
+        }
+    }
+    // the Locusts of War, Pestilence, Famine and Death (trinkets 0x71-0x74), on the first
+    // visit of an uncleared room: a locust each (two with Fish Tail, 0x5e), a blue fly of
+    // SubType 1 to 4 at the player, spawned by it (not AddBlueFlies: no fly count), entity
+    // flag 4 cleared. Conquest's (0x75: Random(4) + 1 of them on its own entry of the
+    // player's trinket RNG vector, which the sim does not keep) asserts at its pickup
+    if (!(is_desc(g, g->room_index)->flags & 1) && g->room_first_visit) {
+        for (int k = 1; k <= 4; k++) {
+            if (!is_has_trinket(g, &g->player, 0x70 + k)) {
+                continue;
+            }
+            int n = is_has_trinket(g, &g->player, 0x5e) ? 2 : 1;
+            for (int i = 0; i < n; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int s = is_spawn(g, 3, 0x2b, k, e->pos, v2(0, 0), 0, seed);
+                g->ent[s].flags &= ~4ull;
+            }
         }
     }
 }

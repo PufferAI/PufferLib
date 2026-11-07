@@ -5195,6 +5195,17 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # two (its 1800th always); no one-hit kills, so the rooms stay uncleared longer
     "walkthrough-louse": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 70,
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    # the Locusts of War (113), Pestilence (114), Famine (115) and Death (116): each first
+    # visit of an uncleared room sends out a locust (a blue fly of SubType 1-4) whose hit
+    # also blasts, poisons, slows or hits again; no one-hit kills, so the rooms last
+    "walkthrough-locust-war": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 113,
+        onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-locust-pestilence": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 114,
+        onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-locust-famine": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 115,
+        onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-locust-death": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 116,
+        onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
     # Samson's Lock (trinket 58): each kill adds its half-point damage effect one time in 15
     # (at luck 0), for the rest of the room
     "walkthrough-samsons-lock": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 58),
