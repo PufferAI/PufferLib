@@ -651,27 +651,57 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   Blue Boil, Hanger), HomingLaser's Orbit, UTurn, ApplyHook and ApplyWiggle 6, a charmed
   portal's child 3, then ones and twos.
 
+## Progress: trinkets, lasers and the charge weapons (7-8 November)
+
+Each with its scenario (pending recording); the shared set stays at 813 of 815.
+
+- Trinkets: the per-trinket RNG vector (`IsPlayer.trinket_rng`, derived from the
+  collectible RNG as Entity_Player::Init does), the penny trinkets (Bloody, Burnt, Flat,
+  Counterfeit, Butt and Rotten Penny), the five Locusts, Daemon's Tail in TakeDamage, the
+  worm trinkets (Pulse, Wiggle, Ring, Flat, Hook and Ouroboros Worm: EvaluateItems' flags,
+  the range block and the tear paths in Entity_Tear::Update) and Blister.
+- Lasers: HomingLaser::ApplyWiggle and Orbit for the beams; the circle lasers (Tech X's
+  ring: init_laser's circle branch, update_circle_laser, ComputeCircleLaser with the
+  homing ring's calculate_smooth_tangents, Interpolate's half step, damage()'s circle
+  multiplier).
+- Weapons: Tech X (9) and Monstro's Lung (7) with fire's charge counter (+0x2634,
+  `IsPlayer.charge`), Chocolate Milk's charged tears (FireTearEx scales the damage by the
+  charge).
+- Items and familiars: Evil Eye (the shot turned into the eye effect 1000.0x54), Lil
+  Spewer (its creep chains, ShootSpewerCreep and update_spewer_creep, and its colour
+  change on a pill).
+- Enemies: Hanger, Fat Sack, Blue Boil.
+- Fixes: a multishot volley leaves from the player (more than one shot drops the eye's
+  muzzle offset), the Analog Stick's normalized aim for the tears, FireTearEx's Kidney
+  Stone burst spread, the Ipecac and Anti-Gravity tear-flag conditions.
+- The harness models Evil Eye's eye and the player creeps 0x2c, 0x2d and 0x35, which it
+  dropped at every frame's import before.
+- Census 23 (6d809e77, 2000 episodes): 128 faults (6.4%). Census 24 (970f3a12, Tech X):
+  141 (7.0%; the two differ by about their sampling noise). By site: unported collectibles
+  71, trinkets 21, the weapon block 11 (Mom's Knife 6, Dr. Fetus 5), NPC AIs 8 (Mega Fatty
+  5), Flat Stone's tear 4, the beams' UTurn and ApplyHook 5, then ones and twos.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
-1. **Collectibles** (69 faults on pickup and 9 in the weapon block in census 22): the
-   weapon types (Tech X, Ludovico, Epic Fetus, Haemolacria, Monstro's Lung, Mom's Knife,
-   Dr. Fetus, Brimstone; 33 together), the revives (Ankh, Lazarus' Rags, Judas' Shadow,
-   1up!, Dead Cat and Guppy's Collar wait on the death frame below), Marked, Fruit Cake
-   (its random flag needs every tear flag: worm trinkets' wiggle, pulse, spiral, flat and
-   hook, the big spiral, bits 36 and 57-60), E. Coli (the poop NPC 245), Chocolate Milk
-   and Cursed Eye (the charged shot). Census counts per item are in the inventory below.
-2. **Trinkets** (22): the Locusts, Liberty Cap, then ones (inventory below). **Familiars**
-   (7 before Bumbo): Mystery Egg's hatchling needs AddCharmed(-1)'s
-   EntityList::MakePersistent, like a charmed portal's child; Spider Mod's spider. **Laser
-   flags** (6): HomingLaser::Orbit, UTurn, ApplyWiggle, and ApplyHook, which reads the
-   Manager's frame counter (Isaac.GetFrameCount, which the sim does not keep yet).
+1. **Collectibles** (71 faults on pickup and 11 in the weapon block in census 24): the
+   revives first (Lazarus' Rags 9, Ankh 5, Judas' Shadow 5; with 1up!, Dead Cat and
+   Guppy's Collar they wait on the death frame and the characters they turn into), then
+   the weapons (the Ludovico Technique 8, Mom's Knife 6, Dr. Fetus 5, Epic Fetus 3,
+   Haemolacria 3), Fruit Cake 6 (its random flag needs every tear flag: bits 36 and 57-60
+   are left), E. Coli 6 (the poop NPC 245), Marked 4, Lachryphagy 3, Cursed Eye. Census
+   counts per item are in the inventory below.
+2. **Trinkets** (21): Broken Ankh 3, then ones and twos (inventory below). **Familiars**
+   (2): Mystery Egg's hatchling needs AddCharmed(-1)'s EntityList::MakePersistent, like a
+   charmed portal's child; Spider Mod's spider. **Laser flags** (5): HomingLaser::UTurn and
+   ApplyHook, which reads the Manager's frame counter (Isaac.GetFrameCount, which the sim
+   does not keep yet), as do ApplyWiggle's circle branch and Pulse Worm's ring.
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
 4. **Enemies of floors 1-3** (about 300 with variants; The Haunt, Mr. Mine, the Tumor, Mr.
-   Maw and Mega Maw done): the NPC types the census meets with no AI (census 22: Fat Sack,
-   Mega Fatty, Blue Boil, Hanger; before: Cross Stone Shooter, Dank Squirt, Psychic Maw,
-   Swarmer, Teratoma Small, Blister, Mega Clotty), champion colours 6 and 17.
+   Maw, Mega Maw, Fat Sack, Blue Boil and Hanger done): the NPC types the census meets with
+   no AI (census 24: Mega Fatty 5, 38.2 2, 309 1; before: Cross Stone Shooter, Dank Squirt,
+   Psychic Maw, Swarmer, Teratoma Small, Blister, Mega Clotty), champion colours 6 and 17.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the explosive tear's hit, split tears and lasers, spectral tears on the grid,
    Eve's Mascara, the tear update's flags (Continuum, Strange Attractor, ...).
@@ -740,16 +770,15 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 77)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 72)
 
 By the first pool the item appears in (greed mode's pools aside); **bold** numbers are
-census 22's faults on it (2000 episodes, 7 November).
+census 24's faults on it (2000 episodes, 8 November).
 
-**Treasure (16):** Chocolate Milk (69) **4**, Ankh (161) **5**, Epic Fetus (168) **4**,
-Monstro's Lung (229) **3**, E. Coli (236) **4**, Judas' Shadow (311) **4**, Cursed Eye (316)
-**2**, The Ludovico Technique (329) **4**, Lazarus' Rags (332) **5**, Marked (394) **5**,
-Tech X (395) **7**, Evil Eye (410) **2**, Fruit Cake (418) **5**, Haemolacria (531) **2**,
-Lachryphagy (532) **2**, Lil Spewer (537, familiar) **2**.
+**Treasure (11):** Ankh (161) **5**, Epic Fetus (168) **3**, E. Coli (236) **6**, Judas'
+Shadow (311) **5**, Cursed Eye (316), The Ludovico Technique (329) **8**, Lazarus' Rags (332)
+**9**, Marked (394) **4**, Fruit Cake (418) **6**, Haemolacria (531) **3**, Lachryphagy (532)
+**3**.
 
 **Shop (30):** The Ladder (60), The Battery (63), 9 Volt (116), Mom's Purse (139), Mom's Key
 (199), Sharp Plug (205), BFFS! (247), Hive Mind (248), There's Options (249), Starter Deck
@@ -804,20 +833,19 @@ Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214), Death'
 Wiz (358), Milk! (436), the trinket effects of Red Patch, trinket 60 and Bat Wing, and the
 null items 41 and 42: the `is_evaluate_*` asserts.
 
-### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 43)
+### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 38)
 
-AAA Battery (3), Broken Remote (4), Cartridge (8), Callus (14), Mom's Toenail (16), Paper
-Clip (19) **1**, Monkey Paw (20) **1**, Missing Poster (23) **1**, Mysterious Candy (25),
-Broken Ankh (28), Liberty Cap (32) **3**, Umbilical Cord (33) **1**, Red Patch (40), Isaac's
-Fork (46), A Missing Page (48), Tick (53) **1**, Cain's Eye (59), Eve's Bird Foot (60)
-**1**, Cracked Dice (67) **1**, Faded Polaroid (69), Endless Nameless (79), Golden Horse
-Shoe (82), Meconium (91) **1**, Fish Tail (94), Black Tooth (95) **1**, Tonsil (97) **1**,
-Super Ball (99), Wish Bone (104) **1**, Bag Lunch (105), Crow Heart (107), Walnut (108)
-**1**, Locust of War (113) **1**, Locust of Pestilence (114) **1**, Locust of Famine (115)
-**1**, Locust of Death (116) **2**, Locust of Conquest (117), Bat Wing (118), Stem Cell
-(119), Wooden Cross (121), Butter! (122) **1**, Door Stop (124), Extension Cord (125),
-Finger Bone (128) **1**. Census 22 also met Pulse Worm, Goat Hoof, ???'s Soul and Blister
-in faulting steps: ported trinkets whose effects reach other unported paths.
+AAA Battery (3), Broken Remote (4) **1**, Cartridge (8) **1**, Callus (14), Mom's Toenail
+(16), Paper Clip (19) **1**, Monkey Paw (20) **2**, Missing Poster (23), Mysterious Candy
+(25), Broken Ankh (28) **3**, Liberty Cap (32) **2**, Umbilical Cord (33) **1**, Red Patch
+(40), Isaac's Fork (46), A Missing Page (48), Tick (53), Cain's Eye (59), Eve's Bird Foot
+(60) **1**, Cracked Dice (67) **1**, Faded Polaroid (69), Endless Nameless (79), Golden
+Horse Shoe (82), Meconium (91) **1**, Fish Tail (94), Black Tooth (95), Tonsil (97), Super
+Ball (99) **1**, Wish Bone (104), Bag Lunch (105), Crow Heart (107), Walnut (108) **2**, Bat
+Wing (118), Stem Cell (119), Wooden Cross (121), Butter! (122) **2**, Door Stop (124) **1**,
+Extension Cord (125) **1**, Finger Bone (128). Census 24 also met Rosary (7, its
+Bible-upgrade chance), the bulbs (100, 101) and trinkets 27, 35, 37, 57, 65 and 84 in other
+asserts: ported trinkets whose effects reach unported paths.
 
 ### Pickups, chests and machines
 
