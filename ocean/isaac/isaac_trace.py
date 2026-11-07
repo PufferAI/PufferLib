@@ -5271,6 +5271,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-charge": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 105,
         "p:DischargeActiveItem()"), ["--set-stage=1", "--set-stage-type=0"]),
+    # Hairpin (trinket 120): the boss room's first frame fully charges the discharged D6
+    "walkthrough-hairpin": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 105,
+        "p:DischargeActiveItem() p:AddTrinket(120)"), ["--set-stage=1", "--set-stage-type=0"]),
     # and through many clears of the start room
     "clears-bomb-bag": (lambda g, t, f, r: familiar_clears(g, t, f, r, 131),
         ["--set-stage=1", "--set-stage-type=0"]),

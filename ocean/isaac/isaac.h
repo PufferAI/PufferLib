@@ -4704,6 +4704,7 @@ IS_FN void is_update_golden_hearts(IsGame* g);
 IS_FN void is_update_bone_hearts(IsGame* g);
 IS_FN void is_use_active_item(IsGame* g, int id, int animate, int charge, int p5, int costume);
 IS_FN int is_add_blue_flies(IsGame* g, int count, V2 pos, int target);
+IS_FN int is_full_charge(IsGame* g);
 IS_FN void is_add_soul_hearts(IsGame* g, int n);
 IS_FN int is_get_effective_max_hearts(const IsGame* g);
 IS_FN void is_add_hearts(IsGame* g, int n);
@@ -4840,6 +4841,16 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         p->effect_dirty = 0;
         if (!interp) {
             is_effects_update(g);
+            // Entity_Player::update_effects: Hairpin (trinket 0x78) fully charges the active
+            // item on the first frame of a boss room's first visit (the battery effect 0x30
+            // only draws: its seed)
+            if (is_has_trinket(g, p, 0x78) && is_room_frame_count(g) == 1
+                    && g->room.type == IS_RT_BOSS && g->room_first_visit) {
+                (void)is_full_charge(g);
+                is_sound(g, 0xaa, 2);
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0x30);
+            }
             // Entity_Player::update_effects: Anarchist Cookbook's effect (a Curse of the
             // Tower hit) drops a troll bomb with the player's bomb flags at a random free
             // spot on every fifth frame of its countdown
@@ -13096,7 +13107,7 @@ IS_FN int is_item_unported(int id) {
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
         59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
-        105, 107, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
+        105, 107, 108, 113, 114, 115, 116, 117, 118, 119, 121, 122, 124, 125, 128,
 })
 
 IS_FN int is_trinket_unported(int id) {
