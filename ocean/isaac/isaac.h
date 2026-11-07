@@ -20565,6 +20565,58 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
 
 IS_FN void is_npc_update(IsGame* g, int s);  // a moter's flies are updated at once
 
+// Entity_NPC::ai_hanger: Hanger's first update (State 4 after it) spawns its Eternal Fly,
+// parented to it, and picks one of four heads off its InitSeed (RNG shift 0x23, Random(4)).
+// It keeps 30 units off the room's top and 10 off its bottom, splats blood one update in
+// ten, and tries to shoot (try_shoot_player: 260 units, 6 or 7 frames apart, 7 of delay,
+// mode 2, height -20, falling speed 2; its sound as the delay runs out), turning to the
+// target with its AttackHead animation; else its head animation restarts when done and,
+// while it plays, it drifts 0.13 toward CalcTargetPosition(10) over its friction
+IS_FN void is_ai_hanger(IsGame* g, int s) {
+    static const int16_t heads[4] = {IS_AN_Head01, IS_AN_Head02, IS_AN_Head03,
+        IS_AN_Head04};
+    static const int16_t attacks[4] = {IS_AN_AttackHead01, IS_AN_AttackHead02,
+        IS_AN_AttackHead03, IS_AN_AttackHead04};
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        uint32_t seed = is_mt_u32(&g->mt);
+        int fly = is_spawn(g, 0x60, 0, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[fly].parent = s;
+        IsRng r = is_rng(e->init_seed, 0x23);
+        n->i1 = (int)is_rng_int(&r, 4);
+        is_sprite_play(&e->sprite, heads[n->i1], 0);
+    }
+    e->pos = is_clamped_position_margins(&g->room, e->pos, 0.0f, 30.0f, 0.0f, 10.0f);
+    if (is_random_n(&g->mt, 10) == 0) {
+        float size = is_random(&g->mt) * 0.5f + 0.4f;
+        is_make_splat(g, e->pos, size);
+    }
+    V2 d = v2_sub(is_calc_target_position(g, e, 10.0f), e->pos);
+    IsParams q = is_params(g);
+    q.height_mod = -20.0f;
+    q.falling_speed_mod = 2.0f;
+    if (n->projectile_delay == 0) {
+        is_sound(g, 0xb2, 2);
+    }
+    int cooldown = (int)is_random_n(&g->mt, 2) + 6;
+    if (is_try_shoot(g, s, 260.0f, cooldown, 7, 0, 2, &q)) {
+        is_sprite_play(&e->sprite, attacks[n->i1], 1);
+        e->flip_x = d.x < 0.0f;
+    } else {
+        if (is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, heads[n->i1], 1);
+        }
+        if (is_sprite_playing(&e->sprite, heads[n->i1]) && 0.01f < fabsf(e->friction)) {
+            float len = v2_len(d);
+            float k = fabsf(len) <= 0.1f ? 0.0f : 0.13f / len;
+            e->vel = v2_add(e->vel, v2_div(v2_mul(d, k), e->friction));
+        }
+    }
+    e->friction = e->friction * 0.93f;
+}
+
 // Entity_NPC::ai_eternalfly: the corn-poop fly orbits its target until it disappears.
 IS_FN void is_ai_eternalfly(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -28678,6 +28730,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x60:
         is_ai_eternalfly(g, s);
+        break;
+    case 0x5a:
+        is_ai_hanger(g, s);
         break;
     case 0x10d:
     case 0x191:
@@ -41211,7 +41266,8 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x195 || t == 0x3e || t == 0xed || t == 0x104 || t == 0x127 || t == 0x137
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
-        || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23);
+        || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
+        || t == 0x5a);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

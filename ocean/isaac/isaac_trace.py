@@ -2989,6 +2989,16 @@ def mr_maws(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def hangers(g, t, frames, rng):
+    # Hangers (90): each spawns its Eternal Fly (96) circling it on its first update, picks
+    # a head off its InitSeed, drifts toward the player and shoots; "debug 3" keeps the run
+    # alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(3):
+        spawn(g, 90, 0, 160 + 140 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 # ---- level dumps ----
 # Every (stage, stage type) a normal run can generate; the console command "stage N[a|b]"
 # sets type 0/1/2 and calls Level::Init
@@ -5423,6 +5433,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "maws-eternal": (lambda g, t, f, r: maws(g, t, f, r, (2,)),
         ["--set-stage=1", "--set-stage-type=0"]),
     "mr-maws": (mr_maws, ["--set-stage=1", "--set-stage-type=0"]),
+    "hangers": (hangers, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
