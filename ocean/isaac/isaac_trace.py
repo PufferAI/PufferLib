@@ -5048,6 +5048,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         foe_types=(10, 10), shoot_hold=20), ["--set-stage=1", "--set-stage-type=0"]),
     "items-chocolate-milk-soy-milk": (lambda g, t, f, r: items_walk(g, t, f, r, [69, 330],
         bits=2 | 4, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Lil Spewer (537): while the player shoots it charges 30 frames, and a release spews a
+    # chain of ten green creeps (its first state) along its last shot, one a frame; BFFS!
+    # (247) lengthens the chain. The player holds each shot 40 frames
+    "items-lil-spewer": (lambda g, t, f, r: items_walk(g, t, f, r, [537], bits=2 | 32,
+        foe_types=(10, 10), shoot_hold=40), ["--set-stage=1", "--set-stage-type=0"]),
     # Tech.5 (244): a forehead beam on Random(3) != 0 every 16th update while shooting tears
     "items-tech5": (lambda g, t, f, r: items_walk(g, t, f, r, [244], bits=2 | 4 | 256,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),

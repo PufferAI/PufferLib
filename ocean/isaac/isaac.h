@@ -898,6 +898,15 @@ typedef struct IsEffect {
     // the mutable layer 0's Y offset (ANM2+0x468 LayerState +0x34, Reset to 0): the fly
     // effect's death spiral reads it as its animation clock
     float layer_off;
+    // Lil Spewer's creep chain (+0x750..+0x780, ShootSpewerCreep): the step's direction, the
+    // creeps left after this one, the step's length, the damage, the scale, the frame count
+    // of the next step, the timeout, the familiar's state, the familiar (slot) and the step's
+    // turn
+    V2 spew_dir;
+    int spew_left;
+    float spew_step, spew_damage, spew_scale;
+    int spew_delay, spew_timeout, spew_state, spew_owner;
+    float spew_turn;
 } IsEffect;
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
@@ -13902,7 +13911,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
-        531, 532, 534, 535, 537, 546, 550, 551,
+        531, 532, 534, 535, 546, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
@@ -19595,12 +19604,6 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
             || is_has_collectible(&g->player, 0x4b)) {
         return 0;
     }
-    for (int k = 0; k < g->n_order; k++) {
-        const IsEnt* e = &g->ent[g->order[k]];
-        if (e->type == 3 && e->variant == 0x7d) {   // Lil Spewer's TriggerPillUsed
-            return 0;
-        }
-    }
     int effect = is_pill_effect(g, colour);
     if (effect == 3) {
         return 1;
@@ -19668,12 +19671,23 @@ IS_FN void is_player_control_pocket_item(IsGame* g, int interp) {
         for (int k = 0; k < g->n_order; k++) {
             IsEnt* e = &g->ent[g->order[k]];
             // Entity_Familiar::TriggerPillUsed is a no-op except two variants: Acid Baby
-            // poisons every active enemy for 40 frames (Lil Spewer's colour change is not
-            // ported)
+            // poisons every active enemy for 40 frames; Lil Spewer rerolls its state on its
+            // DropSeed RNG (Random(5) until it changes; the sheet only draws), puffs a poof
+            // (1000.0xf at its next position, updated at once) and plays its sound
             if (e->type != 3) {
                 continue;
             }
-            assert(e->variant != 0x7d);
+            if (e->variant == 0x7d) {
+                IsFamiliar* f = &e->u.familiar;
+                int was = f->state;
+                do {
+                    f->state = (int)is_rng_int(&e->drop_rng, 5);
+                } while (f->state == was);
+                is_mt_u32(&g->mt);
+                is_cosmetic_effect(g, 0xf);
+                is_hook(g, 'U', 0xf);
+                is_sound(g, 0x84, 2);
+            }
             if (e->variant == 0x70) {
                 for (int j = 0; j < g->n_order; j++) {
                     IsEnt* o = &g->ent[g->order[j]];
@@ -20298,6 +20312,69 @@ IS_FN IS_NOINLINE void is_bomb_update(IsGame* g, int s) {
 }
 
 // ---- Effects (gameplay Entity_Effect) ----
+
+// Entity_Familiar::ShootSpewerCreep: one creep of Lil Spewer's chain (effect 1000.variant
+// spawned by the familiar) at pos, while creeps are left and pos lies in the room: its
+// scale (Holy Water's 0x20 its Scale, the others their SpriteScale), its damage, timeout and
+// the chain's parameters for the next step, then its first update
+IS_FN void is_shoot_spewer_creep(IsGame* g, int variant, int state, V2 pos, V2 dir, int left,
+        float step, float damage, float scale, int delay, int timeout, int owner, float turn) {
+    if (left <= 0 || !is_position_in_room(&g->room, pos, 0.0f)) {
+        return;
+    }
+    uint32_t seed = is_mt_u32(&g->mt);
+    int s = is_spawn(g, 1000, variant, 0, pos, v2(0.0f, 0.0f), owner, seed);
+    IsEnt* e = &g->ent[s];
+    IsEffect* f = &e->u.eff;
+    if (variant == 0x20) {
+        f->scale = scale;
+    } else {
+        f->sprite_scale = v2_mul(v2(1.0f, 1.0f), scale);
+    }
+    e->coll_damage = damage;
+    f->spew_damage = damage;
+    f->spew_delay = delay;
+    f->timeout = timeout;
+    f->lifespan = timeout;
+    f->spew_dir = dir;
+    f->spew_left = 0 <= left - 1 ? left - 1 : 0;
+    f->spew_turn = turn;
+    f->spew_scale = scale;
+    f->spew_owner = owner;
+    f->spew_state = state;
+    f->spew_step = step;
+    f->spew_timeout = timeout;
+    is_effect_update(g, s);
+    is_hook(g, 'E', s);
+}
+
+// Entity_Effect::update_spewer_creep, the end of a Lil Spewer creep's update: at its delay's
+// frame count it lays the next creep a step further along (state 4's damage grows by half up
+// to 20 and its scale by 0.1; state 2's last but one becomes 1.75 big and lasts 60; state 1
+// turns its step)
+IS_FN void is_update_spewer_creep(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsEffect* f = &e->u.eff;
+    if (is_frame_count(g, e) != f->spew_delay) {
+        return;
+    }
+    if (f->spew_state == 4) {
+        float d = f->spew_damage * 1.5f;
+        f->spew_damage = d <= 20.0f ? d : 20.0f;
+        f->spew_scale = f->spew_scale + 0.1f;
+    } else if (f->spew_state == 2) {
+        if (f->spew_left == 1) {
+            f->spew_scale = 1.75f;
+            f->spew_timeout = 0x3c;
+        }
+    } else if (f->spew_state == 1) {
+        f->spew_dir = v2_rotated(f->spew_dir, f->spew_turn);
+    }
+    V2 at = v2_add(e->pos, v2_resize(f->spew_dir, f->spew_step));
+    is_shoot_spewer_creep(g, e->variant, f->spew_state, at, f->spew_dir, f->spew_left,
+        f->spew_step, f->spew_damage, f->spew_scale, f->spew_delay, f->spew_timeout,
+        f->spew_owner, f->spew_turn);
+}
 
 // Entity_Effect::IsPlayerCreep: the variants a charmed spawner's creeps become
 IS_FN int is_player_creep(int variant) {
@@ -21143,6 +21220,12 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         }
     }
     e->stop_pos = e->pos;
+    // Lil Spewer's creeps lay the next of their chain
+    if (e->spawner_type == 3 && e->spawner_variant == 0x7d && (e->variant == 0x2c
+            || e->variant == 0x35 || e->variant == 0x2e || e->variant == 0x2d
+            || e->variant == 0x20)) {
+        is_update_spewer_creep(g, s);
+    }
 }
 
 // ---- NPC AI ----
@@ -34386,6 +34469,89 @@ IS_FN void is_ai_lil_gurdy(IsGame* g, int s) {
     e->friction = e->friction * 0.95f;
 }
 
+// Entity_Familiar::ai_lil_spewer: it follows the player; while the player shoots its
+// FireCooldown counts 30 down to 0 (the charge) and LastDirection takes the shot's; a release
+// at 0 spews (FireCooldown -15, counting back up to 30) its state's creep chain, from 20
+// ahead of its next position along LastDirection, the direction bent by a tenth of 0.6 of
+// its velocity (without that velocity's part back along the shot), two chains curving to the
+// sides in state 1; a release before 0 starts the count over. BFFS! lengthens the chain and
+// its creeps' lives, trinket 0x6a grows them. The animations, colours and sheet only draw
+IS_FN void is_ai_lil_spewer(IsGame* g, int s) {
+    static const int variant[5] = {0x35, 0x2c, 0x2e, 0x2d, 0x20};
+    static const int count[5] = {10, 18, 14, 14, 6}, more[5] = {4, 0, 0, 6, 2};
+    static const int life[5] = {25, 100, 4, 100, 80}, longer[5] = {25, 25, 4, 25, 30};
+    static const float scale[5] = {0.8f, 0.8f, 0.85f, 0.8f, 0.27f};
+    static const float bigger[5] = {0.3f, 0.3f, 0.3f, 0.3f, 0.2f};
+    static const float step[5] = {20.0f, 20.0f, 20.0f, 20.0f, 21.0f};
+    static const int wider[5] = {0, 0, 0, 0, 16}, delay[5] = {1, 1, 1, 1, 2};
+    static const float damage[5] = {0.35f, 0.0f, 12.0f, 0.0f, 2.0f};
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    const IsPlayer* p = &g->player;
+    is_familiar_follow_parent(g, e);
+    int cd = f->fire_cooldown;
+    if (cd < 0) {
+        cd++;
+        f->fire_cooldown = cd;
+        if (cd == 0) {
+            f->fire_cooldown = 0x1e;
+            cd = 0x1e;
+        }
+    }
+    int fire = p->fire_direction;
+    if (fire != -1) {
+        if (-1 < cd) {
+            if (cd != 0) {
+                f->fire_cooldown = cd - 1;
+            }
+            f->last_direction = fire;
+        }
+        return;
+    }
+    if (0 < cd) {
+        f->fire_cooldown = 0x1e;
+        return;
+    }
+    if (cd != 0) {
+        return;
+    }
+    int last = f->last_direction == -1 ? 3 : f->last_direction;
+    f->fire_cooldown = -0xf;
+    V2 at = v2_add(v2_add(e->pos, e->vel), v2_mul(is_axis_dir(last), 20.0f));
+    int st = f->state;
+    assert((uint32_t)st < 5);
+    int n = count[st], t = life[st];
+    float sc = scale[st], sp = step[st];
+    if (is_has_collectible(p, 0xf7)) {
+        n += more[st];
+        t += longer[st];
+    }
+    if (is_has_trinket(g, p, 0x6a)) {
+        sc = sc + bigger[st];
+        sp = (float)wider[st] + sp;
+    }
+    V2 d = is_axis_dir(last);
+    V2 v = v2_mul(e->vel, 0.6f);
+    V2 along = v2_mul(d, v2_dot(d, v));
+    if (v2_dot(along, d) < 0.0f) {
+        v = v2_sub(v, along);
+    }
+    d = v2_norm(v2_add(d, v2_mul(v, 0.1f)));
+    if (st == 1) {
+        float turn = 10.0f, side = -90.0f;
+        for (int i = 0; i < 2; i++) {
+            is_shoot_spewer_creep(g, variant[st], st, at, v2_rotated(d, side), n, sp, damage[st],
+                sc, delay[st], t, s, turn);
+            turn = -turn;
+            side = -side;
+        }
+    } else {
+        is_shoot_spewer_creep(g, variant[st], st, at, d, n, sp, damage[st], sc, delay[st], t, s,
+            0.0f);
+    }
+    is_sound(g, 0x1cb, 0);
+}
+
 // Entity_Familiar::Update: the spawn countdown, then the variant's AI, then Entity::Update
 IS_FN void is_familiar_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -35402,6 +35568,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x58:
         is_ai_bumbo(g, s);
         break;
+    case 0x7d:
+        is_ai_lil_spewer(g, s);
+        break;
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -36022,8 +36191,13 @@ IS_FN void is_familiar_init(IsGame* g, IsEnt* e) {
         break;
     case 0x76:
         break;   // the Angry Fly's PositionOffset (-24 up) only draws
+    case 0x7d:
+        // Lil Spewer: no shot direction yet, a full charge countdown
+        f->last_direction = -1;
+        f->fire_cooldown = 0x1e;
+        break;
     case 0x73: case 0x77: case 0x78:
-    case 0x7a: case 0x7d: case 0x80: case 900:
+    case 0x7a: case 0x80: case 900:
         assert(0);
         break;
     default:

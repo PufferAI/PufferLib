@@ -386,6 +386,19 @@ static void import_ent(IsEnt* e, const uint8_t* b) {
         ef->follow_offset = G(V2, b, 0x7a0);
         ef->rotation = G(float, b, 0x7ac);
         ef->scale = G(float, b, 0x7b0);
+        if (e->spawner_type == 3 && e->spawner_variant == 0x7d) {
+            // Lil Spewer's creep chain (ShootSpewerCreep's +0x750..+0x780)
+            ef->spew_dir = G(V2, b, 0x750);
+            ef->spew_left = G(int, b, 0x758);
+            ef->spew_step = G(float, b, 0x75c);
+            ef->spew_damage = G(float, b, 0x760);
+            ef->spew_scale = G(float, b, 0x764);
+            ef->spew_delay = G(int, b, 0x768);
+            ef->spew_timeout = G(int, b, 0x76c);
+            ef->spew_state = G(int, b, 0x770);
+            ef->spew_owner = addr_slot(G(uint64_t, b, 0x778));
+            ef->spew_turn = G(float, b, 0x780);
+        }
     }
     if (e->type == 7) {
         IsLaser* l = &e->u.laser;
@@ -1692,6 +1705,15 @@ static void cmp_ent(Diff* d, const IsGame* game, int frame, const IsEnt* s,
         CMP_F(u.eff.follow_offset.y);
         CMP_F(u.eff.rotation);
         CMP_F(u.eff.scale);
+        if (s->spawner_type == 3 && s->spawner_variant == 0x7d) {
+            CMP_F(u.eff.spew_dir.x);
+            CMP_F(u.eff.spew_dir.y);
+            CMP_I(u.eff.spew_left);
+            CMP_F(u.eff.spew_damage);
+            CMP_F(u.eff.spew_scale);
+            CMP_I(u.eff.spew_timeout);
+            CMP_I(u.eff.spew_state);
+        }
         CMP_I(sprite.base.anim);
         CMP_F(sprite.base.position);
         CMP_I(sprite.base.playing);
