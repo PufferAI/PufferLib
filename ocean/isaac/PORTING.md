@@ -664,7 +664,8 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   Feather, Cracked Crown; Mom's Box as the active item doubles each), Monkey Paw (its
   black hearts at half a heart, `IsPlayer.monkey_paw` +0x2600 imported and compared,
   TryRemoveTrinket).
-- Lasers: HomingLaser::ApplyWiggle and Orbit for the beams; the circle lasers (Tech X's
+- Lasers: HomingLaser::ApplyWiggle, Orbit and UTurn (My Reflection's boomerang: the curve
+  easing toward the parent's sideways speed) for the beams; the circle lasers (Tech X's
   ring: init_laser's circle branch, update_circle_laser, ComputeCircleLaser with the
   homing ring's calculate_smooth_tangents, Interpolate's half step, damage()'s circle
   multiplier).
@@ -682,7 +683,8 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   Body's children), FireTearEx's rising start; `IsTear.bounces` (+0x7bc) is imported and
   compared.
 - Enemies: Hanger, Fat Sack, Blue Boil, Mega Fatty (subtype 1's puke flag 0x200000 and
-  subtype 2's landing shockwaves 1000.0x48 assert). Scenario `megafatty-bosses`.
+  subtype 2's landing shockwaves 1000.0x48 assert). Scenario `megafatty-bosses`. A feared
+  or shrunk dip hops away from its target.
 - E. Coli: an enemy the player touches (Entity_NPC::CanReroll, vulnerable) becomes the poop
   NPC 0xf5 (`is_ai_poop`: grid poop's stages, drops and golden variant as an NPC); grid
   poops roll its extra heart off the item's RNG. Scenarios `items-e-coli`,
@@ -712,9 +714,9 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
    counts per item are in the inventory below.
 2. **Trinkets** (21): ones and twos (inventory below). **Familiars**
    (2): Mystery Egg's hatchling needs AddCharmed(-1)'s EntityList::MakePersistent, like a
-   charmed portal's child; Spider Mod's spider. **Laser flags** (5): HomingLaser::UTurn and
-   ApplyHook, which reads the Manager's frame counter (Isaac.GetFrameCount, which the sim
-   does not keep yet), as do ApplyWiggle's circle branch and Pulse Worm's ring.
+   charmed portal's child; Spider Mod's spider. **Laser flags** (2): HomingLaser::ApplyHook,
+   which reads the Manager's frame counter (Isaac.GetFrameCount, which the sim does not
+   keep yet), as do ApplyWiggle's circle branch and Pulse Worm's ring.
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
 4. **Enemies of floors 1-3** (about 300 with variants; The Haunt, Mr. Mine, the Tumor, Mr.
    Maw, Mega Maw, Fat Sack, Blue Boil, Hanger and Mega Fatty done): the NPC types the

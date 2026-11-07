@@ -5068,6 +5068,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Tiny Planet (233) with Technology: the beam circles Isaac (HomingLaser::Orbit's path)
     "items-technology-tiny-planet": (lambda g, t, f, r: items_walk(g, t, f, r, [68, 233],
         bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Technology with My Reflection (5): the beam bends back (HomingLaser::UTurn, its curve
+    # following the player's sideways speed); with Tiny Planet too, after the orbit
+    "items-technology-my-reflection": (lambda g, t, f, r: items_walk(g, t, f, r, [68, 5],
+        bits=2 | 256), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-technology-my-reflection-tiny-planet": (lambda g, t, f, r: items_walk(g, t, f, r,
+        [68, 5, 233], bits=2 | 256), ["--set-stage=1", "--set-stage-type=0"]),
     # Tech X (395): a held shot charges, a release past MaxFireDelay fires a ring (a circle
     # laser) of radius 20 to 80 that flies until near a wall; with Spoon Bender (3) its
     # points take the flies, with Lump of Coal (132) it widens away from the player. The

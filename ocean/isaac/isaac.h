@@ -929,7 +929,7 @@ typedef struct IsDamage {
 
 #define IS_MAX_HOMING_LASERS 16
 #define IS_HOMING_SAMPLES 51
-#define IS_HOMING_BEZIER_POINTS 9   // HomingLaser::Orbit's path
+#define IS_HOMING_BEZIER_POINTS 10  // HomingLaser::Orbit's path, UTurn's two after it
 typedef struct IsBezierPoint {
     V2 pos, in, out;
 } IsBezierPoint;
@@ -8479,6 +8479,43 @@ IS_FN void is_homing_orbit(IsHomingLaser* h, float radius) {
     h->bezier_count = n;
 }
 
+// HomingLaser::UTurn (My Reflection's boomerang beam, 0x100): from the start (or the last
+// point already laid, which it takes over) the path swings out to the side, `curve` a
+// quarter turn of `width`, then comes back along the half turn to the end point the room
+// allows from there (no farther than `max_dist`), its handles a quarter of that run
+IS_FN void is_homing_uturn(const IsGame* g, IsHomingLaser* h, V2 dir, float width,
+        float curve, float max_dist, V2 offset) {
+    IsBezierPoint* p = h->bezier;
+    int n = h->bezier_count;
+    V2 start = h->start;
+    V2 nd = v2_norm(dir);
+    V2 back = v2_rotated(nd, curve * 180.0f);
+    V2 side = v2_rotated(nd, curve * 90.0f);
+    float a = fabsf(curve);
+    if (n == 0) {
+        p[n++] = (IsBezierPoint){start, start, v2_add(start, v2_mul(v2_mul(nd, width), a))};
+    } else {
+        n--;
+        assert(0 < n);
+        start = p[n - 1].pos;
+        p[n - 1].out = v2_add(start, v2_mul(v2_mul(nd, width), a));
+    }
+    assert(n + 2 <= IS_HOMING_BEZIER_POINTS);
+    V2 mid = v2_add(start, v2_mul(side, width));
+    h->end = is_laser_end_point(g, mid, back, offset, 20.0f);
+    if (max_dist != 0.0f && max_dist < v2_dist(mid, h->end)) {
+        h->end = v2_add(mid, v2_mul(back, max_dist));
+    }
+    float d = v2_dist(mid, h->end);
+    V2 q = v2_add(mid, v2_mul(v2_mul(back, d), 0.25f));
+    V2 r = v2_sub(mid, v2_mul(v2_mul(back, width), a));
+    p[n++] = (IsBezierPoint){mid, r, q};
+    V2 far = v2_add(h->end, v2_mul(back, 50.0f));
+    V2 f = v2_sub(h->end, v2_mul(v2_mul(back, d), 0.25f));
+    p[n++] = (IsBezierPoint){h->end, f, far};
+    h->bezier_count = n;
+}
+
 // HomingLaser::ApplyWiggle for a beam's samples (Wiggle Worm's 0x400): each but the last
 // moves across the path to the next one by sin((i / (n - 2)) * (length / 200) * 15 - frame
 // * 0.1) of an amplitude ramping up over the first 20 samples to 20 and down over the last
@@ -8676,7 +8713,32 @@ IS_FN void is_laser_sample(IsGame* g, int s) {
     if (l->tear_flags & 0x10000) {
         is_homing_orbit(h, 60.0f);
     }
-    assert(!(l->tear_flags & 0x100));   // HomingLaser::UTurn
+    // My Reflection's boomerang (0x100): the curve eases 0.01125 an update toward 0.4 of the
+    // parent's speed across the beam (within -1..1; it stays put without a parent), then
+    // HomingLaser::UTurn bends the path back (width 80)
+    if (l->tear_flags & 0x100) {
+        float cs = l->curve;
+        if (0 <= e->parent) {
+            float t = v2_dot(g->ent[e->parent].vel, v2_rotated(dir, -90.0f)) * 0.4f;
+            t = 1.0f < t ? 1.0f : (-1.0f <= t ? t : -1.0f);
+            if (t < cs) {
+                cs = cs - 0.0112499995f;
+                l->curve = cs;
+                if (cs < t) {
+                    cs = t;
+                    l->curve = t;
+                }
+            } else if (cs < t) {
+                cs = cs + 0.0112499995f;
+                l->curve = cs;
+                if (t < cs) {
+                    cs = t;
+                    l->curve = t;
+                }
+            }
+        }
+        is_homing_uturn(g, h, dir, 80.0f, cs, l->max_distance, l->offset);
+    }
     int kind = (l->tear_flags & 4) ? 1 : l->homing_type == 1 ? 4
         : l->homing_type == 2 ? 5 : 0;
     assert(kind != 5);   // HomingLaser::ComputeBezier player-targeted homing
@@ -21916,11 +21978,21 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
         is_sprite_play(&e->sprite, IS_AN_Idle, 0);
         if (is_random_n(&g->mt, 10) == 0) {
             n->state = 4;
-            assert(!(e->flags & 0x1000800));  // fleeing
+            // a feared or shrunk dip (0x1000800) hops straight away from its target, twice as
+            // far for variants 1 and 2 (only variant 1 doubles a random hop)
             float f = is_random(&g->mt);
-            V2 v = v2_mul(is_random_unit_vector(g), f * 5.0f + 5.0f);
-            if (e->variant == 1) {
-                v = v2_mul(v, 2.0f);
+            V2 v;
+            if (!(e->flags & 0x1000800)) {
+                v = v2_mul(is_random_unit_vector(g), f * 5.0f + 5.0f);
+                if (e->variant == 1) {
+                    v = v2_mul(v, 2.0f);
+                }
+            } else {
+                V2 t = g->ent[is_player_target(g, e)].pos;
+                v = v2_mul(v2_norm(v2_sub(e->pos, t)), f * 5.0f + 5.0f);
+                if ((uint32_t)(e->variant - 1) < 2) {
+                    v = v2_mul(v, 2.0f);
+                }
             }
             if (e->friction != 0.0f) {
                 e->vel = v2_add(e->vel, v2_div(v, e->friction));
