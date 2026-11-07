@@ -733,6 +733,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->kidney_charge_len = G(int, b, 0x2b04);
     p->kidney_charging = G(uint8_t, b, 0x2b08);
     p->kidney_next = G(int, b, 0x2b0c);
+    p->charge = G(int, b, 0x2634);   // the charge weapons' counter
 }
 
 // Room object + grid entity blobs of an 'F' record; returns the RoomDescriptor pointer
@@ -2036,6 +2037,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(kidney_charge_len);
     CMP_I(kidney_charging);
     CMP_I(kidney_next);
+    CMP_I(charge);
     CMP_I(leprosy);
     CMP_I(movement_direction);
     CMP_I(fire_direction);

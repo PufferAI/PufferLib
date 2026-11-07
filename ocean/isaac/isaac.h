@@ -1149,8 +1149,8 @@ typedef struct IsPlayer {
     uint8_t golden_key;             // +0x25d4
     uint8_t golden_bomb;            // +0x25d5
     // the weapon-type flags (+0x2628 + WeaponType) of EvaluateItems' weapon block: the sim
-    // ports the tears weapon (0x2629) alone, the others stay 0 (their items and characters
-    // assert)
+    // ports the tears weapon (0x2629), Technology's and Tech X's, the others stay 0 (their
+    // items and characters assert)
     struct {
         int8_t brimstone;           // +0x262a Brimstone, Azazel (2)
         int8_t bombs;               // +0x262d Dr. Fetus (5)
@@ -1174,6 +1174,7 @@ typedef struct IsPlayer {
     int kidney_charge_len;          // +0x2b04 ...and the full charge
     int kidney_next;                // +0x2b0c the game frame from which it may charge again
     uint8_t kidney_charging;        // +0x2b08
+    int charge;                     // +0x2634 the charge weapons' counter (Tech X's)
     uint32_t dirty;                 // +0x27f0 EvaluateItems dirty flags
     int16_t n_collectible[IS_MAX_COLLECTIBLE];  // +0x28d8 the held count of each collectible
     int donate_luck;                // +0x27c0 luck added by DonateLuck
@@ -3063,6 +3064,7 @@ IS_FN void is_laser_update(IsGame* g, int s);
 IS_FN void is_laser_remove(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 IS_FN int is_fire_tech_laser(IsGame* g, V2 pos, int kind, V2 dir, int one_hit, V2 offset);
+IS_FN int is_fire_techx_laser(IsGame* g, V2 pos, V2 vel, float radius);
 IS_FN V2 is_laser_offset(IsGame* g, int kind, V2 dir);
 IS_FN V2 is_from_angle(float deg);
 IS_FN void is_remove(IsEnt* e);
@@ -4508,11 +4510,13 @@ IS_FN void is_zit_effect(IsGame* g, V2 dir) {
     is_hook(g, 'E', t);
 }
 
-// Entity_Player::fire, tears weapon, no items: a shot whenever FireDelay is below zero
+// Entity_Player::fire: the tears, Technology and Tech X weapons; the FireDelay and the charge
+// counter (+0x2634) the weapons leave are stored at the end
 IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
     IsEnt* e = &g->ent[0];
     IsPlayer* p = &g->player;
     int fire_delay = p->fire_delay;
+    int charge = p->charge;
     // Mom's Wig: on a shot's frame (FireDelay below zero; MaxFireDelay's frames for a player
     // that cannot charge Isaac's Tears) one time in 20 - 2 Luck, a blue spider from the free
     // spot at the player's feet while fewer than five are out (ten with Hive Mind)
@@ -4657,7 +4661,45 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             }
         }
     }
+    // Tech X (the weapon 9): a held shot charges up to three times MaxFireDelay (not while the
+    // player is frozen, 0x4000; the head waits 1); letting go with at least MaxFireDelay of
+    // it fires every multishot slot's ring (FireTechXLaser, updated at once) along the last
+    // shot's axis at 10 plus the movement inheritance, of radius 20 to 80 by the charge past
+    // MaxFireDelay, and resets the fire delay; any release drops the charge. The full
+    // charge's animations and the costumes' flags only draw
+    if (p->wflags.techx) {
+        V2 dir = is_axis_unit(p->last_fire_dir);
+        if (is_has_collectible(p, 0x1d1)) {
+            dir = v2_norm(p->last_fire_dir);   // Analog Stick
+        }
+        if (!any) {
+            int mfd = p->max_fire_delay;
+            if (mfd <= charge) {
+                int hfd = (int)((float)mfd * 0.45f) + 7;
+                p->head_frame_delay = 10 < hfd ? hfd : 11;
+                V2 v = v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir));
+                int c = charge <= mfd * 3 ? charge : mfd * 3;
+                float radius = ((float)(c - mfd) / ((float)mfd + (float)mfd)) * 60.0f + 20.0f;
+                assert(!is_has_collectible(p, 0xe5));   // Monstro's Lung's extra rings
+                IsMultiShot ms;
+                is_get_multishot_params(g, &ms);
+                for (int i = 0; i < ms.count; i++) {
+                    V2 off, vel;
+                    is_multishot_shot(v, p->shot_speed, i, 9, &ms, &off, &vel);
+                    is_laser_update(g, is_fire_techx_laser(g, v2_add(e->pos, off), vel, radius));
+                }
+                fire_delay = mfd;
+            }
+            charge = 0;
+        } else {
+            if (charge < p->max_fire_delay * 3 && !(e->flags & 0x4000)) {
+                charge++;
+            }
+            p->head_frame_delay = 1;
+        }
+    }
     p->fire_delay = fire_delay;
+    p->charge = charge;
 }
 
 // Entity_Player::shoot_red_candle: a red candle flame (effect 0x34, 23 contact damage,
@@ -4762,8 +4804,7 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
     // shot at 15 times the shot speed: variant 0x16, five times the damage, Random() * 0.3 +
     // 1.2 times the scale, spectral and piercing, no fall acceleration, falling speed -3,
     // height -10, updated once more), starts the 90-update burst and sets the next charge
-    // 450 + Random(15) * 30 updates on (zeroing +0x2634, the charge weapons' counter, which
-    // the sim does not keep)
+    // 450 + Random(15) * 30 updates on (zeroing +0x2634, the charge weapons' counter)
     if (p->kidney_charging && p->shooting_cooldown < 1) {
         if (!any) {
             if (5 < is_room_frame_count(g)) {
@@ -4774,6 +4815,7 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
                     int r = (int)is_random_n(&g->mt, 0xf);
                     p->kidney_burst_len = 0x5a;
                     p->kidney_burst = 0x5a;
+                    p->charge = 0;
                     p->kidney_next = frame + 0x1c2 + r * 0x1e;
                     V2 v = v2_mul(v2_mul(p->last_fire_dir, 15.0f), p->shot_speed);
                     int s = is_player_fire_tear(g, g->ent[0].pos, v, 1);
@@ -7565,7 +7607,8 @@ IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m);
 IS_FN void is_laser_do_damage(IsGame* g, int s, int os, float dmg, int full) {
     IsEnt* e = &g->ent[s];
     IsEnt* o = &g->ent[os];
-    assert(e->subtype == 0 || e->subtype == 4);   // a circle laser (1..3) is the player's
+    // the parent-riding circle (3) may roll BlackHpDropChance on the target's InitSeed
+    assert(e->subtype != 3);
     if (o->type == 1) {
         is_player_take_damage(g, 1.0f, 8, e->spawner_ent);   // the laser's SpawnerEntity
     } else if (o->type == 3 && o->variant == 0x3e) {
@@ -7895,6 +7938,7 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
         assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
         IsHomingLaser* h = &g->homing[l->homing];
         assert(h->sample_count >= 2);
+        int circle = (uint32_t)(e->subtype - 1) < 3;
         int attract = (l->tear_flags & 0x800000) != 0;
         int16_t targets[IS_MAX_ENT];
         int count = 0;
@@ -7945,7 +7989,7 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
                 V2 a = h->samples[j], b = h->samples[j + 1];
                 V2 segment = v2_sub(b, a);
                 float len = v2_len(segment), t;
-                if (j + 2 == h->sample_count && e->parent >= 0) {
+                if (j + 2 == h->sample_count && !circle && e->parent >= 0) {
                     int pt = g->ent[e->parent].type;
                     if (pt == 0x3e) {
                         b = v2_add(a, v2_resize(segment, 300.0f));
@@ -7984,13 +8028,18 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
                     } else {
                         float amount = dmg;
                         float distance = len * t + walked;
-                        if (l->tear_flags & 0x80) {
+                        // a straight beam's own distance multipliers and floor of 0.1 (a
+                        // circle's multiplier applies in damage(), from the parent)
+                        if (!circle && (l->tear_flags & 0x80)) {
                             amount *= distance >= 1000.0f ? 6.0f : distance * 5.0f / 1000.0f + 1.0f;
                         }
-                        if (l->tear_flags & 0x200000) {
+                        if (!circle && (l->tear_flags & 0x200000)) {
                             amount *= distance >= 300.0f ? 0.0f : (1.0f - distance / 300.0f) * 2.0f;
                         }
-                        is_laser_do_damage(g, s, os, amount > 0.1f ? amount : 0.1f, 0);
+                        if (!circle) {
+                            amount = amount > 0.1f ? amount : 0.1f;
+                        }
+                        is_laser_do_damage(g, s, os, amount, 0);
                         // the knockback beam (0x1000000) pushes the target along the segment:
                         // 51 over its Mass, through its Friction (unless it ignores knockback)
                         if ((l->tear_flags & 0x1000000) && !(o->flags & 0x4000000)) {
@@ -8044,19 +8093,26 @@ IS_FN void is_laser_damage_entities(IsGame* g, int s, float dmg) {
 }
 
 // Entity_Laser::damage: the grid along the beam, then the entities; OneHit empties the
-// CollisionDamage so only the frame's first hit counts
+// CollisionDamage so only the frame's first hit counts. A circle (but the parent-riding
+// one, 3) with Lump of Coal's 0x80 hits harder away from its parent player (else the
+// player), up to 1.5 times at 500, and with Proptosis' 0x200000 weaker
 IS_FN void is_laser_damage(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
-    assert(e->subtype == 0 || e->subtype == 4);   // not a circle laser
-    // The distance multiplier in damage() applies only to circle lasers.
     V2 off = v2_mul(l->offset, 0.8f);
     is_laser_damage_grid(g, s, 1, off);
     if (l->sample) {
         assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
         is_homing_optimize_samples(&g->homing[l->homing], 0.001f);
     }
-    is_laser_damage_entities(g, s, e->coll_damage);
+    float dmg = e->coll_damage;
+    if ((l->tear_flags & 0x200080) && (uint32_t)(e->subtype - 1) < 3 && e->subtype != 3) {
+        int from = 0 <= e->parent && g->ent[e->parent].type == 1 ? e->parent : 0;
+        float d = v2_dist(g->ent[from].pos, e->pos);
+        float f = d <= 500.0f ? d / 500.0f : 1.0f;
+        dmg = (l->tear_flags & 0x200000) ? dmg * (1.5f - f) : dmg * (f + 0.5f);
+    }
+    is_laser_damage_entities(g, s, dmg);
     if (l->one_hit) {
         e->coll_damage = 0.0f;
     }
@@ -8191,6 +8247,140 @@ IS_FN void is_homing_apply_wiggle(const IsGame* g, IsHomingLaser* h) {
         float a = ((float)i / (float)(n - 2)) * len * 15.0f + (float)g->frame * -0.1f;
         float k = (float)(is_sin((double)a) * (double)amp);
         h->samples[i] = v2_add(h->samples[i], v2_mul(perp, k));
+    }
+}
+
+// HomingLaser::calculate_smooth_tangents: each point's handles along the sum of the
+// segments to and from it times k (halved between two segments, and everywhere on a closed
+// path: first and last point within 0.1 of each other, the first's previous segment
+// coming from the last but one)
+IS_FN void is_homing_calculate_smooth_tangents(IsHomingLaser* h, float k) {
+    int n = h->bezier_count;
+    IsBezierPoint* b = h->bezier;
+    if (n == 0) {
+        return;
+    }
+    int closed = 2 < n && (double)v2_dist_sq(b[0].pos, b[n - 1].pos) < 0.01;
+    for (int i = 0; i < n; i++) {
+        V2 prev = v2(0.0f, 0.0f), next = v2(0.0f, 0.0f);
+        if (closed && i == 0) {
+            prev = v2_sub(b[0].pos, b[n - 2].pos);
+        } else if (i != 0) {
+            if (closed && i == n - 1) {
+                next = v2_sub(b[1].pos, b[i].pos);
+            }
+            prev = v2_sub(b[i].pos, b[i - 1].pos);
+        }
+        if (i < n - 1) {
+            next = v2_sub(b[i + 1].pos, b[i].pos);
+        }
+        V2 t = v2_mul(v2_add(prev, next), k);
+        if (closed || (i != 0 && i < n - 1)) {
+            t = v2_mul(t, 0.5f);
+        }
+        b[i].in = v2_sub(b[i].pos, t);
+        b[i].out = v2_add(b[i].pos, t);
+    }
+}
+
+// HomingLaser::ComputeCircleLaser: seven Bezier points around the centre at the radius, from
+// angle 0 a sixth of a turn apart the other way round (the last closes the circle), their
+// handles along the tangent at 0.3466 of the radius. A homing ring (Spoon Bender's 4) then
+// moves each inner point onto the first vulnerable enemy (but the owner) not yet taken
+// within the path's radius of its segment to the next one, and smooths the handles
+IS_FN void is_homing_compute_circle(const IsGame* g, IsHomingLaser* h, V2 c, float r,
+        int homing, int owner) {
+    assert(h->bezier_count + 7 <= IS_HOMING_BEZIER_POINTS);
+    float k = 0.3466f * r;
+    for (int i = 0; i < 7; i++) {
+        double t = (double)((float)i / 6.0f) * 3.141592653589793;
+        float x = 0.0f - (float)(t + t);
+        IsBezierPoint* b = &h->bezier[h->bezier_count++];
+        b->pos = v2_add(c, v2(is_cosf(x) * r, r * is_sinf(x)));
+        float y = (float)((double)x - 1.5707963267948966);
+        V2 tangent = v2(is_cosf(y) * k, k * is_sinf(y));
+        b->in = v2_sub(b->pos, tangent);
+        b->out = v2_add(b->pos, tangent);
+    }
+    if (!homing) {
+        return;
+    }
+    int cand[IS_MAX_ENT], count = 0;
+    for (int j = 0; j < g->n_order; j++) {
+        int s = g->order[j];
+        if (is_vulnerable_enemy(&g->ent[s]) && s != owner) {
+            cand[count++] = s;
+        }
+    }
+    int first = -1;
+    for (int i = 1; i + 1 < h->bezier_count; i++) {
+        for (int j = 0; j < count; j++) {
+            V2 p = g->ent[cand[j]].pos;
+            if (is_homing_distance_from_bezier_sq(p, &h->bezier[i], &h->bezier[i + 1], NULL, 5)
+                    < h->radius * h->radius) {
+                h->bezier[i].pos = p;
+                memmove(&cand[j], &cand[j + 1], (size_t)(count - j - 1) * sizeof(int));
+                count--;
+                if (first == -1) {
+                    first = i;
+                }
+                break;
+            }
+        }
+    }
+    if (0 <= first) {
+        is_homing_calculate_smooth_tangents(h, 0.4f);
+    }
+}
+
+// Entity_Laser::update_circle_laser for Tech X's ring (circle 2): its path is rebuilt around
+// the position each update at the radius (Lump of Coal's 0x80 adds up to 50 with the
+// distance from the parent player, else the player; Proptosis' 0x200000 up to 50 near it).
+// A countdown ends the ring; within the radius of the room's edge while moving outward it
+// starts one of ten updates, and the position stays that far inside the room. The samples
+// follow the circle at 0.3 a step; every second frame of the logic update damages along
+// them. The interpolation's call (the position half a step on) only moves the samples
+IS_FN void is_laser_update_circle(IsGame* g, int s, int interpolated) {
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    // circle 1 (its friction falls by 0.8 an update) and 3 (rides its parent and fades) are
+    // not fired by anything the sim ports
+    assert(e->subtype == 2);
+    assert(l->homing >= 0 && l->homing < IS_MAX_HOMING_LASERS);
+    IsHomingLaser* h = &g->homing[l->homing];
+    h->bezier_count = 0;   // HomingLaser::Clear
+    h->start = e->pos;
+    h->end = v2(0.0f, 0.0f);
+    float r = l->radius;
+    assert(!(l->tear_flags & 0x2000000));   // Pulse Worm's: the manager frame's sin
+    int from = 0 <= e->parent && g->ent[e->parent].type == 1 ? e->parent : 0;
+    if (l->tear_flags & 0x80) {
+        float d = v2_dist(g->ent[from].pos, e->pos);
+        r = r + (d <= 500.0f ? (50.0f * d) / 500.0f : 50.0f);
+    }
+    if (l->tear_flags & 0x200000) {
+        float d = v2_dist(g->ent[from].pos, e->pos);
+        r = r + (d <= 500.0f ? (1.0f - d / 500.0f) * 50.0f : 0.0f);
+    }
+    if (0 < l->timeout && !interpolated && --l->timeout == 0) {
+        is_laser_remove(g, s);
+    }
+    // Continuum's ring (1 << 36) wraps around the screen instead
+    assert(!(l->tear_flags & 0x1000000000ull));
+    V2 inside = is_clamped_position_margins(&g->room, e->pos, r, r, r, r);
+    if (v2_dot(v2_norm(v2_sub(inside, e->pos)), v2_norm(e->vel)) < -0.75f && l->timeout == 0) {
+        l->timeout = 10;
+    }
+    e->pos = inside;
+    // the impact effect riding a thin ring (its child) only draws
+    is_homing_compute_circle(g, h, e->pos, r, (l->tear_flags & 4) != 0, e->parent);
+    is_homing_calculate_samples(h, 0.3f);
+    is_homing_optimize_samples(h, 0.001f);
+    assert(!(l->tear_flags & 0x400));   // ApplyWiggle's circle branch (the manager frame)
+    assert(e->grid_coll == IS_EGC_NONE);   // HomingLaser::CollideWithGrid
+    assert(e->variant != 8);   // the light ring's damage_light_ring
+    if (!e->dead && !interpolated && is_frame(g, e, 2, 0)) {
+        is_laser_damage(g, s);
     }
 }
 
@@ -8453,10 +8643,19 @@ IS_FN IS_NOINLINE void is_laser_init_laser(IsGame* g, int s) {
             sampled = l->rotating;
         }
         if (sampled) {
-            assert(e->subtype == 0 || e->subtype == 4);   // Entity_Laser::update_circle_laser
+            // HomingLaser::Init: a circle's samples follow it whole (laser type 1), its path
+            // takes enemies within 60 (else 120; 400 for homing type 1), and it ignores the
+            // grid
             l->sample = 1;
             IsHomingLaser* h = is_homing_alloc(g, l);
-            h->radius = l->homing_type == 1 ? 400.0f : 120.0f;
+            int circle = (uint32_t)(e->subtype - 1) < 3;
+            h->laser_type = circle;
+            h->radius = l->homing_type == 1 ? 400.0f : circle ? 60.0f : 120.0f;
+            if (circle) {
+                e->grid_coll = IS_EGC_NONE;
+                is_laser_update_circle(g, s, 0);
+                return;
+            }
             is_laser_update_laser(g, s, 0);
             return;
         }
@@ -8588,6 +8787,27 @@ IS_FN int is_fire_tech_laser(IsGame* g, V2 pos, int kind, V2 dir, int one_hit, V
     return s;
 }
 
+// Entity_Player::FireTechXLaser: Tech X's ring, a thin beam (variant 2; Brimstone's thick one
+// is unported) of circle subtype 2 at the position moving at the velocity, parented to and
+// spawned by the player, with its tear flags, damage and the radius; it rides 20 above its
+// position (the depth and colour only draw)
+IS_FN int is_fire_techx_laser(IsGame* g, V2 pos, V2 vel, float radius) {
+    IsPlayer* p = &g->player;
+    uint32_t seed = is_mt_u32(&g->mt);
+    assert(!is_has_collectible(p, 0x76));
+    int s = is_spawn(g, 7, 2, 2, pos, vel, 0, seed);
+    IsEnt* e = &g->ent[s];
+    IsLaser* l = &e->u.laser;
+    l->offset = v2(0.0f, -20.0f);
+    e->parent = 0;
+    l->tear_flags = p->tear_flags;
+    l->sample_flags = p->tear_flags;
+    e->coll_damage = p->damage;
+    l->radius = radius;
+    e->spawner_ent = 0;
+    return s;
+}
+
 // Entity::ClearReferences: the refs registered by SetParent, SetChild, SetTarget and
 // SetSpawnerEntity become NULL when the entity they name is removed (the game walks the
 // removed entity's incoming-reference set, +0x6e0, in the same frame's sweep), on every
@@ -8646,7 +8866,8 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
 }
 
 // Entity_Laser::Update (LuaEngine::PostLaserUpdate runs at the end of it, so every call
-// leaves a 'U' record, also the ones an AI makes right after ShootAngle)
+// leaves a 'U' record, also the ones an AI makes right after ShootAngle): a circle (subtypes
+// 1 to 3) takes update_circle_laser, the rest update_laser
 IS_FN void is_laser_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsLaser* l = &e->u.laser;
@@ -8658,7 +8879,11 @@ IS_FN void is_laser_update(IsGame* g, int s) {
         is_laser_init_laser(g, s);
         l->first_update = 0;
     } else {
-        is_laser_update_laser(g, s, 0);
+        if ((uint32_t)(e->subtype - 1) < 3) {
+            is_laser_update_circle(g, s, 0);
+        } else {
+            is_laser_update_laser(g, s, 0);
+        }
         is_entity_update(g, e);
     }
     is_hook(g, 'E', s);
@@ -13550,7 +13775,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 247, 248, 249, 251, 252, 258, 260, 262,
         311, 316, 327, 328, 329, 332,
         337, 356, 376,
-        380, 394, 395, 399, 400, 402, 403, 408,
+        380, 394, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
@@ -18558,25 +18783,28 @@ IS_FN void is_player_init_stats(IsGame* g) {
 }
 
 // Entity_Player::EvaluateItems: recomputes every stat from the held collectibles behind the
-// dirty cache flags, in the game's block order. The weapon block (0x100) ports the tears
-// alone; the familiar block (0x200) checks held familiars, and tear color (0x40) is
-// render-only.
+// dirty cache flags, in the game's block order. The weapon block (0x100) ports the tears,
+// Technology and Tech X; the familiar block (0x200) checks held familiars, and tear color
+// (0x40) is render-only.
 IS_FN void is_evaluate_items(IsGame* g) {
     IsPlayer* p = &g->player;
     uint32_t d = p->dirty;
     if (d & 0x100) {
         // the weapon-type flags (+0x2628 + WeaponType): the Forgotten's bone, Azazel's
         // Brimstone and the weapon items (Epic Fetus, Haemolacria, Mom's Knife, Dr. Fetus,
-        // Brimstone, Tech X, the Ludovico Technique, Monstro's Lung) are unported; past them
-        // Technology alone is the laser weapon (3), the rest the tears (1). The player has
-        // none of the weapon entities (+0x2640, +0x2668, +0x26d0) a change of the flags resets
-        static const int16_t weapons[8] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x18b, 0x149, 0xe5};
+        // Brimstone, the Ludovico Technique, Monstro's Lung) are unported; past them Tech X is
+        // its own weapon (9), Technology alone the laser weapon (3), the rest the tears (1).
+        // The player has none of the weapon entities (+0x2640, +0x2668, +0x26d0) a change of
+        // the flags resets
+        static const int16_t weapons[7] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x149, 0xe5};
         assert(p->player_type != 0x10 && p->player_type != 7);
-        for (int k = 0; k < 8; k++) {
+        for (int k = 0; k < 7; k++) {
             assert(!is_has_collectible(p, weapons[k]));
         }
+        p->wflags.techx = (int8_t)is_has_collectible(p, 0x18b);
         p->wflags.laser = (int8_t)is_has_collectible(p, 0x44);
-        p->weapon_tears = !p->wflags.laser;
+        assert(!(p->wflags.techx && p->wflags.laser));   // Tech X's rings with Technology
+        p->weapon_tears = !p->wflags.laser && !p->wflags.techx;
     }
     // Libra: any of the damage, fire delay, range and speed flags marks all four, for the
     // rebalance at the end
@@ -48853,8 +49081,9 @@ overlay_update:
     is_hook(g, 'P', 1);
     is_player_collide_with_grid(g, &g->ent[0], 0);
     // Entity_Tear::Interpolate's beam re-aim, then Entity_Laser::Interpolate's update_laser on
-    // the odd manager frame, in the update list's order. Position is reverted before the
-    // next logic update, but fade and rotation changes persist.
+    // the odd manager frame, in the update list's order (a moving circle, 1 or 2, takes
+    // update_circle_laser half its step on). Position is reverted before the next logic
+    // update, but fade and rotation changes persist.
     for (int k = 1; k < g->n_order; k++) {
         int s = g->order[k];
         IsEnt* e = &g->ent[s];
@@ -48862,7 +49091,14 @@ overlay_update:
             is_tear_interpolate_tech_zero(g, s, k);
         } else if (e->exists && e->type == 7 && !e->u.laser.first_update) {
             V2 pos = e->pos;
-            is_laser_update_laser(g, s, 1);
+            if ((uint32_t)(e->subtype - 1) < 2) {
+                e->pos = v2_add(e->pos, v2_div(v2_mul(e->vel, e->friction), 2.0f));
+                is_laser_update_circle(g, s, 1);
+            } else if (e->subtype == 3) {
+                is_laser_update_circle(g, s, 1);
+            } else {
+                is_laser_update_laser(g, s, 1);
+            }
             e->pos = pos;
         }
     }

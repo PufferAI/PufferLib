@@ -5011,6 +5011,15 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Tiny Planet (233) with Technology: the beam circles Isaac (HomingLaser::Orbit's path)
     "items-technology-tiny-planet": (lambda g, t, f, r: items_walk(g, t, f, r, [68, 233],
         bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Tech X (395): a held shot charges, a release past MaxFireDelay fires a ring (a circle
+    # laser) of radius 20 to 80 that flies until near a wall; with Spoon Bender (3) its
+    # points take the flies, with Lump of Coal (132) it widens away from the player
+    "items-tech-x": (lambda g, t, f, r: items_walk(g, t, f, r, [395], bits=2 | 256,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-tech-x-spoon-bender": (lambda g, t, f, r: items_walk(g, t, f, r, [395, 3],
+        bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-tech-x-lump-of-coal": (lambda g, t, f, r: items_walk(g, t, f, r, [395, 132],
+        bits=2 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Tech.5 (244): a forehead beam on Random(3) != 0 every 16th update while shooting tears
     "items-tech5": (lambda g, t, f, r: items_walk(g, t, f, r, [244], bits=2 | 4 | 256,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
