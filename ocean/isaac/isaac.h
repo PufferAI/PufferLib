@@ -703,6 +703,7 @@ typedef struct IsTear {
     float base_damage;              // +0x7a4
     float knockback_mult;           // +0x7b0
     uint8_t multidim;               // +0x7b8 a Multidimensional Baby copied it already
+    int bounces;                    // +0x7bc Flat Stone's skips off the floor
     uint32_t death_reason;          // +0x7c0: 1 grid, 2 wall, 4 floor, 8 enemy
     int stick_target;               // +0x7c8 StickTarget (slot, -1: none)
     V2 stick_diff;                  // +0x7d0 its offset from the target
@@ -2402,6 +2403,7 @@ IS_FN void is_tear_init(IsGame* g, IsEnt* e) {
     t->wait_vel = v2(0, 0);
     t->can_trigger_streak_end = 1;
     t->death_reason = 0;
+    t->bounces = 0;
     t->stick_target = -1;
     t->stick_diff = v2(0, 0);
     t->stick_timer = 0;
@@ -3261,15 +3263,33 @@ IS_FN void is_tear_offset_spiral(const IsGame* g, IsEnt* e, float rate, float al
     e->pos = v2_add(e->pos, v2_add(a, b));
 }
 
+IS_FN int is_take_damage(IsGame* g, IsEnt* e, float amount, uint32_t flags, int countdown,
+        int src);
+IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t);
+
+// Entity_Tear::TearSplashDamage: every vulnerable enemy QueryRadius finds (partition 8)
+// takes the damage (flags 0, countdown 30, from the tear) and the tear's flag effects
+IS_FN void is_tear_splash_damage(IsGame* g, V2 pos, float radius, float damage, int s) {
+    int16_t q[IS_MAX_ENT];
+    int n = is_query_radius(g, pos, radius, 8, q);
+    for (int k = 0; k < n; k++) {
+        IsEnt* o = &g->ent[q[k]];
+        if (is_vulnerable_enemy(o)) {
+            is_take_damage(g, o, damage, 0, 0x1e, s);
+            is_tear_flag_effects(g, o, &g->ent[s]);
+        }
+    }
+}
+
 // Entity_Tear::Update for a plain tear (no TearFlags): death on the floor or by a grid
 // hit marked by the previous frame's grid pass (splash and removal on the next update),
 // collision size from the scale, movement, then the damped fall
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: glow, 1 << 57, laser shot, flat stone
-    // and Ludovico's
-    assert(!(t->tear_flags & 0x1e00000100000000ull));
+    // the flags whose Update branches are not ported: glow, 1 << 57, laser shot and
+    // Ludovico's
+    assert(!(t->tear_flags & 0x1600000100000000ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3380,7 +3400,30 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             }
         }
     }
-    if (e->dead) {
+    // Flat Stone (1 << 59): a tear that died on the floor alone (reason 4) skips back up
+    // unless its rebound (the landing's -1.6 times its fall) is weaker than -10 (-20 for
+    // an explosive or quad-split tear and a balloon): a first weak one is raised to that,
+    // a later one ends it. The skip counts (+0x7bc), revives the tear, splashes a quarter of
+    // its damage over Size + 20 (TearSplashDamage) and goes through the death splash below
+    // with a ripple (0xe) for the splash and half an explosion's damage
+    int skip = 0;
+    if (e->dead && (t->tear_flags & 0x800000000000000ull) && t->death_reason == 4) {
+        float lim = -20.0f;
+        if (e->variant != 0x25 && e->variant != 0x23 && e->variant != 0x26
+                && !(t->tear_flags & 0x41000)) {
+            lim = -10.0f;
+        }
+        if (lim < t->falling_speed && t->bounces == 0) {
+            t->falling_speed = lim;
+        }
+        if (t->falling_speed <= lim) {
+            t->bounces++;
+            e->dead = 0;
+            is_tear_splash_damage(g, e->pos, e->size + 20.0f, e->coll_damage * 0.25f, s);
+            skip = 1;
+        }
+    }
+    if (e->dead || skip) {
         // the death splash: the switch on Variant picks the impact sound and the effect
         // variant (0x50/0x4f for a small tear, 0xc on the floor), then RandomU32 seeds the
         // spawn and a full-size splash gets its sprite rotation from Random(4)
@@ -3459,7 +3502,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             assert(!is_has_player_form(&g->player, 0)
                 && !is_has_collectible(&g->player, 0x97));
             is_bomb_tearflag_effects(g, e->pos, t->tear_flags, s);
-            is_bomb_damage(g, e->pos, e->coll_damage, 60.0f, 1, s, t->tear_flags, 4, 0);
+            is_bomb_damage(g, e->pos, skip ? e->coll_damage * 0.5f : e->coll_damage, 60.0f,
+                1, s, t->tear_flags, 4, 0);
             if (t->tear_flags & 0x10) {
                 is_mt_u32(&g->mt);
                 is_cosmetic_effect(g, 7);
@@ -3468,6 +3512,9 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             }
             v = 1;
         }
+        if (skip && v != 1) {
+            v = 0xe;   // the ripple (subtype 1 for a 0xb splash)
+        }
         if (snd != 0) {
             is_sound(g, snd, 2);
         }
@@ -3475,7 +3522,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             // Cricket's Body: four tears at right angles (the first in a random direction
             // at the dying tear's speed, 10 when it rests) start a step back with half the
             // damage, 0.6 of the scale and half the player's tear height, each updated at
-            // once. Flat Stone's bounce (another flag mask) never reaches here
+            // once; a Flat Stone tear's take the player's fall acceleration, and a skip's
+            // lose the explosive flag
             const IsPlayer* p = &g->player;
             V2 d = is_random_unit_vector(g);
             d = v2_mul(d, v2_len_sq(e->vel) < 0.1f ? 10.0f : v2_len(e->vel));
@@ -3489,7 +3537,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
                     seed);
                 IsEnt* ce = &g->ent[c];
                 is_tear_set_height(ce, p->tear_height * 0.5f);
-                ce->u.tear.falling_accel = t->falling_accel;
+                ce->u.tear.falling_accel = (t->tear_flags & 0x800000000000000ull)
+                    ? p->tear_falling_accel : t->falling_accel;
                 float fs = p->tear_falling_speed;
                 if (0.0f < fs) {
                     fs = fs * 0.3f;
@@ -3497,7 +3546,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
                 ce->u.tear.falling_speed = is_random(&g->mt) * 0.2f - fs;
                 ce->coll_damage = e->coll_damage * 0.5f;
                 ce->u.tear.base_damage = ce->coll_damage;
-                ce->u.tear.tear_flags = t->tear_flags & 0xe5fdfffffffbffbfull;
+                ce->u.tear.tear_flags = t->tear_flags
+                    & (skip ? 0xe5fdfffffffbefbfull : 0xe5fdfffffffbffbfull);
                 is_tear_set_scale(ce, t->scale * 0.6f);
                 ce->parent = e->parent;
                 is_tear_update(g, c);
@@ -3530,8 +3580,10 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
                 is_hook(g, 'U', 7);
             }
         }
-        e->exists = 0;
-        return;
+        if (!skip) {
+            e->exists = 0;
+            return;
+        }
     }
     // Hook Worm's square path (0x80000000): the velocity turns a quarter, (x, y) to (y, -x),
     // on frame 3, then every 22 frames from frame 5 back, to (-y, x), on the 0th and 7th
@@ -3721,7 +3773,10 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     }
     const IsRoom* r = &g->room;
     float h = t->height;
-    if (h <= -5.0f && (t->tear_flags & 0x80000)) {
+    // a Flat Stone tear stays in flight only while its next fall keeps it at -5 or above
+    int air = h <= -5.0f
+        && (!(t->tear_flags & 0x800000000000000ull) || t->falling_speed + h <= -5.0f);
+    if (air && (t->tear_flags & 0x80000)) {
         // Rubber Cement: a tear in flight bounces off the grid (NOPITS, WALLS when spectral)
         // at the speed it had, damaging the first breakable its collision points touch from
         // where it was; the bounce drops the tractor beam flag and forgets the enemies hit
@@ -3743,7 +3798,7 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             t->tear_flags &= ~0x10000000000ull;
             t->n_hit = 0;
         }
-    } else if (h <= -5.0f) {
+    } else if (air) {
         int i = is_grid_index(r, e->pos);
         int c = is_grid_collision(r, i);
         int wall = c == IS_GC_WALL || c == IS_GC_WALL_EXCEPT_PLAYER;
@@ -3777,6 +3832,11 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             }
         }
     } else {
+        // on the floor a Flat Stone tear rebounds: -1.6 times its fall, back at -5
+        if (t->tear_flags & 0x800000000000000ull) {
+            t->falling_speed = -1.6f * t->falling_speed;
+            is_tear_set_height(e, -5.0f);
+        }
         t->death_reason |= 4;
         e->dead = 1;
         is_tear_trigger_collision(g, e);
@@ -4279,6 +4339,11 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
         e->u.tear.knockback_mult = 3.0f;
     } else if (is_has_collectible(p, 0x167)) {
         e->u.tear.knockback_mult = 2.0f;
+    }
+    // Flat Stone: the tear leaves rising at 15 plus the player's fall speed, accelerating 3
+    if (is_has_collectible(p, 0x21c)) {
+        e->u.tear.falling_speed = -15.0f - p->tear_falling_speed;
+        e->u.tear.falling_accel = 3.0f;
     }
     e->u.tear.tear_index = p->tear_counter++;
     is_tear_update(g, s);
@@ -42081,11 +42146,12 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // Beam (1 << 40), Mysterious Liquid (1 << 43), Sulfuric Acid's acid (1 << 48), Technology
 // Zero (1 << 55), Pop! (1 << 56) and the worm trinkets' paths (0x400, 0x2000000, 0x4000000,
 // 0x8000000, 0x80000000, 1 << 44) act in the tear's own update only, Holy Light's beam
-// (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
+// (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here; Flat
+// Stone's skip (1 << 59) acts in the update
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
-    assert(t->variant != 9 && !(tr->tear_flags
-        & ~(0x113ffba8ffd77ffull | 0x20000000000000ull | 0x80000000000000ull)));
+    assert(t->variant != 9 && !(tr->tear_flags & ~(0x113ffba8ffd77ffull | 0x20000000000000ull
+        | 0x80000000000000ull | 0x800000000000000ull)));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.

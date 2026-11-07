@@ -675,6 +675,10 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
 - The revive items (Ankh, Lazarus' Rags, Judas' Shadow, Guppy's Collar, Broken Ankh) pick
   up; a lethal hit that TriggerDeath would revive asserts (`is_player_revives`), so a run
   holding one faults only if the player dies.
+- Flat Stone: Entity_Tear::Update's skip (the landing's -1.6 rebound, the next update's
+  revive with TearSplashDamage, a ripple for the splash, half-damage explosions, Cricket's
+  Body's children), FireTearEx's rising start; `IsTear.bounces` (+0x7bc) is imported and
+  compared.
 - Enemies: Hanger, Fat Sack, Blue Boil.
 - Fixes: a multishot volley leaves from the player (more than one shot drops the eye's
   muzzle offset), the Analog Stick's normalized aim for the tears, FireTearEx's Kidney
