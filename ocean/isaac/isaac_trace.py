@@ -3009,6 +3009,15 @@ def fat_sacks(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8 | 16)
 
 
+def blue_boils(g, t, frames, rng):
+    # Blue Boils (298): they swell, then shoot a big shot or a fan near the player, staying
+    # at their spot; "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(3):
+        spawn(g, 298, 0, 160 + 140 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8)
+
+
 # ---- level dumps ----
 # Every (stage, stage type) a normal run can generate; the console command "stage N[a|b]"
 # sets type 0/1/2 and calls Level::Init
@@ -5445,6 +5454,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "mr-maws": (mr_maws, ["--set-stage=1", "--set-stage-type=0"]),
     "hangers": (hangers, ["--set-stage=1", "--set-stage-type=0"]),
     "fat-sacks": (fat_sacks, ["--set-stage=1", "--set-stage-type=0"]),
+    "blue-boils": (blue_boils, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),

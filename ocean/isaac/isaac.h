@@ -26606,6 +26606,100 @@ IS_FN void is_ai_boil(IsGame* g, int s) {
     e->vel = v2_sub(e->target_pos, e->pos);
 }
 
+// Entity_NPC::ai_hush_boil: the Blue Boil (298). Its first update holds it at its spot
+// (State 3) with the "Shrink" frame of its health. It drops the refused queued damage (and
+// a hit that stays resets V1.x). At rest, unless confused, charmed or feared, its swell
+// (V1.y) shrinks a 13th a frame and one update in 50 it shoots (State 8) when the target is
+// within 420 or on Random(6) == 0 (variant 2 only crowded below 8 enemies, on
+// Random(count) == 0), else shakes (State 9); the frame shows the larger of its health and
+// the swell. Shooting, the swell grows two 13ths a frame (the second capped at 1) until it
+// is full, then Shoot's tenth frame fires (sound 0xb2; an unused ProjectileParams' draw) a
+// shot or a fan (mode 0 or 2 on Random(2)) at 7.5 toward a spot within 40 of the target,
+// 1.6 large, falling accel -0.12. Shake and Shoot end back at rest; it is dragged to its spot
+IS_FN void is_ai_hush_boil(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->v1.x = 0.0f;
+        e->target_pos = e->pos;
+        float ratio = e->hp / e->max_hp;
+        e->flags &= ~4ull;
+        n->state = 3;
+        ratio = 0.0f < ratio ? ratio : 0.0f;
+        is_sprite_set_frame_named(&e->sprite, IS_AN_Shrink, 13 - (int)(ratio * 13.0f));
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    if (0.0f < e->damage_taken && 0.0f < is_drop_refused_damage(e)) {
+        n->v1.x = 0.0f;
+    }
+    const IsEnt* t = &g->ent[is_player_target(g, e)];
+    float len = v2_len(v2_sub(t->pos, e->pos));
+    int rest = 0;
+    if (n->state == 3) {
+        if (!(e->flags & 0x1000a00)) {
+            float sw = n->v1.y - 0.07692308f;
+            n->v1.y = 0.0f <= sw ? sw : 0.0f;
+            if (is_random_n(&g->mt, 0x32) == 0) {
+                int shoot = 0;
+                if (len < 420.0f || is_random_n(&g->mt, 6) == 0) {
+                    if (e->variant != 2) {
+                        shoot = 1;
+                    } else {
+                        int cnt = g->room_enemies_new + g->room_enemies;
+                        shoot = cnt < 8 && is_random_n(&g->mt, cnt < 0 ? 0 : (uint32_t)cnt) == 0;
+                    }
+                }
+                n->state = shoot ? 8 : 9;
+            }
+            float ratio = e->hp / e->max_hp;
+            ratio = ratio > n->v1.y ? ratio : n->v1.y;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_Shrink, 13 - (int)(ratio * 13.0f));
+            n->projectile_cooldown = 0;
+            rest = 1;
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Shake, 0);
+        }
+    } else if (n->state != 8) {
+        is_sprite_play(&e->sprite, IS_AN_Shake, 0);
+    } else {
+        float sw = n->v1.y + 0.07692308f;
+        n->v1.y = sw;
+        if (sw < 1.0f) {
+            float ratio = e->hp / e->max_hp;
+            float next = sw + 0.07692308f <= 1.0f ? sw + 0.07692308f : 1.0f;
+            n->v1.y = next;
+            ratio = ratio > next ? ratio : next;
+            is_sprite_set_frame_named(&e->sprite, IS_AN_Shrink, 13 - (int)(ratio * 13.0f));
+            rest = 1;
+        } else {
+            is_sprite_play(&e->sprite, IS_AN_Shoot, 0);
+            int cd = n->projectile_cooldown;
+            n->projectile_cooldown = cd + 1;
+            if (cd == 10) {
+                is_sound(g, 0xb2, 2);
+                (void)is_random(&g->mt);
+                IsParams q = is_params(g);
+                q.scale = 1.6f;
+                q.accel = 0.01f;
+                q.falling_accel_mod = -0.12f;
+                q.homing = 1.1f;
+                float r = is_random(&g->mt);
+                V2 off = v2_mul(v2_mul(is_random_unit_vector(g), r), 40.0f);
+                V2 aim = v2_add(g->ent[is_player_target(g, e)].pos, off);
+                V2 v = v2_resize(v2_sub(aim, e->pos), 7.5f);
+                int mode = is_random_n(&g->mt, 2) == 0 ? 0 : 2;
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v, mode, &q, out);
+            }
+        }
+    }
+    if (!rest && is_sprite_finished(&e->sprite, -1)) {
+        n->state = 3;
+    }
+    e->vel = v2_sub(e->target_pos, e->pos);
+}
+
 // Entity_NPC::ai_brain: the Brain (32), the black globin's head (279) and 301. It splats on
 // its walk's contact frame, gives its own cell a heavy weight and walks: the head paths
 // straight at the player, 301 drifts along a rotated axis it re-rolls on a grid hit, the
@@ -28839,6 +28933,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xd1:
         is_ai_fat_sack(g, s);
+        break;
+    case 0x12a:
+        is_ai_hush_boil(g, s);
         break;
     case 0x10d:
     case 0x191:
@@ -41373,7 +41470,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
-        || t == 0x5a || t == 0xd1);
+        || t == 0x5a || t == 0xd1 || t == 0x12a);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
