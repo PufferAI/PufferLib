@@ -919,7 +919,7 @@ typedef struct IsDamage {
 
 #define IS_MAX_HOMING_LASERS 16
 #define IS_HOMING_SAMPLES 51
-#define IS_HOMING_BEZIER_POINTS 6
+#define IS_HOMING_BEZIER_POINTS 9   // HomingLaser::Orbit's path
 typedef struct IsBezierPoint {
     V2 pos, in, out;
 } IsBezierPoint;
@@ -8140,6 +8140,33 @@ IS_FN void is_laser_bounce(IsGame* g, int s, IsHomingLaser* h) {
     }
 }
 
+// HomingLaser::Orbit (Tiny Planet's 0x10000 at radius 60): the path leaves the start along
+// the beam for 50, circles it through six points a fifth of 1.5 pi apart from 0.7 behind the
+// beam's angle (their handles at 1.05 the radius, 0.25 to either side), then runs straight
+// from halfway down the beam to its end
+IS_FN void is_homing_orbit(IsHomingLaser* h, float radius) {
+    V2 f = v2_sub(h->end, h->start);
+    IsBezierPoint* p = h->bezier;
+    int n = h->bezier_count;
+    assert(n + 9 <= IS_HOMING_BEZIER_POINTS);
+    p[n++] = (IsBezierPoint){h->start, h->start, v2_add(h->start, v2_mul(v2_norm(f), 50.0f))};
+    float base = is_atan2f(f.y, f.x) - 0.7f;
+    float wide = 1.05f * radius;
+    for (int i = 0; i < 6; i++) {
+        float x = base - (float)((double)((float)i / 5.0f) * 3.141592653589793 * 6.0 * 0.25);
+        float a = 0.25f + x;
+        float b = x - 0.25f;
+        p[n].in = v2_add(h->start, v2(is_cosf(a) * wide, wide * is_sinf(a)));
+        p[n].pos = v2_add(h->start, v2(is_cosf(x) * radius, radius * is_sinf(x)));
+        p[n].out = v2_add(h->start, v2(is_cosf(b) * wide, wide * is_sinf(b)));
+        n++;
+    }
+    p[n++] = (IsBezierPoint){v2_sub(h->end, v2_mul(f, 0.5f)),
+        v2_sub(h->end, v2_mul(f, 0.75f)), v2_sub(h->end, v2_mul(f, 0.25f))};
+    p[n++] = (IsBezierPoint){h->end, v2_sub(h->end, v2_mul(f, 0.25f)), v2_add(h->end, f)};
+    h->bezier_count = n;
+}
+
 // HomingLaser::ApplyWiggle for a beam's samples (Wiggle Worm's 0x400): each but the last
 // moves across the path to the next one by sin((i / (n - 2)) * (length / 200) * 15 - frame
 // * 0.1) of an amplitude ramping up over the first 20 samples to 20 and down over the last
@@ -8200,7 +8227,9 @@ IS_FN void is_laser_sample(IsGame* g, int s) {
     }
     h->start = v2_add(start, tip);
     h->end = l->end;
-    assert(!(l->tear_flags & 0x10000));   // HomingLaser::Orbit
+    if (l->tear_flags & 0x10000) {
+        is_homing_orbit(h, 60.0f);
+    }
     assert(!(l->tear_flags & 0x100));   // HomingLaser::UTurn
     int kind = (l->tear_flags & 4) ? 1 : l->homing_type == 1 ? 4
         : l->homing_type == 2 ? 5 : 0;
