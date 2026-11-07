@@ -1144,7 +1144,12 @@ typedef struct IsPlayer {
     int tear_delay_frames;          // +0x2ac4
     int16_t tear_delay_short;       // +0x2a90
     int hallowed;                   // +0x3900 Hallowed Ground's countdown (at most 4)
-    int delay_frames;               // +0x2af8 / +0x2afc
+    int kidney_burst;               // +0x2af8 Kidney Stone's burst countdown
+    int kidney_burst_len;           // +0x2afc ...its length (Init's 0x1e, 0x5a once fired)
+    int kidney_charge;              // +0x2b00 the charge so far
+    int kidney_charge_len;          // +0x2b04 ...and the full charge
+    int kidney_next;                // +0x2b0c the game frame from which it may charge again
+    uint8_t kidney_charging;        // +0x2b08
     uint32_t dirty;                 // +0x27f0 EvaluateItems dirty flags
     int16_t n_collectible[IS_MAX_COLLECTIBLE];  // +0x28d8 the held count of each collectible
     int donate_luck;                // +0x27c0 luck added by DonateLuck
@@ -3018,6 +3023,7 @@ IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off);
 IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, int walk_walls,
     int crush);
 IS_FN void is_tear_update(IsGame* g, int s);
+IS_FN void is_tear_change_variant(IsGame* g, IsEnt* e, int variant);
 IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN void is_add_fear(IsGame* g, IsEnt* e, int src, int duration);
@@ -3368,6 +3374,11 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             (void)is_random(&g->mt);
             break;
         }
+        case 0x16:
+            // Kidney Stone's stone takes the switch's default: no sound, no splash
+            snd = 0;
+            v = 0;
+            break;
         default:
             // variants 4 and 0x1e splash with Game::SpawnParticles bursts instead of an
             // effect entity
@@ -4579,6 +4590,34 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
         shoot = v2((0.0f - is_btn(held, IS_BTN_SHOOTLEFT)) + is_btn(held, IS_BTN_SHOOTRIGHT),
             (0.0f - is_btn(held, IS_BTN_SHOOTUP)) + is_btn(held, IS_BTN_SHOOTDOWN));
     }
+    // Kidney Stone's burst (after its stone): with the tears or the bone weapon the aim holds
+    // as a held shoot input once five of its updates ran (the last shot's direction, else
+    // the head's); each update outside the interpolation counts it down and re-evaluates the
+    // fire delay (EvaluateItems scales it by the share left), and the head waits 8. Another
+    // weapon ends it at once
+    if (0 < p->kidney_burst) {
+        if (!p->weapon_tears && !p->wflags.bone) {
+            p->dirty |= 2;
+            p->kidney_burst = 0;
+            is_evaluate_items(g);
+        } else {
+            if (p->kidney_burst < p->kidney_burst_len - 5) {
+                if (shoot.x == 0.0f && shoot.y == 0.0f) {
+                    shoot = p->last_fire_dir;
+                }
+                any = 1;
+                if (shoot.x == 0.0f && shoot.y == 0.0f) {
+                    shoot = is_axis_dir(p->head_direction);
+                }
+            }
+            if (!(g->ent[0].flags & 0x4000)) {
+                p->kidney_burst--;
+                p->dirty |= 2;
+                is_evaluate_items(g);
+            }
+            p->head_frame_delay = 8;
+        }
+    }
     // a charge drops the aim too (Taurus'; the unicorns' and Notched Axe's state are masked)
     if (p->shooting_cooldown > 0 || is_taurus_charging(p)) {
         any = 0;
@@ -4617,6 +4656,45 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
         p->shoot_frames = any ? p->shoot_frames + 1 : 0;
     }
     if (p->shooting_cooldown > 0) {
+        can = 0;
+    }
+    // Kidney Stone's charge takes the place of the shooting block below (CanShoot drops for
+    // the update): a held shoot input builds it up to its length; a release past the room's
+    // fifth frame drops it, and when it was full fires the stone (FireTear along the last
+    // shot at 15 times the shot speed: variant 0x16, five times the damage, Random() * 0.3 +
+    // 1.2 times the scale, spectral and piercing, no fall acceleration, falling speed -3,
+    // height -10, updated once more), starts the 90-update burst and sets the next charge
+    // 450 + Random(15) * 30 updates on (zeroing +0x2634, the charge weapons' counter, which
+    // the sim does not keep)
+    if (p->kidney_charging && p->shooting_cooldown < 1) {
+        if (!any) {
+            if (5 < is_room_frame_count(g)) {
+                if (p->kidney_charge_len <= p->kidney_charge) {
+                    p->kidney_charging = 0;
+                    p->head_frame_delay = 10;
+                    int frame = g->frame;
+                    int r = (int)is_random_n(&g->mt, 0xf);
+                    p->kidney_burst_len = 0x5a;
+                    p->kidney_burst = 0x5a;
+                    p->kidney_next = frame + 0x1c2 + r * 0x1e;
+                    V2 v = v2_mul(v2_mul(p->last_fire_dir, 15.0f), p->shot_speed);
+                    int s = is_player_fire_tear(g, g->ent[0].pos, v, 1);
+                    IsEnt* t = &g->ent[s];
+                    is_tear_change_variant(g, t, 0x16);
+                    t->coll_damage = 5.0f * t->coll_damage;
+                    float sc = t->u.tear.scale;
+                    is_tear_set_scale(t, (is_random(&g->mt) * 0.3f + 1.2f) * sc);
+                    t->u.tear.tear_flags |= 3;
+                    t->u.tear.falling_accel = 0.0f;
+                    t->u.tear.falling_speed = -3.0f;
+                    is_tear_set_height(t, -10.0f);
+                    is_tear_update(g, s);
+                }
+                p->kidney_charge = 0;
+            }
+        } else if (p->kidney_charge < p->kidney_charge_len) {
+            p->kidney_charge++;
+        }
         can = 0;
     }
     // Epiphora: with the shooting free (CanShoot, no item lift or extra animation, no stage
@@ -5133,6 +5211,15 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     }
     if (!interp) {
         is_update_golden_hearts(g);  // Entity_Player::update_effects
+    }
+    // Entity_Player::update_effects: Kidney Stone, with the tears weapon, out of its burst
+    // and past its next frame, starts charging for 30, 60 or 90 updates (Random(3))
+    if (!interp && is_has_collectible(p, 0x1b8) && p->weapon_tears && p->kidney_burst < 1
+            && !p->kidney_charging && p->kidney_next <= g->frame) {
+        p->kidney_charging = 1;
+        int r = (int)is_random_n(&g->mt, 3);
+        p->kidney_charge = 0;
+        p->kidney_charge_len = (r + 1) * 0x1e;
     }
     // Entity_Player::update_effects: Dark Prince's Crown's effect holds at exactly one red
     // heart (the crown's glow and offset are cosmetic)
@@ -13305,7 +13392,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         337, 356, 376,
         380, 394, 395, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
-        434, 440, 450, 451,
+        434, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
         531, 532, 534, 535, 537, 546, 550, 551,
 })
@@ -17475,7 +17562,10 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     if (is_has_collectible(p, 0x170)) {
         f52 = f52 * (1.0f - ((float)(p->epiphora_timer / 0x5a) / 3.0f) * 0.5f);
     }
-    assert(p->delay_frames <= 0);   // +0x2af8 / +0x2afc
+    // Kidney Stone's burst takes the share still to run off the delay
+    if (0 < p->kidney_burst) {
+        f52 = f52 * (1.0f - (float)p->kidney_burst / (float)p->kidney_burst_len);
+    }
     assert(g->ent[0].variant == 0);  // a co-op baby's own delay caps assert below
     p->max_fire_delay = (int)f52;
     int v2 = (int)((float)p->max_fire_delay / p->tear_delay_mult);   // +0x2b44
@@ -18434,6 +18524,13 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
         if (z != NULL) {
             p->dirty |= z->cache;
         }
+    }
+    // Entity_Player::AddCollectible: Kidney Stone (and Dark Prince's Crown, whose case falls
+    // into it after its cosmetic animation) sets the frame Kidney Stone may first charge on:
+    // 450 + Random(15) * 30 updates on
+    if (id == 0x1b8 || id == 0x1ba) {
+        int frame = g->frame;
+        p->kidney_next = frame + 0x1c2 + (int)is_random_n(&g->mt, 0xf) * 0x1e;
     }
     // Entity_Player::AddCollectible: X-Ray Vision shows the room's secret doors at once
     if (id == 0x4c) {

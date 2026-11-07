@@ -727,6 +727,12 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->taurus_speed = G(float, b, 0x27e0);
     p->purity = G(int, b, 0x2b28);
     p->hallowed = G(int, b, 0x3900);   // Hallowed Ground's countdown
+    p->kidney_burst = G(int, b, 0x2af8);   // Kidney Stone's burst, charge and next frame
+    p->kidney_burst_len = G(int, b, 0x2afc);
+    p->kidney_charge = G(int, b, 0x2b00);
+    p->kidney_charge_len = G(int, b, 0x2b04);
+    p->kidney_charging = G(uint8_t, b, 0x2b08);
+    p->kidney_next = G(int, b, 0x2b0c);
 }
 
 // Room object + grid entity blobs of an 'F' record; returns the RoomDescriptor pointer
@@ -2019,6 +2025,12 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_F(taurus_speed);
     CMP_I(purity);
     CMP_I(hallowed);
+    CMP_I(kidney_burst);
+    CMP_I(kidney_burst_len);
+    CMP_I(kidney_charge);
+    CMP_I(kidney_charge_len);
+    CMP_I(kidney_charging);
+    CMP_I(kidney_next);
     CMP_I(leprosy);
     CMP_I(movement_direction);
     CMP_I(fire_direction);

@@ -5174,6 +5174,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-zodiac": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 392,
         onehit=False, bits=2 | 16 | 64), ["--set-stage=1", "--set-stage-type=0"]),
+    # Kidney Stone (440): 450 + Random(15) * 30 updates after the pickup it starts charging
+    # (a held shot builds 30, 60 or 90 updates); releasing it full fires the stone (variant
+    # 0x16, five times the damage, spectral and piercing) and a 90-update burst whose fire
+    # delay starts at 0 and whose aim holds; no one-hit kills, so the shooting lasts
+    "walkthrough-kidney-stone": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 440,
+        onehit=False, bits=2 | 4), ["--set-stage=1", "--set-stage-type=0"]),
     # Louse (trinket 70): in an uncleared room, a blue spider on its 900th frames one time in
     # two (its 1800th always); no one-hit kills, so the rooms stay uncleared longer
     "walkthrough-louse": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 70,
