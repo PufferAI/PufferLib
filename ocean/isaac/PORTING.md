@@ -672,6 +672,9 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
 - Items and familiars: Evil Eye (the shot turned into the eye effect 1000.0x54), Lil
   Spewer (its creep chains, ShootSpewerCreep and update_spewer_creep, and its colour
   change on a pill).
+- The revive items (Ankh, Lazarus' Rags, Judas' Shadow, Guppy's Collar, Broken Ankh) pick
+  up; a lethal hit that TriggerDeath would revive asserts (`is_player_revives`), so a run
+  holding one faults only if the player dies.
 - Enemies: Hanger, Fat Sack, Blue Boil.
 - Fixes: a multishot volley leaves from the player (more than one shot drops the eye's
   muzzle offset), the Analog Stick's normalized aim for the tears, FireTearEx's Kidney
@@ -688,13 +691,15 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
 1. **Collectibles** (71 faults on pickup and 11 in the weapon block in census 24): the
-   revives first (Lazarus' Rags 9, Ankh 5, Judas' Shadow 5; with 1up!, Dead Cat and
-   Guppy's Collar they wait on the death frame and the characters they turn into), then
-   the weapons (the Ludovico Technique 8, Mom's Knife 6, Dr. Fetus 5, Epic Fetus 3,
-   Haemolacria 3), Fruit Cake 6 (its random flag needs every tear flag: bits 36 and 57-60
-   are left), E. Coli 6 (the poop NPC 245), Marked 4, Lachryphagy 3, Cursed Eye. Census
-   counts per item are in the inventory below.
-2. **Trinkets** (21): Broken Ankh 3, then ones and twos (inventory below). **Familiars**
+   revives first (Lazarus' Rags 9, Ankh 5, Judas' Shadow 5, Broken Ankh 3, Guppy's Collar
+   pick up now and assert at the lethal hit instead, `is_player_revives`: the death
+   animation, TriggerDeath's revive with its room transition and the characters they turn
+   into are next, verified against the death traces; 1up! and Dead Cat still assert on
+   pickup for their familiars), then the weapons (the Ludovico Technique 8, Mom's Knife 6,
+   Dr. Fetus 5, Epic Fetus 3, Haemolacria 3), Fruit Cake 6 (its random flag needs every
+   tear flag: bits 36 and 57-60 are left), E. Coli 6 (the poop NPC 245), Marked 4,
+   Lachryphagy 3, Cursed Eye. Census counts per item are in the inventory below.
+2. **Trinkets** (21): ones and twos (inventory below). **Familiars**
    (2): Mystery Egg's hatchling needs AddCharmed(-1)'s EntityList::MakePersistent, like a
    charmed portal's child; Spider Mod's spider. **Laser flags** (5): HomingLaser::UTurn and
    ApplyHook, which reads the Manager's frame counter (Isaac.GetFrameCount, which the sim
@@ -772,15 +777,14 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 72)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 68)
 
 By the first pool the item appears in (greed mode's pools aside); **bold** numbers are
 census 24's faults on it (2000 episodes, 8 November).
 
-**Treasure (11):** Ankh (161) **5**, Epic Fetus (168) **3**, E. Coli (236) **6**, Judas'
-Shadow (311) **5**, Cursed Eye (316), The Ludovico Technique (329) **8**, Lazarus' Rags (332)
-**9**, Marked (394) **4**, Fruit Cake (418) **6**, Haemolacria (531) **3**, Lachryphagy (532)
-**3**.
+**Treasure (8):** Epic Fetus (168) **3**, E. Coli (236) **6**, Cursed Eye (316), The
+Ludovico Technique (329) **8**, Marked (394) **4**, Fruit Cake (418) **6**, Haemolacria
+(531) **3**, Lachryphagy (532) **3**.
 
 **Shop (30):** The Ladder (60), The Battery (63), 9 Volt (116), Mom's Purse (139), Mom's Key
 (199), Sharp Plug (205), BFFS! (247), Hive Mind (248), There's Options (249), Starter Deck
@@ -790,7 +794,7 @@ Restock (376), Pay To Play (380), Chaos (402), Spider Mod (403, familiar), More 
 Smelter (479, active), Poke Go (505), Broken Modem (514), Jumper Cables (520), Coupon (521,
 active), Schoolbag (534), Blanket (535).
 
-**Devil (12):** Dead Cat (81, familiar), Guppy's Tail (134), Guppy's Collar (212), Goat Head
+**Devil (11):** Dead Cat (81, familiar), Guppy's Tail (134), Goat Head
 (215), Contract from Below (241), Missing Page 2 (262), Maw Of The Void (399), Athame (408),
 Cambion Conception (412), Black Powder (420), My Shadow (433), Death's List (530).
 
@@ -835,11 +839,11 @@ Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214), Death'
 Wiz (358), Milk! (436), the trinket effects of Red Patch, trinket 60 and Bat Wing, and the
 null items 41 and 42: the `is_evaluate_*` asserts.
 
-### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 38)
+### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 37)
 
 AAA Battery (3), Broken Remote (4) **1**, Cartridge (8) **1**, Callus (14), Mom's Toenail
 (16), Paper Clip (19) **1**, Monkey Paw (20) **2**, Missing Poster (23), Mysterious Candy
-(25), Broken Ankh (28) **3**, Liberty Cap (32) **2**, Umbilical Cord (33) **1**, Red Patch
+(25), Liberty Cap (32) **2**, Umbilical Cord (33) **1**, Red Patch
 (40), Isaac's Fork (46), A Missing Page (48), Tick (53), Cain's Eye (59), Eve's Bird Foot
 (60) **1**, Cracked Dice (67) **1**, Faded Polaroid (69), Endless Nameless (79), Golden
 Horse Shoe (82), Meconium (91) **1**, Fish Tail (94), Black Tooth (95), Tonsil (97), Super
@@ -948,8 +952,9 @@ Pride's baby are not.
 
 - The frame the player dies on differs (sound and RNG of the death sequence). Training
   ends the episode on that frame, so it matters only for what plays on past it: the
-  revive items (Ankh, Lazarus' Rags, Judas' Shadow, 1up!, Dead Cat, Guppy's Collar) cannot
-  be verified until the death sequence matches the game, which makes it their first step.
+  revive items (Ankh, Lazarus' Rags, Judas' Shadow, Broken Ankh, Guppy's Collar; 1up! and
+  Dead Cat) cannot be verified until the death sequence matches the game, which makes it
+  their first step; until then a lethal hit that TriggerDeath would revive asserts.
 - Rarely, attack flies the Duke spawns into its body are pushed out a few float bits
   differently (an entity collision order case: seen with Ball of Bandages and with Ghost
   Pepper's flames present, never in a plain Duke fight; probably a freed entity slot the

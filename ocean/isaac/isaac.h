@@ -5638,6 +5638,21 @@ IS_FN void is_brittle_bones(IsGame* g) {
     is_evaluate_items(g);
 }
 
+// Entity_Player::TriggerDeath's revives, run when the death animation ends: 1up!, Lazarus
+// or Lazarus' Rags, Dead Cat, Guppy's Collar (its RNG's seed odd: WillPlayerRevive's
+// Random(2) on a copy only predicts), Ankh, Broken Ankh (trinket 0x1c: its RNG's seed a
+// multiple of 5), Judas' Shadow; Missing Poster (trinket 0x17, unported) also needs its
+// unlock. Nothing draws those RNGs while the animation plays
+IS_FN int is_player_revives(IsGame* g) {
+    IsPlayer* p = &g->player;
+    return is_has_collectible(p, 0xb) || p->player_type == 8 || is_has_collectible(p, 0x14c)
+        || is_has_collectible(p, 0x51)
+        || (is_has_collectible(p, 0xd4) && (p->item_rng[0xd4].seed & 1))
+        || is_has_collectible(p, 0xa1)
+        || (is_has_trinket(g, p, 0x1c) && p->trinket_rng[0x1c].seed % 5 == 0)
+        || is_has_collectible(p, 0x137);
+}
+
 // Entity_Player::TakeDamage: whole half-hearts (at least a full heart from the Womb on),
 // soul hearts before eternal and red, invincibility per half heart. `src` is the slot of
 // the damage source (-1: none), whose type the EntityRef carries
@@ -6139,6 +6154,8 @@ bone_damage_done:
             int cap = p->max_hearts + p->bone_hearts * 2;
             p->hearts = cap < 1 ? cap : 1;
         } else {
+            // the death animation, then TriggerDeath's revive and its room transition
+            assert(!is_player_revives(g));   // (unported)
             g->player_dead = 1;
             is_kill(g, e);
         }
@@ -13913,11 +13930,11 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63,
         81, 116, 134, 135,
-        139, 161, 168,
-        199, 205, 212, 215,
+        139, 168,
+        199, 205, 215,
         236, 238, 239, 241,
         243, 247, 248, 249, 251, 252, 258, 260, 262,
-        311, 316, 327, 328, 329, 332,
+        316, 327, 328, 329,
         337, 356, 376,
         380, 394, 399, 400, 402, 403, 408,
         412, 413, 414, 418, 420, 423, 424, 425, 433,
@@ -13941,7 +13958,7 @@ IS_FN int is_item_unported(int id) {
 // traces and only its on-damage effect is unported, so that branch asserts in
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
-        3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
+        3, 4, 8, 14, 16, 19, 20, 23, 25, 32, 33, 40, 46, 48, 53,
         59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
         105, 107, 108, 118, 119, 121, 122, 124, 125, 128,
 })
