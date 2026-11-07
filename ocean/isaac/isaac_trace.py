@@ -5019,6 +5019,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Meat Boy after the enemies, splatting blood
     "items-leech": (lambda g, t, f, r: items_walk(g, t, f, r, [270, 270], bits=2 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Tractor Beam (397): its beam (laser 7.7) points away from the head, which no longer
+    # turns to the movement, and the tears ride it (velocity and position on the beam)
+    "items-tractor-beam": (lambda g, t, f, r: items_walk(g, t, f, r, [397],
+        bits=2 | 4 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-meat-boy": (lambda g, t, f, r: items_walk(g, t, f, r, [73, 73, 73], bits=2 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0

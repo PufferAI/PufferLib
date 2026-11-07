@@ -1195,6 +1195,7 @@ typedef struct IsPlayer {
     uint8_t effect_dirty;           // +0x2798
     uint8_t mantle_used;            // +0x2610 a Holy Mantle shield broke in this room
     int decoy;                      // +0x26a8 GetNPCTarget's decoy, Isaac's Heart (slot, -1 none)
+    int tractor;                    // +0x2690 TractorBeam, its laser 7.7 (slot, -1 none)
     float taurus_speed;             // +0x27e0 Taurus' speed ramp (update_effects)
     int purity;                     // +0x2b28 Purity's stat (0 damage, 1 tears, 2 speed,
                                     // 3 range)
@@ -1617,29 +1618,29 @@ IS_FN int is_sprite_overlay_event_seen(const IsSprite* sp, int event) {
     return id >= 0 && (sp->overlay.events_seen & (1u << (id & 31))) != 0;
 }
 
-// ANM2::GetNullFrame of the file's null of that name: the frame key the animation's
-// position is in (AnimationState::advance_nulllayer_position steps past each key whose end
-// the integer position reached, Play and SetPosition start over from the first), NULL when
-// the animation has no keys for it or has not started
-IS_FN const IsNullKey* is_sprite_null_key(const IsSprite* sp, int name) {
-    if (sp->file < 0 || sp->base.anim < 0 || sp->base.position < 0.0f) {
+// AnimationState::GetNullFrame of the file's null of that name (the first so named): the
+// frame key the state's position is in (AnimationState::advance_nulllayer_position steps past
+// each key whose end the integer position reached, Play and SetPosition start over from the
+// first), NULL when its animation has no keys for it or has not started
+IS_FN const IsNullKey* is_state_null_key(int file, const IsAnimState* st, int name) {
+    if (file < 0 || st->anim < 0 || st->position < 0.0f) {
         return NULL;
     }
-    const IsAnm2* f = &IS_TAB(IS_ANM2)[sp->file];
+    const IsAnm2* f = &IS_TAB(IS_ANM2)[file];
     int id = -1;
     for (int i = 0; i < f->n_nulls && id < 0; i++) {
         if (IS_TAB(IS_ANM2_NULLS)[f->first_null + i] == name) {
             id = i;
         }
     }
-    const IsAnim* a = &IS_TAB(IS_ANIMS)[sp->base.anim];
+    const IsAnim* a = &IS_TAB(IS_ANIMS)[st->anim];
     for (int k = 0; k < a->n_nanims; k++) {
         const IsNullAnim* na = &IS_TAB(IS_NULL_ANIMS)[a->first_nanim + k];
         if (na->null != id) {
             continue;
         }
         const IsNullKey* key = &IS_TAB(IS_NULL_KEYS)[na->first_key];
-        float at = is_floorf(sp->base.position);
+        float at = is_floorf(st->position);
         int i = 0;
         int end = key[0].delay;
         while (i + 1 < na->n_keys && (float)end <= at) {
@@ -1649,6 +1650,11 @@ IS_FN const IsNullKey* is_sprite_null_key(const IsSprite* sp, int name) {
         return &key[i];
     }
     return NULL;
+}
+
+// ANM2::GetNullFrame: the base animation's null frame
+IS_FN const IsNullKey* is_sprite_null_key(const IsSprite* sp, int name) {
+    return is_state_null_key(sp->file, &sp->base, name);
 }
 
 // ANM2::GetNullFrame != NULL
@@ -3020,6 +3026,7 @@ IS_FN void is_laser_update(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 IS_FN int is_fire_tech_laser(IsGame* g, V2 pos, int kind, V2 dir, int one_hit, V2 offset);
 IS_FN V2 is_laser_offset(IsGame* g, int kind, V2 dir);
+IS_FN V2 is_from_angle(float deg);
 IS_FN void is_remove(IsEnt* e);
 IS_FN float is_angle_degrees(V2 v);
 
@@ -3187,8 +3194,8 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
     // the flags whose Update branches are not ported: wiggle, pulse, spiral, flat, square,
-    // glow, tractor beam, 1 << 44, 1 << 57, laser shot, flat stone and Ludovico's
-    assert(!(t->tear_flags & 0x1e0011018e000400ull));
+    // glow, 1 << 44, 1 << 57, laser shot, flat stone and Ludovico's
+    assert(!(t->tear_flags & 0x1e0010018e000400ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3545,6 +3552,24 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     if (t->tear_flags & 0x800000) {
         is_update_strange_attractor(g, e->pos);
     }
+    // Tractor Beam (1 << 40, not Ludovico's): a player's tear not stuck to an enemy rides
+    // the player's beam: its velocity turns to the beam's angle at its own speed (reversed
+    // for a boomerang (0x100) heading back toward the player) and its position moves onto
+    // the beam at its distance from the player
+    if ((t->tear_flags & 0x1000010000000000ull) == 0x10000000000ull && e->parent >= 0
+            && g->ent[e->parent].type == 1 && t->stick_target < 0
+            && 0 <= g->player.tractor) {
+        V2 pp = g->ent[e->parent].pos;
+        V2 rel = v2_sub(e->pos, pp);
+        float sign = 1.0f;
+        if ((t->tear_flags & 0x100) && v2_dot(e->vel, rel) < 0.0f) {
+            sign = -1.0f;
+        }
+        float speed = v2_len(e->vel);
+        V2 dir = is_from_angle(g->ent[g->player.tractor].u.laser.angle);
+        e->vel = v2_mul(v2_resize(dir, speed), sign);
+        e->pos = v2_add(pp, v2_mul(dir, v2_len(rel)));
+    }
     // Pop! (1 << 56): the tears bounce off each other. Each tear within 4 sizes spawned no
     // later (Index) that overlaps 0.9 of the two sizes trades velocity with it along the
     // normal (times 1.1), and both move half the overlap apart (sound 0x1ca); the tear then
@@ -3705,11 +3730,13 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         is_tear_set_height(e, t->height + f);
     }
     // Continuum (1 << 36): 100 units out of the room the tear wraps to the far side (its
-    // color cycle only draws; with the tractor beam a wrapped tear would return to the
-    // parent)
+    // color cycle only draws); with the tractor beam a wrapped tear returns to its parent
     if (t->tear_flags & 0x1000000000ull) {
         V2 w = is_screen_wrap_position(&g->room, e->pos, -100.0f, -100.0f, -100.0f, -100.0f);
-        assert(!(t->tear_flags & 0x10000000000ull) || (w.x == e->pos.x && w.y == e->pos.y));
+        if ((e->pos.x != w.x || e->pos.y != w.y) && (t->tear_flags & 0x10000000000ull)
+                && e->parent >= 0) {
+            w = g->ent[e->parent].pos;
+        }
         e->pos = w;
     }
 }
@@ -4679,7 +4706,8 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
             && !p->extra_item) {
         is_player_fire(g, shoot, any);
     }
-    if (!any && p->head_frame_delay < 0) {
+    // without shooting the head turns to the movement, but not with Tractor Beam held
+    if (!any && p->head_frame_delay < 0 && !is_has_collectible(p, 0x18d)) {
         int m = p->movement_direction;
         p->head_direction = m == 1 || m == 2 || m == 0 ? m : 3;
     }
@@ -4807,6 +4835,34 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         is_player_control_active_item(g, held, interp);
         is_player_control_pocket_item(g, interp);
         is_player_control_shooting(g, held, interp);
+        // Tractor Beam keeps its beam (laser 7.7, spawned with the player as spawner and
+        // parent and updated at once) while the weapon is the tears, Dr. Fetus' bombs,
+        // Monstro's Lung or Mom's Knife, else removes it. Each update sets the beam's offset
+        // (get_laser_offset's Tractor null), its angle away from the head (SetAngleDegrees),
+        // its depth (-10 facing up, 3000 otherwise) and whether it shows
+        if (is_has_collectible(p, 0x18d) && (p->weapon_tears || p->wflags.bombs
+                || p->wflags.lungs || p->wflags.knife)) {
+            int s = p->tractor;
+            if (s < 0) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                s = is_spawn(g, 7, 7, 0, e->pos, v2(0, 0), 0, seed);
+                g->ent[s].parent = 0;
+                is_laser_update(g, s);
+                p->tractor = s;
+            }
+            IsEnt* b = &g->ent[s];
+            IsLaser* l = &b->u.laser;
+            l->offset = is_laser_offset(g, 6, v2(0, 0));
+            float a = is_normalize_angle((float)p->head_direction * 90.0f + 180.0f);
+            l->last_angle = l->angle;
+            l->start_angle = a;
+            l->angle = a;
+            b->sprite_rotation = a - 90.0f;
+            l->depth = p->head_direction == 1 ? -10.0f : 3000.0f;
+            b->visible = !p->extra_anim && !p->extra_item && !is_holding_item(p);
+        } else if (0 <= p->tractor) {
+            is_remove(&g->ent[p->tractor]);
+        }
         if (p->movement_direction != -1) {
             p->last_action_triggers |= 2;
         }
@@ -8105,32 +8161,50 @@ IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int 
 }
 
 // Entity_Player::get_laser_offset: get_costume_null_pos(the kind's null, true, dir) over 0.65
-// (GetDistance). The null is key 1 of the head animation dir faces (Up/Down when |x| <= |y|)
-// in the player's sprite, overridden by a worn costume's: Technology's, the one costume with
-// such a null, worn while held. It scales by SpriteScale and the head layer's scale around
-// (0, -5), both 1: the items that resize the player (AddCollectible's Magic Mushroom, Leo,
-// Mini Mush and Binky) are unported here. Mom's Eye's null faces backwards; the mouth's
-// kinds (the Brimstone costumes) and the tractor's are unported
+// (GetDistance), then (0, -4) over 0.65 more for a player that can fly. The null is key 1
+// of the head animation dir faces (Up/Down when |x| <= |y|) in the player's sprite,
+// overridden by a worn costume's: Technology's, the one costume with such a null, worn
+// while held. It scales by SpriteScale and the head layer's scale around (0, -5), both 1
+// (an exact round trip for the files' integer keys): the items that resize the player
+// (AddCollectible's Magic Mushroom, Leo, Mini Mush and Binky) are unported here. Mom's Eye's
+// null faces backwards. The tractor's (kind 6) passes no direction: its null is the one of
+// the player's current animation, the base's else the overlay's (the head), which only the
+// player's own anm2 has. The mouth's kinds (the Brimstone costumes) are unported
 IS_FN V2 is_laser_offset(IsGame* g, int kind, V2 dir) {
     static const int names[7] = {IS_NU_LeftEye, IS_NU_RightEye, IS_NU_Forehead, -1, -1,
-        IS_NU_MomsEye, -1};
+        IS_NU_MomsEye, IS_NU_Tractor};
     const IsPlayer* p = &g->player;
     assert(0 <= kind && kind < 7 && names[kind] >= 0);
     assert(!is_has_collectible(p, 0xc) && !is_has_collectible(p, 0x12e)
         && !is_has_collectible(p, 0x47) && !is_has_collectible(p, 0x1b6));
-    assert(g->ent[0].variant == 0 && !(dir.x == 0.0f && dir.y == 0.0f));
-    V2 d = kind == 5 ? v2_mul(dir, -1.0f) : dir;
-    int anim = fabsf(d.x) <= fabsf(d.y) ? (d.y < 0.0f ? IS_AN_HeadUp : IS_AN_HeadDown)
-        : (0.0f <= d.x ? IS_AN_HeadRight : IS_AN_HeadLeft);
-    int file = IS_TAB(IS_CONFIGS)[g->ent[0].config].anm2;   // the player's own sprite
-    const IsNullKey* k = is_anm2_null_key(file, anim, names[kind], 1);
-    if (is_has_collectible(p, 0x44)) {
-        const IsNullKey* c = is_anm2_null_key(IS_ANM2_characters_068_technology_anm2, anim,
-            names[kind], 1);
-        k = c != NULL ? c : k;
+    assert(g->ent[0].variant == 0);
+    V2 off;
+    if (kind == 6) {
+        const IsSprite* sp = &g->ent[0].sprite;
+        const IsNullKey* k = is_sprite_null_key(sp, names[kind]);
+        if (k == NULL) {
+            k = is_state_null_key(sp->file, &sp->overlay, names[kind]);
+        }
+        off = k == NULL ? v2(0.0f / 0.65f, 0.0f / 0.65f) : v2(k->x / 0.65f, k->y / 0.65f);
+    } else {
+        assert(!(dir.x == 0.0f && dir.y == 0.0f));
+        V2 d = kind == 5 ? v2_mul(dir, -1.0f) : dir;
+        int anim = fabsf(d.x) <= fabsf(d.y) ? (d.y < 0.0f ? IS_AN_HeadUp : IS_AN_HeadDown)
+            : (0.0f <= d.x ? IS_AN_HeadRight : IS_AN_HeadLeft);
+        int file = IS_TAB(IS_CONFIGS)[g->ent[0].config].anm2;   // the player's own sprite
+        const IsNullKey* k = is_anm2_null_key(file, anim, names[kind], 1);
+        if (is_has_collectible(p, 0x44)) {
+            const IsNullKey* c = is_anm2_null_key(IS_ANM2_characters_068_technology_anm2, anim,
+                names[kind], 1);
+            k = c != NULL ? c : k;
+        }
+        assert(k != NULL);   // the player's sprite has every head animation's nulls
+        off = v2(k->x / 0.65f, k->y / 0.65f);
     }
-    assert(k != NULL);   // the player's sprite has every head animation's nulls
-    return v2(k->x / 0.65f, k->y / 0.65f);
+    if (p->can_fly) {
+        off = v2(off.x + 0.0f / 0.65f, off.y + -4.0f / 0.65f);
+    }
+    return off;
 }
 
 // Entity_Player::FireTechLaser: the player's thin beam (variant 2, 3 frames) from pos along
@@ -8211,6 +8285,9 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
     }
     if (g->player.decoy == dead) {
         g->player.decoy = -1;   // Isaac's Heart's set_entity_ref
+    }
+    if (g->player.tractor == dead) {
+        g->player.tractor = -1;   // Entity_Player::ClearReferences' TractorBeam
     }
 }
 
@@ -13083,7 +13160,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 247, 248, 249, 251, 252, 258, 260, 262,
         311, 316, 327, 328, 329, 332,
         337, 356, 376,
-        380, 392, 394, 395, 397, 399, 400, 402, 403, 408,
+        380, 392, 394, 395, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
@@ -40309,14 +40386,14 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // an explosive one (0x1000) skips the damage and dies at once, its blast at its death.
 // Only variant 9 branches in the body (10 against shots only; 2's and 0x1e's particles need
 // flag 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
-// (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Mysterious
-// Liquid (1 << 43), Sulfuric Acid's acid (1 << 48), Technology Zero (1 << 55) and Pop!
-// (1 << 56) act in the tear's own update only, Holy Light's beam (1 << 37) in
-// ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
+// (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Tractor
+// Beam (1 << 40), Mysterious Liquid (1 << 43), Sulfuric Acid's acid (1 << 48), Technology
+// Zero (1 << 55) and Pop! (1 << 56) act in the tear's own update only, Holy Light's beam
+// (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
     assert(t->variant != 9 && !(tr->tear_flags
-        & ~(0x113eeba01fd73ffull | 0x20000000000000ull | 0x80000000000000ull)));
+        & ~(0x113efba01fd73ffull | 0x20000000000000ull | 0x80000000000000ull)));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.
@@ -42774,6 +42851,8 @@ IS_FN void is_room_reset(IsGame* g) {
             g->ent[s].index = -1;
         }
     }
+    // the deleted Tractor Beam laser's ClearReferences drops the player's ref to it
+    g->player.tractor = -1;
     g->n_effect = 0;
     g->room_enemies = g->room_enemies_new = 0;
     g->next_index = 0;
