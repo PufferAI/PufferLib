@@ -3196,9 +3196,10 @@ def items_walk(g, t, frames, rng, ids, bits=0, pocket_use=False, foes=True,
         g.reply(["held %d" % (held | use)])
 
 
-def items_trinket_walk(g, t, frames, rng, trinket):
+def items_trinket_walk(g, t, frames, rng, trinket, ids=(), **walk):
+    # ids: pedestals to pick up as well; walk: items_walk's options
     g.lua("Isaac.GetPlayer(0):AddTrinket(%d) return 1" % trinket)
-    items_walk(g, t, frames, rng, [])
+    items_walk(g, t, frames, rng, list(ids), **walk)
 
 
 def items_bumbo(g, t, frames, rng):
@@ -4636,6 +4637,9 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "trinket-ouroboros-worm": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 96),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Wiggle Worm with Technology (68): the beam's samples sway (HomingLaser::ApplyWiggle)
+    "trinket-wiggle-worm-technology": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 10,
+        ids=[68], bits=256), ["--set-stage=1", "--set-stage-type=0"]),
     "items-contacts-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [110], foes=False),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-iron-bar-walls": (lambda g, t, f, r: items_walk(g, t, f, r, [201], foes=False),

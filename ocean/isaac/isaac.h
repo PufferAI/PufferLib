@@ -8140,6 +8140,33 @@ IS_FN void is_laser_bounce(IsGame* g, int s, IsHomingLaser* h) {
     }
 }
 
+// HomingLaser::ApplyWiggle for a beam's samples (Wiggle Worm's 0x400): each but the last
+// moves across the path to the next one by sin((i / (n - 2)) * (length / 200) * 15 - frame
+// * 0.1) of an amplitude ramping up over the first 20 samples to 20 and down over the last
+// 22. The circle laser's other branch (HomingLaser+0x68 == 1, on the manager's frame count)
+// does not occur: the sim's laser type stays 0
+IS_FN void is_homing_apply_wiggle(const IsGame* g, IsHomingLaser* h) {
+    assert(h->laser_type != 1);
+    float len = v2_len(v2_sub(h->end, h->start)) / 200.0f;
+    int n = h->sample_count;
+    for (int i = 0; i + 1 < n; i++) {
+        V2 d = v2_norm(v2_sub(h->samples[i + 1], h->samples[i]));
+        V2 perp = v2(d.y, -d.x);
+        float amp;
+        if (i < 0x14) {
+            amp = ((float)i / 20.0f) * 20.0f;
+        } else {
+            amp = 20.0f;
+            if (n - 0x16 < i) {
+                amp = ((float)(n + 1 - i) / 22.0f) * 20.0f;
+            }
+        }
+        float a = ((float)i / (float)(n - 2)) * len * 15.0f + (float)g->frame * -0.1f;
+        float k = (float)(is_sin((double)a) * (double)amp);
+        h->samples[i] = v2_add(h->samples[i], v2_mul(perp, k));
+    }
+}
+
 // Entity_Laser::update_laser: rebuild and smooth the sampled path.
 IS_FN void is_laser_sample(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
@@ -8183,7 +8210,9 @@ IS_FN void is_laser_sample(IsGame* g, int s) {
         : l->max_distance <= 0.0f ? 0.9f : 0.63f;
     is_homing_calculate_samples(h, smoothing);
     assert(!(l->tear_flags & 0x80000000ull));   // HomingLaser::ApplyHook
-    assert(!(l->tear_flags & 0x400));   // HomingLaser::ApplyWiggle
+    if (l->tear_flags & 0x400) {
+        is_homing_apply_wiggle(g, h);
+    }
     if (e->grid_coll != IS_EGC_NONE && !(l->tear_flags & 1)) {
         V2 off = v2_mul(l->offset, 0.4f);
         for (int i = 2; i < h->sample_count; i++) {
