@@ -24148,6 +24148,109 @@ disperse:
     }
 }
 
+// Entity_NPC::ai_fat_sack: Fat Sack (0xd1) starts walking (State 4); a dead one above -25 HP
+// becomes a Blubber (0xd2) on Random(3) == 0, alive again at full health with a 20 + Random(20)
+// shot cooldown. Walking at 0.3 (anim_walkframe 0.1) along the grid path to its target, or
+// fleeing it while feared or shrunk (friction 0.8, again with an evade running), it groans
+// one update in 50 and one in 50 (but confused, charmed or feared) jumps at the target's
+// position plus 10 times its velocity: State 6's Jump (no collision, friction 0.8), then
+// State 7's Land (friction 0.7). Past ten frames of the jump it glides there by a factor
+// growing 0.02 a frame (V1.x). The landing's Splash shoots a ring of six at 12 and leaves
+// five red creeps (2 times the size) within 50; its Hit event restores the collision, and
+// its end the walk
+IS_FN void is_ai_fat_sack(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state != 0) {
+        if (e->dead) {
+            if (e->hp <= -25.0f || is_random_n(&g->mt, 3) != 0) {
+                return;
+            }
+            e->ent_coll = 4;
+            e->grid_coll = IS_EGC_GROUND;
+            is_npc_morph(g, s, 0xd2, 0, 0, -1);
+            e->dead = 0;
+            e->hp = e->max_hp;
+            n->projectile_cooldown = (int)is_random_n(&g->mt, 0x14) + 0x14;
+            return;
+        }
+        if (n->state == 4) {
+            is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+            n->ai_speed = 0.3f;
+            if (!(e->flags & 0x1000800)) {
+                is_pf_find_grid_path(g, s, is_calc_target_position(g, e, 0.0f), 0.3f, 900, 1);
+            } else {
+                is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+                float f = e->friction * 0.8f;
+                e->friction = f;
+                if (0 < n->pf.evade) {
+                    e->friction = f * 0.8f;
+                }
+            }
+            if (is_random_n(&g->mt, 0x32) == 0) {
+                is_sound(g, 0x74, 0x28);
+            }
+            if (is_random_n(&g->mt, 0x32) != 0 || (e->flags & 0x1000a00)) {
+                return;
+            }
+            is_sound(g, 0x26, 2);
+            n->state = 6;
+            const IsEnt* t = &g->ent[is_player_target(g, e)];
+            e->target_pos = v2_add(t->pos, v2_mul(t->vel, 10.0f));
+            n->v1.x = 0.0f;
+            n->state_frame = 0;
+            return;
+        }
+        if (10 < n->state_frame) {
+            float k = n->v1.x + 0.02f;
+            k = k < 1.0f ? k : 1.0f;
+            n->v1.x = k;
+            e->pos = v2_add(v2_mul(e->target_pos, n->v1.x), v2_mul(e->pos, 1.0f - k));
+        }
+        n->state_frame++;
+        if (n->state == 6) {
+            is_sprite_play(&e->sprite, IS_AN_Jump, 0);
+            e->ent_coll = 0;
+            e->grid_coll = 0;
+            e->friction = e->friction * 0.8f;
+            if (is_sprite_finished(&e->sprite, -1)) {
+                n->state = 7;
+            }
+            return;
+        }
+        if (n->state != 7) {
+            return;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Land, 0);
+        e->friction = e->friction * 0.7f;
+        if (is_sprite_event(&e->sprite, IS_EV_Splash)) {
+            is_sound(g, 0xb2, 2);
+            // a ProjectileParams that is never used: its circle angle, then one more draw
+            (void)is_random(&g->mt);
+            (void)is_random(&g->mt);
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(12.0f, 6.0f), 9, &q, out);
+            for (int i = 5; i != 0; i--) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                float dist = is_random(&g->mt) * 50.0f;
+                V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), dist));
+                int c = is_spawn(g, 1000, 0x16, 0, at, v2(0, 0), s, seed);
+                g->ent[c].u.eff.sprite_scale = v2(2.0f, 2.0f);
+            }
+        }
+        if (is_sprite_event(&e->sprite, IS_EV_Hit)) {
+            e->ent_coll = 4;
+            e->grid_coll = IS_EGC_GROUND;
+            is_sound(g, 0x48, 2);
+        }
+        if (!is_sprite_finished(&e->sprite, -1)) {
+            return;
+        }
+    }
+    n->state = 4;
+}
+
 // The four head overlays ai_greed_gaper cycles through (the game's string table at
 // 0x9618e0)
 IS_TABLE(int16_t, IS_GREED_HEADS, [4], {IS_AN_Head1, IS_AN_Head2, IS_AN_Head3, IS_AN_Head4})
@@ -28733,6 +28836,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x5a:
         is_ai_hanger(g, s);
+        break;
+    case 0xd1:
+        is_ai_fat_sack(g, s);
         break;
     case 0x10d:
     case 0x191:
@@ -41267,7 +41373,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
-        || t == 0x5a);
+        || t == 0x5a || t == 0xd1);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

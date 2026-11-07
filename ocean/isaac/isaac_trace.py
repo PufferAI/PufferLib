@@ -2999,6 +2999,16 @@ def hangers(g, t, frames, rng):
     walk(g, t, frames, rng, True, 2 | 8)
 
 
+def fat_sacks(g, t, frames, rng):
+    # Fat Sacks (209): they walk the grid at the player and jump at its lead, the landing's
+    # ring of six shots and red creeps; a killed one comes back as a Blubber (210) one time
+    # in three; "debug 3" keeps the run alive
+    g.lua('Isaac.ExecuteCommand("debug 3") return 1')
+    for i in range(3):
+        spawn(g, 209, 0, 160 + 140 * i, 180 + 160 * (i % 2))
+    walk(g, t, frames, rng, True, 2 | 8 | 16)
+
+
 # ---- level dumps ----
 # Every (stage, stage type) a normal run can generate; the console command "stage N[a|b]"
 # sets type 0/1/2 and calls Level::Init
@@ -5434,6 +5444,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         ["--set-stage=1", "--set-stage-type=0"]),
     "mr-maws": (mr_maws, ["--set-stage=1", "--set-stage-type=0"]),
     "hangers": (hangers, ["--set-stage=1", "--set-stage-type=0"]),
+    "fat-sacks": (fat_sacks, ["--set-stage=1", "--set-stage-type=0"]),
     "bombs": (bombs, ["--set-stage=1", "--set-stage-type=0"]),
     "tnt-drops": (tnt_drops, ["--set-stage=1", "--set-stage-type=0"]),
     "golden-hearts": (golden_hearts, ["--set-stage=1", "--set-stage-type=0"]),
