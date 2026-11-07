@@ -3211,6 +3211,17 @@ def items_bumbo(g, t, frames, rng):
     items_walk(g, t, frames, rng, [385], bits=2 | 4 | 32 | 64 | 128, foe_types=(10, 10))
 
 
+def items_trinket_coins(g, t, frames, rng, trinket):
+    # a penny trinket among 24 pennies spawned before the first recorded frame: each pickup
+    # rolls its effect on the trinket's own RNG of the player's trinket vector (the sim
+    # derives the vector from the per-collectible one)
+    g.lua("Isaac.GetPlayer(0):AddTrinket(%d) return 1" % trinket)
+    for i in range(24):
+        x, y = 100 + 40 * (i % 12), 180 + 120 * (i // 12)
+        g.lua("Isaac.Spawn(5, 20, 1, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    items_walk(g, t, frames, rng, [], bits=2 | 32 | 64 | 128, foe_types=(10, 10))
+
+
 def walkthrough_item(g, t, frames, rng, item, lua="", **walk):
     # lua: more of the player's setup (hearts) after the item; walk: walkthrough's options
     g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(%d, 0, true) %s return 1"
@@ -5224,9 +5235,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # two (its 1800th always); no one-hit kills, so the rooms stay uncleared longer
     "walkthrough-louse": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 70,
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
-    # the Locusts of War (113), Pestilence (114), Famine (115) and Death (116): each first
-    # visit of an uncleared room sends out a locust (a blue fly of SubType 1-4) whose hit
-    # also blasts, poisons, slows or hits again; no one-hit kills, so the rooms last
+    # the Locusts of War (113), Pestilence (114), Famine (115), Death (116) and Conquest (117):
+    # each first visit of an uncleared room sends out a locust (a blue fly of SubType 1-5;
+    # Conquest Random(4) + 1 of them on its trinket RNG) whose hit also blasts, poisons, slows
+    # or hits again; no one-hit kills, so the rooms last
     "walkthrough-locust-war": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 113,
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-locust-pestilence": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 114,
@@ -5235,6 +5247,23 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-locust-death": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 116,
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-locust-conquest": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 117,
+        onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    # Bloody (49), Burnt (50), Flat (51) and Counterfeit (52) Penny: a coin's pickup rolls a
+    # half heart, a bomb, a key or a coin more on the trinket's RNG; Butt Penny (24) farts,
+    # Rotten Penny (126) sends a blue fly
+    "items-bloody-penny": (lambda g, t, f, r: items_trinket_coins(g, t, f, r, 49),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-burnt-penny": (lambda g, t, f, r: items_trinket_coins(g, t, f, r, 50),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-flat-penny": (lambda g, t, f, r: items_trinket_coins(g, t, f, r, 51),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-counterfeit-penny": (lambda g, t, f, r: items_trinket_coins(g, t, f, r, 52),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-butt-penny": (lambda g, t, f, r: items_trinket_coins(g, t, f, r, 24),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    "items-rotten-penny": (lambda g, t, f, r: items_trinket_coins(g, t, f, r, 126),
+        ["--set-stage=1", "--set-stage-type=0"]),
     # Samson's Lock (trinket 58): each kill adds its half-point damage effect one time in 15
     # (at luck 0), for the rest of the room
     "walkthrough-samsons-lock": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 58),

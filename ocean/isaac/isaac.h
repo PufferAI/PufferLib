@@ -177,6 +177,24 @@ IS_FN uint32_t is_rng_int(IsRng* r, uint32_t n) {
     return n ? x % n : 0;
 }
 
+// RNG::Next undone: the seed one Next before (each xorshift step inverted, the last first;
+// y = x ^ x >> k gives x = y ^ y >> k ^ y >> 2k ^ ..., likewise for left shifts)
+IS_FN uint32_t is_rng_prev(const IsRng* r) {
+    uint32_t y = r->seed, x = y;
+    for (uint32_t k = r->s2; k < 32; k += r->s2) {
+        x ^= y >> k;
+    }
+    y = x;
+    for (uint32_t k = r->s1; k < 32; k += r->s1) {
+        x ^= y << k;
+    }
+    y = x;
+    for (uint32_t k = r->s0; k < 32; k += r->s0) {
+        x ^= y >> k;
+    }
+    return x;
+}
+
 // The global MT19937 (genrand_int32) behind Random(), RandomU32(), Random(n), ...
 // The game keeps 624 unsigned longs; the values fit 32 bits.
 typedef struct IsMt {
@@ -884,8 +902,10 @@ typedef struct IsEffect {
 
 // A pending Entity::DamageEntry, applied by the entity's next Entity::Update
 #define IS_MAX_DAMAGE 16
-// ItemConfig's collectible ids (checked against IS_N_ITEMCFG after isaac_data.h)
+// ItemConfig's collectible and trinket ids (checked against IS_N_ITEMCFG and IS_N_TRINKETCFG
+// after isaac_data.h)
 #define IS_MAX_COLLECTIBLE 576
+#define IS_MAX_TRINKET 129
 // ItemPool's eItemPoolType count
 #define IS_N_POOLS 26
 typedef struct IsDamage {
@@ -1102,6 +1122,10 @@ typedef struct IsPlayer {
     // per collectible id): its seeds come from the spawn seed, not the entity's InitSeed,
     // so the trace imports the states (blob 11) at every 'F'
     IsRng item_rng[IS_MAX_COLLECTIBLE];
+    // ...and its per-trinket RNG vector (+0x2970), which no trace records: the harness
+    // derives it from item_rng[0] at a trace's first import (is_derive_trinket_rngs), and
+    // the sim keeps it from there
+    IsRng trinket_rng[IS_MAX_TRINKET];
     IsRng card_rng[55];             // Entity_Player::Init, per-card RNG vector +0x29a0
     int active_item;                // +0x27fc the active item id (the dump's
                                     // TrinketMultiplier)
@@ -1373,8 +1397,10 @@ typedef struct IsRoomEntry {
 
 #ifdef __cplusplus
 static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
+static_assert(IS_N_TRINKETCFG <= IS_MAX_TRINKET, "IS_MAX_TRINKET");
 #else
 _Static_assert(IS_N_ITEMCFG <= IS_MAX_COLLECTIBLE, "IS_MAX_COLLECTIBLE");
+_Static_assert(IS_N_TRINKETCFG <= IS_MAX_TRINKET, "IS_MAX_TRINKET");
 #endif
 
 // EntityConfig::GetEntity's tree lookup for one exact key
@@ -3041,6 +3067,7 @@ IS_FN V2 is_from_angle(float deg);
 IS_FN void is_remove(IsEnt* e);
 IS_FN float is_angle_degrees(V2 v);
 IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b);
+IS_FN void is_butter_bean_fart(IsGame* g, V2 pos, float radius, int spawner, int splash);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
@@ -13415,7 +13442,7 @@ IS_FN int is_item_unported(int id) {
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
         59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
-        105, 107, 108, 117, 118, 119, 121, 122, 124, 125, 128,
+        105, 107, 108, 118, 119, 121, 122, 124, 125, 128,
 })
 
 IS_FN int is_trinket_unported(int id) {
@@ -15254,10 +15281,37 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
         }
         static const int8_t coin[11] = {1, 5, 10, 2, 1, 5, 0, 0, 0, 0, 0};
         is_add_coins(g, coin[e->subtype - 1]);
-        if (is_has_trinket(g, p, 0x32) || is_has_trinket(g, p, 0x33)
-                || is_has_trinket(g, p, 0x31) || is_has_trinket(g, p, 0x34)
-                || is_has_trinket(g, p, 0x18) || is_has_trinket(g, p, 0x7e)) {
-            assert(0);  // coin trinket effects
+        // the penny trinkets, each on its own RNG of the player's trinket vector: Burnt
+        // Penny a bomb and Flat Penny a key at a free spot within 40 (Random(2) == 0), Bloody
+        // Penny a half heart there (but with Daemon's Tail only on its Random(5) == 0),
+        // Counterfeit Penny one coin more; Butt Penny farts (no spawner) and Rotten Penny
+        // sends a blue fly
+        IsRng* tr = p->trinket_rng;
+        V2 pp = g->ent[0].pos;
+        if (is_has_trinket(g, p, 0x32) && is_rng_int(&tr[0x32], 2) == 0) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 5, 0x28, 0, is_find_free_pickup_spawn(g, pp, 40.0f, 0), v2(0, 0), -1,
+                seed);
+        }
+        if (is_has_trinket(g, p, 0x33) && is_rng_int(&tr[0x33], 2) == 0) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 5, 0x1e, 1, is_find_free_pickup_spawn(g, pp, 40.0f, 0), v2(0, 0), -1,
+                seed);
+        }
+        if (is_has_trinket(g, p, 0x31) && is_rng_int(&tr[0x31], 2) == 0
+                && (!is_has_trinket(g, p, 0x16) || is_rng_int(&tr[0x16], 5) == 0)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 5, 10, 2, is_find_free_pickup_spawn(g, pp, 40.0f, 0), v2(0, 0), -1,
+                seed);
+        }
+        if (is_has_trinket(g, p, 0x34) && is_rng_int(&tr[0x34], 2) == 0) {
+            is_add_coins(g, 1);
+        }
+        if (is_has_trinket(g, p, 0x18)) {
+            is_butter_bean_fart(g, g->ent[0].pos, 120.0f, -1, 1);
+        }
+        if (is_has_trinket(g, p, 0x7e)) {
+            is_add_blue_flies(g, 1, g->ent[0].pos, -1);
         }
         if (e->subtype == 5) {
             // the Lucky Penny: Entity_Player::DonateLuck(1) (its luck, the luck cache
@@ -17389,6 +17443,20 @@ IS_FN void is_update_zodiac(IsGame* g) {
         assert(0 <= g->stage && g->stage < 13);
         IsRng r = is_rng(g->seeds.stage[g->stage], 0xc);
         p->zodiac = items[is_rng_int(&r, 12)];
+    }
+}
+
+// Entity_Player::Init's per-trinket RNG vector (+0x2970) from its per-collectible one: Init
+// takes RNG(spawn seed, 5)'s first Next to seed the collectibles' RNG(., 6), whose Nexts
+// seed each collectible's RNG(., 0x23), and its second Next for the trinkets' RNG(., 7) the
+// same way. Collectible 0's RNG is never drawn: its seed is RNG(., 6)'s first Next, the one
+// after the seed that RNG(spawn seed, 5)'s second Next continues from
+IS_FN void is_derive_trinket_rngs(IsPlayer* p) {
+    IsRng c = is_rng(p->item_rng[0].seed, 6);
+    IsRng init = is_rng(is_rng_prev(&c), 5);
+    IsRng t = is_rng(is_rng_next(&init), 7);
+    for (int j = 0; j < IS_MAX_TRINKET; j++) {
+        p->trinket_rng[j] = is_rng(is_rng_next(&t), 0x23);
     }
 }
 
@@ -44672,17 +44740,19 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
             is_player_delay_voice(g, 0x1b9, 0x3c, 2);
         }
     }
-    // the Locusts of War, Pestilence, Famine and Death (trinkets 0x71-0x74), on the first
-    // visit of an uncleared room: a locust each (two with Fish Tail, 0x5e), a blue fly of
-    // SubType 1 to 4 at the player, spawned by it (not AddBlueFlies: no fly count), entity
-    // flag 4 cleared. Conquest's (0x75: Random(4) + 1 of them on its own entry of the
-    // player's trinket RNG vector, which the sim does not keep) asserts at its pickup
+    // the five Locusts (trinkets 0x71-0x75), on the first visit of an uncleared room: a
+    // locust each (two with Fish Tail, 0x5e), a blue fly of SubType 1 to 5 at the player,
+    // spawned by it (not AddBlueFlies: no fly count), entity flag 4 cleared; Conquest sends
+    // Random(4) + 1 of them (doubled with Fish Tail), drawn on its trinket RNG
     if (!(is_desc(g, g->room_index)->flags & 1) && g->room_first_visit) {
-        for (int k = 1; k <= 4; k++) {
+        for (int k = 1; k <= 5; k++) {
             if (!is_has_trinket(g, &g->player, 0x70 + k)) {
                 continue;
             }
-            int n = is_has_trinket(g, &g->player, 0x5e) ? 2 : 1;
+            int n = k == 5 ? (int)is_rng_int(&g->player.trinket_rng[0x75], 4) + 1 : 1;
+            if (is_has_trinket(g, &g->player, 0x5e)) {
+                n *= 2;
+            }
             for (int i = 0; i < n; i++) {
                 uint32_t seed = is_mt_u32(&g->mt);
                 int s = is_spawn(g, 3, 0x2b, k, e->pos, v2(0, 0), 0, seed);
@@ -48300,8 +48370,8 @@ IS_FN void is_level_player_inputs(IsGame* g) {
 // Entity_Player::TriggerNewStage for player 0 (variant 0, outside greed mode): a pending
 // voice dropped, the trapdoor target cleared and the position (stage 1's (320, 380),
 // otherwise the room's center); the per-stage reseed from Level+0x9a10 of its Teleport!,
-// Undefined and Cursed Eye RNGs (and of one each in the trinket and pill vectors, which the
-// sim does not keep); the golden key and bomb and Bloody Lust's counter gone, cache flag 1
+// Undefined and Cursed Eye RNGs, trinket 0x2b's (and one in the pill vector, which the sim
+// does not keep); the golden key and bomb and Bloody Lust's counter gone, cache flag 1
 // and EvaluateItems.
 IS_FN void is_player_trigger_new_stage(IsGame* g) {
     IsPlayer* p = &g->player;
@@ -48340,6 +48410,7 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
     p->item_rng[0x2c] = is_rng(is_rng_next(&r), 0xc);
     p->item_rng[0x144] = is_rng(is_rng_next(&r), 0xc);
     p->item_rng[0x13c] = is_rng(is_rng_next(&r), 0xc);
+    p->trinket_rng[0x2b] = is_rng(is_rng_next(&r), 0xc);   // (then the pill vector's)
     p->dirty |= 1;
     p->golden_key = 0;
     p->golden_bomb = 0;

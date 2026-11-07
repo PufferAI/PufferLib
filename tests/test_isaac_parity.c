@@ -1284,6 +1284,11 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
                     g->player.item_rng[k].s1 = G(uint32_t, rng->b, 16 * k + 8);
                     g->player.item_rng[k].s2 = G(uint32_t, rng->b, 16 * k + 12);
                 }
+                // the per-trinket vector, which no blob records, follows from it at the
+                // trace's first import; the sim keeps it from there
+                if (g->player.trinket_rng[0].s0 == 0) {
+                    is_derive_trinket_rngs(&g->player);
+                }
             }
             const Blob* cards = card_rng_blob(r);
             if (cards != NULL) {
