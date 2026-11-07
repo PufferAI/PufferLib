@@ -5166,6 +5166,14 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # and flashes (its tints drawn from the MT); no one-hit kills, so the rooms last
     "walkthrough-taurus": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 299,
         onehit=False, bits=2), ["--set-stage=1", "--set-stage-type=0"]),
+    # Zodiac (392): the floor's pick (its stage seed's Random(12) over the twelve zodiac items)
+    # acts as held: stats and tear flags, Gemini's familiar, Aquarius' creep, Cancer's and
+    # Virgo's hits, Aries' and Taurus' contact; the walkthrough's later floors pick again
+    # (TriggerNewStage evaluates every block)
+    "items-zodiac": (lambda g, t, f, r: items_walk(g, t, f, r, [392], bits=2 | 16 | 64,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "walkthrough-zodiac": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 392,
+        onehit=False, bits=2 | 16 | 64), ["--set-stage=1", "--set-stage-type=0"]),
     # Louse (trinket 70): in an uncleared room, a blue spider on its 900th frames one time in
     # two (its 1800th always); no one-hit kills, so the rooms stay uncleared longer
     "walkthrough-louse": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 70,

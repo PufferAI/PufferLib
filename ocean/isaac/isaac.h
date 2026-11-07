@@ -1200,6 +1200,7 @@ typedef struct IsPlayer {
     float taurus_speed;             // +0x27e0 Taurus' speed ramp (update_effects)
     int purity;                     // +0x2b28 Purity's stat (0 damage, 1 tears, 2 speed,
                                     // 3 range)
+    int zodiac;                     // GetZodiacEffect's item, 0 without Zodiac (is_update_zodiac)
 } IsPlayer;
 
 // Entity_Player::GetMultiShotParams' output: the volley's shot counts and spread angles
@@ -2670,6 +2671,8 @@ IS_FN void is_add_effect_cooldown(IsPlayer* p, int item, int cooldown);
 IS_FN void is_remove_effect(IsGame* g, int item);
 IS_FN void is_effects_update(IsGame* g);
 IS_FN int is_num_held(const IsPlayer* p, int id);
+IS_FN int is_has_zodiac(const IsPlayer* p, int id);
+IS_FN void is_update_zodiac(IsGame* g);
 
 // Taurus' charge: its effect re-added with a 180-frame cooldown, while that runs
 IS_FN int is_taurus_charging(const IsPlayer* p) {
@@ -2874,7 +2877,7 @@ IS_FN IS_NOINLINE void is_player_collide_with_grid(IsGame* g, IsEnt* e, int prob
             e->pos = clamped;
         }
     }
-    int crush = !probe && (is_has_collectible(&g->player, 0x12e)
+    int crush = !probe && (is_has_zodiac(&g->player, 0x12e)
         || is_has_collectible(&g->player, 0x13a));
     V2 sum = v2(0, 0);
     for (int k = 0; k < e->n_points; k++) {
@@ -3951,13 +3954,13 @@ IS_FN IsTearHit is_tear_hit_params_mult(IsGame* g, int eye, float mult) {
     if (is_has_collectible(p, 0x105) || is_has_effect(p, 0x105)) {
         scale = scale + scale;
     }
-    if (is_has_collectible(p, 0x135)) {
+    if (is_has_zodiac(p, 0x135)) {
         scale = scale * 1.25f;
     }
     // the tear's look: Cupid's Arrow and Sagittarius 0xb, 8 Inch Nails 0xd and Pupula Duplex
     // 0xe (also twice the scale), each with its own blood look; Crown of Light's effect 0x12;
     // then Strange Attractor's 3 and Compound Fracture's 0x1d
-    if (is_has_collectible(p, 0x30) || is_has_collectible(p, 0x132)) {
+    if (is_has_collectible(p, 0x30) || is_has_zodiac(p, 0x132)) {
         variant = blood ? 0xc : 0xb;
     }
     if (is_has_collectible(p, 0x167)) {
@@ -4127,10 +4130,10 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
     if (fire & 4) {
         e->u.tear.can_trigger_streak_end = 0;
     }
-    // Pisces, 8 Inch Nails and Blister (trinket 0x4d) triple the tear's Mass (Zodiac's
-    // copy of Pisces is unported); Sacred Heart's homing friction is 0.7; the knockback
-    // multiplier is 3 with Blister, else 2 with 8 Inch Nails
-    if (is_has_collectible(p, 0x135) || is_has_collectible(p, 0x167)
+    // Pisces (Zodiac's too), 8 Inch Nails and Blister (trinket 0x4d) triple the tear's Mass;
+    // Sacred Heart's homing friction is 0.7; the knockback multiplier is 3 with Blister, else
+    // 2 with 8 Inch Nails
+    if (is_has_zodiac(p, 0x135) || is_has_collectible(p, 0x167)
             || is_has_trinket(g, p, 0x4d)) {
         e->mass = e->mass * 3.0f;
     }
@@ -5074,7 +5077,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     // to 0 (the tints are cosmetic)
     if (!interp) {
         if (!is_has_effect(p, 299)) {
-            if (is_has_collectible(p, 299) && p->taurus_speed != 0.0f) {
+            if (is_has_zodiac(p, 299) && p->taurus_speed != 0.0f) {
                 p->dirty |= 0x10;
                 p->taurus_speed = 0.0f;
                 is_evaluate_items(g);
@@ -5093,7 +5096,7 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
     }
     // Entity_Player::update_effects: Aquarius leaves its creep (0x36) at the player on every
     // other frame, four times in five, sized Random() * 0.5 + 0.2 and updated at once
-    if (!interp && is_has_collectible(p, 0x134) && is_frame(g, e, 2, 0)
+    if (!interp && is_has_zodiac(p, 0x134) && is_frame(g, e, 2, 0)
             && is_random_n(&g->mt, 5) != 0) {
         uint32_t seed = is_mt_u32(&g->mt);
         int w = is_spawn(g, 1000, 0x36, 0, e->pos, v2(0, 0), 0, seed);
@@ -5543,13 +5546,13 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
             is_throw_blue_spider(g, at, v2(0, 0));
         }
     }
-    // (Zodiac's GetZodiacEffect is asserted with the item: only the held items act)
-    // Cancer: the rest of the room's hits take The Wafer's half heart
-    if (is_has_collectible(p, 0x12d)) {
+    // Cancer (held, or Zodiac's pick as everywhere below): the rest of the room's hits take
+    // The Wafer's half heart
+    if (is_has_zodiac(p, 0x12d)) {
         is_add_effect(p, 0x6c);
     }
     // Virgo: a 1 in (4 - luck * 0.3, at least 1) chance of Book of Shadows' shield
-    if (is_has_collectible(p, 0x12f)) {
+    if (is_has_zodiac(p, 0x12f)) {
         int c = 4 - (int)(p->luck * 0.3f);
         if (is_rng_int(&p->item_rng[0x12f], c < 1 ? 1 : c) == 0) {
             is_add_effect(p, 0x3a);
@@ -13300,7 +13303,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         243, 247, 248, 249, 251, 252, 258, 260, 262,
         311, 316, 327, 328, 329, 332,
         337, 356, 376,
-        380, 392, 394, 395, 399, 400, 402, 403, 408,
+        380, 394, 395, 399, 400, 402, 403, 408,
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
@@ -13513,6 +13516,9 @@ IS_FN void is_remove_collectible(IsGame* g, int id) {
     assert(g->ent[0].variant == 0);
     if (p->n_collectible[id] > 0) {
         p->n_collectible[id]--;
+    }
+    if (id == 0x188) {
+        is_update_zodiac(g);   // the pick goes with it
     }
     if (id == p->active_item) {
         p->battery_charge = 0;
@@ -17257,12 +17263,36 @@ IS_FN void is_clear_temporary_effects(IsGame* g) {
     }
 }
 
-// Entity_Player::NumCollectibleHeld: an active item and the temporary-effect collectibles
-// (Zodiac 0x188, 0x19c, 0x19d) count differently; the sim holds neither
+// Entity_Player::NumCollectibleHeld: an active item counts none, Zodiac's floor pick
+// (GetZodiacEffect) one more; the temporary-effect collectibles 0x19c and 0x19d count
+// differently, the sim holds neither
 IS_FN int is_num_held(const IsPlayer* p, int id) {
-    assert(id != 0x188 && id != 0x19c && id != 0x19d);
+    assert(id != 0x19c && id != 0x19d);
     const IsItemCfg* c = is_item_config(id);
-    return c != NULL && c->type == 3 ? 0 : p->n_collectible[id];
+    int n = c != NULL && c->type == 3 ? 0 : p->n_collectible[id];
+    return n + (0 < p->zodiac && p->zodiac == id);
+}
+
+// HasCollectible(id) || GetZodiacEffect() == id: a held zodiac item, or Zodiac's pick of it
+IS_FN int is_has_zodiac(const IsPlayer* p, int id) {
+    return is_has_collectible(p, id) || p->zodiac == id;
+}
+
+// Entity_Player::GetZodiacEffect: with Zodiac, the zodiac item the floor gives (its stage
+// seed, shift 12, Random(12) over Aries, Taurus, Gemini, Cancer, Leo, Virgo, Libra, Scorpio,
+// Sagittarius, Capricorn, Aquarius and Pisces), else 0. It only follows the held items, the
+// stage and the stage's seed, so the sim keeps it in IsPlayer.zodiac, refreshed when one of
+// those changes: AddCollectible, Level::SetStage, an import, a new run
+IS_FN void is_update_zodiac(IsGame* g) {
+    static const int16_t items[12] = {300, 299, 318, 301, 302, 303, 304, 305, 306, 307, 308,
+        309};
+    IsPlayer* p = &g->player;
+    p->zodiac = 0;
+    if (is_has_collectible(p, 0x188)) {
+        assert(0 <= g->stage && g->stage < 13);
+        IsRng r = is_rng(g->seeds.stage[g->stage], 0xc);
+        p->zodiac = items[is_rng_int(&r, 12)];
+    }
 }
 
 // Entity_Player::EvaluateItems' firedelay block (cache flag 2): the tears stat from the held
@@ -17404,10 +17434,10 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
     if (is_has_collectible(p, 0xe4)) {
         f57 = f57 - 1.0f;
     }
-    if (is_has_collectible(p, 0x133)) {
+    if (is_has_zodiac(p, 0x133)) {
         f57 = f57 - 1.0f;
     }
-    if (is_has_collectible(p, 0x135)) {
+    if (is_has_zodiac(p, 0x135)) {
         f57 = f57 - 1.0f;
     }
     // Milk!'s effect: two frames off per count
@@ -17731,7 +17761,6 @@ IS_FN void is_evaluate_shotspeed(IsGame* g) {
 // and TearFallingAcceleration from the held items and the player type
 IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
     // the effects of My Reflection (5) and Mom's Contacts (0x6e), 3 Dollar Bill's, count in
     // the sums below; the other mushrooms' effects and null effect 0x29 (height - 30) do not
     assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
@@ -17862,7 +17891,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
         fs = fs + 7.0f;
         p->tear_falling_accel = p->tear_falling_accel * 0.01f;
     }
-    if (is_has_collectible(p, 0x133)) {
+    if (is_has_zodiac(p, 0x133)) {
         h = h - 1.5f;
     }
     if (is_has_collectible(p, 0xd6) || is_has_effect(p, 0xd6)) {
@@ -17951,20 +17980,19 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     if (is_has_collectible(p, 0x82) || is_has_collectible(p, 0xb5)) {
         ms = 1.5f < ms ? 1.5f : ms;
     }
-    assert(!is_has_collectible(p, 0x188));   // Zodiac's own effect table
-    if (is_has_collectible(p, 299)) {
+    if (is_has_zodiac(p, 299)) {
         ms = ms - 0.3f;
         if (is_has_effect(p, 299)) {
             ms = ms + p->taurus_speed;   // the ramp (update_effects)
         }
     }
-    if (is_has_collectible(p, 300)) {
+    if (is_has_zodiac(p, 300)) {
         ms = ms + 0.25f;
     }
-    if (is_has_collectible(p, 0x132)) {
+    if (is_has_zodiac(p, 0x132)) {
         ms = ms + 0.2f;
     }
-    if (is_has_collectible(p, 0x133)) {
+    if (is_has_zodiac(p, 0x133)) {
         ms = ms + 0.1f;
     }
     if (is_has_collectible(p, 0x13a)) {
@@ -18020,14 +18048,14 @@ IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
         f |= 1;   // spectral
     }
     if (is_has_collectible(p, 0x30) || is_has_collectible(p, 0xed) || is_has_effect(p, 0xed)
-            || is_has_collectible(p, 0x132) || p->wflags.ludovico
+            || is_has_zodiac(p, 0x132) || p->wflags.ludovico
             || is_has_collectible(p, 0x150)) {
         f |= 2;   // piercing
     }
     if (is_has_collectible(p, 0xa9)) {
         f |= 0x200;   // persistent
     }
-    if (is_has_collectible(p, 0x131)) {
+    if (is_has_zodiac(p, 0x131)) {
         f |= 0x10;   // poison
     }
     if (is_has_collectible(p, 0x68)) {
@@ -18054,7 +18082,7 @@ IS_FN IS_NOINLINE void is_evaluate_tear_flags(IsGame* g) {
     if (is_has_collectible(p, 0x13b)) {
         f |= 0x800000;   // attractor
     }
-    if (is_has_collectible(p, 0x135) || is_has_collectible(p, 0x167)) {
+    if (is_has_zodiac(p, 0x135) || is_has_collectible(p, 0x167)) {
         f |= 0x1000000;   // knockback
     }
     if (is_has_collectible(p, 0x14b)) {
@@ -18153,7 +18181,7 @@ IS_FN void is_evaluate_tail(IsGame* g) {
     IsPlayer* p = &g->player;
     // Libra: the damage, speed, tear height and tears (1 / MaxFireDelay), each placed on its
     // own scale (InverseLerp), all take their average's place on their scales (Lerp)
-    if (is_has_collectible(p, 0x130) && (p->dirty & 0x1b)) {
+    if (is_has_zodiac(p, 0x130) && (p->dirty & 0x1b)) {
         float a = is_inverse_lerp(3.5f, 4.5f, p->damage);
         float b = is_inverse_lerp(1.0f, 1.15f, p->move_speed);
         float c = is_inverse_lerp(-23.75f, -26.25f, p->tear_height);
@@ -18226,8 +18254,8 @@ IS_FN void is_evaluate_items(IsGame* g) {
         p->weapon_tears = !p->wflags.laser;
     }
     // Libra: any of the damage, fire delay, range and speed flags marks all four, for the
-    // rebalance at the end (the Zodiac's Libra is unported with the Zodiac)
-    if (is_has_collectible(p, 0x130) && (d & 0x1b)) {
+    // rebalance at the end
+    if (is_has_zodiac(p, 0x130) && (d & 0x1b)) {
         d |= 0x1b;
         p->dirty = d;
     }
@@ -18397,6 +18425,14 @@ IS_FN void is_add_collectible(IsGame* g, int id, int charge, int touched) {
             is_active_item_slot(g, c, id, charge);
         } else {
             p->dirty |= c->cache;
+        }
+    }
+    // Entity_Player::AddCollectible: Zodiac marks its floor pick's cache flags dirty too
+    if (id == 0x188) {
+        is_update_zodiac(g);
+        const IsItemCfg* z = is_item_config(p->zodiac);
+        if (z != NULL) {
+            p->dirty |= z->cache;
         }
     }
     // Entity_Player::AddCollectible: X-Ray Vision shows the room's secret doors at once
@@ -18695,16 +18731,15 @@ IS_FN int is_active_use_ported(const IsGame* g) {
         || p->active_item == 0x23 || p->active_item == 0x25;
 }
 
-// ItemPool::GetPillEffect: PHD and Virgo turn a bad effect into its good counterpart (the
-// first match of the game's two 14-entry tables); Zodiac's mappings assert.
+// ItemPool::GetPillEffect: PHD and Virgo (held or Zodiac's) turn a bad effect into its good
+// counterpart (the first match of the game's two 14-entry tables)
 IS_FN int is_pill_effect(const IsGame* g, int colour) {
     static const int8_t bad[14] = {6, 17, 13, 11, 15, 25, 1, 27, 29, 31, 37, 22, 39, 42};
     static const int8_t good[14] = {7, 18, 14, 12, 16, 23, 2, 36, 28, 19, 23, 24, 40, 41};
     assert(0 < colour && colour < 14);
     assert(g->lin.challenge_id != 0x2a);   // daily challenge's Explosive Diarrhea override
-    assert(!is_has_collectible(&g->player, 0x188));
     int effect = g->pill_effect[colour];
-    if (is_has_collectible(&g->player, 0x4b) || is_has_collectible(&g->player, 0x12f)) {
+    if (is_has_collectible(&g->player, 0x4b) || is_has_zodiac(&g->player, 0x12f)) {
         for (int i = 0; i < 14; i++) {
             if (bad[i] == effect) {
                 effect = good[i];
@@ -18866,8 +18901,7 @@ IS_FN int is_pill_use_ported(const IsGame* g, int colour) {
     if (colour < 1 || colour >= 14 || is_daily(g) || g->lin.challenge_id == 0x2a
             || g->challenge == 0x20
             || g->player.dirty != 0
-            || is_has_collectible(&g->player, 0x4b)
-            || is_has_collectible(&g->player, 0x188)) {
+            || is_has_collectible(&g->player, 0x4b)) {
         return 0;
     }
     for (int k = 0; k < g->n_order; k++) {
@@ -41036,7 +41070,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
             if (is_taurus_charging(&g->player)) {
                 is_take_damage(g, e, 40.0f, 0x40, 0x1e, (int)(o - g->ent));
             }
-            if (is_has_collectible(&g->player, 300) && 4.0f < v2_len(o->vel)) {
+            if (is_has_zodiac(&g->player, 300) && 4.0f < v2_len(o->vel)) {
                 is_take_damage(g, e, 18.0f, 0x40, 0x1e, (int)(o - g->ent));
             }
         }
@@ -44268,7 +44302,7 @@ IS_FN void is_trigger_new_room_effects(IsGame* g) {
         is_remove_effect(g, 0x139);   // (the costume goes with the last shield)
     }
     // Taurus: the ramp starts over (the tint is cosmetic), and a first visit adds its effect
-    if (is_has_collectible(p, 299)) {
+    if (is_has_zodiac(p, 299)) {
         p->taurus_speed = 0.0f;
         if (g->room_first_visit) {
             is_add_effect(p, 299);
@@ -47650,6 +47684,7 @@ IS_FN void is_level_set_next_stage(IsGame* g) {
     // Level::SetStage (its NightmareScene::SetStageAlt only picks the scene's art)
     g->stage = next;
     g->stage_type = type;
+    is_update_zodiac(g);   // GetZodiacEffect follows the stage
 }
 
 // Game::StartStageTransition (outside a type-0xc room transition): StageTransition::Start
@@ -47727,8 +47762,12 @@ IS_FN void is_player_trigger_new_stage(IsGame* g) {
     if (is_has_trinket(g, p, 0x37)) {
         is_add_eternal_hearts(g, (p->active_item == 0x1b7) + 1);
     }
-    assert(!is_has_collectible(p, 0x102) && !is_has_collectible(p, 0x188)
-        && !is_has_trinket(g, p, 0x77));
+    assert(!is_has_collectible(p, 0x102) && !is_has_trinket(g, p, 0x77));
+    // Zodiac: the floor's pick may have changed, every block is evaluated again (the Taurus
+    // costume it drops when Taurus is neither held nor running only draws)
+    if (is_has_collectible(p, 0x188)) {
+        p->dirty = 0xffffffffu;
+    }
     IsRng r = is_rng(g->lev.placement_seed, 2);
     p->item_rng[0x2c] = is_rng(is_rng_next(&r), 0xc);
     p->item_rng[0x144] = is_rng(is_rng_next(&r), 0xc);

@@ -1096,6 +1096,12 @@ static void import_pill_pool(IsGame* g, const Rec* r) {
         }
         if (b->size >= 80) {
             g->voice_mode = G(int32_t, b->b, 76);
+            // Seeds::SetStartSeed's stage seeds from the run's start seed (Game+0xbc44), for
+            // GetZodiacEffect (Seeds' own RNG stays the harness' business)
+            IsRng sr = is_rng(G(uint32_t, b->b, 72), 0x1b);
+            for (int i = 0; i < 13; i++) {
+                g->seeds.stage[i] = is_rng_next(&sr);
+            }
         }
     }
 }
@@ -1373,6 +1379,7 @@ static uint64_t import_game(IsGame* g, const Rec* r) {
         assert(0 <= id && id < IS_MAX_COLLECTIBLE);
         g->history[id] = 1;
     }
+    is_update_zodiac(g);
     return desc;
 }
 

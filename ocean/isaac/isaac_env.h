@@ -253,6 +253,7 @@ IS_FN static void isaac_new_floor(IsGame* g, uint32_t seed) {
     is_item_pool_init(g);
     g->stage = 1;
     g->stage_type = 0;
+    is_update_zodiac(g);
     is_level_init_next(g);
     for (int f = 0; f < 29; f++) {
         is_game_update(g, 0);
