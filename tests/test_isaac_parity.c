@@ -723,6 +723,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->mantle_used = G(uint8_t, b, 0x2610);
     p->decoy = addr_slot(G(uint64_t, b, 0x26a8));   // Isaac's Heart
     p->tractor = addr_slot(G(uint64_t, b, 0x2690));   // Tractor Beam's laser
+    p->tech2 = addr_slot(G(uint64_t, b, 0x2670));   // Technology 2's beam
     p->taurus_speed = G(float, b, 0x27e0);
     p->purity = G(int, b, 0x2b28);
     p->hallowed = G(int, b, 0x3900);   // Hallowed Ground's countdown
@@ -2007,6 +2008,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(mantle_used);
     CMP_I(decoy);
     CMP_I(tractor);
+    CMP_I(tech2);
     CMP_F(taurus_speed);
     CMP_I(purity);
     CMP_I(hallowed);

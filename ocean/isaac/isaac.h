@@ -1196,6 +1196,7 @@ typedef struct IsPlayer {
     uint8_t mantle_used;            // +0x2610 a Holy Mantle shield broke in this room
     int decoy;                      // +0x26a8 GetNPCTarget's decoy, Isaac's Heart (slot, -1 none)
     int tractor;                    // +0x2690 TractorBeam, its laser 7.7 (slot, -1 none)
+    int tech2;                      // +0x2670 Technology 2's beam, laser 7.2 (slot, -1 none)
     float taurus_speed;             // +0x27e0 Taurus' speed ramp (update_effects)
     int purity;                     // +0x2b28 Purity's stat (0 damage, 1 tears, 2 speed,
                                     // 3 range)
@@ -3023,6 +3024,7 @@ IS_FN int is_room_frame_count(const IsGame* g);
 IS_FN int is_laser_shoot_angle(IsGame* g, int variant, V2 pos, float angle, int timeout,
     V2 offset, int parent);
 IS_FN void is_laser_update(IsGame* g, int s);
+IS_FN void is_laser_remove(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 IS_FN int is_fire_tech_laser(IsGame* g, V2 pos, int kind, V2 dir, int one_hit, V2 offset);
 IS_FN V2 is_laser_offset(IsGame* g, int kind, V2 dir);
@@ -4441,51 +4443,59 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
             }
             int hfd = (int)((float)p->max_fire_delay * 0.45f) + 7;
             p->head_frame_delay = 10 < hfd ? hfd : 11;
-            V2 v = v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir));
-            // Ipecac's lobbed shot leaves at Random() * 0.2 + 0.7 of that speed
-            if (is_has_collectible(p, 0x95)) {
-                v = v2_mul(v, is_random(&g->mt) * 0.2f + 0.7f);
-            }
-            // Mom's Eye: a tear backwards on Random(2 - Luck * 0.5) == 0; Loki's Horns rolls
-            // Random(8 - Luck) == 0 when Mom's Eye is missing or misses, for the same tear
-            // and two more to the sides (FireTear: no tractor beam, no streak end)
-            int extra = 0;
-            if (is_has_collectible(p, 0x37)) {
-                int n = 2 - (int)(p->luck * 0.5f);
-                extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
-            }
-            if (!extra && is_has_collectible(p, 0x57)) {
-                int n = 8 - (int)p->luck;
-                extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
-            }
-            if (extra) {
-                is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed), 6);
-                if (is_has_collectible(p, 0x57)) {
-                    is_player_fire_tear(g, e->pos, v2_mul(v2(-v.y, v.x), p->shot_speed), 6);
-                    is_player_fire_tear(g, e->pos, v2_mul(v2(v.y, -v.x), p->shot_speed), 6);
+            // Technology 2's beam is the right eye: a right-eye shot (eye 1) fires no tears
+            // (Cursed Eye's and Chocolate Milk's charged shots still would; both unported)
+            if (!is_has_collectible(p, 0x98) || p->eye < 0) {
+                if (is_has_collectible(p, 0x98)) {
+                    p->eye = -1;
                 }
-            }
-            float f = is_random(&g->mt);
-            f = f * 0.2f + 0.3f;
-            V2 at;
-            at.y = (float)p->eye * v.x * f + e->pos.y;
-            at.x = e->pos.x - v.y * (float)p->eye * f;
-            if (is_has_collectible(p, 0xa9) || is_has_collectible(p, 0x95)) {
-                at = e->pos;
-            }
-            if (is_has_collectible(p, 6) || is_has_effect(p, 6)
-                    || is_has_collectible(p, 0x1b8)) {
-                at = e->pos;
-                if (p->head_frame_delay < 16) {
-                    p->head_frame_delay = 16;
+                V2 v = v2_add(v2_mul(dir, 10.0f), is_tear_inheritance(p, dir));
+                // Ipecac's lobbed shot leaves at Random() * 0.2 + 0.7 of that speed
+                if (is_has_collectible(p, 0x95)) {
+                    v = v2_mul(v, is_random(&g->mt) * 0.2f + 0.7f);
                 }
-            }
-            IsMultiShot ms;
-            is_get_multishot_params(g, &ms);
-            for (int i = 0; i < ms.count; i++) {
-                V2 off, vel;
-                is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
-                is_player_fire_tear(g, v2_add(at, off), vel, 0);
+                // Mom's Eye: a tear backwards on Random(2 - Luck * 0.5) == 0; Loki's Horns
+                // rolls Random(8 - Luck) == 0 when Mom's Eye is missing or misses, for the
+                // same tear and two more to the sides (FireTear: no tractor beam, no streak
+                // end)
+                int extra = 0;
+                if (is_has_collectible(p, 0x37)) {
+                    int n = 2 - (int)(p->luck * 0.5f);
+                    extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+                }
+                if (!extra && is_has_collectible(p, 0x57)) {
+                    int n = 8 - (int)p->luck;
+                    extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+                }
+                if (extra) {
+                    is_player_fire_tear(g, e->pos, v2_mul(v2_mul(v, -1.0f), p->shot_speed), 6);
+                    if (is_has_collectible(p, 0x57)) {
+                        is_player_fire_tear(g, e->pos, v2_mul(v2(-v.y, v.x), p->shot_speed), 6);
+                        is_player_fire_tear(g, e->pos, v2_mul(v2(v.y, -v.x), p->shot_speed), 6);
+                    }
+                }
+                float f = is_random(&g->mt);
+                f = f * 0.2f + 0.3f;
+                V2 at;
+                at.y = (float)p->eye * v.x * f + e->pos.y;
+                at.x = e->pos.x - v.y * (float)p->eye * f;
+                if (is_has_collectible(p, 0xa9) || is_has_collectible(p, 0x95)) {
+                    at = e->pos;
+                }
+                if (is_has_collectible(p, 6) || is_has_effect(p, 6)
+                        || is_has_collectible(p, 0x1b8)) {
+                    at = e->pos;
+                    if (p->head_frame_delay < 16) {
+                        p->head_frame_delay = 16;
+                    }
+                }
+                IsMultiShot ms;
+                is_get_multishot_params(g, &ms);
+                for (int i = 0; i < ms.count; i++) {
+                    V2 off, vel;
+                    is_multishot_shot(v, p->shot_speed, i, 1, &ms, &off, &vel);
+                    is_player_fire_tear(g, v2_add(at, off), vel, 0);
+                }
             }
         }
     }
@@ -4672,6 +4682,73 @@ IS_FN IS_NOINLINE void is_player_control_shooting(IsGame* g, uint32_t held, int 
     }
     if (1.0f < v2_len_sq(shoot)) {
         shoot = v2_norm(shoot);
+    }
+    // Entity_Player::control_shooting: Technology 2 (in the plain item state; a held Brimstone
+    // beam, +0x262a and +0x2640, would stop it, unported) keeps the right eye's beam
+    // (FireTechLaser kind 1, +0x2670) while a shot is aimed: spawned at 0.2 times the Damage
+    // (1.5 times that as Cain or with Lead Pencil or Cursed Eye), Timeout -1, updated at once;
+    // later updates outside the interpolation turn it to the shot (SetAngleDegrees) with the
+    // eye's offset, at depth -10 aiming up or left, 3000 otherwise. Every update aiming rolls
+    // Mom's Eye's backward beam (Random(20 - Luck * 1.5) == 0) or else Loki's Horns'
+    // (Random(80 - Luck * 5) == 0, which adds two to the sides; kind 5, OneHit, updated at
+    // once) and holds the head 5 frames. Without a shoot input, outside a room transition,
+    // the beam is removed
+    if (p->item_state == 0 && can && is_has_collectible(p, 0x98)) {
+        if (shoot.x != 0.0f || shoot.y != 0.0f) {
+            assert(!is_has_collectible(p, 0x1d1));   // Analog Stick's raw direction
+            V2 dir = is_axis_unit(shoot);
+            if (p->tech2 < 0) {
+                int s = is_fire_tech_laser(g, g->ent[0].pos, 1, dir, 0,
+                    is_laser_offset(g, 1, dir));
+                float d = 0.2f * p->damage;
+                if (p->player_type == 2 || is_has_collectible(p, 0x1bc)
+                        || is_has_collectible(p, 0x13c)) {
+                    d = d * 1.5f;
+                }
+                g->ent[s].coll_damage = d;
+                g->ent[s].u.laser.timeout = -1;
+                p->tech2 = s;
+                is_laser_update(g, s);
+            } else if (!(g->ent[0].flags & 0x4000)) {
+                IsEnt* b = &g->ent[p->tech2];
+                IsLaser* l = &b->u.laser;
+                // Entity_Laser::SetAngleDegrees
+                float a = is_radians_to_degrees((float)is_atan2((double)dir.y, (double)dir.x));
+                l->last_angle = l->angle;
+                l->start_angle = a;
+                l->angle = a;
+                b->sprite_rotation = a - 90.0f;
+                l->offset = is_laser_offset(g, 1, dir);
+                l->depth = dir.y <= -0.5f || dir.x <= -0.5f ? -10.0f : 3000.0f;
+            }
+            int extra = 0;
+            if (is_has_collectible(p, 0x37)) {
+                int n = 0x14 - (int)(1.5f * p->luck);
+                extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+            }
+            if (!extra && is_has_collectible(p, 0x57)) {
+                int n = 0x50 - (int)(5.0f * p->luck);
+                extra = is_random_n(&g->mt, n > 0 ? n : 1) == 0;
+            }
+            if (extra) {
+                V2 back = v2_mul(dir, -1.0f);
+                is_laser_update(g, is_fire_tech_laser(g, g->ent[0].pos, 5, back, 1,
+                    is_laser_offset(g, 5, back)));
+                if (is_has_collectible(p, 0x57)) {
+                    V2 side = v2(dir.y, -dir.x);
+                    is_laser_update(g, is_fire_tech_laser(g, g->ent[0].pos, 5, side, 1,
+                        is_laser_offset(g, 5, side)));
+                    side = v2(-dir.y, dir.x);
+                    is_laser_update(g, is_fire_tech_laser(g, g->ent[0].pos, 5, side, 1,
+                        is_laser_offset(g, 5, side)));
+                }
+            }
+            if (p->head_frame_delay < 5) {
+                p->head_frame_delay = 5;
+            }
+        } else if (!g->trans_state && !any && 0 <= p->tech2 && !g->ent[p->tech2].dead) {
+            is_laser_remove(g, p->tech2);
+        }
     }
     // Entity_Player::control_shooting: Tech.5, in the plain item state, counts its update
     // countdown down (both updates) and at 0 reloads it to 15 and, on Random(3) != 0 while a
@@ -8313,6 +8390,9 @@ IS_FN void is_clear_refs(IsGame* g, int dead) {
     if (g->player.tractor == dead) {
         g->player.tractor = -1;   // Entity_Player::ClearReferences' TractorBeam
     }
+    if (g->player.tech2 == dead) {
+        g->player.tech2 = -1;   // ...and its Technology 2 beam
+    }
 }
 
 // Entity_Laser::Update (LuaEngine::PostLaserUpdate runs at the end of it, so every call
@@ -8332,6 +8412,16 @@ IS_FN void is_laser_update(IsGame* g, int s) {
         is_entity_update(g, e);
     }
     is_hook(g, 'E', s);
+}
+
+// Entity_Laser::Remove: the beam, and at once its bounced beam (+0x828) if that still exists,
+// so the bounce takes no update of its own (the head effects it removes too only draw)
+IS_FN void is_laser_remove(IsGame* g, int s) {
+    is_remove(&g->ent[s]);
+    for (int b = g->ent[s].u.laser.bounce; 0 <= b && g->ent[b].exists;
+            b = g->ent[b].u.laser.bounce) {
+        is_remove(&g->ent[b]);
+    }
 }
 
 // ---- Pathfinder (NPCAI_Pathfinder) ----
@@ -13204,7 +13294,7 @@ IS_FN int is_try_hold_trinket(IsGame* g, int id) {
 IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         9, 11, 60, 63, 69,
         81, 116, 134, 135,
-        139, 152, 161, 168,
+        139, 161, 168,
         199, 205, 212, 215,
         229, 236, 238, 239, 241,
         243, 247, 248, 249, 251, 252, 258, 260, 262,
@@ -42975,8 +43065,9 @@ IS_FN void is_room_reset(IsGame* g) {
             g->ent[s].index = -1;
         }
     }
-    // the deleted Tractor Beam laser's ClearReferences drops the player's ref to it
+    // the deleted Tractor Beam and Technology 2 lasers' ClearReferences drop the player's refs
     g->player.tractor = -1;
+    g->player.tech2 = -1;
     g->n_effect = 0;
     g->room_enemies = g->room_enemies_new = 0;
     g->next_index = 0;

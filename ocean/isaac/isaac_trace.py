@@ -5028,6 +5028,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # turns to the movement, and the tears ride it (velocity and position on the beam)
     "items-tractor-beam": (lambda g, t, f, r: items_walk(g, t, f, r, [397],
         bits=2 | 4 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Technology 2 (152): the right eye's beam (laser 7.2 at a fifth of the Damage) follows
+    # the aim while a shoot button is held and goes when none is; only the left eye fires
+    # tears. With Mom's Eye (55) and Loki's Horns (87) every update aiming rolls their
+    # backward and side beams
+    "items-technology-2": (lambda g, t, f, r: items_walk(g, t, f, r, [152, 55, 87],
+        bits=2 | 4 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-meat-boy": (lambda g, t, f, r: items_walk(g, t, f, r, [73, 73, 73], bits=2 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0
