@@ -13095,7 +13095,7 @@ IS_FN int is_item_unported(int id) {
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 20, 23, 25, 28, 32, 33, 40, 46, 48, 53,
-        58, 59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
+        59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
         105, 107, 108, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 128,
 })
 
@@ -17238,8 +17238,7 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     assert(g->ent[0].variant == 0);   // a co-op baby's skin branches
     assert(g->challenge == 0);        // the challenge's damage parameters
     assert(!is_has_effect(p, 0x22) && !is_has_effect(p, 0x53));
-    assert(!is_has_effect(p, IS_EFFECT_TRINKET + 0x3a) && !is_has_effect(p, 0x7e)
-        && !is_has_effect(p, IS_EFFECT_TRINKET + 0x28));
+    assert(!is_has_effect(p, 0x7e) && !is_has_effect(p, IS_EFFECT_TRINKET + 0x28));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
         && !is_has_trinket(g, p, 0x50) && !is_has_trinket(g, p, 0x23)
         && !is_has_trinket(g, p, 0x5c));
@@ -17312,9 +17311,14 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     if (0 < p->damage_up_2) {
         d = d + 2.0f;
     }
-    // Lusty Blood's effect: half a point per kill of the room, at most 5 (minss)
+    // Lusty Blood's effect and Samson's Lock's (trinket 0x3a): half a point per count, at
+    // most 5 each (minss)
     if (is_has_effect(p, 0x19b)) {
         float add = (float)is_effect_num(p, 0x19b) * 0.5f;
+        d = (add < 5.0f ? add : 5.0f) + d;
+    }
+    if (is_has_effect(p, IS_EFFECT_TRINKET + 0x3a)) {
+        float add = (float)is_effect_num(p, IS_EFFECT_TRINKET + 0x3a) * 0.5f;
         d = (add < 5.0f ? add : 5.0f) + d;
     }
     // Purity's damage aura (its stat 0)
@@ -29016,10 +29020,18 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 }
             }
             // PlayerManager::TriggerEnemyDeath (an enemy without flag 0x40000): Lusty
-            // Blood's effect counts the kill, then Charm of the Vampire's 13th kill heals
-            // (The Gamekid's effect heal and the trinket rolls are unported)
+            // Blood's effect counts the kill, Samson's Lock (trinket 0x3a) adds its effect
+            // on a Random(15 - (int)(Luck * 1.5), at least 1) of 0, then Charm of the
+            // Vampire's 13th kill heals (The Gamekid's effect heal and the other trinket
+            // rolls are unported)
             if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x19b)) {
                 is_add_effect(&g->player, 0x19b);
+            }
+            if (!(e->flags & 0x40000) && is_has_trinket(g, &g->player, 0x3a)) {
+                int n = 0xf - (int)(g->player.luck * 1.5f);
+                if (is_random_n(&g->mt, 0 < n ? (uint32_t)n : 1) == 0) {
+                    is_add_effect(&g->player, IS_EFFECT_TRINKET + 0x3a);
+                }
             }
             if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x3e)) {
                 if (++g->player.vampire_kills > 12) {
