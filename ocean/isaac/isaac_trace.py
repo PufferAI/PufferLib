@@ -4725,6 +4725,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # the first charm of a hit shows its giant book, pausing the game
     "items-betrayal": (lambda g, t, f, r: items_hurt(g, t, f, r, [391]),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Hallowed Ground (543): the first hit sends its familiar to drop a white poop (and Butter
+    # Bean's fart); the poop's aura (effect 1000.112, a Random() a frame) keeps the player's
+    # countdown up near it, which halves the fire delay and blocks half the hits
+    "items-hallowed-ground": (lambda g, t, f, r: items_hurt(g, t, f, r, [543],
+        bits=2 | 8 | 16 | 64 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     "items-piggy-bank": (lambda g, t, f, r: items_hurt(g, t, f, r, [227], bits=2 | 8 | 32 | 128),
         ["--set-stage=1", "--set-stage-type=0"]),
     "items-gimpy": (items_gimpy, ["--set-stage=1", "--set-stage-type=0"]),

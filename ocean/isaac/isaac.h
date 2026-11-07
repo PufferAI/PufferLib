@@ -1143,7 +1143,7 @@ typedef struct IsPlayer {
     int bookworm_count;             // +0x2a0c the book-items transformation counter
     int tear_delay_frames;          // +0x2ac4
     int16_t tear_delay_short;       // +0x2a90
-    int8_t ludovico_hold;           // +0x3900
+    int hallowed;                   // +0x3900 Hallowed Ground's countdown (at most 4)
     int delay_frames;               // +0x2af8 / +0x2afc
     uint32_t dirty;                 // +0x27f0 EvaluateItems dirty flags
     int16_t n_collectible[IS_MAX_COLLECTIBLE];  // +0x28d8 the held count of each collectible
@@ -5090,6 +5090,12 @@ IS_FN IS_NOINLINE void is_player_update(IsGame* g, uint32_t held, int interp) {
         uint32_t seed = is_mt_u32(&g->mt);
         is_spawn(g, 1000, 0x69, 0, e->pos, v2(0, 0), 0, seed);
     }
+    // Entity_Player::update_effects: Hallowed Ground's countdown runs down; its end
+    // re-evaluates the fire delay
+    if (!interp && 0 < p->hallowed && --p->hallowed == 0) {
+        p->dirty |= 2;
+        is_evaluate_items(g);
+    }
     // Entity_Player::Update: a shot (LastActionTriggers bit 4) ends Camo Undies' effect, on
     // either update (not in challenge 0x21)
     if (g->lin.challenge_id != 0x21 && is_has_effect(p, 0x1f1)
@@ -5303,8 +5309,13 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         e->flags &= ~0x1000000000ull;
         return 0;
     }
-    // +0x3900: Hallowed Ground's aura blocks half the hits (on its collectible RNG)
-    assert(!p->ludovico_hold);
+    // Hallowed Ground's countdown blocks a hit on a Random(2) of 0 on its collectible RNG:
+    // 8 frames of DamageCooldown and flag 1 << 36 (the tint only draws)
+    if (0 < p->hallowed && is_rng_int(&p->item_rng[0x21f], 2) == 0) {
+        p->damage_cooldown = 8;
+        e->flags |= 0x1000000000ull;
+        return 0;
+    }
     p->last_damage_flags = flags;
     uint32_t keep = flags & 0x20;
     if (!keep && !(flags & 0x10000)) {
@@ -5551,8 +5562,9 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     }
     // Entity_Familiar::TriggerPlayerDamaged on every familiar (EntityList::QueryType 3):
     // Holy Water's and Milk!'s vials drop (SubType 1, their "Drop"), the Smart Fly turns on
-    // the room's enemies (SubType 1); Mystery Egg's crack and 0x81's spawn are unported
-    // (their AIs assert too)
+    // the room's enemies (SubType 1), and Hallowed Ground's familiar, not yet sent, plays
+    // Spawn toward its cell (a free spot by it when another grid entity than a decoration
+    // or a cobweb holds the cell, or in room type 0x10); Mystery Egg's crack is unported
     {
         int16_t q[IS_MAX_ENT];
         int nq = is_query_type(g, 3, -1, q);
@@ -5563,9 +5575,21 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
                 is_sprite_play(&f->sprite, IS_AN_Drop, 0);
                 f->subtype = 1;
             }
-            assert(v != 0x7c && v != 0x81);
             if (v == 0x32) {
                 f->subtype = 1;
+            }
+            assert(v != 0x7c);
+            if (v == 0x81 && f->u.familiar.state == 0) {
+                is_sprite_play(&f->sprite, IS_AN_Spawn, 0);
+                int c = is_grid_index(&g->room, f->pos);
+                int t = (uint32_t)c < 0x1c0 ? g->room.grid[c].type : IS_GRID_NULL;
+                if ((t != IS_GRID_NULL && t != IS_GRID_DECORATION && t != IS_GRID_SPIDERWEB)
+                        || g->room.type == 0x10) {
+                    f->target_pos = is_find_free_pickup_spawn(g, f->pos, 0.0f, 1);
+                } else {
+                    f->target_pos = is_grid_pos(&g->room, c);
+                }
+                f->u.familiar.state = 1;
             }
         }
     }
@@ -10806,8 +10830,31 @@ IS_FN void is_poop_init(IsGame* g, int i) {
     }
     e->pose = (uint8_t)(is_rng_int(&e->rng, 2) == 0);
     if (v == 6) {
-        (void)is_mt_u32(&g->mt);     // effect 0x70's InitSeed
-        is_cosmetic_effect(g, 0x70);
+        // the white poop's aura (effect 0x70 at the cell, no spawner), simulated: its Idle
+        // draws Random() on every update. It goes straight to Idle while the room is still
+        // being set up (Room+0 clear); its offset (0, -4) and depth only draw
+        uint32_t seed = is_mt_u32(&g->mt);
+        int a = is_spawn(g, 1000, 0x70, 0, is_grid_pos(&g->room, i), v2(0, 0), -1, seed);
+        if (!g->room_loaded) {
+            is_sprite_play(&g->ent[a].sprite, IS_AN_Idle, 0);
+        }
+        g->ent[a].pos_offset = v2(0.0f, -4.0f);
+    }
+}
+
+// Entity_Player::AddHallowedGroundCountdown: the countdown grows by n, at most 4; starting or
+// ending it re-evaluates the fire delay
+IS_FN void is_add_hallowed_countdown(IsGame* g, int n) {
+    IsPlayer* p = &g->player;
+    int was = p->hallowed;
+    int now = n + was;
+    if (4 < now) {
+        now = 4;
+    }
+    p->hallowed = now;
+    if ((0 < now) != (0 < was)) {
+        p->dirty |= 2;
+        is_evaluate_items(g);
     }
 }
 
@@ -10856,8 +10903,11 @@ IS_FN void is_poop_update(IsGame* g, int i) {
             }
         }
     }
+    // a white poop: a player within its Size + 70 of it gets Hallowed Ground's countdown
     if (e->variant == 6 && e->state < 4) {
-        assert(0);  // white poop's hallowed-ground countdown
+        if (v2_dist(g->ent[0].pos, is_grid_pos(&g->room, i)) < g->ent[0].size + 70.0f) {
+            is_add_hallowed_countdown(g, 4);
+        }
     }
 }
 
@@ -13164,7 +13214,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 440, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
-        531, 532, 534, 535, 537, 543, 546, 550, 551,
+        531, 532, 534, 535, 537, 546, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
@@ -17293,7 +17343,11 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
             f52 = f140;
         }
     }
-    assert(!p->ludovico_hold);   // +0x3900
+    // Hallowed Ground's countdown takes half the delay off, 2 at the least (maxss)
+    if (p->hallowed != 0) {
+        float half = f52 * 0.5f;
+        f52 = f52 - (2.0f > half ? 2.0f : half);
+    }
     if (is_has_trinket(g, p, 0x5c)) {
         assert(0);  // Cancer's TrinketMultiplier loop
     }
@@ -19490,6 +19544,14 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
         return;
     }
+    if (e->variant == 0x70) {
+        // the white poop's aura (Hallowed Ground): Appear, its State at -1 until its first
+        // update finds its cell (the blend mode only draws)
+        is_sprite_play(&e->sprite, IS_AN_Appear, 0);
+        f->state = -1;
+        is_hook(g, 'i', (int)(e - g->ent));            // MC_POST_EFFECT_INIT
+        return;
+    }
     if (e->variant == 0x13) {
         // Crack the Sky's beam of light: 20 damage unless its spawner sets its own
         e->coll_damage = 20.0f;
@@ -19956,6 +20018,37 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
                 }
             }
             is_remove(e);
+        }
+    } else if (e->variant == 0x70) {
+        // the white poop's aura: the first update takes the cell it stands on (none: it is
+        // removed at once, the update's tail skipped). It plays Appear then Idle, rescaled
+        // on each update of a looping animation by Random() * 0.04 + 0.98, and Disappear
+        // (State -2, removed at its end) once its cell holds no unbroken white poop
+        if (f->state == -1) {
+            f->state = is_grid_index(&g->room, e->pos);
+            if (f->state < 0) {
+                is_remove(e);
+                return;
+            }
+        }
+        if (f->state < 0) {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_remove(e);
+            }
+        } else {
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+            }
+            if (0 <= e->sprite.base.anim && IS_TAB(IS_ANIMS)[e->sprite.base.anim].loop) {
+                float k = is_random(&g->mt) * 0.04f + 0.98f;
+                f->sprite_scale = v2(k, k);
+            }
+            const IsGrid* q = f->state < 0x1c0 ? &g->room.grid[f->state] : NULL;
+            if (q == NULL || q->type != IS_GRID_POOP || q->variant != 6
+                    || 3u < (uint32_t)q->state) {
+                is_sprite_play(&e->sprite, IS_AN_Disappear, 0);
+                f->state = -2;
+            }
         }
     } else if (e->variant == 0x6a) {
         // Dead Tooth's aura rides on its parent (its velocity the way there); alive it plays
@@ -34042,6 +34135,35 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
     case 0x38:
         is_ai_meatboy(g, s);
         break;
+    case 0x81:
+        // Hallowed Ground's familiar follows until a hit (TriggerPlayerDamaged) gives it a
+        // target, then moves half the way there each update: its Spawn event drops a white
+        // poop (14.6, its DropSeed's next seed) on its cell when that is empty, a decoration
+        // or a cobweb (not in room type 0x10), with Butter Bean's fart (sound 0x25 either
+        // way), and once Spawn has played it hides until the next room
+        if (e->visible) {
+            if (e->target_pos.x != 0.0f || e->target_pos.y != 0.0f) {
+                e->vel = v2_mul(v2_sub(e->target_pos, e->pos), 0.5f);
+                if (is_sprite_event(&e->sprite, IS_EV_Spawn)) {
+                    int c = is_grid_index(&g->room, e->pos);
+                    assert(0 <= c);   // Room::SpawnGridEntity off the grid
+                    int t = (uint32_t)c < 0x1c0 ? g->room.grid[c].type : IS_GRID_NULL;
+                    if ((t == IS_GRID_NULL || t == IS_GRID_DECORATION || t == IS_GRID_SPIDERWEB)
+                            && g->room.type != 0x10) {
+                        uint32_t seed = is_rng_next(&e->drop_rng);
+                        (void)is_grid_spawn(g, c, IS_GRID_POOP, 6, seed, 0);
+                        is_butter_bean_fart(g, e->pos, 120.0f, f->player, 0);
+                    }
+                    is_sound(g, 0x25, 2);
+                }
+                if (is_sprite_finished(&e->sprite, -1)) {
+                    e->visible = 0;
+                }
+            } else {
+                is_familiar_follow_parent(g, e);
+            }
+        }
+        break;
     case 0x3e:
         // Isaac's Heart: no follower (no Parent), it trails the player itself
         assert(g->challenge != 0x1e);   // follow_parent's own course for that challenge
@@ -43777,7 +43899,7 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
             // Entity_Familiar::TriggerNewRoom
             int v = f->variant;
             IsFamiliar* fam = &f->u.familiar;
-            assert(v != 0x71 && v != 0x5e && v != 0x7c && v != 0x81);
+            assert(v != 0x71 && v != 0x5e && v != 0x7c);
             if (v == 100 || v == 0x19) {
                 f->subtype = 0;
                 f->visible = 1;
@@ -43819,6 +43941,12 @@ IS_FN void is_player_trigger_new_room(IsGame* g) {
             } else if (v == 0x6f) {
                 f->target_pos = v2(0, 0);
                 fam->state = 0;
+            } else if (v == 0x81) {
+                // Hallowed Ground's familiar comes back, unsent
+                fam->state = 0;
+                f->target_pos = v2(0, 0);
+                f->visible = 1;
+                is_sprite_play(&f->sprite, IS_AN_FloatDown, 0);
             } else if (v == 900) {
                 f->target_pos = v2(0, 0);
             }

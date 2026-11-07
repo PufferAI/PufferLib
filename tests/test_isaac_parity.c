@@ -725,6 +725,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->tractor = addr_slot(G(uint64_t, b, 0x2690));   // Tractor Beam's laser
     p->taurus_speed = G(float, b, 0x27e0);
     p->purity = G(int, b, 0x2b28);
+    p->hallowed = G(int, b, 0x3900);   // Hallowed Ground's countdown
 }
 
 // Room object + grid entity blobs of an 'F' record; returns the RoomDescriptor pointer
@@ -2008,6 +2009,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_I(tractor);
     CMP_F(taurus_speed);
     CMP_I(purity);
+    CMP_I(hallowed);
     CMP_I(leprosy);
     CMP_I(movement_direction);
     CMP_I(fire_direction);
