@@ -5053,6 +5053,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # (247) lengthens the chain. The player holds each shot 40 frames
     "items-lil-spewer": (lambda g, t, f, r: items_walk(g, t, f, r, [537], bits=2 | 32,
         foe_types=(10, 10), shoot_hold=40), ["--set-stage=1", "--set-stage-type=0"]),
+    # Evil Eye (410): a shot becomes an eye on Random(30 - Luck) == 0, drifting at 0.3 of the
+    # tear's speed and firing the player's tears along the shots until it meets a wall or
+    # touches a fly
+    "items-evil-eye": (lambda g, t, f, r: items_walk(g, t, f, r, [410], bits=4 | 32,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # Tech.5 (244): a forehead beam on Random(3) != 0 every 16th update while shooting tears
     "items-tech5": (lambda g, t, f, r: items_walk(g, t, f, r, [244], bits=2 | 4 | 256,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),

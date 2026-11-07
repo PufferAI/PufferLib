@@ -978,11 +978,13 @@ static void import_mt(IsMt* m, const Rec* r) {
     m->mti = r->mt_index;
 }
 
-// The creeps (0x16..0x1a), the player's red creep (0x2e) and the slippery creep (0x5e).
-// Entity_Effect::Init leaves their height and fall alone and their update never reads them,
-// so a recycled effect object keeps its previous occupant's values there.
+// The creeps (0x16..0x1a), the player's creeps (white 0x2c, black 0x2d, red 0x2e, green 0x35)
+// and the slippery creep (0x5e). Entity_Effect::Init leaves their height and fall alone and
+// their update never reads them, so a recycled effect object keeps its previous occupant's
+// values there.
 static int effect_creep(int variant) {
-    return (uint32_t)(variant - 0x16) < 5 || variant == 0x2e || variant == 0x5e;
+    return (uint32_t)(variant - 0x16) < 5 || variant == 0x2c || variant == 0x2d
+        || variant == 0x2e || variant == 0x35 || variant == 0x5e;
 }
 
 // The whole modelled state of an 'F' record: room, MT, player and the update list
@@ -990,10 +992,12 @@ static int effect_creep(int variant) {
 static int effect_modelled(int variant) {
     // the creeps, the roundy's waves (0x3d, 0x43), the ambient dust (0x15), the Duke of
     // Flies' fly (0x21), X-Ray Vision's wall hole (0x24), the gaper's blood explosion
-    // (0x33), the red candle flame (0x34), and the dark fire's ember (0x42)
+    // (0x33), the red candle flame (0x34), the dark fire's ember (0x42), Evil Eye's eye
+    // (0x54) and the player creeps Lil Spewer chains (white 0x2c, black 0x2d, green 0x35)
     return effect_creep(variant) || variant == 0x3d || variant == 0x43 || variant == 0x15
         || variant == 0x21 || variant == 0x24 || variant == 0x33 || variant == 0x34
-        || variant == 0x42;
+        || variant == 0x42 || variant == 0x54 || variant == 0x2c || variant == 0x2d
+        || variant == 0x35;
 }
 
 static int modelled(int type, int variant) {

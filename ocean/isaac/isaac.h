@@ -4214,9 +4214,9 @@ IS_FN IsTearHit is_tear_hit_params(IsGame* g, int eye) {
 
 // Entity_Player::FireTearEx for a plain shot: GetTearHitParams' damage/scale/height,
 // spawned one velocity ahead, updated once, then stepped back. fire holds FireTearEx's
-// flags: 2 drops the tractor beam flag (1 << 40), 4 keeps the tear from ending a streak and
-// 8 turns variant 0x26 into 0x23 (1 skips Evil Eye's roll, an unported item's: no caller here
-// passes it)
+// flags: 1 keeps the shot from becoming Evil Eye's eye, 2 drops the tractor beam flag
+// (1 << 40), 4 keeps the tear from ending a streak and 8 turns variant 0x26 into 0x23
+// (FireTear passes 1 for a false "can be an eye")
 IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
     IsPlayer* p = &g->player;
     // Epiphora: the shot turns (Random() * 16 - 8) degrees per full 90 of its timer, over 3
@@ -4316,6 +4316,18 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
                 ce->u.tear.falling_speed = 5.0f
                     + (p->tear_falling_speed - is_random(&g->mt) * 15.0f);
             }
+        }
+    }
+    // Evil Eye: unless the shot cannot be an eye, Random(30 - Luck, at least 10) == 0 turns
+    // it into an eye (1000.0x54, the player its parent) at the shot's position, drifting at
+    // 0.3 of its velocity, and removes the tear
+    if (is_has_collectible(p, 0x19a) && !(fire & 1)) {
+        int n = 0x1e - (int)p->luck;
+        if (is_random_n(&g->mt, n < 10 ? 10 : n) == 0) {
+            uint32_t sd = is_mt_u32(&g->mt);
+            int w = is_spawn(g, 1000, 0x54, 0, pos, v2_mul(vel, 0.3f), -1, sd);
+            g->ent[w].parent = 0;
+            is_remove(&g->ent[s]);
         }
     }
     return s;
@@ -4771,7 +4783,7 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                         float f = is_random(&g->mt);
                         V2 u = is_random_unit_vector(g);
                         V2 vel = v2_add(v2_mul(d, p->shot_speed), v2_mul(v2_mul(u, f), 3.5f));
-                        IsEnt* t = &g->ent[is_player_fire_tear(g, e->pos, vel, 1)];
+                        IsEnt* t = &g->ent[is_player_fire_tear(g, e->pos, vel, 0)];
                         if (!is_has_collectible(p, 0x95)
                                 && !(t->u.tear.tear_flags & 0x800000000000000ull)) {
                             t->u.tear.falling_accel = 0.5f + p->tear_falling_accel;
@@ -13908,7 +13920,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         311, 316, 327, 328, 329, 332,
         337, 356, 376,
         380, 394, 399, 400, 402, 403, 408,
-        410, 412, 413, 414, 418, 420, 423, 424, 425, 433,
+        412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
         531, 532, 534, 535, 546, 550, 551,
@@ -20477,14 +20489,15 @@ IS_FN void is_effect_init(IsGame* g, IsEnt* e) {
         return;
     }
     // the room's ambient dust (0x15), the Duke of Flies' fly (0x21), the gaper's blood
-    // explosion (0x33), X-Ray Vision's wall hole (0x24), the dark fire (0x42) and Linger
-    // Bean's cloud (0x69): Init sets nothing the sim reads past the defaults (the 0x21's
-    // "White" animation and the 0x24's sheets are stage sprite swaps, the 0x15 sets
-    // field_0x680, which nothing reads, the 0x42's State/Timeout are drawn by its first
-    // update and the 0x69's PoofStart is its default animation, its RenderZOffset visual;
-    // the 0x33's spawner passes SubType 1 for its player damage)
+    // explosion (0x33), X-Ray Vision's wall hole (0x24), the dark fire (0x42), Evil Eye's eye
+    // (0x54) and Linger Bean's cloud (0x69): Init sets nothing the sim reads past the
+    // defaults (the 0x21's "White" animation and the 0x24's sheets are stage sprite swaps,
+    // the 0x15 sets field_0x680, which nothing reads, the 0x42's State/Timeout are drawn by
+    // its first update and the 0x69's PoofStart is its default animation, its RenderZOffset
+    // visual; the 0x33's spawner passes SubType 1 for its player damage)
     assert(e->variant == 0x15 || e->variant == 0x21 || e->variant == 0x33
-        || e->variant == 0x24 || e->variant == 0x42 || e->variant == 0x69);
+        || e->variant == 0x24 || e->variant == 0x42 || e->variant == 0x54
+        || e->variant == 0x69);
     if (e->variant == 0x15 || e->variant == 0x21) {
         e->mass = 1.0f;
         e->ent_coll = 4;
@@ -21092,6 +21105,53 @@ IS_FN IS_NOINLINE void is_effect_update(IsGame* g, int s) {
         }
         e->vel = v2_mul(e->vel, 0.7f);
         e->pos = is_clamped_position_margins(&g->room, e->pos, 0, 0, 0, 0);
+    } else if (e->variant == 0x54) {
+        // Evil Eye's eye drifts along its throw; out of the room's bounds (by its size), on a
+        // grid cell that blocks (collision 2 and up) or, past its tenth frame, touching an
+        // enemy or familiar (query 9) it is removed with a poof (1000.0xc, Random(4) turns).
+        // While its player shoots it fires the player's tear (FireTear: not an eye, no
+        // tractor beam, no streak end) along the shot's axis at 10 times the shot speed
+        // every MaxFireDelay + 1 frames (State counts down), playing its shot animation;
+        // when an animation ends it looks along the shot, else the last one, idle
+        int gc = is_grid_collision_at(&g->room, e->pos);
+        V2 in = is_clamped_position_margins(&g->room, e->pos, e->size, e->size, e->size,
+            e->size);
+        int gone = in.x != e->pos.x || in.y != e->pos.y || 1 < gc;
+        if (!gone && 10 < is_frame_count(g, e)) {
+            int16_t q[IS_MAX_ENT];
+            gone = is_query_radius(g, e->pos, e->size, 9, q) != 0;
+        }
+        if (gone) {
+            is_remove(e);
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0xc);
+            (void)is_random_n(&g->mt, 4);   // the poof's rotation
+        }
+        if (0 <= e->parent && g->ent[e->parent].type == 1) {
+            const IsPlayer* p = &g->player;
+            int fire = p->fire_direction;
+            if (0 < f->state) {
+                f->state--;
+            }
+            if (fire != -1) {
+                e->flip_x = fire == 0;
+                if (f->state < 1) {
+                    assert(e->subtype != 10);   // the Forgotten's bone swing
+                    V2 v = v2_mul(is_axis_dir(fire), 10.0f * p->shot_speed);
+                    is_player_fire_tear(g, e->pos, v, 7);
+                    f->state = p->max_fire_delay + 1;
+                    is_sprite_play(&e->sprite, fire == 1 ? IS_AN_ShootUp
+                        : fire == 3 ? IS_AN_ShootDown : IS_AN_ShootSide, 1);
+                }
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                int dir = fire != -1 ? fire : is_direction(p->last_fire_dir);
+                if (0 <= dir && dir < 4) {
+                    is_sprite_play(&e->sprite, dir == 1 ? IS_AN_IdleUp
+                        : dir == 3 ? IS_AN_IdleDown : IS_AN_IdleSide, 1);
+                }
+            }
+        }
     } else {
         // the creeps: 0x16..0x1a, Parasitoid's (0x2c), Ball of Tar's (0x2d, its animation
         // stopped on frame 2), the player's red creep (0x2e), Mysterious Liquid's (0x35),
