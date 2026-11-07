@@ -5611,31 +5611,35 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
         }
     }
     // Fanny Pack: on a Random(2) other than 0, a heart, coin, key or bomb (Random(4)) at a
-    // free spot within 40 of the player
+    // free spot within 40 of the player; Daemon's Tail turns the heart into one of the
+    // others on Random(5) != 0 (a Random(3) more)
     if (is_has_collectible(p, 0xcc) && is_random_n(&g->mt, 2) != 0) {
         static const int16_t kinds[4] = {10, 0x14, 0x1e, 0x28};
         uint32_t k = is_random_n(&g->mt, 4);
-        assert(k != 0 || !is_has_trinket(g, p, 0x16));   // Mom's Pearl rerolls the heart
+        if (k == 0 && is_has_trinket(g, p, 0x16) && is_random_n(&g->mt, 5) != 0) {
+            k = is_random_n(&g->mt, 3) + 1;
+        }
         uint32_t seed = is_mt_u32(&g->mt);
         V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
         is_spawn(g, 5, kinds[k], 0, at, v2(0, 0), 0, seed);
     }
-    // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG.
+    // Entity_Player::TakeDamage: Old Bandage uses its own collectible RNG (Daemon's Tail
+    // then lets the heart through on its trinket RNG's Random(5) == 0 only)
     if (is_has_collectible(p, 0xdb)) {
         int chance = 10 - (int)(p->luck * 0.3f);
-        if (is_rng_int(&p->item_rng[0xdb], chance > 1 ? chance : 2) == 0) {
-            assert(!is_has_trinket(g, p, 0x16));  // damage-drop trinket RNG
+        if (is_rng_int(&p->item_rng[0xdb], chance > 1 ? chance : 2) == 0
+                && (!is_has_trinket(g, p, 0x16) || is_rng_int(&p->trinket_rng[0x16], 5) == 0)) {
             uint32_t seed = is_mt_u32(&g->mt);
             V2 pos = is_find_free_spawn(g, e->pos, 40.0f, 0);
             is_spawn(g, 5, 10, 1, pos, v2(0, 0), 0, seed);
         }
     }
     // Gimpy: one time in 10 - Luck * 0.4 (at least 2, its collectible RNG) a soul heart at a
-    // free spot by the player
+    // free spot by the player (Daemon's Tail as for Old Bandage)
     if (is_has_collectible(p, 0xe1)) {
         int chance = 10 - (int)(p->luck * 0.4f);
-        if (is_rng_int(&p->item_rng[0xe1], chance > 1 ? chance : 2) == 0) {
-            assert(!is_has_trinket(g, p, 0x16));  // damage-drop trinket RNG
+        if (is_rng_int(&p->item_rng[0xe1], chance > 1 ? chance : 2) == 0
+                && (!is_has_trinket(g, p, 0x16) || is_rng_int(&p->trinket_rng[0x16], 5) == 0)) {
             uint32_t seed = is_mt_u32(&g->mt);
             V2 pos = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
             is_spawn(g, 5, 10, 3, pos, v2(0, 0), 0, seed);
