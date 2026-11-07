@@ -39330,8 +39330,10 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
             }
         }
         p = v2_add(p, v2_mul(back, 0.03f));
+        // charmed, confused or feared (0x300, 0x1000800) it heads for CalcTargetPosition's
+        // spot instead
         if (e->flags & 0x1000b00) {
-            assert(0);   // CalcTargetPosition's charmed/confused branches
+            p = is_calc_target_position(g, e, 0.0f);
         }
         V2 d = v2_sub(p, e->pos);
         if (0.8f < v2_len(d)) {
