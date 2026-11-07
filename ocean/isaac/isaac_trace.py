@@ -4931,6 +4931,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-flat-stone-crickets-body": (lambda g, t, f, r: items_walk(g, t, f, r,
         [540, 224], bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # E. Coli (236): a gaper the player touches turns into a poop NPC (245), which the tears
+    # break down stage by stage to its drop; with Midas' Touch (202) the poops are golden
+    "items-e-coli": (lambda g, t, f, r: items_walk(g, t, f, r, [236], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-e-coli-midas": (lambda g, t, f, r: items_walk(g, t, f, r, [236, 202], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-euthanasia": (items_euthanasia, ["--set-stage=1", "--set-stage-type=0"]),
     "items-backstabber": (items_backstabber, ["--set-stage=1", "--set-stage-type=0"]),
     # Rubber Cement (221): the tears bounce off the walls and rocks they hit in flight (and

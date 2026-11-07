@@ -681,6 +681,10 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   compared.
 - Enemies: Hanger, Fat Sack, Blue Boil, Mega Fatty (subtype 1's puke flag 0x200000 and
   subtype 2's landing shockwaves 1000.0x48 assert). Scenario `megafatty-bosses`.
+- E. Coli: an enemy the player touches (Entity_NPC::CanReroll, vulnerable) becomes the poop
+  NPC 0xf5 (`is_ai_poop`: grid poop's stages, drops and golden variant as an NPC); grid
+  poops roll its extra heart off the item's RNG. Scenarios `items-e-coli`,
+  `items-e-coli-midas`.
 - Fixes: a multishot volley leaves from the player (more than one shot drops the eye's
   muzzle offset), the Analog Stick's normalized aim for the tears, FireTearEx's Kidney
   Stone burst spread, the Ipecac and Anti-Gravity tear-flag conditions.
@@ -702,8 +706,8 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
    into are next, verified against the death traces; 1up! and Dead Cat still assert on
    pickup for their familiars), then the weapons (the Ludovico Technique 8, Mom's Knife 6,
    Dr. Fetus 5, Epic Fetus 3, Haemolacria 3), Fruit Cake 6 (its random flag needs every
-   tear flag: bits 36 and 57-60 are left), E. Coli 6 (the poop NPC 245), Marked 4,
-   Lachryphagy 3, Cursed Eye. Census counts per item are in the inventory below.
+   tear flag: bits 36 and 57-60 are left), Marked 4, Lachryphagy 3, Cursed Eye. Census
+   counts per item are in the inventory below.
 2. **Trinkets** (21): ones and twos (inventory below). **Familiars**
    (2): Mystery Egg's hatchling needs AddCharmed(-1)'s EntityList::MakePersistent, like a
    charmed portal's child; Spider Mod's spider. **Laser flags** (5): HomingLaser::UTurn and
@@ -783,14 +787,14 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 68)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 67)
 
 By the first pool the item appears in (greed mode's pools aside); **bold** numbers are
 census 24's faults on it (2000 episodes, 8 November).
 
-**Treasure (8):** Epic Fetus (168) **3**, E. Coli (236) **6**, Cursed Eye (316), The
-Ludovico Technique (329) **8**, Marked (394) **4**, Fruit Cake (418) **6**, Haemolacria
-(531) **3**, Lachryphagy (532) **3**.
+**Treasure (7):** Epic Fetus (168) **3**, Cursed Eye (316), The Ludovico Technique (329)
+**8**, Marked (394) **4**, Fruit Cake (418) **6**, Haemolacria (531) **3**, Lachryphagy
+(532) **3**.
 
 **Shop (30):** The Ladder (60), The Battery (63), 9 Volt (116), Mom's Purse (139), Mom's Key
 (199), Sharp Plug (205), BFFS! (247), Hive Mind (248), There's Options (249), Starter Deck

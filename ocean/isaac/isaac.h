@@ -6354,6 +6354,23 @@ IS_FN int is_boss(const IsEnt* e) {
     return is_enemy(e) && e->u.npc.boss;
 }
 
+// Entity_NPC::CanReroll: not Gemini's 0x4f.0x14, nor 0xe4.10 or 0xd8.10, nor a parented
+// 0x104.10, nor 0x44 from variant 10, nor a fire (0x21), 0x123, the shopkeeper (0x11) or
+// 0x126, and no boss
+IS_FN int is_npc_can_reroll(const IsEnt* e) {
+    int t = e->type, v = e->variant;
+    if ((t == 0x4f && v == 0x14) || (t == 0xe4 && v == 10) || (t == 0xd8 && v == 10)) {
+        return 0;
+    }
+    if (t == 0x104 && v == 10 && e->parent >= 0) {
+        return 0;
+    }
+    if ((t == 0x44 && 10 <= v) || t == 0x21 || t == 0x123 || t == 0x11 || t == 0x126) {
+        return 0;
+    }
+    return !is_boss(e);
+}
+
 // Entity::IsFrame (never on the flagged interpolation updates)
 IS_FN int is_frame(const IsGame* g, const IsEnt* e, int n, int off) {
     return !g->paused && !(e->flags & 0x4000) && (off + g->frame) % n == 0;
@@ -10731,7 +10748,17 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
         }
         float f = is_rng_float(&rng);
         if (thr <= f || (f = is_rng_float(&rng), 0.01f <= f && e->reduced_spawn != 0)) {
-            assert(!is_has_collectible(&g->player, 0xec));   // the "collected" drop
+            // E. Coli: its own (collectible) RNG under the same chance, then 0.01 or a room
+            // other than a boss room, then 0.25 gives a heart (Daemon's Tail's own roll
+            // gating it)
+            IsPlayer* p = &g->player;
+            if (is_has_collectible(p, 0xec) && is_rng_float(&p->item_rng[0xec]) < thr
+                    && (is_rng_float(&rng) < 0.01f || g->room.type != IS_RT_BOSS)
+                    && is_rng_float(&rng) < 0.25f) {
+                if (!is_has_trinket(g, p, 0x16) || is_rng_int(&p->trinket_rng[0x16], 5) == 0) {
+                    is_spawn(g, 5, 10, 0, pos, v2(0, 0), -1, is_rng_next(&rng));
+                }
+            }
         } else if (is_rng_int(&rng, 0x14) == 0 && is_item_pool_remove_trinket(g, 2)) {
             // the trinket it dropped (a 0x15e pickup of subtype 2) with a global seed
             uint32_t seed = is_mt_u32(&g->mt);
@@ -13997,7 +14024,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         81, 116, 134, 135,
         139, 168,
         199, 205, 215,
-        236, 238, 239, 241,
+        238, 239, 241,
         243, 247, 248, 249, 251, 252, 258, 260, 262,
         316, 327, 328, 329,
         337, 356, 376,
@@ -25367,6 +25394,135 @@ IS_FN void is_ai_mega_fatty(IsGame* g, int s) {
     e->friction = e->friction * 0.5f;
 }
 
+// Entity_NPC::ai_poop (0xf5, E. Coli's poop): a grid poop as an NPC. Its first update sets
+// its flags (not appearing, 0x20d0011), rolls its look (Random(3) off its DropSeed for a
+// plain one) and facing (Random(2)) and plays Appear. A hit (or a death) is taken here, the
+// queue then emptied and the poop alive again: a plain poop loses 1 (4 to an explosion)
+// plus 1 on Random(3) == 0, a golden one (variant 1, also from a Midas freeze) 4 or 1 but
+// only on Random(3) == 0, never below 1 HP; each stage passed (6 - HP, 1 to 5) bursts
+// Random(stage) + 1 particles, and the fifth (no collision from then) drops: a plain poop a
+// coin or a heart from its DropSeed (10%, 30% with Butt Penny, 50% with Petrified Poop,
+// a raised chance divided by the trinket multiplier; the heart a 25% of it gated by
+// Daemon's Tail's and Butt Penny's trinket RNGs), a golden one its trinket (0x34) or 5-7
+// coins. The look sheets and the tints only draw
+IS_FN void is_ai_poop(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsPlayer* p = &g->player;
+    int redraw = 0, fresh = 0;
+    if ((e->flags & 0x400) && e->variant != 1) {
+        e->variant = 1;
+        redraw = 1;
+    }
+    if (n->state == 0) {
+        e->flags = (e->flags & ~4ull) | 0x20d0011;
+        if (e->variant == 0) {
+            (void)is_rng_int(&e->drop_rng, 3);
+        }
+        e->flip_x = is_rng_int(&e->drop_rng, 2) != 0;
+        n->state = 3;
+        fresh = 1;
+    } else {
+        float stage = is_clamp(1.0f, 5.0f, 6.0f - e->hp);
+        float dmg = 4.0f;
+        int hit = e->dead;
+        if (!e->dead && 0.0f < e->damage_taken) {
+            if (!(e->damage_flags & 4)) {
+                dmg = 1.0f;
+            }
+            hit = 1;
+        }
+        if (hit) {
+            int take = 0;
+            if (e->variant == 0) {
+                if (is_random_n(&g->mt, 3) == 0) {
+                    dmg = dmg + 1.0f;
+                }
+                take = 1;
+            } else {
+                take = is_random_n(&g->mt, 3) == 0;
+            }
+            if (take) {
+                float hp = e->hp - dmg;
+                e->hp = hp <= 1.0f ? 1.0f : hp;
+                float now = is_clamp(1.0f, 5.0f, 6.0f - e->hp);
+                uint32_t was = (uint32_t)stage;
+                if ((int)was < (int)now) {
+                    // the burst (three times as many under the special seed 0x17, absent)
+                    int k = (int)is_random_n(&g->mt, was) + 1;
+                    (void)is_random(&g->mt);   // particle speed
+                    is_spawn_particles(g, e->pos, 0x3a, k);
+                }
+                if ((int)now == 5 && (int)was < 5) {
+                    if (e->variant == 0) {
+                        float thr = 0.1f;
+                        if (is_has_trinket(g, p, 0x18)) {
+                            thr = 0.3f;
+                        }
+                        if (is_has_trinket(g, p, 2)) {
+                            thr = 0.5f;
+                        }
+                        if (thr != 0.1f) {
+                            thr = thr / (float)is_trinket_multiplier(p);
+                        }
+                        if (is_rng_float(&e->drop_rng) < thr) {
+                            int heart = is_rng_float(&e->drop_rng) < 0.25f
+                                && (!is_has_trinket(g, p, 0x16)
+                                    || is_rng_int(&p->trinket_rng[0x16], 5) == 0)
+                                && (!is_has_trinket(g, p, 0x18)
+                                    || is_rng_int(&p->trinket_rng[0x18], 3) == 0);
+                            uint32_t seed = is_rng_next(&e->drop_rng);
+                            is_spawn(g, 5, heart ? 10 : 0x14, 0, e->pos, v2(0, 0), -1, seed);
+                        }
+                    } else if (e->variant == 1) {
+                        if (is_rng_int(&e->drop_rng, 3) == 0
+                                && is_item_pool_remove_trinket(g, 0x34)) {
+                            uint32_t seed = is_rng_next(&e->drop_rng);
+                            is_spawn(g, 5, 0x15e, 0x34, e->pos, v2(0, 0), -1, seed);
+                        } else {
+                            int coins = (int)is_rng_int(&e->drop_rng, 3) + 5;
+                            for (int i = 0; i < coins; i++) {
+                                V2 d = v2(0, 0);
+                                for (int t = 10; t != 0; t--) {
+                                    d = v2_mul(is_random_unit_vector(g), 5.0f);
+                                    V2 at = v2_add(e->pos, v2_mul(d, 7.0f));
+                                    if (is_check_line(&g->room, e->pos, at, 1, 0, 0, 0)) {
+                                        break;
+                                    }
+                                }
+                                uint32_t seed = is_rng_next(&e->drop_rng);
+                                is_spawn(g, 5, 0x14, 0, e->pos, d, -1, seed);
+                            }
+                        }
+                    }
+                    is_sound(g, 0xed, 2);
+                    is_mt_u32(&g->mt);
+                    is_cosmetic_effect(g, 0x2b);
+                }
+                redraw = 1;
+            }
+            e->dead = 0;
+            e->damage_taken = 0.0f;
+            e->damage_flags = 0;
+            e->n_damage = 0;
+        }
+        if (!redraw) {
+            return;
+        }
+    }
+    int st = (int)is_clamp(1.0f, 5.0f, 6.0f - e->hp);
+    static const int16_t states[5] = {IS_AN_State1, IS_AN_State2, IS_AN_State3, IS_AN_State4,
+        IS_AN_State5};
+    if (st == 1 && fresh) {
+        is_sprite_play(&e->sprite, IS_AN_Appear, 1);
+    } else {
+        is_sprite_play(&e->sprite, states[st - 1], 0);
+        if (st == 5) {
+            e->ent_coll = 0;   // and its draw depth
+        }
+    }
+}
+
 // The four head overlays ai_greed_gaper cycles through (the game's string table at
 // 0x9618e0)
 IS_TABLE(int16_t, IS_GREED_HEADS, [4], {IS_AN_Head1, IS_AN_Head2, IS_AN_Head3, IS_AN_Head4})
@@ -30052,6 +30208,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x108:
         is_ai_mega_fatty(g, s);
+        break;
+    case 0xf5:
+        is_ai_poop(g, s);
         break;
     case 0x12a:
         is_ai_hush_boil(g, s);
@@ -42683,7 +42842,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
-        || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108);
+        || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108 || t == 0xf5);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
@@ -42794,6 +42953,10 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if (t == 0xd4 && ot2 != 0xd4) {
         return 1;
     }
+    // E. Coli's poop (0xf5) only stops what walks on the ground
+    if (t == 0xf5 && o->grid_coll != IS_EGC_GROUND) {
+        return 1;
+    }
     // Dingle (and 0x192) ignores its Corn Mines; a Corn Mine the player touches dies (its
     // next update bursts it)
     if ((t == 0x105 || t == 0x192) && ot2 == 0x127) {
@@ -42811,6 +42974,16 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if (!first && o->type == 1) {
         if (0.0f < e->coll_damage) {
             is_player_take_damage(g, e->coll_damage, 0, (int)(e - g->ent));
+        }
+        // E. Coli: an enemy that can be rerolled and hurt (but 0x1c, 0xd5 and the poop itself)
+        // turns into a poop (0xf5; golden, variant 1, with Midas' Touch) where it stood
+        int et = e->type;
+        if (is_has_collectible(&g->player, 0xec) && is_npc_can_reroll(e) && et != 0x1c
+                && et != 0xf5 && is_vulnerable_enemy(e) && et != 0xd5) {
+            is_remove(e);
+            int v = is_has_collectible(&g->player, 0xca);
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0xf5, v, 0, e->pos, v2(0, 0), -1, seed);
         }
         // The Virus or Serpent's Kiss: the touched enemy is poisoned and marked (0x800000)
         if ((is_has_collectible(&g->player, 13) || is_has_collectible(&g->player, 0x189))
