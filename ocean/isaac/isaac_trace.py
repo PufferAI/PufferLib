@@ -2479,6 +2479,13 @@ def ovum_bosses(g, t, frames, rng):
         cap_children=False)
 
 
+def megafatty_bosses(g, t, frames, rng):
+    # Mega Fatty (264): it sucks the player and the room's shots and pickups in, pukes lobbed
+    # shots, jumps at the player's lead and lands in red creep, and farts dips or a burst of
+    # shots (hurting the player within 100)
+    boss_fight(g, t, frames, rng, [(264, 0, 0, 320, 200)], (264,), hp=150)
+
+
 def darkone_bosses(g, t, frames, rng):
     # Dark One: the jumps, the eight-way shot, the beam and the charge
     boss_fight(g, t, frames, rng, [(267, 0, 0, 320, 200)], (267,), hp=60,
@@ -5632,6 +5639,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     "ovum-bosses": (ovum_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "larryjr-bosses": (larryjr_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "gemini-bosses": (gemini_bosses, ["--set-stage=1", "--set-stage-type=0"]),
+    "megafatty-bosses": (megafatty_bosses, ["--set-stage=1", "--set-stage-type=0"]),
     "haunt-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 0),
         ["--set-stage=1", "--set-stage-type=0"]),
     "haunt-black-bosses": (lambda g, t, f, r: haunt_bosses(g, t, f, r, 1),

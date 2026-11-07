@@ -25125,6 +25125,248 @@ IS_FN void is_ai_fat_sack(IsGame* g, int s) {
     n->state = 4;
 }
 
+// Entity_NPC::ai_mega_fatty (0x108): idle (State 3) past 30 frames it attacks on
+// Random(15) == 0 (or, when hurt this frame, Random(5) == 0), picking by weights that read
+// the player's position as a distance from the origin (the game's): sucking 30 (none for
+// subtype 2), the fart 30 (50 under 120), the jump 20 (40 past 240), counted as
+// Random(3 suck + 2 fart + jump) with the rest left idle. Sucking (State 0x10) pulls the
+// player, tears, projectiles, pickups and enemies but fires (up to 0.9 a frame, fading out at
+// 600) between its events, then pukes (State 8): random lobbed shots at the player, or for
+// subtype 1 every third frame a five-shot spread. The jump (State 6) glides by V1.x toward
+// the player's position plus ten times its velocity, I1 = 1 cutting it short at
+// EarlyTransition; the landing (State 7) leaves five red creeps (subtype 1: a ring of shots
+// and a splat), shakes the screen and sets a shockwave. The fart (State 10) spawns dips
+// (Random(2) + 1, three for subtype 2) when fewer than 4 (8) enemies live and a coin flip
+// allows, else throws 30 shots at the player (aimed at least 80 above itself), subtype 1
+// red poops instead up to 8 on a coin flip, and hurts the players within 100. Subtype 1
+// ignores poop damage (flag 0x200). DepthOffset (5) and the subtypes' layers only draw
+IS_FN void is_ai_mega_fatty(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        n->i2 = 0;
+        return;
+    }
+    if (e->subtype == 1) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].flags & 0x200) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    int done = 0;
+    if (n->state == 3) {
+        is_sprite_play(sp, IS_AN_Idle, 0);
+        int f = n->state_frame++;
+        if (0x1e < f && (is_random_n(&g->mt, 0xf) == 0
+                || (0.0f < e->damage_taken && is_random_n(&g->mt, 5) == 0))) {
+            float far = v2_len(g->ent[is_player_target(g, e)].pos);
+            int suck = e->subtype != 2 ? 0x1e : 0;
+            int fart = (far < 120.0f ? 0x32 : 0x1e) + suck;
+            int jump = 240.0f < far ? 0x28 : 0x14;
+            int r = (int)is_random_n(&g->mt, (uint32_t)(suck + fart + jump + fart));
+            if (r < suck) {
+                n->state = 0x10;
+            } else if (r < fart) {
+                n->state = 10;
+                is_sound(g, 0x12e, 2);
+            } else if (r < jump + fart) {
+                n->state = 6;
+                V2 tv = v2_mul(g->ent[is_player_target(g, e)].vel, 10.0f);
+                e->target_pos = v2_add(is_calc_target_position(g, e, 0.0f), tv);
+                n->v1.x = 0.0f;
+                n->i1 = (int)is_random_n(&g->mt, 2);
+            }
+        }
+    } else if (n->state == 0x10) {
+        is_sprite_play(sp, IS_AN_Sucking, 0);
+        if (is_sprite_event_seen(sp, IS_EV_StartSucking)
+                && !is_sprite_event_seen(sp, IS_EV_EndSucking)) {
+            for (int k = 0; k < g->n_order; k++) {
+                IsEnt* o = &g->ent[g->order[k]];
+                int pull = !o->dead && (o->type == 1 || (is_enemy(o) ? o->type != 0x21
+                    : o->type == 2 || o->type == 9 || o->type == 5));
+                if (!pull) {
+                    continue;
+                }
+                V2 d = v2_norm(v2_sub(e->pos, o->pos));
+                float dist = v2_len(v2_sub(e->pos, o->pos));
+                float f = ((600.0f - dist) * 0.9f) / 600.0f;
+                f = f <= 0.0f ? 0.0f : f;
+                f = 0.9f <= f ? 0.9f : f;
+                d = v2_mul(d, f);
+                if (o->friction != 0.0f) {
+                    o->vel = v2_add(o->vel, v2_div(d, o->friction));
+                }
+            }
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 8;
+        }
+    } else if (n->state == 8) {
+        is_sprite_play(sp, IS_AN_Puking, 0);
+        if (is_sprite_event(sp, IS_EV_Shoot)) {
+            is_sound(g, 0x137, 2);
+        }
+        if (is_sprite_event_seen(sp, IS_EV_Shoot)
+                && !is_sprite_event_seen(sp, IS_EV_StopShooting)) {
+            const IsEnt* t = &g->ent[is_player_target(g, e)];
+            V2 d = v2_sub(t->pos, e->pos);
+            int16_t out[IS_MAX_SHOTS];
+            if (e->subtype == 1) {
+                if (is_frame(g, e, 3, e->index)) {
+                    IsParams q = is_params(g);
+                    q.height_mod = -50.0f;
+                    q.flags |= 0x200000;
+                    q.scale = 1.5f;
+                    q.falling_speed_mod = -2.0f;
+                    q.variant = 3;
+                    q.circle_angle = (float)is_frame_count(g, e) * 0.05f;
+                    is_fire_projectiles(g, s, e->pos, v2(5.0f, 4.0f), 9, &q, out);
+                }
+            } else {
+                float k = is_map_to_range((float)is_sprite_frame(sp), 10.0f, 25.0f, 1.0f, 3.0f,
+                    1);
+                IsParams q = is_params(g);
+                q.height_mod = -300.0f;
+                q.falling_speed_mod = -40.0f;
+                q.falling_accel_mod = 2.0f;
+                q.scale = is_random(&g->mt) + 0.5f;
+                q.variant = 3;
+                V2 tv = v2_mul(g->ent[is_player_target(g, e)].vel, 0.6f);
+                float r = is_random(&g->mt);
+                V2 u = v2_mul(v2_mul(is_random_unit_vector(g), r), k);
+                V2 v = v2_add(v2_add(v2_mul(d, 0.025f), u), tv);
+                is_fire_projectiles(g, s, e->pos, v, 0, &q, out);
+            }
+        }
+        done = is_sprite_finished(sp, -1);
+    } else if (n->state == 6) {
+        int check = 1;
+        if (n->i1 < 2) {
+            is_sprite_play(sp, IS_AN_Jumping, 0);
+            if (is_sprite_event(sp, IS_EV_EarlyTransition) && n->i1 == 1) {
+                n->i1 = 3;
+            } else if (is_sprite_finished(sp, -1)) {
+                n->i1 = 2;
+            } else {
+                check = n->i1 != 0;
+            }
+        }
+        if (check && (v2_dist_sq(e->pos, e->target_pos) < 2.0f || n->i1 == 3)) {
+            n->state = 7;
+        }
+        if (is_sprite_event(sp, IS_EV_Jump)) {
+            is_sound(g, 0x12f, 2);
+        }
+        if (n->i1 != 0 || is_sprite_event_seen(sp, IS_EV_Jump)) {
+            float k = n->v1.x + 0.02f;
+            k = k < 1.0f ? k : 1.0f;
+            n->v1.x = k;
+            V2 at = v2_add(v2_mul(e->target_pos, n->v1.x), v2_mul(e->pos, 1.0f - k));
+            e->vel = v2_sub(at, e->pos);
+            e->ent_coll = 0;
+            e->grid_coll = 0;
+        }
+    } else if (n->state == 7) {
+        is_sprite_play(sp, IS_AN_Landing, 0);
+        if (e->grid_coll == 0) {
+            IsRoom* r = &g->room;
+            if (is_grid_collision(r, is_grid_index(r, e->pos)) != IS_GC_NONE) {
+                e->pos = is_find_free_tile(r, e->pos, 80.0f);
+            }
+            e->ent_coll = 4;
+            e->grid_coll = IS_EGC_GROUND;
+        }
+        if (is_sprite_event(sp, IS_EV_Landed)) {
+            if (e->subtype == 1) {
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 6.0f), 9, &q, out);
+                is_make_splat(g, e->pos, 3.0f);
+            } else {
+                // subtype 2's shockwaves (effect 0x48, parented, at even angles) are not
+                // ported
+                assert(e->subtype != 2 || n->i1 == 3);
+                for (int i = 5; i != 0; i--) {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    float dist = is_random(&g->mt) * 75.0f;
+                    V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), dist));
+                    int c = is_spawn(g, 1000, 0x16, 0, at, v2(0, 0), s, seed);
+                    g->ent[c].u.eff.sprite_scale = v2(2.0f, 2.0f);
+                }
+            }
+            g->shake = 10;   // Game::ShakeScreen
+            is_sound(g, 0x30, 2);
+            is_sound(g, 0x12f, 2);
+            int wave = is_room_next_shockwave_id(&g->room);
+            is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.04f, 0.1f, 0, 0xd);
+        }
+        done = is_sprite_finished(sp, -1);
+    } else if (n->state == 10) {
+        is_sprite_play(sp, IS_AN_Fart, 0);
+        if (is_sprite_event(sp, IS_EV_Fart)) {
+            is_mt_u32(&g->mt);
+            is_cosmetic_effect(g, 0x22);
+            // subtype 1 drops a red poop on a coin flip (up to 8), the others dips when
+            // fewer than 4 (8 for subtype 2) enemies live and a coin flip allows; else the
+            // shots
+            int shoot = 1;
+            if (e->subtype == 1) {
+                if (n->i2 < 8 && is_random_n(&g->mt, 2) == 0) {
+                    shoot = 0;
+                    IsRoom* r = &g->room;
+                    V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                    int i = is_grid_index(r, at);
+                    if (((uint32_t)i > 0x1bf || r->grid[i].type == IS_GRID_NULL
+                            || r->grid[i].type == IS_GRID_DECORATION
+                            || r->grid[i].type == IS_GRID_SPIDERWEB) && r->type != 0x10) {
+                        uint32_t seed = is_rng_next(&e->drop_rng);
+                        assert(0 <= i && i <= 0x1bf);   // SpawnGridEntity outside the grid
+                        is_grid_spawn(g, i, IS_GRID_POOP, 1, seed, 0);
+                        n->i2++;
+                    }
+                }
+            } else {
+                int lim = e->subtype == 2 ? 8 : 4;
+                int live = g->room_enemies_new + g->room_enemies;
+                if (!(0 < live && lim <= live) && is_random_n(&g->mt, 2) == 0) {
+                    shoot = 0;
+                    int k = (int)is_random_n(&g->mt, 2);
+                    int dips = e->subtype == 2 ? 3 : k + 1;
+                    for (int i = 0; i < dips; i++) {
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        V2 at = is_find_free_pickup_spawn(g, e->pos, 60.0f, 0);
+                        is_spawn(g, 0xd9, 0, 0, at, v2(0, 0), s, seed);
+                    }
+                }
+            }
+            if (shoot) {
+                V2 at = g->ent[is_player_target(g, e)].pos;
+                if (e->pos.y - 80.0f < at.y) {
+                    at.y = e->pos.y - 80.0f;
+                }
+                IsParams q = is_params(g);
+                q.scale = is_random(&g->mt) + 0.5f;
+                q.variant = 3;
+                is_fire_boss_projectiles(g, s, 0x1e, at, 15.0f, &q);
+            }
+            if (v2_dist_sq(g->ent[0].pos, e->pos) < 10000.0f) {
+                is_player_take_damage(g, 1.0f, 0, s);
+            }
+        }
+        done = is_sprite_finished(sp, -1);
+    }
+    if (done) {
+        n->state = 3;
+        n->state_frame = 0;
+    }
+    e->friction = e->friction * 0.5f;
+}
+
 // The four head overlays ai_greed_gaper cycles through (the game's string table at
 // 0x9618e0)
 IS_TABLE(int16_t, IS_GREED_HEADS, [4], {IS_AN_Head1, IS_AN_Head2, IS_AN_Head3, IS_AN_Head4})
@@ -29807,6 +30049,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0xd1:
         is_ai_fat_sack(g, s);
+        break;
+    case 0x108:
+        is_ai_mega_fatty(g, s);
         break;
     case 0x12a:
         is_ai_hush_boil(g, s);
@@ -42438,7 +42683,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
-        || t == 0x5a || t == 0xd1 || t == 0x12a);
+        || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC

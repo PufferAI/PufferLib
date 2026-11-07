@@ -679,7 +679,8 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   revive with TearSplashDamage, a ripple for the splash, half-damage explosions, Cricket's
   Body's children), FireTearEx's rising start; `IsTear.bounces` (+0x7bc) is imported and
   compared.
-- Enemies: Hanger, Fat Sack, Blue Boil.
+- Enemies: Hanger, Fat Sack, Blue Boil, Mega Fatty (subtype 1's puke flag 0x200000 and
+  subtype 2's landing shockwaves 1000.0x48 assert). Scenario `megafatty-bosses`.
 - Fixes: a multishot volley leaves from the player (more than one shot drops the eye's
   muzzle offset), the Analog Stick's normalized aim for the tears, FireTearEx's Kidney
   Stone burst spread, the Ipecac and Anti-Gravity tear-flag conditions.
@@ -710,9 +711,10 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
    does not keep yet), as do ApplyWiggle's circle branch and Pulse Worm's ring.
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
 4. **Enemies of floors 1-3** (about 300 with variants; The Haunt, Mr. Mine, the Tumor, Mr.
-   Maw, Mega Maw, Fat Sack, Blue Boil and Hanger done): the NPC types the census meets with
-   no AI (census 24: Mega Fatty 5, 38.2 2, 309 1; before: Cross Stone Shooter, Dank Squirt,
-   Psychic Maw, Swarmer, Teratoma Small, Blister, Mega Clotty), champion colours 6 and 17.
+   Maw, Mega Maw, Fat Sack, Blue Boil, Hanger and Mega Fatty done): the NPC types the
+   census meets with no AI (census 24: 38.2 2, 309 1; before: Cross Stone Shooter, Dank
+   Squirt, Psychic Maw, Swarmer, Teratoma Small, Blister, Mega Clotty), champion colours 6
+   and 17.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the explosive tear's hit, split tears and lasers, spectral tears on the grid,
    Eve's Mascara, the tear update's flags (Continuum, Strange Attractor, ...).
@@ -895,8 +897,8 @@ weight), as of 31 October: the progress sections above list what has been ported
 | Scarred Womb | 45.15% | Leper 310 (6.70%), Lump 56, Eye 60, Swinger 216, Homunculus 228, Meatball 290, MemBrain 57, Gurgling 237, Mega Clotty 282, Flesh Death's Head 286 |
 | Sheol | 47.29% | Begotten 251 (6.14%), Cross Stone Shooter 202.10, Wizoob 219, Red Ghost 285, Camillo Jr. 230, Bloodshot Eye 60.1, Evil Twin 53.1, Lil' Haunt 260.10, Black Bony 277, The Fallen 81 |
 | Cathedral | 46.51% | Wizoob 219 (7.99%), Angelic Baby 38.1 (7.03%), Cross Stone Shooter 202.10, Psy Tumor 253, Lil' Haunt 260.10, Psychic Maw 26.2, Death's Head 212, Greed 50, Red Ghost 285, Hanger 90 |
-| Dark Room | 49.36% | The Husk 67.1, Dank Death's Head 212.1, The Fallen 81, Death 66, Big Horn 411, The Stain 401, Red Ghost 285, The Adversary 268, Begotten 251, Mega Fatty 264 |
-| Chest | 47.96% | The Stain 401, Chub 28, The Forsaken 403, Polycephalus 269, Super Greed 50.1, Mega Fatty 264, Loki 69, The Husk 67.1, War 65, Pestilence 64 |
+| Dark Room | 49.36% | The Husk 67.1, Dank Death's Head 212.1, The Fallen 81, Death 66, Big Horn 411, The Stain 401, Red Ghost 285, The Adversary 268, Begotten 251 |
+| Chest | 47.96% | The Stain 401, Chub 28, The Forsaken 403, Polycephalus 269, Super Greed 50.1, Loki 69, The Husk 67.1, War 65, Pestilence 64 |
 | Void (pooled) | 67.81% | Death's Head, Cross Stone Shooter, Eye, Rage Creep, Wizoob, Lump, Black Bony, Tumor, Mr. Maw, Mega Clotty |
 
 Partly ported AIs (an identity assert inside): Pooter variant 2 (14), Psychic Maw (26.2),
@@ -909,9 +911,9 @@ variant 3 (291), `is_ai_swarmer`'s Swarmer (91) and Camillo Jr. (230).
 
 | floor | ported | not ported |
 |---|---|---|
-| 1 | Monstro, Duke of Flies, Fistula, Larry Jr., Pin, Famine, Gemini, Steven, Blighted Ovum, Headless Horseman, Widow, Gurdy, Gurdy Jr., Gurgling, Turdling, Dingle, Dangle, Dark One, Little Horn, Rag Man, The Hollow, The Haunt | Mega Maw, Mega Fatty, The Fallen, Loki, The Forsaken; partly: The Haunt (subtype 2) |
+| 1 | Monstro, Duke of Flies, Fistula, Larry Jr., Pin, Famine, Gemini, Steven, Blighted Ovum, Headless Horseman, Widow, Gurdy, Gurdy Jr., Gurgling, Turdling, Dingle, Dangle, Dark One, Little Horn, Rag Man, The Hollow, The Haunt, Mega Fatty, Mega Maw, The Forsaken | The Fallen, Loki; partly: The Haunt (subtype 2), Mega Fatty (subtypes 1 and 2) |
 | 2 | as floor 1 | as floor 1, plus Peep |
-| 3-4 | Gurdy, Gurdy Jr., Gurgling, Dangle, Pin, Dark One, Little Horn, Rag Man, The Hollow, Headless Horseman, The Wretched | Chub, C.H.A.D., The Carrion Queen, Peep, Pestilence, Heart of Infamy, Mega Fatty, Mega Maw, Polycephalus, The Adversary, The Stain, The Forsaken, The Fallen, Big Horn, Rag Mega; partly: The Husk, The Frail |
+| 3-4 | Gurdy, Gurdy Jr., Gurgling, Dangle, Pin, Dark One, Little Horn, Rag Man, The Hollow, Headless Horseman, The Wretched, Mega Fatty, Mega Maw, The Forsaken | Chub, C.H.A.D., The Carrion Queen, Peep, Pestilence, Heart of Infamy, Polycephalus, The Adversary, The Stain, The Fallen, Big Horn, Rag Mega; partly: The Husk, The Frail |
 | 5 | Monstro II, Gish, Dingle, Larry Jr., Headless Horseman | War, Loki, Lokii, The Bloat, Mask of Infamy, The Gate, The Cage, The Adversary, Brownie, Sisters Vis, The Fallen; partly: The Husk |
 | 6 | | **Mom** |
 | 7 | Blastocyst, Teratoma, Gurdy Jr., Larry Jr., Headless Horseman | Death, Conquest, Lokii, The Bloat, Daddy Long Legs, Triachnid, Mama Gurdy, Mr. Fred, Sisters Vis, The Matriarch, The Fallen; partly: Scolex, The Husk |
