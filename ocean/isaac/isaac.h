@@ -3040,6 +3040,7 @@ IS_FN V2 is_laser_offset(IsGame* g, int kind, V2 dir);
 IS_FN V2 is_from_angle(float deg);
 IS_FN void is_remove(IsEnt* e);
 IS_FN float is_angle_degrees(V2 v);
+IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b);
 
 // Entity_Tear::trigger_collision: The Parasite's tear (0x40) splits into two that fly
 // perpendicular to it, offset one velocity step back and updated at once. A tear dying by
@@ -15091,13 +15092,22 @@ IS_FN IS_NOINLINE int is_pickup_collision(IsGame* g, IsEnt* e, IsEnt* o, int fir
     if (o->type == 3 && !first) {
         // the bums take their pickups (Entity_Familiar::AddCoins, AddHearts, AddKeys: a key
         // of another kind than 1 or 3 adds none) and the pickup is collected as by the
-        // player; any other familiar contact takes nothing
+        // player; any other familiar contact takes nothing. AddCoins' level-4 Bumbo (State 3)
+        // rolls each coin on its DropSeed for a drop, Random(5) == 0 (Random(4) with BFFS!)
         int fv = o->variant, sub = e->subtype, take = 0;
         if ((fv == 0x18 || fv == 0x58 || fv == 0x66) && e->variant == 0x14) {
-            assert(fv != 0x58);   // Bumbo's AddCoins levels it up
             static const int8_t coin_value[7] = {1, 5, 10, 2, 1, 5, 0};
             assert(1 <= sub && sub <= 7);
-            o->u.familiar.coins += coin_value[sub - 1];
+            int add = coin_value[sub - 1];
+            o->u.familiar.coins += add;
+            if (fv == 0x58 && o->u.familiar.state == 3) {
+                for (int k = 0; k < add; k++) {
+                    int n = is_has_collectible(&g->player, 0xf7) ? 4 : 5;
+                    if (is_rng_int(&o->drop_rng, n) == 0) {
+                        o->u.familiar.f_10f8++;
+                    }
+                }
+            }
             take = 1;
         } else if ((fv == 0x40 || fv == 0x66) && e->variant == 10) {
             int add = sub == 2 ? 1 : sub == 1 || sub == 9 ? 2 : sub == 5 ? 4 : 0;
@@ -31893,7 +31903,8 @@ IS_FN void is_familiar_follow_parent(IsGame* g, IsEnt* e) {
 }
 
 // Entity_Familiar::play_float_anim / play_shoot_anim: the animation names only drive the
-// render, so only the two flags they write are modelled
+// render, so only the two flags they write are modelled, but for Bumbo's Level3Shoot (forced),
+// whose end its AI waits for
 IS_FN void is_familiar_play_shoot_anim(IsEnt* e, int dir) {
     e->flip_x = 0;
     if (e->variant == 0x4c) {
@@ -31903,6 +31914,7 @@ IS_FN void is_familiar_play_shoot_anim(IsEnt* e, int dir) {
         return;
     }
     if (e->variant == 0x58) {
+        is_sprite_play(&e->sprite, IS_AN_Level3Shoot, 1);
         e->flip_x = dir == 0;
         return;
     }
@@ -31941,8 +31953,6 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mu
     // Baby's (6), Harlequin Baby's (7); a copied Rainbow Baby's (8) roll past 2 is always
     // the third kind, the rest are plain (their tints only draw)
     int c = v == 0x4a ? (int)e->subtype : -1;
-    // Bumbo's shots are not ported
-    assert(v != 0x58);
     *subtype = 0;
     *flags = 0;
     *dmg = 3.5f;
@@ -31979,6 +31989,11 @@ IS_FN void is_familiar_tear_params(IsGame* g, const IsEnt* e, int roll, float mu
     } else if ((uint32_t)(v - 0x46) < 3 || roll == 8) {
         int charm = is_random_n(&g->mt, 10) == 0 || roll == 8;
         *flags = (charm ? 0x2000ull : 0) | (v == 0x48 ? 0x8000ull : 0);
+    } else if (v == 0x58) {
+        // Bumbo's level-3 shot (State 2) one time in ten drops a coin off the enemy it hits
+        if (e->u.familiar.state == 2 && is_random_n(&g->mt, 10) == 0) {
+            *flags = 0x4000000000ull;
+        }
     } else if (v == 0x5c) {
         // Seraphim's homing shot (the caller slows it and sets its homing friction)
         *flags = 4;
@@ -32720,6 +32735,158 @@ IS_FN void is_ai_meatboy(IsGame* g, int s) {
     }
 }
 
+// Entity_Familiar::ai_bumbo: Bumbo's coins set its level: State 1 from 6, 2 from 12 (it
+// shoots), 3 from 24 (a Bumbo coming from 2 jumps to a free pickup spot and takes grid class
+// 5 and entity class 4; any takes 2.5 contact damage). At level 4 it walks the grid (0.75)
+// to its target, an enemy picked within 300 when it has none (else the player's spot),
+// past 20 of an enemy, 4 of a coin or 80 of the player, and on its 60th frames one time in
+// four within 50 of its target rolls a bomb at it at 5 (a megatroll bomb one time in 20).
+// The lower levels trail the player behind the last bum before it in the familiar list
+// (80 units out, 50 behind a bum); level 3 shoots, with its friction cut to 0.2 while the
+// head waits. Without a level-4 walk it flies at its coin, colliding with it within 10;
+// on every fifth frame without a target, or right after taking a coin, it takes the
+// nearest unpriced live coin within 200. Within 80 of the player with drops held (+0x10f8)
+// a level 2 or 4 Bumbo plays its spawn animation once the current one ends or loops; the
+// Spawn event drops a random pickup off its DropSeed. The rest is its walk animation
+IS_FN void is_ai_bumbo(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsFamiliar* f = &e->u.familiar;
+    const IsEnt* pl = &g->ent[f->player];
+    int drop = v2_dist_sq(e->pos, pl->pos) < 6400.0f && 0 < f->f_10f8
+        && (f->state == 3 || f->state == 1);
+    if (f->state == 3) {
+        V2 at = pl->pos;
+        float reach = 6400.0f;
+        if (e->target < 0) {
+            is_familiar_pick_target(g, e, 300.0f, 0xd);
+        }
+        if (0 <= e->target) {
+            at = g->ent[e->target].pos;
+            reach = g->ent[e->target].type != 5 ? 400.0f : 16.0f;
+        }
+        V2 d = v2_sub(at, e->pos);
+        if (reach < v2_len_sq(d)) {
+            is_pf_find_grid_path(g, s, at, 0.75f, 0, 1);
+        }
+        if (0 <= e->target && is_frame(g, e, 0x3c, e->index) && is_random_n(&g->mt, 4) == 0
+                && v2_len_sq(d) < 2500.0f) {
+            int v = is_random_n(&g->mt, 0x14) == 0 ? 4 : 0;
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 4, v, 0, e->pos, v2_resize(d, 5.0f), s, seed);
+        }
+        e->friction = e->friction * 0.85f;
+        if (!drop) {
+            if (2.0f <= v2_len(e->vel)) {
+                is_sprite_play(&e->sprite, IS_AN_Level4Walking, 0);
+                e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Level4Idle, 0);
+            }
+        }
+    }
+    if (f->coins < 0x18) {
+        if (0xc <= f->coins) {
+            f->state = 2;
+        } else if (5 < f->coins) {
+            f->state = 1;
+        }
+    } else {
+        if (f->state == 2) {
+            e->pos = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+            e->grid_coll = IS_EGC_GROUND;
+            e->ent_coll = 4;
+        }
+        e->coll_damage = 2.5f;
+        f->state = 3;
+    }
+    int took = 0;
+    IsEnt* t = 0 <= e->target ? &g->ent[e->target] : NULL;
+    if (t == NULL || t->dead || t->type != 5) {
+        if (f->state != 3) {
+            V2 follow = pl->pos;
+            float near = 80.0f;
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_type(g, 3, -1, q);
+            for (int k = 0; k < nq && q[k] != s; k++) {
+                int ov = g->ent[q[k]].variant;
+                if (ov == 0x18 || ov == 0x40 || ov == 0x5a || ov == 0x58 || ov == 0x66) {
+                    follow = g->ent[q[k]].pos;
+                    near = 50.0f;
+                }
+            }
+            V2 d = v2_sub(follow, e->pos);
+            float len = v2_len(d);
+            if (near < len) {
+                e->vel = v2_add(e->vel, v2_mul(v2_div(d, len), 0.8f));
+            }
+            if (f->state == 2) {
+                is_familiar_shoot(g, e);
+                if (0 < f->head_frame_delay) {
+                    e->friction = e->friction * 0.2f;
+                }
+            }
+        }
+    } else if (v2_len_sq(v2_sub(t->pos, e->pos)) < 100.0f) {
+        is_collide(g, e, t);
+        if (t->dead) {
+            took = 1;
+            e->target = -1;
+        }
+    } else if (f->state != 3) {
+        e->vel = v2_add(e->vel, v2_mul(v2_norm(v2_sub(t->pos, e->pos)), 1.1f));
+    }
+    if (drop && (is_sprite_finished(&e->sprite, -1) || is_slot_anim_loop(e))) {
+        if (f->state == 1) {
+            is_sprite_play(&e->sprite, IS_AN_Level2Spawn, 1);
+        } else if (f->state == 3) {
+            is_sprite_play(&e->sprite, IS_AN_Level4Spawn, 1);
+        }
+    }
+    if (is_sprite_event(&e->sprite, IS_EV_Spawn)) {
+        uint32_t seed = is_rng_next(&e->drop_rng);
+        is_spawn(g, 5, 0, 0, e->pos, v2(0, 0), s, seed);
+        f->f_10f8--;
+    }
+    if (!drop) {
+        if (f->state == 1) {
+            is_sprite_play(&e->sprite, v2_len_sq(e->vel) <= 1.0f ? IS_AN_Level2Idle
+                : IS_AN_Level2Walking, 0);
+        } else if (f->state == 2) {
+            if (is_sprite_finished(&e->sprite, -1) || is_slot_anim_loop(e)) {
+                is_sprite_play(&e->sprite, 1.0f < v2_len_sq(e->vel) ? IS_AN_Level3Walking
+                    : IS_AN_Level3Idle, 0);
+            }
+        } else if (f->state == 0 && is_sprite_finished(&e->sprite, -1)) {
+            is_sprite_play(&e->sprite, IS_AN_Level1Float, 0);
+        }
+    }
+    if (f->state != 3) {
+        if (f->state != 2 || f->head_frame_delay < 1) {
+            e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
+        }
+        e->friction = e->friction * 0.8f;
+    }
+    if (!took && !is_frame(g, e, 5, 0)) {
+        return;
+    }
+    if (e->target < 0) {
+        int16_t q[IS_MAX_ENT];
+        int nq = is_query_radius(g, e->pos, 200.0f, 0x10, q);
+        float best = 40000.0f;
+        for (int k = 0; k < nq; k++) {
+            const IsEnt* o = &g->ent[q[k]];
+            if (o->type != 5 || o->variant != 0x14 || o->dead || o->u.pickup.price != 0) {
+                continue;
+            }
+            float dd = v2_dist_sq(e->pos, o->pos);
+            if (dd < best) {
+                e->target = q[k];
+                best = dd;
+            }
+        }
+    }
+}
+
 // Entity_Familiar::ai_punchingbag: with an enemy within 50 units the bag stops walking
 // (SubType 1 becomes 0) and evades the mean position of the threats: the unfriendly
 // vulnerable enemies, fireplaces and bombs among them, then the red poops in the cells 50
@@ -32861,8 +33028,6 @@ IS_FN void is_ai_sissy_longlegs(IsGame* g, int s) {
         is_add_blue_spider(g, e->pos);
     }
 }
-
-IS_FN void is_collide(IsGame* g, IsEnt* a, IsEnt* b);
 
 // Entity_Familiar::ai_bumfriend's reward spot: the free pickup cell nearest the point
 // halfway between the bum and the player
@@ -34391,6 +34556,9 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
         is_familiar_follow_parent(g, e);
         is_sprite_play(&e->sprite, IS_AN_FloatDown, 0);
         break;
+    case 0x58:
+        is_ai_bumbo(g, s);
+        break;
     default:
         assert(0);   // the other familiars' AIs
     }
@@ -34424,8 +34592,8 @@ IS_FN void is_familiar_update(IsGame* g, int s) {
 // bags drop their pickup when that count crosses a multiple of 1/rate (BFFS! raises the
 // rate); Mystery Sack rolls its pickup's kind and subtype on its drop RNG every clear, Lil
 // Chest a forced pickup or nothing. A drop is a free cell near the familiar, a seed from
-// the drop RNG's next value, and the Spawn animation. Juicy Sack's and Spider Mod's blue
-// spiders and Bumbo's growth are not ported
+// the drop RNG's next value, and the Spawn animation; level-2 Bumbo may gain a drop. Juicy
+// Sack's and Spider Mod's blue spiders are not ported
 IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e) {
     IsFamiliar* f = &e->u.familiar;
     f->room_clear_count++;
@@ -34501,8 +34669,14 @@ IS_FN void is_familiar_trigger_room_clear(IsGame* g, IsEnt* e) {
         return;
     }
     case 0x58:
+        // Bumbo at level 2 (State 1) adds a drop on its DropSeed's Random(100) (80 with
+        // BFFS!) at most 0x20
+        if (f->state == 1 && is_rng_int(&e->drop_rng, bffs ? 0x50 : 0x64) <= 0x20) {
+            f->f_10f8++;
+        }
+        return;
     case 0x5e:
-        assert(0);   // ThrowBlueSpider (Spider Mod) and Bumbo's level counter
+        assert(0);   // ThrowBlueSpider (Spider Mod)
         return;
     default:
         return;
@@ -40801,6 +40975,13 @@ hit:
         if (!(tr->tear_flags & 0x400000000000ull)) {
             return 1;
         }
+    }
+    // Bumbo's coin tear (1 << 38): a coin (its kind rolled at its Init) at a free spot within
+    // 40 of a vulnerable enemy, on every hit
+    if ((tr->tear_flags & 0x4000000000ull) && is_vulnerable_enemy(o)) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 at = is_find_free_pickup_spawn(g, o->pos, 40.0f, 0);
+        is_spawn(g, 5, 0x14, 0, at, v2(0, 0), -1, seed);
     }
     // Head of the Keeper's coin tear (1 << 42): a penny at a free spot within 40 of a
     // vulnerable enemy on Random(20) == 0

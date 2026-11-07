@@ -3172,6 +3172,16 @@ def items_trinket_walk(g, t, frames, rng, trinket):
     items_walk(g, t, frames, rng, [])
 
 
+def items_bumbo(g, t, frames, rng):
+    # Bumbo (385) among 30 pennies spawned before the first recorded frame: it takes them
+    # and levels up (6, 12 and 24 coins) to its walking form, which hunts the gapers and
+    # bombs them, while its drops come out near the player
+    for i in range(30):
+        x, y = 100 + 40 * (i % 12), 180 + 60 * (i // 12)
+        g.lua("Isaac.Spawn(5, 20, 1, Vector(%d, %d), Vector(0, 0), nil) return 1" % (x, y))
+    items_walk(g, t, frames, rng, [385], bits=2 | 4 | 32 | 64 | 128, foe_types=(10, 10))
+
+
 def walkthrough_item(g, t, frames, rng, item, lua="", **walk):
     # lua: more of the player's setup (hearts) after the item; walk: walkthrough's options
     g.lua("local p = Isaac.GetPlayer(0) p:AddCollectible(%d, 0, true) %s return 1"
@@ -5036,6 +5046,7 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=2 | 4 | 256, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-meat-boy": (lambda g, t, f, r: items_walk(g, t, f, r, [73, 73, 73], bits=2 | 64,
         foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-bumbo": (items_bumbo, ["--set-stage=1", "--set-stage-type=0"]),
     # Robo-Baby (95) shoots one-hit technology beams along the player's shots; Robo-Baby 2.0
     # (267) flies where the shoot buttons point and beams the nearest gaper every 10th frame
     "items-robo-baby": (lambda g, t, f, r: items_walk(g, t, f, r, [95],
