@@ -1078,6 +1078,7 @@ typedef struct IsPlayer {
     int last_pill_colour;           // +0x294c
     int pill_count[47];             // +0x2908 per-effect use counts
     uint8_t extra_anim;             // +0x2604 an extra animation ("Hit") holds the body
+    int monkey_paw;                 // +0x2600 Monkey Paw's black hearts left (3 at Init)
     uint8_t extra_item;             // +0x2605 an item lift animation holds the body
     uint8_t controls_enabled;       // +0x740 ControlsEnabled
     int controls_cooldown;          // +0x744 ControlsCooldown
@@ -5703,6 +5704,8 @@ IS_FN void is_brittle_bones(IsGame* g) {
     is_evaluate_items(g);
 }
 
+IS_FN int is_try_remove_trinket(IsGame* g, int id);
+
 // Entity_Player::TriggerDeath's revives, run when the death animation ends: 1up!, Lazarus
 // or Lazarus' Rags, Dead Cat, Guppy's Collar (its RNG's seed odd: WillPlayerRevive's
 // Random(2) on a copy only predicts), Ankh, Broken Ankh (trinket 0x1c: its RNG's seed a
@@ -6235,12 +6238,22 @@ bone_damage_done:
     // at half a red heart or less: The Polaroid's and The Negative's uses (unported), then at
     // the last soul heart Cursed Skull's teleport (Game::MoveToRandomRoom, unported: the
     // pickup traces hold the trinket, so it asserts here), Umbilical Cord (unported),
-    // Scapular's two soul hearts for its effect and Monkey Paw (unported)
+    // Scapular's two soul hearts for its effect, and Monkey Paw's black heart (a free spot
+    // within 40, seeded before the search) until its third breaks it
     if (p->hearts < 2 && (p->soul_hearts < 1 || (p->hearts < 1 && p->soul_hearts == 1))) {
         assert(!is_has_trinket(g, p, 0x2b) || e->dead);
         if (is_has_collectible(p, 0x8e) && is_has_effect(p, 0x8e) && !e->dead) {
             is_add_soul_hearts(g, 2);
             is_remove_effect(g, 0x8e);
+        }
+        if (is_has_trinket(g, p, 0x14)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+            is_spawn(g, 5, 10, 6, at, v2(0, 0), 0, seed);
+            if (--p->monkey_paw < 1) {
+                is_try_remove_trinket(g, 0x14);
+                p->monkey_paw = 3;
+            }
         }
     }
     p->damage_cooldown = d * 60;
@@ -13460,6 +13473,30 @@ IS_FN int is_max_trinkets(const IsPlayer* p) {
     return is_has_collectible(p, 0x8b) || is_has_collectible(p, 0x1ca) ? 2 : 1;
 }
 
+// Entity_Player::TryRemoveTrinket: the swallowed flag of 0xd, 0x14, 0x17, 0x68, 0x69 and 0x6c
+// clears, then the first slot holding the trinket empties and the later ones move up
+// (TriggerTrinketRemoved acts on Rosary (7) and 0x79 only; the costume only draws)
+IS_FN int is_try_remove_trinket(IsGame* g, int id) {
+    IsPlayer* p = &g->player;
+    if (id == 0x14 || id == 0x17 || id == 0x69 || id == 0xd || id == 0x6c || id == 0x68) {
+        p->swallowed_trinkets[id] = 0;
+    }
+    int max = is_max_trinkets(p);
+    int i = 0;
+    while (i < max && p->trinkets[i] != id) {
+        i++;
+    }
+    if (i == max) {
+        return 0;
+    }
+    for (; i + 1 < max; i++) {
+        p->trinkets[i] = p->trinkets[i + 1];
+    }
+    p->trinkets[i] = 0;
+    assert(id != 7 && id != 0x79);   // TriggerTrinketRemoved
+    return 1;
+}
+
 // Entity_Player::HasTrinket. The rewrites for trinkets 0x15/0x40/0x4b only matter when
 // those trinkets are held, which the traces do not do.
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id) {
@@ -14050,7 +14087,7 @@ IS_FN int is_item_unported(int id) {
 // traces and only its on-damage effect is unported, so that branch asserts in
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
-        3, 4, 8, 14, 16, 19, 20, 23, 25, 32, 33, 40, 46, 48, 53,
+        3, 4, 8, 14, 16, 19, 23, 25, 32, 33, 40, 46, 48, 53,
         59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
         105, 107, 108, 118, 119, 121, 122, 124, 125, 128,
 })
@@ -25448,8 +25485,11 @@ IS_FN void is_ai_poop(IsGame* g, int s) {
                 float now = is_clamp(1.0f, 5.0f, 6.0f - e->hp);
                 uint32_t was = (uint32_t)stage;
                 if ((int)was < (int)now) {
-                    // the burst (three times as many under the special seed 0x17, absent)
+                    // the burst (three times as many under the seed effect 0x17)
                     int k = (int)is_random_n(&g->mt, was) + 1;
+                    if (is_seed_effect(g, 0x17)) {
+                        k = k * 3;
+                    }
                     (void)is_random(&g->mt);   // particle speed
                     is_spawn_particles(g, e->pos, 0x3a, k);
                 }

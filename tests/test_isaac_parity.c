@@ -696,6 +696,7 @@ static void import_player(IsPlayer* p, const uint8_t* b, int file) {
     p->total_damage_taken = G(int, b, 0x28b4);
     p->last_damage_flags = G(uint32_t, b, 0x28b0);
     p->extra_anim = G(uint8_t, b, 0x2604);
+    p->monkey_paw = G(int, b, 0x2600);
     p->extra_item = G(uint8_t, b, 0x2605);
     p->held_visible = G(uint8_t, b, 0x29e0);
     p->golden_slots = G(int, b, 0x2b4c);
@@ -2117,6 +2118,7 @@ static void cmp_player(Diff* d, int frame, const IsPlayer* s, const uint8_t* b,
     CMP_F(last_fire_dir.y);
     CMP_I(hearts);
     CMP_I(extra_anim);
+    CMP_I(monkey_paw);
     CMP_I(soul_hearts);
     CMP_I(damage_cooldown);
     CMP_I(total_damage_taken);

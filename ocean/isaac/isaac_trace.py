@@ -5420,6 +5420,10 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     "trinket-hurt-fish-head": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (29,)),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Monkey Paw (trinket 20): at half a heart or less each hit drops a black heart, the
+    # third breaking it
+    "trinket-hurt-monkey-paw": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (20,),
+        hearts=5, bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-holy-mantle": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 313),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-scapular": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 142),
