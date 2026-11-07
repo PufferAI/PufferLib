@@ -18051,8 +18051,9 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
             || is_has_collectible(p, 0xa9) || is_has_effect(p, 2)) {
         f57 = f57 * 2.1f + 3.0f;
     }
+    // Cancer (trinket 0x27): two frames off, four with Mom's Box as the active item
     if (is_has_trinket(g, p, 0x27)) {
-        assert(0);  // Ouroboros Worm's 0x27fc active-item test
+        f57 = f57 - (p->active_item == 0x1b7 ? 4.0f : 2.0f);
     }
     // Purity's tears aura (its stat 1)
     if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197) && p->purity == 1) {
@@ -18134,8 +18135,11 @@ IS_FN IS_NOINLINE void is_evaluate_fire_delay(IsGame* g) {
         float half = f52 * 0.5f;
         f52 = f52 - (2.0f > half ? 2.0f : half);
     }
+    // Cracked Crown (trinket 0x5c): 0.8 of the delay, twice with Mom's Box
     if (is_has_trinket(g, p, 0x5c)) {
-        assert(0);  // Cancer's TrinketMultiplier loop
+        for (int i = 0; i < 1 + (p->active_item == 0x1b7); i++) {
+            f52 = f52 * 0.8f;
+        }
     }
     // Epiphora: each full 90 of its timer takes a sixth off the delay (half at 270)
     if (is_has_collectible(p, 0x170)) {
@@ -18170,9 +18174,8 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     assert(g->challenge == 0);        // the challenge's damage parameters
     assert(!is_has_effect(p, 0x22) && !is_has_effect(p, 0x53));
     assert(!is_has_effect(p, 0x7e) && !is_has_effect(p, IS_EFFECT_TRINKET + 0x28));
-    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
-        && !is_has_trinket(g, p, 0x50) && !is_has_trinket(g, p, 0x23)
-        && !is_has_trinket(g, p, 0x5c));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
+    int box = p->active_item == 0x1b7;
     float d = 0.0f;
     if (is_has_collectible(p, 7)) {
         d = d + 1.0f;
@@ -18252,6 +18255,16 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
         float add = (float)is_effect_num(p, IS_EFFECT_TRINKET + 0x3a) * 0.5f;
         d = (add < 5.0f ? add : 5.0f) + d;
     }
+    // Black Feather (trinket 0x50): 0.2 a held evil item (0xe6, 0x104, 0x106, 0xd8, 0xd7,
+    // 0x153, 0x158) and evil trinket (0x11, 0x16), doubled by Mom's Box
+    if (is_has_trinket(g, p, 0x50)) {
+        int n = is_num_held(p, 0x158) + is_num_held(p, 0xe6) + is_num_held(p, 0x104)
+            + is_num_held(p, 0x106) + is_num_held(p, 0xd8) + is_num_held(p, 0xd7)
+            + is_num_held(p, 0x153);
+        float k = ((float)n + (float)is_has_trinket(g, p, 0x11))
+            + (float)is_has_trinket(g, p, 0x16);
+        d = k * 0.2f * (box ? 2.0f : 1.0f) + d;
+    }
     // Purity's damage aura (its stat 0)
     if (is_has_collectible(p, 0x197) && is_has_effect(p, 0x197) && p->purity == 0) {
         d = d + 4.0f;
@@ -18281,6 +18294,10 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     }
     float q = d + p->damage_add + (float)p->damage_up;
     d = 0.5f <= q ? q : 0.5f;
+    // Curved Horn (trinket 0x23): 2 more damage, 4 with Mom's Box
+    if (is_has_trinket(g, p, 0x23)) {
+        d = (box ? 4.0f : 2.0f) + d;
+    }
     if (is_has_collectible(p, 0x201)) {
         d = d + 0.1f;
     }
@@ -18352,6 +18369,14 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
     assert(!is_has_collectible(p, 0x1a1));   // the familiar proximity multiplier
     d = d * p->damage_mult;
     poison = p->damage_mult * poison;
+    // Cracked Crown (trinket 0x5c): above 3.5 a third of the excess more (and of the
+    // damage's excess on the poison), twice with Mom's Box
+    if (is_has_trinket(g, p, 0x5c) && 3.5f < d) {
+        for (int i = 0; i < 1 + box; i++) {
+            d = (d - 3.5f) * 0.33f + d;
+            poison = (d - 3.5f) * 0.33f + poison;
+        }
+    }
     if ((g->debug_flags & 8) == 0) {
         q = poison;
     } else {
@@ -18373,9 +18398,7 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
 // Entity_Player::EvaluateItems' shotspeed block (cache flag 4)
 IS_FN void is_evaluate_shotspeed(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
-        && !is_has_trinket(g, p, 0x1b) && !is_has_trinket(g, p, 0x42)
-        && !is_has_trinket(g, p, 0x5c));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
     assert(g->ent[0].variant == 0);
     int a = is_num_held(p, 0x8f);
     int b49 = a != 0 || is_effect_num(p, 0x8f) != 0;
@@ -18416,8 +18439,26 @@ IS_FN void is_evaluate_shotspeed(IsGame* g) {
     if (is_has_effect(p, 0x1ba)) {
         ss = ss + 0.2f;
     }
+    // Whip Worm (trinket 0x1b) adds 0.5, then My Reflection's 1.6 times, Lazy Worm (0x42)
+    // takes 0.5 off, Cracked Crown (0x5c) adds a third of the excess over 1 (fixed before its
+    // loop); Mom's Box as the active item doubles each
+    int box = p->active_item == 0x1b7;
+    if (is_has_trinket(g, p, 0x1b)) {
+        ss = (box ? 1.0f : 0.5f) + ss;
+    }
     if (is_has_collectible(p, 5) || is_has_effect(p, 5)) {
         ss = ss * 1.6f;
+    }
+    if (is_has_trinket(g, p, 0x42)) {
+        ss = ss - (box ? 1.0f : 0.5f);
+    }
+    if (is_has_trinket(g, p, 0x5c)) {
+        float extra = ss - 1.0f;
+        if (0.0f < extra) {
+            for (int i = 0; i < 1 + box; i++) {
+                ss = ss + extra * 0.33f;
+            }
+        }
     }
     assert(g->challenge == 0);   // the challenge shot-speed table
     if (ss < 0.6f) {
@@ -18434,9 +18475,7 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     // the sums below; the other mushrooms' effects and null effect 0x29 (height - 30) do not
     assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
         && !is_has_effect(p, IS_EFFECT_NULL + 0x29));
-    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
-        && !is_has_trinket(g, p, 0x42) && !is_has_trinket(g, p, 0x41)
-        && !is_has_trinket(g, p, 0x5c));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
     assert(g->ent[0].variant == 0);
     assert(g->challenge == 0);
     p->tear_height = -23.75f;
@@ -18565,17 +18604,33 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     if (is_has_collectible(p, 0xd6) || is_has_effect(p, 0xd6)) {
         h = h - 5.0f;
     }
-    // Hook Worm (trinket 0x1a, with the tears weapon) and Ouroboros Worm (0x60), Mom's Box
-    // as the active item doubling each
+    // Hook Worm (trinket 0x1a, with the tears weapon), Lazy Worm (0x42: 4 higher, falling 2
+    // faster), Ouroboros Worm (0x60) and Tape Worm (0x41: twice the height, falling half as
+    // fast), Mom's Box as the active item doubling each (Tape Worm's fall it leaves as is)
     int box = p->active_item == 0x1b7;
     if (is_has_trinket(g, p, 0x1a) && p->weapon_tears) {
         h = h - (box ? 20.0f : 10.0f);
+    }
+    if (is_has_trinket(g, p, 0x42)) {
+        h = h - (box ? 8.0f : 4.0f);
+        fs = (box ? 4.0f : 2.0f) + fs;
     }
     if (is_has_trinket(g, p, 0x60)) {
         h = h - (box ? 8.0f : 4.0f);
         fs = (box ? 4.0f : 2.0f) + fs;
     }
+    if (is_has_trinket(g, p, 0x41)) {
+        h = (box ? 4.0f : 2.0f) * h;
+        fs = (box ? 1.0f : 0.5f) * fs;
+    }
     h = h * p->tear_height_mult;
+    // Cracked Crown (trinket 0x5c): below -23.75 a third of the excess more, twice with
+    // Mom's Box
+    if (is_has_trinket(g, p, 0x5c) && h < -23.75f) {
+        for (int i = 0; i < 1 + box; i++) {
+            h = (h + 23.75f) * 0.33f + h;
+        }
+    }
     if (-5.0f < h) {
         h = -5.0f;
     }
@@ -18590,8 +18645,8 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
         && !is_has_effect(p, 0x78)
         && !is_has_effect(p, 0x79) && !is_has_effect(p, 0x4d) && !is_has_effect(p, 0x12a)
         && !is_has_effect(p, 0x53) && !is_has_effect(p, IS_EFFECT_NULL + 0x2a));
-    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100)
-        && !is_has_trinket(g, p, 0x25) && !is_has_trinket(g, p, 0x5c));
+    assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
+    int box = p->active_item == 0x1b7;
     float m = 0.0f;
     if (p->player_type < 0x12) {
         m = IS_TAB(IS_PLAYER_SPEED_BASE)[p->player_type];
@@ -18643,6 +18698,10 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
         + ((((base + 1.0f) - (float)(b1 + b2) * 0.2f) + (float)b3 * 0.2f)
             - (float)b4 * 0.2f)
         + (float)p->speed_up * 0.2f;
+    // Goat Hoof (trinket 0x25): 0.15 faster, 0.3 with Mom's Box
+    if (is_has_trinket(g, p, 0x25)) {
+        ms = (box ? 0.3f : 0.15f) + ms;
+    }
     if (0 < p->speed_up_2) {
         ms = ms + 0.15f;
     }
@@ -18681,6 +18740,12 @@ IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
         ms = ms + 0.5f;
     }
     ms = ms * p->speed_mult;
+    // Cracked Crown (trinket 0x5c): above 1 a third of the excess more, twice with Mom's Box
+    if (is_has_trinket(g, p, 0x5c) && 1.0f < ms) {
+        for (int i = 0; i < 1 + box; i++) {
+            ms = ms + (ms - 1.0f) * 0.33f;
+        }
+    }
     if (g->challenge == 0x16) {
         ms = ms * 1.75f;
     }

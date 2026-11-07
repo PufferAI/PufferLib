@@ -659,7 +659,9 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   collectible RNG as Entity_Player::Init does), the penny trinkets (Bloody, Burnt, Flat,
   Counterfeit, Butt and Rotten Penny), the five Locusts, Daemon's Tail in TakeDamage, the
   worm trinkets (Pulse, Wiggle, Ring, Flat, Hook and Ouroboros Worm: EvaluateItems' flags,
-  the range block and the tear paths in Entity_Tear::Update) and Blister.
+  the range block and the tear paths in Entity_Tear::Update), Blister, and EvaluateItems'
+  stat trinkets (Whip Worm, Curved Horn, Goat Hoof, Cancer, Tape Worm, Lazy Worm, Black
+  Feather, Cracked Crown; Mom's Box as the active item doubles each).
 - Lasers: HomingLaser::ApplyWiggle and Orbit for the beams; the circle lasers (Tech X's
   ring: init_laser's circle branch, update_circle_laser, ComputeCircleLaser with the
   homing ring's calculate_smooth_tangents, Interpolate's half step, damage()'s circle
@@ -844,8 +846,8 @@ Horse Shoe (82), Meconium (91) **1**, Fish Tail (94), Black Tooth (95), Tonsil (
 Ball (99) **1**, Wish Bone (104), Bag Lunch (105), Crow Heart (107), Walnut (108) **2**, Bat
 Wing (118), Stem Cell (119), Wooden Cross (121), Butter! (122) **2**, Door Stop (124) **1**,
 Extension Cord (125) **1**, Finger Bone (128). Census 24 also met Rosary (7, its
-Bible-upgrade chance), the bulbs (100, 101) and trinkets 27, 35, 37, 57, 65 and 84 in other
-asserts: ported trinkets whose effects reach unported paths.
+Bible-upgrade chance), the bulbs (100, 101) and trinkets 57 and 84 in other asserts:
+ported trinkets whose effects reach unported paths.
 
 ### Pickups, chests and machines
 
