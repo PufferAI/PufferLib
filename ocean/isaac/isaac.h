@@ -3066,6 +3066,7 @@ IS_FN void is_tear_update(IsGame* g, int s);
 IS_FN void is_tear_change_variant(IsGame* g, IsEnt* e, int variant);
 IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
 IS_FN V2 v2_rotated(V2 v, float deg);
+IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN void is_add_fear(IsGame* g, IsEnt* e, int src, int duration);
 IS_FN void is_add_charmed(IsGame* g, IsEnt* e, int duration);
@@ -3289,9 +3290,8 @@ IS_FN void is_tear_splash_damage(IsGame* g, V2 pos, float radius, float damage, 
 IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsTear* t = &e->u.tear;
-    // the flags whose Update branches are not ported: glow, 1 << 57, laser shot and
-    // Ludovico's
-    assert(!(t->tear_flags & 0x1600000100000000ull));
+    // the flags whose Update branches are not ported: glow, laser shot and Ludovico's
+    assert(!(t->tear_flags & 0x1400000100000000ull));
     if (g->frame - e->birth_frame == 1) {
         is_sound(g, 0x99, 2);
     }
@@ -3775,6 +3775,83 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
         (void)is_random(&g->mt);
         is_hook(g, 'U', fx);
     }
+    // Lachryphagy (1 << 57): the bubble hovers at the player's TearHeight (set before its
+    // fall stops) and slows by 0.95 a frame. Past its 10th frame it bursts once its scale
+    // reaches (MaxFireDelay / 10)^2 * sqrt(Damage), kept within 3 and 10, or at
+    // MaxFireDelay * 5 frames (80 to 150), or on a grid hit: 8 tears (12 with the split flag
+    // 0x40, half again with the quad split), the player's FireTear (not an eye, no tractor
+    // beam, no streak end) from it round the circle at ShotSpeed * 10, at half its base
+    // scale and damage with its flags less 0x40, 0x40000, 1 << 57 and 1 << 59 (a bubble
+    // that comes out a blood tear, 1), and it is removed. A living one merges each bubble
+    // within 4 sizes (and within the two sizes, 5 at least) of QueryRadius: the smaller (it
+    // on a tie) is removed, the other set to its base scale plus MaxFireDelay * base / 50
+    // (0.2 to 1) with both damages; a merged-away bubble goes on with the rest of the list.
+    // Brimstone's laser burst is unported
+    if (t->tear_flags & 0x200000000000000ull) {
+        const IsPlayer* p = &g->player;
+        is_tear_set_height(e, p->tear_height);
+        t->falling_accel = 0.0f;
+        t->falling_speed = 0.0f;
+        e->friction = 0.95f * e->friction;
+        if (10 < is_frame_count(g, e)) {
+            float m = (float)p->max_fire_delay / 10.0f;
+            float x = m * m * sqrtf(p->damage);
+            float lim = !(x < 10.0f) ? 10.0f : (3.0f > x ? 3.0f : x);
+            int burst = !(t->scale < lim);
+            if (!burst) {
+                int last = p->max_fire_delay * 5;
+                last = 0x95 < last ? 0x96 : (0x50 < last ? last : 0x50);
+                burst = last <= is_frame_count(g, e) || e->grid_hit;
+            }
+            if (burst) {
+                int n = (t->tear_flags & 0x40) ? 12 : 8;
+                if (t->tear_flags & 0x40000) {
+                    n = (int)((float)n * 1.5f);
+                }
+                assert(!is_has_collectible(p, 0x76));
+                for (int i = 0; i < n; i++) {
+                    uint64_t keep = t->tear_flags & 0xf5fffffffffbffbfull;
+                    V2 dir = is_from_angle((360.0f / (float)n) * (float)i);
+                    V2 v = v2_mul(v2_mul(dir, p->shot_speed), 10.0f);
+                    IsEnt* ce = &g->ent[is_player_fire_tear(g, e->pos, v, 7)];
+                    is_tear_set_scale(ce, 0.5f * t->base_scale);
+                    ce->u.tear.tear_flags = keep;
+                    ce->coll_damage = 0.5f * e->coll_damage;
+                    ce->u.tear.base_damage = ce->coll_damage;
+                    ce->u.tear.multidim = t->multidim;
+                    if (ce->variant == 0x24) {
+                        is_tear_change_variant(g, ce, 1);
+                    }
+                }
+                is_remove(e);
+            }
+            if (!e->dead) {
+                int16_t q[IS_MAX_ENT];
+                int nq = is_query_radius(g, e->pos, (e->size * t->scale) * 4.0f, 4, q);
+                for (int k = 0; k < nq; k++) {
+                    IsEnt* o = &g->ent[q[k]];
+                    if (o->type != 2 || o == e || o->dead
+                            || !(o->u.tear.tear_flags & 0x200000000000000ull)) {
+                        continue;
+                    }
+                    float reach = e->size + o->size;
+                    reach = 5.0f < reach ? reach : 5.0f;
+                    if (!(v2_dist_sq(o->pos, e->pos) <= reach * reach)) {
+                        continue;
+                    }
+                    IsEnt* big = t->scale <= o->u.tear.scale ? o : e;
+                    IsEnt* small = big == o ? e : o;
+                    float base = big->u.tear.base_scale;
+                    float grow = ((float)p->max_fire_delay * base) / 50.0f;
+                    grow = grow <= 0.2f ? 0.2f : (grow < 1.0f ? grow : 1.0f);
+                    is_tear_set_scale(big, grow + base);
+                    big->coll_damage = big->coll_damage + small->coll_damage;
+                    big->u.tear.base_damage = big->coll_damage;
+                    is_remove(small);
+                }
+            }
+        }
+    }
     // Tractor Beam (1 << 40, not Ludovico's): a player's tear not stuck to an enemy rides
     // the player's beam: its velocity turns to the beam's angle at its own speed (reversed
     // for a boomerang (0x100) heading back toward the player) and its position moves onto
@@ -4138,6 +4215,12 @@ IS_FN IsTearHit is_tear_hit_params_mult(IsGame* g, int eye, float mult) {
     }
     if (blood) {
         variant = variant == 0xb ? 0xc : 1;
+    }
+    // Lachryphagy: the tears weapon's (and Monstro's Lung's) tear is its bubble (1 << 57,
+    // variant 0x24)
+    if (is_has_collectible(p, 0x214)) {
+        flags |= 0x200000000000000ull;
+        variant = 0x24;
     }
     // Glaucoma: Random(20) == 0 makes a tear that confuses for good (flag 1 << 45), variant
     // 0x18 (0x19 a blood one)
@@ -14265,7 +14348,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
-        532, 534, 535, 546, 550, 551,
+        534, 535, 546, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
@@ -42814,14 +42897,14 @@ IS_FN void is_tear_flag_effects(IsGame* g, IsEnt* o, IsEnt* t) {
 // flag 0x1000000000000000, which the mask excludes); the orbit (0x10000), the quad split
 // (0x40000), the attractor (0x800000), Proptosis (0x200000), Continuum (1 << 36), Tractor
 // Beam (1 << 40), Mysterious Liquid (1 << 43), Sulfuric Acid's acid (1 << 48), Technology
-// Zero (1 << 55), Pop! (1 << 56) and the worm trinkets' paths (0x400, 0x2000000, 0x4000000,
-// 0x8000000, 0x80000000, 1 << 44) act in the tear's own update only, Holy Light's beam
-// (1 << 37) in ApplyTearFlagEffects. The sticky tears (1 << 35, 1 << 46) stick here; Flat
-// Stone's skip (1 << 59) acts in the update
+// Zero (1 << 55), Pop! (1 << 56), Lachryphagy's bubble (1 << 57) and the worm trinkets'
+// paths (0x400, 0x2000000, 0x4000000, 0x8000000, 0x80000000, 1 << 44) act in the tear's own
+// update only, Holy Light's beam (1 << 37) in ApplyTearFlagEffects. The sticky tears
+// (1 << 35, 1 << 46) stick here; Flat Stone's skip (1 << 59) acts in the update
 IS_FN IS_NOINLINE int is_tear_hit(IsGame* g, IsEnt* t, IsEnt* o) {
     IsTear* tr = &t->u.tear;
     assert(t->variant != 9 && !(tr->tear_flags & ~(0x113ffba8ffd77ffull | 0x20000000000000ull
-        | 0x80000000000000ull | 0x800000000000000ull)));
+        | 0x80000000000000ull | 0x200000000000000ull | 0x800000000000000ull)));
     int ot = o->type;
     if (ot == 4) {
         // A tear fired away from a bomb passes through it during its first three frames.

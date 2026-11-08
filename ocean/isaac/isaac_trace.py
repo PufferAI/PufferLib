@@ -4959,6 +4959,13 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-haemolacria-crickets-body": (lambda g, t, f, r: items_walk(g, t, f, r,
         [531, 224], bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Lachryphagy (532): hovering bubbles (variant 0x24, flag 1 << 57) that slow, merge with
+    # each other and burst into 8 tears at their size limit, their frame limit or a wall;
+    # with Cricket's Body (224) 12 a burst
+    "items-lachryphagy": (lambda g, t, f, r: items_walk(g, t, f, r, [532], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-lachryphagy-crickets-body": (lambda g, t, f, r: items_walk(g, t, f, r,
+        [532, 224], bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # E. Coli (236): a gaper the player touches turns into a poop NPC (245), which the tears
     # break down stage by stage to its drop; with Midas' Touch (202) the poops are golden
     "items-e-coli": (lambda g, t, f, r: items_walk(g, t, f, r, [236], bits=8,

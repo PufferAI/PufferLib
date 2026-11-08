@@ -684,7 +684,10 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   balloon tear (variant 0x23 at 1.71 of the scale, lobbed by FireTearEx), the blood trail
   every other frame and explode_balloon's burst of 6 to 11 blood tears (3 to 5 with the
   Lung, halved on a Flat Stone skip); the balloon's laser and bomb bursts (Brimstone,
-  Technology, Tech X, Dr. Fetus) assert.
+  Technology, Tech X, Dr. Fetus) assert. Lachryphagy: its bubble (flag 1 << 57, variant
+  0x24) hovers at TearHeight, slows by 0.95, merges with the bubbles it meets and bursts
+  into 8 tears (12 with the split flag, half again with the quad split) at its size or
+  frame limit or on a wall (Brimstone's laser burst asserts).
 - Items and familiars: Evil Eye (the shot turned into the eye effect 1000.0x54), Lil
   Spewer (its creep chains, ShootSpewerCreep and update_spewer_creep, and its colour
   change on a pill).
@@ -717,24 +720,29 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   ones), a lethal hit with a revive due 15, the weapon block 10 (Mom's Knife 6, Dr. Fetus
   4), Mystery Egg's hatchling 3, UTurn 3, then twos and ones; no NPC type without an AI.
   E. Coli, Monkey Paw, UTurn and the fleeing dip came after it.
+- Census 26 (6bb8f0db, after the trinket batches, 2000 episodes): 91 faults (4.5%). By
+  site: unported collectibles 32 (Marked 8, the Ludovico Technique 7, Fruit Cake 5,
+  Lachryphagy 4, Epic Fetus 3, Haemolacria 3, Cursed Eye 2), a lethal hit with a revive
+  due 15, the weapon block 14 (Dr. Fetus 9, Mom's Knife 5), Mystery Egg's hatchling 3,
+  UpdateChildStatusEffects 3, trinkets 2 (Broken Remote, Missing Poster), then twos and
+  ones. Haemolacria and Lachryphagy came after it.
 
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
-1. **Collectibles** (33 faults on pickup and 10 in the weapon block in census 25): the
+1. **Collectibles** (32 faults on pickup and 14 in the weapon block in census 26): the
    revives first (15 lethal hits: Lazarus' Rags, Ankh, Judas' Shadow, Broken Ankh and
    Guppy's Collar pick up and assert at the lethal hit, `is_player_revives`: the death
    animation, TriggerDeath's revive with its room transition and the characters they turn
    into are next, verified against the death traces; 1up! and Dead Cat still assert on
-   pickup for their familiars), then Marked 7 (the target effect 1000.0x1e that fire and
-   control_shooting steer), the weapons (the Ludovico Technique 5, Mom's Knife 6, Dr. Fetus
-   4, Epic Fetus 3; Haemolacria's 3 since ported), Fruit Cake 5 (its random flag, bits
-   0-59 but 40, needs bits 11, 15, 17, 28-30, 32, 34, 38, 50, 51, 54, 57 and 58 in the
-   tear's hit and update), Lachryphagy 4, Cursed Eye 2. Census counts per item are in the
-   inventory below.
-2. **Trinkets** (19, Liberty Cap's 4 and Monkey Paw's 1 since ported): twos and ones
-   (inventory below). **Familiars** (3): Mystery Egg's hatchling needs
+   pickup for their familiars), then Marked 8 (the target effect 1000.0x1e that fire and
+   control_shooting steer), the weapons (Dr. Fetus 9, the Ludovico Technique 7, Mom's
+   Knife 5, Epic Fetus 3), Fruit Cake 5 (its random flag, bits 0-59 but 40, needs bits 11,
+   15, 17, 28-30, 32, 34, 38, 50, 51, 54 and 58 in the tear's hit and update), Cursed Eye
+   2. Census counts per item are in the inventory below.
+2. **Trinkets** (2 in census 26: Broken Remote, Missing Poster): ones (inventory below).
+   **Familiars** (3): Mystery Egg's hatchling needs
    AddCharmed(-1)'s EntityList::MakePersistent, like a charmed portal's child; Spider Mod's
    spider. **Laser flags** (1): HomingLaser::ApplyHook, which reads the Manager's frame
    counter (Isaac.GetFrameCount, which the sim does not keep yet), as do ApplyWiggle's
@@ -812,13 +820,13 @@ real-game runner applies the same mask, so the policy cannot use most of what it
 
 ## Inventory
 
-### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 66)
+### Collectibles that assert on pickup (`IS_ITEM_UNPORTED`, 65)
 
 By the first pool the item appears in (greed mode's pools aside); **bold** numbers are
-census 24's faults on it (2000 episodes, 8 November).
+census 26's faults on it (2000 episodes, 8 November).
 
-**Treasure (6):** Epic Fetus (168) **3**, Cursed Eye (316), The Ludovico Technique (329)
-**8**, Marked (394) **4**, Fruit Cake (418) **6**, Lachryphagy (532) **3**.
+**Treasure (5):** Epic Fetus (168) **3**, Cursed Eye (316) **2**, The Ludovico Technique
+(329) **7**, Marked (394) **8**, Fruit Cake (418) **5**.
 
 **Shop (30):** The Ladder (60), The Battery (63), 9 Volt (116), Mom's Purse (139), Mom's Key
 (199), Sharp Plug (205), BFFS! (247), Hive Mind (248), There's Options (249), Starter Deck
@@ -836,7 +844,7 @@ Cambion Conception (412), Black Powder (420), My Shadow (433), Death's List (530
 Circle of Protection (423), Glyph of Balance (464), Eucharist (499).
 
 **Secret (4):** 1up! (11, familiar), Missing No. (258), Eye of Greed (450), Dad's Ring
-(546). **Golden chest (1):** IV Bag (135, active) **1**. **Demon beggar (1):** Little Horn
+(546). **Golden chest (1):** IV Bag (135, active). **Demon beggar (1):** Little Horn
 (503). **No pool (7):** Skatole (9), Key Piece 1 and 2 (238, 239, familiars), The Polaroid
 (327), The Negative (328), Broken Shovel (550, active; 551).
 
