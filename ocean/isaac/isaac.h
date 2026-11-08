@@ -3065,6 +3065,7 @@ IS_FN int is_check_line(const IsRoom* r, V2 a, V2 b, int mode, int path_limit, i
 IS_FN void is_tear_update(IsGame* g, int s);
 IS_FN void is_tear_change_variant(IsGame* g, IsEnt* e, int variant);
 IS_FN void is_spawn_particles(IsGame* g, V2 p, int variant, int count);
+IS_FN V2 v2_rotated(V2 v, float deg);
 IS_FN int is_has_trinket(const IsGame* g, const IsPlayer* p, int id);
 IS_FN void is_add_fear(IsGame* g, IsEnt* e, int src, int duration);
 IS_FN void is_add_charmed(IsGame* g, IsEnt* e, int duration);
@@ -3554,6 +3555,44 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
                 is_hook(g, 'E', c);   // the child's own update, inside the parent's
             }
         }
+        // Haemolacria's balloon bursts (Entity_Tear::explode_balloon) into Random(n) + n blood
+        // tears, n 6 (3 with Monstro's Lung), half of them rounded up for a skip: each seeded
+        // off the MT and flung at 10 times the player's ShotSpeed Random() * 360 degrees
+        // round, the tear's parent its spawner (but not its parent), at (Random() * 0.5 +
+        // 0.75) of the balloon's damage / 1.5 and 0.55 of its scale, from its height (-6 at
+        // the lowest), falling (Random() * 0.75 + 0.5) times half the player's TearHeight at
+        // 1.3, updated at once. Brimstone's, Technology's, Tech X's and Dr. Fetus' bursts are
+        // unported (the weapon block asserts them)
+        if (e->variant == 0x23 || e->variant == 0x25 || e->variant == 0x26) {
+            const IsPlayer* p = &g->player;
+            assert(e->variant == 0x23 && !is_has_collectible(p, 0x76)
+                && !is_has_collectible(p, 0x44) && !is_has_collectible(p, 0x18b));
+            uint32_t n = is_has_collectible(p, 0xe5) ? 3 : 6;
+            int k = (int)(is_random_n(&g->mt, n) + n);
+            if (skip) {
+                k = (k + 1) / 2;
+            }
+            for (int i = 0; i < k; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                float r = is_random(&g->mt);
+                V2 cv = v2_rotated(v2(10.0f * p->shot_speed, 0.0f), 360.0f * r);
+                int c = is_spawn(g, 2, 1, 0, e->pos, cv, e->parent, seed);
+                IsEnt* ce = &g->ent[c];
+                ce->u.tear.tear_flags &= 0xedffffffffffffffull;
+                float f = 0.5f * is_random(&g->mt) + 0.75f;
+                ce->coll_damage = (e->coll_damage / 1.5f) * f;
+                ce->u.tear.base_damage = ce->coll_damage;
+                is_tear_set_scale(ce, (t->scale * f) * 0.55f);
+                is_tear_set_height(ce, t->height <= -6.0f ? t->height : -6.0f);
+                float half = 0.5f * p->tear_height;
+                float r2 = is_random(&g->mt);
+                ce->u.tear.falling_accel = 1.3f;
+                ce->u.tear.falling_speed = (r2 * 0.75f + 0.5f) * half;
+                ce->u.tear.multidim = t->multidim;
+                is_tear_update(g, c);
+                is_hook(g, 'E', c);   // the burst tear's own update, inside the balloon's
+            }
+        }
         if (v != 0) {
             is_mt_u32(&g->mt);
             is_cosmetic_effect(g, v);
@@ -3719,6 +3758,22 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
     }
     if (t->tear_flags & 0x800000) {
         is_update_strange_attractor(g, e->pos);
+    }
+    // Haemolacria's balloons (0x23, 0x25, 0x26) trail blood every other frame: a cosmetic
+    // effect (0x6f; 0x58 for 0x26) seeded and flung off the MT (RandomU32, Random(),
+    // RandomUnitVector), then its fade (not 0x58's) and scale rolls, updated at once
+    if ((e->variant == 0x23 || e->variant == 0x25 || e->variant == 0x26)
+            && is_frame(g, e, 2, 0)) {
+        int fx = e->variant == 0x26 ? 0x58 : 0x6f;
+        is_mt_u32(&g->mt);
+        (void)is_random(&g->mt);
+        (void)is_random_unit_vector(g);
+        is_cosmetic_effect(g, fx);
+        if (fx == 0x6f) {
+            (void)is_random(&g->mt);
+        }
+        (void)is_random(&g->mt);
+        is_hook(g, 'U', fx);
     }
     // Tractor Beam (1 << 40, not Ludovico's): a player's tear not stuck to an enemy rides
     // the player's beam: its velocity turns to the beam's angle at its own speed (reversed
@@ -4262,15 +4317,25 @@ IS_FN IsTearHit is_tear_hit_params_mult(IsGame* g, int eye, float mult) {
             height = height + height;
         }
     }
-    // the tears weapon: an explosive tear at 0.4 of the scale, a quad split at 1.2, and the
-    // Forgotten's bone tear
+    // the tears weapon: an explosive tear at 0.4 of the scale, a quad split at 1.2, then
+    // Haemolacria's balloon (0x23; 0x25 with Brimstone, Technology or Tech X, 0x26 with Dr.
+    // Fetus) at 1.71 of the scale, else the Forgotten's bone tear
     if ((flags & 0x1000000000001000ull) == 0x1000) {
         scale = scale * 0.4f;
     }
     if ((flags & 0x1000000000040000ull) == 0x40000) {
         scale = scale * 1.2f;
     }
-    if (p->player_type == 0x10 && variant != 8) {
+    if (is_has_collectible(p, 0x213)) {
+        variant = 0x23;
+        if (is_has_collectible(p, 0x76) || is_has_collectible(p, 0x44)
+                || is_has_collectible(p, 0x18b)) {
+            variant = 0x25;
+        } else if (is_has_collectible(p, 0x34)) {
+            variant = 0x26;
+        }
+        scale = scale * 1.71f;
+    } else if (p->player_type == 0x10 && variant != 8) {
         variant = 0x1d;
     }
     IsTearHit h = {variant, flags, dmg, scale, height};
@@ -4349,6 +4414,14 @@ IS_FN int is_player_fire_tear(IsGame* g, V2 pos, V2 vel, uint32_t fire) {
         e->u.tear.knockback_mult = 3.0f;
     } else if (is_has_collectible(p, 0x167)) {
         e->u.tear.knockback_mult = 2.0f;
+    }
+    // Haemolacria's balloons (0x23, 0x25, 0x26) are lobbed, not with Tiny Planet: a fall
+    // speed of TearHeight * 0.75 / ShotSpeed * (23.75 / -TearHeight), accelerating 1.3
+    if ((e->variant == 0x23 || e->variant == 0x25 || e->variant == 0x26)
+            && !is_has_collectible(p, 0xe9)) {
+        e->u.tear.falling_speed = ((0.75f * p->tear_height) / p->shot_speed)
+            * (23.75f / -p->tear_height);
+        e->u.tear.falling_accel = 1.3f;
     }
     // Flat Stone: the tear leaves rising at 15 plus the player's fall speed, accelerating 3
     if (is_has_collectible(p, 0x21c)) {
@@ -4841,8 +4914,9 @@ IS_FN void is_player_fire(IsGame* g, V2 shoot, int any) {
                     v = v2_mul(v, is_random(&g->mt) * 0.2f + 0.7f);
                 }
                 is_moms_eye_tears(g, v);
-                // (Haemolacria's 5 or 7 and Dr. Fetus' 5 bombs are other weapons' items)
-                int n = 12;
+                // Haemolacria makes it 7 balloons (5 with Brimstone, and Dr. Fetus' 5 bombs:
+                // both unported weapons)
+                int n = is_has_collectible(p, 0x213) ? 7 : 12;
                 IsMultiShot ms;
                 is_get_multishot_params(g, &ms);
                 int per = (int)ceilf((float)(n + (int)((float)ms.count * ((float)n / 5.0f)))
@@ -14191,7 +14265,7 @@ IS_TABLE(int16_t, IS_ITEM_UNPORTED, [], {
         412, 413, 414, 418, 420, 423, 424, 425, 433,
         434, 450, 451,
         464, 479, 499, 503, 505, 514, 520, 521, 530,
-        531, 532, 534, 535, 546, 550, 551,
+        532, 534, 535, 546, 550, 551,
 })
 
 IS_FN int is_item_unported(int id) {
@@ -19281,18 +19355,22 @@ IS_FN void is_evaluate_items(IsGame* g) {
     uint32_t d = p->dirty;
     if (d & 0x100) {
         // the weapon-type flags (+0x2628 + WeaponType): the Forgotten's bone, Azazel's
-        // Brimstone and the weapon items (Epic Fetus, Haemolacria, Mom's Knife, Dr. Fetus,
-        // Brimstone, the Ludovico Technique) are unported; past them Tech X is its own
+        // Brimstone and the weapon items (Epic Fetus, Mom's Knife, Dr. Fetus, Brimstone, the
+        // Ludovico Technique) are unported. Haemolacria keeps the tears (Monstro's Lung's own
+        // weapon with it), sets no laser flag and turns the shot into its balloon (whose
+        // burst fires Technology's and Tech X's lasers: unported); past it Tech X is its own
         // weapon (9), then Technology the laser weapon (3), then Monstro's Lung its own (7),
         // else the tears (1). The player has none of the weapon entities (+0x2640, +0x2668,
         // +0x26d0) a change of the flags resets
-        static const int16_t weapons[6] = {0xa8, 0x213, 0x72, 0x34, 0x76, 0x149};
+        static const int16_t weapons[5] = {0xa8, 0x72, 0x34, 0x76, 0x149};
         assert(p->player_type != 0x10 && p->player_type != 7);
-        for (int k = 0; k < 6; k++) {
+        for (int k = 0; k < 5; k++) {
             assert(!is_has_collectible(p, weapons[k]));
         }
-        p->wflags.techx = (int8_t)is_has_collectible(p, 0x18b);
-        p->wflags.laser = (int8_t)is_has_collectible(p, 0x44);
+        int haemo = is_has_collectible(p, 0x213);
+        assert(!haemo || (!is_has_collectible(p, 0x44) && !is_has_collectible(p, 0x18b)));
+        p->wflags.techx = (int8_t)(!haemo && is_has_collectible(p, 0x18b));
+        p->wflags.laser = (int8_t)(!haemo && is_has_collectible(p, 0x44));
         assert(!(p->wflags.techx && p->wflags.laser));   // Tech X's rings with Technology
         p->wflags.lungs = (int8_t)(!p->wflags.techx && !p->wflags.laser
             && is_has_collectible(p, 0xe5));

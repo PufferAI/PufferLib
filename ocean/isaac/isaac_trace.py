@@ -4950,6 +4950,15 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "items-flat-stone-crickets-body": (lambda g, t, f, r: items_walk(g, t, f, r,
         [540, 224], bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    # Haemolacria (531): lobbed blood balloons (variant 0x23, 1.71 of the scale) that trail
+    # blood every other frame and burst into 6 to 11 blood tears; with Monstro's Lung (229)
+    # 7 of them a charged shot, 3 to 5 each; with Cricket's Body (224) the split
+    "items-haemolacria": (lambda g, t, f, r: items_walk(g, t, f, r, [531], bits=8,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-haemolacria-lung": (lambda g, t, f, r: items_walk(g, t, f, r, [531, 229],
+        bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "items-haemolacria-crickets-body": (lambda g, t, f, r: items_walk(g, t, f, r,
+        [531, 224], bits=8, foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     # E. Coli (236): a gaper the player touches turns into a poop NPC (245), which the tears
     # break down stage by stage to its drop; with Midas' Touch (202) the poops are golden
     "items-e-coli": (lambda g, t, f, r: items_walk(g, t, f, r, [236], bits=8,
