@@ -54,6 +54,7 @@ static struct {
     int n_base;
     int lines[ISAAC_FAULT_LINES];   // per isaac.h line, the episodes its assert ended
     long faults;                    // their sum, for the periodic snapshot
+    long nonfinite;                 // steps isaac_finite zeroed a value of
     int rendering;
 } g_isaac;
 
@@ -79,6 +80,33 @@ static void isaac_tally(int line) {
             copy[l] = __atomic_load_n(&g_isaac.lines[l], __ATOMIC_RELAXED);
         }
         isaac_report_faults(copy);
+    }
+}
+
+// A non-finite observation or reward would turn the trainer's losses NaN for good (the 8
+// November depth run's at 2.18B steps, its returns finite): each such value is zeroed, and
+// the first twenty report where their env was, so the sim's source can be found
+static void isaac_finite(Env* env) {
+    Agent* a = &env->agents[0];
+    int first = -1, n = 0;
+    for (int k = 0; k < IS_OBS_SIZE; k++) {
+        if ((__bfloat16_as_ushort(a->observations[k]) & 0x7f80) == 0x7f80) {
+            first = first < 0 ? k : first;
+            n++;
+            a->observations[k] = __float2bfloat16(0.0f);
+        }
+    }
+    int reward = !isfinite(a->rewards[0]);
+    if (n == 0 && !reward) {
+        return;
+    }
+    if (reward) {
+        a->rewards[0] = 0.0f;
+    }
+    if (__atomic_add_fetch(&g_isaac.nonfinite, 1, __ATOMIC_RELAXED) <= 20) {
+        fprintf(stderr, "isaac: %d non-finite observation values (the first at %d), reward %s: "
+            "stage %d, room type %d, frame %d\n", n, first, reward ? "non-finite" : "finite",
+            env->g.stage, env->g.room.type, env->g.frame);
     }
 }
 
@@ -109,6 +137,7 @@ void puf_reset(Env* env) {
     isaac_cpu_reset(env);
     a->rewards[0] = 0.0f;
     a->terminals[0] = 0.0f;
+    isaac_finite(env);
 }
 
 void puf_step(Env* env) {
@@ -128,6 +157,7 @@ void puf_step(Env* env) {
         // else the ended episode was logged and its reward and terminal written: only its
         // successor's floor faulted
         isaac_cpu_reset(env);
+        isaac_finite(env);
         return;
     }
     isaac_jmp = &jb;
@@ -135,6 +165,7 @@ void puf_step(Env* env) {
         a->rewards, a->terminals);
     isaac_jmp = NULL;
     is_action_mask(&env->g, a->action_mask);
+    isaac_finite(env);
 }
 
 // Called for every env: the first call reports the faults and frees the base states
@@ -145,6 +176,10 @@ void puf_close(Env* env) {
     }
     if (g_isaac.bases) {
         isaac_report_faults(g_isaac.lines);
+        if (g_isaac.nonfinite > 0) {
+            fprintf(stderr, "isaac: %ld steps had a non-finite value zeroed\n",
+                g_isaac.nonfinite);
+        }
         free(g_isaac.bases);
         g_isaac.bases = NULL;
     }

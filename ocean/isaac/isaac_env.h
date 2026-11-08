@@ -229,13 +229,16 @@ IS_FN static float isaac_gains(Env* env, const IsaacConfig* c) {
     return r;
 }
 
+// The enemies the player can hit (Entity::IsVulnerableEnemy), whose HP isaac_hits pays as
+// it goes: Gemini's eighteen umbilical cords (0x4f.20, 140 HP each) never are, and as live
+// enemies their removal with Gemini paid 2520 HP and 18 kills, 52 in one step
 IS_FN static void isaac_snapshot(Env* env) {
     const IsGame* g = &env->g;
     for (int s = 0; s < IS_MAX_ENT; s++) {
         const IsEnt* e = &g->ent[s];
-        int live = is_obs_live_enemy(e);
-        env->id[s] = live ? e->init_seed + 1 : 0;
-        env->hp[s] = live ? e->hp : 0.0f;
+        int hit = is_vulnerable_enemy(e);
+        env->id[s] = hit ? e->init_seed + 1 : 0;
+        env->hp[s] = hit ? e->hp : 0.0f;
     }
 }
 
