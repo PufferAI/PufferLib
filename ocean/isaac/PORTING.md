@@ -663,7 +663,10 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   stat trinkets (Whip Worm, Curved Horn, Goat Hoof, Cancer, Tape Worm, Lazy Worm, Black
   Feather, Cracked Crown; Mom's Box as the active item doubles each), Monkey Paw (its
   black hearts at half a heart, `IsPlayer.monkey_paw` +0x2600 imported and compared,
-  TryRemoveTrinket).
+  TryRemoveTrinket), Liberty Cap (a room's mushroom effect: the effects' stats in
+  EvaluateItems; Odd Mushroom (Thin)'s damage now reads its effect too), and in
+  TakeDamage Walnut (a blast's four drops), Bag Lunch, Wish Bone and Finger Bone; Black
+  Tooth's tooth in GetTearHitParams.
 - Lasers: HomingLaser::ApplyWiggle, Orbit and UTurn (My Reflection's boomerang: the curve
   easing toward the parent's sideways speed) for the beams; the circle lasers (Tech X's
   ring: init_laser's circle branch, update_circle_laser, ComputeCircleLaser with the
@@ -719,9 +722,8 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
    4, Epic Fetus 3, Haemolacria 3), Fruit Cake 5 (its random flag, bits 0-59 but 40, needs
    bits 11, 15, 17, 28-30, 32, 34, 38, 50, 51, 54, 57 and 58 in the tear's hit and update),
    Lachryphagy 4, Cursed Eye 2. Census counts per item are in the inventory below.
-2. **Trinkets** (19): Liberty Cap 4 (its mushroom effects: EvaluateItems' blocks for 0x47,
-   0x78 and 0x79 as effects, the player sprite scale and size, The Compass' effect), then
-   twos and ones (inventory below). **Familiars** (3): Mystery Egg's hatchling needs
+2. **Trinkets** (19, Liberty Cap's 4 and Monkey Paw's 1 since ported): twos and ones
+   (inventory below). **Familiars** (3): Mystery Egg's hatchling needs
    AddCharmed(-1)'s EntityList::MakePersistent, like a charmed portal's child; Spider Mod's
    spider. **Laser flags** (1): HomingLaser::ApplyHook, which reads the Manager's frame
    counter (Isaac.GetFrameCount, which the sim does not keep yet), as do ApplyWiggle's
@@ -854,24 +856,23 @@ Circle of Protection (423), Glyph of Balance (464), Eucharist (499).
 Temporary effects whose stat blocks assert while one is active (the item's, card's or
 pill's effect, not the item held): Spoon Bender (3), My Reflection (5), Magic Mushroom
 (12), Transcendence (20), The Bible (33), Book of Belial (34), Kamikaze (40), Mom's Pad
-(41), Bob's Rotten Head (42), The Hourglass (66), Mini Mush (71), My Little Unicorn (77),
-The Nail (83), Mom's Contacts (110), Ouija Board (115), Odd Mushroom (120, 121), Razor
+(41), Bob's Rotten Head (42), The Hourglass (66), My Little Unicorn (77),
+The Nail (83), Mom's Contacts (110), Ouija Board (115), Razor
 Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214), Death's Touch
 (237), Fire Mind (257), Proptosis (261), Unicorn Stump (298), Mysterious Liquid (317), The
 Wiz (358), Milk! (436), the trinket effects of Red Patch, trinket 60 and Bat Wing, and the
 null items 41 and 42: the `is_evaluate_*` asserts.
 
-### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 36)
+### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 30)
 
 AAA Battery (3), Broken Remote (4) **1**, Cartridge (8) **1**, Callus (14), Mom's Toenail
 (16), Paper Clip (19) **1**, Missing Poster (23), Mysterious Candy
-(25), Liberty Cap (32) **2**, Umbilical Cord (33) **1**, Red Patch
+(25), Umbilical Cord (33) **1**, Red Patch
 (40), Isaac's Fork (46), A Missing Page (48), Tick (53), Cain's Eye (59), Eve's Bird Foot
 (60) **1**, Cracked Dice (67) **1**, Faded Polaroid (69), Endless Nameless (79), Golden
-Horse Shoe (82), Meconium (91) **1**, Fish Tail (94), Black Tooth (95), Tonsil (97), Super
-Ball (99) **1**, Wish Bone (104), Bag Lunch (105), Crow Heart (107), Walnut (108) **2**, Bat
-Wing (118), Stem Cell (119), Wooden Cross (121), Butter! (122) **2**, Door Stop (124) **1**,
-Extension Cord (125) **1**, Finger Bone (128). Census 24 also met Rosary (7, its
+Horse Shoe (82), Meconium (91) **1**, Fish Tail (94), Tonsil (97), Super Ball (99) **1**,
+Crow Heart (107), Bat Wing (118), Stem Cell (119), Wooden Cross (121), Butter! (122) **2**,
+Door Stop (124) **1**, Extension Cord (125) **1**. Census 24 also met Rosary (7, its
 Bible-upgrade chance), the bulbs (100, 101) and trinkets 57 and 84 in other asserts:
 ported trinkets whose effects reach unported paths.
 

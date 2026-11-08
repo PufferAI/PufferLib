@@ -4010,6 +4010,14 @@ def items_hurt(g, t, frames, rng, ids, trinkets=(), hearts=0, soul=0, bits=2 | 8
     walk(g, t, frames, rng, False, bits)
 
 
+def trinket_walnut_bombs(g, t, frames, rng):
+    # Walnut (trinket 108) held while the player drops a bomb every 40 frames at its feet
+    # ("debug 3" keeps the run alive, and TakeDamage still runs on each blast)
+    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) p:AddTrinket(108) '
+        'p:AddBombs(30) return 1')
+    walk(g, t, frames, rng, bits=2 | 8 | 32 | 128, bomb=40)
+
+
 def grids(g, t, frames, rng):
     # the grid entities a player's bombs destroy in the start room: the poop variants that
     # need no other slice (red, golden, rainbow, black), webs, pits, a TNT block and a lock
@@ -5373,6 +5381,11 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-locust-conquest": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 117,
         onehit=False, bits=64), ["--set-stage=1", "--set-stage-type=0"]),
+    # Liberty Cap (trinket 32): each room's entry, one time in four, adds the effect of a
+    # mushroom (The Compass, Mini Mush, Odd Mushroom Thick or Thin) for the room: the stats
+    # come and go with the rooms
+    "walkthrough-liberty-cap": (lambda g, t, f, r: walkthrough_trinket(g, t, f, r, 32),
+        ["--set-stage=1", "--set-stage-type=0"]),
     # Bloody (49), Burnt (50), Flat (51) and Counterfeit (52) Penny: a coin's pickup rolls a
     # half heart, a bomb, a key or a coin more on the trinket's RNG; Butt Penny (24) farts,
     # Rotten Penny (126) sends a blue fly
@@ -5430,6 +5443,20 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # third breaking it
     "trinket-hurt-monkey-paw": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (20,),
         hearts=5, bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
+    # Wish Bone (104) and Bag Lunch (105): one hit in 50 drops a collectible (Lunch) and
+    # breaks the trinket; Finger Bone (128): one hit in 50 adds a bone heart
+    "trinket-hurt-wish-bone": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (104,),
+        bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-hurt-bag-lunch": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (105,),
+        bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-hurt-finger-bone": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (128,)),
+        ["--set-stage=1", "--set-stage-type=0"]),
+    # Walnut (108): the player's own bombs crack it one blast in three, dropping a trinket,
+    # a heart, a key and a coin
+    "trinket-walnut-bombs": (trinket_walnut_bombs, ["--set-stage=1", "--set-stage-type=0"]),
+    # Black Tooth (95): one shot in 33 is a poisonous black tooth
+    "trinket-black-tooth": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 95),
+        ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-holy-mantle": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 313),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-scapular": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 142),

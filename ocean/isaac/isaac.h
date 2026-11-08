@@ -3452,9 +3452,9 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             snd = 0x96;
             v = 0xb;
             break;
-        case 2:
-            // Tough Love's tooth: eight tooth particles at Random() * 3 + 2 speed, a dropped
-            // Random(), then the 0x61 splash
+        case 2: case 0x1e:
+            // Tough Love's tooth (and Black Tooth's, tinted): eight tooth particles at
+            // Random() * 3 + 2 speed, a dropped Random(), then the 0x61 splash
             snd = 0xb5;
             v = 0x61;
             (void)is_random(&g->mt);
@@ -3487,8 +3487,7 @@ IS_FN IS_NOINLINE void is_tear_update(IsGame* g, int s) {
             v = 0;
             break;
         default:
-            // variants 4 and 0x1e splash with Game::SpawnParticles bursts instead of an
-            // effect entity
+            // variant 4 (and the ones outside 0..0x26) splash with no effect entity
             assert(0);
             snd = 0;
             v = 0;
@@ -4233,6 +4232,16 @@ IS_FN IsTearHit is_tear_hit_params_mult(IsGame* g, int eye, float mult) {
         if (is_random_n(&g->mt, n < 0 ? 0 : (uint32_t)n) == 0) {
             variant = 2;
             dmg = p->damage * 3.2f;
+        }
+    }
+    // Black Tooth (trinket 0x5f): Random(33 - Luck) == 0 makes a poisonous black tooth
+    // (variant 0x1e) of twice the player's damage
+    if (is_has_trinket(g, p, 0x5f)) {
+        int n = 0x21 - (int)p->luck;
+        if (is_random_n(&g->mt, n < 0 ? 0 : (uint32_t)n) == 0) {
+            flags |= 0x10;
+            variant = 0x1e;
+            dmg = p->damage + p->damage;
         }
     }
     // Apple: Random(15 - Luck) == 0 makes a razor (0x1c) of 4 times the player's damage
@@ -5705,6 +5714,7 @@ IS_FN void is_brittle_bones(IsGame* g) {
 }
 
 IS_FN int is_try_remove_trinket(IsGame* g, int id);
+IS_FN void is_add_bone_hearts(IsGame* g, int n);
 
 // Entity_Player::TriggerDeath's revives, run when the death animation ends: 1up!, Lazarus
 // or Lazarus' Rags, Dead Cat, Guppy's Collar (its RNG's seed odd: WillPlayerRevive's
@@ -5732,9 +5742,21 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     if (is_has_collectible(p, 0x114) && !(flags & 0x800)) {
         return 0;
     }
+    // Walnut (trinket 0x6c): a blast cracks it one time in three (its RNG's Random(100)
+    // under 33): a trinket, a heart, a key and a coin each at a free spot within 40, seeded
+    // off the same RNG before the search, and the walnut is gone
+    if (is_has_trinket(g, p, 0x6c) && (flags & 4)
+            && is_rng_int(&p->trinket_rng[0x6c], 100) < 0x21) {
+        static const int16_t drops[4] = {0x15e, 10, 0x1e, 0x14};
+        for (int i = 0; i < 4; i++) {
+            uint32_t seed = is_rng_next(&p->trinket_rng[0x6c]);
+            V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+            is_spawn(g, 5, drops[i], 0, at, v2(0, 0), 0, seed);
+        }
+        is_try_remove_trinket(g, 0x6c);
+    }
     // Pyromaniac: fire does nothing; a blast heals a full heart (and shows its heart effect
-    // 0x31; no heal in challenge 25), or does nothing at full red health. Trinket 0x6c's
-    // blast drops come before it in the game: unported
+    // 0x31; no heal in challenge 25), or does nothing at full red health
     if (is_has_collectible(p, 0xdf)) {
         if (flags & 2) {
             return 0;
@@ -6084,6 +6106,21 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     if (is_has_collectible(p, 0x1f6)) {
         is_zit_effect(g, is_from_angle(is_random(&g->mt) * 360.0f));
     }
+    // Tonsil (trinket 0x61) is unported. Bag Lunch (0x69): one hit in 50 (its RNG) drops
+    // Lunch (0x16) at a free spot within 40 (a global seed) and the trinket is gone; Wish
+    // Bone (0x68) likewise a room-pool collectible seeded off its own RNG
+    if (is_has_trinket(g, p, 0x69) && is_rng_int(&p->trinket_rng[0x69], 0x32) == 0) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+        is_spawn(g, 5, 100, 0x16, at, v2(0, 0), 0, seed);
+        is_try_remove_trinket(g, 0x69);
+    }
+    if (is_has_trinket(g, p, 0x68) && is_rng_int(&p->trinket_rng[0x68], 0x32) == 0) {
+        uint32_t seed = is_rng_next(&p->trinket_rng[0x68]);
+        V2 at = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+        is_spawn(g, 5, 100, 0, at, v2(0, 0), 0, seed);
+        is_try_remove_trinket(g, 0x68);
+    }
     // Bozo: Random(20) == 0 of its collectible RNG drops a rainbow poop (variant 4) on the
     // player's cell when that holds nothing, a decoration or a spider web, outside the
     // crawlspace (room type 0x10); the honk is a sound
@@ -6261,6 +6298,10 @@ bone_damage_done:
     if (is_has_trinket(g, p, 0x51)) {
         // Blind Rage doubles it (quadruples it with Mom's Box held)
         p->damage_cooldown = p->damage_cooldown * (p->active_item == 0x1b7 ? 4 : 2);
+    }
+    // Finger Bone (trinket 0x80): a bone heart on its own RNG's Random(50) == 0
+    if (is_has_trinket(g, p, 0x80) && is_rng_int(&p->trinket_rng[0x80], 0x32) == 0) {
+        is_add_bone_hearts(g, 1);
     }
     // Entity_Player::PlayExtraAnimation("Hit") (unless challenge 3) and ResetItemState
     if (g->challenge != 3) {
@@ -14149,9 +14190,9 @@ IS_FN int is_item_unported(int id) {
 // traces and only its on-damage effect is unported, so that branch asserts in
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
-        3, 4, 8, 14, 16, 19, 23, 25, 32, 33, 40, 46, 48, 53,
-        59, 60, 67, 69, 79, 82, 91, 94, 95, 97, 99, 104,
-        105, 107, 108, 118, 119, 121, 122, 124, 125, 128,
+        3, 4, 8, 14, 16, 19, 23, 25, 33, 40, 46, 48, 53,
+        59, 60, 67, 69, 79, 82, 91, 94, 97, 99,
+        107, 118, 119, 121, 122, 124, 125,
 })
 
 IS_FN int is_trinket_unported(int id) {
@@ -18447,7 +18488,7 @@ IS_FN IS_NOINLINE void is_evaluate_damage(IsGame* g) {
         + (float)(i25 + i26) * 1.5f + (float)i28 + (float)i32 + (float)i33 * 1.5f
         + (float)i34 * 0.5f + (float)i35 + (float)i36 + (float)i37 * 0.5f + (float)i38
         + (float)i39 * 1.5f + (float)i30 * 0.3f + (float)i31 * 0.3f + d;
-    if (is_has_collectible(p, 0x78)) {
+    if (is_has_collectible(p, 0x78) || is_has_effect(p, 0x78)) {
         d = d * 0.9f - 0.4f;
     }
     if (0 < p->damage_up_2) {
@@ -18679,10 +18720,10 @@ IS_FN void is_evaluate_shotspeed(IsGame* g) {
 // and TearFallingAcceleration from the held items and the player type
 IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
     IsPlayer* p = &g->player;
-    // the effects of My Reflection (5) and Mom's Contacts (0x6e), 3 Dollar Bill's, count in
-    // the sums below; the other mushrooms' effects and null effect 0x29 (height - 30) do not
-    assert(!is_has_effect(p, 0xc) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
-        && !is_has_effect(p, IS_EFFECT_NULL + 0x29));
+    // the effects of My Reflection (5), Mom's Contacts (0x6e), 3 Dollar Bill's and Liberty
+    // Cap's mushrooms (0x47, 0x79) count in the sums below; Magic Mushroom's and null effect
+    // 0x29 (height - 30) do not
+    assert(!is_has_effect(p, 0xc) && !is_has_effect(p, IS_EFFECT_NULL + 0x29));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
     assert(g->ent[0].variant == 0);
     assert(g->challenge == 0);
@@ -18849,10 +18890,9 @@ IS_FN IS_NOINLINE void is_evaluate_range(IsGame* g) {
 // Entity_Player::EvaluateItems' speed block (cache flag 0x10)
 IS_FN IS_NOINLINE void is_evaluate_speed(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_effect(p, 0x42) && !is_has_effect(p, 0xc) && !is_has_effect(p, 0x47)
-        && !is_has_effect(p, 0x78)
-        && !is_has_effect(p, 0x79) && !is_has_effect(p, 0x4d) && !is_has_effect(p, 0x12a)
-        && !is_has_effect(p, 0x53) && !is_has_effect(p, IS_EFFECT_NULL + 0x2a));
+    assert(!is_has_effect(p, 0x42) && !is_has_effect(p, 0xc) && !is_has_effect(p, 0x4d)
+        && !is_has_effect(p, 0x12a) && !is_has_effect(p, 0x53)
+        && !is_has_effect(p, IS_EFFECT_NULL + 0x2a));
     assert(!is_has_trinket(g, p, 0x65) && !is_has_trinket(g, p, 100));
     int box = p->active_item == 0x1b7;
     float m = 0.0f;
@@ -46333,9 +46373,10 @@ IS_FN void is_level_update_visibility(IsGame* g) {
 // Entity_Player::TriggerRoomExit: the room change ends the player's item state — the
 // queued item flushes, the item ANM2 unloads (so the held item stops showing), the
 // temporary effects end and the ItemState resets; TriggerRoomExit(false) also clears the
-// broken-mantle mark (Game::SaveState's TriggerRoomExit(true) keeps it). The compass/size
-// effects' undo, the lent collectible at +0x25fc and Breath of Life's carried-over effect
-// are unported (nothing in the sim adds them)
+// broken-mantle mark (Game::SaveState's TriggerRoomExit(true) keeps it). Liberty Cap's
+// mushroom effects only undo the compass display and the sprite scales; the lent
+// collectible at +0x25fc and Breath of Life's carried-over effect are unported (nothing in
+// the sim adds them)
 IS_FN void is_player_trigger_room_exit(IsGame* g, int keep_mantle) {
     IsPlayer* p = &g->player;
     is_flush_queue_item(g);
@@ -46344,8 +46385,7 @@ IS_FN void is_player_trigger_room_exit(IsGame* g, int keep_mantle) {
     if (!keep_mantle) {
         p->mantle_used = 0;
     }
-    assert(!is_has_effect(p, 0x15) && !is_has_effect(p, 0x47) && !is_has_effect(p, 0x79)
-        && !is_has_effect(p, 0x78) && !is_has_effect(p, IS_EFFECT_TRINKET + 0x76));
+    assert(!is_has_effect(p, IS_EFFECT_TRINKET + 0x76));
     assert(!is_has_effect(p, 0x146));
     is_clear_temporary_effects(g);
     is_reset_item_state(g);
@@ -46353,11 +46393,17 @@ IS_FN void is_player_trigger_room_exit(IsGame* g, int keep_mantle) {
 }
 
 // Entity_Player::TriggerNewRoom_TemporaryEffects (PlayerManager's, after Level::ChangeRoom's
-// load_room and after the floor's Level::Init): the per-room effects come back. Liberty
-// Cap's random effect (trinket 0x20) is unported
+// load_room and after the floor's Level::Init): the per-room effects come back. Liberty Cap
+// (trinket 0x20), on Random(4) == 0 (2 with Mom's Box as the active item), adds the effect of
+// one of The Compass, Mini Mush, Odd Mushroom (Thick) and (Thin) off its own RNG (the
+// compass display and the sprite scales only draw)
 IS_FN void is_trigger_new_room_effects(IsGame* g) {
     IsPlayer* p = &g->player;
-    assert(!is_has_trinket(g, p, 0x20));
+    if (is_has_trinket(g, p, 0x20)
+            && is_random_n(&g->mt, 4u / (uint32_t)((p->active_item == 0x1b7) + 1)) == 0) {
+        static const int16_t caps[4] = {0x15, 0x47, 0x79, 0x78};
+        is_add_effect(p, caps[is_rng_int(&p->trinket_rng[0x20], 4)]);
+    }
     if (!p->mantle_used) {
         // Holy Mantle's shield, and Blanket's in a boss room
         if (is_has_collectible(p, 0x139) && !is_has_effect(p, 0x139)) {
