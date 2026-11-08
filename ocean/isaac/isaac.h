@@ -50443,9 +50443,11 @@ overlay_update:
 //   takeable: per pickup record above, whether touching it would take it now (its wait,
 //             a price the coins do not cover, hearts the health has no room for, a chest
 //             that needs a key or a blast)
+//   card: the first pocket slot's card, one-hot over the ids 1 to 54 (IS_OBS_CARD with two
+//         zeros; a pill or nothing is all zero)
 // The segments from around on were appended after the loadout, those from hazards on after
-// the padding, so every earlier feature kept its index (a graft); the 4408 floats are a
-// multiple of 8
+// the padding, the card after takeable, so every earlier feature kept its index (a graft);
+// the 4664 floats are a multiple of 8
 // Positions of records are relative to the player in units of 400 (10 cells), records
 // are nearest first (ties in update-list order) and absent ones are zero. IS_OBS_T is
 // the stored element type (the CUDA env defines it as bf16 before including this file).
@@ -50487,7 +50489,9 @@ overlay_update:
 #define IS_OBS_HAZARD_AT (IS_OBS_PLATE_AT + IS_OBS_N_PLATE * IS_OBS_PLATE + 4)
 #define IS_OBS_EXIT_AT (IS_OBS_HAZARD_AT + IS_OBS_N_HAZARD * IS_OBS_HAZARD)
 #define IS_OBS_TAKE_AT (IS_OBS_EXIT_AT + 4)
-#define IS_OBS_SIZE (IS_OBS_TAKE_AT + IS_OBS_N_PICKUP)
+#define IS_OBS_CARD_AT (IS_OBS_TAKE_AT + IS_OBS_N_PICKUP)
+#define IS_OBS_CARD 56
+#define IS_OBS_SIZE (IS_OBS_CARD_AT + IS_OBS_CARD)
 
 IS_FN float is_obs_clamp(float v, float lo, float hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -51020,6 +51024,13 @@ IS_FN IS_NOINLINE void is_observe(const IsGame* g, IsObsMem* m, IS_OBS_T* o) {
     for (int k = 0; k < IS_OBS_N_PICKUP; k++) {
         is_obs_put(o, &i, k < n && is_obs_pickup_takeable(g, &g->ent[near[k]]));
     }
+    // card: the held card's id (card_rng's 55 ids, 0 none)
+    int card = p->pocket_id[0] != 0 && p->pocket_card[0] ? p->pocket_id[0] : 0;
+    for (int k = 1; k < IS_OBS_CARD - 1; k++) {
+        is_obs_put(o, &i, card == k);
+    }
+    is_obs_put(o, &i, 0.0f);
+    is_obs_put(o, &i, 0.0f);
     assert(i == IS_OBS_SIZE);
 }
 
