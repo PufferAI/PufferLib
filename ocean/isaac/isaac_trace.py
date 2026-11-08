@@ -5457,6 +5457,12 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
     # Black Tooth (95): one shot in 33 is a poisonous black tooth
     "trinket-black-tooth": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 95),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Isaac's Head (54): its familiar (0xc) off the trinket's RNG; Eve's Bird Foot (60): a kill
+    # one time in 20 (Luck 2.5 a point off) adds its effect, a dead bird (0xf) for the room
+    "trinket-isaacs-head": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 54,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-eves-bird-foot": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 60,
+        foe_types=(10, 10)), ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-holy-mantle": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 313),
         ["--set-stage=1", "--set-stage-type=0"]),
     "walkthrough-scapular": (lambda g, t, f, r: walkthrough_item(g, t, f, r, 142),

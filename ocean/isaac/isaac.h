@@ -14191,7 +14191,7 @@ IS_FN int is_item_unported(int id) {
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
         3, 4, 8, 14, 16, 19, 23, 25, 33, 40, 46, 48, 53,
-        59, 60, 67, 69, 79, 82, 91, 94, 97, 99,
+        59, 67, 69, 79, 82, 91, 94, 97, 99,
         107, 118, 119, 121, 122, 124, 125,
 })
 
@@ -31121,9 +31121,10 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
             }
             // PlayerManager::TriggerEnemyDeath (an enemy without flag 0x40000): Lusty
             // Blood's effect counts the kill, Samson's Lock (trinket 0x3a) adds its effect
-            // on a Random(15 - (int)(Luck * 1.5), at least 1) of 0, then Charm of the
-            // Vampire's 13th kill heals (The Gamekid's effect heal and the other trinket
-            // rolls are unported)
+            // on a Random(15 - (int)(Luck * 1.5), at least 1) of 0, Eve's Bird Foot (0x3c) its
+            // effect (a dead bird for the room) on Random(20 - (int)(Luck * 2.5)) of 0, then
+            // Charm of the Vampire's 13th kill heals (The Gamekid's effect heal and the other
+            // trinket rolls are unported)
             if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x19b)) {
                 is_add_effect(&g->player, 0x19b);
             }
@@ -31131,6 +31132,12 @@ IS_FN IS_NOINLINE void is_npc_update(IsGame* g, int s) {
                 int n = 0xf - (int)(g->player.luck * 1.5f);
                 if (is_random_n(&g->mt, 0 < n ? (uint32_t)n : 1) == 0) {
                     is_add_effect(&g->player, IS_EFFECT_TRINKET + 0x3a);
+                }
+            }
+            if (!(e->flags & 0x40000) && is_has_trinket(g, &g->player, 0x3c)) {
+                int n = 0x14 - (int)(g->player.luck * 2.5f);
+                if (is_random_n(&g->mt, 0 < n ? (uint32_t)n : 1) == 0) {
+                    is_add_effect(&g->player, IS_EFFECT_TRINKET + 0x3c);
                 }
             }
             if (!(e->flags & 0x40000) && is_has_collectible(&g->player, 0x3e)) {
@@ -37094,11 +37101,13 @@ IS_FN void is_evaluate_familiars(IsGame* g) {
         assert(0);   // Game::Spawn(3, 0x33) + SetDelirium + one Update
     }
     assert(!(2 < p->spider_count));   // variant 0x71: the spider-baby transformation
-    // the trinket-granted flies: their own RNG vector is not modelled, and no trace holds
-    // these trinkets, so their count is 0 (check_familiar draws nothing for a 0 count)
-    assert(!is_has_trinket(g, p, 0x36));
+    // the trinket familiars, off their own trinket RNGs: Isaac's Head (0x36, familiar 0xc),
+    // ???'s Soul (0x39: its familiar 0xd's AI is unported) and Eve's Bird Foot's effect
+    // (trinket 0x3c, a dead bird 0xf)
+    is_familiar_check(g, 0xc, is_has_trinket(g, p, 0x36), &p->trinket_rng[0x36]);
     assert(!is_has_trinket(g, p, 0x39));
-    assert(!is_has_effect(p, IS_EFFECT_TRINKET + 0x3c));
+    is_familiar_check(g, 0xf, is_has_effect(p, IS_EFFECT_TRINKET + 0x3c),
+        &p->trinket_rng[0x3c]);
 }
 
 // Entity_Player::check_familiar(familiar variant, count, RNG): removes the extras and

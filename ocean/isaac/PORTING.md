@@ -666,7 +666,8 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   TryRemoveTrinket), Liberty Cap (a room's mushroom effect: the effects' stats in
   EvaluateItems; Odd Mushroom (Thin)'s damage now reads its effect too), and in
   TakeDamage Walnut (a blast's four drops), Bag Lunch, Wish Bone and Finger Bone; Black
-  Tooth's tooth in GetTearHitParams.
+  Tooth's tooth in GetTearHitParams; the trinket familiars off the trinket RNGs (Isaac's
+  Head, and Eve's Bird Foot's kill roll and dead bird; ???'s Soul's familiar 0xd stays).
 - Lasers: HomingLaser::ApplyWiggle, Orbit and UTurn (My Reflection's boomerang: the curve
   easing toward the parent's sideways speed) for the beams; the circle lasers (Tech X's
   ring: init_laser's circle branch, update_circle_laser, ComputeCircleLaser with the
@@ -860,16 +861,16 @@ pill's effect, not the item held): Spoon Bender (3), My Reflection (5), Magic Mu
 The Nail (83), Mom's Contacts (110), Ouija Board (115), Razor
 Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214), Death's Touch
 (237), Fire Mind (257), Proptosis (261), Unicorn Stump (298), Mysterious Liquid (317), The
-Wiz (358), Milk! (436), the trinket effects of Red Patch, trinket 60 and Bat Wing, and the
-null items 41 and 42: the `is_evaluate_*` asserts.
+Wiz (358), Milk! (436), the trinket effects of Red Patch and Bat Wing, and the null items 41
+and 42: the `is_evaluate_*` asserts.
 
-### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 30)
+### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 29)
 
 AAA Battery (3), Broken Remote (4) **1**, Cartridge (8) **1**, Callus (14), Mom's Toenail
 (16), Paper Clip (19) **1**, Missing Poster (23), Mysterious Candy
 (25), Umbilical Cord (33) **1**, Red Patch
-(40), Isaac's Fork (46), A Missing Page (48), Tick (53), Cain's Eye (59), Eve's Bird Foot
-(60) **1**, Cracked Dice (67) **1**, Faded Polaroid (69), Endless Nameless (79), Golden
+(40), Isaac's Fork (46), A Missing Page (48), Tick (53), Cain's Eye (59), Cracked Dice (67)
+**1**, Faded Polaroid (69), Endless Nameless (79), Golden
 Horse Shoe (82), Meconium (91) **1**, Fish Tail (94), Tonsil (97), Super Ball (99) **1**,
 Crow Heart (107), Bat Wing (118), Stem Cell (119), Wooden Cross (121), Butter! (122) **2**,
 Door Stop (124) **1**, Extension Cord (125) **1**. Census 24 also met Rosary (7, its
