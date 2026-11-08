@@ -698,31 +698,39 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   141 (7.0%; the two differ by about their sampling noise). By site: unported collectibles
   71, trinkets 21, the weapon block 11 (Mom's Knife 6, Dr. Fetus 5), NPC AIs 8 (Mega Fatty
   5), Flat Stone's tear 4, the beams' UTurn and ApplyHook 5, then ones and twos.
+- Census 25 (338ec98a, after Mega Fatty, 2000 episodes): 106 faults (5.3%). By site:
+  unported collectibles 33 (Marked 7, Fruit Cake 5, Ludovico 5, Lachryphagy 4, E. Coli 4,
+  Epic Fetus 3, Haemolacria 3, Cursed Eye 2), trinkets 19 (Liberty Cap 4, then twos and
+  ones), a lethal hit with a revive due 15, the weapon block 10 (Mom's Knife 6, Dr. Fetus
+  4), Mystery Egg's hatchling 3, UTurn 3, then twos and ones; no NPC type without an AI.
+  E. Coli, Monkey Paw, UTurn and the fleeing dip came after it.
 
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
 
-1. **Collectibles** (71 faults on pickup and 11 in the weapon block in census 24): the
-   revives first (Lazarus' Rags 9, Ankh 5, Judas' Shadow 5, Broken Ankh 3, Guppy's Collar
-   pick up now and assert at the lethal hit instead, `is_player_revives`: the death
+1. **Collectibles** (33 faults on pickup and 10 in the weapon block in census 25): the
+   revives first (15 lethal hits: Lazarus' Rags, Ankh, Judas' Shadow, Broken Ankh and
+   Guppy's Collar pick up and assert at the lethal hit, `is_player_revives`: the death
    animation, TriggerDeath's revive with its room transition and the characters they turn
    into are next, verified against the death traces; 1up! and Dead Cat still assert on
-   pickup for their familiars), then the weapons (the Ludovico Technique 8, Mom's Knife 6,
-   Dr. Fetus 5, Epic Fetus 3, Haemolacria 3), Fruit Cake 6 (its random flag needs every
-   tear flag: bits 36 and 57-60 are left), Marked 4, Lachryphagy 3, Cursed Eye. Census
-   counts per item are in the inventory below.
-2. **Trinkets** (21): ones and twos (inventory below). **Familiars**
-   (2): Mystery Egg's hatchling needs AddCharmed(-1)'s EntityList::MakePersistent, like a
-   charmed portal's child; Spider Mod's spider. **Laser flags** (2): HomingLaser::ApplyHook,
-   which reads the Manager's frame counter (Isaac.GetFrameCount, which the sim does not
-   keep yet), as do ApplyWiggle's circle branch and Pulse Worm's ring.
+   pickup for their familiars), then Marked 7 (the target effect 1000.0x1e that fire and
+   control_shooting steer), the weapons (the Ludovico Technique 5, Mom's Knife 6, Dr. Fetus
+   4, Epic Fetus 3, Haemolacria 3), Fruit Cake 5 (its random flag, bits 0-59 but 40, needs
+   bits 11, 15, 17, 28-30, 32, 34, 38, 50, 51, 54, 57 and 58 in the tear's hit and update),
+   Lachryphagy 4, Cursed Eye 2. Census counts per item are in the inventory below.
+2. **Trinkets** (19): Liberty Cap 4 (its mushroom effects: EvaluateItems' blocks for 0x47,
+   0x78 and 0x79 as effects, the player sprite scale and size, The Compass' effect), then
+   twos and ones (inventory below). **Familiars** (3): Mystery Egg's hatchling needs
+   AddCharmed(-1)'s EntityList::MakePersistent, like a charmed portal's child; Spider Mod's
+   spider. **Laser flags** (1): HomingLaser::ApplyHook, which reads the Manager's frame
+   counter (Isaac.GetFrameCount, which the sim does not keep yet), as do ApplyWiggle's
+   circle branch and Pulse Worm's ring.
 3. **Devil and angel rooms**: done in the second wave (the Wall Bug re-entry gap above).
 4. **Enemies of floors 1-3** (about 300 with variants; The Haunt, Mr. Mine, the Tumor, Mr.
-   Maw, Mega Maw, Fat Sack, Blue Boil, Hanger and Mega Fatty done): the NPC types the
-   census meets with no AI (census 24: 38.2 2, 309 1; before: Cross Stone Shooter, Dank
-   Squirt, Psychic Maw, Swarmer, Teratoma Small, Blister, Mega Clotty), champion colours 6
-   and 17.
+   Maw, Mega Maw, Fat Sack, Blue Boil, Hanger and Mega Fatty done): census 25 met no NPC
+   type without an AI (census 24: 38.2 2, 309 1; before: Cross Stone Shooter, Dank Squirt,
+   Psychic Maw, Swarmer, Teratoma Small, Blister, Mega Clotty), champion colours 6 and 17.
 5. **Health**: golden hearts breaking, eternal hearts at a new floor (black hearts done).
 6. **Tears**: the explosive tear's hit, split tears and lasers, spectral tears on the grid,
    Eve's Mascara, the tear update's flags (Continuum, Strange Attractor, ...).
