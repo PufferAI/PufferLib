@@ -45,6 +45,7 @@ struct Log {
     float left;             // arena: walked out through a door (it opened with enemies alive)
     float rooms;            // floor: rooms entered for the first time
     float clears;           // floor: rooms cleared
+    float flawless;         // floor: rooms cleared without health lost in them
     float descents;         // floor: new floors reached (the trapdoor)
     float items;            // collectibles gained
     float pickups;          // coins, keys, bombs, half hearts and pocket items picked up
@@ -77,6 +78,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "actives", log->actives);
     dict_set(out, "pocket", log->pocket);
     dict_set(out, "faults", log->faults);
+    dict_set(out, "flawless", log->flawless);
     dict_set(out, "n", log->n);
 }
 
@@ -102,6 +104,7 @@ typedef struct IsaacConfig {
     float reward_pocket;    // a pill or card that fills the empty pocket slot
     float reward_hurt;      // per half heart lost (subtracted)
     float reward_health;    // the health value's change (isaac_health_value)
+    float reward_flawless;  // a room cleared without health lost in it, on top of the clear
     float reward_death;     // subtracted
 } IsaacConfig;
 
@@ -118,6 +121,8 @@ typedef struct Env {
     float ret;
     float hurt;
     int rooms, clears;      // floor: rooms entered for the first time, rooms cleared
+    int room_hurt;          // half hearts lost since the current room was entered
+    int flawless;           // rooms cleared without health lost in them this episode
     int treasure;           // floor: treasure rooms entered for the first time
     int boss_seen;          // floor: 1 a live boss was in the boss room, 2 the floor beaten
     int bosses, descents;   // floor: floors beaten, new floors reached
@@ -349,6 +354,8 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->treasure = 0;
     env->mem.stage = -1;
     env->clears = 0;
+    env->room_hurt = 0;
+    env->flawless = 0;
     env->boss_seen = 0;
     env->bosses = 0;
     env->descents = 0;
@@ -384,6 +391,7 @@ IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault
     l->pickups += env->n_pickups;
     l->keys += env->n_keys;
     l->treasure += env->treasure;
+    l->flawless += env->flawless;
     l->bombs += env->uses[0];
     l->actives += env->uses[1];
     l->pocket += env->uses[2];
@@ -444,6 +452,9 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             env->treasure += treasure;
             env->rooms++;
         }
+        if (g->room_index != room) {
+            env->room_hurt = 0;     // a room's fight starts clean
+        }
         int now = isaac_health(&g->player);
         // both values against this frame's containers: a container gained empty moves the
         // share but is no loss
@@ -452,6 +463,7 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
         if (now < health) {
             reward -= c->reward_hurt * (health - now);
             env->hurt += health - now;
+            env->room_hurt += health - now;
         } else if (now > health && !g->player_dead) {
             // hearts picked up (or given by an item)
             reward += c->reward_heart * (now - health);
@@ -462,7 +474,8 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             done = 1;
         } else if (c->mode == 0) {
             if (isaac_enemies(g) == 0) {
-                reward += c->reward_clear;
+                reward += c->reward_clear + (env->room_hurt == 0 ? c->reward_flawless : 0.0f);
+                env->flawless += env->room_hurt == 0;
                 cleared = 1;
                 done = 1;
             } else if (g->trans_state != 0) {
@@ -480,8 +493,10 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             env->bosses++;
         } else if (!descended && g->room_index == room && !was_clear
                 && (is_desc(g, room)->flags & 1)) {
-            // Room::Update's clear branch set the room's clear bit this frame
-            reward += c->reward_clear;
+            // Room::Update's clear branch set the room's clear bit this frame; a clear
+            // without health lost in the room pays reward_flawless more (hiding never clears)
+            reward += c->reward_clear + (env->room_hurt == 0 ? c->reward_flawless : 0.0f);
+            env->flawless += env->room_hurt == 0;
             env->clears++;
         }
     }
@@ -546,6 +561,7 @@ static void isaac_config(IsaacConfig* c, Dict* kwargs) {
     c->reward_pocket = dict_get(kwargs, "reward_pocket");
     c->reward_hurt = dict_get(kwargs, "reward_hurt");
     c->reward_health = dict_get(kwargs, "reward_health");
+    c->reward_flawless = dict_get(kwargs, "reward_flawless");
     c->reward_death = dict_get(kwargs, "reward_death");
     assert((c->mode == 0 || c->mode == 1) && c->frameskip >= 1 && c->max_steps >= 1
         && c->max_enemies >= 1);
