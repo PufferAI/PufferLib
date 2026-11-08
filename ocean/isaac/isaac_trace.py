@@ -4041,6 +4041,17 @@ def grids_trinket(g, t, frames, rng, trinket):
     grids(g, t, frames, rng)
 
 
+def trinket_meconium_poops(g, t, frames, rng):
+    # Meconium (trinket 91): a black poop the player's bombs destroy drops a black heart on
+    # its RNG's Random(20) == 0 (RNG(seed, 1): seeds 5221, 5237 and 5261 hit, 5200-5202 miss)
+    g.lua('Isaac.ExecuteCommand("debug 3") local p = Isaac.GetPlayer(0) p:AddTrinket(91) '
+        'p:AddBombs(30) return 1')
+    seeds = (5221, 5200, 5237, 5201, 5261, 5202)
+    cells = ((2, 2), (4, 2), (8, 2), (10, 2), (2, 5), (10, 5))
+    grid_cells(g, [(x, y, 14, 5, s, 0) for (x, y), s in zip(cells, seeds)])
+    walk(g, t, frames, rng, bits=2 | 8 | 128, bomb=40)
+
+
 def shootpoopgrid(g, t, frames, rng, typ=14, variant=0):
     g.lua("Isaac.GetPlayer(0).Position = Vector(320, 280) return 1")
     grid_cells(g, [(9, 4, typ, variant, 7200, 0)])
@@ -5451,9 +5462,19 @@ SCENARIOS = {"altrock": (altrock, ["--set-stage=1", "--set-stage-type=0"]),
         bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     "trinket-hurt-finger-bone": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (128,)),
         ["--set-stage=1", "--set-stage-type=0"]),
+    # Wooden Cross (121): Holy Mantle's shield once per floor (the broken shield sets level
+    # state flag 15, so the room's next entries add none)
+    "trinket-hurt-wooden-cross": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (121,)),
+        ["--set-stage=1", "--set-stage-type=0"]),
     # Walnut (108): the player's own bombs crack it one blast in three, dropping a trinket,
     # a heart, a key and a coin
     "trinket-walnut-bombs": (trinket_walnut_bombs, ["--set-stage=1", "--set-stage-type=0"]),
+    "trinket-meconium-poops": (trinket_meconium_poops,
+        ["--set-stage=1", "--set-stage-type=0"]),
+    # Umbilical Cord (33): at half a heart a hit adds Little Steven's effect (its familiar for
+    # the room) unless it is on
+    "trinket-hurt-umbilical-cord": (lambda g, t, f, r: items_hurt(g, t, f, r, [], (33,),
+        hearts=5, bits=2 | 8 | 32 | 128), ["--set-stage=1", "--set-stage-type=0"]),
     # Black Tooth (95): one shot in 33 is a poisonous black tooth
     "trinket-black-tooth": (lambda g, t, f, r: items_trinket_walk(g, t, f, r, 95),
         ["--set-stage=1", "--set-stage-type=0"]),

@@ -6274,11 +6274,14 @@ bone_damage_done:
     }
     // at half a red heart or less: The Polaroid's and The Negative's uses (unported), then at
     // the last soul heart Cursed Skull's teleport (Game::MoveToRandomRoom, unported: the
-    // pickup traces hold the trinket, so it asserts here), Umbilical Cord (unported),
-    // Scapular's two soul hearts for its effect, and Monkey Paw's black heart (a free spot
-    // within 40, seeded before the search) until its third breaks it
+    // pickup traces hold the trinket, so it asserts here), Umbilical Cord's Little Steven
+    // (item 100's effect, once), Scapular's two soul hearts for its effect, and Monkey Paw's
+    // black heart (a free spot within 40, seeded before the search) until its third breaks it
     if (p->hearts < 2 && (p->soul_hearts < 1 || (p->hearts < 1 && p->soul_hearts == 1))) {
         assert(!is_has_trinket(g, p, 0x2b) || e->dead);
+        if (is_has_trinket(g, p, 0x21) && !is_has_effect(p, 100)) {
+            is_add_effect(p, 100);
+        }
         if (is_has_collectible(p, 0x8e) && is_has_effect(p, 0x8e) && !e->dead) {
             is_add_soul_hearts(g, 2);
             is_remove_effect(g, 0x8e);
@@ -10913,7 +10916,9 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
         is_sound(g, 0x10e, 2);
         is_player_set_full_hearts(g);
     } else if (v == 5) {
-        // every vulnerable enemy of the room takes 10 damage and 60 frames of confusion
+        // every vulnerable enemy of the room takes 10 damage and 60 frames of confusion; with
+        // Meconium (trinket 0x5b) Random(20) == 0 of the poop's RNG drops a black heart
+        // (seeded off the same RNG, no spawner)
         for (int k = 0; k < g->n_order; k++) {
             IsEnt* target = &g->ent[g->order[k]];
             if (is_vulnerable_enemy(target)) {
@@ -10921,7 +10926,9 @@ IS_FN IS_NOINLINE void is_poop_destroy(IsGame* g, IsGrid* e) {
                 is_add_confusion(g, target, -1, 60, 0);
             }
         }
-        assert(!is_has_trinket(g, &g->player, 0x5b));
+        if (is_has_trinket(g, &g->player, 0x5b) && is_rng_int(&rng, 0x14) == 0) {
+            is_spawn(g, 5, 10, 6, pos, v2(0, 0), -1, is_rng_next(&rng));
+        }
     }
     if (v != 1) {
         assert(!is_has_trinket(g, &g->player, 0x56));
@@ -13576,9 +13583,21 @@ IS_FN int is_max_trinkets(const IsPlayer* p) {
     return is_has_collectible(p, 0x8b) || is_has_collectible(p, 0x1ca) ? 2 : 1;
 }
 
+// Entity_Player::TriggerTrinketRemoved: Rosary (7) takes its Bible-upgrade chance back off
+// the shop (1) and library (6) pools; Wooden Cross (0x79) takes one count of Holy Mantle's
+// effect unless the item is held (the costume only draws)
+IS_FN void is_trigger_trinket_removed(IsGame* g, int id) {
+    if (id == 7) {
+        g->pool[6].bible -= 5;
+        g->pool[1].bible -= 5;
+    } else if (id == 0x79 && !is_has_collectible(&g->player, 0x139)) {
+        is_remove_effect(g, 0x139);
+    }
+}
+
 // Entity_Player::TryRemoveTrinket: the swallowed flag of 0xd, 0x14, 0x17, 0x68, 0x69 and 0x6c
 // clears, then the first slot holding the trinket empties and the later ones move up
-// (TriggerTrinketRemoved acts on Rosary (7) and 0x79 only; the costume only draws)
+// before TriggerTrinketRemoved (the costume only draws)
 IS_FN int is_try_remove_trinket(IsGame* g, int id) {
     IsPlayer* p = &g->player;
     if (id == 0x14 || id == 0x17 || id == 0x69 || id == 0xd || id == 0x6c || id == 0x68) {
@@ -13596,7 +13615,7 @@ IS_FN int is_try_remove_trinket(IsGame* g, int id) {
         p->trinkets[i] = p->trinkets[i + 1];
     }
     p->trinkets[i] = 0;
-    assert(id != 7 && id != 0x79);   // TriggerTrinketRemoved
+    is_trigger_trinket_removed(g, id);
     return 1;
 }
 
@@ -14190,9 +14209,9 @@ IS_FN int is_item_unported(int id) {
 // traces and only its on-damage effect is unported, so that branch asserts in
 // is_player_take_damage instead
 IS_TABLE(int16_t, IS_TRINKET_UNPORTED, [], {
-        3, 4, 8, 14, 16, 19, 23, 25, 33, 40, 46, 48, 53,
-        59, 67, 69, 79, 82, 91, 94, 97, 99,
-        107, 118, 119, 121, 122, 124, 125,
+        3, 4, 8, 14, 16, 19, 23, 25, 40, 46, 48, 53,
+        59, 67, 69, 79, 82, 94, 97, 99,
+        107, 118, 119, 122, 124, 125,
 })
 
 IS_FN int is_trinket_unported(int id) {
@@ -14205,8 +14224,9 @@ IS_FN int is_trinket_unported(int id) {
 }
 
 // Entity_Player::AddTrinket: the first free slot takes the trinket and its cache flags
-// (EvaluateItems then runs if they were set). AddCostume is cosmetic. Trinket 7 (Rosary)
-// raises the pools' Bible-upgrade chance; trinket 0x79 adds a temporary effect.
+// (EvaluateItems then runs if they were set). AddCostume is cosmetic. Rosary (7) raises the
+// shop (1) and library (6) pools' Bible-upgrade chance by 5; Wooden Cross (0x79) adds Holy
+// Mantle's effect unless the floor's shield broke (level state flag 15)
 IS_FN void is_add_trinket(IsGame* g, int id) {
     IsPlayer* p = &g->player;
     const IsItemCfg* c = is_trinket_config(id);
@@ -14235,24 +14255,31 @@ IS_FN void is_add_trinket(IsGame* g, int id) {
         is_evaluate_items(g);
     }
 effects:
-    assert(id != 7 && id != 0x79);  // AddBibleUpgrade / the temporary effect
+    if (id == 7) {
+        g->pool[6].bible += 5;
+        g->pool[1].bible += 5;
+    } else if (id == 0x79 && !(g->level_state & 0x8000)) {
+        is_add_effect(p, 0x139);
+    }
 }
 
-// Entity_Player::DropTrinket: the first held trinket becomes a pickup at pos
+// Entity_Player::DropTrinket: the first held trinket becomes a pickup at pos, then
+// TriggerTrinketRemoved and EvaluateItems (whenever cache flags are pending)
 IS_FN void is_drop_trinket(IsGame* g, V2 pos) {
     IsPlayer* p = &g->player;
     is_flush_queue_item(g);
     int id = p->trinkets[0];
     assert(id != 0x35 && id != 0x40 && id != 0x10);  // DropTrinket's special trinkets
-    p->trinkets[0] = p->trinkets[1];
-    p->trinkets[1] = 0;
     if (id != 0) {
+        p->trinkets[0] = p->trinkets[1];
+        p->trinkets[1] = 0;
         p->dirty |= is_trinket_config(id)->cache;
-        if (p->dirty) {
-            is_evaluate_items(g);
-        }
         int s = is_spawn(g, 5, 0x15e, id, pos, v2(0, 0), 0, is_mt_u32(&g->mt));
         g->ent[s].u.pickup.delay = 4;
+        is_trigger_trinket_removed(g, id);
+    }
+    if (p->dirty) {
+        is_evaluate_items(g);
     }
 }
 

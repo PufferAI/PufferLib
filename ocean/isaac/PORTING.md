@@ -667,7 +667,12 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   EvaluateItems; Odd Mushroom (Thin)'s damage now reads its effect too), and in
   TakeDamage Walnut (a blast's four drops), Bag Lunch, Wish Bone and Finger Bone; Black
   Tooth's tooth in GetTearHitParams; the trinket familiars off the trinket RNGs (Isaac's
-  Head, and Eve's Bird Foot's kill roll and dead bird; ???'s Soul's familiar 0xd stays).
+  Head, and Eve's Bird Foot's kill roll and dead bird; ???'s Soul's familiar 0xd stays);
+  TriggerTrinketRemoved and AddTrinket's own effects (Rosary's Bible-upgrade chance on the
+  shop and library pools, Wooden Cross's Holy Mantle effect; DropTrinket now spawns before
+  it and evaluates last, as the game does); Umbilical Cord's Little Steven at half a heart;
+  Meconium's black poop heart (its other poop rolls sit behind The Poop, the poop pill
+  effect, Mysterious Candy and Card Against Humanity, all unported).
 - Lasers: HomingLaser::ApplyWiggle, Orbit and UTurn (My Reflection's boomerang: the curve
   easing toward the parent's sideways speed) for the beams; the circle lasers (Tech X's
   ring: init_laser's circle branch, update_circle_laser, ComputeCircleLaser with the
@@ -864,18 +869,16 @@ Blade (126), Speed Ball (143), Telepathy For Dummies (192), Anemic (214), Death'
 Wiz (358), Milk! (436), the trinket effects of Red Patch and Bat Wing, and the null items 41
 and 42: the `is_evaluate_*` asserts.
 
-### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 29)
+### Trinkets that assert on pickup (`IS_TRINKET_UNPORTED`, 26)
 
 AAA Battery (3), Broken Remote (4) **1**, Cartridge (8) **1**, Callus (14), Mom's Toenail
-(16), Paper Clip (19) **1**, Missing Poster (23), Mysterious Candy
-(25), Umbilical Cord (33) **1**, Red Patch
-(40), Isaac's Fork (46), A Missing Page (48), Tick (53), Cain's Eye (59), Cracked Dice (67)
-**1**, Faded Polaroid (69), Endless Nameless (79), Golden
-Horse Shoe (82), Meconium (91) **1**, Fish Tail (94), Tonsil (97), Super Ball (99) **1**,
-Crow Heart (107), Bat Wing (118), Stem Cell (119), Wooden Cross (121), Butter! (122) **2**,
-Door Stop (124) **1**, Extension Cord (125) **1**. Census 24 also met Rosary (7, its
-Bible-upgrade chance), the bulbs (100, 101) and trinkets 57 and 84 in other asserts:
-ported trinkets whose effects reach unported paths.
+(16), Paper Clip (19) **1**, Missing Poster (23), Mysterious Candy (25), Red Patch (40),
+Isaac's Fork (46), A Missing Page (48), Tick (53), Cain's Eye (59), Cracked Dice (67) **1**,
+Faded Polaroid (69), Endless Nameless (79), Golden Horse Shoe (82), Fish Tail (94), Tonsil
+(97), Super Ball (99) **1**, Crow Heart (107), Bat Wing (118), Stem Cell (119), Butter!
+(122) **2**, Door Stop (124) **1**, Extension Cord (125) **1**. Census 24 also met the
+bulbs (100, 101) and trinkets 57 and 84 in other asserts: ported trinkets whose effects
+reach unported paths.
 
 ### Pickups, chests and machines
 
