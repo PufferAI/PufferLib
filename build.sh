@@ -177,6 +177,10 @@ if [ "$ENV" = "isaac" ]; then
     for fn in sinf cosf sincosf atan2f sin cos atan2; do
         EXTRA_CFLAGS+=(-Xcompiler=-fno-builtin-$fn)
     done
+    # the CUDA env's threads per env (ocean/isaac/isaac.cu: 1 a thread, 32 a warp per env)
+    if [ -n "${ISAAC_LANES:-}" ]; then
+        EXTRA_CFLAGS+=(-DISAAC_LANES="$ISAAC_LANES")
+    fi
 fi
 
 if [ "$ENV" = "constellation" ]; then

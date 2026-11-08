@@ -129,6 +129,22 @@ IS_FN float is_inverse_lerp(float a, float b, float x) {
     return (x - a) / (b - a);
 }
 
+// memmove for the host and the device (the device has memcpy and memset but no memmove):
+// bytes copied in the direction that leaves an overlapping source intact
+IS_FN void is_memmove(void* dst, const void* src, size_t n) {
+    unsigned char* d = (unsigned char*)dst;
+    const unsigned char* s = (const unsigned char*)src;
+    if (d < s) {
+        for (size_t i = 0; i < n; i++) {
+            d[i] = s[i];
+        }
+    } else if (s < d) {
+        for (size_t i = n; i > 0; i--) {
+            d[i - 1] = s[i - 1];
+        }
+    }
+}
+
 // KAGE::Math::Clamp(lo, hi, x)
 IS_FN float is_clamp(float lo, float hi, float x) {
     return x < lo ? lo : hi < x ? hi : x;
@@ -2466,8 +2482,8 @@ IS_FN void is_pf_free_costs(IsGame* g, int s);
 // every member at its default, zero), Init, then position/velocity, spawner,
 // Room::AddEntity (appended to the update list, so this frame's update pass does not
 // reach it)
-IS_FN int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel, int spawner,
-        uint32_t seed) {
+IS_FN IS_NOINLINE int is_spawn(IsGame* g, int type, int variant, int subtype, V2 pos, V2 vel,
+        int spawner, uint32_t seed) {
     int s = 1;
     while (s < IS_MAX_ENT && !is_slot_free(g, s)) {
         s++;
@@ -6825,7 +6841,7 @@ IS_FN void is_remove(IsEnt* e) {
 }
 
 // Entity::Update: animation step, movement, status timers, then the queued damage
-IS_FN void is_entity_update(IsGame* g, IsEnt* e) {
+IS_FN IS_NOINLINE void is_entity_update(IsGame* g, IsEnt* e) {
     uint64_t f = e->flags;
     if (!(f & 0x4000) && (((!(f & 0x20) && e->pause_timer < 1) || e->dead)
             && !(f & 0x100000000ull))) {
@@ -8269,11 +8285,11 @@ IS_FN void is_homing_compute_bezier(IsGame* g, IsHomingLaser* h, int type, int o
                                 && 0.0f < v2_dot(v2_sub(p, a->pos), v2_sub(a->out, a->pos))
                                 && 6400.0f < v2_dist_sq(p, a->pos)
                                 && 6400.0f < v2_dist_sq(p, b->pos)) {
-                            memmove(&h->bezier[i + 2], &h->bezier[i + 1],
+                            is_memmove(&h->bezier[i + 2], &h->bezier[i + 1],
                                 (size_t)(h->bezier_count - i - 1) * sizeof(IsBezierPoint));
                             h->bezier[i + 1] = (IsBezierPoint){p, {0, 0}, {0, 0}};
                             h->bezier_count++;
-                            memmove(&candidates[j], &candidates[j + 1],
+                            is_memmove(&candidates[j], &candidates[j + 1],
                                 (size_t)(count - j - 1) * sizeof(int));
                             count--;
                             is_homing_calculate_tangents(h);
@@ -8291,7 +8307,7 @@ IS_FN void is_homing_compute_bezier(IsGame* g, IsHomingLaser* h, int type, int o
                     if (is_homing_distance_from_bezier_sq(p, &h->bezier[i],
                             &h->bezier[i + 1], NULL, 5) < h->radius * h->radius) {
                         h->bezier[i].pos = p;
-                        memmove(&candidates[j], &candidates[j + 1],
+                        is_memmove(&candidates[j], &candidates[j + 1],
                             (size_t)(count - j - 1) * sizeof(int));
                         count--;
                         changed = 1;
@@ -8376,7 +8392,7 @@ IS_FN void is_homing_optimize_samples(IsHomingLaser* h, float tolerance) {
         if (tolerance <= fabsf(1.0f - v2_dot(a, b))) {
             i++;
         } else {
-            memmove(&h->samples[i], &h->samples[i + 1],
+            is_memmove(&h->samples[i], &h->samples[i + 1],
                 (size_t)(h->sample_count - i - 1) * sizeof(V2));
             h->sample_count--;
         }
@@ -8813,7 +8829,7 @@ IS_FN void is_homing_compute_circle(const IsGame* g, IsHomingLaser* h, V2 c, flo
             if (is_homing_distance_from_bezier_sq(p, &h->bezier[i], &h->bezier[i + 1], NULL, 5)
                     < h->radius * h->radius) {
                 h->bezier[i].pos = p;
-                memmove(&cand[j], &cand[j + 1], (size_t)(count - j - 1) * sizeof(int));
+                is_memmove(&cand[j], &cand[j + 1], (size_t)(count - j - 1) * sizeof(int));
                 count--;
                 if (first == -1) {
                     first = i;
@@ -13661,7 +13677,7 @@ IS_FN void is_room_set_clear(IsGame* g, int clear) {
 // clear events (the devil/boss rush/Blue Womb/Void doors, the Broken Shovel quest), the
 // clear sound and the clear award, then Room::check_pressure_plates_triggered. Greed
 // mode's waves (Room+0x41a8) and Ambush are not modelled.
-IS_FN void is_room_update_clear(IsGame* g) {
+IS_FN IS_NOINLINE void is_room_update_clear(IsGame* g) {
     IsRoom* r = &g->room;
     assert(g->difficulty < 2);   // greed modes
     if (is_room_alive_count(g) < 1 && !g->ambush_active && r->greed_timer < 1) {
@@ -15462,7 +15478,7 @@ heart_done:;
 // shop id and price back; a collectible pedestal's charge follows the item's MaxCharge.
 // The Wait the init sets stays (Morph does not restore it), which is what keeps a swapped
 // pedestal from being picked up again at once
-IS_FN void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype) {
+IS_FN IS_NOINLINE void is_pickup_morph(IsGame* g, IsEnt* e, int variant, int subtype) {
     IsPickup* k = &e->u.pickup;
     IsRng rng = is_rng(e->init_seed, 7);
     uint32_t seed = is_rng_next(&rng);
@@ -15801,7 +15817,7 @@ IS_FN int is_chest_poker_chip(IsGame* g, const IsEnt* e, int cnt) {
 // free cell), one in five a mega troll bomb at a free spot within 20, one in five three blue
 // flies or three blue spiders, then by Random(3) one or two soul hearts, two troll bomb
 // pickups 10 to either side (their seeds from the MT) or two pills
-IS_FN void is_open_red_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
+IS_FN IS_NOINLINE void is_open_red_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
     if (is_rng_int(&e->drop_rng, 10) == 0) {
         is_chest_item_morph(g, e, 9, 5);
         return;
@@ -15860,7 +15876,7 @@ IS_FN void is_open_red_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
 // the locked, eternal (and bomb) chests' contents (LAB_00649412): on stage 11 a
 // treasure-pool item; else one time in five a golden-chest-pool item, one time in five a
 // trinket or a card, else Random(7) pickups (at least 2) whose chests end the roll
-IS_FN void is_open_locked_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
+IS_FN IS_NOINLINE void is_open_locked_chest(IsGame* g, IsEnt* e, IsRng* pos_rng) {
     int v = e->variant;
     if (g->stage == 0xb) {
         is_chest_item_morph(g, e, 0, g->stage_type == 0 ? 5 : 4);
@@ -16761,7 +16777,7 @@ IS_FN int is_achievements_disallowed(const IsGame* g) {
 
 // Entity_Player::PlayExtraAnimation ("Happy"/"Sad"), after the sound AnimateHappy or
 // AnimateSad plays
-IS_FN void is_player_extra_animation(IsGame* g, int anim, int sound) {
+IS_FN IS_NOINLINE void is_player_extra_animation(IsGame* g, int anim, int sound) {
     IsEnt* p = &g->ent[0];
     is_sound(g, sound, 2);
     g->player.extra_item = 0;
@@ -21113,7 +21129,7 @@ IS_FN void is_effect_fly_burst(IsGame* g, IsEnt* e) {
 // while its burst counter lasts and re-bursts at random (with a smaller nudge), is shoved
 // away from a player within 100 units, bounces off the pit it floats over, and dies when a
 // moving player touches it or a dead tear lands on it
-IS_FN void is_effect_dust_update(IsGame* g, IsEnt* e) {
+IS_FN IS_NOINLINE void is_effect_dust_update(IsGame* g, IsEnt* e) {
     IsEffect* f = &e->u.eff;
     e->friction = e->friction * 0.8f;
     if (f->state <= 0) {
@@ -21800,7 +21816,7 @@ IS_FN void is_npc_update(IsGame* g, int s);  // a moter's flies are updated at o
 // mode 2, height -20, falling speed 2; its sound as the delay runs out), turning to the
 // target with its AttackHead animation; else its head animation restarts when done and,
 // while it plays, it drifts 0.13 toward CalcTargetPosition(10) over its friction
-IS_FN void is_ai_hanger(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_hanger(IsGame* g, int s) {
     static const int16_t heads[4] = {IS_AN_Head01, IS_AN_Head02, IS_AN_Head03,
         IS_AN_Head04};
     static const int16_t attacks[4] = {IS_AN_AttackHead01, IS_AN_AttackHead02,
@@ -21846,7 +21862,7 @@ IS_FN void is_ai_hanger(IsGame* g, int s) {
 }
 
 // Entity_NPC::ai_eternalfly: the corn-poop fly orbits its target until it disappears.
-IS_FN void is_ai_eternalfly(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_eternalfly(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
@@ -22175,7 +22191,7 @@ IS_FN IS_NOINLINE void is_ai_fly(IsGame* g, int s) {
 
 // Entity_NPC::ai_horf for the horf (12) and the psychic horf (248), which fires bigger
 // projectiles that vanish into a burst of shards
-IS_FN void is_ai_horf(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_horf(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     e->friction = e->friction * 0.7f;
     IsParams q = is_params(g);
@@ -22194,7 +22210,7 @@ IS_FN void is_ai_horf(IsGame* g, int s) {
 
 // Entity_NPC::ai_dip for the dip (217): it sits still, then hops off in a random
 // direction, drifting to a stop; it leaves splats and squelches when hurt
-IS_FN void is_ai_dip(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_dip(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     uint32_t st = n->state;
@@ -22249,7 +22265,7 @@ IS_FN void is_ai_dip(IsGame* g, int s) {
 // 60 units (its Pulse jumps ahead to frame 50) or after 180 frames; at the Pulse's end (or
 // killed) it dies in a fart, a 40-strength blast of its own size and eight corn shots that
 // hit enemies too
-IS_FN void is_ai_corn_mine(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_corn_mine(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     uint32_t st = n->state;
@@ -22641,7 +22657,7 @@ IS_FN IS_NOINLINE void is_ai_swarmer(IsGame* g, int s) {
 // Entity_NPC::ai_maw for the maw (26) and the red maw (variant 1, whose death bursts into
 // a ring of shots); variant 2 shoots bigger spectral shots and keeps an Eternal Fly (96),
 // spawned at its first update, as its child
-IS_FN void is_ai_maw(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_maw(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
@@ -22797,7 +22813,7 @@ IS_FN IS_NOINLINE void is_ai_squirt(IsGame* g, int s) {
 
 // Entity_NPC::ai_dart_fly for the dart fly (256): it spirals in on where the player is
 // heading, and flies off at a fixed speed
-IS_FN void is_ai_dart_fly(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_dart_fly(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
@@ -23487,7 +23503,7 @@ IS_FN IS_NOINLINE void is_ai_ring_of_flies(IsGame* g, int s) {
 // Entity_NPC::ai_boomfly for the boom fly (25), the red boom fly (variant 1) and the drowned
 // boom fly (variant 2): it drifts (confused, it wanders: MoveRandomly) and bursts into a
 // blast when it dies
-IS_FN void is_ai_boomfly(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_boomfly(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     if (e->u.npc.state == 0) {
         e->u.npc.state = 4;
@@ -24981,7 +24997,7 @@ IS_FN void is_game_fart(IsGame* g, V2 pos, float radius, int src) {
 
 // Game::CharmFart: Game::Fart's reach and filter, but each enemy is charmed for 150 frames
 // before the 5 damage (the effect's pink colour is cosmetic)
-IS_FN void is_charm_fart(IsGame* g, V2 pos, float radius, int src) {
+IS_FN IS_NOINLINE void is_charm_fart(IsGame* g, V2 pos, float radius, int src) {
     int16_t q[IS_MAX_ENT];
     int n = is_query_radius(g, pos, radius, -1, q);
     for (int k = 0; k < n; k++) {
@@ -25396,7 +25412,7 @@ disperse:
 // growing 0.02 a frame (V1.x). The landing's Splash shoots a ring of six at 12 and leaves
 // five red creeps (2 times the size) within 50; its Hit event restores the collision, and
 // its end the walk
-IS_FN void is_ai_fat_sack(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_fat_sack(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state != 0) {
@@ -25504,7 +25520,7 @@ IS_FN void is_ai_fat_sack(IsGame* g, int s) {
 // allows, else throws 30 shots at the player (aimed at least 80 above itself), subtype 1
 // red poops instead up to 8 on a coin flip, and hurts the players within 100. Subtype 1
 // ignores poop damage (flag 0x200). DepthOffset (5) and the subtypes' layers only draw
-IS_FN void is_ai_mega_fatty(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_mega_fatty(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     IsSprite* sp = &e->sprite;
@@ -25742,7 +25758,7 @@ IS_FN void is_ai_mega_fatty(IsGame* g, int s) {
 // a raised chance divided by the trinket multiplier; the heart a 25% of it gated by
 // Daemon's Tail's and Butt Penny's trinket RNGs), a golden one its trinket (0x34) or 5-7
 // coins. The look sheets and the tints only draw
-IS_FN void is_ai_poop(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_poop(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     IsPlayer* p = &g->player;
@@ -27209,7 +27225,7 @@ IS_FN int is_full_health(const IsEnt* e) {
 // grows back (a variant-2 globin drops a spider on the way when the room has fewer than 7
 // enemies), the black one splits into its body (0x118) and its head (0x117, at a free cell
 // near it).
-IS_FN void is_ai_globin(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_globin(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
@@ -27304,7 +27320,7 @@ IS_FN void is_ai_globin(IsGame* g, int s) {
 // floating one hops instead, turning at each grid hit), then charges along the axis that
 // points at the player's predicted position when it sees him; the bone knight throws a
 // bone effect every 7th frame and its charge is longer.
-IS_FN void is_ai_knight(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_knight(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0x29 || e->type == 0xfe || e->type == 0x11b);
@@ -27423,7 +27439,7 @@ IS_FN void is_ai_knight(IsGame* g, int s) {
 // to the cell it spawned on (its v1) and pulls back to it before it can charge. Both puff
 // into effect 0xf when killed, and both go limp ("No-Spikes", no contact damage) when they
 // are the room's last enemy or the room is a Sacrifice room (descriptor flag 2).
-IS_FN void is_ai_poky(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_poky(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0x2c);
@@ -27531,7 +27547,7 @@ IS_FN void is_ai_poky(IsGame* g, int s) {
 // walks at the player and lays an egg: variant 0 throws a spider (a second one one time in
 // twenty, the other way), variant 1 drops a black boil and a slowing creep. The crazy one
 // charges the player instead. Each opens its attack with a wide shot.
-IS_FN void is_ai_baby_long_legs(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_baby_long_legs(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0xce || e->type == 0xcf);
@@ -27627,7 +27643,7 @@ IS_FN void is_ai_baby_long_legs(IsGame* g, int s) {
 // the damage queued on it into its StateFrame (ten at most, the "Bombed" shell past 20); it
 // walks at the player, one time in three shoots (the 0xf7 with the wide mode), and its
 // "Poof" shell event puffs an effect out.
-IS_FN void is_ai_mobile_host(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_mobile_host(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0xcc || e->type == 0xf7);
@@ -27759,7 +27775,7 @@ IS_FN void is_ai_mobile_host(IsGame* g, int s) {
 // Entity_NPC::ai_fred: Fred (59). It appears out of the ground, walks at the player, jumps
 // head-first at him (state 6: the dive accelerates, then it digs itself a new spot and comes
 // up), fires one big arced shot on the way up, and charges him (state 8) when he comes close.
-IS_FN void is_ai_fred(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_fred(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0x3b);
@@ -27886,7 +27902,7 @@ IS_FN void is_boil_shoot(IsGame* g, int s, float len, float drop);
 // Entity_NPC::ai_walking_boil: the Walking Boil (88/0), Walking Gut (88/1) and Walking Sack
 // (88/2). It walks at the player, and every 50th frame (when it is close, or one time in
 // four) it stops and fires the boil family's shot; the sack only does so in a crowded room.
-IS_FN void is_ai_walking_boil(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_walking_boil(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0x58);
@@ -27945,7 +27961,7 @@ IS_FN void is_ai_walking_boil(IsGame* g, int s) {
 // Entity_NPC::ai_para_bite: the Para-Bite (58/0) and the Scarred Para-Bite (58/1). It walks
 // at the player and every 30th frame dives into the ground ("DigIn"), comes up at a random
 // free spot near him ("DigOut") and walks on; the scarred one spits a shot while it walks.
-IS_FN void is_ai_para_bite(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_para_bite(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0x3a);
@@ -28119,7 +28135,7 @@ IS_FN void is_boil_shoot(IsGame* g, int s, float len, float drop) {
 // shake in place). Variant 0 spits a 3-4 shot fan, variant 1 a fast single shot (its
 // projectile slowed and dropped for the black boil's arc), variant 2 throws a spider at
 // the player. Each frame it is dragged towards its target position.
-IS_FN void is_ai_boil(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_boil(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0x1e);
@@ -28228,7 +28244,7 @@ IS_FN void is_ai_boil(IsGame* g, int s) {
 // is full, then Shoot's tenth frame fires (sound 0xb2; an unused ProjectileParams' draw) a
 // shot or a fan (mode 0 or 2 on Random(2)) at 7.5 toward a spot within 40 of the target,
 // 1.6 large, falling accel -0.12. Shake and Shoot end back at rest; it is dragged to its spot
-IS_FN void is_ai_hush_boil(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_hush_boil(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
@@ -28317,7 +28333,7 @@ IS_FN void is_ai_hush_boil(IsGame* g, int s) {
 // straight at the player, 301 drifts along a rotated axis it re-rolls on a grid hit, the
 // brain wanders along the room's axes. On their sight frame they charge the player (state 8)
 // and a periodic contact frame leaves a blood effect.
-IS_FN void is_ai_brain(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_brain(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->type == 0x20 || e->type == 0x117 || e->type == 0x12d);
@@ -29198,7 +29214,7 @@ IS_FN IS_NOINLINE void is_ai_fireplace(IsGame* g, int s) {
 }
 
 // Entity_NPC::ai_crispy: the burning bony sheds embers as its HP falls.
-IS_FN void is_ai_crispy(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_crispy(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
@@ -29250,7 +29266,7 @@ IS_FN void is_ai_crispy(IsGame* g, int s) {
 // three times (the attack replayed twice), and Black Bony dies in a 40/60 blast (its crater
 // saved). A dead 0xe2 variant 1 morphs into 0xe3 or bursts into attack flies. The Crispy
 // (0xe2 variant 2) is ai_crispy.
-IS_FN void is_ai_bony_skinny(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_bony_skinny(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
@@ -31435,7 +31451,7 @@ IS_FN void is_cosmetic_effect_update(IsGame* g, int ord) {
 // ---- NPC AI: bosses ----
 
 // Entity_NPC::ai_fistula: the large mass splits into four, the medium masses into two.
-IS_FN void is_ai_fistula(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_fistula(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
@@ -31559,7 +31575,7 @@ IS_FN void is_set_ambient(IsGame* g, int i, int id, float target) {
 // the query's order; the fireplaces (0x21) feed the fire loop (0x10d), the fly-like
 // enemies the insect swarm (4), each with (1 - Distance / 450) squared. The swarm's pitch
 // (direction dots, a sine of the frame) only reaches the mixer
-IS_FN void is_room_ambient_sounds(IsGame* g, int paused) {
+IS_FN IS_NOINLINE void is_room_ambient_sounds(IsGame* g, int paused) {
     V2 pp = g->ent[0].pos;
     int16_t q[IS_MAX_ENT];
     int nq = is_query_radius(g, pp, 450.0f, 8, q);
@@ -34030,7 +34046,7 @@ IS_FN void is_increase_mongo_idx(IsGame* g, IsEnt* e) {
 
 // Entity_Familiar::shoot: the familiar fires along the player's head direction, half a
 // second apart (0x1e frames, 0x3c for variant 0x51)
-IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
+IS_FN IS_NOINLINE void is_familiar_shoot(IsGame* g, IsEnt* e) {
     IsFamiliar* f = &e->u.familiar;
     IsPlayer* p = &g->player;
     if (g->ent[0].dead) {
@@ -34125,7 +34141,7 @@ IS_FN void is_familiar_shoot(IsGame* g, IsEnt* e) {
 
 // Entity_Familiar::ai_demonbaby: keeps following the player and, every 10th frame, fires a
 // variant-1 tear at the last vulnerable enemy in 150 units with a clear line
-IS_FN void is_ai_demonbaby(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_demonbaby(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     is_familiar_follow_parent(g, e);
@@ -34184,7 +34200,7 @@ IS_FN int is_position_in_room(const IsRoom* r, V2 p, float m) {
 // alone halves the other axis's velocity and adds a tenth of 0.3 per whole unit along it,
 // pushing against the motion adds a fifth of it, then the push (3 plus those) drives it,
 // damped to 0.775, and half the way back into the room is added
-IS_FN void is_ai_bluebabyfriend(IsGame* g, IsEnt* e) {
+IS_FN IS_NOINLINE void is_ai_bluebabyfriend(IsGame* g, IsEnt* e) {
     float x = (0.0f - is_btn(g->held, IS_BTN_SHOOTLEFT)) + is_btn(g->held, IS_BTN_SHOOTRIGHT);
     float y = (0.0f - is_btn(g->held, IS_BTN_SHOOTUP)) + is_btn(g->held, IS_BTN_SHOOTDOWN);
     if (e->grid_hit) {
@@ -34217,7 +34233,7 @@ IS_FN void is_ai_bluebabyfriend(IsGame* g, IsEnt* e) {
 // enemies, else the player. The flies on one target share its circle (spaced by their
 // QueryType order) 65 out (around a boss pulsing over the first 30 of every 150 game frames)
 // and turning 3.6 degrees a game frame; the fly moves 0.22 of the way there, at most 10
-IS_FN void is_ai_angry_fly(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_angry_fly(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     const IsFamiliar* f = &e->u.familiar;
     int pick = e->target < 0;
@@ -34273,7 +34289,7 @@ IS_FN void is_ai_angry_fly(IsGame* g, int s) {
 // 10th frame it fires fire_laser along the axis of the nearest vulnerable enemy within 200
 // in a clear line (after a pick the game compares the distances against the picked enemy's
 // position, not its offset)
-IS_FN void is_ai_robobaby2(IsGame* g, IsEnt* e) {
+IS_FN IS_NOINLINE void is_ai_robobaby2(IsGame* g, IsEnt* e) {
     IsFamiliar* f = &e->u.familiar;
     const IsPlayer* p = &g->player;
     V2 dir = v2(0, 0);
@@ -34347,7 +34363,7 @@ IS_FN void is_ai_robobaby2(IsGame* g, IsEnt* e) {
 // Jaw Bone (0x82) is thrown instead: it grabs the last free basic pickup it overlaps and
 // carries it, turns back at a wall, out of the room or with its cargo, and comes back at 10
 // until within 40, where it drops the cargo and rests 30 frames
-IS_FN void is_ai_chubby(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_chubby(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     IsPlayer* p = &g->player;
@@ -34552,7 +34568,7 @@ IS_FN void is_familiar_move_diagonally(IsGame* g, IsEnt* e, float speed) {
 // one it follows), takes the grid path at 0.83 of its speed (2.2, Meat Boy's 1.8). Meat
 // Boy's forms splat blood one time in four (cosmetic, its draws kept); the animation
 // follows the velocity (a leech's also whether it chases, at rest its frame 0)
-IS_FN void is_ai_meatboy(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_meatboy(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     V2 at = g->ent[0].pos;
     if (e->variant == 0x38) {
@@ -34631,7 +34647,7 @@ IS_FN void is_ai_meatboy(IsGame* g, int s) {
 // nearest unpriced live coin within 200. Within 80 of the player with drops held (+0x10f8)
 // a level 2 or 4 Bumbo plays its spawn animation once the current one ends or loops; the
 // Spawn event drops a random pickup off its DropSeed. The rest is its walk animation
-IS_FN void is_ai_bumbo(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_bumbo(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     const IsEnt* pl = &g->ent[f->player];
@@ -34776,7 +34792,7 @@ IS_FN void is_ai_bumbo(IsGame* g, int s) {
 // units around it (each cell once, in index order: a std::set). Otherwise it stands
 // (SubType 0) and walks to a random spot of the room (SubType 1) in turns, 15 + Random(30)
 // and 15 + Random(20) frames each
-IS_FN void is_ai_punchingbag(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_punchingbag(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     const IsRoom* r = &g->room;
@@ -34808,7 +34824,7 @@ IS_FN void is_ai_punchingbag(IsGame* g, int s) {
                 k--;
             }
             if (k == 0 || cells[k - 1] != c) {
-                memmove(&cells[k + 1], &cells[k], (size_t)(nc - k) * sizeof(int));
+                is_memmove(&cells[k + 1], &cells[k], (size_t)(nc - k) * sizeof(int));
                 cells[k] = c;
                 nc++;
             }
@@ -34857,7 +34873,7 @@ IS_FN void is_ai_punchingbag(IsGame* g, int s) {
 // while Spawn plays). With enemies in the room State counts down from 150 + Random(300)
 // (BFFS!: 120 + Random(210)); at its end, with under 5 blue spiders (10 with Hive Mind),
 // it plays Spawn, whose event adds a blue spider at it. BFFS!'s 1.25 scale is render only
-IS_FN void is_ai_sissy_longlegs(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_sissy_longlegs(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     const IsRoom* r = &g->room;
@@ -35124,7 +35140,7 @@ IS_FN void is_familiar_pick_target(IsGame* g, IsEnt* e, float radius, int interv
 // its TargetPosition (+0x10f8 counts the walk down) or, idle for 15 frames, sets one: a dash
 // past the enemy (or a random spot by the player) when in range and in sight, else a hop of
 // 70 to 110 units to a free spot in sight. Hive Mind's 1.25 sprite scale is render only
-IS_FN void is_ai_bluespider(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_bluespider(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     if (e->pos_offset.y < 0.0f || f->orbit_speed < 0.0f) {
@@ -35382,7 +35398,7 @@ IS_FN void is_familiar_ai_lil_brimstone(IsGame* g, int s) {
 // that way at 20 plus the player's velocity (State 1, the charge capped at 150), spending 10
 // of it an update for a push of 5 along its velocity until it slows below 1 ("DashStop"). At
 // rest it drifts back toward a player more than 100 away (its flip only draws)
-IS_FN void is_ai_lil_gurdy(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_lil_gurdy(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsFamiliar* f = &e->u.familiar;
     const IsEnt* pe = &g->ent[f->player];
@@ -35434,7 +35450,7 @@ IS_FN void is_ai_lil_gurdy(IsGame* g, int s) {
 // its velocity (without that velocity's part back along the shot), two chains curving to the
 // sides in state 1; a release before 0 starts the count over. BFFS! lengthens the chain and
 // its creeps' lives, trinket 0x6a grows them. The animations, colours and sheet only draw
-IS_FN void is_ai_lil_spewer(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_lil_spewer(IsGame* g, int s) {
     static const int variant[5] = {0x35, 0x2c, 0x2e, 0x2d, 0x20};
     static const int count[5] = {10, 18, 14, 14, 6}, more[5] = {4, 0, 0, 6, 2};
     static const int life[5] = {25, 100, 4, 100, 80}, longer[5] = {25, 25, 4, 25, 30};
@@ -37333,7 +37349,7 @@ IS_FN void is_familiar_check(IsGame* g, int variant, int count, IsRng* rng) {
 IS_FN void is_ai_gemini_main(IsGame* g, int s);
 IS_FN void is_ai_gemini_baby(IsGame* g, int s);
 
-IS_FN void is_ai_gemini(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_gemini(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     float f = e->friction * 0.8f;
     e->friction = f;
@@ -37663,7 +37679,7 @@ IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
 
 // Entity_NPC::ai_duke: the Duke's (variant 0) and the Husk's (1) drifting body and their
 // orbiting and ambient flies
-IS_FN void is_ai_duke(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_duke(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->variant <= 1 && e->subtype <= 2);
@@ -39384,7 +39400,7 @@ IS_FN float is_radians_to_degrees(float rad) {
 
 // Entity_NPC::ai_lust: Lust (0x2f) walks at the player; Super Lust (variant 1) drops a
 // creep every seventh frame, and the walk speeds up while the player is in plain sight
-IS_FN void is_ai_lust(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_lust(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     e->friction = e->friction * 0.95f;
@@ -39408,7 +39424,7 @@ IS_FN void is_ai_lust(IsGame* g, int s) {
 // smaller Envies ten variants further, each updated at once; every body bounces off the
 // room's walls and drifts in its own size class's direction. The variant classes 0x1e and
 // above are the halves/quarters.
-IS_FN void is_ai_envy(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_envy(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state != 0) {
@@ -39498,7 +39514,7 @@ IS_FN void is_ai_envy(IsGame* g, int s) {
 // fewer than four enemies alive) for an attack: Sloth spits a charged shot at the player,
 // Super Sloth spits two and throws two spiders, Ultra Pride (variant 2) fires a three-shot
 // spread and leaves a wiggling creep trail while it dives.
-IS_FN void is_ai_sloth(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_sloth(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
@@ -39599,7 +39615,7 @@ IS_FN void is_ai_sloth(IsGame* g, int s) {
 // of its three attack animations: Gluttony's FatAttack (an eight-way ring, Super Gluttony
 // adding a five-shot boss spread) or a laser along the axis (Super Gluttony's is a second
 // beam); Vis adds the wider rings. Variant 0x16 is Vis's own chubber projectile.
-IS_FN void is_ai_vis_gluttony(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_vis_gluttony(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     assert(e->variant != 0x16);   // Vis's Chubber projectile (ai_chubber_projectile)
@@ -40905,7 +40921,7 @@ IS_FN void is_big_horn_hold_bombs(IsGame* g, IsEnt* e) {
 }
 
 // Entity_NPC::ai_big_horn, body. DepthOffset only draws.
-IS_FN void is_ai_big_horn_body(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_big_horn_body(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     IsSprite* sp = &e->sprite;
@@ -41154,7 +41170,7 @@ IS_FN void is_ai_big_horn_body(IsGame* g, int s) {
 }
 
 // Entity_NPC::ai_big_horn, Small Hole. DepthOffset and the Hole layer only draw.
-IS_FN void is_ai_big_horn_small(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_big_horn_small(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     IsSprite* sp = &e->sprite;
@@ -41937,7 +41953,7 @@ IS_FN IS_NOINLINE void is_ai_little_horn(IsGame* g, int s) {
 // it breaks away (at once without one: no parent counts as a SubType 0 one with no Lil
 // Haunts), then chases the player with a shot now and then; it is immune while orbiting,
 // drifts back inside the room unless orbiting and dies with its parent
-IS_FN void is_ai_lil_haunt(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_lil_haunt(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 4) {
@@ -42697,7 +42713,7 @@ IS_FN IS_NOINLINE void is_ai_pin_body(IsGame* g, int s) {
     is_npc_trail_push(n, e->pos, e->pos_offset);
 }
 
-IS_FN void is_ai_pin(IsGame* g, int s) {
+IS_FN IS_NOINLINE void is_ai_pin(IsGame* g, int s) {
     is_ai_pin_body(g, s);
     IsEnt* e = &g->ent[s];
     if (e->variant != 2 || !e->dead) {
@@ -44051,7 +44067,7 @@ IS_FN void is_space_collide_ent(IsGame* g, IsPairs* pr, const IsSpace* sp, int s
 // EntityList::collide: the spaces and ordinals over the update list, the fixed sequence
 // of passes, then every entity's grid collision in list order. A shot that hits enemies
 // (flag 0x80) is in a second space too, for its pass against the NPCs
-IS_FN void is_collide_all(IsGame* g) {
+IS_FN IS_NOINLINE void is_collide_all(IsGame* g) {
     IsSpace *sf = &g->scratch.collide.f, *st = &g->scratch.collide.t;
     IsSpace *sn = &g->scratch.collide.n, *sp = &g->scratch.collide.p;
     IsSpace *sk = &g->scratch.collide.k, *sh = &g->scratch.collide.h;
@@ -46792,7 +46808,7 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
 }
 
 // Room::check_player_enter_door: the player standing in an open door starts the walk
-IS_FN void is_room_check_enter_door(IsGame* g) {
+IS_FN IS_NOINLINE void is_room_check_enter_door(IsGame* g) {
     const float off[4][2] = {{-18.0f, 0.0f}, {0.0f, -18.0f}, {18.0f, 0.0f},
         {0.0f, 18.0f}};
     V2 pp = g->ent[0].pos;

@@ -1,4 +1,5 @@
-// CUDA Isaac env (./build.sh isaac --cu): the episodes of isaac_env.h, one thread per env.
+// CUDA Isaac env (./build.sh isaac --cu): the episodes of isaac_env.h, one thread per env (or
+// one warp per env: ISAAC_LANES below).
 // The simulation is isaac.h, bit-exact against the real game on the host
 // (tests/test_isaac_parity.c) and device-equal to the host (tests/test_isaac_gpu.cu);
 // build with --fmad=false (build.sh does for isaac). The CPU env (isaac_cpu.h, the default)
@@ -20,6 +21,14 @@ typedef __nv_bfloat16 obs_t;
 #define IS_OBS_T __nv_bfloat16
 #define IS_OBS_SET(p, v) (*(p) = __float2bfloat16(v))
 
+// Threads per env (-DISAAC_LANES, build.sh's ISAAC_LANES): 1 steps each env on its own
+// thread, 32 on a warp of its own whose lane 0 steps the game while the other lanes leave at
+// once (one game per warp: no divergence between games, and the GPU's register-bound warp
+// slots, 8 per SM for the 255-register step, all hold games instead of 1.6 per SM)
+#ifndef ISAAC_LANES
+#define ISAAC_LANES 1
+#endif
+
 // The sim asserts on every branch it does not port. In the env a failed assert ends that
 // env's episode, not the training run: on the device it records its isaac.h line in the
 // env's fault slot and ends the thread (PTX exit) before anything past it runs, the step's
@@ -32,7 +41,7 @@ __host__ __device__ static inline void isaac_assert(int ok, int line, const char
         return;
     }
 #ifdef __CUDA_ARCH__
-    isaac_fault[blockIdx.x * blockDim.x + threadIdx.x] = line;
+    isaac_fault[(blockIdx.x * blockDim.x + threadIdx.x) / ISAAC_LANES] = line;
     asm volatile("exit;");
 #else
     fprintf(stderr, "isaac.h:%d: assertion failed: %s\n", line, expr);
@@ -56,8 +65,9 @@ __constant__ IsaacConfig d_icfg;
 
 __global__ void isaac_reset_kernel(Env* envs, const IsGame* bases, int n_base, obs_t* obs,
         float* rewards, float* terminals, int n) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n) {
+    int t = blockIdx.x * blockDim.x + threadIdx.x;
+    int i = t / ISAAC_LANES;
+    if (i >= n || t % ISAAC_LANES != 0) {
         return;
     }
     isaac_start(&envs[i], &d_icfg, bases, n_base, obs + (long)i * OBS_SIZE, &rewards[i],
@@ -70,8 +80,9 @@ __global__ void isaac_reset_kernel(Env* envs, const IsGame* bases, int n_base, o
 __global__ void isaac_step_kernel(Env* envs, const IsGame* bases, int n_base,
         const float* actions, obs_t* obs, float* rewards, float* terminals, int* fault_lines,
         int n) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n) {
+    int t = blockIdx.x * blockDim.x + threadIdx.x;
+    int i = t / ISAAC_LANES;
+    if (i >= n || t % ISAAC_LANES != 0) {
         return;
     }
     obs_t* o = obs + (long)i * OBS_SIZE;
@@ -153,16 +164,21 @@ void puf_init(Env* env, Dict*) {
     env->num_agents = 1;
 }
 
+// the blocks of ISAAC_BLOCK threads that hold n envs of ISAAC_LANES threads each
+static int isaac_blocks(int n) {
+    return (int)(((long)n * ISAAC_LANES + ISAAC_BLOCK - 1) / ISAAC_BLOCK);
+}
+
 void puf_reset(Env* env) {
     int n = g_isaac.n;
-    isaac_reset_kernel<<<(n + ISAAC_BLOCK - 1) / ISAAC_BLOCK, ISAAC_BLOCK, 0, g_isaac.stream>>>(
+    isaac_reset_kernel<<<isaac_blocks(n), ISAAC_BLOCK, 0, g_isaac.stream>>>(
         g_isaac.envs, g_isaac.bases, g_isaac.n_base, g_isaac.observations, g_isaac.rewards,
         g_isaac.terminals, n);
 }
 
 void puf_step(Env* env) {
     int n = g_isaac.n;
-    isaac_step_kernel<<<(n + ISAAC_BLOCK - 1) / ISAAC_BLOCK, ISAAC_BLOCK, 0, g_isaac.stream>>>(
+    isaac_step_kernel<<<isaac_blocks(n), ISAAC_BLOCK, 0, g_isaac.stream>>>(
         g_isaac.envs, g_isaac.bases, g_isaac.n_base, g_isaac.actions, g_isaac.observations,
         g_isaac.rewards, g_isaac.terminals, g_isaac.fault_lines, n);
 }
