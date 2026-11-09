@@ -85,7 +85,9 @@ static void isaac_tally(int line) {
 
 // A non-finite observation or reward would turn the trainer's losses NaN for good (the 8
 // November depth run's at 2.18B steps, its returns finite): each such value is zeroed, and
-// the first twenty report where their env was, so the sim's source can be found
+// the first twenty report where their env was. The game makes such values itself: Mr. Maw's
+// head pulled back onto its body's exact position takes 0.7 / Length(0) (Entity_NPC::
+// ai_mr_maw), and the sim follows it into a NaN position (an enemy record's offset)
 static void isaac_finite(Env* env) {
     Agent* a = &env->agents[0];
     int first = -1, n = 0;
