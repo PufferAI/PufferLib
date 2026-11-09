@@ -6563,6 +6563,7 @@ IS_FN void is_ai_big_horn(IsGame* g, int s);
 IS_FN void is_ai_forsaken(IsGame* g, int s);
 IS_FN void is_ai_haunt(IsGame* g, int s);
 IS_FN void is_ai_mom(IsGame* g, int s);
+IS_FN void is_ai_membrain(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
@@ -30763,6 +30764,10 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x2d:
         is_ai_mom(g, s);
         break;
+    case 0xdf:
+    case 0x39:
+        is_ai_membrain(g, s);
+        break;
     default:
         assert(0);
     }
@@ -37787,6 +37792,93 @@ IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
     return n;
 }
 
+// Entity_NPC::ai_membrain: the Dinga (0xdf), MemBrain (0x39.0) and Mama Guts (0x39.1) wander
+// (MoveRandomly; afraid or confused they evade the player instead) and on a Random(30) with
+// fewer than 8 enemies alive attack (state 8, "Attack"): at its frame 26 an 8-way spread at
+// 10 (scale 1.4; the Dinga's of variant 3), the Dinga instead, with fewer than 6 enemies and
+// a Random(7) but 0, laying two Dips 30 px either side, and then pushing every Dip in the
+// room away up to 150 px. The Dinga drops a splat one frame in ten (its tint only draws);
+// dying, the three leave two Squirts (0xdc), two Brains (0x20) or two of 0x28, 10 px apart
+IS_FN IS_NOINLINE void is_ai_membrain(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    if (n->state == 4) {
+        if ((e->flags & 0x1000800) == 0) {
+            (void)is_pf_move_randomly(g, s, 0);
+        } else {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            e->friction = e->friction * 0.8f;
+        }
+        if (is_random_n(&g->mt, 0x1e) == 0 && is_alive_enemy_count(g, e) < 8
+                && (e->flags & 0x1000a00) == 0) {
+            n->state = 8;
+            n->state_frame = 0;
+        }
+        is_sprite_play(&e->sprite, IS_AN_Wiggle, 0);
+    } else {
+        is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+        if (n->state_frame == 0x1a) {
+            is_sound(g, 0x30, 2);
+            int16_t out[IS_MAX_SHOTS];
+            if (e->type == 0x39) {
+                IsParams q = is_params(g);
+                q.scale = 1.4f;
+                (void)is_fire_projectiles(g, s, e->pos, v2(10.0f, 0), 8, &q, out);
+            } else if (e->type == 0xdf) {
+                if (is_alive_enemy_count(g, e) < 6 && is_random_n(&g->mt, 7) != 0) {
+                    V2 off = v2_mul(is_random_unit_vector(g), 30.0f);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int d = is_spawn(g, 0xd9, 0, 0, v2_add(e->pos, off), v2(0, 0), s, seed);
+                    g->ent[d].flags &= ~4ull;
+                    seed = is_mt_u32(&g->mt);
+                    d = is_spawn(g, 0xd9, 0, 0, v2_sub(e->pos, off), v2(0, 0), s, seed);
+                    g->ent[d].flags &= ~4ull;
+                } else {
+                    IsParams q = is_params(g);
+                    q.scale = 1.4f;
+                    q.variant = 3;
+                    (void)is_fire_projectiles(g, s, e->pos, v2(10.0f, 0), 8, &q, out);
+                }
+                int16_t q[IS_MAX_ENT];
+                int nq = is_query_type(g, 0xd9, -1, q);
+                for (int k = 0; k < nq; k++) {
+                    IsEnt* o = &g->ent[q[k]];
+                    V2 d = v2_sub(o->pos, e->pos);
+                    float len = v2_len(d);
+                    float push = 0.0f;
+                    if (0.0f <= 150.0f - len) {
+                        push = (150.0f - len) * 0.1f;
+                    }
+                    d = v2_resize(d, push);
+                    if (o->friction != 0.0f) {
+                        o->vel = v2_add(o->vel, v2_div(d, o->friction));
+                    }
+                }
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 4;
+        }
+        n->state_frame++;
+    }
+    if (e->type == 0xdf && is_random_n(&g->mt, 10) == 0) {
+        is_make_splat(g, e->pos, is_random(&g->mt) + 0.2f);
+    }
+    if (e->dead) {
+        V2 off = v2_mul(is_random_unit_vector(g), 10.0f);
+        int t = e->type == 0xdf ? 0xdc : e->variant == 0 ? 0x20 : 0x28;
+        uint32_t seed = is_mt_u32(&g->mt);
+        (void)is_spawn(g, t, 0, 0, v2_add(e->pos, off), v2(0, 0), s, seed);
+        seed = is_mt_u32(&g->mt);
+        (void)is_spawn(g, t, 0, 0, v2_sub(e->pos, off), v2(0, 0), s, seed);
+    }
+}
+
 // Entity_NPC::ai_mom's parts (0x2d): a door part opens its eye (Random(100) on a 4th frame
 // with the player away and fewer than two open; subtype 2's one at a time, with the foot's
 // cooldown spent, which it refills to 100), else spawns an enemy through the door ("Fat01" or
@@ -43594,7 +43686,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
         || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108 || t == 0xf5 || t == 0x2d
-        || t == 0xf1);
+        || t == 0xf1 || t == 0xdf || t == 0x39);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
