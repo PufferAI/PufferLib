@@ -727,6 +727,55 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   UpdateChildStatusEffects 3, trinkets 2 (Broken Remote, Missing Poster), then twos and
   ones. Haemolacria and Lachryphagy came after it.
 
+## Snapshot: the room crawl, floors 1-6 (9 November)
+
+The depth policy rarely reaches the Caves, so the census says little past floor 3.
+`isaac_crawl.c` generates floors of any stage and visits every room of each on its own
+copy, entered through a neighbour's door (Mom's room, which loses its doors, by the start
+room's teleport), and plays 600 frames with the player standing still and kept from
+damage: an upper bound, since AI branches that need the player near stay unexercised.
+100 floors per stage and stage type (`isaac_crawl STATES STAGE TYPE 100 7 600`):
+
+| floor | rooms | run 600 frames | boss rooms | main faults (rooms) |
+|---|---:|---:|---:|---|
+| Basement | 1125 | 99.5% | 100/100 | super secret hearts 6 |
+| Cellar | 1123 | 99.6% | 100/100 | super secret hearts 5 |
+| Burning Basement | 1123 | 99.6% | 100/100 | super secret hearts 5 |
+| Basement 2 | 1349 | 99.5% | 100/100 | super secret hearts 7 |
+| Cellar 2 | 1350 | 99.4% | 100/100 | super secret hearts 8 |
+| Burning Basement 2 | 1349 | 99.5% | 100/100 | super secret hearts 7 |
+| Caves | 1740 | 99.4% | 99/100 | super secret hearts 7, no AI 2, Swarmer 1, projectile flag 1 |
+| Catacombs | 1740 | 99.5% | 100/100 | super secret hearts 7, no AI 2 |
+| Flooded Caves | 1740 | 99.5% | 100/100 | super secret hearts 7, no AI 2 |
+| Caves 2 | 2015 | 97.7% | 98/100 | shop/secret layout 32, super secret hearts 11, Swarmer 2 |
+| Catacombs 2 | 2016 | 97.9% | 100/100 | shop/secret layout 27, super secret hearts 13 |
+| Flooded Caves 2 | 2015 | 97.8% | 100/100 | shop/secret layout 32, super secret hearts 11, Swarmer 2 |
+| Depths | 2228 | 88.6% | 18/102 | no AI 189, shop/secret layout 42, Gish's spread 10 |
+| Necropolis | 2228 | 84.7% | 13/102 | no AI 239, shop/secret layout 42, Heart's sources 31, Swarmer 21 |
+| Dank Depths | 2228 | 83.0% | 18/102 | no AI 284, shop/secret layout 43, entity slots 31, Gish's spread 10 |
+| Depths 2 | 2192 | 85.0% | 0/100 | no AI 171, Mom's room entry 100, shop/secret layout 36 |
+| Necropolis 2 | 2192 | 83.9% | 0/100 | no AI 170, Mom's room entry 100, shop/secret layout 36 |
+| Dank Depths 2 | 2192 | 80.3% | 0/100 | no AI 240, Mom's room entry 100, entity slots 40 |
+
+The gaps, by the rooms they stop (floors 3-6, all stage types):
+
+- **Mom's room** (floor 6): Room::Init removes its doors (music 6), and Level::ChangeRoom's
+  entry with no door to stand in asserts (`assert(chosen >= 0)` in `is_change_room`);
+  then Mom (45) has no AI, and her death's boss-clear branch is not ported.
+- **NPCs without an AI** (rooms holding them): Rage Creep 241 (322), Dinga 223 (182), Baby
+  38.0 (129; Angelic 38.1 21, Ultra Pride's 38.2 18), Tar Boy 307 (128), Gush 309 (111),
+  Mom's Hand 213 (80), Mask 93 (65, with Heart 92, whose `is_chub_heart` asserts outside
+  Chub: 51 more), Wizoob 219 (61), Mom's Dead Hand 287 (23).
+- **Floor 5 bosses**: Brownie 402 (72), Sisters Vis 410 (51), War 65 (27), The Adversary
+  268 (26), Loki 69 (24), Mask of Infamy 97 (16), The Gate 263 (8), The Cage 265 (5),
+  Gish's variant-1 spread (10).
+- **Shops and secret rooms from floor 4** (`d->flags & 0x10`, the alternate layout, at
+  the end of `is_room_load`'s first-visit asserts): 27-43 rooms per 100 floors.
+- **Super secret rooms' heart subtypes** (room type 8, every floor): 5-13 per 100 floors.
+- **Swarmer** 91 (`is_ai_swarmer`'s identity assert): 21-28 rooms on the Necropolis.
+- **Entity slots** on the Dank Depths (`IS_MAX_ENT`; Dank Chargers' creep over 20 s of
+  standing still): 31-40 rooms, likely shorter in play.
+
 ## Work list, in order
 
 ### Tier 1: what ends runs on floors 1-3 now (the census)
