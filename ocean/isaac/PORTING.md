@@ -727,6 +727,40 @@ Each with its scenario (pending recording); the shared set stays at 813 of 815.
   UpdateChildStatusEffects 3, trinkets 2 (Broken Remote, Missing Poster), then twos and
   ones. Haemolacria and Lachryphagy came after it.
 
+## Progress: Mom and the floors before her (9 November)
+
+Ported on `pending-familiars` (pending traces: the shared set passes, but no game trace
+covers them yet):
+
+- **Mom** (45: the foot's stomps, the door parts' eyes, arms and spawns), the entry into her
+  doorless room, her clear award (the Womb's trapdoor; the Polaroid/Negative) and
+  Room::TrySpawnBossRushDoor.
+- **Depths enemies**: Rage Creep (241, `is_ai_wall_creeps`), the Dinga (223) with MemBrain
+  and Mama Guts (57, `is_ai_membrain`), the Baby family (38.0-2), Tar Boy (307), Gush
+  (309), Mom's Hand (213) and Mom's Dead Hand (287: its ground breaks, effect 1000.0x48, and
+  death spiders), Mask (93) and Heart (92: ai_heart beyond Chub's), Wizoob (219), Mega
+  Clotty's Globin spawn, the champions' random-pickup drop.
+- **Floor-5 bosses**: Brownie (402), Sisters Vis (410, with laser variant 6) and the
+  Homunculus (251), War, Conquest and War's rider (65.0/1/10), Loki and Lokii (69), The
+  Adversary (268; homing laser types 4 and 5, 25 Bézier points), Mask and Heart of Infamy
+  (97/98), The Gate (263), The Cage (265); Monstro II's variant 1 (the creep landing, the
+  explosive goo shot; GOO's 3x creep for any other spawner), Mega Fatty's subtype-2 ground
+  breaks.
+- **The surprise miniboss**: Level::load_room's own layout for a descriptor with flag 0x10
+  (`IsDesc.alt_data` and `surprise_var`: Greed's layouts 2040-2049, Super Greed's
+  2140-2149, Krampus's 2300-2309, of the base room's shape and doors; the doors keep the
+  descriptor's room type), Greed and Super Greed (50.0/1). Krampus (81.1) has no AI yet.
+- **Entity_Player::TakeDamage's coin theft**, which no port had: the hits of Keeper, Greed,
+  0x5a, Ultra Greed and 0x126 and their shots cost a coin and scatter one to three more.
+- **Super secret rooms' hearts**: the layout variant picks them (0 red, 1 eternal, 6 black).
+- The observation guard's NaN (`isaac_cpu.h`) is the game's own: Mr. Maw's head pulled onto
+  its body divides 0.7 by a zero length.
+- Census 27 (the fresh run's 2.16B checkpoint on 604b26cc, before these ports, 300
+  episodes): 13 faults (4.3%), all Tier 1: unported collectibles 6 (Cursed Eye 2, Marked 2,
+  Epic Fetus, Fruit Cake), a lethal hit with a revive due 3, unported trinkets 2, the
+  dungeon-rock trinket 1, a charmed portal's child 1. Episodes ended on floor 1 130 times,
+  floor 2 131, floor 3 38, floor 4 once: the floors before Mom are still ahead of it.
+
 ## Snapshot: the room crawl, floors 1-6 (9 November)
 
 The depth policy rarely reaches the Caves, so the census says little past floor 3.
@@ -734,47 +768,47 @@ The depth policy rarely reaches the Caves, so the census says little past floor 
 copy, entered through a neighbour's door (Mom's room, which loses its doors, by the start
 room's teleport), and plays 600 frames with the player standing still and kept from
 damage: an upper bound, since AI branches that need the player near stay unexercised.
-100 floors per stage and stage type (`isaac_crawl STATES STAGE TYPE 100 7 600`):
+100 floors per stage and stage type (`isaac_crawl STATES STAGE TYPE 100 7 600`), after the
+ports above (8dff3123; before them the Depths ran 80-89% of their rooms, their boss rooms
+0-18%, and floors 1-4 lost 0.5-2.3% of theirs to the super secret rooms' hearts and the
+shops' surprise layout):
 
-| floor | rooms | run 600 frames | boss rooms | main faults (rooms) |
+| floor | rooms | run 600 frames | boss rooms | faults (rooms) |
 |---|---:|---:|---:|---|
-| Basement | 1125 | 99.5% | 100/100 | super secret hearts 6 |
-| Cellar | 1123 | 99.6% | 100/100 | super secret hearts 5 |
-| Burning Basement | 1123 | 99.6% | 100/100 | super secret hearts 5 |
-| Basement 2 | 1349 | 99.5% | 100/100 | super secret hearts 7 |
-| Cellar 2 | 1350 | 99.4% | 100/100 | super secret hearts 8 |
-| Burning Basement 2 | 1349 | 99.5% | 100/100 | super secret hearts 7 |
-| Caves | 1740 | 99.4% | 99/100 | super secret hearts 7, no AI 2, Swarmer 1, projectile flag 1 |
-| Catacombs | 1740 | 99.5% | 100/100 | super secret hearts 7, no AI 2 |
-| Flooded Caves | 1740 | 99.5% | 100/100 | super secret hearts 7, no AI 2 |
-| Caves 2 | 2015 | 97.7% | 98/100 | shop/secret layout 32, super secret hearts 11, Swarmer 2 |
-| Catacombs 2 | 2016 | 97.9% | 100/100 | shop/secret layout 27, super secret hearts 13 |
-| Flooded Caves 2 | 2015 | 97.8% | 100/100 | shop/secret layout 32, super secret hearts 11, Swarmer 2 |
-| Depths | 2228 | 88.6% | 18/102 | no AI 189, shop/secret layout 42, Gish's spread 10 |
-| Necropolis | 2228 | 84.7% | 13/102 | no AI 239, shop/secret layout 42, Heart's sources 31, Swarmer 21 |
-| Dank Depths | 2228 | 83.0% | 18/102 | no AI 284, shop/secret layout 43, entity slots 31, Gish's spread 10 |
-| Depths 2 | 2192 | 85.0% | 0/100 | no AI 171, Mom's room entry 100, shop/secret layout 36 |
-| Necropolis 2 | 2192 | 83.9% | 0/100 | no AI 170, Mom's room entry 100, shop/secret layout 36 |
-| Dank Depths 2 | 2192 | 80.3% | 0/100 | no AI 240, Mom's room entry 100, entity slots 40 |
+| Basement | 1125 | 100.0% | 100/100 | none |
+| Cellar | 1123 | 100.0% | 100/100 | none |
+| Burning Basement | 1123 | 100.0% | 100/100 | none |
+| Basement 2 | 1349 | 100.0% | 100/100 | none |
+| Cellar 2 | 1350 | 99.9% | 100/100 | transition animation 1 |
+| Burning Basement 2 | 1349 | 100.0% | 100/100 | none |
+| Caves | 1740 | 100.0% | 100/100 | none |
+| Catacombs | 1740 | 100.0% | 100/100 | none |
+| Flooded Caves | 1740 | 100.0% | 100/100 | none |
+| Caves 2 | 2015 | 100.0% | 100/100 | none |
+| Catacombs 2 | 2016 | 100.0% | 100/100 | none |
+| Flooded Caves 2 | 2015 | 100.0% | 100/100 | none |
+| Depths | 2228 | 100.0% | 101/102 | damage entries 1 |
+| Necropolis | 2228 | 100.0% | 102/102 | none |
+| Dank Depths | 2228 | 98.2% | 101/102 | entity slots 38, damage entries 1 |
+| Depths 2 | 2192 | 99.8% | 100/100 | entity slots 2, no AI 2 |
+| Necropolis 2 | 2192 | 99.9% | 100/100 | entity slots 1, no AI 1 |
+| Dank Depths 2 | 2192 | 97.6% | 100/100 | entity slots 51, no AI 1 |
 
-The gaps, by the rooms they stop (floors 3-6, all stage types):
+What is left on floors 1-6:
 
-- **Mom's room** (floor 6): Room::Init removes its doors (music 6), and Level::ChangeRoom's
-  entry with no door to stand in asserts (`assert(chosen >= 0)` in `is_change_room`);
-  then Mom (45) has no AI, and her death's boss-clear branch is not ported.
-- **NPCs without an AI** (rooms holding them): Rage Creep 241 (322), Dinga 223 (182), Baby
-  38.0 (129; Angelic 38.1 21, Ultra Pride's 38.2 18), Tar Boy 307 (128), Gush 309 (111),
-  Mom's Hand 213 (80), Mask 93 (65, with Heart 92, whose `is_chub_heart` asserts outside
-  Chub: 51 more), Wizoob 219 (61), Mom's Dead Hand 287 (23).
-- **Floor 5 bosses**: Brownie 402 (72), Sisters Vis 410 (51), War 65 (27), The Adversary
-  268 (26), Loki 69 (24), Mask of Infamy 97 (16), The Gate 263 (8), The Cage 265 (5),
-  Gish's variant-1 spread (10).
-- **Shops and secret rooms from floor 4** (`d->flags & 0x10`, the alternate layout, at
-  the end of `is_room_load`'s first-visit asserts): 27-43 rooms per 100 floors.
-- **Super secret rooms' heart subtypes** (room type 8, every floor): 5-13 per 100 floors.
-- **Swarmer** 91 (`is_ai_swarmer`'s identity assert): 21-28 rooms on the Necropolis.
-- **Entity slots** on the Dank Depths (`IS_MAX_ENT`; Dank Chargers' creep over 20 s of
-  standing still): 31-40 rooms, likely shorter in play.
+- **Entity slots** on the Dank Depths (`IS_MAX_ENT`, 128): the Dank Chargers' and Dank
+  Squirts' black creep (1000.26, ~120 of them) over 20 s of standing still; likely rarer in
+  play. More slots cost 1648 bytes per slot and environment.
+- **Mom's Hand's grab** (213, 287): a vulnerable player under a landing hand asserts in
+  `is_npc_contact` (NotifyGrabbed, then Game::StartRoomTransition to the start room with
+  animation 1, which `is_transition_frame` does not run yet). The crawl's player is never
+  vulnerable, so the table does not show it.
+- **No AI**: the Hush Fly (296, ai_hush_fly, with 303.0); Krampus (81.1, ai_fallen, in a
+  devil room's surprise layout) and Camillo Jr. (230, its ShootPos laser).
+- **Damage entries** (`IS_MAX_DAMAGE`, 16 a frame): Brownie's fight, 2 rooms.
+- Room::FindFreePickupSpawnPosition has two ports that differ past a 500 radius and in the
+  give-up position (`is_find_free_spawn`, `is_find_free_pickup_spawn`; the game's wraps
+  the radius back to 5 like the second).
 
 ## Work list, in order
 
@@ -816,15 +850,13 @@ The gaps, by the rooms they stop (floors 3-6, all stage types):
 
 ### Tier 2: floors 3-8, which the policy reaches more as Tier 1 lands
 
-- **Enemies**: the Caves are 89-96% ported by room weight, the Depths 48-55%, the Womb
-  44-48% (tables below). The largest gaps: Death's Head, Mr. Maw, Rage Creep, Fat Sack,
-  Black Bony, Blister, Baby, Wizoob, Gaping Maw (Depths); Heart, Mask, Hanger
-  (Necropolis); Tar Boy, Gush (Dank Depths); Eye, Lump, Meatball, Homunculus, Swinger,
-  MemBrain, Mega Clotty, Flesh Death's Head, Cod Worm, Leper (Womb).
-- **Bosses** (by floor below): every floor's pool has unported bosses, and **Mom (floor
-  6), Mom's Heart and It Lives (floor 8) are not ported**.
-- **Progression**: the boss-clear reward asserts on floor 6 and from floor 8 (11660-11671);
-  the trapdoor asserts for a next stage of 10 or more (34887-34905).
+- **Floors 3-6** run in the crawl (above); left: Mom's Hand's grab and its room transition,
+  the Dank Depths' entity slots, the Hush Fly, Krampus.
+- **The Womb (floors 7-8)**: its enemies (Eye, Lump, Meatball, Swinger, Flesh Death's Head,
+  Cod Worm, Leper, ...) and bosses, **Mom's Heart and It Lives**; Mama Guts and MemBrain
+  have their AI (`is_ai_membrain`) but their death spawns' AIs are not checked.
+- **Progression**: the boss-clear reward asserts from floor 8 (Mom's is ported); the
+  trapdoor asserts for a next stage of 10 or more.
 
 ### Tier 3: the end of the game
 
