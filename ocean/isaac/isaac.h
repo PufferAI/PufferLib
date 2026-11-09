@@ -6604,7 +6604,7 @@ IS_FN void is_ai_moms_hand(IsGame* g, int s);
 IS_FN void is_ai_brownie(IsGame* g, int s);
 IS_FN void is_ai_greed(IsGame* g, int s);
 IS_FN void is_ai_sisters_vis(IsGame* g, int s);
-IS_FN void is_ai_sisters_homunculus(IsGame* g, int s);
+IS_FN void is_ai_homunculus(IsGame* g, int s);
 IS_FN void is_ai_war(IsGame* g, int s);
 IS_FN void is_ai_adversary(IsGame* g, int s);
 IS_FN void is_ai_loki(IsGame* g, int s);
@@ -31340,7 +31340,7 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         is_ai_sisters_vis(g, s);
         break;
     case 0xfb:
-        is_ai_sisters_homunculus(g, s);
+        is_ai_homunculus(g, s);
         break;
     case 0x41:
         is_ai_war(g, s);
@@ -42058,9 +42058,10 @@ IS_FN IS_NOINLINE void is_ai_envy(IsGame* g, int s) {
     e->vel = is_random_unit_vector(g);
 }
 
-// The Sisters' dark Homunculus (0xfb) is tethered to a wall by eight cord pieces,
-// chases within 100 pixels of its anchor, then breaks loose and emits eight shots.
-IS_FN IS_NOINLINE void is_ai_sisters_homunculus(IsGame* g, int s) {
+// Entity_NPC::ai_homunculus for the Begotten (0xfb; the Homunculus, 0xe4, shares it and is
+// not dispatched yet): tethered to a wall by eight chain pieces (variant 10), it chases
+// within 100 pixels of its anchor, then breaks loose and emits eight shots.
+IS_FN IS_NOINLINE void is_ai_homunculus(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     IsSprite* sp = &e->sprite;

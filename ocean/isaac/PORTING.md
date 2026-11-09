@@ -741,11 +741,11 @@ covers them yet):
   death spiders), Mask (93) and Heart (92: ai_heart beyond Chub's), Wizoob (219), Mega
   Clotty's Globin spawn, the champions' random-pickup drop.
 - **Floor-5 bosses**: Brownie (402), Sisters Vis (410, with laser variant 6) and the
-  Homunculus (251), War, Conquest and War's rider (65.0/1/10), Loki and Lokii (69), The
-  Adversary (268; homing laser types 4 and 5, 25 Bézier points), Mask and Heart of Infamy
-  (97/98), The Gate (263), The Cage (265); Monstro II's variant 1 (the creep landing, the
-  explosive goo shot; GOO's 3x creep for any other spawner), Mega Fatty's subtype-2 ground
-  breaks.
+  Begotten (251, ai_homunculus), War, Conquest and War's rider (65.0/1/10), Loki and Lokii
+  (69), The Adversary (268; homing laser types 4 and 5, 25 Bézier points), Mask and Heart of
+  Infamy (97/98), The Gate (263), The Cage (265); Monstro II's variant 1 (the creep landing,
+  the explosive goo shot; GOO's 3x creep for any other spawner), Mega Fatty's subtype-2
+  ground breaks.
 - **The surprise miniboss**: Level::load_room's own layout for a descriptor with flag 0x10
   (`IsDesc.alt_data` and `surprise_var`: Greed's layouts 2040-2049, Super Greed's
   2140-2149, Krampus's 2300-2309, of the base room's shape and doors; the doors keep the
