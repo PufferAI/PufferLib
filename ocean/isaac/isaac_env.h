@@ -45,6 +45,7 @@ struct Log {
     float left;             // arena: walked out through a door (it opened with enemies alive)
     float rooms;            // floor: rooms entered for the first time
     float clears;           // floor: rooms cleared
+    float flawless;         // floor: rooms cleared without health lost in them
     float descents;         // floor: new floors reached (the trapdoor)
     float items;            // collectibles gained
     float pickups;          // coins, keys, bombs, half hearts and pocket items picked up
@@ -77,6 +78,7 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "actives", log->actives);
     dict_set(out, "pocket", log->pocket);
     dict_set(out, "faults", log->faults);
+    dict_set(out, "flawless", log->flawless);
     dict_set(out, "n", log->n);
 }
 
@@ -94,12 +96,15 @@ typedef struct IsaacConfig {
     float reward_boss;      // floor: the floor's bosses beaten
     float reward_descent;   // floor: each new floor reached
     float reward_item;      // each collectible gained
+    float reward_stats;     // the stat value's change (isaac_stat_value), a loss subtracted
     float reward_coin;      // each coin picked up
     float reward_key;       // each key picked up
     float reward_bomb;      // each bomb picked up
     float reward_heart;     // each half heart picked up (at most reward_hurt: no hit pays)
     float reward_pocket;    // a pill or card that fills the empty pocket slot
     float reward_hurt;      // per half heart lost (subtracted)
+    float reward_health;    // the health value's change (isaac_health_value)
+    float reward_flawless;  // a room cleared without health lost in it, on top of the clear
     float reward_death;     // subtracted
 } IsaacConfig;
 
@@ -116,6 +121,8 @@ typedef struct Env {
     float ret;
     float hurt;
     int rooms, clears;      // floor: rooms entered for the first time, rooms cleared
+    int room_hurt;          // half hearts lost since the current room was entered
+    int flawless;           // rooms cleared without health lost in them this episode
     int treasure;           // floor: treasure rooms entered for the first time
     int boss_seen;          // floor: 1 a live boss was in the boss room, 2 the floor beaten
     int bosses, descents;   // floor: floors beaten, new floors reached
@@ -123,6 +130,7 @@ typedef struct Env {
     int floor_steps;        // decisions since the episode's start or its last new floor
     int items;              // collectibles held after the last step
     int coins, keys, bombs, pocket; // the counts (and a pocket item held) after the last step
+    float stats;            // isaac_stat_value after the last step
     int n_items, n_pickups, n_keys; // gained this episode
     int uses[3];            // decisions on bomb, active item, pill/card this episode
     uint32_t rng;           // the env's own choices (reset layout), not the game's MT
@@ -146,6 +154,18 @@ IS_FN static int isaac_health(const IsPlayer* p) {
     return p->hearts + p->soul_hearts + p->eternal_hearts;
 }
 
+// The health value: health as a share of the red heart containers (soul hearts above them
+// count as full), valued concavely (1 - (1 - x)^2), so a half heart lost or healed at low
+// health changes it most: from a sixth to two of Isaac's six half hearts 0.25, from five to
+// six 0.03. Its change is a potential's: an episode's sum is its last value less its first,
+// so time spent at full health earns nothing (no reason to stall)
+IS_FN static float isaac_health_value(const IsPlayer* p, int health) {
+    int cap = p->max_hearts < 2 ? 2 : p->max_hearts;
+    float x = (float)health / (float)cap;
+    x = x < 1.0f ? x : 1.0f;
+    return 1.0f - (1.0f - x) * (1.0f - x);
+}
+
 // The permanent collectibles held (passives and familiars). An active item pays nothing:
 // the slot's item swaps with a pedestal's, and swapping back and forth raised the summed
 // count at every swap (a policy farmed ~150 swaps a floor); what an active is worth, like
@@ -161,6 +181,24 @@ IS_FN static int isaac_items(const IsPlayer* p) {
     return n;
 }
 
+// What the stats are worth (isaac_gains pays its change, so a room's damage buff and its end,
+// or a D8 reroll and the next, net out): the log of the damage, the tears per shot and the
+// shots per second (30 / (MaxFireDelay + 1)), so a trade of one for another is worth its DPS
+// change (Polyphemus +0.63, Mutant Spider +0.57, Soy Milk +0.1), then half the speed, half
+// the range (TearHeight; Isaac's -23.75 is 1), half the shot speed and a tenth of the luck.
+// Tears per shot are is_get_multishot_params' counts of The Inner Eye (3), Mutant Spider (4)
+// and 20/20 (2), without its Bookworm draw, which would take from the game's MT
+IS_FN static float isaac_stat_value(const IsPlayer* p) {
+    int shots = 3 * (p->n_collectible[2] + is_has_effect(p, 2)) + 4 * p->n_collectible[0x99]
+        + 2 * (p->n_collectible[0xf5] + is_has_effect(p, 0xf5));
+    shots = shots < 1 ? 1 : shots < 16 ? shots : 16;
+    float rate = (float)(p->max_fire_delay + 1);
+    float dps = logf(p->damage > 0.1f ? p->damage : 0.1f) + logf((float)shots)
+        - logf(rate > 1.0f ? rate : 1.0f);
+    return dps + 0.5f * p->move_speed + 0.5f * p->tear_height / -23.75f
+        + 0.5f * p->shot_speed + 0.1f * p->luck;
+}
+
 // The counts isaac_gains pays the gains of, written after every step and at a reset
 IS_FN static void isaac_counts(Env* env) {
     const IsPlayer* p = &env->g.player;
@@ -169,12 +207,14 @@ IS_FN static void isaac_counts(Env* env) {
     env->keys = p->num_keys;
     env->bombs = p->num_bombs;
     env->pocket = p->pocket_id[0] != 0;
+    env->stats = isaac_stat_value(p);
 }
 
 // The permanent collectibles and the pickups gained since the last count, each kind on
 // its own (gains only, NetHack's rule: spending coins takes nothing back, and a key used
 // in the step a coin is taken does not cancel the coin); a pill or card pays when it fills
-// the empty pocket slot (a swap pays nothing)
+// the empty pocket slot (a swap pays nothing). The stats pay their change either way: a
+// stat down an item or a pill brings costs what the same stat up pays
 IS_FN static float isaac_gains(Env* env, const IsaacConfig* c) {
     const IsPlayer* p = &env->g.player;
     int got[5] = {isaac_items(p) - env->items, p->num_coins - env->coins,
@@ -182,7 +222,7 @@ IS_FN static float isaac_gains(Env* env, const IsaacConfig* c) {
         (p->pocket_id[0] != 0) - env->pocket};
     const float w[5] = {c->reward_item, c->reward_coin, c->reward_key, c->reward_bomb,
         c->reward_pocket};
-    float r = 0.0f;
+    float r = c->reward_stats * (isaac_stat_value(p) - env->stats);
     for (int k = 0; k < 5; k++) {
         if (got[k] > 0) {
             r += w[k] * got[k];
@@ -194,13 +234,18 @@ IS_FN static float isaac_gains(Env* env, const IsaacConfig* c) {
     return r;
 }
 
+// The live enemies the player can hit (Entity::IsVulnerableEnemy, which reads no Exists:
+// alone it took a removed enemy's stale slot every frame, a kill and its HP each, 2000
+// kills in an episode), whose HP isaac_hits pays as it goes. Gemini's eighteen umbilical
+// cords (0x4f.20, 140 HP each) never are: as live enemies their removal with Gemini paid
+// 2520 HP and 18 kills, 52 in one step
 IS_FN static void isaac_snapshot(Env* env) {
     const IsGame* g = &env->g;
     for (int s = 0; s < IS_MAX_ENT; s++) {
         const IsEnt* e = &g->ent[s];
-        int live = is_obs_live_enemy(e);
-        env->id[s] = live ? e->init_seed + 1 : 0;
-        env->hp[s] = live ? e->hp : 0.0f;
+        int hit = is_obs_live_enemy(e) && is_vulnerable_enemy(e);
+        env->id[s] = hit ? e->init_seed + 1 : 0;
+        env->hp[s] = hit ? e->hp : 0.0f;
     }
 }
 
@@ -309,6 +354,8 @@ IS_FN static void isaac_reset(Env* env, const IsaacConfig* c, const IsGame* base
     env->treasure = 0;
     env->mem.stage = -1;
     env->clears = 0;
+    env->room_hurt = 0;
+    env->flawless = 0;
     env->boss_seen = 0;
     env->bosses = 0;
     env->descents = 0;
@@ -344,6 +391,7 @@ IS_FN static void isaac_log(Env* env, int perf, int timeout, int left, int fault
     l->pickups += env->n_pickups;
     l->keys += env->n_keys;
     l->treasure += env->treasure;
+    l->flawless += env->flawless;
     l->bombs += env->uses[0];
     l->actives += env->uses[1];
     l->pocket += env->uses[2];
@@ -404,10 +452,18 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             env->treasure += treasure;
             env->rooms++;
         }
+        if (g->room_index != room) {
+            env->room_hurt = 0;     // a room's fight starts clean
+        }
         int now = isaac_health(&g->player);
+        // both values against this frame's containers: a container gained empty moves the
+        // share but is no loss
+        reward += c->reward_health * (isaac_health_value(&g->player, now)
+            - isaac_health_value(&g->player, health));
         if (now < health) {
             reward -= c->reward_hurt * (health - now);
             env->hurt += health - now;
+            env->room_hurt += health - now;
         } else if (now > health && !g->player_dead) {
             // hearts picked up (or given by an item)
             reward += c->reward_heart * (now - health);
@@ -418,7 +474,8 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             done = 1;
         } else if (c->mode == 0) {
             if (isaac_enemies(g) == 0) {
-                reward += c->reward_clear;
+                reward += c->reward_clear + (env->room_hurt == 0 ? c->reward_flawless : 0.0f);
+                env->flawless += env->room_hurt == 0;
                 cleared = 1;
                 done = 1;
             } else if (g->trans_state != 0) {
@@ -436,8 +493,10 @@ IS_FN static void isaac_step(Env* env, const IsaacConfig* c, const IsGame* bases
             env->bosses++;
         } else if (!descended && g->room_index == room && !was_clear
                 && (is_desc(g, room)->flags & 1)) {
-            // Room::Update's clear branch set the room's clear bit this frame
-            reward += c->reward_clear;
+            // Room::Update's clear branch set the room's clear bit this frame; a clear
+            // without health lost in the room pays reward_flawless more (hiding never clears)
+            reward += c->reward_clear + (env->room_hurt == 0 ? c->reward_flawless : 0.0f);
+            env->flawless += env->room_hurt == 0;
             env->clears++;
         }
     }
@@ -494,12 +553,15 @@ static void isaac_config(IsaacConfig* c, Dict* kwargs) {
     c->reward_boss = dict_get(kwargs, "reward_boss");
     c->reward_descent = dict_get(kwargs, "reward_descent");
     c->reward_item = dict_get(kwargs, "reward_item");
+    c->reward_stats = dict_get(kwargs, "reward_stats");
     c->reward_coin = dict_get(kwargs, "reward_coin");
     c->reward_key = dict_get(kwargs, "reward_key");
     c->reward_bomb = dict_get(kwargs, "reward_bomb");
     c->reward_heart = dict_get(kwargs, "reward_heart");
     c->reward_pocket = dict_get(kwargs, "reward_pocket");
     c->reward_hurt = dict_get(kwargs, "reward_hurt");
+    c->reward_health = dict_get(kwargs, "reward_health");
+    c->reward_flawless = dict_get(kwargs, "reward_flawless");
     c->reward_death = dict_get(kwargs, "reward_death");
     assert((c->mode == 0 || c->mode == 1) && c->frameskip >= 1 && c->max_steps >= 1
         && c->max_enemies >= 1);
