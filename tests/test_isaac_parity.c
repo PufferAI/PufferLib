@@ -2894,6 +2894,7 @@ static void import_level_state(IsGame* g, const Blob* b) {
         d->list_index = e->list_index;
         d->data = e->pool == 0xffff ? -1
             : (int)IS_TAB(IS_ROOMCFG_RANGE)[e->pool][0] + (int)e->idx;
+        d->alt_data = -1;       // no surprise miniboss layout rolled yet (Level::load_room)
         if (d->data >= 0) {
             g->lev.weight[d->data] = e->cweight;   // the config's RoomConfig weight now
         }

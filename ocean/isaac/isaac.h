@@ -793,6 +793,7 @@ typedef struct IsNpc {
     float champion_friction;        // +0xee8 (1 unless a champion changes it)
     V2 v1, v2;                      // +0xeec V1, +0xef4 V2
     int i1, i2;                     // +0xefc I1, +0xf00 I2
+    int f04;                        // +0xf04 Delirium form marker
     int entity_ref;                 // +0xf28 EntityRef (slot, -1 none)
     V2 held_target;                 // +0xfd0 CalcTargetPosition's target while confused
     float ai_speed;                 // +0xfd8 the walk speed an AI hands to FindGridPath
@@ -945,7 +946,7 @@ typedef struct IsDamage {
 
 #define IS_MAX_HOMING_LASERS 16
 #define IS_HOMING_SAMPLES 51
-#define IS_HOMING_BEZIER_POINTS 10  // HomingLaser::Orbit's path, UTurn's two after it
+#define IS_HOMING_BEZIER_POINTS 25  // player-targeted enemy beams can reach 25 points
 typedef struct IsBezierPoint {
     V2 pos, in, out;
 } IsBezierPoint;
@@ -1926,11 +1927,13 @@ typedef struct IsDesc {
     int safe_index;             // +0x04 SafeGridIndex
     int list_index;             // +0x08 ListIndex
     int data;                   // +0x10 RoomConfig::Room*, as an IS_ROOMCFG index (-1 null)
+    int alt_data;               // +0x18 the surprise miniboss's layout (flag 0x10), -1 none
     uint64_t doors;             // +0x20 AllowedDoors
     int16_t neighbor[8];        // +0x28 the neighbour cell of each door slot, -1 none
     int visited;                // +0x4c VisitedCount
     uint32_t flags;             // +0x50 Clear bit0, SacrificeDone 2, AmbushDone 4, ... 0x80
     int clear_count;            // +0x54
+    int surprise_var;           // +0x58 its layouts' first variant (2040 Greed, 2140 Super)
     int poop_count, pits_count; // +0x5c, +0x60
     uint32_t deco_seed;         // +0x64 DecorationSeed
     uint32_t spawn_seed;        // +0x68 SpawnSeed
@@ -5432,6 +5435,10 @@ IS_FN IsDesc* is_desc(IsGame* g, int idx);
 IS_FN V2 is_find_free_pickup_spawn_random(IsGame* g);
 IS_FN int is_has_collectible(const IsPlayer* p, int id);
 IS_FN int is_player_take_damage(IsGame* g, float amount, uint32_t flags, int src);
+IS_FN void is_add_coins(IsGame* g, int n);
+IS_FN int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int type, int shape,
+    uint32_t min_var, uint32_t max_var, int min_diff, int max_diff, uint32_t doors,
+    int subtype);
 
 // Entity_Player::PlayExtraAnimation: the body animation holds the player (extraAnimation
 // set, itemAnimation cleared and the item's animation reset)
@@ -6050,6 +6057,30 @@ IS_FN IS_NOINLINE int is_player_take_damage(IsGame* g, float amount, uint32_t fl
     if (!keep && !(flags & 0x10000)) {
         p->total_damage_taken += n;
     }
+    // Keeper (0x56), Greed (0x32) and 0x5a hits and their shots, and Ultra Greed's (0x196) and
+    // 0x126's or their spawns', take a coin and scatter one to three more (no more than are
+    // left), flung at Random() * 5 + 2; challenge 24 and the boss rooms with music 0x3e or
+    // 0x47 make every hit do it
+    {
+        int st = src < 0 ? 0 : g->ent[src].spawner_type;
+        if ((src_type == 0x56 || src_type == 0x32 || src_type == 0x5a || src_type == 0x196
+                || st == 0x196 || src_type == 0x126 || st == 0x126
+                || (src_type == 9 && (st == 0x56 || st == 0x32 || st == 0x5a))
+                || g->challenge == 24 || g->room.music_id == 0x3e || g->room.music_id == 0x47)
+                && 0 < p->num_coins) {
+            is_add_coins(g, -1);
+            int k = (int)is_random_n(&g->mt, 3) + 1;
+            if (p->num_coins < k) {
+                k = p->num_coins;
+            }
+            for (int i = 0; i < k; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                float speed = is_random(&g->mt) * 5.0f + 2.0f;
+                is_spawn(g, 5, 0x14, 1, e->pos, v2_mul(is_random_unit_vector(g), speed), 0, seed);
+            }
+            is_add_coins(g, -k);
+        }
+    }
     if (is_has_collectible(p, 0x21a) && p->trinkets[0] != 0) {
         assert(p->item_rng[0x21a].seed != 0);
         if (is_rng_int(&p->item_rng[0x21a], 10) == 0) {
@@ -6536,6 +6567,8 @@ IS_FN void is_boss_death_remove(IsGame* g, int s);
 IS_FN void is_ai_gurdy_jr(IsGame* g, int s);
 IS_FN void is_ai_gurdy(IsGame* g, int s);
 IS_FN void is_ai_widow(IsGame* g, int s);
+IS_FN void is_ai_gate(IsGame* g, int s);
+IS_FN void is_ai_cage(IsGame* g, int s);
 IS_FN void is_ai_monstro(IsGame* g, int s);
 IS_FN void is_ai_fistula(IsGame* g, int s);
 IS_FN void is_ai_famine(IsGame* g, int s);
@@ -6568,6 +6601,12 @@ IS_FN void is_ai_tarboy(IsGame* g, int s);
 IS_FN void is_ai_gush(IsGame* g, int s);
 IS_FN void is_ai_moms_hand(IsGame* g, int s);
 IS_FN void is_ai_brownie(IsGame* g, int s);
+IS_FN void is_ai_greed(IsGame* g, int s);
+IS_FN void is_ai_sisters_vis(IsGame* g, int s);
+IS_FN void is_ai_sisters_homunculus(IsGame* g, int s);
+IS_FN void is_ai_war(IsGame* g, int s);
+IS_FN void is_ai_adversary(IsGame* g, int s);
+IS_FN void is_ai_loki(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
@@ -7351,7 +7390,7 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     // (is_proj_hit); 0x1000000 marks a shot the Stop Watch/Hourglass effects slowed (below)
     // and 0x80 a shot that hits enemies (a charmed NPC's: is_proj_hit, the collision filter),
     // 0x80000000 one that cannot hit the player (Slipped Rib's reflection: is_proj_hit)
-    assert(!(p->flags & ~0x8901bb9full));
+    assert(!(p->flags & ~0x8b2fbb9full));
     assert(!(p->flags & 0x10000) || e->spawner_type == 0x3e);
     assert(!(p->flags & 8) || e->spawner_type == 0x3e || e->spawner_type == 0x133);
     // Entity_Projectile::Update: other spawners' 8/0x10000 branches are not ported.
@@ -7496,6 +7535,30 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
         }
         float speed = v2_len(e->vel);
         e->vel = v2_mul(v2_norm(v2_add(v2_mul(r, 0.5f), t)), speed);
+    }
+    if (p->flags & 0xc0000) {
+        float speed = v2_len(e->vel);
+        V2 side = v2(-e->vel.y, e->vel.x);
+        if (p->flags & 0x40000) {
+            side = v2(-side.x, -side.y);
+        }
+        e->vel = v2_resize(v2_add(e->vel, v2_mul(v2_mul(side, speed), p->curving)), speed);
+    }
+    if (p->flags & 0x200000) {
+        int frame = is_frame_count(g, e);
+        float factor = (float)sin(((double)frame * 3.141592653589793
+            + (double)frame * 3.141592653589793) / 30.0);
+        e->pos = v2_add(e->pos, v2_mul(e->vel, factor));
+    }
+    if (p->flags & 0x2000000) {
+        int frame = is_frame_count(g, e);
+        if (frame == 1) {
+            e->vel = v2_rotated(e->vel, 45.0f);
+        } else if (frame % 15 == (int)((sqrtf(2.0f) * 15.0f) / (sqrtf(2.0f) + 1.0f))) {
+            e->vel = v2_rotated(e->vel, -90.0f);
+        } else if (frame % 15 == 0) {
+            e->vel = v2_rotated(e->vel, 90.0f);
+        }
     }
     if (p->flags & 0x8000000) {
         e->vel = v2_mul(e->vel, p->accel);
@@ -8260,8 +8323,10 @@ IS_FN void is_homing_calculate_tangents(IsHomingLaser* h) {
     p[n - 1].in = v2_add(p[n - 1].pos, v2_mul(last, 0.5f));
 }
 
+IS_FN void is_homing_calculate_smooth_tangents(IsHomingLaser* h, float k);
+
 IS_FN void is_homing_compute_bezier(IsGame* g, IsHomingLaser* h, int type, int owner) {
-    assert(type == 0 || type == 1);   // HomingLaser::ComputeBezier targeted types
+    assert(type == 0 || type == 1 || type == 4 || type == 5);   // HomingLaser::ComputeBezier
     if (h->bezier_count == 0) {
         V2 mid = v2_mul(v2_add(h->start, h->end), 0.5f);
         h->bezier[0] = (IsBezierPoint){h->start, h->start, mid};
@@ -8269,6 +8334,66 @@ IS_FN void is_homing_compute_bezier(IsGame* g, IsHomingLaser* h, int type, int o
         h->bezier_count = 2;
     }
     if (type == 0) {
+        return;
+    }
+    if (type == 5) {
+        if (h->bezier_count == 2) {
+            V2 dir = v2_sub(h->bezier[1].pos, h->bezier[0].pos);
+            h->bezier_count--;
+            int target = -1;
+            for (int k = 0; k < g->n_order; k++) {
+                int s = g->order[k];
+                IsEnt* e = &g->ent[s];
+                if (s != owner && ((is_vulnerable_enemy(e) && !(e->flags & 0x20000000))
+                        || e->type == 1)) {
+                    target = s;
+                    break;
+                }
+            }
+            assert(target >= 0);
+            int entered = 0;
+            do {
+                int n = h->bezier_count;
+                V2 pos = h->bezier[n - 1].pos;
+                V2 toward = v2_sub(g->ent[target].pos, pos);
+                float factor = (v2_dot(v2_norm(dir), v2_norm(toward)) + 1.0f) * 0.5f;
+                if (n > 1) {
+                    dir = v2_sub(h->bezier[n - 1].pos, h->bezier[n - 2].pos);
+                }
+                dir = v2_norm(v2_add(v2_norm(dir), v2_mul(v2_mul(v2_norm(toward), 0.3f), factor)));
+                V2 next = v2_add(pos, v2_mul(dir, 40.0f));
+                h->bezier[n] = (IsBezierPoint){next, {0, 0}, {0, 0}};
+                h->bezier_count++;
+                if (next.x <= g->room.left || next.x >= g->room.right
+                        || next.y <= g->room.top || next.y >= g->room.bottom) {
+                    if (!entered) {
+                        break;
+                    }
+                } else {
+                    entered = 1;
+                }
+            } while (h->bezier_count < 25);
+            is_homing_calculate_smooth_tangents(h, 0.4f);
+        }
+        return;
+    }
+    if (type == 4) {
+        if (h->bezier_count == 2) {
+            for (int k = 0; k < g->n_order; k++) {
+                int s = g->order[k];
+                IsEnt* e = &g->ent[s];
+                if (s == owner || !is_vulnerable_enemy(e) || (e->flags & 0x20000000)
+                        || (owner >= 0 && e->type == g->ent[owner].type)) {
+                    continue;
+                }
+                assert(h->bezier_count < IS_HOMING_BEZIER_POINTS);
+                h->bezier[h->bezier_count] = h->bezier[h->bezier_count - 1];
+                h->bezier[h->bezier_count - 1] =
+                    (IsBezierPoint){e->pos, {0, 0}, {0, 0}};
+                h->bezier_count++;
+            }
+            is_homing_calculate_tangents(h);
+        }
         return;
     }
     if (type == 1) {
@@ -8924,9 +9049,10 @@ IS_FN void is_laser_sample(IsGame* g, int s) {
         h->previous_count = 0;
     }
     V2 dir = is_from_angle(l->angle);
-    assert(e->variant == 1 || e->variant == 2);   // other beam animation layer offsets
-    // The thick beam's layer 0 has height 32 and YPosition -16; the thin beam has one layer.
-    V2 tip = e->variant == 1 ? v2_mul(dir, 16.0f) : v2(0, 0);
+    assert(e->variant == 1 || e->variant == 2 || e->variant == 6);
+    // Layer 0's height plus YPosition: 32 - 16 for thick, 80 - 36 for giant.
+    float tip_len = e->variant == 1 ? 16.0f : e->variant == 6 ? 44.0f : 0.0f;
+    V2 tip = e->variant == 2 ? v2(0, 0) : v2_mul(dir, tip_len);
     V2 start = v2_add(e->pos, tip);
     l->end = is_laser_end_point(g, start, dir, l->offset, 20.0f);
     if (l->max_distance > 0.0f
@@ -8970,7 +9096,7 @@ IS_FN void is_laser_sample(IsGame* g, int s) {
     }
     int kind = (l->tear_flags & 4) ? 1 : l->homing_type == 1 ? 4
         : l->homing_type == 2 ? 5 : 0;
-    assert(kind != 5);   // HomingLaser::ComputeBezier player-targeted homing
+    // Type 5 bends an enemy beam toward the player.
     is_homing_compute_bezier(g, h, kind, e->parent);
     float smoothing = e->variant == 2 ? 0.7f : l->homing_type == 2 ? 1.0f
         : l->max_distance <= 0.0f ? 0.9f : 0.63f;
@@ -9421,8 +9547,6 @@ IS_FN void is_laser_update(IsGame* g, int s) {
     l->grid_hit = 0;
     if (l->first_update) {
         // the Cage's visor beam loads another sheet (visual only)
-        assert(!(e->spawner_type == 0x27 && 0 <= e->parent
-            && g->ent[e->parent].spawner_type == 0x109));
         is_laser_init_laser(g, s);
         l->first_update = 0;
     } else {
@@ -15333,7 +15457,22 @@ three:
                 }
             }
             if (g->room.type == 8) {
-                assert(0);  // room-config based heart subtypes
+                // a super secret room's layout (its RoomConfig variant) picks the heart: 0 a
+                // full red one, 1 an eternal one, 6 a black one; the others keep the roll
+                assert((uint32_t)(g->difficulty - 2) >= 2);   // Greed mode's own variants
+                int v = IS_TAB(IS_ROOMCFG)[is_desc(g, g->room_index)->data].variant;
+                if (v == 0) {
+                    subtype = 1;
+                    goto heart_done;
+                }
+                if (v == 1) {
+                    subtype = 4;
+                    goto heart_done;
+                }
+                if (v == 6) {
+                    subtype = 6;
+                    goto heart_done;
+                }
             }
             if (subtype == 2 && is_has_trinket(g, p, 0x57)) {
                 subtype = 1;
@@ -30424,6 +30563,36 @@ IS_FN IS_NOINLINE void is_ai_movable_tnt(IsGame* g, int s) {
 IS_FN IS_NOINLINE void is_ai_mask(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
+    if (e->type == 0x61 && n->state == 0) {
+        int16_t q[IS_MAX_ENT];
+        int count = is_query_type(g, 0x62, -1, q);
+        int heart = -1;
+        for (int i = 0; i < count; i++) {
+            if (g->ent[q[i]].child < 0) {
+                heart = q[i];
+                break;
+            }
+        }
+        if (heart < 0) {
+            V2 pos = is_find_free_pickup_spawn(g, e->pos, 40.0f, 0);
+            int cell = is_grid_index(&g->room, pos);
+            if ((uint32_t)cell < 0x1c0) {
+                is_room_set_grid_path(&g->room, cell, 900);
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            heart = is_spawn(g, 0x62, 0, 0, pos, v2(0, 0), s, seed);
+        }
+        g->ent[heart].child = s;
+        e->parent = heart;
+        n->i1 = 0;
+        n->v2.x = g->ent[heart].hp;
+        is_pf_reset_movement_target(n);
+        e->flags |= 1;
+        n->state = 4;
+        e->invincible = 1;
+        n->v1 = e->vel;
+        return;
+    }
     if (n->state == 0) {
         if (e->parent < 0) {
             int16_t q[IS_MAX_ENT];
@@ -30451,11 +30620,45 @@ IS_FN IS_NOINLINE void is_ai_mask(IsGame* g, int s) {
         return;
     }
     if (e->parent < 0) {
-        is_kill(g, e);
+        if (e->type == 0x61) {
+            e->invincible = 0;
+            e->flags &= ~1ull;
+            n->state = 9;
+        } else {
+            is_kill(g, e);
+        }
+    } else if (e->type == 0x61 && n->state != 9
+            && g->ent[e->parent].hp != n->v2.x) {
+        n->v2.x = g->ent[e->parent].hp;
+        if (is_random_n(&g->mt, 2) == 0) {
+            const IsRoom* r = &g->room;
+            int x = (int)((e->pos.x - 40.0f) / 40.0f + 0.5f);
+            int y = (int)((e->pos.y - 120.0f) / 40.0f + 0.5f);
+            x = x < 0 ? 0 : x >= r->w ? r->w - 1 : x;
+            y = y < 0 ? 0 : y >= r->h ? r->h - 1 : y;
+            V2 grid = is_grid_pos(r, x + y * r->w);
+            float f = is_random(&g->mt) * 16.0f;
+            const IsEnt* p = &g->ent[is_player_target(g, e)];
+            V2 d = v2_sub(grid, v2_add(p->pos, v2_mul(p->vel, f)));
+            e->target_pos = v2(0, 0);
+            if (fabsf(d.x) <= fabsf(d.y)) {
+                e->target_pos.y = d.y < 0.0f ? 1.0f : -1.0f;
+            } else {
+                e->target_pos.x = d.x < 0.0f ? 1.0f : -1.0f;
+            }
+            e->target_pos = v2_mul(e->target_pos, 1.6f);
+            n->i1 = 2;
+        }
+    }
+    int up = IS_AN_Up, down = IS_AN_Down, right = IS_AN_Right, left = IS_AN_Left;
+    if (e->type == 0x61) {
+        up = n->state == 9 ? IS_AN_AngryMaskUp : IS_AN_SadMaskUp;
+        down = n->state == 9 ? IS_AN_AngryMaskDown : IS_AN_SadMaskDown;
+        right = n->state == 9 ? IS_AN_AngryMaskRight : IS_AN_SadMaskRight;
+        left = n->state == 9 ? IS_AN_AngryMaskLeft : IS_AN_SadMaskLeft;
     }
     int anim = fabsf(n->v1.x) <= fabsf(n->v1.y)
-        ? (n->v1.y <= 0.0f ? IS_AN_Up : IS_AN_Down)
-        : (n->v1.x > 0.0f ? IS_AN_Right : IS_AN_Left);
+        ? (n->v1.y <= 0.0f ? up : down) : (n->v1.x > 0.0f ? right : left);
     is_sprite_set_frame_named(&e->sprite, anim, 0);
     n->v1 = v2_mul(v2_add(n->v1, e->vel), 0.35f);
     const IsRoom* r = &g->room;
@@ -30509,7 +30712,8 @@ IS_FN IS_NOINLINE void is_ai_mask(IsGame* g, int s) {
             }
         }
         if (n->i1 == 0) {
-            is_pf_move_randomly_axis_aligned(g, s, 0.85f, 0);
+            is_pf_move_randomly_axis_aligned(g, s,
+                e->type == 0x61 && n->state == 9 ? 1.5f : 0.85f, 0);
             e->vel.x *= 0.85f;
             e->vel.y *= 0.78f;
             return;
@@ -30623,7 +30827,7 @@ IS_FN IS_NOINLINE void is_ai_heart(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     if (n->state == 0) {
-        if (e->child < 0) {
+        if (e->type == 0x5c && e->child < 0) {
             int16_t q[IS_MAX_ENT];
             int nq = is_query_type(g, 0x5d, -1, q);
             for (int i = 0; i < nq; i++) {
@@ -30638,7 +30842,11 @@ IS_FN IS_NOINLINE void is_ai_heart(IsGame* g, int s) {
         n->state = 4;
     } else {
         if (n->state == 4) {
-            is_sprite_set_frame_named(&e->sprite, IS_AN_Heart, 0);
+            if (e->type == 0x62) {
+                is_sprite_play(&e->sprite, IS_AN_HeartBeat, 0);
+            } else {
+                is_sprite_set_frame_named(&e->sprite, IS_AN_Heart, 0);
+            }
             V2 target = g->ent[is_player_target(g, e)].pos;
             is_pf_evade_target(g, s, target);
             e->friction = e->friction * 0.8f;
@@ -30650,11 +30858,27 @@ IS_FN IS_NOINLINE void is_ai_heart(IsGame* g, int s) {
         } else {
             e->friction = e->friction * 0.7f;
             is_sprite_play(&e->sprite, IS_AN_HeartAttack, 0);
-            if (n->state_frame == 13) {
+            if (n->state_frame == (e->type == 0x62 ? 19 : 13)) {
                 is_sound(g, 0xb2, 2);
-                IsParams q = is_params(g);
+                float angle = is_random(&g->mt);
+                IsParams q = is_params_angle(angle);
                 int16_t out[IS_MAX_SHOTS];
-                is_fire_projectiles(g, s, e->pos, v2(12.0f, 0.0f), 6, &q, out);
+                if (e->type == 0x62 && e->subtype == 1) {
+                    q.flags = 1;
+                    is_fire_projectiles(g, s, e->pos, v2(8.0f, 0.0f), 6, &q, out);
+                } else {
+                    is_fire_projectiles(g, s, e->pos, v2(12.0f, 0.0f),
+                        e->type == 0x62 ? 8 : 6, &q, out);
+                }
+                if (e->type == 0x62) {
+                    float f = is_random(&g->mt);
+                    is_make_splat(g, e->pos, f + 0.6f);
+                    f = is_random(&g->mt);
+                    is_make_splat(g, e->pos, f * 0.5f + 0.6f);
+                    // The second splat's position is render-only.
+                    (void)is_random(&g->mt);
+                    (void)is_random(&g->mt);
+                }
             }
             if (is_sprite_finished(&e->sprite, -1)) {
                 n->state = 4;
@@ -30674,12 +30898,14 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
 
     switch (g->ent[s].type) {
     case 0x5d:
+    case 0x61:
         is_ai_mask(g, s);
         break;
     case 0xdb:
         is_ai_wizoob(g, s);
         break;
     case 0x5c:
+    case 0x62:
         is_ai_heart(g, s);
         break;
     case 12:
@@ -30921,6 +31147,12 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0x64:
         is_ai_widow(g, s);
         break;
+    case 0x107:
+        is_ai_gate(g, s);
+        break;
+    case 0x109:
+        is_ai_cage(g, s);
+        break;
     case 0x14:
     case 0x2b:
         is_ai_monstro(g, s);
@@ -31050,6 +31282,24 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         break;
     case 0x192:
         is_ai_brownie(g, s);
+        break;
+    case 0x32:
+        is_ai_greed(g, s);
+        break;
+    case 0x19a:
+        is_ai_sisters_vis(g, s);
+        break;
+    case 0xfb:
+        is_ai_sisters_homunculus(g, s);
+        break;
+    case 0x41:
+        is_ai_war(g, s);
+        break;
+    case 0x10c:
+        is_ai_adversary(g, s);
+        break;
+    case 0x45:
+        is_ai_loki(g, s);
         break;
     default:
         assert(0);
@@ -32757,6 +33007,420 @@ IS_FN IS_NOINLINE void is_ai_widow(IsGame* g, int s) {
     n->state = 4;
 }
 
+// The Gate anchors itself, spawns hoppers or spiders and fires rings or a downward beam.
+IS_FN IS_NOINLINE void is_ai_gate(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        if (!n->f04) {
+            e->pos.y = e->pos.y - 40.0f;
+        }
+        e->target_pos = e->pos;
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    e->vel = v2_sub(e->target_pos, e->pos);
+    if (n->state == 3) {
+        is_sprite_play(&e->sprite, IS_AN_Idle, 0);
+        int period = e->hp / e->max_hp < 0.3f ? 10 : 20;
+        int count = g->room_enemies_new + g->room_enemies;
+        float chance = 1.0f;
+        if ((uint32_t)(count - 2) < 5) {
+            static const float chances[] = {0.5f, 0.25f, 0.125f, 0.0625f, 0.0f};
+            chance = chances[count - 2];
+        }
+        if (count < 5 && is_frame(g, e, period, 0) && is_random(&g->mt) < chance) {
+            n->state = 13;
+            n->i1 = 0;
+        } else if (e->subtype != 2 && count > 3 && is_frame(g, e, period, 0)
+                && is_random_n(&g->mt, 12 / count) == 0 && !(e->flags & 0x1000a00)) {
+            n->state = 8;
+            n->i1 = 0;
+        } else if (is_frame(g, e, period, 0) && is_random_n(&g->mt, 2) == 0) {
+            n->state = 9;
+            n->i1 = 0;
+        }
+        if (e->subtype == 1) {
+            n->state = 9;
+            n->i1 = 0;
+            n->i2 = is_random_n(&g->mt, 4);
+            n->v1.x = is_random(&g->mt) * 360.0f - 180.0f;
+            n->v1.y = is_random_n(&g->mt, 2) == 0 ? -1.0f : 1.0f;
+            if (n->state_frame-- > 0) {
+                n->state = 3;
+            }
+        }
+        return;
+    }
+    if (n->state == 13) {
+        is_sprite_play(&e->sprite, IS_AN_Spawn, 0);
+        is_sound(g, 0x70, 0x3c);
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            is_sound(g, 0x72, 2);
+            if (e->subtype == 2) {
+                V2 target = g->ent[is_player_target(g, e)].pos;
+                is_throw_spider(g, s, v2_add(e->pos, v2(0.0f, 0.5f)), target, 1, -100.0f);
+            } else {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int h = is_spawn(g, 0x22, 0, 0, v2_add(e->pos, v2(0.0f, -60.0f)),
+                    v2(0, 0), s, seed);
+                IsEnt* child = &g->ent[h];
+                child->target_pos = is_find_free_pickup_spawn(g, e->pos, 150.0f, 0);
+                child->u.npc.state = 6;
+                child->u.npc.state_frame = 5;
+                is_sprite_play(&child->sprite, IS_AN_BigJumpUp, 1);
+                is_sprite_set_frame(&child->sprite, 5);
+                // RenderZOffset = 100000 affects only drawing.
+            }
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+            n->i1 = 0;
+        }
+        return;
+    }
+    if (n->state != 8 && n->state != 9) {
+        return;
+    }
+    if (n->i1 == 0) {
+        is_sprite_play(&e->sprite, IS_AN_Charging, 0);
+        is_sound(g, n->state == 8 ? 0x138 : 0x136, 0x3c);
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->i1 = 1;
+        }
+        return;
+    }
+    if (n->i1 != 1) {
+        return;
+    }
+    is_sprite_play(&e->sprite, IS_AN_Shooting, 0);
+    if (n->state == 8) {
+        if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+            is_sound(g, 0x131, 2);
+            int l = is_laser_shoot_angle(g, 1, e->pos, 90.0f, 10, v2(0, -30.0f), s);
+            g->ent[l].u.laser.depth = 100.0f;
+            g->ent[l].u.laser.homing_type = 1;
+            is_laser_update(g, l);
+        }
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+        }
+        return;
+    }
+    if (e->subtype == 1 && is_sprite_event_seen(&e->sprite, IS_EV_Shoot)) {
+        IsParams q = is_params(g);
+        q.height_mod = 18.5f;
+        q.falling_speed_mod = -2.0f;
+        q.falling_accel_mod = -0.06f;
+        q.target = e->pos;
+        q.scale = 1.75f;
+        int frame = is_frame_count(g, e);
+        int16_t out[IS_MAX_SHOTS];
+        if (n->i2 == 0 && is_frame(g, e, 3, e->index)) {
+            q.circle_angle = n->v1.x;
+            q.flags = 0x2000000;
+            is_fire_projectiles(g, s, e->pos, v2(10, 8), 9, &q, out);
+        } else if (n->i2 == 1 && is_frame(g, e, 3, e->index)) {
+            q.circle_angle = n->v1.x;
+            q.falling_accel_mod = -0.05f;
+            q.flags |= 0x2000 | (n->v1.y >= 0.0f ? 0x80000 : 0x40000);
+            is_fire_projectiles(g, s, e->pos, v2(10, 8), 9, &q, out);
+        } else if (n->i2 == 2 && is_frame(g, e, 3, e->index)) {
+            q.circle_angle = (float)(sin((double)((float)frame * 0.15f)) * 0.20000000298023224
+                + (double)n->v1.x);
+            q.flags |= 0x240000;
+            is_fire_projectiles(g, s, e->pos, v2(5, 7), 9, &q, out);
+        } else if (n->i2 == 3 && is_frame(g, e, 10, e->index)) {
+            q.homing = 0.3f;
+            q.flags |= 1;
+            q.circle_angle = (float)frame * 1.5f + n->v1.x;
+            is_fire_projectiles(g, s, e->pos, v2(5, 5), 9, &q, out);
+        }
+    } else if (e->subtype != 1 && is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+        is_sound(g, 0x130, 2);
+        IsParams q = is_params(g);
+        q.flags |= 0x2080;
+        q.height_mod = 18.5f;
+        q.falling_speed_mod = -2.0f;
+        q.falling_accel_mod = -0.06f;
+        q.variant = 0;
+        q.target = e->pos;
+        q.velocity_multi = 1.05f;
+        q.scale = 1.8f;
+        int r = is_random_n(&g->mt, 4);
+        int16_t out[IS_MAX_SHOTS];
+        if (r == 0 || r == 1) {
+            q.flags |= r == 0 ? 0x800 : 0x1000;
+            is_fire_projectiles(g, s, e->pos, v2(10, 9), 9, &q, out);
+        } else if (r == 2) {
+            q.flags |= 0x800;
+            is_fire_projectiles(g, s, e->pos, v2(10, 6), 9, &q, out);
+            q.flags |= 0x1000;
+            is_fire_projectiles(g, s, e->pos, v2(7, 6), 9, &q, out);
+        } else {
+            is_fire_projectiles(g, s, e->pos, v2(10, 11), 9, &q, out);
+        }
+    }
+    if (is_sprite_finished(&e->sprite, -1)) {
+        n->state = 3;
+        n->state_frame = 30;
+    }
+}
+
+// The Cage jumps, rolls and pukes projectiles, spawning smaller enemies between attacks.
+IS_FN IS_NOINLINE void is_ai_cage(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        e->size_multi = v2(1.2f, 0.5f);
+        if (e->subtype == 2 && e->spawner_type != e->type) {
+            V2 at = e->pos;
+            for (int i = 0; i < 20; i++) {
+                at = v2_add(e->pos, v2_mul(v2_mul(is_random_unit_vector(g), e->size), 2.0f));
+                if (v2_dist_sq(at, g->ent[0].pos) > 6400.0f) {
+                    break;
+                }
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, e->type, e->variant, e->subtype, at, e->vel, s, seed);
+        }
+        return;
+    }
+    if (e->damage_taken > 0.0f) {
+        for (int i = 0; i < e->n_damage; i++) {
+            IsDamage* d = &e->damage[i];
+            if (((d->flags & 8) && d->src_spawner == 0x109)
+                    || ((d->flags & 4) && d->src_type == 0x109)) {
+                d->amount = 0.0f;
+            }
+        }
+    }
+    int trail = 1;
+    if (n->state == 3) {
+        is_sprite_play(sp, IS_AN_Idle, 0);
+        if (n->state_frame++ >= 31 && is_random_n(&g->mt, 20) == 0) {
+            if (is_random_n(&g->mt, 3) == 0) {
+                int enemies = g->room_enemies + g->room_enemies_new;
+                int bosses = g->el_bosses + g->room_bosses_new;
+                enemies = enemies < 0 ? 0 : enemies;
+                bosses = bosses < 0 ? 0 : bosses;
+                if (enemies - bosses < 3 && is_random_n(&g->mt, 2) != 0
+                        && e->subtype != 1) {
+                    n->state = 13;
+                    trail = 0;
+                } else {
+                    n->state = 9;
+                    n->v1.x = is_random(&g->mt) * 360.0f - 180.0f;
+                    float r = (float)is_random_n(&g->mt, 2);
+                    n->v1.y = r + r - 1.0f;
+                }
+            } else {
+                int roll = is_random_n(&g->mt, 2) == 0 || e->subtype == 2;
+                if (roll && !(e->flags & 0x1000a00)) {
+                    n->state = 8;
+                    n->i1 = 0;
+                    is_sound(g, 0x12f, 2);
+                } else if (!(e->flags & 0x200)) {
+                    if (e->subtype == 2) {
+                        trail = 0;
+                    } else {
+                        n->state = 6;
+                        V2 t = is_calc_target_position(g, e, 0.0f);
+                        V2 v = g->ent[is_player_target(g, e)].vel;
+                        t = v2_add(t, v2_mul(v, 10.0f));
+                        float z = e->size;
+                        e->target_pos = is_clamped_position_margins(&g->room, t, z, z, z, z);
+                        n->v1.x = 0.0f;
+                        n->i1 = 0;
+                    }
+                }
+            }
+        }
+    } else if (n->state == 6) {
+        if (n->i1 == 0) {
+            is_sprite_play(sp, IS_AN_Jumping, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->i1 = 1;
+            }
+        } else {
+            is_sprite_play(sp, IS_AN_JumpLoop, 0);
+            if (v2_dist_sq(e->pos, e->target_pos) < 2.0f) {
+                n->state = 7;
+            }
+        }
+        if (is_sprite_event(sp, IS_EV_Jump)) {
+            is_sound(g, 0x12f, 2);
+        }
+        if (n->i1 != 0 || is_sprite_event_seen(sp, IS_EV_Jump)) {
+            float k = n->v1.x + 0.02f;
+            n->v1.x = k < 1.0f ? k : 1.0f;
+            e->pos = v2_add(v2_mul(e->target_pos, n->v1.x),
+                v2_mul(e->pos, 1.0f - n->v1.x));
+            e->ent_coll = 0;
+            e->grid_coll = 0;
+        }
+    } else if (n->state == 7) {
+        is_sprite_play(sp, IS_AN_Landing, 0);
+        if (e->grid_coll != 5) {
+            if (is_grid_collision(&g->room, is_grid_index(&g->room, e->pos)) != 0) {
+                e->pos = is_find_free_tile(&g->room, e->pos, 80.0f);
+            }
+            e->ent_coll = 4;
+            e->grid_coll = 5;
+        }
+        if (is_sprite_event(sp, IS_EV_Landed)) {
+            for (int i = 0; i < 5; i++) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                float dist = is_random(&g->mt) * 75.0f;
+                V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), dist));
+                int c = is_spawn(g, 1000, 0x16, 0, at, v2(0, 0), s, seed);
+                g->ent[c].u.eff.sprite_scale = v2(2, 2);
+            }
+            is_sound(g, 0x12f, 2);
+            is_sound(g, 0x30, 2);
+            g->shake = 10;
+            int count = (int)is_random_n(&g->mt, 2) + 4;
+            float angle = 0.0f;
+            do {
+                uint32_t seed = is_mt_u32(&g->mt);
+                int w = is_spawn(g, 1000, 0x48, 0, e->pos, v2(0, 0), s, seed);
+                g->ent[w].parent = s;
+                g->ent[w].u.eff.rotation = angle;
+                angle += 360.0f / (float)count;
+            } while (angle < 360.0f);
+            is_sound(g, 0x30, 2);
+            int wave = is_room_next_shockwave_id(&g->room);
+            is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.04f, 0.025f, 0, 13);
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 9) {
+        is_sprite_play(sp, IS_AN_Puking, 0);
+        if (is_sprite_event(sp, IS_EV_Shoot)) {
+            is_sound(g, 0x137, 2);
+        }
+        if (is_sprite_event_seen(sp, IS_EV_Shoot)
+                && !is_sprite_event_seen(sp, IS_EV_StopShooting) && is_frame(g, e, 3, 0)) {
+            float a = n->v1.x;
+            while (a < n->v1.x + 360.0f) {
+                if (is_random_n(&g->mt, 4) != 0) {
+                    V2 dir = is_from_angle(a);
+                    IsParams q = is_params(g);
+                    q.height_mod = -30.0f;
+                    q.falling_speed_mod = 3.0f;
+                    q.falling_accel_mod = -0.05f;
+                    q.scale = is_random(&g->mt) + 0.5f;
+                    q.variant = 3;
+                    q.flags |= 0x20000;
+                    int16_t out[IS_MAX_SHOTS];
+                    is_fire_projectiles(g, s, e->pos, v2_mul(dir, 8.0f), 0, &q, out);
+                }
+                a += 60.0f;
+            }
+            n->v1.x = n->v1.y * 9.0f + n->v1.x;
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 13) {
+        is_sprite_play(sp, IS_AN_Attack1, 0);
+        if (is_sprite_event(sp, IS_EV_Shoot)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int c = is_spawn(g, 0x27, 0, 0, v2_add(e->pos, v2(0, 20)), v2(0, 5), s, seed);
+            is_npc_update(g, c);
+            is_sound(g, 0x13a, 2);
+            int count = (int)is_random_n(&g->mt, 3) + 2;
+            for (int i = 0; i < count; i++) {
+                float size = is_random(&g->mt) * 0.5f + 0.5f;
+                is_make_splat(g, e->pos, size);
+                if (i != 0) {
+                    (void)is_random(&g->mt);
+                }
+            }
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 8) {
+        if (n->i1 == 0) {
+            is_sprite_play(sp, IS_AN_RollStart, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->i1++;
+                V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+                e->vel = v2_add(e->vel, v2_mul(v2_norm(d), 25.0f));
+                n->state_frame = 0;
+            }
+        } else if (n->i1 == 1) {
+            is_sprite_play(sp, IS_AN_RollLoop, 0);
+            if (!v2_is_zero(e->vel)) {
+                e->vel = v2_mul(v2_norm(e->vel), 25.0f);
+            }
+            if (n->state_frame++ > 150 || (e->flags & 0x1000a00)) {
+                n->i1++;
+            }
+        } else {
+            is_sprite_play(sp, IS_AN_Taunt, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->state = 3;
+            }
+            n->state_frame = 0;
+        }
+    } else if (n->state == 10) {
+        int dir = is_direction(e->target_pos);
+        e->flip_x = dir == 0;
+        int start = dir == 1 ? IS_AN_LaserStartUp : dir == 3 ? IS_AN_LaserStartDown
+            : IS_AN_LaserStartSide;
+        int loop = dir == 1 ? IS_AN_LaserLoopUp : dir == 3 ? IS_AN_LaserLoopDown
+            : IS_AN_LaserLoopSide;
+        int end = dir == 1 ? IS_AN_LaserEndUp : dir == 3 ? IS_AN_LaserEndDown
+            : IS_AN_LaserEndSide;
+        if (n->i1 == 0) {
+            is_sprite_play(sp, start, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->i1++;
+            }
+        } else if (n->i1 == 1) {
+            is_sprite_play(sp, loop, 0);
+            V2 off = v2(dir == 0 ? -35.0f : dir == 2 ? 35.0f : 0.0f, -30.0f);
+            int l = is_laser_shoot_angle(g, 6, e->pos,
+                is_normalize_angle((float)dir * 90.0f + 180.0f), 30, off, s);
+            g->ent[l].u.laser.depth = dir == 1 ? -10.0f : 3000.0f;
+            is_laser_update(g, l);
+            n->entity_ref = l;
+            n->i1++;
+        } else if (n->i1 == 2) {
+            if (n->entity_ref < 0 || !g->ent[n->entity_ref].exists) {
+                n->i1 = 3;
+            }
+        } else if (n->i1 == 3) {
+            is_sprite_play(sp, end, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->state = 3;
+                n->i1 = 0;
+                n->state_frame = 0;
+            }
+        }
+    }
+    if (trail && e->subtype == 1 && is_frame(g, e, 30, e->index)) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int w = is_spawn(g, 1000, 0x17, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[w].u.eff.sprite_scale = v2(2.5f, 2.5f);
+        g->ent[w].u.eff.scale = 0.75f;
+        is_effect_update(g, w);
+        is_hook(g, 'E', w);
+    }
+    e->friction *= 0.5f;
+}
+
 // Entity_NPC::ai_monstro for Monstro (0x14) and Monstro II (0x2b): the walk toward
 // CalcTargetPosition, the taunt's aimed shot and the jump (jump up, then down onto a grid
 // tile near the player, the landing shockwave being render-only). Monstro II picks its
@@ -33740,6 +34404,238 @@ IS_FN IS_NOINLINE void is_ai_polycephalus(IsGame* g, int s) {
     e->friction = e->friction * 0.8f;
     if (e->dead) {
         is_npc_set_scale(e, 1.0f);
+    }
+}
+
+// Entity_NPC::ai_war: War charges and drops bombs before fighting on foot;
+// Conquest charges with copies and rains beams of light.
+IS_FN IS_NOINLINE void is_ai_war(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    e->friction = e->friction * 0.8f;
+    if (n->state == 0) {
+        n->state = 4;
+        n->i1 = 0;
+        n->state_frame = 0;
+        n->ai_speed = 0.5f;
+        return;
+    }
+    if (e->variant == 0 && e->hp / e->max_hp < 0.5f) {
+        (void)is_spawn(g, 1000, 1, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+        is_npc_morph(g, s, e->type, 10, e->subtype, -1);
+        n->ai_speed = 0.5f;
+        n->state_frame = 0;
+        n->state = 8;
+        is_sprite_play(&e->sprite, IS_AN_Cry, 1);
+    } else if (e->variant == 1 && 0.0f < e->damage_taken && !(e->damage_flags & 0x100)) {
+        int16_t q[IS_MAX_ENT];
+        int count = is_query_type(g, e->type, -1, q);
+        for (int i = 0; i < count; i++) {
+            if (q[i] != s) {
+                is_take_damage(g, &g->ent[q[i]], e->damage_taken, 0x100, 30, -1);
+            }
+        }
+    }
+    V2 delta = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    if (n->state != 9) {
+        if (e->pos.x <= g->room.left) {
+            e->pos.x = g->room.left;
+        }
+        if (!(e->pos.x < g->room.right)) {
+            e->pos.x = g->room.right;
+        }
+    }
+    assert(e->variant == 0 || e->variant == 1 || e->variant == 10);
+    if (e->variant == 10) {
+        e->ent_coll = 4;
+        e->grid_coll = IS_EGC_GROUND;
+        if (n->state == 4) {
+            is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 2.0f);
+            n->ai_speed = (n->ai_speed + 0.1f) * 0.955f;
+            e->friction = (n->ai_speed * 0.1f + 1.0f) * e->friction;
+            V2 target = is_calc_target_position(g, e, 0.0f);
+            is_pf_find_grid_path(g, s, target, n->ai_speed * 0.4f + 0.5f, 900, 1);
+            if (n->state_frame++ < 10) {
+                n->v1.x = e->hp;
+            }
+            if ((e->hp + 85.0f) - n->ai_speed * 5.0f < n->v1.x) {
+                n->state_frame = 0;
+                n->state = 8;
+                is_sprite_play(&e->sprite, IS_AN_Cry, 1);
+            }
+        } else if (n->state == 8) {
+            n->ai_speed = 0.5f;
+            n->v1.x = e->hp;
+            int frame = ++n->state_frame;
+            if (frame > 40) {
+                n->state = 4;
+                n->state_frame = 0;
+            } else if (frame == 3 && e->subtype == 1) {
+                IsParams q = is_params(g);
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(8.0f, 6.0f), 9, &q, out);
+                is_sound(g, 0x70, 2);
+            }
+        }
+    } else {
+        e->grid_coll = 2;
+        if (n->state == 4) {
+            is_pf_move_randomly_boss(g, s, 0);
+            is_anim_walkframe(n, e, IS_AN_Walk, IS_AN_Walk, 2.0f);
+            if (is_random_n(&g->mt, 90) == 0 && v2_len(delta) < 200.0f) {
+                n->state = 8;
+                n->state_frame = 0;
+                is_sprite_play(&e->sprite, IS_AN_Attack1, 1);
+            } else if ((is_random_n(&g->mt, 200) == 0 && 150.0f < v2_len(delta))
+                    || (is_random_n(&g->mt, 30) == 0 && fabsf(delta.y) < 20.0f)) {
+                if (!(e->flags & 0x1000a00)) {
+                    is_sound(g, 0x77, 2);
+                    e->flip_x = delta.x < 0.0f;
+                    is_sprite_play(&e->sprite, IS_AN_DashStart, 1);
+                    e->target_pos = e->pos;
+                    n->state = 9;
+                    int pick = (int)is_random_n(&g->mt, 3);
+                    n->state_frame = 3;
+                    n->i2 = pick;
+                }
+            } else if (is_random_n(&g->mt, 180) == 0 && !(e->flags & 0x1000a00)) {
+                int sound = (int)is_random_n(&g->mt, 4) + 0x73;
+                is_sound(g, sound, 2);
+                n->state = 6;
+                n->state_frame = 0;
+                is_sprite_play(&e->sprite, IS_AN_Attack2, 1);
+            }
+        } else if (n->state == 8) {
+            int old = n->state_frame++;
+            if (old == 5) {
+                IsParams q = is_params(g);
+                q.height_mod = -45.0f;
+                q.falling_speed_mod = 7.0f;
+                if (e->variant == 1) {
+                    q.scale = 1.5f;
+                    q.flags = 1;
+                }
+                int16_t out[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->pos, v2(10.0f, 0.0f),
+                    e->variant == 1 ? 6 : 8, &q, out);
+                is_sound(g, 0x70, 2);
+            } else if (n->state_frame > 38) {
+                n->state = 4;
+            }
+        } else if (n->state == 6) {
+            int old = n->state_frame++;
+            if (n->state_frame > 20) {
+                e->ent_coll = 0;
+                e->shadow = 0.0f;
+            }
+            int end = e->variant == 1 ? 163 : e->subtype == 0 ? 138 : 123;
+            int count = e->variant == 1 ? 10 : e->subtype == 0 ? 5 : 2;
+            int t = old - 32;
+            if (t >= 0 && t % 5 == 0 && t / 5 < count) {
+                V2 at = is_find_free_pickup_spawn_random(g);
+                int cell = is_grid_index(&g->room, at);
+                if ((uint32_t)cell < 0x1c0) {
+                    g->room.grid[cell].path = 900;
+                }
+                uint32_t seed = is_mt_u32(&g->mt);
+                if (e->variant == 1) {
+                    is_spawn(g, 1000, 0x13, 0, at, v2(0, 0), s, seed);
+                } else {
+                    is_spawn(g, 4, e->subtype == 0 ? 3 : 4, 0, at, v2(0, 0), s, seed);
+                }
+            }
+            if (n->state_frame > end) {
+                e->ent_coll = 4;
+                e->shadow = IS_TAB(IS_CONFIGS)[e->config].shadow;
+                n->state = 9;
+                e->target_pos = e->pos;
+                n->state_frame = 0;
+                if (g->ent[is_player_target(g, e)].pos.x <= 320.0f) {
+                    e->flip_x = 1;
+                    e->pos.x = g->room.right + 200.0f;
+                } else {
+                    e->flip_x = 0;
+                    e->pos.x = g->room.left - 200.0f;
+                }
+            }
+        } else if (n->state == 9) {
+            if (e->variant == 1 && is_frame(g, e, 8, 0)
+                    && e->spawner_type != e->type && n->state_frame == 2) {
+                is_sound(g, 0x77, 2); // game's pitch is 0.6
+                float x = e->vel.x <= 0.0f ? g->room.right + 200.0f
+                                           : g->room.left - 200.0f;
+                float random = is_random(&g->mt);
+                int lane = n->i2++;
+                float y;
+                if (g->room.music_id == 0x37) {
+                    float r = is_random(&g->mt);
+                    y = ((g->room.bottom - 320.0f) - 80.0f) * r + 360.0f;
+                } else {
+                    float half = (g->room.bottom - g->room.top) * 0.5f;
+                    y = half * 0.5f * (float)(lane % 3) + g->room.top + 40.0f
+                        + random * half;
+                }
+                uint32_t seed = is_mt_u32(&g->mt);
+                int c = is_spawn(g, e->type, e->variant, 0, v2(x, y), v2(0, 0), s, seed);
+                IsEnt* clone = &g->ent[c];
+                clone->u.npc.state_frame = 3;
+                clone->u.npc.state = n->state;
+                clone->flip_x = e->flip_x;
+                clone->parent = s;
+                clone->grid_coll = 0;
+                clone->hp = e->hp;
+                clone->flags |= 0x80000000ull;
+                is_npc_update(g, c);
+            }
+            int wrapped = 0;
+            if (!e->flip_x) {
+                e->vel.x = 18.0f;
+                if (e->pos.x > g->room.right + 200.0f) {
+                    n->i1 = 1;
+                    e->pos.x = g->room.left - 200.0f;
+                    wrapped = 1;
+                }
+            } else {
+                e->vel.x = -18.0f;
+                if (e->pos.x < g->room.left - 200.0f) {
+                    n->i1 = 1;
+                    e->pos.x = g->room.right + 200.0f;
+                    wrapped = 1;
+                }
+            }
+            if (wrapped && e->spawner_type == e->type && e->variant == 1) {
+                is_remove(e);
+            }
+            if (is_sprite_finished(&e->sprite, -1)) {
+                is_sprite_play(&e->sprite, IS_AN_Dash, 0);
+            }
+            if (!is_sprite_playing(&e->sprite, IS_AN_Dash)) {
+                e->vel.x = 0.0f;
+            }
+            float height = g->room.music_id == 0x37 ? g->room.bottom - 320.0f
+                                                    : g->room.bottom - g->room.top;
+            if (n->state_frame < 1) {
+                if ((e->vel.x < 0.0f && e->pos.x < e->target_pos.x)
+                        || (e->vel.x > 0.0f && e->pos.x > e->target_pos.x)) {
+                    n->state = 4;
+                }
+            } else if (wrapped) {
+                float y = e->pos.y + height * 0.3f;
+                e->pos.y = y;
+                if (g->room.bottom - 40.0f < y) {
+                    e->pos.y = y - height * 0.3f * 3.0f;
+                }
+                n->state_frame--;
+            }
+            if (n->i1 != 0 && is_frame(g, e, 40, 0) && e->variant == 0 && e->subtype == 1) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                is_spawn(g, 4, 3, 0, e->pos, v2(0, 0), s, seed);
+                n->i1 = 0;
+            }
+        }
+    }
+    if (g->room.music_id == 0x37 && e->pos.y < 320.0f) {
+        e->pos.y = 320.0f;
     }
 }
 
@@ -38463,6 +39359,80 @@ IS_FN IS_NOINLINE void is_ai_moms_hand(IsGame* g, int s) {
     }
 }
 
+// Entity_NPC::ai_greed: Greed (50.0) and Super Greed (50.1), the surprise minibosses of the
+// shops and secret rooms, walk the room's axes (MoveRandomlyAxisAligned at 1) and on a
+// Random(50) attack. With fewer than 3 enemies in the room and a Random(3) of 0 it calls two
+// Hoppers (Super Greed: two Keepers) on the attack's 5th frame, at the free spots 50 px above
+// and below it (left and right with exactly one enemy), and stops at the 28th frame; else it
+// turns to the player's axis on the 1st frame and fires along it at 10 on the 5th
+// (fire_projectiles mode 2, Super Greed's mode 4), stopping at the 26th. Its hits and its
+// shots cost the player coins (is_player_take_damage)
+IS_FN IS_NOINLINE void is_ai_greed(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if (n->state == 0) {
+        n->state = 4;   // its tint only draws
+        return;
+    }
+    e->friction = e->friction * 0.75f;
+    V2 to = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    int f = n->state_frame;
+    if (n->state == 4) {
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+        is_pf_move_randomly_axis_aligned(g, s, 1.0f, 0);
+        if (is_random_n(&g->mt, 0x32) == 0) {
+            f = 0;
+            int enemies = g->room_enemies_new + g->room_enemies;
+            n->state = is_random_n(&g->mt, 3) == 0 && enemies < 3 ? 0xd : 8;
+        }
+    } else if (n->state == 8) {
+        if (f == 1) {
+            e->flip_x = 0;
+            int dir = is_direction(to);
+            if (dir == 1) {
+                is_sprite_play(&e->sprite, IS_AN_Attack01Up, 1);
+            } else if (dir == 0) {
+                is_sprite_play(&e->sprite, IS_AN_Attack01Hori, 1);
+                e->flip_x = 1;
+            } else if (dir == 2) {
+                is_sprite_play(&e->sprite, IS_AN_Attack01Hori, 1);
+            } else {
+                is_sprite_play(&e->sprite, IS_AN_Attack01Down, 1);
+            }
+            n->v1 = v2_mul(is_axis_unit(to), 10.0f);
+        } else if (f == 5) {
+            IsParams q = is_params(g);
+            int16_t out[IS_MAX_SHOTS];
+            (void)is_fire_projectiles(g, s, e->pos, n->v1, e->variant == 1 ? 4 : 2, &q, out);
+        } else if (f >= 0x19) {
+            n->state = 4;
+        }
+    } else if (n->state == 0xd) {
+        if (f == 1) {
+            e->flip_x = 0;
+            is_sprite_play(&e->sprite, IS_AN_Attack02, 1);
+        } else if (f == 5) {
+            is_sound(g, 0x109, 2);
+            int t = e->variant == 1 ? 0x56 : 0x1d;
+            V2 a, b;
+            if (g->room_enemies_new + g->room_enemies != 1) {
+                a = is_find_free_pickup_spawn(g, v2_add(e->pos, v2(0.0f, -50.0f)), 0.0f, 0);
+                b = is_find_free_pickup_spawn(g, v2_add(e->pos, v2(0.0f, 50.0f)), 0.0f, 0);
+            } else {
+                a = is_find_free_pickup_spawn(g, v2_add(e->pos, v2(-50.0f, 0.0f)), 0.0f, 0);
+                b = is_find_free_pickup_spawn(g, v2_add(e->pos, v2(50.0f, 0.0f)), 0.0f, 0);
+            }
+            uint32_t seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, t, 0, 0, a, v2(0, 0), s, seed);
+            seed = is_mt_u32(&g->mt);
+            (void)is_spawn(g, t, 0, 0, b, v2(0, 0), s, seed);
+        } else if (f >= 0x1b) {
+            n->state = 4;
+        }
+    }
+    n->state_frame = f + 1;
+}
+
 // Entity_NPC::ai_membrain: the Dinga (0xdf), MemBrain (0x39.0) and Mama Guts (0x39.1) wander
 // (MoveRandomly; afraid or confused they evade the player instead) and on a Random(30) with
 // fewer than 8 enemies alive attack (state 8, "Attack"): at its frame 26 an 8-way spread at
@@ -41017,6 +41987,532 @@ IS_FN IS_NOINLINE void is_ai_envy(IsGame* g, int s) {
     e->vel = is_random_unit_vector(g);
 }
 
+// The Sisters' dark Homunculus (0xfb) is tethered to a wall by eight cord pieces,
+// chases within 100 pixels of its anchor, then breaks loose and emits eight shots.
+IS_FN IS_NOINLINE void is_ai_sisters_homunculus(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    assert(e->variant == 0 || e->variant == 10);  // Entity_NPC::ai_homunculus
+    if (n->state == 0) {
+        n->state = 3;
+        if (e->variant == 0) {
+            n->state_frame = 0;
+            n->v2.x = 1.0f;  // the color modulation's initial alpha
+            is_sprite_set_overlay_frame_named(sp, IS_AN_Awaken, 0);
+            if (e->spawner_type == 0x109 && e->spawner_variant == 1) {
+                n->i2 = 1;
+                return;
+            }
+            n->i2 = 0;
+            n->i1 = -1;
+            float left = g->room.left - 20.0f;
+            float right = g->room.right + 20.0f;
+            float top = g->room.top;
+            float bottom = g->room.bottom + 40.0f;
+            float best = fabsf(left - e->pos.x);
+            if (best < 10000.0f) {
+                e->target_pos = v2(left, e->pos.y);
+            } else {
+                best = 10000.0f;
+            }
+            float d = fabsf(right - e->pos.x);
+            if (d < best) {
+                e->target_pos = v2(right, e->pos.y);
+                best = d;
+            }
+            if (fabsf(top - e->pos.y) < best) {
+                best = fabsf((top - 20.0f) - e->pos.y);
+                e->target_pos = v2(e->pos.x, top);
+            }
+            if (fabsf(bottom - e->pos.y) < best) {
+                best = fabsf((bottom - 20.0f) - e->pos.y);
+                e->target_pos = v2(e->pos.x, bottom);
+            }
+            if (best > 40.0f) {
+                V2 offsets[4] = {v2(0, -40), v2(0, 40), v2(-40, 0), v2(40, 0)};
+                for (int i = 0; i < 4; i++) {
+                    int grid = is_grid_index(&g->room, v2_add(e->pos, offsets[i]));
+                    if ((uint32_t)grid < 0x1c0 && g->room.grid[grid].initialized
+                            && g->room.grid[grid].coll == 3) {
+                        e->target_pos = is_grid_pos(&g->room, grid);
+                        n->i1 = g->room.grid[grid].index;
+                        break;
+                    }
+                }
+            }
+            V2 delta = v2_sub(e->target_pos, e->pos);
+            float len = v2_len(delta);
+            if (len > 100.0f) {
+                float k = (100.0f / len - 1.0f) * 0.01f;
+                e->vel = v2_add(e->vel, v2_mul(delta, k));
+            }
+            for (int i = 0; i < 8; i++) {
+                if (i == 0 && n->i1 >= 0) {
+                    continue;
+                }
+                uint32_t seed = is_mt_u32(&g->mt);
+                int child = is_spawn(g, 0xfb, 10, 0, e->pos, v2(0, 0), s, seed);
+                IsEnt* cord = &g->ent[child];
+                cord->parent = s;
+                cord->target_pos = e->target_pos;
+                cord->flags &= ~4ull;
+                cord->u.npc.v1.y = (float)i / 7.0f;
+                cord->u.npc.i1 = i;
+                is_npc_update(g, child);
+            }
+        } else {
+            is_sprite_play(sp, IS_AN_UmbilicalCord, 0);
+            e->ent_coll = 0;
+            e->grid_coll = 0;
+            e->flags |= 0x40000;
+        }
+        // The dark tint and the cord's render depth are cosmetic.
+        return;
+    }
+    if (n->state == 3) {
+        if (e->variant == 10) {
+            if (e->parent < 0 || g->ent[e->parent].u.npc.state == 8) {
+                is_remove(e);
+            } else {
+                IsEnt* parent = &g->ent[e->parent];
+                float yoff = parent->u.npc.i1 >= 0 ? (float)(7 - n->i1) * 2.0f : 0.0f;
+                V2 d = v2_sub(v2_sub(parent->pos, v2(0, yoff)), e->target_pos);
+                float t = n->v1.y;
+                float bend = fabsf(t - 0.5f) + fabsf(t - 0.5f);
+                e->pos = v2_add(e->target_pos,
+                    v2(t * d.x, (1.0f - bend * bend) * 10.0f + d.y * t));
+                e->pos = v2_add(e->pos, v2(0, 7));
+                e->friction = 0.0f;
+            }
+        } else {
+            if (n->state_frame == 0) {
+                is_sprite_play_overlay(sp, IS_AN_Awaken, 1);
+                n->state_frame++;
+            }
+            if (is_sprite_overlay_finished(sp, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+            }
+        }
+    } else if (n->state == 4) {
+        is_sprite_play_overlay(sp, IS_AN_Head, 0);
+        if (e->spawner_type == 0x109 && e->spawner_variant == 1) {
+            n->state = 8;
+        } else {
+            if (!(e->flags & 0x1000800)) {
+                is_pf_find_grid_path(g, s, is_calc_target_position(g, e, 0.0f), 1.5f, 0, 1);
+            } else {
+                is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+                if (n->pf.evade > 0) {
+                    e->friction *= 0.8f;
+                }
+            }
+            int release = 0;
+            V2 d = v2_sub(v2_add(e->pos, e->vel), e->target_pos);
+            if (v2_len_sq(d) > 10000.0f) {
+                e->friction *= 0.2f;
+                d = v2_sub(e->pos, e->target_pos);
+                e->pos = v2_add(e->target_pos, v2_mul(v2_norm(d), 100.0f));
+                if (g->room.music_id != 0x35) {
+                    int frame = n->state_frame;
+                    int r = is_random_n(&g->mt, 30);
+                    n->state_frame = frame + 1;
+                    if (frame > r + 60 && is_frame(g, e, 30, e->index)
+                            && is_random_n(&g->mt, 5) == 0) {
+                        release = 1;
+                    }
+                }
+                if (n->i2 > 0) {
+                    release = 1;
+                }
+            }
+            if (!release && n->i1 >= 0 && is_grid_collision(&g->room, n->i1) <= 1) {
+                release = 1;
+            }
+            if (release) {
+                n->state = 8;
+                if (n->i1 < 0) {
+                    e->target_pos = is_clamped_position_margins(&g->room, e->target_pos,
+                        0, 30, 0, 10);
+                } else {
+                    e->target_pos = v2_add(e->target_pos,
+                        v2_resize(v2_sub(e->pos, e->target_pos), 60.0f));
+                }
+                IsParams q = is_params(g);
+                int16_t shots[IS_MAX_SHOTS];
+                is_fire_projectiles(g, s, e->target_pos, v2(10, 6), 9, &q, shots);
+                // Game's darkening target and countdown are not modeled.
+            }
+        }
+    } else if (n->state == 8) {
+        n->v2.x -= 0.1f;
+        e->visible = n->v2.x > 0.0f;
+        if (!(e->flags & 0x1000800)) {
+            is_pf_find_grid_path(g, s, is_calc_target_position(g, e, 0.0f), 2.0f, 900, 1);
+        } else {
+            is_pf_evade_target(g, s, g->ent[is_player_target(g, e)].pos);
+            if (n->pf.evade > 0) {
+                e->friction *= 0.9f;
+            }
+        }
+    }
+    if (e->flags & 0x200) {
+        e->friction *= 0.8f;
+    }
+    if (e->variant == 0) {
+        e->friction *= 0.8f;
+        is_anim_walkframe(n, e, IS_AN_WalkHori, IS_AN_WalkVert, 0.1f);
+    }
+}
+
+// Sisters Vis (0x19a) coordinate jumps, rolls, beams and enemy spawns.
+IS_FN IS_NOINLINE void is_ai_sisters_vis(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    IsEnt* c = e->child < 0 ? NULL : &g->ent[e->child];
+    int alone = c == NULL;
+    int disabled = (e->flags & 0x1000a00) != 0;
+    int partner_disabled = alone || (c->flags & 0x1000a00) != 0;
+    if (alone) {
+        n->i2++;
+    } else if (300.0f < e->hp - c->hp) {
+        n->i2 = 120;
+    }
+    if (e->damage_taken > 0.0f) {
+        for (int i = 0; i < e->n_damage; i++) {
+            if (e->damage[i].src_type == 0x27) {
+                e->damage[i].amount = 0.0f;
+            }
+        }
+    }
+    if (n->state == 0) {
+        n->state = 3;
+        n->state_frame = 0;
+        e->size_multi = v2(1.2f, 0.5f);
+        n->i2 = 0;
+        // The color modulation is render-only.
+        if (e->spawner_type != e->type) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            V2 at = v2_add(e->pos, v2_mul(is_random_unit_vector(g), 40.0f));
+            int child = is_spawn(g, e->type, e->variant, e->subtype, at, e->vel, s, seed);
+            e->child = child;
+            g->ent[child].child = s;
+        }
+        return;
+    }
+    e->coll_damage = n->i2 == 0 ? 1.0f : 1.5f;
+    if (n->state == 3) {
+        e->ent_coll = 4;
+        e->grid_coll = 5;
+        is_sprite_play(sp, IS_AN_Idle, 0);
+        int frame = n->state_frame++;
+        if (frame > 20 && is_random_n(&g->mt, 5) == 0
+                && (alone || e->spawner_type != e->type) && !disabled) {
+            unsigned r = is_random_n(&g->mt, 100);
+            if (r < 35 && !partner_disabled) {
+                n->state = 6;
+                V2 vel = v2_mul(g->ent[is_player_target(g, e)].vel, 10.0f);
+                e->target_pos = v2_add(is_calc_target_position(g, e, 0.0f), vel);
+                int axis = is_random_n(&g->mt, 2);
+                if (axis == 0) {
+                    e->target_pos.y = g->room.top;
+                } else {
+                    e->target_pos.x = g->room.left;
+                }
+                float z = e->size;
+                e->target_pos = is_clamped_position_margins(&g->room, e->target_pos, z, z, z, z);
+                n->i1 = 0;
+                n->v1.x = 0;
+                c->u.npc.state = 6;
+                c->u.npc.i1 = 0;
+                c->u.npc.v1.x = 0;
+                c->target_pos = e->target_pos;
+                if (axis == 0) {
+                    c->target_pos.y = g->room.bottom;
+                } else {
+                    c->target_pos.x = g->room.right;
+                }
+                c->target_pos = is_clamped_position_margins(&g->room, c->target_pos, z, z, z, z);
+            } else if (r < 85) {
+                n->state = 8;
+                n->i1 = 0;
+                is_sound(g, 0x12f, 2);
+                if (!partner_disabled) {
+                    c->u.npc.state = 8;
+                    c->u.npc.i1 = 0;
+                }
+            } else {
+                int enemies = g->room_enemies + g->room_enemies_new;
+                int bosses = g->el_bosses + g->room_bosses_new;
+                enemies = enemies < 0 ? 0 : enemies;
+                bosses = bosses < 0 ? 0 : bosses;
+                if (enemies - bosses <= 1) {
+                    n->state = 14 - (is_random_n(&g->mt, 3) == 0);
+                    if (!partner_disabled) {
+                        c->u.npc.state = n->state;
+                    }
+                }
+            }
+        }
+    } else if (n->state == 13 || n->state == 14) {
+        e->ent_coll = 4;
+        e->grid_coll = 5;
+        is_sprite_play(sp, IS_AN_Attack1, 0);
+        if (is_sprite_event(sp, IS_EV_Shoot)) {
+            uint32_t seed = is_mt_u32(&g->mt);
+            int a = is_spawn(g, n->state == 13 ? 0xfb : 0x27, 0, 0,
+                v2_add(e->pos, v2(0, 20)), v2(0, 5), s, seed);
+            is_npc_update(g, a);
+            is_sound(g, 0x13a, 2);
+            int count = (int)is_random_n(&g->mt, 3) + 2;
+            for (int i = 0; i < count; i++) {
+                float size = is_random(&g->mt) * 0.5f + 0.5f;
+                is_make_splat(g, e->pos, size);
+                if (i != 0) {
+                    (void)is_random(&g->mt);
+                }
+            }
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 3;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 8) {
+        float speed = n->i2 != 0 ? 24.0f : 16.0f;
+        if (n->i1 == 0) {
+            is_sprite_play(sp, IS_AN_RollStart, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->i1++;
+                V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+                e->vel = v2_add(e->vel, v2_mul(v2_norm(d), speed));
+                n->state_frame = 0;
+                if (e->spawner_type == e->type && !alone) {
+                    e->vel = v2_mul(e->vel, -1.0f);
+                }
+            }
+        } else if (n->i1 == 1) {
+            if (is_sprite_frame(sp) % 3 == 0) {
+                int variant = e->spawner_type == e->type && !alone ? 0x5e : 0x17;
+                uint32_t seed = is_mt_u32(&g->mt);
+                if (variant == 0x5e) {
+                    (void)seed;
+                    is_cosmetic_effect(g, variant);
+                    is_hook(g, 'U', variant);
+                } else {
+                    int w = is_spawn(g, 1000, variant, 0, e->pos, v2(0, 0), s, seed);
+                    g->ent[w].u.eff.sprite_scale = v2(2, 2);
+                    g->ent[w].u.eff.timeout = 5;
+                    g->ent[w].u.eff.lifespan = 5;
+                    is_effect_update(g, w);
+                    is_hook(g, 'E', w);
+                }
+            }
+            is_sprite_play(sp, IS_AN_RollLoop, 0);
+            if (!v2_is_zero(e->vel)) {
+                e->vel = v2_mul(v2_norm(e->vel), speed);
+            }
+            if ((alone || (c->u.npc.state == 8 && c->u.npc.i1 == 1))
+                    && (n->state_frame++ > 65 || disabled)
+                    && is_random_n(&g->mt, 35) == 0 && is_pos_visible(g, e->pos)) {
+                unsigned r = is_random_n(&g->mt, 100);
+                n->i1 = r < 60 ? 2 : r < 70 ? 3 : 4;
+            }
+        } else {
+            is_sprite_play(sp, IS_AN_Taunt, 0);
+            if (is_sprite_finished(sp, -1)) {
+                if (disabled) {
+                    n->state = 3;
+                    n->i1 = n->state_frame = 0;
+                    if (!alone) {
+                        c->u.npc.state = 3;
+                        c->u.npc.i1 = c->u.npc.state_frame = 0;
+                    }
+                } else if (n->i1 >= 2 && n->i1 <= 4) {
+                    n->state = n->i1 + 8;
+                    n->i1 = 0;
+                    e->target_pos = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+                    n->state_frame = 0;
+                }
+            }
+        }
+    } else if (n->state == 6) {
+        if (n->i1 == 0) {
+            is_sprite_play(sp, IS_AN_Jumping, 0);
+            n->i1++;
+        } else if (n->i1 == 1) {
+            if (is_sprite_finished(sp, -1)) {
+                is_sprite_play(sp, IS_AN_JumpLoop, 0);
+                n->i1++;
+            }
+        } else if (n->i1 == 2 && v2_dist_sq(e->pos, e->target_pos) < 2.0f) {
+            n->i1 = 0;
+            n->state = 7;
+            e->ent_coll = 4;
+        }
+        if (is_sprite_event_seen(sp, IS_EV_Jump)) {
+            is_sound(g, 0x48, 2);
+        }
+        if (n->i1 >= 2 || is_sprite_event_seen(sp, IS_EV_Jump)) {
+            float k = n->v1.x + 0.02f;
+            n->v1.x = k < 1.0f ? k : 1.0f;
+            e->pos = v2_add(v2_mul(e->target_pos, n->v1.x),
+                v2_mul(e->pos, 1.0f - n->v1.x));
+            e->ent_coll = 0;
+            e->grid_coll = 3;
+        }
+    } else if (n->state == 7) {
+        e->ent_coll = 4;
+        e->grid_coll = 5;
+        if (n->i1 == 0) {
+            is_sprite_play(sp, IS_AN_Landing, 0);
+            n->i1++;
+        } else if (n->i1 == 1) {
+            if (is_sprite_event(sp, IS_EV_Landed)) {
+                is_sound(g, 0x45, 2);
+            }
+            if (is_sprite_finished(sp, -1)) {
+                n->i1++;
+            }
+        } else if (is_sprite_finished(sp, -1)) {
+            if (alone) {
+                n->i1 = 0;
+                n->state = 3;
+            } else if (c->u.npc.i1 == 2) {
+                n->i1 = 0;
+                n->state = 9;
+                c->u.npc.state = 9;
+                c->u.npc.i1 = 0;
+            }
+        }
+    } else if (n->state >= 9 && n->state <= 12) {
+        int state = n->state;
+        e->ent_coll = 4;
+        e->grid_coll = 5;
+        int dir;
+        int dx = 0, dy = 0;
+        if (state == 9) {
+            V2 target = alone ? g->ent[is_player_target(g, e)].pos : c->pos;
+            dx = abs((int)(e->pos.x - target.x));
+            dy = abs((int)(e->pos.y - target.y));
+            dir = dx > dy ? (e->pos.x < target.x) * 2 : 1 + (e->pos.y < target.y) * 2;
+            e->flip_x = dx > dy && target.x <= e->pos.x;
+        } else {
+            dir = is_direction(e->target_pos);
+            e->flip_x = dir == 0;
+        }
+        int start = dir == 1 ? IS_AN_LaserStartUp : dir == 3 ? IS_AN_LaserStartDown
+            : IS_AN_LaserStartSide;
+        int loop = dir == 1 ? IS_AN_LaserLoopUp : dir == 3 ? IS_AN_LaserLoopDown
+            : IS_AN_LaserLoopSide;
+        int end = dir == 1 ? IS_AN_LaserEndUp : dir == 3 ? IS_AN_LaserEndDown
+            : IS_AN_LaserEndSide;
+        if (n->i1 == 0) {
+            is_sprite_play(sp, start, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->i1++;
+                if (state == 12) {
+                    is_sound(g, 0x10, 2);
+                    n->v1.x = (float)is_random_n(&g->mt, 100);
+                }
+            }
+        } else if (state == 12 && n->i1 == 1) {
+            int period = (n->i2 == 0 ? 2 : 0)
+                + (n->v1.x < 33.0f ? 7 : n->v1.x < 66.0f ? 6 : 5);
+            if (++n->state_frame % period == 0) {
+                float speed = n->i2 == 0 ? 6.0f : 8.0f;
+                V2 vel = dir == 0 ? v2(-speed, 0) : dir == 1 ? v2(0, -speed)
+                    : dir == 2 ? v2(speed, 0) : v2(0, speed);
+                V2 off = v2(dir == 0 ? -30.0f : dir == 2 ? 30.0f : 0.0f, -15.0f);
+                IsParams q = is_params(g);
+                int mode = n->v1.x < 33.0f ? 1 : n->v1.x < 66.0f ? 3 : 4;
+                int16_t shots[IS_MAX_SHOTS];
+                is_sound(g, 0xb2, 2);
+                is_fire_projectiles(g, s, v2_add(e->pos, off), vel, mode, &q, shots);
+            }
+            if (n->state_frame > 30) {
+                n->i1++;
+            }
+        } else if (state != 12 && n->i1 == 1) {
+            if (0.0f < e->damage_taken) {
+                for (int i = 0; i < e->n_damage; i++) {
+                    e->damage[i].amount *= 1.5f;
+                }
+            }
+            is_sprite_play(sp, loop, 0);
+            V2 off = v2(dir == 0 ? -35.0f : dir == 2 ? 35.0f : 0.0f, -30.0f);
+            int time = state == 9 ? 15 : state == 10 ? 30 : 60;
+            int laser = is_laser_shoot_angle(g, 6, e->pos,
+                is_normalize_angle((float)dir * 90.0f + 180.0f), time, off, s);
+            IsLaser* l = &g->ent[laser].u.laser;
+            l->depth = dir == 1 ? -10.0f : 3000.0f;
+            if (state == 9) {
+                l->max_distance = alone ? 57.0f
+                    : dx > dy ? ((float)dx - 157.0f) * 0.5f : ((float)dy - 87.0f) * 0.5f;
+            }
+            is_laser_update(g, laser);
+            n->entity_ref = laser;
+            n->i1 = state == 11 ? (int)is_random_n(&g->mt, 2) + 2 : 2;
+        } else if ((state == 9 || state == 10) && n->i1 == 2) {
+            if (n->entity_ref < 0 || !g->ent[n->entity_ref].exists) {
+                n->i1 = 3;
+            }
+        } else if (state == 11 && (n->i1 == 2 || n->i1 == 3)) {
+            if (n->entity_ref < 0 || !g->ent[n->entity_ref].exists) {
+                n->i1 = 4;
+            } else {
+                IsLaser* l = &g->ent[n->entity_ref].u.laser;
+                float a = l->angle;
+                if (a < 0.0f) {
+                    a += 360.0f;
+                }
+                a += n->i1 == 3 ? 2.0f : -2.0f;
+                if (dir == 2) {
+                    if (a >= 30.0f && a < 180.0f) {
+                        n->i1 = 2;
+                    } else if (a <= 330.0f && a > 180.0f) {
+                        n->i1 = 3;
+                    }
+                } else {
+                    float mid = dir == 0 ? 180.0f : dir == 1 ? 270.0f : 90.0f;
+                    if (a >= mid + 30.0f) {
+                        n->i1 = 2;
+                    } else if (a <= mid - 30.0f) {
+                        n->i1 = 3;
+                    }
+                }
+                if (a > 180.0f) {
+                    a -= 360.0f;
+                }
+                float angle = is_normalize_angle(a);
+                l->last_angle = l->angle;
+                l->start_angle = angle;
+                l->angle = angle;
+                g->ent[n->entity_ref].sprite_rotation = angle - 90.0f;
+            }
+        } else if ((state == 12 && n->i1 == 2) || (state != 12
+                && n->i1 == (state == 11 ? 4 : 3))) {
+            is_sprite_play(sp, end, 0);
+            if (is_sprite_finished(sp, -1)) {
+                n->state = 3;
+                n->i1 = n->state_frame = 0;
+                if (state != 9 && !alone) {
+                    c->u.npc.state = 3;
+                    c->u.npc.i1 = c->u.npc.state_frame = 0;
+                }
+            }
+        }
+    }
+    if (n->state < 9 || n->state > 12) {
+        e->flip_x = g->ent[is_player_target(g, e)].pos.x - e->pos.x < 0.0f;
+    }
+    e->friction *= 0.5f;
+    if (n->i2 > 0) {
+        n->i2--;
+    }
+}
+
 // Entity_NPC::ai_sloth: Sloth (0x2e) wanders; every 50th frame it rolls a 1-in-2 (with
 // fewer than four enemies alive) for an attack: Sloth spits a charged shot at the player,
 // Super Sloth spits two and throws two spiders, Ultra Pride (variant 2) fires a three-shot
@@ -41404,6 +42900,158 @@ IS_FN IS_NOINLINE void is_ai_headless_horseman(IsGame* g, int s) {
         return;
     }
     n->state = 4;
+}
+
+// Entity_NPC::ai_adversary: walks, fires player-homing brimstone beams, leaps and lands
+// with a shockwave, summons spiders, and screams to darken the room.
+IS_FN IS_NOINLINE void is_ai_adversary(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    V2 player = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+    V2 target = v2_sub(is_calc_target_position(g, e, 0.0f), e->pos);
+    if (n->state == 0) {
+        n->state = 4;
+        n->state_frame = 0;
+        return;
+    }
+    e->friction = 0.85f;
+    if (n->state == 4) {
+        n->state_frame++;
+        is_sprite_play(sp, IS_AN_Walk, 0);
+        is_pf_move_randomly_boss(g, s, 0);
+        int visible = is_pos_visible(g, e->pos);
+        int low = e->hp / e->max_hp < 0.3f;
+        int roll = 0;
+        if (is_frame(g, e, low ? 30 : 60, e->index)) {
+            roll = is_random_n(&g->mt, 4) < 3;
+        }
+        int period = low ? 15 : 30;
+        if (((e->flags & 0x1000800) || roll) && g->darkness <= 0.0f) {
+            n->state = 0x10;
+            n->state_frame = 0;
+        } else if (visible && is_frame(g, e, period, e->index)
+                && is_random_n(&g->mt, 3) == 0) {
+            n->state = 8;
+            n->state_frame = 0;
+            is_sound(g, 0x76, 2);
+            n->i1 = fabsf(player.y) <= fabsf(player.x) ? (player.x >= 0.0f ? 2 : 0)
+                : (player.y >= 0.0f ? 3 : 1);
+        } else if (g->room_enemies + g->room_enemies_new < 3
+                && is_frame(g, e, period, e->index) && is_random_n(&g->mt, 3) == 0) {
+            is_sound(g, 0x74, 2);
+            n->state = 0xd;
+        } else if (is_frame(g, e, period, e->index) && is_random_n(&g->mt, 3) == 0) {
+            n->state = 6;
+            is_sprite_play(sp, IS_AN_FlyUp, 0);
+            n->state_frame = 0;
+            is_sound(g, 0x70, 2);
+        }
+    } else if (n->state == 8) {
+        static const int anim[] = {IS_AN_Attack2Left, IS_AN_Attack2Up,
+            IS_AN_Attack2Right, IS_AN_Attack2Down};
+        static const V2 offsets[] = {{-30, 0}, {0, -10}, {30, 0}, {0, 10}};
+        static const float angles[] = {180, 270, 0, 90};
+        n->state_frame++;
+        if ((unsigned)n->i1 < 4) {
+            is_sprite_play(sp, anim[n->i1], 0);
+        }
+        if (is_sprite_event(sp, IS_EV_Shoot)) {
+            int i = n->i1;
+            V2 off = (unsigned)i < 4 ? offsets[i] : v2(0, 0);
+            float angle = (unsigned)i < 4 ? angles[i] : 0.0f;
+            int ls = is_laser_shoot_angle(g, 1, v2_add(e->pos, off), angle, 10,
+                v2(0, -50), s);
+            g->ent[ls].u.laser.homing_type = 2;
+            if (i == 0 || i == 2) {
+                g->ent[ls].u.laser.depth = -10.0f;
+            }
+            is_laser_update(g, ls);
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 4;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 0xd) {
+        is_sprite_play(sp, IS_AN_Attack1, 0);
+        if (is_sprite_event(sp, IS_EV_Skin_Pull)) {
+            is_sound(g, 0x13a, 2);
+        }
+        if (is_sprite_event(sp, IS_EV_Shoot)) {
+            is_sound(g, 0x109, 2);
+            int count = g->room_enemies + g->room_enemies_new;
+            if (count < 0) {
+                count = 0;
+            }
+            for (int i = 0; i <= 3 - count; i++) {
+                V2 at = is_find_free_pickup_spawn(g, e->pos, 100.0f, 0);
+                int child = is_spawn(g, 0x55, 0, 0, at, v2(0, 0), s, is_mt_u32(&g->mt));
+                int cell = is_grid_index(&g->room, at);
+                if ((uint32_t)cell < 0x1c0) {
+                    is_room_set_grid_path(&g->room, cell, 900);
+                }
+                IsEnt* c = &g->ent[child];
+                c->target_pos = c->pos;
+                c->pos = e->pos;
+                c->u.npc.state = 6;
+                c->pos_offset.y -= 10.0f;
+                c->vel = v2_mul(v2_sub(c->target_pos, c->pos), 0.04f);
+                c->u.npc.v1 = c->vel;
+                c->u.npc.v2.y = -8.0f;
+            }
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 4;
+            n->state_frame = 0;
+        }
+    } else if (n->state == 6) {
+        n->state_frame++;
+        if (sp->base.anim >= 0 && is_anim_is(&sp->base, IS_AN_FlyUp)) {
+            if (is_sprite_event_seen(sp, IS_EV_Fly)) {
+                e->vel = v2_add(e->vel, v2_mul(v2_norm(target), 1.3f));
+            }
+            e->ent_coll = 0;
+            if (is_sprite_finished(sp, -1)) {
+                is_sound(g, 0x74, 0x3c);
+                if (n->state_frame > 75) {
+                    is_sprite_play(sp, IS_AN_FlyDown, 0);
+                }
+            }
+        } else {
+            if (is_sprite_event(sp, IS_EV_Land)) {
+                e->ent_coll = 4;
+                int w = is_spawn(g, 1000, 0x3d, 0, e->pos, v2(0, 0), s, is_mt_u32(&g->mt));
+                g->ent[w].parent = s;
+                IsEffect* wf = &g->ent[w].u.eff;
+                wf->min_radius = e->size;
+                wf->max_radius = e->size + 75.0f;
+                wf->timeout = 20;
+                wf->lifespan = 20;
+                g->shake = 15;
+                is_sound(g, 0x30, 2);
+                is_bomb_damage(g, e->pos, 50.0f, e->size, 0, s, 0, 4, 0);
+                int wave = is_room_next_shockwave_id(&g->room);
+                is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.04f, 0.02f, 0, 13);
+            }
+            if (is_sprite_finished(sp, -1)) {
+                n->state = 4;
+                n->state_frame = 0;
+            }
+        }
+    } else if (n->state == 0x10) {
+        is_sprite_play(sp, IS_AN_Scream, 0);
+        n->state_frame++;
+        if (is_sprite_event(sp, IS_EV_Scream)) {
+            is_sound(g, 0x7a, 2);
+        }
+        if (is_sprite_finished(sp, -1)) {
+            n->state = 4;
+            n->state_frame = 0;
+        }
+    }
+    if (g->room.music_id == 0x37 && e->pos.y <= 320.0f) {
+        e->pos.y = 320.0f;
+    }
 }
 
 // Entity_NPC::ai_blastocyst's big body (0x4a): it idles, walks at the player or jumps
@@ -42425,6 +44073,120 @@ IS_FN void is_big_horn_hold_bombs(IsGame* g, IsEnt* e) {
         }
         cur = next;
     }
+}
+
+// Entity_NPC::ai_loki: walks, teleports away from the player, summons boom flies and fires
+// radial shots; Lokii pairs with another half on initialization.
+IS_FN IS_NOINLINE void is_ai_loki(IsGame* g, int s) {
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsSprite* sp = &e->sprite;
+    if (n->state == 0) {
+        e->target_pos = v2(0, 0);
+        e->flags |= 0x80000;
+        n->state = 3;
+        if (e->variant == 1 && n->i1 == 0) {
+            n->i1 = 1;
+            int16_t q[IS_MAX_ENT];
+            int count = is_query_type(g, e->type, 1, q);
+            int other = -1;
+            for (int i = 0; i < count; i++) {
+                if (g->ent[q[i]].u.npc.i1 == 0) {
+                    other = q[i];
+                }
+            }
+            if (other < 0) {
+                uint32_t seed = is_mt_u32(&g->mt);
+                other = is_spawn(g, e->type, e->variant, 0,
+                    v2_sub(e->pos, v2(e->size * 0.5f, 0)), v2(0, 0), s, seed);
+            }
+            if (other >= 0) {
+                g->ent[other].u.npc.i1 = 2;
+                g->ent[other].visible = 0;
+                e->flip_x = 1;
+                e->pos = v2_add(e->pos, v2(e->size * 0.5f, 0));
+            }
+        }
+        return;
+    }
+    e->friction = e->friction * 0.8f;
+    int finished = is_sprite_finished(sp, -1);
+    if (n->state == 6) {
+        if (finished) {
+            is_sprite_play(sp, IS_AN_TeleportDown, 0);
+            n->state = 7;
+            if (!v2_is_zero(e->target_pos)) {
+                e->pos = e->target_pos;
+            }
+            return;
+        }
+        for (int i = 0; i < 6; i++) {
+            V2 p = is_room_get_random_position(g, 20.0f);
+            int gi = is_grid_index(&g->room, p);
+            p = is_grid_pos(&g->room, gi);
+            V2 d = v2_sub(p, g->ent[0].pos);
+            float d2 = v2_len_sq(d);
+            if (((20.0f <= fabsf(d.x) && 20.0f <= fabsf(d.y)) || 160000.0f <= d2)
+                    && 40000.0f <= d2
+                    && ((uint32_t)gi > 0x1bf || is_room_grid_path(&g->room, gi) < 500)) {
+                e->target_pos = p;
+            }
+            if (!v2_is_zero(e->target_pos)) {
+                return;
+            }
+        }
+        return;
+    }
+    if (finished || n->state == 3) {
+        n->state = 3;
+        is_pf_move_randomly(g, s, 0);
+        is_sprite_play(sp, 1.0f < v2_len_sq(e->vel) ? IS_AN_Walk : IS_AN_Idle, 0);
+        V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+        if (is_random_n(&g->mt, 0x28) == 0 && v2_len_sq(d) < 90000.0f) {
+            is_sprite_play(sp, IS_AN_TeleportUp, 0);
+            e->target_pos = v2(0, 0);
+            n->state = 6;
+        } else if (is_random_n(&g->mt, 0x8c) == 0) {
+            is_sprite_play(sp, IS_AN_Attack03, 0);
+            n->state = 9;
+        } else if (is_random_n(&g->mt, 100) == 0) {
+            is_sprite_play(sp, IS_AN_Attack01, 0);
+            n->state = 10;
+        } else if (is_random_n(&g->mt, 0x46) == 0) {
+            int r = (int)is_random_n(&g->mt, 3);
+            if (is_room_alive_count(g) <= r + 2
+                    && (is_random_n(&g->mt, 3) == 0 || e->variant == 0)) {
+                is_sprite_play(sp, IS_AN_Attack02, 0);
+                n->state = 8;
+            }
+        }
+        n->state_frame = 0;
+        return;
+    }
+    int f = n->state_frame;
+    if (n->state == 8) {
+        if (f == 0x16) {
+            is_sound(g, 0x109, 2);
+            uint32_t seed = is_mt_u32(&g->mt);
+            is_spawn(g, 0x19, e->variant, 0, e->pos, v2(0, 0), s, seed);
+        }
+    } else if (n->state == 9 || n->state == 10) {
+        int mode = n->state == 9 ? (f == 0x1a ? 8 : -1)
+            : f == 0x1c || f == 0x4d ? 6 : f == 0x33 ? 7 : -1;
+        if (mode >= 0) {
+            if (n->state == 10) {
+                is_sound(g, 0x19, 2);
+            }
+            float angle = is_random(&g->mt);
+            IsParams p = is_params_angle(angle);
+            p.circle_angle = angle * 3.1415927f;
+            int16_t shots[IS_MAX_SHOTS];
+            is_fire_projectiles(g, s, e->pos, v2(10.0f, 0), mode, &p, shots);
+        }
+    } else {
+        return;
+    }
+    n->state_frame++;
 }
 
 // Entity_NPC::ai_big_horn, body. DepthOffset only draws.
@@ -44716,10 +46478,15 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
         || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108 || t == 0xf5 || t == 0x2d
         || t == 0xf1 || t == 0xdf || t == 0x39 || t == 0x26 || t == 0x133 || t == 0x135
-        || t == 0xd5 || t == 0x11f || t == 0x5c || t == 0x5d || t == 0xdb || t == 0x192);
+        || t == 0xd5 || t == 0x11f || t == 0x5c || t == 0x5d || t == 0xdb || t == 0x192
+        || t == 0x32 || t == 0x19a || t == 0xfb || t == 0x41 || t == 0x45 || t == 0x10c
+        || t == 0x61 || t == 0x62 || t == 0x107 || t == 0x109);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
+    if (t == 0x109 && o->type == 0x27 && e->u.npc.state == 8 && e->u.npc.i1 == 1) {
+        is_kill(g, o);
+    }
     if (t == 0x124 && o->type == 1 && e->u.npc.i1 > -4) {
         e->u.npc.i1 = 0;
         return 1;
@@ -44737,6 +46504,15 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
     if (t == 0x27 && e->variant == 0x16 && is_active_enemy(o)
             && !(e->flags & 0x20000000)) {
         return 1;
+    }
+    if ((t == 0xfb || t == 0x27) && o->type == 0x19a
+            && is_sprite_playing(&o->sprite, IS_AN_RollLoop)) {
+        is_kill(g, e);
+        return 1;
+    }
+    if (t == 0x19a && o->type == 2 && o->spawner_type == 1
+            && is_sprite_playing(&e->sprite, IS_AN_RollLoop)) {
+        e->vel = v2_add(e->vel, v2_mul(o->vel, 0.3f));
     }
     // Little Horn and Big Horn's holes do not collide; its spawned balls ignore bombs.
     if (t == 0x194 && ((o->type == 0x19b && o->variant != 0)
@@ -47170,10 +48946,8 @@ IS_FN IS_NOINLINE void is_room_first_visit_spawns(IsGame* g, const IsRoomCfg* cf
 
 // Room::Init's boss room music ids (Room+0x24b0, +0x24b4): the layout's heaviest entry per
 // spawn stack, and its EntityConfig bossID when nonzero
-IS_FN void is_room_boss_ids(IsGame* g) {
+IS_FN void is_room_boss_ids(IsGame* g, const IsRoomLayout* lay) {
     IsRoom* r = &g->room;
-    IsDesc* d = is_desc(g, g->room_index);
-    const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
     r->music_id = r->music_id2 = 0;
     if (r->type != IS_RT_BOSS) {
         return;
@@ -47270,13 +49044,14 @@ IS_FN void is_room_fx_layers_init(IsGame* g) {
 }
 
 // Room::Init(RoomConfig::Room const*, RoomDescriptor*): the room's grid, its layout
-// spawns, doors and walls, the saved entities and the first-visit decorations
-IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
+// spawns, doors and walls, the saved entities and the first-visit decorations. `data` is the
+// layout loaded: the descriptor's own, or its surprise miniboss's (is_room_load)
+IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx, int data) {
     IsRoom* r = &g->room;
     IsDesc* d = is_desc(g, room_idx);
-    assert(d->data >= 0 && d->data < IS_N_ROOMCFG);
-    const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[d->data];
-    const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[d->data];
+    assert(data >= 0 && data < IS_N_ROOMCFG);
+    const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[data];
+    const IsRoomLayout* lay = &IS_TAB(IS_ROOMCFG_ROOM)[data];
     int shape = cfg->shape;
     d->cfg_shape = cfg->shape;
     is_room_reset(g);
@@ -47302,7 +49077,7 @@ IS_FN IS_NOINLINE void is_room_init(IsGame* g, int room_idx) {
         r->door_cell[slot] = (int16_t)is_door_grid_index(slot, r->w, r->h, shape);
     }
     r->door_made = 0;   // Room::Init empties the door pointers
-    is_room_boss_ids(g);
+    is_room_boss_ids(g, lay);
     {
         int i = (r->w > 1 && r->h > 1) ? r->w + 1 : -1;
         V2 p = is_grid_pos(r, i);
@@ -47988,17 +49763,47 @@ IS_FN void is_room_try_cleared_doors(IsGame* g) {
     is_room_try_spawn_blue_womb_door(g, 0, 0);
 }
 
-// Level::load_room: Room::Init of the new room, the doors' targets and the placement
+// Level::load_room: Room::Init of the new room, the doors' targets and the placement. A room
+// the generator marked for the surprise miniboss (flag 0x10) loads its own layout of the
+// base room's shape and doors, rolled once on SpawnSeed's RNG (shift 1) from the special
+// rooms' minibosses: Krampus's (variants 2300-2309) for a devil room, else Greed's
+// (2040-2049) until the run has met one (state flag 0x8000), Super Greed's (2140-2149)
+// after (flag 0x10000; the generator rolls no more once both are set). The doors keep the
+// descriptor's own room type
 IS_FN void is_room_load(IsGame* g) {
     IsDesc* d = is_desc(g, g->room_index);
     assert(!is_has_trinket(g, &g->player, 0x54));   // the "compass" flag clear
     assert(!is_has_collectible(&g->player, 0x19e)); // the boss-room reroll
-    assert(!(d->flags & 0x10));                     // the alternate (rerolled) layout
+    int data = d->data;
+    if (d->flags & 0x10) {
+        if (d->alt_data < 0) {
+            IsRng rng = is_rng(d->spawn_seed, 1);
+            uint32_t seed = is_rng_next(&rng);
+            const IsRoomCfg* base = &IS_TAB(IS_ROOMCFG)[d->data];
+            uint32_t lo = 0x8fc, hi = 0x905;
+            if (base->type != IS_RT_DEVIL) {
+                if (d->surprise_var == 0) {
+                    d->surprise_var = (g->lin.flags & 0x8000) ? 0x85c : 0x7f8;
+                }
+                if (d->surprise_var == 0x7f8) {
+                    g->lin.flags |= 0x8000;
+                } else if (d->surprise_var == 0x85c) {
+                    g->lin.flags |= 0x10000;
+                }
+                lo = (uint32_t)d->surprise_var;
+                hi = lo + 9;
+            }
+            d->alt_data = is_random_room(g, seed, 1, 0, IS_RT_MINIBOSS, base->shape, lo, hi, 1,
+                10, base->doors, -1);
+            assert(d->alt_data >= 0);
+        }
+        data = d->alt_data;
+    }
     if (g->room_index == -1) {
         d->doors = 1ull << g->lev.enter_slot;
     }
-    is_room_init(g, g->room_index);
-    int cur_type = g->room.type;
+    is_room_init(g, g->room_index, data);
+    int cur_type = IS_TAB(IS_ROOMCFG)[d->data].type;
     if (g->room_index == -1) {
         int slot = g->lev.enter_slot;
         int i = g->room.door_cell[slot];
@@ -51003,6 +52808,7 @@ IS_FN void is_reset_room_list(IsGame* g) {
         d->safe_index = -1;
         d->list_index = i;
         d->data = -1;
+        d->alt_data = -1;
         d->grid_off = -1;
         d->saved_off = -1;
         d->eff_off = -1;
