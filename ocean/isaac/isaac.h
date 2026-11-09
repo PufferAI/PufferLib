@@ -28689,16 +28689,18 @@ IS_FN IS_NOINLINE void is_ai_spider(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::ai_wall_creeps: the wall creep (0xf0) and the wall hugger (0xf2) glue
-// themselves to the nearest of the four walls (I1: 1 top, 2 bottom, 3 left, 4 right) with
-// a 1.8x SizeMulti and slide along it toward the player with V1, spitting from the Attack
-// animation (the hugger also moves at both walls). 0xf1 (the laser creep) and 0x130
-// (Dingle's fly) stay unported: they need Entity_Laser and the AttackLoop states.
+// Entity_NPC::ai_wall_creeps: the wall creep (0xf0), the rage creep (0xf1) and the wall
+// hugger (0xf2) glue themselves to the nearest of the four walls (I1: 1 top, 2 bottom, 3
+// left, 4 right) with a 1.8x SizeMulti and slide along it toward the player with V1 (the
+// rage creep at half of it, 10 px higher on a side wall, with no draw offset), attacking
+// from the Attack animation: the creep spits, the hugger (which also moves at both walls)
+// spits into the room, the rage creep fires a 45-frame beam across it. 0x130 (Dingle's fly)
+// stays unported: it needs the AttackLoop states.
 IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
-    assert(t == 0xf0 || t == 0xf2);
+    assert(t == 0xf0 || t == 0xf1 || t == 0xf2);
     e->vel = v2(0, 0);
     float left = g->room.left + 5.0f, top = g->room.top + 5.0f;
     float right = g->room.right - 5.0f, bottom = g->room.bottom - 5.0f;
@@ -28709,7 +28711,9 @@ IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
             n->i1 = 3;
             e->grid_coll = 2;
             e->sprite_rotation = -90.0f;
-            e->pos_offset = v2(0, -25.0f);
+            if (t != 0xf1) {
+                e->pos_offset = v2(0, -25.0f);
+            }
             e->size_multi.x = 1.8f;
             n->v1 = v2(0, 5.0f);
         } else {
@@ -28720,7 +28724,9 @@ IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
             n->i1 = 4;
             e->grid_coll = 2;
             e->sprite_rotation = 90.0f;
-            e->pos_offset = v2(0, -25.0f);
+            if (t != 0xf1) {
+                e->pos_offset = v2(0, -25.0f);
+            }
             e->size_multi.x = 1.8f;
             n->v1 = v2(0, 5.0f);
             best = fabsf(right - e->pos.x);
@@ -28786,7 +28792,7 @@ IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
                     n->v1.x = -n->v1.x;
                 }
                 if (10.0f < fabsf(tx - px)) {
-                    e->vel = n->v1;
+                    e->vel = t == 0xf1 ? v2_div(n->v1, 2.0f) : n->v1;
                 }
             }
             if (n->i1 == 1) {
@@ -28803,12 +28809,12 @@ IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
                 }
                 e->vel = v2_div(n->v1, 4.0f);
             } else {
-                float ty = 5.0f + e->target_pos.y, py = e->pos.y;
+                float ty = (t == 0xf1 ? -10.0f : 5.0f) + e->target_pos.y, py = e->pos.y;
                 if ((ty < py && 0.0f < n->v1.y) || (py < ty && n->v1.y < 0.0f)) {
                     n->v1.y = -n->v1.y;
                 }
                 if (10.0f < fabsf(ty - py)) {
-                    e->vel = n->v1;
+                    e->vel = t == 0xf1 ? v2_div(n->v1, 2.0f) : n->v1;
                 }
             }
             if (n->i1 == 3) {
@@ -28845,7 +28851,19 @@ IS_FN IS_NOINLINE void is_ai_wall_creeps(IsGame* g, int s) {
         return;
     }
     int frame = is_sprite_frame(&e->sprite);
-    if (t == 0xf2) {
+    if (t == 0xf1) {
+        if (frame == 0x10) {
+            // the rage creep's beam across the room from its wall (at its Position plus the
+            // offset, which it never sets), 45 frames long
+            static const float angles[4] = {90.0f, -90.0f, 0.0f, 180.0f};
+            float a = (uint32_t)(n->i1 - 1) < 4 ? angles[n->i1 - 1] : 0.0f;
+            int ls = is_laser_shoot_angle(g, 1, v2_add(e->pos, e->pos_offset), a, 0x2d,
+                v2(0, 0), s);
+            g->ent[ls].u.laser.depth = 1000.0f;   // DepthOffset (render only)
+            is_laser_update(g, ls);
+            is_sound(g, 0x13d, 2);
+        }
+    } else if (t == 0xf2) {
         if (frame == 10) {
             // the hugger spits into the room from the wall it hugs
             IsParams q = is_params(g);
@@ -30593,6 +30611,7 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
         }
         break;
     case 0xf0:
+    case 0xf1:
     case 0xf2:
         is_ai_wall_creeps(g, s);
         break;
@@ -43574,7 +43593,8 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
-        || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108 || t == 0xf5 || t == 0x2d);
+        || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108 || t == 0xf5 || t == 0x2d
+        || t == 0xf1);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
