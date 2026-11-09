@@ -5439,6 +5439,7 @@ IS_FN void is_add_coins(IsGame* g, int n);
 IS_FN int is_random_room(IsGame* g, uint32_t seed, int lower, int stage, int type, int shape,
     uint32_t min_var, uint32_t max_var, int min_diff, int max_diff, uint32_t doors,
     int subtype);
+IS_FN int is_alive_enemy_count(const IsGame* g, const IsEnt* e);
 
 // Entity_Player::PlayExtraAnimation: the body animation holds the player (extraAnimation
 // set, itemAnimation cleared and the item's animation reset)
@@ -7392,8 +7393,8 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
     // 0x80000000 one that cannot hit the player (Slipped Rib's reflection: is_proj_hit)
     assert(!(p->flags & ~0x8b2fbb9full));
     assert(!(p->flags & 0x10000) || e->spawner_type == 0x3e);
-    assert(!(p->flags & 8) || e->spawner_type == 0x3e || e->spawner_type == 0x133);
-    // Entity_Projectile::Update: other spawners' 8/0x10000 branches are not ported.
+    // Entity_Projectile::Update: other spawners' 0x10000 branches are not ported (GOO, 8,
+    // has all three: Pestilence's 0x19 creep, Tar Boy's 150-frame 0x1a, anyone else's 3x 0x1a)
     int v = e->variant;
     assert(v == 0 || v == 1 || v == 2 || v == 3 || v == 4 || v == 5 || v == 6);
     if (v == 1) {
@@ -7474,12 +7475,14 @@ IS_FN IS_NOINLINE void is_proj_update(IsGame* g, int s) {
         }
         if (p->flags & 8) {
             int tarboy = e->spawner_type == 0x133;
-            int w = is_spawn(g, 1000, tarboy ? 0x1a : 0x19, 0, e->pos, v2(0, 0), s,
+            int pestilence = e->spawner_type == 0x3e;
+            int w = is_spawn(g, 1000, pestilence ? 0x19 : 0x1a, 0, e->pos, v2(0, 0), s,
                 is_mt_u32(&g->mt));
             if (tarboy) {
                 g->ent[w].u.eff.timeout = g->ent[w].u.eff.lifespan = 150;
             }
-            g->ent[w].u.eff.sprite_scale = v2(2.0f, 2.0f);
+            float scale = tarboy || pestilence ? 2.0f : 3.0f;
+            g->ent[w].u.eff.sprite_scale = v2(scale, scale);
             is_effect_update(g, w);
             is_hook(g, 'E', w);
         }
@@ -22842,28 +22845,30 @@ IS_FN IS_NOINLINE void is_ai_mr_mine(IsGame* g, int s) {
     }
 }
 
-// Entity_NPC::ai_swarmer for the Tumor (0xe5) and the Psy Tumor (0xfd, its shots homing):
-// it drifts diagonally, pushed 0.45 a frame along its velocity's signs (0.25 with Skatole;
-// MoveRandomly when confused; feared or shrunk it also flees within 80 units), and fires a
-// nine-shot ring at the Shoot event of a ShootUp/ShootDown, which one frame in a hundred
-// plays at random and every fifth frame plays while the damage taken (V1.x, a step per
-// tenth of its health) is ahead; the eighth frame after it floats again V1.y catches up by
-// Random() + 1 steps. Friction is 0.77 a frame, times 0.2 while ShootDown is its animation
-// (not ShootUp) and 0.9 otherwise.
+// Entity_NPC::ai_swarmer for the Tumor (0xe5), the Psy Tumor (0xfd, its shots homing) and
+// the Swarmer (0x5b): it drifts diagonally, pushed 0.45 a frame along its velocity's signs
+// (0.25 with Skatole; MoveRandomly when confused; feared or shrunk it also flees within 80
+// units). The Tumors fire a nine-shot ring at the Shoot event of a ShootUp/ShootDown, which
+// one frame in a hundred plays at random and every fifth frame plays while the damage taken
+// (V1.x, a step per tenth of its health) is ahead; the eighth frame after it floats again
+// V1.y catches up by Random() + 1 steps. The Swarmer instead plays Attack on those damage
+// steps (its shadow shrinking by 0.4 of the health lost), lays a Pooter (0xe) at each catch-up
+// step while fewer than 7 enemies live, one frame in a hundred (fewer than 10 alive, not
+// feared or shrunk) an Attack Fly (0x12), and dies into a Boom Fly (0x19, grid class 3).
+// Friction is 0.77 a frame, times 0.2 while ShootDown is its animation (not ShootUp) and 0.9
+// otherwise
 IS_FN IS_NOINLINE void is_ai_swarmer(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
     int t = e->type;
-    // the Swarmer (0x5b: its fly spawns, its layer scale and its death's spawn) and Camillo
-    // Jr. (0xe6: the laser from its ShootPos null) are not ported
-    assert(t == 0xe5 || t == 0xfd);
+    assert(t == 0x5b || t == 0xe5 || t == 0xfd);   // Camillo Jr. (0xe6): its ShootPos laser
     if (n->state == 0) {
         n->state = 4;
         n->v1 = v2(0, 0);
         n->state_frame = 0;
         e->grid_coll = 3;
         e->vel = is_random_unit_vector(g);
-        return;
+        return;   // the Swarmer's tint only draws
     }
     e->friction = e->friction * 0.77f;
     V2 d = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
@@ -22871,29 +22876,61 @@ IS_FN IS_NOINLINE void is_ai_swarmer(IsGame* g, int s) {
         if (n->state_frame == 8) {
             while (!(n->v1.x <= n->v1.y)) {
                 n->v1.y = n->v1.y + (is_random(&g->mt) + 1.0f);
+                if (t == 0x5b && is_alive_enemy_count(g, e) < 7) {
+                    float x = d.x * 0.1f;
+                    double a = (double)is_random(&g->mt) * 3.141592653589793;
+                    x = (float)(is_cos(a + a) * 10.0 + (double)x);
+                    float y = d.y * 0.1f;
+                    a = (double)is_random(&g->mt) * 3.141592653589793;
+                    y = (float)(is_sin(a + a) * 10.0 + (double)y);
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    (void)is_spawn(g, 0xe, 0, 0, e->pos, v2(x, y), s, seed);
+                }
             }
         } else if (n->state_frame == 0) {
             e->flip_x = e->vel.x <= 0.0f && e->vel.x != 0.0f;
         }
     } else if (n->v1.x < (1.0f - e->hp / e->max_hp) * 0.1f * 100.0f) {
         n->v1.x = n->v1.x + 1.0f;
-        is_sprite_play(&e->sprite, 0.0f <= d.y ? IS_AN_ShootDown : IS_AN_ShootUp, 0);
-        e->target_pos = d;
+        if (t == 0x5b) {
+            float k = 1.0f - (1.0f - e->hp / e->max_hp) * 0.1f * 4.0f;
+            e->shadow = k * IS_TAB(IS_CONFIGS)[e->config].shadow;   // its layer's scale draws
+            is_sprite_play(&e->sprite, IS_AN_Attack, 0);
+            if (is_sprite_frame(&e->sprite) == 0) {
+                is_sound(g, 0x9e, 2);
+            }
+        } else {
+            is_sprite_play(&e->sprite, 0.0f <= d.y ? IS_AN_ShootDown : IS_AN_ShootUp, 0);
+            e->target_pos = d;
+        }
         e->flip_x = d.x < 0.0f;
     }
-    if (is_random_n(&g->mt, 100) == 0 && !(e->flags & 0x1000a00)) {
+    if (t == 0x5b) {
+        if (is_random_n(&g->mt, 100) == 0 && is_alive_enemy_count(g, e) < 10
+                && !(e->flags & 0x1000800)) {
+            double a = (double)is_random(&g->mt) * 3.141592653589793;
+            float y = (float)(is_sin(a + a) * 10.0);
+            a = (double)is_random(&g->mt) * 3.141592653589793;
+            float x = (float)(is_cos(a + a) * 10.0);
+            uint32_t seed = is_mt_u32(&g->mt);
+            int fly = is_spawn(g, 0x12, 0, 0, e->pos, v2(x, y), s, seed);
+            g->ent[fly].flags &= ~4ull;
+        }
+    } else if (is_random_n(&g->mt, 100) == 0 && !(e->flags & 0x1000a00)) {
         is_sprite_play(&e->sprite, d.y < 0.0f ? IS_AN_ShootUp : IS_AN_ShootDown, 0);
         e->target_pos = d;
         e->flip_x = d.x < 0.0f;
     }
     n->state_frame++;
-    // floating again when the shot ends (or, confused, feared or shrunk, every 15 frames)
+    // floating again (the Swarmer idling) when the shot ends, or for a Tumor confused,
+    // feared or shrunk every 15 frames
     if (is_sprite_finished(&e->sprite, -1)
-            || ((e->flags & 0x1000a00) && is_frame(g, e, 15, e->index))) {
-        is_sprite_play(&e->sprite, d.y < 0.0f ? IS_AN_FloatUp : IS_AN_FloatDown, 0);
+            || (t != 0x5b && (e->flags & 0x1000a00) && is_frame(g, e, 15, e->index))) {
+        is_sprite_play(&e->sprite, t == 0x5b ? IS_AN_Idle
+            : d.y < 0.0f ? IS_AN_FloatUp : IS_AN_FloatDown, 0);
         n->state_frame = 0;
     }
-    if (is_sprite_event(&e->sprite, IS_EV_Shoot)) {
+    if (t != 0x5b && is_sprite_event(&e->sprite, IS_EV_Shoot)) {
         is_sound(g, 0x9e, 2);
         IsParams q = is_params(g);   // Reset's Random() is the circle angle
         q.flags = t == 0xfd;
@@ -22905,25 +22942,30 @@ IS_FN IS_NOINLINE void is_ai_swarmer(IsGame* g, int s) {
     e->friction = e->friction * (down ? 0.2f : 0.9f);
     if (e->flags & 0x200) {
         is_pf_move_randomly(g, s, 0);
-        return;
-    }
-    float k = is_has_collectible(&g->player, 9) ? 0.25f : 0.45f;
-    V2 push = v2(k, k);
-    if (e->vel.x <= 0.0f && e->vel.x != 0.0f) {
-        push.x = -push.x;
-    }
-    if (e->vel.y <= 0.0f && e->vel.y != 0.0f) {
-        push.y = -push.y;
-    }
-    e->vel = v2_add(e->vel, v2_div(push, e->friction));
-    if (e->flags & 0x1000800) {
-        V2 to = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
-        V2 away = v2(-to.x, -to.y);
-        float f = is_clamp(0.0f, 1.0f, (80.0f - v2_len(away)) * 0.02f);
-        V2 r = v2_resize(away, f);
-        if (e->friction != 0.0f) {
-            e->vel = v2_add(e->vel, v2_div(r, e->friction));
+    } else {
+        float k = is_has_collectible(&g->player, 9) ? 0.25f : 0.45f;
+        V2 push = v2(k, k);
+        if (e->vel.x <= 0.0f && e->vel.x != 0.0f) {
+            push.x = -push.x;
         }
+        if (e->vel.y <= 0.0f && e->vel.y != 0.0f) {
+            push.y = -push.y;
+        }
+        e->vel = v2_add(e->vel, v2_div(push, e->friction));
+        if (e->flags & 0x1000800) {
+            V2 to = v2_sub(g->ent[is_player_target(g, e)].pos, e->pos);
+            V2 away = v2(-to.x, -to.y);
+            float f = is_clamp(0.0f, 1.0f, (80.0f - v2_len(away)) * 0.02f);
+            V2 r = v2_resize(away, f);
+            if (e->friction != 0.0f) {
+                e->vel = v2_add(e->vel, v2_div(r, e->friction));
+            }
+        }
+    }
+    if (e->dead && t == 0x5b) {
+        uint32_t seed = is_mt_u32(&g->mt);
+        int fly = is_spawn(g, 0x19, 0, 0, e->pos, v2(0, 0), s, seed);
+        g->ent[fly].grid_coll = 3;
     }
 }
 
@@ -25809,7 +25851,8 @@ IS_FN IS_NOINLINE void is_ai_fat_sack(IsGame* g, int s) {
 // subtype 1 every third frame a five-shot spread. The jump (State 6) glides by V1.x toward
 // the player's position plus ten times its velocity, I1 = 1 cutting it short at
 // EarlyTransition; the landing (State 7) leaves five red creeps (subtype 1: a ring of shots
-// and a splat), shakes the screen and sets a shockwave. The fart (State 10) spawns dips
+// and a splat; subtype 2 unless I1 is 3: three or four ground breaks 1000.0x48 at even
+// angles), shakes the screen and sets a shockwave. The fart (State 10) spawns dips
 // (Random(2) + 1, three for subtype 2) when fewer than 4 (8) enemies live and a coin flip
 // allows, else throws 30 shots at the player (aimed at least 80 above itself), subtype 1
 // red poops instead up to 8 on a coin flip, and hurts the players within 100. Subtype 1
@@ -25961,10 +26004,17 @@ IS_FN IS_NOINLINE void is_ai_mega_fatty(IsGame* g, int s) {
                 int16_t out[IS_MAX_SHOTS];
                 is_fire_projectiles(g, s, e->pos, v2(10.0f, 6.0f), 9, &q, out);
                 is_make_splat(g, e->pos, 3.0f);
+            } else if (e->subtype == 2 && n->i1 != 3) {
+                int count = (int)is_random_n(&g->mt, 2) + 3;
+                float angle = 0.0f;
+                do {
+                    uint32_t seed = is_mt_u32(&g->mt);
+                    int w = is_spawn(g, 1000, 0x48, 0, e->pos, v2(0, 0), s, seed);
+                    g->ent[w].parent = s;
+                    g->ent[w].u.eff.rotation = angle;
+                    angle += 360.0f / (float)count;
+                } while (angle < 360.0f);
             } else {
-                // subtype 2's shockwaves (effect 0x48, parented, at even angles) are not
-                // ported
-                assert(e->subtype != 2 || n->i1 == 3);
                 for (int i = 5; i != 0; i--) {
                     uint32_t seed = is_mt_u32(&g->mt);
                     float dist = is_random(&g->mt) * 75.0f;
@@ -26849,7 +26899,7 @@ IS_FN IS_NOINLINE void is_ai_clotty(IsGame* g, int s) {
                             int sp = is_spawn(g, 0x18, 0, 0, at, v2(0, 0), s, seed);
                             is_sprite_play(&g->ent[sp].sprite, IS_AN_ReGen, 0);
                             g->ent[sp].u.npc.state = 3;
-                            assert(0);  // ai_globin is another slice's
+                            is_npc_update(g, sp);
                         } else {
                             uint32_t seed = is_mt_u32(&g->mt);
                             V2 at = is_find_free_spawn(g, e->pos, 40.0f, 0);
@@ -31491,7 +31541,14 @@ IS_FN void is_npc_champion_deathspawn(IsGame* g, int s) {
         assert(0);   // AddBlueFlies
         return;
     case 0x16:
-        assert(0);   // Random pickups; not reachable from the stages the env plays
+        if (allow) {
+            int pickups = is_rng_int(&e->drop_rng, 2) + 2;
+            for (int i = 0; i < pickups; i++) {
+                uint32_t seed = is_rng_next(&e->drop_rng);
+                V2 at = is_find_free_pickup_spawn(g, e->pos, 0.0f, 0);
+                is_spawn(g, 5, 0, 4, at, v2(0, 0), s, seed);
+            }
+        }
         return;
     case 0x17:
         assert(0);   // UseActiveItem
@@ -33425,10 +33482,10 @@ IS_FN IS_NOINLINE void is_ai_cage(IsGame* g, int s) {
 // CalcTargetPosition, the taunt's aimed shot and the jump (jump up, then down onto a grid
 // tile near the player, the landing shockwave being render-only). Monstro II picks its
 // attack by the vertical distance to the player and never repeats the last one, re-rolls
-// the walk's speed for its subtype 1, alternates shot/spawn landings through I1 (shooting
-// an eight-way spread or spawning two/four hoppers that it pokes while they are near), and
-// taunts with a brimstone beam instead of Monstro's shot. Monstro's subtype-1 partner spawn
-// is asserted.
+// the walk's speed for its subtype 1, alternates shot/spawn landings through I1 (variant 0
+// shooting an eight-way spread, variant 1 leaving a 3x slowing creep; two or four hoppers),
+// and taunts with a brimstone beam (variant 0) or one explosive goo shot at the player
+// (variant 1) instead of Monstro's shot. Monstro's subtype-1 partner spawn is asserted.
 IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
     IsEnt* e = &g->ent[s];
     IsNpc* n = &e->u.npc;
@@ -33633,9 +33690,17 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
                     return;
                 }
                 if (n->i1 == 0) {
-                    // the shot landing: an eight-way spread of 10-speed shots
+                    // Variant 1 leaves slowing creep instead of the eight-way spread.
                     if (e->variant == 1) {
-                        assert(0);   // Monstro II's 0x1a effect is the effects slice's
+                        uint32_t seed = is_mt_u32(&g->mt);
+                        int c = is_spawn(g, 1000, 0x1a, 0, e->pos, v2(0, 0), s, seed);
+                        g->ent[c].parent = s;
+                        IsEffect* cf = &g->ent[c].u.eff;
+                        cf->sprite_scale = v2(3.0f, 3.0f);
+                        cf->timeout = cf->lifespan = 0;
+                        is_effect_update(g, c);
+                        is_hook(g, 'E', c);
+                        n->state_frame = n->state_frame + 1;
                     } else if (e->variant == 0) {
                         IsParams q = is_params(g);
                         q.scale = 1.4f;
@@ -33705,8 +33770,7 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
                 return;
             }
         } else {
-            // Monstro II's taunt is a brimstone beam (variant 0) or a homing spread of
-            // 10-speed shots that explode (variant 1)
+            // Monstro II's taunt is a brimstone beam or an explosive shot.
             if (e->variant == 0) {
                 if (n->state_frame == 0x14) {
                     int ls = is_laser_shoot_angle(g, 1, e->pos,
@@ -33714,8 +33778,15 @@ IS_FN IS_NOINLINE void is_ai_monstro(IsGame* g, int s) {
                     g->ent[ls].u.laser.depth = 3000.0f;   // DepthOffset (render only)
                     is_laser_update(g, ls);
                 }
-            } else if (n->state_frame == 0x1d) {
-                assert(0);   // the variant-1 explosive spread (no trace reaches it)
+            } else if (e->variant == 1 && n->state_frame == 0x1d) {
+                IsParams q = is_params(g);
+                int p = is_fire_boss_projectiles(g, s, 1,
+                    g->ent[is_player_target(g, e)].pos, 10.0f, &q);
+                IsProj* pr = &g->ent[p].u.proj;
+                pr->flags |= 0xa;
+                pr->scale = 1.6f;
+                pr->falling_accel = pr->falling_accel - 0.3f;
+                pr->falling_speed = pr->falling_speed * 0.7f - 13.0f;
             }
             if (0x4b <= n->state_frame) {
                 n->state = 3;
@@ -42394,8 +42465,10 @@ IS_FN IS_NOINLINE void is_ai_sisters_vis(IsGame* g, int s) {
         int dx = 0, dy = 0;
         if (state == 9) {
             V2 target = alone ? g->ent[is_player_target(g, e)].pos : c->pos;
-            dx = abs((int)(e->pos.x - target.x));
-            dy = abs((int)(e->pos.y - target.y));
+            dx = (int)(e->pos.x - target.x);   // abs((int)dx), abs((int)dy)
+            dx = dx < 0 ? -dx : dx;
+            dy = (int)(e->pos.y - target.y);
+            dy = dy < 0 ? -dy : dy;
             dir = dx > dy ? (e->pos.x < target.x) * 2 : 1 + (e->pos.y < target.y) * 2;
             e->flip_x = dx > dy && target.x <= e->pos.x;
         } else {
