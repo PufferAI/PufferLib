@@ -5,10 +5,11 @@
 // through a door as a walk enters it (Game::ChangeRoom from the start room or from a
 // neighbour the start room's teleport reaches; the teleport itself when no door leads in),
 // then FRAMES frames with the player standing still and kept from damage (its i-frames
-// refilled). A failed isaac.h assert ends the visit. One line per room:
+// refilled). A failed isaac.h assert ends the visit, and so does an entity whose position or
+// velocity turns non-finite. One line per room:
 //   ROOM stage <s> type <t> floor <n> cell <grid index> rtype <eRoomType> cfg <variant>
 //       fault <isaac.h line, 0 none> frames <played> entry <door|teleport>
-//       ents <type.variant of each NPC kind>
+//       nan <type.variant of that entity, -1.-1 none> ents <type.variant of each NPC kind>
 // and one per floor whose generation (Level::Init and the start room's settling) faults:
 //   GEN stage <s> type <t> floor <n> fault <line>
 //
@@ -118,11 +119,26 @@ static int crawl_approach(int cell, int start) {
     return 0;
 }
 
+// The first entity whose position or velocity is no longer finite (as type * 1000 +
+// variant), -1 if none: such a value reaches the observation (isaac_cpu.h zeroes it there)
+static int crawl_nan(void) {
+    for (int k = 0; k < IS_MAX_ENT; k++) {
+        const IsEnt* e = &g.ent[k];
+        if (e->exists && !(isfinite(e->pos.x) && isfinite(e->pos.y) && isfinite(e->vel.x)
+                && isfinite(e->vel.y))) {
+            return e->type * 1000 + e->variant;
+        }
+    }
+    return -1;
+}
+
 // One room's visit on a copy of the floor, entered through a door when a neighbour's door
-// leads in (*door 1), else by the start room's teleport; the line it faulted on, 0 if none
-static int crawl_room(int cell, int start, int frames, int* played, int* door) {
+// leads in (*door 1), else by the start room's teleport; the line it faulted on, 0 if none.
+// An entity whose position or velocity turns non-finite ends the visit too (*nan its kind)
+static int crawl_room(int cell, int start, int frames, int* played, int* door, int* nan) {
     jmp_buf jb;
     *played = 0;
+    *nan = -1;
     g = floor_state;
     *door = cell == start || crawl_approach(cell, start);
     if (setjmp(jb)) {
@@ -136,10 +152,11 @@ static int crawl_room(int cell, int start, int frames, int* played, int* door) {
         is_change_room(&g, d >= 0 ? is_door_state(&g.room, g.room.door_cell[d])->target_index
             : cell, 0);
     }
-    for (int f = 0; f < frames; f++) {
+    for (int f = 0; f < frames && *nan < 0; f++) {
         g.player.damage_cooldown = 60;
         is_game_update(&g, 0);
         (*played)++;
+        *nan = crawl_nan();
     }
     crawl_jmp = NULL;
     return 0;
@@ -196,11 +213,12 @@ int main(int argc, char** argv) {
                 continue;
             }
             const IsRoomCfg* cfg = &IS_TAB(IS_ROOMCFG)[floor_state.lev.desc[i].data];
-            int played, door;
-            int fault = crawl_room(cell, start, frames, &played, &door);
+            int played, door, nan;
+            int fault = crawl_room(cell, start, frames, &played, &door, &nan);
             printf("ROOM stage %d type %d floor %d cell %d rtype %d cfg %d fault %d frames %d "
-                "entry %s ents", stage, type, n, cell, cfg->type, cfg->variant, fault, played,
-                door ? "door" : "teleport");
+                "entry %s nan %d.%d ents", stage, type, n, cell, cfg->type, cfg->variant, fault,
+                played, door ? "door" : "teleport", nan < 0 ? -1 : nan / 1000,
+                nan < 0 ? -1 : nan % 1000);
             crawl_ents(&g);
         }
     }

@@ -6562,6 +6562,7 @@ IS_FN void is_ai_little_horn(IsGame* g, int s);
 IS_FN void is_ai_big_horn(IsGame* g, int s);
 IS_FN void is_ai_forsaken(IsGame* g, int s);
 IS_FN void is_ai_haunt(IsGame* g, int s);
+IS_FN void is_ai_mom(IsGame* g, int s);
 IS_FN float is_radians_to_degrees(float rad);
 
 IS_FN int is_vulnerable_enemy(const IsEnt* e) {
@@ -13208,14 +13209,24 @@ IS_FN void is_grid_update(IsGame* g, int i) {
     }
 }
 
-// GridEntity_TrapDoor::InitSubclass: the sprite choice is visual (the Void's and the Womb's
-// own holes are other files, asserted); the state starts closed and "Closed" plays
+// GridEntity_TrapDoor::InitSubclass's file: the Womb's hole (whose "Open Animation" takes 13
+// frames, the trapdoor's 11) on stages 6-7 (one more under the labyrinth curse) outside
+// Greed mode; the Void's trapdoor, the Void's own hole and the Blue Womb's are asserted at
+// the init. The state starts closed and "Closed" plays
+IS_FN int is_trapdoor_file(const IsGame* g) {
+    int ep = g->stage;
+    if (g->curses & 2) {
+        ep += g->stage_type != 3;
+    }
+    return (uint32_t)(ep - 6) < 2 && g->stage_type != 3 ? IS_ANM2_grid_door_11_wombhole_anm2
+        : IS_ANM2_grid_door_11_trapdoor_anm2;
+}
+
 IS_FN void is_trapdoor_init(IsGame* g, int i) {
     IsGrid* e = &g->room.grid[i];
     assert(e->vardata != 1);   // the Void's trapdoor
     assert(!(g->stage == 9 && g->lev.current_room == -9));   // the Void's own hole
     assert(g->lev.current_room != -8);                       // the Blue Womb's hole
-    assert(!((uint32_t)(g->stage - 6) < 2 && g->stage_type != 3));
     assert(!(g->stage == 3 && g->stage_type == 3));
     e->state = 0;
 }
@@ -13242,7 +13253,7 @@ IS_FN void is_trapdoor_update(IsGame* g, int i) {
     }
     assert(g->stage_type != 3);   // the Womb's own trapdoor path
     assert(!is_has_collectible(&g->player, 0x226));
-    IsSprite* sp = is_grid_sprite(&g->room, i, IS_ANM2_grid_door_11_trapdoor_anm2, 0);
+    IsSprite* sp = is_grid_sprite(&g->room, i, is_trapdoor_file(g), 0);
     if (shut && e->state == 0) {
         is_sprite_play(sp, IS_AN_Closed, 0);
     } else if (e->state != 1 && g->stage != 0x1f) {
@@ -13530,8 +13541,12 @@ IS_FN void is_room_try_spawn_devil_door(IsGame* g, int force) {
     }
 }
 
-// Room::TrySpawnBossRushDoor(force): the boss room of Womb 2 (stage 6, or 5 with the
-// labyrinth curse) after the Mom fight, before the par time unless forced
+// Room::TrySpawnBossRushDoor(force): the last boss room of stage 6 (5 with the labyrinth
+// curse), Mom's, spawns the Boss Rush door when she falls within the par time (Game::Init's
+// 36000 frames; Game+0x1f5db8, the clear time, is the frame counter's twin: both are reset
+// and counted together), or by force. Its slot is the one the player came in by when that
+// was the Boss Rush, else a scan from a Random(8) of the room's decoration seed (shift 5)
+// for a free slot its config allows (the scan's last slot when none is)
 IS_FN void is_room_try_spawn_boss_rush_door(IsGame* g, int force) {
     if (g->room.list_index != g->lev.last_boss
             || g->stage + 1 - ((g->curses & 2) == 0) != 6) {
@@ -13545,8 +13560,32 @@ IS_FN void is_room_try_spawn_boss_rush_door(IsGame* g, int force) {
     if (is_has_collectible(&g->player, 0x226)) {
         force = 1;
     }
-    assert(force);   // Game+0x1f5dbc par time vs Game+0x1f5db8 (Mom clear time)
-    assert(0);       // make_door and the room RNG (spawn seed, shifts 5)
+    if (36000 < g->frame && !force) {
+        return;
+    }
+    IsDesc* d = is_desc(g, g->room_index);
+    int slot = g->lev.enter_slot;
+    if (g->lev.prev_room != -5 || slot < 0 || is_room_get_door(&g->room, slot) != NULL) {
+        uint64_t doors = IS_TAB(IS_ROOMCFG)[d->data].doors;
+        IsRng rng = is_rng(d->deco_seed, 5);
+        int k = is_rng_int(&rng, 8), end = k + 8;
+        do {
+            slot = k % 8;
+            if (((doors >> slot) & 1) && is_room_get_door(&g->room, slot) == NULL) {
+                break;
+            }
+            k++;
+        } while (k != end);
+    }
+    if (is_room_get_door(&g->room, slot) == NULL) {
+        is_room_make_door(g, slot);
+    }
+    int cell = g->room.door_cell[slot];
+    is_door_set_room_types(g, cell, IS_TAB(IS_ROOMCFG)[d->data].type, 0x11);
+    is_door_state(&g->room, cell)->target_index = -5;
+    is_door_open(g, cell);
+    is_door_spawn_dust(g, cell);
+    g->lin.flags |= 0x4000000000ull;
 }
 
 // Room::TrySpawnBlueWombDoor(force, ignore_time): the boss room of Womb 2 before the time
@@ -16573,6 +16612,48 @@ IS_FN V2 is_room_fix_award_pos(IsGame* g, V2 p) {
     return p;
 }
 
+// Room::SpawnClearAward in Mom's room (the last boss room of stage 6) of a normal run: the
+// trapdoor to the Womb (before "The Womb", unlock 4, Game::End's first Mom ending instead),
+// then at (320, 360) a seeded boss item while neither the Polaroid (0x147, unlock 0x39) nor
+// the Negative (0x148, unlock 0x4e) is open, else the open one (the Negative instead of the
+// Polaroid with collectible 0x226), or both as options beside each other below the centre.
+// With the Void's unlock (0x140) a Random(20) may add its portal
+IS_FN void is_room_mom_award(IsGame* g, IsRng* rng, int cell, V2 left, V2 right) {
+    assert(is_unlocked(g, 4));   // Game::End(2): the first Mom kill's ending
+    is_room_fix_award_cell(g, &cell);
+    uint32_t seed = is_mt_u32(&g->mt);
+    (void)is_grid_spawn(g, cell, IS_GRID_TRAPDOOR, 0, seed, 0);
+    int pol = is_unlocked(g, 0x39), neg = is_unlocked(g, 0x4e);
+    int shovel = is_has_collectible(&g->player, 0x226);
+    if (!pol && !neg) {
+        int id = (int)is_room_get_seeded_collectible(g, is_rng_next(rng));
+        V2 at = is_room_fix_award_pos(g, v2(320.0f, 360.0f));
+        (void)is_spawn(g, 5, 100, id, at, v2(0, 0), -1, is_rng_next(rng));
+    } else if (!pol || !neg || shovel) {
+        int id = pol && !shovel ? 0x147 : 0x148;
+        V2 at = is_room_fix_award_pos(g, v2(320.0f, 360.0f));
+        (void)is_spawn(g, 5, 100, id, at, v2(0, 0), -1, is_rng_next(rng));
+        is_item_pool_remove_collectible(g, id);
+    } else {
+        V2 at = is_room_fix_award_pos(g, left);
+        int s = is_spawn(g, 5, 100, 0x147, at, v2(0, 0), -1, is_rng_next(rng));
+        is_item_pool_remove_collectible(g, 0x147);
+        g->ent[s].u.pickup.options = 1;
+        at = is_room_fix_award_pos(g, right);
+        s = is_spawn(g, 5, 100, 0x148, at, v2(0, 0), -1, is_rng_next(rng));
+        is_item_pool_remove_collectible(g, 0x148);
+        g->ent[s].u.pickup.options = 1;
+    }
+    if (is_unlocked(g, 0x140) && g->challenge != 0x1f && is_rng_int(rng, 0x14) == 0) {
+        int held = 0;
+        for (int k = 1; k < IS_N_ITEMCFG; k++) {
+            held += is_num_held(&g->player, k);
+        }
+        // FindFreePickupSpawnPosition(80) and the portal (trapdoor variant 1)
+        assert(!(19 < held || 100.0f < g->player.damage));
+    }
+}
+
 // Room::SpawnClearAward: the normal-room award roll from the room's AwardSeed and the boss
 // room's pedestal item + trapdoor; the seed is written back after the draws
 IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
@@ -16615,11 +16696,18 @@ IS_FN IS_NOINLINE void is_room_spawn_clear_award(IsGame* g) {
         assert(g->lin.d_c0 == 0);   // Game+0x2160b0
         // iVar16: the stage, one higher under the Curse of Darkness (Level curses bit 2)
         int ep = g->stage + 1 - ((g->lev.curses & 2) == 0);
-        if (!((uint32_t)ep < 8 && ep != 6)) {
+        int last = is_room_current_last_boss(g);
+        if (ep == 6 && last && g->room.type != 0x11) {
+            assert(g->room.music_id != 0x37);   // Mega Satan's
+            is_room_mom_award(g, &rng, cell, left, right);
+            g->room.award_seed = rng.seed;
+            return;
+        }
+        if (!((uint32_t)ep < 8)) {
             assert(0);  // the Womb's and the Cathedral's endings
         }
-        int last = is_room_current_last_boss(g);
-        if (last) {
+        // a boss room of stage 6 that is not the last one only leaves its item
+        if (last && (ep != 6 || g->room.type == 0x11)) {
             is_room_fix_award_cell(g, &cell);
             uint32_t seed = is_mt_u32(&g->mt);
             (void)is_grid_spawn(g, cell, IS_GRID_TRAPDOOR, 0, seed, 0);
@@ -30653,6 +30741,9 @@ IS_FN IS_NOINLINE void is_npc_ai(IsGame* g, int s) {
     case 0xed:
         is_ai_maggot_leech(g, s);   // the Gurglings boss (its variants assert there)
         break;
+    case 0x2d:
+        is_ai_mom(g, s);
+        break;
     default:
         assert(0);
     }
@@ -37677,6 +37768,282 @@ IS_FN int is_query_group(const IsGame* g, int group, int16_t* out) {
     return n;
 }
 
+// Entity_NPC::ai_mom's parts (0x2d): a door part opens its eye (Random(100) on a 4th frame
+// with the player away and fewer than two open; subtype 2's one at a time, with the foot's
+// cooldown spent, which it refills to 100), else spawns an enemy through the door ("Fat01" or
+// "Fat02", the spawn at frame 7) when the room holds no more than 5-7 enemies, Random(50) and
+// Random(4) allow and both its and the foot's cooldowns are spent; a player within 35-40 px
+// makes it open its arm (Random(15), the foot's cooldown set to 80). Subtype 2's eye fires
+// three shots at its 5th frame once the room is 120 frames old
+IS_FN void is_mom_part(IsGame* g, int s, int entry) {
+    static const int spawns1[5] = {0x55, 0x5e, 0x59, 0x56, 0x1d};
+    static const int spawns[12] = {0xa, 0xb, 0xc, 0xe, 0xf, 0x10, 0x12, 0x15, 0x17, 0x18, 0x19,
+        0x1a};
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    IsEnt* par = &g->ent[e->parent];
+    IsNpc* pn = &par->u.npc;
+    // the two share their health: both keep the lower
+    if (par->hp <= e->hp) {
+        e->hp = par->hp;
+    } else {
+        par->hp = e->hp;
+    }
+    if (e->dead) {
+        is_kill(g, par);
+    }
+    if (n->state == 9 && is_sprite_frame(&e->sprite) == 5) {
+        is_sound(g, 0x30, 2);
+    }
+    int st;
+    if (!is_frame(g, e, 4, e->index)) {
+        goto idle;
+    }
+    {
+        V2 d = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+        float dsq = v2_len_sq(d);
+        if ((1225.0f <= dsq && (1600.0f <= dsq || (20.0f <= fabsf(d.x) && 20.0f <= fabsf(d.y))))
+                || n->state == 9) {
+            goto away;
+        }
+    }
+    if (pn->projectile_cooldown != 0 || is_random_n(&g->mt, 0xf) != 0
+            || is_room_frame_count(g) < 0x3d) {
+        goto away;
+    }
+    pn->projectile_cooldown = 0x50;
+    is_sprite_play(&e->sprite, IS_AN_ArmOpen, 1);
+    n->state = 9;
+    st = 9;
+    goto acts;
+away:
+    if (is_random_n(&g->mt, 100) == 0 && n->state == 3
+            && ((pn->projectile_delay < 2 && e->subtype != 2)
+            || (pn->projectile_delay < 1 && e->subtype == 2 && pn->projectile_cooldown == 0))) {
+        is_sprite_play(&e->sprite, IS_AN_Eye, 1);
+        pn->projectile_delay++;
+        n->state = 8;
+        st = 8;
+        if (e->subtype == 2) {
+            pn->projectile_cooldown = 100;
+            goto idle;
+        }
+        goto acts;
+    }
+    if ((0 < g->room_enemies_new + g->room_enemies && 7 < g->room_enemies_new + g->room_enemies)
+            || (is_random_n(&g->mt, 0x32) != 0
+            && ((0 < g->room_enemies_new + g->room_enemies
+            && 5 < g->room_enemies_new + g->room_enemies) || is_random_n(&g->mt, 4) != 0))
+            || 0 < n->projectile_cooldown || pn->projectile_cooldown != 0
+            || is_room_frame_count(g) < 0x3d || e->subtype == 2) {
+        goto idle;
+    }
+    is_sprite_play(&e->sprite, is_random_n(&g->mt, 2) == 0 ? IS_AN_Fat01 : IS_AN_Fat02, 0);
+    n->state = 10;
+    st = 10;
+    goto acts;
+idle:
+    st = n->state;
+    if (st == 3) {
+        e->ent_coll = 0;
+        goto done;
+    }
+acts:
+    e->ent_coll = 4;
+    if (st == 10) {
+        if (is_sprite_frame(&e->sprite) == 7) {
+            V2 v = v2_sub(e->pos, is_room_center_pos(&g->room));
+            V2 at = v2_sub(e->pos, v2_mul(v, 18.0f / v2_len(v)));
+            if (e->subtype == 1) {
+                int t = spawns1[is_random_n(&g->mt, 5)];
+                uint32_t seed = is_mt_u32(&g->mt);
+                (void)is_spawn(g, t, t == 0x1d, 0, at, v2(0, 0), s, seed);
+            } else {
+                int t = spawns[is_random_n(&g->mt, 0xc)];
+                int boom = t == 0x19;   // a Boom Fly comes as a Red Maw
+                is_sound(g, 0x109, 2);
+                uint32_t seed = is_mt_u32(&g->mt);
+                (void)is_spawn(g, boom ? 0x1a : t, boom, 0, at, v2(0, 0), s, seed);
+            }
+            n->projectile_cooldown = 100;
+        }
+    } else if (st == 8 && e->subtype == 2 && 0x78 < is_room_frame_count(g)
+            && is_sprite_frame(&e->sprite) == 5) {
+        V2 v = v2_sub(e->pos, g->ent[is_player_target(g, e)].pos);
+        v = v2_mul(v, -10.0f / v2_len(v));
+        IsParams q = is_params(g);
+        int16_t out[IS_MAX_SHOTS];
+        (void)is_fire_projectiles(g, s, v2_add(e->pos, v), v, 2, &q, out);
+    }
+    st = n->state;
+done:
+    if (entry != st && entry == 8 && e->subtype != 2) {
+        pn->projectile_delay--;   // an eye closed
+    }
+}
+
+// Entity_NPC::ai_mom (0x2d): Mom's room holds one Mom at its centre and one in each door
+// gap. Each first update finds which it is: a door part faces the room 15 px inside its gap
+// without grid collision; the centre one becomes the foot (variant 10, full health) and
+// adopts every parentless part as its child (I1 1, 2, ... in QueryType order, morphed to its
+// subtype at full health), and the foot puts the player at (320, 370). The foot stays where
+// it stomped; when its cooldown is spent and a Random(40) (15 for subtype 2) or the room's
+// first 60 frames allow, it growls instead (30 frames) with the player near a door or on a
+// Random(3) (subtype 2 never; after the first 60 frames), else stomps at the player (in place
+// before frame 60): collidable from the animation's frame 27 to 61, BombDamage(300, 50) and
+// the room's shockwave at frame 28, its shadow growing over 30 frames; subtype 2 skips frames
+// 10 and 40-49. Its death hits every door-shutting NPC for 100 and starts the room's
+// perimeter effect; a part whose foot is gone kills itself. Damage from Mom's own parts is
+// dropped, and a hit larger than 10-29 plays her hurt sound
+IS_FN IS_NOINLINE void is_ai_mom(IsGame* g, int s) {
+    static const V2 doors[4] = {{40.0f, 280.0f}, {320.0f, 120.0f}, {600.0f, 280.0f},
+        {320.0f, 440.0f}};
+    IsEnt* e = &g->ent[s];
+    IsNpc* n = &e->u.npc;
+    if ((float)(is_random_n(&g->mt, 0x14) + 10) < e->damage_taken) {
+        is_sound(g, 0x61, is_random_n(&g->mt, 0x1e) + 0x19);
+    }
+    int entry = n->state;
+    if (entry == 0) {
+        is_sound(g, 0x65, 0x2d);
+        e->flags |= 0x40000;
+        int door = -1;
+        for (int k = 0; k < 4 && door < 0; k++) {
+            if (v2_len_sq(v2_sub(doors[k], e->pos)) < 2500.0f) {
+                door = k;
+            }
+        }
+        if (door >= 0) {
+            e->grid_coll = 0;
+            e->sprite_rotation = (float)door * 90.0f - 90.0f;
+            e->pos = v2_add(doors[door], v2_mul(is_from_angle((float)door * 90.0f), 15.0f));
+        }
+        e->target_pos = e->pos;
+        int foot = 0;
+        if (e->parent < 0 && door < 0) {
+            is_npc_morph(g, s, e->type, 10, e->subtype, -1);
+            n->i1 = 0;
+            n->projectile_delay = 0;
+            e->hp = e->max_hp;
+            int16_t q[IS_MAX_ENT];
+            int nq = is_query_type(g, 0x2d, -1, q);
+            int idx = 1;
+            for (int j = 0; j < nq; j++) {
+                IsEnt* o = &g->ent[q[j]];
+                if (q[j] != s && o->parent < 0) {
+                    is_npc_morph(g, q[j], o->type, o->variant, e->subtype, -1);
+                    o->hp = o->max_hp;
+                    o->parent = s;   // Entity::SetParent
+                    o->u.npc.i1 = idx++;
+                }
+            }
+            foot = 1;
+        } else if (e->parent >= 0) {
+            foot = door < 0;
+        }
+        e->shadow = 0.0f;
+        e->ent_coll = 0;
+        if (foot) {
+            is_player_teleport(g, v2(320.0f, 370.0f));
+            e->grid_coll = 5;
+        }
+        n->state = 3;
+    } else if (n->i1 != 0 && (e->parent < 0 || g->ent[e->parent].dead)) {
+        is_kill(g, e);
+    } else {
+        e->pos = e->target_pos;
+        if (is_sprite_finished(&e->sprite, -1)) {
+            n->state = 3;
+        }
+        if (n->i1 != 0) {
+            is_mom_part(g, s, entry);
+        } else {
+            if (n->projectile_cooldown == 0 && (is_random_n(&g->mt, e->subtype == 2 ? 0xf : 0x28)
+                    == 0 || is_room_frame_count(g) < 0x3c) && n->state == 3) {
+                int stomp = 1;
+                if (is_random_n(&g->mt, 3) != 0 && e->subtype != 2) {
+                    stomp = is_room_frame_count(g) < 0x3c;
+                }
+                int near = 0;
+                for (int k = 0; k < 4 && !near; k++) {
+                    near = v2_dist_sq(doors[k], g->ent[is_player_target(g, e)].pos) < 4900.0f;
+                }
+                if (near || !stomp) {
+                    is_sound(g, 0x65, is_random_n(&g->mt, 0x78) + 0x2d);
+                    n->projectile_cooldown = 0x1e;
+                } else {
+                    is_sound(g, 0x5d, 2);
+                    if (is_room_frame_count(g) < 0x3c) {
+                        e->target_pos = e->pos;
+                    } else {
+                        e->target_pos = g->ent[is_player_target(g, e)].pos;
+                    }
+                    e->pos = e->target_pos;
+                    is_sprite_play(&e->sprite, IS_AN_Stomp, 1);
+                    n->state = 7;
+                    n->state_frame = 0;
+                    n->projectile_cooldown = 0x50;
+                    if (e->subtype == 2) {
+                        is_sprite_set_frame(&e->sprite, 10);
+                        n->state_frame = 10;
+                        n->projectile_cooldown = 0x32;
+                        n->projectile_delay = 0;
+                    }
+                }
+            }
+            if (n->state == 7) {
+                int f = n->state_frame <= 0x1e ? n->state_frame : 0x1e;
+                e->shadow = (1.33f - ((float)f * 0.5f) / 30.0f)
+                    * IS_TAB(IS_CONFIGS)[e->config].shadow;
+                if (is_sprite_frame(&e->sprite) < 0x1b || 0x3d < is_sprite_frame(&e->sprite)) {
+                    e->ent_coll = 0;
+                } else {
+                    e->ent_coll = 4;
+                    if (is_sprite_frame(&e->sprite) == 0x1c) {
+                        is_sound(g, 0x34, 2);
+                        is_bomb_damage(g, e->pos, 300.0f, 50.0f, 0, s, 0, 4, 0);
+                        int wave = is_room_next_shockwave_id(&g->room);
+                        is_room_set_shockwave(&g->room, wave, e->pos, 0.0f, 0.04f, 0.1f, 0, 0xd);
+                    }
+                }
+                n->state_frame++;
+                if (e->subtype == 2 && is_sprite_frame(&e->sprite) == 0x28) {
+                    is_sprite_set_frame(&e->sprite, 0x32);
+                    n->state_frame += 10;
+                }
+            } else {
+                e->shadow = 0.0f;
+                e->ent_coll = 0;
+            }
+            if (e->dead) {
+                is_sound(g, 0x52, 2);
+                for (int k = 0; k < g->n_order; k++) {
+                    IsEnt* o = &g->ent[g->order[k]];
+                    if (is_can_shut_doors(o)) {
+                        is_take_damage(g, o, 100.0f, 0, 0x1e, -1);
+                    }
+                }
+                g->room.perimeter_time = 0x14;
+                g->room.perimeter_count = 6;
+                e->flags &= ~0x40000ull;
+            }
+        }
+    }
+    if (entry != 0) {
+        if (0 < n->projectile_cooldown) {
+            n->projectile_cooldown--;
+        }
+        e->friction = e->friction * 0.8f;
+    }
+    if (0.0f < e->damage_taken) {
+        for (int k = 0; k < e->n_damage; k++) {
+            if (e->damage[k].src_type == 0x2d) {
+                e->damage[k].amount = 0.0f;
+            }
+        }
+    }
+}
+
 // Entity_NPC::ai_duke: the Duke's (variant 0) and the Husk's (1) drifting body and their
 // orbiting and ambient flies
 IS_FN IS_NOINLINE void is_ai_duke(IsGame* g, int s) {
@@ -43207,7 +43574,7 @@ IS_FN IS_NOINLINE int is_npc_contact(IsGame* g, IsEnt* e, IsEnt* o, int first) {
         || t == 0x2a || t == 0xeb || t == 0xec || t == 0x40 || t == 0x199 || t == 0x10d
         || t == 0x191 || t == 0x44 || t == 0x129 || t == 0x12f || t == 0x115 || t == 0xd4
         || t == 0x11e || t == 0x19b || t == 0x193 || t == 0xe3 || t == 0x106 || t == 0x23
-        || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108 || t == 0xf5);
+        || t == 0x5a || t == 0xd1 || t == 0x12a || t == 0x108 || t == 0xf5 || t == 0x2d);
     assert(!(e->flags & 0x20000000));   // a friendly NPC (a permanent charm)
     int charmed = (e->flags & 0x100) || (o->flags & 0x100);
     assert(!(o->type == 4 && o->u.bomb.is_fetus));   // a Dr. Fetus bomb taken by an NPC
@@ -46734,41 +47101,43 @@ IS_FN IS_NOINLINE void is_change_room(IsGame* g, int target, uint32_t held) {
         int slot = L->enter_slot;
         if ((unsigned)(slot + 1) >= 9 || g->room.door_cell[slot] < 0
                 || g->room.grid[g->room.door_cell[slot]].type != IS_GRID_DOOR) {
-            // Level::ChangeRoom: prefer a door to a normal room in the random scan.
+            // Level::ChangeRoom's random scan, preferring a door to a normal room. Without
+            // one the entry slot is the scan's last slot and the door the last one it
+            // passed; with no door at all (Mom's room, whose doors Room::Init removed) the
+            // door handling below is skipped
             int first = is_random_n(&g->mt, 8);
-            int chosen = -1;
-            for (int k = 0; k < 8; k++) {
-                int s = (first + k) % 8;
+            int s = first, last = -1, found = 0;
+            for (int k = 0; k < 8 && !found; k++) {
+                s = (first + k) % 8;
                 int c = g->room.door_cell[s];
                 if (c >= 0 && g->room.grid[c].type == IS_GRID_DOOR) {
-                    chosen = s;
-                    if (is_door_state(&g->room, c)->tgt_type == IS_RT_DEFAULT) {
-                        break;
-                    }
+                    last = s;
+                    found = is_door_state(&g->room, c)->tgt_type == IS_RT_DEFAULT;
                 }
             }
-            assert(chosen >= 0);   // Level::ChangeRoom with no doors
-            slot = chosen;
-            L->enter_slot = slot;
+            L->enter_slot = s;
+            slot = last;
         }
-        IsDesc* nd = is_desc(g, L->current_room);
-        IsGrid* door = &g->room.grid[g->room.door_cell[slot]];
-        IsDoor* dd = is_door_state(&g->room, g->room.door_cell[slot]);
-        // a secret room's own door (and the door back out of one) is blown open on entry:
-        // walking into the hole of a secret room opens the wall on the other side, and an
-        // uncleared room shuts it again behind the player
-        if (g->room.type == IS_RT_SECRET || g->room.type == IS_RT_SUPERSECRET
-                || (dd->target_index == L->prev_room && (uint32_t)(prev_type - 7) < 2)) {
-            (void)is_door_try_blow_open(g, g->room.door_cell[slot], 0);
-            if ((nd->flags & 1) == 0) {
-                is_door_close(g, g->room.door_cell[slot], 0);
+        if (slot >= 0) {
+            IsDesc* nd = is_desc(g, L->current_room);
+            IsGrid* door = &g->room.grid[g->room.door_cell[slot]];
+            IsDoor* dd = is_door_state(&g->room, g->room.door_cell[slot]);
+            // a secret room's own door (and the door back out of one) is blown open on
+            // entry: walking into the hole of a secret room opens the wall on the other
+            // side, and an uncleared room shuts it again behind the player
+            if (g->room.type == IS_RT_SECRET || g->room.type == IS_RT_SUPERSECRET
+                    || (dd->target_index == L->prev_room && (uint32_t)(prev_type - 7) < 2)) {
+                (void)is_door_try_blow_open(g, g->room.door_cell[slot], 0);
+                if ((nd->flags & 1) == 0) {
+                    is_door_close(g, g->room.door_cell[slot], 0);
+                }
             }
-        }
-        if (nd->visited != 0 && dd->target_index == L->prev_room) {
-            // GridEntity_Door::SetLocked(false): (-(uint)!lock & 7) + 1, so an unlocked
-            // door takes the open look (8); a barred (4) door keeps it
-            if (door->variant != 4) {
-                door->variant = 8;   // play_animation only animates
+            if (nd->visited != 0 && dd->target_index == L->prev_room) {
+                // GridEntity_Door::SetLocked(false): (-(uint)!lock & 7) + 1, so an unlocked
+                // door takes the open look (8); a barred (4) door keeps it
+                if (door->variant != 4) {
+                    door->variant = 8;   // play_animation only animates
+                }
             }
         }
     }
