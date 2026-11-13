@@ -155,15 +155,18 @@ IS_FN static int isaac_health(const IsPlayer* p) {
 }
 
 // The health value: health as a share of the red heart containers (soul hearts above them
-// count as full), valued concavely (1 - (1 - x)^2), so a half heart lost or healed at low
-// health changes it most: from a sixth to two of Isaac's six half hearts 0.25, from five to
-// six 0.03. Its change is a potential's: an episode's sum is its last value less its first,
-// so time spent at full health earns nothing (no reason to stall)
+// count as full), linear: every half heart lost or healed moves it by the same 1/containers
+// (a sixth of Isaac's six). A concave value (1 - (1 - x)^2, to 13 November) made the first
+// hits nearly free (0.03 from six half hearts to five, 0.31 for the last): the 2.94B-step
+// policy was hit 2.5 times as often in rooms it entered at full health as at one half heart,
+// and its critic saw the first hit as 0.34 of value against 2.6 for the last, so it spent
+// its health on floor 1 and died of the attrition on floors 2-3. Its change is a
+// potential's: an episode's sum is its last value less its first, so time spent at full
+// health earns nothing (no reason to stall)
 IS_FN static float isaac_health_value(const IsPlayer* p, int health) {
     int cap = p->max_hearts < 2 ? 2 : p->max_hearts;
     float x = (float)health / (float)cap;
-    x = x < 1.0f ? x : 1.0f;
-    return 1.0f - (1.0f - x) * (1.0f - x);
+    return x < 1.0f ? x : 1.0f;
 }
 
 // The permanent collectibles held (passives and familiars). An active item pays nothing:
