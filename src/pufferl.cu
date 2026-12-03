@@ -3030,6 +3030,21 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
         mkdir_p(checkpoint_dir);
         mkdir_p(log_dir);
     }
+    // [base] log_metrics: each log interval as a JSON line in RUN_ID.jsonl for live readers
+    // (wandb, plots), with the config written to RUN_ID.ini up front.
+    FILE* metrics_fp = NULL;
+    if (ctx->artifact_owner && puf_ini_get(ini, "base", "log_metrics")) {
+        char path[4096];
+        snprintf(path, sizeof(path), "%s/%s.ini", log_dir, run_id);
+        FILE* fp = fopen(path, "w");
+        assert(fp && "failed to open log for writing");
+        fprintf(fp, "# PufferLib log v1\n");
+        puf_ini_write(fp, ini);
+        fclose(fp);
+        snprintf(path, sizeof(path), "%s/%s.jsonl", log_dir, run_id);
+        metrics_fp = fopen(path, "w");
+        assert(metrics_fp && "failed to open metrics for writing");
+    }
 
     PuffeRL* pufferl = create_pufferl(ini, ctx);
     Selfplay selfplay = {0};
@@ -3207,7 +3222,14 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
         if (episodes && dict_find(&new_log, target_key)) {
             puf_log_history_add(&log_history, &last_log);
         }
+        if (metrics_fp) {
+            puf_dict_write_json(metrics_fp, &new_log);
+            fflush(metrics_fp);
+        }
         dict_clear(&new_log);
+    }
+    if (metrics_fp) {
+        fclose(metrics_fp);
     }
 
     // TrainResult curve: bin-mean over log_history (same as artifact metrics).

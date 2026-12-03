@@ -2,6 +2,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -562,6 +563,22 @@ static inline void puf_ini_write(FILE* fp, Ini* ini) {
             fputc('\n', fp);
         }
     }
+}
+
+// A dict's numbers as one JSON line. Strings and lists are skipped, and so are
+// NaN and infinities, which JSON cannot represent.
+static inline void puf_dict_write_json(FILE* fp, Dict* dict) {
+    const char* sep = "";
+    fputc('{', fp);
+    for (int i = 0; i < dict->size; i++) {
+        DictItem* item = &dict->items[i];
+        if (item->str || item->len > 0 || !isfinite(item->value)) {
+            continue;
+        }
+        fprintf(fp, "%s\"%s\": %.17g", sep, item->key, item->value);
+        sep = ", ";
+    }
+    fputs("}\n", fp);
 }
 
 static inline void puf_ini_free(Ini* ini) {
