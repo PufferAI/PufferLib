@@ -113,6 +113,35 @@ test -x build/flat
 "$PUFFER" eval --headless --cpu --eval_episodes=1 | grep -q 'up to date'
 EOF
 
+# A checkpoint sized for the env's own network loads and runs on CPU.
+t "eval --cpu sizes, loads and runs the network in [build] cpu_net" <<'EOF'
+mkdir -p "$TMP/ownnet"
+cd "$TMP/ownnet"
+"$PUFFER" new ownnet .
+cat > ownnet_net.h <<'NET'
+typedef struct { int agents; } EnvNet;
+static int env_net_weight_count(int hidden, int layers) { return 123; }
+static EnvNet* init_env_net(Weights* weights, int num_agents, int hidden, int layers) {
+    EnvNet* net = calloc(1, sizeof(EnvNet));
+    net->agents = num_agents;
+    return net;
+}
+static void forward_env_net(EnvNet* net, obs_t* observations, float* terminals,
+        float* actions, unsigned char* masks) {
+    static int said = 0;
+    if (!said++) {
+        puts("OWNNET_FORWARD");
+    }
+}
+NET
+printf '\n[build]\ncpu_net = ownnet_net.h\n' >> ownnet.ini
+"$PUFFER" eval --cpu --headless --eval_episodes=1 > "$TMP/out.txt"
+grep -q 'need=123 ' "$TMP/out.txt"
+head -c $((123 * 4)) /dev/zero > ownnet.bin
+"$PUFFER" eval ownnet.bin --cpu --headless --eval_episodes=1 > "$TMP/out.txt"
+grep -q OWNNET_FORWARD "$TMP/out.txt"
+EOF
+
 # Toolchains: a pinned rev this checkout is not at gets cloned into PUFFER_HOME;
 # PUFFER_TOOLCHAIN overrides the pin; a checkout already at the rev is used as is.
 OLD=$(git -C "$ROOT" rev-parse HEAD)

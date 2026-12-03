@@ -27,10 +27,11 @@ set -e
 #
 # Paths resolve against this script's directory, so it works from anywhere.
 # An env's ini may have a [build] section: src, include, archives, cflags,
-# ldflags, download (archives unpacked next to this script) and run (a shell
-# command in the env dir); other keys are variables. A [build.linux], [build.cpu]
-# or [build.macos.cpu] section applies to those builds only. Values are
-# shell-expanded. See config/impulse_wars.ini and nethack.ini.
+# ldflags, download (archives unpacked next to this script), net and cpu_net
+# (its own network: a .cu for the trainer, a .h for CPU and web builds) and run
+# (a shell command in the env dir); other keys are variables. A [build.linux],
+# [build.cpu] or [build.macos.cpu] section applies to those builds only. Values
+# are shell-expanded. See config/impulse_wars.ini and nethack.ini.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 START_DIR=$PWD
@@ -288,6 +289,8 @@ if [ -n "$ENV_INI" ]; then
             archives) for w in "${words[@]}"; do LINK_ARCHIVES+=("$(env_path "$w")"); done ;;
             cflags)   EXTRA_CFLAGS+=("${words[@]}") ;;
             ldflags)  EXTRA_LDFLAGS+=("${words[@]}") ;;
+            net)      EXTRA_CFLAGS+=("-DENV_NET=\"$(env_path "$val")\"") ;;
+            cpu_net)  EXTRA_CFLAGS+=("-DENV_CPU_NET=\"$(env_path "$val")\"") ;;
             download)
                 for w in "${words[@]}"; do
                     name=${w##*/}; name=${name%.tar.gz}

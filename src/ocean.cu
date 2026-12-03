@@ -17,6 +17,11 @@ void puf_normal_init(Prec* dst, float std, ulong seed, cudaStream_t stream) {
     cudaFree(buf);
 }
 
+#ifdef ENV_NET
+// An env's own network ([build] net) in place of the Ocean ones below. It defines
+// create_custom_encoder and create_custom_decoder.
+#include ENV_NET
+#else
 #ifdef PUFFER_NMMO3
 #include "../ocean/nmmo3/nmmo3.cu"
 #endif
@@ -90,3 +95,4 @@ static void create_custom_decoder(Decoder* dec) {
     (void)dec;
 #endif
 }
+#endif

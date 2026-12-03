@@ -610,8 +610,14 @@ void free_puffernet(PufferNet* net) {
 #endif
 
 #include ENV_HEADER
+#ifdef ENV_CPU_NET
+// An env's own network ([build] cpu_net): EnvNet, env_net_weight_count, init_env_net
+// and forward_env_net, used below in place of the default PufferNet.
+#include ENV_CPU_NET
+#endif
 
-#if !defined(PUF_NMMO3_NET) && !defined(PUF_ASTEROIDS_NET) && !defined(PUF_MINIMAL_NET) && !defined(PUF_CRAFTAX_NET)
+#if !defined(PUF_NMMO3_NET) && !defined(PUF_ASTEROIDS_NET) && !defined(PUF_MINIMAL_NET) \
+    && !defined(PUF_CRAFTAX_NET) && !defined(ENV_CPU_NET)
 static int puf_align8(int n) {
     return (n + 7) & ~7;
 }
@@ -750,7 +756,9 @@ int main(int argc, char** argv) {
     int hidden_size = puf_ini_get(&ini, "policy", "hidden_size");
     int num_layers = puf_ini_get(&ini, "policy", "num_layers");
     int file_floats = weights ? (weights->size - 7) : 0;
-#ifdef PUF_NMMO3_NET
+#ifdef ENV_CPU_NET
+    int need = env_net_weight_count(hidden_size, num_layers);
+#elif defined(PUF_NMMO3_NET)
     int need = nmmo3_weight_count(hidden_size, num_layers);
 #elif defined(PUF_ASTEROIDS_NET)
     int need = asteroids_weight_count(hidden_size, num_layers);
@@ -790,7 +798,8 @@ int main(int argc, char** argv) {
     size_t n_atn = (size_t)env.num_agents * (size_t)NUM_ATNS;
     size_t n_agt = env.num_agents;
     obs_t* observations = calloc(n_obs, sizeof(obs_t));
-#if !defined(PUF_NMMO3_NET) && !defined(PUF_ASTEROIDS_NET) && !defined(PUF_MINIMAL_NET) && !defined(PUF_CRAFTAX_NET)
+#if !defined(PUF_NMMO3_NET) && !defined(PUF_ASTEROIDS_NET) && !defined(PUF_MINIMAL_NET) \
+    && !defined(PUF_CRAFTAX_NET) && !defined(ENV_CPU_NET)
     float* obs_f = calloc(n_obs, sizeof(float));
 #endif
     float* actions = calloc(n_atn, sizeof(float));
@@ -813,7 +822,12 @@ int main(int argc, char** argv) {
     }
     puf_reset(&env);
 
-#ifdef PUF_NMMO3_NET
+#ifdef ENV_CPU_NET
+    EnvNet* net = NULL;
+    if (have_net) {
+        net = init_env_net(weights, env.num_agents, hidden_size, num_layers);
+    }
+#elif defined(PUF_NMMO3_NET)
     MMONet* net = NULL;
     if (have_net) {
         net = init_mmonet_arch(weights, env.num_agents,
@@ -905,7 +919,9 @@ int main(int argc, char** argv) {
             int eval_human = !headless && IsWindowReady() &&
                 IsKeyDown(KEY_LEFT_SHIFT);
             if (have_net && eval_fwd && hold == 0 && !eval_human) {
-#ifdef PUF_NMMO3_NET
+#ifdef ENV_CPU_NET
+                forward_env_net(net, observations, terminals, actions, masks);
+#elif defined(PUF_NMMO3_NET)
                 forward(net, observations, terminals, actions);
 #elif defined(PUF_ASTEROIDS_NET)
                 forward_asteroids(net, (float*)observations, terminals, actions);

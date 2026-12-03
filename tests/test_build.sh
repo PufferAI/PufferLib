@@ -155,6 +155,20 @@ has_arg "$TMP/out.txt" "-DPUFFER_ROOT=\"$ROOT\""
 has_arg "$TMP/out.txt" "-DPUFFER_ENV_DIR=\"$ROOT/ocean/breakout\""
 EOF
 
+fixture ownnet ''
+printf '\n[build]\nnet = ownnet_net.cu\ncpu_net = ownnet_net.h\n' >> "$TMP/fx/ownnet/ownnet.ini"
+echo OWNNET_MARKER > "$TMP/fx/ownnet/ownnet_net.cu"
+t "[build] net and cpu_net replace the Ocean networks" <<'EOF'
+dry "$TMP/fx/ownnet" > "$TMP/out.txt"
+has_arg "$TMP/out.txt" "-DENV_NET=\"$TMP/fx/ownnet/ownnet_net.cu\""
+dry "$TMP/fx/ownnet" --cpu > "$TMP/out.txt"
+has_arg "$TMP/out.txt" "-DENV_CPU_NET=\"$TMP/fx/ownnet/ownnet_net.h\""
+clang -E -P -x c++ "-DENV_NET=\"$TMP/fx/ownnet/ownnet_net.cu\"" "$ROOT/src/ocean.cu" \
+    > "$TMP/out.txt"
+grep -q OWNNET_MARKER "$TMP/out.txt"
+not grep -q create_custom_encoder "$TMP/out.txt"
+EOF
+
 # ini.h reads default.ini from PUFFER_ROOT and the env ini from PUFFER_ENV_DIR;
 # puf_resource looks in the env's resources/ first, then the checkout's.
 mkdir -p "$TMP/root/config" "$TMP/envdir/resources" "$TMP/root/resources/shared" "$TMP/elsewhere"
