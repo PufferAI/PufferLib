@@ -183,7 +183,8 @@ save_record() {
 }
 
 # Fingerprint of everything a build depends on: env sources (not outputs),
-# the toolchain's revision and uncommitted changes, and the flags.
+# the toolchain's revision and uncommitted changes, the flags, and the
+# variables build.sh reads from the environment.
 build_hash() {
     {
         (cd "$ENV_DIR" && find . -type f ! -path './build/*' ! -path './checkpoints/*' \
@@ -192,6 +193,8 @@ build_hash() {
         git -C "$TOOLCHAIN" rev-parse HEAD 2> /dev/null || echo no-git
         git -C "$TOOLCHAIN" diff HEAD -- build.sh src config 2> /dev/null || true
         echo "$*"
+        printf '%s\n' "${NVCC_EXTRA:-}" "${CC:-}" "${NVCC_ARCH:-}" "${CUDA_HOME:-}" \
+            "${CUDA_PATH:-}"
     } | "${SHA256[@]}" | cut -d' ' -f1
 }
 

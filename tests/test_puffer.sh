@@ -68,6 +68,10 @@ cp "$ROOT/config/breakout.ini" "$TMP/breakout.ini"
 trap 'cp "$TMP/breakout.ini" "$ROOT/config/breakout.ini"' EXIT
 echo '# edited' >> "$ROOT/config/breakout.ini"
 "$PUFFER" build breakout --cpu | grep -q Compiling
+"$PUFFER" build breakout --cpu > /dev/null
+"$PUFFER" build breakout --cpu | grep -qi 'up to date'
+NVCC_EXTRA=-DTEST_EXTRA "$PUFFER" build breakout --cpu > "$TMP/out.txt"
+grep -q Compiling "$TMP/out.txt"
 "$PUFFER" build breakout --cu --dry-run | grep -q -- "-o $ROOT/ocean/breakout/build/puffer"
 EOF
 t "a failed build leaves the folder's record alone" <<'EOF'
