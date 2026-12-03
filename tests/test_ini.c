@@ -20,17 +20,19 @@ int main(void) {
     assert(puf_ini_get(&ini, "env", "size") == 2);
     puf_ini_free(&ini);
 
-    // A log interval as one JSON line: numbers in order, exact step counts, no NaN.
+    // A log as one JSON line: in order, exact step counts, no NaN, strings escaped.
     Dict log = {0};
     dict_set(&log, "agent_steps", 12345678901.0);
     dict_set(&log, "losses/value", NAN);
     dict_set(&log, "env/score", 2.5);
+    dict_set_str(&log, "load_model_path", "ck/\"a\\b\".bin");
     FILE* fp = tmpfile();
     puf_dict_write_json(fp, &log);
     char line[256] = {0};
     rewind(fp);
     assert(fgets(line, sizeof(line), fp));
-    assert(strcmp(line, "{\"agent_steps\": 12345678901, \"env/score\": 2.5}\n") == 0);
+    assert(strcmp(line, "{\"agent_steps\": 12345678901, \"env/score\": 2.5, "
+        "\"load_model_path\": \"ck/\\\"a\\\\b\\\".bin\"}\n") == 0);
     fclose(fp);
     dict_clear(&log);
     printf("test_ini: ok\n");

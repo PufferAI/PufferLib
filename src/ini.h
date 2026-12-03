@@ -565,17 +565,40 @@ static inline void puf_ini_write(FILE* fp, Ini* ini) {
     }
 }
 
-// A dict's numbers as one JSON line. Strings and lists are skipped, and so are
+static inline void puf_json_string(FILE* fp, const char* s) {
+    fputc('"', fp);
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') {
+            fputc('\\', fp);
+            fputc(c, fp);
+        } else if (c < 0x20) {
+            fprintf(fp, "\\u%04x", c);
+        } else {
+            fputc(c, fp);
+        }
+    }
+    fputc('"', fp);
+}
+
+// A dict's numbers and strings as one JSON line. Lists are skipped, and so are
 // NaN and infinities, which JSON cannot represent.
 static inline void puf_dict_write_json(FILE* fp, Dict* dict) {
     const char* sep = "";
     fputc('{', fp);
     for (int i = 0; i < dict->size; i++) {
         DictItem* item = &dict->items[i];
-        if (item->str || item->len > 0 || !isfinite(item->value)) {
+        if (item->len > 0 || (!item->str && !isfinite(item->value))) {
             continue;
         }
-        fprintf(fp, "%s\"%s\": %.17g", sep, item->key, item->value);
+        fputs(sep, fp);
+        puf_json_string(fp, item->key);
+        fputs(": ", fp);
+        if (item->str) {
+            puf_json_string(fp, item->str);
+        } else {
+            fprintf(fp, "%.17g", item->value);
+        }
         sep = ", ";
     }
     fputs("}\n", fp);
