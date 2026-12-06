@@ -629,6 +629,10 @@ void protein_sweep_observe(ProteinSweep *sw, const float *norm_params,
         sw->fail_costs[i] = cost;
         return;
     }
+    if (sw->cost_dim >= 0 && norm_params[sw->cost_dim] <= -1.0f) {
+        return;
+    }
+    int idx = -1;
     for (int i = 0; i < sw->succ_n; i++) {
         float dist2 = 0.0f;
         for (int d = 0; d < dim; d++) {
@@ -636,38 +640,32 @@ void protein_sweep_observe(ProteinSweep *sw, const float *norm_params,
             dist2 += diff * diff;
         }
         if (dist2 < PROTEIN_EPSILON * PROTEIN_EPSILON) {
-            memcpy(&sw->succ_params[i * dim], norm_params, dim * sizeof(float));
-            sw->succ_scores[i] = score;
-            sw->succ_costs[i] = cost;
-            return;
+            idx = i;
+            break;
         }
     }
-    if (sw->cost_dim >= 0 && norm_params[sw->cost_dim] <= -1.0f) {
-        return;
+    if (idx < 0) {
+        if (sw->succ_n >= sw->success_cap) {
+            return;
+        }
+        idx = sw->succ_n++;
     }
-    if (sw->succ_n >= sw->success_cap) {
-        return;
-    }
-    int idx = sw->succ_n++;
     memcpy(&sw->succ_params[idx * dim], norm_params, dim * sizeof(float));
     sw->succ_scores[idx] = score;
     sw->succ_costs[idx] = cost;
-    if (sw->n_top >= sw->top_k
-            && score <= sw->succ_scores[sw->top_idx[sw->n_top - 1]]) {
-        return;
-    }
-    if (sw->n_top < sw->top_k) {
-        sw->top_idx[sw->n_top++] = idx;
-    } else {
-        sw->top_idx[sw->n_top - 1] = idx;
-    }
-    for (int j = sw->n_top - 1; j > 0; j--) {
-        if (sw->succ_scores[sw->top_idx[j]] <= sw->succ_scores[sw->top_idx[j - 1]]) {
-            break;
+    sw->n_top = 0;
+    for (int i = 0; i < sw->succ_n; i++) {
+        if (sw->n_top >= sw->top_k
+                && sw->succ_scores[i] <= sw->succ_scores[sw->top_idx[sw->n_top - 1]]) {
+            continue;
         }
-        int tmp = sw->top_idx[j];
-        sw->top_idx[j] = sw->top_idx[j - 1];
-        sw->top_idx[j - 1] = tmp;
+        int j = sw->n_top < sw->top_k ? sw->n_top++ : sw->n_top - 1;
+        sw->top_idx[j] = i;
+        for (; j > 0 && sw->succ_scores[sw->top_idx[j]] > sw->succ_scores[sw->top_idx[j - 1]]; j--) {
+            int tmp = sw->top_idx[j];
+            sw->top_idx[j] = sw->top_idx[j - 1];
+            sw->top_idx[j - 1] = tmp;
+        }
     }
 }
 
