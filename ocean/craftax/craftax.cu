@@ -110,7 +110,7 @@ static Prec craftax_encoder_forward(
     CraftaxEncoderWeights* ew = (CraftaxEncoderWeights*)w;
     CraftaxEncoderActivations* a = (CraftaxEncoderActivations*)activations;
     int B = input.shape[0];
-    if (a->saved_obs.data) puf_copy(&a->saved_obs, &input, stream);
+    a->saved_obs = input;
 
     craftax_embed_bag_kernel<<<grid_size(B * CX_NUM_CELLS * CX_EMB_DIM), BLOCK_SIZE, 0, stream>>>(
         a->concat.data, input.data, ew->embed_w.data, B, ew->obs_size);
@@ -168,10 +168,8 @@ static void craftax_encoder_reg_train(
     *a = {};
     a->concat    = {.shape = {B_TT, CX_CONCAT}};
     a->out       = {.shape = {B_TT, ew->hidden}};
-    a->saved_obs = {.shape = {B_TT, ew->obs_size}};
     alloc_register(acts, &a->concat);
     alloc_register(acts, &a->out);
-    alloc_register(acts, &a->saved_obs);
     a->embed_wgrad   = {.shape = {CX_VOCAB_TOTAL, CX_EMB_DIM}};
     a->embed_wgrad_i = {.shape = {CX_VOCAB_TOTAL, CX_EMB_DIM}};
     a->proj_wgrad    = {.shape = {ew->hidden, CX_CONCAT}};
