@@ -160,25 +160,7 @@ __global__ void cast(precision_t* dst,
     }
 }
 
-#ifdef PRECISION_FLOAT
-// GPU envs fix obs as bf16; float train needs an explicit widen.
-__global__ void cast(precision_t* dst,
-        __nv_bfloat16* src, int n) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx < n) {
-        dst[idx] = __bfloat162float(src[idx]);
-    }
-}
-#else
-// Identity overload so obs→rollout cast arm typechecks when obs_t is bf16.
-__global__ void cast(precision_t* dst,
-        precision_t* src, int n) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx < n) {
-        dst[idx] = src[idx];
-    }
-}
-
+#ifndef PRECISION_FLOAT
 __global__ void cast(float* dst,
         precision_t* src, int n) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -188,14 +170,6 @@ __global__ void cast(float* dst,
 }
 #endif
 
-__global__ void cast(precision_t* dst,
-        unsigned char* src, int n) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx < n) {
-        dst[idx] = from_float((float)src[idx]);
-    }
-}
-
 __global__ void cast(unsigned char* dst,
         precision_t* src, int n) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -204,15 +178,60 @@ __global__ void cast(unsigned char* dst,
     }
 }
 
-// Fused rew+term cast
+__device__ precision_t obs_to_prec(float v) {
+    return from_float(v);
+}
+
+__device__ precision_t obs_to_prec(unsigned char v) {
+    return from_float((float)v);
+}
+
+#ifdef PRECISION_FLOAT
+__device__ precision_t obs_to_prec(__nv_bfloat16 v) {
+    return __bfloat162float(v);
+}
+#else
+__device__ precision_t obs_to_prec(__nv_bfloat16 v) {
+    return v;
+}
+#endif
+
+// Cast obs (B, C) into agent-major rollout (B, T, C) at step t and contiguous step_obs.
+__global__ void scatter_obs(
+        precision_t* __restrict__ roll_dst, precision_t* __restrict__ step_dst,
+        const obs_t* __restrict__ src, int B, int T, int C) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < B * C) {
+        int b = idx / C;
+        int c = idx - b * C;
+        precision_t v = obs_to_prec(src[idx]);
+        roll_dst[(long)b * T * C + c] = v;
+        step_dst[idx] = v;
+    }
+}
+
+// Cast action mask (B, M) straight into agent-major rollout (B, T, M) at step t.
+__global__ void scatter_mask(
+        precision_t* __restrict__ dst, const unsigned char* __restrict__ src,
+        int B, int T, int M) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < B * M) {
+        int b = idx / M;
+        int m = idx - b * M;
+        dst[(long)b * T * M + m] = from_float((float)src[idx]);
+    }
+}
+
+// Fused rew (clamped to [-1, 1]) + term cast into agent-major rollout (B, T).
 __global__ void cast_rew_term(
         precision_t* __restrict__ rew_dst, const float* __restrict__ rew_src,
         precision_t* __restrict__ term_dst, const float* __restrict__ term_src,
-        int n) {
+        int n, int T) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx < n) {
-        rew_dst[idx] = from_float(rew_src[idx]);
-        term_dst[idx] = from_float(term_src[idx]);
+        long d = (long)idx * T;
+        rew_dst[d] = from_float(fminf(fmaxf(rew_src[idx], -1.0f), 1.0f));
+        term_dst[d] = from_float(term_src[idx]);
     }
 }
 
@@ -343,33 +362,31 @@ typedef struct ObsTensor {
     int64_t shape[8];
 } ObsTensor;
 
-// Each rollout buffer manages a constant subset of environments
-// Simulation + inference overlap across buffers
-// Note: experimental async path adds an extra slot dimension.
+// Agent-major rollout storage: written directly at step t, read directly by train.
 struct RolloutBuf {
-    Prec observations;  // (horizon, agents, input_size)
-    Prec initial_states;
-    Float actions;      // (horizon, agents, num_atns) float32: large discrete IDs
-    Prec values;        // (horizon, agents)
-    Prec logprobs;      // ...
+    Prec observations;    // (agents, horizon, input_size)
+    Prec initial_states;  // (layers, agents, hidden)
+    Float actions;        // (agents, horizon, num_atns) float32: large discrete IDs
+    Prec values;          // (agents, horizon)
+    Prec logprobs;        // ...
     Prec rewards;
     Prec terminals;
-    Prec action_mask;   // (horizon, agents, mask_size)
+    Prec action_mask;     // (agents, horizon, mask_size)
 };
 
 // Buffers are initialized as raw structs with only shape information.
 // alloc_register stores the shape and data pointer.
 // Memory is only allocated after all buffers are registered.
 void register_rollout_buffers(RolloutBuf* bufs, Allocator* alloc,
-        int T, int B, int input_size, int num_atns, int mask_size) {
+        int B, int T, int input_size, int num_atns, int mask_size) {
     memset(bufs, 0, sizeof(*bufs));
-    bufs->observations = {.shape = {T, B, input_size}};
-    bufs->actions      = {.shape = {T, B, num_atns}};
-    bufs->values       = {.shape = {T, B}};
-    bufs->logprobs     = {.shape = {T, B}};
-    bufs->rewards      = {.shape = {T, B}};
-    bufs->terminals    = {.shape = {T, B}};
-    bufs->action_mask  = {.shape = {T, B, mask_size}};
+    bufs->observations = {.shape = {B, T, input_size}};
+    bufs->actions      = {.shape = {B, T, num_atns}};
+    bufs->values       = {.shape = {B, T}};
+    bufs->logprobs     = {.shape = {B, T}};
+    bufs->rewards      = {.shape = {B, T}};
+    bufs->terminals    = {.shape = {B, T}};
+    bufs->action_mask  = {.shape = {B, T, mask_size}};
     Prec* prec_fields[] = {
         &bufs->observations, &bufs->values, &bufs->logprobs,
         &bufs->rewards, &bufs->terminals, &bufs->action_mask,
@@ -378,40 +395,6 @@ void register_rollout_buffers(RolloutBuf* bufs, Allocator* alloc,
         alloc_register(alloc, prec_fields[i]);
     }
     alloc_register(alloc, &bufs->actions);
-}
-
-// Rank-2 or rank-3 time-major tensor. F==0 means rank-2 (zero-terminated shape);
-// stride still multiplies by max(F, 1).
-Prec puf_time_view(Prec p, int start_t, int T) {
-    long B = p.shape[1];
-    long F = p.shape[2];
-    long stride_f = F > 1 ? F : 1;
-    return {
-        .data = p.data + (long)start_t * B * stride_f,
-        .shape = {T, B, F},
-    };
-}
-
-Float puf_time_view(Float p, int start_t, int T) {
-    long B = p.shape[1];
-    long F = p.shape[2];
-    long stride_f = F > 1 ? F : 1;
-    return {
-        .data = p.data + (long)start_t * B * stride_f,
-        .shape = {T, B, F},
-    };
-}
-
-RolloutBuf rollout_time_view(RolloutBuf* base, int start_t, int T) {
-    RolloutBuf view = *base;
-    view.observations = puf_time_view(base->observations, start_t, T);
-    view.actions      = puf_time_view(base->actions,      start_t, T);
-    view.values       = puf_time_view(base->values,       start_t, T);
-    view.logprobs     = puf_time_view(base->logprobs,     start_t, T);
-    view.rewards      = puf_time_view(base->rewards,      start_t, T);
-    view.terminals    = puf_time_view(base->terminals,    start_t, T);
-    view.action_mask  = puf_time_view(base->action_mask,  start_t, T);
-    return view;
 }
 
 // Env batch. Device IO is always PuffeRL.env (EnvBuf).
@@ -532,8 +515,8 @@ typedef struct PuffeRL {
     ncclComm_t nccl_comm;  // NCCL communicator for multi-GPU
     Hypers hypers;
     bool is_continuous;  // True if all action dimensions are continuous (size==1)
-    RolloutBuf rollouts;
-    RolloutBuf train_rollouts;  // Pre-allocated transposed copy for train_impl
+    RolloutBuf rollouts[2];  // (agents, horizon, ...); 2 slots when async
+    Prec step_obs;           // (agents, input_size) scratch when obs_t != precision_t
     EnvBuf env;
     TrainGraph train_buf;
     Prec train_state;  // (L, A, H) carry in env order; graph reads with dest_off
@@ -598,8 +581,9 @@ __global__ void sample_logits(
         precision_t* logprobs,     // (B,)
         precision_t* value_out,    // (B,)
         curandStatePhilox4_32_10_t* rng_states,
-        precision_t* action_mask,  // (B, A_total); always allocated
-        int mask_stride) {
+        precision_t* action_mask,  // (B, T, A_total) offset to step t
+        int mask_stride,
+        int step_stride) {
     int B = dec_out.shape[0];
     int fused_cols = dec_out.shape[1];
     int num_atns = NUM_ATNS;
@@ -614,6 +598,7 @@ __global__ void sample_logits(
 
     curandStatePhilox4_32_10_t state = rng_states[idx];
     int logits_base = idx * fused_cols;
+    long roll_i = (long)idx * step_stride;
     float total_log_prob = 0.0f;
 
     if (is_continuous) {
@@ -629,22 +614,21 @@ __global__ void sample_logits(
             float lp, ent;
             ppo_continuous_head(mean, log_std, stored, &lp, &ent);
             total_log_prob += lp;
-            int aidx = idx * num_atns + h;
-            actions[aidx] = stored;
-            env_actions[aidx] = stored;
+            actions[roll_i * num_atns + h] = stored;
+            env_actions[idx * num_atns + h] = stored;
         }
     } else {
         int logits_offset = 0;
-        int mask_base = idx * mask_stride;
+        precision_t* row_mask = action_mask + (long)idx * mask_stride;
         for (int h = 0; h < num_atns; h++) {
             int A = act_sizes[h];
             float cache[PPO_MAX_HEAD_A];
             float logsumexp = ppo_discrete_logsumexp(
-                logits, logits_base, logits_offset, A, action_mask, mask_base, cache);
+                logits, logits_base, logits_offset, A, row_mask, 0, cache);
 #ifdef PUFFER_NETHACK
             float inv_K = 0.0f;
             float eps = h == 0 ? nethack_verb_eps_load(
-                action_mask + mask_base + logits_offset, A, &inv_K) : 0.0f;
+                row_mask + logits_offset, A, &inv_K) : 0.0f;
 #endif
             float rand_val = curand_uniform(&state);
             float cumsum = 0.0f;
@@ -653,7 +637,7 @@ __global__ void sample_logits(
 #ifdef PUFFER_NETHACK
                 if (eps > 0.0f) {
                     cumsum += nethack_verb_eps_mix(expf(cache[a] - logsumexp),
-                        action_mask[mask_base + logits_offset + a], eps, inv_K);
+                        row_mask[logits_offset + a], eps, inv_K);
                 } else
 #endif
                 {
@@ -669,19 +653,18 @@ __global__ void sample_logits(
             // is always legal, so the snap is an exact no-op for it.
             if (sampled == A - 1) {
                 for (int a = A - 1; a >= 0; a--) {
-                    if (to_float(action_mask[mask_base + logits_offset + a]) != 0.0f) {
+                    if (to_float(row_mask[logits_offset + a]) != 0.0f) {
                         sampled = a;
                         break;
                     }
                 }
             }
             // Float32 preserves large categorical IDs that BF16 cannot represent.
-            int aidx = idx * num_atns + h;
             float action = (float)sampled;
-            actions[aidx] = action;
-            env_actions[aidx] = action;
+            actions[roll_i * num_atns + h] = action;
+            env_actions[idx * num_atns + h] = action;
 #ifdef PUFFER_NETHACK
-            int verb = (int)actions[idx * num_atns];
+            int verb = (int)env_actions[idx * num_atns];
             int used = nethack_head_used(verb, h);
             if (used) {
                 if (eps > 0.0f) {
@@ -698,8 +681,8 @@ __global__ void sample_logits(
         }
     }
 
-    logprobs[idx] = from_float(total_log_prob);
-    value_out[idx] = logits[logits_base + fused_cols - 1];
+    logprobs[roll_i] = from_float(total_log_prob);
+    value_out[roll_i] = logits[logits_base + fused_cols - 1];
     rng_states[idx] = state;
 }
 
@@ -729,15 +712,6 @@ __global__ void snapshot_state(Prec dst, Prec src,
     dst.data[dst_i] = src.data[src_i];
 }
 
-// View slot of full (slots, L, A, H) as (L, A, H).
-static Prec init_slot(Prec full, int slot) {
-    int L = (int)full.shape[1];
-    int A = (int)full.shape[2];
-    int H = (int)full.shape[3];
-    long stride = (long)L * A * H;
-    return {.data = full.data + (long)slot * stride, .shape = {L, A, H}};
-}
-
 // Zero RNN state for agents that just terminated. Same grid as snapshot
 // (L*count*H); non-terminal threads return after one terminal load.
 __global__ void zero_term_state(Prec state, Float terminals,
@@ -759,71 +733,47 @@ __global__ void zero_term_state(Prec state, Float terminals,
     state.data[i] = from_float(0.0f);
 }
 
-// Select time t, then agents [start, start+count). Rank-2 has F==0 (zero-term shape);
-// stride uses max(F, 1). Out shape {count, F} keeps ndim 1 when F==0.
-Prec puf_slice(Prec p, int t, int start, int count) {
-    long B = p.shape[1];
-    long F = p.shape[2];
-    long stride_f = F > 1 ? F : 1;
-    return {
-        .data = p.data + (long)(t * B + start) * stride_f,
-        .shape = {count, F},
-    };
-}
-
-Float puf_slice(Float p, int t, int start, int count) {
-    long B = p.shape[1];
-    long F = p.shape[2];
-    long stride_f = F > 1 ? F : 1;
-    return {
-        .data = p.data + (long)(t * B + start) * stride_f,
-        .shape = {count, F},
-    };
-}
-
 static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
         cudaStream_t stream) {
     Hypers* hypers = &pufferl->hypers;
-    int graph_slot = hypers->async ? pufferl->write_slot : 0;
-    RolloutBuf rollouts = pufferl->rollouts;
-    if (hypers->async) {
-        rollouts = rollout_time_view(&pufferl->rollouts,
-            pufferl->write_slot * hypers->horizon, hypers->horizon);
-    }
+    int slot = hypers->async ? pufferl->write_slot : 0;
+    RolloutBuf rollouts = pufferl->rollouts[slot];
     EnvBuf* env = &pufferl->env;
     VecEnv* vec = pufferl->vec;
+    int T = hypers->horizon;
     int block_size = hypers->total_agents / hypers->num_buffers;
     int start = buf * block_size;
     int* layout = vec->policy_layout;
 
-    // Copy observations, rewards, terminals from GPU env buffers to rollout buffer
+    // Scatter obs directly into agent-major rollout (B, T, C); keep contiguous view.
     ObsTensor* obs_env = &env->obs;
-    int n = block_size * obs_env->shape[1];
-    Prec obs_dst = puf_slice(rollouts.observations, t, start, block_size);
-    // Env obs -> rollout: D2D if same type, else cast (float/uchar → precision_t).
+    int obs_c = (int)obs_env->shape[1];
+    precision_t* obs_dst = rollouts.observations.data + ((long)start * T + t) * obs_c;
+    precision_t* obs_fwd_base;
     if (sizeof(obs_t) == sizeof(precision_t)) {
-        cudaMemcpyAsync(obs_dst.data,
-            obs_env->data + (long)start * obs_env->shape[1],
-            n * sizeof(precision_t), cudaMemcpyDeviceToDevice, stream);
+        size_t row_bytes = (size_t)obs_c * sizeof(precision_t);
+        cudaMemcpy2DAsync(obs_dst, (size_t)T * row_bytes,
+            obs_env->data + (long)start * obs_c, row_bytes,
+            row_bytes, block_size, cudaMemcpyDeviceToDevice, stream);
+        obs_fwd_base = (precision_t*)obs_env->data;
     } else {
-        cast<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
-            obs_dst.data, obs_env->data + (long)start * obs_env->shape[1], n);
+        scatter_obs<<<grid_size(block_size * obs_c), BLOCK_SIZE, 0, stream>>>(
+            obs_dst, pufferl->step_obs.data + (long)start * obs_c,
+            obs_env->data + (long)start * obs_c, block_size, T, obs_c);
+        obs_fwd_base = pufferl->step_obs.data;
     }
 
-    Prec rew_dst = puf_slice(rollouts.rewards, t, start, block_size);
-    Prec term_dst = puf_slice(rollouts.terminals, t, start, block_size);
+    long rt_off = (long)start * T + t;
     cast_rew_term<<<grid_size(block_size), BLOCK_SIZE, 0, stream>>>(
-        rew_dst.data, env->rewards.data + start,
-        term_dst.data, env->terminals.data + start, block_size);
+        rollouts.rewards.data + rt_off, env->rewards.data + start,
+        rollouts.terminals.data + rt_off, env->terminals.data + start,
+        block_size, T);
 
-    // Mask always allocated (env-written or synthetic all-ones). Continuous ignores it in sample.
-    int mask_size = rollouts.action_mask.shape[2];
-    int mask_stride = mask_size;
-    Prec mask_slice = puf_slice(rollouts.action_mask, t, start, block_size);
-    cast<<<grid_size(block_size * mask_size), BLOCK_SIZE, 0, stream>>>(
-        mask_slice.data,
-        env->action_mask.data + (long)start * mask_size,
-        block_size * mask_size);
+    // Mask always allocated (env-written or synthetic all-ones). Continuous ignores it.
+    int mask_size = (int)rollouts.action_mask.shape[2];
+    scatter_mask<<<grid_size(block_size * mask_size), BLOCK_SIZE, 0, stream>>>(
+        rollouts.action_mask.data + rt_off * mask_size,
+        env->action_mask.data + (long)start * mask_size, block_size, T, mask_size);
 
     // Per-policy forward: layout[b]..layout[b+1) within each buffer chunk.
     long act_cols = env->actions.shape[1];
@@ -841,11 +791,8 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
         Prec* st = &pol->buffer_states[buf];
 
         int sub = start + off;
-        Prec obs_b  = puf_slice(rollouts.observations, t, sub, n);
-        Float act_b = puf_slice(rollouts.actions,      t, sub, n);
-        Prec lp_b   = puf_slice(rollouts.logprobs,     t, sub, n);
-        Prec val_b  = puf_slice(rollouts.values,       t, sub, n);
-        Prec mask_b = puf_slice(rollouts.action_mask,  t, sub, n);
+        long sub_t = (long)sub * T + t;
+        Prec obs_b = {.data = obs_fwd_base + (long)sub * obs_c, .shape = {n, obs_c}};
 
         // Per-policy state is compact (n agents); local index 0..n-1.
         int state_n = (int)st->shape[0] * n * (int)st->shape[2];
@@ -854,9 +801,8 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
 
         // Carry path: snapshot trainable policy state into per-slot initial_states.
         if (!pol->frozen && t == 0 && rollouts.initial_states.data != NULL) {
-            Prec slot_st = init_slot(rollouts.initial_states, graph_slot);
             snapshot_state<<<grid_size(state_n), BLOCK_SIZE, 0, stream>>>(
-                slot_st, *st, sub, n);
+                rollouts.initial_states, *st, sub, n);
         }
 
         Prec dec = arch_forward(&pol->arch, *w, *acts, obs_b, *st, stream);
@@ -870,10 +816,13 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
         // Offset RNG by off so policies don't collide on per-buffer rng slots.
         sample_logits<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
             dec, p_logstd, pufferl->act_sizes,
-            act_b.data, env->actions.data + (long)sub * act_cols,
-            lp_b.data, val_b.data,
+            rollouts.actions.data + sub_t * act_cols,
+            env->actions.data + (long)sub * act_cols,
+            rollouts.logprobs.data + sub_t,
+            rollouts.values.data + sub_t,
             pufferl->rng_states[buf] + off,
-            mask_b.data, mask_stride);
+            rollouts.action_mask.data + sub_t * mask_size,
+            T * mask_size, T);
     }
 }
 
@@ -1404,50 +1353,11 @@ static Float slice_rows(Float p, int off, int n) {
     return out;
 }
 
-// Transpose (A, B, C) → (B, A, C). Sequential, coalesced on dest rows.
-// Two types: actions are float32 (large discrete IDs); everything else is Prec.
-__global__ void transpose_102(precision_t* dst, const precision_t* src,
-        int A, int B, int C) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    int total = A * B * C;
-    if (idx >= total) {
-        return;
-    }
-    int a = idx / (B * C);
-    int rem = idx % (B * C);
-    int b = rem / C;
-    int c = rem % C;
-    dst[b * A * C + a * C + c] = src[idx];
-}
-
-#if !defined(PRECISION_FLOAT)
-__global__ void transpose_102(float* dst, const float* src, int A, int B, int C) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    int total = A * B * C;
-    if (idx >= total) {
-        return;
-    }
-    int a = idx / (B * C);
-    int rem = idx % (B * C);
-    int b = rem / C;
-    int c = rem % C;
-    dst[b * A * C + a * C + c] = src[idx];
-}
-#endif
-
 // Cosine decay base → min over t in [0, T). Double for t/T (float loses
 // precision past 2^24). Caller passes epoch and total train epochs.
 float cosine_annealing(float base, float min_v, long t, long T) {
     double u = (double)t / (double)T;
     return min_v + 0.5f * (base - min_v) * (1.0f + (float)cos(M_PI * u));
-}
-
-__global__ void clamp_precision_kernel(precision_t* dst, float lo, float hi, int n) {
-    for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n;
-            idx += blockDim.x * gridDim.x) {
-        float v = to_float(dst[idx]);
-        dst[idx] = from_float(fminf(fmaxf(v, lo), hi));
-    }
 }
 
 // 1-thread graph node. cudaEventElapsedTime does not timestamp in-graph events.
@@ -1457,43 +1367,17 @@ __global__ void puf_stamp(unsigned long long* dst) {
     *dst = t;
 }
 
-static void train_epoch_gpu(PuffeRL* pufferl, RolloutBuf src, int slot,
-        cudaStream_t stream) {
+static void train_epoch_gpu(PuffeRL* pufferl, int slot, cudaStream_t stream) {
     Hypers* hypers = &pufferl->hypers;
-    RolloutBuf* rollouts = &pufferl->train_rollouts;
+    RolloutBuf* rollouts = &pufferl->rollouts[slot];
     unsigned long long* st = pufferl->profile.stamps + slot * NUM_TE;
     puf_stamp<<<1, 1, 0, stream>>>(st + TE_S);
 
-    int T = src.observations.shape[0];
-    int B = src.observations.shape[1];
-    int obs_size = (int)src.observations.shape[2];
-    int num_atns = (int)src.actions.shape[2];
-    int mask_c = src.action_mask.shape[2];
-    transpose_102<<<grid_size(T * B * obs_size), BLOCK_SIZE, 0, stream>>>(
-        rollouts->observations.data, src.observations.data, T, B, obs_size);
-    transpose_102<<<grid_size(T * B * num_atns), BLOCK_SIZE, 0, stream>>>(
-        rollouts->actions.data, src.actions.data, T, B, num_atns);
-    transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
-        rollouts->logprobs.data, src.logprobs.data, T, B, 1);
-    transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
-        rollouts->rewards.data, src.rewards.data, T, B, 1);
-    transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
-        rollouts->terminals.data, src.terminals.data, T, B, 1);
-    transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
-        rollouts->values.data, src.values.data, T, B, 1);
-    transpose_102<<<grid_size(T * B * mask_c), BLOCK_SIZE, 0, stream>>>(
-        rollouts->action_mask.data, src.action_mask.data, T, B, mask_c);
-
-    clamp_precision_kernel<<<grid_size(
-        numel(rollouts->rewards.shape)), BLOCK_SIZE, 0, stream>>>(
-        rollouts->rewards.data, -1.0f, 1.0f, numel(rollouts->rewards.shape));
-
-    if (hypers->reset_every_horizon || src.initial_states.data == NULL) {
+    if (hypers->reset_every_horizon || rollouts->initial_states.data == NULL) {
         cudaMemsetAsync(pufferl->train_state.data, 0,
             numel(pufferl->train_state.shape) * sizeof(precision_t), stream);
     } else {
-        Prec slot_st = init_slot(src.initial_states, slot);
-        cudaMemcpyAsync(pufferl->train_state.data, slot_st.data,
+        cudaMemcpyAsync(pufferl->train_state.data, rollouts->initial_states.data,
             numel(pufferl->train_state.shape) * sizeof(precision_t),
             cudaMemcpyDeviceToDevice, stream);
     }
@@ -1567,9 +1451,8 @@ static void train_epoch_gpu(PuffeRL* pufferl, RolloutBuf src, int slot,
     puf_stamp<<<1, 1, 0, stream>>>(st + TE_E);
 }
 
-void train_impl(PuffeRL* pufferl, RolloutBuf* src_arg) {
+void train_impl(PuffeRL* pufferl) {
     Hypers* hypers = &pufferl->hypers;
-    RolloutBuf src = src_arg ? *src_arg : pufferl->rollouts;
     cudaStream_t train_stream = pufferl->train_stream;
 
     int batch_size = hypers->total_agents * hypers->horizon;
@@ -1610,7 +1493,7 @@ void train_impl(PuffeRL* pufferl, RolloutBuf* src_arg) {
         assert(cudaStreamBeginCapture(
             train_stream, cudaStreamCaptureModeThreadLocal)
             == cudaSuccess && "cudaStreamBeginCapture failed");
-        train_epoch_gpu(pufferl, src, slot, train_stream);
+        train_epoch_gpu(pufferl, slot, train_stream);
         cudaGraph_t graph;
         assert(cudaStreamEndCapture(train_stream, &graph)
             == cudaSuccess && "cudaStreamEndCapture failed");
@@ -1625,7 +1508,7 @@ void train_impl(PuffeRL* pufferl, RolloutBuf* src_arg) {
     if (hypers->cudagraphs) {
         cudaGraphLaunch(pufferl->train_cudagraph[slot], train_stream);
     } else {
-        train_epoch_gpu(pufferl, src, slot, train_stream);
+        train_epoch_gpu(pufferl, slot, train_stream);
     }
     profile_end(hypers->profile);
 
@@ -1972,18 +1855,20 @@ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
     // Async is Cleanba 2-slot only (lag 1). Sync uses a single slot.
     int async_slots = hypers.async ? 2 : 1;
     pufferl->async_num_slots = async_slots;
-    int rollout_horizon = async_slots * horizon;
-    register_rollout_buffers(&pufferl->rollouts,
-        acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n);
-    // Carry path: per-slot initial RNN states. reset_every_horizon zeros train_state.
-    if (!hypers.reset_every_horizon) {
-        pufferl->rollouts.initial_states = {
-            .shape = {async_slots, num_layers, total_agents, hidden_size}};
-        alloc_register(acts, &pufferl->rollouts.initial_states);
+    for (int s = 0; s < async_slots; s++) {
+        register_rollout_buffers(&pufferl->rollouts[s],
+            acts, total_agents, horizon, input_size, num_action_heads, act_n);
+        if (!hypers.reset_every_horizon) {
+            pufferl->rollouts[s].initial_states = {
+                .shape = {num_layers, total_agents, hidden_size}};
+            alloc_register(acts, &pufferl->rollouts[s].initial_states);
+        }
+    }
+    if (sizeof(obs_t) != sizeof(precision_t)) {
+        pufferl->step_obs = {.shape = {total_agents, input_size}};
+        alloc_register(acts, &pufferl->step_obs);
     }
     register_train_buffers(pufferl->train_buf, acts, minibatch_segments, horizon);
-    register_rollout_buffers(&pufferl->train_rollouts,
-        acts, total_agents, horizon, input_size, num_action_heads, act_n);
     register_ppo_buffers(pufferl->ppo_bufs, acts, minibatch_segments,
         hypers.horizon, decoder_output_size, is_continuous);
     pufferl->train_state = {.shape = {num_layers, total_agents, hidden_size}};
@@ -3095,9 +2980,7 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
 
             pufferl->global_step += pufferl->hypers.horizon
                 * pufferl->hypers.total_agents;
-            RolloutBuf train_src = rollout_time_view(&pufferl->rollouts,
-                ready_slot * pufferl->hypers.horizon, pufferl->hypers.horizon);
-            train_impl(pufferl, &train_src);
+            train_impl(pufferl);
 
             if (prefetch_next) {
                 rollout_finish(pufferl, t0);
@@ -3106,7 +2989,7 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
             }
         } else {
             rollouts(pufferl);
-            train_impl(pufferl, NULL);
+            train_impl(pufferl);
         }
 
         char saved_checkpoint[4096] = {0};
