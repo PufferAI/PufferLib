@@ -728,7 +728,6 @@ struct MinGRUActivations {
     PrefixScan* scan_bufs;           // [num_layers]
     Prec* combined_bufs;  // (B*TT, 3*T)[num_layers]
     Prec* wgrad_scratch;  // (3*T, T)[num_layers]
-    Prec grad_input_buf;  // (B*TT, T)
     Prec grad_next_state; // (B, 1, T)
 };
 
@@ -773,9 +772,7 @@ void mingru_reg_train(void* w, void* activations,
     a->scan_bufs = (PrefixScan*)calloc(m->num_layers, sizeof(PrefixScan));
     a->combined_bufs = (Prec*)calloc(m->num_layers, sizeof(Prec));
     a->wgrad_scratch = (Prec*)calloc(m->num_layers, sizeof(Prec));
-    a->grad_input_buf = {.shape = {B_TT, H}};
     a->grad_next_state = {.shape = {B, 1, H}};
-    alloc_register(acts, &a->grad_input_buf);
     alloc_register(acts, &a->grad_next_state);
     for (int i = 0; i < m->num_layers; i++) {
         a->scan_bufs[i] = {
@@ -873,14 +870,6 @@ Prec mingru_forward_train(void* w, Prec x, Prec state, Prec terminals,
     return x;
 }
 
-__global__ void add_kernel(precision_t* __restrict__ dst,
-        const precision_t* __restrict__ src, int n) {
-    for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n;
-            idx += blockDim.x * gridDim.x) {
-        dst[idx] = from_float(to_float(dst[idx]) + to_float(src[idx]));
-    }
-}
-
 Prec mingru_backward(void* w, Prec grad, void* activations, cudaStream_t stream) {
     MinGRUWeights* m = (MinGRUWeights*)w;
     MinGRUActivations* a = (MinGRUActivations*)activations;
@@ -899,11 +888,9 @@ Prec mingru_backward(void* w, Prec grad, void* activations, cudaStream_t stream)
         // dW on side stream (per-layer scratch); dX on main continues the bwd chain.
         puf_mm_tn_async_after(&scan.grad_combined, &a->saved_inputs[i],
             &a->wgrad_scratch[i], stream);
-        puf_mm_nn(&scan.grad_combined, &m->weights[i], &a->grad_input_buf, stream);
-        int n = numel(scan.grad_input.shape);
-        add_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
-            a->grad_input_buf.data, scan.grad_input.data, n);
-        grad = a->grad_input_buf;
+        puf_mm_nn(&scan.grad_combined, &m->weights[i], &scan.grad_input,
+            stream, 1.0f, 1.0f);
+        grad = {.data = scan.grad_input.data, .shape = {scan.B * scan.T, scan.H}};
     }
     return grad;
 }
