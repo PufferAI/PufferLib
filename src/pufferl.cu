@@ -738,25 +738,22 @@ static Prec init_slot(Prec full, int slot) {
     return {.data = full.data + (long)slot * stride, .shape = {L, A, H}};
 }
 
-// Zero RNN state for agents that just terminated. Same grid as snapshot
-// (L*count*H); non-terminal threads return after one terminal load.
+// Zero RNN state for terminated agents; non-terminal warps exit after one load.
 __global__ void zero_term_state(Prec state, Float terminals,
         int state_start, int terminal_start, int count) {
+    int rel = blockIdx.x * blockDim.y + threadIdx.y;
+    if (rel >= count || __ldg(&terminals.data[terminal_start + rel]) == 0.0f) {
+        return;
+    }
     int L = state.shape[0];
+    int A = state.shape[1];
     int H = state.shape[2];
-    int total = L * count * H;
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx >= total) {
-        return;
+    for (int layer = 0; layer < L; layer++) {
+        long row = state_elem_idx(layer, A, state_start + rel, 0, H);
+        for (int h = threadIdx.x; h < H; h += blockDim.x) {
+            state.data[row + h] = from_float(0.0f);
+        }
     }
-    int h = idx % H;
-    int rel = (idx / H) % count;
-    int layer = idx / (count * H);
-    if (terminals.data[terminal_start + rel] == 0.0f) {
-        return;
-    }
-    long i = state_elem_idx(layer, (int)state.shape[1], state_start + rel, h, H);
-    state.data[i] = from_float(0.0f);
 }
 
 // Select time t, then agents [start, start+count). Rank-2 has F==0 (zero-term shape);
@@ -849,7 +846,7 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
 
         // Per-policy state is compact (n agents); local index 0..n-1.
         int state_n = (int)st->shape[0] * n * (int)st->shape[2];
-        zero_term_state<<<grid_size(state_n), BLOCK_SIZE, 0, stream>>>(
+        zero_term_state<<<(n + 3) / 4, dim3(32, 4), 0, stream>>>(
             *st, env->terminals, 0, sub, n);
 
         // Carry path: snapshot trainable policy state into per-slot initial_states.
