@@ -289,9 +289,7 @@ static Prec nmmo3_encoder_forward(
     NMMO3EncoderWeights* ew = (NMMO3EncoderWeights*)w;
     NMMO3EncoderActivations* a = (NMMO3EncoderActivations*)activations;
     int B = input.shape[0];
-    if (a->saved_obs.data) {
-        puf_copy(&a->saved_obs, &input, stream);
-    }
+    a->saved_obs = input;
 
     int c1_rows = B * N3_C1_SPATIAL;
     n3_c1_im2col_obs<<<grid_size(c1_rows * N3_C1_COL_W), BLOCK_SIZE, 0, stream>>>(
@@ -421,7 +419,6 @@ static void nmmo3_encoder_reg_train(
     a->embed_out = {.shape = {B_TT, N3_PLAYER_EMBED}};
     a->concat = {.shape = {B_TT, N3_CONCAT}};
     a->out = {.shape = {B_TT, ew->hidden}};
-    a->saved_obs = {.shape = {B_TT, ew->obs_size}};
     a->embed_wgrad = {.shape = {N3_EMBED_VOCAB, N3_EMBED_DIM}};
     a->embed_wgrad_i = {.shape = {N3_EMBED_VOCAB, N3_EMBED_DIM}};
     a->proj_wgrad = {.shape = {ew->hidden, N3_CONCAT}};
@@ -432,7 +429,7 @@ static void nmmo3_encoder_reg_train(
     alloc_register(grads, &a->conv2_wgrad);
     alloc_register(acts, &a->col2); alloc_register(acts, &a->mm2);
     alloc_register(acts, &a->embed_out); alloc_register(acts, &a->concat);
-    alloc_register(acts, &a->out); alloc_register(acts, &a->saved_obs);
+    alloc_register(acts, &a->out);
     alloc_register(grads, &a->embed_wgrad); alloc_register(acts, &a->embed_wgrad_i);
     alloc_register(grads, &a->proj_wgrad);
 }
@@ -1170,7 +1167,7 @@ static Prec n3a_forward(void* w, void* acts, Prec input, cudaStream_t stream) {
     NMMO3AttnWeights* ew = (NMMO3AttnWeights*)w;
     NMMO3AttnActs* a = (NMMO3AttnActs*)acts;
     int B = input.shape[0];
-    if (a->saved_obs.data) puf_copy(&a->saved_obs, &input, stream);
+    a->saved_obs = input;
     int grid = (B + N3A_WARPS - 1) / N3A_WARPS;
     n3a_pack_kernel<<<grid, N3A_WARPS * 32, 0, stream>>>(
         a->cands.data, input.data, B, ew->obs_size);
@@ -1314,7 +1311,6 @@ static void n3a_reg_train(void* w, void* acts, Allocator* ac, Allocator* gr, int
     a->embed_out = {.shape = {B, N3_PLAYER_EMBED}};
     a->concat = {.shape = {B, N3A_CONCAT}};
     a->out = {.shape = {B, ew->hidden}};
-    a->saved_obs = {.shape = {B, ew->obs_size}};
     a->dq = {.shape = {B, N3A_N, N3A_D}};
     a->dk = {.shape = {B, N3A_N, N3A_D}};
     a->dv = {.shape = {B, N3A_N, N3A_D}};
@@ -1329,7 +1325,6 @@ static void n3a_reg_train(void* w, void* acts, Allocator* ac, Allocator* gr, int
     alloc_register(ac, &a->attn);
     alloc_register(ac, &a->embed_out);
     alloc_register(ac, &a->concat); alloc_register(ac, &a->out);
-    alloc_register(ac, &a->saved_obs);
     alloc_register(ac, &a->dq); alloc_register(ac, &a->dk);
     alloc_register(ac, &a->dv); alloc_register(ac, &a->dx);
     alloc_register(ac, &a->d_attn); alloc_register(ac, &a->d_y);

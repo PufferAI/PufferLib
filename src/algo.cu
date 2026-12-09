@@ -133,6 +133,20 @@ static void cublasGemmExDense(cublasOperation_t op_a, cublasOperation_t op_b,
         C, CUBLAS_PRECISION, N, CUBLAS_COMPUTE, CUBLAS_GEMM_DEFAULT);
 }
 
+// Strided batched row-major GEMM for Muon Newton-Schulz (beta = 0).
+static void cublas_gemm_batched(cublasOperation_t op_a, cublasOperation_t op_b,
+        int M, int N, int K, void* A, void* B, void* C,
+        int batch, cudaStream_t stream, float alpha) {
+    int lda = (op_a == CUBLAS_OP_N) ? K : M;
+    int ldb = (op_b == CUBLAS_OP_N) ? N : K;
+    float beta = 0.0f;
+    cublasGemmStridedBatchedEx(cublas_handle(stream), op_b, op_a, N, M, K,
+        &alpha, B, CUBLAS_PRECISION, ldb, (long)K*N,
+        A, CUBLAS_PRECISION, lda, (long)M*K,
+        &beta, C, CUBLAS_PRECISION, N, (long)M*N,
+        batch, CUBLAS_COMPUTE, CUBLAS_GEMM_DEFAULT);
+}
+
 // out(...,N) = alpha * a(...,K) @ b(N,K)^T + beta * out: leading dims folded into M
 void puf_mm(Prec* a, Prec* b, Prec* out, cudaStream_t stream,
         float alpha = 1.0f, float beta = 0.0f) {
@@ -205,213 +219,143 @@ void puf_kaiming_init(Prec* dst,
 }
 
 __device__ __forceinline__ float sigmoid(float x) {
-    float z = expf(-fabsf(x));
-    return x >= 0.0f ? 1.0f / (1.0f + z) : z / (1.0f + z);
+    return __fdividef(1.0f, 1.0f + __expf(-x));
 }
 
 __device__ __forceinline__ float lerp(float a, float b, float w) {
-    float diff = b - a;
-    return (fabsf(w) < 0.5f) ? a + w * diff : b - diff * (1.0f - w);
+    return fmaf(w, b - a, a);
 }
 
-// Rollout MinGRU step: h = (1-z)*h + z*h_tilde, highway out = s*h + (1-s)*x.
-__global__ void mingru_gate(precision_t* out, precision_t* next_state,
-        const precision_t* combined, const precision_t* state_in,
-        const precision_t* x_in, int H, int B) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    int N = B * H;
-    if (idx >= N) {
+// Rollout MinGRU step: h = (1-z)*h + z*h_tilde, highway x = s*h + (1-s)*x.
+__global__ void mingru_gate(precision_t* x, precision_t* state,
+        const precision_t* combined, int H, int B) {
+    int idx = blockIdx.x*blockDim.x + threadIdx.x;
+    if (idx >= B*H) {
         return;
     }
 
     int b = idx / H;
     int h = idx % H;
 
-    int combined_base = b * 3 * H;
+    int combined_base = b*3*H;
     float hidden = to_float(combined[combined_base + h]);
     float gate = to_float(combined[combined_base + H + h]);
     float proj = to_float(combined[combined_base + 2*H + h]);
-    float state = to_float(state_in[idx]);
-    float x = to_float(x_in[idx]);
+    float sv = to_float(state[idx]);
+    float xv = to_float(x[idx]);
 
     float z = sigmoid(gate);
     float h_tilde = (hidden >= 0.0f) ? hidden + 0.5f : sigmoid(hidden);
-    float h_out = lerp(state, h_tilde, z);
-    next_state[idx] = from_float(h_out);
+    float h_out = lerp(sv, h_tilde, z);
+    state[idx] = from_float(h_out);
 
-    float s = sigmoid(proj);
-    out[idx] = from_float(s * h_out + (1.0f - s) * x);
+    x[idx] = from_float(lerp(xv, h_out, sigmoid(proj)));
 }
 
-// Train scan buffers. Cache post-reset h inputs; recompute outputs in bwd.
+// Train scan buffers. Fwd caches h_prev; bwd writes grads in-place.
 struct PrefixScan {
     precision_t* combined_ptr = NULL;
     precision_t* state_ptr = NULL;
-    precision_t* input_ptr = NULL;  // (B, T, H) pre-projection input (highway)
-    precision_t* terminals_ptr = NULL;  // (B, T), reset before step t if terminal[t]
+    precision_t* input_ptr = NULL;      // (B, T, H) highway input
+    precision_t* terminals_ptr = NULL;  // (B, T), reset before step t
     int B = 0, T = 0, H = 0;
-    Prec scan_h;  // (B, T, H), recurrent input to each step
-    Prec out, next_state;
-    Prec grad_combined, grad_state;
-    Prec grad_input;
+    Prec scan_h;  // (B, T, H): h_prev in fwd, grad_input in bwd
+    Prec out;
 };
 
-// Train scan: match rollout's precision_t recurrent state between steps.
+// Train scan: match rollout precision_t state between steps.
 __global__ void mingru_scan_forward(PrefixScan scan) {
     int T_seq = scan.T, H = scan.H, B = scan.B;
-    precision_t* __restrict__ out = scan.out.data;
-    precision_t* __restrict__ next_state = scan.next_state.data;
-    precision_t* __restrict__ scan_h = scan.scan_h.data;
-    const precision_t* __restrict__ combined = scan.combined_ptr;
-    const precision_t* __restrict__ state = scan.state_ptr;
-    const precision_t* __restrict__ input = scan.input_ptr;
-    const precision_t* __restrict__ terminals = scan.terminals_ptr;
-
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx >= B * H) {
+    int idx = blockIdx.x*blockDim.x + threadIdx.x;
+    if (idx >= B*H) {
         return;
     }
 
     int b = idx / H;
-    int h = idx % H;
+    int h = idx - b*H;
+    int H3 = 3*H;
+    long bHT = (long)b*H*T_seq;
+    const precision_t* __restrict__ c = scan.combined_ptr + 3*bHT + h;
+    const precision_t* __restrict__ input = scan.input_ptr + bHT + h;
+    const precision_t* __restrict__ terms = scan.terminals_ptr
+        ? scan.terminals_ptr + b*T_seq : NULL;
+    precision_t* __restrict__ out = scan.out.data + bHT + h;
+    precision_t* __restrict__ scan_h = scan.scan_h.data + bHT + h;
 
-    int bH = b * H;
-    int H3 = 3 * H;
-    int H2 = 2 * H;
-    int bHT = bH * T_seq;
-    const int out_base = bHT + h;
-    int cbase = 3 * bHT;
-
-    // h_0
-    float h_t = to_float(state[bH + h]);
-    int h_base = b * T_seq * H + h;
-
-    const precision_t* __restrict__ combined_h_base = &combined[cbase + h];
-    const precision_t* __restrict__ combined_g_base = &combined[cbase + H + h];
-    const precision_t* __restrict__ combined_p_base = &combined[cbase + H2 + h];
-
-    int out_curr = out_base;
-    int t_offset = 0;
-
+    float ht = to_float(scan.state_ptr[idx]);
+    int cur = 0, toff = 0;
     for (int t = 0; t < T_seq; t++) {
-        // terminal[t] and observation[t] are emitted together after the prior step.
-        if (terminals != NULL && to_float(terminals[b * T_seq + t]) != 0.0f) {
-            h_t = 0.0f;
+        // terminal[t] and observation[t] are emitted together after prior step.
+        if (terms != NULL && to_float(__ldg(&terms[t])) != 0.0f) {
+            ht = 0.0f;
         }
-        scan_h[h_base + t * H] = from_float(h_t);
+        scan_h[cur] = from_float(ht);
 
-        float hidden_val = to_float(__ldg(&combined_h_base[t_offset]));
-        float gate_val = to_float(__ldg(&combined_g_base[t_offset]));
-        float proj_val = to_float(__ldg(&combined_p_base[t_offset]));
-        float x_val = to_float(__ldg(&input[out_base + t * H]));
+        float hv = to_float(c[toff]);
+        float gv = to_float(c[toff + H]);
+        float pv = to_float(c[toff + 2*H]);
+        float xv = to_float(input[cur]);
 
-        // h = (1-z)*h + z*h_tilde  (exact sigmoid; matches prior train log-space)
-        float z = sigmoid(gate_val);
-        float h_tilde = (hidden_val >= 0.0f) ? hidden_val + 0.5f : sigmoid(hidden_val);
-        h_t = lerp(h_t, h_tilde, z);
+        float h_tilde = (hv >= 0.0f) ? hv + 0.5f : sigmoid(hv);
+        ht = lerp(ht, h_tilde, sigmoid(gv));
+        out[cur] = from_float(lerp(xv, ht, sigmoid(pv)));
+        ht = to_float(from_float(ht));
 
-        float proj_sigmoid = sigmoid(proj_val);
-        out[out_curr] = from_float(proj_sigmoid * h_t + (1.0f - proj_sigmoid) * x_val);
-        h_t = to_float(from_float(h_t));
-
-        out_curr += H;
-        t_offset += H3;
+        cur += H;
+        toff += H3;
     }
-
-    next_state[bH + h] = from_float(h_t);
 }
 
-// Linear reverse scan. Cache is bf16 h only; a,z,h_tilde recomputed from gates in f32.
+// Linear reverse scan; writes grad_combined into combined, grad_in into scan_h.
 __global__ void mingru_scan_backward(PrefixScan scan,
-        const precision_t* __restrict__ grad_out,
-        const precision_t* __restrict__ grad_next_state) {
+        const precision_t* __restrict__ grad_out) {
     int T_seq = scan.T, H = scan.H, B = scan.B;
-    precision_t* __restrict__ grad_combined = scan.grad_combined.data;
-    precision_t* __restrict__ grad_state = scan.grad_state.data;
-    precision_t* __restrict__ grad_input = scan.grad_input.data;
-    const precision_t* __restrict__ combined = scan.combined_ptr;
-    const precision_t* __restrict__ input = scan.input_ptr;
-    const precision_t* __restrict__ terminals = scan.terminals_ptr;
-    const precision_t* __restrict__ scan_h = scan.scan_h.data;
-
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx >= B * H) {
+    int idx = blockIdx.x*blockDim.x + threadIdx.x;
+    if (idx >= B*H) {
         return;
     }
 
     int b = idx / H;
-    int h = idx % H;
+    int h = idx - b*H;
+    int H3 = 3*H;
+    long bHT = (long)b*H*T_seq;
+    precision_t* __restrict__ c = scan.combined_ptr + 3*bHT + h;
+    precision_t* __restrict__ sh = scan.scan_h.data + bHT + h;
+    const precision_t* __restrict__ input = scan.input_ptr + bHT + h;
+    const precision_t* __restrict__ gout = grad_out + bHT + h;
+    const precision_t* __restrict__ terms = scan.terminals_ptr
+        ? scan.terminals_ptr + b*T_seq : NULL;
 
-    int bHT = b * H * T_seq;
-    int cbase = 3 * bHT;
-    int H3 = 3 * H;
-    int H2 = 2 * H;
-    const int state_idx = b * H + h;
-    const int out_base = bHT + h;
-    const int h_base = b * T_seq * H + h;
+    float dh = 0.0f;
+    for (int t = T_seq - 1; t >= 0; --t) {
+        int cur = t*H, toff = t*H3;
+        float hp = to_float(sh[cur]);
+        float hv = to_float(c[toff]);
+        float gv = to_float(c[toff + H]);
+        float pv = to_float(c[toff + 2*H]);
+        float xv = to_float(input[cur]);
+        float go = to_float(gout[cur]);
 
-    const precision_t* __restrict__ combined_h_base = &combined[cbase + h];
-    const precision_t* __restrict__ combined_g_base = &combined[cbase + H + h];
-    const precision_t* __restrict__ combined_p_base = &combined[cbase + H2 + h];
+        float z = sigmoid(gv);
+        float ht = (hv >= 0.0f) ? hv + 0.5f : sigmoid(hv);
+        float h_t = lerp(hp, ht, z);
+        float s = sigmoid(pv);
 
-    precision_t* __restrict__ grad_combined_h_base = &grad_combined[cbase + h];
-    precision_t* __restrict__ grad_combined_g_base = &grad_combined[cbase + H + h];
-    precision_t* __restrict__ grad_combined_p_base = &grad_combined[cbase + H2 + h];
+        sh[cur] = from_float(go*(1.0f - s));
+        c[toff + 2*H] = from_float(go*(h_t - xv)*s*(1.0f - s));
 
-    // dh flowing into h_t from the future (and grad_next at t=T).
-    float dh = to_float(grad_next_state[state_idx]);
+        float dht = fmaf(go, s, dh);
+        float d = dht*z;
+        c[toff] = from_float((hv >= 0.0f) ? d : d*ht*(1.0f - ht));
+        c[toff + H] = from_float(dht*(ht - hp)*z*(1.0f - z));
 
-    for (int t = T_seq; t >= 1; --t) {
-        int t0 = t - 1;  // 0-based step
-        int t_offset = t0 * H3;
-        int input_idx = out_base + t0 * H;
-
-        float h_prev = to_float(__ldg(&scan_h[h_base + (t - 1) * H]));
-
-        float hidden_val = to_float(__ldg(&combined_h_base[t_offset]));
-        float gate_val = to_float(__ldg(&combined_g_base[t_offset]));
-        float proj_val = to_float(__ldg(&combined_p_base[t_offset]));
-        float x_val = to_float(__ldg(&input[input_idx]));
-        float grad_out_val = to_float(__ldg(&grad_out[input_idx]));
-
-        float z = sigmoid(gate_val);
-        float h_tilde = (hidden_val >= 0.0f) ? hidden_val + 0.5f : sigmoid(hidden_val);
-        float h_t = lerp(h_prev, h_tilde, z);
-        float proj_sigmoid = sigmoid(proj_val);
-
-        // highway: out = s*h + (1-s)*x
-        float dh_from_out = grad_out_val * proj_sigmoid;
-        float grad_proj = grad_out_val * (h_t - x_val) * proj_sigmoid * (1.0f - proj_sigmoid);
-        grad_input[input_idx] = from_float(grad_out_val * (1.0f - proj_sigmoid));
-        grad_combined_p_base[t_offset] = from_float(grad_proj);
-
-        float dh_total = dh + dh_from_out;
-
-        // h = (1-z)*h_prev + z*h_tilde
-        float d_h_prev = dh_total * (1.0f - z);
-        float d_h_tilde = dh_total * z;
-        float d_z = dh_total * (h_tilde - h_prev);
-
-        // z = sigmoid(gate)
-        float d_gate = d_z * z * (1.0f - z);
-        // h_tilde = hidden+0.5  or  sigmoid(hidden)
-        float d_hidden = (hidden_val >= 0.0f)
-            ? d_h_tilde
-            : d_h_tilde * h_tilde * (1.0f - h_tilde);
-
-        grad_combined_h_base[t_offset] = from_float(d_hidden);
-        grad_combined_g_base[t_offset] = from_float(d_gate);
-
-        // terminal before this step zeroed h_prev contribution into this step;
-        // after bwd through the step, cut gradient flow into pre-reset state.
-        dh = d_h_prev;
-        if (terminals != NULL &&
-                to_float(terminals[b * T_seq + t0]) != 0.0f) {
+        // terminal[t] zeroed h_prev into step t; cut grad into pre-reset state.
+        if (terms != NULL && to_float(__ldg(&terms[t])) != 0.0f) {
             dh = 0.0f;
+        } else {
+            dh = dht*(1.0f - z);
         }
     }
-
-    grad_state[state_idx] = from_float(dh);
 }
 
 // Coalesced T-tile load + sequential apply. 32 h-threads apply after the load.
@@ -468,20 +412,16 @@ __global__ void mingru_scan_forward_row(PrefixScan scan) {
         }
         __syncthreads();
     }
-    if (t_local == 0 && h_ok) {
-        scan.next_state.data[b * H + h] = from_float(h_t);
-    }
 }
 
 __global__ void mingru_scan_backward_row(PrefixScan scan,
-        const precision_t* __restrict__ grad_out,
-        const precision_t* __restrict__ grad_next_state) {
+        const precision_t* __restrict__ grad_out) {
     int T_seq = scan.T, H = scan.H;
     int hx = threadIdx.x, t_local = threadIdx.y;
-    int h = blockIdx.y * MINGRU_TILE + hx;
+    int h = blockIdx.y*MINGRU_TILE + hx;
     int h_ok = h < H;
-    int b = blockIdx.x, H3 = 3 * H, bHT = b * H * T_seq, cbase = 3 * bHT;
-    float dh = h_ok ? to_float(grad_next_state[b * H + h]) : 0.0f;
+    int b = blockIdx.x, H3 = 3*H, bHT = b*H*T_seq, cbase = 3*bHT;
+    float dh = 0.0f;
     __shared__ float sm_z[MINGRU_TILE][MINGRU_TILE];
     __shared__ float sm_ht[MINGRU_TILE][MINGRU_TILE];
     __shared__ float sm_s[MINGRU_TILE][MINGRU_TILE];
@@ -529,22 +469,19 @@ __global__ void mingru_scan_backward_row(PrefixScan scan,
                 float dh_total = dh + gout * s;
                 float d_h_tilde = dh_total * z;
                 int off = tt * H3 + h;
-                scan.grad_input.data[bHT + tt * H + h] =
-                    from_float(gout * (1.0f - s));
-                scan.grad_combined.data[cbase + off] = from_float(
+                scan.scan_h.data[bHT + tt*H + h] =
+                    from_float(gout*(1.0f - s));
+                scan.combined_ptr[cbase + off] = from_float(
                     sm_hid[i][hx] >= 0.0f ? d_h_tilde
-                    : d_h_tilde * h_tilde * (1.0f - h_tilde));
-                scan.grad_combined.data[cbase + H + off] =
-                    from_float(dh_total * (h_tilde - h_prev) * z * (1.0f - z));
-                scan.grad_combined.data[cbase + 2 * H + off] =
-                    from_float(gout * (h_t - sm_x[i][hx]) * s * (1.0f - s));
+                    : d_h_tilde*h_tilde*(1.0f - h_tilde));
+                scan.combined_ptr[cbase + H + off] =
+                    from_float(dh_total*(h_tilde - h_prev)*z*(1.0f - z));
+                scan.combined_ptr[cbase + 2*H + off] =
+                    from_float(gout*(h_t - sm_x[i][hx])*s*(1.0f - s));
                 dh = sm_term[i][hx] != 0.0f ? 0.0f : dh_total * (1.0f - z);
             }
         }
         __syncthreads();
-    }
-    if (t_local == 0 && h_ok) {
-        scan.grad_state.data[b * H + h] = from_float(dh);
     }
 }
 
@@ -575,10 +512,7 @@ __global__ void assemble_decoder_grad(
 Prec encoder_forward(void* w, void* activations, Prec input, cudaStream_t stream) {
     EncoderWeights* ew = (EncoderWeights*)w;
     EncoderActivations* a = (EncoderActivations*)activations;
-    // Train acts register saved_input; rollout acts leave it null.
-    if (a->saved_input.data) {
-        puf_copy(&a->saved_input, &input, stream);
-    }
+    a->saved_input = input;
     puf_mm(&input, &ew->weight, &a->out, stream);
     return a->out;
 }
@@ -610,11 +544,9 @@ void encoder_reg_train(void* w, void* activations,
     EncoderActivations* a = (EncoderActivations*)activations;
     *a = (EncoderActivations){
         .out =              {.shape = {B_TT, ew->out_dim}},
-        .saved_input =      {.shape = {B_TT, ew->in_dim}},
         .wgrad_scratch =    {.shape = {ew->out_dim, ew->in_dim}},
     };
     alloc_register(acts, &a->out);
-    alloc_register(acts, &a->saved_input);
     alloc_register(grads, &a->wgrad_scratch);
 }
 
@@ -635,9 +567,7 @@ void* encoder_create_weights(void* self) {
 Prec decoder_forward(void* w, void* activations, Prec input, cudaStream_t stream) {
     DecoderWeights* dw = (DecoderWeights*)w;
     DecoderActivations* a = (DecoderActivations*)activations;
-    if (a->saved_input.data) {
-        puf_copy(&a->saved_input, &input, stream);
-    }
+    a->saved_input = input;
     puf_mm(&input, &dw->weight, &a->out, stream);
     return a->out;
 }
@@ -669,13 +599,11 @@ void decoder_reg_train(void* w, void* activations,
     *a = (DecoderActivations){
         .out =              {.shape = {B_TT, od1}},
         .grad_out =         {.shape = {B_TT, od1}},
-        .saved_input =      {.shape = {B_TT, dw->hidden_dim}},
         .grad_input =       {.shape = {B_TT, dw->hidden_dim}},
         .wgrad_scratch =    {.shape = {od1, dw->hidden_dim}},
         .logstd_scratch =   {.shape = {1, dw->output_dim}},
     };
     alloc_register(acts, &a->out);
-    alloc_register(acts, &a->saved_input);
     alloc_register(acts, &a->grad_out);
     alloc_register(acts, &a->grad_input);
     alloc_register(grads, &a->wgrad_scratch);
@@ -720,16 +648,12 @@ Prec decoder_backward(void* w, void* activations, Float grad_logits,
 
 struct MinGRUActivations {
     // Rollout
-    Prec* combined;       // (B rollout, 3*T)[num_layers]
-    Prec out;             // (B rollout, T)
-    Prec next_state;      // (B rollout, T)
+    Prec combined;        // (B rollout, 3*H)
     // Training
     Prec* saved_inputs;   // (B, TT, T)[num_layers]
     PrefixScan* scan_bufs;           // [num_layers]
     Prec* combined_bufs;  // (B*TT, 3*T)[num_layers]
     Prec* wgrad_scratch;  // (3*T, T)[num_layers]
-    Prec grad_input_buf;  // (B*TT, T)
-    Prec grad_next_state; // (B, 1, T)
 };
 
 struct MinGRUWeights {
@@ -773,31 +697,17 @@ void mingru_reg_train(void* w, void* activations,
     a->scan_bufs = (PrefixScan*)calloc(m->num_layers, sizeof(PrefixScan));
     a->combined_bufs = (Prec*)calloc(m->num_layers, sizeof(Prec));
     a->wgrad_scratch = (Prec*)calloc(m->num_layers, sizeof(Prec));
-    a->grad_input_buf = {.shape = {B_TT, H}};
-    a->grad_next_state = {.shape = {B, 1, H}};
-    alloc_register(acts, &a->grad_input_buf);
-    alloc_register(acts, &a->grad_next_state);
     for (int i = 0; i < m->num_layers; i++) {
         a->scan_bufs[i] = {
             .B = B, .T = TT, .H = H,
             .scan_h =           {.shape = {B, TT, H}},
             .out =              {.shape = {B, TT, H}},
-            .next_state =       {.shape = {B, 1, H}},
-            .grad_combined =    {.shape = {B, TT, 3 * H}},
-            .grad_state =       {.shape = {B, 1, H}},
-            .grad_input =       {.shape = {B, TT, H}},
         };
-        a->saved_inputs[i]  = {.shape = {B, TT, H}};
-        a->combined_bufs[i] = {.shape = {B_TT, 3 * H}};
-        a->wgrad_scratch[i] = {.shape = {3 * H, H}};
-        alloc_register(acts, &a->saved_inputs[i]);
+        a->combined_bufs[i] = {.shape = {B_TT, 3*H}};
+        a->wgrad_scratch[i] = {.shape = {3*H, H}};
         alloc_register(acts, &a->combined_bufs[i]);
         alloc_register(acts, &a->scan_bufs[i].out);
-        alloc_register(acts, &a->scan_bufs[i].next_state);
         alloc_register(acts, &a->scan_bufs[i].scan_h);
-        alloc_register(acts, &a->scan_bufs[i].grad_combined);
-        alloc_register(acts, &a->scan_bufs[i].grad_state);
-        alloc_register(acts, &a->scan_bufs[i].grad_input);
         alloc_register(grads, &a->wgrad_scratch[i]);
     }
 }
@@ -807,15 +717,8 @@ void mingru_reg_rollout(void* weights, void* activations,
     MinGRUWeights* w = (MinGRUWeights*)weights;
     MinGRUActivations* a = (MinGRUActivations*)activations;
     int H = w->hidden;
-    a->combined = (Prec*)calloc(w->num_layers, sizeof(Prec));
-    for (int i = 0; i < w->num_layers; i++) {
-        a->combined[i] = {.shape = {B_inf, 3 * H}};
-        alloc_register(alloc, &a->combined[i]);
-    }
-    a->out = {.shape = {B_inf, H}};
-    a->next_state = {.shape = {B_inf, H}};
-    alloc_register(alloc, &a->out);
-    alloc_register(alloc, &a->next_state);
+    a->combined = {.shape = {B_inf, 3*H}};
+    alloc_register(alloc, &a->combined);
 }
 
 void* mingru_create_weights(void* self) {
@@ -836,12 +739,9 @@ Prec mingru_forward(void* w, Prec x, Prec state,
     int H = state.shape[2];
     for (int i = 0; i < m->num_layers; i++) {
         Prec state_i = mingru_state_layer(state, i, 0, B);
-        puf_mm(&x, &m->weights[i], &a->combined[i], stream);
+        puf_mm(&x, &m->weights[i], &a->combined, stream);
         mingru_gate<<<grid_size(B*H), BLOCK_SIZE, 0, stream>>>(
-            a->out.data, a->next_state.data,
-            a->combined[i].data, state_i.data, x.data, H, B);
-        puf_copy(&state_i, &a->next_state, stream);
-        x = a->out;
+            x.data, state_i.data, a->combined.data, H, B);
     }
     return x;
 }
@@ -852,7 +752,7 @@ Prec mingru_forward_train(void* w, Prec x, Prec state, Prec terminals,
     MinGRUActivations* a = (MinGRUActivations*)activations;
     int B = (int)x.shape[0];
     for (int i = 0; i < m->num_layers; i++) {
-        puf_copy(&a->saved_inputs[i], &x, stream);
+        a->saved_inputs[i] = x;
         Prec state_i = mingru_state_layer(state, i, agent_off, B);
         puf_mm(&x, &m->weights[i], &a->combined_bufs[i], stream);
         PrefixScan& scan = a->scan_bufs[i];
@@ -866,19 +766,12 @@ Prec mingru_forward_train(void* w, Prec x, Prec state, Prec terminals,
             dim3 grid(scan.B, (scan.H + MINGRU_TILE - 1) / MINGRU_TILE);
             mingru_scan_forward_row<<<grid, block, 0, stream>>>(scan);
         } else {
-            mingru_scan_forward<<<grid_size(scan.B * scan.H), BLOCK_SIZE, 0, stream>>>(scan);
+            int blocks = (scan.B*scan.H + 63) / 64;
+            mingru_scan_forward<<<blocks, 64, 0, stream>>>(scan);
         }
         x = scan.out;
     }
     return x;
-}
-
-__global__ void add_kernel(precision_t* __restrict__ dst,
-        const precision_t* __restrict__ src, int n) {
-    for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n;
-            idx += blockDim.x * gridDim.x) {
-        dst[idx] = from_float(to_float(dst[idx]) + to_float(src[idx]));
-    }
 }
 
 Prec mingru_backward(void* w, Prec grad, void* activations, cudaStream_t stream) {
@@ -886,26 +779,24 @@ Prec mingru_backward(void* w, Prec grad, void* activations, cudaStream_t stream)
     MinGRUActivations* a = (MinGRUActivations*)activations;
     for (int i = m->num_layers - 1; i >= 0; i--) {
         PrefixScan& scan = a->scan_bufs[i];
-        if (scan.T >= 256 && scan.B * scan.H <= 32768
+        if (scan.T >= 256 && scan.B*scan.H <= 32768
                 || scan.T >= 128 && scan.H <= 32) {
             dim3 block(MINGRU_TILE, MINGRU_TILE);
             dim3 grid(scan.B, (scan.H + MINGRU_TILE - 1) / MINGRU_TILE);
             mingru_scan_backward_row<<<grid, block, 0, stream>>>(
-                scan, grad.data, a->grad_next_state.data);
+                scan, grad.data);
         } else {
-            mingru_scan_backward<<<grid_size(scan.B * scan.H), BLOCK_SIZE, 0,
-                stream>>>(scan, grad.data, a->grad_next_state.data);
+            int blocks = (scan.B*scan.H + 63) / 64;
+            mingru_scan_backward<<<blocks, 64, 0, stream>>>(scan, grad.data);
         }
-        // dW on side stream (per-layer scratch); dX on main continues the bwd chain.
-        puf_mm_tn_async_after(&scan.grad_combined, &a->saved_inputs[i],
+        // combined_bufs[i] holds grad_combined, scan_h holds grad_in.
+        puf_mm_tn_async_after(&a->combined_bufs[i], &a->saved_inputs[i],
             &a->wgrad_scratch[i], stream);
-        puf_mm_nn(&scan.grad_combined, &m->weights[i], &a->grad_input_buf, stream);
-        int n = numel(scan.grad_input.shape);
-        add_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
-            a->grad_input_buf.data, scan.grad_input.data, n);
-        grad = a->grad_input_buf;
+        puf_mm_nn(&a->combined_bufs[i], &m->weights[i],
+            &scan.scan_h, stream, 1.0f, 1.0f);
+        grad = scan.scan_h;
     }
-    return grad;
+    return *puf_squeeze(&grad, 0);
 }
 
 struct Arch {
@@ -1049,21 +940,26 @@ __global__ void muon_sum_sq_partials(float* __restrict__ partials,
         const precision_t* __restrict__ src, int n) {
     __shared__ float sdata[256];
     int tid = threadIdx.x;
+    int b = blockIdx.y;
+    const precision_t* s = src + (long)b*n;
     float sum = 0.0f;
-    for (int i = blockIdx.x * blockDim.x + tid; i < n; i += blockDim.x * gridDim.x) {
-        float v = to_float(src[i]);
-        sum += v * v;
+    for (int i = blockIdx.x*blockDim.x + tid; i < n;
+            i += blockDim.x*gridDim.x) {
+        float v = to_float(s[i]);
+        sum += v*v;
     }
     sdata[tid] = sum;
-    block_reduce_sum(sdata, &partials[blockIdx.x], tid, blockDim.x, 1);
+    block_reduce_sum(sdata, &partials[b*gridDim.x + blockIdx.x],
+        tid, blockDim.x, 1);
 }
 
 __global__ void muon_sum_sq_reduce(float* __restrict__ out,
         const float* __restrict__ partials, int num_blocks) {
     __shared__ float sdata[256];
     int tid = threadIdx.x;
-    sdata[tid] = (tid < num_blocks) ? partials[tid] : 0.0f;
-    block_reduce_sum(sdata, out, tid, blockDim.x, 1);
+    int b = blockIdx.y;
+    sdata[tid] = (tid < num_blocks) ? partials[b*num_blocks + tid] : 0.0f;
+    block_reduce_sum(sdata, &out[b], tid, blockDim.x, 1);
 }
 
 // Global grad clip by L2, then Nesterov into f32 momentum buffer.
@@ -1080,34 +976,45 @@ __global__ void muon_clip_nesterov(float* __restrict__ mb,
     }
 }
 
-// x *= 1 / max(sqrt(sum_sq), eps)  — NS input normalize
+// dst = src / max(sqrt(sum_sq), eps)  — NS input normalize into workspace
 __global__ void muon_l2_normalize(precision_t* __restrict__ dst,
+        const precision_t* __restrict__ src,
         const float* __restrict__ sum_sq_ptr, float eps, int n) {
-    float inv_norm = 1.0f / fmaxf(sqrtf(*sum_sq_ptr), eps);
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int b = blockIdx.y;
+    float inv_norm = 1.0f / fmaxf(sqrtf(sum_sq_ptr[b]), eps);
+    int idx = blockIdx.x*blockDim.x + threadIdx.x;
     if (idx < n) {
-        dst[idx] = from_float(to_float(dst[idx]) * inv_norm);
+        long off = (long)b*n + idx;
+        dst[off] = from_float(to_float(src[off]) * inv_norm);
     }
 }
 
-// dst = scale * src  (write NS result + aspect scale into flat grad buffer)
-__global__ void muon_store_update(precision_t* __restrict__ dst,
-        const precision_t* __restrict__ src, float scale, int n) {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx < n) {
-        dst[idx] = from_float(scale * to_float(src[idx]));
+// Fold a*I + b*gram into gram_buf (which holds c*gram^2).
+__global__ void muon_gram_poly(precision_t* __restrict__ gram_buf,
+        const precision_t* __restrict__ gram, int M, float a, float b) {
+    int idx = blockIdx.x*blockDim.x + threadIdx.x;
+    int mm = M*M;
+    if (idx < mm) {
+        long off = (long)blockIdx.y*mm + idx;
+        float v = fmaf(b, to_float(gram[off]), to_float(gram_buf[off]));
+        gram_buf[off] = from_float(idx % (M + 1) == 0 ? v + a : v);
     }
 }
 
-// wb = wb * (1 - lr*wd) - lr * update  (update already scaled; one call for all params)
+// wb = wb*(1 - lr*wd) - lr*update; mirror to bf16 param when non-NULL.
 __global__ void muon_weight_update(float* __restrict__ wb,
+        precision_t* __restrict__ param,
         const precision_t* __restrict__ update,
         const float* __restrict__ lr_ptr, float wd, int n) {
     float lr = *lr_ptr;
-    float wd_scale = 1.0f - lr * wd;
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    float wd_scale = 1.0f - lr*wd;
+    int idx = blockIdx.x*blockDim.x + threadIdx.x;
     if (idx < n) {
-        wb[idx] = wb[idx] * wd_scale - lr * to_float(update[idx]);
+        float w = wb[idx]*wd_scale - lr*to_float(update[idx]);
+        wb[idx] = w;
+        if (param != NULL) {
+            param[idx] = from_float(w);
+        }
     }
 }
 
@@ -1119,6 +1026,11 @@ constexpr double ns_coeffs[5][3] = {
     {2.8366, -3.0525, 1.2012},
 };
 
+struct MuonBatch {
+    long offset, R, C;
+    int batch;
+};
+
 // Muon optimizer. Our benchmarks show this is a major
 // upgrade over Adam (weight decay not needed in RL).
 struct Muon {
@@ -1127,105 +1039,114 @@ struct Muon {
     float* lr;
     float* grad_norm;
     float* ns_norm;
-    float* norm_partials;  // 256
+    float* norm_partials;  // max_batch * 256
     Float mb;              // flat momentum buffer (param-sized)
     Prec gram, gram_buf, x_buf;
-    Allocator* param_alloc;
+    MuonBatch* batches;
+    int num_batches;
 };
 
 void muon_init(Muon* m, Allocator* param_alloc, double momentum, Allocator* alloc) {
     m->momentum = momentum;
-    m->param_alloc = param_alloc;
     cudaMalloc((void**)&m->lr, sizeof(float));
     cudaMalloc((void**)&m->grad_norm, sizeof(float));
-    cudaMalloc((void**)&m->ns_norm, sizeof(float));
-    cudaMalloc((void**)&m->norm_partials, 256 * sizeof(float));
     m->mb = {.shape = {param_alloc->total_elems}};
     alloc_register(alloc, &m->mb);
-    long max_M = 0, max_N = 0;
-    for (int _i = 0; _i < param_alloc->num_regs; _i++) {
-        AllocEntry& e = param_alloc->regs[_i];
-        if (ndim(e.shape) >= 2) {
-            long R = e.shape[0], C = numel(e.shape) / R;
-            max_M = max(max_M, min(R, C));
-            max_N = max(max_N, max(R, C));
+    m->batches = (MuonBatch*)calloc(param_alloc->num_regs, sizeof(MuonBatch));
+    m->num_batches = 0;
+    long offset = 0, max_gram = 1, max_x = 1;
+    int max_batch = 1;
+    for (int i = 0; i < param_alloc->num_regs; i++) {
+        AllocEntry& e = param_alloc->regs[i];
+        long ne = numel(e.shape);
+        if (ndim(e.shape) < 2) {
+            offset += ne;
+            continue;
         }
+        long R = e.shape[0], C = ne / R, M = min(R, C);
+        // Group consecutive equal-shape 2D params for strided batched NS.
+        int batch = 1;
+        if ((ne*(long)sizeof(precision_t)) % 16 == 0) {
+            while (i + batch < param_alloc->num_regs) {
+                AllocEntry& nxt = param_alloc->regs[i + batch];
+                if (ndim(nxt.shape) < 2 || nxt.shape[0] != R
+                        || numel(nxt.shape) != ne) {
+                    break;
+                }
+                batch++;
+            }
+        }
+        m->batches[m->num_batches++] = {
+            .offset = offset, .R = R, .C = C, .batch = batch};
+        max_gram = max(max_gram, (long)batch*M*M);
+        max_x = max(max_x, (long)batch*ne);
+        max_batch = max(max_batch, batch);
+        offset += (long)batch*ne;
+        i += batch - 1;
     }
-    m->gram =     {.shape = {max_M, max_M}};
-    m->gram_buf = {.shape = {max_M, max_M}};
-    m->x_buf =    {.shape = {max_M, max_N}};
+    cudaMalloc((void**)&m->ns_norm, max_batch*sizeof(float));
+    cudaMalloc((void**)&m->norm_partials, max_batch*256*sizeof(float));
+    m->gram =     {.shape = {max_gram}};
+    m->gram_buf = {.shape = {max_gram}};
+    m->x_buf =    {.shape = {max_x}};
     alloc_register(alloc, &m->gram);
     alloc_register(alloc, &m->gram_buf);
     alloc_register(alloc, &m->x_buf);
 }
 
-void muon_step(Muon* m, Float weights, Prec grads,
+void muon_step(Muon* m, Float weights, precision_t* param, Prec grads,
         float max_grad_norm, cudaStream_t stream = 0) {
-    int n_grad = (int)numel(grads.shape);
-    int sum_blocks = min((int)grid_size(n_grad), 256);
+    int n_grad = numel(grads.shape);
+    int sum_blocks = min(grid_size(n_grad), 256);
     muon_sum_sq_partials<<<sum_blocks, 256, 0, stream>>>(
         m->norm_partials, grads.data, n_grad);
     muon_sum_sq_reduce<<<1, 256, 0, stream>>>(
         m->grad_norm, m->norm_partials, sum_blocks);
     muon_clip_nesterov<<<grid_size(n_grad), BLOCK_SIZE, 0, stream>>>(
         m->mb.data, grads.data, m->grad_norm,
-        max_grad_norm, 1e-6f, (float)m->momentum, n_grad);
+        max_grad_norm, 1e-6f, m->momentum, n_grad);
 
-    // Per-param NS into workspace; write scaled update back into flat grads.
-    // 1D params already hold their update in-place (scale 1).
-    long offset = 0;
-    for (int _i = 0; _i < m->param_alloc->num_regs; _i++) {
-        AllocEntry& e = m->param_alloc->regs[_i];
-        precision_t* gc_ptr = grads.data + offset;
-        long ne = numel(e.shape);
-        offset += ne;
-        if (ndim(e.shape) < 2) {
-            continue;
-        }
-
-        long R = e.shape[0], C = ne / R;
-        long M = min(R, C);
+    // Batched NS over cached 2D param runs; 1D params stay in-place.
+    for (int i = 0; i < m->num_batches; i++) {
+        MuonBatch b = m->batches[i];
+        precision_t* gc_ptr = grads.data + b.offset;
+        long R = b.R, C = b.C, ne = R*C;
+        long M = min(R, C), K = max(R, C), mm = M*M;
         bool tall = R > C;
-        Prec x = {.data = gc_ptr, .shape = {R, C}};
-        Prec x_buf = {.data = m->x_buf.data, .shape = {R, C}};
-        Prec gram = {.data = m->gram.data, .shape = {M, M}};
-        Prec gram_buf = {.data = m->gram_buf.data, .shape = {M, M}};
+        int batch = b.batch;
 
-        int nblk = min((int)grid_size(ne), 256);
-        muon_sum_sq_partials<<<nblk, 256, 0, stream>>>(
-            m->norm_partials, x.data, (int)ne);
-        muon_sum_sq_reduce<<<1, 256, 0, stream>>>(
+        int nblk = min(grid_size(ne), 256);
+        muon_sum_sq_partials<<<dim3(nblk, batch), 256, 0, stream>>>(
+            m->norm_partials, gc_ptr, ne);
+        muon_sum_sq_reduce<<<dim3(1, batch), 256, 0, stream>>>(
             m->ns_norm, m->norm_partials, nblk);
-        muon_l2_normalize<<<grid_size(ne), BLOCK_SIZE, 0, stream>>>(
-            x.data, m->ns_norm, 1e-7f, (int)ne);
+        muon_l2_normalize<<<dim3(grid_size(ne), batch), BLOCK_SIZE, 0,
+            stream>>>(m->x_buf.data, gc_ptr, m->ns_norm, 1e-7f, ne);
 
-        // 5 steps land in x_buf. 4 = you break it.
-        for (int i = 0; i < 5; ++i) {
-            Prec& src = (i % 2 == 0) ? x : x_buf;
-            Prec& dst = (i % 2 == 0) ? x_buf : x;
-            if (tall) {
-                puf_mm_tn(&src, &src, &gram, stream);
-            } else {
-                puf_mm(&src, &src, &gram, stream);
-            }
-            puf_copy(&gram_buf, &gram, stream);
-            puf_mm_nn(&gram, &gram, &gram_buf, stream,
-                (float)ns_coeffs[i][2], (float)ns_coeffs[i][1]);
-            puf_copy(&dst, &src, stream);
-            if (tall) {
-                puf_mm_nn(&src, &gram_buf, &dst,
-                    stream, 1.0f, (float)ns_coeffs[i][0]);
-            } else {
-                puf_mm_nn(&gram_buf, &src, &dst,
-                    stream, 1.0f, (float)ns_coeffs[i][0]);
-            }
-        }
+        // Start in x_buf so 5 steps land in gc_ptr (step 4 applies scale).
         float scale = sqrtf(fmaxf(1.0f, (float)R / (float)C));
-        muon_store_update<<<grid_size(ne), BLOCK_SIZE, 0, stream>>>(
-            gc_ptr, x_buf.data, scale, (int)ne);
+        for (int s = 0; s < 5; s++) {
+            precision_t* src = (s % 2 == 0) ? m->x_buf.data : gc_ptr;
+            precision_t* dst = (s % 2 == 0) ? gc_ptr : m->x_buf.data;
+            float sc = (s == 4) ? scale : 1.0f;
+            cublas_gemm_batched(
+                tall ? CUBLAS_OP_T : CUBLAS_OP_N,
+                tall ? CUBLAS_OP_N : CUBLAS_OP_T,
+                M, M, K, src, src, m->gram.data, batch, stream, 1.0f);
+            cublas_gemm_batched(CUBLAS_OP_N, CUBLAS_OP_N, M, M, M,
+                m->gram.data, m->gram.data, m->gram_buf.data,
+                batch, stream, ns_coeffs[s][2]);
+            muon_gram_poly<<<dim3(grid_size(mm), batch), BLOCK_SIZE, 0,
+                stream>>>(m->gram_buf.data, m->gram.data, M,
+                ns_coeffs[s][0], ns_coeffs[s][1]);
+            cublas_gemm_batched(CUBLAS_OP_N, CUBLAS_OP_N, R, C, M,
+                tall ? src : m->gram_buf.data,
+                tall ? m->gram_buf.data : src,
+                dst, batch, stream, sc);
+        }
     }
     muon_weight_update<<<grid_size(n_grad), BLOCK_SIZE, 0, stream>>>(
-        weights.data, grads.data, m->lr, 0.0f, n_grad);
+        weights.data, param, grads.data, m->lr, 0.0f, n_grad);
 }
 
 // Train layout is (B, T). Views are sliced each mb; scratch is allocated.

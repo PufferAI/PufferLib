@@ -738,25 +738,23 @@ static Prec init_slot(Prec full, int slot) {
     return {.data = full.data + (long)slot * stride, .shape = {L, A, H}};
 }
 
-// Zero RNN state for agents that just terminated. Same grid as snapshot
-// (L*count*H); non-terminal threads return after one terminal load.
+// Zero RNN state for terminated agents. One warp per agent so non-terminal
+// warps exit after one terminal load with zero divergence.
 __global__ void zero_term_state(Prec state, Float terminals,
         int state_start, int terminal_start, int count) {
-    int L = state.shape[0];
-    int H = state.shape[2];
-    int total = L * count * H;
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx >= total) {
+    int tid = blockIdx.x*blockDim.x + threadIdx.x;
+    int agent = tid / 32;
+    if (agent >= count || terminals.data[terminal_start + agent] == 0.0f) {
         return;
     }
-    int h = idx % H;
-    int rel = (idx / H) % count;
-    int layer = idx / (count * H);
-    if (terminals.data[terminal_start + rel] == 0.0f) {
-        return;
+    int lane = threadIdx.x % 32;
+    int L = state.shape[0], A = state.shape[1], H = state.shape[2];
+    for (int layer = 0; layer < L; layer++) {
+        long base = state_elem_idx(layer, A, state_start + agent, 0, H);
+        for (int h = lane; h < H; h += 32) {
+            state.data[base + h] = from_float(0.0f);
+        }
     }
-    long i = state_elem_idx(layer, (int)state.shape[1], state_start + rel, h, H);
-    state.data[i] = from_float(0.0f);
 }
 
 // Select time t, then agents [start, start+count). Rank-2 has F==0 (zero-term shape);
@@ -848,12 +846,12 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
         Prec mask_b = puf_slice(rollouts.action_mask,  t, sub, n);
 
         // Per-policy state is compact (n agents); local index 0..n-1.
-        int state_n = (int)st->shape[0] * n * (int)st->shape[2];
-        zero_term_state<<<grid_size(state_n), BLOCK_SIZE, 0, stream>>>(
+        zero_term_state<<<grid_size(n*32), BLOCK_SIZE, 0, stream>>>(
             *st, env->terminals, 0, sub, n);
 
         // Carry path: snapshot trainable policy state into per-slot initial_states.
         if (!pol->frozen && t == 0 && rollouts.initial_states.data != NULL) {
+            int state_n = (int)st->shape[0]*n*(int)st->shape[2];
             Prec slot_st = init_slot(rollouts.initial_states, graph_slot);
             snapshot_state<<<grid_size(state_n), BLOCK_SIZE, 0, stream>>>(
                 slot_st, *st, sub, n);
@@ -1557,12 +1555,8 @@ static void train_epoch_gpu(PuffeRL* pufferl, RolloutBuf src, int slot,
                 pufferl->nccl_comm, stream);
         }
         muon_step(&pufferl->muon, primary->master_weights,
+            USE_BF16 ? primary->param.data : NULL,
             pufferl->grad, hypers->max_grad_norm, stream);
-        if (USE_BF16) {
-            int n = numel(primary->param.shape);
-            cast<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
-                primary->param.data, primary->master_weights.data, n);
-        }
     }
     puf_stamp<<<1, 1, 0, stream>>>(st + TE_E);
 }
@@ -1584,7 +1578,8 @@ void train_impl(PuffeRL* pufferl, RolloutBuf* src_arg) {
     if (anneal_lr) {
         float lr_min = hypers->min_lr_ratio * hypers->lr;
         float lr = cosine_annealing(hypers->lr, lr_min, current_epoch, total_epochs);
-        cudaMemcpy(muon->lr, &lr, sizeof(float), cudaMemcpyHostToDevice);
+        cudaMemcpyAsync(muon->lr, &lr, sizeof(float),
+            cudaMemcpyHostToDevice, train_stream);
     }
 
     // Annealed entropy coefficient — same cosine shape as lr. With PG signal
@@ -2066,13 +2061,14 @@ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
             rollout_graph_slots*horizon*num_buffers*sizeof(cudaGraphExec_t));
     }
     pufferl->streams = (cudaStream_t*)calloc(1, num_buffers * sizeof(cudaStream_t));
+    int prio = 0;
+    if (hypers.async && PUF_BACKEND == PUF_CPU) {
+        cudaDeviceGetStreamPriorityRange(NULL, &prio);
+    }
+    unsigned flags = hypers.async ? cudaStreamNonBlocking : cudaStreamDefault;
     for (int i = 0; i < num_buffers; i++) {
-        if (hypers.async) {
-            assert(cudaStreamCreateWithFlags(
-                &pufferl->streams[i], cudaStreamNonBlocking) == cudaSuccess);
-        } else {
-            assert(cudaStreamCreate(&pufferl->streams[i]) == cudaSuccess);
-        }
+        assert(cudaStreamCreateWithPriority(
+            &pufferl->streams[i], flags, prio) == cudaSuccess);
     }
     // CPU rollout workers register their streams in vec_thread_main.
     if (PUF_BACKEND == PUF_GPU) {
