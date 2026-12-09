@@ -2,6 +2,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -501,13 +502,28 @@ static void puf_ini_load_file(Ini* ini, const char* path) {
     fclose(fp);
 }
 
+// Config roots from build.sh: default.ini under PUFFER_ROOT/config, the env's
+// ini under PUFFER_ENV_DIR (or PUFFER_ROOT/config). Web builds use the cwd.
+#ifndef PUFFER_ROOT
+#define PUFFER_ROOT "."
+#endif
+
 static inline void puf_ini_load_env(Ini* ini, const char* env_name,
         int argc, char** argv) {
-    puf_ini_load_file(ini, "config/default.ini");
+    puf_ini_load_file(ini, PUFFER_ROOT "/config/default.ini");
 
     if (strcmp(env_name, "default") != 0) {
         char path[1024];
-        snprintf(path, sizeof(path), "config/%s.ini", env_name);
+        snprintf(path, sizeof(path), PUFFER_ROOT "/config/%s.ini", env_name);
+#ifdef PUFFER_ENV_DIR
+        char env_path[1024];
+        snprintf(env_path, sizeof(env_path), PUFFER_ENV_DIR "/%s.ini", env_name);
+        FILE* env_fp = fopen(env_path, "r");
+        if (env_fp) {
+            fclose(env_fp);
+            snprintf(path, sizeof(path), "%s", env_path);
+        }
+#endif
         puf_ini_load_file(ini, path);
     }
 
@@ -547,6 +563,45 @@ static inline void puf_ini_write(FILE* fp, Ini* ini) {
             fputc('\n', fp);
         }
     }
+}
+
+static inline void puf_json_string(FILE* fp, const char* s) {
+    fputc('"', fp);
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') {
+            fputc('\\', fp);
+            fputc(c, fp);
+        } else if (c < 0x20) {
+            fprintf(fp, "\\u%04x", c);
+        } else {
+            fputc(c, fp);
+        }
+    }
+    fputc('"', fp);
+}
+
+// A dict's numbers and strings as one JSON line. Lists are skipped, and so are
+// NaN and infinities, which JSON cannot represent.
+static inline void puf_dict_write_json(FILE* fp, Dict* dict) {
+    const char* sep = "";
+    fputc('{', fp);
+    for (int i = 0; i < dict->size; i++) {
+        DictItem* item = &dict->items[i];
+        if (item->len > 0 || (!item->str && !isfinite(item->value))) {
+            continue;
+        }
+        fputs(sep, fp);
+        puf_json_string(fp, item->key);
+        fputs(": ", fp);
+        if (item->str) {
+            puf_json_string(fp, item->str);
+        } else {
+            fprintf(fp, "%.17g", item->value);
+        }
+        sep = ", ";
+    }
+    fputs("}\n", fp);
 }
 
 static inline void puf_ini_free(Ini* ini) {

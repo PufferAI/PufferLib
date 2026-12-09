@@ -2965,10 +2965,29 @@ static PuffeRL* eval_make(Ini* ini, TrainContext* ctx, int mode, int render) {
     return p;
 }
 
+// base.run_id, or a millisecond timestamp when none is given.
+static void puf_default_run_id(Ini* ini) {
+    const char* run_id = puf_ini_get_str(ini, "base", "run_id");
+    if (!run_id[0] || strcmp(run_id, "None") == 0) {
+        char buf[64];
+        snprintf(buf, sizeof(buf), "%ld", (long)(1000.0 * wall_clock()));
+        puf_ini_put(ini, "base.run_id", buf);
+    }
+}
+
 EvalResult run_eval(Ini* ini, TrainContext* ctx, int mode, int verbose,
         int render) {
     long n = puf_ini_get(ini, "base", "eval_episodes");
     assert((render || n > 0) && "eval requires positive base.eval_episodes");
+    int logging = !render && puf_ini_get(ini, "base", "log_metrics");
+    // log_metrics: resolve latest once, so the log names the checkpoint that is loaded.
+    char buf[4096];
+    if (logging && puf_checkpoint_path_key(ini, "load_model_path", buf, sizeof(buf)) == buf) {
+        puf_ini_put(ini, "base.load_model_path", buf);
+    }
+    if (logging && puf_checkpoint_path_key(ini, "load_enemy_model_path", buf, sizeof(buf)) == buf) {
+        puf_ini_put(ini, "base.load_enemy_model_path", buf);
+    }
     PuffeRL* p = eval_make(ini, ctx, mode, render);
     EvalResult r = eval_loop(ini, p, mode, verbose, render, n, NULL, 0);
     if (!render) {
@@ -2980,6 +2999,31 @@ EvalResult run_eval(Ini* ini, TrainContext* ctx, int mode, int verbose,
             puf_ini_get_str(ini, "base", "env_name"),
             r.score, r.perf, r.games, nparams);
         fflush(stdout);
+    }
+    // log_metrics: append the result and what was evaluated to RUN_ID.eval.jsonl or .match.jsonl.
+    if (logging) {
+        // The env counters are cumulative, so reading them again gives the loop's final log.
+        Dict final_log = {0};
+        trainer_eval_log(p, &final_log);
+        puf_default_run_id(ini);
+        char dir[2048], path[4096];
+        snprintf(dir, sizeof(dir), "%s/%s", puf_ini_get_str(ini, "base", "log_dir"),
+            puf_ini_get_str(ini, "base", "env_name"));
+        mkdir_p(dir);
+        snprintf(path, sizeof(path), "%s/%s.%s.jsonl", dir,
+            puf_ini_get_str(ini, "base", "run_id"), mode == EVAL_MATCH ? "match" : "eval");
+        dict_set_str(&final_log, "load_model_path",
+            puf_ini_get_str(ini, "base", "load_model_path"));
+        if (mode == EVAL_MATCH) {
+            dict_set_str(&final_log, "load_enemy_model_path",
+                puf_ini_get_str(ini, "base", "load_enemy_model_path"));
+        }
+        dict_set(&final_log, "seed", puf_ini_get(ini, "base", "seed"));
+        FILE* fp = fopen(path, "a");
+        assert(fp && "failed to open eval log for writing");
+        puf_dict_write_json(fp, &final_log);
+        fclose(fp);
+        dict_clear(&final_log);
     }
     close_pufferl(p);
     return r;
@@ -3025,6 +3069,21 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
     if (ctx->artifact_owner) {
         mkdir_p(checkpoint_dir);
         mkdir_p(log_dir);
+    }
+    // [base] log_metrics: each log interval as a JSON line in RUN_ID.jsonl for live readers
+    // (wandb, plots), with the config written to RUN_ID.ini up front.
+    FILE* metrics_fp = NULL;
+    if (ctx->artifact_owner && puf_ini_get(ini, "base", "log_metrics")) {
+        char path[4096];
+        snprintf(path, sizeof(path), "%s/%s.ini", log_dir, run_id);
+        FILE* fp = fopen(path, "w");
+        assert(fp && "failed to open log for writing");
+        fprintf(fp, "# PufferLib log v1\n");
+        puf_ini_write(fp, ini);
+        fclose(fp);
+        snprintf(path, sizeof(path), "%s/%s.jsonl", log_dir, run_id);
+        metrics_fp = fopen(path, "w");
+        assert(metrics_fp && "failed to open metrics for writing");
     }
 
     PuffeRL* pufferl = create_pufferl(ini, ctx);
@@ -3203,7 +3262,14 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
         if (episodes && dict_find(&new_log, target_key)) {
             puf_log_history_add(&log_history, &last_log);
         }
+        if (metrics_fp) {
+            puf_dict_write_json(metrics_fp, &new_log);
+            fflush(metrics_fp);
+        }
         dict_clear(&new_log);
+    }
+    if (metrics_fp) {
+        fclose(metrics_fp);
     }
 
     // TrainResult curve: bin-mean over log_history (same as artifact metrics).
@@ -3420,12 +3486,7 @@ TrainResult launch_train(Ini* ini) {
     assert(horizon % ADV_VEC_WIDTH == 0
         && "train.horizon must be a multiple of ADV_VEC_WIDTH (4 float / 8 bf16)");
 
-    const char* run_id = puf_ini_get_str(ini, "base", "run_id");
-    if (!run_id[0] || strcmp(run_id, "None") == 0) {
-        char buf[64];
-        snprintf(buf, sizeof(buf), "%ld", (long)(1000.0 * wall_clock()));
-        puf_ini_put(ini, "base.run_id", buf);
-    }
+    puf_default_run_id(ini);
 
     int nccl_pipe[2] = {-1, -1};
     if (world_size > 1) {
