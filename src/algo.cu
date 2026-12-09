@@ -575,10 +575,7 @@ __global__ void assemble_decoder_grad(
 Prec encoder_forward(void* w, void* activations, Prec input, cudaStream_t stream) {
     EncoderWeights* ew = (EncoderWeights*)w;
     EncoderActivations* a = (EncoderActivations*)activations;
-    // Train acts register saved_input; rollout acts leave it null.
-    if (a->saved_input.data) {
-        puf_copy(&a->saved_input, &input, stream);
-    }
+    a->saved_input = input;
     puf_mm(&input, &ew->weight, &a->out, stream);
     return a->out;
 }
@@ -610,11 +607,9 @@ void encoder_reg_train(void* w, void* activations,
     EncoderActivations* a = (EncoderActivations*)activations;
     *a = (EncoderActivations){
         .out =              {.shape = {B_TT, ew->out_dim}},
-        .saved_input =      {.shape = {B_TT, ew->in_dim}},
         .wgrad_scratch =    {.shape = {ew->out_dim, ew->in_dim}},
     };
     alloc_register(acts, &a->out);
-    alloc_register(acts, &a->saved_input);
     alloc_register(grads, &a->wgrad_scratch);
 }
 
@@ -635,9 +630,7 @@ void* encoder_create_weights(void* self) {
 Prec decoder_forward(void* w, void* activations, Prec input, cudaStream_t stream) {
     DecoderWeights* dw = (DecoderWeights*)w;
     DecoderActivations* a = (DecoderActivations*)activations;
-    if (a->saved_input.data) {
-        puf_copy(&a->saved_input, &input, stream);
-    }
+    a->saved_input = input;
     puf_mm(&input, &dw->weight, &a->out, stream);
     return a->out;
 }
@@ -669,13 +662,11 @@ void decoder_reg_train(void* w, void* activations,
     *a = (DecoderActivations){
         .out =              {.shape = {B_TT, od1}},
         .grad_out =         {.shape = {B_TT, od1}},
-        .saved_input =      {.shape = {B_TT, dw->hidden_dim}},
         .grad_input =       {.shape = {B_TT, dw->hidden_dim}},
         .wgrad_scratch =    {.shape = {od1, dw->hidden_dim}},
         .logstd_scratch =   {.shape = {1, dw->output_dim}},
     };
     alloc_register(acts, &a->out);
-    alloc_register(acts, &a->saved_input);
     alloc_register(acts, &a->grad_out);
     alloc_register(acts, &a->grad_input);
     alloc_register(grads, &a->wgrad_scratch);
@@ -722,7 +713,6 @@ struct MinGRUActivations {
     // Rollout
     Prec* combined;       // (B rollout, 3*T)[num_layers]
     Prec out;             // (B rollout, T)
-    Prec next_state;      // (B rollout, T)
     // Training
     Prec* saved_inputs;   // (B, TT, T)[num_layers]
     PrefixScan* scan_bufs;           // [num_layers]
@@ -787,10 +777,8 @@ void mingru_reg_train(void* w, void* activations,
             .grad_state =       {.shape = {B, 1, H}},
             .grad_input =       {.shape = {B, TT, H}},
         };
-        a->saved_inputs[i]  = {.shape = {B, TT, H}};
         a->combined_bufs[i] = {.shape = {B_TT, 3 * H}};
         a->wgrad_scratch[i] = {.shape = {3 * H, H}};
-        alloc_register(acts, &a->saved_inputs[i]);
         alloc_register(acts, &a->combined_bufs[i]);
         alloc_register(acts, &a->scan_bufs[i].out);
         alloc_register(acts, &a->scan_bufs[i].next_state);
@@ -813,9 +801,7 @@ void mingru_reg_rollout(void* weights, void* activations,
         alloc_register(alloc, &a->combined[i]);
     }
     a->out = {.shape = {B_inf, H}};
-    a->next_state = {.shape = {B_inf, H}};
     alloc_register(alloc, &a->out);
-    alloc_register(alloc, &a->next_state);
 }
 
 void* mingru_create_weights(void* self) {
@@ -838,9 +824,8 @@ Prec mingru_forward(void* w, Prec x, Prec state,
         Prec state_i = mingru_state_layer(state, i, 0, B);
         puf_mm(&x, &m->weights[i], &a->combined[i], stream);
         mingru_gate<<<grid_size(B*H), BLOCK_SIZE, 0, stream>>>(
-            a->out.data, a->next_state.data,
+            a->out.data, state_i.data,
             a->combined[i].data, state_i.data, x.data, H, B);
-        puf_copy(&state_i, &a->next_state, stream);
         x = a->out;
     }
     return x;
@@ -852,7 +837,7 @@ Prec mingru_forward_train(void* w, Prec x, Prec state, Prec terminals,
     MinGRUActivations* a = (MinGRUActivations*)activations;
     int B = (int)x.shape[0];
     for (int i = 0; i < m->num_layers; i++) {
-        puf_copy(&a->saved_inputs[i], &x, stream);
+        a->saved_inputs[i] = x;
         Prec state_i = mingru_state_layer(state, i, agent_off, B);
         puf_mm(&x, &m->weights[i], &a->combined_bufs[i], stream);
         PrefixScan& scan = a->scan_bufs[i];
