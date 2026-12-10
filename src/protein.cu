@@ -642,7 +642,7 @@ void protein_sweep_observe(ProteinSweep *sw, const float *norm_params,
             return;
         }
     }
-    if (sw->cost_dim >= 0 && norm_params[sw->cost_dim] <= -1.0f) {
+    if (sw->cost_dim >= 0 && norm_params[sw->cost_dim] < -1.0f) {
         return;
     }
     if (sw->succ_n >= sw->success_cap) {
