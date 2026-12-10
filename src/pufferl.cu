@@ -2826,7 +2826,14 @@ void run_sweep(Ini* ini, const char* exe_path) {
             continue;
         }
         // points[]: learning-curve downsample, or 1 final score (e.g. selfplay).
+        float final_cost_norm = space->cost_idx >= 0 ? job->sample[space->cost_idx] : 0.0f;
         for (int pi = 0; pi < job->result.points; pi++) {
+            if (space->cost_idx >= 0) {
+                assert(pi + 1 == job->result.points || job->result.step_points[pi] > 0);
+                job->sample[space->cost_idx] = pi + 1 < job->result.points
+                    ? space_normalize(&space->spaces[space->cost_idx], job->result.step_points[pi])
+                    : final_cost_norm;
+            }
             protein_sweep_observe(protein, job->sample,
                 job->result.scores[pi], job->result.costs[pi], 0);
         }
@@ -3213,9 +3220,8 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
     int points = use_selfplay ? 1 : puf_ini_get(ini, "sweep", "downsample");
     assert(points >= 1 && points <= TRAIN_RESULT_MAX_POINTS
         && "sweep.downsample must be in [1, TRAIN_RESULT_MAX_POINTS]");
-    result.points = points;
-
-    if (log_history.size == 0 || points == 1) {
+    result.points = (log_history.size == 0 || points == 1) ? 1 : points;
+    if (result.points == 1) {
         result.scores[0] = result.score;
         result.costs[0] = result.cost;
         result.step_points[0] = result.steps;
