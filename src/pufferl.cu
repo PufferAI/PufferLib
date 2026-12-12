@@ -216,6 +216,38 @@ __global__ void cast_rew_term(
     }
 }
 
+// Fused rollout ingest: copies/casts obs, rewards, terminals, and (when discrete)
+// action_mask in a single kernel launch. Uses 128-bit vectorized copies when obs
+// is already precision_t and 16B-aligned.
+__global__ void rollout_ingest_kernel(
+        precision_t* __restrict__ obs_dst, const obs_t* __restrict__ obs_src, int n_obs,
+        precision_t* __restrict__ rew_dst, const float* __restrict__ rew_src,
+        precision_t* __restrict__ term_dst, const float* __restrict__ term_src, int n_agents,
+        precision_t* __restrict__ mask_dst, const unsigned char* __restrict__ mask_src, int n_mask,
+        bool obs_vec16) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (obs_vec16) {
+        constexpr int V = 16 / (int)sizeof(precision_t);
+        int n_v = n_obs / V;
+        if (idx < n_v) {
+            ((uint4*)obs_dst)[idx] = ((const uint4*)obs_src)[idx];
+        }
+    } else if (idx < n_obs) {
+        if constexpr (sizeof(obs_t) == sizeof(precision_t)) {
+            obs_dst[idx] = *(const precision_t*)&obs_src[idx];
+        } else {
+            obs_dst[idx] = from_float((float)obs_src[idx]);
+        }
+    }
+    if (idx < n_agents) {
+        rew_dst[idx] = from_float(rew_src[idx]);
+        term_dst[idx] = from_float(term_src[idx]);
+    }
+    if (mask_dst != NULL && idx < n_mask) {
+        mask_dst[idx] = from_float((float)mask_src[idx]);
+    }
+}
+
 // Allocates large buffers (params/acts/grads) in contiguous memory.
 struct AllocEntry {
     void** data_ptr;
@@ -634,10 +666,12 @@ __global__ void sample_logits(
             env_actions[aidx] = stored;
         }
     } else {
+        constexpr int k_act_sizes[NUM_ATNS] = ACT_SIZES;
         int logits_offset = 0;
         int mask_base = idx * mask_stride;
-        for (int h = 0; h < num_atns; h++) {
-            int A = act_sizes[h];
+        #pragma unroll
+        for (int h = 0; h < NUM_ATNS; h++) {
+            const int A = k_act_sizes[h];
             float cache[PPO_MAX_HEAD_A];
             float logsumexp = ppo_discrete_logsumexp(
                 logits, logits_base, logits_offset, A, action_mask, mask_base, cache);
@@ -794,34 +828,31 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
     int start = buf * block_size;
     int* layout = vec->policy_layout;
 
-    // Copy observations, rewards, terminals from GPU env buffers to rollout buffer
+    // Copy/cast observations, rewards, terminals, and (if discrete) action_mask in one launch.
     ObsTensor* obs_env = &env->obs;
-    int n = block_size * obs_env->shape[1];
+    int n_obs = block_size * (int)obs_env->shape[1];
     Prec obs_dst = puf_slice(rollouts.observations, t, start, block_size);
-    // Env obs -> rollout: D2D if same type, else cast (float/uchar → precision_t).
-    if (sizeof(obs_t) == sizeof(precision_t)) {
-        cudaMemcpyAsync(obs_dst.data,
-            obs_env->data + (long)start * obs_env->shape[1],
-            n * sizeof(precision_t), cudaMemcpyDeviceToDevice, stream);
-    } else {
-        cast<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
-            obs_dst.data, obs_env->data + (long)start * obs_env->shape[1], n);
-    }
-
+    const obs_t* obs_src = obs_env->data + (long)start * obs_env->shape[1];
     Prec rew_dst = puf_slice(rollouts.rewards, t, start, block_size);
     Prec term_dst = puf_slice(rollouts.terminals, t, start, block_size);
-    cast_rew_term<<<grid_size(block_size), BLOCK_SIZE, 0, stream>>>(
-        rew_dst.data, env->rewards.data + start,
-        term_dst.data, env->terminals.data + start, block_size);
-
-    // Mask always allocated (env-written or synthetic all-ones). Continuous ignores it in sample.
     int mask_size = rollouts.action_mask.shape[2];
     int mask_stride = mask_size;
     Prec mask_slice = puf_slice(rollouts.action_mask, t, start, block_size);
-    cast<<<grid_size(block_size * mask_size), BLOCK_SIZE, 0, stream>>>(
-        mask_slice.data,
-        env->action_mask.data + (long)start * mask_size,
-        block_size * mask_size);
+    int n_mask = pufferl->is_continuous ? 0 : (block_size * mask_size);
+    constexpr int V16 = 16 / (int)sizeof(precision_t);
+    bool obs_vec16 = (sizeof(obs_t) == sizeof(precision_t))
+        && ((uintptr_t)obs_dst.data & 15) == 0
+        && ((uintptr_t)obs_src & 15) == 0
+        && (n_obs % V16) == 0;
+    int n_obs_work = obs_vec16 ? (n_obs / V16) : n_obs;
+    int ingest_work = max(max(n_obs_work, block_size), n_mask);
+    rollout_ingest_kernel<<<grid_size(ingest_work), BLOCK_SIZE, 0, stream>>>(
+        obs_dst.data, obs_src, n_obs,
+        rew_dst.data, env->rewards.data + start,
+        term_dst.data, env->terminals.data + start, block_size,
+        pufferl->is_continuous ? NULL : mask_slice.data,
+        env->action_mask.data + (long)start * mask_size, n_mask,
+        obs_vec16);
 
     // Per-policy forward: layout[b]..layout[b+1) within each buffer chunk.
     long act_cols = env->actions.shape[1];
@@ -845,9 +876,13 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
         Prec val_b  = puf_slice(rollouts.values,       t, sub, n);
         Prec mask_b = puf_slice(rollouts.action_mask,  t, sub, n);
 
-        // Per-policy state is compact (n agents); local index 0..n-1.
-        zero_term_state<<<grid_size(n*32), BLOCK_SIZE, 0, stream>>>(
-            *st, env->terminals, 0, sub, n);
+        // At t==0 (or non-MinGRU nets), zero_term_state must run before snapshot_state.
+        // For t>0 on MinGRU, fuse terminal reset directly into mingru_forward_with_terms!
+        bool fuse_term_reset = (t > 0) && (pol->arch.network.forward == mingru_forward);
+        if (!fuse_term_reset) {
+            zero_term_state<<<grid_size(n*32), BLOCK_SIZE, 0, stream>>>(
+                *st, env->terminals, 0, sub, n);
+        }
 
         // Carry path: snapshot trainable policy state into per-slot initial_states.
         if (!pol->frozen && t == 0 && rollouts.initial_states.data != NULL) {
@@ -857,7 +892,8 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
                 slot_st, *st, sub, n);
         }
 
-        Prec dec = arch_forward(&pol->arch, *w, *acts, obs_b, *st, stream);
+        Prec dec = arch_forward_with_terms(&pol->arch, *w, *acts, obs_b, *st,
+            fuse_term_reset ? (env->terminals.data + sub) : NULL, stream);
 
         Prec p_logstd = {};
         DecoderWeights* dw = (DecoderWeights*)w->decoder;
@@ -1267,11 +1303,11 @@ static void rollout_start(PuffeRL* p) {
         int H = p->hypers.horizon;
         for (int t = 0; t < H; t++) {
             int base = t * EV_T;
-            cudaEventRecord(ev[base + MODEL_START], stream);
+            if (!first) cudaEventRecord(ev[base + MODEL_START], stream);
             pufferl_forward_step(p, 0, t, stream);
-            cudaEventRecord(ev[base + MODEL_END], stream);
+            if (!first) cudaEventRecord(ev[base + MODEL_END], stream);
             puf_step(p->vec->envs);
-            cudaEventRecord(ev[base + ENV_END], stream);
+            if (!first) cudaEventRecord(ev[base + ENV_END], stream);
         }
         if (first) {
             cudaGraph_t graph;
@@ -1479,8 +1515,10 @@ static void train_epoch_gpu(PuffeRL* pufferl, RolloutBuf src, int slot,
         rollouts->terminals.data, src.terminals.data, T, B, 1);
     transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
         rollouts->values.data, src.values.data, T, B, 1);
-    transpose_102<<<grid_size(T * B * mask_c), BLOCK_SIZE, 0, stream>>>(
-        rollouts->action_mask.data, src.action_mask.data, T, B, mask_c);
+    if (!pufferl->is_continuous) {
+        transpose_102<<<grid_size(T * B * mask_c), BLOCK_SIZE, 0, stream>>>(
+            rollouts->action_mask.data, src.action_mask.data, T, B, mask_c);
+    }
 
     clamp_precision_kernel<<<grid_size(
         numel(rollouts->rewards.shape)), BLOCK_SIZE, 0, stream>>>(

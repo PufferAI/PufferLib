@@ -227,8 +227,9 @@ __device__ __forceinline__ float lerp(float a, float b, float w) {
 }
 
 // Rollout MinGRU step: h = (1-z)*h + z*h_tilde, highway x = s*h + (1-s)*x.
+// Optional terms[b] != 0 zeros prior state (fuses zero_term_state for t > 0).
 __global__ void mingru_gate(precision_t* x, precision_t* state,
-        const precision_t* combined, int H, int B) {
+        const precision_t* combined, const float* __restrict__ terms, int H, int B) {
     int idx = blockIdx.x*blockDim.x + threadIdx.x;
     if (idx >= B*H) {
         return;
@@ -241,7 +242,7 @@ __global__ void mingru_gate(precision_t* x, precision_t* state,
     float hidden = to_float(combined[combined_base + h]);
     float gate = to_float(combined[combined_base + H + h]);
     float proj = to_float(combined[combined_base + 2*H + h]);
-    float sv = to_float(state[idx]);
+    float sv = (terms != NULL && terms[b] != 0.0f) ? 0.0f : to_float(state[idx]);
     float xv = to_float(x[idx]);
 
     float z = sigmoid(gate);
@@ -251,6 +252,36 @@ __global__ void mingru_gate(precision_t* x, precision_t* state,
 
     x[idx] = from_float(lerp(xv, h_out, sigmoid(proj)));
 }
+
+#ifndef PRECISION_FLOAT
+// Vectorized bfloat162 rollout gate for even H, with optional fused term reset.
+__global__ void mingru_gate_v2(__nv_bfloat162* __restrict__ x,
+        __nv_bfloat162* __restrict__ state,
+        const __nv_bfloat162* __restrict__ combined,
+        const float* __restrict__ terms, int H2, int B) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= B * H2) return;
+    int b = idx / H2;
+    int h2 = idx - b * H2;
+    int cbase = b * 3 * H2;
+    float2 hv = __bfloat1622float2(__ldg(&combined[cbase + h2]));
+    float2 gv = __bfloat1622float2(__ldg(&combined[cbase + H2 + h2]));
+    float2 pv = __bfloat1622float2(__ldg(&combined[cbase + 2 * H2 + h2]));
+    float2 sv = (terms != NULL && __ldg(&terms[b]) != 0.0f)
+        ? make_float2(0.0f, 0.0f) : __bfloat1622float2(state[idx]);
+    float2 xv = __bfloat1622float2(x[idx]);
+    float2 z = make_float2(sigmoid(gv.x), sigmoid(gv.y));
+    float2 ht = make_float2(
+        (hv.x >= 0.0f) ? hv.x + 0.5f : sigmoid(hv.x),
+        (hv.y >= 0.0f) ? hv.y + 0.5f : sigmoid(hv.y));
+    float2 ho = make_float2(lerp(sv.x, ht.x, z.x), lerp(sv.y, ht.y, z.y));
+    state[idx] = __float22bfloat162_rn(ho);
+    x[idx] = __float22bfloat162_rn(make_float2(
+        lerp(xv.x, ho.x, sigmoid(pv.x)),
+        lerp(xv.y, ho.y, sigmoid(pv.y))));
+}
+
+#endif
 
 // Train scan buffers. Fwd caches h_prev; bwd writes grads in-place.
 struct PrefixScan {
@@ -484,6 +515,309 @@ __global__ void mingru_scan_backward_row(PrefixScan scan,
         __syncthreads();
     }
 }
+
+#ifndef PRECISION_FLOAT
+// Software-pipelined bfloat162 sequential scan (for short T, high B*H occupancy).
+template<int U>
+__global__ void mingru_scan_forward_seq_v2(PrefixScan scan) {
+    int T_seq = scan.T, H2 = scan.H >> 1, B = scan.B;
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= B * H2) return;
+    int b = idx / H2;
+    int h2 = idx - b * H2;
+    int H3_2 = 3 * H2;
+    long bHT2 = (long)b * H2 * T_seq;
+    const __nv_bfloat162* __restrict__ c = (const __nv_bfloat162*)scan.combined_ptr + 3 * bHT2 + h2;
+    const __nv_bfloat162* __restrict__ input = (const __nv_bfloat162*)scan.input_ptr + bHT2 + h2;
+    const precision_t* __restrict__ terms = scan.terminals_ptr ? scan.terminals_ptr + (long)b * T_seq : NULL;
+    __nv_bfloat162* __restrict__ out = (__nv_bfloat162*)scan.out.data + bHT2 + h2;
+    __nv_bfloat162* __restrict__ scan_h = (__nv_bfloat162*)scan.scan_h.data + bHT2 + h2;
+
+    float2 ht = __bfloat1622float2(((const __nv_bfloat162*)scan.state_ptr)[idx]);
+    int t = 0;
+    for (; t + U <= T_seq; t += U) {
+        __nv_bfloat162 ch[U], cg[U], cp[U], ci[U];
+        bool tm[U];
+        #pragma unroll
+        for (int u = 0; u < U; ++u) {
+            int off = (t + u) * H3_2;
+            ch[u] = __ldg(&c[off]);
+            cg[u] = __ldg(&c[off + H2]);
+            cp[u] = __ldg(&c[off + 2 * H2]);
+            ci[u] = __ldg(&input[(t + u) * H2]);
+            tm[u] = (terms != NULL) && (to_float(__ldg(&terms[t + u])) != 0.0f);
+        }
+        __nv_bfloat162 o_buf[U], sh_buf[U];
+        #pragma unroll
+        for (int u = 0; u < U; ++u) {
+            if (tm[u]) ht = make_float2(0.0f, 0.0f);
+            sh_buf[u] = __float22bfloat162_rn(ht);
+            float2 hv = __bfloat1622float2(ch[u]);
+            float2 gv = __bfloat1622float2(cg[u]);
+            float2 pv = __bfloat1622float2(cp[u]);
+            float2 xv = __bfloat1622float2(ci[u]);
+            float2 h_tilde = make_float2(
+                (hv.x >= 0.0f) ? hv.x + 0.5f : sigmoid(hv.x),
+                (hv.y >= 0.0f) ? hv.y + 0.5f : sigmoid(hv.y));
+            float2 z = make_float2(sigmoid(gv.x), sigmoid(gv.y));
+            float2 s = make_float2(sigmoid(pv.x), sigmoid(pv.y));
+            ht.x = lerp(ht.x, h_tilde.x, z.x);
+            ht.y = lerp(ht.y, h_tilde.y, z.y);
+            o_buf[u] = __float22bfloat162_rn(make_float2(lerp(xv.x, ht.x, s.x), lerp(xv.y, ht.y, s.y)));
+            ht = __bfloat1622float2(__float22bfloat162_rn(ht));
+        }
+        #pragma unroll
+        for (int u = 0; u < U; ++u) {
+            scan_h[(t + u) * H2] = sh_buf[u];
+            out[(t + u) * H2] = o_buf[u];
+        }
+    }
+    for (; t < T_seq; ++t) {
+        if (terms != NULL && to_float(__ldg(&terms[t])) != 0.0f) ht = make_float2(0.0f, 0.0f);
+        scan_h[t * H2] = __float22bfloat162_rn(ht);
+        int off = t * H3_2;
+        float2 hv = __bfloat1622float2(__ldg(&c[off]));
+        float2 gv = __bfloat1622float2(__ldg(&c[off + H2]));
+        float2 pv = __bfloat1622float2(__ldg(&c[off + 2 * H2]));
+        float2 xv = __bfloat1622float2(__ldg(&input[t * H2]));
+        float2 h_tilde = make_float2(
+            (hv.x >= 0.0f) ? hv.x + 0.5f : sigmoid(hv.x),
+            (hv.y >= 0.0f) ? hv.y + 0.5f : sigmoid(hv.y));
+        ht.x = lerp(ht.x, h_tilde.x, sigmoid(gv.x));
+        ht.y = lerp(ht.y, h_tilde.y, sigmoid(gv.y));
+        out[t * H2] = __float22bfloat162_rn(make_float2(
+            lerp(xv.x, ht.x, sigmoid(pv.x)), lerp(xv.y, ht.y, sigmoid(pv.y))));
+        ht = __bfloat1622float2(__float22bfloat162_rn(ht));
+    }
+}
+
+// Cooperative multi-warp tiled scan (bfloat162, H % 64 == 0). Zero global memory ops in serial loop!
+template<int NW, int K>
+__global__ void mingru_scan_forward_tiled_v2(PrefixScan scan) {
+    constexpr int TILE_T = NW * K;
+    int T_seq = scan.T, H2 = scan.H >> 1;
+    int hx = threadIdx.x, wy = threadIdx.y;
+    int h2 = blockIdx.y * 32 + hx, b = blockIdx.x, H3_2 = 3 * H2;
+    long bHT2 = (long)b * H2 * T_seq;
+    const __nv_bfloat162* __restrict__ c_base = (const __nv_bfloat162*)scan.combined_ptr + 3 * bHT2 + h2;
+    const __nv_bfloat162* __restrict__ in_base = (const __nv_bfloat162*)scan.input_ptr + bHT2 + h2;
+    const precision_t* __restrict__ terms = scan.terminals_ptr ? scan.terminals_ptr + (long)b * T_seq : NULL;
+    __nv_bfloat162* __restrict__ out_base = (__nv_bfloat162*)scan.out.data + bHT2 + h2;
+    __nv_bfloat162* __restrict__ sh_base = (__nv_bfloat162*)scan.scan_h.data + bHT2 + h2;
+
+    __shared__ float2 sm_z[TILE_T][32];
+    __shared__ float2 sm_ht[TILE_T][32];
+    __shared__ uint32_t sm_term_mask;
+
+    float2 h_t = (wy == 0) ? __bfloat1622float2(((const __nv_bfloat162*)scan.state_ptr)[(long)b * H2 + h2]) : make_float2(0.0f, 0.0f);
+    for (int t0 = 0; t0 < T_seq; t0 += TILE_T) {
+        int nloc = min(TILE_T, T_seq - t0);
+        if (wy == 0) {
+            bool is_term = (hx < nloc && terms != NULL) ? (to_float(__ldg(&terms[t0 + hx])) != 0.0f) : false;
+            uint32_t mask = __ballot_sync(0xffffffff, is_term);
+            if (hx == 0) sm_term_mask = mask;
+        }
+        float2 xv_reg[K], sv_reg[K];
+        #pragma unroll
+        for (int k = 0; k < K; ++k) {
+            int i = wy * K + k, t = t0 + i;
+            if (t < T_seq) {
+                int off = t * H3_2;
+                float2 hv = __bfloat1622float2(__ldg(&c_base[off]));
+                float2 gv = __bfloat1622float2(__ldg(&c_base[off + H2]));
+                float2 pv = __bfloat1622float2(__ldg(&c_base[off + 2 * H2]));
+                xv_reg[k] = __bfloat1622float2(__ldg(&in_base[t * H2]));
+                sv_reg[k] = make_float2(sigmoid(pv.x), sigmoid(pv.y));
+                sm_z[i][hx] = make_float2(sigmoid(gv.x), sigmoid(gv.y));
+                sm_ht[i][hx] = make_float2(
+                    (hv.x >= 0.0f) ? (hv.x + 0.5f) : sigmoid(hv.x),
+                    (hv.y >= 0.0f) ? (hv.y + 0.5f) : sigmoid(hv.y));
+            }
+        }
+        __syncthreads();
+        if (wy == 0) {
+            uint32_t tmask = sm_term_mask;
+            #pragma unroll
+            for (int i = 0; i < TILE_T; ++i) {
+                if (i < nloc) {
+                    if (tmask & (1u << i)) h_t = make_float2(0.0f, 0.0f);
+                    float2 hp = h_t, z = sm_z[i][hx], ht = sm_ht[i][hx];
+                    float2 h_new = make_float2(lerp(hp.x, ht.x, z.x), lerp(hp.y, ht.y, z.y));
+                    sm_z[i][hx] = hp; sm_ht[i][hx] = h_new;
+                    h_t = __bfloat1622float2(__float22bfloat162_rn(h_new));
+                }
+            }
+        }
+        __syncthreads();
+        #pragma unroll
+        for (int k = 0; k < K; ++k) {
+            int i = wy * K + k, t = t0 + i;
+            if (t < T_seq) {
+                sh_base[t * H2] = __float22bfloat162_rn(sm_z[i][hx]);
+                float2 h_new = sm_ht[i][hx];
+                out_base[t * H2] = __float22bfloat162_rn(make_float2(
+                    lerp(xv_reg[k].x, h_new.x, sv_reg[k].x),
+                    lerp(xv_reg[k].y, h_new.y, sv_reg[k].y)));
+            }
+        }
+        __syncthreads();
+    }
+}
+
+template<int NW, int K>
+__global__ void mingru_scan_backward_tiled_v2(PrefixScan scan, const precision_t* __restrict__ grad_out) {
+    constexpr int TILE_T = NW * K;
+    int T_seq = scan.T, H2 = scan.H >> 1;
+    int hx = threadIdx.x, wy = threadIdx.y;
+    int h2 = blockIdx.y * 32 + hx, b = blockIdx.x, H3_2 = 3 * H2;
+    long bHT2 = (long)b * H2 * T_seq;
+    __nv_bfloat162* __restrict__ c_base = (__nv_bfloat162*)scan.combined_ptr + 3 * bHT2 + h2;
+    __nv_bfloat162* __restrict__ sh_base = (__nv_bfloat162*)scan.scan_h.data + bHT2 + h2;
+    const __nv_bfloat162* __restrict__ in_base = (const __nv_bfloat162*)scan.input_ptr + bHT2 + h2;
+    const __nv_bfloat162* __restrict__ gout_base = (const __nv_bfloat162*)grad_out + bHT2 + h2;
+    const precision_t* __restrict__ terms = scan.terminals_ptr ? scan.terminals_ptr + (long)b * T_seq : NULL;
+
+    __shared__ float2 sm_z[TILE_T][32];
+    __shared__ float2 sm_go[TILE_T][32];
+    __shared__ float2 sm_s[TILE_T][32];
+    __shared__ uint32_t sm_term_mask;
+
+    float2 dh = make_float2(0.0f, 0.0f);
+    int num_tiles = (T_seq + TILE_T - 1) / TILE_T;
+    for (int tile = num_tiles - 1; tile >= 0; --tile) {
+        int t0 = tile * TILE_T, nloc = min(TILE_T, T_seq - t0);
+        if (wy == 0) {
+            bool is_term = (hx < nloc && terms != NULL) ? (to_float(__ldg(&terms[t0 + hx])) != 0.0f) : false;
+            uint32_t mask = __ballot_sync(0xffffffff, is_term);
+            if (hx == 0) sm_term_mask = mask;
+        }
+        float2 hv_reg[K], ht_reg[K], hp_reg[K], z_reg[K];
+        #pragma unroll
+        for (int k = 0; k < K; ++k) {
+            int i = wy * K + k, t = t0 + i;
+            if (t < T_seq) {
+                int cur = t * H2, off = t * H3_2;
+                float2 hp = __bfloat1622float2(sh_base[cur]), hv = __bfloat1622float2(c_base[off]);
+                float2 gv = __bfloat1622float2(c_base[off + H2]), pv = __bfloat1622float2(c_base[off + 2 * H2]);
+                float2 xv = __bfloat1622float2(__ldg(&in_base[cur])), go = __bfloat1622float2(__ldg(&gout_base[cur]));
+                float2 z = make_float2(sigmoid(gv.x), sigmoid(gv.y));
+                float2 ht = make_float2(
+                    (hv.x >= 0.0f) ? (hv.x + 0.5f) : sigmoid(hv.x),
+                    (hv.y >= 0.0f) ? (hv.y + 0.5f) : sigmoid(hv.y));
+                float2 h_t = make_float2(lerp(hp.x, ht.x, z.x), lerp(hp.y, ht.y, z.y));
+                float2 s = make_float2(sigmoid(pv.x), sigmoid(pv.y));
+                sh_base[cur] = __float22bfloat162_rn(make_float2(go.x * (1.0f - s.x), go.y * (1.0f - s.y)));
+                c_base[off + 2 * H2] = __float22bfloat162_rn(make_float2(
+                    go.x * (h_t.x - xv.x) * s.x * (1.0f - s.x),
+                    go.y * (h_t.y - xv.y) * s.y * (1.0f - s.y)));
+                hv_reg[k] = hv; ht_reg[k] = ht; hp_reg[k] = hp; z_reg[k] = z;
+                sm_z[i][hx] = z; sm_go[i][hx] = go; sm_s[i][hx] = s;
+            }
+        }
+        __syncthreads();
+        if (wy == 0) {
+            uint32_t tmask = sm_term_mask;
+            for (int i = nloc - 1; i >= 0; --i) {
+                float2 z = sm_z[i][hx], go = sm_go[i][hx], s = sm_s[i][hx];
+                float2 dht = make_float2(fmaf(go.x, s.x, dh.x), fmaf(go.y, s.y, dh.y));
+                sm_z[i][hx] = dht;
+                if (tmask & (1u << i)) dh = make_float2(0.0f, 0.0f);
+                else dh = make_float2(dht.x * (1.0f - z.x), dht.y * (1.0f - z.y));
+            }
+        }
+        __syncthreads();
+        #pragma unroll
+        for (int k = 0; k < K; ++k) {
+            int i = wy * K + k, t = t0 + i;
+            if (t < T_seq) {
+                int off = t * H3_2;
+                float2 dht = sm_z[i][hx], z = z_reg[k], ht = ht_reg[k], hp = hp_reg[k], hv = hv_reg[k];
+                float dx = dht.x * z.x, dy = dht.y * z.y;
+                c_base[off] = __float22bfloat162_rn(make_float2(
+                    (hv.x >= 0.0f) ? dx : (dx * ht.x * (1.0f - ht.x)),
+                    (hv.y >= 0.0f) ? dy : (dy * ht.y * (1.0f - ht.y))));
+                c_base[off + H2] = __float22bfloat162_rn(make_float2(
+                    dht.x * (ht.x - hp.x) * z.x * (1.0f - z.x),
+                    dht.y * (ht.y - hp.y) * z.y * (1.0f - z.y)));
+            }
+        }
+        __syncthreads();
+    }
+}
+
+// Cooperative multi-warp tiled backward scan for arbitrary H (e.g. H==32, T>=128).
+// MatchRow=true matches stock mingru_scan_backward_row's exact FP32 expression (dh + gout * s).
+template<int NW, int K, bool MatchRow>
+__global__ void mingru_scan_backward_tiled(PrefixScan scan, const precision_t* __restrict__ grad_out) {
+    constexpr int TILE_T = NW * K;
+    int T_seq = scan.T, H = scan.H;
+    int hx = threadIdx.x, wy = threadIdx.y;
+    int h = blockIdx.y * 32 + hx;
+    bool h_ok = h < H;
+    int b = blockIdx.x, H3 = 3 * H;
+    long bHT = (long)b * H * T_seq;
+    precision_t* __restrict__ c_base = scan.combined_ptr + 3 * bHT + h;
+    precision_t* __restrict__ sh_base = scan.scan_h.data + bHT + h;
+    const precision_t* __restrict__ in_base = scan.input_ptr + bHT + h;
+    const precision_t* __restrict__ gout_base = grad_out + bHT + h;
+    const precision_t* __restrict__ terms = scan.terminals_ptr ? scan.terminals_ptr + (long)b * T_seq : NULL;
+
+    __shared__ float sm_z[TILE_T][32];
+    __shared__ float sm_go[TILE_T][32];
+    __shared__ float sm_s[TILE_T][32];
+    __shared__ uint32_t sm_term_mask;
+
+    float dh = 0.0f;
+    int num_tiles = (T_seq + TILE_T - 1) / TILE_T;
+    for (int tile = num_tiles - 1; tile >= 0; --tile) {
+        int t0 = tile * TILE_T, nloc = min(TILE_T, T_seq - t0);
+        if (wy == 0) {
+            bool is_term = (hx < nloc && terms != NULL) ? (to_float(__ldg(&terms[t0 + hx])) != 0.0f) : false;
+            uint32_t mask = __ballot_sync(0xffffffff, is_term);
+            if (hx == 0) sm_term_mask = mask;
+        }
+        float hv_reg[K], ht_reg[K], hp_reg[K], z_reg[K];
+        #pragma unroll
+        for (int k = 0; k < K; ++k) {
+            int i = wy * K + k, t = t0 + i;
+            if (t < T_seq && h_ok) {
+                int cur = t * H, off = t * H3;
+                float hp = to_float(sh_base[cur]), hv = to_float(c_base[off]);
+                float gv = to_float(c_base[off + H]), pv = to_float(c_base[off + 2 * H]);
+                float xv = to_float(__ldg(&in_base[cur])), go = to_float(__ldg(&gout_base[cur]));
+                float z = sigmoid(gv), ht = (hv >= 0.0f) ? (hv + 0.5f) : sigmoid(hv);
+                float h_t = lerp(hp, ht, z), s = sigmoid(pv);
+                sh_base[cur] = from_float(go * (1.0f - s));
+                c_base[off + 2 * H] = from_float(go * (h_t - xv) * s * (1.0f - s));
+                hv_reg[k] = hv; ht_reg[k] = ht; hp_reg[k] = hp; z_reg[k] = z;
+                sm_z[i][hx] = z; sm_go[i][hx] = go; sm_s[i][hx] = s;
+            }
+        }
+        __syncthreads();
+        if (wy == 0 && h_ok) {
+            uint32_t tmask = sm_term_mask;
+            for (int i = nloc - 1; i >= 0; --i) {
+                float z = sm_z[i][hx];
+                float dht = MatchRow ? (dh + sm_go[i][hx] * sm_s[i][hx]) : fmaf(sm_go[i][hx], sm_s[i][hx], dh);
+                sm_z[i][hx] = dht;
+                dh = (tmask & (1u << i)) ? 0.0f : (dht * (1.0f - z));
+            }
+        }
+        __syncthreads();
+        #pragma unroll
+        for (int k = 0; k < K; ++k) {
+            int i = wy * K + k, t = t0 + i;
+            if (t < T_seq && h_ok) {
+                int off = t * H3;
+                float dht = sm_z[i][hx], z = z_reg[k], ht = ht_reg[k], d = dht * z;
+                c_base[off] = from_float((hv_reg[k] >= 0.0f) ? d : (d * ht * (1.0f - ht)));
+                c_base[off + H] = from_float(dht * (ht - hp_reg[k]) * z * (1.0f - z));
+            }
+        }
+        __syncthreads();
+    }
+}
+#endif
 
 __global__ void sum_rows_to_precision_kernel(precision_t* __restrict__ dst,
         const float* __restrict__ src, int R, int C) {
@@ -731,19 +1065,37 @@ void* mingru_create_weights(void* self) {
     return mw;
 }
 
-Prec mingru_forward(void* w, Prec x, Prec state,
-        void* activations, cudaStream_t stream) {
+Prec mingru_forward_with_terms(void* w, Prec x, Prec state,
+        const float* terms, void* activations, cudaStream_t stream) {
     MinGRUWeights* m = (MinGRUWeights*)w;
     MinGRUActivations* a = (MinGRUActivations*)activations;
     int B = state.shape[1];
     int H = state.shape[2];
+#ifndef PRECISION_FLOAT
+    if ((H & 1) == 0) {
+        int H2 = H >> 1;
+        for (int i = 0; i < m->num_layers; i++) {
+            Prec state_i = mingru_state_layer(state, i, 0, B);
+            puf_mm(&x, &m->weights[i], &a->combined, stream);
+            mingru_gate_v2<<<grid_size(B * H2), BLOCK_SIZE, 0, stream>>>(
+                (__nv_bfloat162*)x.data, (__nv_bfloat162*)state_i.data,
+                (const __nv_bfloat162*)a->combined.data, terms, H2, B);
+        }
+        return x;
+    }
+#endif
     for (int i = 0; i < m->num_layers; i++) {
         Prec state_i = mingru_state_layer(state, i, 0, B);
         puf_mm(&x, &m->weights[i], &a->combined, stream);
         mingru_gate<<<grid_size(B*H), BLOCK_SIZE, 0, stream>>>(
-            x.data, state_i.data, a->combined.data, H, B);
+            x.data, state_i.data, a->combined.data, terms, H, B);
     }
     return x;
+}
+
+Prec mingru_forward(void* w, Prec x, Prec state,
+        void* activations, cudaStream_t stream) {
+    return mingru_forward_with_terms(w, x, state, NULL, activations, stream);
 }
 
 Prec mingru_forward_train(void* w, Prec x, Prec state, Prec terminals,
@@ -760,8 +1112,28 @@ Prec mingru_forward_train(void* w, Prec x, Prec state, Prec terminals,
         scan.state_ptr = state_i.data;
         scan.input_ptr = a->saved_inputs[i].data;
         scan.terminals_ptr = terminals.data;
-        if (scan.T >= 256 && scan.B * scan.H <= 32768
-                || scan.T >= 128 && scan.H <= 32) {
+        bool stock_row = (scan.T >= 256 && scan.B * scan.H <= 32768)
+            || (scan.T >= 128 && scan.H <= 32);
+#ifndef PRECISION_FLOAT
+        if (!stock_row && (scan.H & 1) == 0) {
+            if (scan.T <= 64 && scan.B * scan.H >= 32768) {
+                int n2 = scan.B * (scan.H >> 1);
+                mingru_scan_forward_seq_v2<4><<<(n2 + 127) / 128, 128, 0, stream>>>(scan);
+            } else if ((scan.H & 63) == 0) {
+                int blocks_total = scan.B * (scan.H >> 6);
+                if (blocks_total <= 256) {
+                    mingru_scan_forward_tiled_v2<32, 1><<<dim3(scan.B, scan.H >> 6), dim3(32, 32), 0, stream>>>(scan);
+                } else {
+                    mingru_scan_forward_tiled_v2<16, 2><<<dim3(scan.B, scan.H >> 6), dim3(32, 16), 0, stream>>>(scan);
+                }
+            } else {
+                int n2 = scan.B * (scan.H >> 1);
+                mingru_scan_forward_seq_v2<4><<<(n2 + 127) / 128, 128, 0, stream>>>(scan);
+            }
+        } else if (stock_row) {
+#else
+        if (stock_row) {
+#endif
             dim3 block(MINGRU_TILE, MINGRU_TILE);
             dim3 grid(scan.B, (scan.H + MINGRU_TILE - 1) / MINGRU_TILE);
             mingru_scan_forward_row<<<grid, block, 0, stream>>>(scan);
@@ -779,13 +1151,37 @@ Prec mingru_backward(void* w, Prec grad, void* activations, cudaStream_t stream)
     MinGRUActivations* a = (MinGRUActivations*)activations;
     for (int i = m->num_layers - 1; i >= 0; i--) {
         PrefixScan& scan = a->scan_bufs[i];
-        if (scan.T >= 256 && scan.B*scan.H <= 32768
-                || scan.T >= 128 && scan.H <= 32) {
+        bool stock_row = (scan.T >= 256 && scan.B * scan.H <= 32768)
+            || (scan.T >= 128 && scan.H <= 32);
+#ifndef PRECISION_FLOAT
+        if (!stock_row && (scan.H & 1) == 0) {
+            if (scan.T <= 64 && scan.H < 64 && scan.B * scan.H >= 32768) {
+                int blocks = (scan.B * scan.H + 63) / 64;
+                mingru_scan_backward<<<blocks, 64, 0, stream>>>(scan, grad.data);
+            } else if ((scan.H & 63) == 0) {
+                int blocks_total = scan.B * (scan.H >> 6);
+                if (blocks_total <= 256) {
+                    mingru_scan_backward_tiled_v2<32, 1><<<dim3(scan.B, scan.H >> 6), dim3(32, 32), 0, stream>>>(scan, grad.data);
+                } else {
+                    mingru_scan_backward_tiled_v2<16, 2><<<dim3(scan.B, scan.H >> 6), dim3(32, 16), 0, stream>>>(scan, grad.data);
+                }
+            } else {
+                int blocks = (scan.B * scan.H + 63) / 64;
+                mingru_scan_backward<<<blocks, 64, 0, stream>>>(scan, grad.data);
+            }
+        } else if (stock_row) {
+            dim3 block(32, 16);
+            dim3 grid(scan.B, (scan.H + 31) / 32);
+            mingru_scan_backward_tiled<16, 2, true><<<grid, block, 0, stream>>>(scan, grad.data);
+        } else {
+#else
+        if (stock_row) {
             dim3 block(MINGRU_TILE, MINGRU_TILE);
             dim3 grid(scan.B, (scan.H + MINGRU_TILE - 1) / MINGRU_TILE);
             mingru_scan_backward_row<<<grid, block, 0, stream>>>(
                 scan, grad.data);
         } else {
+#endif
             int blocks = (scan.B*scan.H + 63) / 64;
             mingru_scan_backward<<<blocks, 64, 0, stream>>>(scan, grad.data);
         }
@@ -817,13 +1213,19 @@ struct Weights {
     void* network;
 };
 
-Prec arch_forward(Arch* p, Weights& w, Activations& activations,
-        Prec obs, Prec state, cudaStream_t stream) {
+Prec arch_forward_with_terms(Arch* p, Weights& w, Activations& activations,
+        Prec obs, Prec state, const float* terms, cudaStream_t stream) {
     Prec enc_out = p->encoder.forward(
         w.encoder, activations.encoder, obs, stream);
-    Prec h = p->network.forward(
-        w.network, enc_out, state, activations.network, stream);
+    Prec h = (terms != NULL && p->network.forward == mingru_forward)
+        ? mingru_forward_with_terms(w.network, enc_out, state, terms, activations.network, stream)
+        : p->network.forward(w.network, enc_out, state, activations.network, stream);
     return p->decoder.forward(w.decoder, activations.decoder, h, stream);
+}
+
+Prec arch_forward(Arch* p, Weights& w, Activations& activations,
+        Prec obs, Prec state, cudaStream_t stream) {
+    return arch_forward_with_terms(p, w, activations, obs, state, NULL, stream);
 }
 
 void arch_backward(Arch* p, Weights& w,
@@ -1362,13 +1764,16 @@ __global__ void cache_imp_and_v(
 #ifdef PUFFER_NETHACK
         int verb = (int)actions[idx * NUM_ATNS];
 #endif
+        constexpr int k_act_sizes[NUM_ATNS] = ACT_SIZES;
         int logits_offset = 0;
+        #pragma unroll
         for (int h = 0; h < NUM_ATNS; ++h) {
-            int A = act_sizes[h];
+            const int A = k_act_sizes[h];
             float cache[PPO_MAX_HEAD_A];
             float lse = ppo_discrete_logsumexp(
                 logits, logits_base, logits_offset, A,
                 action_mask, at_base, cache);
+            #pragma unroll
             for (int a = 0; a < A; ++a) {
                 logps[at_base + logits_offset + a] = cache[a] - lse;
             }
@@ -1408,7 +1813,8 @@ Prec arch_forward_train(Arch* p, Weights& w,
     Prec dec_out = p->decoder.forward(
         w.decoder, activations.decoder, *puf_squeeze(&h, 0), stream);
     Prec dec = *puf_unsqueeze(&dec_out, 0, B, TT);
-    cache_imp_and_v<<<grid_size(B * TT), BLOCK_SIZE, 0, stream>>>(
+    int civ_blk = (B * TT <= 16384) ? 64 : BLOCK_SIZE;
+    cache_imp_and_v<<<(B * TT + civ_blk - 1) / civ_blk, civ_blk, 0, stream>>>(
         dec, g.mb_actions.data, g.mb_logprobs.data, g.mb_action_mask.data,
         logstd, act_sizes, g.mb_imp.data, g.mb_gae_v.data, logps, new_lp);
     return dec;
@@ -1485,9 +1891,11 @@ __global__ void ppo_loss_compute(
             int verb = (int)g.actions[nt * a.num_atns];
             float verb_mix_scale = 1.0f;
 #endif
+            constexpr int k_act_sizes[NUM_ATNS] = ACT_SIZES;
             int logits_offset = 0;
-            for (int h = 0; h < a.num_atns; ++h) {
-                int A = a.act_sizes[h];
+            #pragma unroll
+            for (int h = 0; h < NUM_ATNS; ++h) {
+                const int A = k_act_sizes[h];
 #ifdef PUFFER_NETHACK
                 if (!nethack_head_used(verb, h)) {
                     for (int j = 0; j < A; ++j) {
@@ -1497,31 +1905,64 @@ __global__ void ppo_loss_compute(
                     continue;
                 }
 #endif
-                int act = (int)g.actions[nt * a.num_atns + h];
+                int act = (int)g.actions[nt * NUM_ATNS + h];
                 float ent = 0.0f;
-                for (int j = 0; j < A; ++j) {
-                    float logp = a.grad_logits[at_base + logits_offset + j];
-                    ent -= __expf(logp) * logp;
-                }
-                total_entropy += ent;
+                if constexpr (PPO_MAX_HEAD_A <= 16) {
+                    float lp_c[PPO_MAX_HEAD_A];
+                    float p_c[PPO_MAX_HEAD_A];
+                    #pragma unroll
+                    for (int j = 0; j < A; ++j) {
+                        float logp = a.grad_logits[at_base + logits_offset + j];
+                        float p = __expf(logp);
+                        lp_c[j] = logp;
+                        p_c[j] = p;
+                        ent -= p * logp;
+                    }
+                    total_entropy += ent;
 #ifdef PUFFER_NETHACK
-                float d_logp = d_new_logp;
-                if (h == 0) {
-                    nethack_verb_train_logp(
-                        a.action_mask + at_base + logits_offset, A,
-                        a.grad_logits[at_base + act],
-                        &verb_mix_scale);
-                    d_logp *= verb_mix_scale;
-                }
+                    float d_logp = d_new_logp;
+                    if (h == 0) {
+                        nethack_verb_train_logp(
+                            a.action_mask + at_base + logits_offset, A,
+                            lp_c[act], &verb_mix_scale);
+                        d_logp *= verb_mix_scale;
+                    }
 #else
-                float d_logp = d_new_logp;
+                    float d_logp = d_new_logp;
 #endif
-                for (int j = 0; j < A; ++j) {
-                    float logp = a.grad_logits[at_base + logits_offset + j];
-                    float p = __expf(logp);
-                    a.grad_logits[at_base + logits_offset + j] =
-                        ((j == act ? 1.0f : 0.0f) - p) * d_logp
-                        + d_entropy_term * p * (-ent - logp);
+                    #pragma unroll
+                    for (int j = 0; j < A; ++j) {
+                        float logp = lp_c[j];
+                        float p = p_c[j];
+                        a.grad_logits[at_base + logits_offset + j] =
+                            ((j == act ? 1.0f : 0.0f) - p) * d_logp
+                            + d_entropy_term * p * (-ent - logp);
+                    }
+                } else {
+                    for (int j = 0; j < A; ++j) {
+                        float logp = a.grad_logits[at_base + logits_offset + j];
+                        ent -= __expf(logp) * logp;
+                    }
+                    total_entropy += ent;
+#ifdef PUFFER_NETHACK
+                    float d_logp = d_new_logp;
+                    if (h == 0) {
+                        nethack_verb_train_logp(
+                            a.action_mask + at_base + logits_offset, A,
+                            a.grad_logits[at_base + act],
+                            &verb_mix_scale);
+                        d_logp *= verb_mix_scale;
+                    }
+#else
+                    float d_logp = d_new_logp;
+#endif
+                    for (int j = 0; j < A; ++j) {
+                        float logp = a.grad_logits[at_base + logits_offset + j];
+                        float p = __expf(logp);
+                        a.grad_logits[at_base + logits_offset + j] =
+                            ((j == act ? 1.0f : 0.0f) - p) * d_logp
+                            + d_entropy_term * p * (-ent - logp);
+                    }
                 }
                 logits_offset += A;
             }
@@ -1545,19 +1986,37 @@ __global__ void ppo_loss_compute(
         tid, PPO_THREADS, LOSS_N);
 }
 
-// Deterministic reduction of per-block PPO loss partials + count increment
+// Deterministic reduction of per-block PPO loss partials + count increment.
+// 256 threads cooperatively prefetch tiles of blocks into shared memory while
+// LOSS_N lanes accumulate in exact block order (bitwise-identical FP32 sum).
 __global__ void ppo_loss_reduce(
         float* __restrict__ losses_acc,
         const float* __restrict__ partials,
         int num_blocks) {
+    constexpr int TILE_B = 32;
+    __shared__ float sm[TILE_B * LOSS_N];
     int tid = threadIdx.x;
     float sum = 0.0f;
-    for (int b = 0; b < num_blocks; b++) {
-        sum += partials[b * LOSS_N + tid];
+    for (int base = 0; base < num_blocks; base += TILE_B) {
+        int nb = min(TILE_B, num_blocks - base);
+        int ne = nb * LOSS_N;
+        if (tid < ne) {
+            sm[tid] = partials[base * LOSS_N + tid];
+        }
+        __syncthreads();
+        if (tid < LOSS_N) {
+            #pragma unroll 8
+            for (int b = 0; b < nb; b++) {
+                sum += sm[b * LOSS_N + tid];
+            }
+        }
+        __syncthreads();
     }
-    losses_acc[tid] += sum;
-    if (tid == 0) {
-        losses_acc[LOSS_N] += 1.0f;
+    if (tid < LOSS_N) {
+        losses_acc[tid] += sum;
+        if (tid == 0) {
+            losses_acc[LOSS_N] += 1.0f;
+        }
     }
 }
 
@@ -1601,7 +2060,7 @@ void ppo_loss_fwd_bwd(
     };
     ppo_loss_compute<<<ppo_grid, PPO_THREADS, 0, stream>>>(
             bufs.ppo_partials.data, args, graph_args);
-    ppo_loss_reduce<<<1, LOSS_N, 0, stream>>>(
+    ppo_loss_reduce<<<1, 256, 0, stream>>>(
         losses_acc, bufs.ppo_partials.data, ppo_grid);
 }
 
