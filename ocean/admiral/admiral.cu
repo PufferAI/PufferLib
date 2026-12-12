@@ -632,45 +632,82 @@ __global__ void gpu_admiral_step_kernel(
 
 __global__ void gpu_admiral_curriculum_kernel(
         Env* envs, int num_games) {
-    if (blockIdx.x != 0 || threadIdx.x != 0) return;
+    constexpr int TILE = 256;
+    __shared__ uint32_t sm_ballot[TILE / 32];
+    __shared__ int sm_env_id[TILE];
+    __shared__ int sm_curr_lvl[TILE];
+    __shared__ unsigned char sm_win[TILE];
+    __shared__ int sm_new_lvl[TILE];
+    __shared__ int sm_mastered[TILE];
 
-    for (int game = 0; game < num_games; game++) {
-        Env* env = &envs[game];
-        if (!env->episode_ended) continue;
+    int tid = threadIdx.x;
+    int wid = tid >> 5;
+    int lane = tid & 31;
 
-        int perf_slot = gpu_curriculum_perf_slot(
-            env->env_id, env->curr_level, d_admiral.num_levels);
-        if (perf_slot >= 0) {
-            d_curriculum.level_wins[perf_slot] = env->mastery_win;
+    for (int base = 0; base < num_games; base += TILE) {
+        int game = base + tid;
+        bool ended = false;
+        if (game < num_games && envs[game].episode_ended) {
+            ended = true;
+            sm_env_id[tid] = envs[game].env_id;
+            sm_curr_lvl[tid] = envs[game].curr_level;
+            sm_win[tid] = envs[game].mastery_win;
         }
+        uint32_t mask = __ballot_sync(0xffffffff, ended);
+        if (lane == 0) sm_ballot[wid] = mask;
+        __syncthreads();
 
-        d_curriculum.total_games += 1;
-        int env_id = env->env_id;
-      if (env_id < MASTERY_ENVS_BIN
-                && env->curr_level > d_curriculum.mastered_level) {
-            int won = env->mastery_win;
-            d_curriculum.num_wins =
-                d_curriculum.num_wins - d_curriculum.wins[env_id] + won;
-            d_curriculum.wins[env_id] = won;
-              if (d_curriculum.num_wins >= MASTERY_WINS) {
-                d_curriculum.mastered_level = env->curr_level;
-                d_curriculum.num_wins = 0;
-                for (int i = 0; i < MASTERY_ENVS_BIN; i++) {
-                    d_curriculum.wins[i] = 0;
+        if (tid == 0) {
+            for (int w = 0; w < TILE / 32; w++) {
+                uint32_t m = sm_ballot[w];
+                while (m) {
+                    int b = __ffs(m) - 1;
+                    m &= m - 1;
+                    int idx = (w << 5) + b;
+                    int env_id = sm_env_id[idx];
+                    int curr_level = sm_curr_lvl[idx];
+                    unsigned char won = sm_win[idx];
+
+                    int perf_slot = gpu_curriculum_perf_slot(
+                        env_id, curr_level, d_admiral.num_levels);
+                    if (perf_slot >= 0) {
+                        d_curriculum.level_wins[perf_slot] = won;
+                    }
+
+                    d_curriculum.total_games += 1;
+                    if (env_id < MASTERY_ENVS_BIN
+                            && curr_level > d_curriculum.mastered_level) {
+                        d_curriculum.num_wins =
+                            d_curriculum.num_wins - d_curriculum.wins[env_id] + won;
+                        d_curriculum.wins[env_id] = won;
+                        if (d_curriculum.num_wins >= MASTERY_WINS) {
+                            d_curriculum.mastered_level = curr_level;
+                            d_curriculum.num_wins = 0;
+                            for (int i = 0; i < MASTERY_ENVS_BIN; i++) {
+                                d_curriculum.wins[i] = 0;
+                            }
+                        }
+                    }
+
+                    sm_mastered[idx] = d_curriculum.mastered_level * N_TEAMS;
+                    if (d_curriculum.mastered_level == d_admiral.num_levels) {
+                        sm_new_lvl[idx] =
+                            d_curriculum.total_games % d_admiral.num_levels + 1;
+                    } else {
+                        sm_new_lvl[idx] = gpu_curriculum_level_for_env(
+                            env_id, d_curriculum.mastered_level + 1,
+                            d_admiral.num_levels);
+                    }
                 }
             }
         }
+        __syncthreads();
 
-        env->log.curr_mastered_level +=
-            d_curriculum.mastered_level * N_TEAMS;
-        if (d_curriculum.mastered_level == d_admiral.num_levels) {
-            env->curr_level =
-                d_curriculum.total_games % d_admiral.num_levels + 1;
-        } else {
-            env->curr_level = gpu_curriculum_level_for_env(
-                env_id, d_curriculum.mastered_level + 1,
-                d_admiral.num_levels);
+        if (ended) {
+            envs[game].log.curr_mastered_level += sm_mastered[tid];
+            envs[game].curr_level = sm_new_lvl[tid];
         }
+        __syncthreads();
     }
 }
 
@@ -823,9 +860,9 @@ void puf_reset(Env* envs) {
 
 void puf_step(Env* envs) {
     int num_games = g_gpu.total_agents / N_TEAMS;
-    gpu_admiral_step_kernel<<<grid_size(num_games), BLOCK_SIZE, 0, g_gpu.stream>>>(
+    gpu_admiral_step_kernel<<<(num_games + 31) / 32, 32, 0, g_gpu.stream>>>(
         envs, g_gpu.actions, g_gpu.rewards, g_gpu.terminals, num_games);
-    gpu_admiral_curriculum_kernel<<<1, 1, 0, g_gpu.stream>>>(envs, num_games);
+    gpu_admiral_curriculum_kernel<<<1, 256, 0, g_gpu.stream>>>(envs, num_games);
     int threads = num_games * ADMIRAL_THREADS_PER_ENV;
     gpu_admiral_observe_kernel<<<grid_size(threads), BLOCK_SIZE, 0, g_gpu.stream>>>(
         envs, g_gpu.observations, g_gpu.rewards, g_gpu.terminals, num_games, false);

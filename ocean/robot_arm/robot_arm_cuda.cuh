@@ -3557,7 +3557,9 @@ RA_D static RA_INLINE void ra_buildc(
     }
 }
 
-enum { RA_CUDA_BLOCK_SIZE = 128 };
+// One independent world per thread. A warp per block spreads the default
+// 4096 worlds across 128 SMs instead of at most 32.
+enum { RA_CUDA_BLOCK_SIZE = 32 };
 
 typedef struct Env {
     Log log;
