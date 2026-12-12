@@ -487,15 +487,29 @@ __global__ void mingru_scan_backward_row(PrefixScan scan,
 
 __global__ void sum_rows_to_precision_kernel(precision_t* __restrict__ dst,
         const float* __restrict__ src, int R, int C) {
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
-    if (col >= C) {
-        return;
-    }
+    // One block prefetches rows for an action. Keep the accumulator serial:
+    // a tree reduction would change FP32 rounding and hence the policy.
+    constexpr int TILE = 512;
+    __shared__ float tile[TILE];
+    int col = blockIdx.x;
     float sum = 0.0f;
-    for (int r = 0; r < R; r++) {
-        sum += src[r * C + col];
+    for (int base = 0; base < R; base += TILE) {
+        int rows = min(TILE, R - base);
+        for (int i = threadIdx.x; i < rows; i += blockDim.x) {
+            tile[i] = src[(base + i) * C + col];
+        }
+        __syncthreads();
+        if (threadIdx.x == 0) {
+            #pragma unroll 32
+            for (int i = 0; i < rows; ++i) {
+                sum += tile[i];
+            }
+        }
+        __syncthreads();
     }
-    dst[col] = from_float(sum);
+    if (threadIdx.x == 0) {
+        dst[col] = from_float(sum);
+    }
 }
 
 __global__ void assemble_decoder_grad(
@@ -639,7 +653,7 @@ Prec decoder_backward(void* w, void* activations, Float grad_logits,
     // dW // dX: weight grad on side stream, dX on main (needed for residual chain).
     puf_mm_tn_async_after(&a->grad_out, &a->saved_input, &a->wgrad_scratch, stream);
     if (dw->continuous && grad_logstd.data != NULL) {
-        sum_rows_to_precision_kernel<<<grid_size(dw->output_dim), BLOCK_SIZE, 0, stream>>>(
+        sum_rows_to_precision_kernel<<<dw->output_dim, BLOCK_SIZE, 0, stream>>>(
             a->logstd_scratch.data, grad_logstd.data, B_TT, dw->output_dim);
     }
     puf_mm_nn(&a->grad_out, &dw->weight, &a->grad_input, stream);
