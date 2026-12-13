@@ -179,6 +179,16 @@ elif [ "$ENV" = "impulse_wars" ]; then
     if [ -z "${MODE:-}" ] || [ "$MODE" = "native" ] || [ "$MODE" = "profile" ]; then
         EXTRA_SRC="ocean/impulse_wars/impulse_wars_api.c"
     fi
+elif [ "$ENV" = "ragdoll" ]; then
+    SRC_DIR="ocean/$ENV"
+    if [ "$MODE" = "web" ]; then BOX2D_NAME='box2d-web'
+    elif [ "$PLATFORM" = "Linux" ]; then BOX2D_NAME='box2d-linux-amd64'
+    else BOX2D_NAME='box2d-macos-arm64'
+    fi
+    BOX2D_URL="https://github.com/capnspacehook/box2d/releases/latest/download"
+    download "$BOX2D_NAME" "$BOX2D_URL/$BOX2D_NAME.tar.gz"
+    INCLUDES+=(-I./$BOX2D_NAME/include)
+    LINK_ARCHIVES+=("./$BOX2D_NAME/libbox2d.a")
 elif [ "$ENV" = "nethack" ]; then
     SRC_DIR="ocean/$ENV"
     EXTRA_CFLAGS+=(-DPUFFER_NETHACK)
