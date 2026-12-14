@@ -2611,6 +2611,10 @@ void run_sweep(Ini* ini, const char* exe_path) {
 
         float min_v = dict_get(dict, "min");
         float max_v = dict_get(dict, "max");
+        assert(min_v <= max_v && "sweep min must be <= max");
+        if (min_v == max_v) {
+            continue;
+        }
         const char* scale_s = dict_get_str(dict, "scale");
         float scale;
         if (strcmp(scale_s, "auto") == 0) {
@@ -2630,6 +2634,7 @@ void run_sweep(Ini* ini, const char* exe_path) {
         }
         n_params++;
     }
+    assert(n_params > 0 && "sweep requires at least one parameter with min < max");
     space->num = n_params;
 
     int max_runs = puf_ini_get(ini, "sweep", "max_runs");
