@@ -82,8 +82,13 @@ fi
 PLATFORM="$(uname -s)"
 if [ "$PLATFORM" = "Linux" ]; then
     RAYLIB_NAME='raylib-5.5_linux_amd64'
-    OMP_FLAGS=(-fopenmp)
-    OMP_LIB=-lomp5
+    if ldconfig -p 2>/dev/null | grep -q 'libomp5\.so'; then
+        OMP_FLAGS=(-fopenmp)
+        OMP_LIB=-lomp5
+    else
+        OMP_FLAGS=(-fopenmp=libgomp)
+        OMP_LIB=-lgomp
+    fi
     SANITIZE_FLAGS=(-fsanitize=address,undefined,bounds,pointer-overflow -fno-omit-frame-pointer)
     STANDALONE_LDFLAGS=(-lGL)
 else
@@ -198,6 +203,42 @@ elif [ "$ENV" = "nethack" ]; then
                -I./$NLE_DIR/build/_deps/deboost_context-src/include)
     EXTRA_LDFLAGS+=(-L"$NETHACK_LIB_DIR" -lnethack
                     -Xlinker -rpath -Xlinker "$NETHACK_LIB_DIR" -ldl)
+elif [ "$ENV" = "terraria" ]; then
+    SRC_DIR="ocean/$ENV"
+    LUM_DIR="vendor/luminite"
+    LUM_REPO="https://github.com/Infatoshi/luminite.git"
+    LUM_REV="dce3b5b8e148eec3a9020be5254549cf0e73956a"
+    if [ ! -d "$LUM_DIR/csrc/sim" ]; then
+        echo "Cloning luminite from $LUM_REPO ..."
+        git clone --depth 1 "$LUM_REPO" "$LUM_DIR"
+        (cd "$LUM_DIR" && git fetch --depth 1 origin "$LUM_REV" >/dev/null 2>&1 && git checkout -q "$LUM_REV" || true)
+    fi
+    LUM_SIM_DIR="$LUM_DIR/csrc"
+    LUM_BUILD="build/terraria"
+    LUM_LIB="$LUM_BUILD/libluminite_sim.a"
+    mkdir -p "$LUM_BUILD/obj"
+    LUM_CC="${CC:-$(command -v ccache >/dev/null && echo 'ccache cc' || echo 'cc')}"
+    if [ ! -f "$LUM_LIB" ] || [ -n "$(find "$LUM_SIM_DIR/sim" "$LUM_SIM_DIR/include" ocean/terraria/sim_api.c ocean/terraria/sim_api.h ocean/terraria/town_npc_names.inc -newer "$LUM_LIB" -print -quit 2>/dev/null)" ]; then
+        echo "Building $LUM_LIB (clean-room C11 Terraria 1.4.4.9 sim via vendor/luminite)..."
+        LUM_INC="-I$LUM_SIM_DIR/include -I$LUM_SIM_DIR -I$LUM_SIM_DIR/sim/tick -I$LUM_SIM_DIR/sim/collision -I$LUM_SIM_DIR/sim/world -Iocean/terraria"
+        LUM_CFLAGS="-std=c11 -O2 -ffp-contract=off -fopenmp -w $LUM_INC"
+        LUM_NPROC="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 8)"
+        (find "$LUM_SIM_DIR/sim" -name '*.c' \
+            ! -path '*/fuzz/*' \
+            ! -name 'gen_section_fields.c' \
+            ! -name 'mana_regen.c' \
+            ! -name 'mt_env.c' \
+            ! -name 'tick_profile.c' | sort; echo "ocean/terraria/sim_api.c") | \
+            xargs -P "$LUM_NPROC" -I{} sh -c '
+                s="$1"; o="'"$LUM_BUILD/obj"'/$(echo "$s" | tr "/" "_").o"
+                if [ ! -f "$o" ] || [ "$s" -nt "$o" ]; then
+                    '"$LUM_CC"' '"$LUM_CFLAGS"' -c "$s" -o "$o"
+                fi
+            ' _ {}
+        ar rcs "$LUM_LIB" "$LUM_BUILD/obj"/*.o
+    fi
+    LINK_ARCHIVES+=("$LUM_LIB")
+    EXTRA_LDFLAGS+=(-lcrypto -lzstd)
 elif [ -d "ocean/$ENV" ]; then
     SRC_DIR="ocean/$ENV"
 else
