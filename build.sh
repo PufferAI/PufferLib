@@ -207,21 +207,33 @@ elif [ "$ENV" = "terraria" ]; then
     SRC_DIR="ocean/$ENV"
     LUM_DIR="vendor/luminite"
     LUM_REPO="https://github.com/Infatoshi/luminite.git"
-    LUM_REV="dce3b5b8e148eec3a9020be5254549cf0e73956a"
+    LUM_REV="d3f6badd2f92c7c84e19624c5d12866e9051d585"
     if [ ! -d "$LUM_DIR/csrc/sim" ]; then
         echo "Cloning luminite from $LUM_REPO ..."
         git clone --depth 1 "$LUM_REPO" "$LUM_DIR"
-        (cd "$LUM_DIR" && git fetch --depth 1 origin "$LUM_REV" >/dev/null 2>&1 && git checkout -q "$LUM_REV" || true)
+    fi
+    if [ "$(git -C "$LUM_DIR" rev-parse HEAD 2>/dev/null || true)" != "$LUM_REV" ]; then
+        git -C "$LUM_DIR" fetch --depth 1 origin "$LUM_REV" >/dev/null 2>&1 && git -C "$LUM_DIR" checkout -q "$LUM_REV" || true
     fi
     LUM_SIM_DIR="$LUM_DIR/csrc"
     LUM_BUILD="build/terraria"
     LUM_LIB="$LUM_BUILD/libluminite_sim.a"
     mkdir -p "$LUM_BUILD/obj"
     LUM_CC="${CC:-$(command -v ccache >/dev/null && echo 'ccache cc' || echo 'cc')}"
+    LUM_EXTRA_INC=""
+    if [ "$PLATFORM" = "Darwin" ]; then
+        LUM_SSL="$(brew --prefix openssl@3 2>/dev/null || brew --prefix openssl 2>/dev/null || true)"
+        LUM_ZSTD="$(brew --prefix zstd 2>/dev/null || true)"
+        [ -n "$LUM_SSL" ] && LUM_EXTRA_INC+=" -I$LUM_SSL/include" && EXTRA_LDFLAGS+=(-L"$LUM_SSL/lib")
+        [ -n "$LUM_ZSTD" ] && LUM_EXTRA_INC+=" -I$LUM_ZSTD/include" && EXTRA_LDFLAGS+=(-L"$LUM_ZSTD/lib")
+        LUM_OMP="-Xclang -fopenmp -I$OMP_PREFIX/include"
+    else
+        LUM_OMP="-fopenmp"
+    fi
     if [ ! -f "$LUM_LIB" ] || [ -n "$(find "$LUM_SIM_DIR/sim" "$LUM_SIM_DIR/include" ocean/terraria/sim_api.c ocean/terraria/sim_api.h ocean/terraria/town_npc_names.inc -newer "$LUM_LIB" -print -quit 2>/dev/null)" ]; then
         echo "Building $LUM_LIB (clean-room C11 Terraria 1.4.4.9 sim via vendor/luminite)..."
-        LUM_INC="-I$LUM_SIM_DIR/include -I$LUM_SIM_DIR -I$LUM_SIM_DIR/sim/tick -I$LUM_SIM_DIR/sim/collision -I$LUM_SIM_DIR/sim/world -Iocean/terraria"
-        LUM_CFLAGS="-std=c11 -O2 -ffp-contract=off -fopenmp -w $LUM_INC"
+        LUM_INC="-I$LUM_SIM_DIR/include -I$LUM_SIM_DIR -I$LUM_SIM_DIR/sim/tick -I$LUM_SIM_DIR/sim/collision -I$LUM_SIM_DIR/sim/world -Iocean/terraria $LUM_EXTRA_INC"
+        LUM_CFLAGS="-std=c11 -O2 -ffp-contract=off $LUM_OMP -w $LUM_INC"
         LUM_NPROC="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 8)"
         (find "$LUM_SIM_DIR/sim" -name '*.c' \
             ! -path '*/fuzz/*' \
@@ -246,7 +258,7 @@ else
 fi
 
 # src/ocean.cu compiles only this env's custom net (PUFFER_NETHACK, PUFFER_NMMO3, …).
-EXTRA_CFLAGS+=(-DPUFFER_${ENV^^})
+EXTRA_CFLAGS+=(-DPUFFER_$(echo "$ENV" | tr '[:lower:]' '[:upper:]'))
 
 case "$ENV" in
     osrs_*)

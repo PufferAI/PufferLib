@@ -11,6 +11,7 @@
 
 #include <errno.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -423,6 +424,7 @@ static int setup_tick_sim_at(lum_bank_t* bank, int32_t seed,
     sim->world.item_life_grab_range = 250;
     sim->world.item_mana_grab_range = 300;
     sim->world.item_treasure_grab_range = 150;
+    for (int i = 0; i < 5546; i++) sim->world.item_cached_item_spawns_by_type[i] = -1;
     sim->world.player_default_gravity = 0.4f;
     sim->world.player_default_item_grab_range = 42;
     sim->world.player_item_grab_speed = 0.45f;
@@ -587,7 +589,13 @@ static int setup_tick_sim_at(lum_bank_t* bank, int32_t seed,
 }
 
 static uint8_t* map_memfd(int* fd_out) {
+#ifdef __linux__
     int fd = memfd_create("lum_puf_world", MFD_CLOEXEC);
+#else
+    char tmpl[] = "/tmp/lum_puf_world_XXXXXX";
+    int fd = mkstemp(tmpl);
+    if (fd >= 0) unlink(tmpl);
+#endif
     if (fd < 0 || ftruncate(fd, (off_t)LUM_REG_BYTES) != 0) {
         if (fd >= 0) close(fd);
         return NULL;
@@ -666,6 +674,27 @@ static int build_world_image(lum_bank_t* bank, int32_t seed, lum_world_img_t* im
     return 0;
 }
 
+typedef struct {
+    lum_bank_t* bank;
+    int idx;
+    int32_t seed;
+    int rc;
+} lum_wg_job_t;
+
+static void* lum_wg_worker(void* arg) {
+    lum_wg_job_t* j = (lum_wg_job_t*)arg;
+    j->rc = -1;
+    for (int attempt = 0; attempt < 6; attempt++) {
+        int32_t s = j->seed + attempt * 1009;
+        if (s <= 0) s = attempt + 1;
+        if (build_world_image(j->bank, s, &j->bank->imgs[j->idx]) == 0) {
+            j->rc = 0;
+            break;
+        }
+    }
+    return NULL;
+}
+
 lum_bank_t* lum_bank_create(int reset_pool_size, uint64_t base_seed,
                             int client_mode, int skip_light, int skip_dust,
                             int skip_dirty, int liquid_radius, int tile_updates) {
@@ -687,14 +716,36 @@ lum_bank_t* lum_bank_create(int reset_pool_size, uint64_t base_seed,
 
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
+    /* Initialize worldgen pass table once before parallel threads enter. */
+    (void)tr_worldgen_pass_info(0);
     int failed = 0;
-    for (int i = 0; i < reset_pool_size; i++) {
-        int32_t seed = (int32_t)(base_seed + (uint64_t)i * 7919ull + 1ull);
-        if (seed <= 0) seed = i + 1;
-        if (build_world_image(bank, seed, &bank->imgs[i]) != 0) {
-            failed = 1;
-            break;
+    if (reset_pool_size == 1) {
+        int32_t seed = (int32_t)(base_seed + 1ull);
+        if (seed <= 0) seed = 1;
+        if (build_world_image(bank, seed, &bank->imgs[0]) != 0) failed = 1;
+    } else {
+        int batch = 8;
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, (size_t)32 * 1024 * 1024);
+        for (int base = 0; base < reset_pool_size && !failed; base += batch) {
+            int n = reset_pool_size - base;
+            if (n > batch) n = batch;
+            pthread_t th[8];
+            lum_wg_job_t jobs[8];
+            for (int k = 0; k < n; k++) {
+                int i = base + k;
+                int32_t seed = (int32_t)(base_seed + (uint64_t)i * 7919ull + 1ull);
+                if (seed <= 0) seed = i + 1;
+                jobs[k] = (lum_wg_job_t){ bank, i, seed, -1 };
+                pthread_create(&th[k], &attr, lum_wg_worker, &jobs[k]);
+            }
+            for (int k = 0; k < n; k++) {
+                pthread_join(th[k], NULL);
+                if (jobs[k].rc != 0) failed = 1;
+            }
         }
+        pthread_attr_destroy(&attr);
     }
     clock_gettime(CLOCK_MONOTONIC, &t1);
     double dt = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9;
