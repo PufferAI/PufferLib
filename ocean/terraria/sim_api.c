@@ -854,8 +854,8 @@ void lum_slot_step(lum_slot_t* slot, const float* actions,
     for (int i = 0; i < TR_PROG_ACT; i++) {
         act[i] = clamp_act(actions[i], k_act_sizes[i]);
     }
-    if (stall_steps > 0) {
-        tr_prog_set_stall_ticks(&slot->prog, stall_steps);
+    if (stall_steps > 0 && slot->prog.stall_ticks == 0) {
+        tr_prog_set_stall_ticks(&slot->prog, stall_steps * frame_skip);
     }
 
     int err = 0;

@@ -207,7 +207,7 @@ elif [ "$ENV" = "terraria" ]; then
     SRC_DIR="ocean/$ENV"
     LUM_DIR="vendor/luminite"
     LUM_REPO="https://github.com/Infatoshi/luminite.git"
-    LUM_REV="d3f6badd2f92c7c84e19624c5d12866e9051d585"
+    LUM_REV="b215a03f085861d250069d5b723cf45079a73cc6"
     if [ ! -d "$LUM_DIR/csrc/sim" ]; then
         echo "Cloning luminite from $LUM_REPO ..."
         git clone --depth 1 "$LUM_REPO" "$LUM_DIR"
@@ -249,7 +249,8 @@ elif [ "$ENV" = "terraria" ]; then
             ' _ {}
         ar rcs "$LUM_LIB" "$LUM_BUILD/obj"/*.o
     fi
-    LINK_ARCHIVES+=("$LUM_LIB")
+    LUM_TILE_FALL_OBJ="$LUM_BUILD/obj/vendor_luminite_csrc_sim_world_tile_fall.c.o"
+    LINK_ARCHIVES+=("$LUM_TILE_FALL_OBJ" "$LUM_LIB")
     EXTRA_LDFLAGS+=(-lcrypto -lzstd)
 elif [ -d "ocean/$ENV" ]; then
     SRC_DIR="ocean/$ENV"

@@ -71,7 +71,7 @@ static inline TerrariaNet* init_terraria_net(Weights* weights, int num_agents,
 }
 
 static inline void forward_terraria(TerrariaNet* net, const float* observations,
-        float* terminals, float* actions) {
+        float* terminals, float* actions, const unsigned char* mask) {
     mingru_zero_term(net->mingru, terminals);
     int B = net->num_agents;
     for (int b = 0; b < B; b++) {
@@ -89,7 +89,7 @@ static inline void forward_terraria(TerrariaNet* net, const float* observations,
     linear(net->proj, net->concat);
     mingru(net->mingru, net->proj->output);
     linear(net->decoder, net->mingru->output);
-    multidiscrete(net->multidiscrete, net->decoder->output, actions, net->greedy, NULL);
+    multidiscrete(net->multidiscrete, net->decoder->output, actions, net->greedy, mask);
 }
 
 static inline float terraria_value(TerrariaNet* net, int agent) {

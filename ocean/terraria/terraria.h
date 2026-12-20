@@ -87,6 +87,7 @@ struct Env {
     int frame_skip;
     int max_steps;
     int stall_steps;
+    int use_action_mask;
     float predicted_value;
     LuminiteClient* client;
 };
@@ -129,9 +130,10 @@ void puf_init(Env* env, Dict* kwargs) {
     env->num_agents = 1;
     env->agents[0].action_mask = NULL;
     env->agents[0].policy = 0;
-    env->frame_skip  = lum_kw_int(kwargs, "frame_skip", 4);
-    env->max_steps   = lum_kw_int(kwargs, "max_steps", 1500);
-    env->stall_steps = lum_kw_int(kwargs, "stall_steps", 600);
+    env->frame_skip      = lum_kw_int(kwargs, "frame_skip", 4);
+    env->max_steps       = lum_kw_int(kwargs, "max_steps", 1500);
+    env->stall_steps     = lum_kw_int(kwargs, "stall_steps", 600);
+    env->use_action_mask = lum_kw_int(kwargs, "action_mask", 1);
     if (env->frame_skip < 1) env->frame_skip = 1;
 
     if (!env->bank) {
@@ -210,8 +212,36 @@ void my_vec_close(Env* envs) {
     if (bank) lum_bank_destroy(bank);
 }
 
+/* Multi-discrete action mask across ACT_SIZES {3, 3, 3, 16, 10, 13} (48):
+ * masks empty hotbar slots (head 4) and currently uncraftable recipes (head 5),
+ * mirroring ocean/craftax's action_mask convention while reading directly from
+ * the synchronized observation vector (hotbar stacks at 376+2*k+1, craft flags
+ * at 405..414 and 431..432). */
+static inline void lum_compute_action_mask(Env* env) {
+    unsigned char* m = env->agents[0].action_mask;
+    if (!m) return;
+    memset(m, 1, 48);
+    if (!env->use_action_mask || !env->agents[0].observations) return;
+    const float* obs = env->agents[0].observations;
+    int any_slot = 0;
+    for (int k = 0; k < 10; k++) {
+        unsigned char ok = obs[376 + 2 * k + 1] > 0.0f ? 1u : 0u;
+        m[25 + k] = ok;
+        any_slot |= ok;
+    }
+    if (!any_slot) m[25] = 1;
+    m[35] = 1; /* no-craft is always valid */
+    for (int k = 1; k <= 10; k++) {
+        m[35 + k] = obs[405 + (k - 1)] > 0.5f ? 1u : 0u;
+    }
+    for (int k = 11; k <= 12; k++) {
+        m[35 + k] = obs[431 + (k - 11)] > 0.5f ? 1u : 0u;
+    }
+}
+
 void puf_reset(Env* env) {
     lum_slot_reset(env->slot, env->agents[0].observations);
+    lum_compute_action_mask(env);
 }
 
 void puf_step(Env* env) {
@@ -222,6 +252,7 @@ void puf_step(Env* env) {
                   env->agents[0].rewards,
                   env->agents[0].terminals,
                   &st);
+    lum_compute_action_mask(env);
     if (st.done) {
         lum_add_log(env, &st);
     }

@@ -923,7 +923,7 @@ int main(int argc, char** argv) {
                 forward_craftax(net, (float*)observations, terminals, actions, masks);
                 env.predicted_value = craftax_value(net, 0);
 #elif defined(PUF_TERRARIA_NET)
-                forward_terraria(net, (float*)observations, terminals, actions);
+                forward_terraria(net, (float*)observations, terminals, actions, masks);
                 env.predicted_value = terraria_value(net, 0);
 #else
                 float* fwd = (float*)observations;
