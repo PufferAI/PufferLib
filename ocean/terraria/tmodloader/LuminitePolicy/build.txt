@@ -1,0 +1,4 @@
+displayName = PufferLib Terraria Policy
+author = PufferLib / Luminite
+version = 0.1
+side = Both
