@@ -315,7 +315,7 @@ public sealed class LuminitePolicyPlayer : ModPlayer
             int dst = -1;
             for (int i = 3; i < 10; i++)
             {
-                if (p.inventory[i].type <= 0 || p.inventory[i].stack <= 0)
+                if (p.inventory[i].type <= ItemID.None || p.inventory[i].stack <= 0)
                 {
                     dst = i;
                     break;
@@ -502,7 +502,7 @@ public sealed class LuminitePolicyPlayer : ModPlayer
         {
             Item it = p.inventory[k];
             obs[o++] = HotbarCategory(it);
-            obs[o++] = (it.type > 0 && it.stack > 0) ? Clamp(it.stack / 99f, 0f, 1f) : 0f;
+            obs[o++] = (it.type > ItemID.None && it.stack > 0) ? Clamp(it.stack / 99f, 0f, 1f) : 0f;
         }
 
         // [396..404]: 9 material totals
