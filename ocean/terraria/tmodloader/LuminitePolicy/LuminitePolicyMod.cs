@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using System;
 using System.IO;
 using Terraria;
@@ -12,15 +13,19 @@ namespace LuminitePolicy;
 
 public sealed class LuminitePolicy : Mod
 {
+}
+
+public sealed class LuminitePolicySystem : ModSystem
+{
     public static ModKeybind TogglePolicyKey { get; private set; }
     public static ModKeybind ToggleGreedyKey { get; private set; }
     public static ModKeybind ReloadPolicyKey { get; private set; }
 
     public override void Load()
     {
-        TogglePolicyKey = KeybindLoader.RegisterKeybind(this, "Toggle PufferLib Policy", "F8");
-        ToggleGreedyKey = KeybindLoader.RegisterKeybind(this, "Toggle Greedy/Sample", "F9");
-        ReloadPolicyKey = KeybindLoader.RegisterKeybind(this, "Reload Policy Checkpoint", "F10");
+        TogglePolicyKey = KeybindLoader.RegisterKeybind(Mod, "TogglePolicy", Keys.F6);
+        ToggleGreedyKey = KeybindLoader.RegisterKeybind(Mod, "ToggleGreedy", Keys.OemOpenBrackets);
+        ReloadPolicyKey = KeybindLoader.RegisterKeybind(Mod, "ReloadPolicy", Keys.OemCloseBrackets);
     }
 
     public override void Unload()
@@ -28,6 +33,65 @@ public sealed class LuminitePolicy : Mod
         TogglePolicyKey = null;
         ToggleGreedyKey = null;
         ReloadPolicyKey = null;
+    }
+
+    private bool _prevF6;
+    private bool _prevBracketL;
+    private bool _prevBracketR;
+
+    public override void PostUpdateInput()
+    {
+        if (Main.gameMenu || Main.LocalPlayer == null || !Main.LocalPlayer.active)
+            return;
+        if (Main.drawingPlayerChat || Main.editSign || Main.editChest || Main.blockInput)
+            return;
+
+        var mp = Main.LocalPlayer.GetModPlayer<LuminitePolicyPlayer>();
+        var ks = Keyboard.GetState();
+        bool f6 = ks.IsKeyDown(Keys.F6);
+        bool bl = ks.IsKeyDown(Keys.OemOpenBrackets);
+        bool br = ks.IsKeyDown(Keys.OemCloseBrackets);
+
+        bool toggleTrig = (TogglePolicyKey?.JustPressed == true) || (f6 && !_prevF6);
+        bool greedyTrig = (ToggleGreedyKey?.JustPressed == true) || (bl && !_prevBracketL);
+        bool reloadTrig = (ReloadPolicyKey?.JustPressed == true) || (br && !_prevBracketR);
+
+        _prevF6 = f6;
+        _prevBracketL = bl;
+        _prevBracketR = br;
+
+        if (reloadTrig) mp.HandleReloadKey();
+        if (greedyTrig) mp.HandleGreedyKey();
+        if (toggleTrig) mp.HandleToggleKey();
+    }
+
+    public override void PostDrawInterface(SpriteBatch spriteBatch)
+    {
+        if (Main.gameMenu || Main.LocalPlayer == null || !Main.LocalPlayer.active)
+            return;
+
+        var mp = Main.LocalPlayer.GetModPlayer<LuminitePolicyPlayer>();
+        string text;
+        Color color;
+        if (!string.IsNullOrEmpty(mp.StatusError))
+        {
+            text = $"PUFFER POLICY: NO WEIGHTS ({mp.StatusError}) | ]:Reload";
+            color = Color.Orange;
+        }
+        else if (mp.PolicyEnabled)
+        {
+            int msCount = System.Numerics.BitOperations.PopCount(mp.Milestones);
+            int[] a = mp.LastActions;
+            text = $"PUFFER POLICY: ON ({(mp.GreedyMode ? "GREEDY" : "SAMPLE")}) | V={mp.LastValue:+0.00;-0.00} | MS={msCount}/20 | ACT=[{a[0]},{a[1]},{a[2]},{a[3]},{a[4]},{a[5]}] | F6:Stop";
+            color = Color.Cyan;
+        }
+        else
+        {
+            text = $"PUFFER POLICY: READY ({Path.GetFileName(mp.LoadedPath)}) | F6:Start [:Mode ]:Reload";
+            color = Color.LightGray;
+        }
+
+        Utils.DrawBorderString(spriteBatch, text, new Vector2(18f, Main.screenHeight - 34f), color, 0.85f);
     }
 }
 
@@ -98,6 +162,7 @@ public sealed class LuminitePolicyPlayer : ModPlayer
     private readonly int[] _memX = new int[MemSlots];
     private readonly int[] _memY = new int[MemSlots];
     private int _subtick;
+    private int _policySteps;
     private bool _needReset = true;
     private int _recipeRefreshTimer;
 
@@ -141,7 +206,11 @@ public sealed class LuminitePolicyPlayer : ModPlayer
             StatusError = "";
             _needReset = true;
             if (announce && Main.netMode == NetmodeID.SinglePlayer)
-                Main.NewText($"[PufferLib] Loaded {Path.GetFileName(found)} (hidden={_net.Hidden}, layers={_net.Layers}, weights={_net.WeightCount}). Press F8 to toggle.", Color.Cyan);
+            {
+                string msg = $"[PufferLib] Loaded {Path.GetFileName(found)} (hidden={_net.Hidden}, layers={_net.Layers}, weights={_net.WeightCount}). Press F6 to toggle.";
+                Main.NewText(msg, Color.Cyan);
+                Mod.Logger.Info(msg);
+            }
         }
         catch (Exception ex)
         {
@@ -158,6 +227,9 @@ public sealed class LuminitePolicyPlayer : ModPlayer
         PolicyEnabled = false;
         ResetEpisodeTracking();
         TryLoadPolicy(announce: true);
+        var keys = LuminitePolicySystem.TogglePolicyKey?.GetAssignedKeys();
+        string keyStr = (keys != null && keys.Count > 0) ? string.Join(",", keys) : "none";
+        Mod.Logger.Info($"[PufferLib] OnEnterWorld hasFocus={Main.hasFocus} TogglePolicyKey=[{keyStr}]");
     }
 
     private void ResetEpisodeTracking()
@@ -166,35 +238,34 @@ public sealed class LuminitePolicyPlayer : ModPlayer
         Array.Clear(_act, 0, _act.Length);
         Milestones = 0;
         _subtick = 0;
+        _policySteps = 0;
         _needReset = true;
         _recipeRefreshTimer = 0;
     }
 
-    public override void ProcessTriggers(TriggersSet triggersSet)
-    {
-        if (Player.whoAmI != Main.myPlayer) return;
+    public void HandleReloadKey() => TryLoadPolicy(announce: true);
 
-        if (LuminitePolicy.ReloadPolicyKey?.JustPressed == true)
+    public void HandleGreedyKey()
+    {
+        GreedyMode = !GreedyMode;
+        string msg = $"[PufferLib] Sampling mode: {(GreedyMode ? "GREEDY" : "STOCHASTIC")}";
+        Main.NewText(msg, Color.LightSkyBlue);
+        Mod.Logger.Info(msg);
+    }
+
+    public void HandleToggleKey()
+    {
+        if (_net == null) TryLoadPolicy(announce: false);
+        if (_net == null)
         {
-            TryLoadPolicy(announce: true);
+            Main.NewText($"[PufferLib] {StatusError}", Color.Orange);
+            return;
         }
-        if (LuminitePolicy.ToggleGreedyKey?.JustPressed == true)
-        {
-            GreedyMode = !GreedyMode;
-            Main.NewText($"[PufferLib] Sampling mode: {(GreedyMode ? "GREEDY" : "STOCHASTIC")}", Color.LightSkyBlue);
-        }
-        if (LuminitePolicy.TogglePolicyKey?.JustPressed == true)
-        {
-            if (_net == null) TryLoadPolicy(announce: false);
-            if (_net == null)
-            {
-                Main.NewText($"[PufferLib] {StatusError}", Color.Orange);
-                return;
-            }
-            PolicyEnabled = !PolicyEnabled;
-            if (PolicyEnabled) ResetEpisodeTracking();
-            Main.NewText($"[PufferLib] Policy {(PolicyEnabled ? "ENABLED" : "DISABLED")}", PolicyEnabled ? Color.LimeGreen : Color.Silver);
-        }
+        PolicyEnabled = !PolicyEnabled;
+        if (PolicyEnabled) ResetEpisodeTracking();
+        string msg = $"[PufferLib] Policy {(PolicyEnabled ? "ENABLED" : "DISABLED")} at pos=({Player.position.X:F1},{Player.position.Y:F1})";
+        Main.NewText(msg, PolicyEnabled ? Color.LimeGreen : Color.Silver);
+        Mod.Logger.Info(msg);
     }
 
     public override void SetControls()
@@ -225,6 +296,11 @@ public sealed class LuminitePolicyPlayer : ModPlayer
             _net.Step(_obs, _needReset, GreedyMode, useActionMask: true, _act, out float val);
             LastValue = val;
             _needReset = false;
+            _policySteps++;
+            if (_policySteps == 1 || _policySteps % 30 == 0)
+            {
+                Mod.Logger.Info($"[PufferLib] step={_policySteps} mode={(GreedyMode ? "GREEDY" : "SAMPLE")} V={val:+0.000;-0.000} act=[{_act[0]},{_act[1]},{_act[2]},{_act[3]},{_act[4]},{_act[5]}] pos=({Player.position.X:F1},{Player.position.Y:F1})");
+            }
 
             if (_act[5] >= 1 && _act[5] <= 12)
             {
@@ -679,37 +755,5 @@ public sealed class LuminitePolicyPlayer : ModPlayer
         if (t == ItemID.IronAnvil || t == ItemID.LeadAnvil) return 0.95f;
         if (it.damage > 0) return 0.1f;
         return 1.0f;
-    }
-}
-
-public sealed class LuminitePolicyHud : ModSystem
-{
-    public override void PostDrawInterface(SpriteBatch spriteBatch)
-    {
-        if (Main.gameMenu || Main.LocalPlayer == null || !Main.LocalPlayer.active)
-            return;
-
-        var mp = Main.LocalPlayer.GetModPlayer<LuminitePolicyPlayer>();
-        string text;
-        Color color;
-        if (!string.IsNullOrEmpty(mp.StatusError))
-        {
-            text = $"PUFFER POLICY: NO WEIGHTS ({mp.StatusError}) | F10:Reload";
-            color = Color.Orange;
-        }
-        else if (mp.PolicyEnabled)
-        {
-            int msCount = System.Numerics.BitOperations.PopCount(mp.Milestones);
-            int[] a = mp.LastActions;
-            text = $"PUFFER POLICY: ON ({(mp.GreedyMode ? "GREEDY" : "SAMPLE")}) | V={mp.LastValue:+0.00;-0.00} | MS={msCount}/20 | ACT=[{a[0]},{a[1]},{a[2]},{a[3]},{a[4]},{a[5]}] | F8:Stop";
-            color = Color.Cyan;
-        }
-        else
-        {
-            text = $"PUFFER POLICY: READY ({Path.GetFileName(mp.LoadedPath)}) | F8:Start F9:Mode F10:Reload";
-            color = Color.LightGray;
-        }
-
-        Utils.DrawBorderString(spriteBatch, text, new Vector2(18f, Main.screenHeight - 34f), color, 0.85f);
     }
 }
