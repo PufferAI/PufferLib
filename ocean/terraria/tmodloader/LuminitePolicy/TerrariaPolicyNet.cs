@@ -58,21 +58,9 @@ public sealed class TerrariaPolicyNet
 
     public static int TileId(float v)
     {
-        if (v < -0.60f) return 14;
-        if (v < -0.10f) return 13;
-        if (v < 0.04f) return 0;
-        if (v < 0.11f) return 1;
-        if (v < 0.20f) return 2;
-        if (v < 0.30f) return 3;
-        if (v < 0.40f) return 4;
-        if (v < 0.50f) return 5;
-        if (v < 0.60f) return 6;
-        if (v < 0.675f) return 7;
-        if (v < 0.725f) return 8;
-        if (v < 0.80f) return 9;
-        if (v < 0.90f) return 10;
-        if (v < 0.975f) return 11;
-        return 12;
+        int posId = (int)MathF.Floor(11.73f * MathF.Abs(v) + 0.34f);
+        int negId = 13 + (v < -0.60f ? 1 : 0);
+        return v < -0.10f ? negId : posId;
     }
 
     private TerrariaPolicyNet(float[] weights, int hidden, int layers)

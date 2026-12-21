@@ -16,23 +16,11 @@ static_assert(OBS_SIZE == 458, "luminite encoder expects 458-float progression o
 
 #define LUM_FXP 16777216.0f
 
-// Map prog_env's continuous tile material codes into discrete IDs 0..15.
+// Map prog_env's continuous tile material codes into discrete IDs 0..14.
 __device__ __forceinline__ int lum_tile_code_to_id(float v) {
-    if (v < -0.60f) return 14; // lava (-0.80)
-    if (v < -0.10f) return 13; // water/honey/shimmer (-0.40)
-    if (v <  0.04f) return 0;  // air (0.00)
-    if (v <  0.11f) return 1;  // foliage/torch (0.08)
-    if (v <  0.20f) return 2;  // soft solid (0.15)
-    if (v <  0.30f) return 3;  // platform (0.25)
-    if (v <  0.40f) return 4;  // stone (0.35)
-    if (v <  0.50f) return 5;  // tree trunk (0.45)
-    if (v <  0.60f) return 6;  // chest/crystal/altar (0.55)
-    if (v <  0.675f) return 7; // other metal ore (0.65)
-    if (v <  0.725f) return 8; // iron/lead ore (0.70)
-    if (v <  0.80f) return 9;  // work bench (0.75)
-    if (v <  0.90f) return 10; // furnace (0.85)
-    if (v <  0.975f) return 11;// anvil (0.95)
-    return 12;                 // other solid / OOB (1.00)
+    int pos_id = __float2int_rd(11.73f * fabsf(v) + 0.34f);
+    int neg_id = 13 + (v < -0.60f);
+    return (v < -0.10f) ? neg_id : pos_id;
 }
 
 __global__ void luminite_fxp_to_precision_kernel(

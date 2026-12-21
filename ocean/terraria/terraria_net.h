@@ -26,21 +26,9 @@ typedef struct TerrariaNet {
 static inline int puf_lum_align8(int n) { return (n + 7) & ~7; }
 
 static inline int lum_cpu_tile_id(float v) {
-    if (v < -0.60f) return 14;
-    if (v < -0.10f) return 13;
-    if (v <  0.04f) return 0;
-    if (v <  0.11f) return 1;
-    if (v <  0.20f) return 2;
-    if (v <  0.30f) return 3;
-    if (v <  0.40f) return 4;
-    if (v <  0.50f) return 5;
-    if (v <  0.60f) return 6;
-    if (v <  0.675f) return 7;
-    if (v <  0.725f) return 8;
-    if (v <  0.80f) return 9;
-    if (v <  0.90f) return 10;
-    if (v <  0.975f) return 11;
-    return 12;
+    int pos_id = (int)floorf(11.73f * fabsf(v) + 0.34f);
+    int neg_id = 13 + (v < -0.60f);
+    return (v < -0.10f) ? neg_id : pos_id;
 }
 
 static inline int terraria_weight_count(int hidden, int layers) {
