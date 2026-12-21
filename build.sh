@@ -198,6 +198,25 @@ elif [ "$ENV" = "nethack" ]; then
                -I./$NLE_DIR/build/_deps/deboost_context-src/include)
     EXTRA_LDFLAGS+=(-L"$NETHACK_LIB_DIR" -lnethack
                     -Xlinker -rpath -Xlinker "$NETHACK_LIB_DIR" -ldl)
+elif [ "$ENV" = "mariokart" ]; then
+    SRC_DIR="ocean/$ENV"
+    BLUESHELL_DIR="${BLUESHELL_DIR:-vendor/blueshell}"
+    BLUESHELL_REPO="https://github.com/Infatoshi/blueshell.git"
+    if [ ! -d "$BLUESHELL_DIR/csrc" ]; then
+        echo "Cloning blueshell from $BLUESHELL_REPO ..."
+        git clone --depth 1 "$BLUESHELL_REPO" "$BLUESHELL_DIR"
+    fi
+    BLUESHELL_ABS="$(cd "$BLUESHELL_DIR" && pwd)"
+    if [ ! -f "$BLUESHELL_ABS/out/lib/libblueshell.so" ]; then
+        echo "Building libblueshell.so in $BLUESHELL_ABS ..."
+        make -C "$BLUESHELL_ABS" out/lib/libblueshell.so -j"$(nproc)"
+    fi
+    INCLUDES+=(-I"$BLUESHELL_ABS/csrc/include" -I"$BLUESHELL_ABS/csrc/nn")
+    if [ -f "$BLUESHELL_ABS/csrc/nn/mkw_discover_obs.h" ]; then
+        EXTRA_CFLAGS+=(-DBLUESHELL_DISCOVER=1)
+    fi
+    EXTRA_LDFLAGS+=(-L"$BLUESHELL_ABS/out/lib" -lblueshell
+                    -Xlinker -rpath -Xlinker "$BLUESHELL_ABS/out/lib")
 elif [ -d "ocean/$ENV" ]; then
     SRC_DIR="ocean/$ENV"
 else
