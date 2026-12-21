@@ -289,6 +289,7 @@ typedef struct {
     RenderTexture2D rt;
     FILE* ff_pipe;
     int rec_frames;
+    int max_rec_frames;
     int hold_after_finish;
     int rec_done;
 } BsClient;
@@ -299,6 +300,8 @@ struct Log {
     float episode_return;
     float episode_length;
     float completion;
+    float finish_rate;
+    float avg_speed;
     float lap_time_s;
     float n;
 };
@@ -335,6 +338,7 @@ struct Env {
     MkwPadIn last_pad;
     float episode_return;
     float best_completion;
+    float speed_sum;
     float obs_cache[OBS_SIZE];
 
     BsTape replay_tape;
@@ -473,6 +477,7 @@ void puf_reset(Env* env) {
     env->step_count = 0;
     env->episode_return = 0.0f;
     env->best_completion = env->kart.race.race_completion;
+    env->speed_sum = 0.0f;
     env->kart_lap2_frame = -1;
     env->ghost_lap2_frame = -1;
     memset(env->prev_act, 0, sizeof(env->prev_act));
@@ -632,6 +637,7 @@ void puf_step(Env* env) {
         reward -= 1.5f;
     }
 
+    env->speed_sum += fabsf(env->kart.move.speed);
     env->episode_return += reward;
     if (env->agents[0].rewards) {
         env->agents[0].rewards[0] = reward;
@@ -646,6 +652,8 @@ void puf_step(Env* env) {
         env->log.episode_return += env->episode_return;
         env->log.episode_length += (float)env->step_count;
         env->log.completion += env->best_completion;
+        env->log.finish_rate += won ? 1.0f : 0.0f;
+        env->log.avg_speed += env->speed_sum / (float)(env->step_count > 0 ? env->step_count : 1);
         if (won) {
             env->log.lap_time_s += ((float)env->kart.race.race_timer - BS_RACE_START) / 59.94f;
         }
@@ -671,6 +679,8 @@ void puf_log(Log* log, Dict* out) {
     dict_set(out, "episode_return", log->episode_return);
     dict_set(out, "episode_length", log->episode_length);
     dict_set(out, "completion", log->completion);
+    dict_set(out, "finish_rate", log->finish_rate);
+    dict_set(out, "avg_speed", log->avg_speed);
     dict_set(out, "lap_time_s", log->lap_time_s);
     dict_set(out, "n", log->n);
 }
@@ -1081,6 +1091,7 @@ static void bs_draw_checkpoints_and_hazards(const Env* env) {
             DrawLine3D(L, R, col);
         }
     }
+#ifdef BLUESHELL_DISCOVER
     // Live moving patrol hazards (Goombas, cars, boulders)
     for (int i = 0; i < (int)env->kart.race.num_patrol; i++) {
         const MkwPatrol* pt = &env->kart.race.patrol[i];
@@ -1103,6 +1114,7 @@ static void bs_draw_checkpoints_and_hazards(const Env* env) {
         DrawSphere(hp, 1.35f, (Color){255, 110, 48, 235});
         DrawCircle3D(hp, 2.2f, (Vector3){1, 0, 0}, 90.0f, (Color){255, 90, 60, 180});
     }
+#endif
 }
 
 static void bs_draw_controller_widget(int x, int y, MkwPadIn pad) {
@@ -1285,6 +1297,8 @@ static void bs_init_client(Env* env) {
     c->cam.fovy = 62.0f;
     c->cam.projection = CAMERA_PERSPECTIVE;
 
+    const char* mrf = getenv("MKW_REC_FRAMES");
+    c->max_rec_frames = (mrf && atoi(mrf) > 0) ? atoi(mrf) : 0;
     if (recording) {
         c->rt = LoadRenderTexture(c->width, c->height);
         char cmd[1024];
@@ -1601,6 +1615,13 @@ static void bs_render_impl(Env* env) {
         if ((c->frame_idx % 60) == 0) {
             fprintf(stderr, "[mariokart] rec_frame=%d sim_t=%u hold=%d\n",
                 c->rec_frames, env->kart.race.race_timer, c->hold_after_finish);
+        }
+        if (c->max_rec_frames > 0 && c->rec_frames >= c->max_rec_frames) {
+            c->rec_done = 1;
+            pclose(c->ff_pipe);
+            c->ff_pipe = NULL;
+            UnloadRenderTexture(c->rt);
+            CloseWindow();
         }
         PollInputEvents();
     } else {

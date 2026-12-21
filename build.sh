@@ -200,18 +200,28 @@ elif [ "$ENV" = "nethack" ]; then
                     -Xlinker -rpath -Xlinker "$NETHACK_LIB_DIR" -ldl)
 elif [ "$ENV" = "mariokart" ]; then
     SRC_DIR="ocean/$ENV"
+    BLUESHELL_CUSTOM="${BLUESHELL_DIR:-}"
     BLUESHELL_DIR="${BLUESHELL_DIR:-vendor/blueshell}"
     BLUESHELL_REPO="https://github.com/Infatoshi/blueshell.git"
-    if [ ! -d "$BLUESHELL_DIR/csrc" ]; then
+    BLUESHELL_REV="761ce705d29192eea6357d19b252c8cca216390e"
+    if [ ! -d "$BLUESHELL_DIR/csrc" ] && [ ! -d "$BLUESHELL_DIR/include" ]; then
         echo "Cloning blueshell from $BLUESHELL_REPO ..."
         git clone --depth 1 "$BLUESHELL_REPO" "$BLUESHELL_DIR"
     fi
+    if [ -z "$BLUESHELL_CUSTOM" ] && [ "$(git -C "$BLUESHELL_DIR" rev-parse HEAD 2>/dev/null || true)" != "$BLUESHELL_REV" ]; then
+        git -C "$BLUESHELL_DIR" fetch --depth 1 origin "$BLUESHELL_REV" >/dev/null 2>&1 && git -C "$BLUESHELL_DIR" checkout -q "$BLUESHELL_REV" || true
+    fi
     BLUESHELL_ABS="$(cd "$BLUESHELL_DIR" && pwd)"
+    BLUESHELL_NPROC="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 8)"
     if [ ! -f "$BLUESHELL_ABS/out/lib/libblueshell.so" ]; then
         echo "Building libblueshell.so in $BLUESHELL_ABS ..."
-        make -C "$BLUESHELL_ABS" out/lib/libblueshell.so -j"$(nproc)"
+        make -C "$BLUESHELL_ABS" out/lib/libblueshell.so -j"$BLUESHELL_NPROC"
     fi
-    INCLUDES+=(-I"$BLUESHELL_ABS/csrc/include" -I"$BLUESHELL_ABS/csrc/nn")
+    if [ -d "$BLUESHELL_ABS/csrc/include" ]; then
+        INCLUDES+=(-I"$BLUESHELL_ABS/csrc/include" -I"$BLUESHELL_ABS/csrc/nn")
+    else
+        INCLUDES+=(-I"$BLUESHELL_ABS/include" -I"$BLUESHELL_ABS/rl")
+    fi
     if [ -f "$BLUESHELL_ABS/csrc/nn/mkw_discover_obs.h" ]; then
         EXTRA_CFLAGS+=(-DBLUESHELL_DISCOVER=1)
     fi
