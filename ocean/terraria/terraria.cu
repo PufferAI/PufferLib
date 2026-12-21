@@ -16,11 +16,11 @@ static_assert(OBS_SIZE == 458, "luminite encoder expects 458-float progression o
 
 #define LUM_FXP 16777216.0f
 
-// Map prog_env's continuous tile material codes into discrete IDs 0..14.
-__device__ __forceinline__ int lum_tile_code_to_id(float v) {
-    int pos_id = __float2int_rd(11.73f * fabsf(v) + 0.34f);
-    int neg_id = 13 + (v < -0.60f);
-    return (v < -0.10f) ? neg_id : pos_id;
+__device__ __forceinline__ int lum_tile_id(precision_t v) {
+    int row = (int)to_float(v);
+    if (row < 0) row = 0;
+    if (row >= LUM_TILE_VOCAB) row = LUM_TILE_VOCAB - 1;
+    return row;
 }
 
 __global__ void luminite_fxp_to_precision_kernel(
@@ -39,8 +39,7 @@ __global__ void luminite_embed_grid_kernel(
     int d = idx % LUM_EMB_DIM;
     int cell = (idx / LUM_EMB_DIM) % LUM_GRID_CELLS;
     int b = idx / (LUM_GRID_CELLS * LUM_EMB_DIM);
-    float code = to_float(obs[(int64_t)b * obs_size + cell]);
-    int row = lum_tile_code_to_id(code);
+    int row = lum_tile_id(obs[(int64_t)b * obs_size + cell]);
     concat[(int64_t)b * LUM_CONCAT + cell * LUM_EMB_DIM + d] =
         embed_w[row * LUM_EMB_DIM + d];
 }
@@ -71,7 +70,7 @@ __global__ void luminite_embed_grid_backward_kernel(
         int d = idx % LUM_EMB_DIM;
         int cell = (idx / LUM_EMB_DIM) % LUM_GRID_CELLS;
         int b = idx / (LUM_GRID_CELLS * LUM_EMB_DIM);
-        int row = lum_tile_code_to_id(to_float(obs[(int64_t)b * obs_size + cell]));
+        int row = lum_tile_id(obs[(int64_t)b * obs_size + cell]);
         long long g = __float2ll_rn(to_float(grad_concat[
             (int64_t)b * LUM_CONCAT + cell * LUM_EMB_DIM + d]) * LUM_FXP);
         atomicAdd((unsigned long long*)&acc[row * LUM_EMB_DIM + d],

@@ -436,14 +436,14 @@ public sealed class LuminitePolicyPlayer : ModPlayer
         int[] viewX = new int[MemSlots];
         int[] viewY = new int[MemSlots];
 
-        // [0..314]: 15x21 material-encoded tile grid
+        // [0..314]: 15x21 integer tile-ID grid (0..14)
         for (int j = 0; j < GridH; j++)
         {
             for (int i = 0; i < GridW; i++)
             {
                 int gx = tx - GridW / 2 + i;
                 int gy = ty - GridH / 2 + j;
-                float code = EncodeTile(gx, gy);
+                int code = EncodeTile(gx, gy);
                 obs[o++] = code;
                 int ms = MemSlot(code);
                 if (ms >= 0 && gx >= 0 && gy >= 0 && gx < Main.maxTilesX && gy < Main.maxTilesY)
@@ -455,7 +455,7 @@ public sealed class LuminitePolicyPlayer : ModPlayer
                         viewX[ms] = gx;
                         viewY[ms] = gy;
                     }
-                    if (code == 0.70f && (viewD2[6] < 0 || d2 < viewD2[6]))
+                    if (code == 8 && (viewD2[6] < 0 || d2 < viewD2[6]))
                     {
                         viewD2[6] = d2;
                         viewX[6] = gx;
@@ -635,33 +635,33 @@ public sealed class LuminitePolicyPlayer : ModPlayer
 
     private static float Clamp(float v, float lo, float hi) => v < lo ? lo : (v > hi ? hi : v);
 
-    private static float EncodeTile(int x, int y)
+    private static int EncodeTile(int x, int y)
     {
         if (x < 0 || y < 0 || x >= Main.maxTilesX || y >= Main.maxTilesY)
-            return 1.00f;
+            return 12;
         Tile tile = Main.tile[x, y];
         if (tile.HasTile)
         {
             ushort t = tile.TileType;
-            if (t == TileID.Stone) return 0.35f;
-            if (t == TileID.Trees) return 0.45f;
-            if (t == TileID.Containers || t == TileID.Heart || t == TileID.DemonAltar) return 0.55f;
-            if (t == TileID.Iron || t == TileID.Lead) return 0.70f;
+            if (t == TileID.Stone) return 4;
+            if (t == TileID.Trees) return 5;
+            if (t == TileID.Containers || t == TileID.Heart || t == TileID.DemonAltar) return 6;
+            if (t == TileID.Iron || t == TileID.Lead) return 8;
             if (t == TileID.Copper || t == TileID.Tin || t == TileID.Silver ||
-                t == TileID.Tungsten || t == TileID.Gold || t == TileID.Platinum) return 0.65f;
-            if (t == TileID.WorkBenches) return 0.75f;
-            if (t == TileID.Furnaces) return 0.85f;
-            if (t == TileID.Anvils) return 0.95f;
+                t == TileID.Tungsten || t == TileID.Gold || t == TileID.Platinum) return 7;
+            if (t == TileID.WorkBenches) return 9;
+            if (t == TileID.Furnaces) return 10;
+            if (t == TileID.Anvils) return 11;
             if (t < Main.tileSolid.Length && Main.tileSolid[t])
             {
-                if (Main.tileSolidTop[t]) return 0.25f;
-                return IsSoftTile(t) ? 0.15f : 1.00f;
+                if (Main.tileSolidTop[t]) return 3;
+                return IsSoftTile(t) ? 2 : 12;
             }
-            return 0.08f;
+            return 1;
         }
         if (tile.LiquidAmount > 0)
-            return tile.LiquidType == LiquidID.Lava ? -0.80f : -0.40f;
-        return 0.00f;
+            return tile.LiquidType == LiquidID.Lava ? 14 : 13;
+        return 0;
     }
 
     private static bool IsSoftTile(ushort t) => t switch
@@ -670,19 +670,19 @@ public sealed class LuminitePolicyPlayer : ModPlayer
         _ => false,
     };
 
-    private static int MemSlot(float code)
+    private static int MemSlot(int code) => code switch
     {
-        if (code == 0.75f) return 0;
-        if (code == 0.85f) return 1;
-        if (code == 0.95f) return 2;
-        if (code == 0.65f || code == 0.70f) return 3;
-        if (code == 0.35f) return 4;
-        if (code == 0.55f) return 5;
-        return -1;
-    }
+        9 => 0,
+        10 => 1,
+        11 => 2,
+        7 or 8 => 3,
+        4 => 4,
+        6 => 5,
+        _ => -1,
+    };
 
-    private static bool MemMatch(float code, int slot) =>
-        slot == 6 ? code == 0.70f : MemSlot(code) == slot;
+    private static bool MemMatch(int code, int slot) =>
+        slot == 6 ? code == 8 : MemSlot(code) == slot;
 
     private static int CountItem(Player p, int type)
     {

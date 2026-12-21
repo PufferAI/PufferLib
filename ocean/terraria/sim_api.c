@@ -819,6 +819,32 @@ void lum_slot_destroy(lum_slot_t* slot) {
     free(slot);
 }
 
+/* Convert luminite's TR_PROG_TILE_* float codes in obs[0..314] into discrete
+ * integer tile IDs 0..14 (exact in fp32 and bf16, matching ocean/craftax). */
+static void lum_encode_obs_tile_ids(float* obs) {
+    if (!obs) return;
+    for (int i = 0; i < TR_PROG_GRID_CELLS; i++) {
+        float v = obs[i];
+        int id;
+        if (v < -0.60f) id = 14;
+        else if (v < -0.10f) id = 13;
+        else if (v <  0.04f) id = 0;
+        else if (v <  0.11f) id = 1;
+        else if (v <  0.20f) id = 2;
+        else if (v <  0.30f) id = 3;
+        else if (v <  0.40f) id = 4;
+        else if (v <  0.50f) id = 5;
+        else if (v <  0.60f) id = 6;
+        else if (v <  0.675f) id = 7;
+        else if (v <  0.725f) id = 8;
+        else if (v <  0.80f) id = 9;
+        else if (v <  0.90f) id = 10;
+        else if (v <  0.975f) id = 11;
+        else id = 12;
+        obs[i] = (float)id;
+    }
+}
+
 void lum_slot_reset(lum_slot_t* slot, float* obs_out) {
     int img_idx = (int)(splitmix64(&slot->rng) % (uint64_t)slot->bank->n_imgs);
     clone_world_into_slot(slot, img_idx);
@@ -835,7 +861,10 @@ void lum_slot_reset(lum_slot_t* slot, float* obs_out) {
     slot->ep_len = 0;
     slot->ep_err = 0;
 
-    if (obs_out) tr_prog_observe_actor(slot->sim, &slot->prog, obs_out);
+    if (obs_out) {
+        tr_prog_observe_actor(slot->sim, &slot->prog, obs_out);
+        lum_encode_obs_tile_ids(obs_out);
+    }
 }
 
 static inline int clamp_act(float v, int hi) {
@@ -911,6 +940,7 @@ void lum_slot_step(lum_slot_t* slot, const float* actions,
         lum_slot_reset(slot, obs_out);
     } else if (obs_out) {
         tr_prog_observe_actor(slot->sim, &slot->prog, obs_out);
+        lum_encode_obs_tile_ids(obs_out);
     }
 }
 

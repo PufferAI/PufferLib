@@ -302,21 +302,27 @@ static inline Color lum_shade(Color c, int d) {
 }
 
 static Color lum_obs_code_color(float v) {
-    if (v < -0.60f) return (Color){240, 82, 24, 255};
-    if (v < -0.10f) return (Color){44, 130, 232, 255};
-    if (v <  0.04f) return (Color){20, 26, 36, 255};
-    if (v <  0.11f) return (Color){78, 168, 72, 255};
-    if (v <  0.20f) return (Color){142, 92, 56, 255};
-    if (v <  0.30f) return (Color){184, 136, 78, 255};
-    if (v <  0.40f) return (Color){126, 132, 142, 255};
-    if (v <  0.50f) return (Color){114, 78, 44, 255};
-    if (v <  0.60f) return (Color){248, 214, 68, 255};
-    if (v <  0.675f) return (Color){214, 150, 72, 255};
-    if (v <  0.725f) return (Color){222, 186, 136, 255};
-    if (v <  0.80f) return (Color){206, 152, 86, 255};
-    if (v <  0.90f) return (Color){232, 96, 46, 255};
-    if (v <  0.975f) return (Color){176, 188, 208, 255};
-    return (Color){92, 96, 110, 255};
+    static const Color k_pal[15] = {
+        {20, 26, 36, 255},    /* 0: air */
+        {78, 168, 72, 255},   /* 1: foliage */
+        {142, 92, 56, 255},   /* 2: soft solid */
+        {184, 136, 78, 255},  /* 3: platform */
+        {126, 132, 142, 255}, /* 4: stone */
+        {114, 78, 44, 255},   /* 5: tree */
+        {248, 214, 68, 255},  /* 6: special */
+        {214, 150, 72, 255},  /* 7: ore */
+        {222, 186, 136, 255}, /* 8: iron/lead */
+        {206, 152, 86, 255},  /* 9: bench */
+        {232, 96, 46, 255},   /* 10: furnace */
+        {176, 188, 208, 255}, /* 11: anvil */
+        {92, 96, 110, 255},   /* 12: solid / OOB */
+        {44, 130, 232, 255},  /* 13: water */
+        {240, 82, 24, 255},   /* 14: lava */
+    };
+    int id = (int)v;
+    if (id < 0) id = 0;
+    if (id >= 15) id = 12;
+    return k_pal[id];
 }
 
 static const char* lum_hotbar_label(int32_t type) {

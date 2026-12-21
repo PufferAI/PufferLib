@@ -25,12 +25,6 @@ typedef struct TerrariaNet {
 
 static inline int puf_lum_align8(int n) { return (n + 7) & ~7; }
 
-static inline int lum_cpu_tile_id(float v) {
-    int pos_id = (int)floorf(11.73f * fabsf(v) + 0.34f);
-    int neg_id = 13 + (v < -0.60f);
-    return (v < -0.10f) ? neg_id : pos_id;
-}
-
 static inline int terraria_weight_count(int hidden, int layers) {
     int n = 0;
     n = puf_lum_align8(n + LUM_NET_TILE_VOCAB * LUM_NET_EMB_DIM);
@@ -66,7 +60,9 @@ static inline void forward_terraria(TerrariaNet* net, const float* observations,
         const float* obs = observations + (size_t)b * OBS_SIZE;
         float* concat = net->concat + (size_t)b * LUM_NET_CONCAT;
         for (int cell = 0; cell < LUM_NET_GRID_CELLS; cell++) {
-            int row = lum_cpu_tile_id(obs[cell]);
+            int row = (int)obs[cell];
+            if (row < 0) row = 0;
+            if (row >= LUM_NET_TILE_VOCAB) row = LUM_NET_TILE_VOCAB - 1;
             memcpy(concat + cell * LUM_NET_EMB_DIM,
                    net->embed_w + row * LUM_NET_EMB_DIM,
                    LUM_NET_EMB_DIM * sizeof(float));

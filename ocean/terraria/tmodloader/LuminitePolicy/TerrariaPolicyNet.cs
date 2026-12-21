@@ -58,9 +58,10 @@ public sealed class TerrariaPolicyNet
 
     public static int TileId(float v)
     {
-        int posId = (int)MathF.Floor(11.73f * MathF.Abs(v) + 0.34f);
-        int negId = 13 + (v < -0.60f ? 1 : 0);
-        return v < -0.10f ? negId : posId;
+        int row = (int)v;
+        if (row < 0) return 0;
+        if (row >= TileVocab) return TileVocab - 1;
+        return row;
     }
 
     private TerrariaPolicyNet(float[] weights, int hidden, int layers)
