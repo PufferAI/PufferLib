@@ -1,6 +1,6 @@
 # Mario Kart Wii (`mariokart`) for PufferLib 5.0
 
-Bit-exact Mario Kart Wii Time Trial environment powered by [BlueShell](https://github.com/Infatoshi/blueshell) (`0-ULP` verified across all 32 courses against lockstep Dolphin) wrapped as a native PufferLib 5.0 Ocean C environment with a real-time 3D Raylib cyber-telemetry visualizer.
+Bit-exact Mario Kart Wii Time Trial environment powered by [BlueShell](https://github.com/Infatoshi/blueshell) (`0-ULP` verified across all 32 courses against lockstep Dolphin) wrapped as a native PufferLib 5.0 Ocean C environment with a real-time 3D Raylib cyber-telemetry visualizer and turnkey Dolphin verification tooling.
 
 ## Prerequisites
 
@@ -60,34 +60,86 @@ PUF_RECORD=out.mp4 \
 xvfb-run -a -s "-screen 0 1280x720x24" ./mariokart
 ```
 
-## Reproducing and Verifying Policies in Live Dolphin (0-ULP)
+## Bridging and Verifying Policies in Real Dolphin (Zero Wii Mods)
 
-Because BlueShell maps factored actions through `MKW_STICK_S8` and `MKW_FACTORED_BTN` bit-identically to GameCube controller inputs, any rollout exported via `MKW_EXPORT_PAD` replays 0-ULP identically in live Dolphin:
+Dolphin already ships both I/O channels needed by the policy with zero Wii game mods or Gecko codes:
+
+- **Game state -> Policy**: Dolphin's built-in `MemoryWatcher` (`MemoryWatcher/Locations.txt` + Unix DGRAM socket) streams 48 live Wii RAM words per frame (position, velocity, rotation, speed, drift/boost/airtime/surface flags, checkpoint, lap, item count). `libblueshell.so` computes all 24 KCL lidar rays outside Dolphin from your extracted disc `course.kcl` and `course.kmp`.
+- **Policy -> GameCube controller**: Dolphin's built-in named pipe (`Pipes/ctrl1`, configured via `ocean/mariokart/dolphin/GCPadNew.ini`) accepts exact GameCube stick and button states for Port 1.
+
+Three workflows are included in `ocean/mariokart/dolphin/`:
+
+### 1. Zero-Mod Stock Dolphin Verification (`.rkg` Ghost + `rksys.dat` + `.dtm` Movie)
+
+No custom Dolphin build is required. Export a `.pad` tape from any PufferLib 5.0 policy and convert it into an official Mario Kart Wii `.rkg` ghost (injectable directly into your Wii save's `rksys.dat` so you can select **Watch Replay** or **Race Ghost** in stock Dolphin GUI) and/or a Dolphin 2512 `.dtm` Input Recording:
 
 ```bash
-# 1. Export a bit-exact controller tape from a PufferLib policy eval
-MKW_EXPORT_PAD=/tmp/puffer_eval.pad ./mariokart --headless --eval_episodes=1 /path/to/weights.bin
+# 1. Export a bit-exact controller tape from PufferLib 5.0 (or puffer_dolphin.py --mode sim-check)
+python ocean/mariokart/dolphin/puffer_dolphin.py \
+    --weights checkpoints/mariokart/<run>/0000000000491520.bin \
+    --course mg --det --mode sim-check --out-pad /tmp/puffer_eval.pad
 
-# 2. Verify 0-ULP lockstep parity across all 82 physics fields in live Dolphin
-cd "$BLUESHELL_DIR"
-uv run --no-project python tools/verify_live_gate.py \
-    --course kinoko_course --driver 22 --vehicle 23 \
-    --tape /tmp/puffer_eval.pad --cap 2305 --name puffer_eval --keep
-
-# 3. Optional: closed-loop live Dolphin execution (248-dim ego ABI)
-uv run --no-project python tools/demos/dolphin_policy_tt.py \
-    --course kinoko_course --combo funky_flame_runner \
-    --weights /path/to/weights.bin --det --dry-run
+# 2. Export official MKWii .rkg ghost, inject into stock Dolphin rksys.dat, and export .dtm
+python ocean/mariokart/dolphin/export_ghost.py /tmp/puffer_eval.pad \
+    --course mg \
+    --rkg /tmp/puffer_mg.rkg \
+    --inject-rksys ~/path/to/Wii/title/00010004/524d4345/data/rksys.dat \
+    --dtm /tmp/puffer_mg.dtm --with-menu
 ```
+
+Open completely unpatched stock Dolphin GUI, boot `RMCE01`, go to **Time Trials -> Mushroom Gorge -> Watch Replay / Race Ghost** to watch or race against your policy's PB ghost, or load `/tmp/puffer_mg.dtm` via **Movie -> Play Input Recording**.
+
+### 2. Closed-Loop Driving in Stock Unpatched Dolphin (`--mode stock`)
+
+Copy `ocean/mariokart/dolphin/GCPadNew.ini` into your Dolphin `Config/` directory (mapping Port 1 to `Pipe/0/ctrl1`), start the bridge, then boot Mario Kart Wii in stock Dolphin and enter Solo Time Trial:
+
+```bash
+python ocean/mariokart/dolphin/puffer_dolphin.py \
+    --weights checkpoints/mariokart/<run>/model.bin \
+    --course mg --det --mode stock \
+    --dolphin-user ~/.local/share/dolphin-emu
+```
+
+`puffer_dolphin.py` auto-detects both PufferLib 5.0 `PufferNet` layouts (`312`-dim discovery `{15,15,6,5}` and `248`-dim base `{15,15,5,3}`, including `puf_align8` padding matching `src/puffercpu.c`).
+
+### 3. Deterministic 0-ULP Lockstep Verification (`dolphin_lockstep.patch`)
+
+Stock Dolphin runs asynchronously at 60 Hz, so pipe inputs can slip by 1 frame under CPU jitter. For deterministic 0-ULP frame-by-frame verification and automated headless regression testing, apply our 45-line patch (`ocean/mariokart/dolphin/dolphin_lockstep.patch`) onto Dolphin `2512` (`2614969fa80dfeb87d2a4ad3bdaa703237127074`):
+
+```bash
+git clone https://github.com/dolphin-emu/dolphin.git dolphin-lockstep
+cd dolphin-lockstep
+git checkout 2614969fa80dfeb87d2a4ad3bdaa703237127074
+git submodule update --init --recursive
+git apply /path/to/PufferLib/ocean/mariokart/dolphin/dolphin_lockstep.patch
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_QT=OFF -DENABLE_HEADLESS=ON
+ninja -C build dolphin-emu-nogui
+```
+
+Set the environment variables and run any PufferLib 5.0 `.bin` policy closed-loop in lockstep Dolphin (no external recompile required; menus are driven automatically, and all 48 RAM fields are checked for 0-ULP parity on every frame):
+
+```bash
+export MKW_DOLPHIN_BIN=/path/to/dolphin-lockstep/build/Binaries/dolphin-emu-nogui
+export MKW_WBFS=/path/to/RMCE01.wbfs
+export MKW_TEMPLATE_DIR=/path/to/dolphin-template-user-dir
+export MKW_SAVE_UNLOCK=/path/to/unlocked-wii-save-dir
+
+python ocean/mariokart/dolphin/puffer_dolphin.py \
+    --weights checkpoints/mariokart/<run>/0000000000491520.bin \
+    --course mg --det --mode lockstep --max-frames 3600 \
+    --out-pad /tmp/puffer_live.pad
+```
+
+Pass `--out-mp4 out.mp4 --backend Vulkan --adapter 0` to simultaneously dump a 60 fps Vulkan XFB video from real Dolphin.
 
 ## Verified Live Dolphin Reference Receipts
 
-All Mushroom Gorge lap-1 rows below share the exact same prefix through frame 2,050, use zero human demonstrations, and spend 1 mushroom (`item_count` 2 to 1, zero inventory override):
-
-| Route | Lap 1 (s) | Unseen starts | Live Dolphin gate |
-| --- | --- | --- | --- |
-| Original beam | 37.517 | NA | PASS |
-| Old search gap jump | 36.376 | 0/16 | PASS |
-| Conventional bend | 36.018 | NA | PASS |
-| Polished bend | 35.500 | NA | PASS |
-| 135k closed-loop NN | 34.015 | 16/16 | PASS (`2,306/2,306` exact) |
+| Check / Route | Live Dolphin Result | Parity |
+| --- | --- | --- |
+| Puffer 5.0 312-dim `.bin` | `puffer_dolphin.py` live | 601/601 exact (0 ULP) |
+| Move-37 312-dim closed-loop | 34.015 s Lap 1 (16/16 unseen) | 2,280/2,280 exact (0 ULP) |
+| Exported `.rkg` ghost gate | `verify_live_gate.py` | 600/600 raw+phys (82 fields) |
+| Exported `rksys.dat` PB ghost | Native MKWii Race Ghost | Loaded as P1 ghost in Dolphin |
+| Exported `.dtm` movie | Stock Dolphin `-m` boot | Clean `RMCE01` boot |
+| Conventional bend baseline | 36.018 s Lap 1 | PASS |
+| Original beam search | 37.517 s Lap 1 | PASS |
