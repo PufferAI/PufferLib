@@ -821,6 +821,8 @@ def run_dolphin(args, policy, bridge, course, driver, vehicle, auto_drift, prefi
     sched_idx = 0
     menu_btn = 0
     last_timer = -1
+    prev_st0 = 0
+    prev_st1 = 0
     pad = (0, 0, 0)
     final_vals = None
 
@@ -858,12 +860,25 @@ def run_dolphin(args, policy, bridge, course, driver, vehicle, auto_drift, prefi
                 if last_timer >= 0 and timer != last_timer + 1 and args.mode == "lockstep":
                     raise RuntimeError(f"race_timer discontinuity {last_timer} -> {timer}")
 
+                # Match KartState::m_stickX/Y gating (csrc/engine/move.c:241,350):
+                # RaceInputState (809B8F70 C 0 48 30/34) keeps live stick during OOB fall,
+                # hit actions, cannons, and zippers, whereas KartState zeroes m_stickX/Y
+                # at the start of the tick using the previous tick's status bits.
+                live_obs_words = [int(v) & 0xFFFFFFFF for v in vals[:N_OBS_RAW]]
+                st0_live = live_obs_words[FIELD_IDX["ground_flags"]]
+                st1_live = live_obs_words[FIELD_IDX["state1"]]
+                if stage >= 2 and (((st0_live & prev_st0) & 0x10) or ((st1_live & prev_st1) & 0x419)):
+                    live_obs_words[FIELD_IDX["stick_x"]] = 0
+                    live_obs_words[FIELD_IDX["stick_y"]] = 0
+                prev_st0 = st0_live
+                prev_st1 = st1_live
+
                 # Check live 48-field RAM parity against BlueShell shadow state
                 sim_words = bridge.raw_sim
                 raw_mismatches = []
                 phys_mismatches = []
                 for i in range(N_OBS_RAW):
-                    lv = int(vals[i]) & 0xFFFFFFFF
+                    lv = live_obs_words[i]
                     sv = int(sim_words[i])
                     if lv != sv:
                         raw_mismatches.append(OBS_FIELDS[i][0])
@@ -897,7 +912,7 @@ def run_dolphin(args, policy, bridge, course, driver, vehicle, auto_drift, prefi
                     pad = prefix_pads.get(timer, (0, 0, 0))
                 else:
                     obs = bridge.obs_from_live(
-                        vals[:N_OBS_RAW], has_prev, prev_act, policy.heads[2], policy.heads[3]
+                        live_obs_words, has_prev, prev_act, policy.heads[2], policy.heads[3]
                     )
                     act = policy.step(obs, rng, deterministic=args.det)
                     pad = action_to_pad(*act)
