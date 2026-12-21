@@ -1290,7 +1290,7 @@ static void bs_init_client(Env* env) {
         char cmd[1024];
         snprintf(cmd, sizeof(cmd),
             "ffmpeg -y -loglevel warning -f rawvideo -pix_fmt rgba -s %dx%d "
-            "-r 60 -i - -vf vflip -an -c:v libx264 -crf 17 -pix_fmt yuv420p '%s'",
+            "-r 60 -i - -vf vflip -an -c:v libx264 -profile:v main -level 4.0 -crf 17 -bf 0 -pix_fmt yuv420p -movflags +faststart '%s'",
             c->width, c->height, rec);
         c->ff_pipe = popen(cmd, "w");
         fprintf(stderr, "[mariokart] recording to %s (pipe=%d)\n", rec, c->ff_pipe != NULL);
