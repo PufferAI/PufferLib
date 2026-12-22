@@ -154,22 +154,18 @@ __global__ void osrs_entity_fused_pool_fwd(
     int tx = threadIdx.x;
     int ty = threadIdx.y;
     int tid = ty * OSRS_ENTITY_HIDDEN_TILE + tx;
-    int h1_values = OSRS_ENTITY_BATCH_TILE * num_records * OSRS_ENTITY_BOTTLENECK;
-    for (int idx = tid; idx < h1_values; idx += OSRS_ENTITY_FC_THREADS) {
-        int bt = idx / (num_records * OSRS_ENTITY_BOTTLENECK);
-        int rem = idx - bt * num_records * OSRS_ENTITY_BOTTLENECK;
-        int gb = batch_base + bt;
+    int row_stride = num_records * OSRS_ENTITY_BOTTLENECK;
+    int gb = batch_base + ty;
+    for (int rem = tx; rem < row_stride; rem += OSRS_ENTITY_HIDDEN_TILE) {
+        int idx = ty * row_stride + rem;
         float value = gb < B ? osrs_entity_gelu_fwd(to_float(
-            z1[(int64_t)gb * num_records * OSRS_ENTITY_BOTTLENECK + rem])) : 0.0f;
+            z1[(int64_t)gb * row_stride + rem])) : 0.0f;
         h1_tile[idx] = value;
         if (h1 && blockIdx.y == 0 && gb < B)
-            h1[(int64_t)gb * num_records * OSRS_ENTITY_BOTTLENECK + rem] = from_float(value);
+            h1[(int64_t)gb * row_stride + rem] = from_float(value);
     }
-    int mask_values = OSRS_ENTITY_BATCH_TILE * num_records;
-    for (int idx = tid; idx < mask_values; idx += OSRS_ENTITY_FC_THREADS) {
-        int bt = idx / num_records;
-        int record = idx - bt * num_records;
-        int gb = batch_base + bt;
+    for (int record = tx; record < num_records; record += OSRS_ENTITY_HIDDEN_TILE) {
+        int idx = ty * num_records + record;
         float active = 0.0f;
         if (gb < B) {
             const precision_t* rec = record_flat +
