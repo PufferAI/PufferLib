@@ -1642,14 +1642,15 @@ __global__ void puff_advantage(const precision_t* values,
         int num_steps, int horizon) {
     int row = blockIdx.x * blockDim.x + threadIdx.x;
     if (row >= num_steps) return;
-    int off = row * horizon;
+    int64_t off = (int64_t)row * horizon;
     float lastlam = 0.f;
     float next_v = to_float(values[off + horizon - 1]);
     float next_d = to_float(dones[off + horizon - 1]);
     float next_r = to_float(rewards[off + horizon - 1]);
 
-    for (int seg = horizon / ADV_VEC_WIDTH - 1; seg >= 0; seg--) {
-        int base = off + seg * ADV_VEC_WIDTH;
+    int last_seg = horizon / ADV_VEC_WIDTH - 1;
+    for (int seg = last_seg; seg >= 0; seg--) {
+        int64_t base = off + (int64_t)seg * ADV_VEC_WIDTH;
         float v[ADV_VEC_WIDTH], r[ADV_VEC_WIDTH], d[ADV_VEC_WIDTH], imp[ADV_VEC_WIDTH];
         float adv[ADV_VEC_WIDTH] = {};
         float ret[ADV_VEC_WIDTH];
@@ -1664,10 +1665,12 @@ __global__ void puff_advantage(const precision_t* values,
                 imp[i] = 1.f;
             }
         }
-        // Last index H-1 left 0. First seg starts at width-2.
-        int i0 = (seg + 1 == horizon / ADV_VEC_WIDTH) ? ADV_VEC_WIDTH - 2 : ADV_VEC_WIDTH - 1;
+        // Last index H-1 left 0. Constant loop bound keeps arrays in registers.
         #pragma unroll
-        for (int i = i0; i >= 0; i--) {
+        for (int i = ADV_VEC_WIDTH - 1; i >= 0; i--) {
+            if (i == ADV_VEC_WIDTH - 1 && seg == last_seg) {
+                continue;
+            }
             float nnt = 1.f - next_d;
             float rho_t = fminf(imp[i], rho_clip);
             float c_t = fminf(imp[i], c_clip);
