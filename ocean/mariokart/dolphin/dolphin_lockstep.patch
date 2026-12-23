@@ -1,0 +1,90 @@
+diff --git a/Source/Core/Core/Core.cpp b/Source/Core/Core/Core.cpp
+index 0dbfda5..baba2ea 100644
+--- a/Source/Core/Core/Core.cpp
++++ b/Source/Core/Core/Core.cpp
+@@ -4,6 +4,10 @@
+ #include "Core/Core.h"
+ 
+ #include <algorithm>
++#include <cerrno>
++#include <cstdlib>
++#include <fcntl.h>
++#include <unistd.h>
+ #include <atomic>
+ #include <cstring>
+ #include <functional>
+@@ -161,6 +165,27 @@ void OnFrameEnd(Core::System& system)
+     s_memory_watcher->Step(guard);
+   }
+ #endif
++  // DOLPHIN_LOCKSTEP=FIFO: after the frame-end MemoryWatcher message, block until
++  // the driver writes one byte (it sets the pipe pad first). EOF ends lockstep.
++  static int s_lockstep_fd = -2;
++  if (s_lockstep_fd == -2)
++  {
++    const char* path = std::getenv("DOLPHIN_LOCKSTEP");
++    s_lockstep_fd = path ? open(path, O_RDONLY) : -1;
++  }
++  if (s_lockstep_fd >= 0)
++  {
++    char c;
++    ssize_t n;
++    do
++      n = read(s_lockstep_fd, &c, 1);
++    while (n < 0 && errno == EINTR);
++    if (n <= 0)
++    {
++      close(s_lockstep_fd);
++      s_lockstep_fd = -1;
++    }
++  }
+ }
+ 
+ // Display messages and return values
+diff --git a/Source/Core/Core/MemoryWatcher.cpp b/Source/Core/Core/MemoryWatcher.cpp
+index 770906b..ca9f05d 100644
+--- a/Source/Core/Core/MemoryWatcher.cpp
++++ b/Source/Core/Core/MemoryWatcher.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "Core/MemoryWatcher.h"
+ 
++#include <optional>
++
+ #include <cstring>
+ #include <fstream>
+ #include <iostream>
+@@ -69,11 +71,31 @@ bool MemoryWatcher::OpenSocket(const std::string& path)
+ 
+ u32 MemoryWatcher::ChasePointer(const Core::CPUThreadGuard& guard, const std::string& line)
+ {
++  // Read through the fixed BAT mapping (0x8/0x9 cached, 0xC/0xD uncached) as
++  // physical addresses, so a field end that lands inside an exception handler
++  // (MSR.DR off) still reads the game's virtual pointers.
++  const auto to_phys = [](u32 a) -> std::optional<u32> {
++    const u32 top = a >> 28;
++    const u32 off = a & 0x0FFFFFFF;
++    if ((top == 0x8 || top == 0xC) && off < 0x01800000)
++      return off;
++    if ((top == 0x9 || top == 0xD) && off < 0x04000000)
++      return 0x10000000 | off;
++    return std::nullopt;
++  };
+   u32 value = 0;
++  bool first = true;
+   for (u32 offset : m_addresses[line])
+   {
+-    value = PowerPC::MMU::HostRead<u32>(guard, value + offset);
+-    if (!PowerPC::MMU::HostIsRAMAddress(guard, value))
++    const std::optional<u32> phys = to_phys(value + offset);
++    if (!phys && !first)
++      break;
++    const auto r = PowerPC::MMU::HostTryRead<u32>(guard, phys ? *phys : value + offset,
++                                                  phys ? PowerPC::RequestedAddressSpace::Physical :
++                                                         PowerPC::RequestedAddressSpace::Effective);
++    value = r ? r->value : 0;
++    first = false;
++    if (!to_phys(value))
+       break;
+   }
+   return value;

@@ -82,8 +82,13 @@ fi
 PLATFORM="$(uname -s)"
 if [ "$PLATFORM" = "Linux" ]; then
     RAYLIB_NAME='raylib-5.5_linux_amd64'
-    OMP_FLAGS=(-fopenmp)
-    OMP_LIB=-lomp5
+    if ldconfig -p 2>/dev/null | grep -q 'libomp5\.so'; then
+        OMP_FLAGS=(-fopenmp)
+        OMP_LIB=-lomp5
+    else
+        OMP_FLAGS=(-fopenmp=libgomp)
+        OMP_LIB=-lgomp
+    fi
     SANITIZE_FLAGS=(-fsanitize=address,undefined,bounds,pointer-overflow -fno-omit-frame-pointer)
     STANDALONE_LDFLAGS=(-lGL)
 else
@@ -198,6 +203,39 @@ elif [ "$ENV" = "nethack" ]; then
                -I./$NLE_DIR/build/_deps/deboost_context-src/include)
     EXTRA_LDFLAGS+=(-L"$NETHACK_LIB_DIR" -lnethack
                     -Xlinker -rpath -Xlinker "$NETHACK_LIB_DIR" -ldl)
+elif [ "$ENV" = "mariokart" ]; then
+    SRC_DIR="ocean/$ENV"
+    BLUESHELL_CUSTOM="${BLUESHELL_DIR:-}"
+    BLUESHELL_DIR="${BLUESHELL_DIR:-vendor/blueshell}"
+    BLUESHELL_REPO="https://github.com/Infatoshi/blueshell.git"
+    BLUESHELL_REV="5011184fb7e1d6e003248a8345aa9c724dc28ce4"
+    if [ ! -d "$BLUESHELL_DIR/csrc" ] && [ ! -d "$BLUESHELL_DIR/include" ]; then
+        echo "Cloning blueshell from $BLUESHELL_REPO ..."
+        git clone --depth 1 "$BLUESHELL_REPO" "$BLUESHELL_DIR"
+    fi
+    if [ -z "$BLUESHELL_CUSTOM" ] && [ "$(git -C "$BLUESHELL_DIR" rev-parse HEAD 2>/dev/null || true)" != "$BLUESHELL_REV" ]; then
+        git -C "$BLUESHELL_DIR" fetch -q --depth 1 origin "$BLUESHELL_REV"
+        git -C "$BLUESHELL_DIR" checkout -q "$BLUESHELL_REV"
+    fi
+    BLUESHELL_ABS="$(cd "$BLUESHELL_DIR" && pwd)"
+    BLUESHELL_NPROC="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 8)"
+    make -C "$BLUESHELL_ABS" out/lib/libblueshell.so -j"$BLUESHELL_NPROC"
+    if [ -d "$BLUESHELL_ABS/csrc/include" ]; then
+        INCLUDES+=(-I"$BLUESHELL_ABS/csrc/include" -I"$BLUESHELL_ABS/csrc/nn")
+    else
+        INCLUDES+=(-I"$BLUESHELL_ABS/include" -I"$BLUESHELL_ABS/rl")
+    fi
+    if [ "${MKW_DISCOVER:-0}" = "1" ] && [ -f "$BLUESHELL_ABS/csrc/nn/mkw_discover_obs.h" ]; then
+        EXTRA_CFLAGS+=(-DBLUESHELL_DISCOVER=1)
+    fi
+    if [ "$USE_GPU_ENV" = "1" ]; then
+        BLUESHELL_ARCH="${NVCC_ARCH:-native}"
+        make -C "$BLUESHELL_ABS/csrc/cuda" ARCH="$BLUESHELL_ARCH" build/mkw_gpu_env.o
+        INCLUDES+=(-I"$BLUESHELL_ABS/csrc/cuda")
+        EXTRA_SRC="$EXTRA_SRC $BLUESHELL_ABS/csrc/cuda/build/mkw_gpu_env.o"
+    fi
+    EXTRA_LDFLAGS+=(-L"$BLUESHELL_ABS/out/lib" -lblueshell
+                    -Xlinker -rpath -Xlinker "$BLUESHELL_ABS/out/lib")
 elif [ -d "ocean/$ENV" ]; then
     SRC_DIR="ocean/$ENV"
 else
