@@ -1,6 +1,6 @@
 # Mario Kart Wii (`mariokart`) for PufferLib 5.0
 
-Bit-exact Mario Kart Wii Time Trial environment powered by [BlueShell](https://github.com/Infatoshi/blueshell) (`0-ULP` verified across all 32 courses against lockstep Dolphin) wrapped as a native PufferLib 5.0 Ocean C environment with a real-time 3D Raylib cyber-telemetry viewer.
+Bit-exact Mario Kart Wii Time Trial environment powered by [BlueShell](https://github.com/Infatoshi/blueshell) (`0-ULP` verified across all 32 courses: 216/216 CPU & GPU traces and 76,800/76,800 live lockstep Dolphin frames) with both a native CPU Ocean C environment (`mariokart.h` + 3D Raylib cyber-telemetry viewer) and a contiguous GPU-resident CUDA environment (`mariokart.cu`, PTX-audited `--fmad=false -ftz=true`).
 
 ## Quickstart
 
@@ -9,19 +9,24 @@ No Nintendo game files are distributed with PufferLib or BlueShell. Extract your
 ```bash
 export MKW_DISC_DIR=/path/to/RMCE01/DATA/files
 
+# GPU-resident training (--cu, 0-ULP PTX-audited BlueShell CUDA env)
+./build.sh mariokart --cu
+./puffer train --vec.total_agents=4096 --vec.num_buffers=1 --train.total_timesteps=50000000 --train.gpus=1
+
+# CPU training & 3D Raylib viewer (Hold SHIFT to play)
 ./build.sh mariokart
 ./build.sh mariokart --cpu
 ./puffer train --train.total_timesteps=50000000 --train.gpus=1
-./mariokart checkpoints/mariokart/<run>/<step>.bin      # 3D Raylib viewer (Hold SHIFT to play)
+./mariokart checkpoints/mariokart/<run>/<step>.bin
 ```
 
-Multi-course generalization across all 32 Time Trial tracks:
+Multi-course generalization across all 32 Time Trial tracks (works on both CPU and `--cu`):
 
 ```bash
-./puffer train --env.course=-1 --vec.total_agents=256 --vec.num_threads=16
+./puffer train --env.course=-1 --vec.total_agents=4096 --vec.num_buffers=1 --train.gpus=1
 ```
 
-`build.sh` clones `vendor/blueshell` pinned to `BLUESHELL_REV` and builds `libblueshell.so` on demand (same pattern as `ocean/nethack`). Set `BLUESHELL_DIR=/path/to/blueshell` to build against a local checkout.
+`build.sh` clones `vendor/blueshell` pinned to `BLUESHELL_REV` and builds `libblueshell.so` (plus `csrc/cuda/build/mkw_gpu_env.o` for `--cu`) on demand (same pattern as `ocean/nethack`). Set `BLUESHELL_DIR=/path/to/blueshell` to build against a local checkout, and `MKW_DISCOVER=1` to enable the 312-channel discovery observation & `{15, 15, 6, 5}` action space.
 
 ## Spaces
 

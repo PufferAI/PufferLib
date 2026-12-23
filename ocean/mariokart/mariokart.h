@@ -1091,7 +1091,6 @@ static void bs_draw_checkpoints_and_hazards(const Env* env) {
             DrawLine3D(L, R, col);
         }
     }
-#ifdef BLUESHELL_DISCOVER
     // Live moving patrol hazards (Goombas, cars, boulders)
     for (int i = 0; i < (int)env->kart.race.num_patrol; i++) {
         const MkwPatrol* pt = &env->kart.race.patrol[i];
@@ -1114,7 +1113,6 @@ static void bs_draw_checkpoints_and_hazards(const Env* env) {
         DrawSphere(hp, 1.35f, (Color){255, 110, 48, 235});
         DrawCircle3D(hp, 2.2f, (Vector3){1, 0, 0}, 90.0f, (Color){255, 90, 60, 180});
     }
-#endif
 }
 
 static void bs_draw_controller_widget(int x, int y, MkwPadIn pad) {
