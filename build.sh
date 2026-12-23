@@ -208,7 +208,7 @@ elif [ "$ENV" = "mariokart" ]; then
     BLUESHELL_CUSTOM="${BLUESHELL_DIR:-}"
     BLUESHELL_DIR="${BLUESHELL_DIR:-vendor/blueshell}"
     BLUESHELL_REPO="https://github.com/Infatoshi/blueshell.git"
-    BLUESHELL_REV="3cf4a1ec7bd3abff644c1ebd9f78c1b150361f24"
+    BLUESHELL_REV="5011184fb7e1d6e003248a8345aa9c724dc28ce4"
     if [ ! -d "$BLUESHELL_DIR/csrc" ] && [ ! -d "$BLUESHELL_DIR/include" ]; then
         echo "Cloning blueshell from $BLUESHELL_REPO ..."
         git clone --depth 1 "$BLUESHELL_REPO" "$BLUESHELL_DIR"

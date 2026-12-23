@@ -39,7 +39,7 @@ One RTX PRO 6000, Mushroom Gorge, 135K-parameter policy, `--train.horizon=64`. S
 
 After the 200M-step run, 83% of training episodes finish the lap. Its greedy policy drives a 48.963 s first lap in live Dolphin, and all 3,601 frames equal the simulator. Training uses 3.8 GB of GPU memory at 4,096 agents and 5.3 GB at 16,384.
 
-All karts on a course share one read-only copy of the track and its moving objects, so a kart costs 3.8 KB instead of 22 KB. Details are in BlueShell's [GPU notes](https://github.com/Infatoshi/blueshell/blob/3cf4a1ec7bd3abff644c1ebd9f78c1b150361f24/docs/gpu.md).
+All karts on a course share one read-only copy of the track and its moving objects, so a kart costs 3.8 KB instead of 22 KB. Details are in BlueShell's [GPU notes](https://github.com/Infatoshi/blueshell/blob/5011184fb7e1d6e003248a8345aa9c724dc28ce4/docs/gpu.md).
 
 ## Spaces
 
