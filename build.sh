@@ -208,13 +208,14 @@ elif [ "$ENV" = "mariokart" ]; then
     BLUESHELL_CUSTOM="${BLUESHELL_DIR:-}"
     BLUESHELL_DIR="${BLUESHELL_DIR:-vendor/blueshell}"
     BLUESHELL_REPO="https://github.com/Infatoshi/blueshell.git"
-    BLUESHELL_REV="c2ebffa5e584eae2067c03c8d8411b63cc902f0f"
+    BLUESHELL_REV="3cf4a1ec7bd3abff644c1ebd9f78c1b150361f24"
     if [ ! -d "$BLUESHELL_DIR/csrc" ] && [ ! -d "$BLUESHELL_DIR/include" ]; then
         echo "Cloning blueshell from $BLUESHELL_REPO ..."
         git clone --depth 1 "$BLUESHELL_REPO" "$BLUESHELL_DIR"
     fi
     if [ -z "$BLUESHELL_CUSTOM" ] && [ "$(git -C "$BLUESHELL_DIR" rev-parse HEAD 2>/dev/null || true)" != "$BLUESHELL_REV" ]; then
-        git -C "$BLUESHELL_DIR" fetch --depth 1 origin "$BLUESHELL_REV" >/dev/null 2>&1 && git -C "$BLUESHELL_DIR" checkout -q "$BLUESHELL_REV" || true
+        git -C "$BLUESHELL_DIR" fetch -q --depth 1 origin "$BLUESHELL_REV"
+        git -C "$BLUESHELL_DIR" checkout -q "$BLUESHELL_REV"
     fi
     BLUESHELL_ABS="$(cd "$BLUESHELL_DIR" && pwd)"
     BLUESHELL_NPROC="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 8)"

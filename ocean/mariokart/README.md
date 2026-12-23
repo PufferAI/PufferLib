@@ -1,6 +1,6 @@
 # Mario Kart Wii (`mariokart`) for PufferLib 5.0
 
-Bit-exact Mario Kart Wii Time Trial environment powered by [BlueShell](https://github.com/Infatoshi/blueshell) (`0-ULP` verified across all 32 courses: 216/216 CPU & GPU traces and 76,800/76,800 live lockstep Dolphin frames) with both a native CPU Ocean C environment (`mariokart.h` + 3D Raylib cyber-telemetry viewer) and a contiguous GPU-resident CUDA environment (`mariokart.cu`, PTX-audited `--fmad=false -ftz=true`).
+Mario Kart Wii Time Trial environment, checked bit for bit against Dolphin, powered by [BlueShell](https://github.com/Infatoshi/blueshell) (326 of 326 recorded Dolphin traces match bit for bit on CPU and GPU, and all 64 staff ghosts on the 32 courses match live Dolphin from start to finish) with both a native CPU Ocean C environment (`mariokart.h` + 3D Raylib cyber-telemetry viewer) and a contiguous GPU-resident CUDA environment (`mariokart.cu`, PTX-audited `--fmad=false -ftz=true`).
 
 ## Quickstart
 
@@ -9,9 +9,9 @@ No Nintendo game files are distributed with PufferLib or BlueShell. Extract your
 ```bash
 export MKW_DISC_DIR=/path/to/RMCE01/DATA/files
 
-# GPU-resident training (--cu, 0-ULP PTX-audited BlueShell CUDA env)
+# GPU-resident training (--cu): 200M steps in about 20 s on one RTX PRO 6000
 ./build.sh mariokart --cu
-./puffer train --vec.total_agents=4096 --vec.num_buffers=1 --train.total_timesteps=50000000 --train.gpus=1
+./puffer train --vec.total_agents=16384 --vec.num_buffers=1 --train.horizon=64 --train.total_timesteps=200000000 --train.gpus=1
 
 # CPU training & 3D Raylib viewer (Hold SHIFT to play)
 ./build.sh mariokart
@@ -27,6 +27,19 @@ Multi-course generalization across all 32 Time Trial tracks (works on both CPU a
 ```
 
 `build.sh` clones `vendor/blueshell` pinned to `BLUESHELL_REV` and builds `libblueshell.so` (plus `csrc/cuda/build/mkw_gpu_env.o` for `--cu`) on demand (same pattern as `ocean/nethack`). Set `BLUESHELL_DIR=/path/to/blueshell` to build against a local checkout, and `MKW_DISCOVER=1` to enable the 312-channel discovery observation & `{15, 15, 6, 5}` action space.
+
+## GPU training speed
+
+One RTX PRO 6000, Mushroom Gorge, 135K-parameter policy, `--train.horizon=64`. Steps per second for the whole training loop:
+
+| Agents | Steps | Wall time | SPS |
+|---:|---:|---:|---:|
+| 4,096 | 50M | 12.4 s | 4.0M |
+| 16,384 | 200M | 19.7 s | 10.1M |
+
+After the 200M-step run, 83% of training episodes finish the lap. Its greedy policy drives a 48.963 s first lap in live Dolphin, and all 3,601 frames equal the simulator. Training uses 3.8 GB of GPU memory at 4,096 agents and 5.3 GB at 16,384.
+
+All karts on a course share one read-only copy of the track and its moving objects, so a kart costs 3.8 KB instead of 22 KB. Details are in BlueShell's [GPU notes](https://github.com/Infatoshi/blueshell/blob/3cf4a1ec7bd3abff644c1ebd9f78c1b150361f24/docs/gpu.md).
 
 ## Spaces
 

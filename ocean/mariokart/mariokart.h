@@ -803,8 +803,9 @@ static void bs_build_track_meshes(BsClient* c, const MkwCourse* course) {
         const MkwKcl* k = g ? &course->obj_kcls[g->obj_kcl_idx] : &course->kcl;
         for (uint32_t i = 1; i <= k->num_prisms; i++) {
             const MkwKclPrismFast* t = &k->prisms_fast[i];
-            int soft = (t->attribute & 0x8000u) != 0;
-            if (!soft && !g && bs_kcl_skip(t->attribute)) {
+            uint16_t attr = k->prisms[i].attribute;
+            int soft = (attr & 0x8000u) != 0;
+            if (!soft && !g && bs_kcl_skip(attr)) {
                 continue;
             }
             MkwKclPrismFast placed;
@@ -853,7 +854,7 @@ static void bs_build_track_meshes(BsClient* c, const MkwCourse* course) {
                 }
                 fn_cnt++;
             } else {
-                Color col = bs_shade_tri(t->attribute, fn, v1.y, g != NULL,
+                Color col = bs_shade_tri(attr, fn, v1.y, g != NULL,
                     g ? g->id : 0);
                 int o = sn * 9, co = sn * 12;
                 sv[o+0]=p1.x; sv[o+1]=p1.y; sv[o+2]=p1.z;
@@ -1092,8 +1093,8 @@ static void bs_draw_checkpoints_and_hazards(const Env* env) {
         }
     }
     // Live moving patrol hazards (Goombas, cars, boulders)
-    for (int i = 0; i < (int)env->kart.race.num_patrol; i++) {
-        const MkwPatrol* pt = &env->kart.race.patrol[i];
+    for (int i = 0; i < (int)env->kart.obj.num_patrol; i++) {
+        const MkwPatrol* pt = &env->kart.obj.patrol[i];
         if (pt->inactive) {
             continue;
         }
@@ -1104,8 +1105,8 @@ static void bs_draw_checkpoints_and_hazards(const Env* env) {
         DrawCircle3D(bs_vadd(hp, (Vector3){0, 0.08f, 0}), 1.9f,
             (Vector3){1, 0, 0}, 90.0f, (Color){255, 70, 90, 200});
     }
-    for (int i = 0; i < (int)env->kart.race.num_hazards; i++) {
-        const MkwHazard* hz = &env->kart.race.hazards[i];
+    for (int i = 0; i < (int)env->kart.obj.num_hazards; i++) {
+        const MkwHazard* hz = &env->kart.obj.hazards[i];
         if (!hz->active) {
             continue;
         }

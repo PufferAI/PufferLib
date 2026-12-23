@@ -80,7 +80,6 @@ static struct {
     MkwGpuEnv* mkw;
     int n;
     int target_laps;
-    obs_t* observations;
     float* actions;
     float* rewards;
     float* terminals;
@@ -203,6 +202,7 @@ Env* puf_vec_create(int n, Dict* env_kwargs,
         n, MK_DISCOVERY, max_steps, 1);
     assert(mkw != NULL && "mkw_gpu_env_create failed");
     mkw->target_laps = target_laps;
+    mkw->d_obs = observations;  // the simulator writes straight into the trainer's buffer
 
     Env* host_envs = (Env*)calloc((size_t)n, sizeof(Env));
     for (int i = 0; i < n; i++) {
@@ -218,7 +218,6 @@ Env* puf_vec_create(int n, Dict* env_kwargs,
     g_mk_gpu.mkw = mkw;
     g_mk_gpu.n = n;
     g_mk_gpu.target_laps = target_laps;
-    g_mk_gpu.observations = observations;
     g_mk_gpu.actions = actions;
     g_mk_gpu.rewards = rewards;
     g_mk_gpu.terminals = terminals;
@@ -241,10 +240,6 @@ void puf_reset(Env*) {
     mkw_gpu_env_reset_stream(g_mk_gpu.mkw, (void*)g_mk_gpu.stream);
     mk_gpu_reset_meta<<<grid, blk, 0, g_mk_gpu.stream>>>(
         g_mk_gpu.envs, g_mk_gpu.mkw->d_best_comp, g_mk_gpu.terminals, n);
-    assert(cudaMemcpyAsync(
-        g_mk_gpu.observations, g_mk_gpu.mkw->d_obs,
-        (size_t)n * OBS_SIZE * sizeof(float),
-        cudaMemcpyDeviceToDevice, g_mk_gpu.stream) == cudaSuccess);
     assert(cudaGetLastError() == cudaSuccess);
 }
 
@@ -259,10 +254,6 @@ void puf_step(Env*) {
         g_mk_gpu.envs, g_mk_gpu.mkw->d_rew, g_mk_gpu.mkw->d_done,
         g_mk_gpu.mkw->d_best_comp, g_mk_gpu.mkw->d_raw,
         g_mk_gpu.rewards, g_mk_gpu.terminals, n, g_mk_gpu.target_laps);
-    assert(cudaMemcpyAsync(
-        g_mk_gpu.observations, g_mk_gpu.mkw->d_obs,
-        (size_t)n * OBS_SIZE * sizeof(float),
-        cudaMemcpyDeviceToDevice, g_mk_gpu.stream) == cudaSuccess);
     assert(cudaGetLastError() == cudaSuccess);
 }
 
