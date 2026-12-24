@@ -377,7 +377,7 @@ static Prec osrs_entity_encoder_forward(
     OsrsEntityEncoderActivations* a = (OsrsEntityEncoderActivations*)activations;
     int B = input.shape[0];
     int H = ew->hidden;
-    if (a->saved_obs.data) puf_copy(&a->saved_obs, &input, stream);
+    a->saved_obs = input;
     puf_mm(&input, &ew->global_w, &a->out, stream);
 
     int inventory_batch = B * OSRS_ENTITY_INV_NUM_RECORDS;
@@ -567,7 +567,6 @@ static void osrs_entity_encoder_reg_train(
     int H = ew->hidden;
     *a = {};
     a->out = {.shape = {B, H}};
-    a->saved_obs = {.shape = {B, ew->obs_size}};
     a->inv_flat = {
         .shape = {B * OSRS_ENTITY_INV_NUM_RECORDS, OSRS_ENTITY_INV_FEATURES},
     };
@@ -578,7 +577,6 @@ static void osrs_entity_encoder_reg_train(
     a->inv_grad_z1 = a->inv_z1;
     a->inv_pool_argmax = {.shape = {B, H}};
     alloc_register(acts, &a->out);
-    alloc_register(acts, &a->saved_obs);
     alloc_register(acts, &a->inv_flat);
     alloc_register(acts, &a->inv_z1);
     alloc_register(acts, &a->inv_h1);

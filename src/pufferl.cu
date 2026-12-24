@@ -867,6 +867,7 @@ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
 
         // Carry path: snapshot trainable policy state into per-slot initial_states.
         if (!pol->frozen && t == 0 && rollouts.initial_states.data != NULL) {
+            int state_n = (int)st->shape[0]*n*(int)st->shape[2];
             Prec slot_st = init_slot(rollouts.initial_states, graph_slot);
             snapshot_state<<<grid_size(state_n), BLOCK_SIZE, 0, stream>>>(
                 slot_st, *st, sub, n);
@@ -1139,13 +1140,13 @@ static void* vec_thread_main(void* arg) {
     int* state = &vec->worker_state[buf];
     int horizon = pufferl->hypers.horizon;
     cudaSetDevice(pufferl->hypers.gpu_id);
-    cublas_init_handle();
     int apb = vec->agents_per_buf;
     int agent_start = buf * apb;
     int env_start = vec->env_starts[buf];
     int env_count = vec->env_counts[buf];
     Env* envs = vec->envs;
     cudaStream_t stream = pufferl->streams[buf];
+    cublas_init_stream(stream);
     cudaEvent_t ev[NUM_EV];
     for (int i = 0; i < NUM_EV; i++) {
         cudaEventCreate(&ev[i]);
@@ -2181,6 +2182,7 @@ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
     } else {
         assert(cudaStreamCreate(&pufferl->train_stream) == cudaSuccess);
     }
+    cublas_init_stream(pufferl->train_stream);
 
     Allocator* acts = &pufferl->activ_alloc;
     Allocator* grads = &pufferl->grads_alloc;
@@ -2329,6 +2331,11 @@ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
             rollout_graph_slots*horizon*num_buffers*sizeof(cudaGraphExec_t));
     }
     pufferl->streams = (cudaStream_t*)calloc(1, num_buffers * sizeof(cudaStream_t));
+    int prio = 0;
+    if (hypers.async && PUF_BACKEND == PUF_CPU) {
+        cudaDeviceGetStreamPriorityRange(NULL, &prio);
+    }
+    unsigned flags = hypers.async ? cudaStreamNonBlocking : cudaStreamDefault;
     for (int i = 0; i < num_buffers; i++) {
         if (hypers.async) {
             assert(cudaStreamCreateWithPriority(&pufferl->streams[i],

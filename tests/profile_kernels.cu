@@ -138,9 +138,8 @@ MingruGateProfile* create_mingrugate(int B, int H) {
 }
 
 void run_mingrugate(MingruGateProfile* p) {
-    mingru_gate<<<grid_size(p->B * p->H), BLOCK_SIZE>>>(
-        p->out.data, p->next_state.data, p->combined.data,
-        p->state.data, p->x_in.data, p->H, p->B);
+    mingru_gate<<<grid_size(p->B*p->H), BLOCK_SIZE>>>(
+        p->x_in.data, p->state.data, p->combined.data, p->H, p->B);
 }
 
 void profile_mingrugate(int B, int H) {
@@ -174,11 +173,7 @@ FusedScanProfile* create_fusedscan(int B, int T, int H) {
     Prec input_t    = {.shape = {B, T, H}};
 
     s.out            = {.shape = {B, T, H}};
-    s.next_state     = {.shape = {B, H}};
     s.scan_h         = {.shape = {B, T, H}};
-    s.grad_combined  = {.shape = {B, T, 3*H}};
-    s.grad_state     = {.shape = {B, H}};
-    s.grad_input     = {.shape = {B, T, H}};
 
     p->grad_out        = {.shape = {B, T, H}};
     p->grad_next_state = {.shape = {B, H}};
@@ -188,11 +183,7 @@ FusedScanProfile* create_fusedscan(int B, int T, int H) {
     alloc_register(&p->alloc, &state_t);
     alloc_register(&p->alloc, &input_t);
     alloc_register(&p->alloc, &s.out);
-    alloc_register(&p->alloc, &s.next_state);
     alloc_register(&p->alloc, &s.scan_h);
-    alloc_register(&p->alloc, &s.grad_combined);
-    alloc_register(&p->alloc, &s.grad_state);
-    alloc_register(&p->alloc, &s.grad_input);
     alloc_register(&p->alloc, &p->grad_out);
     alloc_register(&p->alloc, &p->grad_next_state);
     alloc_create(&p->alloc);
@@ -223,7 +214,7 @@ void run_fusedscan_fwd(FusedScanProfile* p) {
 }
 void run_fusedscan_bwd(FusedScanProfile* p) {
     mingru_scan_backward<<<grid_size(p->B * p->H), BLOCK_SIZE>>>(
-        p->scan, p->grad_out.data, p->grad_next_state.data);
+        p->scan, p->grad_out.data);
 }
 
 void profile_fusedscan(int B, int T, int H) {
@@ -955,7 +946,7 @@ MinimalEncoderProfile* create_minimalenc(int B, int H) {
 }
 
 void run_flat_encoder(MinimalEncoderProfile* p) {
-    cublasGemmExDense(g_cublas_handle, CUBLAS_OP_N, CUBLAS_OP_T,
+    cublasGemmExDense(CUBLAS_OP_N, CUBLAS_OP_T,
         p->B, p->H, ME_OBS_SIZE,
         p->obs.data, p->flat_w.data, p->flat_out.data, 0);
 }
@@ -1059,7 +1050,7 @@ void run_materialize_points(MinimalEncoderProfile* p) {
 }
 
 void run_cublas_projection(MinimalEncoderProfile* p) {
-    cublasGemmExDense(g_cublas_handle, CUBLAS_OP_N, CUBLAS_OP_T,
+    cublasGemmExDense(CUBLAS_OP_N, CUBLAS_OP_T,
         p->B * ME_NUM_POINTS, ME_ENTITY_HIDDEN, ME_ENTITY_IN,
         p->point_input.data, p->me_w.input_w.data,
         p->cublas_entity_hidden.data, 0);
@@ -1068,7 +1059,7 @@ void run_cublas_projection(MinimalEncoderProfile* p) {
 }
 
 void run_cublas_output_gemm(MinimalEncoderProfile* p) {
-    cublasGemmExDense(g_cublas_handle, CUBLAS_OP_N, CUBLAS_OP_T,
+    cublasGemmExDense(CUBLAS_OP_N, CUBLAS_OP_T,
         p->B * ME_NUM_POINTS, p->H, ME_ENTITY_HIDDEN,
         p->cublas_entity_hidden.data, p->me_w.output_w.data,
         p->point_logits.data, 0);
