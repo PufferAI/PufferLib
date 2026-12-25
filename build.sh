@@ -207,13 +207,14 @@ elif [ "$ENV" = "terraria" ]; then
     SRC_DIR="ocean/$ENV"
     LUM_DIR="vendor/luminite"
     LUM_REPO="https://github.com/Infatoshi/luminite.git"
-    LUM_REV="b215a03f085861d250069d5b723cf45079a73cc6"
+    LUM_REV="7e0faee91daa3158b04261d2ca91fa9714496479"
     if [ ! -d "$LUM_DIR/csrc/sim" ]; then
         echo "Cloning luminite from $LUM_REPO ..."
         git clone --depth 1 "$LUM_REPO" "$LUM_DIR"
     fi
     if [ "$(git -C "$LUM_DIR" rev-parse HEAD 2>/dev/null || true)" != "$LUM_REV" ]; then
-        git -C "$LUM_DIR" fetch --depth 1 origin "$LUM_REV" >/dev/null 2>&1 && git -C "$LUM_DIR" checkout -q "$LUM_REV" || true
+        git -C "$LUM_DIR" fetch -q --depth 1 origin "$LUM_REV"
+        git -C "$LUM_DIR" checkout -q "$LUM_REV"
     fi
     LUM_SIM_DIR="$LUM_DIR/csrc"
     LUM_BUILD="build/terraria"
