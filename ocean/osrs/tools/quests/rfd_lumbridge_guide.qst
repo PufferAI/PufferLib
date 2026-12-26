@@ -1,0 +1,158 @@
+# Recipe for Disaster - Freeing the Lumbridge Guide.
+# Cache dbrow subquest_rfd_lumbridgeguide (varbit 100guide_prog 12..15, endstate 5, 1 QP, 2,500 Cooking XP, 2,500 Magic XP).
+# Prereqs: subquest_rfd_intro, quest_bigchompybirdhunting, quest_naturespirit, quest_biohazard,
+#          quest_demonslayer, quest_witchshouse, quest_murdermystery, 40 Cooking.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing the Lumbridge Guide, osrs-dumps rev 241.
+
+quest subquest_rfd_lumbridgeguide
+
+world egg bucket_milk pot_flour cake_tin
+
+on oploc hundred_guide_base "Inspect" -> rfdl_inspect
+on useloc 100guide_guidecake hundred_guide_base -> rfdl_feed
+on useheld 100guide_egg cake_tin -> rfdl_mix_cake
+on useheld 100guide_bucket_milk cake_tin -> rfdl_mix_cake
+on useheld 100guide_pot_flour cake_tin -> rfdl_mix_cake
+on useloc 100guide_guidecake_uncooked cooksquestrange -> rfdl_cook_cake
+
+rfdl_inspect:
+  if status subquest_rfd_lumbridgeguide done -> rfdl_done
+  if has 100guide_guidecake -> rfdl_feed
+  ifnot status subquest_rfd_intro done -> rfdl_need_intro
+  ifnot status quest_bigchompybirdhunting done -> rfdl_need_reqs
+  ifnot status quest_naturespirit done -> rfdl_need_reqs
+  ifnot status quest_biohazard done -> rfdl_need_reqs
+  ifnot status quest_demonslayer done -> rfdl_need_reqs
+  ifnot status quest_witchshouse done -> rfdl_need_reqs
+  ifnot status quest_murdermystery done -> rfdl_need_reqs
+  ifnot stat cooking >= 40 -> rfdl_low_cook
+  if var progress >= 1 -> rfdl_remind
+  npc hundred_aris_base "The Lumbridge Guide is frozen! To free him, you must bake a Cake of Guidance from enchanted egg, milk, and flour."
+  npc hundred_aris_base "Speak to Wizard Traiborn in the Wizards' Tower with an egg, a bucket of milk, and a pot of flour!"
+  set progress 1
+  end
+
+rfdl_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfdl_need_reqs:
+  npc hundred_aris_base "You must complete Big Chompy Bird Hunting, Nature Spirit, Biohazard, Demon Slayer, Witch's House, and Murder Mystery first."
+  end
+
+rfdl_low_cook:
+  npc hundred_aris_base "You need 40 Cooking to bake the Cake of Guidance."
+  end
+
+rfdl_remind:
+  npc hundred_aris_base "Have Wizard Traiborn enchant an egg, milk, and flour, combine them in a cake tin, bake the Cake of Guidance, and bring it here."
+  end
+
+# ---------- Wizard Traiborn Quiz (hooked from demon_slayer.qst) ----------
+
+rfd_guide_traiborn:
+  if var 100guide_prog >= 3 -> rfdl_traiborn_done
+  if var 100guide_eggdone == 0 -> rfdl_q1
+  if var 100guide_milkdone == 0 -> rfdl_q2
+  if var 100guide_flourdone == 0 -> rfdl_q3
+  goto rfdl_traiborn_done
+
+rfdl_q1:
+  ifnot has egg -> rfdl_need_ing
+  npc "Aha! Before I enchant your egg, answer my quiz! Which sword was used to banish the demon Delrith beneath Varrock?"
+  menu "Traiborn's Quiz (1/3)"
+    "Silverlight" -> rfdl_q1_ok
+    "Excalibur" -> rfdl_q_wrong
+    "Darklight" -> rfdl_q_wrong
+
+rfdl_q1_ok:
+  take egg 1
+  give 100guide_egg 1
+  set 100guide_eggdone 1
+  objbox 100guide_egg "Correct! Traiborn enchants your egg into an Enchanted egg!"
+  goto rfdl_q2
+
+rfdl_q2:
+  ifnot has bucket_milk -> rfdl_need_ing
+  npc "Splendid! Second question: Who was the Druid you aided in Mort Myre Swamp to restore the Nature Grotto?"
+  menu "Traiborn's Quiz (2/3)"
+    "Filliman Tarlock" -> rfdl_q2_ok
+    "Drezel" -> rfdl_q_wrong
+    "Sanfew" -> rfdl_q_wrong
+
+rfdl_q2_ok:
+  take bucket_milk 1
+  give 100guide_bucket_milk 1
+  set 100guide_milkdone 1
+  objbox 100guide_bucket_milk "Right again! Traiborn enchants your milk into Enchanted milk!"
+  goto rfdl_q3
+
+rfdl_q3:
+  ifnot has pot_flour -> rfdl_need_ing
+  npc "Final question! Which ogre hunter taught you to lure and roast Chompy birds in the Feldip Hills?"
+  menu "Traiborn's Quiz (3/3)"
+    "Rantz" -> rfdl_q3_ok
+    "Skrach Uglogwee" -> rfdl_q_wrong
+    "Jubster" -> rfdl_q_wrong
+
+rfdl_q3_ok:
+  take pot_flour 1
+  give 100guide_pot_flour 1
+  set 100guide_flourdone 1
+  set 100guide_prog 3
+  objbox 100guide_pot_flour "Brilliant! Traiborn enchants your flour into Enchanted flour!"
+  npc "Mix all three enchanted ingredients in a cake tin, bake it on a range, and deliver the Cake of Guidance to the Lumbridge Guide!"
+  end
+
+rfdl_q_wrong:
+  npc "Ooh, not quite! Think back on your adventures and ask me again!"
+  end
+
+rfdl_need_ing:
+  npc "Bring me a regular egg, a bucket of milk, and a pot of flour so I can enchant them for you!"
+  end
+
+rfdl_traiborn_done:
+  npc "Mix the Enchanted egg, Enchanted milk, and Enchanted flour in a cake tin and bake the Cake of Guidance!"
+  end
+
+rfdl_mix_cake:
+  ifnot has 100guide_egg -> rfdl_need_all_ench
+  ifnot has 100guide_bucket_milk -> rfdl_need_all_ench
+  ifnot has 100guide_pot_flour -> rfdl_need_all_ench
+  ifnot has cake_tin -> rfdl_need_all_ench
+  take 100guide_egg 1
+  take 100guide_bucket_milk 1
+  take 100guide_pot_flour 1
+  take cake_tin 1
+  give 100guide_guidecake_uncooked 1
+  objbox 100guide_guidecake_uncooked "You mix the enchanted ingredients into a Raw guide cake."
+  end
+
+rfdl_need_all_ench:
+  mes "You need an Enchanted egg, Enchanted milk, Enchanted flour, and a cake tin."
+  end
+
+rfdl_cook_cake:
+  ifnot stat cooking >= 40 -> rfdl_low_cook
+  take 100guide_guidecake_uncooked 1
+  give 100guide_guidecake 1
+  set progress 4
+  xp cooking 150
+  objbox 100guide_guidecake "You bake the Raw guide cake into a radiant Cake of Guidance!"
+  end
+
+rfdl_feed:
+  if status subquest_rfd_lumbridgeguide done -> rfdl_done
+  if var progress < 4 -> rfdl_remind
+  ifnot has 100guide_guidecake -> rfdl_remind
+  take 100guide_guidecake 1
+  set 100guidevisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "The Lumbridge Guide tastes the Cake of Guidance and awakens from the Culinaromancer's curse!"
+  end
+
+rfdl_done:
+  mes "You have already freed the Lumbridge Guide."
+  end

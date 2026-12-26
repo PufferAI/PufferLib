@@ -1,0 +1,16 @@
+# rune	levels where one more rune per essence is made (; separated, - none)	source
+# Standard altars, rune and pure essence. Levels are the current (boosted) level, listed up to 120. xp per essence does not scale with multiples (wiki Runecraft).
+Air rune	11;22;33;44;55;66;77;88;99;110	wiki Runecraft multiple runes table; OR RunecraftAction.kt air floor(lvl/11)+1; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Mind rune	14;28;42;56;70;84;98;112	wiki Runecraft multiple runes table; OR RunecraftAction.kt mind /14; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Water rune	19;38;57;76;95;114	wiki Runecraft multiple runes table; OR RunecraftAction.kt water /19; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Earth rune	26;52;78;104	wiki Runecraft multiple runes table; OR RunecraftAction.kt earth /26; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Fire rune	35;70;105	wiki Runecraft multiple runes table; OR RunecraftAction.kt fire /35; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Body rune	46;92	wiki Runecraft multiple runes table; OR RunecraftAction.kt body /46; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Cosmic rune	59;118	wiki Runecraft multiple runes table; OR RunecraftAction.kt cosmic /59; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Chaos rune	74	wiki Runecraft multiple runes table; OR RunecraftAction.kt chaos /74; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Nature rune	91	wiki Runecraft multiple runes table; OR RunecraftAction.kt nature /91; levels above 99 continue the OR formula for boosted levels (wiki Runecraft Multiple runes: base 99 + 5 boost gives five earth runes)
+Astral rune	82	wiki Runecraft multiple runes table (astral x2 at 82)
+Law rune	-	wiki Runecraft multiple runes table
+Death rune	-	wiki Runecraft multiple runes table
+Blood rune	-	wiki Runecraft multiple runes table
+Wrath rune	-	wiki Runecraft multiple runes table

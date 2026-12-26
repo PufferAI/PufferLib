@@ -1,0 +1,14 @@
+# Shortest-path transport rows the bake moves: file	origin	objectID	new origin	new destination	source ("-" new origin and destination drops the row)
+transports.tsv	2570 3268 0	17384	2570 3268 0	2544 9695 0	the Carnillean basement ladder (shortest-path Ladder 17384 lands in the pre-Secrets of the North basement, void here); lands on carnillean_ladder_up (2544,9694)'s one approach tile (cache)
+transports.tsv	2570 9668 0	17385	2544 9695 0	2570 3268 0	the Carnillean basement ladder back up from carnillean_ladder_up's approach tile (cache) to shortest-path's ground landing
+transports.tsv	2571 3267 0	17384	2571 3267 0	2544 9695 0	the Carnillean basement ladder's second approach tile, as the first
+transports.tsv	2571 9667 0	17385	-	-	the pre-Secrets of the North basement's second up row: carnillean_ladder_up has one approach tile, the first up row covers it
+transports.tsv	2762 2989 0	2234	-	-	the tomb of Bervirius' well stacked rocks: Shilo Village's crawl (lostcity quest_zombiequeen oploc2,zqrocks: the tattered scroll read, Agility 32, a fail roll, its stage)
+transports.tsv	3019 9741 0	30367	3019 3341 0	3019 9741 0	Mining Guild north ladder down: shortest-path has 3019 9741 0 -> 3019 9741 0 typo, matches the other 3 quad ladders (60 Mining)
+transports.tsv	3019 9741 0	17386	3019 9741 0	3019 3341 0	Mining Guild north ladder up: shortest-path has 3019 9741 0 -> 3019 9741 0 self-loop typo, matches the other 3 quad ladders
+transports.tsv	2371 3622 0	19222	2371 3622 0	2371 3619 0	Piscatoris Falconry stile south exit: shortest-path lands on 2371 3620 0 inside the solid 1x2 stile loc
+transports.tsv	2370 3621 0	19222	2370 3621 0	2371 3619 0	Piscatoris Falconry stile south exit: shortest-path lands on 2371 3620 0 inside the solid 1x2 stile loc
+transports.tsv	2372 3621 0	19222	2372 3621 0	2371 3619 0	Piscatoris Falconry stile south exit: shortest-path lands on 2371 3620 0 inside the solid 1x2 stile loc
+transports.tsv	2371 3619 0	19222	2371 3619 0	2371 3622 0	Piscatoris Falconry stile north entry: shortest-path lands on 2371 3621 0 inside the solid 1x2 stile loc
+transports.tsv	2370 3620 0	19222	2370 3620 0	2371 3622 0	Piscatoris Falconry stile north entry: shortest-path lands on 2371 3621 0 inside the solid 1x2 stile loc
+transports.tsv	2372 3620 0	19222	2372 3620 0	2371 3622 0	Piscatoris Falconry stile north entry: shortest-path lands on 2371 3621 0 inside the solid 1x2 stile loc

@@ -1,0 +1,931 @@
+# Haunted Mine. Dialogue: wiki Transcript:Haunted Mine (truth) and 2009scape ZealotDialogue.kt. Mechanics: wiki Haunted Mine,
+# Abandoned Mine, Treus Dayth, Salve amulet and 2009scape HauntedMine*.kt.
+# Progress is varp hauntedmine (0..11): 0 unstarted, 1 started at Zealot, 2 entered mine via cart tunnel, 3 reached level 4,
+# 4 rode lift to level 5, 5 descended to dark level 6 without glowing fungus, 6 descended to lit level 6 with glowing fungus,
+# 7 encountered Treus Dayth, 8 defeated Treus Dayth, 11 cut salve shard (complete; opens lotr_entrance_door multiloc to Tarn's Lair
+# and the post-quest crystal shortcut 29332/29333).
+# Points settings levers (varbits on hauntedmine_bits): A=1, B=1, C=0, D=0, E=1, I=1, J=0 (K either) routes the cart to the north end;
+# A=0, B=1, D=0, E=1 returns the cart to start; any other setting sinks the cart and destroys any fungus in it.
+# Salve shard + ball of wool -> Salve amulet is already a Crafting skill recipe (skill_tables_generated.h).
+quest quest_hauntedmine
+world chisel
+var hm_valve_unlocked 1
+var hm_key_returned 1
+var hm_valve_stamp 32
+engine hm_valve_stamp hm_key_returned hauntedmine_lever_k
+
+on talk saradominist_zealot -> hm_zealot
+on opnpc saradominist_zealot "Pickpocket" -> hm_zealot_pick
+on oploc hauntedmine_obstacle_cart "Climb-over" -> hm_cart_obstacle
+on oploc hauntedmine_secondary_entrance "Crawl-down" -> hm_enter_mine
+on oploc hauntedmine_back_entrance1 "Crawl-down" -> hm_enter_mine
+on oploc hauntedmine_back_entrance2 "Crawl-down" -> hm_enter_mine
+on oploc hauntedmine_secondary_entrance_inside "Crawl-through" -> hm_exit_mine
+on oploc hauntedmine_back_entrance1_inside "Crawl-through" -> hm_exit_mine
+on oploc lotr_back_entrance1_inside "Crawl-through" -> hm_exit_mine
+on oploc hauntedmine_main_entrance_inside "Walk-up" -> hm_exit_stairs
+on oploc hauntedmine_laddertop_1e "Climb-down" -> hm_enter_l4
+on oploc glowing_mushroom "Pick" -> hm_pick_fungus
+on oploc glowing_mushroom2 "Pick" -> hm_pick_fungus
+on opheld glowing_fungus "Drop" -> hm_drop_fungus
+on oploc hauntedmine_puzzle_cart "Search" at 2778 4506 0 -> hm_cart_south_search
+on oploc hauntedmine_puzzle_cart "Search" at 2774 4537 0 -> hm_cart_north_search
+on useloc glowing_fungus hauntedmine_puzzle_cart at 2778 4506 0 -> hm_cart_south_put
+on useloc glowing_fungus hauntedmine_puzzle_cart at 2774 4537 0 -> hm_cart_north_put
+on oploc hauntedmine_points_info "Check" -> hm_points_check
+on oploc hauntedmine_point_lever1 "Pull" -> hm_lever_b
+on oploc hauntedmine_point_lever2 "Pull" -> hm_lever_a
+on oploc hauntedmine_point_lever3 "Pull" -> hm_lever_c
+on oploc hauntedmine_point_lever4 "Pull" -> hm_lever_d
+on oploc hauntedmine_point_lever5 "Pull" -> hm_lever_e
+on oploc hauntedmine_point_lever6 "Pull" -> hm_lever_i
+on oploc hauntedmine_point_lever7 "Pull" -> hm_lever_j
+on oploc hauntedmine_point_lever8 "Pull" -> hm_lever_k
+on useloc hauntedmine_lift_key hauntedmine_lift_valve -> hm_valve_key
+on oploc hauntedmine_lift_valve "Turn" -> hm_valve_turn
+on oploc lift_side_l "Go-down" -> hm_lift_down
+on oploc lift_side_r "Go-down" -> hm_lift_down
+on oploc lift_back "Go-down" -> hm_lift_down
+on oploc lift_flooded "Go-up" at 2726 4456 0 ap -> hm_lift_up
+on oploc hauntedmine_dark_stairs_top "Walk-down" at 2692 4436 0 -> hm_stairs_west
+on oploc hauntedmine_dark_stairs_top "Walk-down" at 2746 4436 0 -> hm_stairs_east
+on opnpc possessed_pickaxe_stationary "Take" -> hm_pickaxe_take
+on opnpc hauntedmine_boss_key "Take" -> hm_boss_key
+on kill hauntedmine_boss_ghost -> hm_treus_dead
+on oploc hauntedmine_rewarddoor_l "Open" -> hm_reward_door
+on oploc hauntedmine_rewarddoor_r "Open" -> hm_reward_door
+on useloc hauntedmine_reward_key hauntedmine_rewarddoor_l -> hm_reward_door
+on useloc hauntedmine_reward_key hauntedmine_rewarddoor_r -> hm_reward_door
+on oploc crystalcorner "Cut" -> hm_cut_crystal
+on oploc crystaledging "Cut" -> hm_cut_crystal
+on oploc largecrystals "Cut" -> hm_cut_crystal
+on useloc chisel crystalcorner -> hm_cut_crystal
+on useloc chisel crystaledging -> hm_cut_crystal
+on useloc chisel largecrystals -> hm_cut_crystal
+on oploc hauntedmine_crystalshortcut_entrance "Crawl-through" -> hm_shortcut_in
+on oploc hauntedmine_crystalshortcut_exit "Crawl-through" -> hm_shortcut_out
+
+hm_zealot:
+  if var progress >= 11 -> hm_z_post
+  if var progress >= 8 -> hm_z_after_kill
+  if var progress == 7 -> hm_z_after_dayth
+  if var progress >= 1 -> hm_z_during
+  player "Hello there."
+  npc "State thy allegiance stranger."
+  menu "Select an option"
+    "I follow the path of Saradomin." -> hm_z_sara
+    "I serve only Zamorak." -> hm_z_zammy
+    "My beliefs are in accord with the teachings of Guthix." -> hm_z_guthix
+    "I have no particular allegiance." -> hm_z_none
+
+hm_z_sara:
+  player "I follow the path of Saradomin. Strength through wisdom."
+  npc "Ah, a wise choice my friend. But if you truly follow Saradomin, what brings you to these evil lands?"
+  menu "Select an option"
+    "I come seeking challenges and quests." -> hm_z_sara_quests
+    "Ok I lied." -> hm_z_sara_lied
+    "I could ask the same of you." -> hm_z_sara_ask
+
+hm_z_sara_lied:
+  player "Ok I lied, I don't support Saradomin. I'm only here for dastardly evil purposes."
+  npc "Then leave me, I have no time to listen to your poisonous tongue."
+  end
+
+hm_z_sara_quests:
+  player "I come seeking challenges and quests."
+  npc "A noble cause indeed. One that I can sympathise with, for I myself am upon a quest. One that will allow Saradomin to be glorified even in these dark lands."
+  goto hm_z_start_offer
+
+hm_z_sara_ask:
+  player "I could ask the same of you."
+  npc "Saradomin has granted you wisdom. The evil creatures of this land are cunning and you are right to question anyone's purpose here."
+  npc "I am upon a quest. One that will allow Saradomin to be glorified even in these dark lands."
+  goto hm_z_start_offer
+
+hm_z_zammy:
+  player "I serve only Zamorak. Strength through chaos."
+  npc "Then begone. Normally I would strike you down in an instant, but for now I have no time. I am on a quest of the utmost importance."
+  menu "Select an option"
+    "What is this quest of which you speak?" -> hm_z_zammy_q
+    "Fine, I didn't want to talk to you either." -> hm_z_zammy_bye
+
+hm_z_zammy_q:
+  player "What is this quest of which you speak?"
+  npc "It is no concern of yours, but rest assured it will help in crushing you and those others who serve your vile master."
+  player "I doubt that."
+  npc "I would expect nothing less of you, misguided as you already are."
+  end
+
+hm_z_zammy_bye:
+  player "Fine, I didn't want to talk to you either."
+  npc "Fear not fiend, even though I may leave you be, you shall not escape justice at the hands of the righteous."
+  end
+
+hm_z_guthix:
+  player "My beliefs are in accord with the teachings of Guthix. Balance is power."
+  npc "A wishy washy set of beliefs. You should follow Saradomin and find a real purpose in your life."
+  menu "Select an option"
+    "And what sort of purpose would that be?" -> hm_z_guthix_purpose
+    "I can make my own choices." -> hm_z_guthix_choices
+
+hm_z_guthix_purpose:
+  player "And what sort of purpose would that be?"
+  npc "To further the glory of Saradomin of course."
+  npc "Take myself, I am upon a quest that will allow Saradomin to be glorified even in these dark lands."
+  goto hm_z_start_offer
+
+hm_z_guthix_choices:
+  player "I can make my own choices, who are you to dispute them?"
+  npc "I look only to help those who are misguided."
+  end
+
+hm_z_none:
+  player "I have no particular allegiance."
+  npc "Then your life is without reason or direction. I would talk to you further on the matter, but for now my attentions must be elsewhere."
+  menu "Select an option"
+    "Then I shall leave you to your business." -> hm_z_none_bye
+    "Why, what are you doing?" -> hm_z_none_what
+
+hm_z_none_bye:
+  player "Then I shall leave you to your business."
+  npc "I shall pray that Saradomin grants you the wisdom to see through your folly."
+  end
+
+hm_z_none_what:
+  player "Why, what are you doing?"
+  npc "I am upon a quest. One that will allow Saradomin to be glorified even in these dark lands."
+  goto hm_z_start_offer
+
+hm_z_start_offer:
+  ifnot status quest_priestinperil done -> end
+  menu "Start the Haunted Mine quest?"
+    "Yes." -> hm_z_start_yes
+    "No." -> hm_z_start_no
+
+hm_z_start_no:
+  player "I hope it goes well. Goodbye."
+  npc "Goodbye, and may Saradomin give you strength through wisdom."
+  end
+
+hm_z_start_yes:
+  player "What quest is that then?"
+  goto hm_z_history
+
+hm_z_history:
+  npc "Well, below the very ground you stand upon lies an intricate network of tunnels that make up the abandoned Mort Ridge mines. These mines used to be a valuable resource to the inhabitants of Morytania."
+  npc "As with many things, this changed when Misthalin was finally able to push the minions of Morytania back, and Saradomin himself blessed the river Salve."
+  npc "The mines are also the site where the legendary artefact, the salve amulet, was thought to have been carved from the crystals that grow in the lower levels of the mine."
+  npc "These crystals are thought to be formed by the blessed water of the river Salve as it percolates through the rocks to the lower levels of the mine."
+  npc "It is not known what happened to the salve amulet, but it is generally believed that by encapsulating within it some of the goodness of Saradomin himself, it afforded the bearer power over evil."
+  npc "Saradomin has entrusted me alone with the task of regaining access to the mines, whatever the dangers."
+  player "How can an abandoned mine be dangerous?"
+  npc "Because the mines are said to be haunted. The crystals and the ridge used to be protected by Zamorak's mage, Treus Dayth."
+  npc "Dayth failed and fell during an incursion by Saradominists, who then made it into the mines and were able to remove a shard of crystal."
+  npc "Zamorak, furious at his mage, condemned Dayth's soul indefinitely to an existence of turmoil in the mines. Dayth's soul is bound to prevent the crystals from ever being reached again."
+  npc "Further, Zamorak's then ruler upon the land ordered the slaughter of anyone within the mines and that the mines be sealed."
+  if var progress == 0 -> hm_z_set_start
+  goto hm_z_hub_post_history
+
+hm_z_set_start:
+  set progress 1
+  goto hm_z_hub_post_history
+
+hm_z_hub_post_history:
+  menu "Select an option"
+    "Is there any other way into the mines?" -> hm_z_other_way
+    "How does a lost artefact that was only legendary help?" -> hm_z_artefact
+    "Why was everyone in the mines slaughtered?" -> hm_z_slaughter
+    "I must be going now." -> hm_z_bye
+
+hm_z_bye:
+  player "I must be going now, good luck on your quest."
+  npc "You should believe not in luck, but in the protection of Saradomin. Farewell."
+  end
+
+hm_z_other_way:
+  player "Is there any other way into the mines?"
+  npc "Indeed I have found hope that this may be so. By making discreet inquiries I have been led to believe that a second entrance may exist into the mines."
+  set hauntedmine_heardaboutkey 1
+  npc "Further, I have come into possession of a key that will apparently afford entrance to the lower levels of the mines once inside."
+  menu "Select an option"
+    "Where is the second entrance to the mines?" -> hm_z_where_entrance
+    "How can you be discreet with THAT star emblazoned on your robes?" -> hm_z_discreet
+    "Can I borrow your key?" -> hm_z_borrow_key
+    "How does a lost artefact that was only legendary help?" -> hm_z_artefact
+    "Why was everyone in the mines slaughtered?" -> hm_z_slaughter
+
+hm_z_where_entrance:
+  player "Where is the second entrance to the mines?"
+  npc "Of this I am not yet sure. From what I have been able to gather, it was not originally built for humans to enter by. Where it may be, I am still endeavoring to find out."
+  end
+
+hm_z_discreet:
+  player "How can you be discreet with THAT star emblazoned on your robes?"
+  npc "Saradomin watches over me, I am not troubled by those who are not meant to notice."
+  player "Even so, you're not exactly keeping quiet about your allegiance are you?"
+  npc "Saradomin will protect me. Even if I should fall there are many behind me who would stand in my place."
+  menu "Select an option"
+    "Is that much consolation?" -> hm_z_consolation
+    "I can't see anyone behind you." -> hm_z_no_one
+    "And I would be one of them. So, can I borrow that key?" -> hm_z_borrow_key
+    "You're right, I was wrong to doubt Saradomin." -> hm_z_wrong_doubt
+    "You're nuts, goodbye." -> hm_z_nuts
+
+hm_z_consolation:
+  player "Is that much consolation when you get chopped up into little pieces?"
+  npc "I would rather be cut into little pieces whilst proclaiming the goodness of Saradomin than hiding my faith."
+  end
+
+hm_z_no_one:
+  player "I can't see anyone behind you."
+  npc "Although you may not realise it, Saradomin works quietly in many people, such is the folly of looking with your eyes and not your heart."
+  end
+
+hm_z_wrong_doubt:
+  player "You're right, I was wrong to doubt Saradomin."
+  npc "Let not your faith in Saradomin falter, for all else is insignificant."
+  end
+
+hm_z_nuts:
+  player "You're nuts, goodbye."
+  end
+
+hm_z_borrow_key:
+  player "Can I borrow your key?"
+  npc "I am afraid my task can be entrusted to nobody else. Saradomin has asked me alone to do this. I cannot take the slightest risk of losing this key. The stakes are too high."
+  menu "Select an option"
+    "Please? I'll be very careful with it." -> hm_z_please_key
+    "I didn't want that key anyway." -> hm_z_didnt_want
+
+hm_z_didnt_want:
+  player "I didn't want that key anyway."
+  npc "Witness the goodness of Saradomin, that he has granted you the wisdom to see our positions in perspective."
+  end
+
+hm_z_please_key:
+  player "Please? I'll be very careful with it."
+  npc "You know not what you deal with. There is evil in that mine and, whatever your assurances, I cannot risk you falling to the creatures within."
+  menu "Select an option"
+    "And you think you'll be safer in the mine than me?" -> hm_z_safer
+    "I'll trade for it." -> hm_z_trade
+    "Pretty pretty please?" -> hm_z_pretty
+    "I didn't want that key anyway." -> hm_z_didnt_want
+
+hm_z_safer:
+  player "And you think you'll be safer in the mine than me?"
+  npc "Of course I'll be safe, my faith in Saradomin protects me."
+  end
+
+hm_z_trade:
+  player "I'll trade for it."
+  npc "Saradomin provides for my every need. There is nothing you could offer me."
+  end
+
+hm_z_pretty:
+  player "Pretty pretty please?"
+  npc "Saradomin grant me patience. The answer is no."
+  end
+
+hm_z_artefact:
+  player "How does a lost artefact that was only legendary help?"
+  npc "Although the amulet was lost, it is my hope that if I can make it into the mines I can craft another."
+  end
+
+hm_z_slaughter:
+  player "Why was everyone in the mines slaughtered? Surely it wasn't their fault that the crystals formed?"
+  npc "It is said that some of the workers in the mines, merely from being in the presence of these crystals, found themselves bestowed with the love of Saradomin."
+  npc "The advantage to our cause was considered too great by some within Morytania. They set about mercilessly and brutally killing everyone in the mines rather than risk losing them to us."
+  npc "Such is the treachery of the servants of evil, that they even destroy their own kind without a moments thought."
+  npc "The mines are now rumoured to be haunted by the souls of all those brutally and needlessly killed."
+  end
+
+hm_z_during:
+  player "Hello there."
+  npc "Hello again. I'm afraid I'm rather preoccupied. What was it you wanted?"
+  if var progress >= 5 -> hm_z_during_dark
+  if var progress >= 2 -> hm_z_during_inside
+  if var hauntedmine_heardaboutkey == 1 -> hm_z_during_heard
+  menu "Select an option"
+    "Can you explain the history of these mines again?" -> hm_z_history_again
+    "Is there any other way into the mines?" -> hm_z_other_way
+    "How does a lost artefact that was only legendary help?" -> hm_z_artefact
+    "Why was everyone in the mines slaughtered?" -> hm_z_slaughter
+
+hm_z_during_heard:
+  menu "Select an option"
+    "Can you explain the history of these mines again?" -> hm_z_history_again
+    "Where is the second entrance to the mines?" -> hm_z_where_entrance
+    "Can I borrow your key?" -> hm_z_borrow_key
+    "How does a lost artefact that was only legendary help?" -> hm_z_artefact
+    "Why was everyone in the mines slaughtered?" -> hm_z_slaughter
+
+hm_z_during_inside:
+  menu "Select an option"
+    "Can you explain the history of these mines again?" -> hm_z_history_again
+    "I've found the second entrance to the mine." -> hm_z_found_entrance
+    "Can I borrow your key?" -> hm_z_borrow_key
+    "How does a lost artefact that was only legendary help?" -> hm_z_artefact
+
+hm_z_found_entrance:
+  player "I've found the second entrance to the mine, I've managed to make it inside."
+  npc "You are foolhardy indeed should you venture inside. The presence of evil is strong within the mines. If you take the risk I shall pray for your safety, although I hold little hope for your safe return."
+  if var hauntedmine_heardaboutkey == 0 -> hm_z_ask_lift_key
+  end
+
+hm_z_ask_lift_key:
+  player "Unfortunately I need a key to use the lift that goes to the lower levels. Can you help?"
+  set hauntedmine_heardaboutkey 1
+  npc "Indeed? My own inquiries have led me into possession of a key. I was informed that this key would apparently afford entrance to the lower levels. It therefore seems likely that this is the key which you seek."
+  player "Yes, that sounds like the one. May I borrow it?"
+  goto hm_z_borrow_key
+
+hm_z_during_dark:
+  menu "Select an option"
+    "Can you explain the history of these mines again?" -> hm_z_history_again
+    "I've made it in to the mines." -> hm_z_made_it_dark
+    "How does a lost artefact that was only legendary help?" -> hm_z_artefact
+
+hm_z_made_it_dark:
+  player "I've made it in to the mines. Unfortunately some parts are too dark to navigate."
+  npc "Ah ye of little faith. Let Saradomin guide you even in the darkest places. By his light you may reach your goal."
+  player "As much as I respect your fanaticism, that was spectacularly unhelpful."
+  end
+
+hm_z_history_again:
+  player "Can you explain the history of these mines again?"
+  goto hm_z_history
+
+hm_z_after_dayth:
+  player "G... g... g... ghost! Scary ghost! Machinery flying everywhere."
+  npc "I warned you not to enter those mines. It sounds like you've met Dayth. You must not go back down there."
+  menu "Select an option"
+    "Who did you say Dayth was again?" -> hm_z_who_dayth
+    "Nonsense, he'll be no match for me." -> hm_z_no_match
+
+hm_z_who_dayth:
+  player "Who did you say Dayth was again?"
+  npc "Treus Dayth was Zamorak's mage in charge of defending the ridge during the time of the orginal amulet."
+  npc "Dayth failed and fell during an incursion by Saradominists, who then made it into the mines and were able to remove a shard of crystal."
+  npc "Zamorak, furious at his mage, condemned Dayth's soul indefinitely to an existence of turmoil in the mines. Dayth's soul is bound to prevent the crystals from ever being reached again."
+  end
+
+hm_z_no_match:
+  player "Nonsense, he'll be no match for me."
+  npc "I don't know if you think your persistance makes you heroic, but you must realise it's just going to get you killed."
+  end
+
+hm_z_after_kill:
+  player "I met that Dayth character you talked about. He wasn't as tough as all that."
+  npc "I was afraid this would happen. The fear you must have experienced within those mines has left you delusional. There's no way you could have survived had you actually fought Dayth."
+  end
+
+hm_z_post:
+  menu "Select an option"
+    "I've done it, I've managed to recreate the salve amulet!" -> hm_z_post_recreate
+    "What powers does the salve amulet have?" -> hm_z_post_powers
+
+hm_z_post_powers:
+  player "What powers does the salve amulet have?"
+  npc "From what I have heard they would be put to best use in the slaying of the evil undead, the zombies and skeletons that walk this land."
+  player "Thanks for the tip."
+  end
+
+hm_z_post_recreate:
+  player "I've done it, I've managed to recreate the salve amulet!"
+  if var hm_key_returned == 1 -> hm_z_post_returned
+  npc "That hardly seems likely. There is no way you could have made it to the bottom of the mines without the key which is in my possession."
+  menu "Select an option"
+    "I found another way down." -> hm_z_post_other
+    "Correction, the key that was in your possession." -> hm_z_post_stole
+    "Fine, don't believe me." -> hm_z_post_fine
+
+hm_z_post_returned:
+  npc "Then it is fortunate for us that Saradomin has guided you. Success certainly doesn't seem likely to have stemmed from rational behaviour on your part."
+  player "You still haven't forgiven me for borrowing your key have you?"
+  npc "Borrowed!? You stole it!"
+  player "I'd better be going now."
+  end
+
+hm_z_post_other:
+  player "I, er... found another way down."
+  npc "Mock me not, this is a serious task I am undertaking. I don't have the time for your halfwitted attempt at humour."
+  end
+
+hm_z_post_fine:
+  player "Fine, don't believe me."
+  end
+
+hm_z_post_stole:
+  player "Correction, the key that was in your possession."
+  npc "My key, where is it? You stole it?"
+  npc "Return that key to me now!"
+  ifnot has hauntedmine_lift_key 1 -> hm_z_post_lost
+  menu "Select an option"
+    "Ok, I've finished with it now anyway." -> hm_z_post_give
+    "Actually maybe I'll just keep hold of it for now." -> hm_z_post_keep
+
+hm_z_post_lost:
+  player "I seem to have misplaced it, sorry."
+  npc "Arrrrrrrgh, you're unbelievable. Get out of my sight."
+  end
+
+hm_z_post_keep:
+  player "Actually maybe I'll just keep hold of it for now."
+  npc "Meddling fool, there are bigger things at stake here than you and your petty thieving intellect can understand."
+  end
+
+hm_z_post_give:
+  player "Ok, I've finished with it now anyway."
+  take hauntedmine_lift_key 1
+  set hm_key_returned 1
+  npc "Good, maybe all is not lost, despite your apparent lack of common sense."
+  player "Er... you're welcome?"
+  end
+
+hm_zealot_pick:
+  if var progress >= 11 -> hm_zealot_pick_nothing
+  if var hauntedmine_heardaboutkey == 0 -> hm_zealot_pick_nothing
+  if owns hauntedmine_lift_key -> hm_zealot_pick_already
+  ifnot slots >= 1 -> hm_no_space
+  delay 2
+  give hauntedmine_lift_key 1
+  mes "You pick the zealot's pocket and retrieve a small silvery key."
+  end
+
+hm_zealot_pick_nothing:
+  mes "I doubt he's got much of value on him."
+  end
+
+hm_zealot_pick_already:
+  mes "I've already picked his pockets."
+  end
+
+hm_cart_obstacle:
+  ifnot boosted agility >= 15 -> hm_cart_no_agil
+  delay 2
+  traverse
+  end
+
+hm_cart_no_agil:
+  mes "You need at least 15 Agility to attempt this."
+  end
+
+hm_enter_mine:
+  if var progress == 1 -> hm_enter_mine_adv
+  traverse
+  end
+
+hm_enter_mine_adv:
+  set progress 2
+  traverse
+  end
+
+hm_exit_mine:
+  if has glowing_fungus 1 -> hm_exit_mine_crumble
+  traverse
+  end
+
+hm_exit_mine_crumble:
+  take glowing_fungus all
+  give ashes 1
+  mesbox "As you crawl out into the sunlight, the strange fungus you are carrying crumbles to dust."
+  traverse
+  end
+
+hm_exit_stairs:
+  if has glowing_fungus 1 -> hm_exit_stairs_crumble
+  traverse
+  end
+
+hm_exit_stairs_crumble:
+  take glowing_fungus all
+  give ashes 1
+  mes "The strange fungus you are carrying crumbles to dust."
+  traverse
+  end
+
+hm_enter_l4:
+  if var progress == 2 -> hm_enter_l4_adv
+  traverse
+  end
+
+hm_enter_l4_adv:
+  set progress 3
+  traverse
+  end
+
+hm_pick_fungus:
+  ifnot slots >= 1 -> hm_no_space
+  give glowing_fungus 1
+  mes "You pull the fungus from the water. It is very cold to the touch."
+  end
+
+hm_drop_fungus:
+  take glowing_fungus 1
+  mes "When you drop the fungus it crumbles mysteriously to dust."
+  end
+
+hm_cart_south_search:
+  if var hauntedmine_begincart_fungus == 1 -> hm_cart_has_fungus
+  if var hauntedmine_endcart_fungus == 1 -> hm_cart_check_other
+  mes "The cart is empty."
+  end
+
+hm_cart_has_fungus:
+  mes "There's already a load of fungus in this cart."
+  end
+
+hm_cart_check_other:
+  mes "This cart is empty; perhaps I should check the cart at the other end of the tracks."
+  end
+
+hm_cart_south_put:
+  if var hauntedmine_begincart_fungus == 1 -> hm_cart_has_fungus
+  take glowing_fungus 1
+  set hauntedmine_begincart_fungus 1
+  mes "You place the glowing fungus in the mine cart."
+  end
+
+hm_cart_north_put:
+  mes "I just went to all the effort of getting this over here. I'm not sending it back."
+  end
+
+hm_cart_north_search:
+  if var hauntedmine_endcart_fungus == 0 -> hm_cart_empty
+  menu "There's a glowing fungus I placed in here earlier."
+    "Take it." -> hm_cart_take
+    "Leave it." -> end
+
+hm_cart_empty:
+  mes "The cart is empty."
+  end
+
+hm_cart_take:
+  ifnot slots >= 1 -> hm_no_space
+  set hauntedmine_endcart_fungus 0
+  give glowing_fungus 1
+  end
+
+hm_lever_a:
+  delay 2
+  if var hauntedmine_lever_a == 1 -> hm_lever_a_0
+  set hauntedmine_lever_a 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_a_0:
+  set hauntedmine_lever_a 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_b:
+  delay 2
+  if var hauntedmine_lever_b == 1 -> hm_lever_b_0
+  set hauntedmine_lever_b 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_b_0:
+  set hauntedmine_lever_b 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_c:
+  delay 2
+  if var hauntedmine_lever_c == 1 -> hm_lever_c_0
+  set hauntedmine_lever_c 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_c_0:
+  set hauntedmine_lever_c 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_d:
+  delay 2
+  if var hauntedmine_lever_d == 1 -> hm_lever_d_0
+  set hauntedmine_lever_d 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_d_0:
+  set hauntedmine_lever_d 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_e:
+  delay 2
+  if var hauntedmine_lever_e == 1 -> hm_lever_e_0
+  set hauntedmine_lever_e 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_e_0:
+  set hauntedmine_lever_e 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_i:
+  delay 2
+  if var hauntedmine_lever_i == 1 -> hm_lever_i_0
+  set hauntedmine_lever_i 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_i_0:
+  set hauntedmine_lever_i 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_j:
+  delay 2
+  if var hauntedmine_lever_j == 1 -> hm_lever_j_0
+  set hauntedmine_lever_j 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_j_0:
+  set hauntedmine_lever_j 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_k:
+  delay 2
+  if var hauntedmine_lever_k == 1 -> hm_lever_k_0
+  set hauntedmine_lever_k 1
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_lever_k_0:
+  set hauntedmine_lever_k 0
+  mes "You pull the lever. The old points creak into place."
+  end
+
+hm_points_check:
+  menu "Points settings"
+    "Start the mine cart." -> hm_points_start
+    "Leave the controls." -> end
+
+hm_points_start:
+  if var hauntedmine_endcart_fungus == 1 -> hm_cart_useful
+  delay 4
+  if var hauntedmine_lever_a == 1 & var hauntedmine_lever_b == 1 & var hauntedmine_lever_c == 0 & var hauntedmine_lever_d == 0 & var hauntedmine_lever_e == 1 & var hauntedmine_lever_i == 1 & var hauntedmine_lever_j == 0 -> hm_cart_success
+  if var hauntedmine_lever_a == 0 & var hauntedmine_lever_b == 1 & var hauntedmine_lever_d == 0 & var hauntedmine_lever_e == 1 -> hm_cart_loop
+  set hauntedmine_begincart_fungus 0
+  mes "Oh dear, the mine cart seems to have sunk."
+  end
+
+hm_cart_success:
+  if var hauntedmine_begincart_fungus == 0 -> end
+  set hauntedmine_begincart_fungus 0
+  set hauntedmine_endcart_fungus 1
+  goto hm_cart_useful
+
+hm_cart_useful:
+  player "I wonder if that cart is anywhere useful now?"
+  end
+
+hm_cart_loop:
+  mes "How useful, it's come right back to where it started."
+  end
+
+hm_valve_key:
+  if var hauntedmine_liftpoweredonce == 1 -> hm_valve_already
+  if var hm_valve_unlocked == 0 -> hm_valve_unlock_first
+  goto hm_valve_open
+
+hm_valve_unlock_first:
+  set hm_valve_unlocked 1
+  mes "The key unlocks the valve."
+  goto hm_valve_open
+
+hm_valve_turn:
+  if var hauntedmine_liftpoweredonce == 1 -> hm_valve_already
+  if var hm_valve_unlocked == 0 -> hm_valve_locked
+  if var hauntedmine_liftpowerednow == 1 & since hm_valve_stamp < 45 -> hm_valve_already
+  goto hm_valve_open
+
+hm_valve_locked:
+  mes "The valve seems to be locked in position. There is a small keyhole in the side."
+  end
+
+hm_valve_already:
+  mes "The valve is already open."
+  end
+
+hm_valve_open:
+  set hauntedmine_liftpowerednow 1
+  stamp hm_valve_stamp
+  spawnfor hauntedmine_cheeky_ghost 45
+  queue 45 hm_ghost_shut
+  mes "You open the valve. Water begins to flow through the lift mechanism."
+  end
+
+hm_ghost_shut:
+  if var hauntedmine_liftpoweredonce == 1 -> end
+  if var hauntedmine_liftpowerednow == 0 -> end
+  if since hm_valve_stamp < 45 -> end
+  set hauntedmine_liftpowerednow 0
+  mes "You hear the sound of a valve being turned."
+  end
+
+hm_lift_down:
+  if var hauntedmine_liftpoweredonce == 1 -> hm_lift_descend
+  if var hauntedmine_liftpowerednow == 1 & since hm_valve_stamp < 45 -> hm_lift_descend
+  mes "The lift is not active."
+  end
+
+hm_lift_descend:
+  set hauntedmine_liftpoweredonce 1
+  set hauntedmine_liftpowerednow 1
+  if var progress >= 1 & var progress < 4 -> hm_lift_adv
+  goto hm_lift_go
+
+hm_lift_adv:
+  set progress 4
+  goto hm_lift_go
+
+hm_lift_go:
+  mes "You get in the lift. Now powered, the lift descends further into the mines..."
+  delay 2
+  if has tinderbox 1 -> hm_lift_soak_tinder
+  goto hm_lift_check_candle
+
+hm_lift_soak_tinder:
+  swap tinderbox damp_tinderbox
+  mes "The water soaks your tinderbox!"
+  goto hm_lift_check_candle
+
+hm_lift_check_candle:
+  if has lit_candle 1 -> hm_lift_douse_candle
+  goto hm_lift_check_black
+
+hm_lift_douse_candle:
+  swap lit_candle unlit_candle
+  goto hm_lift_check_black
+
+hm_lift_check_black:
+  if has lit_black_candle 1 -> hm_lift_douse_black
+  goto hm_lift_check_torch
+
+hm_lift_douse_black:
+  swap lit_black_candle unlit_black_candle
+  goto hm_lift_check_torch
+
+hm_lift_check_torch:
+  if has torch_lit 1 -> hm_lift_douse_torch
+  goto hm_lift_land
+
+hm_lift_douse_torch:
+  swap torch_lit torch_unlit
+  goto hm_lift_land
+
+hm_lift_land:
+  tele 2725 4452 0
+  mes "...plunging you straight into the middle of a chamber flooded with water."
+  mes "It's unlikely any of your light sources will dry off until you leave this dank cave."
+  end
+
+hm_lift_up:
+  ifnot near 5 -> hm_lift_up_far
+  delay 3
+  if has damp_tinderbox 1 -> hm_lift_dry_tinder
+  tele 2807 4493 0
+  end
+
+hm_lift_dry_tinder:
+  swap damp_tinderbox tinderbox
+  tele 2807 4493 0
+  end
+
+hm_lift_up_far:
+  aprange 5
+  end
+
+hm_stairs_west:
+  if has glowing_fungus 1 -> hm_stairs_west_lit
+  tele 2712 4593 0
+  if var progress >= 4 & var progress < 5 -> hm_stairs_dark_adv
+  player "It's kind of dark down here. I should probably find a light source before going further."
+  end
+
+hm_stairs_west_lit:
+  tele 2758 4454 0
+  if var progress >= 4 & var progress < 6 -> hm_stairs_lit_adv
+  end
+
+hm_stairs_east:
+  if has glowing_fungus 1 -> hm_stairs_east_lit
+  tele 2730 4563 0
+  if var progress >= 4 & var progress < 5 -> hm_stairs_dark_adv
+  player "It's kind of dark down here. I should probably find a light source before going further."
+  end
+
+hm_stairs_east_lit:
+  tele 2811 4454 0
+  if var progress >= 4 & var progress < 6 -> hm_stairs_lit_adv
+  end
+
+hm_stairs_dark_adv:
+  set progress 5
+  player "It's kind of dark down here. I should probably find a light source before going further."
+  end
+
+hm_stairs_lit_adv:
+  set progress 6
+  end
+
+hm_pickaxe_take:
+  npcdel
+  spawnfor possessed_pickaxe 200
+  end
+
+hm_boss_key:
+  if owns hauntedmine_reward_key -> hm_boss_key_have
+  if var progress >= 8 -> hm_boss_key_take
+  if var progress < 6 -> end
+  if var progress == 7 -> hm_boss_key_fighting
+  set progress 7
+  player "What the... ?"
+  mesbox "You hear a disembodied voice laughing at you.... Poor puny mortal. I'm going to have fun with you."
+  spawn hauntedmine_boss_ghost 2784 4457 0
+  end
+
+hm_boss_key_fighting:
+  spawn hauntedmine_boss_ghost 2784 4457 0
+  mes "I should deal with that ghost before trying to take the key again."
+  end
+
+hm_boss_key_take:
+  ifnot slots >= 1 -> hm_no_space
+  give hauntedmine_reward_key 1
+  objbox hauntedmine_reward_key "You take the key. It doesn't resist anymore."
+  end
+
+hm_boss_key_have:
+  mes "You already have a key like that."
+  end
+
+hm_treus_dead:
+  if var progress < 8 -> hm_treus_dead_adv
+  end
+
+hm_treus_dead_adv:
+  set progress 8
+  mesbox "As you make the killing strike, the machinery within the room falls silent."
+  end
+
+hm_reward_door:
+  ifnot has hauntedmine_reward_key 1 -> hm_door_locked
+  pass
+  end
+
+hm_door_locked:
+  mes "This door appears to be locked."
+  end
+
+hm_cut_crystal:
+  ifnot boosted crafting >= 35 -> hm_cut_no_craft
+  ifnot has chisel 1 -> hm_cut_no_chisel
+  ifnot slots >= 1 -> hm_no_space
+  if var progress >= 11 -> hm_cut_post
+  if var progress < 8 -> end
+  ifnot has hauntedmine_reward_key 1 -> end
+  delay 2
+  give crystalshard_necklace_unstrung 1
+  mes "You cut a shard from the crystal."
+  complete
+  end
+
+hm_cut_post:
+  delay 2
+  give crystalshard_necklace_unstrung 1
+  mes "You cut a shard from the crystal."
+  end
+
+hm_cut_no_craft:
+  mes "You need at least 35 Crafting to do this."
+  end
+
+hm_cut_no_chisel:
+  mes "You need a chisel to cut a shard from the crystal."
+  end
+
+hm_shortcut_in:
+  if var progress >= 11 -> hm_shortcut_go
+  mes "You're not sure what's down there, perhaps it's safer to find another route."
+  end
+
+hm_shortcut_out:
+  if var progress >= 11 -> hm_shortcut_go
+  mes "You should cut a shard from one of the crystals before leaving."
+  end
+
+hm_shortcut_go:
+  traverse
+  end
+
+hm_no_space:
+  mes "You don't have enough inventory space."
+  end

@@ -1,0 +1,738 @@
+# Eagles' Peak. Cache dbrow quest_eaglespeak (varbit eaglepeak_quest = 2780, endstate 40, 2 QP,
+# 2,500 Hunter XP, unlocks box traps and eagle transport). Requirement: 27 Hunter (check_on_start = 1, boostable = 1).
+# Progress stages: 0 unstarted, 5 started with Charlie, 10 found Bird book at campsite,
+# 15 unlocked Eagles' Peak dungeon with Metal feather, 20 spoke to Nickolaus inside dungeon,
+# 25 freed Nickolaus with eagle disguise, 35 received ferret from Nickolaus at campsite,
+# 40 returned ferret to Charlie (complete).
+quest quest_eaglespeak
+
+unlock box_traps var progress >= 40
+
+world coins yellowdye swamp_tar
+
+area ep_peak_top 2322 3490 2338 3499 0
+area ep_nest_area 1984 4928 2048 4992 3
+area ep_east_of_gate 2003 4946 2030 4985 3
+area ep_north_of_guard 2004 4956 2012 4966 3
+
+on talk eaglepeak_zookeeper_charlie -> ep_charlie
+on talk tailorp -> ep_asyff
+on opnpc eaglepeak_nickolaus_shout "Shout-to" ap -> ep_nickolaus_shout
+on talk eaglepeak_nickolaus_normal ap -> ep_nickolaus_talk_ap
+on talk eaglepeak_nickolaus_disguise ap -> ep_nickolaus_talk_ap
+on opnpc eaglepeak_eagle_guard "Walk-past" ap -> ep_eagle_guard
+on opnpc eaglepeak_uber_kebbit "Threaten" -> ep_kebbit_threaten
+
+on oploc eaglepeak_books_messy "Inspect" -> ep_books_inspect
+on opheld hunting_book_of_birds "Read" -> ep_book_read
+on oploc ep_climbing_rocks01 "Climb" -> ep_climb_rocks
+
+on useloc eaglepeak_metal_feather eaglepeak_new_cave_entrance -> ep_open_cave
+on oploc eaglepeak_new_cave_entrance "Inspect" -> ep_cave_closed_inspect
+on oploc eaglepeak_new_cave_entrance_open "Enter" -> ep_cave_enter
+on oploc eaglepeak_human_exitmid "Exit" -> ep_cave_exit
+
+on oploc eaglepeak_feather_pile "Take" -> ep_take_feather
+
+on oploc eaglepeak_puzzle3_entrancemid "Enter" -> ep_p3_enter
+on oploc eaglepeak_puzzle3_exitmid "Enter" -> ep_p3_exit
+on oploc eaglepeak_winch1 "Operate" -> ep_winch1
+on oploc eaglepeak_winch2 "Operate" -> ep_winch2
+on oploc eaglepeak_winch3 "Operate" -> ep_winch3
+on oploc eaglepeak_winch4 "Operate" -> ep_winch4
+on oploc eaglepeak_dungeon_pedestal_puzzle3 "Take-from" -> ep_p3_take
+
+on oploc eaglepeak_puzzle2_entrancemid "Enter" -> ep_p2_enter
+on oploc eaglepeak_puzzle2_exitmid "Enter" -> ep_p2_exit
+on oploc eaglepeak_dungeon_pedestal_puzzle2 "Inspect" -> ep_p2_pedestal
+on oploc eaglepeak_hunting_trail_spawn1 "Inspect" -> ep_p2_rock1
+on oploc eaglepeak_hunting_trail_spawn2 "Inspect" -> ep_p2_rock2
+on oploc eaglepeak_hunting_trail_spawn_dummy "Inspect" -> ep_p2_dummy
+on oploc eaglepeak_kebbit_cavemid "Inspect" -> ep_p2_opening
+
+on oploc eaglepeak_puzzle1_entrancemid "Enter" -> ep_p1_enter
+on oploc eaglepeak_puzzle1_exitmid "Enter" -> ep_p1_exit
+on oploc eaglepeak_reset_lever "Pull" -> ep_p1_reset
+on oploc eaglepeak_birdseed_dispenser "Take-from" -> ep_p1_seed
+on oploc eaglepeak_eagle_lever1 "Pull-down" at 1935 4902 2 -> ep_p1_l1_down
+on oploc eaglepeak_eagle_lever2 "Push-up" at 1935 4902 2 -> ep_p1_l1_up
+on oploc eaglepeak_eagle_lever1 "Pull-down" at 1925 4915 2 -> ep_p1_l2_down
+on oploc eaglepeak_eagle_lever2 "Push-up" at 1925 4915 2 -> ep_p1_l2_up
+on oploc eaglepeak_eagle_lever1 "Pull-down" at 1943 4911 2 -> ep_p1_l3_down
+on oploc eaglepeak_eagle_lever2 "Push-up" at 1943 4911 2 -> ep_p1_l3_up
+on oploc eaglepeak_eagle_lever1 "Pull-down" at 1978 4891 2 -> ep_p1_l4_down
+on oploc eaglepeak_eagle_lever2 "Push-up" at 1978 4891 2 -> ep_p1_l4_up
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder4a -> ep_p1_feed_4a
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder4 -> ep_p1_feed_4
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder3a -> ep_p1_feed_3a
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder3 -> ep_p1_feed_3
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder2b -> ep_p1_feed_2b
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder2 -> ep_p1_feed_2
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder2a -> ep_p1_feed_2a
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder1 -> ep_p1_feed_1
+on useloc eaglepeak_bird_seed eaglepeak_bird_feeder1a -> ep_p1_feed_1a
+on oploc eaglepeak_dungeon_pedestal_puzzle1 "Take-from" -> ep_p1_take
+
+on useloc eaglepeak_crystal_feather1 eaglepeak_gate_0_feather -> ep_door_gold
+on useloc eaglepeak_crystal_feather1 eaglepeak_gate_1_feather -> ep_door_gold
+on useloc eaglepeak_crystal_feather1 eaglepeak_gate_0_feather_mirror -> ep_door_gold
+on useloc eaglepeak_crystal_feather1 eaglepeak_gate_1_feather_mirror -> ep_door_gold
+on useloc eaglepeak_crystal_feather1 eaglepeak_gate_2_feather_mirror -> ep_door_gold
+
+on useloc eaglepeak_crystal_feather2 eaglepeak_gate_0_feather -> ep_door_silver
+on useloc eaglepeak_crystal_feather2 eaglepeak_gate_1_feather -> ep_door_silver
+on useloc eaglepeak_crystal_feather2 eaglepeak_gate_0_feather_mirror -> ep_door_silver
+on useloc eaglepeak_crystal_feather2 eaglepeak_gate_1_feather_mirror -> ep_door_silver
+on useloc eaglepeak_crystal_feather2 eaglepeak_gate_2_feather_mirror -> ep_door_silver
+
+on useloc eaglepeak_crystal_feather3 eaglepeak_gate_0_feather -> ep_door_bronze
+on useloc eaglepeak_crystal_feather3 eaglepeak_gate_1_feather -> ep_door_bronze
+on useloc eaglepeak_crystal_feather3 eaglepeak_gate_0_feather_mirror -> ep_door_bronze
+on useloc eaglepeak_crystal_feather3 eaglepeak_gate_1_feather_mirror -> ep_door_bronze
+on useloc eaglepeak_crystal_feather3 eaglepeak_gate_2_feather_mirror -> ep_door_bronze
+
+on oploc eaglepeak_gate_0_feather "Open" -> ep_door_open
+on oploc eaglepeak_gate_1_feather "Open" -> ep_door_open
+on oploc eaglepeak_gate_0_feather_mirror "Open" -> ep_door_open
+on oploc eaglepeak_gate_1_feather_mirror "Open" -> ep_door_open
+on oploc eaglepeak_gate_2_feather_mirror "Open" -> ep_door_open
+
+# ---- Charlie (Ardougne Zoo) ----
+
+ep_charlie:
+  if var progress >= 40 -> ep_charlie_done
+  if var progress >= 35 -> ep_charlie_ferret
+  if var progress >= 5 -> ep_charlie_progress
+  ifnot boosted hunter >= 27 -> ep_charlie_req
+  npc "Oh dear, oh dear! I sent Nickolaus off to catch some ferrets for the zoo, and he hasn't returned!"
+  menu
+    "Ah, you sound like someone who needs a quest doing!" -> ep_charlie_q2
+    "Good luck with that." -> end
+
+ep_charlie_req:
+  npc "I need a skilled hunter to track down Nickolaus and bring back a ferret. Come back when you have level 27 Hunter."
+  end
+
+ep_charlie_q2:
+  player "Ah, you sound like someone who needs a quest doing!"
+  npc "I really do! Would you go look for Nickolaus and bring me a ferret for the enclosure?"
+  menu
+    "Sure. Any idea where I should start looking?" -> ep_charlie_start
+    "Not right now." -> end
+
+ep_charlie_start:
+  player "Sure. Any idea where I should start looking?"
+  set progress 5
+  npc "He set up camp at the northern foot of Eagles' Peak, west of the Tree Gnome Stronghold. Start there!"
+  end
+
+ep_charlie_progress:
+  npc "Have you found Nickolaus at Eagles' Peak yet? We still need a ferret for the zoo!"
+  end
+
+ep_charlie_ferret:
+  ifnot has hunting_ferret -> ep_charlie_no_ferret
+  player "I found Nickolaus and brought you this ferret!"
+  take hunting_ferret 1
+  set progress 40
+  npc "Splendid! The little fellow will love his new home here at the Ardougne Zoo. Thank you so much!"
+  complete
+  end
+
+ep_charlie_no_ferret:
+  npc "Nickolaus taught you how to catch ferrets? Bring me a live ferret so I can put it in the enclosure!"
+  end
+
+ep_charlie_done:
+  npc "The ferret has settled right into the zoo! Thanks again for rescuing Nickolaus."
+  end
+
+# ---- Campsite & Mountain Access ----
+
+ep_books_inspect:
+  if var progress < 5 -> ep_books_early
+  if owns hunting_book_of_birds -> ep_books_has
+  ifnot slots >= 1 -> ep_inv_full
+  give hunting_book_of_birds 1
+  if var progress == 5 -> ep_books_advance
+  objbox hunting_book_of_birds "You find a Bird book amongst Nickolaus's scattered camp notes."
+  end
+
+ep_books_advance:
+  set progress 10
+  objbox hunting_book_of_birds "You find a Bird book amongst Nickolaus's scattered camp notes."
+  end
+
+ep_books_early:
+  mes "Some messy camping books. Better leave them alone."
+  end
+
+ep_books_has:
+  mes "You already took the Bird book."
+  end
+
+ep_book_read:
+  if owns eaglepeak_metal_feather -> ep_book_read_again
+  ifnot slots >= 1 -> ep_inv_full
+  give eaglepeak_metal_feather 1
+  objbox eaglepeak_metal_feather "A heavy Metal feather slips out from between the pages of the Bird book!"
+  end
+
+ep_book_read_again:
+  mes "The book describes giant eagles nesting inside Eagles' Peak."
+  end
+
+ep_climb_rocks:
+  ifnot stat agility >= 25 -> ep_rocks_req
+  if in ep_peak_top -> ep_rocks_down
+  tele 2324 3497 0
+  xp agility 1
+  mes "You climb up the rocky face of Eagles' Peak."
+  end
+
+ep_rocks_down:
+  tele 2322 3502 0
+  xp agility 1
+  mes "You climb back down the rocks to the campsite."
+  end
+
+ep_rocks_req:
+  mes "You must have an Agility level of at least 25 to climb these rocks."
+  end
+
+ep_cave_closed_inspect:
+  mes "There is a feather-shaped indentation carved into the rocky outcrop."
+  end
+
+ep_open_cave:
+  if var progress >= 15 -> ep_cave_already_open
+  take eaglepeak_metal_feather 1
+  set progress 15
+  mes "You press the metal feather into the indentation. With a deep rumble, a hidden cave entrance opens!"
+  end
+
+ep_cave_already_open:
+  mes "The cave entrance is already open."
+  end
+
+ep_cave_enter:
+  tele 1994 4983 3
+  mes "You enter the cavern beneath Eagles' Peak."
+  end
+
+ep_cave_exit:
+  tele 2328 3496 0
+  mes "You step back out onto Eagles' Peak."
+  end
+
+# ---- Giant Feathers, Nickolaus, Asyff ----
+
+ep_take_feather:
+  ifnot slots >= 1 -> ep_inv_full
+  give hunting_eagle_feather 1
+  mes "You pick up a giant eagle feather."
+  end
+
+ep_nickolaus_shout:
+  if var progress != 15 -> ep_nickolaus_shout_done
+  npc "Hey! Over here! Keep your voice down or you'll wake the giant eagles!"
+  menu
+    "The Ardougne zookeeper sent me to find you." -> ep_nick_s2
+    "Good luck!" -> end
+
+ep_nick_s2:
+  player "The Ardougne zookeeper sent me to find you."
+  npc "Charlie? Look, I'm trapped in this nest by giant eagles! They won't let a human past."
+  menu
+    "Well if you gave me a ferret I could take it back for you." -> ep_nick_s3
+    "Never mind." -> end
+
+ep_nick_s3:
+  player "Well if you gave me a ferret I could take it back for you."
+  npc "I can't catch anything stuck up here! Help me escape first and I'll teach you how to catch ferrets."
+  menu
+    "Could I help at all?" -> ep_nick_s4
+    "Not right now." -> end
+
+ep_nick_s4:
+  player "Could I help at all?"
+  set progress 20
+  npc "Take 10 eagle feathers to Asyff at the Fancy Clothes Store in south-east Varrock and ask him to make two eagle costumes. Then find the three missing feathers for that locked stone door!"
+  end
+
+ep_nickolaus_shout_done:
+  npc "Hurry back with those eagle costumes and open the eagle door!"
+  end
+
+ep_asyff:
+  if var progress < 20 -> ep_asyff_normal
+  if var progress >= 25 -> ep_asyff_normal
+  npc "Welcome to my Fancy Clothes Store! What can I tailor for you today?"
+  menu
+    "Well, specifically I'm after a couple of bird costumes." -> ep_asyff_bird
+    "I've got the feathers and materials you requested." -> ep_asyff_make
+    "Nothing, thanks." -> end
+
+ep_asyff_normal:
+  npc "Welcome to the Fancy Clothes Store! Fine furs and tailoring for every occasion."
+  end
+
+ep_asyff_bird:
+  player "Well, specifically I'm after a couple of bird costumes."
+  npc "Eagle costumes? Bring me 10 eagle feathers, a yellow dye, a swamp tar, and 50 coins and I'll whip up two eagle capes and two fake beaks!"
+  end
+
+ep_asyff_make:
+  ifnot has hunting_eagle_feather 10 -> ep_asyff_missing
+  ifnot has yellowdye 1 -> ep_asyff_missing
+  ifnot has swamp_tar 1 -> ep_asyff_missing
+  ifnot has coins 50 -> ep_asyff_missing
+  ifnot slots >= 4 -> ep_inv_full
+  player "I've got the feathers and materials you requested."
+  npc "Wonderful! Ready for me to craft two eagle capes and two fake beaks?"
+  menu
+    "Okay, here are the materials. Eagle me up." -> ep_asyff_craft
+    "Hold on." -> end
+
+ep_asyff_craft:
+  player "Okay, here are the materials. Eagle me up."
+  take hunting_eagle_feather 10
+  take yellowdye 1
+  take swamp_tar 1
+  take coins 50
+  give hunting_eagle_cape 2
+  give hunting_fake_beak 2
+  mesbox "Asyff swiftly stitches together two Eagle capes and two Fake beaks!"
+  end
+
+ep_asyff_missing:
+  npc "You need 10 eagle feathers, 1 yellow dye, 1 swamp tar, and 50 coins for two eagle costumes."
+  end
+
+# ---- Puzzle 3: Bronze Feather (Winches) ----
+
+ep_p3_enter:
+  tele 1974 4908 2
+  locadd eaglepeak_dungeon_pedestal_puzzle3 1974 4914 2 0
+  end
+
+ep_p3_exit:
+  tele 1987 4949 3
+  end
+
+ep_winch1:
+  set eaglepeak_puzzle3_winch1 1
+  locadd eaglepeak_dungeon_pedestal_puzzle3 1974 4914 2 0
+  mes "You operate the north-west winch, releasing one corner of the net trap."
+  end
+
+ep_winch2:
+  set eaglepeak_puzzle3_winch2 1
+  locadd eaglepeak_dungeon_pedestal_puzzle3 1974 4914 2 0
+  mes "You operate the north-east winch, releasing one corner of the net trap."
+  end
+
+ep_winch3:
+  set eaglepeak_puzzle3_winch3 1
+  locadd eaglepeak_dungeon_pedestal_puzzle3 1974 4914 2 0
+  mes "You operate the south-west winch, releasing one corner of the net trap."
+  end
+
+ep_winch4:
+  set eaglepeak_puzzle3_winch4 1
+  locadd eaglepeak_dungeon_pedestal_puzzle3 1974 4914 2 0
+  mes "You operate the south-east winch, releasing one corner of the net trap."
+  end
+
+ep_p3_take:
+  if var eaglepeak_puzzle3_winch1 == 0 -> ep_p3_trapped
+  if var eaglepeak_puzzle3_winch2 == 0 -> ep_p3_trapped
+  if var eaglepeak_puzzle3_winch3 == 0 -> ep_p3_trapped
+  if var eaglepeak_puzzle3_winch4 == 0 -> ep_p3_trapped
+  if owns eaglepeak_crystal_feather3 -> ep_already_feather
+  if var eaglepeak_eagledoor_feather3 == 1 -> ep_already_feather
+  ifnot slots >= 1 -> ep_inv_full
+  give eaglepeak_crystal_feather3 1
+  objbox eaglepeak_crystal_feather3 "You safely lift the Bronze feather from the pedestal!"
+  end
+
+ep_p3_trapped:
+  mes "A hidden net trap guards the pedestal! Operate all four corner winches to disable it."
+  end
+
+# ---- Puzzle 2: Silver Feather (Kebbit Tracking) ----
+
+ep_p2_enter:
+  tele 1947 4868 2
+  end
+
+ep_p2_exit:
+  tele 1987 4972 3
+  end
+
+ep_p2_pedestal:
+  ifnot boosted hunter >= 27 -> ep_p2_hunter_req
+  if var eaglepeak_puzzle2_tracking >= 1 -> ep_p2_pedestal_done
+  set eaglepeak_puzzle2_tracking 1
+  mes "The feather is gone, but fresh kebbit tracks lead east across the cavern!"
+  end
+
+ep_p2_hunter_req:
+  mes "You need level 27 Hunter to follow these kebbit tracks."
+  end
+
+ep_p2_pedestal_done:
+  mes "The tracks lead east from the empty pedestal."
+  end
+
+ep_p2_rock1:
+  if var eaglepeak_puzzle2_tracking < 1 -> ep_p2_no_tracks
+  if var eaglepeak_puzzle2_tracking < 2 -> ep_p2_rock1_set
+  mes "The tracks continue north-east toward another pile of rocks."
+  end
+
+ep_p2_rock1_set:
+  set eaglepeak_puzzle2_tracking 2
+  mes "You inspect the rocks and pick up the kebbit's trail heading north-east."
+  end
+
+ep_p2_rock2:
+  if var eaglepeak_puzzle2_tracking < 2 -> ep_p2_no_tracks
+  if var eaglepeak_puzzle2_tracking < 4 -> ep_p2_rock2_set
+  mes "The tracks lead straight to an opening in the north-eastern wall."
+  end
+
+ep_p2_rock2_set:
+  set eaglepeak_puzzle2_tracking 4
+  mes "The trail leads right up to an opening in the cavern wall to the north-east."
+  end
+
+ep_p2_dummy:
+  mes "You find no tracks around these rocks."
+  end
+
+ep_p2_no_tracks:
+  mes "Inspect the stone pedestal first to find the start of the trail."
+  end
+
+ep_p2_opening:
+  if var eaglepeak_puzzle2_tracking < 4 -> ep_p2_no_tracks
+  if owns eaglepeak_crystal_feather2 -> ep_already_feather
+  if var eaglepeak_puzzle2_tracking >= 6 -> ep_already_feather
+  spawnfor eaglepeak_uber_kebbit 200
+  mes "A large kebbit pokes out of the opening, clutching a gleaming Silver feather!"
+  end
+
+ep_kebbit_threaten:
+  if owns eaglepeak_crystal_feather2 -> ep_already_feather
+  if var eaglepeak_puzzle2_tracking >= 6 -> ep_already_feather
+  menu
+    "Taunt the kebbit." -> ep_kebbit_taunt
+    "Leave it alone." -> end
+
+ep_kebbit_taunt:
+  ifnot slots >= 1 -> ep_inv_full
+  despawn eaglepeak_uber_kebbit
+  set eaglepeak_puzzle2_tracking 5
+  give eaglepeak_crystal_feather2 1
+  objbox eaglepeak_crystal_feather2 "Startled by your taunts, the kebbit drops the Silver feather and darts back into its burrow!"
+  end
+
+# ---- Puzzle 1: Golden Feather (Mechanical Birds) ----
+
+ep_p1_enter:
+  tele 1957 4908 2
+  end
+
+ep_p1_exit:
+  tele 2022 4982 3
+  end
+
+ep_p1_reset:
+  set eaglepeak_puzzle1_reset 0
+  mes "You pull the reset lever. The mechanical birds return to their perches."
+  end
+
+ep_p1_seed:
+  ifnot slots >= 1 -> ep_inv_full
+  give eaglepeak_bird_seed 1
+  mes "You take a handful of odd bird seed from the dispenser."
+  end
+
+ep_p1_l1_down:
+  set eaglepeak_puzzle1_gate1 1
+  mes "You pull down the lever, opening gate 1."
+  end
+
+ep_p1_l1_up:
+  set eaglepeak_puzzle1_gate1 0
+  mes "You push up the lever, closing gate 1."
+  end
+
+ep_p1_l2_down:
+  set eaglepeak_puzzle1_gate2 1
+  mes "You pull down the lever, opening gate 2."
+  end
+
+ep_p1_l2_up:
+  set eaglepeak_puzzle1_gate2 0
+  mes "You push up the lever, closing gate 2."
+  end
+
+ep_p1_l3_down:
+  set eaglepeak_puzzle1_gate3 1
+  mes "You pull down the lever, opening gate 3."
+  end
+
+ep_p1_l3_up:
+  set eaglepeak_puzzle1_gate3 0
+  mes "You push up the lever, closing gate 3."
+  end
+
+ep_p1_l4_down:
+  set eaglepeak_puzzle1_gate4 1
+  mes "You pull down the lever, opening gate 4."
+  end
+
+ep_p1_l4_up:
+  set eaglepeak_puzzle1_gate4 0
+  mes "You push up the lever, closing gate 4."
+  end
+
+ep_p1_feed_4a:
+  take eaglepeak_bird_seed 1
+  if var eaglepeak_puzzle1_gate4 == 1 & var eaglepeak_puzzle1_mechbird1 == 0 -> ep_p1_m1
+  mes "You pour bird seed into the feeder, but nothing happens."
+  end
+
+ep_p1_m1:
+  set eaglepeak_puzzle1_mechbird1 1
+  mes "A mechanical bird glides through the eastern gate and pecks at the seed!"
+  end
+
+ep_p1_feed_4:
+  take eaglepeak_bird_seed 1
+  if var eaglepeak_puzzle1_mechbird1 == 1 & var eaglepeak_puzzle1_mechbird2 == 0 -> ep_p1_m2
+  mes "You pour bird seed into the feeder, but nothing happens."
+  end
+
+ep_p1_m2:
+  set eaglepeak_puzzle1_mechbird2 1
+  mes "The mechanical bird shifts along the track, unlocking the next passage!"
+  end
+
+ep_p1_feed_3a:
+  take eaglepeak_bird_seed 1
+  if var eaglepeak_puzzle1_mechbird2 == 1 & var eaglepeak_puzzle1_gate3 == 1 & var eaglepeak_puzzle1_mechbird3 == 0 -> ep_p1_m3
+  mes "You pour bird seed into the feeder, but nothing happens."
+  end
+
+ep_p1_m3:
+  set eaglepeak_puzzle1_mechbird3 1
+  mes "The central mechanical bird whirs into position!"
+  end
+
+ep_p1_feed_3:
+  take eaglepeak_bird_seed 1
+  if var eaglepeak_puzzle1_mechbird3 == 1 & var eaglepeak_puzzle1_mechbird4 == 0 -> ep_p1_m4
+  mes "You pour bird seed into the feeder, but nothing happens."
+  end
+
+ep_p1_m4:
+  set eaglepeak_puzzle1_mechbird4 1
+  mes "The bird moves forward, clearing the western mechanism!"
+  end
+
+ep_p1_feed_2b:
+  take eaglepeak_bird_seed 1
+  if var eaglepeak_puzzle1_mechbird4 == 1 & var eaglepeak_puzzle1_gate1 == 1 & var eaglepeak_puzzle1_mechbird5 == 0 -> ep_p1_m5
+  mes "You pour bird seed into the feeder, but nothing happens."
+  end
+
+ep_p1_m5:
+  set eaglepeak_puzzle1_mechbird5 1
+  mes "With a loud click, the mechanical birds unlock the golden pedestal to the west!"
+  end
+
+ep_p1_feed_2:
+  take eaglepeak_bird_seed 1
+  mes "You pour bird seed into the feeder."
+  end
+
+ep_p1_feed_2a:
+  take eaglepeak_bird_seed 1
+  mes "You pour bird seed into the feeder."
+  end
+
+ep_p1_feed_1:
+  take eaglepeak_bird_seed 1
+  mes "You pour bird seed into the feeder."
+  end
+
+ep_p1_feed_1a:
+  take eaglepeak_bird_seed 1
+  mes "You pour bird seed into the feeder."
+  end
+
+ep_p1_take:
+  if var eaglepeak_puzzle1_mechbird5 == 0 -> ep_p1_locked
+  if owns eaglepeak_crystal_feather1 -> ep_already_feather
+  if var eaglepeak_eagledoor_feather1 == 1 -> ep_already_feather
+  ifnot slots >= 1 -> ep_inv_full
+  give eaglepeak_crystal_feather1 1
+  objbox eaglepeak_crystal_feather1 "You take the Golden feather from the stone pedestal!"
+  end
+
+ep_p1_locked:
+  mes "The golden pedestal is sealed by the mechanical bird puzzle. Guide the birds with the levers and odd bird seed!"
+  end
+
+ep_already_feather:
+  mes "You already have that feather."
+  end
+
+# ---- Eagle Door, Guard & Rescue ----
+
+ep_door_gold:
+  if var eaglepeak_eagledoor_feather1 == 1 -> ep_door_already
+  take eaglepeak_crystal_feather1 1
+  set eaglepeak_eagledoor_feather1 1
+  mes "You slot the Golden feather into the stone door."
+  end
+
+ep_door_silver:
+  if var eaglepeak_puzzle2_tracking >= 6 -> ep_door_already
+  take eaglepeak_crystal_feather2 1
+  set eaglepeak_puzzle2_tracking 6
+  mes "You slot the Silver feather into the stone door."
+  end
+
+ep_door_bronze:
+  if var eaglepeak_eagledoor_feather3 == 1 -> ep_door_already
+  take eaglepeak_crystal_feather3 1
+  set eaglepeak_eagledoor_feather3 1
+  mes "You slot the Bronze feather into the stone door."
+  end
+
+ep_door_already:
+  mes "That feather is already in the stone door."
+  end
+
+ep_door_open:
+  if in ep_east_of_gate -> ep_door_west
+  if var eaglepeak_eagledoor_feather1 == 0 -> ep_door_locked
+  if var eaglepeak_puzzle2_tracking < 6 -> ep_door_locked
+  if var eaglepeak_eagledoor_feather3 == 0 -> ep_door_locked
+  ifnot worn hunting_eagle_cape -> ep_door_no_disguise
+  ifnot worn hunting_fake_beak -> ep_door_no_disguise
+  tele 2007 4956 3
+  mes "The stone eagle door swings open. Disguised as an eagle, you slip right past the giant eagle into the nest!"
+  end
+
+ep_door_no_disguise:
+  tele 2004 4947 3
+  mes "The stone eagle door swings open and you step through."
+  end
+
+ep_door_west:
+  tele 2002 4947 3
+  end
+
+ep_door_locked:
+  mes "The stone door is sealed shut. All three feathers (Golden, Silver, and Bronze) must be placed in its carving."
+  end
+
+ep_eagle_guard:
+  if in ep_north_of_guard -> ep_guard_south
+  ifnot worn hunting_eagle_cape -> ep_guard_block
+  ifnot worn hunting_fake_beak -> ep_guard_block
+  tele 2007 4956 3
+  mes "Disguised as an eagle, you sneak right past the giant eagle!"
+  end
+
+ep_guard_south:
+  tele 2007 4953 3
+  end
+
+ep_guard_block:
+  mes "The giant eagle screeches and blocks your path! You need to wear an Eagle cape and Fake beak to sneak past."
+  end
+
+ep_nickolaus_talk_ap:
+  ifnot near 2 -> ep_nick_closer
+  goto ep_nickolaus_talk
+
+ep_nick_closer:
+  aprange 1
+  end
+
+ep_nickolaus_talk:
+  if in ep_nest_area -> ep_nick_nest
+  goto ep_nick_camp
+
+ep_nick_nest:
+  if var progress >= 25 -> ep_nick_nest_done
+  ifnot has hunting_eagle_cape 1 -> ep_nick_need_spare
+  ifnot has hunting_fake_beak 1 -> ep_nick_need_spare
+  player "I brought a spare eagle cape and fake beak so you can sneak out!"
+  take hunting_eagle_cape 1
+  take hunting_fake_beak 1
+  set progress 25
+  npc "Brilliant! I'll put these on and meet you back at my campsite outside the mountain!"
+  end
+
+ep_nick_need_spare:
+  npc "You made it past the eagle! Do you have a spare Eagle cape and Fake beak in your inventory for me?"
+  end
+
+ep_nick_nest_done:
+  npc "Meet me back at my campsite outside the mountain!"
+  end
+
+ep_nick_camp:
+  if var progress >= 40 -> ep_nick_done
+  if var progress == 35 -> ep_nick_ferret_check
+  if var progress < 25 -> ep_nick_camp_early
+  npc "Phew! It feels good to be out of that nest! Now, what was it you needed?"
+  menu
+    "Well I was originally sent to find you because of a ferret." -> ep_nick_teach
+    "Nothing, glad you're safe." -> end
+
+ep_nick_camp_early:
+  npc "Hello there! Fine day for birdwatching."
+  end
+
+ep_nick_teach:
+  player "Well I was originally sent to find you because of a ferret."
+  npc "Right! Let me show you how to use a box trap to catch ferrets, and I'll catch one for you to take back to Charlie."
+  menu
+    "That sounds good to me." -> ep_nick_give_ferret
+    "Maybe later." -> end
+
+ep_nick_give_ferret:
+  ifnot slots >= 1 -> ep_inv_full
+  player "That sounds good to me."
+  set progress 35
+  give hunting_ferret 1
+  objbox hunting_ferret "Nickolaus demonstrates how to lay a box trap and hands you a freshly caught Ferret!"
+  npc "Take that ferret back to Charlie at the Ardougne Zoo. Once you've delivered it, you'll be ready to use box traps anywhere!"
+  end
+
+ep_nick_ferret_check:
+  if owns hunting_ferret -> ep_nick_has_ferret
+  ifnot slots >= 1 -> ep_inv_full
+  give hunting_ferret 1
+  npc "Lost the ferret? Here is another one for Charlie."
+  end
+
+ep_nick_has_ferret:
+  npc "Take that ferret back to Charlie at the Ardougne Zoo!"
+  end
+
+ep_nick_done:
+  npc "Good hunting out there! Those box traps will serve you well."
+  end
+
+ep_inv_full:
+  mes "You do not have enough free inventory space."
+  end

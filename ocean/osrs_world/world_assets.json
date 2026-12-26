@@ -1,0 +1,18 @@
+{
+  "format": "puffer-osrs-asset-manifest-v1",
+  "asset_version": "osrs-world-v1",
+  "archive": {
+    "name": "osrs-world-v1.tar.gz",
+    "url": "https://github.com/valtterivalo/PufferLib-public/releases/download/osrs-world-v1/osrs-world-v1.tar.gz",
+    "sha256": "7f2f8ea05a7c2612149b02234c104e492b0f7f07569c85249d584964efbb9373",
+    "strip_components": 1
+  },
+  "required_groups": [
+    {
+      "name": "world",
+      "files": [
+        "world.bin"
+      ]
+    }
+  ]
+}

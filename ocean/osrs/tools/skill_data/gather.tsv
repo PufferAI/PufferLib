@@ -1,0 +1,42 @@
+# kind	page	version	deplete	despawn_ticks	count_min	count_max	respawn_ticks	source
+# kind tree|rock. Level, xp, respawn (Woodcutting info / Mining info `time`), product (DropsLineSkill rarity Always), low/high per
+# tool tier (Skilling success chart), loc ids (Infobox Scenery) and clue base (SkillingTertiaryDropLines) come from the pinned page.
+# version: suffix of versioned xp params, empty for plain. despawn_ticks: Forestry timer of deplete=timer trees.
+# respawn_ticks: set only where the page time is not a whole tick count.
+tree	Tree		one	0	0	0		wiki Tree (falls after one log)
+tree	Tree (Varlamore)		one	0	0	0		wiki Tree (Varlamore)
+tree	Tree (Shayzien)		one	0	0	0		wiki Tree (Shayzien)
+tree	Dead tree		one	0	0	0		wiki Dead tree
+tree	Dead tree (burnt)		one	0	0	0		wiki Dead tree (burnt)
+tree	Dead tree (old)		one	0	0	0		wiki Dead tree (old)
+tree	Dead tree (sandy)		one	0	0	0		wiki Dead tree (sandy)
+tree	Dead tree (snowy)		one	0	0	0		wiki Dead tree (snowy)
+tree	Dead tree (swampy)		one	0	0	0		wiki Dead tree (swampy)
+tree	Dead tree (weathered)		one	0	0	0		wiki Dead tree (weathered)
+tree	Dying tree		one	0	0	0		wiki Dying tree
+tree	Burnt tree		one	0	0	0		wiki Burnt tree
+tree	Evergreen tree		one	0	0	0		wiki Evergreen tree
+tree	Achey Tree		one	0	0	0		wiki Achey Tree
+tree	Oak tree		timer	45	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 27 s
+tree	Willow tree		timer	50	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 30 s
+tree	Teak tree		timer	50	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 30 s
+tree	Maple tree	1	timer	100	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 1 min. xp1 = Anywhere
+tree	Hollow tree		timer	60	0	0	43	wiki Woodcutting rev 15385831 Mechanics table: despawn 36 s, respawn 25.8 s (the Hollow tree page says 26 s)
+tree	Mahogany tree		timer	100	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 1 min
+tree	Arctic pine tree		timer	140	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 1 min 24 s
+tree	Yew tree		timer	190	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 1 min 54 s
+tree	Magic tree		timer	390	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 3 min 54 s
+tree	Redwood tree		timer	440	0	0		wiki Woodcutting rev 15385831 Mechanics table: despawn 4 min 24 s
+rock	Clay rocks		one	0	0	0		wiki Clay rocks
+rock	Copper rocks		one	0	0	0		wiki Copper rocks
+rock	Tin rocks		one	0	0	0		wiki Tin rocks
+rock	Blurite rocks		one	0	0	0	42	wiki Blurite rocks (25 seconds, not a tick count); OR Mining.kt mining_bluriterock respawn_cycles 42
+rock	Iron rocks	1	one	0	0	0		wiki Iron rocks (xp1 = Standard)
+rock	Silver rocks		one	0	0	0		wiki Silver rocks
+rock	Coal rocks		one	0	0	0		wiki Coal rocks
+rock	Gold rocks		one	0	0	0		wiki Gold rocks
+rock	Mithril rocks		one	0	0	0		wiki Mithril rocks
+rock	Adamantite rocks		one	0	0	0		wiki Adamantite rocks
+rock	Runite rocks		one	0	0	0		wiki Runite rocks
+rock	Amethyst crystals		count	0	2	3		wiki Amethyst crystals; OR Mining.kt mining_amethystrock deplete_mechanic 2, 2..3 ores
+essence	Rune Essence (rock)		never	0	0	0	0	wiki Rune Essence (rock): every attempt succeeds at the pickaxe's speed, never depletes; rune essence, pure essence from PURE_ESSENCE_LEVEL

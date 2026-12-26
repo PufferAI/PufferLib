@@ -1,0 +1,11 @@
+# Slayer finishing items, OpenRune or-cache SlayerRequirements.kt finishers (db69cb0) with the item enums of slayer_requirements.toml and the npcs of
+# .data/raw-cache/server/slayer/slayer_target_monsters.toml (variant 1 of the task); wiki Rock hammer, Bag of salt, Ice cooler, Fungicide spray.
+# A member's hitpoints never drop below 1 except by its finishing blow: an item used on it at threshold hitpoints or fewer kills it a tick later.
+# items: obj:after, after the obj left in the slot (= kept, - consumed, or the next charge). unlock: the slayer_unlock bit that uses the item on its own
+# when a hit leaves the npc at the threshold or fewer. auto_worn: worn, it finishes without the unlock and without spending. bypass_worn: worn, the
+# floor does not hold. wasted: an early use spends the item for nothing.
+# task	threshold	unlock	items	auto_worn	bypass_worn	wasted	npcs
+46	9	0	slayer_rock_hammer:=,slayer_rock_thrownhammer:-,granite_hammer:=	granite_hammer	-	0	slayer_gargoyle_1,slayer_gargoyle_dead,slayer_cave_gargoyle,superior_gargoyle
+51	4	1	slayer_bag_of_salt:-	-	olaf2_brine_sabre	1	slayer_rockslug,slayer_rockslug_baby,slayer_rockslug_crypt_of_tonali,superior_rockslug
+68	4	2	slayer_icy_water:-	-	-	1	slayer_lizard_massive,slayer_lizard_large1_green,slayer_lizard_large2_sandy,slayer_lizard_large3_sandy,slayer_lizard_small1_green,slayer_lizard_small2_sandy,slayer_lizard_large1_green_lowrange,slayer_lizard_small1_green_lowrange
+74	8	3	slayer_spray_pump_10:slayer_spray_pump_9,slayer_spray_pump_9:slayer_spray_pump_8,slayer_spray_pump_8:slayer_spray_pump_7,slayer_spray_pump_7:slayer_spray_pump_6,slayer_spray_pump_6:slayer_spray_pump_5,slayer_spray_pump_5:slayer_spray_pump_4,slayer_spray_pump_4:slayer_spray_pump_3,slayer_spray_pump_3:slayer_spray_pump_2,slayer_spray_pump_2:slayer_spray_pump_1,slayer_spray_pump_1:slayer_spray_pump_0	-	-	0	fossil_zygomite,slayer_mutated_zygomite_adolescent,slayer_mutated_zygomite_adult

@@ -1,0 +1,2219 @@
+# Lunar Diplomacy. Cache dbrow quest_lunardiplomacy (varbit lunar_quest_main = 2448, endstate 190, 2 QP, 5,000 Magic XP, 5,000 Runecraft XP,
+# 50 Astral runes). Prerequisites: The Fremennik Trials, Lost City, Rune Mysteries, Shilo Village; Magic 65, Crafting 61, Mining 60,
+# Woodcutting 55, Firemaking 49, Defence 40, Herblore 5.
+# Sources: OSRS Wiki Lunar Diplomacy / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs, Void Lunar Isle handlers.
+
+quest quest_lunardiplomacy
+reward astralrune 50
+
+unlock lunar_equipment var progress >= 145
+wear lunar_equipment lunar_helmet lunar_torso lunar_legs lunar_gloves lunar_boots lunar_cape lunar_amulet lunar_ring
+
+world tinderbox coins guam_leaf marentill pestle_and_mortar hammer needle thread spade dramen_staff swamp_tar
+world bullseye_lantern_unlit bullseye_lantern_empty bullseye_lantern_lit tog_sapphire_lantern_unlit
+world suqka_tooth suqka_hide_untanned lunar_groundtooth quest_lunar_magic_bar
+world lunar_helmet lunar_torso lunar_legs lunar_gloves lunar_boots
+world bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe
+
+objset ld_picks bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+objset ld_axes bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe
+
+var ld_roll 2
+var ld_active_trial 3
+var ld_dice_sum 6
+var ld_dice_round 4
+var ld_num_round 3
+var ld_num_step 1
+var ld_race_fails 2
+var ld_mimic_step 4
+var ld_pauline_step 1
+
+area ld_lunar_isle 2048 3840 2175 3967 0
+area ld_lunar_ship 2115 3885 2150 3920 2
+area ld_ring_spot 2057 3891 2060 3894 0
+area ld_dream_world 1728 5056 1855 5119 2
+area ld_jump_row7 1731 5085 1740 5085 2
+area ld_race_finish 1782 5107 1788 5107 2
+
+on talk lunar_fremennik_pirate_1op -> ld_lokar_start
+on talk lunar_fremennik_pirate_by_pirateship -> ld_lokar_rellekka
+on opnpc lunar_fremennik_pirate_by_pirateship "Pirate's Cove" -> ld_lokar_to_cove
+on talk lunar_fremennik_pirate_piratecove -> ld_lokar_cove
+on opnpc lunar_fremennik_pirate_piratecove "Rellekka" -> ld_lokar_to_rellekka
+
+on talk lunar_pirate_captain_1op -> ld_bentley_quest
+on talk lunar_pirate_captain_2ops -> ld_bentley_sail
+on opnpc lunar_pirate_captain_2ops "Travel" -> ld_bentley_quick
+on talk lunar_pirate_navigator -> ld_jack
+on talk lunar_pirate_lookout -> ld_shultz
+on talk lunar_pirate_cabin_boy_base_config -> ld_cabin_boy
+on talk lunar_pirate_cook -> ld_burns
+on talk lunar_pirate_generic_pirate_9 -> ld_lee
+on talk lunar_pirate_first_mate -> ld_davey
+on oploc lunar_pirate_small_tar_barrel "Take-from" -> ld_tar_barrel
+
+on useheld bullseye_lantern_lens_lunar_quest bullseye_lantern_unlit -> ld_lens_on_unlit
+on useheld bullseye_lantern_lens_lunar_quest tog_sapphire_lantern_unlit -> ld_lens_on_sapphire
+on useheld bullseye_lantern_lens_lunar_quest bullseye_lantern_nolens -> ld_lens_on_nolens
+on useheld bullseye_lantern_lens_lunar_quest bullseye_lantern_empty -> ld_lens_on_empty
+on useheld tinderbox bullseye_lantern_unlit_lunar_quest -> ld_light_emerald
+on opheld bullseye_lantern_lit_lunar_quest "Extinguish" -> ld_extinguish_emerald
+
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_galleon_lowership_support at 2224 3793 0 -> ld_sym_support
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_galleon_support_with_symbol at 2224 3793 0 -> ld_sym_support
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_galleon_cannon at 2227 3785 3 -> ld_sym_cannon
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_galleon_cannon_with_symbol at 2227 3785 3 -> ld_sym_cannon
+on useloc bullseye_lantern_lit_lunar_quest lunar_pirate_crate_high at 2226 3790 0 -> ld_sym_crate
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_sack_pile_with_symbol at 2226 3790 0 -> ld_sym_crate
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_wallchart1 at 2222 3790 2 -> ld_sym_chart
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_wallchart_with_symbol at 2222 3790 2 -> ld_sym_chart
+on useloc bullseye_lantern_lit_lunar_quest lunar_pirate_chest_closed at 2223 3811 0 -> ld_sym_chest
+on useloc bullseye_lantern_lit_lunar_quest quest_lunar_chest_with_symbol at 2223 3811 0 -> ld_sym_chest
+
+on talk lunar_oneiromancer -> ld_oneiro
+on opnpc lunar_baba_yaga_house "Go-inside" -> ld_baba_enter
+on oploc lunar_moonclan_door_baba_yaga "Open" -> ld_baba_exit
+on talk lunar_moonclan_baba_yaga -> ld_baba_yaga
+on talk lunar_moonclan_monk1 -> ld_pauline
+on talk lunar_moonclan_monk2 -> ld_meteora
+on talk lunar_moonclan_monk3 -> ld_melana
+on talk lunar_moonclan_monk4 -> ld_selene
+on talk lunar_moonclan_monk5 -> ld_rimae
+on talk lunar_moonclan_monk_watering -> ld_bouquet
+on oploc astral_altar "Pray" -> ld_astral_altar
+
+on oploc lunar_mine_slanty_ladder_down "Climb-down" -> ld_mine_down
+on oploc lunar_mine_slanty_ladder_up "Climb-up" -> ld_mine_up
+on oploc lunar_mine_stalagmite_twin "Mine" -> ld_mine_twin
+on oploc lunar_mine_stalagmite_small "Mine" -> ld_mine_small
+
+on useloc lunar_moonclan_liminal_vial_empty lunar_moonclan_well -> ld_fill_vial
+on useloc lunar_moonclan_liminal_vial_empty lunar_moonclan_sink_small -> ld_fill_vial
+on useloc lunar_moonclan_liminal_vial_empty well -> ld_fill_vial
+on useloc lunar_moonclan_liminal_vial_empty sink -> ld_fill_vial
+on useloc lunar_moonclan_liminal_vial_empty sink2 -> ld_fill_vial
+on useloc lunar_moonclan_liminal_vial_empty fountain -> ld_fill_vial
+on useloc lunar_moonclan_liminal_vial_empty goldfountain -> ld_fill_vial
+on useheld guam_leaf lunar_moonclan_liminal_vial_water -> ld_vial_add_guam
+on useheld marentill lunar_moonclan_liminal_vial_water -> ld_vial_add_marr
+on useheld marentill lunar_moonclan_liminal_guam -> ld_vial_guam_add_marr
+on useheld guam_leaf lunar_moonclan_liminal_marr -> ld_vial_marr_add_guam
+on useheld lunar_groundtooth lunar_moonclan_liminal_guammarr -> ld_vial_add_tooth
+
+on useloc dramen_staff air_altar -> ld_staff_air
+on useloc dramen_staff_air fire_altar -> ld_staff_fire
+on useloc dramen_staff_fire water_altar -> ld_staff_water
+on useloc dramen_staff_water earth_altar -> ld_staff_earth
+
+on kill lunar_suqka -> ld_suqah_kill
+on kill lunar_suqka2 -> ld_suqah_kill
+on kill lunar_suqka3 -> ld_suqah_kill
+on kill lunar_suqka4 -> ld_suqah_kill
+on kill lunar_suqka5 -> ld_suqah_kill
+on kill lunar_suqka6 -> ld_suqah_kill
+on kill lunar_suqka7 -> ld_suqah_kill
+
+on useheld lunar_moonclan_liminal_vial_full lunar_moonclan_kindling -> ld_soak_kindling
+on useloc tinderbox lunar_moonclan_brazier -> ld_brazier_light
+on useloc tinderbox lunar_moonclan_brazier_lit -> ld_brazier_already
+on useloc lunar_moonclan_kindling_soaked lunar_moonclan_brazier_lit -> ld_brazier_enter
+
+on talk lunar_moon_dream_man -> ld_dream_being
+on talk lunar_moon_dream_lady -> ld_dream_being
+on oploc lunar_dream_dream_plinth "Read" -> ld_dream_plinth
+
+on oploc quest_lunar_spring_dice_multi "Step-on" at 1751 5080 2 -> ld_spring_to_dice
+on oploc quest_lunar_spring_dice_multi "Step-on" at 1735 5069 2 -> ld_spring_center
+on oploc quest_lunar_spring_numbers_multi "Step-on" at 1768 5080 2 -> ld_spring_to_numbers
+on oploc quest_lunar_spring_numbers_multi "Step-on" at 1787 5067 2 -> ld_spring_center
+on oploc quest_lunar_spring_tree_multi "Step-on" at 1764 5098 2 -> ld_spring_to_tree
+on oploc quest_lunar_spring_tree_multi "Step-on" at 1768 5112 2 -> ld_spring_center
+on oploc quest_lunar_spring_jump_multi "Step-on" at 1751 5095 2 -> ld_spring_to_jump
+on oploc quest_lunar_spring_jump_multi "Step-on" at 1736 5112 2 -> ld_spring_center
+on oploc quest_lunar_spring_power_multi "Step-on" at 1770 5088 2 -> ld_spring_to_power
+on oploc quest_lunar_spring_power_multi "Step-on" at 1785 5078 2 -> ld_spring_center
+on oploc quest_lunar_spring_music_multi "Step-on" at 1765 5079 2 -> ld_spring_to_music
+on oploc quest_lunar_spring_music_multi "Step-on" at 1773 5070 2 -> ld_spring_center
+
+on talk lunar_moon_dream_dice_game_man -> ld_fluke
+on oploc quest_lunar_dice_1up "Roll" at 1735 5064 2 -> ld_die1_up
+on oploc quest_lunar_dice_6up "Roll" at 1735 5064 2 -> ld_die1_down
+on oploc quest_lunar_dice_2up "Roll" at 1732 5060 2 -> ld_die2_up
+on oploc quest_lunar_dice_5up "Roll" at 1732 5060 2 -> ld_die2_down
+on oploc quest_lunar_dice_3up "Roll" at 1739 5060 2 -> ld_die3_up
+on oploc quest_lunar_dice_4up "Roll" at 1739 5060 2 -> ld_die3_down
+on oploc quest_lunar_dice_4up "Roll" at 1739 5067 2 -> ld_die4_down
+on oploc quest_lunar_dice_3up "Roll" at 1739 5067 2 -> ld_die4_up
+on oploc quest_lunar_dice_5up "Roll" at 1732 5067 2 -> ld_die5_down
+on oploc quest_lunar_dice_2up "Roll" at 1732 5067 2 -> ld_die5_up
+on oploc quest_lunar_dice_6up "Roll" at 1737 5063 2 -> ld_die6_down
+on oploc quest_lunar_dice_1up "Roll" at 1737 5063 2 -> ld_die6_up
+
+on talk lunar_moon_dream_numbers_game_man -> ld_numerator
+on oploc lunar_dream_number_0 "Press" -> ld_num_0
+on oploc lunar_dream_number_1 "Press" -> ld_num_1
+on oploc lunar_dream_number_2 "Press" -> ld_num_2
+on oploc lunar_dream_number_3 "Press" -> ld_num_3
+on oploc lunar_dream_number_4 "Press" -> ld_num_4
+on oploc lunar_dream_number_5 "Press" -> ld_num_5
+on oploc lunar_dream_number_6 "Press" -> ld_num_6
+on oploc lunar_dream_number_7 "Press" -> ld_num_7
+on oploc lunar_dream_number_8 "Press" -> ld_num_8
+on oploc lunar_dream_number_9 "Press" -> ld_num_9
+
+on talk lunar_moon_dream_trees_game_man -> ld_perceptive
+on oploc lunar_dream_dream_tree "Chop" -> ld_dream_chop
+on oploc lunar_dream_log1 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log2 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log3 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log4 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log5 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log6 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log7 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log8 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log9 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log10 "Deposit" at 1759 5110 2 -> ld_log_deposit
+on oploc lunar_dream_log1 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log2 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log3 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log4 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log5 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log6 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log7 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log8 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log9 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+on oploc lunar_dream_log10 "Deposit" at 1760 5113 2 -> ld_log_wrong_pile
+
+on talk lunar_moon_dream_jumping_game_man -> ld_guide
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1734 5106 2 ap -> ld_puff_r0c1
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1734 5103 2 ap -> ld_puff_r1c1
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1737 5103 2 ap -> ld_puff_r1c2
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1740 5103 2 ap -> ld_puff_r1c3
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1740 5100 2 ap -> ld_puff_r2c3
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1740 5097 2 ap -> ld_puff_r3c3
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1740 5094 2 ap -> ld_puff_r4c3
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1737 5094 2 ap -> ld_puff_r4c2
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1734 5094 2 ap -> ld_puff_r4c1
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1731 5094 2 ap -> ld_puff_r4c0
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1731 5091 2 ap -> ld_puff_r5c0
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1731 5088 2 ap -> ld_puff_r6c0
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1734 5088 2 ap -> ld_puff_r6c1
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1737 5088 2 ap -> ld_puff_r6c2
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1740 5088 2 ap -> ld_puff_r6c3
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" at 1740 5085 2 ap -> ld_puff_r7c3
+on oploc quest_lunar_dream_puff_platform_multi "Jump-to" ap -> ld_puff_fall
+on oploc quest_lunar_jumpgame_edge_dummy "Jump-to" ap -> ld_puff_edge
+
+on talk lunar_moon_dream_power_game_man -> ld_expert
+on oploc lunar_dream_hurdles "Jump-over" at 1786 5085 2 -> ld_hurdle_1
+on oploc lunar_dream_hurdles "Jump-over" at 1784 5091 2 -> ld_hurdle_2
+on oploc lunar_dream_hurdles "Jump-over" at 1786 5096 2 -> ld_hurdle_3
+on oploc lunar_dream_hurdles "Jump-over" at 1784 5101 2 -> ld_hurdle_4
+on enter ld_race_finish -> ld_race_win
+
+on talk lunar_moon_dream_music_game_man -> ld_mimic
+on kill quest_lunar_mirror_of_player -> ld_me_kill
+
+# ---------- Part 1: Lokar Searunner, Brundt, Lady Zay, jinx puzzle ----------
+
+ld_lokar_start:
+  if var progress == 20 -> ld_lokar_ready
+  if var progress == 10 -> ld_lokar_need_seal
+  ifnot status quest_fremenniktrials done -> ld_lokar_reqs
+  ifnot status quest_lostcity done -> ld_lokar_reqs
+  ifnot status quest_runemysteries done -> ld_lokar_reqs
+  ifnot status quest_shilovillage done -> ld_lokar_reqs
+  ifnot stat magic >= 65 & stat crafting >= 61 & stat mining >= 60 & stat woodcutting >= 55 -> ld_lokar_reqs
+  ifnot stat firemaking >= 49 & stat defence >= 40 & stat herblore >= 5 -> ld_lokar_reqs
+  npc "Arrr! What business have ye got botherin' Lokar Searunner?"
+  menu
+    "Nothing, sorry." -> end
+    "You've been away from these parts a while?" -> ld_lokar_away
+
+ld_lokar_reqs:
+  npc "Arrr, ye aren't seasoned enough for the Moon Clan voyage yet. Come back when ye've proven yerself to the Fremennik, reached Zanaris, solved the Rune Mysteries, cleared Shilo Village, and trained Magic, Crafting, Mining, Woodcutting, Firemaking, Defence and Herblore."
+  end
+
+ld_lokar_away:
+  player "You've been away from these parts a while?"
+  npc "Aye, left Rellekka behind. Found meself a pirate crew and a much more interestin' life on the seas!"
+  menu
+    "Why did you leave?" -> ld_lokar_why
+    "Good for you." -> end
+
+ld_lokar_why:
+  player "Why did you leave?"
+  npc "The Fremennik are far too stiff! We've been plannin' a voyage to Moonclan Island, home of the Moon Clan. Care to join us?"
+  menu
+    "Why not, I've always wondered what the state of my innards are!" -> ld_lokar_accept
+    "No thanks." -> end
+
+ld_lokar_accept:
+  player "Why not, I've always wondered what the state of my innards are!"
+  set progress 10
+  npc "Ha! That's the spirit! Before we sail, go ask Brundt the Chieftain in the longhall for a Seal of Passage. The Moon Clan won't tolerate an outsider without one."
+  end
+
+ld_lokar_need_seal:
+  npc "Have ye got that Seal of Passage from Brundt the Chieftain yet? Go speak to him in the longhall."
+  end
+
+ld_lokar_ready:
+  if has lunar_seal_of_passage -> ld_lokar_ready_ok
+  if worn lunar_seal_of_passage -> ld_lokar_ready_ok
+  npc "Ye'll need yer Seal of Passage with ye before we sail. Fetch it or ask Brundt for another."
+  end
+
+ld_lokar_ready_ok:
+  npc "Got yer Seal of Passage, have ye? Ready to set sail for Pirates' Cove?"
+  menu
+    "Arrr! Yar! Let's be on our way, yar!" -> ld_lokar_first_sail
+    "Not right now." -> end
+
+ld_lokar_first_sail:
+  player "Arrr! Yar! Let's be on our way, yar!"
+  set progress 30
+  npc "All aboard then! Off to Pirates' Cove!"
+  tele 2213 3794 0
+  end
+
+ld_lokar_rellekka:
+  player "Hi Lokar, can you take me back to your ship?"
+  npc "Sheesh, make your mind up pal, I'm not a taxi service!"
+  menu
+    "Go now." -> ld_lokar_to_cove
+    "Don't go." -> end
+
+ld_lokar_to_cove:
+  tele 2213 3794 0
+  end
+
+ld_lokar_cove:
+  npc "Hi again! What can I do for you?"
+  menu
+    "Can you take me back to Rellekka?" -> ld_lokar_to_rellekka
+    "Nothing thanks." -> end
+
+ld_lokar_to_rellekka:
+  tele 2620 3693 0
+  end
+
+ld_brundt_menu:
+  menu
+    "Ask about a Seal of Passage." -> ld_brundt_seal
+    "I just came to say hello" -> ft_brundt_hello
+    "Do you have any quests?" -> ft_brundt_quests
+    "Nice hat!" -> ft_brundt_hat
+    "Can I hear the history of your people?" -> ft_brundt_history
+
+ld_brundt_seal:
+  player "Could I have a Seal of Passage for Moonclan Island?"
+  if owns lunar_seal_of_passage -> ld_brundt_has_seal
+  ifnot slots >= 1 -> ld_inv_full
+  give lunar_seal_of_passage 1
+  if var progress == 10 -> ld_brundt_advance
+  objbox lunar_seal_of_passage "Brundt hands you a Seal of Passage."
+  npc "Keep it on you at all times while on Moonclan Island, or the Moon Clan will send you straight back here."
+  end
+
+ld_brundt_advance:
+  set progress 20
+  objbox lunar_seal_of_passage "Brundt hands you a Seal of Passage."
+  npc "Keep it on you at all times while on Moonclan Island. Return to Lokar at the western dock when you're ready."
+  end
+
+ld_brundt_has_seal:
+  npc "You already have a Seal of Passage! Keep it safe."
+  end
+
+ld_bentley_quest:
+  if var progress == 120 -> ld_bentley_depart
+  if var progress == 60 -> ld_bentley_ask_crew
+  if var progress == 50 -> ld_bentley_blame_nav
+  if var progress == 40 -> ld_bentley_circle
+  if var progress == 30 -> ld_bentley_first
+  if var progress >= 65 -> ld_bentley_jinx_remind
+  npc "Arrr! Keep clear of the helm while we're in port!"
+  end
+
+ld_bentley_first:
+  npc "Ahoy! So you're the Fremennik Lokar sent aboard the Lady Zay!"
+  menu
+    "Can we sail to Lunar Isle now?" -> ld_bentley_try_sail
+    "Not yet." -> end
+
+ld_bentley_try_sail:
+  player "Can we sail to Lunar Isle now?"
+  npc "Aye, hoist the sails! Set course for Lunar Isle!"
+  delay 2
+  set progress 40
+  mesbox "The Lady Zay sets sail... only to loop right back around to Pirates' Cove!"
+  end
+
+ld_bentley_circle:
+  player "Captain, why are we back where we started?"
+  npc "Blimey! We sailed straight out and ended up right back in Pirates' Cove! Go downstairs and ask 'Birds-Eye' Jack, our navigator, what happened!"
+  set progress 45
+  end
+
+ld_bentley_blame_nav:
+  player "I spoke to 'Birds-Eye' Jack."
+  menu
+    "Perhaps it's the Navigator's fault?" -> ld_bentley_blame_ok
+    "Never mind." -> end
+
+ld_bentley_blame_ok:
+  player "Perhaps it's the Navigator's fault?"
+  npc "That blind old sea dog! Go back down and tell him to check his charts properly!"
+  set progress 55
+  end
+
+ld_bentley_ask_crew:
+  player "Jack says there's a jinx on the ship!"
+  npc "A jinx?! Speak to the crew and get to the bottom of this! Start with 'Eagle-eye' Shultz at the front of the deck."
+  set progress 65
+  end
+
+ld_bentley_jinx_remind:
+  npc "We can't sail until that jinx is lifted! Ask the crew and wipe away every last symbol on the Lady Zay."
+  end
+
+ld_bentley_depart:
+  player "All five jinx symbols have been wiped away, Captain!"
+  npc "Splendid work! Hoist the anchor, crew! Next stop, Lunar Isle!"
+  set lunar_quest_symbolpres1 0
+  set lunar_quest_symbolpres2 0
+  set lunar_quest_symbolpres3 0
+  set lunar_quest_symbolpres4 0
+  set lunar_quest_symbolpres5 0
+  set progress 125
+  delay 2
+  tele 2137 3900 2
+  mesbox "The Lady Zay cuts cleanly through the waves and arrives at Lunar Isle!"
+  end
+
+ld_bentley_sail:
+  if in ld_lunar_ship -> ld_bentley_on_lunar
+  player "Can we head to Lunar Isle?"
+  npc "Sure matey!"
+  tele 2137 3900 2
+  end
+
+ld_bentley_on_lunar:
+  npc "And you're wanting what now?"
+  menu
+    "Can you take me back to Pirates' Cove please?" -> ld_bentley_to_cove
+    "So we're here?" -> ld_bentley_stay
+
+ld_bentley_to_cove:
+  npc "Aye, I'll take you back to Pirates' Cove."
+  tele 2222 3796 2
+  end
+
+ld_bentley_stay:
+  npc "Yep. Be careful though, keep your Seal of Passage on you when dealing with the Moon Clan."
+  end
+
+ld_bentley_quick:
+  if in ld_lunar_ship -> ld_bentley_to_cove
+  tele 2137 3900 2
+  end
+
+ld_jack:
+  if var progress == 55 -> ld_jack_jinx
+  if var progress == 45 -> ld_jack_first
+  npc "Keep an eye on the horizon, matey!"
+  end
+
+ld_jack_first:
+  player "Captain Bentley says we sailed in a circle!"
+  npc "Not my fault! My charts are spotless! Go tell the Captain to check his own steering!"
+  set progress 50
+  end
+
+ld_jack_jinx:
+  player "Bentley still thinks it's your charts."
+  npc "Charts don't lie! There's a jinx on this ship, I'm sure of it! Ask 'Eagle-eye' Shultz at the front of the deck; he knows all about jinxes."
+  set progress 60
+  end
+
+ld_shultz:
+  if var progress == 60 -> ld_shultz_tell
+  if var progress == 65 -> ld_shultz_tell
+  npc "Keepin' a sharp lookout from the bow!"
+  end
+
+ld_shultz_tell:
+  player "Do you know anything about a jinx on this ship?"
+  npc "Aye, a ship jinx bends the wind right back to port! I saw the Cabin boy skulkin' around up on the rear top deck earlier. Go ask him!"
+  set progress 70
+  end
+
+ld_cabin_boy:
+  if var progress >= 100 & var progress < 125 -> ld_cabin_reclaim
+  if var progress == 90 -> ld_cabin_confess
+  if var progress == 70 -> ld_cabin_deny
+  npc "Just scrubbin' the decks, cap'n's orders!"
+  end
+
+ld_cabin_deny:
+  player "Eagle-eye Shultz says you might know something about the jinx on this ship."
+  npc "Me?! No way! Ask 'Beefy' Burns down in the galley on the lowest deck, he's always mutterin' weird things!"
+  set progress 75
+  end
+
+ld_burns:
+  if var progress == 75 -> ld_burns_tell
+  npc "Outta my galley unless ye want stew!"
+  end
+
+ld_burns_tell:
+  player "The Cabin boy sent me down here about a jinx on the ship."
+  npc "That little fibber! Talk to 'Lecherous' Lee up on the rear top deck, he saw everything!"
+  set progress 80
+  end
+
+ld_lee:
+  if var progress == 80 -> ld_lee_tell
+  npc "Arrr, nice view from up here!"
+  end
+
+ld_lee_tell:
+  player "'Beefy' Burns says you know who jinxed the ship."
+  npc "Go speak with First mate 'Davey-boy' in the south cabin on the main deck. He caught the culprit red-handed!"
+  set progress 85
+  end
+
+ld_davey:
+  if var progress == 85 -> ld_davey_tell
+  npc "Everything's shipshape in the first mate's cabin."
+  end
+
+ld_davey_tell:
+  player "'Lecherous' Lee says you saw who jinxed the ship."
+  npc "Aye, it was the Cabin boy! He painted five hidden jinx symbols around the ship. Go confront him!"
+  set progress 90
+  end
+
+ld_cabin_confess:
+  player "First mate 'Davey-boy' saw you paint the jinx symbols! Confess!"
+  npc "Alright, alright, it was me! I didn't want to go to Moonclan Island! Take this emerald lens and lantern. Fit the emerald lens into a fuelled bullseye lantern, light it, and shine it on the five symbols to wipe them away."
+  ifnot slots >= 2 -> ld_inv_full2
+  give bullseye_lantern_lens_lunar_quest 1
+  ifnot owns bullseye_lantern_nolens -> ld_cabin_give_unf
+  set progress 100
+  npc "The symbols are hidden on a cannon up here, the wallchart in the first mate's cabin, the northern chest on the lowest deck, the support column near the cook, and the stacked crates by the cooking range."
+  end
+
+ld_cabin_give_unf:
+  give bullseye_lantern_nolens 1
+  set progress 100
+  npc "The symbols are hidden on a cannon up here, the wallchart in the first mate's cabin, the northern chest on the lowest deck, the support column near the cook, and the stacked crates by the cooking range."
+  end
+
+ld_cabin_reclaim:
+  if owns bullseye_lantern_lens_lunar_quest -> ld_cabin_hint
+  if owns bullseye_lantern_unlit_lunar_quest -> ld_cabin_hint
+  if owns bullseye_lantern_lit_lunar_quest -> ld_cabin_hint
+  if owns bullseye_lantern_empty_lunar_quest -> ld_cabin_hint
+  ifnot slots >= 1 -> ld_inv_full
+  give bullseye_lantern_lens_lunar_quest 1
+  npc "Here's another emerald lens. Fit it into a bullseye lantern, fuel and light it, and wipe away all five symbols."
+  end
+
+ld_cabin_hint:
+  npc "Use the lit emerald lantern on the eastern cannon up here, the wallchart in the first mate's cabin, the northern chest, the support pillar, and the crates on the lowest deck."
+  end
+
+ld_tar_barrel:
+  ifnot slots >= 1 -> ld_inv_full_mes
+  give swamp_tar 1
+  mes "You scoop some swamp tar out of the barrel."
+  end
+
+ld_lens_on_unlit:
+  take bullseye_lantern_lens_lunar_quest 1
+  swap bullseye_lantern_unlit bullseye_lantern_unlit_lunar_quest
+  mes "You replace the bullseye lantern's lens with the emerald lens."
+  end
+
+ld_lens_on_sapphire:
+  take bullseye_lantern_lens_lunar_quest 1
+  swap tog_sapphire_lantern_unlit bullseye_lantern_unlit_lunar_quest
+  mes "You replace the sapphire lens with the emerald lens."
+  end
+
+ld_lens_on_nolens:
+  take bullseye_lantern_lens_lunar_quest 1
+  swap bullseye_lantern_nolens bullseye_lantern_empty_lunar_quest
+  mes "You fit the emerald lens into the unfinished lantern. It still needs lamp oil."
+  end
+
+ld_lens_on_empty:
+  take bullseye_lantern_lens_lunar_quest 1
+  swap bullseye_lantern_empty bullseye_lantern_empty_lunar_quest
+  mes "You fit the emerald lens into the empty lantern. It still needs lamp oil."
+  end
+
+ld_light_emerald:
+  if boosted firemaking < 49 -> ld_light_low
+  swap bullseye_lantern_unlit_lunar_quest bullseye_lantern_lit_lunar_quest
+  mes "You light the emerald lantern. It casts an eerie green beam."
+  end
+
+ld_light_low:
+  mes "You need a Firemaking level of 49 to light the emerald lantern."
+  end
+
+ld_extinguish_emerald:
+  swap bullseye_lantern_lit_lunar_quest bullseye_lantern_unlit_lunar_quest
+  mes "You extinguish the emerald lantern."
+  end
+
+ld_sym_support:
+  ifnot var progress == 100 -> ld_sym_nothing
+  if var lunar_quest_symbolpres1 == 2 -> ld_sym_done
+  set lunar_quest_symbolpres1 1
+  mesbox "You shine the emerald lantern on the support column, revealing a glowing jinx symbol. You rub the symbol away."
+  set lunar_quest_symbolpres1 2
+  goto ld_sym_check
+
+ld_sym_cannon:
+  ifnot var progress == 100 -> ld_sym_nothing
+  if var lunar_quest_symbolpres2 == 2 -> ld_sym_done
+  set lunar_quest_symbolpres2 1
+  mesbox "You shine the emerald lantern on the cannon, revealing a glowing jinx symbol. You rub the symbol away."
+  set lunar_quest_symbolpres2 2
+  goto ld_sym_check
+
+ld_sym_crate:
+  ifnot var progress == 100 -> ld_sym_nothing
+  if var lunar_quest_symbolpres3 == 2 -> ld_sym_done
+  set lunar_quest_symbolpres3 1
+  mesbox "You shine the emerald lantern on the crate, revealing a glowing jinx symbol. You rub the symbol away."
+  set lunar_quest_symbolpres3 2
+  goto ld_sym_check
+
+ld_sym_chart:
+  ifnot var progress == 100 -> ld_sym_nothing
+  if var lunar_quest_symbolpres4 == 2 -> ld_sym_done
+  set lunar_quest_symbolpres4 1
+  mesbox "You shine the emerald lantern on the wallchart, revealing a glowing jinx symbol. You rub the symbol away."
+  set lunar_quest_symbolpres4 2
+  goto ld_sym_check
+
+ld_sym_chest:
+  ifnot var progress == 100 -> ld_sym_nothing
+  if var lunar_quest_symbolpres5 == 2 -> ld_sym_done
+  set lunar_quest_symbolpres5 1
+  mesbox "You shine the emerald lantern on the chest, revealing a glowing jinx symbol. You rub the symbol away."
+  set lunar_quest_symbolpres5 2
+  goto ld_sym_check
+
+ld_sym_check:
+  ifnot var lunar_quest_symbolpres1 == 2 -> end
+  ifnot var lunar_quest_symbolpres2 == 2 -> end
+  ifnot var lunar_quest_symbolpres3 == 2 -> end
+  ifnot var lunar_quest_symbolpres4 == 2 -> end
+  ifnot var lunar_quest_symbolpres5 == 2 -> end
+  set progress 120
+  mes "That was the last jinx symbol! Report back to Captain Bentley."
+  end
+
+ld_sym_done:
+  mes "You have already wiped the jinx symbol off this."
+  end
+
+ld_sym_nothing:
+  mes "Nothing interesting happens."
+  end
+
+# ---------- Part 2: Lunar Isle, Seal of Passage, Waking Sleep, Lunar Staff, Ceremonial Clothes ----------
+
+ld_kick_off:
+  npc "You are not of the Moon Clan and carry no Seal of Passage! Be gone from our island!"
+  tele 2643 3678 0
+  end
+
+ld_baba_enter:
+  tele 2451 4645 0
+  end
+
+ld_baba_exit:
+  tele 2082 3926 0
+  end
+
+ld_melana:
+  if has lunar_seal_of_passage -> ld_melana_ok
+  if worn lunar_seal_of_passage -> ld_melana_ok
+  goto ld_kick_off
+
+ld_melana_ok:
+  npc "Welcome to the Moon Clan General Store! Would you like to browse my wares?"
+  menu
+    "Yes please." -> ld_open_shop
+    "No thanks." -> end
+
+ld_bouquet:
+  if has lunar_seal_of_passage -> ld_bouquet_ok
+  if worn lunar_seal_of_passage -> ld_bouquet_ok
+  goto ld_kick_off
+
+ld_bouquet_ok:
+  npc "Peace and harmony to you, friend of the Fremennik."
+  end
+
+ld_open_shop:
+  openshop 3
+  end
+
+ld_oneiro:
+  if has lunar_seal_of_passage -> ld_oneiro_ok
+  if worn lunar_seal_of_passage -> ld_oneiro_ok
+  goto ld_kick_off
+
+ld_oneiro_ok:
+  if status quest_lunardiplomacy done -> ld_oneiro_done
+  if var progress == 185 -> ld_oneiro_finish
+  if var progress >= 160 -> ld_oneiro_dream_help
+  if var progress == 145 -> ld_oneiro_clothes
+  if var progress == 140 -> ld_oneiro_staff
+  if var progress == 130 -> ld_oneiro_potion
+  if var progress == 125 -> ld_oneiro_intro
+  npc "Greetings, stranger."
+  end
+
+ld_oneiro_intro:
+  player "Hello, I was sent to try to make peace between the Fremennik and the Moon Clan."
+  npc "Peace requires understanding. You must enter the Dream World and conquer your own mind. First, speak to Baba Yaga in her walking chicken-legged house in the village to obtain a special vial for a potion of waking sleep."
+  set progress 130
+  end
+
+ld_oneiro_potion:
+  if has lunar_moonclan_liminal_vial_full -> ld_oneiro_take_potion
+  npc "Have you brewed the waking sleep potion yet? Speak to Baba Yaga for the vial, fill it with water, add a guam leaf, a marrentill, and a ground Suqah tooth."
+  end
+
+ld_oneiro_take_potion:
+  player "I have made the waking sleep potion!"
+  take lunar_moonclan_liminal_vial_full 1
+  set progress 140
+  npc "Excellent! I will keep this safe. Next, you must forge a Lunar staff by imbuing a Dramen staff at the four elemental runic altars in strict order: Air, Fire, Water, and finally Earth. Bring the finished Lunar staff back to me."
+  end
+
+ld_oneiro_staff:
+  if has lunar_moonclan_liminal_staff -> ld_oneiro_take_staff
+  if worn lunar_moonclan_liminal_staff -> ld_oneiro_unequip_staff
+  npc "Take a Dramen staff to the Air, Fire, Water, and Earth altars in that exact order, then bring me the Lunar staff."
+  end
+
+ld_oneiro_unequip_staff:
+  npc "Please unequip the Lunar staff so you can hand it to me."
+  end
+
+ld_oneiro_take_staff:
+  player "Here is the Lunar staff."
+  take lunar_moonclan_liminal_staff 1
+  set progress 145
+  npc "Magnificent! Now you must gather all eight pieces of Lunar ceremonial clothing: a Lunar helm mined from the island mine and smithed, a Lunar cape from Pauline Polaris, a Lunar amulet from Meteora, a Lunar ring hidden by Selene, and a Lunar torso, legs, gloves and boots crafted from Suqah hide tanned by Rimae Sirsalis."
+  end
+
+ld_oneiro_clothes:
+  if var lunar_pt2_oneiro_given_helm == 0 & has lunar_helmet -> ld_give_helm
+  goto ld_oneiro_c2
+
+ld_give_helm:
+  take lunar_helmet 1
+  set lunar_pt2_oneiro_given_helm 1
+  goto ld_oneiro_c2
+
+ld_oneiro_c2:
+  if var lunar_pt2_oneiro_given_cape == 0 & has lunar_cape -> ld_give_cape
+  goto ld_oneiro_c3
+
+ld_give_cape:
+  take lunar_cape 1
+  set lunar_pt2_oneiro_given_cape 1
+  goto ld_oneiro_c3
+
+ld_oneiro_c3:
+  if var lunar_pt2_oneiro_given_amulet == 0 & has lunar_amulet -> ld_give_amulet
+  goto ld_oneiro_c4
+
+ld_give_amulet:
+  take lunar_amulet 1
+  set lunar_pt2_oneiro_given_amulet 1
+  goto ld_oneiro_c4
+
+ld_oneiro_c4:
+  if var lunar_pt2_oneiro_given_torso == 0 & has lunar_torso -> ld_give_torso
+  goto ld_oneiro_c5
+
+ld_give_torso:
+  take lunar_torso 1
+  set lunar_pt2_oneiro_given_torso 1
+  goto ld_oneiro_c5
+
+ld_oneiro_c5:
+  if var lunar_pt2_oneiro_given_gloves == 0 & has lunar_gloves -> ld_give_gloves
+  goto ld_oneiro_c6
+
+ld_give_gloves:
+  take lunar_gloves 1
+  set lunar_pt2_oneiro_given_gloves 1
+  goto ld_oneiro_c6
+
+ld_oneiro_c6:
+  if var lunar_pt2_oneiro_given_boots == 0 & has lunar_boots -> ld_give_boots
+  goto ld_oneiro_c7
+
+ld_give_boots:
+  take lunar_boots 1
+  set lunar_pt2_oneiro_given_boots 1
+  goto ld_oneiro_c7
+
+ld_oneiro_c7:
+  if var lunar_pt2_oneiro_given_trousers == 0 & has lunar_legs -> ld_give_legs
+  goto ld_oneiro_c8
+
+ld_give_legs:
+  take lunar_legs 1
+  set lunar_pt2_oneiro_given_trousers 1
+  goto ld_oneiro_c8
+
+ld_oneiro_c8:
+  if var lunar_pt2_oneiro_given_ring == 0 & has lunar_ring -> ld_give_ring
+  goto ld_oneiro_check_all
+
+ld_give_ring:
+  take lunar_ring 1
+  set lunar_pt2_oneiro_given_ring 1
+  goto ld_oneiro_check_all
+
+ld_oneiro_check_all:
+  ifnot var lunar_pt2_oneiro_given_helm == 1 -> ld_oneiro_missing
+  ifnot var lunar_pt2_oneiro_given_cape == 1 -> ld_oneiro_missing
+  ifnot var lunar_pt2_oneiro_given_amulet == 1 -> ld_oneiro_missing
+  ifnot var lunar_pt2_oneiro_given_torso == 1 -> ld_oneiro_missing
+  ifnot var lunar_pt2_oneiro_given_gloves == 1 -> ld_oneiro_missing
+  ifnot var lunar_pt2_oneiro_given_boots == 1 -> ld_oneiro_missing
+  ifnot var lunar_pt2_oneiro_given_trousers == 1 -> ld_oneiro_missing
+  ifnot var lunar_pt2_oneiro_given_ring == 1 -> ld_oneiro_missing
+  ifnot slots >= 11 -> ld_oneiro_slots
+  give lunar_helmet 1
+  give lunar_cape 1
+  give lunar_amulet 1
+  give lunar_torso 1
+  give lunar_gloves 1
+  give lunar_boots 1
+  give lunar_legs 1
+  give lunar_ring 1
+  give lunar_moonclan_liminal_staff 1
+  give lunar_moonclan_kindling 1
+  give lunar_moonclan_liminal_vial_full 1
+  set progress 160
+  npc "You have gathered the entire Lunar ceremonial set! Take back your clothing and staff, along with this waking sleep potion and kindling from the first magic tree."
+  npc "Soak the kindling in the potion, wear all nine pieces of Lunar equipment, light the Ceremonial Brazier in the western longhouse, and place the soaked kindling upon it to enter the Dream World."
+  end
+
+ld_oneiro_missing:
+  npc "You still have more pieces of Lunar ceremonial clothing to bring me. Make sure any pieces you are carrying are in your inventory, not worn."
+  end
+
+ld_oneiro_slots:
+  npc "You have brought me every piece! Please clear 11 free inventory spaces so I can return all your Lunar gear along with the kindling and waking sleep vial."
+  end
+
+ld_oneiro_dream_help:
+  if var lunar_was_indream == 1 -> ld_oneiro_dream_remind
+  if owns lunar_moonclan_kindling_soaked -> ld_oneiro_dream_remind
+  if owns lunar_moonclan_kindling & owns lunar_moonclan_liminal_vial_full -> ld_oneiro_dream_remind
+  ifnot slots >= 2 -> ld_inv_full2
+  ifnot owns lunar_moonclan_kindling -> ld_oneiro_give_kindling
+  goto ld_oneiro_check_vial
+
+ld_oneiro_give_kindling:
+  give lunar_moonclan_kindling 1
+  goto ld_oneiro_check_vial
+
+ld_oneiro_check_vial:
+  ifnot owns lunar_moonclan_liminal_vial_full -> ld_oneiro_give_vial
+  goto ld_oneiro_dream_remind
+
+ld_oneiro_give_vial:
+  give lunar_moonclan_liminal_vial_full 1
+  goto ld_oneiro_dream_remind
+
+ld_oneiro_dream_remind:
+  npc "Soak the kindling with the waking sleep vial, wear all nine pieces of Lunar gear, light the Ceremonial Brazier in the western longhouse, and burn the soaked kindling to enter the Dream World."
+  end
+
+ld_oneiro_finish:
+  player "I completed all the trials in the Dream World and defeated my own reflection!"
+  npc "Remarkable! You have proven that the Fremennik and the Moon Clan can coexist in peace. I welcome you to the secrets of Lunar Magic!"
+  complete
+  npc "Pray at the Astral Altar beside me whenever you wish to switch between standard magic and the Lunar spellbook, and feel free to craft Astral runes here."
+  end
+
+ld_oneiro_done:
+  if var ds2 >= 100 & var ds2 < 125 -> ds2_oneiro
+  if var dream_prog >= 22 -> dm_oneiro_menu
+  npc "Hello there. What do you want to talk about?"
+  menu
+    "The state of the island." -> ld_oneiro_state
+    "Could I buy back a Lunar staff?" -> ld_oneiro_buy_staff
+    "Nothing." -> end
+
+ld_oneiro_state:
+  npc "Things are much better now that you've initiated calm between the Moon Clan and the Fremennik. Pray at the Astral Altar beside me at any time to switch to or from the Lunar spellbook."
+  end
+
+ld_oneiro_buy_staff:
+  if owns lunar_moonclan_liminal_staff -> ld_oneiro_already_staff
+  ifnot has coins 30000 -> ld_oneiro_no_coins
+  ifnot slots >= 1 -> ld_inv_full
+  take coins 30000
+  give lunar_moonclan_liminal_staff 1
+  npc "Here is a replacement Lunar staff."
+  end
+
+ld_oneiro_already_staff:
+  npc "You already own a Lunar staff."
+  end
+
+ld_oneiro_no_coins:
+  npc "A replacement Lunar staff costs 30,000 coins."
+  end
+
+ld_astral_altar:
+  ifnot status quest_lunardiplomacy done -> ld_astral_locked
+  if var spellbook == 2 -> ld_astral_standard
+  set spellbook 2
+  mes "Lunar spells activated!"
+  end
+
+ld_astral_standard:
+  set spellbook 0
+  mes "Lunar spells deactivated!"
+  end
+
+ld_astral_locked:
+  mes "You need to complete Lunar Diplomacy before praying at the Astral Altar."
+  end
+
+ld_baba_yaga:
+  if has lunar_seal_of_passage -> ld_baba_ok
+  if worn lunar_seal_of_passage -> ld_baba_ok
+  goto ld_kick_off
+
+ld_baba_ok:
+  if var vikingexile == 50 & has molten_glass -> fe_baba_glass
+  if var progress == 130 -> ld_baba_quest
+  npc "Welcome to my humble walking house! Would you like to browse my magic shop?"
+  menu
+    "Yes please." -> ld_open_shop
+    "No thanks." -> end
+
+ld_baba_quest:
+  npc "What brings a Fremennik into Baba Yaga's house?"
+  menu
+    "Can I see your magic shop?" -> ld_open_shop
+    "The Oneiromancer told me you may be able to help..." -> ld_baba_vial
+    "Nothing." -> end
+
+ld_baba_vial:
+  player "The Oneiromancer told me you may be able to help me make a waking sleep potion."
+  if has lunar_moonclan_liminal_vial_empty -> ld_baba_has_vial
+  if has lunar_moonclan_liminal_vial_water -> ld_baba_has_vial
+  if has lunar_moonclan_liminal_guam -> ld_baba_has_vial
+  if has lunar_moonclan_liminal_marr -> ld_baba_has_vial
+  if has lunar_moonclan_liminal_guammarr -> ld_baba_has_vial
+  if has lunar_moonclan_liminal_vial_full -> ld_baba_has_vial
+  ifnot slots >= 1 -> ld_inv_full
+  give lunar_moonclan_liminal_vial_empty 1
+  objbox lunar_moonclan_liminal_vial_empty "Baba Yaga hands you a special empty vial."
+  npc "Fill it from a water source, mix in a guam leaf and a marrentill, then add a ground Suqah tooth."
+  end
+
+ld_baba_has_vial:
+  npc "You already have one of my special vials! Fill it with water, add guam, marrentill, and ground Suqah tooth."
+  end
+
+ld_fill_vial:
+  ifnot var progress == 130 -> ld_sym_nothing
+  swap lunar_moonclan_liminal_vial_empty lunar_moonclan_liminal_vial_water
+  mes "You fill the special vial with water."
+  end
+
+ld_vial_add_guam:
+  ifnot var progress == 130 -> ld_sym_nothing
+  if boosted herblore < 5 -> ld_herb_low
+  take guam_leaf 1
+  swap lunar_moonclan_liminal_vial_water lunar_moonclan_liminal_guam
+  xp herblore 84
+  mes "You add the guam leaf to the vial of water."
+  end
+
+ld_vial_add_marr:
+  ifnot var progress == 130 -> ld_sym_nothing
+  if boosted herblore < 5 -> ld_herb_low
+  take marentill 1
+  swap lunar_moonclan_liminal_vial_water lunar_moonclan_liminal_marr
+  xp herblore 84
+  mes "You add the marrentill to the vial of water."
+  end
+
+ld_vial_guam_add_marr:
+  ifnot var progress == 130 -> ld_sym_nothing
+  if boosted herblore < 5 -> ld_herb_low
+  take marentill 1
+  swap lunar_moonclan_liminal_guam lunar_moonclan_liminal_guammarr
+  xp herblore 84
+  mes "You add the marrentill to the guam vial."
+  end
+
+ld_vial_marr_add_guam:
+  ifnot var progress == 130 -> ld_sym_nothing
+  if boosted herblore < 5 -> ld_herb_low
+  take guam_leaf 1
+  swap lunar_moonclan_liminal_marr lunar_moonclan_liminal_guammarr
+  xp herblore 84
+  mes "You add the guam leaf to the marrentill vial."
+  end
+
+ld_vial_add_tooth:
+  ifnot var progress == 130 -> ld_sym_nothing
+  if boosted herblore < 5 -> ld_herb_low
+  take lunar_groundtooth 1
+  swap lunar_moonclan_liminal_guammarr lunar_moonclan_liminal_vial_full
+  xp herblore 84
+  mes "You mix the ground Suqah tooth into the vial, creating a waking sleep potion!"
+  end
+
+ld_herb_low:
+  mes "You need a Herblore level of 5 to mix this potion."
+  end
+
+ld_staff_air:
+  ifnot var progress == 140 -> ld_sym_nothing
+  swap dramen_staff dramen_staff_air
+  mes "The Dramen staff absorbs the power of Air."
+  end
+
+ld_staff_fire:
+  ifnot var progress == 140 -> ld_sym_nothing
+  swap dramen_staff_air dramen_staff_fire
+  mes "The staff absorbs the power of Fire."
+  end
+
+ld_staff_water:
+  ifnot var progress == 140 -> ld_sym_nothing
+  swap dramen_staff_fire dramen_staff_water
+  mes "The staff absorbs the power of Water."
+  end
+
+ld_staff_earth:
+  ifnot var progress == 140 -> ld_sym_nothing
+  swap dramen_staff_water lunar_moonclan_liminal_staff
+  mes "The staff absorbs the power of Earth and becomes a Lunar staff!"
+  end
+
+ld_mine_down:
+  tele 2330 10352 2
+  end
+
+ld_mine_up:
+  tele 2142 3943 0
+  end
+
+ld_mine_twin:
+  ifnot carries ld_picks -> ld_no_pick
+  if boosted mining < 60 -> ld_mine_low
+  ifnot slots >= 1 -> ld_inv_full_mes
+  delay 3
+  give quest_lunar_magic_ore 1
+  locchange lunar_mine_stalagmite_twin rocks2 3 20
+  mes "You manage to mine some lunar ore."
+  end
+
+ld_mine_small:
+  ifnot carries ld_picks -> ld_no_pick
+  if boosted mining < 60 -> ld_mine_low
+  ifnot slots >= 1 -> ld_inv_full_mes
+  delay 3
+  give quest_lunar_magic_ore 1
+  locchange lunar_mine_stalagmite_small rocks2 3 20
+  mes "You manage to mine some lunar ore."
+  end
+
+ld_no_pick:
+  mes "You need a pickaxe to mine lunar ore."
+  end
+
+ld_mine_low:
+  mes "You need a Mining level of 60 to mine lunar ore."
+  end
+
+ld_pauline:
+  if has lunar_seal_of_passage -> ld_pauline_ok
+  if worn lunar_seal_of_passage -> ld_pauline_ok
+  goto ld_kick_off
+
+ld_pauline_ok:
+  ifnot var progress == 145 -> ld_pauline_chat
+  if var lunar_pt2_oneiro_given_cape == 1 -> ld_pauline_chat
+  if owns lunar_cape -> ld_pauline_chat
+  if var lunar_monk_cape_intro == 1 -> ld_pauline_reclaim
+  if var ld_pauline_step == 1 -> ld_pauline_guess2
+  npc "Hello! You want my Lunar cape? Only if you can guess my real name!"
+  menu
+    "Pauline" -> ld_pauline_guess1
+    "Selene" -> ld_pauline_wrong
+
+ld_pauline_guess1:
+  player "Is it Pauline?"
+  set ld_pauline_step 1
+  npc "Close, that's my chosen name! Here's a clue: Jane is first, then Blud, then Hagic, then Maid!"
+  goto ld_pauline_guess2
+
+ld_pauline_guess2:
+  menu "Guess Pauline's real name"
+    "Jane Blud-Hagic-Maid." -> ld_pauline_right
+    "Jane Magic-Blud-Maid." -> ld_pauline_wrong
+    "Pauline Polaris." -> ld_pauline_wrong
+
+ld_pauline_right:
+  player "Jane Blud-Hagic-Maid."
+  ifnot slots >= 1 -> ld_inv_full
+  set lunar_monk_cape_intro 1
+  give lunar_cape 1
+  objbox lunar_cape "Pauline hands you a Lunar cape."
+  npc "You got it! Wear it with pride!"
+  end
+
+ld_pauline_reclaim:
+  ifnot slots >= 1 -> ld_inv_full
+  give lunar_cape 1
+  npc "Lost your Lunar cape? Here, take another one."
+  end
+
+ld_pauline_wrong:
+  npc "Nope, that's not it! Try again."
+  end
+
+ld_pauline_chat:
+  npc "How goes your journey on Lunar Isle, friend?"
+  end
+
+ld_meteora:
+  if has lunar_seal_of_passage -> ld_meteora_ok
+  if worn lunar_seal_of_passage -> ld_meteora_ok
+  goto ld_kick_off
+
+ld_meteora_ok:
+  if var progress == 125 -> ld_meteora_intro
+  ifnot var progress == 145 -> ld_meteora_chat
+  if var lunar_pt2_oneiro_given_amulet == 1 -> ld_meteora_chat
+  if owns lunar_amulet -> ld_meteora_chat
+  if has lunar_tiara -> ld_meteora_swap
+  if var lunar_monk_amulet_intro == 1 -> ld_meteora_remind
+  player "I'm looking for a Lunar amulet for the ceremonial clothing."
+  npc "I've got a Lunar amulet, yeah, but one o' them Suqah did nick me special tiara! Wish I 'ad it back, yeah. Bring me tiara back from the Suqah and I'll swap ye me amulet!"
+  set lunar_monk_amulet_intro 1
+  end
+
+ld_meteora_intro:
+  player "Who leads the Moon Clan?"
+  npc "We don't 'ave a leader, we're an autonomous collective! Go speak to the Oneiromancer to the south-east near the Astral Altar, she can 'elp ye."
+  end
+
+ld_meteora_remind:
+  npc "Kill some Suqah out on the island and bring me back me special tiara, then I'll give ye me Lunar amulet."
+  end
+
+ld_meteora_swap:
+  player "I found your special tiara!"
+  take lunar_tiara 1
+  give lunar_amulet 1
+  objbox lunar_amulet "Meteora swaps her Lunar amulet for the special tiara."
+  npc "Cheers! Take good care of that amulet!"
+  end
+
+ld_meteora_chat:
+  npc "Lovely day on Lunar Isle, innit?"
+  end
+
+ld_suqah_kill:
+  ifnot var progress == 145 -> end
+  ifnot var lunar_monk_amulet_intro == 1 -> end
+  if owns lunar_tiara -> end
+  if owns lunar_amulet -> end
+  if var lunar_pt2_oneiro_given_amulet == 1 -> end
+  roll ld_roll 2
+  ifnot var ld_roll == 1 -> end
+  drop lunar_tiara 1
+  end
+
+ld_rimae:
+  if has lunar_seal_of_passage -> ld_rimae_ok
+  if worn lunar_seal_of_passage -> ld_rimae_ok
+  goto ld_kick_off
+
+ld_rimae_ok:
+  if var progress >= 145 -> ld_rimae_menu
+  npc "Welcome to Moon Clan Fine Clothes! Care to browse?"
+  menu
+    "Yes please." -> ld_open_shop
+    "No thanks." -> end
+
+ld_rimae_menu:
+  npc "Hello! How can I help you today?"
+  menu
+    "Can I browse your clothes shop?" -> ld_open_shop
+    "You know the ceremonial clothes?" -> ld_rimae_clothes
+    "Nothing thanks." -> end
+
+ld_rimae_clothes:
+  if var lunar_monk_tanclothes_intro == 0 -> ld_rimae_intro
+  if has suqka_hide_untanned 1 -> ld_rimae_tan_ask
+  npc "Bring me Suqah hides and 100 coins each, and I will tan them into Suqah leather so you can craft the Lunar torso, legs, gloves, and boots."
+  end
+
+ld_rimae_intro:
+  set lunar_monk_tanclothes_intro 1
+  npc "I can tan Suqah hides into Suqah leather for 100 coins each. Then use a needle and thread to stitch your Lunar torso, legs, gloves, and boots."
+  if has suqka_hide_untanned 1 -> ld_rimae_tan_ask
+  end
+
+ld_rimae_tan_ask:
+  npc "I see you have Suqah hides! I'll tan them for 100 coins each."
+  menu
+    "That seems like a fair deal." -> ld_rimae_tan
+    "No thanks." -> end
+
+ld_rimae_tan:
+  if has suqka_hide_untanned 4 & has coins 400 -> ld_rimae_tan4
+  ifnot has coins 100 -> ld_rimae_no_coins
+  take coins 100
+  take suqka_hide_untanned 1
+  give suqka_hide 1
+  mes "Rimae tans your Suqah hide into Suqah leather."
+  end
+
+ld_rimae_tan4:
+  take coins 400
+  take suqka_hide_untanned 4
+  give suqka_hide 4
+  mes "Rimae tans four Suqah hides into Suqah leather."
+  end
+
+ld_rimae_no_coins:
+  npc "You need 100 coins per hide to tan them."
+  end
+
+ld_selene:
+  if has lunar_seal_of_passage -> ld_selene_ok
+  if worn lunar_seal_of_passage -> ld_selene_ok
+  goto ld_kick_off
+
+ld_selene_ok:
+  ifnot var progress == 145 -> ld_selene_chat
+  if var lunar_pt2_oneiro_given_ring == 1 -> ld_selene_chat
+  if owns lunar_ring -> ld_selene_chat
+  npc "Greetings! What can I help you with?"
+  menu
+    "I'm looking for a ring." -> ld_selene_riddle
+    "Nothing." -> end
+
+ld_selene_riddle:
+  player "I'm looking for a Lunar ring for the ceremonial clothing."
+  set lunar_monk_ring_intro 1
+  npc "I buried one beneath the blue flowers on the westernmost tip of the island, past the bridges south-west of the village. Bring a spade and dig there!"
+  end
+
+ld_selene_chat:
+  npc "The moon shines brightly over our village."
+  end
+
+ld_dig:
+  ifnot in ld_ring_spot -> bcs_dig
+  ifnot var progress == 145 -> end
+  ifnot var lunar_monk_ring_intro == 1 -> end
+  if owns lunar_ring -> end
+  if var lunar_pt2_oneiro_given_ring == 1 -> end
+  ifnot slots >= 1 -> ld_inv_full_mes
+  delay 2
+  give lunar_ring 1
+  objbox lunar_ring "You dig beneath the blue flowers and uncover a Lunar ring!"
+  end
+
+# ---------- Part 3: Brazier & Dream World ----------
+
+ld_soak_kindling:
+  take lunar_moonclan_liminal_vial_full 1
+  swap lunar_moonclan_kindling lunar_moonclan_kindling_soaked
+  mes "You soak the kindling in the waking sleep potion."
+  end
+
+ld_brazier_light:
+  if var lunar_brazier_lit == 1 -> ld_brazier_already
+  set lunar_brazier_lit 1
+  mes "You light the Ceremonial Brazier."
+  end
+
+ld_brazier_already:
+  mes "The Ceremonial Brazier is already lit."
+  end
+
+ld_brazier_enter:
+  ifnot var progress >= 160 -> ld_sym_nothing
+  if status quest_lunardiplomacy done -> ld_sym_nothing
+  ifnot worn lunar_helmet & worn lunar_torso & worn lunar_legs & worn lunar_gloves & worn lunar_boots -> ld_brazier_not_worn
+  ifnot worn lunar_cape & worn lunar_amulet & worn lunar_ring & worn lunar_moonclan_liminal_staff -> ld_brazier_not_worn
+  take lunar_moonclan_kindling_soaked 1
+  set lunar_was_indream 1
+  if var progress == 160 -> ld_brazier_first
+  mes "Thick purple smoke rises from the brazier... You drift into the Dream World."
+  tele 1760 5089 2
+  end
+
+ld_brazier_first:
+  set progress 165
+  mes "Thick purple smoke rises from the brazier... You drift into the Dream World."
+  tele 1760 5089 2
+  end
+
+ld_brazier_not_worn:
+  take lunar_moonclan_kindling_soaked 1
+  mes "The kindling burns away harmlessly. You must be wearing all nine pieces of Lunar equipment to enter the Dream World."
+  end
+
+ld_dream_plinth:
+  menu "Leave the Dream World?"
+    "Wake up and return to Lunar Isle." -> ld_dream_wake
+    "Stay in the Dream World." -> end
+
+ld_dream_wake:
+  set lunar_was_indream 0
+  tele 2074 3911 0
+  mes "You awaken beside the Ceremonial Brazier on Lunar Isle."
+  end
+
+ld_dream_being:
+  if var progress == 185 -> ld_being_won
+  if var progress == 180 -> ld_being_fight_ask
+  if var lunar_dice_prog == 2 & var lunar_num_prog == 2 & var lunar_tree_prog == 2 & var lunar_floor_prog == 2 & var lunar_skill_prog == 2 & var lunar_emote_prog == 2 -> ld_being_all_done
+  set lunar_spoken_centre 1
+  npc "Welcome to the Dream World. To prove yourself worthy, step onto each of the six surrounding platforms and complete every trial: Chance, Numbers, Woodcutting, Memory, Racing, and Mimicry."
+  end
+
+ld_being_all_done:
+  set progress 180
+  npc "You have mastered all six trials of the Dream World! Only one final challenge remains: you must face yourself."
+  goto ld_being_fight_ask
+
+ld_being_fight_ask:
+  npc "Are you ready to face your inner self?"
+  menu
+    "Of course. I'm ready." -> ld_being_start_fight
+    "Not yet." -> end
+
+ld_being_start_fight:
+  player "Of course. I'm ready."
+  tele 1821 5087 2
+  mes "You face your own reflection!"
+  end
+
+ld_being_won:
+  npc "You have conquered your inner self and achieved true balance! Read the plinth beside me to awaken and report your triumph to the Oneiromancer."
+  end
+
+ld_me_kill:
+  ifnot var progress == 180 -> end
+  set progress 185
+  mesbox "You have defeated Me! You return to the centre of the Dream World."
+  tele 1760 5089 2
+  end
+
+# ---------- Dream World Springboards ----------
+
+ld_spring_center:
+  set ld_active_trial 0
+  set ld_dice_sum 0
+  set ld_dice_round 0
+  set lunar_dice_curnum 0
+  set lunar_quest_dicepos1 0
+  set lunar_quest_dicepos2 0
+  set lunar_quest_dicepos3 0
+  set lunar_quest_dicepos4 0
+  set lunar_quest_dicepos5 0
+  set lunar_quest_dicepos6 0
+  set ld_num_round 0
+  set ld_num_step 0
+  set lunar_tree_playing 0
+  set lunar_logcol 0
+  set lunar_logmulti_pl 0
+  set ld_race_fails 0
+  set ld_mimic_step 0
+  take lunar_dream_logs all
+  tele 1760 5089 2
+  end
+
+ld_spring_to_dice:
+  tele 1735 5068 2
+  end
+
+ld_spring_to_numbers:
+  tele 1786 5067 2
+  end
+
+ld_spring_to_tree:
+  tele 1767 5112 2
+  end
+
+ld_spring_to_jump:
+  tele 1736 5111 2
+  end
+
+ld_spring_to_power:
+  tele 1785 5079 2
+  end
+
+ld_spring_to_music:
+  tele 1772 5070 2
+  end
+
+# ---------- Trial 1: A Game of Chance (Dice) ----------
+
+ld_fluke:
+  ifnot var progress >= 165 -> end
+  if var lunar_dice_prog == 2 -> ld_fluke_done
+  if var ld_active_trial == 1 -> ld_fluke_remind
+  ifnot var ld_active_trial == 0 -> end
+  set ld_active_trial 1
+  set lunar_dice_prog 1
+  set ld_dice_round 0
+  set lunar_quest_dicepos1 0
+  set lunar_quest_dicepos2 0
+  set lunar_quest_dicepos3 0
+  set lunar_quest_dicepos4 0
+  set lunar_quest_dicepos5 0
+  set lunar_quest_dicepos6 0
+  set ld_dice_sum 21
+  goto ld_dice_announce
+
+ld_dice_announce:
+  if var ld_dice_round == 0 -> ld_dice_t0
+  if var ld_dice_round == 1 -> ld_dice_t1
+  if var ld_dice_round == 3 -> ld_dice_t2
+  if var ld_dice_round == 7 -> ld_dice_t3
+  if var ld_dice_round == 15 -> ld_dice_t4
+  set ld_active_trial 0
+  set ld_dice_sum 0
+  set ld_dice_round 0
+  set lunar_dice_curnum 0
+  set lunar_quest_dicepos1 0
+  set lunar_quest_dicepos2 0
+  set lunar_quest_dicepos3 0
+  set lunar_quest_dicepos4 0
+  set lunar_quest_dicepos5 0
+  set lunar_quest_dicepos6 0
+  set lunar_dice_prog 2
+  add progress 2
+  npc lunar_moon_dream_dice_game_man "Brilliant! You've mastered the game of chance! Back to the centre with you."
+  tele 1760 5089 2
+  end
+
+ld_dice_t0:
+  set lunar_dice_curnum 20
+  npc lunar_moon_dream_dice_game_man "Roll the dice so that they add up to 20! Right now they show 1, 2, 3, 4, 5 and 6 (total 21)."
+  end
+
+ld_dice_t1:
+  set lunar_dice_curnum 17
+  npc lunar_moon_dream_dice_game_man "Well done! Now make the dice add up to 17!"
+  end
+
+ld_dice_t2:
+  set lunar_dice_curnum 22
+  npc lunar_moon_dream_dice_game_man "Great! Now make the dice add up to 22!"
+  end
+
+ld_dice_t3:
+  set lunar_dice_curnum 25
+  npc lunar_moon_dream_dice_game_man "Almost there! Now make the dice add up to 25!"
+  end
+
+ld_dice_t4:
+  set lunar_dice_curnum 26
+  npc lunar_moon_dream_dice_game_man "Final round! Make the dice add up to 26!"
+  end
+
+ld_fluke_remind:
+  if var ld_dice_round == 0 -> ld_fluke_r0
+  if var ld_dice_round == 1 -> ld_fluke_r1
+  if var ld_dice_round == 3 -> ld_fluke_r2
+  if var ld_dice_round == 7 -> ld_fluke_r3
+  npc "Make the dice add up to 26!"
+  end
+
+ld_fluke_r0:
+  npc "Make the dice add up to 20!"
+  end
+
+ld_fluke_r1:
+  npc "Make the dice add up to 17!"
+  end
+
+ld_fluke_r2:
+  npc "Make the dice add up to 22!"
+  end
+
+ld_fluke_r3:
+  npc "Make the dice add up to 25!"
+  end
+
+ld_fluke_done:
+  npc "You have already completed the game of chance."
+  tele 1760 5089 2
+  end
+
+ld_die1_up:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos1 == 0 -> end
+  set lunar_quest_dicepos1 5
+  add ld_dice_sum 5
+  mes "You flip the 1 to a 6."
+  goto ld_dice_check
+
+ld_die1_down:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos1 == 5 -> end
+  set lunar_quest_dicepos1 0
+  add ld_dice_sum -5
+  mes "You flip the 6 to a 1."
+  goto ld_dice_check
+
+ld_die2_up:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos2 == 0 -> end
+  set lunar_quest_dicepos2 3
+  add ld_dice_sum 3
+  mes "You flip the 2 to a 5."
+  goto ld_dice_check
+
+ld_die2_down:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos2 == 3 -> end
+  set lunar_quest_dicepos2 0
+  add ld_dice_sum -3
+  mes "You flip the 5 to a 2."
+  goto ld_dice_check
+
+ld_die3_up:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos3 == 0 -> end
+  set lunar_quest_dicepos3 1
+  add ld_dice_sum 1
+  mes "You flip the 3 to a 4."
+  goto ld_dice_check
+
+ld_die3_down:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos3 == 1 -> end
+  set lunar_quest_dicepos3 0
+  add ld_dice_sum -1
+  mes "You flip the 4 to a 3."
+  goto ld_dice_check
+
+ld_die4_down:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos4 == 0 -> end
+  set lunar_quest_dicepos4 5
+  add ld_dice_sum -1
+  mes "You flip the 4 to a 3."
+  goto ld_dice_check
+
+ld_die4_up:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos4 == 5 -> end
+  set lunar_quest_dicepos4 0
+  add ld_dice_sum 1
+  mes "You flip the 3 to a 4."
+  goto ld_dice_check
+
+ld_die5_down:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos5 == 0 -> end
+  set lunar_quest_dicepos5 3
+  add ld_dice_sum -3
+  mes "You flip the 5 to a 2."
+  goto ld_dice_check
+
+ld_die5_up:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos5 == 3 -> end
+  set lunar_quest_dicepos5 0
+  add ld_dice_sum 3
+  mes "You flip the 2 to a 5."
+  goto ld_dice_check
+
+ld_die6_down:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos6 == 0 -> end
+  set lunar_quest_dicepos6 1
+  add ld_dice_sum -5
+  mes "You flip the 6 to a 1."
+  goto ld_dice_check
+
+ld_die6_up:
+  ifnot var ld_active_trial == 1 -> end
+  ifnot var lunar_quest_dicepos6 == 1 -> end
+  set lunar_quest_dicepos6 0
+  add ld_dice_sum 5
+  mes "You flip the 1 to a 6."
+  goto ld_dice_check
+
+ld_dice_check:
+  ifnot var ld_dice_sum == lunar_dice_curnum -> end
+  if var ld_dice_round == 0 -> ld_dice_next1
+  if var ld_dice_round == 1 -> ld_dice_next3
+  if var ld_dice_round == 3 -> ld_dice_next7
+  if var ld_dice_round == 7 -> ld_dice_next15
+  set ld_dice_round 14
+  goto ld_dice_announce
+
+ld_dice_next1:
+  set ld_dice_round 1
+  goto ld_dice_announce
+
+ld_dice_next3:
+  set ld_dice_round 3
+  goto ld_dice_announce
+
+ld_dice_next7:
+  set ld_dice_round 7
+  goto ld_dice_announce
+
+ld_dice_next15:
+  set ld_dice_round 15
+  goto ld_dice_announce
+
+# ---------- Trial 2: Communicating in Numbers ----------
+
+ld_numerator:
+  ifnot var progress >= 165 -> end
+  if var lunar_num_prog == 2 -> ld_num_done
+  if var ld_active_trial == 2 -> ld_num_tell
+  ifnot var ld_active_trial == 0 -> end
+  set ld_active_trial 2
+  set lunar_num_prog 1
+  set ld_num_round 0
+  set ld_num_step 0
+  goto ld_num_tell
+
+ld_num_tell:
+  if var ld_num_round == 0 -> ld_num_r0
+  if var ld_num_round == 1 -> ld_num_r1
+  if var ld_num_round == 3 -> ld_num_r2
+  if var ld_num_round == 7 -> ld_num_r3
+  set ld_active_trial 0
+  set ld_num_round 0
+  set ld_num_step 0
+  set lunar_num_prog 2
+  add progress 2
+  npc lunar_moon_dream_numbers_game_man "You understand the language of numbers! Return to the centre."
+  tele 1760 5089 2
+  end
+
+ld_num_r0:
+  npc lunar_moon_dream_numbers_game_man "Complete the sequence by pressing the next two numbers: 1, 2, 3, ..."
+  end
+
+ld_num_r1:
+  npc lunar_moon_dream_numbers_game_man "Correct! Next sequence: 1, 3, 5, ..."
+  end
+
+ld_num_r2:
+  npc lunar_moon_dream_numbers_game_man "Correct! Next sequence: 8, 6, 4, ..."
+  end
+
+ld_num_r3:
+  npc lunar_moon_dream_numbers_game_man "Final sequence: 1, 4, 2, 5, ..."
+  end
+
+ld_num_done:
+  npc "You have already completed the number sequence challenge."
+  tele 1760 5089 2
+  end
+
+ld_num_0:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 3 & var ld_num_step == 1 -> ld_num_pair_ok
+  goto ld_num_wrong
+
+ld_num_1:
+  ifnot var ld_active_trial == 2 -> end
+  goto ld_num_wrong
+
+ld_num_2:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 3 & var ld_num_step == 0 -> ld_num_first_ok
+  goto ld_num_wrong
+
+ld_num_3:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 7 & var ld_num_step == 0 -> ld_num_first_ok
+  goto ld_num_wrong
+
+ld_num_4:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 0 & var ld_num_step == 0 -> ld_num_first_ok
+  goto ld_num_wrong
+
+ld_num_5:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 0 & var ld_num_step == 1 -> ld_num_pair_ok
+  goto ld_num_wrong
+
+ld_num_6:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 7 & var ld_num_step == 1 -> ld_num_pair_ok
+  goto ld_num_wrong
+
+ld_num_7:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 1 & var ld_num_step == 0 -> ld_num_first_ok
+  goto ld_num_wrong
+
+ld_num_8:
+  ifnot var ld_active_trial == 2 -> end
+  goto ld_num_wrong
+
+ld_num_9:
+  ifnot var ld_active_trial == 2 -> end
+  if var ld_num_round == 1 & var ld_num_step == 1 -> ld_num_pair_ok
+  goto ld_num_wrong
+
+ld_num_first_ok:
+  set ld_num_step 1
+  mes "That's the first number! Now press the second number in the sequence."
+  end
+
+ld_num_pair_ok:
+  set ld_num_step 0
+  if var ld_num_round == 0 -> ld_num_next1
+  if var ld_num_round == 1 -> ld_num_next3
+  if var ld_num_round == 3 -> ld_num_next7
+  set ld_num_round 6
+  goto ld_num_tell
+
+ld_num_next1:
+  set ld_num_round 1
+  goto ld_num_tell
+
+ld_num_next3:
+  set ld_num_round 3
+  goto ld_num_tell
+
+ld_num_next7:
+  set ld_num_round 7
+  goto ld_num_tell
+
+ld_num_wrong:
+  set ld_num_step 0
+  mes "That's not right! Start this sequence again."
+  end
+
+# ---------- Trial 3: Chop, Chop, Chop Away! ----------
+
+ld_perceptive:
+  ifnot var progress >= 165 -> end
+  if var lunar_tree_prog == 2 -> ld_perc_done
+  if var ld_active_trial == 3 -> ld_perc_playing
+  ifnot var ld_active_trial == 0 -> end
+  npc "Fancy a woodcutting contest? First to deposit 20 dream logs on their pile wins!"
+  menu
+    "Ok, let's go!" -> ld_perc_start
+    "Not right now." -> end
+
+ld_perc_start:
+  set ld_active_trial 3
+  set lunar_logcol 0
+  set lunar_logmulti_pl 0
+  set lunar_logmulti_npc 0
+  set lunar_tree_playing 1
+  ifnot carries ld_axes -> ld_perc_axe
+  npc "Go! Chop the dream trees and deposit 20 logs onto your log pile!"
+  end
+
+ld_perc_axe:
+  ifnot slots >= 1 -> ld_inv_full
+  give bronze_axe 1
+  npc "Here, borrow this bronze axe! Chop the dream trees and deposit 20 logs onto your log pile!"
+  end
+
+ld_perc_playing:
+  npc "Keep chopping! Deposit 20 dream logs onto your south-western log pile before I finish!"
+  end
+
+ld_perc_done:
+  npc "You already won the logging race!"
+  tele 1760 5089 2
+  end
+
+ld_dream_chop:
+  ifnot var lunar_tree_playing == 1 -> ld_dream_chop_not_playing
+  ifnot carries ld_axes -> ld_dream_no_axe
+  if boosted woodcutting < 55 -> ld_dream_wc_low
+  ifnot slots >= 1 -> ld_inv_full_mes
+  delay 2
+  give lunar_dream_logs 1
+  mes "You chop some dream logs."
+  end
+
+ld_dream_chop_not_playing:
+  mes "Speak to the Ethereal Perceptive before chopping the dream trees."
+  end
+
+ld_dream_no_axe:
+  mes "You need an axe to chop these trees. Ask the Ethereal Perceptive for one."
+  end
+
+ld_dream_wc_low:
+  mes "You need a Woodcutting level of 55 to chop dream trees."
+  end
+
+ld_log_deposit:
+  ifnot var lunar_tree_playing == 1 -> end
+  ifnot has lunar_dream_logs -> ld_log_none
+  deliver lunar_dream_logs lunar_logcol 20
+  if var lunar_logcol >= 20 -> ld_log_win
+  if var lunar_logcol >= 18 -> ld_log_s9
+  if var lunar_logcol >= 16 -> ld_log_s8
+  if var lunar_logcol >= 14 -> ld_log_s7
+  if var lunar_logcol >= 12 -> ld_log_s6
+  if var lunar_logcol >= 10 -> ld_log_s5
+  if var lunar_logcol >= 8 -> ld_log_s4
+  if var lunar_logcol >= 6 -> ld_log_s3
+  if var lunar_logcol >= 4 -> ld_log_s2
+  if var lunar_logcol >= 2 -> ld_log_s1
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s1:
+  set lunar_logmulti_pl 1
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s2:
+  set lunar_logmulti_pl 2
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s3:
+  set lunar_logmulti_pl 3
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s4:
+  set lunar_logmulti_pl 4
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s5:
+  set lunar_logmulti_pl 5
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s6:
+  set lunar_logmulti_pl 6
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s7:
+  set lunar_logmulti_pl 7
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s8:
+  set lunar_logmulti_pl 8
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_s9:
+  set lunar_logmulti_pl 9
+  mes "You add the dream logs to your pile."
+  end
+
+ld_log_none:
+  mes "You don't have any dream logs to deposit."
+  end
+
+ld_log_wrong_pile:
+  mes "That's the Ethereal Perceptive's log pile, not yours!"
+  end
+
+ld_log_win:
+  set ld_active_trial 0
+  set lunar_logcol 0
+  set lunar_logmulti_pl 0
+  set lunar_tree_playing 0
+  set lunar_tree_prog 2
+  add progress 2
+  take lunar_dream_logs all
+  npc lunar_moon_dream_trees_game_man "You beat me to 20 logs! Well chopped! Back to the centre with you."
+  tele 1760 5089 2
+  end
+
+# ---------- Trial 4: Where Am I? (Dream Puffs Memory) ----------
+
+ld_guide:
+  ifnot var progress >= 165 -> end
+  if var lunar_floor_prog == 2 -> ld_guide_done
+  if var ld_active_trial == 4 -> ld_guide_remind
+  ifnot var ld_active_trial == 0 -> end
+  set ld_active_trial 4
+  set lunar_floor_prog 1
+  npc "Cross the chasm to the south platform by jumping across the true Dream Puffs. False puffs will collapse and return you here."
+  end
+
+ld_guide_remind:
+  npc "Cross the chasm to the south platform by jumping across the true Dream Puffs."
+  end
+
+ld_guide_done:
+  npc "You have already crossed the chasm!"
+  tele 1760 5089 2
+  end
+
+ld_puff_far:
+  aprange 3
+  end
+
+ld_puff_r0c1:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1734 5106 2
+  end
+
+ld_puff_r1c1:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1734 5103 2
+  end
+
+ld_puff_r1c2:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1737 5103 2
+  end
+
+ld_puff_r1c3:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1740 5103 2
+  end
+
+ld_puff_r2c3:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1740 5100 2
+  end
+
+ld_puff_r3c3:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1740 5097 2
+  end
+
+ld_puff_r4c3:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1740 5094 2
+  end
+
+ld_puff_r4c2:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1737 5094 2
+  end
+
+ld_puff_r4c1:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1734 5094 2
+  end
+
+ld_puff_r4c0:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1731 5094 2
+  end
+
+ld_puff_r5c0:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1731 5091 2
+  end
+
+ld_puff_r6c0:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1731 5088 2
+  end
+
+ld_puff_r6c1:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1734 5088 2
+  end
+
+ld_puff_r6c2:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1737 5088 2
+  end
+
+ld_puff_r6c3:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1740 5088 2
+  end
+
+ld_puff_r7c3:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  tele 1740 5085 2
+  end
+
+ld_puff_fall:
+  ifnot near 3 -> ld_puff_far
+  ifnot var lunar_floor_prog == 1 -> end
+  mes "The dream puff collapses beneath you! You return to the north platform."
+  tele 1734 5109 2
+  end
+
+ld_puff_edge:
+  ifnot near 3 -> ld_puff_far
+  ifnot var ld_active_trial == 4 -> end
+  ifnot in ld_jump_row7 -> end
+  tele 1735 5082 2
+  set ld_active_trial 0
+  set lunar_floor_prog 2
+  add progress 2
+  npc lunar_moon_dream_jumping_game_man "You made it across the chasm! Returning you to the centre."
+  tele 1760 5089 2
+  end
+
+# ---------- Trial 5: The Race is On! (Hurdles) ----------
+
+ld_expert:
+  ifnot var progress >= 165 -> end
+  if var lunar_skill_prog == 2 -> ld_expert_done
+  if var ld_active_trial == 5 -> ld_expert_running
+  ifnot var ld_active_trial == 0 -> end
+  npc "Care to race me down the hurdle track? Jump all four hurdles and reach the north end without stumbling three times!"
+  menu
+    "Ok." -> ld_expert_start
+    "Not yet." -> end
+
+ld_expert_start:
+  set ld_active_trial 5
+  set lunar_skill_prog 1
+  set ld_race_fails 0
+  tele 1785 5081 2
+  mes "The race is on! Jump the hurdles to the north end!"
+  end
+
+ld_expert_running:
+  npc "Run north and jump over the four hurdles!"
+  end
+
+ld_expert_done:
+  npc "You have already won the hurdle race!"
+  tele 1760 5089 2
+  end
+
+ld_hurdle_1:
+  ifnot var ld_active_trial == 5 -> end
+  ifnot chance agility 180 255 -> ld_hurdle_fail
+  delay 1
+  tele 1787 5087 2
+  mes "You vault cleanly over the hurdle."
+  end
+
+ld_hurdle_2:
+  ifnot var ld_active_trial == 5 -> end
+  ifnot chance agility 180 255 -> ld_hurdle_fail
+  delay 1
+  tele 1785 5093 2
+  mes "You vault cleanly over the hurdle."
+  end
+
+ld_hurdle_3:
+  ifnot var ld_active_trial == 5 -> end
+  ifnot chance agility 180 255 -> ld_hurdle_fail
+  delay 1
+  tele 1787 5098 2
+  mes "You vault cleanly over the hurdle."
+  end
+
+ld_hurdle_4:
+  ifnot var ld_active_trial == 5 -> end
+  ifnot chance agility 180 255 -> ld_hurdle_fail
+  delay 1
+  tele 1785 5103 2
+  mes "You vault cleanly over the hurdle."
+  end
+
+ld_hurdle_fail:
+  damage 8
+  add ld_race_fails 1
+  mes "You clip the hurdle and stumble!"
+  if var ld_race_fails >= 3 -> ld_race_lose
+  end
+
+ld_race_lose:
+  set ld_active_trial 0
+  set lunar_skill_prog 0
+  set ld_race_fails 0
+  tele 1785 5079 2
+  npc lunar_moon_dream_power_game_man "You stumbled three times and lost the race! Talk to me to try again."
+  end
+
+ld_race_win:
+  ifnot var ld_active_trial == 5 -> end
+  set ld_active_trial 0
+  set lunar_skill_prog 2
+  add progress 2
+  set ld_race_fails 0
+  npc lunar_moon_dream_power_game_man "You beat me to the finish! Well run! Returning you to the centre."
+  tele 1760 5089 2
+  end
+
+# ---------- Trial 6: Anything You Can Do... (Mimic) ----------
+
+ld_mimic:
+  ifnot var progress >= 165 -> end
+  if var lunar_emote_prog == 2 -> ld_mimic_done
+  if var ld_active_trial == 6 -> ld_mimic_play
+  ifnot var ld_active_trial == 0 -> end
+  npc "Fancy a game of copycat? Watch my movements and mimic five in a row!"
+  menu
+    "Suppose I may as well have a go." -> ld_mimic_start
+    "Not right now." -> end
+
+ld_mimic_start:
+  set ld_active_trial 6
+  set lunar_emote_prog 1
+  set ld_mimic_step 0
+  goto ld_mimic_play
+
+ld_mimic_play:
+  if var ld_mimic_step == 0 -> ld_mimic_s0
+  if var ld_mimic_step == 1 -> ld_mimic_s1
+  if var ld_mimic_step == 3 -> ld_mimic_s2
+  if var ld_mimic_step == 7 -> ld_mimic_s3
+  if var ld_mimic_step == 15 -> ld_mimic_s4
+  set ld_active_trial 0
+  set ld_mimic_step 0
+  set lunar_emote_prog 2
+  add progress 2
+  npc "Spot on! Five in a row! Back to the centre with you."
+  tele 1760 5089 2
+  end
+
+ld_mimic_s0:
+  mesbox "The Ethereal Mimic bows deeply."
+  menu "Copy the Ethereal Mimic"
+    "Bow" -> ld_mimic_ok
+    "Dance" -> ld_mimic_wrong
+    "Wave" -> ld_mimic_wrong
+    "Jump for joy" -> ld_mimic_wrong
+    "Cheer" -> ld_mimic_wrong
+
+ld_mimic_s1:
+  mesbox "The Ethereal Mimic begins to dance."
+  menu "Copy the Ethereal Mimic"
+    "Bow" -> ld_mimic_wrong
+    "Dance" -> ld_mimic_ok
+    "Wave" -> ld_mimic_wrong
+    "Jump for joy" -> ld_mimic_wrong
+    "Cheer" -> ld_mimic_wrong
+
+ld_mimic_s2:
+  mesbox "The Ethereal Mimic waves enthusiastically."
+  menu "Copy the Ethereal Mimic"
+    "Bow" -> ld_mimic_wrong
+    "Dance" -> ld_mimic_wrong
+    "Wave" -> ld_mimic_ok
+    "Jump for joy" -> ld_mimic_wrong
+    "Cheer" -> ld_mimic_wrong
+
+ld_mimic_s3:
+  mesbox "The Ethereal Mimic jumps for joy."
+  menu "Copy the Ethereal Mimic"
+    "Bow" -> ld_mimic_wrong
+    "Dance" -> ld_mimic_wrong
+    "Wave" -> ld_mimic_wrong
+    "Jump for joy" -> ld_mimic_ok
+    "Cheer" -> ld_mimic_wrong
+
+ld_mimic_s4:
+  mesbox "The Ethereal Mimic cheers loudly."
+  menu "Copy the Ethereal Mimic"
+    "Bow" -> ld_mimic_wrong
+    "Dance" -> ld_mimic_wrong
+    "Wave" -> ld_mimic_wrong
+    "Jump for joy" -> ld_mimic_wrong
+    "Cheer" -> ld_mimic_ok
+
+ld_mimic_ok:
+  if var ld_mimic_step == 0 -> ld_mimic_n1
+  if var ld_mimic_step == 1 -> ld_mimic_n3
+  if var ld_mimic_step == 3 -> ld_mimic_n7
+  if var ld_mimic_step == 7 -> ld_mimic_n15
+  set ld_mimic_step 14
+  goto ld_mimic_play
+
+ld_mimic_n1:
+  set ld_mimic_step 1
+  goto ld_mimic_play
+
+ld_mimic_n3:
+  set ld_mimic_step 3
+  goto ld_mimic_play
+
+ld_mimic_n7:
+  set ld_mimic_step 7
+  goto ld_mimic_play
+
+ld_mimic_n15:
+  set ld_mimic_step 15
+  goto ld_mimic_play
+
+ld_mimic_wrong:
+  set ld_mimic_step 0
+  npc "No, that's not what I did! Let's start over."
+  end
+
+ld_mimic_done:
+  npc "You have already beaten my mimic challenge!"
+  tele 1760 5089 2
+  end
+
+# ---------- Shared Inventory Full ----------
+
+ld_inv_full:
+  npc "You don't have enough free inventory space."
+  end
+
+ld_inv_full2:
+  npc "You need at least two free inventory spaces."
+  end
+
+ld_inv_full_mes:
+  mes "You don't have enough free inventory space."
+  end

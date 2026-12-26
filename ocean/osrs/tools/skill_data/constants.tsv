@@ -1,0 +1,65 @@
+# name	value	source
+# Emitted as #define SKILL_<name>. Interpreter timing and roll constants that no per-row source carries.
+PICKPOCKET_TICKS	2	wiki Thieving Pickpocketing: a pickpocket attempt every 2 ticks
+FISHING_TICKS	5	OR Fishing.kt CATCH_CYCLE 5; wiki Tick manipulation 3-tick Fishing (normally a 5-tick action)
+WOODCUTTING_TICKS	4	wiki Woodcutting rev 15385831 Mechanics: a roll every 4 ticks
+GATHER_FIRST_TICKS	3	OR Woodcutting.kt and Mining.kt attempt: actionDelay = mapClock + 3 on the first op, the first roll 3 ticks after it
+FISHING_FIRST_TICKS	4	LC saltfish.rs2 action_delay = map_clock + 4 on the first opnpc, the first roll 4 ticks after it
+FIREMAKING_LOW	64	wiki Firemaking Success chance (64/512, 100% at 43); LC firemaking.rs2 stat_random 64,512
+FIREMAKING_HIGH	512	wiki Firemaking Success chance
+FIREMAKING_FIRST_TICKS	3	LC firemaking.rs2 action_delay map_clock + 3 (OR uses 4; unverified, recording R8)
+FIREMAKING_TICKS	4	LC firemaking.rs2 +4 per retry; OR BurnLogEvents.kt 4
+FIRE_LIFETIME_LO	100	LC firemaking.rs2 100 + random(100)
+FIRE_LIFETIME_HI	199	LC firemaking.rs2 100 + random(100)
+ASHES_TICKS	100	LC firemaking.rs2 obj_addall(ashes, 100)
+BIRD_NEST_DEN	256	wiki Woodcutting Bird nests: 1/256 per log on most standard trees (members)
+GEM_PREROLL_DEN	256	wiki Template:MiningPreGemDropTable: 1/256 before every ore roll
+IRON_SMELT_SUCCESS	128	wiki Iron bar: 50% of smelts at a furnace fail; row curve 127/127 gives 128/256
+STALL_BAN_TICKS	1000	wiki Thieving Stalls: owner refuses you for 10 in-game minutes (1000 ticks)
+PICKPOCKET_STUN_TICKS	8	wiki Thieving Pickpocketing: a failed pickpocket blocks pickpocketing eight ticks (4.8s); LC pickpocket.dbrow stun_ticks 8 for the NPCs the wiki lists at 5s (farmer, gnome, guard, rogue, warrior, watchman)
+PICKPOCKET_STUN_MOVE_TICKS	9	wiki Thieving Pickpocketing: a stun blocks movement nine ticks (5.4s); OR ThievingScript.kt STUN_TICKS 9 freeze timer
+FISHING_SPOT_MOVE_LO	250	wiki Fishing spots (Mod Ash 19 Dec 2022): most spots move every 250-530 ticks
+FISHING_SPOT_MOVE_HI	530	wiki Fishing spots (Mod Ash 19 Dec 2022)
+FISHING_SPOT_MOVE_TRIES	50	LC fishing_movement.rs2: up to 50 candidate tries, else the spot stays
+FORESTRY_BOOST_CAP	10	wiki Forestry Core Woodcutting changes: +1 invisible level per player at the tree, up to +10
+PICKPOCKET_ROLL_DELAY	0	OR ThievingScript.kt pickpocket delay(1): the roll on the next tick (w_delay n = rsmod delay(n+1) = LC p_delay(n))
+PICKPOCKET_HIT_DELAY	1	OR ThievingScript.kt failPickpocket: delay(1), queueHit(delay = 1), delay(1): busy two ticks, the hit lands two ticks after the failed roll
+BURY_DELAY	0	LC bury_bone.rs2 p_delay(0): the bone goes the next tick, as OR PrayerBuryEvents.kt queue(prayer_bury, 2) (decremented on the tick it is added); busy that tick, one bone per 2 ticks: wiki Bones Trivia (2,896,541 bones to 99 in over 40 days of continuous burying = 2 ticks per bone), OR's queue alone allows one per tick
+TELEPORT_QUEUE	3	OR SpellTeleportScript.kt queue(spell_teleport, TeleportDelay 4) from the button, decremented on the tick it is added: the jump and the xp three ticks after the cast
+TELEPORT_ACTION_DELAY	5	OR SpellTeleportScript.kt actionDelay = mapClock + TeleportActionDelay 5 at the cast
+TELEPORT_RADIUS	2	OR SpellTeleportScript.kt LandingRadius 2 (mapFindSquareLineOfWalk); LC teleport.rs2 map_findsquare(tele_coord, 0, 2, lineofwalk)
+COINS_OBJ	995	cache dump.obj [coins] (osrs-dumps rev 241); LC alchemy.rs2 is_alchable: coins cannot be alched
+STALL_DELAY	1	OR ThievingScript.kt stealFromStall: arriveDelay, then delay(2) before the loot
+CHEST_DISARM_DELAY	5	LC trapped_chest.rs2 disarm_trapped_chest: p_delay(1) three times, the loot six ticks after the op (OpenRune has no chests)
+CHEST_LOOTED_DELAY	2	LC trapped_chest.rs2 disarm_trapped_chest: p_delay(2) after the loot, then the respawn_ticks loc_change
+ALTAR_OFFER_FIRST	0	OR GildedAltarEvents.kt weakQueue(prayer_altar_sacrifice, 1) from the oplocu (after the queue pass): the first offering next tick
+ALTAR_OFFER_REPEAT	2	OR GildedAltarEvents.kt weakQueue(prayer_altar_sacrifice, 4) from inside the queue pass, decremented on the tick it is added (rsmod PlayerQueueProcessor): one bone every 3 ticks
+LOCKPICK_OBJ	1523	cache obj.sym [lockpick] (osrs-dumps rev 241); LC trapped_chest.rs2 attempt_locked_chest: the Pick-lock chest needs a lockpick held
+GAUNTLETS_OF_COOKING_OBJ	775	cache obj.sym [gauntlets_of_cooking] (wiki_item_ids Cooking gauntlets 775); wiki Cooking gauntlets: worn, lower burn rates (SKILL_TIER_GAUNTLETS chart rows)
+HERB_CLEAN_TICKS	2	wiki Herblore training Herb cleaning: Clean cleans every herb of the kind, up to 3,000 per hour (2 ticks each); OR CleaningHerbsEvents.kt weakQueue(herblore_clean, 1) from opheld1 (the first clean the same tick, the queue pass runs after the held op) and weakQueue(2) from inside the queue, which by the ALTAR_OFFER_REPEAT convention would be one per tick: the 2-tick repeat rests on the wiki rate alone
+GRIND_TICKS	3	wiki Pestle and mortar: auto-crushing grinds every three game ticks (since 14 August 2014 one use grinds every one of the item held); lostcity herblore.rs2 [proc,grind_ingredient] grinds the first in the op
+COLOURED_LOG_SUCCESS	256	wiki Fire Trivia: logs coloured with gnomish firelighters cannot fail to light at any level (threshold 256 of 256)
+NEST_DESPAWN_TICKS	200	OR WoodcuttingSideDropsScript.kt NEST_DESPAWN 200, private to the cutter
+NEST_REVEAL_TICKS	100	rsmod/LostCity lootdrop_duration reveal 100 (DEVIATION 21 convention for drops private to a receiver)
+MINING_GUILD_BOOST	7	wiki Mining Guild Members area: invisible +7 Mining (OR MiningLevelBoosts.kt gives it over all of area.mining_guild, which covers the whole Dwarven Mine: not used)
+MINING_GUILD_RESPAWN_DIV	2	wiki Mining Guild Members area: the respawn time for rocks mined in this area is halved (wiki Iron rocks: 5.4 s, 2.4 s in the members area)
+HOME_TELEPORT_LAND	24	wiki Lumbridge Home Teleport speed 24 ticks; OR SpellTeleportScript.kt HomeTeleportLandingTick 24 (the jump 24 ticks after the cast, busy from the last stage on)
+HOME_TELEPORT_COOLDOWN	3000	wiki Lumbridge Home Teleport cooldown 3,000 ticks (30 minutes), counted from the landing (OR sets aide_tele_timer only when it teleports)
+HOME_TELEPORT_RADIUS	1	OR SpellTeleportScript.kt Home landingRadius 1 (mapFindSquareLineOfWalk)
+COMBAT_ACTIVE_TICKS	8	rsmod Constants.combat_activecombat_delay 8: isInCombat while the last attack on the player is that recent (OR castHomeTeleport refuses then; wiki: cannot be used while in combat)
+PURE_ESSENCE_LEVEL	30	wiki Rune Essence (rock): members with at least 30 Mining mine pure essence; OR MiningProductPrepareScript.kt applyEssenceUpgrade miningLvl >= 30
+ESSENCE_MINE_X	2910	OR RuneEssenceTeleport.kt RUNE_ESSENCE_MINE CoordGrid(2910, 4832)
+ESSENCE_MINE_Y	4832	OR RuneEssenceTeleport.kt RUNE_ESSENCE_MINE
+ESSENCE_MINE_RADIUS	20	OR RuneEssenceTeleport.kt LANDING_RADIUS 20 (mapFindSquareNone)
+ESSENCE_JUMP_DELAY	0	OR RuneEssenceTeleport.kt delay(1) after the agent's curse_impact, then telejump (the jump three ticks after a Teleport op, one tick after a portal op)
+ESSENCE_TELEPORT_IMPACT	1	OR RuneEssenceTeleport.kt the agent's curse_impact two ticks after the op (w_delay 1)
+SHEAR_DELAY	1	OR Sheep.kt shearSheep delay(1) twice: the wool two ticks after the op (w_delay 1)
+GOLDSMITH_GOLD_BAR_XP	562	wiki Goldsmith gauntlets: worn, smelting gold ore into a gold bar gives 56.2 xp instead of 22.5, and Superheat Item on gold ore 56.2 Smithing xp
+CHAOS_BOLT_BONUS	3	wiki Chaos gauntlets: worn, +3 to the max hit of every bolt spell, before the magic damage multiplier
+LOC_SPELL_REPEAT	6	wiki Charge Air Orb: speed 3 ticks (6 on autocast), "it will autocast every 3.6 seconds"
+ECTO_SLIME_TICKS	3	2009scape EctoplasmFillPlugin Pulse(3): one bucket of slime every 3 ticks until no bucket is held (wiki Ectofuntus: using a bucket on the pool fills every bucket held)
+ECTO_GRIND_FIRST	16	2009scape BoneGrinderListener: fill (ahoy_bone_dump 94 cycles, 4 ticks) +1, walk 2, wind (ahoy_bone_grind 28 cycles x maxloops 3, 3 ticks) +1, walk 2, empty (ahoy_fillbucket_bonedust 75 cycles, 3 ticks): the bonemeal 16 ticks after the use
+ECTO_GRIND_TICKS	21	2009scape BoneGrinderListener: the empty +1 and a walk of 4 back to the loader after the bonemeal, a bone every 21 ticks (wiki Bone grinder: every bone of the kind held is processed, since 20 August 2015)
+ECTO_WORSHIP_TICKS	6	ahoy_prayer 162 cycles (osrs-dumps dump.seq, OpenRune tickDuration ceil(cycles * 20 / 600)) between sets; 2009scape PhasmatysZone worship takes one set in the op. One Worship takes every set held (wiki Ectofuntus: click on it to consume each set)
+ECTO_TOKENS	5	wiki Ectofuntus: 5 ecto-tokens per worship, claimed from a ghost disciple
+ECTO_TOKEN_CAP	1000	wiki Ectofuntus: once 1000 tokens are owed, worship refuses until they are collected (since 13 July 2017)

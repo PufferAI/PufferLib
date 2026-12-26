@@ -1,0 +1,656 @@
+# A Taste of Hope. Cache dbrow quest_tasteofhope (varbit myq4 0..165, endstate 165, 1 QP,
+# Drakan's medallion unlimited Ver Sinhaza / Darkmeyer / Slepe teleports, Ivandis flail,
+# Tome of Experience for 3x 2,500 XP in any skill >= 35).
+# Prereqs: Darkness of Hallowvale; 48 Crafting, 45 Agility, 40 Attack, 40 Herblore, 38 Slayer.
+# Sources: OSRS Wiki A Taste of Hope / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_tasteofhope
+
+unlock ivandis_flail var myq4 >= 135
+unlock drakans_medallion quest_tasteofhope
+wear ivandis_flail ivandis_flail
+wear drakans_medallion drakans_medallion
+
+world pestle_and_mortar emerald chisel cosmicrune airrune silver_sickle_blessed blisterwood_flail
+world burgh_rod_command_final_10 burgh_rod_command_final_9 burgh_rod_command_final_8 burgh_rod_command_final_7 burgh_rod_command_final_6
+world burgh_rod_command_final_5 burgh_rod_command_final_4 burgh_rod_command_final_3 burgh_rod_command_final_2 burgh_rod_command_final_1
+
+objset toh_rods burgh_rod_command_final_10 burgh_rod_command_final_9 burgh_rod_command_final_8 burgh_rod_command_final_7 burgh_rod_command_final_6 burgh_rod_command_final_5 burgh_rod_command_final_4 burgh_rod_command_final_3 burgh_rod_command_final_2 burgh_rod_command_final_1
+
+var toh_ranis_spec 2
+
+area toh_ranis_arena 2060 4875 2090 4905 0
+
+# ---------- Triggers ----------
+
+on talk myq4_garth_vis -> toh_garth
+on talk myq4_flaygian_visible -> toh_flaygian
+on talk myq4_safalaan_visible -> toh_safalaan
+on talk myq4_kael_visible -> toh_kael_hideout
+on talk myq4_kael_visible_noweapon -> toh_kael_theatre
+
+on oploc myq4_serafina_stairs_down "Climb-down" -> toh_serafina_down
+on oploc myq4_serafina_stairs_up "Climb-up" -> toh_serafina_up
+on oploc myq4_herb_barrel "Search" -> toh_herb_barrel
+on oploc myq4_meat_crate "Search" -> toh_meat_crate
+on oploc myq4_pestle_crate "Search" -> toh_pestle_crate
+on oploc myq4_vial_crate "Search" -> toh_vial_crate
+on oploc myq4_chest_closed "Open" -> toh_serafina_chest
+
+on useheld pestle_and_mortar myq4_meat -> toh_crush_meat
+on useheld myq4_herb myq4_blood_vial -> toh_brew_unf
+on useheld myq4_meat_crushed myq4_potion_unfinished -> toh_brew_blood_pot
+on opheld myq4_flaygian_notes "Read" -> toh_read_flaygian
+on opheld myq4_serafina_book "Read" -> toh_read_diary
+on opheld myq4_notes "Read" -> toh_read_notes
+
+on kill myq4_abomination -> toh_abomination_killed
+
+on oploc myq4_hideout_trapdoor "Open" -> toh_new_hideout_in
+on oploc myq4_hideout_exit "Climb-up" -> toh_new_hideout_out
+on oploc myq4_sickle_crate "Search" -> toh_sickle_crate
+on oploc myq4_chain_crate "Search" -> toh_chain_crate
+
+on useheld emerald silver_sickle_blessed -> toh_craft_emerald_sickle
+on useheld cosmicrune silver_sickle_emerald -> toh_enchant_emerald_sickle
+on useheld myq4_chain silver_sickle_enchanted -> toh_forge_ivandis_flail
+
+on oploc myq4_citizen_10_op "Escape" -> toh_ranis_escape
+on oploc myq4_citizen_10_op "Quick-escape" -> toh_ranis_escape
+on hitnpc myq4_ranis_vampyre_combat -> toh_ranis_hit
+on hitnpc myq4_ranis_vampyre_combat_enrage -> toh_ranis_enrage_hit
+on kill myq4_ranis_vampyre_combat -> toh_ranis_p1_killed
+on kill myq4_ranis_vampyre_combat_enrage -> toh_ranis_p2_killed
+
+on opheld drakans_medallion "Teleport" -> toh_medallion_tele
+on opheld myq4_xp_tome "Read" -> toh_tome_read
+
+# ---------- Act 1: Garth (Theatre of Blood) & Safalaan / Flaygian ----------
+
+toh_garth:
+  if status quest_tasteofhope done -> toh_garth_done
+  if var progress >= 10 -> toh_garth_remind
+  npc "You there! Are you the adventurer who works with the Myreque? Ver Sinhaza and Meiyerditch are under martial law under Ranis Drakan!"
+  ifnot status quest_darknessofhallowvale done -> toh_noreq
+  ifnot stat crafting >= 48 -> toh_noreq
+  ifnot stat agility >= 45 -> toh_noreq
+  ifnot stat attack >= 40 -> toh_noreq
+  ifnot stat herblore >= 40 -> toh_noreq
+  ifnot stat slayer >= 38 -> toh_noreq
+  menu "Start A Taste of Hope?"
+    "Yes, I'll check on Safalaan and the Myreque." -> toh_start_yes
+    "Not right now." -> end
+
+toh_noreq:
+  npc "This mission is deadly. You need Darkness of Hallowvale, 48 Crafting, 45 Agility, 40 Attack, 40 Herblore, and 38 Slayer."
+  end
+
+toh_start_yes:
+  player "Yes, I'll check on Safalaan and the Myreque."
+  set progress 10
+  npc "Hurry back to the Meiyerditch Myreque hideout and speak with Safalaan and Flaygian Screwte before Ranis Drakan wipes them out!"
+  end
+
+toh_garth_remind:
+  npc "Head into the Meiyerditch Myreque hideout and speak with Safalaan and Flaygian Screwte."
+  end
+
+toh_garth_done:
+  npc "You actually brought down Ranis Drakan! May your Drakan's medallion serve you well across Sanguinesti."
+  end
+
+toh_safalaan_old_hideout:
+  if var progress >= 75 -> toh_saf_old_serafina
+  if var progress == 30 -> toh_saf_old_flaygian
+  if var progress == 10 -> toh_saf_old_brief
+  npc "Keep your guard up. Ranis Drakan's patrols are searching every alley in Meiyerditch."
+  end
+
+toh_saf_old_brief:
+  player "Garth sent me from outside the Theatre of Blood! What is Ranis Drakan planning?"
+  npc "Ranis Drakan is hunting down every last member of the Myreque. Speak with Flaygian Screwte right here in the hideout. He has found a lead on my mother Serafina's old house."
+  set progress 30
+  end
+
+toh_saf_old_flaygian:
+  npc "Speak with Flaygian Screwte here in the basecamp about Serafina's house."
+  end
+
+toh_saf_old_serafina:
+  npc "Meet me in the basement of Serafina's house to the north-west!"
+  end
+
+toh_flaygian:
+  if var progress >= 75 -> toh_flaygian_remind
+  ifnot var progress >= 30 -> toh_flaygian_early
+  ifnot slots >= 1 -> toh_inv_full
+  player "Safalaan said you found a lead on Serafina's old house."
+  npc "Aye. Take my notes and head north-west to Serafina's abandoned house in Meiyerditch. Safalaan is already heading to the basement there to search for clues."
+  give myq4_flaygian_notes 1
+  set progress 75
+  end
+
+toh_flaygian_remind:
+  npc "Head to Serafina's house to the north-west and meet Safalaan in the basement."
+  end
+
+toh_flaygian_early:
+  npc "Speak to Safalaan first, adventurer."
+  end
+
+toh_read_flaygian:
+  mesbox "Flaygian's Notes: Serafina's house stands north-west of the hideout. Descend the stairs to the cellar to search for her diary and haemalchemy reagents."
+  end
+
+# ---------- Act 2: Serafina's House, Blood Potion & Abomination ----------
+
+toh_serafina_down:
+  tele 3594 9673 0
+  mes "You descend into the dark cellar beneath Serafina's house."
+  end
+
+toh_serafina_up:
+  tele 3593 3272 0
+  end
+
+toh_herb_barrel:
+  ifnot var progress >= 75 -> end
+  if owns myq4_herb -> toh_search_empty
+  ifnot slots >= 1 -> toh_inv_full
+  give myq4_herb 1
+  mes "You find a Mysterious herb inside the barrel."
+  end
+
+toh_meat_crate:
+  ifnot var progress >= 75 -> end
+  if owns myq4_meat -> toh_search_empty
+  if owns myq4_meat_crushed -> toh_search_empty
+  ifnot slots >= 1 -> toh_inv_full
+  give myq4_meat 1
+  mes "You find a piece of Mysterious meat inside the crate."
+  end
+
+toh_pestle_crate:
+  if has pestle_and_mortar 1 -> toh_search_empty
+  ifnot slots >= 1 -> toh_inv_full
+  give pestle_and_mortar 1
+  mes "You take a pestle and mortar from the crate."
+  end
+
+toh_vial_crate:
+  ifnot var progress >= 75 -> end
+  if owns myq4_blood_vial -> toh_search_empty
+  if owns myq4_potion_unfinished -> toh_search_empty
+  if owns myq4_potion -> toh_search_empty
+  ifnot slots >= 1 -> toh_inv_full
+  give myq4_blood_vial 1
+  mes "You recover a sealed Vial of blood from the crate."
+  end
+
+toh_serafina_chest:
+  ifnot var progress >= 75 -> toh_chest_locked
+  if owns myq4_serafina_book & owns myq4_notes -> toh_search_empty
+  ifnot slots >= 2 -> toh_inv_full
+  ifnot owns myq4_serafina_book -> toh_give_diary
+  goto toh_give_notes_chk
+
+toh_give_diary:
+  give myq4_serafina_book 1
+  goto toh_give_notes_chk
+
+toh_give_notes_chk:
+  ifnot owns myq4_notes -> toh_give_notes
+  mes "You find Serafina's Old diary inside the chest."
+  end
+
+toh_give_notes:
+  give myq4_notes 1
+  mes "You open the chest and recover Serafina's Old diary and Old notes!"
+  end
+
+toh_chest_locked:
+  mes "The dusty chest is jammed shut."
+  end
+
+toh_search_empty:
+  mes "You find nothing else of use here."
+  end
+
+toh_crush_meat:
+  ifnot stat herblore >= 40 -> toh_need_herb
+  take myq4_meat 1
+  give myq4_meat_crushed 1
+  mes "You crush the mysterious meat with your pestle and mortar."
+  end
+
+toh_brew_unf:
+  ifnot stat herblore >= 40 -> toh_need_herb
+  take myq4_herb 1
+  take myq4_blood_vial 1
+  give myq4_potion_unfinished 1
+  mes "You steep the mysterious herb in the vial of blood."
+  end
+
+toh_brew_blood_pot:
+  ifnot stat herblore >= 40 -> toh_need_herb
+  take myq4_meat_crushed 1
+  take myq4_potion_unfinished 1
+  give myq4_potion 1
+  mes "You stir the crushed meat into the unfinished blood potion, creating a Blood potion!"
+  end
+
+toh_need_herb:
+  mes "You need level 40 Herblore to prepare the blood potion."
+  end
+
+toh_read_diary:
+  set myq4_serafina_book 1
+  mesbox "Serafina's Diary: She fell in love with a vampyre noble and bore Safalaan, half-human and half-Icyene. Vanstrom Klause murdered her and twisted her experiments into an Abomination."
+  end
+
+toh_read_notes:
+  mesbox "Old Notes: Only a weapon binding blessed silver, an enchanted emerald sickle, a sturdy chain, and Ivandis Seergaze's rod can shatter the guard of a senior Drakan vampyre."
+  end
+
+toh_safalaan:
+  if status quest_tasteofhope done -> toh_saf_done
+  if var progress == 155 -> toh_saf_finish
+  if var progress >= 135 -> toh_saf_ranis_remind
+  if var progress >= 110 -> toh_saf_flail_brief
+  if var progress == 90 -> toh_saf_relocate
+  if var progress == 85 -> toh_saf_abom_respawn
+  if var progress == 80 -> toh_saf_basement_check
+  if var progress == 75 -> toh_saf_basement_start
+  npc "Stay sharp, friend. Ranis Drakan's hunters are everywhere."
+  end
+
+toh_saf_basement_start:
+  player "Safalaan, I found Serafina's house! What are we looking for?"
+  npc "Search the cellar crates and chest for my mother's diary, and brew the Blood potion from the reagents hidden down here. Show them to me when you are ready."
+  set progress 80
+  end
+
+toh_saf_basement_check:
+  ifnot has myq4_potion 1 -> toh_saf_need_pot
+  ifnot has myq4_serafina_book 1 -> toh_saf_need_diary
+  take myq4_potion 1
+  set myq4_serafina_book 1
+  set progress 85
+  spawn myq4_abomination 3598 9675 0
+  mes "A horrific Abomination bursts from the shadows of Serafina's cellar! Defeat it!"
+  end
+
+toh_saf_abom_respawn:
+  if npc_near myq4_abomination 15 -> toh_saf_abom_busy
+  spawn myq4_abomination 3598 9675 0
+  mes "The Abomination lunges out of the shadows again!"
+  end
+
+toh_saf_abom_busy:
+  npc "Watch out! Defeat the Abomination first!"
+  end
+
+toh_saf_need_pot:
+  npc "Search the barrels and crates for the vial of blood, mysterious herb, and mysterious meat, then brew the Blood potion."
+  end
+
+toh_saf_need_diary:
+  npc "Open the chest in the cellar to recover my mother's diary."
+  end
+
+toh_abomination_killed:
+  ifnot var progress == 85 -> end
+  set progress 90
+  mes "The Abomination collapses! Speak with Safalaan."
+  end
+
+toh_saf_relocate:
+  player "The Abomination is dead, and your mother's diary tells the whole truth."
+  npc "Thank you... Now we have a worse crisis. Ranis Drakan's spies have found our old basecamp! We are moving to a new hideout under Old Man Ral's cellar."
+  npc "Meet me, Vertida, and Kael in the new hideout beneath the trapdoor near Old Man Ral's house!"
+  set myq5_safalaan_hideout 1
+  set myq5_vertida_hideout 1
+  set myq5_kael_hideout 1
+  set progress 110
+  end
+
+# ---------- Act 3: New Hideout, Ivandis' Tomb & Forging the Ivandis Flail ----------
+
+toh_new_hideout_in:
+  ifnot var progress >= 110 -> toh_hideout_locked
+  tele 3600 9615 0
+  mes "You slip through the trapdoor into the new Meiyerditch Myreque hideout."
+  end
+
+toh_hideout_locked:
+  mes "The trapdoor is bolted from below."
+  end
+
+toh_new_hideout_out:
+  tele 3605 3214 0
+  end
+
+toh_sickle_crate:
+  if has silver_sickle_blessed 1 -> toh_search_empty
+  ifnot slots >= 1 -> toh_inv_full
+  give silver_sickle_blessed 1
+  mes "You take a spare Silver sickle (b) from the crate."
+  end
+
+toh_chain_crate:
+  if owns myq4_chain -> toh_search_empty
+  ifnot slots >= 1 -> toh_inv_full
+  give myq4_chain 1
+  mes "You find a sturdy silver Chain inside the crate."
+  end
+
+toh_saf_flail_brief:
+  if var progress >= 130 -> toh_saf_forge_hint
+  if var progress >= 120 -> toh_saf_tomb_hint
+  npc "To defeat Ranis Drakan, we must upgrade the Rod of Ivandis into the Ivandis Flail! Take a Chain and Silver sickle (b) from the crates here."
+  npc "Speak to Veliaf in Burgh de Rott cellar if you need a Rod of Ivandis, then inspect Ivandis Seergaze's coffin in his tomb to learn the flail binding."
+  end
+
+toh_saf_tomb_hint:
+  npc "Inspect Ivandis Seergaze's ancient coffin in Ivandis' Tomb beneath the Hollows cave to learn the secret of forging the Ivandis flail."
+  end
+
+toh_saf_forge_hint:
+  npc "Attach an emerald to a Silver sickle (b), enchant it with a cosmic rune, and bind it with the Chain and Rod of Ivandis to forge the Ivandis flail!"
+  end
+
+toh_vertida:
+  if status quest_tasteofhope done -> sotf_vertida
+  npc "Stay safe, friend. Once we forge the Ivandis flail, Ranis Drakan will pay for what he has done to Meiyerditch."
+  end
+
+toh_kael_hideout:
+  npc "We'll make Ranis Drakan regret hunting the Myreque."
+  end
+
+toh_veliaf:
+  if var progress >= 120 -> toh_veliaf_remind
+  ifnot var progress >= 110 -> toh_veliaf_early
+  player "Veliaf, Safalaan says we need to upgrade the Rod of Ivandis into an Ivandis flail to defeat Ranis Drakan!"
+  npc "Then take Ivandis's legacy and make it stronger! Visit Ivandis Seergaze's coffin in his tomb to invoke the ancient binding, then forge the Ivandis flail!"
+  set myq4_veliaf_rod 1
+  set progress 120
+  if carries toh_rods -> end
+  ifnot slots >= 1 -> toh_inv_full
+  give burgh_rod_command_final_10 1
+  mes "Veliaf hands you a spare Rod of Ivandis (10)."
+  end
+
+toh_veliaf_remind:
+  npc "Visit Ivandis's coffin in his tomb, forge the Ivandis flail, and bring down Ranis Drakan!"
+  end
+
+toh_veliaf_early:
+  npc "Word reached me from Ver Sinhaza that Garth outside the Theatre of Blood is looking for you."
+  end
+
+toh_coffin_inspect:
+  set progress 130
+  mesbox "Engraved inside Ivandis Seergaze's coffin is the sacred schematic: socket a cut emerald into a Silver sickle (b), enchant it with a cosmic rune, and bind it to the Rod of Ivandis with a silver Chain to forge the Ivandis flail!"
+  end
+
+toh_craft_emerald_sickle:
+  ifnot stat crafting >= 48 -> toh_need_cra
+  ifnot has chisel 1 -> toh_need_chisel
+  take emerald 1
+  take silver_sickle_blessed 1
+  give silver_sickle_emerald 1
+  xp crafting 20
+  mes "You set the emerald into the blessed silver sickle, crafting an Emerald sickle (b)."
+  end
+
+toh_enchant_emerald_sickle:
+  ifnot stat magic >= 27 -> toh_need_mag
+  take cosmicrune 1
+  take silver_sickle_emerald 1
+  give silver_sickle_enchanted 1
+  xp magic 37
+  mes "You channel emerald enchantment magic into the blade, creating an Enchanted emerald sickle (b)!"
+  end
+
+toh_forge_ivandis_flail:
+  ifnot var progress >= 130 -> toh_flail_not_yet
+  ifnot stat attack >= 40 & stat slayer >= 38 -> toh_flail_need_stats
+  ifnot carries toh_rods -> toh_flail_need_rod
+  take myq4_chain 1
+  take silver_sickle_enchanted 1
+  give ivandis_flail 1
+  ifnot var progress >= 135 -> toh_flail_adv
+  objbox ivandis_flail "You bind the Enchanted emerald sickle (b) and chain to the Rod of Ivandis, forging the Ivandis flail!"
+  end
+
+toh_flail_adv:
+  set progress 135
+  objbox ivandis_flail "You forge the Ivandis flail! Meet Kael Forshaw outside the Theatre of Blood to confront Ranis Drakan!"
+  end
+
+toh_need_cra:
+  mes "You need level 48 Crafting to craft an Emerald sickle (b)."
+  end
+
+toh_need_chisel:
+  mes "You need a chisel to socket the emerald into the silver sickle."
+  end
+
+toh_need_mag:
+  mes "You need level 27 Magic to enchant the Emerald sickle (b)."
+  end
+
+toh_flail_not_yet:
+  mes "Inspect Ivandis Seergaze's coffin in his tomb to learn how to bind the flail first."
+  end
+
+toh_flail_need_stats:
+  mes "You need 40 Attack and 38 Slayer to forge and wield the Ivandis flail."
+  end
+
+toh_flail_need_rod:
+  mes "You need a Rod of Ivandis to forge the Ivandis flail."
+  end
+
+# ---------- Act 4: Ranis Drakan Boss Fight & Completion ----------
+
+toh_saf_ranis_remind:
+  npc "Kael is waiting outside the Theatre of Blood! Wield your Ivandis flail and strike down Ranis Drakan!"
+  end
+
+toh_kael_theatre:
+  if var progress == 140 -> toh_kael_reenter
+  ifnot var progress == 135 -> toh_kael_wait
+  player "Kael! I have forged the Ivandis flail. Where is Ranis Drakan?"
+  npc "Ranis has ambushed our scouts in Ver Sinhaza! Equip your Ivandis flail, pray Protect from Melee, and beware his blood haze blast!"
+  menu "Confront Ranis Drakan?"
+    "Fight Ranis Drakan!" -> toh_launch_ranis
+    "I need a moment to prepare." -> end
+
+toh_kael_reenter:
+  npc "Ranis Drakan is still tearing through Ver Sinhaza! Ready to go back in?"
+  menu "Fight Ranis Drakan?"
+    "Fight Ranis Drakan!" -> toh_launch_ranis
+    "Not yet." -> end
+
+toh_kael_wait:
+  npc "Forge the Ivandis flail before taking on Ranis Drakan!"
+  end
+
+toh_launch_ranis:
+  set progress 140
+  set toh_ranis_spec 0
+  tele 2075 4888 0
+  spawn myq4_ranis_vampyre_combat 2075 4893 0
+  mes "Ranis Drakan descends in a swirl of crimson mist! Wield your Ivandis flail!"
+  end
+
+toh_ranis_escape:
+  despawn myq4_ranis_vampyre_combat
+  despawn myq4_ranis_vampyre_combat_enrage
+  tele 3658 3220 0
+  mes "You escape from Ranis Drakan back to Ver Sinhaza."
+  end
+
+toh_ranis_hit:
+  if worn ivandis_flail -> toh_ranis_hit_ok
+  if worn blisterwood_flail -> toh_ranis_hit_ok
+  nohit
+  mes "Only the Ivandis flail can pierce Ranis Drakan's vampyric armour!"
+  end
+
+toh_ranis_hit_ok:
+  if var toh_ranis_spec == 0 -> toh_ranis_s0
+  if var toh_ranis_spec == 1 -> toh_ranis_s1
+  set toh_ranis_spec 0
+  end
+
+toh_ranis_s0:
+  set toh_ranis_spec 1
+  mes "Ranis Drakan gathers swirling dark blood mist around him!"
+  end
+
+toh_ranis_s1:
+  set toh_ranis_spec 2
+  mes "Ranis Drakan unleashes a wave of blistering vampyric blood mist!"
+  queue 3 toh_ranis_blast
+  end
+
+toh_ranis_blast:
+  ifnot in toh_ranis_arena -> end
+  ifnot var progress == 140 -> end
+  damage 15
+  mes "Ranis Drakan's blood mist scorches you!"
+  end
+
+toh_ranis_p1_killed:
+  ifnot var progress == 140 -> end
+  set toh_ranis_spec 0
+  spawn myq4_ranis_vampyre_combat_enrage 2075 4893 0
+  mes "Ranis Drakan roars in fury and enters an enraged frenzy!"
+  end
+
+toh_ranis_enrage_hit:
+  if worn ivandis_flail -> end
+  if worn blisterwood_flail -> end
+  nohit
+  mes "Only the Ivandis flail can harm the enraged Ranis Drakan!"
+  end
+
+toh_ranis_p2_killed:
+  ifnot var progress == 140 -> end
+  set progress 155
+  tele 3600 9615 0
+  mesbox "Ranis Drakan crumbles to ash before the Ivandis flail! Return to Safalaan Hallow right here in the New Hideout."
+  end
+
+toh_saf_finish:
+  ifnot slots >= 2 -> toh_inv_full
+  player "Safalaan, Ranis Drakan is dead!"
+  npc "You did it! Though we grieve for Flaygian Screwte, you have given all of Morytania a taste of hope."
+  npc "Take Ranis's Drakan's medallion for unlimited teleports across Ver Sinhaza, plus this Tome of Experience. Veliaf has moved to Slepe to investigate a new threat."
+  give drakans_medallion 1
+  give myq4_xp_tome 1
+  set myq5_veliaf_location 1
+  complete
+  end
+
+toh_saf_done:
+  if owns drakans_medallion -> toh_saf_done_hi
+  ifnot slots >= 1 -> toh_inv_full
+  give drakans_medallion 1
+  npc "Lost your Drakan's medallion? Here is another."
+  end
+
+toh_saf_done_hi:
+  npc "With Ranis Drakan gone, Veliaf has travelled to Slepe. Seek him out when you are ready for the next step."
+  end
+
+# ---------- Drakan's Medallion & Tome of Experience (3x 2,500 XP >= 35) ----------
+
+toh_medallion_tele:
+  ifnot status quest_tasteofhope done -> toh_medallion_locked
+  menu "Drakan's Medallion Teleport"
+    "Ver Sinhaza" -> toh_tele_sinhaza
+    "Darkmeyer" -> toh_tele_darkmeyer
+    "Slepe" -> toh_tele_slepe
+    "Cancel" -> end
+
+toh_medallion_locked:
+  mes "You must complete A Taste of Hope to use Drakan's medallion."
+  end
+
+toh_tele_sinhaza:
+  tele 3649 3230 0
+  mes "Drakan's medallion teleports you to Ver Sinhaza."
+  end
+
+toh_tele_darkmeyer:
+  ifnot status quest_sinsofthefather done -> toh_tele_darkmeyer_locked
+  tele 3592 3337 0
+  mes "Drakan's medallion teleports you to Darkmeyer."
+  end
+
+toh_tele_darkmeyer_locked:
+  mes "You must complete Sins of the Father before teleporting to Darkmeyer."
+  end
+
+toh_tele_slepe:
+  tele 3732 3315 0
+  mes "Drakan's medallion teleports you to Slepe."
+  end
+
+toh_tome_read:
+  if var myq4_xp_reward >= 3 -> toh_tome_empty
+  mesbox "The Tome of Experience holds 3 chapters worth 2,500 XP each in any skill of level 35 or higher."
+  menu "Choose a skill for 2,500 XP (requires level 35)"
+    "Attack" -> toh_tome_att
+    "Agility" -> toh_tome_agi
+    "Herblore" -> toh_tome_herb
+    "Slayer" -> toh_tome_slay
+    "Cancel" -> end
+
+toh_tome_att:
+  ifnot stat attack >= 35 -> toh_tome_need_35
+  xp attack 2500
+  goto toh_tome_step
+
+toh_tome_agi:
+  ifnot stat agility >= 35 -> toh_tome_need_35
+  xp agility 2500
+  goto toh_tome_step
+
+toh_tome_herb:
+  ifnot stat herblore >= 35 -> toh_tome_need_35
+  xp herblore 2500
+  goto toh_tome_step
+
+toh_tome_slay:
+  ifnot stat slayer >= 35 -> toh_tome_need_35
+  xp slayer 2500
+  goto toh_tome_step
+
+toh_tome_step:
+  add myq4_xp_reward 1
+  if var myq4_xp_reward >= 3 -> toh_tome_finish
+  mes "You absorb 2,500 experience from the Tome of Experience!"
+  end
+
+toh_tome_finish:
+  take myq4_xp_tome 1
+  mes "You absorb the final 2,500 experience from the Tome of Experience, and it crumbles to dust."
+  end
+
+toh_tome_empty:
+  take myq4_xp_tome 1
+  mes "The Tome of Experience has no remaining chapters."
+  end
+
+toh_tome_need_35:
+  mes "You need at least level 35 in that skill to read this chapter."
+  end
+
+toh_inv_full:
+  mes "You don't have enough free inventory space."
+  end

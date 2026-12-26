@@ -1,0 +1,4338 @@
+# https://oldschool.runescape.wiki/api.php bucket infobox_monster (page_name, id, slayer_level, slayer_experience, slayer_category, hitpoints), fetched 1793907850 with User-Agent 'pufferlib-osrs-world-bake/1 (research)'
+id	page	slayer_level	slayer_xp	hitpoints	categories
+1	Molanisk	39	52	52	Molanisks
+2	Aberrant spectre	60	90	90	Aberrant Spectres
+3	Aberrant spectre	60	90	90	Aberrant Spectres
+4	Aberrant spectre	60	90	90	Aberrant Spectres
+5	Aberrant spectre	60	90	90	Aberrant Spectres
+6	Aberrant spectre	60	90	90	Aberrant Spectres
+7	Aberrant spectre	60	90	90	Aberrant Spectres
+8	Nechryael	80	105	105	Nechryael
+10	Death spawn	1		60	
+11	Nechryael	80	105	105	Nechryael
+26	Zombie	1	22	22	Zombies
+27	Zombie	1	22	22	Zombies
+28	Zombie	1	22	22	Zombies
+29	Zombie	1	22	22	Zombies
+30	Zombie	1	22	22	Zombies
+31	Zombie	1	22	22	Zombies
+32	Zombie	1	22	22	Zombies
+34	Zombie	1	22	22	Zombies
+37	Zombie	1	22	22	Zombies
+38	Zombie	1	22	22	Zombies
+39	Zombie	1	22	22	Zombies
+40	Zombie	1	22	22	Zombies
+41	Zombie	1	22	22	Zombies
+42	Zombie	1	24	24	Zombies
+43	Zombie	1	24	24	Zombies
+44	Zombie	1	24	24	Zombies
+45	Zombie (Wilderness)	1	24	24	Zombies
+46	Zombie (Wilderness)	1	24	24	Zombies
+47	Zombie (Wilderness)	1	24	24	Zombies
+48	Zombie (Wilderness)	1	24	24	Zombies
+49	Zombie	1	30	30	Zombies
+50	Zombie	1	30	30	Zombies
+51	Zombie	1	30	30	Zombies
+52	Zombie	1	30	30	Zombies
+54	Zombie	1	30	30	Zombies
+55	Zombie	1	30	30	Zombies
+56	Zombie	1	30	30	Zombies
+57	Zombie	1	30	30	Zombies
+58	Zombie	1	30	30	Zombies
+59	Zombie (Wilderness)	1	30	30	Zombies
+60	Zombie (Wilderness)	1	30	30	Zombies
+61	Zombie (Wilderness)	1	30	30	Zombies
+62	Zombie (Wilderness)	1	30	30	Zombies
+63	Zombie (Wilderness)	1	30	30	Zombies
+64	Zombie (Entrana Dungeon)	1	30	30	Zombies
+65	Zombie (Entrana Dungeon)	1	30	30	Zombies
+66	Zombie (Entrana Dungeon)	1	30	30	Zombies
+67	Zombie (Entrana Dungeon)	1	30	30	Zombies
+68	Zombie (Entrana Dungeon)	1	30	30	Zombies
+69	Summoned Zombie	1	22	22	Zombies
+70	Skeleton	1	29	29	Skeletons
+71	Skeleton	1	29	29	Skeletons
+72	Skeleton	1	29	29	Skeletons
+73	Skeleton	1	29	29	Skeletons
+74	Skeleton	1	24	24	Skeletons
+75	Skeleton	1	24	24	Skeletons
+76	Skeleton	1	24	24	Skeletons
+77	Skeleton	1	17	17	Skeletons
+78	Skeleton	1	17	17	Skeletons
+79	Skeleton	1	17	17	Skeletons
+80	Skeleton	1	17	17	Skeletons
+81	Skeleton	1	17	17	Skeletons
+82	Skeleton	1	59	59	Skeletons
+83	Skeleton	1	59	59	Skeletons
+84	Skeleton Mage	1	17	17	Skeletons
+85	Ghost	1	25	25	Ghosts
+86	Ghost	1	25	25	Ghosts
+87	Ghost	1	25	25	Ghosts
+88	Ghost	1	25	25	Ghosts
+89	Ghost	1	25	25	Ghosts
+90	Ghost	1	25	25	Ghosts
+91	Ghost	1	25	25	Ghosts
+92	Ghost	1	25	25	Ghosts
+93	Ghost	1	25	25	Ghosts
+95	Ghost	1	25	25	Ghosts
+97	Ghost	1	25	25	Ghosts
+99	Ghost	1	25	25	Ghosts
+100	Rock Crab	1	50	50	Crabs
+101	Rock Crab	1	50	50	Crabs
+102	Rock Crab	1	50	50	Crabs
+103	Rock Crab	1	50	50	Crabs
+104	Hellhound	1	116	116	Hellhounds
+105	Hellhound	1	116	116	Hellhounds
+106	Wolf	1	69	69	Wolves
+107	White wolf	1	34	34	Wolves
+108	White wolf	1	44	44	Wolves
+109	Big Wolf	1	74	74	Wolves
+110	Wolf	1	34	34	Wolves
+112	Wild dog	1	62	62	Dogs
+113	Wild dog	1	62	62	Dogs
+114	Guard dog	1	49	49	Dogs
+115	Big Wolf	1	74	74	Wolves
+130	Skeleton guard	1		29	
+131	Guard dog (Construction)	1		49	
+132	Hobgoblin guard	1		62	
+133	Troll (Construction)	1		120	
+134	Huge spider	1		90	
+135	Hellhound (Construction)	1		116	
+136	Ogre	1	60	60	Ogres
+137	Baby red dragon (Construction)	1		65	
+138	Kalphite soldier (Construction)	1		90	
+139	Steel dragon (Construction)	1		210	
+140	Dagannoth (Construction)	1		142	
+141	Tok-Xil (Construction)	1		60	
+142	Demon (Construction)	1		79	
+143	Rocnar	1		100	
+232	Jungle Wolf	1	70	69	Wolves
+239	King Black Dragon	1	258	240	Black Dragons;Bosses
+240	Black demon	1	157	157	Black Demons
+241	Baby blue dragon	1	50	50	Blue Dragons
+242	Baby blue dragon	1	50	50	Blue Dragons
+243	Baby blue dragon	1	50	50	Blue Dragons
+244	Baby red dragon	1	50	50	Red Dragons
+245	Baby red dragon	1	50	50	Red Dragons
+246	Baby red dragon	1	50	50	Red Dragons
+247	Red dragon	1	143.4	140	Red Dragons
+248	Red dragon	1	143.4	140	Red Dragons
+249	Red dragon	1	143.4	140	Red Dragons
+250	Red dragon	1	143.4	140	Red Dragons
+251	Red dragon	1	143.4	140	Red Dragons
+252	Black dragon	1	194.7	190	Black Dragons
+253	Black dragon	1	194.7	190	Black Dragons
+254	Black dragon	1	194.7	190	Black Dragons
+255	Black dragon	1	194.7	190	Black Dragons
+256	Black dragon	1	194.7	190	Black Dragons
+257	Black dragon	1	194.7	190	Black Dragons
+258	Black dragon	1	194.7	190	Black Dragons
+259	Black dragon	1	194.7	190	Black Dragons
+260	Green dragon	1	75	75	Green Dragons
+261	Green dragon	1	75	75	Green Dragons
+262	Green dragon	1	75	75	Green Dragons
+263	Green dragon	1	75	75	Green Dragons
+264	Green dragon	1	75	75	Green Dragons
+265	Blue dragon	1	105	105	Blue Dragons
+266	Blue dragon	1	105	105	Blue Dragons
+267	Blue dragon	1	105	105	Blue Dragons
+268	Blue dragon	1	105	105	Blue Dragons
+269	Blue dragon	1	105	105	Blue Dragons
+270	Bronze dragon	1	125	122	Metal Dragons
+271	Bronze dragon	1	125	122	Metal Dragons
+272	Iron dragon	1	169.1	165	Metal Dragons
+273	Iron dragon	1	169.1	165	Metal Dragons
+274	Steel dragon	1	215.2	210	Metal Dragons
+275	Steel dragon	1	215.2	210	Metal Dragons
+289	Ghoul	1	50	50	Ghouls
+290	Dwarf	1	16	16	Dwarves
+291	Chaos dwarf	1	61	61	Dwarves
+292	Dwarf	1	26	26	Dwarves
+294	Dwarf	1	16	16	Dwarves
+295	Dwarf	1	16	16	Dwarves
+296	Dwarf	1	12	12	Dwarves
+299	Gunthor the brave	1	35	35	
+300	Jailer	1		47	
+301	Black Heather	1	37	37	Bandits
+302	Donny the lad	1	37	37	Bandits
+303	Speedy Keith	1	37	37	Bandits
+304	Salarin the twisted	1	70	70	Chaos Druids
+319	Corporeal Beast	1		2000	
+320	Dark energy core	1	0	25	
+373	Pheasant	1		5	
+374	Pheasant	1		5	
+397	Guard (Hosidius)	1		22	
+398	Guard (Hosidius)	1		22	
+399	Guard (Hosidius)	1		22	
+400	Guard (Hosidius)	1		22	
+406	Cave crawler	10	22	22	Cave Crawlers
+407	Cave crawler	10	22	22	Cave Crawlers
+408	Cave crawler	10	22	22	Cave Crawlers
+409	Cave crawler	10	22	22	Cave Crawlers
+410	Kurask	70	97	97	Kurask
+411	Kurask	70	97	97	Kurask
+412	Gargoyle	75	105	105	Gargoyles
+413	Gargoyle	75	105	105	Gargoyles
+414	Banshee	15	22	22	Banshees
+415	Abyssal demon	85	150	150	Abyssal Demons
+416	Abyssal demon	85	150	150	Abyssal Demons
+417	Basilisk	40	75	75	Basilisks
+418	Basilisk (unused)	40	75	75	Basilisks
+419	Cockatrice	25	37	37	Cockatrice
+420	Cockatrice (unused)	25	37	37	Cockatrice
+421	Rockslug	20	27	27	Rockslugs
+422	Rockslug	20	27	27	Rockslugs
+423	Dust devil	65	105	105	Dust Devils
+427	Turoth	55	81	81	Turoth
+428	Turoth	55	79	79	Turoth
+429	Turoth	55	77	77	Turoth
+430	Turoth	55	76	76	Turoth
+433	Pyrefiend	30	45	45	Pyrefiends
+434	Pyrefiend	30	45	45	Pyrefiends
+435	Pyrefiend	30	45	45	Pyrefiends
+436	Pyrefiend	30	45	45	Pyrefiends
+437	Jelly	52	75	75	Jellies
+438	Jelly	52	75	75	Jellies
+439	Jelly	52	75	75	Jellies
+440	Jelly	52	75	75	Jellies
+441	Jelly	52	75	75	Jellies
+442	Jelly	52	75	75	Jellies
+443	Infernal Mage	45	60	60	Infernal Mages
+444	Infernal Mage	45	60	60	Infernal Mages
+445	Infernal Mage	45	60	60	Infernal Mages
+446	Infernal Mage	45	60	60	Infernal Mages
+447	Infernal Mage	45	60	60	Infernal Mages
+448	Crawling Hand	5	16	16	Crawling Hands
+449	Crawling Hand	5	16	16	Crawling Hands
+450	Crawling Hand	5	12	15	Crawling Hands
+451	Crawling Hand	5	16	16	Crawling Hands
+452	Crawling Hand	5	16	16	Crawling Hands
+453	Crawling Hand	5	19	19	Crawling Hands
+454	Crawling Hand	5	19	19	Crawling Hands
+455	Crawling Hand	5		18	Crawling Hands
+456	Crawling Hand	5	19	19	Crawling Hands
+457	Crawling Hand	5	19	19	Crawling Hands
+458	Lizard	22	40	40	Lizards
+459	Desert Lizard	22	25	25	Lizards
+460	Desert Lizard	22	25	25	Lizards
+461	Desert Lizard	22	25	25	Lizards
+462	Small Lizard	22	15	15	Lizards
+463	Small Lizard	22	15	15	Lizards
+464	Harpie Bug Swarm	33	25	25	Harpie Bug Swarms
+465	Skeletal Wyvern	72	210	200	Skeletal Wyverns
+466	Skeletal Wyvern	72	210	200	Skeletal Wyverns
+467	Skeletal Wyvern	72	210	200	Skeletal Wyverns
+468	Skeletal Wyvern	72	210	200	Skeletal Wyverns
+469	Killerwatt	37	51	51	Killerwatts
+470	Killerwatt	37	51	51	Killerwatts
+472	Ghost	1	25	25	Ghosts
+473	Ghost	1	25	25	Ghosts
+474	Ghost	1	25	25	Ghosts
+475	Wall beast	35	105	105	Wall Beasts
+476	Wall beast	35	105	105	Wall Beasts
+477	Giant frog	1		100	
+478	Big frog	1		25	
+480	Cave slime	17	25	25	Cave Slimes
+481	Cave bug	7	5	5	Cave Bugs
+483	Cave bug	7	93	93	Cave Bugs
+484	Bloodveld	50	120	120	Bloodveld
+485	Bloodveld	50	120	120	Bloodveld
+486	Bloodveld	50	120	120	Bloodveld
+487	Bloodveld	50	120	120	Bloodveld
+492	Cave kraken	87	125	125	Cave Kraken
+493	Cave kraken	87	125	125	Cave Kraken
+494	Kraken	87	255	255	Bosses;Cave Kraken
+496	Kraken	87	255	255	Bosses;Cave Kraken
+498	Smoke devil	93	185	185	Smoke Devils
+499	Thermonuclear smoke devil	93	240	240	Bosses;Smoke Devils
+505	Ghost	1	25	25	Ghosts
+506	Ghost	1	25	25	Ghosts
+507	Ghost	1	25	25	Ghosts
+508	Soulless	1		24	
+509	Death wing	1	80	80	Bats;Ghosts
+510	Dark wizard	1		24	
+511	Invrigar the Necromancer	1		24	
+512	Dark wizard	1		12	
+513	Mugger	1		8	
+514	Witch (monster)	1		10	
+515	Witch (monster)	1		10	
+516	Black Knight	1	42	42	Black Knights
+517	Black Knight	1	42	42	Black Knights
+518	Highwayman	1		13	
+519	Highwayman	1		13	
+520	Chaos druid	1	20	20	Chaos Druids
+521	Pirate	1	20	20	Pirates
+522	Pirate	1	20	20	Pirates
+523	Pirate	1	20	23	Pirates
+524	Pirate	1	20	20	Pirates
+525	Thug	1		18	
+526	Rogue	1	17	17	Rogues
+527	Monk of Zamorak	1		20	
+528	Monk of Zamorak	1		10	
+529	Monk of Zamorak	1		40	
+530	Tribesman	1		39	
+531	Dark warrior	1	17	17	Dark Warriors
+532	Chaos druid warrior	1	40	40	Chaos Druids
+537	Zygomite	57	65	65	Mutated Zygomites
+561	Sorebones	1	22	52	Zombies
+562	Sorebones	1	22	52	Zombies
+563	Zombie pirate (Harmony Island)	1	52	52	Zombies
+564	Zombie pirate (Harmony Island)	1	52	52	Zombies
+565	Zombie pirate (Harmony Island)	1	52	52	Zombies
+566	Zombie pirate (Harmony Island)	1	52	52	Zombies
+567	Zombie pirate (Harmony Island)	1	52	52	Zombies
+568	Zombie pirate (Harmony Island)	1	52	52	Zombies
+569	Zombie pirate (Harmony Island)	1	52	52	Zombies
+570	Zombie pirate (Harmony Island)	1	52	52	Zombies
+571	Zombie pirate (Harmony Island)	1	52	52	Zombies
+572	Zombie pirate (Harmony Island)	1	52	52	Zombies
+573	Zombie pirate (Harmony Island)	1	52	52	Zombies
+574	Zombie pirate (Harmony Island)	1	52	52	Zombies
+575	Zombie pirate (Harmony Island)	1	52	52	Zombies
+576	Zombie pirate (Harmony Island)	1	52	52	Zombies
+577	Zombie pirate (Harmony Island)	1	52	52	Zombies
+578	Zombie pirate (Harmony Island)	1	52	52	Zombies
+579	Zombie pirate (Harmony Island)	1	52	52	Zombies
+580	Zombie pirate (Harmony Island)	1	52	52	Zombies
+581	Zombie pirate (Harmony Island)	1	52	52	Zombies
+582	Zombie pirate (Harmony Island)	1	52	52	Zombies
+583	Zombie pirate (Harmony Island)	1	52	52	Zombies
+584	Zombie pirate (Harmony Island)	1	52	52	Zombies
+585	Zombie pirate (Harmony Island)	1	52	52	Zombies
+586	Zombie pirate (Harmony Island)	1	52	52	Zombies
+587	Zombie pirate (Harmony Island)	1	52	52	Zombies
+588	Zombie pirate (Harmony Island)	1	52	52	Zombies
+589	Zombie pirate (Harmony Island)	1	52	52	Zombies
+590	Zombie pirate (Harmony Island)	1	52	52	Zombies
+591	Zombie pirate (Harmony Island)	1	52	52	Zombies
+592	Zombie pirate (Harmony Island)	1	52	52	Zombies
+593	Zombie pirate (Harmony Island)	1	52	52	Zombies
+594	Zombie pirate (Harmony Island)	1	52	52	Zombies
+595	Zombie pirate (Harmony Island)	1	52	52	Zombies
+596	Zombie pirate (Harmony Island)	1	52	52	Zombies
+597	Zombie pirate (Harmony Island)	1	52	52	Zombies
+598	Zombie pirate (Harmony Island)	1	52	52	Zombies
+599	Zombie pirate (Harmony Island)	1	52	52	Zombies
+600	Barrelchest	1		134	
+613	Zombie pirate (Braindeath Island)	1	52	52	Zombies
+614	Zombie pirate (Braindeath Island)	1	52	52	Zombies
+615	Zombie pirate (Braindeath Island)	1	52	52	Zombies
+616	Zombie pirate (Braindeath Island)	1	52	52	Zombies
+617	Zombie pirate (Braindeath Island)	1	52	52	Zombies
+618	Zombie pirate (Braindeath Island)	1	52	52	Zombies
+619	Zombie swab	1	50	50	Zombies
+620	Zombie swab	1	50	50	Zombies
+621	Zombie swab	1	50	50	Zombies
+622	Zombie swab	1	50	50	Zombies
+623	Zombie swab	1	50	50	Zombies
+624	Zombie swab	1	50	50	Zombies
+625	Evil spirit	1		90	
+626	Fever spider	42	40	40	Fever Spiders
+639	Tyras guard	1		110	
+642	Arrg	1	150.5	140	Trolls
+643	Arrg	1	150.5	140	Trolls
+645	Ice wolf	1	70	70	Wolves
+646	Ice wolf	1	70	70	Wolves
+647	Ice wolf	1	70	70	Wolves
+648	Ice troll	1	86	80	Trolls
+649	Ice troll	1	86	80	Trolls
+650	Ice troll	1	129	100	Trolls
+651	Ice troll	1	97	90	Trolls
+652	Ice troll	1	129	100	Trolls
+653	Ice troll	1	129	100	Trolls
+654	Ice troll	1	97	90	Trolls
+655	Goblin (Goblin Village)	1	12	12	Goblins
+656	Goblin (Goblin Village)	1	12	12	Goblins
+657	Goblin (Goblin Village)	1	12	12	Goblins
+658	Goblin (Goblin Village)	1	12	12	Goblins
+659	Goblin (Goblin Village)	1	12	12	Goblins
+660	Goblin (Goblin Village)	1	12	12	Goblins
+661	Goblin (Goblin Village)	1	12	12	Goblins
+662	Goblin (Goblin Village)	1	12	12	Goblins
+663	Goblin (Goblin Village)	1	12	12	Goblins
+664	Goblin (Goblin Village)	1	12	12	Goblins
+665	Goblin (Goblin Village)	1	12	12	Goblins
+666	Goblin (Goblin Village)	1	12	12	Goblins
+667	Goblin (Goblin Village)	1	12	12	Goblins
+668	Goblin (Goblin Village)	1	12	12	Goblins
+677	Goblin (historical)	1	12	12	Goblins
+678	Goblin (historical)	1	12	12	Goblins
+680	Giant skeleton (Shadow Dungeon)	1	70	70	Skeletons
+681	Giant skeleton (Shadow Dungeon)	1	70	70	Skeletons
+682	Damis	1		90	
+683	Damis	1		200	
+685	Stranger	1		80	
+690	Bandit (Bandit Camp)	1		65	
+695	Bandit (Bandit Camp)	1		50	
+699	Ice troll	1	86	80	Trolls
+700	Ice troll	1	86	80	Trolls
+701	Ice troll	1	129	100	Trolls
+702	Ice troll	1	97	90	Trolls
+703	Ice troll	1	129	100	Trolls
+704	Ice troll	1	129	100	Trolls
+705	Ice troll	1	97	90	Trolls
+710	Ice wolf	1	70	70	Wolves
+711	Ice wolf	1	70	70	Wolves
+712	Ice wolf	1	70	70	Wolves
+713	Ice wolf	1	70	70	Wolves
+714	Ice wolf	1	70	70	Wolves
+715	Ice wolf	1	70	70	Wolves
+717	Mummy (Ancient Pyramid sarcophagus)	1		1	
+720	Mummy (Ancient Pyramid)	1		90	
+721	Mummy (Ancient Pyramid)	1		90	
+722	Mummy (Ancient Pyramid)	1		90	
+723	Mummy (Ancient Pyramid)	1		90	
+724	Mummy (Ancient Pyramid sarcophagus)	1		10	
+725	Mummy (Ancient Pyramid)	1		90	
+726	Mummy (Ancient Pyramid)	1		90	
+727	Mummy (Ancient Pyramid)	1		90	
+728	Mummy (Ancient Pyramid)	1		90	
+729	Scarabs	1	1	25	Scabarites
+734	Bandit (Pollnivneach)	1		30	
+735	Bandit (Pollnivneach)	1		30	
+736	Bandit (Pollnivneach)	1		30	
+737	Bandit (Pollnivneach)	1		30	
+738	Bandit champion	1		50	
+762	Baby Roc	1	50	50	Birds
+763	Giant Roc	1	250	250	Birds
+773	Skraeling (Etceteria)	1		1	
+774	Skraeling (Etceteria)	1		1	
+785	Me	1		45	
+786	Me	1		45	
+787	Suqah	1	107.6	105	Suqahs
+788	Suqah	1	107.6	105	Suqahs
+789	Suqah	1	107.6	105	Suqahs
+790	Suqah	1	107.6	105	Suqahs
+791	Suqah	1	107.6	105	Suqahs
+792	Suqah	1	107.6	105	Suqahs
+793	Suqah	1	107.6	105	Suqahs
+794	Scarab Mage	1	51.2	50	Scabarites
+795	Locust rider	1	92.5	90	Scabarites
+796	Locust rider	1	92.5	90	Scabarites
+797	Giant Scarab	1	137	130	Scabarites
+798	Giant Scarab	1	137	130	Scabarites
+799	Scarab Mage	1	51.2	50	Scabarites
+800	Locust rider	1	92.5	90	Scabarites
+801	Locust rider	1	92.5	90	Scabarites
+817	Elvarg	1	80	80	Green Dragons
+820	Wormbrain	1	5	5	Goblins
+823	Melzar the Mad	1		44	
+852	Icelord	1	60	60	Ice Warriors
+853	Icelord	1	60	60	Ice Warriors
+854	Icelord	1	60	60	Ice Warriors
+855	Icelord	1	60	60	Ice Warriors
+866	Zogre	1	71	71	Ogres;Zombies
+867	Zogre	1	71	71	Ogres;Zombies
+868	Zogre	1	71	71	Ogres;Zombies
+869	Zogre	1	71	71	Ogres;Zombies
+870	Zogre	1	71	71	Ogres;Zombies
+871	Zogre	1	71	71	Ogres;Zombies
+872	Skogre	1	71	71	Ogres;Skeletons
+873	Zogre	1	71	71	Ogres;Zombies
+874	Zogre	1	71	71	Ogres;Zombies
+875	Zogre	1	71	71	Ogres;Zombies
+876	Zogre	1	71	71	Ogres;Zombies
+877	Zogre	1	71	71	Ogres;Zombies
+878	Skogre	1	71	71	Ogres;Zombies
+879	Skogre	1	71	71	Ogres;Skeletons
+880	Zombie (Zogre Flesh Eaters)	1	50	50	Zombies
+882	Slash Bash	1	100	100	Zombies
+891	Moss Guardian	1	120	120	
+911	Agrith Naar	1		95	
+924	Skeleton (The Restless Ghost)	1	0.5	18	Skeletons
+925	Rock (Troll)	1	150.5	140	Trolls
+926	Stick	1	141.5	135	Trolls
+927	Pee Hat	1	126	120	Trolls
+928	Kraka	1	126	120	Trolls
+931	Thrower Troll	1	95	95	Trolls
+932	Thrower Troll	1	95	95	Trolls
+933	Thrower Troll	1	95	95	Trolls
+934	Thrower Troll	1	95	95	Trolls
+935	Thrower Troll	1	95	95	Trolls
+936	Mountain troll	1	90	90	Trolls
+937	Mountain troll	1	90	90	Trolls
+938	Mountain troll	1	90	90	Trolls
+939	Mountain troll	1	90	90	Trolls
+940	Mountain troll	1	90	90	Trolls
+941	Mountain troll	1	90	90	Trolls
+942	Mountain troll	1	90	90	Trolls
+946	Ghast	1		45	
+949	Mummy (Klenter's Pyramid)	1		90	
+950	Mummy (Klenter's Pyramid)	1		90	
+951	Mummy (Klenter's Pyramid)	1		90	
+952	Mummy (Klenter's Pyramid)	1		90	
+953	Mummy (Klenter's Pyramid)	1		90	
+955	Kalphite Worker	1	40	40	Kalphite
+956	Kalphite Worker	1	40	40	Kalphite
+957	Kalphite Soldier	1	90	90	Kalphite
+958	Kalphite Soldier	1	90	90	Kalphite
+959	Kalphite Guardian	1	170	170	Kalphite
+960	Kalphite Guardian	1	170	170	Kalphite
+961	Kalphite Worker	1	40	40	Kalphite
+962	Kalphite Guardian	1	170	170	Kalphite
+963	Kalphite Queen	1	535.4	255	Bosses;Kalphite
+965	Kalphite Queen	1	535.4	255	Bosses;Kalphite
+970	Dagannoth	1	70	70	Dagannoth
+971	Dagannoth	1	70	70	Dagannoth
+972	Dagannoth	1	70	70	Dagannoth
+973	Dagannoth	1	120	120	Dagannoth
+974	Dagannoth	1	120	120	Dagannoth
+975	Dagannoth	1	120	120	Dagannoth
+976	Dagannoth (Horror from the Deep)	1		120	
+977	Dagannoth (Horror from the Deep)	1		120	
+978	Dagannoth (Horror from the Deep)	1		120	
+979	Dagannoth (Horror from the Deep)	1		120	
+980	Dagannoth mother	1	126	120	Dagannoth
+981	Dagannoth mother	1	126	120	Dagannoth
+982	Dagannoth mother	1	126	120	Dagannoth
+983	Dagannoth mother	1	126	120	Dagannoth
+984	Dagannoth mother	1	126	120	Dagannoth
+985	Dagannoth mother	1	126	120	Dagannoth
+986	Dagannoth mother	1	126	120	Dagannoth
+987	Dagannoth mother	1	126	120	Dagannoth
+988	Dagannoth mother	1	126	120	Dagannoth
+990	Sigmund	1		60	
+991	Sigmund	1		60	
+992	Sigmund	1		60	
+993	Sigmund	1		60	
+994	Sigmund	1		60	
+995	Guard (Death to the Dorgeshuun)	1		30	
+1024	Zygomite	57	75	75	Mutated Zygomites
+1025	Necromancer	1		40	
+1026	Bandit	1	27	27	Bandits
+1027	Guard Bandit	1	29	27	Bandits
+1037	Snake (Mos Le'Harmless)	1		25	
+1038	Monkey (monster)	1	6	6	Monkeys
+1039	Albino bat	1	33	33	Bats
+1041	Giant mosquito	1		3	
+1042	Jungle horror	1	45	45	Jungle Horrors
+1043	Jungle horror	1	45	45	Jungle Horrors
+1044	Jungle horror	1	45	45	Jungle Horrors
+1045	Jungle horror	1	45	45	Jungle Horrors
+1046	Jungle horror	1	45	45	Jungle Horrors
+1047	Cave horror	58	55	55	Cave Horrors
+1048	Cave horror	58	55	55	Cave Horrors
+1049	Cave horror	58	55	55	Cave Horrors
+1050	Cave horror	58	55	55	Cave Horrors
+1051	Cave horror	58	55	55	Cave Horrors
+1060	Angry bear	1		200	
+1061	Angry unicorn	1		200	
+1062	Angry giant rat	1		200	
+1065	Angry goblin	1		200	
+1066	Fear reaper	1		25	
+1067	Confusion beast	1		28	
+1068	Confusion beast	1		28	
+1069	Confusion beast	1		28	
+1070	Confusion beast	1		28	
+1071	Confusion beast	1		28	
+1072	Hopeless creature	1		25	
+1073	Hopeless creature	1		25	
+1074	Hopeless creature	1		25	
+1075	Tolna	1		37	
+1076	Tolna	1		37	
+1077	Tolna	1		37	
+1097	Sea Snake Young	1	85	85	Sea Snakes
+1098	Sea Snake Hatchling	1	50	50	Sea Snakes
+1101	Giant Sea Snake	40		100	Sea Snakes
+1118	Man (level 4)	1		13	
+1119	Woman (West Ardougne)	1		10	
+1126	Barrelchest (Nightmare Zone)	1		255	
+1127	Giant Scarab (Nightmare Zone)	1	280.5	255	Scabarites
+1128	Dessous (Nightmare Zone)	1	299.6	255	Vampyres
+1129	Kamil (Nightmare Zone)	1	312	255	Ice Warriors
+1130	Woman (West Ardougne)	1		13	
+1131	Woman (West Ardougne)	1		10	
+1134	Damis (Nightmare Zone)	1		198	
+1135	Damis (Nightmare Zone)	1		255	
+1138	Man (level 4)	1		13	
+1139	Woman (West Ardougne)	1		13	
+1140	Woman (West Ardougne)	1		13	
+1141	Woman (West Ardougne)	1		10	
+1142	Woman (West Ardougne)	1		23	
+1153	Ogre	1	60	60	Ogres
+1163	Tree spirit (Lost City)	1	85	85	Ghosts
+1173	Chicken	1	3	3	Birds
+1174	Chicken	1	3	3	Birds
+1175	Rooster	1	7	7	Birds
+1206	Clivet	1		25	
+1208	Khazard Guard	1		25	
+1211	Khazard Guard	1		25	
+1213	General Khazard	1		170	
+1224	Bouncer	1	116	116	Hellhounds
+1225	Khazard Ogre	1		60	
+1226	Khazard Scorpion	1		40	
+1227	Arzinian Avatar of Strength	1		200	
+1228	Arzinian Avatar of Strength	1		100	
+1229	Arzinian Avatar of Strength	1		70	
+1230	Arzinian Avatar of Ranging	1		200	
+1231	Arzinian Avatar of Ranging	1		100	
+1232	Arzinian Avatar of Ranging	1		70	
+1233	Arzinian Avatar of Magic	1		200	
+1234	Arzinian Avatar of Magic	1		100	
+1235	Arzinian Avatar of Magic	1		70	
+1241	Evil Creature	1		1	
+1244	Evil Creature	1		1	
+1247	Evil Creature	1		1	
+1250	Evil Creature	1		1	
+1253	Evil Creature	1		1	
+1256	Evil Creature	1		1	
+1261	Ram	1		8	
+1262	Ram	1		8	
+1263	Ram	1		8	
+1264	Ram	1		8	
+1265	Ram	1		8	
+1267	Vulture	1	10	10	Birds
+1268	Vulture	1	10	10	Birds
+1273	Experiment	1		40	
+1274	Experiment	1		100	
+1275	Experiment	1		100	
+1276	Loar Shade	1	38	38	Shades
+1277	Loar Shade	1	38	38	Shades
+1279	Phrin Shade	1	56	56	Shades
+1280	Phrin Shade	1	56	56	Shades
+1281	Riyl Shade	1	76	76	Shades
+1282	Riyl Shade	1	76	76	Shades
+1283	Asyn Shade	1	90	90	Shades
+1284	Asyn Shade	1	90	90	Shades
+1285	Fiyr Shade	1	110	110	Shades
+1286	Fiyr Shade	1	110	110	Shades
+1293	Afflicted	1		30	
+1294	Afflicted	1		28	
+1297	Afflicted	1		26	
+1298	Afflicted	1		24	
+1327	Tyras guard	1		110	
+1338	Seagull	1	6	6	Birds
+1339	Seagull	1	10	10	Birds
+1354	Dwarf gang member	1	40	40	Dwarves
+1355	Dwarf gang member	1	25	25	Dwarves
+1356	Dwarf gang member	1	25	25	Dwarves
+1362	Slagilith	1		60	
+1364	Slagilith	1		60	
+1365	Fire elemental	1		30	
+1366	Earth elemental	1		35	
+1367	Earth elemental	1		35	
+1369	Air elemental	1		30	
+1370	Water elemental	1		30	
+1377	The Kendal	1		50	
+1378	The Kendal	1		50	
+1379	Camp dweller	1		30	
+1380	Camp dweller	1		30	
+1381	Camp dweller	1		30	
+1382	Camp dweller	1		30	
+1383	Camp dweller	1		25	
+1401	Dwarf	1	16	16	Dwarves
+1402	Dwarf	1	16	16	Dwarves
+1403	Dwarf	1	16	16	Dwarves
+1404	Dwarf	1	16	16	Dwarves
+1405	Dwarf	1	12	12	Dwarves
+1406	Dwarf	1	16	18	Dwarves
+1407	Dwarf	1	13	13	Dwarves
+1408	Dwarf	1	10	10	Dwarves
+1409	Black Guard	1	30	30	Dwarves
+1410	Black Guard	1	30	30	Dwarves
+1411	Black Guard	1	30	30	Dwarves
+1412	Black Guard	1	30	30	Dwarves
+1429	Foreman	1		20	
+1432	Black demon (The Grand Tree)	1	157	157	Black Demons
+1443	Jungle Demon	1		170	
+1447	Pirate	1	20	20	Pirates
+1448	Thief	1		17	
+1461	Mugger	1		8	
+1475	Chompy bird	1	10	10	Birds
+1494	Kebbit (Eagles' Peak)	1		50	
+1537	Skeleton hero	1	124	114	Skeletons
+1538	Skeleton brute	1	124	124	Skeletons
+1539	Skeleton warlord	1	124	124	Skeletons
+1540	Skeleton heavy	1	124	114	Skeletons
+1541	Skeleton thug	1	124	114	Skeletons
+1543	Gargoyle	75	105	105	Gargoyles
+1545	Black knight (Port Sarim jail)	1		42	
+1546	Guard (Port Sarim jail)	1		22	
+1547	Guard (Port Sarim jail)	1		22	
+1548	Guard (Port Sarim jail)	1		22	
+1549	Guard (Port Sarim jail)	1		22	
+1550	Guard (Port Sarim jail)	1		22	
+1556	Fire wizard	1		25	
+1557	Water wizard	1		25	
+1558	Earth wizard	1		25	
+1559	Air wizard	1		25	
+1603	Kolodion	1		3	No
+1604	Kolodion	1		3	No
+1605	Kolodion	1		3	No
+1606	Kolodion	1		65	No
+1607	Kolodion	1		78	No
+1608	Kolodion	1		78	No
+1609	Kolodion	1	107	107	Black Demons
+1610	Battle mage	1		120	
+1611	Battle mage	1		120	
+1612	Battle mage	1		120	
+1635	Baby impling	1		10	
+1636	Young impling	1		10	
+1637	Gourmet impling	1		10	
+1638	Earth impling	1		10	
+1639	Essence impling	1		10	
+1640	Eclectic impling	1		10	
+1641	Nature impling	1		10	
+1642	Magpie impling	1		10	
+1643	Ninja impling	1		10	
+1644	Dragon impling	1		10	
+1645	Baby impling	1		10	
+1646	Young impling	1		10	
+1647	Gourmet impling	1		10	
+1648	Earth impling	1		10	
+1649	Essence impling	1		10	
+1650	Eclectic impling	1		10	
+1651	Nature impling	1		10	
+1652	Magpie impling	1		10	
+1653	Ninja impling	1		10	
+1654	Dragon impling	1		10	
+1667	Penance Fighter	1		28	
+1668	Penance Ranger	1		20	
+1669	Penance Runner	1		5	
+1670	Penance Healer	1		27	
+1672	Ahrim the Blighted	1	102.5	100	Bosses
+1673	Dharok the Wretched	1	115	100	Bosses
+1674	Guthan the Infested	1	115	100	Bosses
+1675	Karil the Tainted	1	100	100	Bosses
+1676	Torag the Corrupted	1	112.5	100	Bosses
+1677	Verac the Defiled	1	112.5	100	Bosses
+1678	Bloodworm	1		45	
+1679	Crypt rat	1	35	35	Rats
+1680	Giant crypt rat	1	70	70	Rats
+1681	Giant crypt rat	1	70	70	Rats
+1682	Giant crypt rat	1	70	70	Rats
+1683	Crypt spider	1	45	60	Spiders
+1684	Giant crypt spider	1	80	80	Spiders
+1685	Skeleton (Barrows)	1	51	51	Skeletons
+1686	Skeleton (Barrows)	1	51	51	Skeletons
+1687	Skeleton (Barrows)	1	51	51	Skeletons
+1688	Skeleton (Barrows)	1	51	51	Skeletons
+1689	Splatter	1		13	
+1690	Splatter	1		23	
+1691	Splatter	1		33	
+1692	Splatter	1		43	
+1693	Splatter	1		53	
+1694	Shifter	1		23	
+1695	Shifter	1		23	
+1696	Shifter	1		38	
+1697	Shifter	1		38	
+1698	Shifter	1		53	
+1699	Shifter	1		53	
+1700	Shifter	1		68	
+1701	Shifter	1		68	
+1702	Shifter	1		83	
+1703	Shifter	1		83	
+1704	Ravager	1		23	
+1705	Ravager	1		38	
+1706	Ravager	1		53	
+1707	Ravager	1		68	
+1708	Ravager	1		83	
+1709	Spinner	1		33	
+1710	Spinner	1		53	
+1711	Spinner	1		73	
+1712	Spinner	1		101	
+1713	Spinner	1		93	
+1714	Torcher	1		18	
+1715	Torcher	1		18	
+1716	Torcher	1		30	
+1717	Torcher	1		30	
+1718	Torcher	1		45	
+1719	Torcher	1		45	
+1720	Torcher	1		57	
+1721	Torcher	1		57	
+1722	Torcher	1		70	
+1723	Torcher	1		71	
+1724	Defiler	1		27	
+1725	Defiler	1		27	
+1726	Defiler	1		45	
+1727	Defiler	1		45	
+1728	Defiler	1		62	
+1729	Defiler	1		62	
+1730	Defiler	1		78	
+1731	Defiler	1		78	
+1732	Defiler	1		97	
+1733	Defiler	1		97	
+1734	Brawler	1		53	
+1735	Brawler	1		83	
+1736	Brawler	1		113	
+1737	Brawler	1		143	
+1738	Brawler	1		173	
+1739	Portal (Pest Control)	1		250	
+1740	Portal (Pest Control)	1		250	
+1741	Portal (Pest Control)	1		250	
+1742	Portal (Pest Control)	1		250	
+1743	Portal (Pest Control)	1		250	
+1744	Portal (Pest Control)	1		250	
+1745	Portal (Pest Control)	1		250	
+1746	Portal (Pest Control)	1		250	
+1747	Portal (Pest Control)	1		200	
+1748	Portal (Pest Control)	1		200	
+1749	Portal (Pest Control)	1		200	
+1750	Portal (Pest Control)	1		200	
+1751	Portal (Pest Control)	1		200	
+1752	Portal (Pest Control)	1		200	
+1753	Portal (Pest Control)	1		200	
+1754	Portal (Pest Control)	1		200	
+1777	Double agent	1		80	
+1778	Double agent	1		120	
+1782	Scarab Swarm	1	1	25	Scabarites
+1792	Goat	1		21	
+1793	Goat	1		21	
+1794	Billy Goat	1		28	
+1795	Goat	1		21	
+1796	Goat	1		21	
+1797	Billy Goat	1		28	
+1798	White Knight	1		52	
+1799	White Knight	1		52	
+1800	White Knight	1		52	
+1829	White Knight	1		55	
+1834	Gorak	1		112	
+1838	Duck	1	3	3	Birds
+1839	Duck	1	3	3	Birds
+1845	Stag	1		19	
+1852	Rabbit	1		1	
+1853	Rabbit	1		1	
+1861	Tree spirit	1		25	
+1862	Tree spirit	1		40	
+1863	Tree spirit	1		60	
+1864	Tree spirit	1		85	
+1865	Tree spirit	1		120	
+1866	Tree spirit	1		170	
+1870	Evil Chicken (Recipe for Disaster)	1	3	120	Birds
+1871	Baby black dragon	1	80	80	Black Dragons
+1872	Baby black dragon	1	80	80	Black Dragons
+1874	Ice troll runt	1	63	60	Trolls
+1875	Ice troll male	1	84	80	Trolls
+1876	Ice troll female	1	84	80	Trolls
+1877	Ice troll grunt	1	84	80	Trolls
+2001	Duckling	1	3	3	Birds
+2005	Lesser demon	1	79	79	Lesser Demons
+2006	Lesser demon	1	79	79	Lesser Demons
+2007	Lesser demon	1	79	79	Lesser Demons
+2008	Lesser demon	1	79	79	Lesser Demons
+2018	Lesser demon	1	79	79	Lesser Demons
+2025	Greater demon	1	87	87	Greater Demons
+2026	Greater demon	1	87	87	Greater Demons
+2027	Greater demon	1	87	87	Greater Demons
+2028	Greater demon	1	87	87	Greater Demons
+2029	Greater demon	1	87	87	Greater Demons
+2030	Greater demon	1	87	87	Greater Demons
+2031	Greater demon	1	87	87	Greater Demons
+2032	Greater demon	1	87	87	Greater Demons
+2042	Zulrah	1	500	500	Bosses
+2043	Zulrah	1	500	500	Bosses
+2044	Zulrah	1	500	500	Bosses
+2045	Snakeling	1		1	
+2046	Snakeling	1		1	
+2048	Black demon	1	157	157	Black Demons
+2049	Black demon	1	157	157	Black Demons
+2050	Black demon	1	157	157	Black Demons
+2051	Black demon	1	157	157	Black Demons
+2052	Black demon	1	157	157	Black Demons
+2054	Chaos Elemental	1	268.75	250	Bosses
+2056	Dark wizard	1		25	
+2057	Dark wizard	1		25	
+2058	Dark wizard	1		15	
+2059	Dark wizard	1		15	
+2062	Oomlie bird	1	40	40	Birds
+2063	Penguin (monster)	1	4	4	Birds
+2064	Terrorbird	1	34	34	Birds
+2065	Terrorbird	1	34	34	Birds
+2066	Terrorbird	1	34	34	Birds
+2067	Mounted terrorbird gnome	1	36	36	Birds
+2068	Mounted terrorbird gnome	1	55	55	Birds
+2075	Fire giant	1	111	111	Fire Giants
+2076	Fire giant	1	111	111	Fire Giants
+2077	Fire giant	1	111	111	Fire Giants
+2078	Fire giant	1	111	111	Fire Giants
+2079	Fire giant	1	111	111	Fire Giants
+2080	Fire giant	1	111	111	Fire Giants
+2081	Fire giant	1	111	111	Fire Giants
+2082	Fire giant	1	111	111	Fire Giants
+2083	Fire giant	1	111	111	Fire Giants
+2084	Fire giant	1	111	111	Fire Giants
+2085	Ice giant	1	70	70	Ice Giants
+2086	Ice giant	1	70	70	Ice Giants
+2087	Ice giant	1	70	70	Ice Giants
+2088	Ice giant	1	70	70	Ice Giants
+2089	Ice giant	1	70	70	Ice Giants
+2090	Moss giant	1	60	60	Moss Giants
+2091	Moss giant	1	60	60	Moss Giants
+2092	Moss giant	1	60	60	Moss Giants
+2093	Moss giant	1	60	60	Moss Giants
+2094	Jogre	1		60	
+2095	Ogre	1	60	60	Ogres
+2096	Ogre	1	60	60	Ogres
+2097	Cyclops (Ardougne Zoo)	1	55	55	Hill Giants
+2098	Hill Giant	1	35	35	Hill Giants
+2099	Hill Giant	1	35	35	Hill Giants
+2100	Hill Giant	1	35	35	Hill Giants
+2101	Hill Giant	1	35	35	Hill Giants
+2102	Hill Giant	1	35	35	Hill Giants
+2103	Hill Giant	1	35	35	Hill Giants
+2115	Thing under the bed	1		25	
+2120	Market Guard (Draynor)	1		22	
+2137	Cyclops	1	150	150	Hill Giants
+2138	Cyclops	1	150	150	Hill Giants
+2139	Cyclops	1	150	150	Hill Giants
+2140	Cyclops	1	150	150	Hill Giants
+2141	Cyclops	1	150	150	Hill Giants
+2142	Cyclops	1	150	150	Hill Giants
+2145	Undead Druid	1	147	140	Undead Druids;Zombies
+2154	TzHaar-Mej	1	100	100	TzHaar
+2155	TzHaar-Mej	1	100	100	TzHaar
+2156	TzHaar-Mej	1	100	100	TzHaar
+2157	TzHaar-Mej	1	100	100	TzHaar
+2158	TzHaar-Mej	1	100	100	TzHaar
+2159	TzHaar-Mej	1	100	100	TzHaar
+2160	TzHaar-Mej	1	100	100	TzHaar
+2161	TzHaar-Hur	1	80	80	TzHaar
+2162	TzHaar-Hur	1	80	80	TzHaar
+2163	TzHaar-Hur	1	80	80	TzHaar
+2164	TzHaar-Hur	1	80	80	TzHaar
+2165	TzHaar-Hur	1	80	80	TzHaar
+2166	TzHaar-Hur	1	80	80	TzHaar
+2167	TzHaar-Xil	1	120	120	TzHaar
+2168	TzHaar-Xil	1	120	120	TzHaar
+2169	TzHaar-Xil	1	120	120	TzHaar
+2170	TzHaar-Xil	1	120	120	TzHaar
+2171	TzHaar-Xil	1	120	120	TzHaar
+2172	TzHaar-Xil	1	120	120	TzHaar
+2173	TzHaar-Ket	1	140	140	TzHaar
+2174	TzHaar-Ket	1	140	140	TzHaar
+2175	TzHaar-Ket	1	140	140	TzHaar
+2176	TzHaar-Ket	1	140	140	TzHaar
+2177	TzHaar-Ket	1	140	140	TzHaar
+2178	TzHaar-Ket	1	140	140	TzHaar
+2179	TzHaar-Ket	1	140	140	TzHaar
+2189	Tz-Kih	1	10	10	TzHaar
+2190	Tz-Kih	1	10	10	TzHaar
+2191	Tz-Kek	1	20	20	TzHaar
+2192	Tz-Kek	1	20	20	TzHaar
+2193	Tok-Xil	1	40	40	TzHaar
+2194	Tok-Xil	1	40	40	TzHaar
+2205	Commander Zilyana	1	350	255	Bosses
+2206	Starlight	1		160	
+2207	Growler	1		146	
+2208	Bree	1		162	
+2209	Saradomin priest	1		89	
+2210	Spiritual warrior	68	110	110	Spiritual Creatures
+2211	Spiritual ranger	63	106	106	Spiritual Creatures
+2212	Spiritual mage	83	85	85	Spiritual Creatures
+2213	Knight of Saradomin	1		135	
+2214	Knight of Saradomin	1		108	
+2215	General Graardor	1	338	255	Bosses
+2216	Sergeant Strongstack	1	128	128	Goblins
+2217	Sergeant Steelwill	1	127	127	Goblins
+2218	Sergeant Grimspike	1	146	146	Goblins
+2232	Black Guard Berserker	1	50	50	Dwarves
+2233	Ogre	1	60	70	Ogres
+2234	Jogre	1		70	
+2235	Cyclops (God Wars Dungeon)	1	110	110	Hill Giants
+2236	Cyclops (God Wars Dungeon)	1	110	110	Hill Giants
+2237	Ork	1		110	
+2238	Ork	1		110	
+2239	Ork	1		110	
+2240	Ork	1		110	
+2241	Hobgoblin	1	52	52	Hobgoblins
+2242	Spiritual ranger	63	131	131	Spiritual Creatures
+2243	Spiritual warrior	68	135	131	Spiritual Creatures
+2244	Spiritual mage	83	106	106	Spiritual Creatures
+2245	Goblin (God Wars Dungeon)	1	18	18	Goblins
+2246	Goblin (God Wars Dungeon)	1	15	15	Goblins
+2247	Goblin (God Wars Dungeon)	1	3	3	Goblins
+2248	Goblin (God Wars Dungeon)	1	16	16	Goblins
+2249	Goblin (God Wars Dungeon)	1	13	13	Goblins
+2259	Dagannoth (Waterbirth Island)	1	85	85	Dagannoth
+2261	Giant Rock Crab	1	198	180	Crabs
+2264	Dagannoth fledgeling	1	0	100	Dagannoth
+2265	Dagannoth Supreme	1	255	255	Bosses;Dagannoth
+2266	Dagannoth Prime	1	331.4	255	Bosses;Dagannoth
+2267	Dagannoth Rex	1	331.4	255	Bosses;Dagannoth
+2316	Guard (Cave goblin)	1	26	26	Goblins
+2317	Guard (Cave goblin)	1	26	26	Goblins
+2450	Animated Bronze Armour	1		10	
+2451	Animated Iron Armour	1		20	
+2452	Animated Steel Armour	1		40	
+2453	Animated Black Armour	1		60	
+2454	Animated Mithril Armour	1		80	
+2455	Animated Adamant Armour	1		99	
+2456	Animated Rune Armour	1		120	
+2463	Cyclops	1	75	75	Hill Giants
+2464	Cyclops	1	100	100	Hill Giants
+2465	Cyclops	1	75	75	Hill Giants
+2466	Cyclops	1	100	100	Hill Giants
+2467	Cyclops	1	75	75	Hill Giants
+2468	Cyclops	1	100	100	Hill Giants
+2474	Catablepon	1	40	40	Catablepon
+2475	Catablepon	1	70	70	Catablepon
+2476	Catablepon	1	50	50	Catablepon
+2477	Giant spider	1	50	50	Spiders
+2478	Spider	1	22	22	Spiders
+2479	Scorpion	1	55	55	Scorpions
+2480	Scorpion	1	37	37	Scorpions
+2481	Minotaur	1	10	10	Minotaurs
+2482	Minotaur	1	13	13	Minotaurs
+2483	Minotaur	1	22	22	Minotaurs
+2484	Goblin (Vault of War)	1	5	5	Goblins
+2485	Goblin (Vault of War)	1	16	16	Goblins
+2486	Goblin (Vault of War)	1	7	7	Goblins
+2487	Goblin (Vault of War)	1	22	22	Goblins
+2488	Goblin (Vault of War)	1	26	26	Goblins
+2489	Goblin (Vault of War)	1	22	22	Goblins
+2490	Wolf	1	15	15	Wolves
+2491	Wolf	1	10	10	Wolves
+2492	Rat	1	2	2	Rats
+2498	Flesh Crawler	1	25	25	Flesh Crawlers
+2499	Flesh Crawler	1	25	25	Flesh Crawlers
+2500	Flesh Crawler	1	25	25	Flesh Crawlers
+2501	Zombie (Stronghold of Security)	1	30	30	Zombies
+2502	Zombie (Stronghold of Security)	1	30	30	Zombies
+2503	Zombie (Stronghold of Security)	1	30	30	Zombies
+2504	Zombie (Stronghold of Security)	1	40	40	Zombies
+2505	Zombie (Stronghold of Security)	1	40	40	Zombies
+2506	Zombie (Stronghold of Security)	1	40	40	Zombies
+2507	Zombie (Stronghold of Security)	1	50	50	Zombies
+2508	Zombie (Stronghold of Security)	1	50	50	Zombies
+2509	Zombie (Stronghold of Security)	1	50	50	Zombies
+2510	Giant rat	1	25	25	Rats
+2511	Giant rat	1	25	25	Rats
+2512	Giant rat	1	25	25	Rats
+2513	Rat	1	2	2	Rats
+2514	Ankou	1	60	60	Ankou
+2515	Ankou	1	65	65	Ankou
+2516	Ankou	1	70	70	Ankou
+2517	Ankou	1	60	60	Ankou
+2518	Ankou	1	65	65	Ankou
+2519	Ankou	1	70	70	Ankou
+2520	Skeleton (Stronghold of Security)	1	70	70	Skeletons
+2521	Skeleton (Stronghold of Security)	1	70	70	Skeletons
+2522	Skeleton (Stronghold of Security)	1	70	70	Skeletons
+2523	Skeleton (Stronghold of Security)	1	70	70	Skeletons
+2524	Skeleton (Stronghold of Security)	1	77	77	Skeletons
+2525	Skeleton (Stronghold of Security)	1	77	77	Skeletons
+2526	Skeleton (Stronghold of Security)	1	77	77	Skeletons
+2527	Ghost	1	80	80	Ghosts
+2528	Ghost	1	80	80	Ghosts
+2529	Ghost	1	80	80	Ghosts
+2530	Ghost	1	80	80	Ghosts
+2531	Ghost	1	75	75	Ghosts
+2532	Ghost	1	75	75	Ghosts
+2533	Ghost	1	75	75	Ghosts
+2534	Ghost	1	75	75	Ghosts
+2536	H.A.M. Guard	1		15	
+2537	H.A.M. Guard	1		20	
+2538	H.A.M. Guard	1		30	
+2579	Monk	1		15	
+2584	Abyssal leech	1		10	
+2585	Abyssal guardian	1		50	
+2586	Abyssal walker	1		95	
+2592	Mogre	32	48	48	Mogres;Ogres
+2593	Werewolf	1	100	100	Werewolves
+2594	Werewolf	1	100	100	Werewolves
+2595	Werewolf	1	100	100	Werewolves
+2596	Werewolf	1	100	100	Werewolves
+2597	Werewolf	1	100	100	Werewolves
+2598	Werewolf	1	100	100	Werewolves
+2599	Werewolf	1	100	100	Werewolves
+2600	Werewolf	1	100	100	Werewolves
+2601	Werewolf	1	100	100	Werewolves
+2602	Werewolf	1	100	100	Werewolves
+2603	Werewolf	1	100	100	Werewolves
+2604	Werewolf	1	100	100	Werewolves
+2605	Werewolf	1	100	100	Werewolves
+2606	Werewolf	1	100	100	Werewolves
+2607	Werewolf	1	100	100	Werewolves
+2608	Werewolf	1	100	100	Werewolves
+2609	Werewolf	1	100	100	Werewolves
+2610	Werewolf	1	100	100	Werewolves
+2611	Werewolf	1	100	100	Werewolves
+2612	Werewolf	1	100	100	Werewolves
+2613	Boris	1		60	
+2614	Imre	1		60	
+2615	Yuri	1		60	
+2616	Joseph	1		60	
+2617	Nikolai	1		60	
+2618	Eduard	1		60	
+2619	Lev	1		60	
+2620	Georgy	1		60	
+2621	Svetlana	1		60	
+2622	Irina	1		60	
+2623	Alexis	1		60	
+2624	Milla	1		60	
+2625	Galina	1		60	
+2626	Sofiya	1		60	
+2627	Ksenia	1		60	
+2628	Yadviga	1		60	
+2629	Nikita	1		60	
+2630	Vera	1		60	
+2631	Zoja	1		60	
+2632	Liliya	1		60	
+2634	Myre Blamish Snail	1		8	
+2642	King Black Dragon	1	258	240	Black Dragons;Bosses
+2645	Blood Blamish Snail	1		13	
+2646	Ochre Blamish Snail	1		10	
+2647	Bruise Blamish Snail	1		12	
+2648	Bark Blamish Snail	1		22	
+2649	Myre Blamish Snail	1		13	
+2650	Blood Blamish Snail	1		10	
+2651	Ochre Blamish Snail	1		20	
+2652	Bruise Blamish Snail	1		15	
+2790	Cow	1	8	8	Cows
+2791	Cow	1	8	8	Cows
+2792	Cow calf	1	6	6	Cows
+2793	Cow	1	8	8	Cows
+2794	Cow calf	1	6	6	Cows
+2795	Cow	1	8	8	Cows
+2801	Cow calf	1	6	6	Cows
+2804	Chicken	1	3	3	Birds
+2805	Chicken	1	3	3	Birds
+2806	Chicken	1	3	3	Birds
+2827	Bat	1	8	8	Bats
+2834	Giant bat	1	32	32	Bats
+2836	Golem (unused NPC)	1		70	
+2837	Unicorn	1		19	
+2838	Grizzly bear	1	27	27	Bears
+2839	Black bear	1	25	25	Bears
+2840	Earth warrior	1	54	54	Earth Warriors
+2841	Ice warrior	1	59	59	Ice Warriors
+2842	Ice warrior	1	59	59	Ice Warriors
+2843	Otherworldly being	1	66	66	Otherworldly Beings
+2844	Magic axe	1	44	44	Magic Axes
+2845	Snake	1		6	
+2847	Yeti	1		55	
+2848	Monkey (monster)	1	6	6	Monkeys
+2849	Black unicorn	1		29	
+2851	Ice warrior	1	59	59	Ice Warriors
+2853	Shadow warrior	1	67	67	Shadow Warriors
+2854	Rat	1	2	2	Rats
+2855	Rat	1	2	2	Rats
+2856	Giant rat	1	5	5	Rats
+2857	Giant rat	1	5	5	Rats
+2858	Giant rat	1	5	5	Rats
+2859	Giant rat	1	5	5	Rats
+2860	Giant rat	1	5	5	Rats
+2861	Giant rat	1	5	5	Rats
+2862	Giant rat	1	10	10	Rats
+2863	Giant rat	1	10	10	Rats
+2864	Giant rat	1	10	10	Rats
+2865	Dungeon rat	1	12	12	Rats
+2866	Dungeon rat	1	12	12	Rats
+2867	Dungeon rat	1	12	12	Rats
+2910	Chinchompa (Hunter)	1		1	
+2911	Carnivorous chinchompa	1		1	
+2912	Black chinchompa (Hunter)	1		1	
+2916	Waterfiend	1	128	128	Waterfiends
+2917	Waterfiend	1	128	128	Waterfiends
+2918	Brutal green dragon	1		175	
+2919	Mithril dragon	1	266.5	254	Metal Dragons
+2920	Confused barbarian	1		124	
+2921	Lost barbarian	1		124	
+2946	Nail beast	1		55	
+2947	Nail beast	1		65	
+2948	Nail beast	1		75	
+2950	Void Knight (Pest Control)	1		200	
+2951	Void Knight (Pest Control)	1		200	
+2952	Void Knight (Pest Control)	1		200	
+2953	Void Knight (Pest Control)	1		200	
+2954	Zamorak wizard	1		76	
+2955	Saradomin wizard	1		120	
+2978	Big Snake	1		120	
+2992	Undead cow	1	8	8	Cows;Zombies
+2993	Undead chicken	1	3	3	Birds;Zombies
+2994	Giant lobster (Ghosts Ahoy)	1	32	32	Scorpions
+2999	Tortured soul	1	51	51	Ghosts
+3014	Man	1		7	
+3015	Woman	1		7	
+3016	Shadow spider	1	55	55	Spiders
+3017	Giant spider	1	5	5	Spiders
+3018	Giant spider	1	33	32	Spiders
+3019	Spider	1	2	2	Spiders
+3020	Jungle spider	1	50	50	Spiders
+3021	Deadly red spider	1	35	35	Spiders
+3022	Ice spider	1	65	65	Spiders
+3023	Poison spider	1	64	64	Spiders
+3024	Scorpion	1	17	17	Scorpions
+3025	Poison Scorpion	1	23	23	Scorpions
+3026	Pit Scorpion	1	32	32	Scorpions
+3027	King Scorpion	1	30	30	Scorpions
+3028	Goblin	1	5	5	Goblins
+3029	Goblin	1	5	5	Goblins
+3030	Goblin	1	5	5	Goblins
+3031	Goblin	1	5	5	Goblins
+3032	Goblin	1	5	5	Goblins
+3033	Goblin	1	5	5	Goblins
+3034	Goblin	1	5	5	Goblins
+3035	Goblin	1	5	5	Goblins
+3036	Goblin	1	5	5	Goblins
+3037	Goblin	1	5	5	Goblins
+3038	Goblin	1	5	5	Goblins
+3039	Goblin	1	5	5	Goblins
+3040	Goblin	1	5	5	Goblins
+3041	Goblin	1	5	5	Goblins
+3042	Goblin	1	5	5	Goblins
+3043	Goblin	1	5	5	Goblins
+3044	Goblin	1	5	5	Goblins
+3045	Goblin	1	12	12	Goblins
+3046	Goblin	1	16	16	Goblins
+3047	Goblin (Lumbridge farm)	1	12	12	Goblins
+3048	Goblin (Lumbridge farm)	1	12	12	Goblins
+3049	Hobgoblin	1	29	29	Hobgoblins
+3050	Hobgoblin	1	49	49	Hobgoblins
+3051	Goblin	1	5	5	Goblins
+3052	Goblin	1	5	5	Goblins
+3053	Goblin	1	5	5	Goblins
+3054	Goblin	1	5	5	Goblins
+3055	Barbarian	1		24	
+3056	Barbarian	1		18	
+3057	Barbarian	1		24	
+3058	Barbarian	1		24	
+3059	Barbarian	1		18	
+3060	Barbarian	1		18	
+3061	Barbarian	1		18	
+3062	Barbarian	1		24	
+3064	Barbarian	1		18	
+3065	Barbarian	1		18	
+3066	Barbarian	1		18	
+3067	Barbarian	1		18	
+3068	Barbarian	1		24	
+3069	Barbarian	1		24	
+3070	Barbarian	1		18	
+3071	Barbarian	1		18	
+3072	Barbarian	1		20	
+3073	Goblin	1	12	12	Goblins
+3074	Goblin	1	12	12	Goblins
+3075	Goblin	1	12	12	Goblins
+3076	Goblin	1	12	12	Goblins
+3106	Man	1		7	
+3107	Man	1		7	
+3108	Man	1		7	
+3109	Man	1		7	
+3110	Man	1		7	
+3111	Woman	1		7	
+3112	Woman	1		7	
+3113	Woman	1		7	
+3114	Farmer	1		12	
+3116	Tz-Kih	1	10	10	TzHaar
+3117	Tz-Kih	1	10	10	TzHaar
+3118	Tz-Kek	1	20	20	TzHaar
+3119	Tz-Kek	1	20	20	TzHaar
+3120	Tz-Kek	1	10	10	TzHaar
+3121	Tok-Xil	1	40	40	TzHaar
+3122	Tok-Xil	1	40	40	TzHaar
+3123	Yt-MejKot	1	80	80	TzHaar
+3124	Yt-MejKot	1	80	80	TzHaar
+3125	Ket-Zek	1	160	160	TzHaar
+3126	Ket-Zek	1	160	160	TzHaar
+3127	TzTok-Jad	1	25250	250	TzHaar
+3128	Yt-HurKot	1	60	60	TzHaar
+3129	K'ril Tsutsaroth	1	350.5	255	Bosses;Greater Demons
+3130	Tstanon Karlak	1	142	142	Greater Demons
+3131	Zakl'n Gritch	1	150	150	Lesser Demons
+3132	Balfrug Kreeyath	1	161	161	Black Demons
+3133	Hellhound	1	116	116	Hellhounds
+3134	Imp	1		10	
+3135	Werewolf	1	100	92	Werewolves
+3136	Werewolf	1	100	92	Werewolves
+3137	Feral Vampyre	1	60	60	Vampyres
+3138	Bloodveld	50	134	134	Bloodveld
+3139	Pyrefiend	30	45	48	Pyrefiends
+3140	Icefiend	1	20	20	Icefiends
+3141	Gorak	1		128	
+3159	Spiritual warrior	68	110	100	Spiritual Creatures
+3160	Spiritual ranger	63	106	120	Spiritual Creatures
+3161	Spiritual mage	83	75	75	Spiritual Creatures
+3162	Kree'arra	1	357	255	Aviansie;Bosses
+3163	Wingman Skree	1	124	121	Aviansie
+3164	Flockleader Geerin	1	132.5	132	Aviansie
+3165	Flight Kilisa	1	132.5	133	Aviansie
+3166	Spiritual warrior	68	98	98	Spiritual Creatures
+3167	Spiritual ranger	63	120	89	Spiritual Creatures
+3168	Spiritual mage	83	75	86	Spiritual Creatures
+3169	Aviansie	1	70	70	Aviansie
+3170	Aviansie	1	83	83	Aviansie
+3171	Aviansie	1	86	86	Aviansie
+3172	Aviansie	1	86	86	Aviansie
+3173	Aviansie	1	95	95	Aviansie
+3174	Aviansie	1	98	98	Aviansie
+3175	Aviansie	1	124	124	Aviansie
+3176	Aviansie	1	139	139	Aviansie
+3177	Aviansie	1	63	63	Aviansie
+3178	Aviansie	1	67	67	Aviansie
+3179	Aviansie	1	77	77	Aviansie
+3180	Aviansie	1	69	69	Aviansie
+3181	Aviansie	1	75	75	Aviansie
+3182	Aviansie	1	79	79	Aviansie
+3183	Aviansie	1	115	115	Aviansie
+3184	Dagannoth spawn	1	35	35	Dagannoth
+3185	Dagannoth (Waterbirth Island)	1	99.6	95	Dagannoth
+3233	Leech	1		45	
+3234	Feral Vampyre	1	50	50	Vampyres
+3237	Feral Vampyre	1	40	40	Vampyres
+3243	Farmer	1		12	
+3244	Farmer	1		12	
+3252	Thief	1		17	
+3253	Thief	1		17	
+3254	Guard	1		22	
+3257	Wizard	1		14	
+3258	Druid	1		30	
+3260	Warrior (Thieving)	1		20	
+3261	Man	1		7	
+3262	Barbarian	1		14	
+3263	Drunken man	1		7	
+3264	Man	1		7	
+3265	Man	1		7	
+3268	Woman (historical)	1		7	
+3269	Guard	1		22	
+3270	Guard	1		22	
+3271	Guard	1		22	
+3273	Guard	1		22	
+3274	Guard	1		22	
+3275	Gardener	1		7	
+3276	Gardener	1		7	
+3279	Cuffs	1		7	
+3280	Narf	1		7	
+3281	Rusty	1		7	
+3282	Jeff	1		7	
+3283	Guard (Doric's hut)	1		22	
+3284	Hengel	1		7	
+3285	Anja	1		7	
+3286	Hobgoblin	1	29	29	Hobgoblins
+3287	Hobgoblin	1	29	29	Hobgoblins
+3288	Hobgoblin	1	29	29	Hobgoblins
+3289	Hobgoblin	1	29	29	Hobgoblins
+3292	Al Kharid warrior	1		19	
+3293	Paladin	1		57	
+3294	Paladin	1		57	
+3295	Hero	1		82	
+3296	Forester (Woodcutting Guild)	1		17	
+3297	Knight of Ardougne	1		52	
+3298	Man (East Ardougne)	1		7	
+3299	Woman (East Ardougne)	1		7	
+3300	Knight of Ardougne (unused)	1		52	
+3301	Archer (Ardougne)	1		50	
+3313	Giant rat (Tutorial Island)	1		3	
+3314	Giant rat (Tutorial Island)	1		3	
+3315	Giant rat (Tutorial Island)	1		3	
+3316	Chicken (Tutorial Island)	1		3	
+3328	Earth Warrior Champion	1		108	
+3329	Giant Champion	1		70	
+3330	Ghoul Champion	1		100	
+3353	Goblin Champion	1		32	
+3354	Hobgoblin Champion	1		58	
+3355	Imp Champion	1		40	
+3356	Jogre Champion	1		120	
+3357	Lesser Demon Champion	1		148	
+3358	Skeleton Champion	1		58	
+3359	Zombies Champion	1		60	
+3360	Leon d'Cour	1		123	
+3361	Guard (Deadman Mode)	1		800	
+3400	Culinaromancer	1		150	
+3420	Rabbit	1		5	
+3421	Rabbit	1		5	
+3422	Rabbit	1		5	
+3423	Grizzly bear	1	35	35	Bears
+3424	Grizzly bear cub	1	35	35	Bears
+3425	Grizzly bear cub	1	35	35	Bears
+3426	Dire Wolf	1	85	85	Wolves
+3428	Iorwerth Archer	1	105	105	Elves
+3429	Iorwerth Warrior	1	107.5	105	Elves
+3433	Tyras guard	1		110	
+3434	Tyras guard	1		110	
+3436	Tyras guard	1		110	
+3443	Lucien	1		17	
+3445	Guardian of Armadyl	1		50	
+3446	Guardian of Armadyl	1		40	
+3448	Fire Warrior of Lesarkus	1		59	
+3449	Shadow Hound	1	62	62	Dogs
+3456	Fareed	1		130	
+3458	Kamil	1	146	130	Ice Warriors
+3459	Dessous	1	220	200	Vampyres
+3460	Dessous	1	220	200	Vampyres
+3473	The Inadequacy	1		180	
+3474	The Everlasting	1		230	
+3475	The Untouchable	1		90	
+3476	The Illusive	1		144	
+3477	A Doubt	1		59	
+3481	Count Draynor	1	0.8	35	Vampyres
+3482	Count Draynor	1	0.8	35	Vampyres
+3484	Monk of Zamorak (Paterdomus)	1		20	
+3485	Monk of Zamorak (Paterdomus)	1		10	
+3486	Monk of Zamorak (Paterdomus)	1		25	
+3508	Bouncer (ghost)	1		120	
+3509	Bouncer (ghost)	1		120	
+3517	Renegade knight	1		48	
+3518	Thrantax the Mighty	1		80	
+3527	Sir Mordred	1		38	
+3544	Snake (desert)	1		6	
+3549	Menaphite Thug	1		60	
+3550	Menaphite Thug	1		60	
+3551	Tough Guy	1		75	
+3565	Skeleton (Draynor Manor)	1	29	29	Skeletons
+3600	Frogeel	1		90	
+3601	Unicow	1		24	
+3602	Spidine	1		35	
+3603	Swordchick	1		35	
+3604	Jubster	1		60	
+3605	Newtroost	1		18	
+3607	Dungeon rat	1	12	12	Rats
+3608	Dungeon rat	1	12	12	Rats
+3609	Dungeon rat	1	12	12	Rats
+3612	Possessed pickaxe	1		40	
+3615	Skeletal miner	1	39	39	Skeletons
+3616	Treus Dayth	1	100	100	Ghosts
+3625	Haze	1	30	30	Ghosts
+3651	Gardener	1		7	
+3652	Man	1		7	
+3661	Chicken	1	3	3	Birds
+3662	Chicken	1	3	3	Birds
+3663	Rooster	1	5	5	Birds
+3664	Rabbit	1		5	
+3665	Rabbit	1		5	
+3674	Ragnar (Miscellania)	1		1	
+3675	Einar	1		1	
+3676	Alrik	1		1	
+3677	Thorhild	1		1	
+3678	Halla (Miscellania)	1		1	
+3679	Yrsa (Miscellania)	1			
+3681	Rannveig	1		1	
+3682	Thora (Miscellania)	1		1	
+3683	Valgerd	1		1	
+3684	Skraeling (Miscellania)	1		1	
+3685	Broddi	1		1	
+3686	Skraeling (Miscellania)	1		1	
+3687	Ragnvald	1		1	
+3692	Vampyre Juvenile	1	60	60	Vampyres
+3693	Vampyre Juvenile	1	60	60	Vampyres
+3694	Vampyre Juvinate	1	85	85	Vampyres
+3695	Vampyre Juvinate	1	85	85	Vampyres
+3696	Vampyre Juvenile	1	60	60	Vampyres
+3697	Vampyre Juvenile	1	60	60	Vampyres
+3698	Vampyre Juvinate	1	85	85	Vampyres
+3699	Vampyre Juvinate	1	85	85	Vampyres
+3707	Feral Vampyre	1	80	80	Vampyres
+3708	Feral Vampyre	1	80	80	Vampyres
+3709	Vyrewatch	1	90	90	Vampyres
+3710	Vyrewatch	1	90	90	Vampyres
+3711	Vyrewatch	1	105	105	Vampyres
+3712	Vyrewatch	1	110	110	Vampyres
+3713	Vyrewatch	1	90	90	Vampyres
+3714	Vyrewatch	1	90	90	Vampyres
+3715	Vyrewatch	1	105	105	Vampyres
+3716	Vyrewatch	1	110	110	Vampyres
+3717	Vyrewatch	1	90	90	Vampyres
+3718	Vyrewatch	1	90	90	Vampyres
+3719	Vyrewatch	1	105	105	Vampyres
+3720	Vyrewatch	1	110	110	Vampyres
+3721	Vyrewatch	1	90	90	Vampyres
+3722	Vyrewatch	1	90	90	Vampyres
+3723	Vyrewatch	1	105	105	Vampyres
+3724	Vyrewatch	1	110	110	Vampyres
+3725	Vyrewatch	1	90	90	Vampyres
+3726	Vyrewatch	1	90	90	Vampyres
+3727	Vyrewatch	1	105	105	Vampyres
+3728	Vyrewatch	1	110	110	Vampyres
+3729	Vyrewatch	1	90	90	Vampyres
+3730	Vyrewatch	1	90	90	Vampyres
+3731	Vyrewatch	1	105	105	Vampyres
+3732	Vyrewatch	1	110	110	Vampyres
+3734	Vanstrom Klause	1		155	
+3735	Vanstrom Klause	1		155	
+3736	Vanstrom Klause	1		155	
+3737	Vanstrom Klause	1		155	
+3738	Vanstrom Klause	1		155	
+3739	Vanstrom Klause	1		155	
+3748	Vyrewatch	1	90	90	Vampyres
+3749	Vyrewatch	1	90	90	Vampyres
+3750	Vyrewatch	1	105	105	Vampyres
+3751	Vyrewatch	1	110	110	Vampyres
+3752	Vyrewatch	1	90	90	Vampyres
+3753	Vyrewatch	1	90	90	Vampyres
+3754	Vyrewatch	1	105	105	Vampyres
+3755	Vyrewatch	1	110	110	Vampyres
+3756	Vyrewatch	1	90	90	Vampyres
+3757	Vyrewatch	1	90	90	Vampyres
+3758	Vyrewatch	1	105	105	Vampyres
+3759	Vyrewatch	1	110	110	Vampyres
+3760	Vyrewatch	1	90	90	Vampyres
+3761	Vyrewatch	1	90	90	Vampyres
+3762	Vyrewatch	1	105	105	Vampyres
+3763	Vyrewatch	1	110	110	Vampyres
+3851	Moss giant	1	85	85	Moss Giants
+3852	Moss giant	1	85	85	Moss Giants
+3863	Jake	1		50	
+3865	Wilson	1		50	
+3869	Palmer	1		50	
+3897	Koschei the deathless	1		30	
+3898	Koschei the deathless	1		50	
+3899	Koschei the deathless	1		70	
+3900	Koschei the deathless	1		255	
+3901	Fox	1		30	
+3902	Bunny	1		5	
+3903	Bunny	1		5	
+3908	Bear Cub	1	20	20	Bears
+3909	Bear Cub	1	20	20	Bears
+3910	Unicorn Foal	1		15	
+3911	Black unicorn Foal	1		25	
+3912	Wolf	1	69	69	Wolves
+3922	The Draugen	1		60	
+3938	Freidir	1		50	
+3939	Borrokar	1		50	
+3940	Lanzig	1		50	
+3943	Lensa	1		50	
+3944	Jennella	1		50	
+3949	Market Guard	1		50	
+3950	Warrior (Rellekka)	1		50	
+3957	Ungadulu	1		65	
+3958	Ungadulu	1		150	
+3959	Tormented Warrior	1		90	
+3962	Nezikchened	1		150	
+3963	Viyeldi	1		80	
+3964	San Tojalon	1		120	
+3965	Irvig Senay	1		125	
+3966	Ranalph Devere	1		130	
+3969	Zombie rat	1	2	5	Rats;Zombies
+3970	Zombie rat	1	2	5	Rats;Zombies
+3971	Zombie rat	1	2	5	Rats;Zombies
+3972	Skeleton (Melzar's Maze)	1	29	29	Skeletons
+3973	Skeleton (Melzar's Maze)	1	29	29	Skeletons
+3974	Skeleton (Melzar's Maze)	1	29	29	Skeletons
+3975	Ghost (Melzar's Maze)	1	25	25	Ghosts
+3976	Ghost (Melzar's Maze)	1	25	25	Ghosts
+3977	Ghost (Melzar's Maze)	1	25	25	Ghosts
+3978	Ghost (Melzar's Maze)	1	25	25	Ghosts
+3979	Ghost (Melzar's Maze)	1	25	25	Ghosts
+3980	Zombie (Melzar's Maze)	1	30	30	Zombies
+3981	Zombie (Melzar's Maze)	1	30	30	Zombies
+3982	Lesser demon (Melzar's Maze)	1	79	79	Lesser Demons
+3996	Witch's experiment	1		21	
+3997	Witch's experiment	1		31	
+3998	Witch's experiment	1		41	
+3999	Witch's experiment	1		51	
+4004	Shadow (Temple of Light)	1		15	
+4005	Dark beast	90	225.4	220	Dark Beasts
+4043	Pirate	1	20	52	Pirates
+4044	Pirate	1	20	52	Pirates
+4045	Pirate	1	20	52	Pirates
+4046	Pirate	1	20	52	Pirates
+4047	Pirate	1	20	52	Pirates
+4048	Pirate	1	20	52	Pirates
+4049	Pirate	1	20	52	Pirates
+4050	Pirate	1	20	52	Pirates
+4051	Pirate	1	20	52	Pirates
+4052	Pirate	1	20	52	Pirates
+4067	Black Knight Titan	1		142	
+4068	Monk	1		15	
+4088	Soldier (Burthorpe)	1		50	
+4095	Eadburg	1		10	
+4096	Archer (Burthorpe)	1		50	
+4097	Archer (Burthorpe)	1		50	
+4098	Archer (Burthorpe)	1		50	
+4099	Guard (Burthorpe)	1		40	
+4100	Guard (Burthorpe)	1		40	
+4104	Servant (Burthorpe)	1		10	
+4107	Breoca	1		10	
+4108	Ocga	1		10	
+4109	Penda	1		10	
+4110	Hygd	1		10	
+4111	Ceolburg	1		10	
+4114	White Knight (Burthorpe)	1		52	
+4115	Fareed (Nightmare Zone)	1		255	
+4120	Troll general	1	150.5	140	Trolls
+4121	Troll general	1	150.5	140	Trolls
+4122	Troll general	1	150.5	140	Trolls
+4123	Troll spectator	1	90	90	Trolls
+4124	Troll spectator	1	90	90	Trolls
+4125	Troll spectator	1	90	90	Trolls
+4126	Troll spectator	1	90	90	Trolls
+4127	Troll spectator	1	90	90	Trolls
+4128	Troll spectator	1	90	90	Trolls
+4129	Troll spectator	1	90	90	Trolls
+4130	Dad	1	126	120	Trolls
+4131	Twig	1	90	90	Trolls
+4132	Berry	1	90	90	Trolls
+4133	Twig	1	90	90	Trolls
+4134	Berry	1	90	90	Trolls
+4135	Thrower troll (Trollheim)	1	95	95	Trolls
+4136	Thrower troll (Trollheim)	1	95	95	Trolls
+4137	Thrower troll (Trollheim)	1	95	95	Trolls
+4138	Thrower troll (Trollheim)	1	95	95	Trolls
+4139	Thrower troll (Trollheim)	1	95	95	Trolls
+4143	Mountain troll	1	90	90	Trolls
+4163	King Roald	1		75	
+4167	Outlaw	1		20	
+4168	Outlaw	1		20	
+4169	Outlaw	1		20	
+4170	Outlaw	1		20	
+4171	Outlaw	1		20	
+4172	Outlaw	1		20	
+4173	Outlaw	1		20	
+4174	Outlaw	1		20	
+4175	Outlaw	1		20	
+4176	Outlaw	1		20	
+4184	Crocodile	1	62	62	Crocodiles
+4185	Jackal	1	27	27	Dogs
+4192	Scarab Swarm	1	1	25	Scabarites
+4195	Apparition	1		75	
+4196	Apparition	1		70	
+4197	Apparition	1		50	
+4198	Apparition	1		60	
+4210	Possessed Priest	1		90	
+4246	Monk	1		5	
+4247	Thief	1		17	
+4248	Head Thief	1		37	
+4276	Jail guard	1		32	
+4277	Jail guard	1		32	
+4278	Jail guard	1		32	
+4279	Jail guard	1		32	
+4303	Kalphite Queen	1	535.4	255	Bosses;Kalphite
+4304	Kalphite Queen	1	535.4	255	Bosses;Kalphite
+4308	Sea troll	1		100	
+4309	Sea troll	1		80	
+4310	Sea troll	1		80	
+4311	Sea troll	1		80	
+4315	Sea Troll Queen	1		200	
+4319	Skeleton Mage	1	80	80	Skeletons
+4328	Sigmund	1		60	
+4331	Black Knight	1	42	42	Black Knights
+4342	Sir Lucan	1		105	
+4343	Sir Palomedes	1		100	
+4344	Sir Lancelot	1		115	
+4345	Sir Bedivere	1		90	
+4346	Sir Tristram	1		105	
+4347	Sir Pelleas	1		99	
+4348	Sir Gawain	1		110	
+4349	Sir Kay	1		110	
+4354	Sir Lancelot	1		115	
+4355	Sir Kay	1		110	
+4356	Sir Gawain	1		110	
+4357	Sir Lucan	1		105	
+4358	Sir Palomedes	1		100	
+4359	Sir Tristram	1		105	
+4360	Sir Pelleas	1		99	
+4361	Sir Bedivere	1		90	
+4362	Ogre chieftain	1	60	60	Ogres
+4367	Gorad	1	80	80	Ogres
+4373	City guard	1	80	80	Ogres
+4381	Enclave guard	1	80	80	Ogres
+4382	Ogre shaman (Swan Song)	1		99	
+4383	Ogre shaman	1		1	
+4387	Ogre shaman	1		1	
+4389	Ogre shaman	1		1	
+4391	Ogre shaman	1		1	
+4393	Ogre shaman	1		1	
+4395	Ogre shaman	1		1	
+4405	Tower guard	1		22	
+4406	Colonel Radick	1		65	
+4427	Vampyre Juvinate	1	65	85	Vampyres
+4428	Vampyre Juvinate	1	65	85	Vampyres
+4429	Vampyre Juvinate	1	65	85	Vampyres
+4430	Vampyre Juvinate	1	65	85	Vampyres
+4431	Feral Vampyre	1	80	80	Vampyres
+4432	Vampyre Juvinate	1	65	85	Vampyres
+4436	Vampyre Juvenile	1	60	60	Vampyres
+4437	Vampyre Juvenile	1	60	60	Vampyres
+4438	Vampyre Juvenile	1	60	60	Vampyres
+4439	Vampyre Juvenile	1	60	60	Vampyres
+4442	Vampyre Juvinate	1	110	110	Vampyres
+4443	Vampyre Juvinate	1	60	60	Vampyres
+4483	Gadderanks	1		20	
+4484	Gadderanks	1		20	
+4485	Gadderanks	1		20	
+4486	Vampyre Juvinate	1	60	60	Vampyres
+4487	Vampyre Juvinate	1	65	85	Vampyres
+4491	Skeleton fremennik	1	25	25	Skeletons
+4492	Skeleton fremennik	1	25	25	Skeletons
+4493	Skeleton fremennik	1	25	25	Skeletons
+4494	Skeleton fremennik	1	35	35	Skeletons
+4495	Skeleton fremennik	1	35	35	Skeletons
+4496	Skeleton fremennik	1	35	35	Skeletons
+4497	Skeleton fremennik	1	40	40	Skeletons
+4498	Skeleton fremennik	1	40	40	Skeletons
+4499	Skeleton fremennik	1	40	40	Skeletons
+4500	Ulfric	1	60	60	Skeletons
+4501	Brine rat	47	50	50	Brine Rats;Rats
+4504	Giant bat (Brine Rat Cavern)	1	32	32	Bats
+4522	Guard (H.A.M. Storerooms)	1		30	
+4523	Guard (H.A.M. Storerooms)	1		30	
+4524	Guard (H.A.M. Storerooms)	1		30	
+4525	Guard (H.A.M. Storerooms)	1		30	
+4526	Guard (H.A.M. Storerooms)	1		30	
+4533	Blessed spider	1	32	32	Spiders
+4534	Blessed giant rat	1	30	30	Rats
+4535	Blessed giant rat	1	30	30	Rats
+4561	Spider	1	2	2	Spiders
+4634	Rowdy slave	1		16	
+4635	Mercenary Captain	1		80	
+4643	Shantay Guard	1		32	
+4648	Shantay Guard	1		32	
+4649	Desert Wolf	1	34	34	Wolves
+4650	Desert Wolf	1	34	34	Wolves
+4651	Desert Wolf	1	34	34	Wolves
+4652	Ugthanki	1		45	
+4654	Rowdy Guard	1		60	
+4655	Bedabin Nomad Fighter	1		50	
+4656	Mercenary	1		60	
+4657	Mercenary	1		60	
+4658	Mercenary	1		60	
+4659	Mercenary	1		60	
+4660	Guard (Desert Mining Camp)	1		60	
+4661	Guard (Desert Mining Camp)	1		60	
+4662	Guard (Desert Mining Camp)	1		60	
+4663	Guard (Desert Mining Camp)	1		60	
+4664	Guard (Desert Mining Camp)	1		60	
+4665	Guard (Desert Mining Camp)	1		60	
+4666	Guard (Desert Mining Camp)	1		60	
+4667	Guard (Desert Mining Camp)	1		60	
+4668	Guard (Desert Mining Camp)	1		60	
+4669	Guard (Desert Mining Camp)	1		60	
+4682	Sir Leye	1		20	
+4688	Angry unicorn	1		50	
+4689	Angry giant rat	1		50	
+4690	Angry giant rat	1		50	
+4691	Angry goblin	1		50	
+4692	Angry bear	1		50	
+4693	Fear reaper	1		57	
+4694	Confusion beast	1		64	
+4695	Hopeless creature	1		71	
+4708	The Shaikahan	1		100	
+4742	Black golem	1		80	
+4743	White golem	1		80	
+4744	Grey golem	1		80	
+4757	Tarik (Nardah)	1		22	
+4758	Poltenip	1		22	
+4759	Radat	1		22	
+4763	Target	1		1	
+4764	Target	1		1	
+4772	Fortress Guard	1		22	
+4773	Fortress Guard	1		22	
+4774	Fortress Guard	1		22	
+4775	Fortress Guard	1		22	
+4776	Fortress Guard	1		22	
+4797	Slug Prince	1		70	
+4799	Giant lobster	1	50	50	Scorpions
+4800	Giant lobster	1	50	50	Scorpions
+4805	Hobgoblin (The Slug Menace)	1	29	29	Hobgoblins
+4813	Icefiend	1	15	15	Icefiends
+4819	Crab	1	19	19	Crabs
+4820	Mudskipper	1		20	
+4821	Mudskipper	1		20	
+4822	Crab	1	18	18	Crabs
+4849	Culinaromancer	1		150	
+4863	Jubbly bird	1	8	20	
+4872	Culinaromancer	1		150	
+4873	Culinaromancer	1		150	
+4874	Culinaromancer	1		150	
+4875	Culinaromancer	1		150	
+4876	Culinaromancer	1		150	
+4877	Culinaromancer	1		150	
+4878	Culinaromancer	1		150	
+4879	Culinaromancer	1		150	
+4880	Agrith-Na-Na	1		200	
+4881	Flambeed	1		210	
+4882	Karamel	1		250	
+4883	Dessourt	1		130	
+4884	Gelatinnoth Mother	1		240	
+4885	Gelatinnoth Mother	1		240	
+4886	Gelatinnoth Mother	1		240	
+4887	Gelatinnoth Mother	1		240	
+4888	Gelatinnoth Mother	1		240	
+4889	Gelatinnoth Mother	1		240	
+4919	Grip	1		25	
+4922	Ice Queen	1		104	
+4926	Pirate Guard	1		25	
+4927	Entrana firebird	1	5	5	Birds
+4930	Solus Dellagar	1		40	
+4933	Solus Dellagar	1		40	
+4934	Black Knight (Wanted!)	1		42	
+4959	Black Knight (Wanted!)	1		42	
+4960	Black Knight (Wanted!)	1		42	
+4962	Solus Dellagar	1		40	
+4969	Khazard trooper	1		22	
+4970	Khazard trooper	1		22	
+4972	Khazard commander	1		22	
+4973	Gnome troop	1		3	
+4974	Gnome troop	1		3	
+4987	Chronozon	1		60	
+5007	Imp	1		8	
+5043	Suit of armour	1		29	
+5054	Skeleton Hellhound	1	55	55	Hellhounds
+5079	Delrith	1		7	
+5086	Dark wizard	1		12	
+5087	Dark wizard	1		12	
+5088	Dark wizard	1		24	
+5089	Dark wizard	1		24	
+5126	Experiment No.2	1		95	
+5127	Mouse	1		70	
+5128	Mouse	1		70	
+5129	Glod	1		160	
+5139	Sigmund	1		70	
+5141	Guard (Another Slice of H.A.M.)	1		30	
+5142	Sigmund	1		70	
+5143	Sigmund	1		70	
+5144	Sigmund	1		70	
+5145	Sigmund	1		70	
+5146	Sigmund	1		70	
+5157	H.A.M. Archer	1		35	
+5158	H.A.M. Mage	1		35	
+5185	Guard (dwarf)	1	16	16	Dwarves
+5186	Guard (dwarf)	1	16	16	Dwarves
+5187	Guard (dwarf)	1	16	16	Dwarves
+5188	Guard (dwarf)	1	16	16	Dwarves
+5189	Guard (dwarf)	1	16	16	Dwarves
+5192	Goblin	1	5	5	Goblins
+5193	Goblin	1	5	5	Goblins
+5194	Baby green dragon	1		50	
+5195	Goblin	1	5	5	Goblins
+5196	Goblin	1	5	5	Goblins
+5197	Goblin	1	5	5	Goblins
+5198	Goblin	1	5	5	Goblins
+5199	Goblin	1	5	5	Goblins
+5200	Goblin	1	5	5	Goblins
+5201	Goblin	1	5	5	Goblins
+5202	Goblin	1	5	5	Goblins
+5203	Goblin	1	5	5	Goblins
+5204	Goblin	1	5	5	Goblins
+5205	Goblin	1	5	5	Goblins
+5206	Goblin	1	5	5	Goblins
+5207	Goblin	1	5	5	Goblins
+5208	Goblin	1	5	5	Goblins
+5213	Jonny the Beard	1		8	
+5217	Thief	1		17	
+5218	Thief	1		17	
+5219	Thief	1		17	
+5220	Thief	1		17	
+5237	Skeleton (Ape Atoll)	1	110	77	Skeletons
+5238	Spider (Ape Atoll)	1	2	2	Spiders
+5239	Spider (Ape Atoll)	1	2	2	Spiders
+5240	Bird	1	10	10	Birds
+5241	Bird	1	5	5	Birds
+5242	Scorpion	1	15	15	Scorpions
+5243	Jungle spider (Ape Atoll)	1	35.8	35	Spiders
+5244	Snake (Ape Atoll)	1		36	
+5258	Duke (monkey)	1	130	130	Monkeys
+5259	Oipuis	1	130	130	Monkeys
+5260	Uyoro	1	130	130	Monkeys
+5261	Ouhai	1	130	130	Monkeys
+5262	Uodai	1	130	130	Monkeys
+5263	Padulah	1		130	
+5271	Monkey Guard (ninja)	1	130	130	Monkeys
+5272	Monkey Archer	1	50	50	Monkeys
+5273	Monkey Archer	1	50	50	Monkeys
+5274	Monkey Archer	1	50	50	Monkeys
+5275	Monkey Guard	1	133	130	Monkeys
+5276	Monkey Guard	1	133	130	Monkeys
+5281	Monkey Zombie	1	60	60	Monkeys;Zombies
+5282	Monkey Zombie	1	90	90	Monkeys;Zombies
+5283	Monkey Zombie	1	60	60	Monkeys;Zombies
+5293	Elf Warrior	1	107.5	105	Elves
+5294	Elf Warrior	1	107.5	105	Elves
+5295	Elf Archer	1	105	105	Elves
+5296	Elf Archer	1	105	105	Elves
+5329	Sigmund	1		70	
+5330	Cave goblin miner	1	10	10	Goblins
+5331	Cave goblin miner	1	10	10	Goblins
+5332	Cave goblin miner	1	10	10	Goblins
+5333	Cave goblin miner	1	10	10	Goblins
+5334	Cave goblin guard	1	26	26	Goblins
+5335	Cave goblin guard	1	26	26	Goblins
+5336	Cave goblin miner	1	10	10	Goblins
+5337	Cave goblin miner	1	10	10	Goblins
+5338	Cave goblin miner	1	10	10	Goblins
+5339	Cave goblin miner	1	10	10	Goblins
+5342	Undead one	1	50	47	Skeletons
+5343	Undead one	1	50	47	Skeletons
+5344	Undead one	1	73	47	Skeletons
+5345	Undead one	1	73	47	Skeletons
+5346	Undead one	1	47	47	Zombies
+5347	Undead one	1	47	47	Zombies
+5348	Undead one	1	47	47	Zombies
+5349	Undead one	1	59	59	Zombies
+5350	Undead one	1	59	59	Zombies
+5351	Undead one	1	59	59	Zombies
+5353	Nazastarool	1	70	70	Zombies
+5354	Nazastarool	1	70	70	Skeletons
+5355	Nazastarool	1	80	80	Ghosts
+5369	Goblin guard	1	43	43	Goblins
+5370	Ghost (Grave of Scorpius)	1	20	20	Ghosts
+5372	Grave scorpion	1	7	7	Scorpions
+5373	Poison spider	1		25	Spiders
+5418	Guard	1		22	
+5420	Watchman	1		22	
+5421	Soldier (Yanille)	1		22	
+5457	Shipyard worker	1		10	
+5500	Pheasant	1		5	
+5502	Pheasant	1		5	
+5512	Gardener	1		7	
+5534	Enormous Tentacle	87		120	
+5535	Enormous Tentacle	87		120	
+5563	Angry barbarian spirit	1		190	
+5564	Enraged barbarian spirit	1		190	
+5565	Berserk barbarian spirit	1		190	
+5566	Ferocious barbarian spirit	1		190	
+5615	Swamp snake	1		120	
+5616	Swamp snake	1		125	
+5617	Swamp snake	1		130	
+5625	Ghast	1		115	
+5626	Ghast	1		135	
+5627	Ghast	1		160	
+5628	Giant snail	1		125	
+5629	Giant snail	1		150	
+5630	Giant snail	1		160	
+5631	Riyl shadow (Temple Trekking)	1	76	76	Shades
+5632	Asyn shadow (Temple Trekking)	1	94	94	Shades
+5633	Shade (Temple Trekking)	1	115	115	Shades
+5634	Vampyre Juvinate	1	50	50	Vampyres
+5635	Vampyre Juvinate	1	100	100	Vampyres
+5636	Vampyre Juvinate	1	150	150	Vampyres
+5637	Vampyre Juvinate	1	50	50	Vampyres
+5638	Vampyre Juvinate	1	100	100	Vampyres
+5639	Vampyre Juvinate	1	150	150	Vampyres
+5640	Feral Vampyre	1	75	75	Vampyres
+5641	Feral Vampyre	1	135	135	Vampyres
+5642	Feral Vampyre	1	185	185	Vampyres
+5643	Tentacle (Temple Trekking)	1		75	
+5644	Head (Temple Trekking)	1		150	
+5645	Head (Temple Trekking)	1		150	
+5646	Tentacle (Temple Trekking)	1		75	
+5647	Zombie (Temple Trekking)	1	20	20	Zombies
+5648	Undead Lumberjack	1	0	10	Zombies
+5649	Undead Lumberjack	1	0	10	Zombies
+5650	Undead Lumberjack	1	0	10	Zombies
+5651	Undead Lumberjack	1	0	10	Zombies
+5652	Undead Lumberjack	1	0	10	Zombies
+5653	Undead Lumberjack	1	0	10	Zombies
+5654	Undead Lumberjack	1	0	10	Zombies
+5655	Undead Lumberjack	1	0	10	Zombies
+5656	Undead Lumberjack	1	0	11	Zombies
+5657	Undead Lumberjack	1	0	11	Zombies
+5658	Undead Lumberjack	1	0	11	Zombies
+5659	Undead Lumberjack	1	0	11	Zombies
+5660	Undead Lumberjack	1	0	11	Zombies
+5661	Undead Lumberjack	1	0	11	Zombies
+5662	Undead Lumberjack	1	0	11	Zombies
+5663	Undead Lumberjack	1	0	11	Zombies
+5665	Undead Lumberjack	1	0	12	Zombies
+5666	Undead Lumberjack	1	0	12	Zombies
+5667	Undead Lumberjack	1	0	12	Zombies
+5668	Undead Lumberjack	1	0	12	Zombies
+5669	Undead Lumberjack	1	0	12	Zombies
+5670	Undead Lumberjack	1	0	12	Zombies
+5671	Undead Lumberjack	1	0	12	Zombies
+5672	Undead Lumberjack	1	0	12	Zombies
+5673	Undead Lumberjack	1	0	13	Zombies
+5674	Undead Lumberjack	1	0	13	Zombies
+5675	Undead Lumberjack	1	0	13	Zombies
+5676	Undead Lumberjack	1	0	13	Zombies
+5677	Undead Lumberjack	1	0	13	Zombies
+5678	Undead Lumberjack	1	0	13	Zombies
+5679	Undead Lumberjack	1	0	13	Zombies
+5680	Undead Lumberjack	1	0	13	Zombies
+5681	Undead Lumberjack	1	0	14	Zombies
+5682	Undead Lumberjack	1	0	14	Zombies
+5683	Undead Lumberjack	1	0	14	Zombies
+5684	Undead Lumberjack	1	0	14	Zombies
+5685	Undead Lumberjack	1	0	14	Zombies
+5686	Undead Lumberjack	1	0	14	Zombies
+5687	Undead Lumberjack	1	0	14	Zombies
+5688	Undead Lumberjack	1	0	14	Zombies
+5689	Undead Lumberjack	1	0	15	Zombies
+5690	Undead Lumberjack	1	0	15	Zombies
+5691	Undead Lumberjack	1	0	15	Zombies
+5692	Undead Lumberjack	1	0	15	Zombies
+5693	Undead Lumberjack	1	0	15	Zombies
+5694	Undead Lumberjack	1	0	15	Zombies
+5695	Undead Lumberjack	1	0	15	Zombies
+5696	Undead Lumberjack	1	0	15	Zombies
+5697	Undead Lumberjack	1	0	16	Zombies
+5698	Undead Lumberjack	1	0	16	Zombies
+5699	Undead Lumberjack	1	0	16	Zombies
+5700	Undead Lumberjack	1	0	16	Zombies
+5701	Undead Lumberjack	1	0	16	Zombies
+5702	Undead Lumberjack	1	0	16	Zombies
+5703	Undead Lumberjack	1	0	16	Zombies
+5704	Undead Lumberjack	1	0	16	Zombies
+5705	Undead Lumberjack	1	0	17	Zombies
+5706	Undead Lumberjack	1	0	17	Zombies
+5707	Undead Lumberjack	1	0	17	Zombies
+5708	Undead Lumberjack	1	0	17	Zombies
+5709	Undead Lumberjack	1	0	17	Zombies
+5710	Undead Lumberjack	1	0	17	Zombies
+5711	Undead Lumberjack	1	0	17	Zombies
+5712	Undead Lumberjack	1	0	17	Zombies
+5713	Undead Lumberjack	1	0	18	Zombies
+5714	Undead Lumberjack	1	0	18	Zombies
+5715	Undead Lumberjack	1	0	18	Zombies
+5716	Undead Lumberjack	1	0	18	Zombies
+5717	Undead Lumberjack	1	0	18	Zombies
+5718	Undead Lumberjack	1	0	18	Zombies
+5719	Undead Lumberjack	1	0	18	Zombies
+5720	Undead Lumberjack	1	0	18	Zombies
+5729	Shipyard worker	1		10	
+5732	Market Guard (Draynor)	1		22	
+5739	Penance Fighter	1		28	
+5740	Penance Fighter	1		29	
+5741	Penance Fighter	1		32	
+5742	Penance Fighter	1		37	
+5743	Penance Fighter	1		38	
+5744	Penance Fighter	1		49	
+5745	Penance Fighter	1		50	
+5746	Penance Fighter	1		55	
+5747	Penance Fighter	1		56	
+5748	Penance Runner	1		5	
+5749	Penance Runner	1		5	
+5750	Penance Runner	1		5	
+5751	Penance Runner	1		5	
+5752	Penance Runner	1		5	
+5753	Penance Runner	1		5	
+5754	Penance Runner	1		5	
+5755	Penance Runner	1		5	
+5756	Penance Runner	1		5	
+5757	Penance Ranger	1		20	
+5758	Penance Ranger	1		28	
+5759	Penance Ranger	1		29	
+5760	Penance Ranger	1		34	
+5761	Penance Ranger	1		41	
+5762	Penance Ranger	1		50	
+5763	Penance Ranger	1		50	
+5764	Penance Ranger	1		54	
+5765	Penance Ranger	1		58	
+5766	Penance Healer	1		27	
+5767	Penance Healer	1		32	
+5768	Penance Healer	1		37	
+5769	Penance Healer	1		43	
+5770	Penance Healer	1		49	
+5771	Penance Healer	1		55	
+5772	Penance Healer	1		60	
+5773	Penance Healer	1		67	
+5774	Penance Healer	1		76	
+5775	Penance Queen	1		250	
+5776	Queen spawn	1		45	
+5779	Giant Mole	1	215	200	Bosses
+5816	Yak	1		50	
+5822	Ice Troll King	1	161	150	Trolls
+5823	Frenzied ice troll runt	1	63	60	Trolls
+5824	Frenzied ice troll male	1	84	80	Trolls
+5825	Frenzied ice troll female	1	84	80	Trolls
+5826	Frenzied ice troll grunt	1	84	80	Trolls
+5828	Ice troll runt	1	63	60	Trolls
+5829	Ice troll male	1	84	80	Trolls
+5830	Ice troll female	1	84	80	Trolls
+5831	Ice troll grunt	1	84	80	Trolls
+5842	Cow	1	8	8	Cows
+5848	Tanglefoot	1		102	
+5853	Baby tanglefoot	1		40	
+5854	Baby tanglefoot	1		40	
+5862	Cerberus	91	690	600	Bosses;Hellhounds
+5863	Cerberus	91	690	600	Bosses;Hellhounds
+5866	Cerberus	91	690	600	Bosses;Hellhounds
+5872	Baby green dragon	1		50	
+5873	Baby green dragon	1		50	
+5874	Black demon	1	157	157	Black Demons
+5875	Black demon	1	157	157	Black Demons
+5876	Black demon	1	157	157	Black Demons
+5877	Black demon	1	157	157	Black Demons
+5878	Blue dragon	1	105	105	Blue Dragons
+5879	Blue dragon	1	105	105	Blue Dragons
+5880	Blue dragon	1	105	105	Blue Dragons
+5881	Blue dragon	1	105	105	Blue Dragons
+5882	Blue dragon	1	105	105	Blue Dragons
+5886	Abyssal Sire	85	478	425	Abyssal Demons;Bosses
+5887	Abyssal Sire	85	478	425	Abyssal Demons;Bosses
+5888	Abyssal Sire	85	478	425	Abyssal Demons;Bosses
+5889	Abyssal Sire	85	478	425	Abyssal Demons;Bosses
+5890	Abyssal Sire	85	478	425	Abyssal Demons;Bosses
+5891	Abyssal Sire	85	478	425	Abyssal Demons;Bosses
+5908	Abyssal Sire	85	478	425	Abyssal Demons;Bosses
+5912	Tentacle (Abyssal Sire)	1		255	
+5914	Respiratory system	85	50	50	Abyssal Demons;Bosses
+5916	Spawn	1		15	
+5917	Spawn	1		15	
+5918	Scion	1		50	
+5935	Sand Crab	1	60	60	Crabs
+5936	Sand Crab	1	60	60	Crabs
+5938	Wallasalki	1		120	
+5939	Wallasalki	1		120	
+5940	Giant Rock Crab	1	198	180	Crabs
+5942	Dagannoth (Waterbirth Island)	1	85	85	Dagannoth
+5943	Dagannoth (Waterbirth Island)	1	99.6	95	Dagannoth
+5944	Rock lobster	1		150	
+5945	Rock lobster	1		150	
+5946	Spinolyp	1		100	
+5947	Spinolyp	1		100	
+5948	Spinolyp	1		100	
+5961	Spinolyp	1		100	
+5962	Spinolyp	1		100	
+5963	Spinolyp	1		100	
+5964	Khazard trooper	1		22	
+5965	Khazard trooper	1		22	
+5966	Gnome troop	1		3	
+5967	Gnome troop	1		3	
+5968	Gnome	1		3	
+5969	Gnome	1		3	
+5970	Gnome	1		3	
+5971	Mounted terrorbird gnome	1	55	55	Birds
+5972	Mounted terrorbird gnome	1	55	55	Birds
+5973	Mounted terrorbird gnome	1	55	55	Birds
+5977	Justiciar Zachariah	1		320	
+6046	Black Guard	1	40	40	Dwarves
+6047	Black Guard	1	40	40	Dwarves
+6048	Black Guard	1	40	40	Dwarves
+6049	Black Guard	1	40	40	Dwarves
+6050	Black Guard Berserker	1	50	50	Dwarves
+6051	Black Guard Berserker	1	50	50	Dwarves
+6052	Black Guard Berserker	1	50	50	Dwarves
+6056	Guard (Ranging Guild)	1		50	
+6065	Tower Archer	1		30	
+6066	Tower Archer	1		50	
+6067	Tower Archer	1		70	
+6068	Tower Archer	1		90	
+6075	Tortoise	1		100	
+6076	Tortoise	1		120	
+6077	Gnome child	1		2	
+6078	Gnome child	1		2	
+6079	Gnome child	1		2	
+6081	Gnome guard	1		31	
+6082	Gnome guard	1		31	
+6086	Gnome woman	1		2	
+6087	Gnome woman	1		2	
+6094	Gnome	1		3	
+6095	Gnome	1		3	
+6096	Gnome	1		3	
+6097	Gnome Archer	1		10	
+6098	Gnome Driver	1		10	
+6099	Gnome Mage	1		10	
+6102	Bush snake	1		25	
+6103	Bush snake	1		25	
+6118	Elvarg (Nightmare Zone)	1	246	240	Green Dragons
+6119	The Inadequacy (Nightmare Zone)	1		255	
+6120	The Everlasting (Nightmare Zone)	1		255	
+6121	The Untouchable (Nightmare Zone)	1		180	
+6143	Urium Shade	1	130	130	Shades
+6177	Scion	1		50	
+6267	Jungle spider	1	50	50	Spiders
+6271	Jungle spider	1	50	50	Spiders
+6272	Large mosquito	1		3	
+6273	Mosquito swarm	1		9	
+6291	Tanglefoot (Nightmare Zone)	1		204	
+6292	Chronozon (Nightmare Zone)	1		120	
+6293	Bouncer (Nightmare Zone)	1		232	
+6294	Ice Troll King (Nightmare Zone)	1	287	255	Trolls
+6295	Black demon (Nightmare Zone)	1	255	255	Black Demons
+6297	Glod (Nightmare Zone)	1		255	
+6298	Treus Dayth (Nightmare Zone)	1		240	
+6299	Black Knight Titan (Nightmare Zone)	1		255	
+6300	Dagannoth mother (Nightmare Zone)	1	252	240	Dagannoth
+6301	Dagannoth mother (Nightmare Zone)	1	252	240	Dagannoth
+6302	Dagannoth mother (Nightmare Zone)	1	252	240	Dagannoth
+6303	Dagannoth mother (Nightmare Zone)	1	252	240	Dagannoth
+6304	Dagannoth mother (Nightmare Zone)	1	252	240	Dagannoth
+6305	Dagannoth mother (Nightmare Zone)	1	252	240	Dagannoth
+6306	Evil Chicken (Nightmare Zone)	1	240	240	Birds
+6307	Culinaromancer (Nightmare Zone)	1		255	
+6308	Agrith-Na-Na (Nightmare Zone)	1		255	
+6309	Flambeed (Nightmare Zone)	1		255	
+6310	Karamel (Nightmare Zone)	1		255	
+6311	Dessourt (Nightmare Zone)	1		255	
+6312	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6313	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6314	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6315	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6316	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6317	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6318	Nezikchened (Nightmare Zone)	1		150	
+6319	Tree spirit (Nightmare Zone)	1		187	
+6320	Me (Nightmare Zone)	1		135	
+6321	Jungle Demon (Nightmare Zone)	1		255	
+6322	The Kendal (Nightmare Zone)	1		150	
+6323	Giant Roc (Nightmare Zone)	1	255	255	Birds
+6324	Slagilith (Nightmare Zone)	1		150	
+6325	Moss Guardian (Nightmare Zone)	1		240	
+6326	Skeleton Hellhound (Nightmare Zone)	1		132	
+6327	Agrith Naar (Nightmare Zone)	1		209	
+6328	King Roald (Nightmare Zone)	1		150	
+6329	Khazard warlord (Nightmare Zone)	1		255	
+6330	Dad (Nightmare Zone)	1	264	240	Trolls
+6331	Arrg (Nightmare Zone)	1	299.6	255	Trolls
+6332	Count Draynor (Nightmare Zone)	1	210	210	Vampyres
+6333	Witch's experiment (Nightmare Zone)	1		63	
+6334	Witch's experiment (Nightmare Zone)	1		93	
+6335	Witch's experiment (Nightmare Zone)	1		102	
+6336	Witch's experiment (Nightmare Zone)	1		113	
+6337	Nazastarool (Nightmare Zone)	1		154	
+6338	Nazastarool (Nightmare Zone)	1		180	
+6339	Nazastarool (Nightmare Zone)	1		176	
+6340	Cow (Nightmare Zone)	1		160	
+6342	Barrelchest (Nightmare Zone)	1		134	
+6343	Giant Scarab (Nightmare Zone)	1	137	130	Scabarites
+6344	Dessous (Nightmare Zone)	1	220	200	Vampyres
+6345	Kamil (Nightmare Zone)	1	146	130	Ice Warriors
+6346	Damis (Nightmare Zone)	1		90	
+6347	Damis (Nightmare Zone)	1		200	
+6348	Fareed (Nightmare Zone)	1		130	
+6349	Elvarg (Nightmare Zone)	1	80	80	Green Dragons
+6350	The Inadequacy (Nightmare Zone)	1		180	
+6351	The Everlasting (Nightmare Zone)	1		230	
+6352	The Untouchable (Nightmare Zone)	1		90	
+6353	Tanglefoot (Nightmare Zone)	1		102	
+6354	Chronozon (Nightmare Zone)	1		60	
+6355	Bouncer (Nightmare Zone)	1		116	
+6356	Ice Troll King (Nightmare Zone)	1	161	150	Trolls
+6357	Black demon (Nightmare Zone)	1	157	157	Black Demons
+6358	Glod (Nightmare Zone)	1		160	
+6359	Treus Dayth (Nightmare Zone)	1		100	
+6360	Black Knight Titan (Nightmare Zone)	1		142	
+6361	Dagannoth mother (Nightmare Zone)	1	126	120	Dagannoth
+6362	Dagannoth mother (Nightmare Zone)	1	126	120	Dagannoth
+6363	Dagannoth mother (Nightmare Zone)	1	126	120	Dagannoth
+6364	Dagannoth mother (Nightmare Zone)	1	126	120	Dagannoth
+6365	Dagannoth mother (Nightmare Zone)	1	126	120	Dagannoth
+6366	Dagannoth mother (Nightmare Zone)	1	126	120	Dagannoth
+6367	Evil Chicken (Nightmare Zone)	1	120	120	Birds
+6368	Culinaromancer (Nightmare Zone)	1		150	
+6369	Agrith-Na-Na (Nightmare Zone)	1		200	
+6370	Flambeed (Nightmare Zone)	1		210	
+6371	Karamel (Nightmare Zone)	1		250	
+6372	Dessourt (Nightmare Zone)	1		130	
+6373	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6374	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6375	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6376	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6377	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6378	Gelatinnoth Mother (Nightmare Zone)	1		240	
+6379	Nezikchened (Nightmare Zone)	1		150	
+6380	Tree spirit (Nightmare Zone)	1		85	
+6381	Me (Nightmare Zone)	1		45	
+6382	Jungle Demon (Nightmare Zone)	1		170	
+6383	The Kendal (Nightmare Zone)	1		50	
+6384	Giant Roc (Nightmare Zone)	1	250	250	Birds
+6385	Slagilith (Nightmare Zone)	1		60	
+6386	Moss Guardian (Nightmare Zone)	1		120	
+6387	Skeleton Hellhound (Nightmare Zone)	1		55	
+6388	Agrith Naar (Nightmare Zone)	1		95	
+6389	King Roald (Nightmare Zone)	1		75	
+6390	Khazard warlord (Nightmare Zone)	1		170	
+6391	Dad (Nightmare Zone)	1	126	120	Trolls
+6392	Arrg (Nightmare Zone)	1	150.5	140	Trolls
+6393	Count Draynor (Nightmare Zone)	1	35	35	Vampyres
+6394	Witch's experiment (Nightmare Zone)	1		21	
+6395	Witch's experiment (Nightmare Zone)	1		31	
+6396	Witch's experiment (Nightmare Zone)	1		41	
+6397	Witch's experiment (Nightmare Zone)	1		51	
+6398	Nazastarool (Nightmare Zone)	1		70	
+6399	Nazastarool (Nightmare Zone)	1		70	
+6400	Nazastarool (Nightmare Zone)	1		80	
+6401	Cow (Nightmare Zone)	1		8	
+6402	Mosquito swarm	1		15	
+6406	Tribesman	1		39	
+6407	Tribesman	1		39	
+6408	Broodoo victim	1		100	
+6409	Broodoo victim	1		100	
+6410	Broodoo victim	1		100	
+6411	Broodoo victim	1		100	
+6412	Broodoo victim	1		100	
+6413	Broodoo victim	1		100	
+6434	Cave goblin (monster)	1	10	10	Goblins
+6435	Cave goblin (monster)	1	10	10	Goblins
+6436	Cave goblin (monster)	1	10	10	Goblins
+6437	Cave goblin (monster)	1	10	10	Goblins
+6438	Animated steel armour (Tarn's Lair)	1		50	
+6440	Giant skeleton (Tarn's Lair)	1	110	110	Skeletons
+6441	Skeleton (mage)	1	85	85	Skeletons
+6442	Skeleton (Tarn's Lair)	1	80	80	Skeletons
+6443	Skeleton (Tarn's Lair)	1	71	71	Skeletons
+6444	Skeleton (Tarn's Lair)	1	40	40	Skeletons
+6445	Skeleton (Tarn's Lair)	1	53	53	Skeletons
+6446	Skeleton (Tarn's Lair)	1	42	42	Skeletons
+6447	Skeleton (Tarn's Lair)	1	58	58	Skeletons
+6448	Skeleton (Tarn's Lair)	1	26	26	Skeletons
+6449	Zombie (Tarn's Lair)	1	38	38	Zombies
+6450	Zombie (Tarn's Lair)	1	40	40	Zombies
+6451	Zombie (Tarn's Lair)	1	42	42	Zombies
+6452	Zombie (Tarn's Lair)	1	48	48	Zombies
+6453	Zombie (Tarn's Lair)	1	50	50	Zombies
+6454	Zombie (Tarn's Lair)	1	57	57	Zombies
+6455	Zombie (Tarn's Lair)	1	63	63	Zombies
+6456	Zombie (Tarn's Lair)	1	65	65	Zombies
+6457	Zombie (Tarn's Lair)	1	68	68	Zombies
+6458	Zombie (Tarn's Lair)	1	71	71	Zombies
+6459	Zombie (Tarn's Lair)	1	73	73	Zombies
+6460	Zombie (Tarn's Lair)	1	75	75	Zombies
+6461	Zombie (Tarn's Lair)	1	76	76	Zombies
+6462	Zombie (Tarn's Lair)	1	81	81	Zombies
+6463	Zombie (Tarn's Lair)	1	92	92	Zombies
+6464	Zombie (Tarn's Lair)	1	96	96	Zombies
+6465	Zombie (Tarn's Lair)	1	102	102	Zombies
+6466	Zombie (Tarn's Lair)	1	76	76	Zombies
+6467	Skeleton (Tarn's Lair)	1	69	69	Skeletons
+6468	Skeleton (Tarn's Lair)	1	92	92	Skeletons
+6469	Possessed pickaxe	1		40	
+6470	Animated spade	1		40	
+6473	Terror dog	40	87	87	Terror Dogs
+6474	Terror dog	40	82	82	Terror Dogs
+6476	Tarn	40		80	
+6477	Tarn	40		80	
+6492	Kree'arra (PvM Arena)	1	357	255	Aviansie;Bosses
+6493	Commander Zilyana (PvM Arena)	1	350	255	Bosses
+6494	General Graardor (PvM Arena)	1	338	255	Bosses
+6495	K'ril Tsutsaroth (PvM Arena)	1	350.5	255	Bosses;Greater Demons
+6496	Dagannoth Supreme (PvM Arena)	1	255	255	Bosses;Dagannoth
+6497	Dagannoth Prime (PvM Arena)	1	331.4	255	Bosses;Dagannoth
+6498	Dagannoth Rex (PvM Arena)	1	331.4	255	Bosses;Dagannoth
+6499	Giant Mole (PvM Arena)	1	215	200	Bosses
+6500	Kalphite Queen (PvM Arena)	1	535.5	255	Bosses;Kalphite
+6501	Kalphite Queen (PvM Arena)	1	535.5	255	Bosses;Kalphite
+6502	King Black Dragon (PvM Arena)	1	258	240	Black Dragons;Bosses
+6503	Callisto (PvM Arena)	1	312	255	Bears;Bosses
+6504	Venenatis (PvM Arena)	1	388.8	255	Bosses;Spiders
+6505	Chaos Elemental (PvM Arena)	1	268.75	250	Bosses
+6506	TzTok-Jad (PvM Arena)	1	25250	250	TzHaar
+6574	Guard (Deadman Mode)	1		800	
+6575	Guard (Deadman Mode)	1		800	
+6576	Guard (Deadman Mode)	1		800	
+6579	Guard (Deadman Mode)	1		800	
+6580	Guard (Deadman Mode)	1		800	
+6581	Guard (Deadman Mode)	1		800	
+6582	Guard (Deadman Mode)	1		800	
+6583	Guard (Deadman Mode)	1		800	
+6587	Armadylean guard	1		132	
+6588	Bandosian guard	1		130	
+6593	Lava dragon	1	248	230	Lava Dragons
+6594	Ent	1	107.5	105	Ents
+6595	Guard (Deadman Mode)	1		800	
+6596	Zombie (Wilderness)	1	24	24	Zombies
+6597	Zombie (Wilderness)	1	24	24	Zombies
+6598	Zombie (Wilderness)	1	24	24	Zombies
+6600	Runite Golem	1		120	
+6603	Rogue	1	125	125	Rogues
+6604	Mammoth	1	130	130	Mammoths
+6605	Bandit	1	158.8	155	Bandits
+6606	Dark warrior	1	181.5	165	Dark Warriors
+6607	Elder Chaos druid	1	150	150	Chaos Druids
+6608	Ankou	1	70	70	Ankou
+6609	Callisto	1	1300	1000	Bears;Bosses
+6610	Venenatis	1	956.2	850	Bosses;Spiders
+6611	Vet'ion	1	624	255	Bosses;Skeletons
+6612	Vet'ion	1	322	255	Bosses;Skeletons
+6613	Skeleton Hellhound (Vet'ion)	1	33	30	Hellhounds;Skeletons
+6614	Greater Skeleton Hellhound (Vet'ion)	1	33	30	Hellhounds;Skeletons
+6615	Scorpia	1	260	200	Bosses;Scorpions
+6616	Scorpia's offspring (monster)	1	2	2	Scorpions
+6617	Scorpia's guardian	1	70	70	Scorpions
+6618	Crazy archaeologist	1	275	225	Bosses
+6619	Chaos Fanatic	1	253	225	Bosses
+6624	Energy sprite	1		60	
+6698	Guard (Deadman Mode)	1		800	
+6699	Guard (Deadman Mode)	1		800	
+6700	Guard (Deadman Mode)	1		800	
+6701	Guard (Deadman Mode)	1		800	
+6702	Guard (Deadman Mode)	1		800	
+6716	Chaotic death spawn	1		50	
+6723	Chaotic death spawn	1		50	
+6725	Rock Golem (monster)	1		20	
+6726	Rock Golem (monster)	1		30	
+6727	Rock Golem (monster)	1		50	
+6728	Rock Golem (monster)	1		70	
+6729	Rock Golem (monster)	1		100	
+6730	Rock Golem (monster)	1		150	
+6732	River troll	1	1	25	Trolls
+6733	River troll	1	1	40	Trolls
+6734	River troll	1	1	60	Trolls
+6735	River troll	1	2	85	Trolls
+6736	River troll	1	3	120	Trolls
+6737	River troll	1	4	170	Trolls
+6739	Evil Chicken	1	3	120	Birds
+6740	Shade	1	4.2	170	Shades
+6741	Zombie (Sepulchre of Death)	1	4.2	170	Zombies
+6762	Pyrelord	30	80	80	Pyrefiends
+6766	Lizardman shaman	1	157.5	150	Lizardmen
+6767	Lizardman shaman	1	157.5	150	Lizardmen
+6795	Pyrelord	30	80	80	Pyrefiends
+6805	Kruk	1		210	
+6813	Monkey Archer	1	50	50	Monkeys
+6815	Man	1		7	
+6818	Man	1		7	
+6824	Giant bat	1	32	32	Bats
+6896	Gangster	1		40	
+6897	Gangster	1		40	
+6898	Gangster	1		45	
+6899	Gangster	1		30	
+6900	Gang boss	1		80	
+6901	Gang boss	1		80	
+6902	Gang boss	1		80	
+6903	Gang boss	1		80	
+6904	Soldier (tier 1)	1		50	
+6905	Soldier (tier 1)	1		50	
+6906	Soldier (tier 2)	1		50	
+6907	Soldier (tier 2)	1		50	
+6908	Soldier (tier 3)	1		55	
+6909	Soldier (tier 3)	1		55	
+6910	Soldier (tier 4)	1		65	
+6911	Soldier (tier 4)	1		65	
+6912	Soldier (tier 5)	1		90	
+6913	Soldier (tier 5)	1		90	
+6914	Lizardman	1	60	60	Lizardmen
+6915	Lizardman	1	60	60	Lizardmen
+6916	Lizardman	1	60	60	Lizardmen
+6917	Lizardman	1	60	60	Lizardmen
+6918	Lizardman brute	1	60	60	Lizardmen
+6919	Lizardman brute	1	60	60	Lizardmen
+6956	Monk	1		15	
+6987	Man	1		7	
+6988	Man	1		7	
+6989	Man	1		7	
+6990	Woman	1		7	
+6991	Woman	1		7	
+6992	Woman	1		7	
+6993	Pirate	1	20	20	Pirates
+6994	Pirate	1	20	20	Pirates
+6995	Pirate	1	20	20	Pirates
+6996	Mugger	1		8	
+7018	Reanimated goblin	1	5	5	Goblins
+7019	Reanimated monkey	1	5	5	Monkeys
+7020	Reanimated imp	1		5	
+7021	Reanimated minotaur	1	5	10	Minotaurs
+7022	Reanimated scorpion	1	15	15	Scorpions
+7023	Reanimated bear	1	15	15	Bears
+7024	Reanimated unicorn	1		15	
+7025	Reanimated dog	1	35	35	Dogs
+7026	Reanimated chaos druid	1	35	35	Chaos Druids
+7027	Reanimated giant	1	35	35	Hill Giants
+7028	Reanimated ogre	1	35	35	Ogres
+7029	Reanimated elf	1	35	35	Elves
+7030	Reanimated troll	1	35	35	Trolls
+7031	Reanimated horror	1	35	35	Jungle Horrors
+7032	Reanimated kalphite	1	35	35	Kalphite
+7033	Reanimated dagannoth	1	35	35	Dagannoth
+7034	Reanimated bloodveld	50	35	35	Bloodveld
+7035	Reanimated TzHaar	1	35	35	TzHaar
+7036	Reanimated demon	1	35	35	Lesser Demons
+7037	Reanimated aviansie	1	35	35	Aviansie
+7038	Reanimated abyssal	85	35	35	Abyssal Demons
+7039	Reanimated dragon	1		35	
+7095	Tortured gorilla	1	110	110	Monkeys
+7096	Tortured gorilla	1	110	110	Monkeys
+7097	Tortured gorilla	1	110	110	Monkeys
+7101	Glough	1		575	
+7102	Glough	1		575	
+7103	Glough	1		575	
+7104	Keef	1		180	
+7105	Keef	1		180	
+7106	Kob	1		200	
+7107	Kob	1		200	
+7118	Maniacal monkey	1	65	65	Monkeys
+7119	Maniacal Monkey Archer	1		60	Monkeys
+7144	Demonic gorilla	1	408.5	380	Black Demons;Monkeys
+7145	Demonic gorilla	1	408.5	380	Black Demons;Monkeys
+7146	Demonic gorilla	1	408.5	380	Black Demons;Monkeys
+7147	Demonic gorilla	1	408.5	380	Black Demons;Monkeys
+7148	Demonic gorilla	1	408.5	380	Black Demons;Monkeys
+7149	Demonic gorilla	1	408.5	380	Black Demons;Monkeys
+7150	Tortured gorilla	1	210	210	Monkeys
+7151	Tortured gorilla	1	210	210	Monkeys
+7152	Demonic gorilla	1	408.5	380	Black Demons;Monkeys
+7153	Tortured gorilla	1	210	210	Monkeys
+7206	Sand Crab	1	60	60	Crabs
+7207	Sand Crab	1	60	60	Crabs
+7209	Guard dog	1	49	49	Dogs
+7221	Scurrius	1	2137.5	1500	Rats
+7222	Scurrius	1	600	500	Rats
+7223	Giant rat (Scurrius)	1	15	15	Rats
+7233	Lucky impling	1		10	
+7234	Ent	1		75	
+7238	Forester (Woodcutting Guild)	1		17	
+7241	Abyssal demon	85	150	150	Abyssal Demons
+7242	Black demon	1	170	170	Black Demons
+7243	Black demon	1	160	160	Black Demons
+7244	Greater demon	1	120	120	Greater Demons
+7245	Greater demon	1	115	115	Greater Demons
+7246	Greater demon	1	130	130	Greater Demons
+7247	Lesser demon	1	85	87	Lesser Demons
+7248	Lesser demon	1	98	98	Lesser Demons
+7249	Dust devil	65	130	130	Dust Devils
+7250	Dark beast	90	225.4	220	Dark Beasts
+7251	Fire giant	1	153.5	150	Fire Giants
+7252	Fire giant	1	133.5	130	Fire Giants
+7253	Bronze dragon	1	125	122	Metal Dragons
+7254	Iron dragon	1	199.5	195	Metal Dragons
+7255	Steel dragon	1	256.2	250	Metal Dragons
+7256	Hellhound	1	116	116	Hellhounds
+7257	Ankou	1	60	60	Ankou
+7258	Shade	1	115	115	Shades
+7259	Dagannoth	1	70	70	Dagannoth
+7260	Dagannoth	1	120	120	Dagannoth
+7261	Hill Giant	1	35	35	Hill Giants
+7262	Moss giant	1	60	60	Moss Giants
+7263	Ghost	1	25	25	Ghosts
+7264	Ghost	1	25	25	Ghosts
+7265	Skeleton (Catacombs of Kourend)	1	29	29	Skeletons
+7266	King Sand Crab	1	200	200	Crabs
+7267	King Sand Crab	1	200	200	Crabs
+7268	Possessed pickaxe	1		40	
+7269	Magic axe	1	44	44	Magic Axes
+7270	Cyclops (Catacombs of Kourend)	1	100	100	Hill Giants
+7271	Cyclops (Catacombs of Kourend)	1	75	75	Hill Giants
+7272	Twisted Banshee	15	100	100	Banshees
+7273	Brutal blue dragon	1	257	245	Blue Dragons
+7274	Brutal red dragon	1	306.2	285	Red Dragons
+7275	Brutal black dragon	77	346.4	315	Black Dragons
+7276	Mutated Bloodveld	50	170	170	Bloodveld
+7277	Warped Jelly	52	140	140	Jellies
+7278	Greater Nechryael	80	210	205	Nechryael
+7279	Deviant spectre	60	194.5	190	Aberrant Spectres
+7286	Skotizo	1	618.5	450	Black Demons;Greater Demons
+7287	Reanimated demon spawn	1		85	
+7288	Awakened Altar	1		100	
+7290	Awakened Altar	1		100	
+7292	Awakened Altar	1		100	
+7294	Awakened Altar	1		100	
+7296	Dark Ankou	1	60	60	Ankou
+7302	Lucky impling	1		10	
+7307	Ancient Wizard	1		80	
+7308	Ancient Wizard	1		80	
+7309	Ancient Wizard	1		80	
+7310	Brassican Mage	1		150	
+7312	Double agent	1		160	
+7388	Crushing hand	5	550	55	Crawling Hands
+7389	Chasm Crawler	10	600	60	Cave Crawlers
+7390	Screaming banshee	15	610	61	Banshees
+7391	Screaming twisted banshee	15	2200	220	Banshees
+7392	Giant rockslug	20	770	77	Rockslugs
+7393	Cockathrice	25	950	95	Cockatrice
+7394	Flaming pyrelord	30	1250	125	Pyrefiends
+7395	Monstrous basilisk	40	1700	170	Basilisks
+7396	Malevolent Mage	45	1750	175	Infernal Mages
+7397	Insatiable Bloodveld	50	2900	290	Bloodveld
+7398	Insatiable mutated Bloodveld	50	4100	410	Bloodveld
+7399	Vitreous Jelly	52	1900	190	Jellies
+7400	Vitreous Warped Jelly	52	2200	220	Jellies
+7401	Cave abomination	58	1300	130	Cave Horrors
+7402	Abhorrent spectre	60	2500	250	Aberrant Spectres
+7403	Repugnant spectre	60	4085	380	Aberrant Spectres
+7404	Choke devil	65	3000	300	Dust Devils
+7405	King kurask	70	2767.4	270	Kurask
+7406	Nuclear smoke devil	93	2400	240	Smoke Devils
+7407	Marble gargoyle	75	2768	270	Gargoyles
+7408	Marble gargoyle	75	2768	270	Gargoyles
+7409	Night beast	90	6462	550	Dark Beasts
+7410	Greater abyssal demon	85	4200	400	Abyssal Demons
+7411	Nechryarch	80	3280	320	Nechryael
+7416	Obor	1	129	120	Hill Giants
+7418	Zamorak warrior	1		45	
+7419	Zamorak warrior	1		45	
+7420	Zamorak ranger	1		50	
+7421	Zamorak ranger	1		50	
+7422	Zamorak mage	1		50	
+7423	Zamorak mage	1		50	
+7424	Cave lizard	1		20	
+7426	Zamorak crafter	1		25	
+7427	Zamorak crafter	1		25	
+7485	Zombie (Kourend)	1	65	65	Zombies
+7486	Zombie (Kourend)	1	50	50	Zombies
+7487	Zombie (Kourend)	1	71	71	Zombies
+7488	Zombie (Kourend)	1	68	68	Zombies
+7513	Derwen	1		320	
+7515	Porazdir	1	376	320	Black Demons
+7526	Vanguard	1			
+7527	Vanguard	1		180	
+7527	Vanguard	1		280	
+7528	Vanguard	1		180	
+7528	Vanguard	1		280	
+7529	Vanguard	1		180	
+7529	Vanguard	1		280	
+7530	Vespula	1		200	
+7530	Vespula	1		288	
+7531	Vespula	1		200	
+7531	Vespula	1		288	
+7532	Vespula	1		200	
+7532	Vespula	1		288	
+7533	Abyssal portal	1		250	
+7533	Abyssal portal	1		370	
+7538	Vespine soldier	1		100	
+7538	Vespine soldier	1		150	
+7539	Vespine soldier	1		100	
+7539	Vespine soldier	1		150	
+7540	Tekton	1		300	
+7541	Tekton	1		300	
+7542	Tekton	1		300	
+7543	Tekton	1		300	
+7544	Tekton	1		450	
+7545	Tekton	1		450	
+7548	Scavenger beast	1		30	
+7549	Scavenger beast	1		45	
+7550	Great Olm	1		600	
+7551	Great Olm	1		800	
+7552	Great Olm	1		600	
+7553	Great Olm	1		600	
+7554	Great Olm	1		800	
+7555	Great Olm	1		600	
+7559	Deathly ranger	1		120	
+7559	Deathly ranger	1		180	
+7560	Deathly mage	1		120	
+7560	Deathly mage	1		180	
+7561	Muttadile	1		250	
+7561	Muttadile	1		375	
+7562	Muttadile	1		250	
+7562	Muttadile	1		375	
+7563	Muttadile	1		250	
+7563	Muttadile	1		375	
+7566	Vasa Nistirio	1		300	
+7566	Vasa Nistirio	1		450	
+7567	Vasa Nistirio	1		300	
+7567	Vasa Nistirio	1		450	
+7568	Glowing crystal	1		120	
+7569	Guardian (Chambers of Xeric)	1		250	
+7570	Guardian (Chambers of Xeric)	1		375	
+7571	Guardian (Chambers of Xeric)	1		250	
+7572	Guardian (Chambers of Xeric)	1		375	
+7573	Lizardman shaman (Chambers of Xeric)	1		190	Lizardmen
+7573	Lizardman shaman (Chambers of Xeric)	1		285	Lizardmen
+7574	Lizardman shaman (Chambers of Xeric)	1		190	Lizardmen
+7574	Lizardman shaman (Chambers of Xeric)	1		285	Lizardmen
+7584	Ice demon	1		140	
+7585	Ice demon	1		210	
+7604	Skeletal Mystic	1	160	160	Skeletons
+7604	Skeletal Mystic	1	240	240	Skeletons
+7605	Skeletal Mystic	1	160	160	Skeletons
+7605	Skeletal Mystic	1	240	240	Skeletons
+7606	Skeletal Mystic	1	160	160	Skeletons
+7606	Skeletal Mystic	1	240	240	Skeletons
+7620	Temple Guardian	1	45	45	Dogs
+7621	Khazard warlord	1		170	
+7622	Khazard warlord	1		170	
+7649	Chaotic death spawn	1		50	
+7656	Lesser demon	1	79	79	Lesser Demons
+7657	Lesser demon	1	79	79	Lesser Demons
+7658	Mummy (Pyramid Plunder)	1		90	
+7659	Mummy (Pyramid Plunder)	1		90	
+7660	Mummy (Pyramid Plunder)	1		90	
+7661	Mummy (Pyramid Plunder)	1		90	
+7662	Mummy (Pyramid Plunder)	1		90	
+7664	Lesser demon	1	79	79	Lesser Demons
+7679	TzHaar-Ket	1	200	200	TzHaar
+7682	TzHaar-Hur	1	80	80	TzHaar
+7683	TzHaar-Hur	1	80	80	TzHaar
+7684	TzHaar-Hur	1	80	80	TzHaar
+7685	TzHaar-Hur	1	80	80	TzHaar
+7686	TzHaar-Hur	1	80	80	TzHaar
+7687	TzHaar-Hur	1	80	80	TzHaar
+7691	Jal-Nib	1	10	10	TzHaar
+7692	Jal-MejRah	1	25	25	TzHaar
+7693	Jal-Ak	1	40	40	TzHaar
+7694	Jal-AkRek-Mej	1	15	15	TzHaar
+7695	Jal-AkRek-Xil	1	15	15	TzHaar
+7696	Jal-AkRek-Ket	1	15	15	TzHaar
+7697	Jal-ImKot	1	81	75	TzHaar
+7698	Jal-Xil	1	125	125	TzHaar
+7699	Jal-Zek	1	220	220	TzHaar
+7700	JalTok-Jad	1	350	350	TzHaar
+7701	Yt-HurKot	1	90	90	TzHaar
+7702	Jal-Xil	1	125	125	TzHaar
+7703	Jal-Zek	1	220	220	TzHaar
+7704	JalTok-Jad	1	350	350	TzHaar
+7705	Yt-HurKot	1	90	90	TzHaar
+7706	TzKal-Zuk	1	101890	1200	TzHaar
+7708	Jal-MejJak	1	75	75	TzHaar
+7744	Lizardman shaman	1	157.5	150	Lizardmen
+7745	Lizardman shaman	1	157.5	150	Lizardmen
+7750	Armoured Foe	1		1500	
+7751	Well-armed Foe	1		1500	
+7792	Long-tailed Wyvern	66	205	200	Fossil Island Wyverns
+7793	Taloned Wyvern	66	205	200	Fossil Island Wyverns
+7794	Spitting Wyvern	66	205	200	Fossil Island Wyverns
+7795	Ancient Wyvern	82	315	300	Fossil Island Wyverns
+7796	Lobstrosity	1	50	50	Scorpions
+7797	Ancient Zygomite	57	154	150	Mutated Zygomites
+7799	Ammonite Crab	1	100	100	Crabs
+7802	Hoop Snake	1		25	
+7804	Tar Monster	1		200	
+7806	Deranged archaeologist	1	275	200	Bosses
+7817	Lava beast	1			
+7851	Dusk	75	1350	450	Bosses;Gargoyles
+7852	Dawn	75	0	450	Bosses;Gargoyles
+7853	Dawn	75	0	450	Bosses;Gargoyles
+7854	Dusk	75	1350	450	Bosses;Gargoyles
+7855	Dusk	75	1350	450	Bosses;Gargoyles
+7858	Justiciar Zachariah	1		320	
+7859	Derwen	1		320	
+7860	Porazdir	1	376	320	Black Demons
+7861	Black dragon	1	262	250	Black Dragons
+7862	Black dragon	1	262	250	Black Dragons
+7863	Black dragon	1	262	250	Black Dragons
+7864	Ankou	1	100	100	Ankou
+7865	Lesser demon	1	110	110	Lesser Demons
+7866	Lesser demon	1	110	110	Lesser Demons
+7867	Lesser demon	1	110	110	Lesser Demons
+7868	Green dragon	1	100	100	Green Dragons
+7869	Green dragon	1	100	100	Green Dragons
+7870	Green dragon	1	100	100	Green Dragons
+7871	Greater demon	1	120	120	Greater Demons
+7872	Greater demon	1	120	120	Greater Demons
+7873	Greater demon	1	120	120	Greater Demons
+7874	Black demon	1	200	200	Black Demons
+7875	Black demon	1	200	200	Black Demons
+7876	Black demon	1	200	200	Black Demons
+7877	Hellhound	1	150	150	Hellhounds
+7878	Ice giant	1	100	100	Ice Giants
+7879	Ice giant	1	100	100	Ice Giants
+7880	Ice giant	1	100	100	Ice Giants
+7881	Revenant imp	1	10	10	Ghosts;Revenants
+7882	Dusk	75	1350	450	Bosses;Gargoyles
+7883	Dusk	75	1350	450	Bosses;Gargoyles
+7884	Dawn	75	0	450	Bosses;Gargoyles
+7885	Dawn	75	0	450	Bosses;Gargoyles
+7886	Dusk	75	1350	450	Bosses;Gargoyles
+7887	Dusk	75	1350	450	Bosses;Gargoyles
+7888	Dusk	75	1350	450	Bosses;Gargoyles
+7889	Dusk	75	1350	450	Bosses;Gargoyles
+7894	Sand Snake (Nightmare Zone)	1		180	
+7895	Sand Snake (Nightmare Zone)	1		60	
+7903	Sand Snake	1		60	
+7914	Thief	1		22	
+7915	Thief	1		22	
+7916	Thief	1		22	
+7931	Revenant goblin	1	14	14	Ghosts;Revenants
+7932	Revenant pyrefiend	1	48	48	Ghosts;Revenants
+7933	Revenant hobgoblin	1	73	72	Ghosts;Revenants
+7934	Revenant cyclops	1	119	110	Ghosts;Revenants
+7935	Revenant hellhound	1	86	80	Ghosts;Revenants
+7936	Revenant demon	1	86	80	Ghosts;Revenants
+7937	Revenant ork	1	115	105	Ghosts;Revenants
+7938	Revenant dark beast	1	157	140	Ghosts;Revenants
+7939	Revenant knight	1	168	143	Ghosts;Revenants
+7940	Revenant dragon	1	186	155	Ghosts;Revenants
+7948	Corsair Traitor	1		160	
+7949	Corsair Traitor	1		55	
+7955	Baby black dragon	1	80	80	Black Dragons
+7964	Ithoi the Navigator	1		55	
+7989	Ogress Warrior	1	82	82	Ogres
+7990	Ogress Warrior	1	82	82	Ogres
+7991	Ogress Shaman	1	82	82	Ogres
+7992	Ogress Shaman	1	82	82	Ogres
+7996	Corrupt Lizardman (Nightmare Zone)	1	150	150	Lizardmen
+7997	Corrupt Lizardman (Nightmare Zone)	1	50	50	Lizardmen
+8000	Corrupt Lizardman	1	50	50	Lizardmen
+8027	Rune dragon (Construction)	1		330	
+8030	Adamant dragon	1	317	295	Metal Dragons
+8031	Rune dragon	1	363	330	Metal Dragons
+8056	Spawn (Dragon Slayer II)	1		80	
+8057	Robert the Strong	1		280	
+8058	Vorkath	1	460	460	Blue Dragons;Bosses;Zombies
+8059	Vorkath	1	750	750	Blue Dragons;Bosses;Zombies
+8060	Vorkath	1	460	460	Blue Dragons;Bosses;Zombies
+8061	Vorkath	1	750	750	Blue Dragons;Bosses;Zombies
+8062	Zombified Spawn	1		8	
+8063	Zombified Spawn	1		38	
+8064	Stone Guardian	1		62	
+8065	Stone Guardian	1		62	
+8066	Stone Guardian	1		62	
+8067	Zombie (Shayzien Crypts)	1	54.1	54	Zombies
+8068	Zombie (Shayzien Crypts)	1	54.1	54	Zombies
+8069	Zombie (Shayzien Crypts)	1	54.1	54	Zombies
+8070	Skeleton (Shayzien Crypts)	1	54	54	Skeletons
+8071	Skeleton (Shayzien Crypts)	1	54	54	Skeletons
+8072	Skeleton (Shayzien Crypts)	1	54	54	Skeletons
+8073	Green dragon	1	75	75	Green Dragons
+8075	Red dragon	1	143.4	140	Red Dragons
+8076	Green dragon	1	75	75	Green Dragons
+8078	Red dragon	1	143.4	140	Red Dragons
+8079	Red dragon	1	143.4	140	Red Dragons
+8080	Iron dragon	1	169.1	165	Metal Dragons
+8082	Green dragon	1	75	75	Green Dragons
+8084	Black dragon	1	194.7	190	Black Dragons
+8085	Black dragon	1	194.7	190	Black Dragons
+8087	Brutal red dragon	1	306.2	285	Red Dragons
+8088	Mithril dragon	1	266.5	254	Metal Dragons
+8089	Mithril dragon	1	266.5	254	Metal Dragons
+8090	Adamant dragon	1	317	295	Metal Dragons
+8091	Rune dragon	1	363	330	Metal Dragons
+8092	Brutal black dragon	77	346.4	315	Black Dragons
+8093	Brutal black dragon	77	346.4	315	Black Dragons
+8094	Galvek	1		1200	
+8095	Galvek	1		1200	
+8096	Galvek	1		1200	
+8097	Galvek	1		1200	
+8098	Galvek	1		1200	
+8137	Spider (Ungael)	1	4	4	Spiders
+8138	Spider (Ungael)	1	4	4	Spiders
+8139	Skeleton (Wrath Altar)	1		60	
+8149	White Knight	1		52	
+8177	Galvek	1		1200	
+8178	Galvek	1		1200	
+8179	Galvek	1		1200	
+8194	Growthling	1		10	
+8195	Bryophyta	1	115	115	Moss Giants
+8239	Vanstrom Klause	1		155	
+8240	Vanstrom Klause	1		155	
+8242	Ranis Drakan	1	400	400	Vampyres
+8243	Ranis Drakan	1	400	400	Vampyres
+8244	Ranis Drakan	1	400	400	Vampyres
+8245	Ranis Drakan	1	400	400	Vampyres
+8246	Ranis Drakan	1	400	400	Vampyres
+8247	Ranis Drakan	1	400	400	Vampyres
+8248	Ranis Drakan	1	400	400	Vampyres
+8252	Vyrewatch	1	90	75	Vampyres
+8253	Vyrewatch	1	90	75	Vampyres
+8254	Vyrewatch	1	90	75	Vampyres
+8255	Vyrewatch	1	90	75	Vampyres
+8256	Vyrewatch	1	90	75	Vampyres
+8257	Vyrewatch	1	90	75	Vampyres
+8258	Vyrewatch	1	90	75	Vampyres
+8259	Vyrewatch	1	90	75	Vampyres
+8260	Abomination	1		200	
+8261	Abomination	1		200	
+8262	Abomination	1		200	
+8297	Swamp Crab	1	75	75	Crabs
+8298	Swamp Crab	1	75	75	Crabs
+8299	Swamp Crab	1	75	75	Crabs
+8300	Vyrewatch	1	90	90	Vampyres
+8301	Vyrewatch	1	90	90	Vampyres
+8302	Vyrewatch	1	90	90	Vampyres
+8303	Vyrewatch	1	90	90	Vampyres
+8304	Vyrewatch	1	90	90	Vampyres
+8305	Vyrewatch	1	90	90	Vampyres
+8306	Vyrewatch	1	90	90	Vampyres
+8307	Vyrewatch	1	90	90	Vampyres
+8340	Xarpus	1		5000	
+8342	Nylocas Ischyros	1		11	
+8343	Nylocas Toxobolos	1		11	
+8344	Nylocas Hagios	1		11	
+8345	Nylocas Ischyros	1		22	
+8346	Nylocas Toxobolos	1		22	
+8347	Nylocas Hagios	1		22	
+8348	Nylocas Ischyros	1		11	
+8349	Nylocas Toxobolos	1		11	
+8350	Nylocas Hagios	1		11	
+8351	Nylocas Ischyros	1		22	
+8352	Nylocas Toxobolos	1		22	
+8353	Nylocas Hagios	1		22	
+8354	Nylocas Vasilias	1		2500	
+8355	Nylocas Vasilias	1		2500	
+8356	Nylocas Vasilias	1		2500	
+8357	Nylocas Vasilias	1		2500	
+8359	Pestilent Bloat	1		2000	
+8360	The Maiden of Sugadinti	1		3500	
+8361	The Maiden of Sugadinti	1		2450	
+8362	The Maiden of Sugadinti	1		1750	
+8363	The Maiden of Sugadinti	1		1050	
+8366	Nylocas Matomenos	1		100	
+8367	Blood spawn	1		120	
+8367	Blood spawn	1		7	
+8369	Verzik Vitur	1		2000	
+8370	Verzik Vitur	1		2000	
+8371	Verzik Vitur	1		2000	
+8372	Verzik Vitur	1		3500	
+8373	Verzik Vitur	1		3500	
+8374	Verzik Vitur	1		3500	
+8375	Verzik Vitur	1		3500	
+8381	Nylocas Ischyros	1		25	
+8382	Nylocas Toxobolos	1		25	
+8383	Nylocas Hagios	1		25	
+8384	Nylocas Athanatos	1		180	
+8385	Nylocas Matomenos	1		200	
+8387	Sotetseg	1		4000	
+8388	Sotetseg	1		4000	
+8400	Monk of Zamorak	1		20	
+8401	Monk of Zamorak	1		10	
+8428	Mother	1		235	
+8429	Mother	1		235	
+8430	Mother	1		235	
+8439	Don't Know What	1		220	
+8496	Dwarf	1	18	18	Dwarves
+8512	Tormented Soul	1		20	
+8513	Tormented Soul	1		20	
+8514	Trapped Soul	1		30	
+8528	Trapped Soul (Nightmare Zone)	1		30	
+8529	Trapped Soul (Nightmare Zone)	1		98	
+8563	Lizardman	1	60	60	Lizardmen
+8564	Lizardman brute	1	60	60	Lizardmen
+8565	Lizardman shaman	1	157.5	150	Lizardmen
+8578	Swamp frog	1		25	
+8583	Hespori	1		300	
+8584	Flower	1		10	
+8609	Hydra	95	322.5	300	Hydras
+8610	Wyrm	62	123	120	Wyrms
+8611	Wyrm	62	123	120	Wyrms
+8612	Drake	84	230.6	225	Drakes
+8613	Drake	84	230.6	225	Drakes
+8614	Sulphur Lizard	44	50	50	Lizards
+8615	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8616	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8617	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8618	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8619	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8620	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8621	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8622	Alchemical Hydra	95	1320	1100	Bosses;Hydras
+8633	The Mimic	1		230	
+8635	Third Age Warrior	1		40	
+8636	Third Age Ranger	1		40	
+8637	Third Age Mage	1		40	
+8698	Monk of Zamorak	1		16	
+8700	Giant frog	1		23	
+8701	Big frog	1		18	
+8702	Frog	1		8	
+8703	Temple Spider	1	70	70	Spiders
+8709	Shaeded Beast	1		210	
+8713	Sarachnis	1	430	400	Bosses;Spiders
+8714	Spawn of Sarachnis	1	30.7	30	Spiders
+8715	Spawn of Sarachnis	1	30	30	Spiders
+8736	Moss Giant (Iorwerth Dungeon)	1	120	120	Moss Giants
+8741	Crystal impling	1		10	
+8742	Crystal impling	1		10	
+8743	Crystal impling	1		10	
+8744	Crystal impling	1		10	
+8745	Crystal impling	1		10	
+8746	Crystal impling	1		10	
+8747	Crystal impling	1		10	
+8748	Crystal impling	1		10	
+8749	Crystal impling	1		10	
+8750	Crystal impling	1		10	
+8751	Crystal impling	1		10	
+8752	Crystal impling	1		10	
+8753	Crystal impling	1		10	
+8754	Crystal impling	1		10	
+8755	Crystal impling	1		10	
+8756	Crystal impling	1		10	
+8757	Crystal impling	1		10	
+8759	Iorwerth Warrior	1	107.5	105	Elves
+8760	Iorwerth Archer	1	105	105	Elves
+8844	Mourner (Song of the Elves)	1		13	
+8845	Mourner (Song of the Elves)	1		29	
+8846	Mourner (Song of the Elves)	1		100	
+8847	Essyllt	1		320	
+8849	Paladin (Song of the Elves)	1		55	
+8850	Paladin (Song of the Elves)	1		82	
+8851	Knight of Ardougne (Song of the Elves)	1		40	
+8852	Knight of Ardougne (Song of the Elves)	1		54	
+8853	Paladin	1		57	
+8854	Knight of Ardougne	1		52	
+8865	Arianwyn	1		300	
+8871	Essyllt	1		320	
+8872	Essyllt	1		320	
+8917	Fragment of Seren	1		1000	
+8918	Fragment of Seren	1		1000	
+8919	Fragment of Seren	1		1000	
+8920	Fragment of Seren	1		1000	
+8945	Tyras guard	1		110	
+8950	Essyllt	1		320	
+8961	Tyras guard	1		110	
+8962	Tyras guard	1		110	
+8963	Tyras guard	1		110	
+8964	Tyras guard	1		110	
+8978	Blessed spider	1	32	32	Spiders
+8987	Sir Jerro	1		57	
+8988	Sir Carl	1		57	
+8989	Sir Harry	1		57	
+8993	Kalrag	1		78	
+8994	Othainian	1		87	
+8995	Doomion	1		87	
+8996	Holthion	1		87	
+8997	Disciple of Iban	1		20	
+9008	Mourner (boss)	1		19	
+9013	Mourner	1		19	None
+9016	Essyllt	1		320	
+9017	Mourner	1	107.5	105	Elves
+9021	Crystalline Hunllef	1		600	
+9022	Crystalline Hunllef	1		600	
+9023	Crystalline Hunllef	1		600	
+9024	Crystalline Hunllef	1		600	
+9026	Crystalline Rat	1		12	
+9027	Crystalline Spider	1		12	
+9028	Crystalline Bat	1		12	
+9029	Crystalline Unicorn	1		38	
+9030	Crystalline Scorpion	1		38	
+9031	Crystalline Wolf	1		38	
+9032	Crystalline Bear	1		100	
+9033	Crystalline Dragon	1		100	
+9034	Crystalline Dark Beast	1		100	
+9035	Corrupted Hunllef	1		1000	
+9036	Corrupted Hunllef	1		1000	
+9037	Corrupted Hunllef	1		1000	
+9038	Corrupted Hunllef	1		1000	
+9040	Corrupted Rat	1		12	
+9041	Corrupted Spider	1		12	
+9042	Corrupted Bat	1		12	
+9043	Corrupted Unicorn	1		38	
+9044	Corrupted Scorpion	1		38	
+9045	Corrupted Wolf	1		38	
+9046	Corrupted Bear	1		100	
+9047	Corrupted Dragon	1		100	
+9048	Corrupted Dark Beast	1		100	
+9049	Zalcano	1		300	
+9050	Zalcano	1		1000	
+9051	Golem (Zalcano)	1		14	
+9118	Rabbit (Prifddinas)	1		2000	
+9181	Dire Wolf	1	74	74	Wolves
+9182	Guard (Prifddinas)	1	107.5	105	Elves
+9183	Guard (Prifddinas)	1	107.5	105	Elves
+9184	Guard (Prifddinas)	1	107.5	105	Elves
+9185	Guard (Prifddinas)	1	107.5	105	Elves
+9186	Guard (Prifddinas)	1	107.5	105	Elves
+9187	Guard (Prifddinas)	1	107.5	105	Elves
+9188	Guard (Prifddinas)	1	107.5	105	Elves
+9189	Guard (Prifddinas)	1	107.5	105	Elves
+9246	Arianwyn (Nightmare Zone)	1		300	
+9247	Essyllt (Nightmare Zone)	1		320	
+9248	Arianwyn	1		300	
+9248	Arianwyn (Nightmare Zone)	1		300	
+9249	Essyllt (Nightmare Zone)	1		320	
+9258	Basilisk Sentinel	60	5590	520	Basilisks
+9282	Basilisk Youngling	40	60	60	Basilisks
+9283	Basilisk (The Fremennik Exiles)	40	75	75	Basilisks
+9284	Basilisk (The Fremennik Exiles)	40	75	75	Basilisks
+9285	Basilisk (The Fremennik Exiles)	40	75	75	Basilisks
+9286	Basilisk (The Fremennik Exiles)	40	75	75	Basilisks
+9287	Monstrous Basilisk (The Fremennik Exiles)	40	170	170	Basilisks
+9288	Monstrous Basilisk (The Fremennik Exiles)	40	170	170	Basilisks
+9290	The Jormungand	40	600	600	Basilisks
+9291	The Jormungand	40	600	600	Basilisks
+9293	Basilisk Knight	60	300	300	Basilisks
+9295	Typhor	40	360	360	Basilisks
+9296	Typhor	40	360	360	Basilisks
+9416	Phosani's Nightmare	1		3200	
+9417	Phosani's Nightmare	1		3200	
+9418	Phosani's Nightmare	1		3200	
+9419	Phosani's Nightmare	1		3200	
+9420	Phosani's Nightmare	1		3200	
+9421	Phosani's Nightmare	1		3200	
+9422	Phosani's Nightmare	1		3200	
+9424	Phosani's Nightmare	1		3200	
+9425	The Nightmare	1		2400	
+9426	The Nightmare	1		2400	
+9427	The Nightmare	1		2400	
+9428	The Nightmare	1		2400	
+9429	The Nightmare	1		2400	
+9430	The Nightmare	1		2400	
+9431	The Nightmare	1		2400	
+9432	The Nightmare	1		2400	
+9433	The Nightmare	1		2400	
+9435	Totem (Phosani's Nightmare)	1		200	
+9435	Totem (The Nightmare)	1		300	
+9436	Totem (Phosani's Nightmare)	1		200	
+9436	Totem (The Nightmare)	1		300	
+9438	Totem (Phosani's Nightmare)	1		200	
+9438	Totem (The Nightmare)	1		300	
+9439	Totem (Phosani's Nightmare)	1		200	
+9439	Totem (The Nightmare)	1		300	
+9441	Totem (Phosani's Nightmare)	1		200	
+9441	Totem (The Nightmare)	1		300	
+9442	Totem (Phosani's Nightmare)	1		200	
+9442	Totem (The Nightmare)	1		300	
+9444	Totem (Phosani's Nightmare)	1		200	
+9444	Totem (The Nightmare)	1		300	
+9445	Totem (Phosani's Nightmare)	1		200	
+9445	Totem (The Nightmare)	1		300	
+9446	Sleepwalker (monster)	1		10	
+9447	Sleepwalker (monster)	1		10	
+9448	Sleepwalker (monster)	1		10	
+9449	Sleepwalker (monster)	1		10	
+9450	Sleepwalker (monster)	1		10	
+9451	Sleepwalker (monster)	1		10	
+9452	Parasite	1		80	
+9453	Parasite	1		40	
+9454	Husk	1		20	
+9455	Husk	1		20	
+9460	The Nightmare	1		2400	
+9465	Infernal pyrelord	30	1840	184	Pyrefiends
+9466	Husk (Phosani's Nightmare)	1		20	
+9467	Husk (Phosani's Nightmare)	1		20	
+9468	Parasite (Phosani's Nightmare)	1		55	
+9469	Parasite (Phosani's Nightmare)	1		55	
+9470	Sleepwalker (Phosani's Nightmare)	1		10	
+9483	Giant rat (Tutorial Island)	1		3	
+9488	Chicken	1	3	3	Birds
+9502	Iorwerth Warrior	1	107.5	105	Elves
+9503	Iorwerth Warrior	1	107.5	105	Elves
+9560	Kroy	1	252	209	Vampyres
+9561	Damien Leucurte	1	360	217	Vampyres
+9562	Damien Leucurte	1	360	217	Vampyres
+9563	Damien Leucurte	1	360	217	Vampyres
+9564	Damien Leucurte	1	360	217	Vampyres
+9567	Vanstrom Klause	1	0	750	Vampyres'"`UNIQ--ref-00000020-QINU`"'
+9568	Vanstrom Klause	1	0	750	Vampyres'"`UNIQ--ref-00000020-QINU`"'
+9569	Vanstrom Klause	1	0	750	Vampyres'"`UNIQ--ref-00000020-QINU`"'
+9570	Vanstrom Klause	1	0	750	Vampyres'"`UNIQ--ref-00000020-QINU`"'
+9571	Vanstrom Klause	1	0	750	Vampyres'"`UNIQ--ref-00000020-QINU`"'
+9573	Acidic Bloodveld	1		5	
+9609	Seagull (Icyene Graveyard)	1	5	10	Birds
+9612	Nail beast	1		55	
+9613	Nail beast	1		75	
+9614	Vampyre Juvinate	1	150	150	Vampyres
+9615	Vampyre Juvinate	1	150	150	Vampyres
+9616	Vampyre Juvinate	1	150	150	Vampyres
+9617	Vampyre Juvinate	1	150	150	Vampyres
+9632	Vanstrom Klause	1	0	750	Vampyres'"`UNIQ--ref-00000020-QINU`"'
+9635	Gadderanks	1		20	
+9727	Vampyre Juvinate	1	85	85	Vampyres
+9728	Vampyre Juvinate	1	85	85	Vampyres
+9729	Vampyre Juvinate	1	85	85	Vampyres
+9730	Vampyre Juvinate	1	85	85	Vampyres
+9731	Vampyre Juvenile	1	60	60	Vampyres
+9732	Vampyre Juvenile	1	60	60	Vampyres
+9733	Vampyre Juvenile	1	60	60	Vampyres
+9734	Vampyre Juvenile	1	60	60	Vampyres
+9735	Vyrewatch	1	90	90	Vampyres
+9736	Vyrewatch	1	90	90	Vampyres
+9737	Vyrewatch	1	90	90	Vampyres
+9738	Vyrewatch	1	90	90	Vampyres
+9739	Vyrewatch	1	90	90	Vampyres
+9740	Vyrewatch	1	90	90	Vampyres
+9741	Vyrewatch	1	90	90	Vampyres
+9742	Vyrewatch	1	90	90	Vampyres
+9756	Vyrewatch Sentinel	38	150	150	Vampyres
+9757	Vyrewatch Sentinel	38	150	150	Vampyres
+9758	Vyrewatch Sentinel	38	150	150	Vampyres
+9759	Vyrewatch Sentinel	38	150	150	Vampyres
+9760	Vyrewatch Sentinel	38	150	150	Vampyres
+9761	Vyrewatch Sentinel	38	150	150	Vampyres
+9762	Vyrewatch Sentinel	38	150	150	Vampyres
+9763	Vyrewatch Sentinel	38	150	150	Vampyres
+10374	Hill Giant	1	35	35	Hill Giants
+10375	Hill Giant	1	35	35	Hill Giants
+10376	Hill Giant	1	35	35	Hill Giants
+10393	Warrior of Murahs	1		22	
+10394	Warrior of Murahs	1		22	
+10395	Warrior of Murahs	1		22	
+10397	Spiked Turoth	55	1998	195	Turoth
+10398	Shadow Wyrm	62	3520	290	Wyrms
+10399	Shadow Wyrm	62	3520	290	Wyrms
+10400	Guardian Drake	84	7087	590	Drakes
+10402	Colossal Hydra	95	8625	750	Hydras
+10435	Sourhog	1	40	40	Sourhogs
+10436	Sourhog (A Porcine of Interest)	1		40	
+10492	Headless Beast (Nightmare Zone)	1		320	
+10493	Headless Beast (Nightmare Zone)	1		100	
+10494	Chicken	1	3	3	Birds
+10495	Chicken	1	3	3	Birds
+10496	Chicken	1	3	3	Birds
+10497	Chicken	1	3	3	Birds
+10506	Headless Beast	1		100	
+10522	Wolf (Soul Wars)	1		80	
+10523	Forgotten Soul (Soul Wars)	1		50	
+10524	Forgotten Soul (Soul Wars)	1		50	
+10525	Forgotten Soul (Soul Wars)	1		80	
+10526	Forgotten Soul (Soul Wars)	1		80	
+10531	Avatar of Creation	1	0	1500	
+10532	Avatar of Destruction	1	0	1500	
+10533	Wolf (Soul Wars)	1		80	
+10534	Forgotten Soul (Soul Wars)	1		50	
+10535	Forgotten Soul (Soul Wars)	1		50	
+10536	Forgotten Soul (Soul Wars)	1		80	
+10537	Forgotten Soul (Soul Wars)	1		80	
+10541	Bird	1	5	5	Birds
+10544	Forgotten Soul	1	50	50	Ghosts
+10545	Forgotten Soul	1	50	50	Ghosts
+10589	Urium Shade	1	130	130	Shades
+10591	Undead Zealot	1		28	
+10592	Undead Zealot	1		28	
+10623	JalTok-Jad	1	350	350	TzHaar
+10624	Yt-HurKot	1	90	90	TzHaar
+10654	Ancient Guardian	1		40	
+10665	Ancient Guardian	1		40	
+10666	Ancient Guardian	1		40	
+10689	Chaos Golem	1		94	
+10690	Chaos Golem	1		94	
+10691	Body Golem	1		60	
+10692	Body Golem	1		60	
+10693	Mind Golem	1		40	
+10694	Mind Golem	1		40	
+10695	Flawed Golem	1		25	
+10696	Flawed Golem	1		25	
+10717	Skeleton (Forthos Ruin)	1	17	17	Skeletons
+10718	Skeleton (Forthos Ruin)	1	17	17	Skeletons
+10719	Skeleton (Forthos Ruin)	1	17	17	Skeletons
+10720	Skeleton (Forthos Ruin)	1	17	17	Skeletons
+10721	Skeleton (Forthos Ruin)	1	17	17	Skeletons
+10722	Ice spider	1	65	65	Spiders
+10728	Woman	1		7	
+10768	Xarpus	1		3400	
+10772	Xarpus	1		6000	
+10774	Nylocas Ischyros	1		2	
+10775	Nylocas Toxobolos	1		2	
+10776	Nylocas Hagios	1		2	
+10777	Nylocas Ischyros	1		3	
+10778	Nylocas Toxobolos	1		3	
+10779	Nylocas Hagios	1		3	
+10780	Nylocas Ischyros	1		2	
+10781	Nylocas Toxobolos	1		2	
+10782	Nylocas Hagios	1		2	
+10783	Nylocas Ischyros	1		3	
+10784	Nylocas Toxobolos	1		3	
+10785	Nylocas Hagios	1		3	
+10786	Nylocas Vasilias	1		1440	
+10787	Nylocas Vasilias	1		1440	
+10788	Nylocas Vasilias	1		1440	
+10789	Nylocas Vasilias	1		1440	
+10791	Nylocas Ischyros	1		11	
+10792	Nylocas Toxobolos	1		11	
+10793	Nylocas Hagios	1		11	
+10794	Nylocas Ischyros	1		22	
+10795	Nylocas Toxobolos	1		22	
+10796	Nylocas Hagios	1		22	
+10797	Nylocas Ischyros	1		11	
+10798	Nylocas Toxobolos	1		11	
+10799	Nylocas Hagios	1		11	
+10800	Nylocas Ischyros	1		22	
+10801	Nylocas Toxobolos	1		22	
+10802	Nylocas Hagios	1		22	
+10803	Nylocas Prinkipas	1		400	
+10804	Nylocas Prinkipas	1		400	
+10805	Nylocas Prinkipas	1		400	
+10806	Nylocas Prinkipas	1		400	
+10807	Nylocas Vasilias	1		2500	
+10808	Nylocas Vasilias	1		2500	
+10809	Nylocas Vasilias	1		2500	
+10810	Nylocas Vasilias	1		2500	
+10812	Pestilent Bloat	1		1280	
+10813	Pestilent Bloat	1		2400	
+10814	The Maiden of Sugadinti	1		2000	
+10820	Nylocas Matomenos	1		64	
+10821	Blood spawn	1		120	
+10821	Blood spawn	1		7	
+10822	The Maiden of Sugadinti	1		3500	
+10828	Nylocas Matomenos	1		100	
+10829	Blood spawn	1		120	
+10829	Blood spawn	1		7	
+10830	Verzik Vitur	1		1200	
+10831	Verzik Vitur	1		1200	
+10832	Verzik Vitur	1		1200	
+10833	Verzik Vitur	1		1600	
+10834	Verzik Vitur	1		1600	
+10835	Verzik Vitur	1		2400	
+10836	Verzik Vitur	1		2400	
+10841	Nylocas Ischyros	1		3	
+10842	Nylocas Toxobolos	1		3	
+10843	Nylocas Hagios	1		3	
+10844	Nylocas Athanatos	1		30	
+10845	Nylocas Matomenos	1			
+10847	Verzik Vitur	1		2000	
+10848	Verzik Vitur	1		2000	
+10849	Verzik Vitur	1		2000	
+10850	Verzik Vitur	1		3500	
+10851	Verzik Vitur	1		3500	
+10852	Verzik Vitur	1		3500	
+10853	Verzik Vitur	1		3500	
+10858	Nylocas Ischyros	1		25	
+10859	Nylocas Toxobolos	1		25	
+10860	Nylocas Hagios	1		25	
+10862	Nylocas Matomenos	1		200	
+10864	Sotetseg	1		2240	
+10865	Sotetseg	1		2240	
+10867	Sotetseg	1		4000	
+10868	Sotetseg	1		4000	
+10888	Bat	1	8	8	Bats
+10936	Judge of Yama (A Kingdom Divided)	1	266.5	260	Greater Demons
+10938	Judge of Yama (A Kingdom Divided)	1	266.5	260	Greater Demons
+10940	Assassin (A Kingdom Divided)	1		120	
+10941	Assassin (A Kingdom Divided)	1		120	
+10947	Lizardman brute	1	60	60	Lizardmen
+10953	Xamphur	1		450	
+10954	Xamphur	1		450	
+10955	Xamphur	1		450	
+10956	Xamphur	1		450	
+10957	Phantom Hand	1		12	
+10958	Phantom Hand	1		12	
+10984	Barbarian (Barbarian Camp)	1		18	
+10985	Barbarian (Barbarian Camp)	1		18	
+10986	Barbarian (Barbarian Camp)	1		24	
+10987	Barbarian (Barbarian Camp)	1		18	
+10988	Barbarian (Barbarian Camp)	1		20	
+10989	Barbarian Warlord	1		80	
+11053	Woman	1		7	
+11054	Woman	1		7	
+11057	Man	1		7	
+11058	Man	1		7	
+11063	Bandit (Shayzien)	1		27	
+11064	Bandit (Shayzien)	1		27	
+11065	Bandit (Shayzien)	1		27	
+11066	Boar	1		8	
+11067	Boar	1		12	
+11068	Lynx	1		25	
+11069	Lynx	1		30	
+11071	Lynx Tamer	1		22	
+11072	Soldier (Shayzien)	1		22	
+11073	Sergeant (Shayzien)	1		86	
+11074	Soldier (Shayzien)	1		22	
+11075	Sergeant (Shayzien)	1		86	
+11076	Soldier (Shayzien)	1		22	
+11077	Sergeant (Shayzien)	1		86	
+11078	Soldier (Shayzien)	1		22	
+11079	Sergeant (Shayzien)	1		86	
+11080	Soldier (Shayzien)	1		22	
+11081	Sergeant (Shayzien)	1		86	
+11082	Soldier (Shayzien)	1		22	
+11083	Sergeant (Shayzien)	1		86	
+11084	Soldier (Shayzien)	1		22	
+11085	Sergeant (Shayzien)	1		86	
+11086	Soldier (Shayzien)	1		22	
+11087	Sergeant (Shayzien)	1		86	
+11088	Necromancer (Great Kourend)	1		80	
+11092	Guard (Shayzien)	1		22	
+11093	Head Guard	1		86	
+11094	Guard (Shayzien)	1		22	
+11095	Head Guard	1		86	
+11096	Guard (Shayzien)	1		22	
+11097	Head Guard	1		86	
+11098	Guard (Shayzien)	1		22	
+11099	Head Guard	1		86	
+11100	Guard (Shayzien)	1		22	
+11101	Head Guard	1		86	
+11102	Guard (Shayzien)	1		22	
+11103	Head Guard	1		86	
+11104	Guard (Shayzien)	1		22	
+11105	Head Guard	1		86	
+11106	Guard (Shayzien)	1		22	
+11107	Head Guard	1		86	
+11109	Dark warrior	1	80	80	Dark Warriors
+11110	Dark warrior	1	70	70	Dark Warriors
+11111	Dark warrior	1	50	50	Dark Warriors
+11153	Phosani's Nightmare	1		3200	
+11154	Phosani's Nightmare	1		3200	
+11155	Phosani's Nightmare	1		3200	
+11175	Araxyte	92	60	60	Araxytes;Spiders
+11176	Araxyte	92	100	100	Araxytes;Spiders
+11192	Hespori (A Night at the Theatre)	1		360	
+11193	Flower (A Night at the Theatre)	1		10	
+11198	Sergeant (Shayzien)	1		86	
+11199	Guard (Deadman Mode)	1		800	
+11200	Guard (Deadman Mode)	1		800	
+11201	Guard (Deadman Mode)	1		800	
+11202	Guard (Deadman Mode)	1		800	
+11203	Guard (Deadman Mode)	1		800	
+11204	Guard (Deadman Mode)	1		800	
+11205	Guard (Deadman Mode)	1		800	
+11206	Guard (Deadman Mode)	1		800	
+11207	Guard (Deadman Mode)	1		800	
+11208	Guard (Deadman Mode)	1		800	
+11209	Guard (Deadman Mode)	1		800	
+11210	Guard (Deadman Mode)	1		800	
+11211	Guard (Deadman Mode)	1		800	
+11227	Enraged Boar	1		25	
+11238	Dust devil	65	105	105	Dust Devils
+11239	Abyssal demon	85	150	150	Abyssal Demons
+11240	Greater Nechryael	80	210	205	Nechryael
+11241	Jelly	52	75	75	Jellies
+11242	Jelly	52	75	75	Jellies
+11243	Jelly	52	75	75	Jellies
+11244	Jelly	52	75	75	Jellies
+11245	Jelly	52	75	75	Jellies
+11246	Revenant maledictus	1	920	1250	Ghosts;Revenants
+11268	Skoblin	1	30	30	Goblins;Skeletons
+11269	Snothead	1	50	50	Goblins;Skeletons
+11270	Snailfeet	1	80	80	Goblins;Skeletons
+11271	Mosschin	1	120	120	Goblins;Skeletons
+11272	Redeyes	1	160	160	Goblins;Skeletons
+11273	Strongbones	1	200	200	Goblins;Skeletons
+11274	Snothead	1	50	50	Goblins;Skeletons
+11275	Snailfeet	1	80	80	Goblins;Skeletons
+11278	Nex	1		3400	
+11279	Nex	1		3400	
+11280	Nex	1		3400	
+11281	Nex	1		3400	
+11282	Nex	1		3400	
+11283	Fumus	1		500	
+11284	Umbra	1		500	
+11285	Cruor	1		500	
+11286	Glacies	1		500	
+11290	Spiritual warrior	68	105	100	Spiritual Creatures
+11291	Spiritual ranger	63	110	110	Spiritual Creatures
+11292	Spiritual mage	83	137.5	125	Spiritual Creatures
+11293	Blood Reaver	1		125	
+11294	Blood Reaver	1		150	
+11298	Mosschin	1	120	120	Goblins;Skeletons
+11299	Redeyes	1	160	160	Goblins;Skeletons
+11300	Strongbones	1	200	200	Goblins;Skeletons
+11418	Weak Barrier	1		50	
+11419	Weak Barrier	1		50	
+11420	Medium Barrier	1		100	
+11421	Medium Barrier	1		100	
+11422	Strong Barrier	1		200	
+11423	Strong Barrier	1		200	
+11424	Overcharged Barrier	1		400	
+11425	Overcharged Barrier	1		400	
+11462	Menaphite Shadow	1		50	
+11463	Reanimated hellhound	1	35	35	Hellhounds
+11482	Champion of Scabaras	1		600	
+11483	Champion of Scabaras	1		600	
+11484	Scarab Swarm (Beneath Cursed Sands)	1		5	
+11485	Shadow Rift	1		20	
+11492	Menaphite Akh	1		480	
+11508	Scarab Mage	1	51.2	120	Scabarites
+11529	Head Menaphite Guard	1		180	
+11581	Crocodile	1	62	62	Crocodiles
+11582	Crocodile	1	62	62	Crocodiles
+11583	Jackal	1	27	27	Dogs
+11584	Locust	1		27	
+11585	Locust	1		27	
+11586	Plague frog	1		10	
+11697	Scarab (Tombs of Amascut)	1		12	
+11705	Crocodile (Tombs of Amascut)	1		30	
+11709	Baboon Brawler	1		25	
+11710	Baboon Thrower	1		30	
+11711	Baboon Mage	1		20	
+11712	Baboon Brawler	1		30	
+11713	Baboon Thrower	1		35	
+11714	Baboon Mage	1		25	
+11715	Baboon Shaman	1		40	
+11716	Volatile Baboon	1		8	
+11717	Cursed Baboon	1		20	
+11718	Baboon Thrall	1		2	
+11719	Kephri	1		150	
+11721	Kephri	1		80	
+11723	Scarab Swarm (Tombs of Amascut)	1		10	
+11724	Soldier Scarab	1		40	
+11725	Spitting Scarab	1		40	
+11726	Arcane Scarab	1		40	
+11727	Agile Scarab	1		30	
+11728	Egg (Tombs of Amascut)	1		35	
+11729	Egg (Tombs of Amascut)	1		35	
+11730	Zebak	1		580	
+11732	Zebak	1		580	
+11751	Obelisk (Tombs of Amascut)	1		260	
+11753	Elidinis' Warden	1		140	
+11754	Elidinis' Warden	1		140	
+11755	Elidinis' Warden	1		4500	
+11756	Tumeken's Warden	1		140	
+11757	Tumeken's Warden	1		140	
+11758	Tumeken's Warden	1		4500	
+11761	Elidinis' Warden	1		880	
+11762	Tumeken's Warden	1		880	
+11763	Elidinis' Warden	1		880	
+11764	Tumeken's Warden	1		880	
+11778	Ba-Ba	1		380	
+11779	Ba-Ba	1		380	
+11780	Ba-Ba	1		380	
+11781	Baboon	1		10	
+11789	Akkha	1		400	
+11790	Akkha	1		400	
+11791	Akkha	1		400	
+11792	Akkha	1		400	
+11793	Akkha	1		400	
+11794	Akkha	1		400	
+11795	Akkha	1		400	
+11796	Akkha	1		400	
+11797	Akkha's Shadow	1		70	
+11798	Akkha's Shadow	1		70	
+11799	Akkha's Shadow	1		70	
+11892	White Knight	1		52	
+11901	Paladin	1		57	
+11902	Knight of Ardougne	1		52	
+11911	Guard	1		22	
+11912	Guard	1		22	
+11913	Guard	1		22	
+11914	Guard	1		22	
+11915	Guard	1		22	
+11916	Guard	1		22	
+11917	Guard	1		22	
+11918	Farmer	1		12	
+11919	Farmer	1		12	
+11920	Farmer	1		12	
+11921	Farmer	1		12	
+11922	Guard	1		22	
+11923	Guard	1		22	
+11924	Guard	1		22	
+11925	Warrior (Thieving)	1		20	
+11926	Warrior (Thieving)	1		20	
+11927	Warrior (Thieving)	1		20	
+11928	Warrior (Thieving)	1		20	
+11929	Warrior (Thieving)	1		20	
+11930	Paladin	1		57	
+11931	Paladin	1		57	
+11932	Paladin	1		57	
+11933	Paladin	1		57	
+11934	Hero	1		82	
+11935	Hero	1		82	
+11936	Knight of Ardougne	1		52	
+11937	Guard	1		22	
+11938	Guard	1		22	
+11939	Guard	1		22	
+11942	Guard	1		22	
+11943	Guard	1		22	
+11944	Guard	1		22	
+11945	Guard	1		22	
+11946	Guard	1		22	
+11947	Guard	1		22	
+11948	White Knight	1		52	
+11949	White Knight	1		52	
+11950	White Knight	1		52	
+11951	White Knight	1		55	
+11952	Black Knight	1	42	42	Black Knights
+11953	Black Knight	1	42	42	Black Knights
+11954	Tribesman	1		39	
+11955	Tribeswoman	1		39	
+11956	Tribeswoman	1		39	
+11976	Alomone	1		25	
+11989	Grizzly bear (Escape Caves)	1	75	75	Bears
+11990	Poison spider (Escape Caves)	1	73	73	Spiders
+11992	Artio	1	518	450	Bears;Bosses
+11993	Calvar'ion	1	322.5	150	Bosses;Skeletons
+11994	Calvar'ion	1	322.5	150	Bosses;Skeletons
+11998	Spindel	1	541	515	Bosses;Spiders
+11999	Poison spider	1	64	64	Spiders
+12000	Venenatis' Spiderling (monster)	1		5	
+12001	Spindel's Spiderling	1		5	
+12003	Desert Lizard	22	25	25	Lizards
+12004	Small Lizard	22	15	15	Lizards
+12019	Khazard Guard	1		25	
+12020	Khazard Guard	1		25	
+12021	Khazard Guard	1		25	
+12022	Khazard Guard	1		25	
+12023	Khazard Guard	1		25	
+12024	Khazard Guard	1		25	
+12025	General Khazard	1		170	
+12026	General Khazard	1		170	
+12027	General Khazard	1		170	
+12047	Evelot	1		160	
+12049	Clivet	1		25	
+12054	General Khazard	1		170	
+12055	General Khazard	1		170	
+12056	General Khazard	1		170	
+12057	General Khazard	1		170	
+12058	General Khazard	1		170	
+12059	General Khazard	1		170	
+12062	Assassin	1		400	
+12073	Phantom Muspah	1		550	
+12074	Phantom Muspah	1		550	
+12075	Phantom Muspah	1		75	
+12076	Phantom Muspah	1		550	
+12077	Phantom Muspah	1	1763.7	850	Bosses
+12078	Phantom Muspah	1	1763.7	850	Bosses
+12079	Phantom Muspah	1	1763.7	75	Bosses
+12080	Phantom Muspah	1	1763.7	850	Bosses
+12081	Phantom Muspah	1		550	
+12082	Phantom Muspah	1	1763.7	850	Bosses
+12084	Snake (desert)	1		6	
+12092	Alomone	1		25	
+12093	Alomone	1		25	
+12094	Alomone	1		25	
+12095	Clivet	1		25	
+12107	Skeleton Hellhound (Calvar'ion)	1	30	30	Hellhounds;Skeletons
+12108	Greater Skeleton Hellhound (Calvar'ion)	1	30	30	Hellhounds;Skeletons
+12166	Duke Sucellus	1	1697	1697	Bosses
+12166	Duke Sucellus	1	305	485	Bosses
+12167	Duke Sucellus	1	1697	1697	Bosses
+12167	Duke Sucellus	1	305	485	Bosses
+12191	Duke Sucellus	1	1697	1697	Bosses
+12191	Duke Sucellus	1	305	485	Bosses
+12192	Duke Sucellus	1	1697	1697	Bosses
+12192	Duke Sucellus	1	305	485	Bosses
+12193	Duke Sucellus	1	360	330	Bosses
+12194	Duke Sucellus	1	360	330	Bosses
+12195	Duke Sucellus	1	360	330	Bosses
+12196	Duke Sucellus	1	1697	1697	Bosses
+12196	Duke Sucellus	1	305	485	Bosses
+12196	Duke Sucellus	1	360	330	Bosses
+12204	The Whisperer	1	2700	2700	Bosses
+12204	The Whisperer	1	900	900	Bosses
+12205	The Whisperer	1	2700	2700	Bosses
+12205	The Whisperer	1	900	900	Bosses
+12206	The Whisperer	1	660	660	Bosses
+12207	The Whisperer	1	660	660	Bosses
+12214	The Leviathan	1	1777.4	900	Bosses
+12214	The Leviathan	1	2700	2700	Bosses
+12215	The Leviathan	1	720	720	Bosses
+12219	The Leviathan	1	720	720	Bosses
+12223	Vardorvis	1	1085	700	Bosses
+12223	Vardorvis	1	1400	1400	Bosses
+12224	Vardorvis	1	500	500	Bosses
+12228	Vardorvis	1	500	500	Bosses
+12248	Shadow Keeper	1		100	
+12254	Ghost (Lassar Undercity)	1		25	
+12262	Kasonde	1		240	
+12263	Kasonde	1		240	
+12268	Strangled	1		40	
+12269	Strangled	1		40	
+12270	Strangled	1		40	
+12271	Strangled	1		40	
+12272	Strangled	1		50	
+12273	Strangled	1		50	
+12274	Strangled	1		50	
+12275	Strangled	1		40	
+12276	Strangled	1		40	
+12277	Strangled	1		40	
+12278	Strangled	1		50	
+12279	Strangled	1		40	
+12280	Strangled	1		50	
+12281	Strangled	1		40	
+12282	Strangled	1		40	
+12283	Strangled	1		40	
+12284	Strangled	1		40	
+12285	Strangled	1		50	
+12286	Strangled	1		50	
+12287	Strangled	1		50	
+12288	Strangled Bear	1		100	
+12289	Strangled Boar	1		40	
+12290	Strangled Lynx	1		50	
+12300	Mysterious Figure	1		450	
+12301	Mysterious Figure	1		450	
+12328	The Forsaken Assassin	1		200	
+12329	Ketla the Unworthy	1		200	
+12330	Ketla the Unworthy	1		1	
+12331	Kasonde the Craven	1		200	
+12332	Kasonde the Craven	1		200	
+12333	Persten the Deceitful	1		200	
+12334	Portal (wighted leech)	1		30	
+12335	Wighted Leech	1		5	
+12336	Ancient Guardian (Desert Treasure II)	1		100	
+12337	Ancient Guardian (Desert Treasure II)	1		100	
+12353	Jhallan	1		1	
+12353	Jhallan	1		1500	
+12354	Jhallan	1		1	
+12354	Jhallan	1		1500	
+12360	Scarred lesser demon	1		100	
+12361	Lesser demon (The Scar)	1		80	Lesser Demons
+12362	Scarred lesser demon	1		100	
+12363	Lesser demon (The Scar)	1		80	Lesser Demons
+12364	Scarred lesser demon	1		100	
+12365	Lesser demon (The Scar)	1		80	Lesser Demons
+12366	Abyssal leech (The Scar)	1		30	
+12369	Crimson sanguisphera	1		20	
+12370	Radiant sanguisphera	1		20	
+12372	Abyssal antibody	1		50	
+12373	Scarred greater demon	1		180	
+12374	Scarred hellhound	1		25	
+12376	Lesser demon (The Scar)	1	0	40	None
+12377	Scarred imp	1		25	
+12378	Scarred lesser demon	1		70	
+12379	Scarred hellhound	1		25	
+12385	Black demon (The Scar)	1	157	157	Black Demons
+12386	Scarred black demon	1		157	
+12387	Greater demon (The Scar)	1	87	87	Greater Demons
+12388	Scarred greater demon	1		87	
+12389	Lesser demon (The Scar)	1		79	Lesser Demons
+12390	Scarred lesser demon	1		79	
+12391	Abyssal leech (The Scar)	1		20	
+12392	Abyssal walker (The Scar)	1		120	
+12393	Abyssal leech (The Scar)	1		50	
+12394	Abyssal walker (The Scar)	1		120	
+12425	Vardorvis	1	500	500	Bosses
+12426	Vardorvis	1	1085	700	Bosses
+12426	Vardorvis	1	1400	1400	Bosses
+12429	Strangled	1		40	
+12430	Strangled	1		40	
+12431	Strangled	1		40	
+12432	Strangled	1		40	
+12433	Strangled	1		50	
+12434	Strangled	1		50	
+12435	Strangled	1		50	
+12439	Dagannoth Rex (Deadman)	1		1000	Bosses;Dagannoth
+12439	Dagannoth Rex (Deadman)	1		3500	Bosses;Dagannoth
+12439	Dagannoth Rex (Deadman)	1		750	Bosses;Dagannoth
+12440	King Black Dragon (Deadman)	1		250	Black Dragons;Bosses
+12440	King Black Dragon (Deadman)	1		350	Black Dragons;Bosses
+12440	King Black Dragon (Deadman)	1		500	Black Dragons;Bosses
+12441	Dagannoth Supreme (Deadman)	1		1000	Bosses;Dagannoth
+12441	Dagannoth Supreme (Deadman)	1		3000	Bosses;Dagannoth
+12441	Dagannoth Supreme (Deadman)	1		750	Bosses;Dagannoth
+12442	Dagannoth Prime (Deadman)	1		1000	Bosses;Dagannoth
+12442	Dagannoth Prime (Deadman)	1		3000	Bosses;Dagannoth
+12442	Dagannoth Prime (Deadman)	1		750	Bosses;Dagannoth
+12443	Kree'arra (Deadman)	1		350	Aviansie;Bosses
+12444	General Graardor (Deadman)	1		1000	Bosses
+12444	General Graardor (Deadman)	1		1500	Bosses
+12444	General Graardor (Deadman)	1		2000	Bosses
+12445	Commander Zilyana (Deadman)	1		1500	Bosses
+12445	Commander Zilyana (Deadman)	1		500	Bosses
+12445	Commander Zilyana (Deadman)	1		750	Bosses
+12446	K'ril Tsutsaroth (Deadman)	1		1000	Bosses;Greater Demons
+12446	K'ril Tsutsaroth (Deadman)	1		1500	Bosses;Greater Demons
+12446	K'ril Tsutsaroth (Deadman)	1		750	Bosses;Greater Demons
+12447	Dharok the Wretched (Deadman)	1		200	Bosses
+12447	Dharok the Wretched (Deadman)	1		300	Bosses
+12448	Porazdir (Deadman)	1		2000	Black Demons
+12448	Porazdir (Deadman)	1		320	Black Demons
+12448	Porazdir (Deadman)	1		500	Black Demons
+12449	Justiciar Zachariah (Deadman)	1		2000	
+12449	Justiciar Zachariah (Deadman)	1		320	
+12449	Justiciar Zachariah (Deadman)	1		500	
+12450	Derwen (Deadman)	1		2000	
+12450	Derwen (Deadman)	1		320	
+12450	Derwen (Deadman)	1		500	
+12451	Greater abyssal demon (Deadman)	1		2000	Abyssal Demons
+12451	Greater abyssal demon (Deadman)	1		750	Abyssal Demons
+12452	Giant goblin	1		1000	Goblins
+12452	Giant goblin	1		3500	Goblins
+12452	Giant goblin	1		750	Goblins
+12453	Flaming pyrelord (Deadman)	1		3500	
+12453	Flaming pyrelord (Deadman)	1		750	
+12454	Cave abomination (Deadman)	1		3000	
+12454	Cave abomination (Deadman)	1		750	
+12455	Jal-ImKot (Deadman)	1		1000	TzHaar
+12455	Jal-ImKot (Deadman)	1		3000	TzHaar
+12455	Jal-ImKot (Deadman)	1		500	TzHaar
+12455	Jal-ImKot (Deadman)	1		750	TzHaar
+12456	Malevolent Mage (Deadman)	1		2000	
+12456	Malevolent Mage (Deadman)	1		500	
+12457	Vitreous warped Jelly (Deadman)	1		1000	
+12457	Vitreous warped Jelly (Deadman)	1		3000	
+12457	Vitreous warped Jelly (Deadman)	1		500	
+12458	Sulphur Lizard (Deadman)	1		2500	Lizards
+12458	Sulphur Lizard (Deadman)	1		500	Lizards
+12459	Night beast (Deadman)	1		1000	Dark Beasts
+12459	Night beast (Deadman)	1		500	Dark Beasts
+12460	Guard (Deadman Mode)	1		800	
+12461	Guard (Deadman Mode)	1		800	
+12464	Mutated Terrorbird	56	3200	320	Warped Creatures
+12465	Mutated Tortoise	56	4510	440	Warped Creatures
+12490	Warped Tortoise	56	200	200	Warped Creatures
+12491	Warped Terrorbird	56	150	150	Warped Creatures
+12492	Warped Terrorbird	56	150	150	Warped Creatures
+12493	Warped Terrorbird	56	150	150	Warped Creatures
+12494	Warped Terrorbird	56	150	150	Warped Creatures
+12495	Warped Terrorbird	56	150	150	Warped Creatures
+12496	Warped Terrorbird	56	150	150	Warped Creatures
+12497	Warped Terrorbird	56	150	150	Warped Creatures
+12498	Warped Terrorbird	56	150	150	Warped Creatures
+12499	Warped Terrorbird	56	200	200	Warped Creatures
+12500	Warped Terrorbird	56	200	200	Warped Creatures
+12501	Warped Terrorbird	56	200	200	Warped Creatures
+12502	Warped Terrorbird	56	200	200	Warped Creatures
+12503	Warped Terrorbird	56	200	200	Warped Creatures
+12504	Warped Terrorbird	56	200	200	Warped Creatures
+12538	Bloodthirsty hand	5		55	Crawling Hands
+12539	Bloodthirsty Crawler	10		60	Cave Crawlers
+12540	Bloodthirsty banshee	15		61	Banshees
+12542	Bloodthirsty twisted banshee	15		220	Banshees
+12561	Bloodthirst rockslug	20		77	Rockslugs
+12562	Bloodthirsty Cockathrice	25	1420	142	Cockatrice
+12563	Bloodthirsty pyrelord	30		187	Pyrefiends
+12564	Bloodthirsty Infernal pyrelord	30		276	Pyrefiends
+12565	Bloodthirsty basilisk	40	2550	255	Basilisks
+12566	Bloodthirsty Basilisk Sentinel	60	8580	780	Basilisks
+12567	Bloodthirsty Mage	45		175	Infernal Mages
+12568	Bloodthirsty Bloodveld	50	4350	435	Bloodveld
+12569	Bloodthirsty mutated Bloodveld	50	6150	615	Bloodveld
+12570	Bloodthirsty Jelly	52	2850	285	Jellies
+12571	Bloodthirsty Warped Jelly	52	2200	330	Jellies
+12572	Bloodthirsty abomination	58		130	Cave Horrors
+12573	Bloodthirsty spectre	60		250	Aberrant Spectres
+12574	Bloodthirsty Repugnant spectre	60		380	Aberrant Spectres
+12575	Bloodthirsty choke devil	65		300	Dust Devils
+12576	Bloodthirsty kurask	70		405	Kurask
+12577	Bloodthirsty smoke devil	93	3600	360	Smoke Devils
+12578	Bloodthirsty gargoyle	75		270	Gargoyles
+12579	Bloodthirsty gargoyle	75		270	Gargoyles
+12580	Bloodthirsty Night beast	90	10312.4	825	Dark Beasts
+12581	Bloodthirsty abyssal demon	85	6600	600	Abyssal Demons
+12582	Bloodthirsty Nechryarch	80	5040	480	Nechryael
+12583	Bloodthirsty Turoth	55	2993	292	Turoth
+12584	Bloodthirsty Shadow Wyrm	62	5520	480	Wyrms
+12585	Bloodthirsty Shadow Wyrm	62	5520	480	Wyrms
+12586	Bloodthirsty Drake	84		945	Drakes
+12588	Bloodthirsty Hydra	95		1125	Hydras
+12596	Branda the Fire Queen	1	735	600	Fire Giants
+12720	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12721	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12722	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12723	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12724	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12725	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12726	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12727	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12728	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12729	Armoured zombie (Zemouregal's Base)	1	75	75	Zombies
+12730	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12731	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12732	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12733	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12734	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12735	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12736	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12738	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12739	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12755	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12757	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12758	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12761	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12763	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12764	Armoured zombie (Defender of Varrock)	1	85	75	Zombies
+12810	Jaguar warrior	1		125	
+12811	Serpent shaman	1		125	
+12812	Minotaur (Fortis Colosseum)	1		225	
+12813	Minotaur (Fortis Colosseum)	1		225	
+12814	Fremennik warband archer	1		50	
+12815	Fremennik warband seer	1		50	
+12816	Fremennik warband berserker	1		48	
+12817	Javelin Colossus	1		220	
+12818	Manticore	1		250	
+12819	Shockwave Colossus	1		125	
+12821	Sol Heredit	1		1500	
+12825	Healing totem	1		1	
+12833	Passionate Supporter	1		10	
+12844	Moss giant	1	60	60	Moss Giants
+12845	Moss giant	1	60	60	Moss Giants
+12846	Moss giant	1	60	60	Moss Giants
+12847	Moss giant	1	60	60	Moss Giants
+12848	Hill Giant	1	35	35	Hill Giants
+12849	Hill Giant	1	35	35	Hill Giants
+12850	Hill Giant	1	35	35	Hill Giants
+12851	Rabbit	1		5	
+12852	Rabbit	1		5	
+12853	Rabbit	1		5	
+12879	Sulphur Nagua (Perilous Moons)	48	105	100	Lesser Nagua
+12916	Knight of Varlamore (Twilight's Promise)	1		100	
+12918	Cultist	1		25	
+12919	Cultist	1		25	
+12920	Cultist	1		25	
+12921	Cultist	1		25	
+12922	Cultist	1		25	
+12923	Cultist	1		25	
+12957	Cuthbert	1		1	
+12976	Jaguar	1		80	
+12977	Jaguar cub	1		40	
+12978	Black jaguar	1		80	
+12979	White jaguar	1		80	
+13001	Scorpion	1	17	17	Scorpions
+13002	Snake	1		6	
+13004	Buffalo	1	20	20	Cows
+13006	Oryx	1		19	
+13011	Blood Moon	1		500	
+13012	Eclipse Moon	1		500	
+13013	Blue Moon	1		500	
+13021	Blood jaguar	1		100	
+13029	Grimy Lizard	44	75	75	Lizards
+13030	Moonlight Cockatrice	25	52	52	Cockatrice
+13031	Wyrmling	62	65	65	Wyrms
+13032	Wyrmling	62	65	65	Wyrms
+13033	Sulphur Nagua	48	105	100	Lesser Nagua
+13100	Guard (Varlamore)	1		22	
+13101	Guard (Varlamore)	1		22	
+13102	Guard (Varlamore)	1		22	
+13103	Guard (Varlamore)	1		22	
+13104	Guard (Varlamore)	1		22	
+13105	Guard (Varlamore)	1		22	
+13106	Guard (Varlamore)	1		22	
+13107	Guard (Varlamore)	1		22	
+13108	Guard (Varlamore)	1		22	
+13109	Guard (Varlamore)	1		22	
+13114	Knight of Varlamore	1		52	
+13115	Knight of Varlamore	1		52	
+13116	Knight of Varlamore	1		52	
+13117	Knight of Varlamore	1		52	
+13118	Knight of Varlamore	1		52	
+13119	Knight of Varlamore	1		52	
+13139	Embertailed jerboa	1		2	
+13282	Mugger	1		8	
+13283	Bandit (Varlamore)	1		27	
+13284	Bandit (Varlamore)	1		27	
+13285	Bandit (Varlamore)	1		27	
+13286	Bandit (Varlamore)	1		27	
+13287	Bandit (Varlamore)	1		27	
+13288	Bandit (Varlamore)	1		27	
+13289	Bandit (Varlamore)	1		27	
+13290	Bandit (Varlamore)	1		27	
+13291	Thief (Varlamore)	1		17	
+13292	Thief (Varlamore)	1		17	
+13293	Thief (Varlamore)	1		17	
+13294	Thief (Varlamore)	1		17	
+13295	Thief (Varlamore)	1		17	
+13296	Thief (Varlamore)	1		17	
+13463	Elite Black Knight	1		90	
+13464	Elite Black Knight	1		90	
+13465	Elite Dark Warrior	1		80	
+13466	Elite Dark Warrior	1		80	
+13467	Elite Dark Ranger	1		80	
+13468	Elite Dark Ranger	1		80	
+13469	Elite Dark Mage	1		80	
+13470	Elite Dark Mage	1		80	
+13476	Skeleton (Lucien's camp)	1	54	54	Skeletons
+13477	Skeleton (Lucien's camp)	1	54	54	Skeletons
+13478	Skeleton (Lucien's camp)	1	54	54	Skeletons
+13479	Skeleton (Lucien's camp)	1	54	54	Skeletons
+13480	Elite Black Knight	1		90	
+13481	Elite Black Knight	1		90	
+13482	Surok Magis	1		450	
+13483	Agile Warrior	1		30	
+13484	Strong Warrior	1		30	
+13489	Zombie pirate	1	30	30	Pirates;Zombies
+13490	Zombie pirate	1	35	35	Pirates;Zombies
+13491	Zombie pirate	1	35	35	Pirates;Zombies
+13492	Zombie pirate	1	40	40	Pirates;Zombies
+13493	Zombie pirate	1	40	40	Pirates;Zombies
+13495	Skeleton (Wilderness Agility Course)	1	17	17	Skeletons
+13496	Skeleton (Wilderness Agility Course)	1	17	17	Skeletons
+13497	Skeleton (Wilderness Agility Course)	1	17	17	Skeletons
+13498	Skeleton (Wilderness Agility Course)	1	17	17	Skeletons
+13499	Skeleton (Wilderness Agility Course)	1	17	17	Skeletons
+13500	Skeleton (Wilderness Agility Course)	1	17	17	Skeletons
+13501	Skeleton (Wilderness Agility Course)	1	17	17	Skeletons
+13502	Hill Giant	1	35	35	Hill Giants
+13503	Hill Giant	1	35	35	Hill Giants
+13504	Hill Giant	1	35	35	Hill Giants
+13514	Assassin (While Guthix Sleeps)	1		275	
+13515	Assassin (While Guthix Sleeps)	1		275	
+13528	Balance Elemental	1		750	
+13529	Balance Elemental	1		750	
+13530	Balance Elemental	1		750	
+13531	Elite Khazard Guard	1		85	
+13532	Elite Khazard Guard	1		85	
+13533	Elite Khazard Guard	1		85	
+13534	Elite Khazard Guard	1		85	
+13535	Mercenary axeman	1		110	
+13536	Mercenary axeman	1		110	
+13537	Mercenary mage	1		150	
+13599	Tormented Demon	1	1065	600	Greater Demons
+13600	Tormented Demon	1	1065	600	Greater Demons
+13601	Tormented Demon	1	1065	600	Greater Demons
+13602	Tormented Demon	1	1065	600	Greater Demons
+13656	Vardorvis (Deadman)	1		1000	Bosses
+13656	Vardorvis (Deadman)	1		1500	Bosses
+13656	Vardorvis (Deadman)	1		2500	Bosses
+13657	Cerberus (Deadman)	1		1000	Bosses;Hellhounds
+13657	Cerberus (Deadman)	1		2000	Bosses;Hellhounds
+13657	Cerberus (Deadman)	1		750	Bosses;Hellhounds
+13658	Bee Swarm (Deadman)	1		1500	
+13658	Bee Swarm (Deadman)	1		2000	
+13658	Bee Swarm (Deadman)	1		5000	
+13659	Thermonuclear smoke devil (Deadman)	1		1500	Bosses;Smoke Devils
+13659	Thermonuclear smoke devil (Deadman)	1		500	Bosses;Smoke Devils
+13660	Jaguar warrior (Deadman)	1		1000	
+13660	Jaguar warrior (Deadman)	1		1500	
+13660	Jaguar warrior (Deadman)	1		3000	
+13661	TzTok-Jad (Deadman)	1		2000	TzHaar
+13661	TzTok-Jad (Deadman)	1		5000	TzHaar
+13662	Durial321 (Deadman)	1		1000	
+13662	Durial321 (Deadman)	1		2500	
+13662	Durial321 (Deadman)	1		750	
+13663	Magic Mark	1		1500	
+13663	Magic Mark	1		3500	
+13664	Ranging Ro	1		1500	
+13664	Ranging Ro	1		3500	
+13666	Araxyte	92	60	60	Araxytes;Spiders
+13667	Araxyte	92	100	100	Araxytes;Spiders
+13668	Araxxor	92	1708	1020	Araxytes;Bosses;Spiders
+13671	Mirrorback Araxyte	92	58	58	Araxytes;Spiders
+13673	Ruptura Araxyte	92	65	58	Araxytes;Spiders
+13675	Acidic Araxyte	92	58	58	Araxytes;Spiders
+13680	Dreadborn Araxyte	92	4462.5	350	Araxytes;Spiders
+13685	Amoxliatl	48	546	520	Bosses;Lesser Nagua
+13686	Amoxliatl	48	420	400	Bosses;Lesser Nagua
+13728	Frost Nagua	48	120	120	Lesser Nagua
+13732	Emissary Acolyte	1		25	
+13733	Emissary Acolyte	1		25	
+13734	Emissary Acolyte	1		25	
+13735	Emissary Acolyte	1		25	
+13736	Emissary Acolyte	1		25	
+13737	Emissary Acolyte	1		25	
+13738	Emissary Chosen	1		50	
+13739	Emissary Chosen	1		50	
+13740	Emissary Chosen	1		50	
+13741	Emissary Chosen	1		50	
+13742	Emissary Chosen	1		50	
+13743	Emissary Chosen	1		50	
+13744	Emissary Ascended	1		80	
+13745	Emissary Ascended	1		80	
+13746	Emissary Ascended	1		80	
+13747	Emissary Ascended	1		80	
+13748	Emissary Ascended	1		80	
+13749	Emissary Ascended	1		80	
+13750	Emissary Ascended	1		80	
+13751	Emissary Ascended	1		80	
+13752	Emissary Forebearer (unused)	1			
+13753	Emissary Forebearer (unused)	1			
+13754	Emissary Forebearer (unused)	1			
+13755	Emissary Forebearer (unused)	1			
+13756	Emissary Forebearer (unused)	1			
+13757	Emissary Forebearer (unused)	1			
+13773	Emissary Brawler	1		35	
+13774	Emissary Brawler	1		35	
+13775	Emissary Brawler	1		55	
+13776	Emissary Brawler	1		55	
+13777	Emissary Conjurer	1		40	
+13778	Emissary Conjurer	1		40	
+13784	Prince Itzla Arkan	1		250	
+13785	Prince Itzla Arkan	1		250	
+13787	Frost Nagua	48	120	120	Lesser Nagua
+13788	Frost Nagua	48	120	120	Lesser Nagua
+13789	Frost Crab	1	60	60	Crabs
+13790	Frost Crab	1	60	60	Crabs
+13791	Frost Crab	1	60	60	Crabs
+13792	Frost Crab	1	60	60	Crabs
+13795	Brutal blue dragon	1	257	245	Blue Dragons
+13796	Ice giant	1	70	70	Ice Giants
+13797	Ice giant	1	70	70	Ice Giants
+13798	Ice spider	1	65	65	Spiders
+13799	Chilled jelly	52	140	140	Jellies
+13800	Cave crawler	10	22	22	Cave Crawlers
+13801	Cave crawler	10	22	22	Cave Crawlers
+13802	Ice warrior	1	59	59	Ice Warriors
+13812	Dire Wolf Alpha	1	100	100	Wolves
+13813	Dire Wolf	1	10	10	Wolves
+13814	Minotaur (Meat and Greet)	1		240	
+13815	Minotaur (Meat and Greet)	1		240	
+13824	Adala	1		60	
+13968	Porcupine	1		5	
+13986	Guard (Aldarin)	1		22	
+13987	Guard (Aldarin)	1		22	
+13988	Guard (Aldarin)	1		22	
+13989	Guard (Aldarin)	1		22	
+13990	Guard (Aldarin)	1		22	
+13991	Guard (Aldarin)	1		22	
+13992	Guard (Aldarin)	1		22	
+13993	Guard (Aldarin)	1		22	
+13994	Guard (Aldarin)	1		22	
+13995	Guard (Aldarin)	1		22	
+14009	The Hueycoatl	1		2500	
+14010	The Hueycoatl	1		2500	
+14011	The Hueycoatl	1		2500	
+14012	The Hueycoatl	1		2500	
+14013	The Hueycoatl	1		2500	
+14014	The Hueycoatl	1		300	
+14015	The Hueycoatl	1		300	
+14017	The Hueycoatl	1		250	
+14031	Chasm Crawler	10	600	60	Cave Crawlers
+14042	Bat	1	8	8	Bats
+14043	Unicorn	1		19	
+14103	Blue dragon	1	105	105	Blue Dragons
+14104	Blue dragon	1	105	105	Blue Dragons
+14105	Baby blue dragon	1	50	50	Blue Dragons
+14106	Baby blue dragon	1	50	50	Blue Dragons
+14113	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14114	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14115	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14116	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14117	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14118	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14119	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14120	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14121	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14122	Armoured zombie (Zemouregal's Fort)	1	110	95	Zombies
+14125	Golem guard	1		150	
+14126	Small scarab	1	40	40	Scabarites
+14132	Arrav	1		600	
+14135	Armoured zombie (The Curse of Arrav)	1		10	
+14136	Armoured zombie (The Curse of Arrav)	1		10	
+14137	Weaponsmaster	1		20	
+14138	Jonny the Beard	1		8	
+14139	Jonny the Beard	1		8	
+14146	Black dragon (Echo)	1		190	
+14147	Eldric the Ice King	1	735	600	Ice Giants
+14150	Fire elemental (Royal Titans)	1		40	
+14151	Ice elemental (Royal Titans)	1		40	
+14176	Yama	1		2500	
+14179	Void Flare	1		140	
+14180	Judge of Yama	1		400	
+14222	Stag	1		19	
+14268	Emissary Enforcer	1		126	
+14313	Metzli, Teokan of Ranul	1		600	
+14318	Metzli, Teokan of Ranul	1		600	
+14331	Ennius Tullus	1		380	
+14332	Ennius Tullus	1		380	
+14362	Chimalli	1		180	
+14363	Lucius	1		180	
+14407	Emissary Archer	1		40	
+14408	Emissary Archer	1		40	
+14420	Earthen Nagua	48	165	160	Lesser Nagua
+14421	Earthen Nagua	48	165	160	Lesser Nagua
+14422	Moss giant	1	60	60	Moss Giants
+14423	Rockslug	20	27	27	Rockslugs
+14424	Giant Rock Crab	1		180	None
+14426	Skeleton	1		30	Skeletons
+14427	Skeleton	1		30	Skeletons
+14428	Skeleton	1		30	Skeletons
+14430	Grimy Lizard	44	75	75	Lizards
+14510	Large chicken	1	15	30	Birds
+14511	Red dragon (Scrambled!)	1		100	
+14512	Black jaguar (Scrambled!)	1		85	
+14520	Ancient Custodian	76	3382	330	Custodian Stalker
+14545	Ocelot	1		40	
+14546	Ocelot	1		40	
+14547	Ocelot	1		40	
+14663	Guard (Auburnvale)	1		22	
+14664	Guard (Auburnvale)	1		22	
+14665	Guard (Auburnvale)	1		22	
+14666	Guard (Auburnvale)	1		22	
+14667	Guard (Auburnvale)	1		22	
+14668	Guard (Auburnvale)	1		22	
+14669	Guard (Auburnvale)	1		22	
+14670	Guard (Auburnvale)	1		22	
+14702	Juvenile custodian stalker	54	135	135	Custodian Stalker
+14703	Mature custodian stalker	67	190	190	Custodian Stalker
+14704	Elder custodian stalker	76	250	250	Custodian Stalker
+14706	Strange creature (Shadows of Custodia)	54	100	100	Custodian Stalker
+14707	Doom of Mokhaiotl	1		525	Bosses
+14707	Doom of Mokhaiotl	1		550	Bosses
+14707	Doom of Mokhaiotl	1		575	Bosses
+14707	Doom of Mokhaiotl	1		600	Bosses
+14707	Doom of Mokhaiotl	1		625	Bosses
+14707	Doom of Mokhaiotl	1		650	Bosses
+14707	Doom of Mokhaiotl	1		675	Bosses
+14708	Doom of Mokhaiotl	1		525	Bosses
+14708	Doom of Mokhaiotl	1		550	Bosses
+14708	Doom of Mokhaiotl	1		575	Bosses
+14708	Doom of Mokhaiotl	1		600	Bosses
+14708	Doom of Mokhaiotl	1		625	Bosses
+14708	Doom of Mokhaiotl	1		650	Bosses
+14708	Doom of Mokhaiotl	1		675	Bosses
+14709	Doom of Mokhaiotl	1		625	Bosses
+14709	Doom of Mokhaiotl	1		650	Bosses
+14709	Doom of Mokhaiotl	1		675	Bosses
+14716	Guard (Tlati Rainforest)	1		22	
+14717	Guard (Tlati Rainforest)	1		22	
+14718	Guard (Tlati Rainforest)	1		22	
+14719	Guard (Tlati Rainforest)	1		22	
+14720	Guard (Tlati Rainforest)	1		22	
+14721	Guard (Tlati Rainforest)	1		22	
+14722	Guard (Tlati Rainforest)	1		22	
+14723	Guard (Tlati Rainforest)	1		22	
+14779	Gemstone Crab	1			
+14852	Hermit crab	1		75	
+14853	Hermit crab	1		75	
+14854	Hermit crab	1		75	
+14855	Hermit crab	1		75	
+14856	Hermit crab	1		75	
+14857	Gryphon	51	110	110	Gryphons
+14858	Gryphon	51	110	110	Gryphons
+14859	Dire gryphon	51	2800	280	Gryphons
+14860	Shellbane gryphon	51	400	400	Bosses;Gryphons
+14887	Guard (Port Roberts)	1		22	
+14888	Guard (Port Roberts)	1		22	
+14889	Guard (Port Roberts)	1		22	
+14890	Guard (Port Roberts)	1		22	
+14916	Snake	1		6	
+14920	Man	1		7	
+14921	Woman	1		7	
+14922	Frost dragon	1	235.5	230	Frost Dragons
+14933	Pirate (Thieving)	1		38	
+14934	Pirate (Thieving)	1		38	
+14935	Pirate (Thieving)	1		38	
+14936	Pirate (Thieving)	1		38	
+14937	Pirate (Thieving)	1		38	
+14938	Seagull	1	10	10	Birds
+14940	Scorpion	1	2	2	Scorpions
+15009	Gryphon	51	110	110	Gryphons
+15010	Shellbane gryphon	1		400	None
+15021	Pirate (The Red Reef)	1		38	
+15022	Pirate (The Red Reef)	1		38	
+15023	Pirate (The Red Reef)	1		38	
+15024	Pirate (The Red Reef)	1		38	
+15025	Black Eye Bethel	1		180	
+15034	Giant lobster (The Red Reef)	1		100	
+15163	Snakeling (Sea charting)	1		1	
+15164	Drink troll	1	1	25	Trolls
+15165	A corpse	1	90	90	Zombies
+15166	Blue dagannoth	1	126	120	Dagannoth
+15167	Daddy's special water	1	126	120	Trolls
+15168	The rocks	1	147	130	Trolls
+15169	Chuck up	1	110	110	Trolls
+15170	Angry tortugan	1		75	
+15171	Dinky the drink troll	1	4	140	Trolls
+15175	Drink troll queen	1		315	
+15194	Bull shark	1		81	
+15196	Hammerhead shark	1		125	
+15198	Tiger shark	1		174	
+15200	Great white shark	1		243	
+15202	Narwhal	1		187	
+15204	Orca	1		370	
+15206	Pygmy kraken	1		150	
+15208	Spined kraken	1		177	
+15210	Armoured kraken	1		231	
+15212	Vampyre kraken	1		311	
+15214	Eagle ray	1		55	
+15216	Butterfly ray	1		83	
+15218	Stingray	1		106	
+15220	Manta ray (monster)	1		194	
+15222	Osprey	1		72	
+15224	Albatross	1		135	
+15226	Frigatebird	1		79	
+15228	Tern	1		22	
+15230	Mogre (sea)	32	43.5	59	Mogres;Ogres
+15232	Mogre (sea)	32	43.5	59	Mogres;Ogres
+15234	Dolphin	1		45	
+15237	Zemouregal (Deadman)	1		2500	
+15237	Zemouregal (Deadman)	1		750	
+15430	Praying mantis	1		18	
+15431	Praying mantis	1		18	
+15432	Praying mantis	1		18	
+15436	Giant ant	1		20	
+15437	Giant ant	1		30	
+15438	Giant wasp	1		30	
+15439	Giant wasp	1		30	
+15440	Giant mosquito	1		3	
+15441	Leech	1		45	
+15451	Captain Cotus	1		100	
+15455	Pirate captain (Feldip Gulf)	1		50	
+15456	Pirate (Feldip Gulf)	1		35	
+15457	Captain Darvald	1		150	
+15458	Fremennik warrior	1		45	
+15497	Aquanite	78	180	180	Aquanite
+15498	Aquanite	78	180	180	Aquanite
+15499	Reef snake	1		160	
+15500	Lava Strykewyrm	62	154	150	Wyrms
+15501	Vitreous Chilled Jelly	52	2200	220	Jellies
+15502	Elder aquanite	78	4200	400	Aquanite
+15503	Elder aquanite	78	4200	400	Aquanite
+15504	Magma strykewyrm	62	3655	340	Wyrms
+15547	Big Evil Chicken	1		1000	
+15547	Big Evil Chicken	1		3500	
+15548	Scurrius (Deadman)	1		1000	
+15548	Scurrius (Deadman)	1		5000	
+15549	Phantom Muspah (Deadman)	1		2000	
+15549	Phantom Muspah (Deadman)	1		500	
+15550	Splatter (Deadman)	1		1000	
+15550	Splatter (Deadman)	1		2000	
+15551	Tumeken's Warden (Deadman)	1		3000	
+15551	Tumeken's Warden (Deadman)	1		750	
+15552	Elidinis' Warden (Deadman)	1		3000	
+15552	Elidinis' Warden (Deadman)	1		750	
+15553	I DSCIM YOU	1		1500	
+15553	I DSCIM YOU	1		750	
+15554	Sol Heredit (Deadman)	1		1500	
+15554	Sol Heredit (Deadman)	1		750	
+15555	Yama (Deadman)	1		1000	
+15555	Yama (Deadman)	1		3000	
+15556	Pestilent Bloat (Deadman)	1		2000	
+15556	Pestilent Bloat (Deadman)	1		750	
+15557	TzTok-Jad-Rek	1		200	TzHaar
+15558	Zemouregal Summon	1		35	
+15559	Zemouregal Summon	1		35	
+15560	Zemouregal Summon	1		35	
+15561	Zemouregal Summon	1		35	
+15562	Zemouregal Summon	1		35	
+15563	Zemouregal Summon	1		35	
+15564	Zemouregal (Deadman)	1		500	
+15566	Guard (Deadman Mode)	1		800	
+15568	Guard (Deadman Mode)	1		800	
+15576	Veiled kraken	1		225	
+15610	Black dragon (Echo)	1		190	
+15612	Cerberus (Echo)	91	2106	1620	Bosses;Hellhounds
+15616	Kalphite Queen (Echo)	1	856.8	561	Bosses;Kalphite
+15617	Kalphite Queen (Echo)	1	856.8	561	Bosses;Kalphite
+15625	Brutus	1	116	58	Cows
+15626	Brutus	1	116	58	Cows
+15627	Brutus	1	116	60	Cows
+15628	Demonic Brutus	1		750	
+15629	Demonic Brutus	1		750	
+15677	Oaky Doak	1		100	
+15678	Boatswain Bill Teak	1		100	
+15679	Mister U.	1		100	
+15680	Old Jack	1		100	
+15681	Mute Jack	1		100	
+15682	Bloody Jack	1		100	
+15683	Captain Ruban Acer	1		150	
+15684	Captain Jack	1		150	
+15742	Maggot King	1	3675	1500	Bosses
+15743	Ur-maggot larvae	1		30	
+15756	Sanguidae	1		10	
+15757	Dire bat	1		90	
+15759	Impaler deer	1		50	
+15760	Ancient feral vyre	1		81	
+15765	Venator	74	405	345	Vampyres;Venators
+15766	Venator	74	405	345	Vampyres;Venators
+15767	Venator	74	405	345	Vampyres;Venators
+15768	Venator	74	405	345	Vampyres;Venators
+15769	Venator	74	405	345	Vampyres;Venators
+15770	Blood-starved venator	74	3622.5	345	Vampyres
+16204	Lowerniel Drakan	1		3000	
+16212	Wyrd	1		1100	
+16213	Venator (The Blood Moon Rises)	1		160	
+16214	Venator (The Blood Moon Rises)	1		160	
+16215	Venator (The Blood Moon Rises)	1		160	
+16216	Venator (The Blood Moon Rises)	1		160	
+16217	Venator (The Blood Moon Rises)	1		160	
+16223	Sanguidae	1		10	
+16224	Sanguidae	1		10	
+16225	Sanguidae	1		10	
+16226	Webbed-winged Crow	1		50	
+16229	Ancient feral vyre	1		81	
+16230	Ancient feral vyre	1		81	
+16231	Ancient feral vyre	1		81	
+16232	Ancient feral vyre	1		81	
+16233	Maxilla beast	1		200	
+16271	Monk of Zamorak (Paterdomus)	1		20	
+16272	Monk of Zamorak (Paterdomus)	1		10	
+16273	Monk of Zamorak (Paterdomus)	1		25	
+16296	Wyrmling	62	65	65	Wyrms
+16297	Wyrmling	62	65	65	Wyrms
+16305	Mad Angel	1		755	
+16307	Mad Angel	1		755	
+16309	Mad Angel	1		565	
+16311	Mad Angel	1		565	
+16330	Mountain troll	1	90	90	Trolls
+16331	Mountain troll	1	90	90	Trolls
+16332	Mountain troll	1	90	90	Trolls
+16344	Vampyre Snail	1		500	
+16354	Giant Mole (LANScape)	1		1000	
+16355	Giant Mole (LANScape)	1		1000	
+16356	Giant Mole (LANScape)	1		1000	
+16357	Giant Mole (LANScape)	1		1000	
+16527	Outlaw (A Ruff Situation)	1		20	
+16528	Outlaw (A Ruff Situation)	1		13	
+16579	Pete Kayer	1		115	
+16580	Pete Kayer	1		115	
+16581	Pete Kayer	1		115	
+16582	Pete Kayer	1		115	
+16583	Pete Kayer	1		115	
+16584	Pete Kayer	1		115	
+16585	Pete Kayer	1		115	
+16586	Pete Kayer	1		115	
+16588	Pete Kayer	1		115	
+16589	Pete Kayer	1		115	
+16590	Pete Kayer	1		115	
+16591	Pete Kayer	1		115	
+16592	Pete Kayer	1		115	
+16593	Pete Kayer	1		115	
+16594	Pete Kayer	1		115	
+16595	Pete Kayer	1		115	
+16596	Pete Kayer	1		115	
+16598	Blink	1		99	
+16599	Dave (Pete Kayer's Challenges)	1			
+16600	Double Decimation Daryl	1			
+16602	Kinetic Katara	1			
+16603	Xx I DB0W I xX	1			
+16604	Xx I DBOW I xX	1			
+16607	Sparring partner	1		1000	
+16608	Sparring partner	1		1000	
+16609	Sparring partner	1		1000	
+16610	Sparring partner	1		1000	
+16611	Sparring partner	1		99	
+16612	Sparring partner	1		99	
+16613	Sparring partner	1		99	
+16614	Sparring partner	1		99	
+16615	Sparring partner	1		99	
+16616	Sparring partner	1		99	
+16617	Sparring partner	1		99	
+16625	Blink	1		99	
+16626	Dave (Pete Kayer's Challenges)	1			
+16627	Double Decimation Daryl	1			
+16628	Xx I DBOW I xX	1			
+16629	Kinetic Katara	1			
+16640	Bork	1		1500	
+16641	The Smorks	1		600	
+16643	Dagon'hai Elder	1		640	
+16644	Dagon'hai Elder	1		640	
+16645	Dagon'hai Monk	1		640	
+16646	Dagon'hai Monk	1		640	
+16647	Dagon'hai Monk	1		640	
+16648	Dagon'hai Monk	1		640	
+16650	Imp (Dagon'hai Trio)	1		44	
+16651	Demonic rift	1		0	
+16652	Ezekiel	1		3000	
+16653	Animated Sword	1			
+16659	Archive Guardian	1		1100	
+16659	Archive Guardian	1		550	
+16665	Dreadnoth the Jellied	1		2100	
+16666	Jelly (Dreadnoth)	1		61	
+16667	Moia	1		1900	
+16670	Undead binder	1		95	
+16673	Ocellus	1		2500	
+16674	Ocellus	1		2500	
+16675	Ocellus	1		1000	
+16676	Ocellus	1		1000	
+16677	Ocellus	1		5250	
+16678	Void Rift	1		44	
+16679	Void Siphon	1		44	
+16680	Void Augmenter	1		44	
+16681	Void Vine	1		44	
+16684	Xarth	1		2600	
+16687	Corpse (Xarth)	1		62	
+16688	Corpse (Xarth)	1		62	
+16835	Outlaw (Mudfoot's Big Adventure)	1		9	
+16836	Outlaw (Mudfoot's Big Adventure)	1		9	
+16837	Outlaw (Mudfoot's Big Adventure)	1		9	
+16839	Outlaw (Mudfoot's Big Adventure)	1		9	
+16840	Outlaw (Mudfoot's Big Adventure)	1		9	
+16842	Outlaw (Mudfoot's Big Adventure)	1		15	
+16843	Outlaw (Mudfoot's Big Adventure)	1		15	
+19597	Pete Kayer	1		115	

@@ -1,0 +1,710 @@
+# Holy Grail. Dialogue and flow: lostcity-content quest_grail (quest_grail.rs2, black_knight_titan, fisher_king, grail_crone,
+# grail_fisherman, grail_maiden, king_percival, peasent, sir_percival) and areas/area_camelot (king_arthur, merlin, sir_lancelot,
+# sir_gawain), area_entrana high_priest_of_entrana, area_seers brother_galahad. Progress is grail (lostcity quest_grail.constant):
+# 2 started, 3 Merlin, 4 the crone, 7 beaten back by the titan, 8 finding Percival, 9 Percival given a whistle, 10 done (cache endstate).
+# Coordinates (lostcity): the crone 0_44_52_35_14 = 2851,3342,0, Merlin in his workshop 1_43_54_15_44 = 2767,3500,1, the Draynor Manor
+# whistles 2_48_52_35_31 = 3107,3359,2, the whistle's Karamja zone 0_42_50_52_34..55_37 = 2740..2743,3234..3237 (back to 2741,3235), the
+# Fisher King's realm 0_41_73_0_0..2_43_73_63_63 entered at 0_43_73_54_43 = 2806,4715 and, restored, 0_41_73_54_43 = 2678,4715, the
+# fisherman's bell 0_43_73_10_22 = 2762,4694, inside the castle 0_43_73_9_20 = 2761,4692, the feather's sack 0_46_54_16_51 = 2960,3507,
+# Percival beside the sacks (2962,3506 here) one tile west and south. The titan holds the realm's only crossing (2791,4722, its tile
+# blocked): beaten with Excalibur worn the agent steps past it, one tile east or west of it.
+# Not built: the titan dies and respawns when beaten without Excalibur (lostcity heals it, then drops loot only on the Excalibur kill;
+# here its own drop table drops either way); the feather points on plane 0 only and its "points at the sacks" skips the line of sight
+# check; the bank is not searched for the feather, the napkin or a second grail; the Hero's Quest firebird lines.
+# Rewards: wiki Holy Grail, Rewards: 2 QP, 11,000 Prayer XP, 15,300 Defence XP (cache row).
+quest quest_holygrail
+world magic_whistle grail_bell holy_grail
+area hg_karamja 2740 3234 2743 3237 0
+area hg_realm0 2624 4672 2815 4735 0
+area hg_realm1 2624 4672 2815 4735 1
+area hg_realm2 2624 4672 2815 4735 2
+area hg_realm_east 2752 4672 2815 4735 0
+area hg_titan_east 2792 4672 2815 4735 0
+area hg_sack_at 2959 3506 2961 3508 0
+area hg_sack_near 2955 3502 2965 3512 0
+area hg_point_n 2955 0 2965 3501 0
+area hg_point_s 2955 3513 2965 16383 0
+area hg_point_e 0 3502 2954 3512 0
+area hg_point_w 2966 3502 16383 3512 0
+area hg_point_ne 0 0 2954 3501 0
+area hg_point_nw 2966 0 16383 3501 0
+area hg_point_se 0 3513 2954 16383 0
+area hg_point_sw 2966 3513 16383 16383 0
+
+on oploc merlinworkshop "Open" -> hg_workshop
+on talk merlin2 -> hg_merlin
+on talk grail_crone -> hg_crone_talk
+on talk brother_galahad -> hg_galahad
+on oploc whistledoor "Open" -> hg_whistledoor
+on opheld magic_whistle "Blow" -> hg_whistle
+on talk black_knight_titan -> hg_titan
+on kill black_knight_titan -> hg_titan_dead
+on talk grail_fisherman -> hg_fisherman
+on opheld grail_bell "Ring" -> hg_bell
+on talk grail_maiden -> hg_maiden
+on talk fisher_king -> hg_fisher_king
+on opheld magic_golden_feather "Blow-on" -> hg_feather
+on oploc percy_sacks "Prod" -> hg_sacks_prod
+on oploc percy_sacks "Open" -> hg_sacks_open
+on talk sir_percival -> hg_percival
+on talk king_percival -> hg_king_percival
+on talk unhappy_peasant -> hg_unhappy_peasant
+on talk happy_peasant -> hg_happy_peasant
+on opobj holy_grail "Take" -> hg_grail_take
+
+hg_arthur_tell:
+  player "Tell me of this quest."
+  npc king_arthur "Well, we recently found out that the Holy Grail has passed into RuneScape world."
+  npc king_arthur "This is most fortuitous!"
+  npc king_arthur "None of my knights ever did return with it last time. Now we have the opportunity to give it another go, maybe this time we will have more luck!"
+  menu
+    "I'd enjoy trying that." -> hg_arthur_start
+    "I may come back and try that later." -> hg_arthur_later
+
+hg_arthur_start:
+  player "I'd enjoy trying that."
+  set progress 2
+  npc king_arthur "Go speak to Merlin. He may be able to give a better clue as to where it is now you have freed him from that crystal."
+  npc king_arthur "He has set up his workshop in the room next to the library."
+  end
+
+hg_arthur_later:
+  player "I may come back and try that later."
+  npc king_arthur "Be sure that you come speak to me soon then."
+  end
+
+hg_arthur:
+  if var progress == 10 -> hg_arthur_done
+  if var progress == 8 -> hg_arthur_percival
+  npc "How goes thy quest?"
+  if has holy_grail & var progress == 9 -> hg_arthur_grail
+  player "I am making progress, but I have not recovered the Grail yet."
+  npc "Well, the Grail IS very elusive, it may take some perseverance."
+  ifnot var progress == 2 -> end
+  npc "As I said before, speak to Merlin in the workshop by the library."
+  end
+
+hg_arthur_done:
+  npc "Thank you for retrieving the Grail! You shall be long remembered as one of the greatest heroes amongst the Knights of the Round Table!"
+  end
+
+hg_arthur_grail:
+  player "I have retrieved the Grail!"
+  npc "Wow! Incredible! You truly are a splendid knight!"
+  take holy_grail 1
+  complete
+  end
+
+hg_arthur_percival:
+  player "Hello, do you have a knight named Sir Percival?"
+  npc "Ah yes. I remember young Percival. He rode off on a quest a couple of months ago. We are getting a bit worried, he's not back yet..."
+  npc "He was going to try and recover the golden boots of Arkaneeses."
+  player "Any idea which way that would be?"
+  npc "Not exactly. We discovered some magic golden feathers that are said to point the way to the boots..."
+  npc "They certainly point somewhere."
+  npc "Just blowing gently on them will supposedly show the way to go."
+  if slots < 1 -> hg_arthur_space
+  if has magic_golden_feather -> hg_arthur_has_feather
+  give magic_golden_feather 1
+  mesbox "King Arthur gives you a feather."
+  end
+
+hg_arthur_space:
+  npc "Free up some space and I'll give you a feather."
+  end
+
+hg_arthur_has_feather:
+  npc "You've got one of the feathers somewhere - off you go."
+  end
+
+hg_lancelot:
+  player "I am questing for the Holy Grail."
+  npc "The Grail? Ha! Frankly, little man, you're not in that league."
+  player "Why do you say that?"
+  npc "You got lucky with freeing Merlin but there's no way a puny wannabe like you is going to find the Holy Grail where so many others have failed."
+  player "We'll see about that."
+  end
+
+hg_gawain:
+  player "I seek the Grail in the name of Camelot!"
+  npc "The Grail? That is truly a noble quest indeed. None but Galahad have come close."
+  player "Galahad? Who is he?"
+  npc "He used to be one of the Knights of the Round Table, but he mysteriously disappeared many years ago."
+  player "Why would he quit being a Knight?"
+  npc "That is a good question."
+  npc "I'm afraid I don't have the answer."
+  end
+
+hg_workshop:
+  ifnot var progress >= 1 -> hg_workshop_shut
+  spawn merlin2 2767 3500 1
+  pass
+  end
+
+hg_workshop_shut:
+  mes "The door won't open."
+  end
+
+hg_merlin:
+  if var progress == 10 -> hg_merlin_done
+  if var progress == 9 -> hg_merlin_found
+  player "Hello. King Arthur has sent me on a quest for the Holy Grail. He thought you could offer some assistance."
+  npc "Ah yes... the Holy Grail..."
+  npc "That is a powerful artefact indeed. Returning it here would help Camelot a lot."
+  npc "Due to its nature the Holy Grail is likely to reside in a holy place."
+  player "Any suggestions?"
+  npc "I believe there is a holy island somewhere not far away... I'm not entirely sure... I spent too long inside that crystal! Anyway, go and talk to someone over there."
+  if var progress == 2 -> hg_merlin_set
+  goto hg_merlin_galahad
+
+hg_merlin_set:
+  set progress 3
+  goto hg_merlin_galahad
+
+hg_merlin_galahad:
+  npc "I suppose you could also try speaking to Sir Galahad?"
+  npc "He returned from the quest many years after everyone else. He seems to know something about it, but he can only speak about those experiences cryptically."
+  menu
+    "Thank you for the advice." -> hg_merlin_thanks
+    "Where can I find Sir Galahad?" -> hg_merlin_where
+
+hg_merlin_thanks:
+  player "Thank you for the advice."
+  end
+
+hg_merlin_where:
+  player "Where can I find Sir Galahad?"
+  npc "Galahad now lives a life of religious contemplation. He lives somewhere west of McGrubor's Wood I think."
+  end
+
+hg_merlin_found:
+  npc "My magic powers tell me that you have discovered the Grail! Take it to Arthur immediately!"
+  end
+
+hg_merlin_done:
+  npc "Congratulations, brave knight, on aiding Camelot in so many ways! If we ever require help again, I will make sure to call upon you!"
+  player "Thanks!"
+  end
+
+hg_priest:
+  player "Hello, I am in search of the Holy Grail."
+  npc "The object of which you speak did once pass through holy Entrana. I know not where it is now however."
+  npc "Nor do I really care."
+  spawn grail_crone 2851 3342 0
+  goto hg_crone
+
+hg_crone_talk:
+  npc "Hello deary."
+  player "Um... hello."
+  goto hg_crone
+
+hg_crone:
+  npc grail_crone "Did you say the Grail? You are a Grail knight, yes? Well you'd better hurry. A Fisher King is in pain."
+  player "Well I would, but I don't know where I am going!"
+  npc grail_crone "Go to where the six heads face, blow the whistle and away you go!"
+  if var progress == 3 -> hg_crone_set
+  goto hg_crone_menu
+
+hg_crone_set:
+  set progress 4
+  goto hg_crone_menu
+
+hg_crone_menu:
+  menu
+    "What are the six heads?" -> hg_crone_heads
+    "What's a Fisher King?" -> hg_crone_king
+    "Ok, I will go searching." -> hg_crone_searching
+    "What do you mean by the whistle?" -> hg_crone_whistle
+
+hg_crone_heads:
+  player "What are the six heads?"
+  npc grail_crone "The six stone heads have appeared just recently in the world. They all face the point of realm crossing. Find where two of the heads face,"
+  npc grail_crone "and you should be able to pinpoint where it is."
+  menu
+    "What's a Fisher King?" -> hg_crone_king
+    "Ok, I will go searching." -> hg_crone_searching
+    "What do you mean by the whistle?" -> hg_crone_whistle
+    "The point of realm crossing?" -> hg_crone_realm
+
+hg_crone_king:
+  player "What's a Fisher King?"
+  npc grail_crone "The Fisher King is the owner and slave of the Grail..."
+  menu
+    "What are the six heads?" -> hg_crone_heads
+    "Ok, I will go searching.." -> hg_crone_searching
+    "What do you mean by the whistle?" -> hg_crone_whistle
+
+hg_crone_whistle:
+  player "What do you mean by the whistle?"
+  npc grail_crone "You don't know about the whistles yet? The whistles are easy."
+  npc grail_crone "You will need one to get to and from the Fisher King's realm. They reside in a haunted manor house in Misthalin, though you may not perceive them unless you carry something from the realm of the Fisher King..."
+  menu
+    "What are the six heads?" -> hg_crone_heads
+    "What's a Fisher King?" -> hg_crone_king
+    "Ok, I will go searching." -> hg_crone_searching
+
+hg_crone_searching:
+  player "Ok, I will go searching."
+  npc grail_crone "Good luck with that."
+  end
+
+hg_crone_realm:
+  player "The point of realm crossing?"
+  npc grail_crone "The realm of the Fisher King is not quite of this reality. It is of a reality very close to ours though... Where it is easiest to cross, THAT is a point of realm crossing."
+  end
+
+hg_galahad:
+  if var progress == 10 -> hg_galahad_done
+  if var progress == 7 -> hg_galahad_titan
+  npc "Welcome to my home. It's rare for me to have guests! Would you like a cup of tea? I'll just put the kettle on."
+  mesbox "Brother Galahad hangs a kettle over the fire."
+  ifnot var progress == 4 -> hg_galahad_menu3
+  ifnot has holy_table_napkin -> hg_galahad_menu4
+  goto hg_galahad_menu3
+
+hg_galahad_menu4:
+  menu
+    "Are you any relation to Sir Galahad?" -> hg_galahad_relation
+    "I'm on a quest to find the Holy Grail!" -> hg_galahad_quest
+    "Do you get lonely out here on your own?" -> hg_galahad_lonely
+    "I seek an item from the realm of the Fisher King." -> hg_galahad_seek
+
+hg_galahad_menu3:
+  ifnot var progress >= 3 -> hg_galahad_menu2
+  menu
+    "Are you any relation to Sir Galahad?" -> hg_galahad_relation
+    "I'm on a quest to find the Holy Grail!" -> hg_galahad_quest
+    "Do you get lonely out here on your own?" -> hg_galahad_lonely
+
+hg_galahad_menu2:
+  menu
+    "Are you any relation to Sir Galahad?" -> hg_galahad_relation
+    "Do you get lonely out here on your own?" -> hg_galahad_lonely
+
+hg_galahad_relation:
+  player "Are you any relation to Sir Galahad?"
+  npc "I AM Sir Galahad."
+  npc "Although I've retired as a Knight, and now live as a solitary monk. Also, I prefer to be known as brother rather than sir now. Half a moment, your cup of tea is ready."
+  goto hg_galahad_tea
+
+hg_galahad_lonely:
+  player "Do you get lonely out here on your own?"
+  npc "Sometimes I do, yes. Still not many people to share my solidarity with, as most of the religious men around here are worshippers of Saradomin. Half a moment, your cup of tea is ready."
+  goto hg_galahad_tea
+
+hg_galahad_quest:
+  player "I'm on a quest to find the Holy Grail!"
+  npc "Ah... the Grail... yes... that did fill me with wonder! Oh, that I could have stayed forever! The spear, the food, the people..."
+  menu
+    "So how can I find it?" -> hg_galahad_how
+    "What are you talking about?" -> hg_galahad_what
+    "Why did you leave?" -> hg_galahad_leave
+    "Why didn't you bring the Grail with you?" -> hg_galahad_why_grail
+
+hg_galahad_seek:
+  player "I seek an item from the realm of the Fisher King."
+  npc "Funny you should mention that, but when I left there I took this small cloth from the table as a keepsake."
+  goto hg_galahad_cloth
+
+hg_galahad_how:
+  player "So how can I find it?"
+  npc "I did not find it through looking - though admittedly I looked long and hard - eventually, it found me."
+  menu
+    "What are you talking about?" -> hg_galahad_what
+    "Why did you leave?" -> hg_galahad_leave
+    "Why didn't you bring the Grail with you?" -> hg_galahad_why_grail
+    "Well, I'd better be going then." -> hg_galahad_going
+
+hg_galahad_what:
+  player "What are you talking about?"
+  npc "The Grail castle... It's... hard to describe with words. It mostly felt like a dream!"
+  menu
+    "So how can I find it?" -> hg_galahad_how
+    "Why did you leave?" -> hg_galahad_leave
+    "Why didn't you bring the Grail with you?" -> hg_galahad_why_grail
+    "Well, I'd better be going then." -> hg_galahad_going
+
+hg_galahad_leave:
+  player "Why did you leave?"
+  npc "Apparently the time is getting close when the world will need Arthur and his knights of the round table again."
+  npc "And that includes me."
+  npc "Leaving was tough for me, so I took this small cloth from the table as a keepsake."
+  ifnot var progress >= 4 -> end
+  if has holy_table_napkin -> end
+  goto hg_galahad_cloth
+
+hg_galahad_why_grail:
+  player "Why didn't you bring the Grail with you?"
+  npc "...I'm not sure. Because... it seemed to be... NEEDED in the Grail castle? Half a moment, your cup of tea is ready."
+  goto hg_galahad_tea
+
+hg_galahad_going:
+  player "Well, I'd better be going then."
+  npc "Half a moment, your cup of tea is ready."
+  mesbox "Sir Galahad gives you a cup of tea."
+  give cup_of_tea 1
+  npc "If you do come across any particularily difficult obstacles on your quest, do not hesitate to ask my advice."
+  npc "I know more about the realm of the Grail than many, and I have a feeling you may need to come back and speak to me anyway..."
+  end
+
+hg_galahad_tea:
+  mesbox "Sir Galahad gives you a cup of tea."
+  give cup_of_tea 1
+  end
+
+hg_galahad_cloth:
+  player "I don't suppose I could borrow that? It could come in useful on my quest."
+  mesbox "Galahad reluctantly passes you a small cloth."
+  give holy_table_napkin 1
+  end
+
+hg_galahad_done:
+  npc "Would you like a cup of tea? I'll just put the kettle on."
+  mesbox "Brother Galahad hangs a kettle over the fire."
+  player "I returned the Holy Grail to Camelot!"
+  npc "I'm impressed! That's something I was never able to do. Half a moment; your cup of tea is ready."
+  goto hg_galahad_tea
+
+hg_galahad_titan:
+  npc "How goes thy quest?"
+  player "I now need to defeat a black knight titan. He seems invulnerable!"
+  npc "A black knight titan hmm? Haven't seen one of them about in a while..."
+  npc "You'll need a special sword to defeat it, such as excalibur. You should be able to get that from the lady of the lake ...if you haven't already."
+  if has holy_table_napkin -> hg_galahad_continue
+  menu
+    "Thank you I shall continue with my quest" -> hg_galahad_continue
+    "I have lost the holy table napkin" -> hg_galahad_lost
+
+hg_galahad_continue:
+  player "Thank you. I shall continue with my quest."
+  npc "Half a moment, your cup of tea is ready."
+  goto hg_galahad_tea
+
+hg_galahad_lost:
+  player "I have lost the holy table napkin..."
+  mesbox "Galahad gives you another table napkin."
+  give holy_table_napkin 1
+  npc "Lucky I had more than one, eh?"
+  mesbox "Galahad winks at you."
+  npc "Try not to lose this one!"
+  end
+
+hg_whistledoor:
+  ifnot has holy_table_napkin -> hg_whistledoor_pass
+  if has magic_whistle 2 -> hg_whistledoor_pass
+  drop_at magic_whistle 3107 3359 2
+  drop_at magic_whistle 3107 3359 2
+  goto hg_whistledoor_pass
+
+hg_whistledoor_pass:
+  pass
+  end
+
+hg_whistle:
+  if in hg_karamja -> hg_whistle_in
+  if in hg_realm0 -> hg_whistle_out
+  if in hg_realm1 -> hg_whistle_out
+  if in hg_realm2 -> hg_whistle_out
+  mesbox "The whistle makes no noise. It will not work in this location."
+  end
+
+hg_whistle_in:
+  if var progress >= 9 -> hg_whistle_restored
+  tele 2806 4715 0
+  end
+
+hg_whistle_restored:
+  tele 2678 4715 0
+  end
+
+hg_whistle_out:
+  tele 2741 3235 0
+  end
+
+hg_titan:
+  npc "I am the Black Knight Titan! You must pass through me before you can continue in this realm!"
+  menu
+    "Ok, have at ye oh evil knight!" -> hg_titan_fight
+    "Actually I think I'll run away!" -> hg_titan_run
+
+hg_titan_fight:
+  player "Ok, have at ye oh evil knight!"
+  engage
+  end
+
+hg_titan_run:
+  player "Actually I think I'll run away!"
+  end
+
+hg_titan_dead:
+  ifnot worn excalibur -> hg_titan_invincible
+  mes "Well done! You have defeated the Black Knight Titan!"
+  if in hg_titan_east -> hg_titan_west_side
+  tele 2792 4722 0
+  end
+
+hg_titan_west_side:
+  tele 2790 4722 0
+  end
+
+hg_titan_invincible:
+  if var progress == 4 -> hg_titan_failed
+  goto hg_titan_taunt
+
+hg_titan_failed:
+  set progress 7
+  goto hg_titan_taunt
+
+hg_titan_taunt:
+  mes "Maybe you need something more to beat the titan?"
+  npc black_knight_titan "Puny mortal... You cannot defeat me..."
+  npc black_knight_titan "I... Am... INVINCIBLE!!!"
+  end
+
+hg_fisherman:
+  npc "Hi! I don't get many visitors here!"
+  menu
+    "How's the fishing?" -> hg_fisherman_fishing
+    "Any idea how to get into the castle?" -> hg_fisherman_castle
+    "Yes, well, this place is a dump." -> hg_fisherman_dump
+
+hg_fisherman_fishing:
+  player "How's the fishing?"
+  npc "Not amazing. Not many fish can live in this gungey stuff. I remember when this was a pleasant river teeming with every sort of fish..."
+  end
+
+hg_fisherman_castle:
+  player "Any idea how to get into the castle?"
+  npc "Why, that's easy!"
+  npc "Just ring one of the bells outside."
+  player "...I didn't see any bells."
+  npc "You must be blind then. There's ALWAYS bells there when I go to the castle."
+  drop_at grail_bell 2762 4694 0
+  end
+
+hg_fisherman_dump:
+  player "Yes, well, this place is a dump!"
+  npc "This place used to be very beautiful, however, as our king grows old and weak, the land seems to be dying too."
+  end
+
+hg_bell:
+  mesbox "Ting-a-ling-a-ling!"
+  ifnot npc_near grail_maiden 4 & in hg_realm_east -> hg_bell_nothing
+  npc grail_maiden "Welcome to the Grail castle. You should come inside, it's cold out here."
+  tele 2761 4692 0
+  mesbox "Somehow you are now inside the castle."
+  end
+
+hg_bell_nothing:
+  mes "Nothing happens."
+  end
+
+hg_maiden:
+  npc "Welcome to the Grail castle."
+  end
+
+hg_fisher_king:
+  npc "Ah! You got inside at last! You spent all that time fumbling around outside, I thought you'd never make it here."
+  menu
+    "How did you know what I have been doing?" -> hg_king_how
+    "I seek the Holy Grail." -> hg_king_grail
+    "You don't look too well." -> hg_king_well
+
+hg_king_how:
+  player "How did you know what I have been doing?"
+  npc "Oh, I can see what is happening in my realm. I have sent clues to help you get here, such as the fisherman, and the crone."
+  menu
+    "I seek the Holy Grail." -> hg_king_grail
+    "You don't look too well." -> hg_king_well
+    "Do you mind if I have a look around?" -> hg_king_look
+
+hg_king_grail:
+  player "I seek the Holy Grail."
+  npc "Ah excellent. A knight come to seek the Holy Grail. Maybe our land can be restored to its former glory."
+  npc "At the moment the Grail cannot be removed from the castle. Legend has it a questing knight will one day work out how to restore our land; then he will claim the Grail as his prize."
+  player "Any ideas how I can restore the land?"
+  npc "None at all."
+  menu
+    "You don't look too well." -> hg_king_well
+    "Do you mind if I have a look around?" -> hg_king_look
+
+hg_king_look:
+  player "Do you mind if I have a look around?"
+  npc "No, not at all. Please, be my guest."
+  end
+
+hg_king_well:
+  player "You don't look too well."
+  npc "Nope, I don't feel so good either."
+  npc "I fear my life is running short... Alas, my son and heir is not here. I am waiting for my son to return to this castle."
+  npc "If you could find my son, that would be a great weight off my shoulders."
+  player "Who is your son?"
+  npc "He is known as Percival."
+  npc "I believe he is a knight of the round table."
+  player "I shall go and see if I can find him."
+  ifnot var progress < 8 -> end
+  set progress 8
+  end
+
+hg_feather:
+  ifnot var progress == 8 -> hg_feather_nothing
+  if in hg_sack_at -> hg_feather_sacks
+  if in hg_sack_near -> hg_feather_nearby
+  if in hg_point_n -> hg_feather_n
+  if in hg_point_s -> hg_feather_s
+  if in hg_point_e -> hg_feather_e
+  if in hg_point_w -> hg_feather_w
+  if in hg_point_ne -> hg_feather_ne
+  if in hg_point_nw -> hg_feather_nw
+  if in hg_point_se -> hg_feather_se
+  if in hg_point_sw -> hg_feather_sw
+  end
+
+hg_feather_nothing:
+  mes "Nothing interesting happens."
+  end
+
+hg_feather_sacks:
+  mes "The feather points at the sacks."
+  end
+
+hg_feather_nearby:
+  mes "The feather points to somewhere nearby."
+  end
+
+hg_feather_n:
+  mes "The feather points to the north."
+  end
+
+hg_feather_s:
+  mes "The feather points to the south."
+  end
+
+hg_feather_e:
+  mes "The feather points to the east."
+  end
+
+hg_feather_w:
+  mes "The feather points to the west."
+  end
+
+hg_feather_ne:
+  mes "The feather points to the northeast."
+  end
+
+hg_feather_nw:
+  mes "The feather points to the northwest."
+  end
+
+hg_feather_se:
+  mes "The feather points to the southeast."
+  end
+
+hg_feather_sw:
+  mes "The feather points to the southwest."
+  end
+
+hg_sacks_prod:
+  mesbox "You hear a muffled groan. The sack wriggles slightly."
+  end
+
+hg_sacks_open:
+  ifnot var progress == 8 -> hg_sacks_no_reason
+  mesbox "You hear muffled noises from the sack. You open the sack."
+  spawn sir_percival 2961 3505 0
+  goto hg_percival_found
+
+hg_sacks_no_reason:
+  mes "I have no reason to do that."
+  end
+
+hg_percival:
+  if var progress == 8 -> hg_percival_found
+  if var progress == 9 -> hg_percival_there
+  if var progress == 10 -> hg_percival_done
+  player "Hello."
+  npc "Hello yourself."
+  end
+
+hg_percival_there:
+  npc "I said I will see you there then!"
+  end
+
+hg_percival_done:
+  player "Aren't you supposed to be at the Grail Castle?"
+  npc "Huh? I think you're confusing me with somebody else..."
+  end
+
+hg_percival_found:
+  npc sir_percival "Wow, thank you! I could hardly breathe in there!"
+  menu
+    "How did you end up in a sack?" -> hg_percival_sack
+    "Come with me, I shall make you a king." -> hg_percival_king
+    "Your father wishes to speak to you." -> hg_percival_father
+
+hg_percival_sack:
+  player "How did you end up in a sack?"
+  npc sir_percival "It's a little embarrassing really."
+  npc sir_percival "After going on a long and challenging quest to retrieve the boots of Arkaneeses, defeating many powerful enemies on the way, I fell into a goblin trap!"
+  npc sir_percival "I've been kept as a slave here for the last 3 months!"
+  npc sir_percival "A day or so ago, they decided it was a fun game to put me in this sack: then they forgot about me!"
+  npc sir_percival "I'm now very hungry, and my bones feel very stiff."
+  menu
+    "Come with me, I shall make you a king." -> hg_percival_king
+    "Your father wishes to speak to you." -> hg_percival_father
+
+hg_percival_king:
+  player "Come with me, I shall make you a king."
+  npc sir_percival "What are you talking about?"
+  npc sir_percival "The king of where?"
+  player "Your father is apparently someone called the Fisher King. He is dying and wishes you to be his heir."
+  goto hg_percival_told
+
+hg_percival_father:
+  player "Your father wishes to speak to you."
+  npc sir_percival "My father? You have spoken to him recently?"
+  player "He is dying and wishes you to be his heir."
+  goto hg_percival_told
+
+hg_percival_told:
+  npc sir_percival "I have been told that before."
+  npc sir_percival "I have not been able to find that castle again though..."
+  player "Well, I do have the means to get us there - a magic whistle!"
+  if has magic_whistle -> hg_percival_whistle
+  player "I will just go and get you one."
+  end
+
+hg_percival_whistle:
+  mesbox "You give a whistle to Sir Percival. You tell sir Percival what to do with the whistle."
+  npc sir_percival "Ok, I will see you there then!"
+  take magic_whistle 1
+  set progress 9
+  end
+
+hg_king_percival:
+  npc "You missed all the excitement!"
+  npc "I got here and agreed to take over duties as king here, then before my eyes the most miraculous changes occured here... grass and trees were growing outside before our very eyes!"
+  npc "Thank you very much for showing me the way home."
+  end
+
+hg_unhappy_peasant:
+  npc "Woe is me! Our crops are all failing... how shall I feed myself this winter?"
+  end
+
+hg_happy_peasant:
+  npc "Oh happy day! Suddenly our crops are growing again! It'll be a bumper harvest this year!"
+  end
+
+hg_grail_take:
+  ifnot var progress >= 9 -> hg_grail_unworthy
+  if has holy_grail -> hg_grail_greedy
+  pickup
+  end
+
+hg_grail_unworthy:
+  mesbox "You feel that the Grail shouldn't be moved. You must complete some task here before you are worthy."
+  end
+
+hg_grail_greedy:
+  mesbox "You feel that taking more than one Holy Grail might be greedy..."
+  end

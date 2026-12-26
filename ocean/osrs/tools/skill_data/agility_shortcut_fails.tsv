@@ -1,0 +1,13 @@
+# What an agility shortcut does beyond the wiki (gen_skill_data.py shortcuts merges it into SKILL_SHORTCUT by loc gameval; a loc with no wiki
+# row gets one at 0 xp). fail: low/high replacing the wiki chart, - keeps it. anim: the seq played as the attempt starts, - none. On a failed
+# roll (any shortcut, listed here or not): fail ticks later the agent lands on the fail tile (x,y,plane; - where it stood) and takes
+# hp * permille / 1000 + 1, else the flat damage, then the poison severity (0 none). fail xp in tenths, - keeps the wiki's.
+# loc	fail	anim	fail ticks	fail tile	damage permille	flat damage	poison	fail xp	source
+zq_logbalance	90/250	human_walk_logbalance	6	-	60	0	0	20	lostcity skill_agility/scripts/shortcuts.rs2 [oploc1,zq_logbalance]: stat_random(agility,90,250), the fall and the river p_delays (6 ticks), ~damage_self(hp*6/100+1), stat_advance 20; washed to the near bank (fail_end_coord), here where it stood
+zqrockjump1	50/253	human_steppingstonejump	6	-	100	0	0	10	lostcity shortcuts.rs2 [oploc1,_karamja_stepping_stone]: stat_random(agility,50,253), ~damage_self(hp*10/100 + random(hp*10/100) + 1) taken at its lower bound, stat_advance 10; washed to the bank, here where it stood
+zqrockjump2	50/253	human_steppingstonejump	6	-	100	0	0	10	as zqrockjump1
+zqrockjump3	50/253	human_steppingstonejump	6	-	100	0	0	10	as zqrockjump1
+regicide_trap_tripwire	30/155	regicide_stepover	2	-	0	10	6	-	lostcity quest_regicide.rs2 [oploc1,regicide_trap_tripwire]: stat_random(agility,30,155), ~regicide_tripwire_trigger (poison, two damage_player 5: wiki Isafdar tripwire 10 Hitpoints, poisoned from 2); lostcity steps over either way, here a failure stays where it stood
+regicide_rock1_trap	30/155	regicide_stepover	2	-	0	10	6	-	as regicide_trap_tripwire (the tripwire's other loc)
+regicide_trap_woodspring	30/155	-	2	-	0	8	0	-	lostcity quest_regicide.rs2 [oploc1,regicide_trap_woodspring]: stat_random(agility,30,155), the walk onto the trap springs it (@regicide_fail_trap_woodspring: human_stumble_back to the near side, ~damage_self(8))
+regicide_pitfall_side	160/300	agilityarena_dive_player	3	-	0	15	0	-	lostcity quest_regicide.rs2 [label,regicide_jump_pitfall]: stat_random(agility,160,300), @regicide_pitfall_falldown ~damage_self(15); lostcity drops the agent into one of five pits climbed out by the hand holds, here it stays where it stood

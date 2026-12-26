@@ -1,0 +1,2106 @@
+# Ghosts Ahoy, stage 1: Velorina's start (Priest in Peril, The Restless Ghost, Agility 25, Cooking 20: wiki Ghosts Ahoy requirements),
+# Necrovarus's refusal, the old crone's memory brought back with milky nettle tea in her porcelain cup, her son's model ship. Dialogue:
+# wiki Transcript:Ghosts Ahoy (truth); flow: wiki Ghosts Ahoy walkthrough. The ghosts understand only a ghostspeak amulet worn
+# (plain or enchanted); without it they woo. Progress is the cache varp's 0..8 (no published stage list): 1 started, 2 Necrovarus
+# refused, 3 sent to the crone, 4 the crone's errand told. The nettle-water and nettle tea are skill rows; the porcelain cup takes a bowl of
+# nettle tea (plain or milky), a bucket of milk the cup's or the bowl's tea (wiki Porcelain cup, Nettle tea (milky)).
+# Stage 2 (Void content/quest/member/ghosts_ahoy and area/morytania/port_phasmatys WreckedGhostShip.kt, its vars): the crone's model ship
+# rolls the wrecked ship's flag colours (1 red, 2 yellow, 3 blue, 4 orange, 5 green, 6 purple, each part 1..6); repaired with silk, a
+# needle, thread and a knife (the silk and one thread spent), dyed part by part (a dye spent each); the mast searched on the ship's top deck
+# shows one part's colour at random when the wind is low (Void toggles the wind every 2-18 ticks there; here each search rolls it even);
+# the old man takes the boat for the chest key when all three parts match, and gives another for a lost one; the key unlocks the captain's
+# chest (3619,3545,1), opened for the first map scrap; the rocky island's chest (3606,3564,0) holds another, the hold's chest
+# (3618,3542,0) a giant lobster for 800 ticks, the last scrap once it dies (each only while the book is not found); the three scraps make
+# the treasure map; the ghost captain sails to Dragontooth Island for 25 ectotokens and back; a spade dug at 3803,3530 with the map turns up
+# the Book of Haricanto. A closed chest opens for 500 ticks.
+# Stages 3 and 4 (Void AkHaranu.kt, Robin.kt, GhostInnKeeper.kt, Gravingas.kt, GhostVillager.kt, Necrovarus.kt, NecrovarusTemple.kt,
+# OldCrone.kt, Velorina.kt; the transcript where they differ): Ak-Haranu trades the translation manual for an oak longbow Robin signs;
+# Robin plays Runedraw for 25 coins a game (each turn the agent draws a rune, 1..9 points or the death rune that loses, or holds; Robin
+# then draws, 4 ticks apart; ten draws each at most, the higher total wins) and signs once he owes 100 (four wins unpaid); the ghost
+# innkeeper's bedsheet dipped in a bucket of slime and worn; Gravingas's petition signed by 10 ghost villagers (a slimy bedsheet worn;
+# each ask 4 in 9 sign, 1 in 9 asks a bribe of 1..3 ecto-tokens, 4 in 9 refuse), shown to Necrovarus, who burns it and drops the bone
+# key under himself; the key unlocks his tomb's door (3656,3514,1), the coffin opened for 100 ticks and searched for his robes; the crone
+# takes the book, the manual and the robes and enchants the ghostspeak amulet (worn or held, progress 5 then 6); Necrovarus commanded
+# in it (the amulet spent, progress 7; a joke or a chicken spends nothing); Velorina rewards the Ectophial (combat_data/jewellery.tsv
+# teleports it to the Ectofuntus, ectofuntus.qst refills it there). After the quest the town's barriers pass free (port_phasmatys.qst).
+# The completability search leaves Runedraw's totals, the rolls and the flag colours untracked (engine lines): it takes both branches there.
+# Not built: the crone's lines before the quest reaches her (unsourced, left out), the model ship's Inspect, the map's Read and Follow,
+# the captain's Travel op and 500-token pass, a chest's Close, the rock jumps' run energy and fall (the engine's crossing), a villager
+# asked twice in a row refusing (no npc identity here), the bedsheet worn only inside the town, the petition form's Count and drop.
+quest quest_ghostsahoy
+reward ectophial 1
+world bowl_nettletea bucket_milk amulet_of_ghostspeak coins oak_longbow ectotoken bucket_ectoplasm silk needle thread knife spade
+world reddye yellowdye bluedye orangedye greendye purpledye
+var ga_ship_given 1
+var ga_toyboat 2
+var ga_mast_top 3
+var ga_mast_bottom 3
+var ga_mast_skull 3
+var ga_toy_top 3
+var ga_toy_bottom 3
+var ga_toy_skull 3
+var ga_wind 2
+var ga_mast_part 2
+var ga_lobster 1
+var ga_bow 4
+var ga_rd_psum 7
+var ga_rd_rsum 7
+var ga_rd_pturn 4
+var ga_rd_rturn 4
+var ga_rd_held 1
+var ga_rd_roll 4
+var ga_rd_out 2
+var ga_sig 5
+var ga_vroll 4
+var ga_vline 3
+var ga_vcost 2
+var ga_temple_door 1
+var ga_given_book 1
+var ga_given_robes 1
+var ga_given_manual 1
+engine ga_rd_psum ga_rd_rsum ga_rd_pturn ga_rd_rturn ga_rd_held ga_rd_roll ga_rd_out ga_vroll ga_vline ga_vcost ga_wind ga_mast_part
+engine ga_mast_top ga_mast_bottom ga_mast_skull ga_toy_top ga_toy_bottom ga_toy_skull
+area ga_dragontooth 3770 3520 3840 3580 0
+area ga_book_spot 3803 3530 3803 3530 0
+
+on talk ahoy_velorina -> ga_velorina
+on talk ahoy_necrovarus -> ga_necrovarus
+on talk ahoy_crone -> ga_crone_talk
+on talk ahoy_oldman -> ga_oldman
+on oploc ahoy_skull_captain "Talk-To" -> ga_pirate_captain
+on oploc ahoy_mast "Search" -> ga_mast
+on opheld ahoy_toy_boat "Repair" -> ga_repair
+on useheld silk ahoy_toy_boat -> ga_repair
+on useheld needle ahoy_toy_boat -> ga_repair
+on useheld thread ahoy_toy_boat -> ga_repair
+on useheld knife ahoy_toy_boat -> ga_repair
+on useheld reddye ahoy_toy_boat_repaired -> ga_dye_red
+on useheld yellowdye ahoy_toy_boat_repaired -> ga_dye_yellow
+on useheld bluedye ahoy_toy_boat_repaired -> ga_dye_blue
+on useheld orangedye ahoy_toy_boat_repaired -> ga_dye_orange
+on useheld greendye ahoy_toy_boat_repaired -> ga_dye_green
+on useheld purpledye ahoy_toy_boat_repaired -> ga_dye_purple
+on useloc ahoy_chest_key ahoy_chest_locked at 3619 3545 1 -> ga_unlock
+on oploc ahoy_chest_locked "Open" at 3619 3545 1 -> ga_office_chest
+on oploc ahoy_chest_locked "Open" -> ga_chest_locked
+on oploc ahoy_chest_closed "Open" -> ga_chest_open
+on oploc ahoy_chest_open "Search" at 3606 3564 0 -> ga_rock_chest
+on oploc ahoy_chest_open "Search" at 3618 3542 0 -> ga_hold_chest
+on oploc ahoy_chest_open "Search" -> ga_chest_empty
+on kill giant_lobster -> ga_lobster_dead
+on useheld ahoy_map_scrap_1 ahoy_map_scrap_2 -> ga_map
+on useheld ahoy_map_scrap_1 ahoy_map_scrap_3 -> ga_map
+on useheld ahoy_map_scrap_2 ahoy_map_scrap_3 -> ga_map
+on talk ahoy_ghost_captain_1 -> ga_captain
+on talk ahoy_akharanu -> ga_akharanu
+on talk ahoy_robin -> ga_robin
+on talk ahoy_ghost_innkeeper -> ga_innkeeper
+on talk ahoy_ghost_protestor -> ga_gravingas
+on talk ahoy_ghost_villager -> ga_villager
+on useheld bucket_ectoplasm ahoy_bedsheet -> ga_dip_sheet
+on useloc ahoy_bone_key ahoy_harbour_door at 3656 3514 1 -> ga_temple_unlock
+on oploc ahoy_harbour_door "Open" at 3656 3514 1 -> ga_temple_door
+on oploc ahoy_coffin "Open" -> ga_coffin_open
+on oploc ahoy_coffin_open "Search" -> ga_coffin_search
+on usenpc ahoy_book_of_haricanto ahoy_crone -> ga_crone_give
+on usenpc ahoy_robes_of_necrovarus ahoy_crone -> ga_crone_give
+on usenpc ahoy_translation_manual ahoy_crone -> ga_crone_give
+on useheld bowl_nettletea chinacup_empty -> ga_cup_tea
+on useheld bowl_nettletea_milky chinacup_empty -> ga_cup_milky_tea
+on useheld bucket_milk chinacup_of_nettletea -> ga_cup_milk
+on useheld bucket_milk bowl_nettletea -> ga_bowl_milk
+
+ga_velorina:
+  if worn amulet_of_ghostspeak -> ga_velorina_speak
+  if worn amulet_of_ghostspeak_enchanted -> ga_velorina_speak
+  npc "Woooo wooo wooooo woooo"
+  mesbox "You cannot understand the ghost."
+  end
+
+ga_velorina_speak:
+  if var progress == 1 -> ga_velorina_wait
+  if var progress == 2 -> ga_velorina_refused
+  if var progress == 3 -> ga_velorina_where_menu
+  if var progress == 4 -> ga_velorina_items
+  if var progress == 5 -> ga_velorina_ritual
+  if var progress == 6 -> ga_velorina_enchanted
+  if var progress == 7 -> ga_velorina_reward
+  if var progress >= 8 -> ga_velorina_done
+  npc "Take pity on me, please - eternity stretches out before me and I am helpless in its grasp."
+  menu "Select an option"
+    "Why, what is the matter?" -> ga_velorina_matter
+    "Sorry, I'm scared of ghosts." -> ga_velorina_scared
+
+ga_velorina_scared:
+  player "Leave me alone - I'm scared of ghosts!!!"
+  end
+
+ga_velorina_matter:
+  player "Why, what is the matter?"
+  npc "Oh, I'm sorry - I was just wailing out loud. I didn't mean to scare you."
+  player "No, that's okay - it takes more than a ghost to scare me. What is wrong?"
+  npc "Do you know the history of our town?"
+  menu "Select an option"
+    "Yes, I do. It is a very sad story." -> ga_velorina_know
+    "No - could you tell me?" -> ga_velorina_history
+
+ga_velorina_know:
+  player "Yes, I do. It is a very sad story."
+  goto ga_velorina_ask
+
+ga_velorina_history:
+  player "No - could you tell me?"
+  npc "Do you know why ghosts exist?"
+  player "A ghost is a soul left in limbo, unable to pass over to the next world; they might have something left to do in this world that torments them, or they might just have died in a state of confusion."
+  npc "Yes, that is normally the case. But here in Port Phasmatys, we of this town once chose freely to become ghosts!"
+  player "Why on earth would you do such a thing?"
+  npc "It is a long story. Many years ago, this was a thriving port, a trading centre to the eastern lands of Gielinor. We became rich on the profits made from the traders that came across the eastern seas."
+  npc "We were very happy... until Lord Drakan noticed us."
+  npc "He sent unholy creatures to demand that a blood-tithe be paid to the Lord Vampyre, as is required from all in the domain of Morytania. We had no choice but to agree to his demands."
+  npc "As the years went by, our numbers dwindled and many spoke of abandoning the town for safer lands. Then, Necrovarus came to us."
+  npc "He came from the eastern lands, but of more than that, little is known. Some say he was once a mage, some say a priest. Either way, he was in possession of knowledge totally unknown to even the most learned among us."
+  npc "Necrovarus told us that he had been brought by a vision he'd had of an underground source of power. He inspired us to delve beneath the town, promising us the power to repel the vampyres."
+  npc "Deep underneath Phasmatys, we found a pool of green slime that Necrovarus called ectoplasm. He showed us how to build the Ectofuntus, which would turn the ectoplasm into the power he had promised us."
+  npc "Indeed, this Ectopower did repel the vampyres; they would not enter Phasmatys once the Ectofuntus began working. But little did we know that we had exchanged one evil for yet another - Ectopower."
+  npc "Little by little, we began to lose any desire for food or water, and our desire for the Ectopower grew until it dominated our thoughts entirely. Our bodies shrivelled and, one by one, we died."
+  npc "The Ectofuntus and the power it emanates keeps us here as ghosts - some, like myself, content to remain in this world; some becoming tortured souls who we do not allow to pass our gates."
+  npc "We would be able to pass over into the next world but Necrovarus has used his power to create a psychic barrier, preventing us."
+  npc "We must remain here for all eternity, even unto the very end of the world."
+  player "That's a very sad story."
+  goto ga_velorina_ask
+
+ga_velorina_ask:
+  npc "Would you help us obtain our release into the next world?"
+  ifnot status quest_priestinperil done -> end
+  ifnot status quest_restlessghost done -> end
+  ifnot stat agility >= 25 -> end
+  ifnot stat cooking >= 20 -> end
+  menu "Start the Ghosts Ahoy quest?"
+    "Yes." -> ga_velorina_yes
+    "No." -> ga_velorina_no
+
+ga_velorina_yes:
+  player "Yes, of course I will. Tell me what you want me to do."
+  npc "Oh, thank you!"
+  set progress 1
+  npc "Necrovarus will not listen to those of us who are already dead. He might rethink his position if someone with a mortal soul pleaded our cause."
+  npc "If he declines, there may yet be another way."
+  end
+
+ga_velorina_no:
+  player "I'm sorry, but it isn't really my problem."
+  npc "No, you're right - it's our own fault. If you do change your mind though, please come back and help us. We will be here ... forever."
+  end
+
+ga_velorina_wait:
+  npc "I sense that you have not yet spoken to Necrovarus."
+  player "No, I was just getting to that."
+  npc "Well, I suppose we do have all the time in the world..."
+  end
+
+ga_velorina_refused:
+  player "I'm sorry, but Necrovarus will not let you go."
+  npc "I feared as much. His spirit is a thing of fire and wrath."
+  player "You spoke of another way."
+  npc "It is only a small chance. During the building of the Ectofuntus one of Necrovarus's disciples spoke out against him. It is such a long time ago I cannot remember her name, although I knew her as a friend."
+  set progress 3
+  npc "She fled before the Ectofuntus took control over us, but being a disciple of Necrovarus she would have been privy to many of his darkest secrets. She may know of a way to aid us without Necrovarus."
+  goto ga_velorina_where_menu
+
+ga_velorina_where_menu:
+  menu "Select an option"
+    "Do you know where this woman can be found?" -> ga_velorina_where
+    "If it was such a long time ago, won't she be dead already?" -> ga_velorina_dead
+
+ga_velorina_where:
+  player "Do you know where this woman can be found?"
+  npc "I have a vision of a small wooden shack, the land it was built on the unholy soil of Morytania. I sense the sea is very close, and that there are looms castles to the west and the east."
+  end
+
+ga_velorina_dead:
+  player "If it was such a long time ago, won't she be dead already?"
+  npc "She was a friend of mine. Had she died, I would have felt her spirit pass over to the next world, though I may not follow."
+  end
+
+ga_velorina_items:
+  menu "Select an option"
+    "Do you know where I can find the Book of Haricanto?" -> ga_velorina_book
+    "Do you know where I can find the Robes of Necrovarus?" -> ga_velorina_robes
+    "I need something to translate the Book of Haricanto." -> ga_velorina_translate
+
+ga_velorina_book:
+  player "Do you know where I can find the Book of Haricanto?"
+  npc "Nobody knows what has happened to the Book. It was stolen when our port was raided by pirates many years ago, and never seen since."
+  end
+
+ga_velorina_robes:
+  player "Do you know where I can find the Robes of Necrovarus?"
+  npc "I imagine they are still worn by his mortal body, which now lies in a coffin inside the Temple."
+  end
+
+ga_velorina_translate:
+  player "I need something to translate the Book of Haricanto."
+  npc "I don't really know. You could try asking some of the traders from the East - they might be able to help you."
+  end
+
+ga_necrovarus:
+  if worn amulet_of_ghostspeak -> ga_necrovarus_speak
+  if worn amulet_of_ghostspeak_enchanted -> ga_necrovarus_speak
+  npc "Woooo wooo wooooo woooo"
+  mesbox "You cannot understand the ghost."
+  end
+
+ga_necrovarus_speak:
+  if var progress == 0 -> ga_necrovarus_chat
+  if var progress == 4 -> ga_necrovarus_petition
+  if var progress == 6 -> ga_necrovarus_command
+  if var progress >= 7 -> ga_necrovarus_taunt
+  if var progress >= 2 -> ga_necrovarus_again
+  player "I must speak with you on behalf of Velorina."
+  npc "You dare to speak that name in this place?????"
+  player "She wants to pass-"
+  npc "Silence!! Or I will incinerate the flesh from your bones!!!"
+  player "But she-"
+  set progress 2
+  npc "Get out of my sight!! Or I promise you that you will regret your insolence for the rest of eternity!!!"
+  end
+
+ga_necrovarus_again:
+  player "Please, listen to me-"
+  npc "No - listen to me. Go from this place and do not return, or I will remove your head."
+  end
+
+ga_crone_talk:
+  if var anma_main >= 70 & var progress >= 3 -> ga_crone_both
+  if var anma_main >= 70 -> am_crone
+  goto ga_crone
+
+ga_crone_both:
+  menu "Select an option"
+    "I'm here about Necrovarus." -> ga_crone
+    "I'm here about the farmers east of here." -> am_crone
+
+ga_crone:
+  if var progress < 3 -> end
+  if var progress == 4 -> ga_crone_give
+  if var progress == 5 -> ga_crone_ritual
+  if var progress == 6 -> ga_crone_after
+  if var progress >= 7 -> ga_crone_thanks
+  player "Were you once a disciple of Necrovarus in the Temple of Phasmatys, old woman?"
+  npc "I don't remember; I am so old and my memory goes back only so far..."
+  player "Is there anything that can help to refresh your memory?"
+  npc "Yes, I would love a nice hot cup of nettle tea."
+  if has chinacup_of_nettletea_milky -> ga_crone_milky
+  if has chinacup_of_nettletea -> ga_crone_no_milk
+  if has bowl_nettletea -> ga_crone_cup
+  if has bowl_nettletea_milky -> ga_crone_cup
+  player "Do you know where I can find nettles around here?"
+  npc "I believe they grow wild in the Haunted Forest."
+  end
+
+ga_crone_cup:
+  player "Here's some tea for you, like you asked."
+  npc "Yes, but it's not in my special cup! I only ever drink from my special cup!!"
+  player "I see. Can I have this special cup, then?"
+  objbox chinacup_empty "The old crone gives you her special cup."
+  give chinacup_empty 1
+  end
+
+ga_crone_no_milk:
+  player "Here's a lovely cup of tea for you, in your own special cup."
+  npc "Oh no, it hasn't got milk in it. I only drink tea with milk, I'm afraid."
+  end
+
+ga_crone_milky:
+  player "Here's a lovely cup of milky tea for you, in your own special cup."
+  mesbox "As the old woman drinks the cup of milky tea, enlightenment glows from within her eyes."
+  take chinacup_of_nettletea_milky 1
+  npc "Ah, that's better. Now, let me see... Yes, I was once a disciple of Necrovarus."
+  player "I have come from Velorina. She needs your help."
+  npc "Velorina? That name sounds familiar..."
+  npc "Yes, Velorina was once a very good friend! It has been many years since we spoke last. How is she?"
+  player "She's a ghost, I'm afraid."
+  npc "They are all dead, then. Even Velorina. I should have done something to stop what was happening, instead of running away."
+  player "She and many others want to pass on into the next world, but Necrovarus will not let them. Do you know of any way to help them?"
+  npc "There might be one way..."
+  set progress 4
+  goto ga_crone_amulet
+
+ga_crone_amulet:
+  npc "Do you have such a thing as a ghostspeak amulet?"
+  if worn amulet_of_ghostspeak -> ga_crone_amulet_worn
+  if has amulet_of_ghostspeak -> ga_crone_amulet_bag
+  player "No I don't, I'm afraid."
+  npc "Well, you'll need to find one."
+  goto ga_crone_enchant
+
+ga_crone_amulet_worn:
+  player "Yes, I'm wearing one right now."
+  npc "Well, that's a stroke of luck."
+  goto ga_crone_enchant
+
+ga_crone_amulet_bag:
+  player "Yes, I'm carrying one in my bag."
+  npc "Well, that's a stroke of luck."
+  goto ga_crone_enchant
+
+ga_crone_enchant:
+  npc "There is an enchantment that I can perform on such an amulet that will give it the power of command over ghosts. It will work only once, but it will enable you to command Necrovarus to let the ghosts pass on."
+  player "What do you need to perform the enchantment?"
+  npc "Necrovarus had a magical robe for which he must have no more use. Only these robes hold the power needed to perform the enchantment."
+  npc "All his rituals came from a book written by an ancient sorcerer from the East called Haricanto. Bring me this strange book."
+  goto ga_crone_errand
+
+ga_crone_errand:
+  menu "Select an option"
+    "You are doing so much for me - is there anything I can do for you?" -> ga_crone_son
+    "Remind me - what can I do about Necrovarus?" -> ga_crone_remind
+    "What did you want me to get for you?" -> ga_crone_get
+    "I'll go and search for those items you asked for." -> ga_crone_go
+
+ga_crone_son:
+  player "You are doing so much for me - is there anything I can do for you?"
+  npc "I have lived here on my own for many years, but not always. When I left Port Phasmatys, I took my son with me. He grew up to be a fine boy, always in love with the sea."
+  npc "He was about twelve years old when he ran away with some pirates to be a cabin boy. I never saw him again."
+  player "That's the second saddest story I have heard today."
+  npc "If you ever see him, please give him this...and tell him that his mother still loves him."
+  if var ga_ship_given == 1 -> ga_crone_son_ship
+  ifnot slots >= 1 -> end
+  objbox ahoy_toy_boat "The old woman gives you a toy boat."
+  give ahoy_toy_boat 1
+  set ga_ship_given 1
+  set ga_toyboat 1
+  roll ga_mast_top 6
+  roll ga_mast_bottom 6
+  roll ga_mast_skull 6
+  goto ga_crone_son_ship
+
+ga_crone_son_ship:
+  player "Was this his boat?"
+  npc "Yes, he made it himself. It is a model of the very ship in which he sailed away. The paint has peeled off and it has lost its flag, but I could never throw it away."
+  player "If I find him, I will pass it on."
+  end
+
+ga_crone_remind:
+  player "Remind me - what can I do about Necrovarus?"
+  goto ga_crone_remind_amulet
+
+ga_crone_remind_amulet:
+  npc "Do you have such a thing as a ghostspeak amulet?"
+  if worn amulet_of_ghostspeak -> ga_crone_remind_worn
+  if has amulet_of_ghostspeak -> ga_crone_remind_bag
+  player "No I don't, I'm afraid."
+  npc "Well, you'll need to find one."
+  goto ga_crone_remind_spell
+
+ga_crone_remind_worn:
+  player "Yes, I'm wearing one right now."
+  npc "Well, that's a stroke of luck."
+  goto ga_crone_remind_spell
+
+ga_crone_remind_bag:
+  player "Yes, I'm carrying one in my bag."
+  npc "Well, that's a stroke of luck."
+  goto ga_crone_remind_spell
+
+ga_crone_remind_spell:
+  npc "There is an enchantment that I can perform on such an amulet that will give it the power of command over ghosts. It will work only once, but it will enable you to command Necrovarus to let the ghosts pass on."
+  player "What do you need to perform the enchantment?"
+  goto ga_crone_get_list
+
+ga_crone_get:
+  player "What did you want me to get for you?"
+  goto ga_crone_get_list
+
+ga_crone_get_list:
+  npc "Necrovarus had a magical robe for which he must have no more use. Only these robes hold the power needed to perform the enchantment."
+  npc "All his rituals came from a book written by an ancient sorcerer from the East called Haricanto. Bring me this strange book."
+  npc "I cannot read the strange letters of the eastern lands. I will need something to help me translate the book."
+  goto ga_crone_errand
+
+ga_crone_go:
+  player "I'll go and search for those items you need."
+  end
+
+ga_crone_menu:
+  if var ga_toyboat >= 2 -> ga_crone_menu_found
+  menu "Select an option"
+    "I am afraid I have not found your son yet." -> ga_crone_not_found
+    "Remind me - what can I do about Necrovarus?" -> ga_crone_remind
+    "What did you want me to get for you?" -> ga_crone_get
+    "I'll go and search for those items you wanted." -> ga_crone_go
+
+ga_crone_not_found:
+  player "I am afraid I have not found your son yet."
+  npc "I never expected that you would find him - although if you do, please let me know."
+  goto ga_crone_menu
+
+ga_cup_tea:
+  take bowl_nettletea 1
+  take chinacup_empty 1
+  give bowl_empty 1
+  give chinacup_of_nettletea 1
+  end
+
+ga_cup_milky_tea:
+  take bowl_nettletea_milky 1
+  take chinacup_empty 1
+  give bowl_empty 1
+  give chinacup_of_nettletea_milky 1
+  end
+
+ga_cup_milk:
+  take bucket_milk 1
+  take chinacup_of_nettletea 1
+  give bucket_empty 1
+  give chinacup_of_nettletea_milky 1
+  end
+
+ga_bowl_milk:
+  take bucket_milk 1
+  take bowl_nettletea 1
+  give bucket_empty 1
+  give bowl_nettletea_milky 1
+  end
+
+ga_crone_menu_found:
+  menu "Select an option"
+    "Good news! I have found your son!" -> ga_crone_found
+    "Remind me - what can I do about Necrovarus?" -> ga_crone_remind
+    "What did you want me to get for you?" -> ga_crone_get
+    "I'll go and search for those items you wanted." -> ga_crone_go
+
+ga_crone_found:
+  player "Good news! I have found your son!"
+  npc "Goodness! Where is he?"
+  player "He lives on a shipwreck to the east of here. He remembers you and wishes you well."
+  npc "Oh thank you!! I will travel to see him as soon as I am able!!"
+  end
+
+ga_repair:
+  ifnot has ahoy_toy_boat -> end
+  ifnot has silk & has needle & has thread & has knife -> ga_repair_need
+  take silk 1
+  take thread 1
+  take ahoy_toy_boat 1
+  give ahoy_toy_boat_repaired 1
+  objbox ahoy_toy_boat_repaired "You replace the toy boat's missing flag."
+  end
+
+ga_repair_need:
+  mesbox "You need some silk to replace the flag, something to sew it to the boat, and something to cut the flag to the right size."
+  end
+
+ga_pirate_captain:
+  mesbox "The pirate captain ignores you and continues to stare lifelessly at nothing, as he has clearly been dead for some time."
+  end
+
+ga_mast:
+  roll ga_wind 2
+  if var ga_wind == 1 -> ga_mast_windy
+  roll ga_mast_part 3
+  if var ga_mast_part == 2 -> ga_mast_bottom
+  if var ga_mast_part == 3 -> ga_mast_skull
+  goto ga_mast_top
+
+ga_mast_windy:
+  mesbox "You can see a tattered flag blowing in the wind. The wind is blowing too hard to make out any details."
+  end
+
+ga_mast_top:
+  if var ga_mast_top == 2 -> ga_mast_top_yellow
+  if var ga_mast_top == 3 -> ga_mast_top_blue
+  if var ga_mast_top == 4 -> ga_mast_top_orange
+  if var ga_mast_top == 5 -> ga_mast_top_green
+  if var ga_mast_top == 6 -> ga_mast_top_purple
+  goto ga_mast_top_red
+
+ga_mast_top_red:
+  mesbox "You can see a tattered flag blowing in the wind. The top half of the flag is coloured red."
+  end
+
+ga_mast_top_yellow:
+  mesbox "You can see a tattered flag blowing in the wind. The top half of the flag is coloured yellow."
+  end
+
+ga_mast_top_blue:
+  mesbox "You can see a tattered flag blowing in the wind. The top half of the flag is coloured blue."
+  end
+
+ga_mast_top_orange:
+  mesbox "You can see a tattered flag blowing in the wind. The top half of the flag is coloured orange."
+  end
+
+ga_mast_top_green:
+  mesbox "You can see a tattered flag blowing in the wind. The top half of the flag is coloured green."
+  end
+
+ga_mast_top_purple:
+  mesbox "You can see a tattered flag blowing in the wind. The top half of the flag is coloured purple."
+  end
+
+ga_mast_bottom:
+  if var ga_mast_bottom == 2 -> ga_mast_bottom_yellow
+  if var ga_mast_bottom == 3 -> ga_mast_bottom_blue
+  if var ga_mast_bottom == 4 -> ga_mast_bottom_orange
+  if var ga_mast_bottom == 5 -> ga_mast_bottom_green
+  if var ga_mast_bottom == 6 -> ga_mast_bottom_purple
+  goto ga_mast_bottom_red
+
+ga_mast_bottom_red:
+  mesbox "You can see a tattered flag blowing in the wind. The bottom half of the flag is coloured red."
+  end
+
+ga_mast_bottom_yellow:
+  mesbox "You can see a tattered flag blowing in the wind. The bottom half of the flag is coloured yellow."
+  end
+
+ga_mast_bottom_blue:
+  mesbox "You can see a tattered flag blowing in the wind. The bottom half of the flag is coloured blue."
+  end
+
+ga_mast_bottom_orange:
+  mesbox "You can see a tattered flag blowing in the wind. The bottom half of the flag is coloured orange."
+  end
+
+ga_mast_bottom_green:
+  mesbox "You can see a tattered flag blowing in the wind. The bottom half of the flag is coloured green."
+  end
+
+ga_mast_bottom_purple:
+  mesbox "You can see a tattered flag blowing in the wind. The bottom half of the flag is coloured purple."
+  end
+
+ga_mast_skull:
+  if var ga_mast_skull == 2 -> ga_mast_skull_yellow
+  if var ga_mast_skull == 3 -> ga_mast_skull_blue
+  if var ga_mast_skull == 4 -> ga_mast_skull_orange
+  if var ga_mast_skull == 5 -> ga_mast_skull_green
+  if var ga_mast_skull == 6 -> ga_mast_skull_purple
+  goto ga_mast_skull_red
+
+ga_mast_skull_red:
+  mesbox "You can see a tattered flag blowing in the wind. The skull emblem is coloured red."
+  end
+
+ga_mast_skull_yellow:
+  mesbox "You can see a tattered flag blowing in the wind. The skull emblem is coloured yellow."
+  end
+
+ga_mast_skull_blue:
+  mesbox "You can see a tattered flag blowing in the wind. The skull emblem is coloured blue."
+  end
+
+ga_mast_skull_orange:
+  mesbox "You can see a tattered flag blowing in the wind. The skull emblem is coloured orange."
+  end
+
+ga_mast_skull_green:
+  mesbox "You can see a tattered flag blowing in the wind. The skull emblem is coloured green."
+  end
+
+ga_mast_skull_purple:
+  mesbox "You can see a tattered flag blowing in the wind. The skull emblem is coloured purple."
+  end
+
+ga_dye_red:
+  menu "Which part of the flag do you want to dye?"
+    "Top half" -> ga_dye_red_top
+    "Bottom half" -> ga_dye_red_bottom
+    "Skull emblem" -> ga_dye_red_skull
+
+ga_dye_red_top:
+  take reddye 1
+  set ga_toy_top 1
+  objbox ahoy_toy_boat_repaired "You dye the top of the flag red."
+  end
+
+ga_dye_red_bottom:
+  take reddye 1
+  set ga_toy_bottom 1
+  objbox ahoy_toy_boat_repaired "You dye the bottom of the flag red."
+  end
+
+ga_dye_red_skull:
+  take reddye 1
+  set ga_toy_skull 1
+  objbox ahoy_toy_boat_repaired "You dye the skull emblem red."
+  end
+
+ga_dye_yellow:
+  menu "Which part of the flag do you want to dye?"
+    "Top half" -> ga_dye_yellow_top
+    "Bottom half" -> ga_dye_yellow_bottom
+    "Skull emblem" -> ga_dye_yellow_skull
+
+ga_dye_yellow_top:
+  take yellowdye 1
+  set ga_toy_top 2
+  objbox ahoy_toy_boat_repaired "You dye the top of the flag yellow."
+  end
+
+ga_dye_yellow_bottom:
+  take yellowdye 1
+  set ga_toy_bottom 2
+  objbox ahoy_toy_boat_repaired "You dye the bottom of the flag yellow."
+  end
+
+ga_dye_yellow_skull:
+  take yellowdye 1
+  set ga_toy_skull 2
+  objbox ahoy_toy_boat_repaired "You dye the skull emblem yellow."
+  end
+
+ga_dye_blue:
+  menu "Which part of the flag do you want to dye?"
+    "Top half" -> ga_dye_blue_top
+    "Bottom half" -> ga_dye_blue_bottom
+    "Skull emblem" -> ga_dye_blue_skull
+
+ga_dye_blue_top:
+  take bluedye 1
+  set ga_toy_top 3
+  objbox ahoy_toy_boat_repaired "You dye the top of the flag blue."
+  end
+
+ga_dye_blue_bottom:
+  take bluedye 1
+  set ga_toy_bottom 3
+  objbox ahoy_toy_boat_repaired "You dye the bottom of the flag blue."
+  end
+
+ga_dye_blue_skull:
+  take bluedye 1
+  set ga_toy_skull 3
+  objbox ahoy_toy_boat_repaired "You dye the skull emblem blue."
+  end
+
+ga_dye_orange:
+  menu "Which part of the flag do you want to dye?"
+    "Top half" -> ga_dye_orange_top
+    "Bottom half" -> ga_dye_orange_bottom
+    "Skull emblem" -> ga_dye_orange_skull
+
+ga_dye_orange_top:
+  take orangedye 1
+  set ga_toy_top 4
+  objbox ahoy_toy_boat_repaired "You dye the top of the flag orange."
+  end
+
+ga_dye_orange_bottom:
+  take orangedye 1
+  set ga_toy_bottom 4
+  objbox ahoy_toy_boat_repaired "You dye the bottom of the flag orange."
+  end
+
+ga_dye_orange_skull:
+  take orangedye 1
+  set ga_toy_skull 4
+  objbox ahoy_toy_boat_repaired "You dye the skull emblem orange."
+  end
+
+ga_dye_green:
+  menu "Which part of the flag do you want to dye?"
+    "Top half" -> ga_dye_green_top
+    "Bottom half" -> ga_dye_green_bottom
+    "Skull emblem" -> ga_dye_green_skull
+
+ga_dye_green_top:
+  take greendye 1
+  set ga_toy_top 5
+  objbox ahoy_toy_boat_repaired "You dye the top of the flag green."
+  end
+
+ga_dye_green_bottom:
+  take greendye 1
+  set ga_toy_bottom 5
+  objbox ahoy_toy_boat_repaired "You dye the bottom of the flag green."
+  end
+
+ga_dye_green_skull:
+  take greendye 1
+  set ga_toy_skull 5
+  objbox ahoy_toy_boat_repaired "You dye the skull emblem green."
+  end
+
+ga_dye_purple:
+  menu "Which part of the flag do you want to dye?"
+    "Top half" -> ga_dye_purple_top
+    "Bottom half" -> ga_dye_purple_bottom
+    "Skull emblem" -> ga_dye_purple_skull
+
+ga_dye_purple_top:
+  take purpledye 1
+  set ga_toy_top 6
+  objbox ahoy_toy_boat_repaired "You dye the top of the flag purple."
+  end
+
+ga_dye_purple_bottom:
+  take purpledye 1
+  set ga_toy_bottom 6
+  objbox ahoy_toy_boat_repaired "You dye the bottom of the flag purple."
+  end
+
+ga_dye_purple_skull:
+  take purpledye 1
+  set ga_toy_skull 6
+  objbox ahoy_toy_boat_repaired "You dye the skull emblem purple."
+  end
+
+ga_oldman:
+  if var ga_toyboat == 0 -> ga_oldman_intro
+  if var ga_toyboat >= 2 -> ga_oldman_after
+  if has ahoy_toy_boat_repaired -> ga_oldman_menu_boat
+  menu "Select an option"
+    "What is your name?" -> ga_oldman_name
+    "Can I have the key to the chest?" -> ga_oldman_key
+
+ga_oldman_menu_boat:
+  menu "Select an option"
+    "What is your name?" -> ga_oldman_name
+    "Can I have the key to the chest?" -> ga_oldman_key
+    "Is this your toy boat?" -> ga_oldman_boat
+
+ga_oldman_intro:
+  player "What are you doing on this shipwreck?"
+  npc "Shipwreck?!? Not shipwreck, surely not! Just in port, that's all!"
+  player "Don't be silly - half the ship's missing!"
+  npc "No no no - the captain's just waiting for the wind to change, then we're off!"
+  player "You mean this skeleton sitting here in this chair?"
+  npc "You must show more respect to the Captain."
+  end
+
+ga_oldman_name:
+  player "What is your name?"
+  npc "I don't remember. Everyone around here just calls me 'boy'."
+  player "You're the cabin boy?!?"
+  npc "Yes, and proud of it."
+  end
+
+ga_oldman_key:
+  player "Can I have the key to the chest?"
+  npc "Hang on, let me ask the Captain ..."
+  mesbox "The old man cocks an ear towards the Pirate Captain's skeleton."
+  ifnot has ahoy_toy_boat_repaired -> ga_oldman_no
+  if var ga_mast_top == ga_toy_top & var ga_mast_bottom == ga_toy_bottom & var ga_mast_skull == ga_toy_skull -> ga_oldman_yes
+  goto ga_oldman_no
+
+ga_oldman_no:
+  npc "The Captain says no."
+  end
+
+ga_oldman_boat:
+  player "Is this your toy boat?"
+  objbox ahoy_toy_boat_repaired "The old man inspects the toy boat."
+  if var ga_mast_top == ga_toy_top & var ga_mast_bottom == ga_toy_bottom & var ga_mast_skull == ga_toy_skull -> ga_oldman_mine
+  npc "No - I made a toy boat a long while ago, but the colours on the flag were different."
+  end
+
+ga_oldman_mine:
+  npc "My word - so it is!!! I never thought I would see it again!! Where did you get it from?"
+  player "Your mother gave it to me to pass on to you."
+  npc "My mother? She still lives?"
+  player "Yes, in a shack to the west of here."
+  npc "After all these years ..."
+  player "Can I have the key to the chest, then?"
+  npc "Hang on, let me ask the Captain ..."
+  mesbox "The old man cocks an ear towards the skeleton of the Pirate Captain."
+  goto ga_oldman_yes
+
+ga_oldman_yes:
+  set ga_toyboat 2
+  take ahoy_toy_boat_repaired 1
+  give ahoy_chest_key 1
+  npc "The Captain says yes."
+  objbox ahoy_chest_key "The old man gives you the chest key."
+  end
+
+ga_oldman_after:
+  if var ga_toyboat == 3 -> ga_oldman_well
+  if owns ahoy_chest_key -> ga_oldman_well
+  player "I've lost my key to the chest - do you have another one?"
+  npc "What? But the chest is only just over there! How on Gielinor did you lose it in that short distance?"
+  player "Sorry, I won't do it again..."
+  give ahoy_chest_key 1
+  objbox ahoy_chest_key "The old man grudgingly gives you another chest key."
+  end
+
+ga_oldman_well:
+  player "How is it going?"
+  npc "Wonderful, wonderful! Mother's coming to get me!"
+  end
+
+ga_unlock:
+  if var ga_toyboat == 3 -> ga_unlocked_already
+  take ahoy_chest_key 1
+  set ga_toyboat 3
+  objbox ahoy_chest_key "You unlock the chest."
+  end
+
+ga_unlocked_already:
+  mes "The chest is already unlocked."
+  end
+
+ga_office_chest:
+  ifnot var ga_toyboat == 3 -> ga_chest_locked
+  if owns ahoy_map_scrap_1 -> ga_chest_empty
+  goto ga_book_gone
+
+ga_book_gone:
+  if owns ahoy_book_of_haricanto -> ga_chest_empty
+  if owns ahoy_map_complete -> ga_chest_empty
+  give ahoy_map_scrap_1 1
+  objbox ahoy_map_scrap_1 "You find a piece of a map inside the chest."
+  end
+
+ga_chest_locked:
+  mes "The chest is locked."
+  end
+
+ga_chest_open:
+  locchange ahoy_chest_closed ahoy_chest_open 1 500
+  end
+
+ga_chest_empty:
+  mes "You search the chest but find nothing."
+  end
+
+ga_rock_chest:
+  ifnot var progress == 4 -> ga_chest_empty
+  if owns ahoy_map_scrap_3 -> ga_chest_empty
+  if owns ahoy_book_of_haricanto -> ga_chest_empty
+  if owns ahoy_map_complete -> ga_chest_empty
+  give ahoy_map_scrap_3 1
+  objbox ahoy_map_scrap_3 "You find a piece of a map inside the chest."
+  end
+
+ga_hold_chest:
+  ifnot var progress == 4 -> ga_chest_empty
+  if var ga_lobster == 1 -> ga_hold_scrap
+  if npc_near giant_lobster 10 -> end
+  mes "You are attacked by a giant lobster!!"
+  spawnfor giant_lobster 800
+  end
+
+ga_hold_scrap:
+  if owns ahoy_map_scrap_2 -> ga_chest_empty
+  if owns ahoy_book_of_haricanto -> ga_chest_empty
+  if owns ahoy_map_complete -> ga_chest_empty
+  give ahoy_map_scrap_2 1
+  objbox ahoy_map_scrap_2 "You find a piece of a map inside the chest."
+  end
+
+ga_lobster_dead:
+  set ga_lobster 1
+  end
+
+ga_map:
+  ifnot has ahoy_map_scrap_1 & has ahoy_map_scrap_2 & has ahoy_map_scrap_3 -> ga_map_short
+  take ahoy_map_scrap_1 1
+  take ahoy_map_scrap_2 1
+  take ahoy_map_scrap_3 1
+  give ahoy_map_complete 1
+  objbox ahoy_map_complete "You piece the three map scraps together to form a complete map."
+  end
+
+ga_map_short:
+  mesbox "You don't have all the pieces of the map yet."
+  end
+
+ga_captain:
+  if worn amulet_of_ghostspeak -> ga_captain_speak
+  if worn amulet_of_ghostspeak_enchanted -> ga_captain_speak
+  npc "Woooo wooo wooooo woooo"
+  end
+
+ga_captain_speak:
+  if worn ahoy_bedsheetgreen -> ga_captain_slime
+  if worn ahoy_bedsheet -> ga_captain_sheet
+  if in ga_dragontooth -> ga_captain_return
+  npc "Would you like to visit Dragontooth Island? It is a most pleasant island in the sea between Morytania and the lands of the east. It'll cost you 25 ectotokens for the return trip."
+  ifnot has ectotoken 25 -> ga_captain_not_now
+  menu "Select an option"
+    "Okay, here's 25 ectotokens. Let's go." -> ga_captain_sail
+    "Not now, thanks." -> ga_captain_not_now
+
+ga_captain_not_now:
+  player "Not now, thanks."
+  end
+
+ga_captain_sail:
+  player "Okay, here's 25 ectotokens. Let's go."
+  take ectotoken 25
+  mesbox "After a long boat trip you arrive at Dragontooth Island."
+  tele 3792 3559 0
+  end
+
+ga_captain_return:
+  menu "Select an option"
+    "Can you take me back to Phasmatys, now?" -> ga_captain_back
+    "There isn't much on this island, is there?" -> ga_captain_island
+    "Actually, I don't want anything." -> end
+
+ga_captain_back:
+  player "Can you take me back to Phasmatys, now?"
+  npc "Yes, climb in."
+  mesbox "After a long boat trip you return to Port Phasmatys."
+  tele 3702 3487 0
+  end
+
+ga_captain_island:
+  player "There isn't much on this island, is there?"
+  npc "Beautiful isn't it?"
+  player "But it cost me a lot of ectotokens to get here!"
+  npc "Worth every token, if you ask me."
+  goto ga_captain_return
+
+ga_dig:
+  ifnot in ga_book_spot -> cf_dig
+  ifnot has ahoy_map_complete -> end
+  if has ahoy_book_of_haricanto -> end
+  ifnot slots >= 1 -> end
+  delay 3
+  give ahoy_book_of_haricanto 1
+  objbox ahoy_book_of_haricanto "You unearth the Book of Haricanto."
+  end
+
+ga_captain_slime:
+  npc "Is that your bedsheet covered in filthy slime?"
+  player "I can say in all honesty that it is not."
+  npc "Well, whoever it belongs to, it's not coming on this ship!"
+  end
+
+ga_captain_sheet:
+  npc "Would you like to visit Dragontooth Island? If so, I recommend you take off that sheet first. The winds are very strong out at sea."
+  end
+
+ga_velorina_ritual:
+  npc "How is it going?"
+  player "I found your old friend. She still lives, and has agreed to perform an enchantment for me that will enable me to command Necrovarus to set you free."
+  npc "Oh, kind adventurer - you are the answer to all our prayers!"
+  end
+
+ga_velorina_enchanted:
+  npc "How is it going?"
+  ifnot owns amulet_of_ghostspeak_enchanted -> ga_velorina_foolish
+  player "I have had the Amulet of Ghostspeak enchanted, which I shall use to command Necrovarus to set you free."
+  npc "Oh, kind adventurer - you are the answer to all our prayers!"
+  end
+
+ga_velorina_foolish:
+  player "I have had the Amulet of Ghostspeak enchanted, but I used it foolishly. I shall return to the old crone to have it enchanted again - then I shall command Necrovarus to set you free."
+  npc "Oh, kind adventurer - you are the answer to all our prayers!"
+  end
+
+ga_velorina_reward:
+  npc "You don't need to tell me - I sensed the removal of Necrovarus's psychic barrier!"
+  player "Only happy to help out."
+  npc "Here, take this as a thank you for the service that you have given us."
+  objbox ectophial "Velorina gives you a vial of bright green ectoplasm."
+  npc "This is an Ectophial. If you ever want to come back to Port Phasmatys, empty this on the floor beneath your feet, and you will be instantly teleported to the temple - the source of its power."
+  npc "Remember that once the Ectophial has been used you need to refill it from the Ectofuntus."
+  complete
+  end
+
+ga_velorina_done:
+  menu "Select an option"
+    "I thought you were going to pass over to the next world." -> ga_velorina_pass
+    "Can I have another Ectophial?" -> ga_velorina_phial
+
+ga_velorina_pass:
+  player "I thought you were going to pass over to the next world."
+  npc "All in good time. We stand forever in your debt, and will certainly put in a good word for you when we pass over."
+  end
+
+ga_velorina_phial:
+  player "Can I have another Ectophial?"
+  ifnot slots >= 1 -> ga_velorina_phial_full
+  if owns ectophial -> ga_velorina_phial_have
+  if owns ectophial_empty -> ga_velorina_phial_have
+  npc "Of course you can, you have helped us more than we could ever have hoped."
+  give ectophial 1
+  objbox ectophial "Velorina gives you a vial of bright green ectoplasm."
+  end
+
+ga_velorina_phial_full:
+  npc "No, you've got nowhere to hold it."
+  end
+
+ga_velorina_phial_have:
+  npc "Really? You've already got an Ectophial."
+  end
+
+ga_necrovarus_chat:
+  menu "Select an option"
+    "What is this place?" -> ga_necrovarus_rebuff
+    "What happened to everyone here?" -> ga_necrovarus_rebuff
+    "How do I get into the town?" -> ga_necrovarus_rebuff
+
+ga_necrovarus_rebuff:
+  roll ga_vline 4
+  if var ga_vline == 2 -> ga_necrovarus_rebuff_2
+  if var ga_vline == 3 -> ga_necrovarus_rebuff_3
+  if var ga_vline == 4 -> ga_necrovarus_rebuff_4
+  npc "Speak to me again and I will rend the soul from your flesh."
+  end
+
+ga_necrovarus_rebuff_2:
+  npc "I will answer questions when you are dead!!"
+  end
+
+ga_necrovarus_rebuff_3:
+  npc "You dare to speak to me??? Have you lost your wits????"
+  end
+
+ga_necrovarus_rebuff_4:
+  npc "I do not answer questions, mortal fool!!"
+  end
+
+ga_necrovarus_petition:
+  if var ga_temple_door == 1 -> ga_necrovarus_wheels
+  if var ga_sig == 31 -> ga_necrovarus_never
+  if var ga_sig == 0 -> ga_necrovarus_motion
+  ifnot has ahoy_petition -> ga_necrovarus_wheels
+  if var ga_sig == 11 -> ga_necrovarus_present
+  player "I must let you know, Necrovarus, that I am collecting signatures from the citizens of Port Phasmatys."
+  npc "Oh, I do admire an activist. Do let me know when you're finished, and I'll give it my fullest consideration."
+  end
+
+ga_necrovarus_wheels:
+  player "It matters not that you ignore your citizens' wishes, Necrovarus. Wheels have been set in motion, wheels that will set them free."
+  npc "I have almost completely lost patience with you, mortal. Another word, and every threat I have uttered will be made real for you."
+  end
+
+ga_necrovarus_motion:
+  player "Wheels have been set in motion, Necrovarus; wheels that will set the citizens of Port Phasmatys free."
+  npc "Oh goody goody. I just can't wait."
+  end
+
+ga_necrovarus_never:
+  player "So, have you changed your mind yet?"
+  npc "NEVER!!!!!"
+  if owns ahoy_bone_key -> ga_necrovarus_long
+  mesbox "In his rage, Necrovarus drops a key on the floor."
+  drop ahoy_bone_key 1
+  end
+
+ga_necrovarus_long:
+  npc "WHICH IS A VERY LONG TIME!!!!!!"
+  end
+
+ga_necrovarus_present:
+  player "Necrovarus, I am presenting you with a petition form that has been signed by 10 citizens of Port Phasmatys."
+  npc "A petition you say? Continue, mortal."
+  player "It says that the citizens of Port Phasmatys should have the right to choose whether they pass over into the next world or not, and not have this decided by the powers that be on their behalf."
+  npc "I see."
+  player "So you will let them pass over if they wish?"
+  npc "Oh yes."
+  player "Really?"
+  npc "NO!!!!! Get out of my sight before I burn every ounce of flesh from your bones!!!!!"
+  set ga_sig 31
+  swap ahoy_petition ashes
+  mesbox "The petition form turns to ashes in your hand."
+  mesbox "In his rage, Necrovarus drops a key on the floor."
+  drop ahoy_bone_key 1
+  end
+
+ga_necrovarus_command:
+  npc "You dare to face me again - you must be truly insane!!!!"
+  ifnot worn amulet_of_ghostspeak_enchanted -> end
+  player "No, Necrovarus, I am not insane. With this enchanted amulet of ghostspeak I have the power to command you to do my will!"
+  menu "What do you want to command Necrovarus to do?"
+    "Let any ghost who so wishes pass on into the next world." -> ga_necrovarus_release
+    "Tell me a joke." -> ga_necrovarus_joke
+    "Do a chicken impression." -> ga_necrovarus_chicken
+
+ga_necrovarus_release:
+  player "Let any ghost who so wishes pass on into the next world."
+  objbox amulet_of_ghostspeak_enchanted "A beam of intense green light radiates out from the amulet of ghostspeak, enveloping Necrovarus in its power. His eyes become softer, and appear to stare into nothingness."
+  set progress 7
+  swap amulet_of_ghostspeak_enchanted amulet_of_ghostspeak
+  set ga_temple_door 1
+  npc "I - will - let ..."
+  player "Carry on..."
+  npc "... any ..."
+  player "Yes?"
+  npc "... ghost who so wishes ..."
+  player "I think we're almost getting there..."
+  npc "... pass into the next world."
+  end
+
+ga_necrovarus_joke:
+  player "Tell me a joke."
+  objbox amulet_of_ghostspeak_enchanted "A beam of intense green light radiates out from the amulet of ghostspeak, enveloping Necrovarus in its power. His eyes become softer, and appear to stare into nothingness."
+  npc "Knock knock"
+  player "Who's there?"
+  npc "Egbert."
+  player "Egbert who?"
+  npc "Egbert no bacon."
+  objbox amulet_of_ghostspeak_enchanted "Luckily the amulet of ghostspeak does not seem to have fully discharged."
+  end
+
+ga_necrovarus_chicken:
+  player "Do a chicken impression."
+  objbox amulet_of_ghostspeak_enchanted "A beam of intense green light radiates out from the amulet of ghostspeak, enveloping Necrovarus in its power. His eyes become softer, and appear to stare into nothingness."
+  npc "Cluck cluck squuuaaaakkkk cluck cluck"
+  npc "I think I've laid an egg..."
+  objbox amulet_of_ghostspeak_enchanted "Luckily the amulet of ghostspeak does not seem to have fully discharged."
+  end
+
+ga_necrovarus_taunt:
+  player "Told you I'd defeat you, Necrovarus. My advice to you is to pass over to the next world yourself with everybody else."
+  npc "I should fry you for what you have done..."
+  player "Quiet, evil priest!! If you try anything I will command you again, but this time it will be to throw yourself into the Endless Void for the rest of eternity."
+  npc "Please no! I will do whatever you say!!"
+  end
+
+ga_crone_give:
+  ifnot var progress == 4 -> end
+  if has ahoy_translation_manual & var ga_given_manual == 0 -> ga_crone_give_manual
+  if has ahoy_robes_of_necrovarus & var ga_given_robes == 0 -> ga_crone_give_robes
+  if has ahoy_book_of_haricanto & var ga_given_book == 0 -> ga_crone_give_book
+  goto ga_crone_given
+
+ga_crone_give_manual:
+  player "I have something for you."
+  take ahoy_translation_manual 1
+  set ga_given_manual 1
+  npc "A translation manual - yes, this should do the job."
+  goto ga_crone_give
+
+ga_crone_give_robes:
+  player "I have something for you."
+  take ahoy_robes_of_necrovarus 1
+  set ga_given_robes 1
+  npc "Good - the robes of Necrovarus."
+  goto ga_crone_give
+
+ga_crone_give_book:
+  player "I have something for you."
+  take ahoy_book_of_haricanto 1
+  set ga_given_book 1
+  npc "The Book of Haricanto! I have no idea how you came by this, but well done!!"
+  goto ga_crone_give
+
+ga_crone_given:
+  ifnot var ga_given_manual == 1 & var ga_given_robes == 1 & var ga_given_book == 1 -> ga_crone_menu
+  npc "Wonderful; that's everything I need."
+  set progress 5
+  goto ga_crone_ritual
+
+ga_crone_ritual:
+  if worn amulet_of_ghostspeak -> ga_crone_enchant_it
+  if has amulet_of_ghostspeak -> ga_crone_enchant_it
+  player "I seem to have lost my ghostspeak amulet."
+  npc "Oh dear, that's unfortunate. You'll have to go and find another one, then."
+  end
+
+ga_crone_enchant_it:
+  npc "I will now perform the ritual of enchantment."
+  delay 3
+  swap amulet_of_ghostspeak amulet_of_ghostspeak_enchanted
+  set progress 6
+  objbox amulet_of_ghostspeak_enchanted "The ghostspeak amulet emits a green glow from its gem."
+  end
+
+ga_crone_after:
+  if owns amulet_of_ghostspeak_enchanted -> ga_crone_untried
+  if worn amulet_of_ghostspeak -> ga_crone_again
+  if has amulet_of_ghostspeak -> ga_crone_again
+  player "I seem to have lost my ghostspeak amulet."
+  npc "Oh dear, that's unfortunate. You'll have to go and find another one, then."
+  end
+
+ga_crone_untried:
+  npc "Did it work?"
+  player "Actually, I haven't tried it yet."
+  end
+
+ga_crone_again:
+  player "Could you enchant the amulet for me again?"
+  npc "I didn't hear the magic word..."
+  player "Please?"
+  npc "Sorry, didn't quite catch that..."
+  player "Pretty please???"
+  npc "Oh, alright; come here, then."
+  goto ga_crone_enchant_it
+
+ga_crone_thanks:
+  player "Good news - the enchantment worked!"
+  npc "So Necrovarus has let the ghosts go free.... You have achieved many wonderful things, my young friend."
+  end
+
+ga_akharanu:
+  if var ga_bow == 8 -> ga_akharanu_after
+  if var ga_bow >= 1 -> ga_akharanu_bow
+  player "It's nice to see a human face around here."
+  npc "My name Ak-Haranu. I am trader, come from many far across sea in east."
+  player "You come from the lands of the East? Do you have anything that can help me translate a book that is scribed in your language?"
+  npc "Ak-Haranu may help you. A translation manual I have, much good for reading Eastern language."
+  player "How much do you want for it?"
+  npc "Ak-Haranu not want money for this book, as is such small thing. But there may be something you could do for me. I am big admirer of Robin, Master Bowman. He staying in village inn."
+  player "What would you like me to do?"
+  npc "Please get Master Bowman sign an oak longbow for me, so Ak-Haranu can show family and friends when returning home and become much admired. Then I give you book in exchange."
+  menu "Select an option"
+    "Okay, wait here - I'll get you your bow." -> ga_akharanu_yes
+    "Sorry, I have too much to do at the moment." -> ga_akharanu_no
+
+ga_akharanu_yes:
+  player "Okay, wait here - I'll get you your bow."
+  set ga_bow 1
+  end
+
+ga_akharanu_no:
+  player "Sorry, I have too much to do at the moment."
+  end
+
+ga_akharanu_bow:
+  if has oak_longbow_signed -> ga_akharanu_trade
+  if has oak_longbow -> ga_akharanu_waiting
+  player "Have you got an oak longbow that I can get Robin to sign for you?"
+  npc "No, Ak-Haranu afraid that no longbow in supply at moment. You must make one or buy one."
+  end
+
+ga_akharanu_waiting:
+  npc "How Master getting on with longbow?"
+  player "I'll let you know."
+  end
+
+ga_akharanu_trade:
+  player "I have your signed longbow for you."
+  npc "Ah, can it be true? You have obtained bow from Master Bowman?"
+  player "He was more than happy to oblige (cough). Here you are."
+  take oak_longbow_signed 1
+  give ahoy_translation_manual 1
+  set ga_bow 8
+  objbox oak_longbow_signed "Ak-Haranu gives you a translation manual in return for the signed oak longbow."
+  npc "May honour be bestowed upon you and your family!"
+  end
+
+ga_akharanu_after:
+  if owns ahoy_translation_manual -> ga_akharanu_thanks
+  if var ga_given_manual == 1 -> ga_akharanu_thanks
+  player "I'm sorry, I seem to have lost the translation manual you gave me."
+  npc "Ah, no worry, my friend. For the gift of longbow Ak-Haranu would give a thousand books."
+  give ahoy_translation_manual 1
+  objbox ahoy_translation_manual "Ak-Haranu gives you another translation manual."
+  end
+
+ga_akharanu_thanks:
+  player "Thank you for the translation manual, Ak-Haranu - it may save many souls before long."
+  npc "And Ak-Haranu thanks you for kind gift of longbow."
+  end
+
+ga_robin:
+  if has ahoy_bedsheet -> ga_robin_sheet
+  if var ga_bow == 0 -> ga_robin_intro
+  if var ga_bow == 1 -> ga_robin_one
+  if var ga_bow >= 7 -> ga_robin_after
+  goto ga_robin_result
+
+ga_robin_sheet:
+  player "I've brought you a clean bedsheet, Robin."
+  take ahoy_bedsheet 1
+  npc "Well it's about time. Run along now, I need some Robin time."
+  end
+
+ga_robin_intro:
+  player "It's nice to see another human face around here."
+  npc "Leave me be, peasant - I am relaxing."
+  player "Well, that's nice!"
+  npc "Do you know who I am?"
+  player "I'm sorry, I haven't had the privilege."
+  npc "I, peasant, am Robin, Master Bowman. I am very famous you know."
+  player "Oh, Robin, Master Bowman, I see."
+  npc "So have you heard of me?"
+  player "No."
+  npc "Would you do me a favour? I appear to have run out of bed linen. Can you run along to the innkeeper and get me a clean bedsheet?"
+  menu "Select an option"
+    "Anything for a famous person such as yourself." -> ga_robin_anything
+    "Go and get it yourself." -> ga_robin_yourself
+
+ga_robin_anything:
+  player "Anything for a famous person such as yourself."
+  npc "Now that sounds more like it. Run along now, get me my sheet."
+  end
+
+ga_robin_yourself:
+  player "Go and get it yourself."
+  npc "Oh charming. You just can't get the staff these days."
+  end
+
+ga_robin_one:
+  ifnot has oak_longbow -> ga_robin_hey
+  player "Would you sign this oak longbow for me?"
+  npc "I'm sorry, I don't sign autographs."
+  npc "While you're here, though, why don't you have a game of Runedraw with me? If you've got 25 gold pieces I've got a bag of runes we can use."
+  goto ga_rd_options
+
+ga_robin_hey:
+  npc "Hey you, why don't you have a game of Runedraw with me? If you've got 25 gold pieces I've got a bag of runes we can use."
+  goto ga_rd_options
+
+ga_robin_after:
+  if var ga_bow == 7 & has oak_longbow -> ga_robin_resign_bow
+  goto ga_robin_still
+
+ga_robin_resign_bow:
+  if owns oak_longbow_signed -> ga_robin_still
+  player "I need you to sign another longbow."
+  npc "Oh, okay - just keep your promise not to tell the ghosts anything."
+  take oak_longbow 1
+  give oak_longbow_signed 1
+  objbox oak_longbow_signed "Robin signs another oak longbow for you."
+  end
+
+ga_robin_still:
+  player "So, still here then?"
+  npc "Do you want another game of Runedraw?"
+  player "No!"
+  end
+
+ga_rd_options:
+  menu "Select an option"
+    "Yes, I'll give you a game." -> ga_rd_yes
+    "How do you play Runedraw?" -> ga_rd_how
+    "No, that doesn't sound fun." -> ga_rd_no
+
+ga_rd_options_debt:
+  menu "Select an option"
+    "Yes, I'll give you a game." -> ga_rd_yes
+    "How do you play Runedraw?" -> ga_rd_how
+    "No, you didn't pay up the last time you lost." -> ga_rd_no_debt
+
+ga_rd_no:
+  player "No, that doesn't sound fun."
+  end
+
+ga_rd_no_debt:
+  player "No, you didn't pay up the last time you lost."
+  end
+
+ga_rd_how:
+  player "How do you play Runedraw?"
+  npc "Two players take turns to draw a rune from a bag, which contains ten runes in total. Each rune has a different value: an air rune is worth one point, up to a Nature rune which is worth nine points."
+  npc "If a player draws the Death rune then the game is over, and they have lost."
+  npc "A player can choose to hold if they wish and not draw any more runes, but this runs the risk of the other player drawing more runes until they have a greater points total and win."
+  end
+
+ga_rd_yes:
+  player "Yes, I'll give you a game."
+  ifnot has coins 25 -> ga_rd_broke
+  if var ga_bow == 1 -> ga_rd_first
+  goto ga_rd_start
+
+ga_rd_broke:
+  player "I don't have enough money on me for a game of Runedraw at the moment."
+  end
+
+ga_rd_first:
+  set ga_bow 2
+  goto ga_rd_start
+
+ga_rd_start:
+  take coins 25
+  set ga_rd_psum 0
+  set ga_rd_rsum 0
+  set ga_rd_pturn 0
+  set ga_rd_rturn 0
+  set ga_rd_held 0
+  set ga_rd_out 0
+  goto ga_rd_turn
+
+ga_rd_turn:
+  menu "Your turn"
+    "Draw" -> ga_rd_draw
+    "Hold" -> ga_rd_hold
+
+ga_rd_hold:
+  set ga_rd_held 1
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_draw:
+  if var ga_rd_pturn == 9 -> ga_rd_pdeath
+  roll ga_rd_roll 10
+  if var ga_rd_roll == 10 -> ga_rd_pdeath
+  if var ga_rd_roll == 1 -> ga_rd_p1
+  if var ga_rd_roll == 2 -> ga_rd_p2
+  if var ga_rd_roll == 3 -> ga_rd_p3
+  if var ga_rd_roll == 4 -> ga_rd_p4
+  if var ga_rd_roll == 5 -> ga_rd_p5
+  if var ga_rd_roll == 6 -> ga_rd_p6
+  if var ga_rd_roll == 7 -> ga_rd_p7
+  if var ga_rd_roll == 8 -> ga_rd_p8
+  goto ga_rd_p9
+
+ga_rd_p1:
+  add ga_rd_psum 1
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p2:
+  add ga_rd_psum 2
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p3:
+  add ga_rd_psum 3
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p4:
+  add ga_rd_psum 4
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p5:
+  add ga_rd_psum 5
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p6:
+  add ga_rd_psum 6
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p7:
+  add ga_rd_psum 7
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p8:
+  add ga_rd_psum 8
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_p9:
+  add ga_rd_psum 9
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_pdeath:
+  add ga_rd_pturn 1
+  goto ga_rd_loss
+
+ga_rd_robin:
+  delay 4
+  if var ga_rd_pturn == 9 -> ga_rd_rdeath
+  roll ga_rd_roll 10
+  if var ga_rd_roll == 10 -> ga_rd_rdeath
+  if var ga_rd_roll == 1 -> ga_rd_r1
+  if var ga_rd_roll == 2 -> ga_rd_r2
+  if var ga_rd_roll == 3 -> ga_rd_r3
+  if var ga_rd_roll == 4 -> ga_rd_r4
+  if var ga_rd_roll == 5 -> ga_rd_r5
+  if var ga_rd_roll == 6 -> ga_rd_r6
+  if var ga_rd_roll == 7 -> ga_rd_r7
+  if var ga_rd_roll == 8 -> ga_rd_r8
+  goto ga_rd_r9
+
+ga_rd_r1:
+  add ga_rd_rsum 1
+  goto ga_rd_rdrawn
+
+ga_rd_r2:
+  add ga_rd_rsum 2
+  goto ga_rd_rdrawn
+
+ga_rd_r3:
+  add ga_rd_rsum 3
+  goto ga_rd_rdrawn
+
+ga_rd_r4:
+  add ga_rd_rsum 4
+  goto ga_rd_rdrawn
+
+ga_rd_r5:
+  add ga_rd_rsum 5
+  goto ga_rd_rdrawn
+
+ga_rd_r6:
+  add ga_rd_rsum 6
+  goto ga_rd_rdrawn
+
+ga_rd_r7:
+  add ga_rd_rsum 7
+  goto ga_rd_rdrawn
+
+ga_rd_r8:
+  add ga_rd_rsum 8
+  goto ga_rd_rdrawn
+
+ga_rd_r9:
+  add ga_rd_rsum 9
+  goto ga_rd_rdrawn
+
+ga_rd_rdrawn:
+  add ga_rd_rturn 1
+  if var ga_rd_rturn == 10 -> ga_rd_last
+  if var ga_rd_held == 1 & var ga_rd_psum < ga_rd_rsum -> ga_rd_loss
+  if var ga_rd_held == 1 -> ga_rd_again
+  goto ga_rd_turn
+
+ga_rd_rdeath:
+  add ga_rd_rturn 1
+  if var ga_rd_rturn == 10 -> ga_rd_last
+  goto ga_rd_win
+
+ga_rd_last:
+  if var ga_rd_psum > ga_rd_rsum -> ga_rd_win
+  goto ga_rd_loss
+
+ga_rd_again:
+  add ga_rd_pturn 1
+  goto ga_rd_robin
+
+ga_rd_win:
+  add ga_bow 1
+  set ga_rd_out 2
+  mes "You've won the game of Runedraw!"
+  goto ga_robin_result
+
+ga_rd_loss:
+  set ga_rd_out 1
+  mes "You've lost the game of Runedraw."
+  goto ga_robin_result
+
+ga_robin_result:
+  if var ga_bow == 6 -> ga_robin_owes
+  if var ga_rd_out == 0 -> ga_robin_resign
+  if var ga_rd_out == 1 -> ga_robin_beat
+  goto ga_robin_won
+
+ga_robin_resign:
+  set ga_rd_out 1
+  mes "Your resignation from the game of Runedraw has been treated as a loss."
+  player "Oh, I give up."
+  npc "How about another game?"
+  if var ga_bow > 2 -> ga_rd_options_debt
+  goto ga_rd_options
+
+ga_robin_beat:
+  if var ga_bow == 3 -> ga_robin_beat_25
+  if var ga_bow == 4 -> ga_robin_beat_50
+  if var ga_bow == 5 -> ga_robin_beat_75
+  player "Well done, you beat me."
+  npc "How about another game?"
+  goto ga_rd_options
+
+ga_robin_beat_25:
+  player "Well done, you beat me. But you still owe me 25 gold pieces."
+  npc "Err ... how about another game? We can settle up after we've finished playing."
+  goto ga_rd_options
+
+ga_robin_beat_50:
+  player "Well done, you beat me. But you still owe me 50 gold pieces."
+  npc "Err ... how about another game? We can settle up after we've finished playing."
+  goto ga_rd_options
+
+ga_robin_beat_75:
+  player "Well done, you beat me. But you still owe me 75 gold pieces."
+  npc "Err ... how about another game? We can settle up after we've finished playing."
+  goto ga_rd_options
+
+ga_robin_won:
+  if var ga_bow == 3 -> ga_robin_won_25
+  if var ga_bow == 4 -> ga_robin_won_50
+  goto ga_robin_won_75
+
+ga_robin_won_25:
+  player "So are you going to pay up then? You owe me 25 gold coins!"
+  npc "How about another game? I'll pay you back with the winnings."
+  player "What if you lose again?"
+  npc "Er ... we'll deal with that when we come to it."
+  goto ga_rd_options_debt
+
+ga_robin_won_50:
+  player "So are you going to pay up then? You owe me 50 gold coins!"
+  npc "How about another game? I'll pay you back with the winnings."
+  player "What if you lose again?"
+  npc "Er ... we'll deal with that when we come to it."
+  goto ga_rd_options_debt
+
+ga_robin_won_75:
+  player "So are you going to pay up then? You owe me 75 gold coins!"
+  npc "How about another game? I'll pay you back with the winnings."
+  player "What if you lose again?"
+  npc "Er ... we'll deal with that when we come to it."
+  goto ga_rd_options_debt
+
+ga_robin_owes:
+  player "I've had enough of you not paying up - you owe me 100 gold coins. I'm going to tell the ghosts what you're doing."
+  npc "Please don't do that!!! They will suck the life from my bones!!!"
+  player "How about you signing my longbow then?"
+  ifnot has oak_longbow -> ga_robin_bring
+  npc "Yes, anything!!!"
+  take oak_longbow 1
+  give oak_longbow_signed 1
+  objbox oak_longbow_signed "Robin signs the oak longbow for you."
+  set ga_bow 7
+  end
+
+ga_robin_bring:
+  npc "I'll certainly sign your longbow, if you bring me one!!"
+  end
+
+ga_innkeeper:
+  if worn amulet_of_ghostspeak -> ga_innkeeper_speak
+  if worn amulet_of_ghostspeak_enchanted -> ga_innkeeper_speak
+  npc "Woooo wooo wooooo woooo"
+  mesbox "You cannot understand the ghost."
+  end
+
+ga_innkeeper_speak:
+  player "Hello there!"
+  npc "Greetings, traveller. Welcome to 'The Green Ghost' Tavern. What can I do you for?"
+  menu "Select an option"
+    "Can I buy a beer?" -> ga_innkeeper_beer
+    "Can I hear some gossip?" -> ga_innkeeper_gossip
+    "What happened to the folk of this town?" -> ga_innkeeper_folk
+    "Do you have any jobs I can do?" -> ga_innkeeper_job
+    "Nothing, thanks." -> ga_innkeeper_nothing
+
+ga_innkeeper_beer:
+  player "Can I buy a beer?"
+  npc "Sorry, but our pumps dried up over half a century ago. We of this village do not have much of a thirst these days."
+  end
+
+ga_innkeeper_gossip:
+  player "Can I hear some gossip?"
+  npc "I suppose, as long as you keep it to yourself..."
+  npc "You see Gravingas out there in the marketplace? He speaks for the silent majority of Port Phasmatys, for those of us who would prefer to pass over into the next world."
+  end
+
+ga_innkeeper_folk:
+  player "What happened to the folk of this town?"
+  npc "That's a long story, my friend, but you look like you have the time..."
+  npc "Do you know why ghosts exist?"
+  player "A ghost is a soul left in limbo, unable to pass over to the next world; they might have something left to do in this world that torments them, or they might just have died in a state of confusion."
+  npc "Yes, that is normally the case. But here in Port Phasmatys, we of this town once chose freely to become ghosts!"
+  player "Why on earth would you do such a thing?"
+  npc "It is a long story. Many years ago, this was a thriving port, a trading centre to the eastern lands of Gielinor. We became rich on the profits made from the traders that came across the eastern seas."
+  npc "We were very happy... until Lord Drakan noticed us."
+  npc "He sent unholy creatures to demand that a blood-tithe be paid to the Lord Vampyre, as is required from all in the domain of Morytania. We had no choice but to agree to his demands."
+  npc "As the years went by, our numbers dwindled and many spoke of abandoning the town for safer lands. Then, Necrovarus came to us."
+  npc "He came from the eastern lands, but of more than that, little is known. Some say he was once a mage, some say a priest. Either way, he was in possession of knowledge totally unknown to even the most learned among us."
+  npc "Necrovarus told us that he had been brought by a vision he'd had of an underground source of power. He inspired us to delve beneath the town, promising us the power to repel the vampyres."
+  npc "Deep underneath Phasmatys, we found a pool of green slime that Necrovarus called ectoplasm. He showed us how to build the Ectofuntus, which would turn the ectoplasm into the power he had promised us."
+  npc "Indeed, this Ectopower did repel the vampyres; they would not enter Phasmatys once the Ectofuntus began working. But little did we know that we had exchanged one evil for yet another - Ectopower."
+  npc "Little by little, we began to lose any desire for food or water, and our desire for the Ectopower grew until it dominated our thoughts entirely. Our bodies shrivelled and, one by one, we died."
+  npc "The Ectofuntus and the power it emanates keeps us here as ghosts - some, like myself, content to remain in this world; some becoming tortured souls who we do not allow to pass our gates."
+  npc "We would be able to pass over into the next world but Necrovarus has used his power to create a psychic barrier, preventing us."
+  npc "We must remain here for all eternity, even unto the very end of the world."
+  end
+
+ga_innkeeper_job:
+  player "Do you have any jobs I can do?"
+  if has ahoy_bedsheet -> ga_innkeeper_sheet_held
+  npc "Yes, actually, I do. We have a very famous Master Bowman named Robin staying with us at the moment. Could you take him some clean bed linen for me?"
+  menu "Select an option"
+    "Yes, I'd be delighted." -> ga_innkeeper_yes
+    "No, I didn't mean a job like that." -> ga_innkeeper_no
+
+ga_innkeeper_sheet_held:
+  npc "Well, you could take that bedsheet through to Robin like I asked."
+  end
+
+ga_innkeeper_yes:
+  player "Yes, I'd be delighted."
+  ifnot slots >= 1 -> end
+  give ahoy_bedsheet 1
+  npc "Oh, thank you. Be careful with that Robin, though - he's far too full of himself, that one."
+  end
+
+ga_innkeeper_no:
+  player "No, I didn't mean a job like that."
+  end
+
+ga_innkeeper_nothing:
+  player "Nothing, thanks."
+  end
+
+ga_dip_sheet:
+  swap ahoy_bedsheet ahoy_bedsheetgreen
+  swap bucket_ectoplasm bucket_empty
+  mes "You dip the bedsheet in the bucket of ectoplasm."
+  end
+
+ga_gravingas:
+  if worn amulet_of_ghostspeak -> ga_gravingas_speak
+  if worn amulet_of_ghostspeak_enchanted -> ga_gravingas_speak
+  npc "Woooo wooo wooooo woooo"
+  mesbox "You cannot understand the ghost."
+  end
+
+ga_gravingas_speak:
+  if var progress >= 7 -> ga_gravingas_politics
+  if var progress < 4 -> ga_gravingas_early
+  if var ga_sig == 31 -> ga_gravingas_burned
+  if var progress > 4 -> ga_gravingas_burned
+  if var ga_sig >= 1 -> ga_gravingas_status
+  npc "Will you join with me and protest against the evil desires of Necrovarus and his disciples?"
+  goto ga_gravingas_join
+
+ga_gravingas_early:
+  npc "Will you join with me and protest against the evil ban of Necrovarus and his disciples?"
+  ifnot var progress == 0 -> ga_gravingas_join
+  player "I'm sorry, I don't really think I should get involved."
+  npc "Ah, the youth of today - so apathetic to politics."
+  end
+
+ga_gravingas_politics:
+  player "Why are you still protesting? I have commanded Necrovarus to let you and your friends do as you like! There's no need for this anymore!"
+  npc "There's always a need for a healthy interest in politics."
+  end
+
+ga_gravingas_burned:
+  npc "So have you presented the petition to Necrovarus?"
+  player "Yes. He burned it."
+  npc "That's exactly what I thought he would do."
+  player "Well, if you knew that he would do that, why have I been wasting my time running around after ghosts for signatures?"
+  npc "It never hurts to get involved in politics."
+  end
+
+ga_gravingas_join:
+  menu "Select an option"
+    "After hearing Velorina's story I will be happy to help out." -> ga_gravingas_help
+    "I'm sorry, I don't really think I should get involved." -> ga_gravingas_decline
+
+ga_gravingas_help:
+  player "After hearing Velorina's story I will be happy to help out."
+  ifnot slots >= 1 -> ga_gravingas_full
+  give ahoy_petition 1
+  set ga_sig 1
+  npc "Excellent, excellent!! Here - take this petition form, and try and get 10 signatures from the townsfolk."
+  end
+
+ga_gravingas_full:
+  npc "I'd give you a petition form, but you look like you're carrying too much already."
+  end
+
+ga_gravingas_decline:
+  player "I'm sorry, I don't really think I should get involved."
+  end
+
+ga_gravingas_status:
+  if has ahoy_petition -> ga_gravingas_count
+  player "I'm sorry, I seem to have lost my petition form."
+  if owns ahoy_petition -> ga_gravingas_bank
+  ifnot slots >= 1 -> ga_gravingas_lost_full
+  set ga_sig 1
+  give ahoy_petition 1
+  npc "Blown away in the sea breeze, hey? Oh well, can't be helped. Here's another one, but you'll have to start from scratch again."
+  end
+
+ga_gravingas_bank:
+  npc "Are you sure? Have another look in the bank - you might be mistaken."
+  end
+
+ga_gravingas_lost_full:
+  npc "Blown away in the sea breeze, hey? Oh well, can't be helped. I'd give you another one, but you look like you're carrying too much already."
+  end
+
+ga_gravingas_count:
+  if var ga_sig == 1 -> ga_gravingas_count_0
+  if var ga_sig == 2 -> ga_gravingas_count_1
+  if var ga_sig == 3 -> ga_gravingas_count_2
+  if var ga_sig == 4 -> ga_gravingas_count_3
+  if var ga_sig == 5 -> ga_gravingas_count_4
+  if var ga_sig == 6 -> ga_gravingas_count_5
+  if var ga_sig == 7 -> ga_gravingas_count_6
+  if var ga_sig == 8 -> ga_gravingas_count_7
+  if var ga_sig == 9 -> ga_gravingas_count_8
+  if var ga_sig == 10 -> ga_gravingas_count_9
+  if var ga_sig == 11 -> ga_gravingas_count_10
+  end
+
+ga_gravingas_count_0:
+  npc "Come on - you haven't even started yet! You need 10 more signatures."
+  end
+
+ga_gravingas_count_1:
+  npc "Well, that's a start I suppose You need 9 more signatures."
+  end
+
+ga_gravingas_count_2:
+  npc "Well, that's a start I suppose You need 8 more signatures."
+  end
+
+ga_gravingas_count_3:
+  npc "Well, that's a start I suppose You need 7 more signatures."
+  end
+
+ga_gravingas_count_4:
+  npc "Not doing bad I see! You need 6 more signatures."
+  end
+
+ga_gravingas_count_5:
+  npc "Not doing bad I see! You need 5 more signatures."
+  end
+
+ga_gravingas_count_6:
+  npc "Not doing bad I see! You need 4 more signatures."
+  end
+
+ga_gravingas_count_7:
+  npc "Are you sure you haven't done this type of thing before? You need 3 more signatures."
+  end
+
+ga_gravingas_count_8:
+  npc "Are you sure you haven't done this type of thing before? You need 2 more signatures."
+  end
+
+ga_gravingas_count_9:
+  npc "Very nearly there!! Only 1 more signature to go."
+  end
+
+ga_gravingas_count_10:
+  npc "You've got them all! Now go and present it to Necrovarus!!"
+  end
+
+ga_villager:
+  if worn amulet_of_ghostspeak -> ga_villager_speak
+  if worn amulet_of_ghostspeak_enchanted -> ga_villager_speak
+  npc "Woooo wooo wooooo woooo"
+  mesbox "You cannot understand the ghost."
+  end
+
+ga_villager_speak:
+  ifnot has ahoy_petition -> ga_villager_chat
+  if var ga_sig == 0 -> ga_villager_chat
+  if var ga_sig > 11 -> ga_villager_chat
+  if var ga_sig == 11 -> ga_villager_thanks
+  player "Would you sign this petition form, please?"
+  if worn ahoy_bedsheetgreen -> ga_villager_roll
+  if worn ahoy_bedsheet -> ga_villager_white
+  npc "I'm sorry, but it's hard to believe that a mortal could be interested in helping us."
+  end
+
+ga_villager_thanks:
+  player "Thank you for your kind support."
+  end
+
+ga_villager_white:
+  npc "Why are you wearing that bedsheet? If you're trying to pretend to be one of us, you're not fooling anybody - you're not even green!!"
+  end
+
+ga_villager_chat:
+  roll ga_vline 4
+  if var ga_vline == 2 -> ga_villager_chat_2
+  if var ga_vline == 3 -> ga_villager_chat_3
+  if var ga_vline == 4 -> ga_villager_chat_4
+  npc "This cold wind blows right through you, doesn't it?"
+  end
+
+ga_villager_chat_2:
+  npc "Worship the Ectofuntus all you want, but don't bother us, human."
+  end
+
+ga_villager_chat_3:
+  npc "Why did we have to listen to that maniacal priest?"
+  end
+
+ga_villager_chat_4:
+  npc "We do not talk to the warm-bloods."
+  end
+
+ga_villager_roll:
+  roll ga_vroll 9
+  if var ga_vroll == 1 -> ga_villager_sign_1
+  if var ga_vroll == 2 -> ga_villager_sign_2
+  if var ga_vroll == 3 -> ga_villager_sign_3
+  if var ga_vroll == 4 -> ga_villager_sign_4
+  if var ga_vroll == 5 -> ga_villager_bribe
+  if var ga_vroll == 6 -> ga_villager_oppose_1
+  if var ga_vroll == 7 -> ga_villager_oppose_2
+  if var ga_vroll == 8 -> ga_villager_oppose_3
+  goto ga_villager_oppose_4
+
+ga_villager_sign_1:
+  npc "Most certainly, I will."
+  goto ga_villager_signed
+
+ga_villager_sign_2:
+  npc "I'll do anything that annoys Necrovarus."
+  goto ga_villager_signed
+
+ga_villager_sign_3:
+  npc "Yes! It's about time somebody did something about Necrovarus."
+  goto ga_villager_signed
+
+ga_villager_sign_4:
+  npc "Yes, of course."
+  goto ga_villager_signed
+
+ga_villager_oppose_1:
+  npc "I will have you know that I am a fervent supporter of Necrovarus."
+  end
+
+ga_villager_oppose_2:
+  npc "How dare you accost me in the street?"
+  end
+
+ga_villager_oppose_3:
+  npc "Get lost."
+  end
+
+ga_villager_oppose_4:
+  npc "I don't have time for this nonsense."
+  end
+
+ga_villager_bribe:
+  roll ga_vline 3
+  if var ga_vline == 2 -> ga_villager_bribe_2
+  if var ga_vline == 3 -> ga_villager_bribe_3
+  npc "It'll cost you..."
+  goto ga_villager_much
+
+ga_villager_bribe_2:
+  npc "I will if you make it worth my while..."
+  goto ga_villager_much
+
+ga_villager_bribe_3:
+  npc "You scratch my back and I'll scratch yours..."
+  goto ga_villager_much
+
+ga_villager_much:
+  player "How much?"
+  roll ga_vcost 3
+  if var ga_vcost == 2 -> ga_villager_cost_2
+  if var ga_vcost == 3 -> ga_villager_cost_3
+  goto ga_villager_cost_1
+
+ga_villager_cost_1:
+  npc "Oh, it'll cost you 1 ecto-tokens."
+  ifnot has ectotoken 1 -> ga_villager_no_tokens
+  menu "Select an option"
+    "Okay, if you insist." -> ga_villager_pay_1
+    "There's no way I'm giving in to corruption." -> ga_villager_corrupt
+
+ga_villager_pay_1:
+  player "Okay, if you insist."
+  take ectotoken 1
+  goto ga_villager_signed
+
+ga_villager_cost_2:
+  npc "Oh, it'll cost you 2 ecto-tokens."
+  ifnot has ectotoken 2 -> ga_villager_no_tokens
+  menu "Select an option"
+    "Okay, if you insist." -> ga_villager_pay_2
+    "There's no way I'm giving in to corruption." -> ga_villager_corrupt
+
+ga_villager_pay_2:
+  player "Okay, if you insist."
+  take ectotoken 2
+  goto ga_villager_signed
+
+ga_villager_cost_3:
+  npc "Oh, it'll cost you 3 ecto-tokens."
+  ifnot has ectotoken 3 -> ga_villager_no_tokens
+  menu "Select an option"
+    "Okay, if you insist." -> ga_villager_pay_3
+    "There's no way I'm giving in to corruption." -> ga_villager_corrupt
+
+ga_villager_pay_3:
+  player "Okay, if you insist."
+  take ectotoken 3
+  goto ga_villager_signed
+
+ga_villager_no_tokens:
+  player "I don't have that many on me."
+  npc "No tokens, no signature."
+  end
+
+ga_villager_corrupt:
+  player "There's no way I'm giving in to corruption."
+  npc "Suit yourself."
+  end
+
+ga_villager_signed:
+  add ga_sig 1
+  if var ga_sig == 3 -> ga_villager_got_2
+  if var ga_sig == 4 -> ga_villager_got_3
+  if var ga_sig == 5 -> ga_villager_got_4
+  if var ga_sig == 6 -> ga_villager_got_5
+  if var ga_sig == 7 -> ga_villager_got_6
+  if var ga_sig == 8 -> ga_villager_got_7
+  if var ga_sig == 9 -> ga_villager_got_8
+  if var ga_sig == 10 -> ga_villager_got_9
+  if var ga_sig == 11 -> ga_villager_got_10
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 1 signature so far."
+  end
+
+ga_villager_got_2:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 2 signatures so far."
+  end
+
+ga_villager_got_3:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 3 signatures so far."
+  end
+
+ga_villager_got_4:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 4 signatures so far."
+  end
+
+ga_villager_got_5:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 5 signatures so far."
+  end
+
+ga_villager_got_6:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 6 signatures so far."
+  end
+
+ga_villager_got_7:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 7 signatures so far."
+  end
+
+ga_villager_got_8:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 8 signatures so far."
+  end
+
+ga_villager_got_9:
+  objbox ahoy_petition "The ghost signs your petition. You have obtained 9 signatures so far."
+  end
+
+ga_villager_got_10:
+  objbox ahoy_petition "You have succeeded in obtaining 10 signatures on the petition form!"
+  end
+
+ga_temple_unlock:
+  if var ga_temple_door == 1 -> ga_temple_unlocked
+  take ahoy_bone_key 1
+  set ga_temple_door 1
+  mes "You unlock the door."
+  end
+
+ga_temple_unlocked:
+  mes "The door is already unlocked."
+  end
+
+ga_temple_door:
+  if var ga_temple_door == 1 -> ga_temple_pass
+  npc ahoy_disciple "What are you doing going in there?"
+  player "Err, I was just curious..."
+  npc ahoy_disciple "Inside that room is a coffin, inside which lie the mortal remains of our most glorious master, Necrovarus. None may enter."
+  end
+
+ga_temple_pass:
+  pass
+  end
+
+ga_coffin_open:
+  mes "The coffin creaks open..."
+  locchange ahoy_coffin ahoy_coffin_open 2 100
+  end
+
+ga_coffin_search:
+  if var ga_given_robes == 1 -> ga_coffin_empty
+  if owns ahoy_robes_of_necrovarus -> ga_coffin_empty
+  give ahoy_robes_of_necrovarus 1
+  objbox ahoy_robes_of_necrovarus "You take the Robes of Necrovarus from the remains of his mortal body."
+  end
+
+ga_coffin_empty:
+  mes "Nothing interesting happens."
+  end

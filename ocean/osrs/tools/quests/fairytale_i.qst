@@ -1,0 +1,1588 @@
+# Fairytale I - Growing Pains. Dialogue: wiki Transcript:Fairytale I - Growing Pains, Transcript:Symptoms list,
+# Transcript:Malignius Mortifer (truth). Mechanics: wiki Fairytale I - Growing Pains, Magic secateurs, Tanglefoot,
+# Baby tanglefoot, Draynor skull, Shady grove, and cache varbits (fairytale_multi 671: fairy_farmers_quest 1803 bits 0..6,
+# fairy_nature_item1..3 1804..1806 bits 7..21, fairy_queen_check 1807 bits 22..23, fairy_godfather_check 1808 bits 24..25,
+# fairy_nuff_check 1809 bits 26..27).
+# Stages (fairy_farmers_quest, multiples of 10 matching fairy_walls_multi 11999 and fairy_mindslayer_guard_multi 6534):
+# 0 unstarted, 10 started with Martin (question 5 distinct G.A.G. gardeners), 20 reported to Martin (fairy_queen_check=1,
+# fairy_godfather_check=1), 30 spoke to Fairy Godfather, 40 Fairy Nuff gave symptoms list, 50 Zandar took symptoms list
+# and sent to Malignius Mortifer, 60 Draynor skull given to Malignius (rolled 3 consecutive items from the 31-item OSRS
+# list into fairy_nature_item1..3), 70 Nature Spirit enchanted secateurs into Magic secateurs (Shady Grove open, owned
+# Tanglefoot spawned at 2375,4390,0; Tanglefoot and Baby tanglefoots harmed only while wielding Magic secateurs),
+# 80 Tanglefoot slain (dropped Queen's secateurs), 90 complete (Queen's secateurs given to Fairy Godfather,
+# fairy_godfather_check=2 -> fairy_godfather2 ready for Fairytale II; Magic secateurs kept; 2 QP, 3,500 Farming XP,
+# 2,000 Attack XP, 1,000 Magic XP from cache row).
+# Cross-quest hooks: creature_of_fenkenstrain.qst cf_dig -> ft1_dig (Draynor Manor grave); nature_spirit.qst
+# ns_grotto_altar -> ft1_grotto_spawn and ns_spirit_busy -> ft1_nature_spirit.
+# Post-quest: Malignius Mortifer sells replacement Magic secateurs for 40,000 coins; Nature Spirit re-enchants before
+# Tanglefoot is killed.
+quest quest_fairytale1
+harm fairy_tanglefoot fairy_enchanted_secateurs
+harm fairy_tanglefoot_sml1 fairy_enchanted_secateurs
+harm fairy_tanglefoot_sml2 fairy_enchanted_secateurs
+world secateurs spade amulet_of_ghostspeak amulet_of_ghostspeak_enchanted dramen_staff coins
+world white_berries mortmyrepear mortmyrebuddingstem mortmyremushroom nature_talisman avantoe irit_leaf blue_dragon_scale mosquito_proboscis jangerberries cactus_potato crushed_gemstone snapdragon bucket_supercompost volencia_moss babydragon_bones
+world uncut_diamond raw_cave_eel edible_seaweed oystershell charcoal red_vine_worm snail_corpse3 red_spiders_eggs mort_slimey_eel grapes uncut_ruby tbwt_jogre_bones king_worm snape_grass lime
+
+var ft1_gcount 3
+var ft1_mortifer_asked 1
+var ft1_g0 1
+var ft1_g1 1
+var ft1_g2 1
+var ft1_g3 1
+var ft1_g4 1
+var ft1_g5 1
+var ft1_g6 1
+var ft1_g7 1
+var ft1_g8 1
+var ft1_g9 1
+var ft1_g10 1
+var ft1_g11 1
+var ft1_g12 1
+var ft1_g13 1
+var ft1_g14 1
+var ft1_g15 1
+var ft1_g16 1
+var ft1_g17 1
+var ft1_g18 1
+var ft1_g19 1
+var ft1_g20 1
+var ft1_g21 1
+var ft1_g22 1
+var ft1_g23 1
+engine fairy_nature_item1 fairy_nature_item2 fairy_nature_item3
+engine ft1_g0 ft1_g1 ft1_g2 ft1_g3 ft1_g4 ft1_g5 ft1_g6 ft1_g7 ft1_g8 ft1_g9 ft1_g10 ft1_g11 ft1_g12 ft1_g13 ft1_g14 ft1_g15 ft1_g16 ft1_g17 ft1_g18 ft1_g19 ft1_g20 ft1_g21 ft1_g22 ft1_g23
+
+area ft1_grave 3105 3383 3107 3385 0
+
+on talk martin_the_master_farmer -> ft1_martin
+on talk elstan -> ft1_g0
+on talk dantaera -> ft1_g1
+on talk kragen -> ft1_g2
+on talk lyra -> ft1_g3
+on talk francis -> ft1_g4
+on talk garth -> ft1_g5
+on talk farming_gardener_fruit_4 -> ft1_g6
+on talk farming_gardener_hops_1 -> ft1_g7
+on talk farming_gardener_hops_3 -> ft1_g8
+on talk farming_gardener_hops_4 -> ft1_g9
+on talk farming_gardener_bush_1 -> ft1_g10
+on talk farming_gardener_bush_2 -> ft1_g11
+on talk farming_gardener_bush_3 -> ft1_g12
+on talk farming_gardener_bush_4 -> ft1_g13
+on talk farming_gardener_tree_1 -> ft1_g14
+on talk farming_gardener_tree_2 -> ft1_g15
+on talk farming_gardener_tree_3_02 -> ft1_g16
+on talk farming_gardener_tree_4 -> ft1_g17
+on talk farming_gardener_fruit_1 -> ft1_g18
+on talk farming_gardener_fruit_2 -> ft1_g19
+on talk farming_gardener_spirit_tree_1 -> ft1_g20
+on talk farming_gardener_spirit_tree_2 -> ft1_g21
+on talk farming_gardener_spirit_tree_3 -> ft1_g22
+on talk farming_gardener_tree_gnome -> ft1_g23
+on talk fairy_godfather -> ft1_godfather
+on talk fairy_godfather2 -> ft1_godfather_done
+on talk fairy_henchman1 -> ft1_henchman
+on talk fairy_henchman2 -> ft1_henchman
+on talk fairy_nuff2 -> ft1_nuff
+on opheld fairy_symptoms_list "Read" -> ft1_read_symptoms
+on talk zandar_horfyre -> ft1_zandar
+on talk elemental_wizard_boss -> ft1_mortifer
+on talk fairy_mindslayer_guard -> ft1_gatekeeper
+on oploc fairy_wall_tangle_door_open "Squeeze-through" -> ft1_grove_enter
+on oploc fairy_wall_tangle_door_open1 "Squeeze-through" -> ft1_grove_exit
+on kill fairy_tanglefoot -> ft1_tanglefoot_dead
+
+# --- Martin the Master Gardener ---
+
+ft1_martin:
+  menu "Select an Option"
+    "Ask about the Skillcape of Farming." -> ft1_martin_cape
+    "Ask about the quest." -> ft1_martin_quest
+
+ft1_martin_cape:
+  npc "I'm afraid I'm too busy worrying about my crops right now to discuss skillcapes."
+  end
+
+ft1_martin_quest:
+  if var progress >= 90 -> ft1_martin_done
+  if var progress >= 20 -> ft1_martin_zanaris
+  if var progress == 10 -> ft1_martin_10
+  player "Hello."
+  npc "I can't chat now, I have too many things to worry about."
+  menu "Select an Option"
+    "Anything I can help with?" -> ft1_martin_help
+    "Oh dear. I hope you can sort them out by yourself." -> ft1_martin_bye
+    "What is the banner for?" -> ft1_martin_banner
+
+ft1_martin_bye:
+  npc "I'm not sure I can, but I guess I have to try."
+  end
+
+ft1_martin_banner:
+  player "What is the banner for?"
+  npc "That banner is the emblem of the Group of Advanced Gardeners. We're a loosely affiliated group of gardeners that are united in our concern for declining vegetable production."
+  player "Err, of course you are."
+  npc "Say, you're a brave adventurer, would you be interested in trying to get to the root of our woes? There would be a cash reward if you could help us."
+  menu "Select an Option"
+    "Of course I'll help." -> ft1_martin_banner_yes
+    "Sorry, I have better things to do." -> ft1_martin_banner_no
+
+ft1_martin_banner_no:
+  player "Sorry, I have better things to do."
+  npc "Oh. Oh dear. Oh well, if there's nothing I can do to make you change your mind..."
+  player "No, nothing. My mind is made up."
+  npc "Well come back and chat to me if you change it."
+  end
+
+ft1_martin_banner_yes:
+  player "Of course I'll help."
+  npc "I'm so glad to hear that."
+  player "You don't look it."
+  npc "Sorry, what was that?"
+  player "Oh, nothing. Don't worry about it."
+  goto ft1_martin_problems
+
+ft1_martin_help:
+  npc "I certainly could do with some help."
+  goto ft1_martin_problems
+
+ft1_martin_problems:
+  player "So tell me about your problems."
+  npc "It all seemed to start about a month ago. I grow roses, you know?"
+  player "Um, you seem to be getting side-tracked already."
+  npc "What? Oh sorry."
+  npc "As I was saying about a month ago I noticed that the yield on my prize rose bushes had dropped slightly. I immediately suspected Crown Gall, a disease that can be fatal to a Mister Lincoln."
+  player "You're not making much sense. Who's Mister Lincoln?"
+  npc "Sorry, Mister Lincoln's are the variety of roses that I specialise in. None of the plants showed any other symptoms of disease though. Then I noticed a reduced yield occurring in most of my other crops too."
+  npc "I spoke to other gardeners that I know, and they had all noticed similar problems."
+  npc "Vegetable patches are growing fewer vegetables, bushes are producing fewer berries and everything that is planted seems to be more prone to disease!"
+  ifnot status quest_lostcity done -> ft1_martin_no_reqs
+  ifnot status quest_naturespirit done -> ft1_martin_no_reqs
+  menu "Start the Fairytale I - Growing Pains quest?"
+    "Yes." -> ft1_martin_start
+    "No." -> ft1_martin_decline
+
+ft1_martin_no_reqs:
+  mesbox "You do not meet all of the requirements to start Fairytale I - Growing Pains. You must complete Lost City and Nature Spirit first."
+  end
+
+ft1_martin_decline:
+  player "This doesn't sound like something I can help with. Good luck."
+  end
+
+ft1_martin_start:
+  set progress 10
+  player "So what do you want me to do?"
+  npc "I'd like you to find out what is causing this terrible problem and to try and rectify whatever the problem is."
+  player "Do you have any ideas where I should start?"
+  npc "If I were you I would start by speaking to some of the other gardeners."
+  end
+
+ft1_martin_10:
+  if var ft1_gcount >= 5 -> ft1_martin_five
+  if var ft1_gcount == 4 -> ft1_martin_four
+  if var ft1_gcount == 3 -> ft1_martin_three
+  if var ft1_gcount == 2 -> ft1_martin_two
+  if var ft1_gcount == 1 -> ft1_martin_one
+  npc "Have you spoken to any other members of the Gardening Group yet?"
+  player "No, I haven't had a chance yet."
+  npc "Well please hurry, otherwise I won't be able to make enough produce to feed my 13 children soon."
+  end
+
+ft1_martin_one:
+  player "I've spoken to one of your members and they reckon that it's the lack of rain that we've had recently."
+  npc "I'm afraid that can't be the problem. It never rains on the farming patches. That's why we have to water the crops."
+  player "Oh, yeah. I hadn't thought of that."
+  npc "Go chat to some other group members. Maybe somebody has a different idea."
+  end
+
+ft1_martin_two:
+  player "Insects! You need to get rid of the insects! They're eating the crops."
+  npc "Good idea, but I spray my crops with insecticide every week. No, that's not the problem."
+  end
+
+ft1_martin_three:
+  player "One of your members is implying that the gardeners' problems are all caused by adventurers using the plots. I would like to point out that these plots are communal property and that we have as much right as anyone to grow plants here!"
+  npc "All right! All right! You're absolutely right! I never said there was a problem with anybody using my plots. Besides, we get part of our income from watching crops for adventurers. I'm afraid that our problem is something totally different."
+  end
+
+ft1_martin_four:
+  player "Apparently, the seasons are all mixed up. Late summers and early winters. I don't know what I can do to solve that problem, though."
+  npc "Yes, I've noticed that the seasons seem to be slightly confused, but that hasn't been a big enough change to affect the crops so badly. I'm afraid you should try a different branch of investigation to get to the root of our problems."
+  player "Ha ha!"
+  npc "What are you laughing at? These are serious problems!"
+  player "You're absolutely right. Don't worry, I'll find out what the problem is."
+  end
+
+ft1_martin_five:
+  npc "Hello again. How are you getting on with solving the Gardening Group's problems?"
+  player "To be honest I'm worried about the sort of person you let join your organisation."
+  npc "Why is that?"
+  player "I've heard theories ranging from climate change to fairies from your members."
+  npc "Hmm, that's an interesting idea. Now that I think about it that does make some sense. Yes, maybe you should talk to a fairy about it."
+  player "O-kay! You're the boss, any idea which flower I should look under to find a fairy?"
+  set progress 20
+  set fairy_queen_check 1
+  set fairy_godfather_check 1
+  npc "No, sorry, but I did hear that there were some adventurers with a similar problem in the swamps near Lumbridge. Just don't mention my name if you talk to them, they're trying to keep it a secret, but everybody actually knows what they're up to."
+  player "Yes, I've spoken to them before."
+  end
+
+ft1_martin_zanaris:
+  npc "Have you spoken to any fairies about our crop problems yet?"
+  player "I'm working on it."
+  npc "Well please hurry!"
+  end
+
+ft1_martin_done:
+  goto ft2_martin
+
+# --- Group of Advanced Gardeners (24 original G.A.G. members) ---
+
+ft1_g0:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g0_ask
+    "I'll come back another time." -> end
+ft1_g0_ask:
+  if var ft1_g0 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g0 1
+  goto ft1_gardener_theory
+
+ft1_g1:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g1_ask
+    "I'll come back another time." -> end
+ft1_g1_ask:
+  if var ft1_g1 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g1 1
+  goto ft1_gardener_theory
+
+ft1_g2:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g2_ask
+    "I'll come back another time." -> end
+ft1_g2_ask:
+  if var ft1_g2 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g2 1
+  goto ft1_gardener_theory
+
+ft1_g3:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g3_ask
+    "I'll come back another time." -> end
+ft1_g3_ask:
+  if var ft1_g3 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g3 1
+  goto ft1_gardener_theory
+
+ft1_g4:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g4_ask
+    "I'll come back another time." -> end
+ft1_g4_ask:
+  if var ft1_g4 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g4 1
+  goto ft1_gardener_theory
+
+ft1_g5:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g5_ask
+    "I'll come back another time." -> end
+ft1_g5_ask:
+  if var ft1_g5 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g5 1
+  goto ft1_gardener_theory
+
+ft1_g6:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g6_ask
+    "I'll come back another time." -> end
+ft1_g6_ask:
+  if var ft1_g6 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g6 1
+  goto ft1_gardener_theory
+
+ft1_g7:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g7_ask
+    "I'll come back another time." -> end
+ft1_g7_ask:
+  if var ft1_g7 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g7 1
+  goto ft1_gardener_theory
+
+ft1_g8:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g8_ask
+    "I'll come back another time." -> end
+ft1_g8_ask:
+  if var ft1_g8 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g8 1
+  goto ft1_gardener_theory
+
+ft1_g9:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g9_ask
+    "I'll come back another time." -> end
+ft1_g9_ask:
+  if var ft1_g9 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g9 1
+  goto ft1_gardener_theory
+
+ft1_g10:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g10_ask
+    "I'll come back another time." -> end
+ft1_g10_ask:
+  if var ft1_g10 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g10 1
+  goto ft1_gardener_theory
+
+ft1_g11:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g11_ask
+    "I'll come back another time." -> end
+ft1_g11_ask:
+  if var ft1_g11 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g11 1
+  goto ft1_gardener_theory
+
+ft1_g12:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g12_ask
+    "I'll come back another time." -> end
+ft1_g12_ask:
+  if var ft1_g12 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g12 1
+  goto ft1_gardener_theory
+
+ft1_g13:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g13_ask
+    "I'll come back another time." -> end
+ft1_g13_ask:
+  if var ft1_g13 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g13 1
+  goto ft1_gardener_theory
+
+ft1_g14:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g14_ask
+    "I'll come back another time." -> end
+ft1_g14_ask:
+  if var ft1_g14 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g14 1
+  goto ft1_gardener_theory
+
+ft1_g15:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g15_ask
+    "I'll come back another time." -> end
+ft1_g15_ask:
+  if var ft1_g15 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g15 1
+  goto ft1_gardener_theory
+
+ft1_g16:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g16_ask
+    "I'll come back another time." -> end
+ft1_g16_ask:
+  if var ft1_g16 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g16 1
+  goto ft1_gardener_theory
+
+ft1_g17:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g17_ask
+    "I'll come back another time." -> end
+ft1_g17_ask:
+  if var ft1_g17 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g17 1
+  goto ft1_gardener_theory
+
+ft1_g18:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g18_ask
+    "I'll come back another time." -> end
+ft1_g18_ask:
+  if var ft1_g18 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g18 1
+  goto ft1_gardener_theory
+
+ft1_g19:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g19_ask
+    "I'll come back another time." -> end
+ft1_g19_ask:
+  if var ft1_g19 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g19 1
+  goto ft1_gardener_theory
+
+ft1_g20:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g20_ask
+    "I'll come back another time." -> end
+ft1_g20_ask:
+  if var ft1_g20 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g20 1
+  goto ft1_gardener_theory
+
+ft1_g21:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g21_ask
+    "I'll come back another time." -> end
+ft1_g21_ask:
+  if var ft1_g21 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g21 1
+  goto ft1_gardener_theory
+
+ft1_g22:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g22_ask
+    "I'll come back another time." -> end
+ft1_g22_ask:
+  if var ft1_g22 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g22 1
+  goto ft1_gardener_theory
+
+ft1_g23:
+  ifnot var progress == 10 -> ft1_gardener_idle
+  menu "Select an Option"
+    "Are you a member of the Group of Advanced Gardeners?" -> ft1_g23_ask
+    "I'll come back another time." -> end
+ft1_g23_ask:
+  if var ft1_g23 == 1 -> ft1_gardener_already
+  if var ft1_gcount >= 5 -> ft1_gardener_extra
+  set ft1_g23 1
+  goto ft1_gardener_theory
+
+ft1_gardener_idle:
+  npc "Hello there! Let me know if you need me to watch over your crops."
+  end
+
+ft1_gardener_already:
+  npc "I've already told you everything I suspect."
+  end
+
+ft1_gardener_extra:
+  player "Are you a member of the Group of Advanced Gardeners?"
+  npc "Why, yes I am. Why do you ask?"
+  player "Martin has asked me to investigate why all the crops are failing."
+  npc "I don't think the crops ARE failing, now leave me alone, I have work to do."
+  end
+
+ft1_gardener_theory:
+  player "Are you a member of the Group of Advanced Gardeners?"
+  npc "Why, yes I am. Why do you ask?"
+  player "Martin has asked me to investigate why all the crops are failing."
+  if var ft1_gcount == 4 -> ft1_theory_5
+  if var ft1_gcount == 3 -> ft1_theory_4
+  if var ft1_gcount == 2 -> ft1_theory_3
+  if var ft1_gcount == 1 -> ft1_theory_2
+  set ft1_gcount 1
+  npc "Ah, Martin sent you, why didn't you say so? I personally think that our problems are all down to the fact that we haven't had enough rain of late. It's plain to see - just look at the levels of the rivers."
+  npc "We need more rain. I don't suppose you can do anything about that?"
+  player "No, I'm afraid not."
+  npc "Well there you go then. Until you find out how to make it rain you're going to have a hard time solving our problems."
+  end
+
+ft1_theory_2:
+  set ft1_gcount 2
+  npc "Insects! That's what you can tell him! Insects! Stop the insects from eating so many of our crops and we'd get maximum yield, I tell you!"
+  end
+
+ft1_theory_3:
+  set ft1_gcount 3
+  npc "How can you ask such a thing? It's obvious! It's all you adventurers. Every time I get a crop planted, some adventurer comes along and digs it up and plants crops of their own, as if they owned my farming patch!"
+  npc "It's really annoying! You should speak to your friends about their rude behaviour!"
+  player "But...but...they're not my friends! I've never even spoken to most of them!"
+  npc "Don't give me that! You're an adventurer, they're all adventurers. I bet you have some sort of secret guild and you gather there and say things like 'let's annoy the gardeners this week', don't you?"
+  player "No, I mean yes. There is a heroes guild, but ...!"
+  npc "Aha, so you admit it then! You should be ashamed of yourselves!"
+  player "Oh, I give up!"
+  end
+
+ft1_theory_4:
+  set ft1_gcount 4
+  npc "Well obviously it's the seasons. They all seem to be out-of-wack these days. Summer comes earlier and earlier each year, but then it simply rushes by!"
+  npc "If you find out what is upsetting the seasons you'll find out what is causing the harvest to fail."
+  player "I don't suppose you have any ideas about what could cause the seasons to be mixed up?"
+  npc "No, sorry, but find that out and you'll get to the root of our problems."
+  end
+
+ft1_theory_5:
+  set ft1_gcount 5
+  npc "Well I can tell by the look on your face that I'm not the first person you've asked. Why don't you tell me what you've heard from other members of the group so far?"
+  player "Why not? They all seem to be a bunch of loonies anyway."
+  player "I've been told that it's the lack of rain, plagues of insects and recently I was told that the entire order of seasons is confused!"
+  player "I have no idea what to do about any of it. I'm an adventurer, not a weather controller!"
+  npc "Did you ever consider that all those theories might be correct?"
+  player "But they're all different, how could they all be correct?"
+  npc "I'll let you into a little secret that'll explain it all to you. In a word - fairies!"
+  player "Oh no! Not another crack-pot theory!"
+  npc "I'm serious!"
+  npc "Think it through. There are fairies who control everything natural from the weather to the seasons."
+  npc "Surely if all of those things have been mentioned as catalysts to our problems it stands to reason that the fairies are actually the cause?"
+  player "Right, well thanks for your input. I'll think over what you said."
+  end
+
+# --- Zanaris: Fairy Godfather, Henchmen, Fairy Nuff ---
+
+ft1_henchman:
+  npc "Da Boss is a busy fairy! He don' have time to talk to yous humans. Vamoose!"
+  end
+
+ft1_godfather:
+  if var progress >= 90 -> ft1_godfather_done
+  if var progress == 80 -> ft1_godfather_complete
+  if var progress >= 30 -> ft1_godfather_busy
+  player "Who are you? Where's the Fairy Queen? What's going on here? Where's the Fairy Queen's throne gone?"
+  npc "Ciao esploratore! So many questions. Whicha one would you hava me answer first?"
+  goto ft1_gf_menu
+
+ft1_gf_menu:
+  menu "Select an Option"
+    "Who are you?" -> ft1_gf_who
+    "Where's the Fairy Queen?" -> ft1_gf_queen
+    "What's going on here?" -> ft1_gf_what
+    "Where's the Fairy Queen's throne gone?" -> ft1_gf_throne
+    "That's all, thanks." -> ft1_gf_bye
+
+ft1_gf_who:
+  player "Who are you?"
+  npc "Me?! I am-a da Fairy Godfather."
+  player "...?"
+  npc "I see-a by your face dat you have-a not-a heard of-a me. Irrispettoso, eet iz of no eemportance. You weesh-a to know sometheeng else or no?"
+  goto ft1_gf_menu
+
+ft1_gf_what:
+  player "What's going on here?"
+  npc "Hmm, an eenteresting question, my friend. I am-a trying to run-a da fairy kingdom, and youz iz-a being da irritating adventurer."
+  player "That's not what I mean!"
+  npc "No, but-a dat iz da question I answered. Now iz-a dere anything else?"
+  goto ft1_gf_menu
+
+ft1_gf_throne:
+  player "Where's the Fairy Queen's throne gone?"
+  npc "An eenteresting place to start... I am-a here, ze Queen Bee iz not. So my chair - eet iz-a here, her throne - eet iz-a not. Eez there anytheeng else? I ama a bizy fairy."
+  goto ft1_gf_menu
+
+ft1_gf_bye:
+  player "That's all, thanks."
+  npc "Eef there iz anytheeng I can-a help you weeth whilst you are-a veesiting Zanaris, plsi, do not-a trouble to bother me."
+  end
+
+ft1_gf_queen:
+  player "Where's the Fairy Queen?"
+  npc "Ah, eet iz a trageec-a tale. Da Queen Bee she iz-a, how-you-say, seek?"
+  player "You mean sick. What happened?"
+  npc "Ah, a tragedy to be-a struck-a down so young."
+  npc "How-a much do ya know about-a da fairy folk, my beeg friend?"
+  player "Not actually a whole deal, I'm afraid."
+  npc "Well, let-a me enlighten yous. Zanaris iz-a a nexus of-a da worlds. Da Queen Bee, she iz-a da guardian of-a all da folk dat live-a in Zanaris."
+  npc "So when-a thees Tanglefoot arrives, da Queen Bee she-a goes to da Cosmic Temple area to kill-a eet, but someting goes-a wrong. Da Queen Bee, she gets-a hurt and is-a now inna da magic sleep."
+  npc "She is-a being cared for by-a Fairy Nuff, who lives-a just north of-a da bank."
+  set progress 30
+  set fairy_nuff_check 1
+  player "Thanks, I'll go see her then. Goodbye."
+  npc "Ciao. Oh, and adventurer..."
+  player "Yes?"
+  npc "A word-a of advice. You be-a careful not to cause da trouble for da folk while you are in Zanaris. Ciao."
+  player "?"
+  mes "The Godfather is no longer paying attention to you."
+  end
+
+ft1_godfather_busy:
+  npc fairy_henchman2 "Da Boss is a busy fairy! He don' have time to talk to yous humans. Vamoose!"
+  end
+
+ft1_godfather_complete:
+  ifnot has fairy_queen_secateurs -> ft1_gf_no_secateurs
+  npc "Ciao adventurer. I am-a glad to see-a yous back! I was-a worried that the Tanglefoot would-a kill-a you too."
+  player "You needn't have worried I managed to kill it!"
+  npc "Ben fatto, my friend! Da folk-a dey owe yous a great-a deal! So did-a yous getta back da Queen Bee's magic power?"
+  player "I retrieved this pair of Enchanted secateurs, I think they must contain the Queen's missing magic."
+  npc "Grazie infinite! I will give-a dem to da healing fairy. Da Queen Bee, she will-a soon be strong again!"
+  take fairy_queen_secateurs 1
+  set fairy_godfather_check 2
+  complete
+  end
+
+ft1_gf_no_secateurs:
+  npc "Ciao adventurer. Did-a yous bring back da Queen Bee's magic power?"
+  player "I left the Queen's secateurs somewhere, I'll go find them."
+  npc "Go back to da Tanglefoot's lair if yous lost-a dem!"
+  end
+
+ft1_godfather_done:
+  goto ft2_godfather
+
+ft1_nuff:
+  if var progress >= 90 -> ft1_nuff_done
+  if var progress == 80 -> ft1_nuff_80
+  if var progress >= 50 -> ft1_nuff_wait
+  if var progress == 40 -> ft1_nuff_40
+  if var progress == 30 -> ft1_nuff_30
+  npc "Sorry, I'm very busy and can't chat. If you want to know something go and talk to the Godfather."
+  end
+
+ft1_nuff_30:
+  npc "Sorry, I'm very busy and can't chat. If you want to know something go and talk to the Godfather."
+  player "I did, he said I should come and talk to you!"
+  npc "Oh!"
+  npc "Sorry, I didn't realise."
+  npc "What can I help you with then?"
+  player "Actually it's more a case of what can I help you with? I told the Fairy Godfather that I would help you find a cure for the Queen."
+  npc "Oh, thank you! I really need help, I have no idea what ails the Queen. You must be a mighty healer!"
+  player "Err...no, not me."
+  npc "A great druid then?"
+  player "Umm...'fraid not."
+  npc "A shaman?"
+  player "No."
+  npc "A surgeon?"
+  player "No."
+  npc "A doctor, medic, nurse?"
+  player "No, no and no."
+  npc "So what are you then?"
+  player "I'm a mighty adventurer!"
+  npc "A what?!"
+  player "A mighty adventurer!"
+  npc "Yes, I heard. It's just not what I was expecting to hear."
+  npc "But hang on, you might be just the sort of person I need to help me!"
+  player "How is that then?"
+  npc "I'm sure the Godfather told you that the Queen is in an enchanted sleep?"
+  player "Well sort of, I couldn't really understand everything he was talking about."
+  npc "Shhh, somebody might hear. Look you're a visitor, so I'll tell you this much; it doesn't pay to talk about the Godfather behind his back."
+  npc "But back to the problem at hand - the Fairy Queen. She was brought here after her battle with the Tanglefoot in a terrible state, extremely weak and barely able to fly!"
+  ifnot slots >= 1 -> ft1_inv_full
+  npc "Here, I've written down a list of her symptoms."
+  give fairy_symptoms_list 1
+  set progress 40
+  objbox fairy_symptoms_list "Fairy Nuff hands you a list of the Fairy Queen's symptoms."
+  npc "When the Queen got back here, she was clearly weakening fast. It appears as if the magic force that is her life essence is slowly unravelling."
+  npc "I have put her in a state of tempus fugit, that will slow time down for her, and thus prolong the amount of time that she remains alive."
+  npc "Now, what I need you to do is find a mage by the name of Zandar Horfyre. He has spent many years studying magical illness. Take the list to him and ask him if he knows what ails the Queen, please."
+  player "That doesn't sound too difficult, where will I find him."
+  npc "I believe he now resides in the Dark Wizards' tower near Falador, and please hurry. I fear the Queen doesn't have much time left!"
+  end
+
+ft1_nuff_40:
+  npc "You're back soon! Did you find out what ails the Fairy Queen?"
+  if owns fairy_symptoms_list -> ft1_nuff_has_list
+  player "No, I'm afraid I've lost the list of symptoms you gave me."
+  ifnot slots >= 1 -> ft1_inv_full
+  npc "Well not to worry, I have a copy of it here."
+  give fairy_symptoms_list 1
+  objbox fairy_symptoms_list "Fairy Nuff hands you another copy of the symptoms list."
+  end
+
+ft1_nuff_has_list:
+  player "Not yet, I still need to speak to Zandar Horfyre."
+  npc "Please hurry! You can find him in the Dark Wizards' tower west of Falador."
+  end
+
+ft1_nuff_wait:
+  npc "Please hurry and defeat the Tanglefoot! I fear the Queen doesn't have much time left!"
+  end
+
+ft1_nuff_80:
+  ifnot has fairy_queen_secateurs -> ft1_nuff_wait
+  player "I did it! I've got the Fairy Queens' enchanted secateurs!"
+  npc "That's fantastic! You'd better take them to the Fairy Godfather though; he'd be cross if he knew you brought them to me first. But, come back to me once the queen has had a chance to recover. I'm sure she'll want to thank you personally."
+  end
+
+ft1_nuff_done:
+  goto ft2_nuff
+
+ft1_read_symptoms:
+  objbox fairy_symptoms_list "List of Fairy Queen's Symptoms: Extremely weak, slow discorporation of ethereal body, drifting in and out of coma, shallow breath, fading magical energy, high fever."
+  end
+
+# --- Dark Wizards' Tower: Zandar Horfyre ---
+
+ft1_zandar:
+  if var progress >= 50 -> ft1_zandar_after
+  ifnot var progress == 40 -> ft1_zandar_idle
+  player "Hello, I need your help."
+  npc "And why should I help you, fool? You attack my brethren and I, and then you demand my help! I think not!"
+  player "But Fairy Nuff said you would help me!"
+  npc "Fairy Nuff sent you!"
+  npc "How is she? I owe her a great deal, she saved me from a mortal injury I sustained when I was investigating the nature of Otherworldly beings. So, how can I help?"
+  player "The Fairy Queen is extremely ill. She was in a battle with a Tanglefoot and her injuries have resulted in her being in a coma."
+  npc "This is grave news indeed!"
+  npc "You think the Tanglefoot is responsible? I don't see how that could be. A Tanglefoot will normally kill its victim outright...unless...hmmm...I wonder..."
+  npc "I don't suppose you could give me more details about the Fairy Queen's condition, could you?"
+  ifnot has fairy_symptoms_list -> ft1_zandar_nolist
+  player "Fairy Nuff gave me a list of her symptoms. Here, have a look at it."
+  npc "Hmm...yes...slow discorporation of ethereal body, eh? Hmm...I think I know what the problem might be."
+  player "You do? That's great! What is it?"
+  npc "From what I know about fairies, their basic lifeforce is pure magic. Much as we humans would refer to our souls as our life essence, so too does a fairy have a life essence of pure magic."
+  npc "You could actually refer to fairies as magic embodied and not be wrong."
+  player "Yes, but about the Fairy Queen?"
+  npc "Patience, I'm getting to that. It appears the Fairy Queen has lost a large part, indeed the majority, of her life essence. Either it was drained from her by the Tanglefoot or she did it voluntarily."
+  npc "Although why she would do that is beyond me."
+  player "So I guess I need to go and kill this Tanglefoot and get back her magic essence if I am to help her?"
+  ifnot has fairy_symptoms_list -> ft1_zandar_nolist
+  take fairy_symptoms_list 1
+  set progress 50
+  npc "Yes, but if I were you I would seek Malignus Mortifer, the necromancer. He's been seen near Port Sarim with his followers recently. I believe he once fought a Tanglefoot."
+  player "Malignus Mortifer. Okay, thanks very much."
+  npc "Don't mention it, and give my regards to Nuff, when you see her next."
+  end
+
+ft1_zandar_nolist:
+  player "Fairy Nuff gave me a list of her symptoms, but I don't have it with me."
+  npc "Well, I can't diagnose the problem without knowing the symptoms. You'd better go and find that list, or get Fairy Nuff to give you another one."
+  end
+
+ft1_zandar_after:
+  npc "Go speak to Malignus Mortifer near Port Sarim. He knows how to fight a Tanglefoot."
+  end
+
+ft1_zandar_idle:
+  npc "Leave me alone, fool! I have important research to attend to."
+  end
+
+# --- Draynor Manor grave dig (entered from creature_of_fenkenstrain.qst cf_dig) ---
+
+ft1_dig:
+  ifnot in ft1_grave -> mole_dig
+  if owns fairy_skull -> ft1_dig_already
+  ifnot slots >= 1 -> ft1_inv_full
+  give fairy_skull 1
+  objbox fairy_skull "You dig up a skull from the grave."
+  end
+
+ft1_dig_already:
+  mes "You don't find anything. You seem to remember already having a skull from this grave."
+  end
+
+# --- Malignius Mortifer ---
+
+ft1_mortifer:
+  if var progress >= 90 -> ft1_mortifer_done_menu
+  if var progress >= 60 -> ft1_mortifer_60_menu
+  if var progress == 50 -> ft1_mortifer_50_menu
+  npc "So, your curiosity leads you to speak to me?"
+  menu "What would you like to say?"
+    "Who are you and what are you doing here?" -> ft1_mortifer_who
+    "Where can I get clothes like those?" -> ft1_mortifer_clothes
+
+ft1_mortifer_50_menu:
+  if var ft1_mortifer_asked == 1 -> ft1_mortifer_50_again_menu
+  npc "So, your curiosity leads you to speak to me?"
+  menu "What would you like to say?"
+    "Who are you and what are you doing here?" -> ft1_mortifer_who
+    "I need help with fighting a Tanglefoot." -> ft1_mortifer_ask
+    "Where can I get clothes like those?" -> ft1_mortifer_clothes
+
+ft1_mortifer_50_again_menu:
+  npc "So, your curiosity leads you to speak to me?"
+  menu "What would you like to say?"
+    "Who are you and what are you doing here?" -> ft1_mortifer_who
+    "I was asking you about fighting a Tanglefoot..." -> ft1_mortifer_skull_check
+    "Where can I get clothes like those?" -> ft1_mortifer_clothes
+
+ft1_mortifer_60_menu:
+  npc "So, your curiosity leads you to speak to me?"
+  menu "What would you like to say?"
+    "Who are you and what are you doing here?" -> ft1_mortifer_who
+    "I was asking you about fighting a Tanglefoot..." -> ft1_mortifer_remind
+    "Where can I get clothes like those?" -> ft1_mortifer_clothes
+
+ft1_mortifer_done_menu:
+  npc "So, your curiosity leads you to speak to me?"
+  menu "What would you like to say?"
+    "About those enchanted secateurs again..." -> ft1_mortifer_buy
+    "Who are you and what are you doing here?" -> ft1_mortifer_who
+    "Where can I get clothes like those?" -> ft1_mortifer_clothes
+
+ft1_mortifer_who:
+  player "Who are you and what are you doing here?"
+  npc "I am the great Malignius Mortifer, master of necromancy! Now leave me to my studies."
+  end
+
+ft1_mortifer_clothes:
+  player "Where can I get clothes like those?"
+  npc "Do not mock my robes, mortal!"
+  end
+
+ft1_mortifer_ask:
+  player "I need help with fighting a Tanglefoot. Can you help me?"
+  npc "Almost certainly, I am a great practitioner of the magic arts, after all."
+  player "Great, thanks. I was told by Zandar Horfyre that you fought one once."
+  npc "That is true and an epic battle it was too."
+  player "That's great! I presume you won as you are here to tell me about it, could you tell me how to defeat one, please?"
+  npc "Of course I won! As I've already stated I am a master of the magic arts."
+  npc "Why do you want to know how to kill a Tanglefoot?"
+  player "There is a Tanglefoot in the lost city of Zanaris and I have been asked to kill it."
+  npc "I see. Well I could tell you how to defeat your Tanglefoot, however I would need you to perform a little undertaking for me first."
+  player "What exactly did you have in mind?"
+  set ft1_mortifer_asked 1
+  npc "To the north-east of here is a haunted manor. Bring me a skull from a grave you find there and you shall have your answer."
+  if has fairy_skull -> ft1_mortifer_give_skull_first
+  player "I'll go and get it then."
+  npc "Fine, I'll see you soon."
+  end
+
+ft1_mortifer_give_skull_first:
+  player "Actually I have it right here."
+  npc "Excellent, hand it over then."
+  goto ft1_mortifer_take_skull
+
+ft1_mortifer_skull_check:
+  player "I was asking you about fighting a Tanglefoot..."
+  npc "So, have you brought me the skull?"
+  if has fairy_skull -> ft1_mortifer_have_skull
+  player "No, not yet."
+  npc "Well come and talk to me once you have it."
+  end
+
+ft1_mortifer_have_skull:
+  player "Yes, I have it right here."
+  goto ft1_mortifer_take_skull
+
+ft1_mortifer_take_skull:
+  ifnot has fairy_skull -> end
+  take fairy_skull 1
+  set progress 60
+  roll fairy_nature_item1 29
+  npc "Right then, to business. A Tanglefoot can not be harmed by might nor magic. The only weapon that can damage them are a pair of enchanted secateurs!"
+  player "Where can I get a pair of these enchanted secateurs?"
+  npc "You will have to make them... listen carefully and I'll tell you how."
+  goto ft1_mortifer_list
+
+ft1_mortifer_remind:
+  player "I was asking you about fighting a Tanglefoot..."
+  npc "I have already told you all I know about fighting a Tanglefoot. What more would you have of me?"
+  menu "Select an Option"
+    "Could you tell me how to kill a Tanglefoot again, please?" -> ft1_mortifer_remind_kill
+    "What did I need to take to the Nature Spirit again?" -> ft1_mortifer_remind_items
+
+ft1_mortifer_remind_kill:
+  player "Could you tell me how to kill a Tanglefoot again, please?"
+  npc "I guess so, forgot to take notes did you? Well, listen carefully this time."
+  npc "You will need to enchant a pair of secateurs. Only these can harm a Tanglefoot."
+  player "Great, thanks very much."
+  end
+
+ft1_mortifer_remind_items:
+  player "What did I need to take to the Nature Spirit again?"
+  goto ft1_mortifer_list
+
+ft1_mortifer_list:
+  if var fairy_nature_item1 == 1 -> ft1_ml_1
+  if var fairy_nature_item1 == 2 -> ft1_ml_2
+  if var fairy_nature_item1 == 3 -> ft1_ml_3
+  if var fairy_nature_item1 == 4 -> ft1_ml_4
+  if var fairy_nature_item1 == 5 -> ft1_ml_5
+  if var fairy_nature_item1 == 6 -> ft1_ml_6
+  if var fairy_nature_item1 == 7 -> ft1_ml_7
+  if var fairy_nature_item1 == 8 -> ft1_ml_8
+  if var fairy_nature_item1 == 9 -> ft1_ml_9
+  if var fairy_nature_item1 == 10 -> ft1_ml_10
+  if var fairy_nature_item1 == 11 -> ft1_ml_11
+  if var fairy_nature_item1 == 12 -> ft1_ml_12
+  if var fairy_nature_item1 == 13 -> ft1_ml_13
+  if var fairy_nature_item1 == 14 -> ft1_ml_14
+  if var fairy_nature_item1 == 15 -> ft1_ml_15
+  if var fairy_nature_item1 == 16 -> ft1_ml_16
+  if var fairy_nature_item1 == 17 -> ft1_ml_17
+  if var fairy_nature_item1 == 18 -> ft1_ml_18
+  if var fairy_nature_item1 == 19 -> ft1_ml_19
+  if var fairy_nature_item1 == 20 -> ft1_ml_20
+  if var fairy_nature_item1 == 21 -> ft1_ml_21
+  if var fairy_nature_item1 == 22 -> ft1_ml_22
+  if var fairy_nature_item1 == 23 -> ft1_ml_23
+  if var fairy_nature_item1 == 24 -> ft1_ml_24
+  if var fairy_nature_item1 == 25 -> ft1_ml_25
+  if var fairy_nature_item1 == 26 -> ft1_ml_26
+  if var fairy_nature_item1 == 27 -> ft1_ml_27
+  if var fairy_nature_item1 == 28 -> ft1_ml_28
+  goto ft1_ml_29
+
+ft1_ml_1:
+  set fairy_nature_item2 2
+  set fairy_nature_item3 3
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some white berries, a Mort myre pear and a Mort myre stem."
+  goto ft1_mortifer_ceremony
+ft1_ml_2:
+  set fairy_nature_item2 3
+  set fairy_nature_item3 4
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a Mort myre pear, a Mort myre stem and a Mort myre fungus."
+  goto ft1_mortifer_ceremony
+ft1_ml_3:
+  set fairy_nature_item2 4
+  set fairy_nature_item3 5
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a Mort myre stem, a Mort myre fungus and a nature talisman."
+  goto ft1_mortifer_ceremony
+ft1_ml_4:
+  set fairy_nature_item2 5
+  set fairy_nature_item3 6
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a Mort myre fungus, a nature talisman and a clean avantoe."
+  goto ft1_mortifer_ceremony
+ft1_ml_5:
+  set fairy_nature_item2 6
+  set fairy_nature_item3 7
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a nature talisman, a clean avantoe and a clean irit leaf."
+  goto ft1_mortifer_ceremony
+ft1_ml_6:
+  set fairy_nature_item2 7
+  set fairy_nature_item3 8
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a clean avantoe, a clean irit leaf and a blue dragon scale."
+  goto ft1_mortifer_ceremony
+ft1_ml_7:
+  set fairy_nature_item2 8
+  set fairy_nature_item3 9
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a clean irit leaf, a blue dragon scale and a proboscis."
+  goto ft1_mortifer_ceremony
+ft1_ml_8:
+  set fairy_nature_item2 9
+  set fairy_nature_item3 10
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a blue dragon scale, a proboscis and some jangerberries."
+  goto ft1_mortifer_ceremony
+ft1_ml_9:
+  set fairy_nature_item2 10
+  set fairy_nature_item3 11
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a proboscis, some jangerberries and a potato cactus."
+  goto ft1_mortifer_ceremony
+ft1_ml_10:
+  set fairy_nature_item2 11
+  set fairy_nature_item3 12
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some jangerberries, a potato cactus and a crushed gem."
+  goto ft1_mortifer_ceremony
+ft1_ml_11:
+  set fairy_nature_item2 12
+  set fairy_nature_item3 13
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a potato cactus, a crushed gem and a clean snapdragon."
+  goto ft1_mortifer_ceremony
+ft1_ml_12:
+  set fairy_nature_item2 13
+  set fairy_nature_item3 14
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a crushed gem, a clean snapdragon and a bucket of supercompost."
+  goto ft1_mortifer_ceremony
+ft1_ml_13:
+  set fairy_nature_item2 14
+  set fairy_nature_item3 15
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a clean snapdragon, a bucket of supercompost and some clean volencia moss."
+  goto ft1_mortifer_ceremony
+ft1_ml_14:
+  set fairy_nature_item2 15
+  set fairy_nature_item3 16
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a bucket of supercompost, some clean volencia moss and some babydragon bones."
+  goto ft1_mortifer_ceremony
+ft1_ml_15:
+  set fairy_nature_item2 16
+  set fairy_nature_item3 17
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some clean volencia moss, some babydragon bones and an uncut diamond."
+  goto ft1_mortifer_ceremony
+ft1_ml_16:
+  set fairy_nature_item2 17
+  set fairy_nature_item3 18
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some babydragon bones, an uncut diamond and a raw cave eel."
+  goto ft1_mortifer_ceremony
+ft1_ml_17:
+  set fairy_nature_item2 18
+  set fairy_nature_item3 19
+  npc "Obviously you will need a pair of secateurs, you will also need to gather an uncut diamond, a raw cave eel and some edible seaweed."
+  goto ft1_mortifer_ceremony
+ft1_ml_18:
+  set fairy_nature_item2 19
+  set fairy_nature_item3 20
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a raw cave eel, some edible seaweed and an unopened oyster."
+  goto ft1_mortifer_ceremony
+ft1_ml_19:
+  set fairy_nature_item2 20
+  set fairy_nature_item3 21
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some edible seaweed, an unopened oyster and some charcoal."
+  goto ft1_mortifer_ceremony
+ft1_ml_20:
+  set fairy_nature_item2 21
+  set fairy_nature_item3 22
+  npc "Obviously you will need a pair of secateurs, you will also need to gather an unopened oyster, some charcoal and a red vine worm."
+  goto ft1_mortifer_ceremony
+ft1_ml_21:
+  set fairy_nature_item2 22
+  set fairy_nature_item3 23
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some charcoal, a red vine worm and a fat snail."
+  goto ft1_mortifer_ceremony
+ft1_ml_22:
+  set fairy_nature_item2 23
+  set fairy_nature_item3 24
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a red vine worm, a fat snail and some red spiders' eggs."
+  goto ft1_mortifer_ceremony
+ft1_ml_23:
+  set fairy_nature_item2 24
+  set fairy_nature_item3 25
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a fat snail, some red spiders' eggs and a raw slimy eel."
+  goto ft1_mortifer_ceremony
+ft1_ml_24:
+  set fairy_nature_item2 25
+  set fairy_nature_item3 26
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some red spiders' eggs, a raw slimy eel and some grapes."
+  goto ft1_mortifer_ceremony
+ft1_ml_25:
+  set fairy_nature_item2 26
+  set fairy_nature_item3 27
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a raw slimy eel, some grapes and an uncut ruby."
+  goto ft1_mortifer_ceremony
+ft1_ml_26:
+  set fairy_nature_item2 27
+  set fairy_nature_item3 28
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some grapes, an uncut ruby and some Jogre bones."
+  goto ft1_mortifer_ceremony
+ft1_ml_27:
+  set fairy_nature_item2 28
+  set fairy_nature_item3 29
+  npc "Obviously you will need a pair of secateurs, you will also need to gather an uncut ruby, some Jogre bones and a king worm."
+  goto ft1_mortifer_ceremony
+ft1_ml_28:
+  set fairy_nature_item2 29
+  set fairy_nature_item3 30
+  npc "Obviously you will need a pair of secateurs, you will also need to gather some Jogre bones, a king worm and some snape grass."
+  goto ft1_mortifer_ceremony
+ft1_ml_29:
+  set fairy_nature_item2 30
+  set fairy_nature_item3 31
+  npc "Obviously you will need a pair of secateurs, you will also need to gather a king worm, some snape grass and a lime."
+  goto ft1_mortifer_ceremony
+
+ft1_mortifer_ceremony:
+  npc "Take them to the Nature Spirit and ask him to perform the ceremony of Phasma Phasmatis Natura."
+  player "Phasma Phasmatis Natura. Got it! Is that all?"
+  npc "Yes, that's all. You'll be able to use those secateurs to kill the monster."
+  player "Great, thanks very much."
+  end
+
+ft1_mortifer_buy:
+  player "About those enchanted secateurs again..."
+  npc "What now, can't you just leave me alone to practice my art?"
+  menu "Select an Option"
+    "Can I get another set of enchanted secateurs?" -> ft1_mortifer_buy_ask
+    "Sorry to have bothered you." -> ft1_mortifer_buy_sorry
+
+ft1_mortifer_buy_sorry:
+  player "Sorry to have bothered you."
+  npc "That's ok, I shouldn't have been so abrupt with you."
+  end
+
+ft1_mortifer_buy_ask:
+  player "Can I get another set of enchanted secateurs?"
+  npc "Well I guess it's your lucky day! Since your last visit I've been thinking, I never use my enchanted secateurs anymore, I could sell them to you, if you like."
+  player "That's great!"
+  player "How much would they cost?"
+  npc "I could let you have them for a mere 40,000 gp."
+  menu "Select an Option"
+    "40,000! That's outrageous!" -> ft1_mortifer_buy_no
+    "That's too expensive for me I'm afraid." -> ft1_mortifer_buy_no2
+    "Ok, great." -> ft1_mortifer_buy_ok
+
+ft1_mortifer_buy_no:
+  player "40,000! That's outrageous!"
+  npc "Well, that's my price. If you change your mind, you can come back and talk to me. Good day."
+  end
+
+ft1_mortifer_buy_no2:
+  player "That's too expensive for me I'm afraid."
+  npc "Well, that's my price. If you change your mind, you can come back and talk to me. Good day."
+  end
+
+ft1_mortifer_buy_ok:
+  player "Ok, great."
+  ifnot has coins 40000 -> ft1_mortifer_buy_poor
+  ifnot slots >= 1 -> ft1_mortifer_buy_full
+  take coins 40000
+  give fairy_enchanted_secateurs 1
+  npc "A pleasure doing business with you."
+  end
+
+ft1_mortifer_buy_full:
+  npc "You don't have room to hold them. Stop wasting my time."
+  end
+
+ft1_mortifer_buy_poor:
+  npc "You don't have 40,000 gp with you! Do you take me for a fool?"
+  player "Sorry, I didn't realise. I'll have to visit a bank."
+  npc "Fine, I might see you later then."
+  end
+
+# --- Nature Grotto: Nature Spirit (entered from nature_spirit.qst) ---
+
+ft1_grotto_spawn:
+  spawn filliman_tarlock_ns 3441 9738 1
+  end
+
+ft1_nature_spirit:
+  if worn amulet_of_ghostspeak -> ft1_ns_speak
+  if worn amulet_of_ghostspeak_enchanted -> ft1_ns_speak
+  npc "Ahhrs Oooohh arhhhhAHhhh."
+  end
+
+ft1_ns_speak:
+  if var progress == 70 -> ft1_ns_reclaim
+  npc "Welcome back, my friend. I sensed that you require my help and so I have once more returned."
+  player "Thank you! I need your help in enchanting a pair of secateurs."
+  npc "Secateurs? That's a strange thing to enchant. Would you care to inform me why you need them?"
+  player "Sure. A Tanglefoot has invaded the fairy kingdom of Zanaris and the only way I can fight it is with a pair of enchanted secateurs, apparently."
+  npc "Ah, a Tanglefoot! Your information is correct, secateurs that have been blessed by a Nature Spirit are the only weapons that can harm such a terrible creature."
+  npc "I shall be glad to help you. Do you have all of the required items for the ceremony?"
+  goto ft1_ns_check
+
+ft1_ns_reclaim:
+  if owns fairy_enchanted_secateurs -> ft1_ns_already
+  npc "Hello, adventurer. Why have you returned so soon after your last visit?"
+  player "I'm glad you're here. I'm afraid I've lost the secateurs you enchanted for me."
+  npc "That's alright; if you bring me the components for the spell, I'll enchant another pair for you. Would you happen to have all of the required items for the ceremony with you now?"
+  goto ft1_ns_check
+
+ft1_ns_already:
+  npc "Good luck with your battle against the Tanglefoot, my friend!"
+  end
+
+ft1_ns_check:
+  ifnot has secateurs -> ft1_ns_missing
+  if var fairy_nature_item1 == 1 -> ft1_ns_c1
+  if var fairy_nature_item1 == 2 -> ft1_ns_c2
+  if var fairy_nature_item1 == 3 -> ft1_ns_c3
+  if var fairy_nature_item1 == 4 -> ft1_ns_c4
+  if var fairy_nature_item1 == 5 -> ft1_ns_c5
+  if var fairy_nature_item1 == 6 -> ft1_ns_c6
+  if var fairy_nature_item1 == 7 -> ft1_ns_c7
+  if var fairy_nature_item1 == 8 -> ft1_ns_c8
+  if var fairy_nature_item1 == 9 -> ft1_ns_c9
+  if var fairy_nature_item1 == 10 -> ft1_ns_c10
+  if var fairy_nature_item1 == 11 -> ft1_ns_c11
+  if var fairy_nature_item1 == 12 -> ft1_ns_c12
+  if var fairy_nature_item1 == 13 -> ft1_ns_c13
+  if var fairy_nature_item1 == 14 -> ft1_ns_c14
+  if var fairy_nature_item1 == 15 -> ft1_ns_c15
+  if var fairy_nature_item1 == 16 -> ft1_ns_c16
+  if var fairy_nature_item1 == 17 -> ft1_ns_c17
+  if var fairy_nature_item1 == 18 -> ft1_ns_c18
+  if var fairy_nature_item1 == 19 -> ft1_ns_c19
+  if var fairy_nature_item1 == 20 -> ft1_ns_c20
+  if var fairy_nature_item1 == 21 -> ft1_ns_c21
+  if var fairy_nature_item1 == 22 -> ft1_ns_c22
+  if var fairy_nature_item1 == 23 -> ft1_ns_c23
+  if var fairy_nature_item1 == 24 -> ft1_ns_c24
+  if var fairy_nature_item1 == 25 -> ft1_ns_c25
+  if var fairy_nature_item1 == 26 -> ft1_ns_c26
+  if var fairy_nature_item1 == 27 -> ft1_ns_c27
+  if var fairy_nature_item1 == 28 -> ft1_ns_c28
+  goto ft1_ns_c29
+
+ft1_ns_c1:
+  ifnot has white_berries & has mortmyrepear & has mortmyrebuddingstem -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c2:
+  ifnot has mortmyrepear & has mortmyrebuddingstem & has mortmyremushroom -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c3:
+  ifnot has mortmyrebuddingstem & has mortmyremushroom & has nature_talisman -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c4:
+  ifnot has mortmyremushroom & has nature_talisman & has avantoe -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c5:
+  ifnot has nature_talisman & has avantoe & has irit_leaf -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c6:
+  ifnot has avantoe & has irit_leaf & has blue_dragon_scale -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c7:
+  ifnot has irit_leaf & has blue_dragon_scale & has mosquito_proboscis -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c8:
+  ifnot has blue_dragon_scale & has mosquito_proboscis & has jangerberries -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c9:
+  ifnot has mosquito_proboscis & has jangerberries & has cactus_potato -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c10:
+  ifnot has jangerberries & has cactus_potato & has crushed_gemstone -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c11:
+  ifnot has cactus_potato & has crushed_gemstone & has snapdragon -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c12:
+  ifnot has crushed_gemstone & has snapdragon & has bucket_supercompost -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c13:
+  ifnot has snapdragon & has bucket_supercompost & has volencia_moss -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c14:
+  ifnot has bucket_supercompost & has volencia_moss & has babydragon_bones -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c15:
+  ifnot has volencia_moss & has babydragon_bones & has uncut_diamond -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c16:
+  ifnot has babydragon_bones & has uncut_diamond & has raw_cave_eel -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c17:
+  ifnot has uncut_diamond & has raw_cave_eel & has edible_seaweed -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c18:
+  ifnot has raw_cave_eel & has edible_seaweed & has oystershell -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c19:
+  ifnot has edible_seaweed & has oystershell & has charcoal -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c20:
+  ifnot has oystershell & has charcoal & has red_vine_worm -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c21:
+  ifnot has charcoal & has red_vine_worm & has snail_corpse3 -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c22:
+  ifnot has red_vine_worm & has snail_corpse3 & has red_spiders_eggs -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c23:
+  ifnot has snail_corpse3 & has red_spiders_eggs & has mort_slimey_eel -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c24:
+  ifnot has red_spiders_eggs & has mort_slimey_eel & has grapes -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c25:
+  ifnot has mort_slimey_eel & has grapes & has uncut_ruby -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c26:
+  ifnot has grapes & has uncut_ruby & has tbwt_jogre_bones -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c27:
+  ifnot has uncut_ruby & has tbwt_jogre_bones & has king_worm -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c28:
+  ifnot has tbwt_jogre_bones & has king_worm & has snape_grass -> ft1_ns_missing
+  goto ft1_ns_begin
+ft1_ns_c29:
+  ifnot has king_worm & has snape_grass & has lime -> ft1_ns_missing
+  goto ft1_ns_begin
+
+ft1_ns_missing:
+  player "No, I still need to collect some things."
+  npc "Alright, my friend. Return to me when you have all that is required. I shall be waiting."
+  end
+
+ft1_ns_begin:
+  player "Yes, I have everything right here."
+  npc "Then let us begin..."
+  ifnot has secateurs -> ft1_ns_missing
+  if var fairy_nature_item1 == 1 -> ft1_ns_t1
+  if var fairy_nature_item1 == 2 -> ft1_ns_t2
+  if var fairy_nature_item1 == 3 -> ft1_ns_t3
+  if var fairy_nature_item1 == 4 -> ft1_ns_t4
+  if var fairy_nature_item1 == 5 -> ft1_ns_t5
+  if var fairy_nature_item1 == 6 -> ft1_ns_t6
+  if var fairy_nature_item1 == 7 -> ft1_ns_t7
+  if var fairy_nature_item1 == 8 -> ft1_ns_t8
+  if var fairy_nature_item1 == 9 -> ft1_ns_t9
+  if var fairy_nature_item1 == 10 -> ft1_ns_t10
+  if var fairy_nature_item1 == 11 -> ft1_ns_t11
+  if var fairy_nature_item1 == 12 -> ft1_ns_t12
+  if var fairy_nature_item1 == 13 -> ft1_ns_t13
+  if var fairy_nature_item1 == 14 -> ft1_ns_t14
+  if var fairy_nature_item1 == 15 -> ft1_ns_t15
+  if var fairy_nature_item1 == 16 -> ft1_ns_t16
+  if var fairy_nature_item1 == 17 -> ft1_ns_t17
+  if var fairy_nature_item1 == 18 -> ft1_ns_t18
+  if var fairy_nature_item1 == 19 -> ft1_ns_t19
+  if var fairy_nature_item1 == 20 -> ft1_ns_t20
+  if var fairy_nature_item1 == 21 -> ft1_ns_t21
+  if var fairy_nature_item1 == 22 -> ft1_ns_t22
+  if var fairy_nature_item1 == 23 -> ft1_ns_t23
+  if var fairy_nature_item1 == 24 -> ft1_ns_t24
+  if var fairy_nature_item1 == 25 -> ft1_ns_t25
+  if var fairy_nature_item1 == 26 -> ft1_ns_t26
+  if var fairy_nature_item1 == 27 -> ft1_ns_t27
+  if var fairy_nature_item1 == 28 -> ft1_ns_t28
+  goto ft1_ns_t29
+
+ft1_ns_t1:
+  ifnot has white_berries & has mortmyrepear & has mortmyrebuddingstem -> ft1_ns_missing
+  take white_berries 1
+  take mortmyrepear 1
+  take mortmyrebuddingstem 1
+  goto ft1_ns_finish
+ft1_ns_t2:
+  ifnot has mortmyrepear & has mortmyrebuddingstem & has mortmyremushroom -> ft1_ns_missing
+  take mortmyrepear 1
+  take mortmyrebuddingstem 1
+  take mortmyremushroom 1
+  goto ft1_ns_finish
+ft1_ns_t3:
+  ifnot has mortmyrebuddingstem & has mortmyremushroom & has nature_talisman -> ft1_ns_missing
+  take mortmyrebuddingstem 1
+  take mortmyremushroom 1
+  take nature_talisman 1
+  goto ft1_ns_finish
+ft1_ns_t4:
+  ifnot has mortmyremushroom & has nature_talisman & has avantoe -> ft1_ns_missing
+  take mortmyremushroom 1
+  take nature_talisman 1
+  take avantoe 1
+  goto ft1_ns_finish
+ft1_ns_t5:
+  ifnot has nature_talisman & has avantoe & has irit_leaf -> ft1_ns_missing
+  take nature_talisman 1
+  take avantoe 1
+  take irit_leaf 1
+  goto ft1_ns_finish
+ft1_ns_t6:
+  ifnot has avantoe & has irit_leaf & has blue_dragon_scale -> ft1_ns_missing
+  take avantoe 1
+  take irit_leaf 1
+  take blue_dragon_scale 1
+  goto ft1_ns_finish
+ft1_ns_t7:
+  ifnot has irit_leaf & has blue_dragon_scale & has mosquito_proboscis -> ft1_ns_missing
+  take irit_leaf 1
+  take blue_dragon_scale 1
+  take mosquito_proboscis 1
+  goto ft1_ns_finish
+ft1_ns_t8:
+  ifnot has blue_dragon_scale & has mosquito_proboscis & has jangerberries -> ft1_ns_missing
+  take blue_dragon_scale 1
+  take mosquito_proboscis 1
+  take jangerberries 1
+  goto ft1_ns_finish
+ft1_ns_t9:
+  ifnot has mosquito_proboscis & has jangerberries & has cactus_potato -> ft1_ns_missing
+  take mosquito_proboscis 1
+  take jangerberries 1
+  take cactus_potato 1
+  goto ft1_ns_finish
+ft1_ns_t10:
+  ifnot has jangerberries & has cactus_potato & has crushed_gemstone -> ft1_ns_missing
+  take jangerberries 1
+  take cactus_potato 1
+  take crushed_gemstone 1
+  goto ft1_ns_finish
+ft1_ns_t11:
+  ifnot has cactus_potato & has crushed_gemstone & has snapdragon -> ft1_ns_missing
+  take cactus_potato 1
+  take crushed_gemstone 1
+  take snapdragon 1
+  goto ft1_ns_finish
+ft1_ns_t12:
+  ifnot has crushed_gemstone & has snapdragon & has bucket_supercompost -> ft1_ns_missing
+  take crushed_gemstone 1
+  take snapdragon 1
+  take bucket_supercompost 1
+  goto ft1_ns_finish
+ft1_ns_t13:
+  ifnot has snapdragon & has bucket_supercompost & has volencia_moss -> ft1_ns_missing
+  take snapdragon 1
+  take bucket_supercompost 1
+  take volencia_moss 1
+  goto ft1_ns_finish
+ft1_ns_t14:
+  ifnot has bucket_supercompost & has volencia_moss & has babydragon_bones -> ft1_ns_missing
+  take bucket_supercompost 1
+  take volencia_moss 1
+  take babydragon_bones 1
+  goto ft1_ns_finish
+ft1_ns_t15:
+  ifnot has volencia_moss & has babydragon_bones & has uncut_diamond -> ft1_ns_missing
+  take volencia_moss 1
+  take babydragon_bones 1
+  take uncut_diamond 1
+  goto ft1_ns_finish
+ft1_ns_t16:
+  ifnot has babydragon_bones & has uncut_diamond & has raw_cave_eel -> ft1_ns_missing
+  take babydragon_bones 1
+  take uncut_diamond 1
+  take raw_cave_eel 1
+  goto ft1_ns_finish
+ft1_ns_t17:
+  ifnot has uncut_diamond & has raw_cave_eel & has edible_seaweed -> ft1_ns_missing
+  take uncut_diamond 1
+  take raw_cave_eel 1
+  take edible_seaweed 1
+  goto ft1_ns_finish
+ft1_ns_t18:
+  ifnot has raw_cave_eel & has edible_seaweed & has oystershell -> ft1_ns_missing
+  take raw_cave_eel 1
+  take edible_seaweed 1
+  take oystershell 1
+  goto ft1_ns_finish
+ft1_ns_t19:
+  ifnot has edible_seaweed & has oystershell & has charcoal -> ft1_ns_missing
+  take edible_seaweed 1
+  take oystershell 1
+  take charcoal 1
+  goto ft1_ns_finish
+ft1_ns_t20:
+  ifnot has oystershell & has charcoal & has red_vine_worm -> ft1_ns_missing
+  take oystershell 1
+  take charcoal 1
+  take red_vine_worm 1
+  goto ft1_ns_finish
+ft1_ns_t21:
+  ifnot has charcoal & has red_vine_worm & has snail_corpse3 -> ft1_ns_missing
+  take charcoal 1
+  take red_vine_worm 1
+  take snail_corpse3 1
+  goto ft1_ns_finish
+ft1_ns_t22:
+  ifnot has red_vine_worm & has snail_corpse3 & has red_spiders_eggs -> ft1_ns_missing
+  take red_vine_worm 1
+  take snail_corpse3 1
+  take red_spiders_eggs 1
+  goto ft1_ns_finish
+ft1_ns_t23:
+  ifnot has snail_corpse3 & has red_spiders_eggs & has mort_slimey_eel -> ft1_ns_missing
+  take snail_corpse3 1
+  take red_spiders_eggs 1
+  take mort_slimey_eel 1
+  goto ft1_ns_finish
+ft1_ns_t24:
+  ifnot has red_spiders_eggs & has mort_slimey_eel & has grapes -> ft1_ns_missing
+  take red_spiders_eggs 1
+  take mort_slimey_eel 1
+  take grapes 1
+  goto ft1_ns_finish
+ft1_ns_t25:
+  ifnot has mort_slimey_eel & has grapes & has uncut_ruby -> ft1_ns_missing
+  take mort_slimey_eel 1
+  take grapes 1
+  take uncut_ruby 1
+  goto ft1_ns_finish
+ft1_ns_t26:
+  ifnot has grapes & has uncut_ruby & has tbwt_jogre_bones -> ft1_ns_missing
+  take grapes 1
+  take uncut_ruby 1
+  take tbwt_jogre_bones 1
+  goto ft1_ns_finish
+ft1_ns_t27:
+  ifnot has uncut_ruby & has tbwt_jogre_bones & has king_worm -> ft1_ns_missing
+  take uncut_ruby 1
+  take tbwt_jogre_bones 1
+  take king_worm 1
+  goto ft1_ns_finish
+ft1_ns_t28:
+  ifnot has tbwt_jogre_bones & has king_worm & has snape_grass -> ft1_ns_missing
+  take tbwt_jogre_bones 1
+  take king_worm 1
+  take snape_grass 1
+  goto ft1_ns_finish
+ft1_ns_t29:
+  ifnot has king_worm & has snape_grass & has lime -> ft1_ns_missing
+  take king_worm 1
+  take snape_grass 1
+  take lime 1
+  goto ft1_ns_finish
+
+ft1_ns_finish:
+  mes "Phasma Phasmatis Natura!"
+  swap secateurs fairy_enchanted_secateurs
+  if var progress == 60 -> ft1_ns_advance
+  goto ft1_ns_done
+
+ft1_ns_advance:
+  set progress 70
+  goto ft1_ns_done
+
+ft1_ns_done:
+  objbox fairy_enchanted_secateurs "The Nature Spirit enchants your secateurs!"
+  npc "It is done!"
+  npc "Farewell, adventurer and good luck with your coming battle."
+  end
+
+# --- Shady Grove & Tanglefoot ---
+
+ft1_gatekeeper:
+  player "What are you doing all the way over here? Shouldn't you be at the market door?"
+  npc "Yes, that's my usual spot, but the Godfather said I should be here, so here I am."
+  end
+
+ft1_grove_enter:
+  if var progress < 70 -> ft1_grove_not_ready
+  if var progress >= 80 -> ft1_grove_after
+  npc fairy_mindslayer_guard "I've received orders to let you through if you want. Good luck."
+  mesbox "You squeeze past the thorny vines into a small tunnel."
+  tele 2396 4379 0
+  spawn fairy_tanglefoot 2375 4390 0
+  end
+
+ft1_grove_not_ready:
+  npc fairy_mindslayer_guard "Hold on! The Godfather said not to let anyone through until they know how to fight the Tanglefoot."
+  end
+
+ft1_grove_after:
+  npc fairy_mindslayer_guard "Be careful in there, there are still some of those baby Tanglefootii around."
+  mesbox "You squeeze past the thorny vines into a small tunnel."
+  tele 2396 4379 0
+  if var progress == 80 -> ft1_grove_reclaim
+  end
+
+ft1_grove_reclaim:
+  if owns fairy_queen_secateurs -> end
+  ifnot slots >= 1 -> ft1_inv_full
+  give fairy_queen_secateurs 1
+  mesbox "You find the Fairy Queen's secateurs!"
+  end
+
+ft1_grove_exit:
+  mes "You squeeze back through the thorny vines."
+  despawn fairy_tanglefoot
+  tele 2400 4379 0
+  end
+
+ft1_tanglefoot_dead:
+  drop fairy_queen_secateurs 1
+  ifnot var progress == 70 -> end
+  set progress 80
+  end
+
+ft1_inv_full:
+  mes "You don't have enough inventory space."
+  end

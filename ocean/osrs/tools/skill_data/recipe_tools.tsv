@@ -1,0 +1,24 @@
+# wiki tool token (lowercase, links stripped)	objs (gameval any-of, ; separated)	source
+# Recipe `tools` strings split on "," and " and "; " or " joins alternatives into one any-of group.
+hammer	hammer	wiki Hammer
+knife	knife	wiki Knife
+chisel	chisel	wiki Chisel
+needle	needle;costumeneedle	wiki Needle; wiki Costume needle (works as a needle)
+costume needle	costumeneedle	wiki Costume needle
+tinderbox	tinderbox	wiki Tinderbox
+glassblowing pipe	glassblowingpipe	wiki Glassblowing pipe
+pestle and mortar	pestle_and_mortar	wiki Pestle and mortar
+ring mould	ring_mould	wiki Ring mould
+necklace mould	necklace_mould	wiki Necklace mould
+amulet mould	amulet_mould	wiki Amulet mould
+bracelet mould	jewl_bracelet_mould	wiki Bracelet mould
+tiara mould	tiara_mould	wiki Tiara mould
+ammo mould	ammo_mould	wiki Ammo mould
+double ammo mould	double_ammo_mould	wiki Double ammo mould
+holy mould	holy_symbol_mould	wiki Holy mould
+unholy mould	unholy_symbol_mould	wiki Unholy mould
+sickle mould	sickle_mould	wiki Sickle mould
+bolt mould	xbows_silver_bolt_mould	wiki Bolt mould
+conductor mould	fenk_lightning_mould	wiki Conductor mould
+demonic sigil mould	agrith_sigil_mould	wiki Demonic sigil mould
+rod mould	burgh_rod_clay	wiki Rod mould

@@ -1,0 +1,953 @@
+# Hazeel Cult. Dialogue and flow: wiki Transcript:Hazeel Cult (both sides), cache ids (hazeelcultquest, the hazeelcult_* varbits,
+# carnillean_dog_vis, the multinpc views). Progress is hazeelcultquest: 2 started, 3 Clivet's story, 4 the side chosen, 5 the poison
+# poured, 6 Alomone met (the transcript's varplayer 223 notes, 9 done the cache endstate); Ceril's side, which the transcript leaves
+# unnumbered, takes lostcity quest_hazeelcult's: 6 Alomone killed, 7 the armour returned. The side (lostcity %hazeelcult_side), the five
+# valves (lostcity %hazeelcult_valves, one var each) and whether Clivet's amulet was ever handed over are server vars. The valve
+# combination (wiki Hazeel Cult walkthrough: the valve north of the cave left, the four others right) is lostcity's: sewervalve3 rests
+# right and turns left, the others rest left and turn right; the raft counts the valves set right from the west (lostcity
+# count_correct_valves). Landings (lostcity): the hideout's end 0_40_151_46_28 = 2606,9692, back at the cave entrance 0_40_151_7_16 =
+# 2567,9680.
+# Not built: the player's name in "Well I'm [player name]."; the cupboard's open state (Open searches it); Scruffy's Pet and grave;
+# Jones led to the jail; Hazeel rising from his coffin; Ceril's "Ceril. How are you?" lines, Jones's and Alomone's lost-scroll lines,
+# whose conditions the transcript does not give; any item but the poison on Claus' range.
+# Rewards: wiki Hazeel Cult, Rewards: 1 QP, 1,500 Thieving XP (cache row), 2,000 coins; 5 coins for the armour on Ceril's side.
+quest quest_hazeelcult
+var hc_side 2
+var hc_v1 1
+var hc_v2 1
+var hc_v3 1
+var hc_v4 1
+var hc_v5 1
+var hc_mark 1
+reward coins 2000
+area hc_raft_entrance 2566 9678 2568 9681 0
+
+on talk sir_ceril_carnillean_vis -> hc_ceril
+on talk clivet_hazeel_cultist_vis -> hc_clivet
+on talk alomone_hazeel_cultist_1op -> hc_alomone
+on talk alomone_hazeel_cultist_2op -> hc_alomone
+on kill alomone_hazeel_cultist_2op -> hc_alomone_dead
+on talk butler_jones_hazeel_cultist_op -> hc_jones
+on talk guard_carnillean_vis -> hc_guard
+on talk carnillean_wife -> hc_henryeta
+on talk philipe_carnillean -> hc_philipe
+on talk claus_carnillean -> hc_claus
+on talk hazeel_cultist -> hc_cultist
+on talk hazeel_cultist_2 -> hc_cultist
+on oploc carnilleanrange "Inspect" -> hc_range
+on useloc poison carnilleanrange -> hc_range_poison
+on oploc hazeelsewerraft "Board" -> hc_raft
+on oploc sewervalve1 "Turn" -> hc_valve1
+on oploc sewervalve2 "Turn" -> hc_valve2
+on oploc sewervalve3 "Turn" -> hc_valve3
+on oploc sewervalve4 "Turn" -> hc_valve4
+on oploc sewervalve5 "Turn" -> hc_valve5
+on oploc hazeel_chest_closed "Search" -> hc_armour_chest
+on oploc hazeelcbshut "Open" -> hc_cupboard
+on oploc carnilleancrate "Search" -> hc_crate
+on oploc carnilleanbookcase_knock "Knock-at" -> hc_knock
+on oploc carnilleanshutchest_normal "Search" -> hc_chest
+on useloc carnilleanchestkey carnilleanshutchest_normal -> hc_chest_key
+
+hc_ceril:
+  if var progress == 9 -> hc_ceril_done
+  if var progress == 0 -> hc_ceril_start
+  if var hc_side == 2 -> hc_ceril_hazeel
+  if var progress == 7 -> hc_ceril_owed
+  if has carnillean_armour -> hc_ceril_armour
+  player "Hello, Ceril."
+  npc "That's Sir Ceril to you, you impudent scamp. Show a bit of respect to your betters. Now, shouldn't you be recovering my armour?"
+  player "Yeah yeah, I'm on it."
+  npc "Good. I suggest you start with that cave south of the city, near the Clock Tower. That is where the cult is based."
+  end
+
+hc_ceril_start:
+  player "Hello there."
+  npc "Blooming, thieving cultists! Why don't they leave me alone? String them all up, that's what I say!"
+  menu "Select an Option"
+    "What's wrong?" -> hc_ceril_wrong
+    "You probably deserve it." -> hc_ceril_deserve
+    "You seem uptight, I'll leave you alone." -> hc_ceril_uptight
+
+hc_ceril_wrong:
+  player "What's wrong?"
+  npc "It's those blooming cultists from the south! They keep breaking into my house!"
+  player "Have they taken much?"
+  npc "Well... no. They stole a suit of armour when they first broke in months ago, but they've been back four more times since then and taken nothing."
+  player "I see. And you are?"
+  npc "You don't know me? Why, I am Sir Ceril Carnillean! Mine is quite a famous bloodline, you know. We've played a vital role in the politics of Ardougne for many generations."
+  player "Maybe I can help you with these cultists?"
+  npc "Interesting... I suppose the authorities haven't been much help so far. Yes, very well. If you return the stolen armour, I will provide you with a modest cash reward!"
+  if combat >= 10 -> hc_ceril_offer
+  mesbox "Before starting this quest, be aware that your combat level is lower than the recommended level of 10."
+  goto hc_ceril_offer
+
+hc_ceril_offer:
+  menu "Start the Hazeel Cult quest?"
+    "Yes." -> hc_ceril_yes
+    "No." -> hc_ceril_no
+
+hc_ceril_yes:
+  player "Yes, of course, I'd be happy to help."
+  npc "That's very noble of you! Keep that attitude up and one day you might have the honour of working full-time for someone like me."
+  npc "Now, I caught a glimpse of the thieves leaving, but due to... uh... my cold, I was unable to give chase."
+  npc "What I do know is that they belong to some sort of cult. They seem to be based in a cave just south of the city, near the Clock Tower."
+  player "How do you know that?"
+  npc "My old butler, Higson, once followed them there. Unfortunately, the next night he died in his sleep."
+  player "That's awful!"
+  set progress 2
+  npc "No, it's okay. Jones, a replacement from the Servants' Guild, arrived the next day. He's been great - makes an excellent broth!"
+  player "Right... I'll see if I can find this cave."
+  end
+
+hc_ceril_no:
+  player "No thanks. I've got other plans."
+  npc "Well no wonder I'm the one with the big house and you're the one on the streets."
+  end
+
+hc_ceril_deserve:
+  player "You probably deserve it."
+  npc "And who are you to judge me? You look like a peasant anyway. I'm wasting my time talking to you."
+  end
+
+hc_ceril_uptight:
+  player "You seem uptight. I'll leave you alone."
+  npc "Yes, I doubt you could help anyway."
+  end
+
+hc_ceril_armour:
+  npc "You're back. Have you had any luck yet?"
+  player "Look! I've recovered your armour!"
+  npc "Well done! I must say I am very impressed! Come on, hand it over."
+  take carnillean_armour 1
+  mesbox "You give the armour to Ceril."
+  set hazeelcult_given_armour 1
+  npc "Before we send you on your way with your payment, I'll just get Jones to whip you up a batch of his special broth."
+  player "I'd rather not if it's all the same to you. Apparently Jones is in league with the cultists."
+  npc "What? Right! You! We're going to blooming well sort this out right now, once and for all!"
+  npc "Jones! This commoner says you had something to do with the cultists that stole my armour. What do you have to say for yourself?"
+  npc butler_jones_hazeel_cultist "Nothing to do with me, sir. I am, as you know, a loyal servant."
+  npc "Humph. Quite right too. I cannot fathom why this scoundrel would accuse you of such a crime without evidence to back up the accusations."
+  npc "Right, I have made a decision. I have given my word as a nobleman to reward you for your efforts in retrieving my armour, but I must also compensate Jones for this terrible slander."
+  npc "Now take this and leave! And don't darken my doorstep again!"
+  give coins 5
+  set progress 7
+  npc butler_jones_hazeel_cultist "Don't worry, sir, he won't be bothering us any more."
+  mesbox "Jones smirks at you. You are going to need more than words to prove his treachery."
+  end
+
+hc_ceril_owed:
+  player "Hey! You owe me money."
+  npc "I owe you nothing you scoundrel! Now get out or I'll have Jones throw you out!"
+  end
+
+hc_ceril_hazeel:
+  if var progress == 4 -> hc_ceril_no_luck
+  if var progress == 5 -> hc_ceril_scruffy
+  player "Hello, Ceril. How's things?"
+  npc "Sir Ceril! Sir! And things are terrible! Our beloved dog is dead, and I fear it's only a matter of time before those cultists strike again!"
+  player "Don't worry, I'm sure it will all be okay in the end."
+  end
+
+hc_ceril_no_luck:
+  npc "You're back. Have you had any luck yet?"
+  player "I'm afraid not, Ceril."
+  npc "That's Sir Ceril you blooming scoundrel! Show respect when addressing someone of my rank! I must say, I am a bit disapointed you haven't made any progress. Maybe I was wrong about you."
+  player "Yeah, well, just unlucky I guess."
+  end
+
+hc_ceril_scruffy:
+  player "Hello again."
+  if var hazeelcult_poison_success == 1 -> hc_ceril_misery
+  npc "Oh the inhumanity... the cruelty... the misery... the pain..."
+  npc "My son is a good boy, really, but how could he give his dinner to Scruffy without having the servants test it for poison first? How? How could he be so thoughtless and careless? He knows we are all under threat!"
+  player "Scruffy?"
+  npc "He's been with our family for twenty years... that's 140 in dog years! The poor dog... What did he ever do to deserve such a fate?"
+  player "Your dog got poisoned? That's not right."
+  npc "I agree! I hope whichever evildoer is responsible gets the full weight of the law brought upon them!"
+  player "Uh... yeah... me too."
+  set hazeelcult_poison_success 1
+  end
+
+hc_ceril_misery:
+  npc "Oh the misery... How could someone do something like this?"
+  player "Uh... I'm sure they won't get away with it..."
+  end
+
+hc_ceril_done:
+  player "Hello, Ceril."
+  npc "Hello again, adventurer! It's good to see you! If it wasn't for your quick thinking, the treacherous Jones would have probably poisoned my family and I by now! We are in your debt."
+  player "Don't worry about it! A good deed is its own reward. And that money didn't hurt either."
+  end
+
+hc_clivet:
+  if var progress == 2 -> hc_clivet_confront
+  if var progress == 3 -> hc_clivet_again
+  if var hc_side == 1 -> hc_clivet_leave
+  if var progress == 4 -> hc_clivet_mission
+  if var progress == 5 -> hc_clivet_scroll
+  if var progress == 6 -> hc_clivet_glory
+  end
+
+hc_clivet_confront:
+  player "Hello there. Who are you?"
+  npc "You can call me Clivet. What do you want, adventurer?"
+  player "Do you know the Carnilleans?"
+  npc "Carnilleans? Don't think I've ever heard of them."
+  player "Look, I know you're lying. I know all about your cult."
+  npc "Is that so? In that case, I'd say you'd be wise to leave now."
+  player "Unfortunately, I have a job to do. I'm not leaving until it's done."
+  npc "Ah, I see. That two-faced snob has made you fall for his propaganda, eh?"
+  player "What's that supposed to mean?"
+  npc "The Carnillean home does not belong to them. It was built long ago by the great Lord Hazeel, who once ruled over this entire region."
+  npc "Many years ago, the Carnilleans led a rebellion against Lord Hazeel and all who followed him. Under the cover of darkness, they stormed his home in an angry mob, torturing and butchering everyone they found."
+  npc "The following morning, the Carnillean forefathers moved into the empty household and claimed it as their own. They have grown fat on the hard work of Lord Hazeel ever since."
+  player "Right... And what happened to this Hazeel?"
+  npc "The foolish Carnilleans believed him dead. Unluckily for them, being an all-powerful Mahjarrat gave him access to powers and enchantments they knew nothing of."
+  npc "As they stormed his home, Lord Hazeel made preparations for his eventual return. We, his faithful followers, have been working to bring that about ever since."
+  player "What makes you think I care about the politics and histories of Ardougne?"
+  npc "I could kill you right now and be done with it, but I don't think you're the fool that the Carnilleans believe you to be. Instead, I offer you a chance to join us."
+  set progress 3
+  npc "Help us bring about the return of Lord Hazeel, and you will be well rewarded. However, should you continue to try and prevent his return, you will suffer the wrath of Zamorak."
+  player "Hmm..."
+  goto hc_clivet_menu
+
+hc_clivet_again:
+  player "Hello."
+  npc "So, you've returned. I hope you're here because you've recognised the folly in serving the Carnilleans. Think about what you could achieve if you join us instead."
+  goto hc_clivet_menu
+
+hc_clivet_menu:
+  menu "Select an Option"
+    "Before I decide, I have some questions for you." -> hc_clivet_questions
+    "Alright, I've made my decision." -> hc_clivet_decision
+    "I need some time to think on this." -> hc_clivet_think
+
+hc_clivet_think:
+  player "I need some time to think on this."
+  npc "Don't take too long."
+  end
+
+hc_clivet_questions:
+  player "Before I decide, I have some questions for you."
+  npc "Very well."
+  goto hc_clivet_question_menu
+
+hc_clivet_question_menu:
+  menu "Select an Option"
+    "Tell me more about Hazeel." -> hc_clivet_hazeel
+    "Why did the Carnilleans rebel against Hazeel?" -> hc_clivet_rebel
+    "Why do you keep breaking into the Carnillean Mansion?" -> hc_clivet_breaking
+    "What can you tell me about the Mahjarrat?" -> hc_clivet_mahjarrat
+    "Actually, I have no questions." -> hc_clivet_no_questions
+
+hc_clivet_hazeel:
+  player "Tell me more about Hazeel."
+  npc "Lord Hazeel is one of the great Mahjarrat who once fought alongside Zamorak himself. He ruled this region for many years, until the cowardly Carnilleans rebelled against him."
+  player "But he survived?"
+  npc "Of course! The Mahjarrat know magic that others can only dream of. Lord Hazeel used his abilities to ensure that one day he'd eventually return. That day will soon be upon us."
+  goto hc_clivet_question_menu
+
+hc_clivet_rebel:
+  player "Why did the Carnilleans rebel against Hazeel?"
+  npc "The Carnilleans served the pathetic Saradomin. They considered it their duty to overthrow Hazeel due to his loyalties to Zamorak. They were fools, blinded by Saradominist propaganda!"
+  player "Saradominist propaganda?"
+  npc "Yes! Something even more prevalent today. Too many people now are fooled into believing that Saradomin is a god of good, while Zamorak is evil. Those lies couldn't be further from the truth!"
+  goto hc_clivet_question_menu
+
+hc_clivet_breaking:
+  player "Why do you keep breaking into the Carnillean Mansion?"
+  npc "There is something we need inside. I will say no more unless you agree to join us."
+  goto hc_clivet_question_menu
+
+hc_clivet_mahjarrat:
+  player "What can you tell me about the Mahjarrat?"
+  npc "Surely you have heard of the Mahjarrat? Their race is the ultimate example of power! Each of them wields the strength of an entire army. To oppose any one of them, is to face your doom!"
+  player "And Hazeel is one of them?"
+  npc "More than that! Hazeel is one of the greatest Mahjarrat to have ever lived!"
+  player "I see."
+  goto hc_clivet_question_menu
+
+hc_clivet_no_questions:
+  player "I have no more questions."
+  npc "Then we have nothing more to discuss until you've made your choice."
+  goto hc_clivet_menu
+
+hc_clivet_decision:
+  player "Alright, I've made my decision."
+  npc "And?"
+  menu "Select an Option"
+    "I'll help you." -> hc_clivet_help
+    "I won't help you." -> hc_clivet_refuse
+    "Actually, I need more time to think on this." -> hc_clivet_more_time
+
+hc_clivet_more_time:
+  player "Actually, I need more time to think on this."
+  npc "Don't take too long."
+  end
+
+hc_clivet_help:
+  player "I'll help you."
+  npc "Good. Now, we are not the monsters that the Carnilleans would claim we are, so we were hoping to do this without violence. However, the fact they sent you here makes it clear that won't work now."
+  player "Meaning?"
+  npc "You must prove your loyalty to our cause, and Ceril Carnillean must die. Kill him for us, and we will know you are truly dedicated to Lord Hazeel."
+  menu "Select an Option"
+    "Alright, how do I do it?" -> hc_clivet_how
+    "I need some time to think on this." -> hc_clivet_think
+
+hc_clivet_how:
+  player "Alright, how do I do it?"
+  npc "I can already tell I was right about you. I can see you are of exactly the right character to join the followers of Hazeel."
+  set progress 4
+  set hc_side 2
+  npc "Here, take this poison and pour it into Ceril Carnillean's food. Once the deed is done, return here and speak to me once more."
+  goto hc_clivet_give_poison
+
+hc_clivet_give_poison:
+  if slots < 1 -> hc_clivet_poison_full
+  give poison 1
+  set hazeelcult_given_poison 1
+  objbox poison "Clivet gives you some poison."
+  end
+
+hc_clivet_poison_full:
+  objbox poison "Clivet tries to give you some poison, but you don't have enough room to take it."
+  end
+
+hc_clivet_refuse:
+  player "I won't help you."
+  npc "Then you are a fool. Go back to your small-minded little life. You will never know the glories you could have tasted as one of us!"
+  player "You know I'm going to stop you, right?"
+  npc "You'll try, but you'll never find us."
+  set progress 4
+  set hc_side 1
+  set hazeelcult_clivet_location 1
+  mesbox "Clivet jumps onto the nearby raft and pushes off into the sewer system."
+  end
+
+hc_clivet_mission:
+  player "Hello there."
+  if var hazeelcult_given_poison == 0 -> hc_clivet_poison_again
+  npc "You have a mission for us, adventurer. Go to the Carnilliean household and poison Ceril Carnillean's meal to prove your loyalty."
+  if has poison -> end
+  player "I need some more poison."
+  npc "Fool! Be more careful with it this time."
+  goto hc_clivet_give_poison
+
+hc_clivet_poison_again:
+  npc "Here's that poison you need. Take it and pour it into Ceril Carnillean's food. Once the deed is done, return here and speak to me once more."
+  goto hc_clivet_give_poison
+
+hc_clivet_scroll:
+  if has mark_of_hazeel -> hc_clivet_doing
+  if var hazeelcult_given_amulet == 0 -> hc_clivet_poisoned
+  if var hc_mark == 1 -> hc_clivet_lost_amulet
+  npc "Here, you'll need this."
+  goto hc_clivet_give_amulet
+
+hc_clivet_poisoned:
+  player "I poisoned the food as requested, but it didn't quite go to plan."
+  npc "Yes, we heard all about it from one of our sources. It's a shame that Ceril Carnillean survived, but that is no fault of yours. You have proven your loyalty to Hazeel."
+  player "So what now?"
+  npc "I would like you to meet with our leader, Alomone. You'll find him in our hideout, deeper in the sewers. You can use this raft to get there."
+  npc "However, be warned that reaching the hideout is impossible unless the flow of water down here is set correctly. You'll need to use the sewer valves above to do that."
+  player "But how will I know how to set the valves?"
+  set hazeelcult_sewer_chat 1
+  npc "For that, you'll need this."
+  set hazeelcult_given_amulet 1
+  if slots < 1 -> hc_clivet_amulet_full
+  goto hc_clivet_give_amulet
+
+hc_clivet_give_amulet:
+  give mark_of_hazeel 1
+  set hc_mark 1
+  objbox mark_of_hazeel "Clivet gives you an amulet."
+  npc "Going from left to right, turn each of the five sewer valves above so that they follow the design of the amulet. Once you've done that, you'll be able to use the raft here to enter our hideout."
+  end
+
+hc_clivet_amulet_full:
+  objbox mark_of_hazeel "Clivet tries to give you an amulet, but you don't have enough room to take it."
+  end
+
+hc_clivet_lost_amulet:
+  player "I lost that amulet you gave me."
+  npc "Careless! Look afer this one!"
+  if slots < 1 -> hc_clivet_amulet_full
+  give mark_of_hazeel 1
+  objbox mark_of_hazeel "Clivet gives you an amulet."
+  end
+
+hc_clivet_doing:
+  player "What am I meant to be doing?"
+  npc "Use the raft here to enter our hideout and meet with our leader, Alomone."
+  npc "Be warned, you'll need to ensure the flow of water down here is set correctly for you to be able to use the raft."
+  npc "Going from left to right, turn each of the five sewer valves above so that they follow the design of the amulet I gave you."
+  end
+
+hc_clivet_glory:
+  player "Hello."
+  npc "It is good to see you once more, adventurer. Glory to Hazeel!"
+  end
+
+hc_clivet_leave:
+  npc "You! Leave this place at once, before we're forced to make you!"
+  end
+
+hc_cultist:
+  if var hc_side == 2 -> hc_cultist_busy
+  player "Hello."
+  npc "You have no place here! Leave now, before someone makes you!"
+  end
+
+hc_cultist_busy:
+  player "Hello."
+  npc "I cannot talk right now. Lord Hazeel will soon be back with us and I have many preparations to make."
+  end
+
+hc_alomone:
+  if var hc_side == 2 -> hc_alomone_hazeel
+  ifnot var hc_side == 1 & var progress == 4 -> end
+  npc "How did you get in here?"
+  player "I've come for the Carnillean family armour. Hand it over, or face the consequences."
+  npc "I thought I made it clear to Jones that you could not be allowed to interfere with our mission. The incompetent fool must be going soft."
+  player "So the butler's part of your little cult? Why is it always the butler? I should have known..."
+  npc "Well you won't live long enough to tell anyone! Die!"
+  set hazeelcult_alomone_vis 1
+  engage
+  end
+
+hc_alomone_dead:
+  ifnot var hc_side == 1 & var progress == 4 -> end
+  set progress 6
+  end
+
+hc_armour_chest:
+  ifnot var hc_side == 1 & var progress >= 6 -> hc_armour_chest_guarded
+  if slots < 1 -> hc_armour_chest_full
+  give carnillean_armour 1
+  set hazeelcult_found_armour 1
+  objbox carnillean_armour "You find some armour in the chest."
+  end
+
+hc_armour_chest_guarded:
+  npc alomone_hazeel_cultist "Get away from that chest!"
+  end
+
+hc_armour_chest_full:
+  objbox carnillean_armour "You find some armour in the chest, but you don't have enough room to take it."
+  end
+
+hc_alomone_hazeel:
+  if var progress == 5 -> hc_alomone_recruit
+  ifnot var progress == 6 -> end
+  if has hazeel_scroll -> hc_alomone_scroll
+  player "Hello, Alomone."
+  npc "Hazeel has already waited far too long for his return. It is imperative that you find that scroll! It hides somewhere within the Carnillean Mansion."
+  player "Don't worry, I'm on it."
+  end
+
+hc_alomone_recruit:
+  player "Hello there."
+  npc "Well, well, well... we have a new recruit. Clivet told me of your desire to join us in our glorious task to resurrect the mighty Hazeel."
+  player "That's right."
+  npc "Well if all goes well, you'll play a key role in just that. Before his defeat, Hazeel secured within his home a powerful magical scroll of restoration. It remains there still, hidden to even the foolish Carnilleans."
+  npc "Up to now, our attempts to recover this scroll have been met with disappointment. However, I know you will not fail us."
+  player "So you want me to find this scroll?"
+  npc "That is correct. You must return to the Carnillean Mansion and find where it is hidden. We already have an agent in place to support you."
+  player "You do?"
+  npc "Indeed. Their Butler Jones is in fact a faithful follower of Hazeel. He has been unsuccessful in locating the scroll himself, but together the two of you will find it."
+  set progress 6
+  set carnillean_dog_vis 2
+  npc "Now, go with haste. Soon we will restore Hazeel to his true power and glory!"
+  end
+
+hc_alomone_scroll:
+  player "Hello, Alomone."
+  npc "Have you brought the scroll of restoration?"
+  player "Yes, I have it right here."
+  take hazeel_scroll 1
+  set hazeelcult_given_scroll 1
+  npc "At long last! With the words contained within this scroll, our lord shall finally return to us!"
+  npc "Watch adventurer, and witness the glorious rebirth of Hazeel!"
+  mes "Alomone begins to revive Hazeel."
+  npc "Sentente sillaberi junque dithmento! Ia! Ia! Dextrimon encanto! Termando... Imcando... Solly enty rando... Sentente! Ia! Ia! Indenti zaggarati g'thxa!"
+  npc "Dintenta! Sententa! Retenta! Q'exjta! Ia! Sottottott! Ia! Dysmenta junque fammatio svelken! Sottey! Sentey! Soloment!"
+  mes "Hazeel awakens from the coffin."
+  npc hazeel "My loyal followers, I have pride in you all. You have achieved a feat many would have considered impossible and returned me to this land."
+  npc hazeel "Much time has passed and I have much to attend to, but first, I believe there is one here who deserves my gratitude."
+  npc hazeel "Adventurer, I know that your efforts were essential in bringing about my return. You have my thanks. Know that I consider you an ally."
+  npc hazeel "Now, I must leave you, loyal subjects, for time is short. My Mahjarrat kin will soon head northwards, and I have much to prepare."
+  npc hazeel "Rest assured, when my work is done, I will return to you. Before long, the world will know of Hazeel once more!"
+  set hazeelcult_hazeel_cutscene 1
+  complete
+  end
+
+hc_jones:
+  if var hc_side == 2 -> hc_jones_hazeel
+  if var progress == 7 -> hc_jones_leave
+  if var progress == 6 -> hc_jones_accused
+  player "Hello there."
+  npc "Hello. How are you today?"
+  player "Good thank you, and yourself?"
+  npc "Very well, thank you."
+  end
+
+hc_jones_accused:
+  player "Hello there."
+  npc "Hello, adventurer. How are you doing with your quest?"
+  player "Drop the act, Jones. I know you're in league with the cultists."
+  npc "Have you hit your head? That's a preposterous accusation!"
+  player "Really? So you won't mind me telling Ceril then?"
+  npc "Oh, you think he'll take your word over mine? He trusts me completely!"
+  player "We'll see about that."
+  end
+
+hc_jones_leave:
+  npc "I believe you've been asked to leave, adventurer."
+  player "You won't get away with this, Jones! I know who you really are!"
+  npc "That's quite enough of that. All of us here are starting to tire of your theatrics."
+  player "This isn't over! I will find proof!"
+  end
+
+hc_jones_hazeel:
+  if var progress == 6 -> hc_jones_scroll
+  player "Hello there."
+  if var progress == 5 -> hc_jones_scruffy
+  npc "Hello, adventurer. I hear your quest is going well."
+  goto hc_jones_well
+
+hc_jones_scruffy:
+  npc "Hello, adventurer. Such a terrible shame about Scruffy. I wonder if the family will ever fully recover."
+  npc "Anyway, I hear your quest is going well."
+  goto hc_jones_well
+
+hc_jones_well:
+  player "Really?"
+  npc "Oh yes. Do keep up the good work."
+  end
+
+hc_jones_scroll:
+  player "Hello there."
+  if has hazeel_scroll -> hc_jones_has_scroll
+  npc "Hello, adventurer. I hear your quest is going well."
+  player "I'm making progress. On that note, I hear you might be able to help me with my next task."
+  npc "Ah yes, the scroll. I'm afraid I've searched high and low, but have so far been unable to locate it. I'm sure it is somewhere within the house, hidden where even the family won't find it."
+  player "Hmm... So it must be somewhere they'd have never stepped foot. I'll keep on looking."
+  end
+
+hc_jones_has_scroll:
+  npc "Hello, adventurer. How is your quest going?"
+  player "I have the scroll!"
+  npc "Then you should waste no time in returning to Alomone. The return of Hazeel will soon be upon us!"
+  end
+
+hc_guard:
+  if var progress == 9 -> hc_guard_done
+  if var hc_side == 1 & var progress == 7 -> hc_guard_accused
+  if var hc_side == 2 & var progress == 5 -> hc_guard_dark
+  if has hazeel_scroll -> hc_guard_burglary
+  if var hc_side == 2 & var progress == 6 -> hc_guard_dark
+  player "Hello."
+  npc "Hello there. I hear you're after that cult who broke in the other night. It always gladdens me when civilians assist the law like this."
+  player "I'm just happy to be of help."
+  end
+
+hc_guard_accused:
+  player "Hello there."
+  npc "Hello, adventurer. I hear you accused Jones of being part of that cult. Is that true?"
+  player "It is, but nobody believes me."
+  npc "You have my utter faith, adventurer. I can't openly defy Sir Ceril, but I'd like you to know that I think you're on the right track with this."
+  npc "I always found it suspicious that Jones would just show up on the doorstep the very day after the old butler died. Good luck in clearing your name"
+  end
+
+hc_guard_dark:
+  player "Hello there."
+  npc "Today is a dark day. Those cultists have been back, and this time they've gone further than ever before! Murder! We can't afford to keep letting them get away with this."
+  end
+
+hc_guard_burglary:
+  player "Hello there."
+  npc "Hello, adventurer. I hope you find the cult soon. We have a horrible suspicion that there's been another burglary."
+  player "That's worrying."
+  npc "Yes, it is. The thing is, we can't even work out what they've taken! It's all very odd."
+  end
+
+hc_guard_done:
+  player "Hello there."
+  npc "Well look who it is! Good to see you managed to clear your name. I always had faith in you!"
+  player "Thanks! So is everything all quiet around here now?"
+  npc "Indeed! For now at least, everything is back to normal."
+  end
+
+hc_henryeta:
+  player "Hello."
+  if var progress == 9 -> hc_henryeta_done
+  if var hc_side == 1 & var progress == 7 -> hc_henryeta_insult
+  if has hazeel_scroll -> hc_henryeta_upset
+  if var hc_side == 2 & var progress >= 5 -> hc_henryeta_scruffy
+  if var hc_side == 2 -> hc_henryeta_useless
+  npc "Oh, hello. I'm afraid I'm not very presentable at the moment. I've been under incredible stress of late! It's ruining my complexion!"
+  player "Why? What's wrong?"
+  npc "It's those awful cultists! I just don't feel safe here anymore!"
+  end
+
+hc_henryeta_insult:
+  npc "You! Don't think you can go around insulting our trusted staff and then waltz up to me as though nothing has happened!"
+  player "Everything I said was the truth."
+  npc "Ha! Don't be so ridiculous! Next you'll be trying to tell me that Jones murdered our old butler!"
+  end
+
+hc_henryeta_useless:
+  npc "Oh, hello. I hope you've found those awful cultists! I simply cannot sleep at night knowing they're loose!"
+  player "I'm afraid I haven't found them yet."
+  npc "Well you really are useless, aren't you?"
+  player "Yup, I guess I am."
+  end
+
+hc_henryeta_scruffy:
+  npc "Those hooligans! They slaughtered my precious Scruffy! I shall never recover! I am emotionally scarred for life!"
+  player "Yeah... Hopefully someone finds them soon."
+  end
+
+hc_henryeta_upset:
+  npc "I'm sorry. I am far too upset to talk to anybody right now. Oh... poor Scruffy..."
+  player "Yeah... poor Scruffy."
+  end
+
+hc_henryeta_done:
+  npc "Hello again, adventurer. Since you dealt with those horrible cultists, things have vastly improved for us around here!"
+  player "I'm happy to have helped."
+  end
+
+hc_philipe:
+  player "Hello there."
+  if var progress == 9 -> hc_philipe_done
+  if var hc_side == 1 & var progress == 7 -> hc_philipe_jones
+  if var hc_side == 2 & var progress >= 5 -> hc_philipe_scruffy
+  if var hc_side == 2 -> hc_philipe_watch
+  player "Hello."
+  goto hc_philipe_watch
+
+hc_philipe_watch:
+  npc "Mommy said you're here to kill all the nasty people that keep breaking in."
+  player "Something like that."
+  npc "Can I watch?"
+  player "No!"
+  end
+
+hc_philipe_jones:
+  npc "Daddy says you don't like Mr Jones. Mr Jones is nice. He brings me toys and sweets."
+  player "Jones is a bad man."
+  npc "Well if you think that, I don't like you!"
+  player "Well I'll do my best to console myself over your feelings towards me."
+  end
+
+hc_philipe_scruffy:
+  npc "Someone killed Scruffy. I liked Scruffy. He never told me off."
+  player "Yeah... it's a real shame."
+  npc "I want my mommy."
+  end
+
+hc_philipe_done:
+  npc "What have you brought me? I want some more toys!"
+  player "I'm afraid I don't have any toys."
+  npc "Toys! I want toys!"
+  end
+
+hc_claus:
+  if var progress == 9 -> hc_claus_done
+  if var hc_side == 1 & var progress == 7 -> hc_claus_ceril
+  if var hc_side == 2 & var progress == 6 -> hc_claus_mystery
+  if var hc_side == 2 & var progress == 5 -> hc_claus_poisoned
+  if var hc_side == 2 -> hc_claus_luck
+  player "Hello there."
+  npc "Sorry, can't stop to chat! You would be amazed at how many meals this family gets through daily!"
+  end
+
+hc_claus_ceril:
+  player "Hello there."
+  npc "Hello. How are you today?"
+  player "Not bad, thanks."
+  npc "Good good."
+  end
+
+hc_claus_luck:
+  player "Hey."
+  npc "You're that adventurer the family asked to help deal with those weird cultists, right?"
+  player "That's me."
+  npc "Good luck with that!"
+  end
+
+hc_claus_poisoned:
+  npc "Hello there. Caught any of those weird cultists yet?"
+  player "Afraid not."
+  npc "Well, keep at it!"
+  end
+
+hc_claus_mystery:
+  player "Hello there."
+  npc "I just don't understand it! How? How could someone poison my delicious food without me even noticing? I... I just don't get it!"
+  npc "Oh man... I hope I don't lose my job over this... but how? How did they do it? And why would they want to kill poor Scruffy anyway? He was such a good dog..."
+  player "Yeah... it's a real mystery."
+  end
+
+hc_claus_done:
+  player "Hey."
+  npc "Well hello there, adventurer! Are we fit and well?"
+  player "Absolutely."
+  npc "Glad to hear it."
+  end
+
+hc_range:
+  mesbox "A pot of soup is bubbling away on the range."
+  ifnot var hc_side == 2 & var progress == 4 & has poison -> end
+  menu "Pour the poison into the pot?"
+    "Yes." -> hc_range_pour
+    "No." -> end
+
+hc_range_poison:
+  if var progress >= 5 & var hc_side == 2 -> hc_range_enough
+  ifnot var hc_side == 2 & var progress == 4 -> hc_range_claus
+  goto hc_range_pour
+
+hc_range_pour:
+  take poison 1
+  objbox poison "You pour the poison into the pot and it dissolves into the soup."
+  set progress 5
+  set carnillean_dog_vis 1
+  end
+
+hc_range_enough:
+  mesbox "You've already done enough poisoning."
+  end
+
+hc_range_claus:
+  npc claus_carnillean "Oi - I don't want people messing around with my range!"
+  end
+
+hc_raft:
+  ifnot in hc_raft_entrance -> hc_raft_back
+  if var progress < 4 -> hc_raft_clivet
+  if var hc_v1 == 0 -> hc_raft_stuck
+  if var hc_v2 == 0 -> hc_raft_island1
+  if var hc_v3 == 0 -> hc_raft_island2
+  if var hc_v4 == 0 -> hc_raft_island4
+  if var hc_v5 == 0 -> hc_raft_island3
+  mesbox "The raft washes up the sewer until it reaches the end of the passage."
+  tele 2606 9692 0
+  end
+
+hc_raft_back:
+  mesbox "The raft flows back to the cave entrance."
+  tele 2567 9680 0
+  end
+
+hc_raft_clivet:
+  npc clivet_hazeel_cultist "Hey! I don't remember saying you could use that raft!"
+  end
+
+hc_raft_stuck:
+  mesbox "The current is flowing against the raft. It won't move."
+  end
+
+hc_raft_island1:
+  mesbox "The raft washes up the sewer and stops at the first island. You'll need to find the right combination of the five sewer valves above if you want to go further."
+  mesbox "The raft flows back to the cave entrance."
+  end
+
+hc_raft_island2:
+  mesbox "The raft washes up the sewer and stops at the second island. You'll need to find the right combination of the five sewer valves above if you want to go further."
+  mesbox "The raft flows back to the cave entrance."
+  end
+
+hc_raft_island4:
+  mesbox "The raft washes up the sewer and stops at the fourth island. You'll need to find the right combination of the five sewer valves above if you want to go further."
+  mesbox "The raft flows back to the cave entrance."
+  end
+
+hc_raft_island3:
+  mesbox "The raft washes up the sewer and stops at the third island. You'll need to find the right combination of the five sewer valves above if you want to go further."
+  mesbox "The raft flows back to the cave entrance."
+  end
+
+hc_valve1:
+  if var hc_v1 == 1 -> hc_valve1_right
+  menu "The valve is currently turned to the left."
+    "Turn it to the right." -> hc_valve1_set
+    "Do nothing." -> hc_valve_leave
+
+hc_valve1_right:
+  menu "The valve is currently turned to the right."
+    "Turn it to the left." -> hc_valve1_clear
+    "Do nothing." -> hc_valve_leave
+
+hc_valve1_set:
+  set hc_v1 1
+  goto hc_valve_turned_right
+
+hc_valve1_clear:
+  set hc_v1 0
+  goto hc_valve_turned_left
+
+hc_valve2:
+  if var hc_v2 == 1 -> hc_valve2_right
+  menu "The valve is currently turned to the left."
+    "Turn it to the right." -> hc_valve2_set
+    "Do nothing." -> hc_valve_leave
+
+hc_valve2_right:
+  menu "The valve is currently turned to the right."
+    "Turn it to the left." -> hc_valve2_clear
+    "Do nothing." -> hc_valve_leave
+
+hc_valve2_set:
+  set hc_v2 1
+  goto hc_valve_turned_right
+
+hc_valve2_clear:
+  set hc_v2 0
+  goto hc_valve_turned_left
+
+hc_valve3:
+  if var hc_v3 == 1 -> hc_valve3_left
+  menu "The valve is currently turned to the right."
+    "Turn it to the left." -> hc_valve3_set
+    "Do nothing." -> hc_valve_leave
+
+hc_valve3_left:
+  menu "The valve is currently turned to the left."
+    "Turn it to the right." -> hc_valve3_clear
+    "Do nothing." -> hc_valve_leave
+
+hc_valve3_set:
+  set hc_v3 1
+  goto hc_valve_turned_left
+
+hc_valve3_clear:
+  set hc_v3 0
+  goto hc_valve_turned_right
+
+hc_valve4:
+  if var hc_v4 == 1 -> hc_valve4_right
+  menu "The valve is currently turned to the left."
+    "Turn it to the right." -> hc_valve4_set
+    "Do nothing." -> hc_valve_leave
+
+hc_valve4_right:
+  menu "The valve is currently turned to the right."
+    "Turn it to the left." -> hc_valve4_clear
+    "Do nothing." -> hc_valve_leave
+
+hc_valve4_set:
+  set hc_v4 1
+  goto hc_valve_turned_right
+
+hc_valve4_clear:
+  set hc_v4 0
+  goto hc_valve_turned_left
+
+hc_valve5:
+  if var hc_v5 == 1 -> hc_valve5_right
+  menu "The valve is currently turned to the left."
+    "Turn it to the right." -> hc_valve5_set
+    "Do nothing." -> hc_valve_leave
+
+hc_valve5_right:
+  menu "The valve is currently turned to the right."
+    "Turn it to the left." -> hc_valve5_clear
+    "Do nothing." -> hc_valve_leave
+
+hc_valve5_set:
+  set hc_v5 1
+  goto hc_valve_turned_right
+
+hc_valve5_clear:
+  set hc_v5 0
+  goto hc_valve_turned_left
+
+hc_valve_turned_right:
+  mesbox "You turn the valve to the right. Beneath your feet you hear the sudden sound of rushing water."
+  end
+
+hc_valve_turned_left:
+  mesbox "You turn the valve to the left. Beneath your feet you hear the sudden sound of rushing water."
+  end
+
+hc_valve_leave:
+  mesbox "You leave the valve alone."
+  end
+
+hc_cupboard:
+  ifnot var hc_side == 1 & var progress == 7 -> end
+  objbox mark_of_hazeel "You search the cupboard and find a bottle of poison along with a mysterious amulet."
+  player "And what do we have here..."
+  player "Ceril!"
+  npc sir_ceril_carnillean "What do you want now you scoundrel?"
+  player "Take a look at what I've found."
+  npc sir_ceril_carnillean "What's this... Poison?"
+  npc sir_ceril_carnillean "Jones?"
+  npc butler_jones_hazeel_cultist "Just for killing rats, sir."
+  npc sir_ceril_carnillean "Right... but this amulet... I recognise this! Those cultists wore amulets like this!"
+  npc sir_ceril_carnillean "Jones! We trusted you! We took you into our home!"
+  npc butler_jones_hazeel_cultist "You senile old fool... it was all too easy! I should have killed you and your pathetic family weeks ago!"
+  npc sir_ceril_carnillean "Guard!"
+  npc sir_ceril_carnillean "This man is one of those cultists! Take him away!"
+  npc butler_jones_hazeel_cultist "Don't think this is over, Ceril! You will die at the hands of the Hazeel Cult! I promise you that!"
+  npc sir_ceril_carnillean "Well... It looks like I am indebted to you!"
+  player "No problem. We all make mistakes."
+  npc sir_ceril_carnillean "But if it weren't for you... my whole family... we could have been..."
+  npc sir_ceril_carnillean "I apologise for my harshness before. The very least I can do is to reward you for your noble efforts, and to offer my sincerest apologies as a gentleman."
+  player "Thank you."
+  npc sir_ceril_carnillean "No, no, thank you! Feel free to stop by anytime, adventurer!"
+  set hazeelcult_returned_to_ceril 1
+  complete
+  end
+
+hc_crate:
+  if has carnilleanchestkey -> hc_crate_empty
+  if slots < 1 -> hc_crate_full
+  give carnilleanchestkey 1
+  objbox carnilleanchestkey "You search the crate and find an old key hidden at the bottom."
+  end
+
+hc_crate_empty:
+  mes "You search the crate but find nothing of interest."
+  end
+
+hc_crate_full:
+  objbox carnilleanchestkey "You search the crate and find an old key hidden at the bottom, but you don't have enough room to take it."
+  end
+
+hc_knock:
+  mesbox "You knock on the wall. It sounds like there's a hollow space on the other side."
+  menu "Push against the wall?"
+    "Yes." -> hc_knock_push
+    "No." -> end
+
+hc_knock_push:
+  pass
+  end
+
+hc_chest:
+  if has hazeel_scroll -> hc_chest_had
+  ifnot has carnilleanchestkey -> hc_chest_locked
+  goto hc_chest_key
+
+hc_chest_key:
+  if has hazeel_scroll -> hc_chest_had
+  if slots < 1 -> hc_chest_full
+  give hazeel_scroll 1
+  objbox hazeel_scroll "You unlock the chest and find a scroll inside."
+  end
+
+hc_chest_locked:
+  mesbox "The chest is locked. It looks like it needs a key."
+  end
+
+hc_chest_full:
+  objbox hazeel_scroll "You unlock the chest and find a scroll inside, but you don't have enough room to take it."
+  end
+
+hc_chest_had:
+  mesbox "You already have the scroll from this chest."
+  end

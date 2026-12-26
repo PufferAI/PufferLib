@@ -1,0 +1,14 @@
+# patch	wiki Farming info patch texts (| separated, links stripped)	cache loc names (; separated, op Inspect)	disease /128 (- unknown)	source
+# disease: chance per growth cycle that the crop becomes diseased, without compost. Per-crop overrides in farming_disease.tsv.
+herb	Herb patch|Herb	Herb patch	27	wiki Disease (Farming) rev 15215319 Reducing disease risk: all herbs 27/128
+allotment	Allotment patch|Allotment	Allotment	-	wiki Disease (Farming): no published rate for allotments
+flower	Flower patch|Flower	Flower Patch	-	wiki Disease (Farming): no published rate for flowers
+hops	Hops patch|Hops	Hops Patch	-	wiki Disease (Farming): no published rate for hops
+bush	Bush patch|Bush	Bush Patch	-	wiki Disease (Farming): no published rate for bushes
+tree	Tree patch|Tree	Tree patch	-	wiki Disease (Farming): rates for maple and magic only (farming_disease.tsv)
+fruit_tree	Fruit tree patch	Fruit Tree Patch	18	wiki Disease (Farming) rev 15215319 Reducing disease risk: all fruit trees 18/128
+cactus	Cactus patch	Cactus patch	-	wiki Disease (Farming): no published rate for cacti
+mushroom	Mushroom patch	Mushroom patch	-	wiki Disease (Farming): no published rate for mushrooms
+belladonna	Belladonna patch|Belladonna	Belladonna patch	-	wiki Disease (Farming): no published rate for belladonna
+calquat	Calquat patch	Calquat patch	-	wiki Disease (Farming): no published rate for calquat
+celastrus	Celastrus patch	Celastrus patch	-	wiki Disease (Farming): no published rate for celastrus

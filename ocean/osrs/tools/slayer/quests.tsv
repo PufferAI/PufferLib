@@ -1,0 +1,47 @@
+# Quest a task needs before any master assigns it, wiki Slayer training (Access to Slayer tasks: Quests). started: the quest begun is enough
+# (wiki: Dragon Slayer I started, Olaf's Quest and Regicide partial completion, kept as started). Alternative variants (demonic gorillas,
+# basilisk knights), on/off toggles and the Fairytale II route to abyssal demons are not modelled. quest: the OSRS_QUEST_ enum suffix.
+# task	quest	state
+Aberrant Spectres	PRIESTINPERIL	done
+Abyssal Demons	PRIESTINPERIL	done
+Araxytes	PRIESTINPERIL	done
+Banshees	PRIESTINPERIL	done
+Bloodveld	PRIESTINPERIL	done
+Crawling Hands	PRIESTINPERIL	done
+Gargoyles	PRIESTINPERIL	done
+Ghouls	PRIESTINPERIL	done
+Infernal Mages	PRIESTINPERIL	done
+Nechryael	PRIESTINPERIL	done
+Vampyres	PRIESTINPERIL	done
+Werewolves	PRIESTINPERIL	done
+Waterfiends	MINIQUEST_BARBARIANTRAINING	done
+Fossil Island Wyverns	BONEVOYAGE	done
+Cave Horrors	CABINFEVER	done
+Jungle Horrors	CABINFEVER	done
+Scabarites	CONTACT	done
+Molanisks	DEATHTOTHEDORGESHUUN	done
+Aviansies	DEATHPLATEAU	done
+Spiritual Creatures	DEATHPLATEAU	done
+Dust Devils	DESERTTREASURE	done
+Black Dragons	DRAGONSLAYER1	started
+Blue Dragons	DRAGONSLAYER1	started
+Metal Dragons	DRAGONSLAYER1	started
+Red Dragons	DRAGONSLAYER1	started
+Skeletal Wyverns	ELEMENTALWORKSHOP1	done
+Killerwatts	ERNESTTHECHICKEN	done
+Terror Dogs	HAUNTEDMINE	done
+Dagannoth	HORRORFROMTHEDEEP	done
+Shadow warriors	LEGENDS	done
+Mutated Zygomites	LOSTCITY	done
+Otherworldly Beings	LOSTCITY	done
+Suqahs	LUNARDIPLOMACY	done
+Dark Beasts	MOURNINGSENDPART2	done
+Brine Rats	OLAFS	started
+Warped Creatures	PATHOFGLOUPHRIE	done
+Lesser Nagua	PERILOUSMOONS	done
+Elves	REGICIDE	started
+Sea Snakes	ROYALTROUBLE	done
+Fever Spiders	RUMDEAL	done
+Mogres	MINIQUEST_SKIPPYANDTHEMOGRES	done
+Gryphons	TROUBLEDTORTUGANS	done
+Custodian Stalkers	SHADOWSOFCUSTODIA	done

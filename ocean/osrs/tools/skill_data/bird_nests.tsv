@@ -1,0 +1,7 @@
+# nest obj gameval	weight of 100	source
+# One woodcutting nest roll picks among these: wiki Bird nest (Mod Ash 26 Oct 2018: of 0-99, 0 red egg, 1 blue egg, 2 green egg, 3-34 ring, otherwise seeds).
+bird_nest_egg_red	1	wiki Bird nest (Mod Ash 26 Oct 2018)
+bird_nest_egg_blue	1	wiki Bird nest (Mod Ash 26 Oct 2018)
+bird_nest_egg_green	1	wiki Bird nest (Mod Ash 26 Oct 2018)
+bird_nest_ring	32	wiki Bird nest (Mod Ash 26 Oct 2018)
+bird_nest_seeds_jan2019	65	wiki Bird nest (Mod Ash 26 Oct 2018); wiki Bird nest (seeds) id 22798, the seed nest since 10 Jan 2019

@@ -1,0 +1,272 @@
+# Goblin Diplomacy. Dialogue: wiki Transcript:Goblin Diplomacy (truth). The generals open with one of five random arguments on the live game;
+# the first is used here (no quest RNG). Mechanics: lostcity-content quest_gobdip (goblin_mail.rs2: orange or blue dye on goblin mail; progress
+# 1 started, 3 orange given, 4 blue given, 6 done = cache endstate) and the cache varbits gobdip_crate1..3_searched for the three crates
+# (wiki: one goblin mail each, never refilled). Aggie makes the red, yellow and blue dye (prince_ali_rescue.qst,
+# woad leaves from Wyson in wyson.qst), dyes.qst mixes red and yellow to orange: world items here.
+# Rewards: wiki Goblin Diplomacy, Reward: 5 QP and 200 Crafting XP (cache row), a gold bar.
+quest quest_goblindiplomacy
+world reddye yellowdye bluedye orangedye goblin_armour
+reward gold_bar 1
+
+on talk general_bentnoze_red -> gd_generals
+on talk general_wartface_green -> gd_generals
+on usenpc goblin_armour_orange general_bentnoze_red -> gd_orange
+on usenpc goblin_armour_orange general_wartface_green -> gd_orange
+on usenpc goblin_armour_darkblue general_bentnoze_red -> gd_blue
+on usenpc goblin_armour_darkblue general_wartface_green -> gd_blue
+on usenpc goblin_armour general_bentnoze_red -> gd_brown
+on usenpc goblin_armour general_wartface_green -> gd_brown
+on useheld orangedye goblin_armour -> gd_dye_orange
+on useheld bluedye goblin_armour -> gd_dye_blue
+on oploc goblin_outpost_large_crate_armour1 "Search" -> gd_crate1
+on oploc goblin_outpost_large_crate_armour2 "Search" -> gd_crate2
+on oploc goblin_outpost_large_crate_armour3 "Search" -> gd_crate3
+
+gd_generals:
+  if status quest_goblindiplomacy done -> tlt_generals_done
+  npc general_bentnoze_red "All goblins should wear red armour!"
+  npc general_wartface_green "Not red! Red armour make you look fat."
+  npc general_bentnoze_red "Everything make YOU look fat!"
+  npc general_wartface_green "Shut up!"
+  npc general_bentnoze_red "Fatty!"
+  npc general_wartface_green "SHUT UP!"
+  npc general_bentnoze_red "Even this human think you look fat! Don't you, human?"
+  player "Um..."
+  menu "Select an option"
+    "Yes, he looks fat." -> gd_fat
+    "No, he doesn't look fat." -> gd_not_fat
+    "I'll leave you to it." -> gd_leave
+
+gd_fat:
+  player "Yes, he looks fat!"
+  npc general_bentnoze_red "Ha ha! See, fatty? Even human think you fat!"
+  npc general_wartface_green "Me not care what human think! Human ugly!"
+  goto gd_menu
+
+gd_not_fat:
+  player "No, he doesn't look fat."
+  npc general_bentnoze_red "Shut up human! Wartface fat and human stupid!"
+  npc general_wartface_green "Shut up Bentnoze!"
+  goto gd_menu
+
+gd_menu:
+  menu "Select an option"
+    "Why are you arguing about the colour of your armour?" -> gd_why
+    "Wouldn't you prefer peace?" -> gd_peace
+    "Do you want me to pick an armour colour for you?" -> gd_pick
+    "I'll leave you to it." -> gd_leave
+
+gd_leave:
+  player "I'll leave you to it."
+  end
+
+gd_why:
+  player "Why are you arguing about the colour of your armour?"
+  npc general_bentnoze_red "We decide to celebrate goblin new century by changing colour of our armour. Brown get boring after a bit. We want change."
+  npc general_wartface_green "Problem is, we can't agree on new colour. We think maybe we use old goblin tribe colours, but Bentnoze from rubbish Thorobshuun tribe and me from much better Garagorshuun tribe."
+  npc general_bentnoze_red "Thorobshuun tribe colour is red! Way better than silly green of Garagorshuun tribe."
+  npc general_wartface_green "Shut up!"
+  menu "Select an option"
+    "What is the goblin new century?" -> gd_century
+    "Wouldn't you prefer peace?" -> gd_peace
+    "Do you want me to pick an armour colour for you?" -> gd_pick
+    "I'll leave you to it." -> gd_leave
+
+gd_century:
+  player "What is the goblin new century?"
+  npc general_bentnoze_red "Goblin century mark year of battle on Plain of Mud. That when Big High War God give goblin commandments."
+  player "Big High War God?"
+  npc general_wartface_green "Big High War God is god for goblins. He take us and make us strong, not stupid like humans."
+  npc general_bentnoze_red "Me bet Big High War God would pick red armour."
+  npc general_wartface_green "Shut up! Big High War God would hate you!"
+  goto gd_menu
+
+gd_peace:
+  player "Wouldn't you prefer peace?"
+  npc general_wartface_green "Goblins not so good at peace. Maybe peace be okay though, as long as it peace wearing green armour."
+  npc general_bentnoze_red "But green too much like skin. Nearly make you look naked!"
+  goto gd_menu
+
+gd_pick:
+  player "Do you want me to pick an armour colour for you?"
+  npc general_wartface_green "Yes, as long as you pick green."
+  npc general_bentnoze_red "No you have to pick red!"
+  menu "Select an option"
+    "You should wear red." -> gd_red
+    "You should wear green." -> gd_green
+    "What about a different colour?" -> gd_different
+    "I'll leave you to it." -> gd_leave
+
+gd_red:
+  player "You should wear red."
+  npc general_bentnoze_red "See? Even stupid human think red best. Now we all wear red!"
+  npc general_wartface_green "Human not know anything! If we wear red then whole village be ugly like YOU!"
+  npc general_bentnoze_red "Go away human. You not helping."
+  goto gd_menu
+
+gd_green:
+  player "You should wear green."
+  npc general_wartface_green "Green! We all wear green now, human has decided!"
+  npc general_bentnoze_red "Why we have to do what human say? He not boss of us!"
+  npc general_wartface_green "No but he agree with me!"
+  npc general_bentnoze_red "That prove you a filthy human-lover!"
+  npc general_wartface_green "Me hate humans! This human just happen to be right!"
+  npc general_bentnoze_red "Go away human. You not know anything."
+  goto gd_menu
+
+gd_different:
+  player "What about a different colour?"
+  npc general_bentnoze_red "That would mean me wrong... but at least Wartface not right!"
+  npc general_wartface_green "Well Bentnoze never been right in his life. Still, maybe new colour good, but will have to see armour before decide."
+  npc general_bentnoze_red "Human! You bring us armour in new colour!"
+  if var progress >= 1 -> gd_armour_menu
+  menu "Start the Goblin Diplomacy quest?"
+    "Yes." -> gd_yes
+    "No." -> gd_no
+
+gd_no:
+  player "Actually, I think I'll leave you to it."
+  end
+
+gd_yes:
+  player "I can do that."
+  set progress 1
+  npc general_wartface_green "What colour we try?"
+  npc general_bentnoze_red "Orange armour might be good."
+  npc general_wartface_green "Yep, bring us orange armour."
+  player "How am I meant to get orange armour?"
+  npc general_bentnoze_red "Well first you get goblin armour..."
+  npc general_wartface_green "...and then you dye it orange!"
+  npc general_bentnoze_red "Even human should be able to work that out!"
+  goto gd_armour_menu
+
+gd_armour_menu:
+  menu "Select an option"
+    "Where do I get goblin armour?" -> gd_where_armour
+    "Where do I get dye?" -> gd_where_dye
+    "Okay, I'll be back soon." -> gd_back_soon
+
+gd_where_armour:
+  player "Where do I get goblin armour?"
+  npc general_wartface_green "There some spare armour around village somewhere. You can take that."
+  npc general_bentnoze_red "It in crates somewhere. Can't remember which crates now."
+  goto gd_armour_menu
+
+gd_where_dye:
+  player "Where do I get dye?"
+  npc general_bentnoze_red "You go north of here into wilderness. There you find many ways to die!"
+  player "No, D-Y-E, not D-I-E."
+  npc general_wartface_green "Stupid Bentnoze, you not know how to spell!"
+  npc general_bentnoze_red "Shut up Wartface!"
+  player "Do you know where I can get dye?"
+  npc general_bentnoze_red "Me not know where dye come from."
+  player "Well where did you get your red and green dye from?"
+  npc general_wartface_green "Some goblin or other, he steal it. Say he steal it from old witch in Draynor Village."
+  npc general_bentnoze_red "Maybe you can get more dye from her?"
+  goto gd_armour_menu
+
+gd_back_soon:
+  player "Okay, I'll be back soon."
+  end
+
+gd_wrong:
+  player "What do you think of this colour?"
+  npc general_bentnoze_red "That wrong colour."
+  if var progress == 3 -> gd_wrong_blue
+  if var progress == 4 -> gd_wrong_brown
+  npc general_wartface_green "We tell you get orange armour."
+  end
+
+gd_wrong_blue:
+  npc general_wartface_green "We tell you get blue armour."
+  end
+
+gd_wrong_brown:
+  npc general_wartface_green "We tell you get brown armour."
+  end
+
+gd_orange:
+  ifnot var progress == 1 -> gd_wrong
+  player "I have some orange armour here."
+  take goblin_armour_orange 1
+  set progress 3
+  npc general_wartface_green "Grubfoot!"
+  npc catwalk_goblin_brown "Yes General Wartface?"
+  npc general_wartface_green "Put on this armour!"
+  npc catwalk_goblin_brown "What do you think?"
+  npc general_wartface_green "No I don't like that much."
+  npc general_bentnoze_red "It clashes with skin colour."
+  npc general_wartface_green "We need darker colour, like blue."
+  npc general_bentnoze_red "Yeah blue might be good."
+  npc general_wartface_green "Human! Get us blue armour!"
+  end
+
+gd_blue:
+  ifnot var progress == 3 -> gd_wrong
+  player "I have some blue armour here."
+  take goblin_armour_darkblue 1
+  set progress 4
+  npc general_wartface_green "Grubfoot!"
+  npc catwalk_goblin_brown "Yes General Wartface?"
+  npc general_wartface_green "Put on this armour!"
+  npc catwalk_goblin_brown "What do you think?"
+  npc general_bentnoze_red "That not right. Not goblin colour at all."
+  npc general_wartface_green "Goblins wear dark earthy colours like brown."
+  npc general_bentnoze_red "Yeah brown might be good."
+  npc general_wartface_green "Human! Get us brown armour!"
+  player "But I thought brown was the armour you were changing from..."
+  player "Never mind, anything is worth a try."
+  end
+
+gd_brown:
+  ifnot var progress == 4 -> gd_wrong
+  player "I have some brown armour here."
+  take goblin_armour 1
+  npc general_wartface_green "Grubfoot!"
+  npc catwalk_goblin_brown "Yes General Wartface?"
+  npc general_wartface_green "Put on this armour!"
+  npc catwalk_goblin_brown "What do you think?"
+  npc general_wartface_green "That colour quite nice. Me can see myself wearing that."
+  npc general_bentnoze_red "It a deal then. Brown armour it is."
+  npc general_wartface_green "Thank you for sorting out argument, human. You have reward now."
+  player "Thanks... I think..."
+  complete
+  end
+
+gd_dye_orange:
+  take orangedye 1
+  take goblin_armour 1
+  give goblin_armour_orange 1
+  mes "You dye the goblin mail orange."
+  end
+
+gd_dye_blue:
+  take bluedye 1
+  take goblin_armour 1
+  give goblin_armour_darkblue 1
+  mes "You dye the goblin mail blue."
+  end
+
+gd_crate1:
+  if var gobdip_crate1_searched == 1 -> gd_crate_empty
+  set gobdip_crate1_searched 1
+  goto gd_crate_mail
+
+gd_crate2:
+  if var gobdip_crate2_searched == 1 -> gd_crate_empty
+  set gobdip_crate2_searched 1
+  goto gd_crate_mail
+
+gd_crate3:
+  if var gobdip_crate3_searched == 1 -> gd_crate_empty
+  set gobdip_crate3_searched 1
+  goto gd_crate_mail
+
+gd_crate_mail:
+  give goblin_armour 1
+  objbox goblin_armour "You find some goblin mail in the crate."
+  end
+
+gd_crate_empty:
+  mesbox "You search the crate, but but find nothing of interest."
+  end

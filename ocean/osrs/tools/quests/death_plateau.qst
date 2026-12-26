@@ -1,0 +1,1377 @@
+# Death Plateau. Ported from lostcity-content quest_death (quest_death.rs2, death_ig_commander.rs2, death_headservant.rs2,
+# death_guard_equiproom.rs2, death_hermit in death_saba.rs2, death_sherpa.rs2, death_smithy.rs2; quest_death.varp/.constant), checked
+# against wiki Death Plateau and its Quick guide. Stages (death_equiproom): 10 started, 20 Eohric named Harold, 30 Harold refused, 40 Eohric
+# told of the drink, 50 first ale, 55 IOU, 60 combination read, 70 equipment room unlocked, 80 done. Server words for lostcity death_map
+# (dp_map: 1 Saba, 2 Tenzing, 3 Dunstan, 4 certificate, 5 certificate given, 6 supplies given, 7 map, 8 path scouted) and death_bits
+# (dp_hgold Harold's gold, dp_drunk, dp_given_map, dp_given_combo).
+# Harold's dice: lostcity rolls 2d6 each and the player wins on a strictly higher total, 575 of 1296 outcomes; a very drunk Harold (a
+# Blurberry Special) always loses. Lostcity takes any bet up to 1000 through a count dialog: here a menu of five bets. Harold starts with
+# 100 coins (capped at 10000); a won bet he cannot cover pays what he has and writes the IOU.
+# Stone balls are ground objs dropped on the mechanism tiles (lostcity inv_dropitem); the door unlocks at stage 60 when blue, yellow, red,
+# purple and green lie on 2894,3562 2895,3562 2894,3563 2895,3563 2895,3564 (lostcity death_place_stone).
+# The scouting zone is lostcity [zone,0_44_56_48_24] (2864,3608..2871,3615). Climbing rocks need climbing boots worn
+# (lostcity death_climbingrocks_*), which only a Death Plateau finisher can wear (wiki Climbing boots).
+quest quest_deathplateau
+var dp_map 4
+var dp_hgold 14
+var dp_drunk 1
+var dp_given_map 1
+var dp_given_combo 1
+var dp_bet 3
+var dp_dice 11
+world coins asgarnian_ale blurberry_special premade_blurberry_special bread trout iron_bar
+world death_cannonball_red death_cannonball_blue death_cannonball_yellow death_cannonball_purple death_cannonball_green
+reward steel_claws 1
+unlock climbing_boots quest_deathplateau
+wear climbing_boots death_climbingboots
+objset dp_notes death_iou death_combination
+objset dp_boots death_climbingboots death_spikedboots
+objset dp_bar_boots iron_bar death_climbingboots
+area dp_scout 2864 3608 2871 3615 0
+area dp_harold_room 2900 3536 2910 3542 1
+
+on talk death_ig_commander -> dn
+on talk death_headservant -> eo
+on talk death_guard_equiproom -> ha
+on usenpc asgarnian_ale death_guard_equiproom -> ha_drink
+on usenpc blurberry_special death_guard_equiproom -> ha_drink
+on usenpc premade_blurberry_special death_guard_equiproom -> ha_drink
+on opheld death_iou "Read" -> iou_read
+on opheld death_combination "Read" -> combo_read
+on oploc death_harold_door "Open" -> ha_door
+on oploc death_castledoor "Open" -> castle_door
+on useloc death_cannonball_red death_stone_mechanism_corner -> ball_red
+on useloc death_cannonball_red death_stone_mechanism_side -> ball_red
+on useloc death_cannonball_blue death_stone_mechanism_corner -> ball_blue
+on useloc death_cannonball_blue death_stone_mechanism_side -> ball_blue
+on useloc death_cannonball_yellow death_stone_mechanism_corner -> ball_yellow
+on useloc death_cannonball_yellow death_stone_mechanism_side -> ball_yellow
+on useloc death_cannonball_purple death_stone_mechanism_corner -> ball_purple
+on useloc death_cannonball_purple death_stone_mechanism_side -> ball_purple
+on useloc death_cannonball_green death_stone_mechanism_corner -> ball_green
+on useloc death_cannonball_green death_stone_mechanism_side -> ball_green
+on talk death_hermit -> sa
+on talk death_sherpa -> te
+on oploc death_sherpa_door "Open" -> te_door
+on oploc death_sherpa_backdoor "Open" -> te_backdoor
+on talk death_smithy -> du
+on oploc death_climbingrocks_bottom "Climb" -> rocks_up
+on oploc death_climbingrocks_top "Climb" -> rocks_down
+on enter dp_scout -> scout
+
+# ---- Denulth ----
+
+dn:
+  if status quest_trollstronghold started & var troll_quest < 50 -> ts_denulth
+  player "Hello!"
+  if status quest_deathplateau done -> dn_done
+  if status quest_deathplateau unstarted -> dn_new
+  if var progress == 70 & var dp_map >= 8 -> dn_has_map
+  if var dp_map < 5 & var dp_map >= 3 -> dn_cert
+  npc "Hello citizen, is there anything you'd like to know?"
+  goto dn_menu
+
+dn_new:
+  npc "Hello citizen, how can I help?"
+  goto dn_new_menu
+
+dn_new_menu:
+  menu
+    "Do you have any quests for me?" -> dn_quests
+    "What is this place?" -> dn_place
+    "You can't, thanks." -> dn_youcant
+
+dn_done:
+  npc "Welcome back friend!"
+  goto dn_done_menu
+
+dn_done_menu:
+  menu
+    "How goes your fight with the trolls?" -> ts_dn_troll
+    "I thought the White Knights controlled Asgarnia?" -> dn_whiteknights
+    "See you about Denulth!" -> dn_seeyou
+
+dn_menu:
+  menu
+    "Can you remind me of the quest I am on?" -> dn_remind
+    "I thought the White Knights controlled Asgarnia?" -> dn_whiteknights
+    "What is this place?" -> dn_place
+    "That's all, thanks." -> dn_thatsall
+
+dn_more:
+  if status quest_deathplateau done -> dn_done_menu
+  if status quest_deathplateau unstarted -> dn_more_new
+  npc "Is there anything else you would like to know?"
+  goto dn_menu
+
+dn_more_new:
+  npc "Can I assist you with anything else?"
+  goto dn_new_menu
+
+dn_quests:
+  player "Do you have any quests for me?"
+  npc "I don't know if you can help us!"
+  npc "The trolls have taken up camp on Death Plateau! They are using it to launch raids at night on the village. We have tried to attack the camp but the main path is heavily guarded!"
+  player "Perhaps there is a way you can sneak up at night?"
+  npc "If there is another way I do not know of it."
+  npc "Do you know of such a path?"
+  menu
+    "No but perhaps I could try and find one?" -> dn_accept
+    "No, sorry." -> dn_decline
+
+dn_decline:
+  player "No, sorry."
+  npc "Never mind citizen."
+  goto dn_more
+
+dn_accept:
+  player "No but perhaps I could try and find one?"
+  npc "Citizen you would be well rewarded!"
+  npc "If you go up to Death Plateau be very careful as the trolls will attack you on sight!"
+  player "I'll be careful."
+  npc "One other thing."
+  player "What's that?"
+  npc "All of our equipment is kept in the castle on the hill."
+  npc "The stupid guard that was on duty last night lost the combination to the lock! I told the Prince that the Imperial Guard should've been in charge of security!"
+  player "No problem, what does the combination look like?"
+  npc "The equipment room is unlocked when the stone balls are placed in the correct order on the stone mechanism outside it. The right order is written on a piece of paper the guard had."
+  player "A stone what...?!"
+  set progress 10
+  set dp_hgold 100
+  npc "Well citizen, the Prince is fond of puzzles. Why we couldn't just have a key is beyond me!"
+  player "I'll get on it right away!"
+  end
+
+dn_remind:
+  player "Can you remind me of the quest I am on?"
+  npc "You offered to see if you could find another way up Death Plateau. We could then use it to sneak up and attack the trolls by night."
+  player "Ah yes, and the guard had lost the combination to your equipment room in the castle on the hill?"
+  npc "That's right citizen, you offered to recover the combination and unlock the door."
+  if var progress == 70 -> dn_remind_door
+  if var dp_map == 8 -> dn_remind_path
+  goto dn_more
+
+dn_remind_door:
+  player "I've unlocked the equipment room so I just need to find an alternate route up Death Plateau!"
+  npc "Good work citizen!"
+  goto dn_more
+
+dn_remind_path:
+  player "I've found a secret way up Death Plateau so I just need to find the combination and unlock the door."
+  npc "Good work citizen!"
+  goto dn_more
+
+dn_place:
+  player "What is this place?"
+  npc "Welcome to the Principality of Burthorpe!"
+  npc "We are the Imperial Guard for his Royal Highness Prince Anlaf of Burthorpe."
+  goto dn_more
+
+dn_whiteknights:
+  player "I thought the White Knights controlled Asgarnia?"
+  npc "You are right citizen. The White Knights have taken advantage of the old and weak king, they control most of Asgarnia, including Falador. However they do not control Burthorpe!"
+  npc "We are the prince's elite troops! We keep Burthorpe secure!"
+  npc "The White Knights have overlooked us, until now! They are pouring money into their war against the Black Knights, they are looking for an excuse to stop our funding and I'm afraid they may have found it!"
+  npc "If we can not destroy the troll camp on Death Plateau then the Imperial Guard will be disbanded and Burthorpe will come under control of the White Knights. We can not let this happen!"
+  goto dn_more
+
+dn_youcant:
+  player "You can't, thanks."
+  end
+
+dn_thatsall:
+  player "That's all, thanks."
+  npc "God speed citizen."
+  end
+
+dn_seeyou:
+  player "See you about Denulth!"
+  npc "God speed friend!"
+  end
+
+dn_cert:
+  npc "Hello citizen, have you found another way up Death Plateau?"
+  if var dp_map == 4 -> dn_cert_again
+  player "Yes there is another way up Death Plateau!"
+  npc "We are saved!"
+  player "There's one thing..."
+  npc "And what is that citizen?"
+  player "There is a Sherpa who will only show me the secret way if I first get some spikes for his climbing boots. The smith will only do this for me if you sign up his son for the Imperial Guard!"
+  npc "Hmm...this is very irregular."
+  player "Will you not do this?"
+  npc "I have heard of Dunstan's son, he is a very promising young man. For the sake of your mission we can make an exception!"
+  set dp_map 4
+  give death_entrancecert 1
+  mes "Denulth has given you a certificate."
+  objbox death_entrancecert "Denulth has given you a certificate."
+  npc "This certificate proves that we have accepted Dunstan's son for training in the Imperial Guard!"
+  player "Thank you Denulth, I shall be back shortly!"
+  end
+
+dn_cert_again:
+  if has death_entrancecert -> dn_cert_have
+  player "I'm working on it but I've lost the certificate!"
+  npc "No problem, I have a duplicate."
+  give death_entrancecert 1
+  mes "Denulth has given you a certificate."
+  objbox death_entrancecert "Denulth has given you a certificate."
+  end
+
+dn_cert_have:
+  player "I'm working on it, I just need to give the certificate to Dunstan."
+  end
+
+dn_has_map:
+  if var dp_given_map == 1 -> dn_map_had
+  npc "Hello citizen, have you found another way up Death Plateau?"
+  player "Yes! There is a path that runs from a Sherpa's hut around the back of Death Plateau. The trolls haven't found it yet. The Sherpa made a map I can give you."
+  ifnot has death_secretwaymap -> dn_map_missing
+  mes "You give Denulth the map of the secret way."
+  set dp_given_map 1
+  take death_secretwaymap 1
+  objbox death_secretwaymap "You give Denulth the map of the secret way."
+  npc "Excellent, this looks perfect. They will never see us coming."
+  goto dn_combo
+
+dn_map_had:
+  npc "Hello citzen, I have the map of the secret way you gave me earlier."
+  goto dn_combo
+
+dn_map_missing:
+  player "I don't have the map on me."
+  goto dn_combo
+
+dn_combo:
+  if var dp_given_combo == 1 -> dn_combo_had
+  npc "Have you managed to open the equipment room?"
+  ifnot has death_combination -> dn_combo_missing
+  player "Yes! The door is open and here is the combination."
+  mes "You give Denulth the combination to the equipment room."
+  set dp_given_combo 1
+  take death_combination 1
+  objbox death_combination "You give Denulth the combination to the equipment room."
+  goto dn_finish
+
+dn_combo_had:
+  npc "I have the combination to the equipment room that you recovered for me."
+  goto dn_finish
+
+dn_combo_missing:
+  player "I have opened the door but I don't have the combination on me."
+  goto dn_finish
+
+dn_finish:
+  ifnot var dp_given_map == 1 & var dp_given_combo == 1 -> end
+  npc "Well done citizen! We will reward you by training you in attack!"
+  npc "I shall present you with some steel fighting claws. In addition I shall show you the knowledge of creating the fighting claws for yourself."
+  npc "You are now an honorary member of the Imperial Guard!"
+  complete
+  end
+
+# ---- Eohric ----
+
+eo:
+  player "Hi!"
+  npc "Hi, can I help?"
+  if var progress == 40 -> eo_weakness
+  if var progress == 30 -> eo_harold_refused
+  if var progress == 20 -> eo_menu_named
+  if var progress == 10 -> eo_menu_started
+  goto eo_menu
+
+eo_weakness:
+  player "You said that Harold had a weakness?"
+  npc "Yes, if you buy Harold a beer he might talk to you. I also know he has a weakness for gambling. Hope that helps!"
+  player "Thanks for the help!"
+  end
+
+eo_harold_refused:
+  player "I found Harold but he won't talk to me!"
+  set progress 40
+  npc "Hmm. Harold has got in trouble a few times over his drinking and gambling. Perhaps he'd open up after a drink?"
+  player "Thanks, I'll try that!"
+  end
+
+eo_menu_named:
+  menu
+    "Where is the guard that was on last night staying?" -> eo_lastnight
+    "Do you know of another way up Death Plateau?" -> eo_plat
+    "No, I'm just looking around." -> eo_no
+
+eo_menu_started:
+  menu
+    "I'm looking for the guard that was on last night." -> eo_guard
+    "Do you know of another way up Death Plateau?" -> eo_plat
+    "No, I'm just looking around." -> eo_no
+
+eo_menu:
+  menu
+    "What is this castle?" -> eo_castle
+    "Where is the prince?" -> eo_prince
+    "Do you have any quests for me?" -> eo_quests
+    "No, I'm just looking around." -> eo_no
+
+eo_castle:
+  player "What is this castle?"
+  npc "Welcome to Burthorpe Castle! Home to his Royal Highness the Prince of Burthorpe, Heir to the Throne of Asgarnia!"
+  player "Wow!"
+  goto eo_else
+
+eo_prince:
+  player "Where is the prince?"
+  npc "We do not disclose his majesty's business."
+  goto eo_else
+
+eo_quests:
+  player "Do you have any quests for me?"
+  npc "Yes actually I do, we need another servant."
+  player "Does this noble quest have a name?"
+  npc "Yes, it's the... er... Empty the Cesspit Quest!"
+  player "I'll give it a miss!"
+  goto eo_else
+
+eo_else:
+  npc "Anything else I can help you with?"
+  goto eo_menu
+
+eo_lastnight:
+  player "Where is the guard that was on last night staying?"
+  npc "Harold is staying at the local inn, the Toad and Chicken."
+  end
+
+eo_guard:
+  player "I'm looking for the guard that was on last night."
+  npc "There was only one guard on last night. Harold. He's a nice lad, if a little dim."
+  player "Do you know where he is staying?"
+  set progress 20
+  npc "Harold is staying at the Toad and Chicken."
+  player "Thanks!"
+  end
+
+eo_plat:
+  player "Do you know of another way up Death Plateau?"
+  npc "No, sorry. I wouldn't want to go north-east from here, it's very rocky and barren."
+  end
+
+eo_no:
+  player "No, I'm just looking around."
+  end
+
+# ---- Harold ----
+
+ha:
+  if status quest_deathplateau done -> ha_done
+  if var progress >= 60 -> ha_combo_known
+  if var progress >= 50 -> ha_drinking
+  if var progress == 40 -> ha_drink
+  if var progress == 30 -> ha_refused
+  if var progress == 20 -> ha_named
+  end
+
+ha_done:
+  player "Hello there."
+  npc "Hi."
+  goto ha_drink
+
+ha_combo_known:
+  player "Hello there."
+  if var dp_drunk == 1 -> ha_combo_known_drunk
+  npc "Hi."
+  if carries_none dp_notes -> ha_reclaim
+  goto ha_gamble
+
+ha_combo_known_drunk:
+  npc "*hic*"
+  if carries_none dp_notes -> ha_reclaim
+  menu
+    "Would you like to gamble?" -> ha_gamble
+    "Can I buy you a drink?" -> ha_drink
+
+ha_drinking:
+  player "Hello there."
+  if var dp_drunk == 1 -> ha_drinking_drunk
+  npc "Hi."
+  goto ha_drinking_reclaim
+
+ha_drinking_drunk:
+  npc "'Ello matey!"
+  goto ha_drinking_reclaim
+
+ha_drinking_reclaim:
+  if var progress >= 55 & carries_none dp_notes -> ha_reclaim
+  goto ha_drinking_menu
+
+ha_drinking_menu:
+  menu
+    "Where were you when you last had the combination?" -> ha_where
+    "Would you like to gamble?" -> ha_gamble
+    "Can I buy you a drink?" -> ha_drink
+
+ha_refused:
+  player "Hello there."
+  npc "What?"
+  goto ha_duty_menu
+
+ha_named:
+  player "Hello there."
+  npc "Hi."
+  goto ha_duty_menu
+
+ha_duty_menu:
+  menu
+    "You're the guard that was on duty last night?" -> ha_duty
+    "Can I buy you a drink?" -> ha_drink
+
+ha_duty:
+  player "You're the guard that was on duty last night?"
+  if var progress == 30 -> ha_duty_again
+  npc "Yeah."
+  player "Denulth said that you lost the combination to the equipment room?"
+  set progress 30
+  npc "I don't want to talk about it!"
+  end
+
+ha_duty_again:
+  npc "I said I don't want to talk about it!"
+  end
+
+ha_where:
+  player "Where were you when you last had the combination?"
+  if var dp_drunk == 1 -> ha_where_drunk
+  npc "I honestly don't know! I've looked everywhere. I've searched the castle and my room!"
+  player "Have you tried looking between here and the castle?"
+  npc "Yeah, I tried that."
+  npc "I need another beer."
+  end
+
+ha_where_drunk:
+  npc "Hmm...!"
+  npc "Er...!"
+  npc "What wash the queshtion?"
+  end
+
+ha_reclaim:
+  player "I've lost the IOU you gave me."
+  if var dp_drunk == 1 -> ha_reclaim_drunk
+  npc "I'll write you another."
+  goto ha_reclaim_give
+
+ha_reclaim_drunk:
+  npc "Oh dear."
+  goto ha_reclaim_give
+
+ha_reclaim_give:
+  if var progress >= 60 -> ha_reclaim_combo
+  give death_iou 1
+  mes "Harold has given you an IOU scribbled on some paper."
+  objbox death_iou "Harold has given you an IOU scribbled on some paper."
+  end
+
+ha_reclaim_combo:
+  give death_combination 1
+  mes "Harold has given you the IOU, which you know is the combination."
+  objbox death_combination "Harold has given you the IOU, which you know is the combination."
+  end
+
+ha_drink:
+  if var progress == 50 & var dp_drunk == 0 -> ha_blurberry
+  if var progress == 40 -> ha_drink_hello
+  goto ha_drink_ask
+
+ha_drink_hello:
+  player "Hello there."
+  npc "What?"
+  goto ha_drink_ask
+
+ha_drink_ask:
+  player "Can I buy you a drink?"
+  if var dp_drunk == 1 -> ha_enough
+  npc "Now you're talking! An Asgarnian Ale please!"
+  ifnot has asgarnian_ale -> ha_get_one
+  if var progress == 40 -> ha_first_ale
+  take asgarnian_ale 1
+  mes "You give Harold an Asgarnian Ale."
+  objbox asgarnian_ale "You give Harold an Asgarnian Ale."
+  delay 2
+  npc "Arrh. That hit the spot!"
+  end
+
+ha_first_ale:
+  set progress 50
+  take asgarnian_ale 1
+  mes "You give Harold an Asgarnian Ale."
+  objbox asgarnian_ale "You give Harold an Asgarnian Ale."
+  delay 2
+  npc "Arrh. That hit the spot!"
+  goto ha_drinking_menu
+
+ha_enough:
+  npc "I fink I've had enough!"
+  end
+
+ha_get_one:
+  player "I'll go and get you one."
+  end
+
+ha_blurberry:
+  player "Can I buy you a drink?"
+  npc "Sounds good! I normally drink Asgarnian Ale but you know what?"
+  player "What?"
+  npc "I really fancy one of those Blurberry Specials. I never get over to the Gnome Stronghold so I haven't had one for ages!"
+  if has blurberry_special -> ha_blurberry_give
+  if has premade_blurberry_special -> ha_premade_give
+  player "I'll go and get you one."
+  end
+
+ha_blurberry_give:
+  set dp_drunk 1
+  take blurberry_special 1
+  objbox blurberry_special "You give Harold a Blurberry Special."
+  goto ha_blurberry_drunk
+
+ha_premade_give:
+  set dp_drunk 1
+  take premade_blurberry_special 1
+  objbox premade_blurberry_special "You give Harold a Blurberry Special."
+  goto ha_blurberry_drunk
+
+ha_blurberry_drunk:
+  delay 6
+  npc "Now THAT hit the spot!"
+  end
+
+ha_gamble:
+  player "Would you like to gamble?"
+  if var dp_drunk == 1 -> ha_gamble_drunk
+  if var progress >= 55 -> ha_broke
+  npc "Good. Good. I have some dice. How much do you want to offer?"
+  goto ha_bets
+
+ha_gamble_drunk:
+  if var progress >= 55 -> ha_broke_drunk
+  npc "Shure!"
+  npc "Place your betsh pleashe!"
+  npc "*giggle*"
+  goto ha_bets
+
+ha_broke:
+  npc "I've run out of money!"
+  npc "Oh dear. I need beer."
+  end
+
+ha_broke_drunk:
+  npc "I'm shure I had money, not anymore!"
+  end
+
+ha_bets:
+  menu "How much do you want to offer?"
+    "10 coins" -> ha_bet10
+    "50 coins" -> ha_bet50
+    "100 coins" -> ha_bet100
+    "500 coins" -> ha_bet500
+    "1000 coins" -> ha_bet1000
+
+ha_bet10:
+  ifnot has coins 10 -> ha_poor
+  set dp_bet 1
+  goto ha_roll
+
+ha_bet50:
+  ifnot has coins 50 -> ha_poor
+  set dp_bet 2
+  goto ha_roll
+
+ha_bet100:
+  ifnot has coins 100 -> ha_poor
+  set dp_bet 3
+  goto ha_roll
+
+ha_bet500:
+  ifnot has coins 500 -> ha_poor
+  set dp_bet 4
+  goto ha_roll
+
+ha_bet1000:
+  ifnot has coins 1000 -> ha_poor
+  set dp_bet 5
+  goto ha_roll
+
+ha_poor:
+  mes "You do not have that much money!"
+  end
+
+ha_roll:
+  if var dp_drunk == 1 -> ha_roll_drunk
+  npc "OK. I'll roll first!"
+  npc "Don't forget that once I start my roll you can't back out of the bet! If you do you lose your stake!"
+  goto ha_dice
+
+ha_roll_drunk:
+  npc "Right...er...here goes..."
+  goto ha_dice
+
+ha_dice:
+  delay 10
+  if var dp_drunk == 1 -> ha_win_drunk
+  roll dp_dice 1296
+  if var dp_dice <= 575 -> ha_win
+  goto ha_lose
+
+ha_win_drunk:
+  npc "*hic*"
+  mes "Harold is so drunk he can hardly see, let alone count!"
+  mesbox "Harold is so drunk he can hardly see, let alone count!"
+  goto ha_win
+
+ha_win:
+  if var dp_bet == 1 -> ha_win10
+  if var dp_bet == 2 -> ha_win50
+  if var dp_bet == 3 -> ha_win100
+  if var dp_bet == 4 -> ha_win500
+  goto ha_win1000
+
+ha_win10:
+  ifnot has coins 10 -> ha_short
+  if var dp_hgold < 10 -> ha_bankrupt
+  give coins 10
+  add dp_hgold -10
+  goto ha_won
+
+ha_win50:
+  ifnot has coins 50 -> ha_short
+  if var dp_hgold < 50 -> ha_bankrupt
+  give coins 50
+  add dp_hgold -50
+  goto ha_won
+
+ha_win100:
+  ifnot has coins 100 -> ha_short
+  if var dp_hgold < 100 -> ha_bankrupt
+  give coins 100
+  add dp_hgold -100
+  goto ha_won
+
+ha_win500:
+  ifnot has coins 500 -> ha_short
+  if var dp_hgold < 500 -> ha_bankrupt
+  give coins 500
+  add dp_hgold -500
+  goto ha_won
+
+ha_win1000:
+  ifnot has coins 1000 -> ha_short
+  if var dp_hgold < 1000 -> ha_bankrupt
+  give coins 1000
+  add dp_hgold -1000
+  goto ha_won
+
+ha_won:
+  mes "Harold has given you your winnings!"
+  objbox coins_250 "Harold has given you your winnings!"
+  end
+
+ha_lose:
+  if var dp_bet == 1 -> ha_lose10
+  if var dp_bet == 2 -> ha_lose50
+  if var dp_bet == 3 -> ha_lose100
+  if var dp_bet == 4 -> ha_lose500
+  goto ha_lose1000
+
+ha_lose10:
+  ifnot has coins 10 -> ha_short
+  take coins 10
+  if var dp_hgold > 9990 -> ha_lost_cap
+  add dp_hgold 10
+  goto ha_lost
+
+ha_lose50:
+  ifnot has coins 50 -> ha_short
+  take coins 50
+  if var dp_hgold > 9950 -> ha_lost_cap
+  add dp_hgold 50
+  goto ha_lost
+
+ha_lose100:
+  ifnot has coins 100 -> ha_short
+  take coins 100
+  if var dp_hgold > 9900 -> ha_lost_cap
+  add dp_hgold 100
+  goto ha_lost
+
+ha_lose500:
+  ifnot has coins 500 -> ha_short
+  take coins 500
+  if var dp_hgold > 9500 -> ha_lost_cap
+  add dp_hgold 500
+  goto ha_lost
+
+ha_lose1000:
+  ifnot has coins 1000 -> ha_short
+  take coins 1000
+  if var dp_hgold > 9000 -> ha_lost_cap
+  add dp_hgold 1000
+  goto ha_lost
+
+ha_lost_cap:
+  set dp_hgold 10000
+  goto ha_lost
+
+ha_lost:
+  mes "You give Harold his winnings."
+  objbox coins_250 "You give Harold his winnings."
+  end
+
+ha_short:
+  npc "Oi, you don't have enough money on you! Let's have another game."
+  end
+
+ha_bankrupt:
+  if var dp_drunk == 1 -> ha_bankrupt_drunk
+  npc "Oh dear, I seem to have run out of money!"
+  if var dp_hgold == 0 -> ha_iou
+  give_var coins dp_hgold
+  set dp_hgold 0
+  npc "Here's what I have."
+  mes "Harold has given you some of your winnings!"
+  objbox coins_250 "Harold has given you some of your winnings!"
+  goto ha_iou
+
+ha_iou:
+  npc "I'll write you out an IOU for the rest."
+  goto ha_iou_give
+
+ha_bankrupt_drunk:
+  npc "Um...not enough money."
+  if var dp_hgold == 0 -> ha_iou_drunk
+  give_var coins dp_hgold
+  set dp_hgold 0
+  npc "Heresh shome of it."
+  mes "Harold has given you some of your winnings!"
+  objbox coins_250 "Harold has given you some of your winnings!"
+  goto ha_iou_drunk
+
+ha_iou_drunk:
+  npc "I owe you the resht!"
+  goto ha_iou_give
+
+ha_iou_give:
+  set progress 55
+  give death_iou 1
+  mes "Harold has given you an IOU scribbled on some paper."
+  objbox death_iou "Harold has given you an IOU scribbled on some paper."
+  end
+
+ha_door:
+  if in dp_harold_room -> ha_door_pass
+  if var progress < 20 -> ha_door_reason
+  mesbox "You knock on the door."
+  npc death_guard_equiproom "Come in!"
+  goto ha_door_pass
+
+ha_door_pass:
+  pass
+  end
+
+ha_door_reason:
+  player "I'd better not go into someone's bedroom without a reason!"
+  end
+
+# ---- IOU, combination, stone balls ----
+
+iou_read:
+  player "The IOU says that Harold owes me some money."
+  player "Wait just a minute!"
+  player "The IOU is written on the back of the combination! The stupid guard had it in his back pocket all the time!"
+  mes "You have found the combination!"
+  take death_iou 1
+  give death_combination 1
+  ifnot var progress == 55 -> iou_found
+  set progress 60
+  goto iou_found
+
+iou_found:
+  objbox death_combination "You have found the combination!"
+  end
+
+combo_read:
+  mesbox "Red is North of Blue. Yellow is South of Purple. Green is North of Purple. Blue is West of Yellow. Purple is East of Red."
+  end
+
+ball_red:
+  set dp_bet 1
+  goto ball_place
+
+ball_blue:
+  set dp_bet 2
+  goto ball_place
+
+ball_yellow:
+  set dp_bet 3
+  goto ball_place
+
+ball_purple:
+  set dp_bet 4
+  goto ball_place
+
+ball_green:
+  set dp_bet 5
+  goto ball_place
+
+ball_place:
+  if obj_at death_cannonball_red here -> ball_taken
+  if obj_at death_cannonball_blue here -> ball_taken
+  if obj_at death_cannonball_yellow here -> ball_taken
+  if obj_at death_cannonball_purple here -> ball_taken
+  if obj_at death_cannonball_green here -> ball_taken
+  if var dp_bet == 1 -> ball_drop_red
+  if var dp_bet == 2 -> ball_drop_blue
+  if var dp_bet == 3 -> ball_drop_yellow
+  if var dp_bet == 4 -> ball_drop_purple
+  goto ball_drop_green
+
+ball_taken:
+  mes "There is already a stone ball here."
+  end
+
+ball_drop_red:
+  take death_cannonball_red 1
+  drop_at death_cannonball_red here
+  goto ball_check
+
+ball_drop_blue:
+  take death_cannonball_blue 1
+  drop_at death_cannonball_blue here
+  goto ball_check
+
+ball_drop_yellow:
+  take death_cannonball_yellow 1
+  drop_at death_cannonball_yellow here
+  goto ball_check
+
+ball_drop_purple:
+  take death_cannonball_purple 1
+  drop_at death_cannonball_purple here
+  goto ball_check
+
+ball_drop_green:
+  take death_cannonball_green 1
+  drop_at death_cannonball_green here
+  goto ball_check
+
+ball_check:
+  ifnot var progress == 60 -> end
+  ifnot obj_at death_cannonball_blue 2894 3562 0 & obj_at death_cannonball_yellow 2895 3562 0 & obj_at death_cannonball_red 2894 3563 0 & obj_at death_cannonball_purple 2895 3563 0 & obj_at death_cannonball_green 2895 3564 0 -> end
+  mes "The equipment room door has unlocked."
+  set progress 70
+  end
+
+castle_door:
+  if var progress < 70 -> castle_locked
+  pass
+  end
+
+castle_locked:
+  mes "The door is locked."
+  end
+
+# ---- Saba ----
+
+sa:
+  if status quest_deathplateau unstarted -> sa_unstarted
+  if status quest_deathplateau done -> sa_done
+  if var dp_map >= 2 -> sa_working
+  if var dp_map == 1 -> sa_where
+  player "Hello!"
+  npc "What?!"
+  menu
+    "I'm looking for the guard that was on last night." -> sa_guard
+    "Do you know of another way up Death Plateau?" -> sa_way
+    "Nothing, sorry!" -> sa_nothing
+
+sa_unstarted:
+  player "Hello!"
+  npc "Why won't people leave me alone?!"
+  end
+
+sa_done:
+  player "Hello."
+  npc "Have you got rid of those pesky trolls yet?"
+  player "They will be gone soon! The Imperial Guard will use a secret way that starts from the back of the Sherpa's hut to destroy the troll camp!"
+  npc "I shall have peace again at last!"
+  npc "If those pesky humans don't start trampling all over Death Plateau again that is!"
+  end
+
+sa_working:
+  player "Hello."
+  npc "Have you got rid of those pesky trolls yet?"
+  player "I'm working on it!"
+  npc "Grr!"
+  end
+
+sa_where:
+  player "Hello."
+  npc "Have you got rid of those pesky trolls yet?"
+  player "Where did you say this Sherpa was?"
+  npc "I dunno but he must live around here somewhere!"
+  end
+
+sa_guard:
+  player "I'm looking for the guard that was on last night."
+  npc "Who?!"
+  npc "Buzz off!"
+  end
+
+sa_way:
+  player "Do you know of another way up Death Plateau?"
+  npc "Why would I want to go up there? I just want to be left in peace!"
+  npc "It used to be just humans trampling past my cave and making a racket. Now there's those blasted trolls too! Not only do they stink and argue with each other loudly but they are always fighting the humans."
+  npc "I just want to be left in peace!"
+  player "Ah... I might be able to help you."
+  npc "How?!"
+  player "I'm trying to help the...er...humans to reclaim back Death Plateau. If you help me then at least you'd be rid of the trolls."
+  npc "Hmph."
+  npc "Let me see..."
+  npc "I've only been up Death Plateau once to complain about the noise but those pesky trolls started throwing rocks at me!"
+  set dp_map 1
+  npc "Before the trolls came there used to be a nettlesome Sherpa that took humans exploring or something equally stupid. Perhaps he'd know another way."
+  player "Where does this Sherpa live?"
+  npc "I don't know but it can't be far as he used to be around all the time!"
+  end
+
+sa_nothing:
+  player "Nothing, sorry!"
+  end
+
+# ---- Tenzing ----
+
+te:
+  if status quest_deathplateau done -> te_done
+  if var dp_map >= 7 -> te_map
+  if var dp_map == 6 -> te_supplied
+  if var dp_map == 5 -> te_items
+  if var dp_map >= 2 -> te_waiting
+  if var dp_map == 1 -> te_first
+  end
+
+te_done:
+  player "Hello Tenzing!"
+  npc "Hello again traveller. What can I do for you?"
+  goto te_done_menu
+
+te_done_menu:
+  menu
+    "Can I buy some Climbing boots?" -> te_boots
+    "What does a Sherpa do?" -> te_sherpa
+    "How did you find out about the secret way?" -> te_how
+    "Nice place you have here." -> te_nice
+    "Nothing, thanks!" -> te_nothing
+
+te_done_more:
+  npc "Was there anything else?"
+  goto te_done_menu
+
+te_boots:
+  player "Can I buy some Climbing boots?"
+  npc "Sure, I'll sell you some in your size for 12 gold."
+  menu
+    "OK, sounds good." -> te_boots_buy
+    "No, thanks." -> te_boots_no
+
+te_boots_buy:
+  player "OK, sounds good."
+  ifnot has coins 12 -> te_boots_poor
+  take coins 12
+  give death_climbingboots 1
+  mes "Tenzing has given you some Climbing boots."
+  objbox death_climbingboots "Tenzing has given you some Climbing boots."
+  goto te_done_more
+
+te_boots_poor:
+  player "I don't have the money on me."
+  goto te_done_more
+
+te_boots_no:
+  player "No, thanks."
+  goto te_done_more
+
+te_sherpa:
+  player "What does a Sherpa do?"
+  npc "We are expert guides that take adventurers, such as yourself, on mountaineering expeditions."
+  goto te_done_more
+
+te_how:
+  player "How did you find out about the secret way?"
+  npc "I used to take adventurers up Death Plateau and further north before the trolls came. I know these mountains well."
+  goto te_done_more
+
+te_nice:
+  player "Nice place you have here."
+  npc "Thanks, I built it myself! I'm usually self sufficient but I can't earn any money with the trolls camped on Death Plateau."
+  player "Now that the Imperial Guard know about the secret way they will be able to destroy the trolls!"
+  npc "Let us hope so traveller!"
+  goto te_done_more
+
+te_nothing:
+  player "Nothing, thanks!"
+  end
+
+te_map:
+  player "Hello Tenzing!"
+  npc "Hello again traveller. What can I do for you?"
+  ifnot has death_secretwaymap -> te_map_lost
+  menu
+    "I'm lost!" -> te_lost
+    "Nothing, thanks." -> te_map_nothing
+
+te_map_lost:
+  player "I've lost the secret way map."
+  npc "Never mind. I'll quickly draw you another one."
+  mes "Tenzing has given you a map of the secret way!"
+  give death_secretwaymap 1
+  objbox death_secretwaymap "Tenzing has given you a map of the secret way!"
+  end
+
+te_lost:
+  player "I'm lost!"
+  npc "To get back to Burthorpe follow the path going east."
+  ifnot var dp_map == 7 -> te_lost_ok
+  npc "I thought you were going to investigate the secret way to Death Plateau? Use the back door to my hut, hop over the stile and follow that path."
+  goto te_lost_ok
+
+te_lost_ok:
+  player "Oh yes, of course! Thanks!"
+  end
+
+te_map_nothing:
+  player "Nothing, thanks."
+  npc "Go in peace traveller."
+  end
+
+te_supplied:
+  player "Hello!"
+  npc "Hello traveller. Thanks again for the food and boots."
+  goto te_secretway
+
+te_items:
+  player "Hello!"
+  npc "Have you brought me the items I asked for?"
+  if carries_none dp_boots -> te_boots_lost
+  ifnot has death_spikedboots & has bread 10 & has trout 10 -> te_missing
+  mes "You give Tenzing the Spiked boots."
+  mes "You give Tenzing the loaves of bread and the cooked trout."
+  set dp_map 6
+  take trout 10
+  take bread 10
+  take death_spikedboots 1
+  objbox death_spikedboots "You give Tenzing the Spiked boots."
+  mesbox "You give Tenzing the loaves of bread and the cooked trout."
+  npc "Thank you very much traveller. I'm now ready for the winter!"
+  goto te_secretway
+
+te_boots_lost:
+  player "I've lost the climbing boots."
+  npc "These are expensive, do not lose another pair!"
+  give death_climbingboots 1
+  mes "Tenzing has given you some climbing boots."
+  objbox death_climbingboots "Tenzing has given you some climbing boots."
+  end
+
+te_missing:
+  player "I don't have the spiked boots, ten loaves of bread and ten cooked trout."
+  end
+
+te_secretway:
+  player "You said you would show me the secret way to Death Plateau?"
+  npc "Yes, of course! I drew up a map in case I ever needed to use it again."
+  set dp_map 7
+  mes "Tenzing has given you a map of the secret way!"
+  give death_secretwaymap 1
+  objbox death_secretwaymap "Tenzing has given you a map of the secret way!"
+  npc "I don't think the Trolls have found the secret way yet, if they had I would've been attacked by now."
+  player "OK thanks but I think I'd better check the path. I don't want to send the Imperial Guards to their death!"
+  npc "You are wise for one so young."
+  end
+
+te_waiting:
+  player "Hello!"
+  npc "Has Dunstan added spikes to my climbing boots yet?"
+  player "No, not yet."
+  npc "Well, when he has, bring the boots to me with ten loaves of bread and ten cooked trout. I have to prepare for the winter, after all."
+  end
+
+te_first:
+  player "Hello!"
+  npc "Hello. How can I help?"
+  player "I'm helping the Imperial Guard. They need to find a way to sneak up Death Plateau to destroy the troll camp! Saba seemed to think you'd be able to help."
+  npc "Ah...Saba is still alive and kicking?"
+  player "Yeh, he seemed very bitter."
+  npc "That's Saba alright!"
+  npc "I do know of a secret way up to Death Plateau, the Imperial Guard would be able to use it at night and not be seen until it was too late!"
+  npc "I'd be happy to show you it if you do something for me first."
+  player "Name it."
+  npc "I don't get into town much and I'm getting low on supplies. I need ten loaves of bread and ten cooked trout, that should see me through the winter."
+  player "Anything else?"
+  npc "Yes. My climbing boots need to have new spikes, so can you take them to Dunstan in Burthorpe? He always puts my spikes on for me."
+  menu
+    "OK, I'll get those for you." -> te_accept
+    "I'll find the secret way for myself." -> te_decline
+
+te_accept:
+  set dp_map 2
+  give death_climbingboots 1
+  player "OK, I'll get those for you."
+  npc "Thank you traveller!"
+  objbox death_climbingboots "Tenzing has given you his climbing boots."
+  end
+
+te_decline:
+  player "I'll find the secret way for myself."
+  npc "Hmph."
+  end
+
+te_door:
+  if side west -> te_door_pass
+  if status quest_deathplateau done -> te_door_pass
+  if var dp_map >= 2 -> te_door_pass
+  mesbox "You knock on the door."
+  npc death_sherpa "No milk today! Thank you!"
+  ifnot var dp_map >= 1 -> end
+  player "I'm not the milkman, I need your help!"
+  npc death_sherpa "Oh...OK. You'd better come in then."
+  goto te_door_pass
+
+te_door_pass:
+  pass
+  end
+
+te_backdoor:
+  ifnot side south -> te_door_pass
+  if status quest_deathplateau done -> te_door_pass
+  if var dp_map >= 7 -> te_door_pass
+  npc death_sherpa "Where do you think you're going? This is private property!"
+  end
+
+# ---- Dunstan ----
+
+du:
+  if var troll_quest == 40 -> ts_dunstan
+  if status quest_trollstronghold started & var troll_quest < 40 -> ts_dunstan_waiting
+  if var dp_map == 2 -> du_spikes_ask
+  player "Hi!"
+  if var dp_map == 5 -> du_bargain_hi
+  if var dp_map == 4 -> du_cert
+  if var dp_map == 3 -> du_not_yet
+  npc "Hi! Did you want something?"
+  goto du_ops
+
+du_spikes_ask:
+  npc "Hi! How can I help?"
+  player "Tenzing has asked me to bring you his climbing boots, he needs to have spikes put on them."
+  npc "He does, does he? Well I won't do it till he pays for the last set I made for him!"
+  player "This is really important!"
+  npc "How so?"
+  player "Well, I need the Sherpa to show me a secret way up Death Plateau so that the Imperial Guard can destroy the troll camp! He won't help me till I've got the spikes!"
+  npc "Hmm. That's different!"
+  npc "Tell you what, I'll make them for you on one condition."
+  player "*sigh* What's the condition?"
+  set dp_map 3
+  npc "My son has just turned 16 and I'd very much like him to join the Imperial Guard. The Prince's elite forces are invite only so it's very unlikely he'll get in. If you can arrange that you have a deal!"
+  player "That won't be a problem as I'm helping out the Imperial Guard!"
+  npc "Excellent! You'll need to bring an Iron bar for the spikes!"
+  end
+
+du_bargain_hi:
+  npc "Hi!"
+  goto du_bargain
+
+du_cert:
+  npc "Have you managed to get my son signed up for the Imperial Guard?"
+  ifnot has death_entrancecert -> du_cert_missing
+  take death_entrancecert 1
+  set dp_map 5
+  mes "You give Dunstan the certificate."
+  objbox death_entrancecert "You give Dunstan the certificate."
+  npc "Thank you!"
+  goto du_bargain
+
+du_cert_missing:
+  player "I have but I don't have the entrance certificate on me."
+  npc "Good but I need to have the certificate."
+  end
+
+du_not_yet:
+  npc "Have you managed to get my son signed up for the Imperial Guard?"
+  player "Not yet! I just need to speak to Denulth!"
+  end
+
+du_bargain:
+  if has death_spikedboots -> du_bargain_done
+  npc "Now to keep my end of the bargain. Give me the boots and an iron bar and I'll put on the spikes."
+  if carries_none dp_bar_boots -> du_bargain_neither
+  ifnot has iron_bar -> du_bargain_bar
+  ifnot has death_climbingboots -> du_bargain_boots
+  take iron_bar 1
+  take death_climbingboots 1
+  give death_spikedboots 1
+  mes "You give Dunstan an Iron bar and the climbing boots."
+  mes "Dunstan has given you the Spiked boots."
+  mesbox "You give Dunstan an Iron bar and the climbing boots."
+  objbox death_spikedboots "Dunstan has given you the Spiked boots."
+  player "Thank you!"
+  npc "No problem."
+  end
+
+du_bargain_done:
+  npc "I see you've got the spiked boots. Are you going to take them to the Sherpa?"
+  player "I will do shortly."
+  end
+
+du_bargain_neither:
+  player "I don't have the iron bar or the climbing boots."
+  end
+
+du_bargain_bar:
+  player "I don't have the iron bar."
+  end
+
+du_bargain_boots:
+  player "I don't have the climbing boots."
+  end
+
+du_ops:
+  if status quest_trollstronghold started & var troll_quest < 50 -> du_ops_troll
+  if var dp_map >= 6 -> du_ops_after
+  if status quest_deathplateau unstarted -> du_ops_new
+  menu
+    "I'm looking for the guard that was on last night." -> du_guard
+    "Do you know of another way up Death Plateau?" -> du_plat
+    "Is it OK if I use your anvil?" -> du_anvil
+    "Can you repair my items for me?" -> du_repair
+    "Nothing, thanks." -> du_nothing
+
+du_ops_new:
+  menu
+    "Is it OK if I use your anvil?" -> du_anvil
+    "Nothing, thanks." -> du_nothing
+
+du_ops_troll:
+  menu
+    "Can you put some spikes on my Climbing boots?" -> du_spikes
+    "Is it OK if I use your anvil?" -> du_anvil
+    "Nothing, thanks." -> du_nothing
+
+du_ops_after:
+  menu
+    "Can you put some spikes on my Climbing boots?" -> du_spikes
+    "How is your son getting on?" -> du_son
+    "Is it OK if I use your anvil?" -> du_anvil
+    "Nothing, thanks." -> du_nothing
+
+du_else:
+  npc "Anything else before I get on with my work?"
+  goto du_ops
+
+du_spikes:
+  player "Can you put some spikes on my Climbing boots?"
+  npc "For you, no problem."
+  npc "Do you realise that you can only use the Climbing boots right now? The Spiked boots can only be used in the Icelands but no ones been able to get there for years!"
+  menu
+    "Yes, but I still want them." -> du_spikes_yes
+    "Oh OK, I'll leave them thanks." -> du_spikes_no
+
+du_spikes_yes:
+  player "Yes, but I still want them."
+  ifnot has iron_bar -> du_spikes_bar
+  ifnot has death_climbingboots -> du_spikes_boots
+  take iron_bar 1
+  take death_climbingboots 1
+  give death_spikedboots 1
+  mes "You give Dunstan an Iron bar and the climbing boots."
+  mes "Dunstan has given you the Spiked boots."
+  mesbox "You give Dunstan an Iron bar and the climbing boots."
+  objbox death_spikedboots "Dunstan has given you the Spiked boots."
+  goto du_else
+
+du_spikes_bar:
+  npc "Sorry, I'll need an Iron bar to make the spikes."
+  goto du_else
+
+du_spikes_boots:
+  player "I don't have them on me."
+  goto du_else
+
+du_spikes_no:
+  player "Oh OK, I'll leave them thanks."
+  goto du_else
+
+du_son:
+  player "How is your son getting on?"
+  if status quest_trollstronghold done -> du_son_sergeant
+  if status quest_deathplateau done -> du_son_captured
+  npc "He is getting on fine! He has just started his basic training and has already been promoted to corporal! I'm really proud of him!"
+  player "I'm happy for you!"
+  goto du_else
+
+du_son_sergeant:
+  npc "He is getting on fine! He has just been promoted to Sergeant! I'm really proud of him!"
+  player "I'm happy for you!"
+  goto du_else
+
+du_son_captured:
+  npc "He was captured by those cursed trolls! I don't know what to do. Even the imperial guard are too afraid to go rescue him."
+  player "What happened?"
+  npc "Talk to Denulth, he can tell you all about it. Anything else before I get on with my work?"
+  goto du_ops
+
+du_guard:
+  player "I'm looking for the guard that was on duty last night."
+  npc "I can't help you there I'm afraid, I don't know any of the guards."
+  goto du_else
+
+du_plat:
+  player "Do you know of another way up Death Plateau?"
+  npc "I've never left the village!"
+  goto du_else
+
+du_anvil:
+  player "Is it OK if I use your anvil?"
+  npc "So you're a smithy are you?"
+  player "I dabble."
+  npc "A fellow smith is welcome to use my anvil!"
+  player "Thanks!"
+  goto du_else
+
+du_repair:
+  player "Can you repair my items for me?"
+  npc "Of course I'll repair it, though the materials may cost you. Just hand me the item and I'll have a look."
+  end
+
+du_nothing:
+  player "Nothing, thanks."
+  end
+
+# ---- the secret path and the climbing rocks ----
+
+scout:
+  ifnot var dp_map == 7 -> end
+  set dp_map 8
+  mes "You can see that there are no trolls on the secret path."
+  mes "You should go and speak to Denulth."
+  player "I think this is far enough, I can see Death Plateau and it looks like the trolls haven't found the path. I'd better go and tell Denulth."
+  end
+
+rocks_up:
+  ifnot worn death_climbingboots -> rocks_boots
+  delay 1
+  tele_rel 0 3
+  end
+
+rocks_down:
+  ifnot worn death_climbingboots -> rocks_boots
+  delay 1
+  tele_rel 0 -3
+  end
+
+rocks_boots:
+  mes "You need climbing boots to negotiate these rocks."
+  end

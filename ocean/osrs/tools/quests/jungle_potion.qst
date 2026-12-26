@@ -1,0 +1,480 @@
+# Jungle Potion. Dialogue and mechanics: lostcity-content quest_junglepotion (quest_junglepotion.rs2: the herb searches, the cave in and
+# out, the completion) and areas/area_karamja trufitus.rs2 (its Jungle Potion branches; the Shilo Village ones are left out). Progress is
+# lostcity's junglepotion: 1 get snake weed, 2 found it, then ardrigal 3/4, sito foil 5/6, volencia moss 7/8, rogues purse 9/10, 11 all
+# herbs given, 12 done (cache endstate), 13 spoken to after. Only a herb found by the agent at its stage is accepted; Trufitus wants it
+# clean (the herblore clean rows). Not built: the searched locs' 100-tick empty change (lostcity loc_change; they stay searchable), the herbs
+# Trufitus buys after the quest, his Tai Bwo Wannai Trio lines (Shilo Village's are shilo_village.qst's, from jp_respects).
+# Rewards: wiki Jungle Potion, Rewards: 1 QP and 775 Herblore XP (cache row).
+quest quest_junglepotion
+world snake_weed ardrigal sito_foil volencia_moss rogues_purse
+
+on talk trufitus -> jp_trufitus
+on usenpc snake_weed trufitus -> jp_use_snake_weed
+on usenpc ardrigal trufitus -> jp_use_ardrigal
+on usenpc sito_foil trufitus -> jp_use_sito_foil
+on usenpc volencia_moss trufitus -> jp_use_volencia_moss
+on usenpc rogues_purse trufitus -> jp_use_rogues_purse
+on usenpc unidentified_snake_weed trufitus -> jp_use_unid
+on usenpc unidentified_ardrigal trufitus -> jp_use_unid
+on usenpc unidentified_sito_foil trufitus -> jp_use_unid
+on usenpc unidentified_volencia_moss trufitus -> jp_use_unid
+on usenpc unidentified_rogues_purse trufitus -> jp_use_unid
+on oploc snake_vine_full "Search" -> jp_vine
+on oploc ardrigal_palm_full "Search" -> jp_palm
+on oploc sito_soil_full "Search" -> jp_soil
+on oploc volencia_moss_rock_full "Search" -> jp_rock
+on oploc rogues_purse_cave_full "Search" -> jp_wall
+on oploc pothole_cave_entrance "Search" -> jp_cave
+on oploc jp_caverocksout "Climb" -> jp_cave_out
+
+jp_trufitus:
+  if var progress >= 12 -> jp_respects
+  if var progress == 11 -> jp_finish
+  if var progress >= 9 -> jp_ask_rogues_purse
+  if var progress >= 7 -> jp_ask_volencia_moss
+  if var progress >= 5 -> jp_ask_sito_foil
+  if var progress >= 3 -> jp_ask_ardrigal
+  if var progress >= 1 -> jp_ask_snake_weed
+  npc "Greetings Bwana! I am Trufitus Shakaya of the Tai Bwo Wannai village."
+  npc "Welcome to our humble village."
+  menu
+    "What does Bwana mean?" -> jp_bwana
+    "Tai Bwo Wannai? What does that mean?" -> jp_name
+    "It's a nice village, where is everyone?" -> jp_village
+
+jp_bwana:
+  player "What does Bwana mean?"
+  npc "It means friend, and friends come in peace. I assume that you come in peace?"
+  menu
+    "Yes, of course I do." -> jp_peace
+    "What does a warrior like me know about peace?" -> jp_warrior
+
+jp_peace:
+  player "Yes, of course I do."
+  npc "Well, that is good news, as I may have a proposition for you."
+  menu
+    "A proposition eh? Sounds interesting!" -> jp_proposition
+    "I am sorry, but I am very busy." -> jp_sorry
+
+jp_proposition:
+  player "A proposition eh? Sounds interesting!"
+  npc "I hoped you would think so. My people are afraid to stay in the village."
+  npc "They have returned to the jungle and I need to commune with the gods"
+  npc "to see what fate befalls us. You can help me by collecting some herbs that I need."
+  menu
+    "Me? How can I help?" -> jp_start
+    "I am very sorry, but I don't have time for that." -> jp_no_time
+
+jp_no_time:
+  player "I am very sorry, but I don't have time for that."
+  goto jp_farewell
+
+jp_warrior:
+  player "What does a warrior like me know about peace?"
+  npc "When you grow weary of violence and seek a more enlightened path, please pay me a visit"
+  npc "as I may have a proposition for you. Now I need to attend to the plight of my people. Please excuse me..."
+  end
+
+jp_name:
+  player "Tai Bwo Wannai? What does that mean?"
+  npc "It means 'small clearing in the jungle' but it is now the name of our village."
+  menu
+    "It's a nice village, where is everyone?" -> jp_village
+    "I am sorry, but I am very busy." -> jp_sorry
+
+jp_village:
+  player "It's a nice village, where is everyone?"
+  npc "My people are afraid to stay in the village. They have returned to the jungle. I need to commune with the gods to see what fate befalls us."
+  npc "You may be able to help with this."
+  menu
+    "Me? How can I help?" -> jp_start
+    "I am sorry, but I am very busy." -> jp_sorry
+
+jp_sorry:
+  player "I am sorry, but I am very busy."
+  goto jp_farewell
+
+jp_farewell:
+  npc "Very well then, may your journeys bring you much joy."
+  npc "Maybe you will pass this way again and you then take up my proposal?"
+  npc "But for now, fare thee well."
+  end
+
+jp_start:
+  player "Me? How can I help?"
+  npc "I need to make a special brew! A potion that helps me to commune with the gods. For this potion, I need very special herbs, that are only found in the deep jungle."
+  npc "I can only guide you so far as the herbs are not easy to find. With some luck, you will find each herb in turn and bring to me. I will give you details of where to find the next herb."
+  npc "In return for this great favour I will give you training in Herblore."
+  menu
+    "Hmmm, sounds difficult, I don't know if I am ready for the challenge." -> jp_not_ready
+    "It sounds like just the challenge for me." -> jp_challenge
+
+jp_not_ready:
+  player "Hmmm, sounds difficult, I don't know if I am ready for the challenge."
+  npc "Very well then Bwana, maybe you will return to me invigorated and ready to take up the challenge one day?"
+  end
+
+jp_challenge:
+  ifnot status quest_druidicritual done -> jp_requirements
+  player "It sounds like just the challenge for me. And it would make a nice break from killing things!"
+  set progress 1
+  npc "That is excellent Bwana! The first herb that you need to gather is called"
+  npc "Snake Weed."
+  npc "It grows near the vines in an area to the south west where"
+  npc "the ground turns soft and the water kisses your feet."
+  end
+
+jp_requirements:
+  mesbox "You do not meet all of the requirements to start the Jungle Potion quest."
+  end
+
+jp_ask_snake_weed:
+  npc "Hello Bwana, do you have the Snake Weed?"
+  menu
+    "Of course!" -> jp_have_snake_weed
+    "Not yet, sorry, what's the clue again?" -> jp_clue_snake_weed
+
+jp_have_snake_weed:
+  player "Of course!"
+  if has snake_weed -> jp_give_snake_weed
+  if has unidentified_snake_weed -> jp_decline
+  npc "Please don't try to deceive me."
+  npc "I really need that Snake Weed if I am to make this potion."
+  end
+
+jp_clue_snake_weed:
+  player "Not yet, sorry, what's the clue again?"
+  npc "It grows near vines in an area to the south west where the ground turns soft and the water kisses your feet."
+  npc "I really need that Snake Weed if I am to make this potion."
+  end
+
+jp_ask_ardrigal:
+  npc "Hello Bwana, have you been able to get the Ardrigal?"
+  menu
+    "Of course!" -> jp_have_ardrigal
+    "Not yet, sorry, what's the clue again?" -> jp_clue_ardrigal
+
+jp_have_ardrigal:
+  player "Of course!"
+  if has ardrigal -> jp_give_ardrigal
+  if has unidentified_ardrigal -> jp_decline
+  npc "Please don't try to deceive me."
+  npc "I really need that Ardrigal if I am to make this potion."
+  end
+
+jp_clue_ardrigal:
+  player "Not yet, sorry, what's the clue again ?"
+  npc "You are looking for Ardrigal. It is related to the palm and grows in its brother's shady profusion."
+  npc "To the east you will find a small peninsula, it is just after the cliffs come down to meet the sands, here is where you should search for it."
+  npc "I really need that Ardrigal if I am to make this potion."
+  end
+
+jp_ask_sito_foil:
+  npc "Greetings Bwana, have you been successful in getting the Sito Foil?"
+  menu
+    "Of course!" -> jp_have_sito_foil
+    "Not yet, sorry, what's the clue again?" -> jp_clue_sito_foil
+
+jp_have_sito_foil:
+  player "Of course!"
+  if has sito_foil -> jp_give_sito_foil
+  if has unidentified_sito_foil -> jp_decline
+  npc "Please don't try to deceive me."
+  npc "I really need that Sito Foil if I am to make this potion."
+  end
+
+jp_clue_sito_foil:
+  player "Not yet, sorry, what's the clue again?"
+  npc "You are looking for Sito Foil, and it grows best where the ground has been blackened by living flame."
+  npc "I really need that Sito Foil if I am to make this potion."
+  end
+
+jp_ask_volencia_moss:
+  npc "Greetings Bwana, have you been successful in getting the Volencia Moss?"
+  menu
+    "Of course!" -> jp_have_volencia_moss
+    "Not yet, sorry, what's the clue again?" -> jp_clue_volencia_moss
+
+jp_have_volencia_moss:
+  player "Of course!"
+  if has volencia_moss -> jp_give_volencia_moss
+  if has unidentified_volencia_moss -> jp_decline
+  npc "Please don't try to deceive me! I really need that Volencia Moss if I am to make this potion."
+  end
+
+jp_clue_volencia_moss:
+  player "Not yet, sorry, what's the clue again?"
+  npc "You are looking for Volencia Moss. It clings to rocks for its existence. It is difficult to see, so you must search for it well."
+  npc "It prefers rocks of high metal content and a frequently disturbed environment. There is some, I believe to the south east of this village."
+  npc "I really need that Volencia Moss if I am to make this potion."
+  end
+
+jp_ask_rogues_purse:
+  npc "Greetings Bwana, have you been successful in getting the Rogues Purse?"
+  menu
+    "Of course!" -> jp_have_rogues_purse
+    "Not yet, sorry, what's the clue again?" -> jp_clue_rogues_purse
+
+jp_have_rogues_purse:
+  player "Of course!"
+  if has rogues_purse -> jp_give_rogues_purse
+  if has unidentified_rogues_purse -> jp_decline
+  npc "Please don't try to deceive me, I really need that Rogues Purse if I am to make this potion."
+  end
+
+jp_clue_rogues_purse:
+  player "Not yet, sorry, what's the clue again?"
+  npc "You are looking for Rogues Purse."
+  npc "It inhabits the darkness of the underground, and grows in caverns to the north. A secret entrance to the caverns is set into the northern cliffs, be careful Bwana."
+  npc "I really need that Rogues Purse if I am to make this potion."
+  end
+
+jp_use_snake_weed:
+  if var progress != 1 & var progress != 2 -> jp_wrong
+  goto jp_give_snake_weed
+
+jp_give_snake_weed:
+  ifnot var progress == 2 -> jp_not_fresh_snake_weed
+  take snake_weed 1
+  set progress 3
+  objbox snake_weed "You give the Snake Weed to Trufitus."
+  npc "Great, you have the Snake Weed! Many thanks. Ok, the next herb is called Ardrigal. It is related to the palm and grows to the east in its brother's shady profusion."
+  npc "To the east you will find a small peninsula, it is just after the cliffs come down to meet the sands, here is where you should search for it."
+  end
+
+jp_use_ardrigal:
+  if var progress != 3 & var progress != 4 -> jp_wrong
+  goto jp_give_ardrigal
+
+jp_give_ardrigal:
+  ifnot var progress == 4 -> jp_not_fresh_ardrigal
+  take ardrigal 1
+  set progress 5
+  objbox ardrigal "You give the Ardrigal to Trufitus."
+  npc "Great, you have the Ardrigal! Many thanks."
+  npc "You are doing well Bwana. The next herb is called Sito Foil, and it grows best where the ground has been blackened by the living flame."
+  end
+
+jp_use_sito_foil:
+  if var progress != 5 & var progress != 6 -> jp_wrong
+  goto jp_give_sito_foil
+
+jp_give_sito_foil:
+  ifnot var progress == 6 -> jp_not_fresh_sito_foil
+  take sito_foil 1
+  set progress 7
+  objbox sito_foil "You give the Sito Foil to Trufitus."
+  npc "Well done Bwana, just two more herbs to collect."
+  npc "The next herb is called Volencia Moss. It clings to rocks for its existence. It is difficult to see, so you must search for it well."
+  npc "It prefers rocks of high metal content and a frequently disturbed environment. There is some, I believe to the south east of this village."
+  end
+
+jp_use_volencia_moss:
+  if var progress != 7 & var progress != 8 -> jp_wrong
+  goto jp_give_volencia_moss
+
+jp_give_volencia_moss:
+  ifnot var progress == 8 -> jp_not_fresh_volencia_moss
+  take volencia_moss 1
+  set progress 9
+  objbox volencia_moss "You give the Volencia Moss to Trufitus."
+  npc "Ah Volencia Moss, beautiful. One final herb and the potion will be complete. This is the most difficult to find as it inhabits the darkness of the underground. It is called Rogues Purse, and is only to be found in"
+  npc "caverns in the northern part of this island. A secret entrance to the caverns is set into the northern cliffs of this land. Take care Bwana as it may be dangerous."
+  end
+
+jp_use_rogues_purse:
+  if var progress != 9 & var progress != 10 -> jp_wrong
+  goto jp_give_rogues_purse
+
+jp_give_rogues_purse:
+  ifnot var progress == 10 -> jp_not_fresh_purse
+  take rogues_purse 1
+  set progress 11
+  objbox rogues_purse "You give the Rogues Purse to Trufitus."
+  npc "Most excellent Bwana! You have returned all the herbs to me and, I can finish the preparations for the potion, and at last divine with the gods."
+  npc "Many blessings on you! I must now prepare, please excuse me while I make the arrangements."
+  goto jp_finish
+
+jp_finish:
+  mesbox "Trufitus shows you some techniques in Herblore. You gain some experience in Herblore."
+  complete
+  end
+
+jp_not_fresh_snake_weed:
+  npc "That's not fresh snake weed, did you pick it yourself? Go get me some fresh snake weed and remember to pick it yourself."
+  end
+
+jp_not_fresh_ardrigal:
+  npc "That's not fresh ardrigal, did you pick it yourself? Go get me some fresh ardrigal and remember to pick it yourself."
+  end
+
+jp_not_fresh_sito_foil:
+  npc "That's not fresh sito foil, did you pick it yourself? Go get me some fresh sito foil and remember to pick it yourself."
+  end
+
+jp_not_fresh_volencia_moss:
+  npc "That's not fresh volencia moss, did you pick it yourself? Go get me some fresh volencia moss and remember to pick it yourself."
+  end
+
+
+jp_not_fresh_purse:
+  npc "That's not fresh Rogues Purse, did you pick it yourself? Go get me some fresh Rogues Purse and remember to pick it yourself."
+  end
+
+jp_use_unid:
+  ifnot var progress >= 1 -> end
+  goto jp_decline
+
+jp_decline:
+  npc "Sorry, Bwana, that herb is so dirty that I can't even tell whether it is fresh. Please clean it first."
+  end
+
+jp_wrong:
+  ifnot var progress >= 1 -> end
+  if var progress >= 12 -> end
+  npc "Many thanks Bwana, but I don't need that herb at the moment. Can you please get me the herb I asked for?"
+  end
+
+jp_respects:
+  ifnot status quest_shilovillage unstarted -> sv_trufitus
+  npc "My greatest respects Bwana, I have communed with my gods and the future"
+  npc "looks good for my people. We are happy now that the gods are not angry with us."
+  npc "With some blessings we will be safe here."
+  if var progress == 12 -> jp_spoken
+  goto jp_timfraku
+
+jp_spoken:
+  set progress 13
+  goto jp_timfraku
+
+jp_timfraku:
+  npc "You should deliver the good news to Bwana Timfraku, Chief of Tai Bwo Wannai. He lives in a raised hut not far from here."
+  end
+
+jp_vine:
+  if var progress < 1 -> jp_nothing_of_interest
+  mes "You search the vine..."
+  ifnot slots >= 1 -> jp_no_room_snake_weed
+  if var progress == 1 -> jp_found_snake_weed
+  goto jp_got_snake_weed
+
+jp_found_snake_weed:
+  set progress 2
+  goto jp_got_snake_weed
+
+jp_got_snake_weed:
+  give unidentified_snake_weed 1
+  objbox unidentified_snake_weed "You find a herb."
+  end
+
+jp_no_room_snake_weed:
+  objbox unidentified_snake_weed "You find a herb, but you have no place to store it in your inventory."
+  end
+
+jp_palm:
+  if var progress < 3 -> jp_nothing_of_significance
+  mes "You search the palm..."
+  ifnot slots >= 1 -> jp_no_room_ardrigal
+  if var progress == 3 -> jp_found_ardrigal
+  goto jp_got_ardrigal
+
+jp_found_ardrigal:
+  set progress 4
+  goto jp_got_ardrigal
+
+jp_got_ardrigal:
+  give unidentified_ardrigal 1
+  objbox unidentified_ardrigal "You find a herb."
+  end
+
+jp_no_room_ardrigal:
+  objbox unidentified_ardrigal "You find a herb, but you have no place to store it in your inventory."
+  end
+
+jp_soil:
+  if var progress < 5 -> jp_nothing_of_significance
+  mes "You search the scorched earth..."
+  ifnot slots >= 1 -> jp_no_room_sito_foil
+  if var progress == 5 -> jp_found_sito_foil
+  goto jp_got_sito_foil
+
+jp_found_sito_foil:
+  set progress 6
+  goto jp_got_sito_foil
+
+jp_got_sito_foil:
+  give unidentified_sito_foil 1
+  objbox unidentified_sito_foil "You find a herb."
+  end
+
+jp_no_room_sito_foil:
+  objbox unidentified_sito_foil "You find a herb, but you have no place to store it in your inventory."
+  end
+
+jp_rock:
+  if var progress < 7 -> jp_nothing_of_significance
+  mes "You search the rock..."
+  ifnot slots >= 1 -> jp_no_room_volencia_moss
+  if var progress == 7 -> jp_found_volencia_moss
+  goto jp_got_volencia_moss
+
+jp_found_volencia_moss:
+  set progress 8
+  goto jp_got_volencia_moss
+
+jp_got_volencia_moss:
+  give unidentified_volencia_moss 1
+  objbox unidentified_volencia_moss "You find a herb."
+  end
+
+jp_no_room_volencia_moss:
+  objbox unidentified_volencia_moss "You find a herb, but you have no place to store it in your inventory."
+  end
+
+jp_wall:
+  if var progress < 9 -> jp_nothing_of_interest
+  mes "You search the wall..."
+  ifnot slots >= 1 -> jp_no_room_rogues_purse
+  if var progress == 9 -> jp_found_rogues_purse
+  goto jp_got_rogues_purse
+
+jp_found_rogues_purse:
+  set progress 10
+  goto jp_got_rogues_purse
+
+jp_got_rogues_purse:
+  give unidentified_rogues_purse 1
+  objbox unidentified_rogues_purse "You find a herb."
+  end
+
+jp_no_room_rogues_purse:
+  objbox unidentified_rogues_purse "You find a herb, but you have no place to store it in your inventory."
+  end
+
+jp_nothing_of_interest:
+  mes "Unfortunately, you find nothing of interest."
+  end
+
+jp_nothing_of_significance:
+  mes "You find nothing of significance."
+  end
+
+jp_cave:
+  mesbox "You search the rocks... You find an entrance into some caves."
+  menu "Would you like to enter the caves?"
+    "Yes, I'll enter the cave." -> jp_cave_in
+    "No thanks, I'll give it a miss." -> jp_cave_stay
+
+jp_cave_in:
+  mesbox "You decide to enter the caves. You climb down several steep rock faces into the cavern below."
+  tele 2830 9520 0
+  end
+
+jp_cave_stay:
+  mesbox "You decide to stay where you are!"
+  end
+
+jp_cave_out:
+  mesbox "You attempt to climb the rocks back out."
+  tele 2823 3120 0
+  end

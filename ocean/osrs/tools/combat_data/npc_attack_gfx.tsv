@@ -1,0 +1,38 @@
+npc	name	style	launch	launch_height	travel	impact	impact_height	splash	splash_height	proj	source
+84	skeletonmage	magic	105	92	139	110	124	85	92	172,124,51,16,-5,64,10	LostCity skeletonmage casts ^skeleton_mage_attack (magic_combat_spells.dbrow), flight as projanim.magic_spell
+239	king_dragon	ranged	-1	0	393	-1	0	-1	0	88,124,51,16,-5,318,5	RuneC v5.0 visuals.tsv (curated:b237:kbd:fiery_breath seq=dragon_firebreath_all_attack spot=dragon_ranged_fire_attack origin=middle head mouth (318 fwd, 88 up @51) timing=accepted)
+931	death_troll_thrower1	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_troll_thrower1 params, npc_combat_ranged.rs2 flight as projanim.thrown
+932	death_troll_thrower2	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_troll_thrower2 params, npc_combat_ranged.rs2 flight as projanim.thrown
+933	death_troll_thrower3	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_troll_thrower3 params, npc_combat_ranged.rs2 flight as projanim.thrown
+934	death_troll_thrower4	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_troll_thrower4 params, npc_combat_ranged.rs2 flight as projanim.thrown
+935	death_troll_thrower5	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_troll_thrower5 params, npc_combat_ranged.rs2 flight as projanim.thrown
+963	kalphite_queen	magic	278	92	280	281	124	85	124	265,124,50,15,-4,86,10	RuneC v5.0 visuals.tsv (curated:b237:kalphite_queen:crawling_magic seq=kalphite_update_queen_ranged_attack spot=kalphite_glow (on the queen)/kalphite_glow_travel/kalphite_glow_impact origin=reared head (86 fwd, 265 up @50) timing=2009scape (delay 50, angle 15))
+965	kalphite_flyingqueen	magic	279	92	280	281	124	85	124	465,124,50,15,-4,249,10	RuneC v5.0 visuals.tsv (curated:b237:kalphite_queen:airborne_magic seq=kalphite_update_flying_queen_ranged_attack spot=kalphite_queen_glow (on the queen)/kalphite_glow_travel/kalphite_glow_impact origin=head (249 fwd, 465 up @50) timing=2009scape (delay 50, angle 15))
+2054	chaoselemental	magic	556	92	557	558	124	85	124	190,124,41,20,0,76,10	RuneC v5.0 visuals.tsv (curated:b237:chaos_elemental:discord_magic seq=chaoselemental_discord spot=chaoselemental_spotanim_discord_casting/travel/impact origin=core (76 fwd, 190 up @41) timing=2009scape (delay 41, angle 20) launch height=accepted)
+2207	godwars_saradomin_lion	magic	-1	0	1183	-1	0	-1	0	172,124,51,16,-5,64,10	OpenRune npcs.toml proj_travel, projanim.magic_spell
+2208	godwars_saradomin_centaur	ranged	-1	0	1190	-1	0	-1	0	163,146,41,15,5,11,5	OpenRune npcs.toml proj_travel, projanim.arrow
+2215	godwars_bandos_avatar	ranged	1203	0	1202	-1	0	-1	0	0,0,31,1,15,240,5	RuneC v5.0 visuals.tsv (curated:b237:bandos:graardor_shockwave seq=godwars_bandos_ranged spot=godwars_bandos_proj flat along the ground from the slam (240 fwd @31; 2009scape heights 0, angle 1) launch=godwars_bandos_spot timing=accepted)
+2217	godwars_sergeant_goblin2	magic	1216	92	1217	1218	124	85	92	172,124,51,16,-5,64,10	OpenRune npcs.toml proj_travel, projanim.magic_spell + RuneC v5.0 (curated:b237:bandos:steelwill_magic)
+2218	godwars_sergeant_goblin3	ranged	1219	96	1220	-1	0	-1	0	163,146,32,15,0,11,5	OpenRune npcs.toml proj_travel, projanim.thrown + RuneC v5.0 (curated:b237:bandos:grimspike_ranged)
+3131	godwars_ancient_lesser_demon	ranged	-1	0	1223	-1	0	-1	0	163,146,32,15,0,11,5	OpenRune npcs.toml proj_travel, projanim.thrown
+3132	godwars_ancient_black_demon	magic	-1	0	1227	-1	0	-1	0	172,124,51,16,-5,64,10	OpenRune npcs.toml proj_travel, projanim.magic_spell
+3163	godwars_armadyl_bodyguard_skree	magic	-1	0	1194	-1	0	-1	0	172,124,51,16,-5,64,10	OpenRune npcs.toml proj_travel, projanim.magic_spell
+3164	godwars_armadyl_bodyguard_geerin	ranged	-1	0	1192	-1	0	-1	0	163,146,32,15,0,11,5	OpenRune npcs.toml proj_travel, projanim.thrown
+3257	wizard	magic	99	92	100	101	124	85	92	172,124,51,16,-5,64,10	LostCity wizard casts ^fire_strike (magic_combat_spells.dbrow), flight as projanim.magic_spell
+3301	ardougne_archer	ranged	18	96	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity ardougne_archer params, npc_combat_ranged.rs2 flight as projanim.thrown
+3428	regicide_darkelf	ranged	250	96	249	-1	0	-1	0	163,146,32,15,0,11,5	LostCity regicide_darkelf params, npc_combat_ranged.rs2 flight as projanim.thrown
+3448	ikov_firewarrior	magic	129	92	130	131	124	85	92	172,124,51,16,-5,64,10	LostCity ikov_firewarrior casts ^fire_blast (magic_combat_spells.dbrow), flight as projanim.magic_spell
+4096	death_archer1	ranged	18	96	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_archer1 params, npc_combat_ranged.rs2 flight as projanim.thrown
+4097	death_archer2	ranged	18	96	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_archer2 params, npc_combat_ranged.rs2 flight as projanim.thrown
+4098	death_archer_trapped	ranged	18	96	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity death_archer_trapped params, npc_combat_ranged.rs2 flight as projanim.thrown
+4135	troll_thrower1	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity troll_thrower1 params, npc_combat_ranged.rs2 flight as projanim.thrown
+4136	troll_thrower2	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity troll_thrower2 params, npc_combat_ranged.rs2 flight as projanim.thrown
+4137	troll_thrower3	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity troll_thrower3 params, npc_combat_ranged.rs2 flight as projanim.thrown
+4138	troll_thrower4	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity troll_thrower4 params, npc_combat_ranged.rs2 flight as projanim.thrown
+4139	troll_thrower5	ranged	275	96	276	-1	0	-1	0	163,146,32,15,0,11,5	LostCity troll_thrower5 params, npc_combat_ranged.rs2 flight as projanim.thrown
+4973	gnomeknight	ranged	18	48	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity gnomeknight params, npc_combat_ranged.rs2 flight as projanim.thrown
+4974	d_skingnomeknight	ranged	18	48	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity d_skingnomeknight params, npc_combat_ranged.rs2 flight as projanim.thrown
+6056	ranging_guild_guard	ranged	18	96	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity ranging_guild_guard params, npc_combat_ranged.rs2 flight as projanim.thrown
+6094	gnome	ranged	18	48	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity gnome params, npc_combat_ranged.rs2 flight as projanim.thrown
+6095	browclothedgnome	ranged	18	48	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity browclothedgnome params, npc_combat_ranged.rs2 flight as projanim.thrown
+6096	darkskinned_gnome	ranged	18	48	9	-1	0	-1	0	163,146,32,15,0,11,5	LostCity darkskinned_gnome params, npc_combat_ranged.rs2 flight as projanim.thrown

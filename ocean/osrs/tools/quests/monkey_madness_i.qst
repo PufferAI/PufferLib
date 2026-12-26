@@ -1,0 +1,1201 @@
+# Monkey Madness I. Cache dbrow quest_monkeymadness1 (varp mm_main = 365, endstate 9, 3 QP; 10,000 coins, 3 diamonds, optional Daero
+# training choice of 35,000 Attack/Defence + 20,000 Strength/Hitpoints XP or 35,000 Strength/Hitpoints + 20,000 Attack/Defence XP; unlocks
+# Dragon scimitar equip in unlocks.qst and Ape Atoll fairy ring in fairy_rings.qst). Prerequisites: The Grand Tree, Tree Gnome Village.
+# Progress (mm_main):
+#   0 unstarted, 1 started (Gnome royal seal -> G.L.O. Caranock at Karamja Shipyard), 2 spoke to Caranock -> report to King Narnode,
+#   3 Narnode's orders -> Daero -> Gnome Glider Hangar -> reinitialisation puzzle (or pay Glough 200k) -> Waydar -> Crash Island -> Lumdo
+#     -> Ape Atoll, 4 arrived on Ape Atoll & spoke to Garkor (collect Monkey dentures + M'amulet mould -> Zooknock Enchanted bar ->
+#     forge in Temple of Marimbo basement -> string M'speak amulet), 5 Monkey talisman from Monkey Child (5 bananas) -> Zooknock greegree,
+#   6 rescued Ardougne Zoo monkey -> Garkor -> Kruk -> Elder Guard -> presented monkey to Awowogei,
+#   7 spoke to Garkor -> received 10th squad sigil -> wear sigil to enter Jungle Demon arena (2715,9170,1) & fight Jungle Demon (mm_demon),
+#   8 Jungle Demon defeated -> return to King Narnode Shareen, 9 complete (+ optional Daero combat training).
+# Cache varbits (basevar mm_gnomes): mm_caranock, mm_daero (4 -> mm_daero_2ops Travel), mm_waydar (1 -> mm_waydar_2ops Travel),
+# mm_lumdo (3 -> mm_lumdo_2ops Travel), mm_garkor, mm_zooknock.
+# Sources: OSRS Wiki Monkey Madness I / Quick guide, Jungle Demon, osrs-dumps rev 241, 2009scape CrateHandler/ZooknockDialogue.
+quest quest_monkeymadness1
+reward coins 10000
+reward diamond 3
+
+world gold_bar ball_of_wool banana lockpick coins
+world mm_normal_monkey_bones tbwt_monkey_corpse mm_small_ninja_monkey_bones mm_medium_ninja_monkey_bones
+world mm_normal_gorilla_monkey_bones mm_bearded_gorilla_monkey_bones mm_small_zombie_monkey_bones mm_large_zombie_monkey_bones mm_ancient_monkey_skull
+
+objset mm1_greegrees mm_monkey_greegree_for_normal_monkey mm_monkey_greegree_for_small_ninja_monkey mm_monkey_greegree_for_medium_ninja_monkey mm_monkey_greegree_for_normal_gorilla mm_monkey_greegree_for_bearded_gorilla mm_monkey_greegree_for_small_zombie_monkey mm_monkey_greegree_for_large_zombie_monkey mm_monkey_greegree_for_ancient_monkey_skull mm2_kruk_greegree
+
+var mm1_puzzle 1
+var mm1_zk_dent 1
+var mm1_zk_mould 1
+var mm1_zk_bar 1
+var mm1_child 2
+var mm1_kruk 1
+var mm1_awowogei 1
+var mm1_trained 1
+
+area mm1_hangar_quest 2380 9875 2420 9915 0
+area mm1_hangar_post 2635 4500 2670 4535 0
+area mm1_crash_island 2880 2700 2943 2751 0
+area mm1_temple_basement 2780 9185 2815 9215 0
+area mm1_zoo_cage 2599 3273 2607 3283 0
+area mm1_throne_room 2796 2758 2807 2767 0
+area mm1_demon_arena 2688 9152 2751 9215 1
+
+on talk mm_caranock -> mm1_caranock
+on talk mm_daero_1op -> mm1_daero
+on talk mm_daero_2ops -> mm1_daero
+on opnpc mm_daero_2ops "Travel" -> mm1_daero_travel
+on talk mm_waydar_1op -> mm1_waydar
+on talk mm_waydar_2ops -> mm1_waydar
+on opnpc mm_waydar_2ops "Travel" -> mm1_waydar_travel
+on talk mm_lumdo_1op -> mm1_lumdo
+on talk mm_lumdo_2ops -> mm1_lumdo
+on opnpc mm_lumdo_2ops "Travel" -> mm1_lumdo_travel
+
+on oploc mm_reinitialisation_crate "Search" -> mm1_spare_crate
+on opheld mm_reinitialisation_hint "View" -> mm1_view_controls
+on oploc bunker_controlpanal "Operate" -> mm1_control_panel
+
+on oploc mm_bamboo_largedoor "Open" -> mm1_marim_gate
+on oploc mm_bamboo_largedoor_left "Open" -> mm1_marim_gate
+on oploc mm_bamboo_ladder_watchtower_west "Climb-up" -> mm1_watchtower_west_up
+on oploc mm_bamboo_ladder_top_watchtower_west "Climb-down" -> mm1_watchtower_west_down
+on oploc mm_bamboo_ladder_top_watchtower_east "Climb-down" -> mm1_watchtower_east_down
+on oploc mm_bamboo_ladder_watchtower_east "Climb-up" -> mm1_watchtower_east_up
+on oploc mm_jail_door "Pick-lock" -> mm1_jail_door
+on oploc mm_bamboo_door_secure "Open" -> mm1_warehouse_door
+on oploc mm_bamboo_door "Open" -> mm1_bamboo_door
+on oploc mm_denture_crate "Search" -> mm1_denture_crate
+on oploc mm_crate_over_hole "Search" -> mm1_hole_crate
+on oploc mm_monkey_amulet_mould_crate "Search" -> mm1_mould_crate
+on oploc mm_temple_trapdoor "Open" -> mm1_temple_trapdoor
+on oploc mm_bananatreefull "Search" -> mm1_banana_tree
+
+on talk mm_garkor_aa -> mm1_garkor
+on talk mm_zooknock_aa -> mm1_zooknock
+on usenpc mm_monkey_dentures mm_zooknock_aa -> mm1_zk_use_dent
+on usenpc mm_monkey_amulet_mould mm_zooknock_aa -> mm1_zk_use_mould
+on usenpc gold_bar mm_zooknock_aa -> mm1_zk_use_bar
+on usenpc mm_monkey_talisman mm_zooknock_aa -> mm1_zk_talisman
+on usenpc mm_normal_monkey_bones mm_zooknock_aa -> mm1_zk_greegree_normal
+on usenpc tbwt_monkey_corpse mm_zooknock_aa -> mm1_zk_greegree_corpse
+on usenpc mm_small_ninja_monkey_bones mm_zooknock_aa -> mm1_zk_greegree_sninja
+on usenpc mm_medium_ninja_monkey_bones mm_zooknock_aa -> mm1_zk_greegree_mninja
+on usenpc mm_normal_gorilla_monkey_bones mm_zooknock_aa -> mm1_zk_greegree_gorilla
+on usenpc mm_bearded_gorilla_monkey_bones mm_zooknock_aa -> mm1_zk_greegree_bgorilla
+on usenpc mm_small_zombie_monkey_bones mm_zooknock_aa -> mm1_zk_greegree_szombie
+on usenpc mm_large_zombie_monkey_bones mm_zooknock_aa -> mm1_zk_greegree_lzombie
+on usenpc mm_ancient_monkey_skull mm_zooknock_aa -> mm1_zk_greegree_ancient
+
+on useheld mm_monkey_amulet_mould mm_enchanted_gold_bar -> mm1_forge_amulet
+on useloc mm_enchanted_gold_bar mm_iban_firewall_straight -> mm1_forge_amulet
+on useloc mm_enchanted_gold_bar mm_iban_firewall_diagonal -> mm1_forge_amulet
+on useheld ball_of_wool mm_amulet_of_monkey_speak_without_string -> mm1_string_amulet
+
+on talk mm_monkey_child -> mm1_child_talk
+on talk mm_monkey_minder ap -> mm1_monkey_minder
+on talk mm_zoo_monkey -> mm1_zoo_monkey
+on talk mm_kruk -> mm1_kruk_talk
+on talk mm_elder_guard_1 -> mm1_elder_guard
+on talk mm_elder_guard_2 -> mm1_elder_guard
+on oploc mm_throne "Talk-to" -> mm1_awowogei_talk
+
+on opheld mm_sigil "Wear" -> mm1_sigil_wear
+on kill mm_demon -> mm1_demon_dead
+on oploc mm_trapdoor_nw "Open" -> mm1_arena_escape
+on oploc mm_trapdoor_ne "Open" -> mm1_arena_escape
+on oploc mm_trapdoor_sw "Open" -> mm1_arena_escape
+on oploc mm_trapdoor_se "Open" -> mm1_arena_escape
+
+# ---------- King Narnode Shareen (reached from grand_tree.qst gt_narnode_done) ----------
+
+mm1_narnode:
+  if var progress >= 9 -> mm1_narnode_done
+  if var progress == 8 -> mm1_narnode_finish
+  if var progress >= 3 -> mm1_narnode_progress
+  if var progress == 2 -> mm1_narnode_orders
+  if var progress == 1 -> mm1_narnode_seal_check
+  npc "Ah, hero of the Grand Tree and the Gnome Village! I have a matter of utmost secrecy. My elite 10th Squad sailed south on a mission and has vanished without a trace."
+  npc "I suspect our former chief guardian Glough may be tied to their disappearance. Will you travel to the Karamja Shipyard and investigate what happened to the 10th Squad?"
+  menu
+    "Yes." -> mm1_narnode_accept
+    "No." -> end
+
+mm1_narnode_accept:
+  ifnot slots >= 1 -> mm1_inv_full
+  player "Yes, Your Highness. I will find out what happened to the 10th Squad."
+  give mm_gnome_royal_seal 1
+  set progress 1
+  objbox mm_gnome_royal_seal "King Narnode Shareen hands you the Gnome royal seal."
+  npc "Take my royal seal to the Karamja Shipyard and speak with my contact, Gnome Liaison Officer Caranock."
+  end
+
+mm1_narnode_seal_check:
+  ifnot owns mm_gnome_royal_seal -> mm1_narnode_reissue_seal
+  npc "Please travel to the Karamja Shipyard and show my royal seal to G.L.O. Caranock."
+  end
+
+mm1_narnode_reissue_seal:
+  ifnot slots >= 1 -> mm1_inv_full
+  give mm_gnome_royal_seal 1
+  objbox mm_gnome_royal_seal "King Narnode Shareen hands you another Gnome royal seal."
+  end
+
+mm1_narnode_orders:
+  ifnot slots >= 1 -> mm1_inv_full
+  player "Your Highness, G.L.O. Caranock revealed that Glough redirected the 10th Squad toward a mysterious southern island!"
+  npc "Glough again! This is dire news. Take my written orders upstairs to Daero in Blurberry's Bar on the first floor of the Grand Tree."
+  give mm_narnode_orders 1
+  set progress 3
+  objbox mm_narnode_orders "King Narnode Shareen hands you Narnode's orders."
+  npc "Daero will take you to our secret glider hangar. Find the 10th Squad and stop whatever Glough has set in motion!"
+  end
+
+mm1_narnode_progress:
+  ifnot owns mm_narnode_orders -> mm1_narnode_reissue_orders
+  npc "Speak with Daero in Blurberry's Bar upstairs, find the 10th Squad on Ape Atoll, and foil Glough's scheme!"
+  end
+
+mm1_narnode_reissue_orders:
+  ifnot slots >= 1 -> mm1_inv_full
+  give mm_narnode_orders 1
+  objbox mm_narnode_orders "King Narnode Shareen hands you another copy of his orders."
+  end
+
+mm1_narnode_finish:
+  ifnot slots >= 4 -> mm1_inv_full4
+  player "King Narnode, the Jungle Demon has been slain and the 10th Squad is safe!"
+  npc "Extraordinary! Once again you have saved the gnome people from Glough's madness!"
+  npc "Please accept 10,000 coins and three fine diamonds as a reward. As an honorary member of the 10th Squad, you may also speak with Daero upstairs for special combat training whenever you wish!"
+  if has mm_sigil -> mm1_narnode_take_sigil
+  goto mm1_narnode_complete
+
+mm1_narnode_take_sigil:
+  take mm_sigil 1
+  goto mm1_narnode_complete
+
+mm1_narnode_complete:
+  complete
+  end
+
+mm1_narnode_done:
+  player "Hello, Your Highness!"
+  npc "Welcome back, honorary member of the 10th Squad! Speak to Daero upstairs if you have not yet received your combat training."
+  end
+
+mm1_inv_full:
+  npc "You don't have enough space in your inventory."
+  end
+
+mm1_inv_full4:
+  npc "Please make at least four free spaces in your inventory for your reward."
+  end
+
+# ---------- G.L.O. Caranock (Karamja Shipyard) ----------
+
+mm1_caranock:
+  if var progress >= 2 -> mm1_caranock_done
+  ifnot var progress == 1 -> mm1_caranock_idle
+  ifnot has mm_gnome_royal_seal -> mm1_caranock_no_seal
+  player "I come on behalf of King Narnode Shareen with his royal seal. What happened to the 10th Squad?"
+  npc "Ah, the royal seal! Very well. Glough came through here before his dismissal and altered the 10th Squad's sailing orders."
+  npc "He sent them far south to an uncharted island ruled by intelligent apes! Report this to King Narnode immediately."
+  set mm_caranock 1
+  set progress 2
+  end
+
+mm1_caranock_no_seal:
+  npc "I cannot speak of official gnome naval business without seeing King Narnode's royal seal."
+  end
+
+mm1_caranock_done:
+  npc "Report back to King Narnode Shareen at the Grand Tree at once."
+  end
+
+mm1_caranock_idle:
+  npc "Move along, human. Official gnome naval business here."
+  end
+
+# ---------- Daero, Hangar Control Panel, Glough shortcut, Waydar, Lumdo ----------
+
+mm1_daero:
+  if in mm1_hangar_quest -> mm1_daero_hangar
+  if in mm1_hangar_post -> mm1_daero_hangar
+  if var progress >= 9 -> mm1_daero_post
+  if var progress < 3 -> mm1_daero_idle
+  if var mm_daero >= 1 -> mm1_daero_return_hangar
+  npc "Shh, keep your voice down. King Narnode told me to expect you."
+  goto mm1_daero_topics
+
+mm1_daero_topics:
+  menu
+    "Talk about the journey..." -> mm1_daero_journey
+    "Talk about the 10th squad..." -> mm1_daero_squad
+    "Talk about Caranock..." -> mm1_daero_caranock
+    "Leave..." -> mm1_daero_leave
+
+mm1_daero_journey:
+  player "Tell me about the journey."
+  npc "Our experimental high-altitude glider is hidden in a secret hangar. It is the only way to reach the southern seas unseen."
+  goto mm1_daero_topics
+
+mm1_daero_squad:
+  player "What do you know about the 10th Squad?"
+  npc "Sergeant Garkor leads them, with Waydar, Lumdo, and Zooknock. If anyone can survive out there, they can."
+  goto mm1_daero_topics
+
+mm1_daero_caranock:
+  player "What about G.L.O. Caranock?"
+  npc "Caranock was always too close to Glough. We must reach the 10th Squad before Glough's plot unfolds."
+  goto mm1_daero_topics
+
+mm1_daero_leave:
+  player "I'm ready to go."
+  npc "Put on this blindfold first. Wait... someone else is watching us from the shadows."
+  menu
+    "Who is it?" -> mm1_daero_blindfold
+    "Never mind." -> end
+
+mm1_daero_blindfold:
+  player "Who is it?"
+  npc "No time to lose! Keep the blindfold on and follow me to the hangar."
+  set mm_daero 1
+  delay 2
+  tele 2392 9890 0
+  mes "Daero leads you blindfolded into the secret Gnome Glider Hangar."
+  end
+
+mm1_daero_return_hangar:
+  npc "Ready to head back to the secret glider hangar?"
+  menu
+    "Yes, take me to the hangar." -> mm1_daero_to_hangar
+    "No thanks." -> end
+
+mm1_daero_to_hangar:
+  if var progress >= 9 -> mm1_daero_to_hangar_post
+  tele 2392 9890 0
+  end
+
+mm1_daero_to_hangar_post:
+  tele 2649 4516 0
+  end
+
+mm1_daero_hangar:
+  if var progress >= 9 -> mm1_daero_hangar_leave
+  if var mm1_puzzle == 1 -> mm1_daero_puzzle_done
+  npc "The glider's control panel in the south-east corner is scrambled! Operate the Reinitialisation Panel to align it, or if you're desperate, Glough might fix it for 200,000 coins."
+  menu
+    "I'll fix the control panel." -> end
+    "Take me back to the Grand Tree." -> mm1_daero_to_tree
+
+mm1_daero_puzzle_done:
+  if var mm_daero < 4 -> mm1_daero_unlock_travel
+  npc "The glider is ready! Speak with Waydar to fly to Crash Island."
+  menu
+    "Take me back to the Grand Tree." -> mm1_daero_to_tree
+    "Stay here." -> end
+
+mm1_daero_unlock_travel:
+  set mm_daero 4
+  npc "Incredible, you reinitialised the glider controls! Speak to Waydar right over there and he will fly you to Crash Island!"
+  end
+
+mm1_daero_hangar_leave:
+  npc "Would you like to return to the Grand Tree?"
+  menu
+    "Yes, take me back." -> mm1_daero_to_tree
+    "No thanks." -> end
+
+mm1_daero_to_tree:
+  tele 2484 3486 1
+  end
+
+mm1_daero_travel:
+  if in mm1_hangar_quest -> mm1_daero_to_tree
+  if in mm1_hangar_post -> mm1_daero_to_tree
+  if var progress >= 9 -> mm1_daero_to_hangar_post
+  tele 2392 9890 0
+  end
+
+mm1_daero_post:
+  if var mm1_trained == 0 -> mm1_daero_post_train_menu
+  npc "Good to see you, comrade! Want to head back to the glider hangar?"
+  menu
+    "Yes, take me to the hangar." -> mm1_daero_to_hangar_post
+    "No thanks." -> end
+
+mm1_daero_post_train_menu:
+  npc "Congratulations on defeating the Jungle Demon! Would you like your 10th Squad combat training, or a trip to the hangar?"
+  menu
+    "I'm ready for my 10th Squad training." -> mm1_daero_choose_xp
+    "Take me to the hangar." -> mm1_daero_to_hangar_post
+    "Not right now." -> end
+
+mm1_daero_choose_xp:
+  npc "Which pair of combat skills do you wish to focus on? Your chosen pair will gain 35,000 XP each, and the other pair 20,000 XP each."
+  menu "Choose your 10th Squad training focus"
+    "Attack and Defence (35k Attack/Defence, 20k Strength/Hitpoints)" -> mm1_xp_attdef
+    "Strength and Hitpoints (35k Strength/Hitpoints, 20k Attack/Defence)" -> mm1_xp_strhp
+    "Decide later." -> end
+
+mm1_xp_attdef:
+  set mm1_trained 1
+  xp attack 35000
+  xp defence 35000
+  xp strength 20000
+  xp hitpoints 20000
+  npc "Fine training! Your Attack and Defence have grown markedly stronger, along with your Strength and Hitpoints."
+  end
+
+mm1_xp_strhp:
+  set mm1_trained 1
+  xp strength 35000
+  xp hitpoints 35000
+  xp attack 20000
+  xp defence 20000
+  npc "Fine training! Your Strength and Hitpoints have grown markedly stronger, along with your Attack and Defence."
+  end
+
+mm1_daero_idle:
+  npc "I'm just enjoying a quiet drink at Blurberry's Bar."
+  end
+
+mm1_spare_crate:
+  if owns mm_reinitialisation_hint -> mm1_spare_has
+  ifnot slots >= 1 -> mm1_inv_full
+  give mm_reinitialisation_hint 1
+  objbox mm_reinitialisation_hint "You find a diagram of spare glider controls in the crate."
+  end
+
+mm1_spare_has:
+  mes "You already have the spare controls diagram."
+  end
+
+mm1_view_controls:
+  mesbox "Glider Reinitialisation Sequence: 1. Align Left Wing (North-West), 2. Calibrate Rudder (Centre), 3. Engage Thruster (Full)."
+  end
+
+mm1_control_panel:
+  if var mm1_puzzle == 1 -> mm1_panel_already
+  mesbox "You inspect the scrambled Gnome Glider Reinitialisation Panel."
+  menu "Step 1: Wing alignment"
+    "Align Left Wing (North-West)" -> mm1_panel_s2
+    "Align Right Wing (South-East)" -> mm1_panel_fail
+
+mm1_panel_s2:
+  menu "Step 2: Rudder calibration"
+    "Calibrate Rudder (Left)" -> mm1_panel_fail
+    "Calibrate Rudder (Centre)" -> mm1_panel_s3
+
+mm1_panel_s3:
+  menu "Step 3: Thruster engagement"
+    "Engage Thruster (Half)" -> mm1_panel_fail
+    "Engage Thruster (Full)" -> mm1_panel_win
+
+mm1_panel_fail:
+  mes "The tiles clatter back out of alignment. Check the spare controls crate nearby and try again."
+  end
+
+mm1_panel_win:
+  set mm1_puzzle 1
+  mesbox "Click! The final tile slides into place and the glider hangar powers up!"
+  end
+
+mm1_panel_already:
+  mes "The glider controls are already initialised."
+  end
+
+# ---------- Glough 200k shortcut (reached from grand_tree.qst gt_glough) ----------
+
+mm1_glough:
+  if var mm1_puzzle == 1 -> gt_glough_warn
+  player "Glough, I need the glider hangar control panel solved."
+  npc "Heh! Stuck on my own locking mechanism, human? Bring me 200,000 coins and I'll override it for you."
+  menu
+    "Pay 200,000 coins." -> mm1_glough_pay
+    "No way, I'll solve it myself." -> end
+
+mm1_glough_pay:
+  ifnot has coins 200000 -> mm1_glough_poor
+  take coins 200000
+  set mm1_puzzle 1
+  npc "Pleasure doing business with you! The hangar panel is unlocked."
+  end
+
+mm1_glough_poor:
+  npc "Come back when you actually have 200,000 coins!"
+  end
+
+# ---------- Waydar (Hangar <-> Crash Island) ----------
+
+mm1_waydar:
+  if in mm1_crash_island -> mm1_waydar_crash
+  if var mm1_puzzle == 0 & var progress < 9 -> mm1_waydar_not_ready
+  if var mm_waydar == 0 -> mm1_waydar_unlock
+  goto mm1_waydar_fly_menu
+
+mm1_waydar_unlock:
+  set mm_waydar 1
+  goto mm1_waydar_fly_menu
+
+mm1_waydar_fly_menu:
+  npc "Ready to fly to Crash Island?"
+  menu
+    "Yes." -> mm1_waydar_to_crash
+    "No." -> end
+
+mm1_waydar_to_crash:
+  player "Yes, let's fly!"
+  delay 2
+  tele 2894 2726 0
+  mes "Waydar flies you across the southern sea to Crash Island."
+  end
+
+mm1_waydar_not_ready:
+  npc "We can't take off until the glider control panel is reinitialised and Daero clears us."
+  end
+
+mm1_waydar_crash:
+  if var mm_lumdo == 1 -> mm1_waydar_convince
+  npc "What can I do for you here on Crash Island?"
+  menu
+    "Can you fly me back to the Gnome Stronghold?" -> mm1_waydar_to_stronghold
+    "Nothing right now." -> end
+
+mm1_waydar_convince:
+  npc "What is it, human?"
+  menu
+    "I cannot convince Lumdo to take us to the island." -> mm1_waydar_order_lumdo
+    "Can you fly me back to the Gnome Stronghold?" -> mm1_waydar_to_stronghold
+
+mm1_waydar_order_lumdo:
+  player "I cannot convince Lumdo to take us to the island."
+  npc "Leave that stubborn sailor to me! Lumdo! By order of King Narnode, row this human to Ape Atoll immediately!"
+  set mm_lumdo 2
+  npc "There, go speak with Lumdo again. He'll take you across now."
+  end
+
+mm1_waydar_to_stronghold:
+  delay 2
+  tele 2393 3465 0
+  end
+
+mm1_waydar_travel:
+  if in mm1_crash_island -> mm1_waydar_to_stronghold
+  tele 2894 2726 0
+  end
+
+# ---------- Lumdo (Crash Island <-> Ape Atoll) ----------
+
+mm1_lumdo:
+  if in mm1_crash_island -> mm1_lumdo_crash
+  npc "Want me to row you back to Crash Island?"
+  menu
+    "Yes please." -> mm1_lumdo_to_crash
+    "No thanks." -> end
+
+mm1_lumdo_crash:
+  if var mm_lumdo >= 3 -> mm1_lumdo_ready
+  if var mm_lumdo == 2 -> mm1_lumdo_relent
+  if var mm_lumdo == 1 -> mm1_lumdo_still_no
+  player "Can you take me to Ape Atoll?"
+  npc "I'm not rowing a human into that monkey stronghold! Talk to Waydar if you don't like it."
+  set mm_lumdo 1
+  end
+
+mm1_lumdo_still_no:
+  npc "I told you, I'm not taking you to Ape Atoll without orders from Waydar!"
+  end
+
+mm1_lumdo_relent:
+  player "Waydar ordered you to take me to Ape Atoll."
+  npc "Fine, fine! Climb aboard the boat then."
+  set mm_lumdo 3
+  goto mm1_lumdo_to_ape
+
+mm1_lumdo_ready:
+  npc "Ready to cross over to Ape Atoll?"
+  menu
+    "Yes, take me to Ape Atoll." -> mm1_lumdo_to_ape
+    "Not yet." -> end
+
+mm1_lumdo_to_ape:
+  delay 2
+  tele 2803 2707 0
+  mes "Lumdo rows you westward to the rocky shore of Ape Atoll."
+  end
+
+mm1_lumdo_to_crash:
+  delay 2
+  tele 2892 2724 0
+  end
+
+mm1_lumdo_travel:
+  if in mm1_crash_island -> mm1_lumdo_to_ape
+  tele 2892 2724 0
+  end
+
+# ---------- Ape Atoll Gates, Jail, Warehouse, Temple of Marimbo ----------
+
+mm1_marim_gate:
+  if worn_count mm1_greegrees >= 1 -> mm1_gate_pass
+  if status quest_monkeymadness2 done -> mm1_gate_pass
+  if side north -> mm1_gate_out
+  mesbox "Monkey archers spot you approaching Marim un-disguised, knock you out, and lock you in the Ape Atoll jail!"
+  tele 2772 2797 0
+  end
+
+mm1_gate_pass:
+  if side north -> mm1_gate_out
+  tele 2720 2767 0
+  end
+
+mm1_gate_out:
+  tele 2720 2765 0
+  end
+
+mm1_watchtower_west_up:
+  tele 2714 2766 2
+  end
+
+mm1_watchtower_west_down:
+  tele 2714 2766 0
+  end
+
+mm1_watchtower_east_down:
+  tele 2728 2766 0
+  end
+
+mm1_watchtower_east_up:
+  tele 2728 2766 2
+  end
+
+mm1_jail_door:
+  if side north -> mm1_jail_escape
+  tele 2772 2796 0
+  end
+
+mm1_jail_escape:
+  delay 2
+  tele 2771 2794 0
+  mes "You pick the lock on the jail cell door and slip quietly into the corridor!"
+  end
+
+mm1_warehouse_door:
+  if side south -> mm1_warehouse_in
+  tele 2764 2763 0
+  end
+
+mm1_warehouse_in:
+  tele 2764 2764 0
+  end
+
+mm1_bamboo_door:
+  pass
+  end
+
+mm1_denture_crate:
+  if owns mm_monkey_dentures -> mm1_denture_has
+  ifnot slots >= 1 -> mm1_inv_full_mes
+  objbox mm_monkey_dentures "The crate is full of magical monkey talking dentures!"
+  menu "Do you wish to take one?"
+    "Yes." -> mm1_denture_take
+    "No." -> end
+
+mm1_denture_take:
+  give mm_monkey_dentures 1
+  mes "You take a set of monkey dentures from the crate."
+  end
+
+mm1_denture_has:
+  mes "You already have a pair of monkey dentures."
+  end
+
+mm1_hole_crate:
+  mesbox "You find a hole in the floor under the crate leading down into a dark cavern!"
+  menu "Would you like to go down?"
+    "Yes, I'm sure." -> mm1_hole_drop
+    "No, not yet." -> end
+
+mm1_hole_drop:
+  delay 2
+  tele 2804 9168 0
+  mes "You lower yourself down into the cavern beneath the warehouse."
+  end
+
+mm1_mould_crate:
+  if owns mm_monkey_amulet_mould -> mm1_mould_has
+  ifnot slots >= 1 -> mm1_inv_full_mes
+  objbox mm_monkey_amulet_mould "The crate is full of monkey amulet moulds!"
+  menu "Do you wish to take one?"
+    "Yes." -> mm1_mould_take
+    "No." -> end
+
+mm1_mould_take:
+  give mm_monkey_amulet_mould 1
+  mes "You take an M'amulet mould from the crate."
+  end
+
+mm1_mould_has:
+  mes "You already have an M'amulet mould."
+  end
+
+mm1_temple_trapdoor:
+  mes "You open the trapdoor and climb down into the basement of the Temple of Marimbo."
+  tele 2808 9200 0
+  end
+
+mm1_forge_amulet:
+  ifnot in mm1_temple_basement -> mm1_forge_wrong_place
+  ifnot has mm_monkey_amulet_mould -> mm1_forge_need_mould
+  ifnot has mm_enchanted_gold_bar -> mm1_forge_need_bar
+  take mm_enchanted_gold_bar 1
+  give mm_amulet_of_monkey_speak_without_string 1
+  objbox mm_amulet_of_monkey_speak_without_string "You cast the enchanted gold bar into the sacred flames of Marimbo and forge an unstrung M'speak amulet!"
+  end
+
+mm1_forge_wrong_place:
+  mes "Zooknock warned you to forge the enchanted gold bar in the sacred flames beneath the Temple of Marimbo."
+  end
+
+mm1_forge_need_mould:
+  mes "You need an M'amulet mould to cast the enchanted gold bar."
+  end
+
+mm1_forge_need_bar:
+  mes "You need an enchanted gold bar from Zooknock."
+  end
+
+mm1_string_amulet:
+  take ball_of_wool 1
+  take mm_amulet_of_monkey_speak_without_string 1
+  give mm_amulet_of_monkey_speak 1
+  objbox mm_amulet_of_monkey_speak "You string the M'speak amulet with a ball of wool."
+  end
+
+mm1_banana_tree:
+  ifnot slots >= 1 -> mm1_inv_full_mes
+  give banana 1
+  mes "You pick a banana from the tree."
+  end
+
+mm1_inv_full_mes:
+  mes "You don't have enough space in your inventory."
+  end
+
+# ---------- Garkor (Ape Atoll) ----------
+
+mm1_garkor:
+  if var progress >= 9 -> mm1_garkor_post
+  if var progress == 8 -> mm1_garkor_report_king
+  if var progress == 7 -> mm1_garkor_sigil_check
+  if var progress == 6 -> mm1_garkor_after_awowogei
+  if var progress == 5 -> mm1_garkor_mission_awowogei
+  if var progress == 4 -> mm1_garkor_remind_talisman
+  if var progress == 3 -> mm1_garkor_meet
+  npc "Stay sharp, human."
+  end
+
+mm1_garkor_meet:
+  player "Sergeant Garkor! King Narnode sent me to find the 10th Squad!"
+  npc "Thank Guthix! Glough sent us into a trap. The monkeys here are preparing for war under a sinister influence."
+  npc "Our mage Zooknock is hiding deep inside the Ape Atoll Dungeon to the south-west. Find magical monkey dentures and an M'amulet mould in the village storehouse, then bring them with a gold bar to Zooknock so you can craft an M'speak amulet and a monkey greegree!"
+  set mm_garkor 1
+  set progress 4
+  end
+
+mm1_garkor_remind_talisman:
+  npc "Craft an M'speak amulet with Zooknock in the Ape Atoll Dungeon, obtain a Monkey talisman from the monkey child in Marim, and have Zooknock make you a Karamjan monkey greegree!"
+  end
+
+mm1_garkor_mission_awowogei:
+  ifnot worn_count mm1_greegrees >= 1 -> mm1_garkor_need_greegree
+  player "I have my M'speak amulet and Karamjan monkey greegree, Garkor!"
+  npc "Outstanding! Now we need an audience with King Awowogei to forge an alliance. He will only listen if you bring him a fellow monkey rescued from the Ardougne Zoo!"
+  npc "Wear your Karamjan greegree at the Ardougne Zoo to enter the cage, convince a monkey to climb into your backpack using your M'speak amulet, then return here, get permission from Kruk on the west hill, and present the monkey to Awowogei."
+  set mm_garkor 2
+  set progress 6
+  end
+
+mm1_garkor_need_greegree:
+  npc "Equip your monkey greegree before we plan our next move, or the guards will spot you!"
+  end
+
+mm1_garkor_after_awowogei:
+  if var mm1_awowogei == 0 -> mm1_garkor_need_awowogei
+  ifnot slots >= 1 -> mm1_inv_full
+  player "I presented the rescued monkey to Awowogei! He agreed to the alliance, and I uncovered Glough's Jungle Demon plot!"
+  npc "Then it is time for the final strike! The 10th Squad is moving into position around the Jungle Demon's cavern."
+  give mm_sigil 1
+  set mm_garkor 3
+  set progress 7
+  objbox mm_sigil "Garkor hands you the 10th squad sigil."
+  npc "Prepare your best combat gear, food, and Protect from Magic, then wear the 10th squad sigil to teleport straight into the final battle against the Jungle Demon!"
+  end
+
+mm1_garkor_need_awowogei:
+  npc "Rescue a monkey from the Ardougne Zoo, obtain Kruk's permission on the western hill, pass the Elder Guard, and present the monkey to King Awowogei!"
+  end
+
+mm1_garkor_sigil_check:
+  ifnot owns mm_sigil -> mm1_garkor_reissue_sigil
+  npc "Equip the 10th squad sigil when you are ready to face the Jungle Demon!"
+  end
+
+mm1_garkor_reissue_sigil:
+  ifnot slots >= 1 -> mm1_inv_full
+  give mm_sigil 1
+  objbox mm_sigil "Garkor hands you another 10th squad sigil."
+  end
+
+mm1_garkor_report_king:
+  npc "You defeated the Jungle Demon! Return to King Narnode Shareen at the Grand Tree to claim your reward!"
+  end
+
+mm1_garkor_post:
+  if var mm2_progress == 20 -> mm2_garkor_aa
+  if var mm2_progress == 30 -> mm2_garkor_aa
+  goto mm1_garkor_done
+
+mm1_garkor_done:
+  npc "Good to see you again, honorary member of the 10th Squad!"
+  end
+
+# ---------- Zooknock (Ape Atoll Dungeon) ----------
+
+mm1_zooknock:
+  if var progress < 4 -> mm1_zk_talk_garkor
+  if status quest_monkeymadness1 done & var mm2_progress == 50 & has mm2_kruk_remains -> mm2_zooknock_kruk
+  if status quest_monkeymadness1 done & var mm2_progress >= 71 -> mm1_zk_mm2_check
+  if var mm1_zk_dent == 1 & var mm1_zk_mould == 1 & var mm1_zk_bar == 1 -> mm1_zk_stage2
+  npc "Ah, Garkor sent you! Hand me monkey dentures, an M'amulet mould, and a gold bar so I can enchant the gold for your M'speak amulet."
+  if has mm_monkey_dentures -> mm1_zk_auto_check
+  if has mm_monkey_amulet_mould -> mm1_zk_auto_check
+  if has gold_bar -> mm1_zk_auto_check
+  end
+
+mm1_zk_mm2_check:
+  ifnot owns mm2_kruk_greegree -> mm2_zooknock_kruk_reissue
+  goto mm1_zk_stage2
+
+mm1_zk_talk_garkor:
+  npc "Speak with Sergeant Garkor on the surface first so I know I can trust you."
+  end
+
+mm1_zk_auto_check:
+  menu "Hand items to Zooknock?"
+    "Give amulet ingredients to Zooknock." -> mm1_zk_give_all
+    "Not yet." -> end
+
+mm1_zk_give_all:
+  if var mm1_zk_dent == 0 & has mm_monkey_dentures -> mm1_zk_g_dent
+  goto mm1_zk_g2
+
+mm1_zk_g_dent:
+  take mm_monkey_dentures 1
+  set mm1_zk_dent 1
+  goto mm1_zk_g2
+
+mm1_zk_g2:
+  if var mm1_zk_mould == 0 & has mm_monkey_amulet_mould -> mm1_zk_g_mould
+  goto mm1_zk_g3
+
+mm1_zk_g_mould:
+  take mm_monkey_amulet_mould 1
+  set mm1_zk_mould 1
+  goto mm1_zk_g3
+
+mm1_zk_g3:
+  if var mm1_zk_bar == 0 & has gold_bar -> mm1_zk_g_bar
+  goto mm1_zk_check_done
+
+mm1_zk_g_bar:
+  take gold_bar 1
+  set mm1_zk_bar 1
+  goto mm1_zk_check_done
+
+mm1_zk_use_dent:
+  if var progress < 4 -> mm1_zk_talk_garkor
+  if var mm1_zk_dent == 1 -> mm1_zk_already_item
+  take mm_monkey_dentures 1
+  set mm1_zk_dent 1
+  objbox mm_monkey_dentures "You hand Zooknock the magical monkey dentures."
+  goto mm1_zk_check_done
+
+mm1_zk_use_mould:
+  if var progress < 4 -> mm1_zk_talk_garkor
+  if var mm1_zk_mould == 1 -> mm1_zk_already_item
+  take mm_monkey_amulet_mould 1
+  set mm1_zk_mould 1
+  objbox mm_monkey_amulet_mould "You hand Zooknock the M'amulet mould."
+  goto mm1_zk_check_done
+
+mm1_zk_use_bar:
+  if var progress < 4 -> mm1_zk_talk_garkor
+  if var mm1_zk_bar == 1 -> mm1_zk_already_item
+  take gold_bar 1
+  set mm1_zk_bar 1
+  objbox gold_bar "You hand Zooknock the gold bar."
+  goto mm1_zk_check_done
+
+mm1_zk_already_item:
+  npc "You have already given me that item."
+  goto mm1_zk_check_done
+
+mm1_zk_check_done:
+  ifnot var mm1_zk_dent == 1 -> mm1_zk_more_items
+  ifnot var mm1_zk_mould == 1 -> mm1_zk_more_items
+  ifnot var mm1_zk_bar == 1 -> mm1_zk_more_items
+  ifnot slots >= 2 -> mm1_inv_full
+  delay 2
+  give mm_enchanted_gold_bar 1
+  give mm_monkey_amulet_mould 1
+  set mm_zooknock 1
+  objbox mm_enchanted_gold_bar "Zooknock enchants the gold bar and returns it along with your M'amulet mould!"
+  npc "Forge this enchanted bar with the M'amulet mould in the sacred flames beneath the Temple of Marimbo, then string it with a ball of wool."
+  end
+
+mm1_zk_more_items:
+  npc "I still need all three items: monkey dentures, an M'amulet mould, and a gold bar."
+  end
+
+mm1_zk_stage2:
+  if has mm_monkey_talisman -> mm1_zk_greegree_menu
+  npc "Once you have forged and strung your M'speak amulet, bring me a Monkey talisman and monkey bones and I will craft a Monkey greegree for you!"
+  end
+
+mm1_zk_talisman:
+  if var progress < 4 -> mm1_zk_talk_garkor
+  goto mm1_zk_greegree_menu
+
+mm1_zk_greegree_menu:
+  if has mm_normal_monkey_bones -> mm1_zk_greegree_normal
+  if has tbwt_monkey_corpse -> mm1_zk_greegree_corpse
+  if has mm_small_ninja_monkey_bones -> mm1_zk_greegree_sninja
+  if has mm_medium_ninja_monkey_bones -> mm1_zk_greegree_mninja
+  if has mm_normal_gorilla_monkey_bones -> mm1_zk_greegree_gorilla
+  if has mm_bearded_gorilla_monkey_bones -> mm1_zk_greegree_bgorilla
+  if has mm_small_zombie_monkey_bones -> mm1_zk_greegree_szombie
+  if has mm_large_zombie_monkey_bones -> mm1_zk_greegree_lzombie
+  if has mm_ancient_monkey_skull -> mm1_zk_greegree_ancient
+  npc "Bring me monkey bones (or a monkey corpse) along with your Monkey talisman so I can craft a greegree!"
+  end
+
+mm1_zk_greegree_normal:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_normal_monkey_bones 1
+  give mm_monkey_greegree_for_normal_monkey 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_corpse:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take tbwt_monkey_corpse 1
+  give mm_monkey_greegree_for_normal_monkey 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_sninja:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_small_ninja_monkey_bones 1
+  give mm_monkey_greegree_for_small_ninja_monkey 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_mninja:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_medium_ninja_monkey_bones 1
+  give mm_monkey_greegree_for_medium_ninja_monkey 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_gorilla:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_normal_gorilla_monkey_bones 1
+  give mm_monkey_greegree_for_normal_gorilla 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_bgorilla:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_bearded_gorilla_monkey_bones 1
+  give mm_monkey_greegree_for_bearded_gorilla 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_szombie:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_small_zombie_monkey_bones 1
+  give mm_monkey_greegree_for_small_zombie_monkey 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_lzombie:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_large_zombie_monkey_bones 1
+  give mm_monkey_greegree_for_large_zombie_monkey 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_greegree_ancient:
+  ifnot has mm_monkey_talisman -> mm1_zk_need_talisman
+  take mm_monkey_talisman 1
+  take mm_ancient_monkey_skull 1
+  give mm_monkey_greegree_for_ancient_monkey_skull 1
+  goto mm1_zk_greegree_done
+
+mm1_zk_need_talisman:
+  npc "You need a Monkey talisman along with those bones to make a greegree."
+  end
+
+mm1_zk_greegree_done:
+  set mm_zooknock 2
+  if var progress == 4 -> mm1_zk_advance5
+  npc "There! Hold this greegree to disguise yourself as a monkey!"
+  end
+
+mm1_zk_advance5:
+  set progress 5
+  npc "Behold, a Monkey greegree! Hold it while on Ape Atoll or at the Ardougne Zoo to disguise yourself as a monkey, then speak with Sergeant Garkor!"
+  end
+
+# ---------- Monkey Child (Monkey Talisman) ----------
+
+mm1_child_talk:
+  ifnot worn mm_amulet_of_monkey_speak -> mm1_monkey_gibberish
+  if var mm1_child == 3 -> mm1_child_more
+  if var mm1_child == 2 -> mm1_child_give_talisman
+  if var mm1_child == 1 -> mm1_child_bananas
+  npc "Ook! Who are you? You look funny!"
+  menu
+    "Well I'll be a monkey's uncle!" -> mm1_child_uncle
+    "Goodbye." -> end
+
+mm1_monkey_gibberish:
+  npc "Ook ook eek!"
+  mes "You cannot understand the monkey without wearing an M'speak amulet."
+  end
+
+mm1_child_uncle:
+  player "Well I'll be a monkey's uncle!"
+  npc "Uncle! Aunty sent me out to pick bananas, and if I bring them back she'll let me play with my shiny talisman toy!"
+  menu
+    "How many bananas did Aunty want?" -> mm1_child_howmany
+    "Good luck with that." -> end
+
+mm1_child_howmany:
+  player "How many bananas did Aunty want?"
+  npc "Five bananas! Can you bring me five bananas, Uncle?"
+  set mm1_child 1
+  if has banana 5 -> mm1_child_bananas
+  end
+
+mm1_child_bananas:
+  ifnot has banana 5 -> mm1_child_need_bananas
+  take banana 5
+  set mm1_child 2
+  player "Here are five fresh bananas!"
+  npc "Yay! Thank you, Uncle! Speak to me again once Aunty gives me my talisman!"
+  end
+
+mm1_child_need_bananas:
+  npc "I still need five bananas, Uncle! There are banana trees right here in the garden."
+  end
+
+mm1_child_give_talisman:
+  ifnot slots >= 1 -> mm1_inv_full
+  npc "Aunty gave me my shiny talisman! Here, you can borrow it, Uncle!"
+  give mm_monkey_talisman 1
+  set mm1_child 3
+  objbox mm_monkey_talisman "The monkey child hands you a Monkey talisman."
+  end
+
+mm1_child_more:
+  npc "Did you like the toy I gave you, Uncle?"
+  menu
+    "I've lost that toy you gave me..." -> mm1_child_extra
+    "Yes, thank you!" -> end
+
+mm1_child_extra:
+  if owns mm_monkey_talisman -> mm1_child_has_talisman
+  npc "Aunty says another talisman costs 1,000 coins, Uncle!"
+  ifnot has coins 1000 -> mm1_child_reclaim_poor
+  ifnot slots >= 1 -> mm1_inv_full
+  menu "Pay 1,000 coins for a Monkey talisman?"
+    "Yes, here's 1,000 coins." -> mm1_child_reclaim_buy
+    "No thanks." -> end
+
+mm1_child_reclaim_buy:
+  take coins 1000
+  give mm_monkey_talisman 1
+  objbox mm_monkey_talisman "The monkey child hands you a Monkey talisman."
+  end
+
+mm1_child_reclaim_poor:
+  player "I don't have that much money on me."
+  npc "Come back when you have 1,000 coins, Uncle!"
+  end
+
+mm1_child_has_talisman:
+  npc "You already have a shiny talisman, Uncle!"
+  end
+
+# ---------- Ardougne Zoo: Monkey Minder & Zoo Monkey ----------
+
+mm1_monkey_minder:
+  if in mm1_zoo_cage -> mm1_minder_inside
+  if worn mm_monkey_greegree_for_normal_monkey -> mm1_minder_capture
+  npc "Welcome to the Ardougne Zoo monkey enclosure! Please don't feed the monkeys."
+  end
+
+mm1_minder_capture:
+  npc "Hey! How did one of my Karamjan monkeys get loose?! Back into the cage with you, little fella!"
+  tele 2602 3278 0
+  mes "The Monkey Minder scoops you up and places you inside the monkey cage."
+  end
+
+mm1_minder_inside:
+  if worn mm_monkey_greegree_for_normal_monkey -> mm1_minder_stay_monkey
+  npc "Good heavens! How on earth did a human get locked inside the monkey cage?! Let me open the gate and let you out at once!"
+  tele 2595 3277 0
+  mes "The Monkey Minder unlocks the cage and lets you out."
+  end
+
+mm1_minder_stay_monkey:
+  npc "Stay put in there, little monkey! (Unequip your greegree to be let out.)"
+  end
+
+mm1_zoo_monkey:
+  ifnot worn mm_amulet_of_monkey_speak -> mm1_monkey_gibberish
+  ifnot worn mm_monkey_greegree_for_normal_monkey -> mm1_zoo_scared
+  if owns mm_monkey_in_backpack -> mm1_zoo_already
+  ifnot slots >= 1 -> mm1_inv_full
+  player "Psst! King Awowogei on Ape Atoll wants to free you from this zoo! Hop into my backpack!"
+  npc "Freedom! Lead the way, brother!"
+  give mm_monkey_in_backpack 1
+  objbox mm_monkey_in_backpack "The monkey hops eagerly into your backpack!"
+  end
+
+mm1_zoo_scared:
+  npc "Eek! A human! Stay away!"
+  end
+
+mm1_zoo_already:
+  npc "Good luck rescuing our friend, brother!"
+  end
+
+# ---------- Kruk, Elder Guards, King Awowogei ----------
+
+mm1_kruk_talk:
+  ifnot worn_count mm1_greegrees >= 1 -> mm1_kruk_human
+  ifnot worn mm_amulet_of_monkey_speak -> mm1_monkey_gibberish
+  if var progress < 6 -> mm1_kruk_idle
+  set mm1_kruk 1
+  player "Captain Kruk, I seek an audience with King Awowogei on a matter of great importance."
+  npc "Hmm... very well. I grant you permission to pass the Elder Guards and speak with King Awowogei."
+  end
+
+mm1_kruk_human:
+  npc "Halt, intruder! Only monkeys may pass this bridge!"
+  end
+
+mm1_kruk_idle:
+  npc "Move along, citizen. I am guarding the western approach to Marim."
+  end
+
+mm1_elder_guard:
+  if in mm1_throne_room -> mm1_elder_leave
+  ifnot worn_count mm1_greegrees >= 1 -> mm1_elder_human
+  if var progress >= 9 -> mm1_elder_enter
+  if var mm1_kruk == 0 -> mm1_elder_need_kruk
+  goto mm1_elder_enter
+
+mm1_elder_enter:
+  npc "Grrr... What do you want?"
+  menu
+    "I must speak with Awowogei on a subject of great import." -> mm1_elder_allow
+    "Nothing, sorry." -> end
+
+mm1_elder_allow:
+  player "I must speak with Awowogei on a subject of great import."
+  npc "As you wish."
+  tele 2802 2761 0
+  end
+
+mm1_elder_leave:
+  npc "Grrr... What do you want?"
+  menu
+    "I would like to leave now." -> mm1_elder_out
+    "I'll stay a moment." -> end
+
+mm1_elder_out:
+  player "I would like to leave now."
+  npc "As you wish."
+  tele 2802 2756 0
+  end
+
+mm1_elder_human:
+  npc "Intruders are forbidden from approaching King Awowogei! Equip a monkey greegree first."
+  end
+
+mm1_elder_need_kruk:
+  npc "Only those with Captain Kruk's permission may enter King Awowogei's throne room!"
+  end
+
+mm1_awowogei_talk:
+  ifnot worn_count mm1_greegrees >= 1 -> mm1_elder_human
+  ifnot worn mm_amulet_of_monkey_speak -> mm1_monkey_gibberish
+  if var progress >= 9 -> mm1_awowogei_done
+  if var mm1_awowogei == 1 -> mm1_awowogei_after
+  ifnot var progress == 6 -> mm1_awowogei_busy
+  ifnot has mm_monkey_in_backpack -> mm1_awowogei_need_gift
+  player "Your Majesty, King Awowogei! I have rescued one of your subjects from the Ardougne Zoo as a gesture of peace!"
+  take mm_monkey_in_backpack 1
+  set mm1_awowogei 1
+  npc "Remarkable! You have freed one of my own kin from human captivity! Very well, I shall hear the gnomes' plea for peace."
+  npc "Beware, however: a treacherous gnome named Glough summoned a terrible Jungle Demon in the caverns below! Tell Sergeant Garkor to strike at once!"
+  end
+
+mm1_awowogei_need_gift:
+  npc "You dare seek an audience empty-handed? Rescue one of our kin from the Ardougne Zoo first!"
+  end
+
+mm1_awowogei_after:
+  npc "Go speak with Sergeant Garkor outside and destroy Glough's Jungle Demon!"
+  end
+
+mm1_awowogei_busy:
+  npc "I have no time for idle chatter."
+  end
+
+mm1_awowogei_done:
+  npc "Greetings, friend of Ape Atoll!"
+  end
+
+# ---------- Final Battle: 10th Squad Sigil & Jungle Demon ----------
+
+mm1_sigil_wear:
+  if var progress >= 8 -> mm1_sigil_done
+  ifnot var progress == 7 -> mm1_sigil_inactive
+  mes "The 10th squad sigil flashes brightly and teleports you into the Jungle Demon's cavern!"
+  tele 2715 9170 1
+  spawn mm_demon 2715 9176 1
+  end
+
+mm1_sigil_inactive:
+  mes "The 10th squad sigil hums faintly."
+  end
+
+mm1_sigil_done:
+  mes "The Jungle Demon has already been defeated. Return to King Narnode Shareen."
+  end
+
+mm1_demon_dead:
+  ifnot var progress == 7 -> end
+  set progress 8
+  tele 2465 3496 0
+  npc mm_zooknock_final_battle "Incredible! You have slain the Jungle Demon and shattered Glough's plot! I have teleported you straight back to King Narnode Shareen at the Grand Tree."
+  end
+
+mm1_arena_escape:
+  mes "You scramble out of the Jungle Demon's cavern back to the Grand Tree."
+  tele 2465 3496 0
+  end

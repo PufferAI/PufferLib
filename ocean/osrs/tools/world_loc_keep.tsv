@@ -1,0 +1,424 @@
+# Loc defs the world keeps: placements of defs without ops that content reaches through a use trigger, and defs content
+# places (open doors and gates). gameval name	[def]	source ("def": only the def, for a loc only content places)
+cauldron_of_thunder	lostcity quest_druid.rs2 [oplocu,cauldron_of_thunder], ocean/osrs/tools/quests/druidic_ritual.qst
+statue_queen_waterfall_quest	lostcity quest_waterfall.rs2 [oplocu,statue_queen_waterfall_quest], ocean/osrs/tools/quests/waterfall.qst
+swampbubbles_swamp	lostcity quest_chompybird.rs2 [oplocu,swampbubbles_swamp], ocean/osrs/tools/quests/big_chompy_bird_hunting.qst
+multi_chompybird_spitroast_entity	the cache places the spit as this multiloc (ogre_spit_roaster 0 shows chompybird_spitroast_empty); lostcity quest_chompybird raw_chompy.rs2 [oplocu,chompybird_spitroast_empty], ocean/osrs/tools/quests/big_chompy_bird_hunting.qst
+plaguesheep_furnace	lostcity quest_sheepherder sheepherder_furnace.rs2 [oplocu,plaguesheep_furnace], ocean/osrs/tools/quests/sheep_herder.qst
+sink	lostcity general_use/configs/water_sources.loc category watersource
+sink2	lostcity general_use/configs/water_sources.loc category watersource
+fountain	lostcity general_use/configs/water_sources.loc category watersource
+goldfountain	lostcity general_use/configs/water_sources.loc category watersource
+mortton_sink	lostcity general_use/configs/water_sources.loc category watersource
+well	lostcity general_use/configs/water_sources.loc category well
+desertwell	lostcity general_use/configs/water_sources.loc category well
+castledoubledoorl	doors.tsv (OpenRune door and gate bindings)
+castledoubledoorr	doors.tsv (OpenRune door and gate bindings)
+draynor_panelled_door	doors.tsv (OpenRune door and gate bindings)
+draynor_panelled_door_open	doors.tsv (OpenRune door and gate bindings)
+elfdoor	doors.tsv (OpenRune door and gate bindings)
+elfdooropen	doors.tsv (OpenRune door and gate bindings)
+fai_barbarian_large_doubledoor_l	doors.tsv (OpenRune door and gate bindings)
+fai_barbarian_large_doubledoor_r	doors.tsv (OpenRune door and gate bindings)
+fai_barbarian_open_large_doubledoor_l	doors.tsv (OpenRune door and gate bindings)
+fai_barbarian_open_large_doubledoor_r	doors.tsv (OpenRune door and gate bindings)
+fai_barbarian_poordoor	doors.tsv (OpenRune door and gate bindings)
+fai_barbarian_poordooropen	doors.tsv (OpenRune door and gate bindings)
+fai_falador_castledoubledoorl	doors.tsv (OpenRune door and gate bindings)
+fai_falador_castledoubledoorr	doors.tsv (OpenRune door and gate bindings)
+fai_falador_double_door_l	doors.tsv (OpenRune door and gate bindings)
+fai_falador_double_door_l_open	doors.tsv (OpenRune door and gate bindings)
+fai_falador_double_door_r	doors.tsv (OpenRune door and gate bindings)
+fai_falador_double_door_r_open	doors.tsv (OpenRune door and gate bindings)
+fai_falador_opencastledoubledoorl	doors.tsv (OpenRune door and gate bindings)
+fai_falador_opencastledoubledoorr	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_castle_door	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_castle_door_open	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door_closed_m	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door_flip	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door_open	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door_open_flip	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door_open_m	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door_open_taller	doors.tsv (OpenRune door and gate bindings)
+fai_falador_poor_door_taller	doors.tsv (OpenRune door and gate bindings)
+fai_varrock_castle_door	doors.tsv (OpenRune door and gate bindings)
+fai_varrock_castle_door_open	doors.tsv (OpenRune door and gate bindings)
+fai_varrock_door	doors.tsv (OpenRune door and gate bindings)
+fai_varrock_door_open	doors.tsv (OpenRune door and gate bindings)
+fai_wiztower_poor_door	doors.tsv (OpenRune door and gate bindings)
+fai_wiztower_poor_door_open	doors.tsv (OpenRune door and gate bindings)
+farmdoor	doors.tsv (OpenRune door and gate bindings)
+farmdooropen	doors.tsv (OpenRune door and gate bindings)
+farming_fencegate_l	doors.tsv (OpenRune door and gate bindings)
+farming_fencegate_r	doors.tsv (OpenRune door and gate bindings)
+farming_openfencegate_l	doors.tsv (OpenRune door and gate bindings)
+farming_openfencegate_r	doors.tsv (OpenRune door and gate bindings)
+farming_shed_poordoor	doors.tsv (OpenRune door and gate bindings)
+fencegate_l	doors.tsv (OpenRune door and gate bindings)
+fencegate_r	doors.tsv (OpenRune door and gate bindings)
+goblin_outpost_openpoordoor	doors.tsv (OpenRune door and gate bindings)
+goblin_outpost_openpoordoor_double_inner	doors.tsv (OpenRune door and gate bindings)
+goblin_outpost_openpoordoor_doubler_inner	doors.tsv (OpenRune door and gate bindings)
+goblin_outpost_poordoor	doors.tsv (OpenRune door and gate bindings)
+goblin_outpost_poordoor_double_inner	doors.tsv (OpenRune door and gate bindings)
+goblin_outpost_poordoor_doubler_inner	doors.tsv (OpenRune door and gate bindings)
+hundred_lumbridge_door	doors.tsv (OpenRune door and gate bindings)
+hundred_lumbridge_doubledoorl	doors.tsv (OpenRune door and gate bindings)
+hundred_lumbridge_doubledoorr	doors.tsv (OpenRune door and gate bindings)
+mcannondoor	doors.tsv (OpenRune door and gate bindings)
+opencastledoubledoorl	doors.tsv (OpenRune door and gate bindings)
+opencastledoubledoorr	doors.tsv (OpenRune door and gate bindings)
+openfencegate_l	doors.tsv (OpenRune door and gate bindings)
+openfencegate_r	doors.tsv (OpenRune door and gate bindings)
+poordoor	doors.tsv (OpenRune door and gate bindings)
+poordoor_m	doors.tsv (OpenRune door and gate bindings)
+poordooropen	doors.tsv (OpenRune door and gate bindings)
+poordooropen_m	doors.tsv (OpenRune door and gate bindings)
+poshdoor	doors.tsv (OpenRune door and gate bindings)
+poshdooropen	doors.tsv (OpenRune door and gate bindings)
+qip_sheep_shearer_fencegate_l	doors.tsv (OpenRune door and gate bindings)
+qip_sheep_shearer_fencegate_r	doors.tsv (OpenRune door and gate bindings)
+qip_sheep_shearer_openfencegate_l	doors.tsv (OpenRune door and gate bindings)
+qip_sheep_shearer_openfencegate_r	doors.tsv (OpenRune door and gate bindings)
+qip_sheep_shearer_poordoor	doors.tsv (OpenRune door and gate bindings)
+qip_sheep_shearer_poordooropen	doors.tsv (OpenRune door and gate bindings)
+rustic_fencegate_l	doors.tsv (OpenRune door and gate bindings)
+rustic_fencegate_r	doors.tsv (OpenRune door and gate bindings)
+rustic_openfencegate_l	doors.tsv (OpenRune door and gate bindings)
+rustic_openfencegate_r	doors.tsv (OpenRune door and gate bindings)
+hunting_ojibway_trap	skill_data/hunter_traps.tsv (bird snare set loc, world_hunter.h places it)
+hunting_ojibway_trap_broken	skill_data/hunter_traps.tsv (bird snare failed loc)
+hunting_boxtrap_empty	skill_data/hunter_traps.tsv (box trap set loc)
+hunting_boxtrap_failed	skill_data/hunter_traps.tsv (box trap failed loc)
+hunting_ojibway_trap_full_coloured	skill_data/hunter_caught.tsv (Crimson swift caught)
+hunting_ojibway_trap_full_desert	skill_data/hunter_caught.tsv (Golden warbler caught)
+hunting_ojibway_trap_full_woodland	skill_data/hunter_caught.tsv (Copper longtail caught)
+hunting_ojibway_trap_full_polar	skill_data/hunter_caught.tsv (Cerulean twitch caught)
+hunting_ojibway_trap_full_jungle	skill_data/hunter_caught.tsv (Tropical wagtail caught)
+hunting_boxtrap_full_chinchompa	skill_data/hunter_caught.tsv (Chinchompa caught)
+hunting_boxtrap_full_chinchompa_big	skill_data/hunter_caught.tsv (Carnivorous chinchompa caught)
+hunting_boxtrap_full_chinchompa_black	skill_data/hunter_caught.tsv (Black chinchompa caught)
+blackknighthole	lostcity quest_blackknight.rs2 [oplocu,blackknighthole], ocean/osrs/tools/quests/black_knights_fortress.qst
+vampire_big_grave_noblood	wiki Desert Treasure I (pour the blessed pot on the tomb), 2009scape DiamondOfBloodListeners onUseWith BLESSED_POT on VAMPIRE_TOMB_6437, ocean/osrs/tools/quests/desert_treasure_i.qst
+death_stone_mechanism_corner	lostcity quest_death.rs2 [oplocu,death_stone_mechanism_corner], ocean/osrs/tools/quests/death_plateau.qst
+death_stone_mechanism_side	lostcity quest_death.rs2 [oplocu,death_stone_mechanism_side], ocean/osrs/tools/quests/death_plateau.qst
+ikov_leverbracket	lostcity quest_ikov ikov_dungeon.rs2 [oplocu,ikov_leverbracket], ocean/osrs/tools/quests/temple_of_ikov.qst
+qip_digsite_poshdoor_open	doors.tsv (Exam Centre door, osrs-dumps rev 241)
+metalgateopenl	doors.tsv (OpenRune MembersGateScript)
+metalgateopenr	doors.tsv (OpenRune MembersGateScript)
+desertdooropen	doors.tsv (osrs-dumps Curtain pair)
+fai_varrock_member_gatel_open	doors.tsv (osrs-dumps Varrock members gate pair)
+fai_varrock_member_gater_open	doors.tsv (osrs-dumps Varrock members gate pair)
+digdugupsoil1	lostcity area_digsite.rs2 [oplocu,_digsite_soil] (category digsite_soil), ocean/osrs/tools/quests/dig_site.qst
+digdugupsoil2	lostcity area_digsite.rs2 [oplocu,_digsite_soil] (category digsite_soil), ocean/osrs/tools/quests/dig_site.qst
+digdugupsoil3	lostcity area_digsite.rs2 [oplocu,_digsite_soil] (category digsite_soil), ocean/osrs/tools/quests/dig_site.qst
+castledoor	doors.tsv (cache door pair)
+opencastledoor	doors.tsv (cache door pair)
+canafis_door_ground	doors.tsv (cache door pair)
+canafis_door_ground_open	doors.tsv (cache door pair)
+dwarf_keldagrim_door	doors.tsv (cache door pair)
+dwarf_keldagrim_door_open	doors.tsv (cache door pair)
+dwarf_keldagrim_door_interior	doors.tsv (cache door pair)
+dwarf_keldagrim_door_interior_open	doors.tsv (cache door pair)
+dwarf_keldagrim_door_interior_palace	doors.tsv (cache door pair)
+dwarf_keldagrim_door_interior_palace_open	doors.tsv (cache door pair)
+dwarf_keldagrim_door_interior_poor	doors.tsv (cache door pair)
+dwarf_keldagrim_door_interior_poor_open	doors.tsv (cache door pair)
+dwarf_keldagrim_door_ornate	doors.tsv (cache door pair)
+dwarf_keldagrim_door_ornate_open	doors.tsv (cache door pair)
+dwarf_keldagrim_door_palace	doors.tsv (cache door pair)
+dwarf_keldagrim_door_palace_open	doors.tsv (cache door pair)
+dwarf_keldagrim_door_poor	doors.tsv (cache door pair)
+dwarf_keldagrim_door_poor_open	doors.tsv (cache door pair)
+elfdoor_reverse	doors.tsv (cache door pair)
+elfdooropen_reverse	doors.tsv (cache door pair)
+vc_elfdoor	doors.tsv (cache door pair)
+vc_elfdooropen	doors.tsv (cache door pair)
+fai_varrock_door_taller	doors.tsv (cache door pair)
+fai_varrock_door_open_taller	doors.tsv (cache door pair)
+fai_varrock_poor_door	doors.tsv (cache door pair)
+fai_varrock_poor_door_open	doors.tsv (cache door pair)
+fai_varrock_poor_door_flipped	doors.tsv (cache door pair)
+fai_varrock_poor_door_open_flipped	doors.tsv (cache door pair)
+fai_varrock_shanty_door	doors.tsv (cache door pair)
+fai_varrock_shanty_door_open	doors.tsv (cache door pair)
+fenk_door	doors.tsv (cache door pair)
+fenk_door_open	doors.tsv (cache door pair)
+fenk_door_mirror	doors.tsv (cache door pair)
+fenk_door_open_mirror	doors.tsv (cache door pair)
+fortis_door_l_reverse	doors.tsv (cache door pair)
+fortis_door_l_reverse_open	doors.tsv (cache door pair)
+fortis_door_r_reverse	doors.tsv (cache door pair)
+fortis_door_r_reverse_open	doors.tsv (cache door pair)
+kr_cam_poshdoor	doors.tsv (cache door pair)
+kr_cam_poshdoor_open	doors.tsv (cache door pair)
+kr_poordoor	doors.tsv (cache door pair)
+kr_poordooropen	doors.tsv (cache door pair)
+kr_poshdoor	doors.tsv (cache door pair)
+kr_poshdooropen	doors.tsv (cache door pair)
+kr_sin_poordoor	doors.tsv (cache door pair)
+kr_sin_poordooropen	doors.tsv (cache door pair)
+kr_sin_poshdoor	doors.tsv (cache door pair)
+kr_sin_poshdooropen	doors.tsv (cache door pair)
+poshdoor_reverse	doors.tsv (cache door pair)
+poshdooropen_reverse	doors.tsv (cache door pair)
+thickpoordoor	doors.tsv (cache door pair)
+openthickpoordoor	doors.tsv (cache door pair)
+slayertower_door	doors.tsv (cache door pair)
+slayertower_door_open	doors.tsv (cache door pair)
+slayertower_door_mirror	doors.tsv (cache door pair)
+slayertower_door_open_mirror	doors.tsv (cache door pair)
+slayertower_small_door	doors.tsv (cache door pair)
+slayertower_small_door_open	doors.tsv (cache door pair)
+wallkit_shayzien_door01_l_reverse	doors.tsv (cache door pair)
+wallkit_shayzien_door01_l_reverse_open	doors.tsv (cache door pair)
+wallkit_shayzien_door01_r_reverse	doors.tsv (cache door pair)
+wallkit_shayzien_door01_r_reverse_open	doors.tsv (cache door pair)
+wallkit_wooden01_default01_door	doors.tsv (cache door pair)
+wallkit_wooden01_default01_door_open	doors.tsv (cache door pair)
+wild_door	doors.tsv (cache door pair)
+wild_door_open	doors.tsv (cache door pair)
+viking_abode_door	doors.tsv (cache door pair)
+viking_abode_door_open	doors.tsv (cache door pair)
+viking_fur_door	doors.tsv (cache door pair)
+viking_fur_door_open	doors.tsv (cache door pair)
+misc_viking_abode_door_low	doors.tsv (cache door pair)
+misc_viking_abode_door_low_open	doors.tsv (cache door pair)
+royal_village_door	doors.tsv (cache door pair)
+royal_village_door_open	doors.tsv (cache door pair)
+kore2_hos_door_closed	doors.tsv (cache door pair)
+kore2_hos_door_open	doors.tsv (cache door pair)
+bankdoor_l	doors.tsv (cache door pair)
+openbankdoor_l	doors.tsv (cache door pair)
+bankdoor_r	doors.tsv (cache door pair)
+openbankdoor_r	doors.tsv (cache door pair)
+fortis_door_double_l	doors.tsv (cache door pair)
+fortis_door_double_l_open	doors.tsv (cache door pair)
+fortis_door_double_r	doors.tsv (cache door pair)
+fortis_door_double_r_open	doors.tsv (cache door pair)
+fortis_door_l	doors.tsv (cache door pair)
+fortis_door_l_open	doors.tsv (cache door pair)
+fortis_door_r	doors.tsv (cache door pair)
+fortis_door_r_open	doors.tsv (cache door pair)
+kr_cam_doubledoorl	doors.tsv (cache door pair)
+kr_cam_doubledoorl_open	doors.tsv (cache door pair)
+kr_cam_doubledoorr	doors.tsv (cache door pair)
+kr_cam_doubledoorr_open	doors.tsv (cache door pair)
+kr_courthouse_double_door_l	doors.tsv (cache door pair)
+kr_courthouse_double_door_l_open	doors.tsv (cache door pair)
+kr_courthouse_double_door_r	doors.tsv (cache door pair)
+kr_courthouse_double_door_r_open	doors.tsv (cache door pair)
+posh_doubledoor_reverse_l	doors.tsv (cache door pair)
+posh_doubledoor_reverse_l_open	doors.tsv (cache door pair)
+posh_doubledoor_reverse_r	doors.tsv (cache door pair)
+posh_doubledoor_reverse_r_open	doors.tsv (cache door pair)
+w_ardougnedoubledoorl	doors.tsv (cache door pair)
+w_ardougnedoubledoorlopen	doors.tsv (cache door pair)
+w_ardougnedoubledoorr	doors.tsv (cache door pair)
+w_ardougnedoubledoorropen	doors.tsv (cache door pair)
+wallkit_shayzien_door01_double_l	doors.tsv (cache door pair)
+wallkit_shayzien_door01_double_l_open	doors.tsv (cache door pair)
+wallkit_shayzien_door01_double_r	doors.tsv (cache door pair)
+wallkit_shayzien_door01_double_r_open	doors.tsv (cache door pair)
+wallkit_shayzien_door01_l	doors.tsv (cache door pair)
+wallkit_shayzien_door01_l_open	doors.tsv (cache door pair)
+wallkit_shayzien_door01_r	doors.tsv (cache door pair)
+wallkit_shayzien_door01_r_open	doors.tsv (cache door pair)
+wild_doubledoor_l	doors.tsv (cache door pair)
+wild_doubledoor_open_l	doors.tsv (cache door pair)
+wild_doubledoor_r	doors.tsv (cache door pair)
+wild_doubledoor_open_r	doors.tsv (cache door pair)
+xbowsdoubledoorl	doors.tsv (cache door pair)
+xbowsdoubledoor_openl	doors.tsv (cache door pair)
+xbowsdoubledoorr	doors.tsv (cache door pair)
+xbowsdoubledoor_openr	doors.tsv (cache door pair)
+death_openfencegate_l	doors.tsv (LostCity Death Plateau gate)
+death_openfencegate_r	doors.tsv (LostCity Death Plateau gate)
+inactivepoordoor	doors.tsv: the opened mcannondoor (Nulodion's house in Dwarf Cannon); without it the closed door has no binding
+wildymirrorladdertop1	lostcity quest_drunkmonk.rs2 loc_add (the Monk's Friend blanket ladder), ocean/osrs/tools/quests/monks_friend.qst
+grim_witch_house_door	doors.tsv (Witch's House hall door)
+grim_witch_house_door_open	doors.tsv (Witch's House hall door)
+upass_mud	lostcity quest_upass.rs2 [oplocu,upass_mud], ocean/osrs/tools/quests/underground_pass.qst
+obstical_rockswing_norope	lostcity upass_obstacles.rs2 [oplocu,obstical_rockswing_middle] (the rope swing rock above the pit), ocean/osrs/tools/quests/underground_pass.qst
+obstical_rockswing_middle	lostcity upass_obstacles.rs2 [oplocu,obstical_rockswing_middle], ocean/osrs/tools/quests/underground_pass.qst
+regicide_catapult	lostcity quest_regicide.rs2 [oplocu,regicide_catapult], ocean/osrs/tools/quests/regicide.qst
+regicide_furnace	lostcity quest_regicide.rs2 [oplocu,regicide_furnace] (@use_furnace: limestone to quicklime), ocean/osrs/tools/quests/regicide.qst
+fai_varrock_redberrybush_1	wiki Redberry bush (wild) one berry (23629), ocean/osrs/tools/skill_data/depleted.tsv stage, Void BushPicking.kt redberry_bush_half
+fai_varrock_redberrybush_0	wiki Redberry bush (wild) no berries (23630), depleted.tsv stage, ocean/osrs/tools/quests/wild_bushes.qst empty message
+brokeclockpole_red	lostcity quest_cog_spindles.rs2 [oplocu,brokeclockpole_red], ocean/osrs/tools/quests/clock_tower.qst
+brokeclockpole_black	lostcity quest_cog_spindles.rs2 [oplocu,brokeclockpole_black], ocean/osrs/tools/quests/clock_tower.qst
+brokeclockpole_white	lostcity quest_cog_spindles.rs2 [oplocu,brokeclockpole_white], ocean/osrs/tools/quests/clock_tower.qst
+brokeclockpole_blue	lostcity quest_cog_spindles.rs2 [oplocu,brokeclockpole_blue], ocean/osrs/tools/quests/clock_tower.qst
+clockpole_red	lostcity quest_cog_spindles.rs2 [oplocu,_incorrect_clock_spindle], ocean/osrs/tools/quests/clock_tower.qst
+clockpole_black	lostcity quest_cog_spindles.rs2 [oplocu,_incorrect_clock_spindle], ocean/osrs/tools/quests/clock_tower.qst
+clockpole_white	lostcity quest_cog_spindles.rs2 [oplocu,_incorrect_clock_spindle], ocean/osrs/tools/quests/clock_tower.qst
+clockpole_blue	lostcity quest_cog_spindles.rs2 [oplocu,_incorrect_clock_spindle], ocean/osrs/tools/quests/clock_tower.qst
+ctfoodtrough	lostcity quest_cog_food_trough.rs2 [oplocu,ctfoodtrough], ocean/osrs/tools/quests/clock_tower.qst
+log_druidicspirit	lostcity quest_druidspirit.rs2 [opheld1,bloom_spell] (loc_find log_druidicspirit beside the caster), ocean/osrs/tools/quests/nature_spirit.qst
+log_druidicspirit2	lostcity quest_druidspirit.rs2 [oploc2,log_druidicspirit2] (the bloomed log), ocean/osrs/tools/quests/nature_spirit.qst
+branch_druidicspirit	wiki Mort Myre Swamp rotting branch (Cast Bloom with silver sickle (b)), ocean/osrs/tools/quests/nature_spirit.qst
+branch_druidicspirit2	wiki Mort Myre Swamp budding branch (Take-cutting for Mort myre stem), ocean/osrs/tools/quests/nature_spirit.qst
+peartree_druidicspirit	wiki Mort Myre Swamp rotting bush (Cast Bloom with silver sickle (b)), ocean/osrs/tools/quests/nature_spirit.qst
+peartree_druidicspirit2	wiki Mort Myre Swamp golden pear bush (Pick for Mort myre pear), ocean/osrs/tools/quests/nature_spirit.qst
+elemental_workshop_trough_1	lostcity quest_elemental_workshop.rs2 [oplocu,elemental_workshop_trough], ocean/osrs/tools/quests/elemental_workshop_i.qst
+elemental_workshop_trough_2	lostcity quest_elemental_workshop.rs2 [oplocu,elemental_workshop_trough], ocean/osrs/tools/quests/elemental_workshop_i.qst
+elemental_workshop_trough_3	lostcity quest_elemental_workshop.rs2 [oplocu,elemental_workshop_trough], ocean/osrs/tools/quests/elemental_workshop_i.qst
+elemental_workshop_trough_4	lostcity quest_elemental_workshop.rs2 [oplocu,elemental_workshop_trough], ocean/osrs/tools/quests/elemental_workshop_i.qst
+elemental_workshop_trough_5	lostcity quest_elemental_workshop.rs2 [oplocu,elemental_workshop_trough], ocean/osrs/tools/quests/elemental_workshop_i.qst
+elemental_workshop_furnace	lostcity quest_elemental_workshop.rs2 [oplocu,elemental_workshop_furnace], ocean/osrs/tools/quests/elemental_workshop_i.qst
+kr_mansion_open_double_door_l	ocean/osrs/tools/skill_data/doors.tsv (the Sinclair Mansion front door opened)
+kr_mansion_open_double_door_r	ocean/osrs/tools/skill_data/doors.tsv (the Sinclair Mansion front door opened)
+prisondooropen_r	skill_data/doors.tsv (cache door pair)
+prisondooropen_l	skill_data/doors.tsv (cache door pair)
+eadgar_aviary_wall_hatch	quests/eadgars_ruse.qst (op-less: the alco-chunks are used on it)
+eadgar_kitchen_drawers_open	quests/eadgars_ruse.qst (the opened drawers' Search)
+fire	def	gen_skill_data.py SKILL_FIRE (the lit fire a log becomes; without its def a lit fire was a stand-in facility and content naming fire never matched; the map's own fires stay dropped)
+viking_chest_open	def	lostcity quest_viking.rs2 [oploc1,viking_chest_closed] loc_change(viking_chest_open), ocean/osrs/tools/quests/fremennik_trials.qst ft_chest_open
+totemopenchest	def	lostcity quest_totem.rs2 [oploc1,totemshutchest] ~open_chest(totemopenchest), ocean/osrs/tools/quests/tribal_totem.qst tot_chest_open
+chompybird_chest_open	def	lostcity quest_chompybird ogre_chest.rs2 [oploc1,chompybird_chest] loc_change(chompybird_chest_open), ocean/osrs/tools/quests/big_chompy_bird_hunting.qst
+qip_obs_keep_chest_open	def	wiki Observatory Quest transcript "You open the chest." on qip_obs_keep_chest_closed, ocean/osrs/tools/quests/observatory.qst ob_spider_open
+qip_obs_dungeon_chest_open	def	wiki Observatory Quest transcript "You open the chest." on qip_obs_dungeon_chest_closed, ocean/osrs/tools/quests/observatory.qst ob_se1_open
+qip_obs_dungeon_chest_open2	def	wiki Observatory Quest transcript "You open the chest." on qip_obs_dungeon_chest_closed2, ocean/osrs/tools/quests/observatory.qst ob_se2_open
+qip_obs_dungeon_chest_open3	def	wiki Observatory Quest transcript "You open the chest." on qip_obs_dungeon_chest_closed3, ocean/osrs/tools/quests/observatory.qst ob_se3_open
+opendungeonchest	def	wiki Observatory Quest transcript "You open the chest." on shutdungeonchest, ocean/osrs/tools/quests/observatory.qst ob_anti_open
+troll_stronghold_interior_door_open	skill_data/doors.tsv (cache door pair)
+ahzarhoon_entrance_fissure	lostcity quest_zombiequeen.rs2 loc_change(ahzarhoon_entrance_fissure, 50) on the dug mound, ocean/osrs/tools/quests/shilo_village.qst
+ahzarhoon_entrance_fissure_withrope	lostcity quest_zombiequeen.rs2 loc_change(ahzarhoon_entrance_fissure_withrope, 50) on the roped fissure, ocean/osrs/tools/quests/shilo_village.qst
+horror_lighthouse_cog_broken	lostcity quest_horror.rs2 [oplocu,horror_lighthouse_cog_broken], ocean/osrs/tools/quests/horror_from_the_deep.qst
+tree_ropeswing4_norope	lostcity quest_itwatchtower.rs2 [oplocu,tree_ropeswing4_norope], ocean/osrs/tools/quests/watchtower.qst
+viking_troll_cauldron	lostcity quest_viking viking_troll.rs2 [oplocu,viking_troll_cauldron], ocean/osrs/tools/quests/fremennik_trials.qst
+viking_seer_range	lostcity quest_viking viking_peer.rs2 [oplocu,viking_seer_range], ocean/osrs/tools/quests/fremennik_trials.qst
+viking_seers_tap	lostcity quest_viking viking_peer.rs2 [oplocu,viking_seers_tap], ocean/osrs/tools/quests/fremennik_trials.qst
+viking_seers_drain	lostcity quest_viking viking_peer.rs2 [oplocu,viking_seers_drain], ocean/osrs/tools/quests/fremennik_trials.qst
+viking_small_table_frozen	lostcity quest_viking viking_peer.rs2 [oplocu,viking_small_table_frozen], ocean/osrs/tools/quests/fremennik_trials.qst
+viking_seer_chest_open	def	lostcity quest_viking viking_peer.rs2 [oploc1,viking_seer_chest_closed] open_chest, ocean/osrs/tools/quests/fremennik_trials.qst
+viking_cupboardopen_high	def	lostcity quest_viking viking_peer.rs2 [oploc1,viking_cupboardhigh] loc_change(viking_cupboardopen_high), ocean/osrs/tools/quests/fremennik_trials.qst
+templefire_altar_nofire_broken	lostcity game_mortton flamtaer_temple.rs2: the broken altar the temple's repair changes, ocean/osrs/world/world_mortton.h
+templefire_altar_nofire	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templefire_altar	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_1	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_2	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_3	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_4	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_5	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_6	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_7	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_8	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_9	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewall_10	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_1	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_2	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_3	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_4	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_5	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_6	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_7	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_8	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_9	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+templewallcorner_10	def	lostcity game_mortton flamtaer_temple.rs2 loc_change, ocean/osrs/world/world_mortton.h
+temple_pyre_logs	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_bones_logs	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_oak	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_bones_oak	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_willow	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_bones_willow	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_maple	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_bones_maple	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_yew	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_bones_yew	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_magic	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+temple_pyre_bones_magic	def	lostcity game_mortton mortton_pyre.rs2 loc_change, ocean/osrs/tools/quests/shades_of_mortton.qst
+xbowscastledoor_open	def	skill_data/doors.tsv cache pair: the opened Yanille house door a door op places
+dorgesh_inner_door_open	def	skill_data/doors.tsv cache pair: the opened Dorgesh-Kaan inner door a door op places
+fai_varrock_gate_lc	def	skill_data/doors.tsv cache pair: the opened gate half a door op places
+fai_varrock_gate_rc	def	skill_data/doors.tsv cache pair: the opened gate half a door op places
+qip_obs_reception_door_open	def	skill_data/doors.tsv cache pair: the opened Observatory reception door a door op places
+ii_fencegate_lc	def	skill_data/doors.tsv cache pair: the opened gate half a door op places
+ii_fencegate_rc	def	skill_data/doors.tsv cache pair: the opened gate half a door op places
+obelisk_air	wiki Charge Air Orb (cast on the air obelisk); lostcity skill_magic charge_orb.rs2 [oploct,magic:air_orb]
+obelisk_water	wiki Charge Water Orb (cast on the water obelisk); lostcity skill_magic charge_orb.rs2 [oploct,magic:water_orb]
+obelisk_earth	wiki Charge Earth Orb (cast on the earth obelisk); lostcity skill_magic charge_orb.rs2 [oploct,magic:earth_orb]
+obelisk_fire	wiki Charge Fire Orb (cast on the fire obelisk); lostcity skill_magic charge_orb.rs2 [oploct,magic:fire_orb]
+lg_winchdown_rope	def	lostcity quest_legends.rs2 [oplocu,lg_winchdown_norope] loc_change(lg_winchdown_rope, 30), ocean/osrs/tools/quests/legends_quest.qst
+heart_recess_full	def	lostcity quest_legends.rs2 [oplocu,heart_recess_empty] loc_change(heart_recess_full, 15), ocean/osrs/tools/quests/legends_quest.qst
+lgwaterpool	def	lostcity legends_boulder.rs2 [opnpc1,boulder_legends] loc_add(npc_coord, lgwaterpool, 30), ocean/osrs/tools/quests/legends_quest.qst
+fertilesoil	lostcity quest_legends.rs2 [oplocu,fertilesoil], ocean/osrs/tools/quests/legends_quest.qst
+yommitree_sapling	def	lostcity quest_legends.rs2 loc_change(yommitree_sapling), ocean/osrs/tools/quests/legends_quest.qst
+yommitree_adult	def	lostcity quest_legends.rs2 loc_change(yommitree_adult), ocean/osrs/tools/quests/legends_quest.qst
+yommitree_felled	def	lostcity quest_legends.rs2 loc_change(yommitree_felled), ocean/osrs/tools/quests/legends_quest.qst
+yommitree_trimmed	def	lostcity quest_legends.rs2 loc_change(yommitree_trimmed), ocean/osrs/tools/quests/legends_quest.qst
+yommitree_totem	def	lostcity quest_legends.rs2 loc_change(yommitree_totem), ocean/osrs/tools/quests/legends_quest.qst
+ahoy_grinder_loader	wiki Bone grinder (Loader 16654, no ops: bones used on it), ocean/osrs/tools/skill_data/facilities.tsv bone_grinder
+ahoy_gloopbubbles	wiki Pool of Slime (17116, no ops: a bucket used on it), facilities.tsv slime_pool
+ahoy_gloopbubbles_large	wiki Pool of Slime (17117), facilities.tsv slime_pool
+ahoy_gloopbubbles_larger	wiki Pool of Slime (17118), facilities.tsv slime_pool
+ahoy_new_green_floor	wiki Pool of Slime (17119, flat), facilities.tsv slime_pool
+ahoy_coffin_open	def	Void NecrovarusTemple.kt (Open turns the coffin into ahoy_coffin_open for 100 ticks), ocean/osrs/tools/quests/ghosts_ahoy.qst
+fenk_fireplace	Void CreatureOfFenkenstrain.kt (op-less fireplace, extended brush used on it), ocean/osrs/tools/quests/creature_of_fenkenstrain.qst
+fenk_broomcupboard_open	def	Void CreatureOfFenkenstrain.kt (Open turns the cupboard into fenk_broomcupboard_open for 500 ticks), ocean/osrs/tools/quests/creature_of_fenkenstrain.qst
+fenk_conductor_repaired	def	Void CreatureOfFenkenstrain.kt (Repair turns fenk_conductor_broken into fenk_conductor_repaired for 5 ticks), ocean/osrs/tools/quests/creature_of_fenkenstrain.qst
+lotr_trap_floor_spike_activated	def	wiki Floor (Tarn's Lair), ocean/osrs/tools/quests/lair_of_tarn.qst
+lotr_trap_button_pressed_lvl1	def	wiki Floor (switch, Tarn's Lair), ocean/osrs/tools/quests/lair_of_tarn.qst
+lotr_trap_button_pressed_lvl2	def	wiki Floor (switch, Tarn's Lair), ocean/osrs/tools/quests/lair_of_tarn.qst
+lotr_ruins_tran_door_open	def	wiki Lair of Tarn Razorlor, ocean/osrs/tools/quests/lair_of_tarn.qst
+rd_wooden_table_bunsen_burner	wiki Recruitment Drive (op-less Bunsen burner in Miss Cheevers' room), ocean/osrs/tools/quests/recruitment_drive.qst
+rd_key_chained	wiki Recruitment Drive (op-less chained key in Miss Cheevers' room), ocean/osrs/tools/quests/recruitment_drive.qst
+rd_chest_open	def	wiki Recruitment Drive (Open turns rd_chest_closed into rd_chest_open in Miss Cheevers' room), ocean/osrs/tools/quests/recruitment_drive.qst
+zogre_coffin_open	def	wiki Ogre Coffin, ocean/osrs/tools/quests/zogre_flesh_eaters.qst
+zogre_dark_coffin_open	def	wiki Ogre Coffin, ocean/osrs/tools/quests/zogre_flesh_eaters.qst
+zogre_wall_coffin_open	def	wiki Ogre Coffin, ocean/osrs/tools/quests/zogre_flesh_eaters.qst
+deal_stagnant	Void RumDeal.kt (op-less Stagnant Lake 10105, bucket used on it), ocean/osrs/tools/quests/rum_deal.qst
+deal_hopper	Void RumDeal.kt (op-less Hopper 10170, blindweed/stagnant water/spider body used on it), ocean/osrs/tools/quests/rum_deal.qst
+deal_broomcupboard_open	def	Void RumDeal.kt (Open turns deal_broomcupboard into deal_broomcupboard_open for 500 ticks), ocean/osrs/tools/quests/rum_deal.qst
+tog_weeping_wall_good_r	wiki Tears of Guthix (minigame): Blue tears stream (right), ocean/osrs/world/world_tog.h
+tog_weeping_wall_bad_r	wiki Tears of Guthix (minigame): Green tears stream (right), ocean/osrs/world/world_tog.h
+tog_weeping_wall_off_r	wiki Tears of Guthix (minigame): Absence of tears (right), ocean/osrs/world/world_tog.h
+tog_weeping_wall_good_l	wiki Tears of Guthix (minigame): Blue tears stream (left), ocean/osrs/world/world_tog.h
+tog_weeping_wall_bad_l	wiki Tears of Guthix (minigame): Green tears stream (left), ocean/osrs/world/world_tog.h
+tog_weeping_wall_off_l	wiki Tears of Guthix (minigame): Absence of tears (left), ocean/osrs/world/world_tog.h
+dttd_ham_chest_open	def	wiki Small chest (Open turns dttd_ham_chest_1..4 into dttd_ham_chest_open in H.A.M. Storerooms), ocean/osrs/tools/quests/ham_hideout.qst
+dttd_drilling_machine_broken	def	wiki Death to the Dorgeshuun (Smash turns dttd_drilling_machine into dttd_drilling_machine_broken), ocean/osrs/tools/quests/death_to_the_dorgeshuun.qst
+dagannoth_pressure_open	def	wiki Waterbirth Island Dungeon (pressure door opened for 30 ticks), ocean/osrs/tools/quests/waterbirth.qst
+dagcave_invisibleblocking	wiki Waterbirth Island Dungeon (door-support collision cleared when support falls), ocean/osrs/tools/quests/waterbirth.qst
+makinghistory_door_open	def	skill_data/doors.tsv cache pair: the opened Outpost door a door op places
+makinghistory_doubledoorl_open	def	skill_data/doors.tsv cache pair: the opened Outpost double door half a door op places
+makinghistory_doubledoorr_open	def	skill_data/doors.tsv cache pair: the opened Outpost double door half a door op places
+fever_sail1_hoistedl_climb	wiki Cabin Fever (op-less hoisted sail 11297 on plane 2 of both ships, rope used on it to swing across), ocean/osrs/tools/quests/cabin_fever.qst
+fever_repair_locker_open	def	wiki Repair Locker (Open turns fever_repair_locker into fever_repair_locker_open 11247), ocean/osrs/tools/quests/cabin_fever.qst
+fever_weapons_locker_open	def	wiki Gun Locker (Open turns fever_weapons_locker into fever_weapons_locker_open 11249), ocean/osrs/tools/quests/cabin_fever.qst
+burgh_rubble_a_1	def	wiki In Aid of the Myreque (cellar rubble pile, locadd/locchange), ocean/osrs/tools/quests/in_aid_of_the_myreque.qst
+burgh_rubble_a_2	def	wiki In Aid of the Myreque (cellar rubble pile, locchange), ocean/osrs/tools/quests/in_aid_of_the_myreque.qst
+burgh_rubble_a_3	def	wiki In Aid of the Myreque (cellar rubble pile, locchange), ocean/osrs/tools/quests/in_aid_of_the_myreque.qst
+burgh_rubble_a_4	def	wiki In Aid of the Myreque (cellar rubble pile, locchange), ocean/osrs/tools/quests/in_aid_of_the_myreque.qst
+frisb_abode_door_open	def	skill_data/doors.tsv cache pair: Neitiznot building door opened
+frisd_turret_door_open	def	skill_data/doors.tsv cache pair: Jatizso turret door opened
+frisd_wood_gate_open_01	def	skill_data/doors.tsv cache pair: Neitiznot yak pen gate opened
+frisd_outer_city_wall_door_left_open	def	skill_data/doors.tsv cache pair: Jatizso city gate opened
+frisd_outer_city_wall_door_right_open	def	skill_data/doors.tsv cache pair: Jatizso city gate opened
+fris_palisade_door_open_l	def	skill_data/doors.tsv cache pair: Neitiznot palisade gate opened
+fris_palisade_door_open_r	def	skill_data/doors.tsv cache pair: Neitiznot palisade gate opened
+fris_chest_open	def	wiki The Fremennik Isles (jester costume chest opened form), ocean/osrs/tools/quests/fremennik_isles.qst
+fris_troll_king_dead_head	def	wiki The Fremennik Isles (Ice Troll King corpse with head), ocean/osrs/tools/quests/fremennik_isles.qst
+fris_troll_king_dead_nohead	def	wiki The Fremennik Isles (Ice Troll King decapitated corpse), ocean/osrs/tools/quests/fremennik_isles.qst
+lunar_moonclan_well	wiki Lunar Diplomacy (op-less well on Lunar Isle for filling waking sleep vial), ocean/osrs/tools/quests/lunar_diplomacy.qst
+lunar_moonclan_sink_small	wiki Lunar Diplomacy (op-less sink on Lunar Isle for filling waking sleep vial), ocean/osrs/tools/quests/lunar_diplomacy.qst
+lunar_moonclan_door_open	def	skill_data/doors.tsv cache pair: the opened Lunar Isle village door a door op places
+lunar_moonclan_door_asian_closed	def	skill_data/doors.tsv cache pair: the opened Lunar Isle house door a door op places
+quest_lunar_galleon_pirate_door_open	def	skill_data/doors.tsv cache pair: the opened Lady Zay ship cabin door a door op places
+mdaughter_ancient_rock	wiki Mountain Daughter (op-less Ancient Rock 5895 in Mountain Camp tent, pickaxe used on it), ocean/osrs/tools/quests/mountain_daughter.qst
+mdaughter_passable_tree_stump	def	wiki Mountain Daughter (felled dead tree stump 5905), ocean/osrs/tools/quests/mountain_daughter.qst
+eaglepeak_bird_feeder1	wiki Eagles' Peak (op-less Bird feeder 19936 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder2	wiki Eagles' Peak (op-less Bird feeder 19937 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder3	wiki Eagles' Peak (op-less Bird feeder 19938 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder4	wiki Eagles' Peak (op-less Bird feeder 19939 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder1a	wiki Eagles' Peak (op-less Bird feeder 19940 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder2a	wiki Eagles' Peak (op-less Bird feeder 19941 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder2b	wiki Eagles' Peak (op-less Bird feeder 19942 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder3a	wiki Eagles' Peak (op-less Bird feeder 19943 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_bird_feeder4a	wiki Eagles' Peak (op-less Bird feeder 19944 in Golden feather puzzle), ocean/osrs/tools/quests/eagles_peak.qst
+eaglepeak_dungeon_pedestal_puzzle3	def	wiki Eagles' Peak (Bronze feather stone pedestal 19984 in Puzzle 3), ocean/osrs/tools/quests/eagles_peak.qst
+desert_water_cave_root	wiki Spirits of the Elid (op-less overhanging root 6382 at River Elid waterfall, rope used on it), ocean/osrs/tools/quests/spirits_of_the_elid.qst
+elid_cupboard_open_withrobes	def	wiki Spirits of the Elid (opened robe cupboard 10385 in Nardah shrine), ocean/osrs/tools/quests/spirits_of_the_elid.qst
+elid_cupboard_open	def	wiki Spirits of the Elid (opened cupboard 10383 in Nardah shrine), ocean/osrs/tools/quests/spirits_of_the_elid.qst
+raids_reward_chest	def	wiki Chambers of Xeric (Ancient chest 30028 placed on Great Olm defeat), ocean/osrs/world/world_raid_cox.h

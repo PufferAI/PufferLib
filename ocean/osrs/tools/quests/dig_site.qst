@@ -1,0 +1,2122 @@
+# The Dig Site. Mechanics from lostcity-content quest_itexam (examiner, student1-3, area_digsite, digsite_workman, arcaeological_expert,
+# itexam_chemistry, panning_guide, private_dig_worker, area_exam_centre) and areas/area_varrock/scripts/curator.rs2. Dialogue, the lost items
+# and the stage order of the live game from the wiki Transcript:The Dig Site and The Dig Site/Quick guide (OSRS replaced lostcity's rock
+# samples with the green student's animal skull from the workmen, the purple student's teddy from the bush, the orange student's special cup
+# from panning). Progress is the cache varp itexamlevel: 1 letter, 2 first exam, 3 second, 4 third, 5 find for the expert, 6 shaft permit,
+# 7 compound on the bricks, 8 bricks blown, 9 done. The cache varbits on itdigsitemulti hold the tea, the west winch rope, the barrel lid and
+# the expert's letter; the student errands (lostcity: 0 none, 1 asked, 2 answered) are server vars.
+# Rolls (lostcity random(n), the wiki drop rates of Panning tray and Digsite workman) put the quest find on the first values: the same odds.
+# Pickpocketing a workman: Thieving 25, lostcity stat_random(thieving, 100, 240), 10.4 xp, a failure hits 1 and stuns for 8 ticks; the
+# animal skull is 3/11 until the quest is done (wiki Digsite workman) and not while one is held (lostcity); the special cup likewise from
+# panning (wiki Panning tray 3/40). Panning: 2 Mining and 2 Fishing xp.
+# Digging (lostcity): training 5 xp, level 1 6 xp with leather gloves and boots worn, level 2 7 xp with a rock pick, level 3 8 xp with a
+# specimen jar and brush carried, 6 ticks per dig; the dig level is the soil's site (lostcity inzone loc_coord squares 52_53).
+# The west winch takes a rope (wiki Digsite Dungeon: tied once, not consumed) and Agility 10 (2 xp); the north-east winch takes neither rope
+# nor agility check beyond lostcity's 10 and always lands in Doug Deeping's chamber of the post-blast map square 52_152 (the arcenia roots of
+# world.bin spawn only there). The west winch lands in square 52_153 (bricks in place) before the blast and 52_152 after.
+# Rewards: wiki The Dig Site, Rewards: 2 QP, 15,300 Mining and 2,000 Herblore XP (cache row), 2 gold bars.
+quest quest_digsite
+var ds_err1 2
+var ds_err2 2
+var ds_err3 2
+var ds_score 2
+var ds_roll 6
+var ds_coin 4
+world cup_of_tea rope vial_empty pestle_and_mortar tinderbox leather_gloves leather_boots charcoal opal coins bones spade bucket_empty specimen_brush
+world uncut_opal uncut_jade oystershell nuggets gold_ore iron_dagger digsitearrow digsiteglass digsitepottery cracked_sample digsitebuttons digsitevase
+world copper_ore old_tooth rottenapples digsitesword digsitearmour1 digsitearmour2 bowl_empty digsitestaff jug_empty pot_empty clay
+world arcenia_root ground_charcoal tray_empty digsitebuckle black_med_helm bronze_spear iron_knife needle piedish level1certificate level2certificate level3certificate digsitebook
+reward gold_bar 2
+area ds_train_w 3352 3396 3357 3400 0
+area ds_train_e 3367 3397 3372 3400 0
+area ds_l1_w 3360 3402 3363 3414 0
+area ds_l1_e 3367 3403 3372 3414 0
+area ds_l2_sw 3350 3415 3355 3418 0
+area ds_l2_n 3350 3424 3363 3430 0
+area ds_l2_ne 3367 3423 3372 3430 0
+area ds_l3_w 3350 3404 3357 3412 0
+area ds_l3_n 3370 3437 3377 3442 0
+
+on talk examiner -> ds_ex
+on talk qip_digsite_examiner_02 -> ds_ex
+on talk qip_digsite_examiner_03 -> ds_ex
+on usenpc digplainletter examiner -> ds_ex_plain
+on usenpc digplainletter qip_digsite_examiner_02 -> ds_ex_plain
+on usenpc digplainletter qip_digsite_examiner_03 -> ds_ex_plain
+on usenpc digplainletter curator -> ds_curator_stamp
+on usenpc recommendedletter curator -> ds_curator_back
+on talk student1 -> ds_st1
+on talk student2 -> ds_st2
+on talk student3 -> ds_st3
+on usenpc rock_sample1 student1 -> ds_st1_deliver
+on usenpc rock_sample3 student2 -> ds_st2_deliver
+on usenpc rock_sample2 student3 -> ds_st3_deliver
+on oploc digsitebush "Search" -> ds_bush
+on oploc digsitebushsample "Search" -> ds_bush_sample
+on talk panning_guide -> ds_pg
+on oploc panning_point "Pan" -> ds_pan
+on opheld tray_mud "Search" -> ds_tray
+on opheld tray_empty "Search" -> ds_tray_empty
+on talk digworkman1 -> ds_wm
+on talk qip_digsite_digworkman_03 -> ds_wm
+on talk qip_digsite_digworkman_04 -> ds_wm
+on opnpc digworkman1 "Steal-from" -> ds_steal
+on opnpc qip_digsite_digworkman_03 "Steal-from" -> ds_steal
+on opnpc qip_digsite_digworkman_04 "Steal-from" -> ds_steal
+on opnpc digworkman2 "Steal-from" -> ds_steal
+on usenpc digexpertscroll digworkman1 -> ds_wm_scroll
+on usenpc digexpertscroll qip_digsite_digworkman_03 -> ds_wm_scroll
+on usenpc digexpertscroll qip_digsite_digworkman_04 -> ds_wm_scroll
+on talk digworkman2 -> ds_doug
+on oploc digsamplesacks "Search" -> ds_sacks
+on oploc qip_digsite_samplecupboardshut "Open" -> ds_cupboard_pick
+on oploc qip_digsite_cupboardshut "Open" -> ds_cupboard_jar
+on oploc qip_digsite_bookcase_low_digbookcase "Search" -> ds_bookcase_chem
+on oploc qip_digsite_bookcase_low "Search" -> ds_bookcase
+on oploc specimen_tray "Search" -> ds_spec_tray
+on oploc digsigntrain "Read" -> ds_sign_train
+on oploc digsign1 "Read" -> ds_sign1
+on oploc digsign2 "Read" -> ds_sign2
+on oploc digsign3 "Read" -> ds_sign3
+on oploc digsignprivate "Read" -> ds_sign_private
+on oploc digcentresign "Read" -> ds_sign_centre
+on useloc trowel digdugupsoil1 -> ds_soil_trowel
+on useloc trowel digdugupsoil2 -> ds_soil_trowel
+on useloc trowel digdugupsoil3 -> ds_soil_trowel
+on useloc rockpick digdugupsoil1 -> ds_soil_rockpick
+on useloc rockpick digdugupsoil2 -> ds_soil_rockpick
+on useloc rockpick digdugupsoil3 -> ds_soil_rockpick
+on useloc spade digdugupsoil1 -> ds_soil_spade
+on useloc spade digdugupsoil2 -> ds_soil_spade
+on useloc spade digdugupsoil3 -> ds_soil_spade
+on useloc specimen_brush digdugupsoil1 -> ds_soil_brush
+on useloc specimen_brush digdugupsoil2 -> ds_soil_brush
+on useloc specimen_brush digdugupsoil3 -> ds_soil_brush
+on useloc tray_empty digdugupsoil1 -> ds_soil_tray
+on useloc tray_empty digdugupsoil2 -> ds_soil_tray
+on useloc tray_empty digdugupsoil3 -> ds_soil_tray
+on talk archaeological_expert -> ds_terry
+on usenpc digtalisman archaeological_expert -> ds_terry_talisman
+on usenpc zarosstonetablet archaeological_expert -> ds_terry_tablet
+on usenpc unidentified_liquid archaeological_expert -> ds_terry_liquid
+on usenpc unidentified_powder archaeological_expert -> ds_terry_powder
+on usenpc nitroglycerin archaeological_expert -> ds_terry_nitro
+on usenpc precharcoalmixture archaeological_expert -> ds_terry_mix1
+on usenpc postcharcoalmixture archaeological_expert -> ds_terry_mix2
+on usenpc digcompound archaeological_expert -> ds_terry_compound
+on usenpc nuggets archaeological_expert -> ds_terry_nuggets
+on usenpc tray_empty archaeological_expert -> ds_terry_tray
+on usenpc tray_mud archaeological_expert -> ds_terry_tray_mud
+on usenpc digexpertscroll archaeological_expert -> ds_terry_scroll
+on usenpc digsitesword archaeological_expert -> ds_terry_sword
+on usenpc digsitestaff archaeological_expert -> ds_terry_staff
+on usenpc digsitearmour2 archaeological_expert -> ds_terry_armour2
+on usenpc digsitearmour1 archaeological_expert -> ds_terry_armour1
+on usenpc needle archaeological_expert -> ds_terry_needle
+on usenpc digsiteglass archaeological_expert -> ds_terry_glass
+on usenpc digsitearrow archaeological_expert -> ds_terry_arrow
+on usenpc bones archaeological_expert -> ds_terry_bones
+on usenpc digsitebuttons archaeological_expert -> ds_terry_buttons
+on usenpc cracked_sample archaeological_expert -> ds_terry_cracked
+on usenpc old_tooth archaeological_expert -> ds_terry_tooth
+on usenpc digsitebuckle archaeological_expert -> ds_terry_buckle
+on opheld digexpertscroll "Read" -> ds_scroll_read
+on opheld zarosstonetablet "Read" -> ds_tablet_read
+on oploc digwinch1 "Operate" -> ds_winch1
+on useloc rope digwinch1 -> ds_winch1_rope
+on oploc digwinch2 "Operate" -> ds_winch2
+on oploc winchladder1 "Climb-up" -> ds_ladder1
+on oploc winchladder2 "Climb-up" -> ds_ladder2
+on oploc digblastbrick "Search" -> ds_brick
+on useloc digcompound digblastbrick -> ds_brick_pour
+on useloc tinderbox digblastbrick -> ds_brick_light
+on useloc rockpick digblastbrick -> ds_brick_rockpick
+on oploc qip_digsite_zaros_stone_tablet_01 "Take" -> ds_tablet
+on oploc digchestclosed "Open" -> ds_chest
+on useloc digchestkey digchestclosed -> ds_chest_key
+on oploc qip_digsite_barrel "Open" -> ds_barrel_lid
+on oploc qip_digsite_barrel "Search" -> ds_barrel_shut
+on useloc trowel qip_digsite_barrel -> ds_barrel_trowel
+on oploc qip_digsite_barrel_open "Search" -> ds_barrel_look
+on useloc vial_empty qip_digsite_barrel_open -> ds_barrel_vial
+on useheld ammonium_nitrate nitroglycerin -> ds_mix_nitrate
+on useheld ground_charcoal precharcoalmixture -> ds_mix_charcoal
+on useheld arcenia_root postcharcoalmixture -> ds_mix_root
+
+ds_ex:
+  if var progress == 0 -> ds_ex_start
+  if var progress == 1 -> ds_ex_letter
+  if var progress == 2 -> ds_ex_first
+  if var progress == 3 -> ds_ex_second
+  if var progress == 4 -> ds_ex_third
+  if status quest_digsite done -> ds_ex_done
+  npc "Well, what are you doing here? Get digging!"
+  if has trowel -> end
+  goto ds_ex_trowel
+
+ds_ex_start:
+  player "Hello."
+  npc "Ah hello there! I am the resident lecturer on antiquities and artefacts. I also set the Earth Sciences exams."
+  player "Earth Sciences?"
+  npc "That is right dear, the world of Gielinor holds many wonders beneath its surface. Students come to me to take exams so that they may join in on the archaeological dig going on just north of here."
+  player "So if they don't pass the exams they can't dig at all?"
+  npc "That's right! We have to make sure that students know enough to be able to dig safely and not damage the artefacts."
+  menu "Select an option"
+    "Can I take an exam?" -> ds_ex_take
+    "Interesting..." -> ds_ex_interesting
+
+ds_ex_interesting:
+  player "Interesting..."
+  npc "You could gain much with an understanding of the world below."
+  end
+
+ds_ex_take:
+  player "Can I take an exam?"
+  npc "Are you sure you want to? Our exams are serious business."
+  if stat agility >= 10 & stat herblore >= 10 & stat thieving >= 25 -> ds_ex_ask
+  mesbox "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it."
+  goto ds_ex_ask
+
+ds_ex_ask:
+  menu "Start The Dig Site quest?"
+    "Yes." -> ds_ex_yes
+    "No." -> ds_ex_no
+
+ds_ex_no:
+  player "On second thoughts, I'd better not."
+  end
+
+ds_ex_yes:
+  player "Of course."
+  set progress 1
+  give digplainletter 1
+  npc "Very well. You can if you get this letter stamped by the Curator of Varrock's museum."
+  player "Why's that then?"
+  npc "Because he is a very knowledgeable man and employs our archaeological expert. I'm sure he knows a lot about your exploits and can judge whether you'd make a good archaeologist or not."
+  npc "Besides, the museum contributes funds to the dig."
+  player "But why are you writing the letter? Shouldn't he?"
+  npc "He's also a very busy man, so I write the letters and he justs stamps them if he approves."
+  player "Oh, I see. I'll ask him if he'll approve me, and bring my stamped letter back here. Thanks."
+  end
+
+ds_ex_plain:
+  npc "I don't really want this back until it's been stamped!"
+  end
+
+ds_ex_letter:
+  player "Hello."
+  npc "Hello again."
+  if has recommendedletter -> ds_ex_letter_given
+  npc "I am still waiting for your letter of recommendation."
+  menu "Select an option"
+    "I have lost the letter you gave me." -> ds_ex_lost
+    "Alright I'll try and get it." -> ds_ex_try
+
+ds_ex_lost:
+  player "I have lost the letter you gave me."
+  if has digplainletter -> ds_ex_lost_held
+  give digplainletter 1
+  npc "That was foolish. Take this one and don't lose it!"
+  end
+
+ds_ex_lost_held:
+  npc "Oh now come on. You have it with you!"
+  end
+
+ds_ex_try:
+  player "Alright, I'll try and get it."
+  npc "I am sure you won't get any problems. Speak to the Curator of Varrock's museum."
+  end
+
+ds_ex_letter_given:
+  player "Here is the stamped letter you asked for."
+  npc "Good good, we will begin the exam..."
+  take recommendedletter 1
+  set progress 2
+  goto ds_e1
+
+ds_ex_first:
+  player "Hello."
+  npc "Hello again. Are you ready for another shot at the exam?"
+  menu "Select an option"
+    "Yes, I certainly am." -> ds_e1
+    "No, not at the moment." -> ds_ex_not_now
+
+ds_ex_not_now:
+  player "No, not at the moment."
+  npc "Okay, take your time if you wish."
+  end
+
+ds_ex_second:
+  player "Hello."
+  npc "Hi there!"
+  menu "Select an option"
+    "I am ready for the next exam." -> ds_e2_ready
+    "I am stuck on a question." -> ds_ex_stuck
+    "Sorry, I didn't mean to disturb you." -> ds_ex_sorry
+    "I have lost my trowel." -> ds_ex_trowel
+
+ds_ex_third:
+  player "Hello."
+  npc "Ah, hello again."
+  menu "Select an option"
+    "I am ready for the last exam..." -> ds_e3_ready
+    "I am stuck on a question." -> ds_ex_stuck
+    "Sorry, I didn't mean to disturb you." -> ds_ex_sorry
+    "I have lost my trowel." -> ds_ex_trowel
+
+ds_ex_stuck:
+  player "I am stuck on a question."
+  npc "Well, well, have you not been doing any studies? I am not giving you the answers, talk to the other students and remember the answers."
+  end
+
+ds_ex_sorry:
+  player "Sorry, I didn't mean to disturb you."
+  npc "Oh, no problem at all."
+  end
+
+ds_ex_trowel:
+  player "I have lost my trowel."
+  if has trowel -> ds_ex_trowel_held
+  give trowel 1
+  npc "Deary me... That was a good one as well. It's a good job I have another. Here you go..."
+  end
+
+ds_ex_trowel_held:
+  npc "Really? Look in your backpack and make sure first."
+  end
+
+ds_ex_done:
+  npc "Hello there! My colleague tells me you helped to uncover a hidden altar to the god Zaros."
+  npc "A great scholar and archaeologist indeed! Good health and prosperity to you."
+  menu "Select an option"
+    "Thanks." -> ds_ex_thanks
+    "I have lost my trowel." -> ds_ex_trowel
+
+ds_ex_thanks:
+  player "Thanks."
+  end
+
+ds_e1:
+  set ds_score 0
+  npc "Okay, we will start with the first exam: Earth Sciences level 1 - Beginner."
+  npc "Question 1 - Earth Sciences overview. Can you tell me what Earth Sciences is?"
+  if var ds_err1 == 2 -> ds_e1q1_known
+  menu "Select an option"
+    "The study of gardening, planting and fruiting vegetation." -> ds_e1q2
+    "The study of planets and the history of the worlds." -> ds_e1q2
+    "The combination of archaeology and vegetarianism." -> ds_e1q2
+
+ds_e1q1_known:
+  menu "Select an option"
+    "The study of the earth, its contents and history." -> ds_e1q1_right
+    "The study of planets and the history of the worlds." -> ds_e1q2
+    "The combination of archaeology and vegetarianism." -> ds_e1q2
+
+ds_e1q1_right:
+  add ds_score 1
+  goto ds_e1q2
+
+ds_e1q2:
+  npc "Okay, next question..."
+  npc "Earth Sciences level 1, question 2 - Eligibility. Can you tell me which people are allowed to use the digsite?"
+  if var ds_err3 == 2 -> ds_e1q2_known
+  menu "Select an option"
+    "Magic users, miners and their escorts." -> ds_e1q3
+    "Professors, students and workmen only." -> ds_e1q3
+    "Local residents, contractors and small pink fish." -> ds_e1q3
+
+ds_e1q2_known:
+  menu "Select an option"
+    "Professors, students and workmen only." -> ds_e1q3
+    "Local residents, contractors and small pink fish." -> ds_e1q3
+    "All that have passed the appropriate Earth Sciences exam." -> ds_e1q2_right
+
+ds_e1q2_right:
+  add ds_score 1
+  goto ds_e1q3
+
+ds_e1q3:
+  npc "Okay, next question..."
+  npc "Earth Sciences level 1, question 3 - Health and safety. Can you tell me the proper safety points when working on a digsite?"
+  if var ds_err2 == 2 -> ds_e1q3_known
+  menu "Select an option"
+    "Heat-resistant clothing to be worn at all times." -> ds_e1_end
+    "Rubber chickens to be worn on the head at all times." -> ds_e1_end
+    "Protective clothing to be worn; tools kept away from site." -> ds_e1_end
+
+ds_e1q3_known:
+  menu "Select an option"
+    "Rubber chickens to be worn on the head at all times." -> ds_e1_end
+    "Gloves and boots to be worn at all times; proper tools must be used." -> ds_e1q3_right
+    "Protective clothing to be worn; tools kept away from site." -> ds_e1_end
+
+ds_e1q3_right:
+  add ds_score 1
+  goto ds_e1_end
+
+ds_e1_end:
+  npc "That concludes the exam for Earth Sciences level 1."
+  npc "Let's see how you did..."
+  if var ds_score == 3 -> ds_e1_pass
+  if var ds_score == 2 -> ds_e1_two
+  if var ds_score == 1 -> ds_e1_one
+  npc "Oh deary me! This is appalling, none correct at all! I suggest you go and study properly."
+  player "Oh dear..."
+  npc "Why don't you use the resources here? There are books and the researchers, and you could even ask other students who are also studying for these exams."
+  end
+
+ds_e1_one:
+  npc "You got 1 question correct. Better luck next time."
+  player "Oh bother!"
+  npc "Do some more research. I'm sure other students could help you out."
+  end
+
+ds_e1_two:
+  npc "You got 2 questions correct. Not bad, just a little more revision needed."
+  player "Oh well..."
+  end
+
+ds_e1_pass:
+  set progress 3
+  set ds_err1 0
+  set ds_err2 0
+  set ds_err3 0
+  give trowel 1
+  give level1certificate 1
+  npc "You got all of the questions correct! Well done!"
+  player "Hey! Excellent!"
+  npc "You have now passed the Earth Sciences level 1 general exam. Here is your certificate to prove it. You also get a decent trowel to dig with. Of course, you'll want to get studying for your next exam now!"
+  end
+
+ds_e2_ready:
+  player "I am ready for the next exam."
+  set ds_score 0
+  npc "Okay, this is the next part of the Earth Sciences exam: Earth Sciences level 2 - Intermediate."
+  npc "Question 1 - Sample transportation. Can you tell me how we transport samples?"
+  if var ds_err3 == 2 -> ds_e2q1_known
+  menu "Select an option"
+    "Samples cut and cleaned before transportation." -> ds_e2q2
+    "Samples ground and suspended in an acid solution." -> ds_e2q2
+    "Samples to be given to the melon-collecting monkey." -> ds_e2q2
+
+ds_e2q1_known:
+  menu "Select an option"
+    "Samples ground and suspended in an acid solution." -> ds_e2q2
+    "Samples to be given to the melon-collecting monkey." -> ds_e2q2
+    "Samples taken in rough form; kept only in sealed containers." -> ds_e2q1_right
+
+ds_e2q1_right:
+  add ds_score 1
+  goto ds_e2q2
+
+ds_e2q2:
+  npc "Okay, next question..."
+  npc "Earth Sciences level 2, question 2 - Handling of finds. What is the proper way to handle finds?"
+  if var ds_err2 == 2 -> ds_e2q2_known
+  menu "Select an option"
+    "Finds must not be handled by anyone." -> ds_e2q3
+    "Finds to be given to the site workmen." -> ds_e2q3
+    "Drop them on the floor and jump on them." -> ds_e2q3
+
+ds_e2q2_known:
+  menu "Select an option"
+    "Finds must be carefully handled, and gloves worn." -> ds_e2q2_right
+    "Finds to be given to the site workmen." -> ds_e2q3
+    "Drop them on the floor and jump on them." -> ds_e2q3
+
+ds_e2q2_right:
+  add ds_score 1
+  goto ds_e2q3
+
+ds_e2q3:
+  npc "Okay, next question..."
+  npc "Earth Sciences level 2, question 3 - Rock pick usage. Can you tell me the proper use for a rock pick?"
+  if var ds_err1 == 2 -> ds_e2q3_known
+  menu "Select an option"
+    "Strike rock repeatedly until powdered." -> ds_e2_end
+    "Rock pick must be used flat and with a strong force." -> ds_e2_end
+    "Rock picks are to be used to milk cows on a rainy morning." -> ds_e2_end
+
+ds_e2q3_known:
+  menu "Select an option"
+    "Rock pick must be used flat and with a strong force." -> ds_e2_end
+    "Always handle with care; strike cleanly on its cleaving point." -> ds_e2q3_right
+    "Rock picks are to be used to milk cows on a rainy morning." -> ds_e2_end
+
+ds_e2q3_right:
+  add ds_score 1
+  goto ds_e2_end
+
+ds_e2_end:
+  npc "Okay, that concludes the level 2 Earth Sciences exam."
+  npc "Let me add up your total.."
+  if var ds_score == 3 -> ds_e2_pass
+  if var ds_score == 2 -> ds_e2_two
+  if var ds_score == 1 -> ds_e2_one
+  npc "No, no, no! This will not do. They are all wrong; start again!"
+  player "Oh no!"
+  npc "More studying for you my friend."
+  end
+
+ds_e2_one:
+  npc "You got 1 question correct. At least it's a start."
+  player "Oh well..."
+  npc "Get out and explore the digsite, talk to people and learn!"
+  end
+
+ds_e2_two:
+  npc "You got 2 questions correct. Not too bad, but you can do better..."
+  player "Nearly got it."
+  end
+
+ds_e2_pass:
+  set progress 4
+  set ds_err1 0
+  set ds_err2 0
+  set ds_err3 0
+  give level2certificate 1
+  npc "You got all the questions correct, well done!"
+  player "Great, I'm getting good at this."
+  npc "You have now passed the Earth Sciences level 2 intermediate exam. Here is your certificate. Of course, you'll want to get studying for your next exam now!"
+  end
+
+ds_e3_ready:
+  player "I am ready for the last exam..."
+  set ds_score 0
+  npc "Attention, this is the final part of the Earth Sciences exam: Earth Sciences level 3 - Advanced."
+  npc "Question 1 - Sample preparation. Can you tell me how we prepare samples?"
+  if var ds_err2 == 2 -> ds_e3q1_known
+  menu "Select an option"
+    "Samples may be mixed together safely." -> ds_e3q2
+    "Sample types catalogued and carried by hand only." -> ds_e3q2
+    "Samples to be spread thickly with mashed banana." -> ds_e3q2
+
+ds_e3q1_known:
+  menu "Select an option"
+    "Samples cleaned, and carried only in specimen jars." -> ds_e3q1_right
+    "Sample types catalogued and carried by hand only." -> ds_e3q2
+    "Samples to be spread thickly with mashed banana." -> ds_e3q2
+
+ds_e3q1_right:
+  add ds_score 1
+  goto ds_e3q2
+
+ds_e3q2:
+  npc "Okay, next question..."
+  npc "Earth Sciences level 3, question 2 - Specimen brush use. What is the proper way to use a specimen brush?"
+  if var ds_err1 == 2 -> ds_e3q2_known
+  menu "Select an option"
+    "Brush quickly using a wet brush." -> ds_e3q3
+    "Dipped in glue and stuck to a sheep's back." -> ds_e3q3
+    "Brush quickly and with force." -> ds_e3q3
+
+ds_e3q2_known:
+  menu "Select an option"
+    "Brush carefully and slowly using short strokes." -> ds_e3q2_right
+    "Dipped in glue and stuck to a sheep's back." -> ds_e3q3
+    "Brush quickly and with force." -> ds_e3q3
+
+ds_e3q2_right:
+  add ds_score 1
+  goto ds_e3q3
+
+ds_e3q3:
+  npc "Okay, next question..."
+  npc "Earth Sciences level 3, question 3 - Advanced techniques. Can you describe the technique for handling bones?"
+  if var ds_err3 == 2 -> ds_e3q3_known
+  menu "Select an option"
+    "Bones must not be taken from the digsite." -> ds_e3_end
+    "Feed to hungry dogs." -> ds_e3_end
+    "Bones to be ground and tested for mineral content." -> ds_e3_end
+
+ds_e3q3_known:
+  menu "Select an option"
+    "Feed to hungry dogs." -> ds_e3_end
+    "Bones to be ground and tested for mineral content." -> ds_e3_end
+    "Handle bones very carefully and keep them away from other samples." -> ds_e3q3_right
+
+ds_e3q3_right:
+  add ds_score 1
+  goto ds_e3_end
+
+ds_e3_end:
+  npc "Okay, that concludes the level 3 Earth Sciences exam."
+  npc "Let me add up the results.."
+  if var ds_score == 3 -> ds_e3_pass
+  if var ds_score == 2 -> ds_e3_two
+  if var ds_score == 1 -> ds_e3_one
+  npc "I cannot believe this! Absolutely none right at all. I doubt you did any research before you took this exam..."
+  player "Ah... Yes... Erm... I think I had better go and revise first!"
+  end
+
+ds_e3_one:
+  npc "You got 1 question correct. Try harder!"
+  player "Oh bother!"
+  end
+
+ds_e3_two:
+  npc "You got 2 questions correct. A little more study and you will pass it."
+  player "I'm nearly there..."
+  end
+
+ds_e3_pass:
+  set progress 5
+  set ds_err1 0
+  set ds_err2 0
+  set ds_err3 0
+  give level3certificate 1
+  npc "You got all the questions correct, well done!"
+  player "Hooray!"
+  npc "Congratulations! You have now passed the Earth Sciences level 3 exam. Here is your level 3 certificate."
+  player "I can dig wherever I want now!"
+  npc "Perhaps you should use your newfound skills to find an artefact on the digsite that will impress the archaeological expert."
+  end
+
+ds_curator:
+  npc curator "Welcome to the museum of Varrock."
+  goto ds_curator_stamp
+
+ds_curator_stamp:
+  if var itcuratorletter == 1 -> ds_curator_again
+  player "I have been given this letter by the examiner at the digsite; can you stamp it for me?"
+  npc curator "What have we here? A letter of recommendation indeed!"
+  if status quest_shieldofarrav done -> ds_curator_arrav
+  npc curator "Normally, I wouldn't do this... but in this instance I don't see why not."
+  goto ds_curator_stamped
+
+ds_curator_arrav:
+  npc curator "I wouldn't normally do this for just anyone, but as you did us such a great service with the Shield of Arrav I don't see why not. Run this letter back to the Examiner to begin your adventure into the world of Earth Sciences. Enjoy your studies, Student!"
+  goto ds_curator_stamped
+
+ds_curator_again:
+  player "I have another letter here; could you stamp it for me again?"
+  npc curator "You've already given me one of those! But... ok, give it here..."
+  player "Thanks!"
+  goto ds_curator_stamped
+
+ds_curator_stamped:
+  take digplainletter 1
+  give recommendedletter 1
+  set itcuratorletter 1
+  npc curator "There you go, good luck student... Be sure to come back and show me your certificates. I would like to see how you get on."
+  player "Ok, I will. Thanks; see you later."
+  end
+
+ds_curator_back:
+  npc "No I don't want it back thank you, you'll need to take that back to the examiner at the Digsite."
+  end
+
+ds_st1:
+  if var progress == 2 -> ds_st1_errand
+  if var progress == 3 -> ds_st1_second
+  if var progress == 4 -> ds_st1_third
+  player "Hello there."
+  npc "Oh, hi. I'm studying hard for an exam."
+  player "What exam is that?"
+  npc "It's the Earth Sciences exam."
+  player "Interesting...."
+  end
+
+ds_st1_errand:
+  player "Hello there."
+  if var ds_err1 == 1 -> ds_st1_asked
+  if var ds_err1 == 2 -> ds_st1_tip
+  player "Can you help me with the Earth Sciences exams at all?"
+  npc "Well... Maybe I will if you help me with something."
+  player "What's that?"
+  npc "I have lost my recent good find."
+  player "What does it look like?"
+  npc "Err... Like an animal skull!"
+  player "Well, that's not too helpful, there are lots of those around here; can you remember where you last had it?"
+  npc "It was around here for sure. Maybe someone picked it up?"
+  set ds_err1 1
+  player "Okay, I'll have a look for you."
+  end
+
+ds_st1_asked:
+  if has rock_sample1 -> ds_st1_deliver
+  player "How's the study going?"
+  npc "Very well thanks. Have you found my animal skull yet?"
+  player "No sorry, not yet."
+  npc "Oh well, I am sure it's been picked up. Couldn't you try looking through some pockets?"
+  end
+
+ds_st1_deliver:
+  ifnot var progress == 2 & var ds_err1 == 1 -> ds_nothing
+  player "Is this your animal skull?"
+  take rock_sample1 1
+  set ds_err1 2
+  npc "Oh wow! You've found it! Thank you so much. I'll be glad to tell you what I know about the exam."
+  npc "The study of Earth Sciences is: The study of the earth, its contents and history."
+  player "Okay, I'll remember that."
+  end
+
+ds_nothing:
+  mes "Nothing interesting happens."
+  end
+
+ds_st1_tip:
+  npc "How's it going?"
+  player "I need more help with the exam."
+  npc "Well ok, this is what I have learned since I last spoke to you..."
+  npc "The study of Earth Sciences is: The study of the earth, its contents and history."
+  player "Okay, I'll remember that."
+  end
+
+ds_st1_second:
+  player "Hello there."
+  npc "How's it going?"
+  player "I need more help with the exam."
+  npc "Well ok, this is what I have learned since I last spoke to you..."
+  set ds_err1 2
+  npc "Correct rock pick usage: Always handle with care; strike the rock cleanly on its cleaving point."
+  player "Okay, I'll remember that."
+  end
+
+ds_st1_third:
+  player "Hello there."
+  npc "How's it going?"
+  player "I need more help with the exam."
+  npc "Well ok, this is what I have learned since I last spoke to you..."
+  set ds_err1 2
+  npc "Specimen brush use: Brush carefully and slowly using short strokes."
+  player "Okay, I'll remember that. Thanks for all your help."
+  end
+
+ds_st2:
+  if var progress == 2 -> ds_st2_errand
+  if var progress == 3 -> ds_st2_second
+  if var progress == 4 -> ds_st2_third
+  player "Hello there."
+  npc "Hi there. I'm studying for the Earth Sciences exam."
+  player "Interesting... This exam seems to be a popular one!"
+  end
+
+ds_st2_errand:
+  if var ds_err2 == 1 -> ds_st2_asked
+  if var ds_err2 == 2 -> ds_st2_tip
+  player "Can you help me with the Earth Sciences exams at all?"
+  npc "I can if you help me..."
+  player "How can I do that?"
+  npc "I have lost my teddy bear. He was my lucky mascot."
+  player "Do you know where you dropped him?"
+  npc "Well, I was doing a lot of walking that day... Oh yes, that's right - we were studying ceramics in fact, near the edge of the digsite."
+  npc "I found some pottery that seemed to match the design on those large urns."
+  npc "I was in the process of checking this out, and when we got back to the centre my lucky mascot had gone!"
+  player "Leave it to me, I'll find it."
+  set ds_err2 1
+  npc "Oh great! Thanks!"
+  end
+
+ds_st2_asked:
+  if has rock_sample3 -> ds_st2_deliver
+  player "How's the study going?"
+  npc "Very well thanks. Have you found my lucky mascot yet?"
+  player "No sorry, not yet."
+  npc "I'm sure it's just outside the digsite somewhere..."
+  end
+
+ds_st2_deliver:
+  ifnot var progress == 2 & var ds_err2 == 1 -> ds_st2_not_mine
+  player "Guess what I found."
+  take rock_sample3 1
+  set ds_err2 2
+  npc "Hey! My lucky mascot! Thanks ever so much. Let me help you with those questions now."
+  npc "The proper health and safety points are: Leather gloves and boots to be worn at all times; proper tools must be used."
+  player "Great, thanks for your advice."
+  end
+
+ds_st2_not_mine:
+  npc "Uh? That's not mine!"
+  end
+
+ds_st2_tip:
+  npc "How's it going?"
+  player "I am stuck on some more exam questions."
+  npc "Okay, I'll tell you my latest notes..."
+  npc "The proper health and safety points are: Leather gloves and boots to be worn at all times; proper tools must be used."
+  player "Great, thanks for your advice."
+  end
+
+ds_st2_second:
+  npc "How's it going?"
+  player "I am stuck on some more exam questions."
+  npc "Okay, I'll tell you my latest notes..."
+  set ds_err2 2
+  npc "Finds handling: Finds must be carefully handled, and gloves worn."
+  player "Great, thanks for your advice."
+  end
+
+ds_st2_third:
+  player "Hello there."
+  if var ds_err2 == 1 -> ds_st2_opal
+  if var ds_err2 == 2 -> ds_st2_opal_tip
+  npc "What, you want more help?"
+  player "Err... Yes please!"
+  npc "Well... It's going to cost you..."
+  player "Oh, well how much?"
+  npc "I'll tell you what I would like: a precious stone. I don't find many of them. My favourites are opals; they are beautiful."
+  npc "Just like me! Tee hee hee!"
+  player "Err... OK I'll see what I can do, but I'm not sure where I'd get one."
+  npc "Well, I have seen people get them from panning occasionally."
+  set ds_err2 1
+  player "OK, I'll see what I can turn up for you."
+  end
+
+ds_st2_opal:
+  npc "Oh, hi again. Did you bring me the opal?"
+  if has opal -> ds_st2_opal_given
+  player "I haven't found one yet."
+  npc "Oh well, tell me when you do. Remember that they can be found around the digsite; perhaps try panning the river."
+  end
+
+ds_st2_opal_given:
+  player "Would an opal look like this by any chance?"
+  take opal 1
+  set ds_err2 2
+  npc "Wow, great, you've found one. This will look beautiful set in my necklace. Thanks for that; now I'll tell you what I know..."
+  npc "Sample preparation: Samples cleaned, and carried only in specimen jars."
+  player "Great, thanks for your advice."
+  end
+
+ds_st2_opal_tip:
+  npc "How's it going?"
+  player "I am stuck on some more exam questions."
+  npc "Okay, I'll tell you my latest notes..."
+  npc "Sample preparation: Samples cleaned, and carried only in specimen jars."
+  player "Great, thanks for your advice."
+  end
+
+ds_st3:
+  if var progress == 2 -> ds_st3_errand
+  if var progress == 3 -> ds_st3_second
+  if var progress == 4 -> ds_st3_third
+  player "Hello there."
+  npc "Hello there; as you can see I am a student."
+  player "What are you doing here?"
+  npc "Oh, I'm studying for the Earth Sciences exam."
+  player "Interesting... Perhaps I should study it as well."
+  end
+
+ds_st3_errand:
+  player "Hello there."
+  if var ds_err3 == 1 -> ds_st3_asked
+  if var ds_err3 == 2 -> ds_st3_tip
+  player "Can you help me with the Earth Sciences exams at all?"
+  npc "I can't do anything unless I find my special cup."
+  player "Your what?"
+  npc "My special cup. I won it for a particularly good find last month."
+  player "Oh, right. So if I find it you'll help me?"
+  npc "I sure will!"
+  player "Any ideas where it may be?"
+  npc "All I remember is that I was working near the tents when I lost it."
+  set ds_err3 1
+  player "Okay, I'll see what I can do."
+  end
+
+ds_st3_asked:
+  if has rock_sample2 -> ds_st3_deliver
+  player "How's the study going?"
+  npc "I'm getting there. Have you found my special cup yet?"
+  player "No sorry, not yet."
+  npc "Oh dear, I hope it didn't fall into the stream; I might never find it again."
+  end
+
+ds_st3_deliver:
+  ifnot var progress == 2 & var ds_err3 == 1 -> ds_st3_not_mine
+  player "Look what I found!"
+  take rock_sample2 1
+  set ds_err3 2
+  npc "Excellent! I'm so happy. Let me now help you with your exams..."
+  npc "The people eligible to use the digsite are: All that have passed the appropriate Earth Sciences exams."
+  player "Thanks for the information."
+  end
+
+ds_st3_not_mine:
+  npc "This? I hope not!"
+  end
+
+ds_st3_tip:
+  npc "How's it going?"
+  player "There are more exam questions I'm stuck on."
+  npc "Hey, I'll tell you what I've learned. That may help."
+  npc "The people eligible to use the digsite are: All that have passed the appropriate Earth Sciences exams."
+  player "Thanks for the information."
+  end
+
+ds_st3_second:
+  player "Hello there."
+  npc "How's it going?"
+  player "There are more exam questions I'm stuck on."
+  npc "Hey, I'll tell you what I've learned. That may help."
+  set ds_err3 2
+  npc "Correct sample transportation: Samples taken in rough form; kept only in sealed containers."
+  player "Thanks for the information."
+  end
+
+ds_st3_third:
+  player "Hello there."
+  npc "How's it going?"
+  player "There are more exam questions I'm stuck on."
+  npc "Hey, I'll tell you what I've learned. That may help."
+  set ds_err3 2
+  npc "The proper technique for handling bones is: Handle bones carefully and keep them away from other samples."
+  player "Thanks for the information."
+  end
+
+ds_bush:
+  mes "You search the bush... You find nothing of interest."
+  end
+
+ds_bush_sample:
+  ifnot var progress == 2 & var ds_err2 < 2 -> ds_bush
+  if has rock_sample3 -> ds_bush
+  player "Hey, something has been dropped here..."
+  give rock_sample3 1
+  objbox rock_sample3 "You find... something"
+  end
+
+ds_pg:
+  player "Hello, who are you?"
+  if var itdigsitetea == 1 -> ds_pg_invited
+  npc "Hello, I am the panning guide. I teach students how to pan in these waters. They're not permitted to do so until after they've had training and, of course, they must be invited to pan here too."
+  goto ds_pg_tea
+
+ds_pg_tea:
+  player "So how do I become invited then?"
+  npc "I'm not supposed to let people pan here unless they have permission from the authorities first. Mind you, I could let you have a go if you're willing to do me a favour."
+  player "What's that?"
+  npc "Well, to be honest, what I would really like is... a nice cup of tea!"
+  if has cup_of_tea -> ds_pg_tea_given
+  player "Tea?!"
+  npc "Absolutely, I'm parched!"
+  npc "If you could bring me one of those, I would be more than willing to let you pan here. I usually get some from Varrock but I'm busy at the moment."
+  end
+
+ds_pg_tea_given:
+  player "I've some here that you can have."
+  take cup_of_tea 1
+  set itdigsitetea 1
+  npc "Ah! Lovely! You can't beat a good cuppa... You're free to pan all you want."
+  end
+
+ds_pg_invited:
+  npc "Hello, I am the panning guide. I'm here to teach you how to pan for gold."
+  player "Excellent!"
+  npc "Let me explain how panning works. First you need a panning tray. Use the tray in the panning points in the water and then search your tray."
+  npc "If you find any gold, take it to the archaeological expert up in the museum storage facility. He will calculate its value for you."
+  end
+
+ds_pan:
+  if var itdigsitetea == 0 -> ds_pan_stopped
+  if has tray_empty -> ds_pan_go
+  if has tray_mud -> ds_pan_full
+  mes "You need a panning tray to pan here!"
+  end
+
+ds_pan_full:
+  player "I already have a full panning tray; perhaps I should search it first."
+  end
+
+ds_pan_stopped:
+  npc panning_guide "Hey! You can't pan yet!"
+  player "Why not?"
+  npc panning_guide "We do not allow the uninvited to pan here."
+  menu "Select an option"
+    "OK, forget it." -> ds_pan_forget
+    "So how do I become invited then?" -> ds_pg_tea
+
+ds_pan_forget:
+  player "Okay, forget it."
+  npc panning_guide "You can of course use this place when you know what you are doing..."
+  end
+
+ds_pan_go:
+  mes "You scrape the tray along the bottom"
+  delay 2
+  mes "You swirl away the excess water"
+  delay 1
+  take tray_empty 1
+  give tray_mud 1
+  xp mining 2
+  xp fishing 2
+  objbox tray_mud "You lift the full tray from the water."
+  end
+
+ds_tray_empty:
+  player "Err, why am I searching an empty tray?"
+  end
+
+ds_tray:
+  mes "You search the contents of the tray..."
+  delay 1
+  take tray_mud 1
+  give tray_empty 1
+  roll ds_roll 40
+  if var ds_roll < 4 -> ds_tray_cup
+  if var ds_roll < 7 -> ds_tray_opal
+  if var ds_roll < 10 -> ds_tray_jade
+  if var ds_roll < 13 -> ds_tray_oyster
+  if var ds_roll < 17 -> ds_tray_nuggets
+  if var ds_roll < 21 -> ds_tray_coins
+  goto ds_tray_mud
+
+ds_tray_mud:
+  objbox tray_mud "The tray contains only plain mud."
+  end
+
+ds_tray_cup:
+  if status quest_digsite done -> ds_tray_mud
+  if has rock_sample2 -> ds_tray_mud
+  give rock_sample2 1
+  objbox rock_sample2 "You find a shiny cup covered in mud."
+  end
+
+ds_tray_opal:
+  give uncut_opal 1
+  objbox uncut_opal "You find a gem within the mud!"
+  end
+
+ds_tray_jade:
+  give uncut_jade 1
+  objbox uncut_jade "You find a gem within the mud!"
+  end
+
+ds_tray_oyster:
+  give oystershell 1
+  objbox oystershell "You find an oyster within the mud!"
+  end
+
+ds_tray_nuggets:
+  give nuggets 1
+  objbox tray_gold "You find some gold nuggets within the mud."
+  end
+
+ds_tray_coins:
+  roll ds_coin 10
+  give coins 1
+  ifnot var ds_coin >= 2 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 3 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 4 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 5 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 6 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 7 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 8 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 9 -> ds_tray_coins_found
+  give coins 1
+  ifnot var ds_coin >= 10 -> ds_tray_coins_found
+  give coins 1
+  goto ds_tray_coins_found
+
+ds_tray_coins_found:
+  objbox coins "You find some coins within the mud."
+  end
+
+ds_wm:
+  if status quest_digsite done -> ds_wm_done
+  npc "Why hello there! What can I do you for?"
+  menu "Select an option"
+    "What do you do here?" -> ds_wm_what
+    "I'm not sure..." -> ds_wm_unsure
+    "Can I dig around here?" -> ds_wm_dig
+
+ds_wm_what:
+  player "What do you do here?"
+  npc "I am involved in various stages of the dig, from the initial investigation to the installation of the mine shafts."
+  player "Oh, okay, thanks."
+  end
+
+ds_wm_unsure:
+  player "I'm not sure..."
+  npc "Well, let me know when you are."
+  end
+
+ds_wm_dig:
+  player "Can I dig around here?"
+  npc "You can only use a site you have the appropriate exam level for."
+  menu "Select an option"
+    "Appropriate exam level?" -> ds_wm_level
+    "I am already skilled in digging." -> ds_wm_skilled
+
+ds_wm_level:
+  player "Appropriate exam level?"
+  npc "Yea, only people who have passed level 1 certificate can dig in a level 1 site and so on and so forth."
+  player "Ah, yes; I understand."
+  end
+
+ds_wm_skilled:
+  player "I am already skilled in digging."
+  npc "Well that's nice for you. But regulations say you can't dig around here without a certificate."
+  player "Oh right."
+  npc "The examiner up at the education centre can help you there."
+  player "Thanks; I'll talk to her."
+  end
+
+ds_wm_done:
+  player "Hello!"
+  npc "Oh wow! You're the archaeologist who found that altar in the mines aren't you!"
+  player "Um, yes."
+  npc "So glad to meet you! Well done!"
+  end
+
+ds_wm_scroll:
+  if var progress >= 6 -> ds_wm_scroll_again
+  ifnot var progress == 5 -> ds_nothing
+  player "Here, have a look at this..."
+  take digexpertscroll 1
+  set progress 6
+  npc "I give permission... blah de blah... etc. Okay, that's all in order; you may use the mineshaft now. I'll hang onto this scroll, shall I?"
+  end
+
+ds_wm_scroll_again:
+  npc "What on earth are you giving me another scroll for?"
+  end
+
+ds_steal:
+  mes "You attempt to pick the workman's pocket..."
+  delay 2
+  if stat thieving >= 25 -> ds_steal_roll
+  mes "You need to be at level 25 Thieving to pick the workman's pocket."
+  end
+
+ds_steal_roll:
+  if chance thieving 100 240 -> ds_steal_ok
+  mes "You fail to pick the workman's pocket."
+  damage 1
+  mes "You've been stunned!"
+  delay 8
+  end
+
+ds_steal_ok:
+  xp thieving 10.4
+  roll ds_roll 11
+  if var ds_roll < 4 -> ds_steal_skull
+  if var ds_roll == 4 -> ds_steal_spade
+  if var ds_roll == 5 -> ds_steal_gloves
+  if var ds_roll == 6 -> ds_steal_bucket
+  if var ds_roll == 7 -> ds_steal_rope
+  if var ds_roll < 11 -> ds_steal_brush
+  goto ds_steal_coins
+
+ds_steal_skull:
+  if status quest_digsite done -> ds_steal_coins
+  if has rock_sample1 -> ds_steal_coins
+  give rock_sample1 1
+  objbox rock_sample1 "You steal an animal skull."
+  end
+
+ds_steal_coins:
+  give coins 10
+  mes "You steal some money."
+  end
+
+ds_steal_spade:
+  give spade 1
+  mes "You steal a spade."
+  end
+
+ds_steal_gloves:
+  give leather_gloves 1
+  mes "You steal a pair of leather gloves."
+  end
+
+ds_steal_bucket:
+  give bucket_empty 1
+  mes "You steal a bucket."
+  end
+
+ds_steal_rope:
+  give rope 1
+  mes "You steal some rope."
+  end
+
+ds_steal_brush:
+  give specimen_brush 1
+  mes "You find a specimen brush."
+  end
+
+ds_doug:
+  if status quest_digsite done -> ds_doug_done
+  player "Hello."
+  npc "Well, well... I have a visitor. What are you doing here?"
+  if var progress >= 6 -> ds_doug_rocks_menu
+  menu "Select an option"
+    "I have been invited to research here." -> ds_doug_invited
+    "I am not sure really" -> ds_doug_unsure
+    "I'm here to get rich, rich, rich!" -> ds_doug_rich
+
+ds_doug_rocks_menu:
+  menu "Select an option"
+    "I have been invited to research here." -> ds_doug_invited
+    "I am not sure really" -> ds_doug_unsure
+    "I'm here to get rich, rich, rich!" -> ds_doug_rich
+    "How could I move a large pile of rocks?" -> ds_doug_rocks
+
+ds_doug_invited:
+  player "I have been invited to research here."
+  npc "Indeed, you must be someone special to be allowed down here."
+  menu "Select an option"
+    "Do you know where to find a specimen jar?" -> ds_doug_jar
+    "I have things to do..." -> ds_doug_things
+
+ds_doug_jar:
+  player "Do you know where to find a specimen jar?"
+  npc "Hmmm, let me think... Nope, can't help you there I'm afraid."
+  end
+
+ds_doug_things:
+  player "I have things to do..."
+  npc "Of course, don't let me keep you."
+  end
+
+ds_doug_unsure:
+  player "I am not sure really."
+  npc "A miner without a clue - how funny!"
+  end
+
+ds_doug_rich:
+  player "I'm here to get rich, rich, rich!"
+  npc "Oh, well, don't forget that wealth and riches aren't everything."
+  end
+
+ds_doug_rocks:
+  player "How do you move a large pile of rocks?"
+  npc "There used to be this chap that worked in the other shaft. He was working on an explosive chemical mixture to be used for clearing blocked areas underground."
+  npc "He left in a hurry one day; something in the shaft scared him to death, but he didn't say what."
+  player "Oh?"
+  npc "Rumour has it he'd been writing a book on his chemical mixture. I'm not sure what goes in it but I'm sure you'll find the stuff he was using scattered around the digsite. He left so quickly he didn't take anything with"
+  npc "him. In fact, I still have a chest key he gave me to look after; perhaps it's more useful to you."
+  if has digchestkey -> ds_doug_key_held
+  give digchestkey 1
+  objbox digchestkey "Doug hands you a key."
+  end
+
+ds_doug_key_held:
+  player "It's ok, I already have one."
+  end
+
+ds_doug_done:
+  npc "Well, hello again. Congratulations on your finds"
+  end
+
+ds_sacks:
+  if has specimen_jar -> ds_sacks_nothing
+  give specimen_jar 1
+  player "Hey there's something under here."
+  objbox specimen_jar "You find a specimen jar!"
+  end
+
+ds_sacks_nothing:
+  mes "You search the sacks... You find nothing of interest."
+  end
+
+ds_cupboard_pick:
+  if has rockpick -> ds_cupboard_nothing
+  give rockpick 1
+  objbox rockpick "You find a rock pick."
+  end
+
+ds_cupboard_jar:
+  if has specimen_jar -> ds_cupboard_nothing
+  give specimen_jar 1
+  objbox specimen_jar "You find a specimen jar."
+  end
+
+ds_cupboard_nothing:
+  mes "You find nothing of interest."
+  end
+
+ds_bookcase_chem:
+  objbox digsitebook "You find a book on chemicals."
+  if has digsitebook -> end
+  give digsitebook 1
+  end
+
+ds_bookcase:
+  mes "You search through the bookcase..."
+  mesbox "The label on this shelf reads 'Earth Sciences'; however, the helpful books have been taken. It looks like the other students got to them first."
+  end
+
+ds_spec_tray:
+  ifnot has specimen_jar -> ds_spec_tray_jar
+  ifnot slots >= 1 -> ds_dig_full
+  mes "You sift through the earth in the tray."
+  xp mining 0.5
+  delay 3
+  roll ds_roll 11
+  if var ds_roll < 3 -> ds_dig_nothing
+  if var ds_roll < 5 -> ds_find_bones
+  if var ds_roll == 5 -> ds_spec_coin
+  if var ds_roll == 6 -> ds_spec_dagger
+  if var ds_roll == 7 -> ds_find_charcoal
+  if var ds_roll == 8 -> ds_find_arrow
+  if var ds_roll == 9 -> ds_find_glass
+  if var ds_roll == 10 -> ds_find_pottery
+  goto ds_find_cracked
+
+ds_spec_tray_jar:
+  npc digworkman1 "Oi! What are you doing?"
+  menu "Select an option"
+    "I am on an errand." -> ds_spec_tray_errand
+    "I am searching this tray." -> ds_spec_tray_searching
+
+ds_spec_tray_errand:
+  player "I am on an errand."
+  npc digworkman1 "Oh yeah? And whose errand is that then? Where is your specimen jar?"
+  player "Oh I don't have one."
+  npc digworkman1 "And you reckon you have been sent on an errand - without a specimen jar? Sorry, I can't let you do that!"
+  end
+
+ds_spec_tray_searching:
+  player "I am searching this tray."
+  npc digworkman1 "Oh you are, are you? Well where's your specimen jar?"
+  player "Ah... I don't have one."
+  npc digworkman1 "Well how can you handle the specimens without it? As you should know, specimens are to be kept in specimen jars to keep them safe and preserved. Next time bring it along!"
+  end
+
+ds_spec_coin:
+  give coins 1
+  mes "You find a coin."
+  end
+
+ds_spec_dagger:
+  give iron_dagger 1
+  mes "You find a dagger."
+  end
+
+ds_sign_train:
+  mes "This site is for training purposes only."
+  end
+
+ds_sign1:
+  mes "Level 1 digs only."
+  end
+
+ds_sign2:
+  mes "Level 2 digs only."
+  end
+
+ds_sign3:
+  mes "Level 3 digs only."
+  end
+
+ds_sign_private:
+  mes "Private dig."
+  end
+
+ds_sign_centre:
+  mes "Digsite information and exam centre."
+  end
+
+ds_soil_tray:
+  player "No, I'd better not. It may damage the tray..."
+  end
+
+ds_soil_spade:
+  npc digworkman1 "Oi! Don't use that spade! What are you trying to do, destroy everything of value?"
+  end
+
+ds_soil_brush:
+  npc digworkman1 "Use your brush on specimens to clean them, not the dirt!"
+  end
+
+ds_soil_rockpick:
+  if loc_in ds_l2_sw -> ds_dig2
+  if loc_in ds_l2_n -> ds_dig2
+  if loc_in ds_l2_ne -> ds_dig2
+  npc digworkman1 "No, no; rock picks should only be used to dig at a level 2 site."
+  end
+
+ds_soil_trowel:
+  if loc_in ds_train_w -> ds_dig_train
+  if loc_in ds_train_e -> ds_dig_train
+  if loc_in ds_l1_w -> ds_dig1
+  if loc_in ds_l1_e -> ds_dig1
+  if loc_in ds_l3_w -> ds_dig3
+  if loc_in ds_l3_n -> ds_dig3
+  if loc_in ds_l2_sw -> ds_dig2_trowel
+  if loc_in ds_l2_n -> ds_dig2_trowel
+  if loc_in ds_l2_ne -> ds_dig2_trowel
+  end
+
+ds_dig2_trowel:
+  npc digworkman1 "Sorry, you must use a rock pick to dig at a level 2 site."
+  end
+
+ds_dig_full:
+  mes "You don't have enough space in your inventory to do that."
+  end
+
+ds_dig_train:
+  mes "You dig through the earth..."
+  xp mining 5
+  delay 6
+  ifnot slots >= 1 -> ds_dig_nothing_interest
+  roll ds_roll 13
+  if var ds_roll < 9 -> ds_dig_nothing
+  if var ds_roll == 9 -> ds_spec_coin
+  if var ds_roll == 10 -> ds_find_charcoal
+  if var ds_roll == 11 -> ds_find_arrow
+  if var ds_roll == 12 -> ds_find_pottery
+  goto ds_find_cracked
+
+ds_dig_nothing_interest:
+  mes "You find nothing of interest."
+  end
+
+ds_dig_nothing:
+  mes "You find nothing."
+  end
+
+ds_dig1:
+  if var progress < 3 -> ds_dig_refused1
+  ifnot slots >= 1 -> ds_dig_full
+  ifnot worn leather_gloves -> ds_dig1_gloves
+  ifnot worn leather_boots -> ds_dig1_boots
+  mes "You dig through the earth..."
+  xp mining 6
+  delay 6
+  roll ds_roll 12
+  if var ds_roll < 3 -> ds_dig_nothing
+  if var ds_roll == 3 -> ds_find_buttons
+  if var ds_roll == 4 -> ds_find_vase
+  if var ds_roll == 5 -> ds_find_copper
+  if var ds_roll == 6 -> ds_find_boots
+  if var ds_roll == 7 -> ds_find_opal
+  if var ds_roll == 8 -> ds_find_tooth
+  if var ds_roll == 9 -> ds_find_apple
+  if var ds_roll == 10 -> ds_find_glass
+  if var ds_roll == 11 -> ds_find_sword
+  goto ds_find_bones
+
+ds_dig_refused1:
+  npc digworkman1 "Sorry, you haven't passed the level 1 Earth Sciences exam; I can't let you dig here."
+  end
+
+ds_dig1_gloves:
+  npc digworkman1 "Hey, where are your leather gloves?"
+  player "Err... I haven't got any."
+  npc digworkman1 "Well get some and put them on first!"
+  end
+
+ds_dig1_boots:
+  npc digworkman1 "Oi! No boots! No leather boots: no digging!"
+  end
+
+ds_dig2:
+  if var progress < 4 -> ds_dig_refused2
+  ifnot slots >= 1 -> ds_dig_full
+  mes "You dig through the earth..."
+  xp mining 7
+  delay 6
+  roll ds_roll 16
+  if var ds_roll < 4 -> ds_dig_nothing
+  if var ds_roll < 6 -> ds_find_bones
+  if var ds_roll == 6 -> ds_find_armour1
+  if var ds_roll == 7 -> ds_find_boots
+  if var ds_roll == 8 -> ds_find_bowl
+  if var ds_roll == 9 -> ds_find_staff
+  if var ds_roll == 10 -> ds_find_armour2
+  if var ds_roll == 11 -> ds_find_jade
+  if var ds_roll == 12 -> ds_find_glass
+  if var ds_roll == 13 -> ds_find_jug
+  if var ds_roll == 14 -> ds_find_pot
+  if var ds_roll == 15 -> ds_find_clay
+  goto ds_find_uncut_opal
+
+ds_dig_refused2:
+  npc digworkman1 "Sorry, you haven't passed the level 2 Earth Sciences exam; I can't let you dig here."
+  end
+
+ds_dig3:
+  if var progress < 5 -> ds_dig_refused3
+  ifnot slots >= 1 -> ds_dig_full
+  ifnot has specimen_jar -> ds_dig3_jar
+  ifnot has specimen_brush -> ds_dig3_brush
+  mes "You dig through the earth..."
+  xp mining 8
+  delay 6
+  roll ds_roll 20
+  if var ds_roll == 1 -> ds_find_talisman
+  if var ds_roll < 4 -> ds_dig_nothing
+  if var ds_roll == 4 -> ds_find_buckle
+  if var ds_roll == 5 -> ds_find_helm
+  if var ds_roll == 6 -> ds_find_bones_brushed
+  if var ds_roll == 7 -> ds_find_armour2_brushed
+  if var ds_roll == 8 -> ds_find_arrow_brushed
+  if var ds_roll == 9 -> ds_find_staff_brushed
+  if var ds_roll == 10 -> ds_find_spear
+  if var ds_roll == 11 -> ds_find_buttons_brushed
+  if var ds_roll == 12 -> ds_find_pottery_brushed
+  if var ds_roll == 13 -> ds_find_clay_brushed
+  if var ds_roll == 14 -> ds_find_armour1_brushed
+  if var ds_roll == 15 -> ds_find_knife
+  if var ds_roll == 16 -> ds_find_boots_brushed
+  if var ds_roll == 17 -> ds_find_needle
+  if var ds_roll == 18 -> ds_find_tooth_brushed
+  if var ds_roll == 19 -> ds_find_piedish
+  goto ds_find_coins10_brushed
+
+ds_dig_refused3:
+  npc digworkman1 "Sorry, you haven't passed the level 3 Earth Sciences exam; I can't let you dig here."
+  end
+
+ds_dig3_jar:
+  npc digworkman1 "Ahem! I don't see your specimen jar; you must carry one to be able to dig here."
+  end
+
+ds_dig3_brush:
+  npc digworkman1 "Wait just a minute. I can't let you dig here unless you have a specimen brush with you. Rules are rules!"
+  end
+
+ds_find_talisman:
+  if var itexpertletter == 1 -> ds_find_coins10_brushed
+  if has digtalisman -> ds_find_coins10_brushed
+  give digtalisman 1
+  objbox digtalisman "You find a strange talisman."
+  goto ds_brushed
+
+ds_brushed:
+  mes "You carefully clean your find with the specimen brush."
+  end
+
+ds_find_coins10_brushed:
+  give coins 10
+  mes "You find some coins."
+  goto ds_brushed
+
+ds_find_buckle:
+  give digsitebuckle 1
+  mes "You find a belt buckle."
+  goto ds_brushed
+
+ds_find_helm:
+  give black_med_helm 1
+  mes "You find a black helmet."
+  goto ds_brushed
+
+ds_find_bones_brushed:
+  give bones 1
+  mes "You find some bones."
+  goto ds_brushed
+
+ds_find_armour2_brushed:
+  give digsitearmour2 1
+  mes "You find some old armour."
+  goto ds_brushed
+
+ds_find_arrow_brushed:
+  give digsitearrow 1
+  mes "You find a broken arrow."
+  goto ds_brushed
+
+ds_find_staff_brushed:
+  give digsitestaff 1
+  mes "You find a broken staff."
+  goto ds_brushed
+
+ds_find_spear:
+  give bronze_spear 1
+  mes "You find a bronze spear."
+  goto ds_brushed
+
+ds_find_buttons_brushed:
+  give digsitebuttons 1
+  mes "You find some buttons."
+  goto ds_brushed
+
+ds_find_pottery_brushed:
+  give digsitepottery 1
+  mes "You find some old pottery."
+  goto ds_brushed
+
+ds_find_clay_brushed:
+  give clay 1
+  mes "You find some clay."
+  goto ds_brushed
+
+ds_find_armour1_brushed:
+  give digsitearmour1 1
+  mes "You find some old armour."
+  goto ds_brushed
+
+ds_find_knife:
+  give iron_knife 1
+  mes "You find a throwing knife."
+  goto ds_brushed
+
+ds_find_boots_brushed:
+  give leather_boots 1
+  mes "You find some old boots."
+  goto ds_brushed
+
+ds_find_needle:
+  give needle 1
+  mes "You find a needle."
+  goto ds_brushed
+
+ds_find_tooth_brushed:
+  give old_tooth 1
+  mes "You find an old tooth."
+  goto ds_brushed
+
+ds_find_piedish:
+  give piedish 1
+  mes "You find a pie dish."
+  goto ds_brushed
+
+ds_find_bones:
+  give bones 1
+  mes "You find some bones."
+  end
+
+ds_find_charcoal:
+  give charcoal 1
+  mes "You find some charcoal."
+  end
+
+ds_find_arrow:
+  give digsitearrow 1
+  mes "You find a broken arrow."
+  end
+
+ds_find_glass:
+  give digsiteglass 1
+  mes "You find some broken glass."
+  end
+
+ds_find_pottery:
+  give digsitepottery 1
+  mes "You find some pottery."
+  end
+
+ds_find_cracked:
+  give cracked_sample 1
+  mes "You find a cracked rock."
+  end
+
+ds_find_buttons:
+  give digsitebuttons 1
+  mes "You find some buttons."
+  end
+
+ds_find_vase:
+  give digsitevase 1
+  mes "You find an old vase."
+  end
+
+ds_find_copper:
+  give copper_ore 1
+  mes "You find some copper ore."
+  end
+
+ds_find_boots:
+  give leather_boots 1
+  mes "You find some old boots."
+  end
+
+ds_find_opal:
+  give opal 1
+  mes "You find an opal."
+  end
+
+ds_find_tooth:
+  give old_tooth 1
+  mes "You find an old tooth."
+  end
+
+ds_find_apple:
+  give rottenapples 1
+  mes "You find a rotten apple."
+  end
+
+ds_find_sword:
+  give digsitesword 1
+  mes "You find a rusty sword."
+  end
+
+ds_find_armour1:
+  give digsitearmour1 1
+  mes "You find some old armour."
+  end
+
+ds_find_armour2:
+  give digsitearmour2 1
+  mes "You find some old armour."
+  end
+
+ds_find_bowl:
+  give bowl_empty 1
+  mes "You find an old bowl."
+  end
+
+ds_find_staff:
+  give digsitestaff 1
+  mes "You find a broken staff."
+  end
+
+ds_find_jade:
+  give uncut_jade 1
+  mes "You find a gem."
+  end
+
+ds_find_jug:
+  give jug_empty 1
+  mes "You find an old jug."
+  end
+
+ds_find_pot:
+  give pot_empty 1
+  mes "You find an old pot."
+  end
+
+ds_find_clay:
+  give clay 1
+  mes "You find some clay."
+  end
+
+ds_find_uncut_opal:
+  give uncut_opal 1
+  mes "You find a gem."
+  end
+
+ds_terry:
+  if var deserttreasure >= 1 & var deserttreasure <= 3 -> dt_terry
+  if status quest_digsite done -> ds_terry_done
+  if var progress >= 6 -> ds_terry_permit
+  player "Hello. Who are you?"
+  npc "Good day to you. My name is Terry Balando; I am an expert on digsite finds."
+  npc "I am employed by the museum in Varrock to oversee all finds at this digsite. Anything you find must be reported to me."
+  player "Oh, ok. If I find anything of interest I will bring it here."
+  npc "Can I help you at all?"
+  goto ds_terry_menu
+
+ds_terry_permit:
+  npc "Oh, hello. I hope you're getting on well in the dig shafts."
+  npc "Can I help you at all?"
+  goto ds_terry_menu
+
+ds_terry_menu:
+  if var itexpertletter == 1 -> ds_terry_menu_letter
+  menu "Select an option"
+    "I have something I need checking out." -> ds_terry_checkout
+    "No thanks." -> ds_terry_no
+    "Can you tell me anything about the digsite?" -> ds_terry_digsite
+    "Can you tell me more about the tools an archaeologist uses?" -> ds_terry_tools
+
+ds_terry_menu_letter:
+  menu "Select an option"
+    "I have something I need checking out." -> ds_terry_checkout
+    "No thanks." -> ds_terry_no
+    "Can you tell me anything about the digsite?" -> ds_terry_digsite
+    "I lost the letter you gave me." -> ds_terry_lost
+    "Can you tell me more about the tools an archaeologist uses?" -> ds_terry_tools
+
+ds_terry_done:
+  npc "Hello again. How goes the archaeology?"
+  player "Pretty good, thanks."
+  npc "Glad to hear it!"
+  end
+
+ds_terry_checkout:
+  player "I have something I need checking out."
+  npc "Okay, give it to me and I'll have a look for you."
+  end
+
+ds_terry_no:
+  player "No thanks."
+  npc "Good, let me know if you find anything unusual."
+  end
+
+ds_terry_digsite:
+  player "Can you tell me anything about the digsite?"
+  npc "Yes, indeed; I am studying the lives of the settlers. During the end of the third age there used to be a great city at the site."
+  npc "Its inhabitants were humans, supporters of the god Saradomin. It's not recorded what happened to the community here."
+  npc "I suspect nobody has lived here for over a millennium!"
+  end
+
+ds_terry_lost:
+  player "I lost the letter you gave me."
+  if has digexpertscroll -> ds_terry_lost_held
+  give digexpertscroll 1
+  npc "I can't believe it! I go to all the effort of writing you a letter of recommendation and you lose it! Here, I'll write another... Don't lose it again!"
+  end
+
+ds_terry_lost_held:
+  npc "No you haven't! You have one in your pack!"
+  end
+
+ds_terry_tools:
+  player "Can you tell me more about the tools an archaeologist uses?"
+  npc "Of course! Let's see now... Rock picks are for splitting rocks or scraping away soil; you can get one from a cupboard in the Education Centre."
+  player "What about sample jars?"
+  npc "I think you'll find them scattered about pretty much everywhere, but I know you can get one from a cupboard somewhere in the Education Centre, just like the rock pick!"
+  player "Okay, what about a specimen brush?"
+  npc "We have a bit of a shortage of those at the moment. You could try borrowing one from a workman on the site... but I don't think they'd give it willingly."
+  player "Sounds like I'll need to be sneaky to get one of those, then... Okay - trowel?"
+  npc "Ahh... that you must earn by passing your exams! The examiner holds those."
+  player "Ahh, ok thanks."
+  end
+
+ds_terry_talisman:
+  if var itexpertletter == 1 -> ds_terry_talisman_seen
+  player "Take a look at this talisman."
+  npc "Unusual... This object doesn't appear right..."
+  npc "Hmmm..."
+  npc "I wonder... Let me check my guide... Could it be? Surely not!"
+  npc "From the markings on it, it seems to be a ceremonial ornament to a god named..."
+  npc "...Zaros? I haven't heard much about him before. This is a great discovery; we know very little of the pagan gods that people worshipped."
+  npc "There is some strange writing embossed upon it - it says, 'Zaros will return and wreak his vengeance upon Zamorak the pretender.'"
+  npc "I wonder what it means by that? Some silly superstition, probably."
+  npc "Still, I wonder what this is doing around here. I'll tell you what; as you have found this, I will allow you to use the private dig shafts."
+  npc "You obviously have a keen eye. Take this letter and give it to one of the workmen, and they will allow you to use them."
+  set itexpertletter 1
+  take digtalisman 1
+  give digexpertscroll 1
+  mes "The expert hands you a letter."
+  end
+
+ds_terry_talisman_seen:
+  mesbox "The expert has already seen the talisman."
+  end
+
+ds_terry_tablet:
+  if status quest_digsite done -> ds_terry_tablet_again
+  ifnot var progress == 8 -> ds_terry_tablet_again
+  player "I found this in a hidden cavern beneath the digsite."
+  npc "Incredible!"
+  player "There is an altar down there. The place is crawling with skeletons!"
+  npc "Yuck!"
+  npc "This is an amazing discovery! All this while we were convinced that no other race had lived here."
+  npc "It seems the followers of Saradomin have tried to cover up the evidence of the Zaros altar. This whole city must have been built over it!"
+  npc "Thanks for your help; your sharp eyes have spotted what many have missed. Here, take this gold as your reward."
+  objbox gold_bar "The expert gives you 2 gold bars as payment."
+  take zarosstonetablet 1
+  complete
+  end
+
+ds_terry_tablet_again:
+  npc "I don't need another tablet! One is enough, thank you."
+  end
+
+ds_terry_liquid:
+  player "Do you know what this is?"
+  npc "Where did you get this?"
+  player "From one of the barrels at the digsite."
+  npc "This is a VERY dangerous liquid called nitroglycerin. Be careful how you handle it. Don't drop it or it will explode!"
+  take unidentified_liquid 1
+  give nitroglycerin 1
+  end
+
+ds_terry_powder:
+  player "Do you know what this powder is?"
+  npc "Really, you do find the most unusual items. I know what this is, it's a strong chemical called ammonium nitrate. Why you want this I'll never know..."
+  take unidentified_powder 1
+  give ammonium_nitrate 1
+  end
+
+ds_terry_nitro:
+  player "Can you tell me any more about this?"
+  npc "Nitroglycerin! This is a dangerous substance. This is normally mixed with other chemicals to produce a potent compound."
+  npc "Be sure not to drop it! That stuff is highly volatile..."
+  end
+
+ds_terry_mix1:
+  player "Hey, look at this."
+  npc "Hmm, that looks dangerous. Handle it carefully and don't drop it!"
+  end
+
+ds_terry_mix2:
+  player "See what I have done with the compound now."
+  npc "Seriously, I think you have a death wish! What on earth are you going to do with that stuff?"
+  player "I'll find a use for it!"
+  end
+
+ds_terry_compound:
+  player "What do you think about this?"
+  npc "What have you concocted now? Just be careful when playing with chemicals!"
+  end
+
+ds_terry_nuggets:
+  player "I have these gold nuggets..."
+  if has nuggets 3 -> ds_terry_nuggets_three
+  npc "I can't do much with these nuggets yet. Come back when you have 3 and I will exchange them for you."
+  end
+
+ds_terry_nuggets_three:
+  take nuggets 3
+  give gold_ore 1
+  npc "Good - that's three; I can exchange them for normal gold now. You can get this refined and make a profit!"
+  player "Excellent!"
+  end
+
+ds_terry_tray:
+  npc "I have no need for panning trays!"
+  end
+
+ds_terry_tray_mud:
+  npc "Have you searched this tray yet?"
+  player "Not that I remember..."
+  npc "It may contain something; I don't want to get my hands dirty."
+  mes "The expert hands the tray back to you."
+  end
+
+ds_terry_scroll:
+  npc "There's no point in giving me this back!"
+  end
+
+ds_terry_sword:
+  player "I found an old sword."
+  npc "Oh, it's very rusty isn't it? I'm not sure this sword belongs here, it looks very out of place."
+  end
+
+ds_terry_staff:
+  player "Have a look at this staff."
+  npc "Look at this... Interesting... This appears to belong to a cleric of some kind; certainly not a follower of Saradomin, however."
+  npc "I wonder if there was another civilization here before the Saradominists?"
+  end
+
+ds_terry_armour2:
+  player "I found some armour."
+  npc "It looks like the wearer of this fought a mighty battle."
+  end
+
+ds_terry_armour1:
+  player "I found some old armour."
+  npc "How unusual. This armour doesn't seem to match with the other finds. Keep looking."
+  end
+
+ds_terry_needle:
+  player "I found a needle."
+  npc "Hmm, yes; I wondered why this race were so well dressed! It looks like they had mastery of needlework."
+  end
+
+ds_terry_glass:
+  player "Have a look at this glass."
+  npc "Hey you should be careful of that. It might cut your fingers, throw it away!"
+  end
+
+ds_terry_arrow:
+  player "Have a look at this arrow."
+  npc "No doubt this arrow was shot by a strong warrior - it's split in half! It is not a valuable object though."
+  end
+
+ds_terry_bones:
+  player "Have a look at these bones."
+  npc "Ah, yes - a fine bone example... no noticeable fractures... and in good condition. These are common cow bones, however; they have no archaeological value."
+  end
+
+ds_terry_buttons:
+  player "I found these buttons."
+  npc "Let's have a look. Ah, I think these are from the nobility, perhaps a royal servant?"
+  end
+
+ds_terry_cracked:
+  player "I found this rock..."
+  npc "What a shame it's cracked; this looks like it would have been a good sample."
+  end
+
+ds_terry_tooth:
+  player "Hey look at this."
+  npc "Oh, an old tooth. It looks like it has come from a mighty being. Pity there are no tooth fairies around here!"
+  end
+
+ds_terry_buckle:
+  player "Have a look at this unusual item..."
+  npc "Let me see. This is a belt buckle. Not so unusual - I should imagine it came from a guard."
+  end
+
+ds_scroll_read:
+  player "It says, 'I give permission for the bearer... to use the mine shafts on site. - signed Terrance Balando, Archaeological Expert, City of Varrock.'"
+  end
+
+ds_tablet_read:
+  player "It says: Tremble mortal, before the altar of our dread lord Zaros."
+  end
+
+ds_winch_private:
+  npc digworkman1 "Sorry, this area is private. The only way you'll get to use these is by impressing the archaeological expert up at the centre."
+  npc digworkman1 "Find something worthwhile and he might let you use the winches. Until then, get lost!"
+  end
+
+ds_winch1:
+  if var progress < 6 -> ds_winch_private
+  if var itdigsitewinch1 == 1 -> ds_winch1_climb
+  mes "You operate the winch."
+  mes "The bucket descends, but does not reach the bottom."
+  player "Hey, I think I could fit down here. I need something to help me get all the way down."
+  end
+
+ds_winch1_rope:
+  if var itdigsitewinch1 == 1 -> ds_winch1_climb
+  set itdigsitewinch1 1
+  mes "You tie the rope to the bucket."
+  end
+
+ds_winch1_climb:
+  mes "You try to climb down the rope."
+  ifnot stat agility >= 10 -> ds_winch_agility
+  mes "You lower yourself into the shaft."
+  xp agility 2
+  delay 1
+  mes "You find yourself in a cavern..."
+  if var progress >= 8 -> ds_winch1_blasted
+  tele 3370 9828 0
+  end
+
+ds_winch1_blasted:
+  tele 3370 9764 0
+  end
+
+ds_winch_agility:
+  mes "You need an Agility level of 10 to squeeze down the shaft."
+  end
+
+ds_winch2:
+  if var progress < 6 -> ds_winch_private
+  mes "You try to climb down the rope."
+  ifnot stat agility >= 10 -> ds_winch_agility
+  mes "You lower yourself into the shaft."
+  xp agility 2
+  delay 1
+  mes "You find yourself in a cavern."
+  tele 3353 9754 0
+  end
+
+ds_ladder1:
+  tele 3370 3427 0
+  end
+
+ds_ladder2:
+  tele 3354 3417 0
+  end
+
+ds_brick:
+  if var progress >= 7 -> ds_brick_covered
+  player "Hmmm, there's a room past these bricks. If I could move them out of the way then I could find out what's inside. Maybe there's someone around here who can help..."
+  end
+
+ds_brick_covered:
+  player "The brick is covered with the chemicals I made."
+  end
+
+ds_brick_rockpick:
+  player "That would be like cutting the lawn with nail scissors! It would take a year to chip away these rocks!"
+  end
+
+ds_brick_pour:
+  ifnot var progress == 6 -> ds_brick_covered
+  mes "You pour the compound over the bricks..."
+  take digcompound 1
+  set progress 7
+  player "Okay, the mixture is all over the bricks. I need some way to ignite this compound."
+  end
+
+ds_brick_light:
+  ifnot var progress == 7 -> ds_brick_what
+  mes "You strike the tinderbox..."
+  mes "Fizz..."
+  player "Whoa! This is going to blow! I'd better run!"
+  delay 8
+  tele 3368 9831 0
+  delay 2
+  tele 3368 9767 0
+  set progress 8
+  player "Wow, that was a big explosion! What's that noise I can hear? Sounds like bones moving or something..."
+  end
+
+ds_brick_what:
+  mes "Now, what am I trying to achieve here?"
+  end
+
+ds_tablet:
+  if has zarosstonetablet -> ds_tablet_held
+  ifnot slots >= 1 -> ds_dig_full
+  give zarosstonetablet 1
+  mes "You take the stone tablet."
+  end
+
+ds_tablet_held:
+  mes "You already have the stone tablet."
+  end
+
+ds_chest:
+  mes "The chest is locked."
+  end
+
+ds_chest_key:
+  mes "You use the key in the chest."
+  take digchestkey 1
+  give unidentified_powder 1
+  objbox unidentified_powder "You find some unusual powder inside..."
+  end
+
+ds_barrel_lid:
+  player "Mmmm... The lid is shut tight; I'll have to find something to lever it off."
+  end
+
+ds_barrel_shut:
+  player "It's closed tight."
+  end
+
+ds_barrel_trowel:
+  set itdigsitebarrel 1
+  player "Great! It's opened."
+  end
+
+ds_barrel_look:
+  mes "You search the barrel..."
+  mes "The barrel has a foul-smelling liquid inside."
+  player "I can't pick this up with my bare hands! I'll need something to put it in. It looks and smells rather dangerous though, so it'll need to be something small and capable of containing dangerous chemicals."
+  end
+
+ds_barrel_vial:
+  take vial_empty 1
+  give unidentified_liquid 1
+  objbox unidentified_liquid "You fill the vial with the liquid."
+  player "I'm not sure what this stuff is. I had better be VERY careful with it; I had better not drop it either..."
+  set itdigsitebarrel 0
+  mes "You put the lid back on the barrel just in case it's dangerous."
+  end
+
+ds_mix_nitrate:
+  take ammonium_nitrate 1
+  take nitroglycerin 1
+  give precharcoalmixture 1
+  xp herblore 2.5
+  mes "You mix the nitrate powder into the liquid."
+  mes "It has produced a foul mixture."
+  end
+
+ds_mix_charcoal:
+  ifnot stat herblore >= 10 -> ds_mix_level
+  take ground_charcoal 1
+  take precharcoalmixture 1
+  give postcharcoalmixture 1
+  xp herblore 2.5
+  mes "You mix the charcoal into the liquid."
+  mes "It has produced an even fouler mixture."
+  end
+
+ds_mix_root:
+  ifnot stat herblore >= 10 -> ds_mix_level
+  mes "You mix the root into the mixture."
+  mes "You produce a potentially explosive compound."
+  player "Excellent! This looks just right!"
+  take arcenia_root 1
+  take postcharcoalmixture 1
+  give digcompound 1
+  xp herblore 2.5
+  end
+
+ds_mix_level:
+  mes "You need a Herblore level of 10 to mix this potion."
+  end

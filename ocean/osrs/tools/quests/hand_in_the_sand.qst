@@ -1,0 +1,723 @@
+# The Hand in the Sand. Dialogue and flow: wiki Transcript:The Hand in the Sand; ids from the cache (handsand_quest, the handsand_*
+# varbits and multinpc/multiloc views, the handsand_* objs). Neither the transcript nor any source gives handsand_quest's values between
+# 0 and the cache endstate 160: the steps live in the server var hs (1 Bert's hand, 2 the captain's beer, 3 Zavistic knows Clarence,
+# 4 Bert's rota, 5 the magic scroll, 6 Zavistic's orb, 7 Betty's bottle, 8 Betty's vial on the counter, 9 the serum without sand,
+# 10 the serum, 11 Sandy drank it, 12 Sandy recorded, 13 Zavistic's runes and sand asked, 14 the Entrana sandpit), handsand_quest is 1
+# from Bert's start (the cache's start check) and the endstate at the head. View values from the cache: handsand_sandy_multi 1 Sandy
+# looking out of the window, handsand_coffee_multi 1 the mug gone, handsand_counter_multi 1 Betty's vial on her counter.
+# Bert's start offers the menu the transcript gives; the sandy hand is given without a slot check (the transcript's incomplete note).
+# Not built: handsand_quest's live stepping (only 0, 1 and 160 here, no source for the rest); Sandy's pickpocket failing and the distraction failing (no rate published: both succeed, Thieving 17 the pickpocket's
+# level, wiki Sandy); the open doorway Betty asks for; Betty's shop option and Zavistic's guild options (quest=No in the transcript);
+# the Zogre Flesh Eaters greeting; the sandpit cutscene; Bert's daily sand; the player's name in Bert's, Sandy's, Mazion's and Zavistic's
+# lines. Zavistic's teleport lands on Betty's spawn tile (3012,3259, cache); the transcript says only "Betty's shop".
+# Rewards: wiki The Hand in the Sand, Rewards: 1 QP, 1,000 Thieving XP, 9,000 Crafting XP (cache row).
+quest quest_handinthesand
+world beer vial_empty redberries white_berries bullseye_lantern_lens earthrune bucket_sand
+var hs 4
+var hs_orb 1
+var hs_head 1
+
+on talk handsand_bert_1op -> hs_bert
+on talk handsand_guard_captain -> hs_captain
+on oploc zogre_outdoor_bell "Ring" -> hs_bell
+on talk zogre_human_zavistic_rarve -> hs_zavistic_inside
+on talk handsand_sandy0 -> hs_sandy
+on opnpc handsand_sandy0 "Pickpocket" -> hs_pickpocket
+on oploc handsand_desk "Search" -> hs_desk
+on talk betty -> hs_betty
+on useheld redberries handsand_bottle_water -> hs_redberry
+on useheld white_berries handsand_redberry_juice -> hs_white_berry
+on useheld handsand_pink_dye bullseye_lantern_lens -> hs_lens
+on useloc handsand_rose_lens handsand_counter -> hs_counter
+on useheld handsand_sand handsand_truthserum -> hs_sand_serum
+on useloc handsand_truthserum handsand_coffee -> hs_coffee
+on opheld handsand_orb_storage "Activate" -> hs_orb_activate
+on talk handsand_naziom -> hs_mazion
+
+hs_bert:
+  if var hs == 0 -> hs_bert_start
+  if var hs == 1 -> hs_bert_hand
+  if var hs == 2 -> hs_bert_wizards
+  if var hs == 3 -> hs_bert_job
+  if var hs == 4 -> hs_bert_rota
+  goto hs_bert_hoping
+
+hs_bert_hoping:
+  npc "I be hopin' tha search is goin' well... are tha wizard's owning up ta anythin' yet?"
+  player "I've found out a lot and will let you know when it's all over."
+  end
+
+hs_bert_start:
+  npc "Eeee, wha' shall I do! I'll mos' certainly lose tha job..."
+  player "Lose your job? What's wrong, why?"
+  npc "I w-w-work... over yon sand pit... and weeell... I found... this... hand! T'were buried in't Sand!"
+  menu
+    "Oh, you found a hand in the sand - that's nice for you." -> hs_bert_nice
+    "Eww a hand, in the sand! Why haven't you told the authorities?" -> hs_bert_authorities
+
+hs_bert_nice:
+  player "Oh, you found a hand in the sand - that's nice for you."
+  end
+
+hs_bert_authorities:
+  player "Eww a hand, in the sand! Why haven't you told the authorities?"
+  npc "They's no' wha' they once was. Tha cap'ain o'the Guard spends near all o'the time drunk in yon pub."
+  player "Oh? The Guard Captain is drunk in the pub you say? That's not good, what will you do?"
+  npc "Weeellll... do yer think yer could 'elp me?"
+  menu "Start The Hand in the Sand quest?"
+    "Yes." -> hs_bert_yes
+    "No." -> hs_bert_no
+
+hs_bert_yes:
+  player "Sure, I'll give you a hand."
+  set progress 1
+  set hs 1
+  npc "..... Nae, ye can 'ave the 'and as h'evidence."
+  give handsand_sandyhand 1
+  objbox handsand_sandyhand "Bert gives you a rather smelly, sand covered hand."
+  npc "P'raps tha smell will get t'Guard Cap'ain's nose out o'his beer fer 2 seconds!"
+  end
+
+hs_bert_no:
+  player "I want no part in this!"
+  end
+
+hs_bert_hand:
+  npc "Did ye see yon Guard Capt'n 'bout hand?"
+  player "Not at the moment, but I will be seeing him soon."
+  end
+
+hs_bert_wizards:
+  npc "Did ye see yon Guard Capt'n 'bout hand?"
+  player "Yes, the Guard Captain said to see the wizards in the guild."
+  npc "So why you hangin' abou' 'ere then? Go ring t'bell at t'mage guild just over yonder!"
+  if has handsand_beerhand -> end
+  player "It seems to have slipped through my fingers!"
+  if slots < 1 -> hs_bert_hand_full
+  npc "Thank t'gods! I tho' I was bein invaded by undead 'ands from t'sand when I found this'un! Take i' to tha mage guild and ring tha' bell to talk ta someone."
+  player "Thanks Bert, I'm off to see the wizards, the wonderful wizards of Yanille!"
+  give handsand_beerhand 1
+  end
+
+hs_bert_hand_full:
+  npc "Tha's no' surprisin' with yer bag so full, come back when s'not."
+  end
+
+hs_bert_job:
+  npc "Wha' info ye find 'bout hand?"
+  player "I dug up quite a lot about the hand. Can you tell me about your job?"
+  npc "Sand! Lots o' sand! Me boss be Sandy o' Sandy's Sand Corp based in Brimhaven on tha isle of Karamja an' I hauls sand fr' there to yon sand pit."
+  npc "I's looong harrrrd hours, bu' keeps me busy, y'know what tha say! 'Idle hands'r Zamorak's tools.'"
+  player "So you're employed by Sandy's Sand Corp in Brimhaven. Have you changed your hours recently?"
+  if slots < 1 -> hs_bert_rota_full
+  give handsand_rota_bert 1
+  set hs 4
+  npc "Nae! See fer yersel', here's a copy o' me rota tha' be held a' head office - yer can looksee iffin ye talk t' Sandy, me boss."
+  player "Thanks for the Rota Bert. I'll go check for the original with Sandy in Brimhaven."
+  end
+
+hs_bert_rota_full:
+  npc "Yer coul' see fer yerself iffen yer had space in yorn invent'ry, come back when yer do."
+  end
+
+hs_bert_rota:
+  if has handsand_rota_sandy & has handsand_rota_bert -> hs_bert_scroll
+  npc "Ey'up. Did yer see Sandy in Brimhaven 'bout me rota?"
+  if has handsand_rota_bert -> hs_bert_schedule
+  player "Err, no, I kind of... lost it..."
+  if slots < 1 -> hs_bert_copy_full
+  npc "Lucky fer yorn tha' I's made a copy then ain't it, 'ere 'ave another."
+  give handsand_rota_bert 1
+  end
+
+hs_bert_schedule:
+  player "No, I'll fit it in my schedule somewhere soon."
+  end
+
+hs_bert_copy_full:
+  npc "Lucky fer yorn tha' I's made a copy then ain't it, I's 'ave been given it to yer iffen you 'ad some space in yer invent'ry."
+  player "What did you say?"
+  npc "Is you stupid? I said I'd give ye another but yer bags be full!"
+  end
+
+hs_bert_scroll:
+  player "I managed to get a copy of the original rota. Your hours changed a week ago!"
+  npc "Nae! Nae! I din't remember tha', bu'... hmmm, aye... tha' migh' be it..."
+  player "What? Give me a hand here, I'm having a hard time understanding how you don't remember changing hours!"
+  npc "I's all be tha wizard's fault! Tha magic leaks fr'm yon magic guild I tells yer! Tha's why this weirrrrd scroll appeareded a week ago!"
+  player "A scroll appeared? Can I take a look at it while you look at the rotas?"
+  npc "O'course, le's be 'avin'yon rota and 'ere be tha scroll, yer be takin' it back ta those inferrrnal wizards quick sharp!"
+  take handsand_rota_sandy 1
+  take handsand_rota_bert 1
+  give handsand_scroll_magic 1
+  set hs 5
+  end
+
+hs_captain:
+  if var hs == 1 -> hs_captain_beer
+  if var hs == 2 -> hs_captain_reclaim
+  ifnot var hs >= 3 -> end
+  goto hs_captain_after
+
+hs_captain_after:
+  npc "I don' need a hand drinkin me beer, go 'way!"
+  player "But..."
+  npc "Talk to tha' hand coz thish face ain't lishtnin'!"
+  end
+
+hs_captain_beer:
+  ifnot has beer -> hs_captain_more_beer
+  ifnot has handsand_sandyhand -> hs_captain_more_beer
+  player "Sir? I have some more beer for you..."
+  take beer 1
+  objbox beer "You give the beer to the Guard Captain who takes a large gulp."
+  npc "Ahh... jus' wha' I need, now, wha' did you wanna know?"
+  player "I've come to report that Bert, the sandman, found a hand in the sand pit."
+  npc "Lucky for him, means he can get even more work done."
+  player "But aren't you going to find out who it ... belonged to?"
+  swap handsand_sandyhand handsand_beerhand
+  objbox handsand_beerhand "You hand the... hand... to the Guard Captain, he fumbles with it, drops it in his beer, fishes it out and hands it back."
+  set hs 2
+  npc "Oops, No 'arm done. S'prob'ly a wizard, i's always the wizards fault, go ask them, jus' ring the bell outshide the guild and talk to the first pointy hatted ninny you shee!"
+  player "Err... ok, I'll go ring the bell and talk to a wizard then."
+  end
+
+hs_captain_more_beer:
+  npc "Need more beer..."
+  end
+
+hs_captain_reclaim:
+  if has handsand_beerhand -> hs_captain_after
+  player "Hello Sir!"
+  npc "Go 'way! This pint'sh nearly finished! Unlessh you got more that ish....? Wizards, s'all the wizard's fault...prob'ly that Zavistic one, he'sh the worsht!"
+  npc "E're, you left this 'and in me beer!"
+  if slots < 1 -> hs_captain_reclaim_full
+  mesbox "The Guard Captain fished the hand out of his beer and hands it to you."
+  give handsand_beerhand 1
+  end
+
+hs_captain_reclaim_full:
+  npc "No good if you don' have space fer it in yer invent'ry, come back when you do."
+  end
+
+hs_bell:
+  if var zogre >= 3 -> hs_bell_zfe
+  goto hs_bell_sand
+
+hs_bell_zfe:
+  ifnot var hs >= 2 -> zfe_zavistic_bell
+  if status quest_handinthesand done -> zfe_zavistic_bell
+  npc zogre_human_zavistic_rarve "What are you doing ringing that bell?! Don't you think some of us have work to do?"
+  player "But I was told to ring the bell if I wanted some attention."
+  npc zogre_human_zavistic_rarve "Well...anyway...we're very busy here, hurry up what do you want?"
+  menu
+    "I'm here about the sicks...err Zogres" -> zfe_zavistic_chat
+    "I have a rather sandy problem that I'd like to palm off on you." -> hs_bell_sand_menu
+
+hs_bell_sand_menu:
+  player "I have a rather sandy problem that I'd like to palm off on you."
+  goto hs_bell_sand
+
+hs_bell_sand:
+  if var hs >= 3 -> hs_zavistic_known
+  ifnot var hs == 2 -> end
+  npc zogre_human_zavistic_rarve "What are you doing ringing that bell?! Don't you think some of us have work to do?"
+  player "But I was told to ring the bell if I wanted some attention."
+  npc zogre_human_zavistic_rarve "Well...anyway...we're very busy here, hurry up what do you want?"
+  goto hs_zavistic_hand
+
+hs_zavistic_inside:
+  if var zogre >= 3 -> hs_inside_zfe
+  goto hs_zavistic_inside_sand
+
+hs_inside_zfe:
+  ifnot var hs >= 2 -> zfe_zavistic_inside
+  if status quest_handinthesand done -> zfe_zavistic_inside
+  npc zogre_human_zavistic_rarve "What are you doing bothering me? Don't you think some of us have work to do?"
+  player "I thought you were here to help?"
+  npc zogre_human_zavistic_rarve "Well... I am, I suppose, anyway... we're very busy here, hurry up, what do you want?"
+  menu
+    "I'm here about the sicks...err Zogres" -> zfe_zavistic_chat
+    "I have a rather sandy problem that I'd like to palm off on you." -> hs_inside_sand_menu
+
+hs_inside_sand_menu:
+  player "I have a rather sandy problem that I'd like to palm off on you."
+  goto hs_zavistic_inside_sand
+
+hs_zavistic_inside_sand:
+  if var hs >= 5 -> hs_zavistic_known
+  ifnot var hs >= 2 -> end
+  npc "What are you doing bothering me? Don't you think some of us have work to do?"
+  player "I thought you were here to help?"
+  npc "Well... I am, I suppose, anyway... we're very busy here, hurry up, what do you want?"
+  if var hs >= 3 -> hs_zavistic_clarence
+  goto hs_zavistic_hand
+
+hs_zavistic_hand:
+  ifnot has handsand_beerhand -> hs_zavistic_no_hand
+  objbox handsand_beerhand "You wave the hand at the wizard."
+  player "Ummm... Do you have all your wizards?"
+  npc zogre_human_zavistic_rarve "All my.... whatever do you mean...?"
+  player "The Guard Captain asked me to see if you have any... missing... wizards."
+  npc zogre_human_zavistic_rarve "That's silly! No one would kill a wizard... would they?"
+  player "Erm... no..."
+  player "Well.. maybe, you see Bert found this hand and it might belong to.. a wizard!"
+  npc zogre_human_zavistic_rarve "Bert? Ahh yes, the sandman who seems to have been working very long hours recently. Let's see that hand..."
+  take handsand_beerhand 1
+  objbox handsand_beerhand "You hand it over."
+  set hs 3
+  npc zogre_human_zavistic_rarve "Oh my! This is most definitely Clarence, my most able student! You must find out who did this!"
+  player "Do you have any input as to the matter at hand?"
+  npc zogre_human_zavistic_rarve "Well.... Ask Bert about the long hours he's been working, that sounds suspicious to me. Digging things up at all hours of the day isn't natural."
+  end
+
+hs_zavistic_no_hand:
+  mesbox "Maybe you should have the hand with you before speaking to Zavistic."
+  end
+
+hs_zavistic_clarence:
+  npc "Did you find out who killed Clarence yet?"
+  player "Not yet, but don't lose your head over it."
+  end
+
+hs_zavistic_known:
+  ifnot var hs >= 5 -> hs_zavistic_bothering
+  npc zogre_human_zavistic_rarve "What are you doing...Oh, it's you...sorry...didn't realise...what can I do for you?"
+  if var hs == 5 -> hs_zavistic_scroll
+  if var hs >= 6 & var hs < 12 -> hs_zavistic_help
+  if var hs == 12 -> hs_zavistic_orb
+  if var hs == 13 -> hs_zavistic_runes
+  goto hs_zavistic_entrana
+
+hs_zavistic_bothering:
+  npc zogre_human_zavistic_rarve "What are you doing bothering me? Don't you think some of us have work to do?"
+  player "I thought you were here to help?"
+  npc zogre_human_zavistic_rarve "Well... I am, I suppose, anyway... we're very busy here, hurry up, what do you want?"
+  goto hs_zavistic_clarence_speaker
+
+hs_zavistic_clarence_speaker:
+  npc zogre_human_zavistic_rarve "Did you find out who killed Clarence yet?"
+  player "Not yet, but don't lose your head over it."
+  end
+
+hs_zavistic_scroll:
+  ifnot has handsand_scroll_magic -> end
+  player "I talked to Bert and found something very strange about his hours."
+  npc zogre_human_zavistic_rarve "Oh? Did he kill Clarence?"
+  player "No, but he doesn't remember changing his hours, and his rota and the original that his boss Sandy had, are different!"
+  player "... oh, and this scroll appeared when they changed - he gave it to me."
+  npc zogre_human_zavistic_rarve "I recognise that type of scroll! It's used in a mind altering spell of some sort. Did you speak to this... Sandy guy? Perhaps he has a hand in this."
+  player "I took a look around his office. I don't know about a hand in it, I think he has both hands and feet in it!"
+  npc zogre_human_zavistic_rarve "Even more suspicious! Here, take this magical scrying orb and get some Truth Serum from Betty in Port Sarim, she owes me a favour, just tell her I sent you if she complains."
+  npc zogre_human_zavistic_rarve "Then you will be equipped to ask Sandy a few questions. Oh Clarence, I will find your murderer!"
+  swap handsand_scroll_magic handsand_orb_storage
+  set hs 6
+  objbox handsand_orb_storage "You exchange the scroll for the magical scrying orb. Perhaps Zavistic can give you even more of a hand to find the murderer?"
+  end
+
+hs_zavistic_help:
+  ifnot has handsand_orb_storage -> hs_zavistic_lost_orb
+  if var hs >= 9 -> hs_zavistic_serum
+  player "Can you help me more?"
+  npc zogre_human_zavistic_rarve "Bring me a vial and I'll help you a little more."
+  if var handsand_tele == 1 -> end
+  ifnot has vial_empty -> end
+  player "I have a vial here for you."
+  npc zogre_human_zavistic_rarve "Ok, would you like me to transport you to Port Sarim? I'm sticking my neck out a bit helping you like this and can only do it once though!"
+  menu
+    "Yes, that would be great!" -> hs_zavistic_tele
+    "No, I prefer using my legs, thanks all the same." -> hs_zavistic_legs
+
+hs_zavistic_tele:
+  player "Yes, that would be great!"
+  npc zogre_human_zavistic_rarve "Off you go then, break a leg!"
+  take vial_empty 1
+  set handsand_tele 1
+  tele 3012 3259 0
+  end
+
+hs_zavistic_legs:
+  player "No, I prefer using my legs, thanks all the same."
+  npc zogre_human_zavistic_rarve "Ok, suit yourself!"
+  end
+
+hs_zavistic_lost_orb:
+  player "I've lost my magical scrying orb!"
+  if slots < 1 -> hs_zavistic_lost_orb_full
+  npc zogre_human_zavistic_rarve "No matter, here, have another and please hurry, whoever killed Clarence must pay!"
+  give handsand_orb_storage 1
+  end
+
+hs_zavistic_lost_orb_full:
+  npc zogre_human_zavistic_rarve "I'd give you another magical scrying orb if you had some space in your inventory."
+  end
+
+hs_zavistic_serum:
+  npc zogre_human_zavistic_rarve "Have you made the serum and talked to Sandy yet?"
+  player "Not yet, but don't bust a gut over it!"
+  end
+
+hs_zavistic_orb:
+  ifnot has handsand_orb_recording -> hs_zavistic_orb_lost
+  take handsand_orb_recording 1
+  mesbox "You hand the magical scrying orb to the Wizard and watch as the recording is played back."
+  set hs 13
+  npc zogre_human_zavistic_rarve "Well, well...I think this Sandy needs a lesson, please bring me 5 earth runes and a bucket of sand."
+  player "Erm, why?"
+  npc zogre_human_zavistic_rarve "Don't question me or you'll end up as braindead as that legless Guard Captain!"
+  player "Umm.. ok, I'll get you the 5 earth runes and bucket of sand."
+  end
+
+hs_zavistic_orb_lost:
+  player "I got the whole story from Sandy... but I lost the orb."
+  npc zogre_human_zavistic_rarve "It's ok, I saw the whole thing as the orb is connected via magic to me as I enchanted it."
+  set hs 13
+  npc zogre_human_zavistic_rarve "I think this Sandy needs a lesson, please bring me 5 earth runes and a bucket of sand."
+  end
+
+hs_zavistic_runes:
+  ifnot has earthrune 5 & has bucket_sand -> hs_zavistic_forgot
+  player "I've brought what you wanted, what are you going to do?"
+  npc zogre_human_zavistic_rarve "Ahh excellent, let's have those! Watch and learn..."
+  take earthrune 5
+  take bucket_sand 1
+  mesbox "The Wizard chants and your attention to the sandpit where Bert is found."
+  mesbox "Something very strange happens to the Sandpit, it looks like it has filled itself up!"
+  set hs 14
+  npc zogre_human_zavistic_rarve "There, the sand pit will now magically refill. No more work for Bert!"
+  npc zogre_human_zavistic_rarve "We must find the rest of Clarence, I've sent some wizards out to some of the sandpits, would you please check the Entrana sandpit?"
+  end
+
+hs_zavistic_forgot:
+  npc zogre_human_zavistic_rarve "You really mean you forgot? Bring me 5 earth runes and 1 bucket of sand to help stop that moneygrabbing Sandy!"
+  end
+
+hs_zavistic_entrana:
+  if has handsand_wizhead -> hs_zavistic_head
+  npc zogre_human_zavistic_rarve "Did you visit the Entrana sandpit yet? Ask the worker there if he's found an arm or a leg."
+  player "Not yet no. I've been running around like a headless chicken, but I'll get to it!"
+  end
+
+hs_zavistic_head:
+  take handsand_wizhead 1
+  objbox handsand_wizhead "You show the wizard the head."
+  npc zogre_human_zavistic_rarve "Alas poor Clarence. I knew him."
+  npc zogre_human_zavistic_rarve "Thank you - we shall bury him today. I have sent word for the guards to arrest Sandy, so no one will ever see him again!"
+  complete
+  end
+
+hs_sandy:
+  if var hs == 4 -> hs_sandy_office
+  if var hs == 10 -> hs_sandy_distract
+  if var hs == 11 -> hs_sandy_questions
+  npc "I don't have time to talk to you. Go away!"
+  end
+
+hs_sandy_office:
+  if has handsand_rota_sandy -> hs_sandy_has_rota
+  player "Hello Sir, do you run the Sand Corp?"
+  npc "Who wants to know?"
+  player "I'm here investigating the possible murder of a wizard."
+  npc "I don't care about that, I have far too much work to do. Let the authorities take care of things like murder and stop snooping around my office!"
+  mesbox "Sand seems very keen to get you out of the office, perhaps you should take a look around."
+  end
+
+hs_sandy_has_rota:
+  mesbox "You already have the rota, perhaps you should take both rotas back to Bert in Yanille."
+  end
+
+hs_sandy_distract:
+  npc "I don't have time to talk to you. Go away!"
+  menu
+    "There's a herd of huge mutant herring about to drop from the sky!" -> hs_sandy_herring
+    "But the pygmy shrews have eaten all the sand!" -> hs_sandy_shrews
+    "A small parrot with a pink banana is sitting outside your window!" -> hs_sandy_parrot
+
+hs_sandy_herring:
+  player "There's a herd of huge mutant herring about to drop from the sky!"
+  goto hs_sandy_looks
+
+hs_sandy_shrews:
+  player "But the pygmy shrews have eaten all the sand!"
+  goto hs_sandy_looks
+
+hs_sandy_parrot:
+  player "A small parrot with a pink banana is sitting outside your window!"
+  goto hs_sandy_looks
+
+hs_sandy_looks:
+  npc "Wow! I must see this!"
+  set handsand_sandy_multi 1
+  end
+
+hs_coffee:
+  ifnot var hs >= 10 -> hs_coffee_unfinished
+  ifnot var handsand_sandy_multi == 1 -> hs_coffee_distract
+  take handsand_truthserum 1
+  mesbox "You pour the serum in Sandy's coffee, the a little while later watch him drink it."
+  set handsand_sandy_multi 0
+  set handsand_coffee_multi 1
+  set hs 11
+  end
+
+hs_coffee_unfinished:
+  mesbox "You'll need to have completed the truth serum before doing that!"
+  end
+
+hs_coffee_distract:
+  mesbox "You'll need to distract Sandy before doing that."
+  end
+
+hs_orb_activate:
+  set hs_orb 1
+  objbox handsand_orb_storage "You rub the magical scrying orb as the Wizard told you, it starts to glow, recording everything it sees and hears, now you can talk to Sandy in Brimhaven."
+  end
+
+hs_sandy_questions:
+  ifnot var hs_orb == 1 & has handsand_orb_storage -> hs_sandy_orb_off
+  player "Now, I'm going to ask you some questions and I want you to answer me truthfully..."
+  npc "Ok..."
+  goto hs_sandy_question_menu
+
+hs_sandy_orb_off:
+  mesbox "You need to activate the magical scrying orb, obtained from the wizard in Yanille, to capture the conversation with Sandy!"
+  end
+
+hs_sandy_question_menu:
+  if var handsand_question1 == 1 & var handsand_question2 == 1 & var handsand_question3 == 1 -> hs_sandy_confessed
+  menu
+    "Why is Bert's rota different from the original?" -> hs_sandy_q1
+    "Why doesn't Bert remember the change in his hours?" -> hs_sandy_q2
+    "What happened to the wizard?" -> hs_sandy_q3
+    "Ok, I'm done with you." -> hs_sandy_done
+
+hs_sandy_q1:
+  player "Why is Bert's rota different from the original?"
+  npc "Because... I changed it."
+  set handsand_question1 1
+  goto hs_sandy_question_menu
+
+hs_sandy_q2:
+  player "Why doesn't Bert remember the change in his hours?"
+  npc "Because.... because.... I bribed a wizard to put a spell on him so he would believe everything I say!!"
+  player "Why?"
+  npc "So that I could make him work longer without paying him more!"
+  set handsand_question2 1
+  goto hs_sandy_question_menu
+
+hs_sandy_q3:
+  player "What happened to the wizard?"
+  npc "I...I... I KILLED HIM! So I wouldn't have to pay him and no one would know. I put his body in the next load of sand."
+  set handsand_question3 1
+  goto hs_sandy_question_menu
+
+hs_sandy_done:
+  mesbox "You need to ask Sandy all the questions."
+  end
+
+hs_sandy_confessed:
+  player "I think I have enough evidence now, you can go for now, but I think you're up to your neck in it!"
+  swap handsand_orb_storage handsand_orb_recording
+  set hs 12
+  objbox handsand_orb_recording "Sandy has told you all he knows. The magical orb is full and needs to be returned to the Wizard in Yanille."
+  end
+
+hs_pickpocket:
+  if slots < 1 -> hs_pickpocket_full
+  if stat thieving < 17 -> end
+  mesbox "You rummage around in Sandy's pockets..."
+  give handsand_sand 1
+  mesbox "You find a small amount of sand."
+  end
+
+hs_pickpocket_full:
+  mesbox "I'd better make room in my inventory first!"
+  end
+
+hs_desk:
+  if slots < 1 -> hs_pickpocket_full
+  if has handsand_rota_sandy -> hs_desk_had
+  give handsand_rota_sandy 1
+  mesbox "You quickly sift through some of the papers on Sandy's desk and find a work rota for Bert."
+  end
+
+hs_desk_had:
+  mesbox "You already have Sandy's original work rota."
+  end
+
+hs_betty:
+  if var hs == 6 -> hs_betty_vial
+  if var hs == 7 -> hs_betty_lens
+  if var hs == 8 -> hs_betty_wonderful
+  if var hs == 9 -> hs_betty_sand
+  if var hs == 10 -> hs_betty_serum
+  if var hs >= 12 -> hs_betty_after
+  end
+
+hs_betty_vial:
+  player "I've come from Yanille, the wizard says you can make Truth Serum?"
+  npc "This is true deary, I'll need an empty vial."
+  ifnot has vial_empty -> hs_betty_no_vial
+  player "I have one here!"
+  take vial_empty 1
+  give handsand_bottle_water 1
+  set hs 7
+  npc "That's good, now you'll need to make a rose tinted lens. Pink dye can be made from red berries in this bottle to make redberry juice, then add white berries. Just use that on a bullseye lens."
+  end
+
+hs_betty_no_vial:
+  player "I'll have to go find one then, I'll be back!"
+  end
+
+hs_betty_lens:
+  if has handsand_rose_lens -> hs_betty_wonderful
+  npc "Hello deary! Have you managed to make that lens yet?"
+  menu
+    "I'm still working on it." -> hs_betty_working
+    "I'm afraid I've forgotten how!" -> hs_betty_forgotten
+
+hs_betty_working:
+  player "I'm still working on it."
+  end
+
+hs_betty_forgotten:
+  player "I'm afraid I've forgotten how!"
+  npc "Pink dye can be made from red berries in the bottle I gave you. Add white berries to make the pink dye and then you just need to use that on a bullseye lens. Good luck!"
+  end
+
+hs_betty_wonderful:
+  npc "Wonderful deary. When you're ready, just stand in the open doorway and focus the light on the empty vial on my desk and I'll pour the serum into it."
+  player "Ok, what does that do?"
+  npc "Why it makes the person who drinks it unable to hide in the shadow of lies. The light of truth will shine!"
+  set handsand_counter_multi 1
+  ifnot var hs == 7 -> end
+  set hs 8
+  mesbox "Betty places a vial on her counter."
+  end
+
+hs_counter:
+  ifnot var hs == 8 -> end
+  take handsand_rose_lens 1
+  give handsand_truthserum 1
+  set handsand_counter_multi 0
+  set hs 9
+  objbox handsand_truthserum "As you focus the light on the vial and betty pours the potion in, the lens heats up and shatters. After a few seconds betty hand you the vial of Truth Serum."
+  end
+
+hs_betty_sand:
+  npc "Ok, now the last ingredient, something personal from the person you need to tell the truth, else it won't work!"
+  ifnot has handsand_sand -> hs_betty_find
+  player "What about this sand straight from his pocket?"
+  npc "That's excellent deary!"
+  take handsand_sand 1
+  set handsand_serum 1
+  set hs 10
+  objbox handsand_sand "You hand the sand and watch Betty sprinkle it in the serum, it fizzes."
+  npc "Don't forget to dilute it in something like tea or coffee."
+  end
+
+hs_betty_find:
+  player "Ok, I'll see if I can find something."
+  end
+
+hs_betty_serum:
+  npc "Hello deary! How did the serum work?"
+  if has handsand_truthserum -> hs_betty_not_tried
+  menu
+    "I've forgotten how to use the serum." -> hs_betty_not_tried
+    "I've lost it!" -> hs_betty_lost
+
+hs_betty_not_tried:
+  player "I haven't tried it yet."
+  npc "Well don't forget to dilute it in a drink or something else bad things might happen."
+  player "Bad things?"
+  npc "Well.... bits might drop off."
+  player "Oh! I... see. I'll remember to dilute it then."
+  end
+
+hs_betty_lost:
+  player "I've lost it!"
+  if slots < 1 -> hs_betty_lost_full
+  npc "That's not a problem, I kept some of it here just in case, here you are!"
+  give handsand_truthserum 1
+  objbox handsand_truthserum "Betty hands you a new vial of truth serum."
+  end
+
+hs_betty_lost_full:
+  npc "That's not a problem, I kept some of it here just in case, but you have no space for it! Come back when you do"
+  end
+
+hs_betty_after:
+  npc "Hello again deary. Come back and tell me what happened when all the fuss is over."
+  player "Ok Betty, I'll be back!"
+  end
+
+hs_redberry:
+  take redberries 1
+  swap handsand_bottle_water handsand_redberry_juice
+  mes "Now you just need to add the white berries to make the pink dye."
+  end
+
+hs_white_berry:
+  take white_berries 1
+  swap handsand_redberry_juice handsand_pink_dye
+  end
+
+hs_lens:
+  take handsand_pink_dye 1
+  swap bullseye_lantern_lens handsand_rose_lens
+  objbox handsand_rose_lens "You have successfully made the rose tinted lens!"
+  end
+
+hs_sand_serum:
+  mesbox "Perhaps you should let Betty do that, it looks tricky."
+  end
+
+hs_mazion:
+  ifnot var hs == 14 -> end
+  if has handsand_wizhead -> hs_mazion_still
+  if var hs_head == 0 -> hs_mazion_first
+  npc "Hello again!"
+  menu
+    "What should I do with the head?" -> hs_mazion_what
+    "I've lost my head!" -> hs_mazion_lost
+
+hs_mazion_first:
+  player "Hello there!"
+  npc "Uh...greetings!"
+  player "Uhh... How do you know my name?"
+  npc "Oh, I like to keep ahead of things."
+  player "Err.. ok. Well, I've been sent from the Wizards' Guild in Yanille. There's been an... incident... Do you have any body parts?"
+  npc "How did you know! I found the most awful thing in my sandpit - a head!"
+  player "Ahhh good! I need to take it back to be buried!"
+  npc "You're very strange, but if it means I get rid of the horrid thing..."
+  if slots < 1 -> hs_mazion_full
+  give handsand_wizhead 1
+  set hs_head 1
+  objbox handsand_wizhead "Mazion gives you the head."
+  end
+
+hs_mazion_full:
+  npc "Or I would if you had any room in your bag!"
+  end
+
+hs_mazion_still:
+  npc "I see you still have that head! Take it back to the Wizards in Yanille!"
+  end
+
+hs_mazion_what:
+  player "What should I do with the head?"
+  npc "It was you that came demanding the head to give to the wizard in the first place! Go back to Yanille with it!"
+  end
+
+hs_mazion_lost:
+  player "I've lost my head!"
+  if slots < 1 -> hs_mazion_lost_full
+  npc "Keep your hair on! You dropped it! Make sure you take it straight back to the wizards else you won't have a leg to stand on."
+  give handsand_wizhead 1
+  objbox handsand_wizhead "Mazion gives you the head."
+  end
+
+hs_mazion_lost_full:
+  npc "You dropped it and you don't have room to carry it now, come back when you do."
+  end

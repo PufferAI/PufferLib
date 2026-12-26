@@ -1,0 +1,822 @@
+# Plague City. Dialogue and flow: lostcity-content quest_elena (scripts/quests/quest_elena/*.rs2) and areas/area_ardougne_west/scripts/
+# {clerk,doors,manhole}.rs2, stage numbers as lostcity's (the cache endstate 29 is lostcity's elena_complete). Checked against wiki Plague City.
+# OSRS where it differs (live cache locs and varbits, wiki Plague City walkthrough): the mud patch is the multiloc plaguemudpatch2
+# (plaguecity_dug_mud_pile: soft mud, then a Dug hole whose Climb-down drops into the sewer), the grill in front of the sewer pipe is the
+# multiloc plague_grill (plaguecity_pipe: 1 rope tied, 2 grill pulled off) and must be tried first (plaguecity_checked_grill, wiki "After
+# pulling on it to no avail, use a rope on the pipe"), Edmond follows into the sewer (edmond_top / edmond_bottom on
+# plaguecity_can_see_edmond_up_top) and is home again once Elena is free, Elena then waits at home (elena2 on plaguecity_elena_at_home).
+# Landings from the live map (2009scape PlagueCityListeners on the same sewer): the dug hole 2518 9759, the mud pile Edmond's garden 2566 3332,
+# the pipe 2529 3304 beside the West Ardougne manhole, the manhole 2514 9739 in front of the pipe. The open manhole (plaguemanholeopen) has no
+# world.bin def, so Open on the closed manhole climbs down at once. Doors a quest gates move the agent through with no open animation.
+# The hangover cure recipe is lostcity cakes.rs2 (chocolate dust into a bucket of milk, then snape grass). Rewards: wiki Plague City (1 QP,
+# 2,425 Mining XP, an Ardougne teleport scroll, the gas mask kept). The scroll's Read sets stage 30; the Ardougne Teleport spell itself is out of
+# the world's spellbook (skill_rows.tsv: quest-gated, no gate).
+quest quest_plaguecity
+world elena_picture dwellberries bucket_water rope chocolate_dust bucket_milk snape_grass
+area pc_house_in 2532 3268 2541 3271 0
+area pc_house_in_e 2540 3272 2540 3272 0
+
+on talk edmond -> pc_edmond
+on talk alrena -> pc_alrena
+on oploc alrenascupboardshut "Open" -> pc_cupboard
+on useloc bucket_water plague_mud -> pc_water
+on useloc spade plague_mud -> pc_dig
+on oploc plague_hole "Climb-down" -> pc_hole
+on oploc plaguemudpile "Climb" -> pc_mudpile
+on oploc plague_grill_vis "Open" -> pc_grill
+on useloc rope plague_grill_vis -> pc_rope
+on useloc rope plaguesewerpipe_open -> pc_rope
+on oploc plaguesewerpipe_open "Climb-up" -> pc_pipe
+on oploc plaguemanholeclosed "Open" -> pc_manhole
+on talk jethick_vis -> pc_jethick
+on oploc rehnisondoorshut "Open" -> pc_rehnison_door
+on talk ted_rehnison -> pc_rehnisons
+on talk martha_rehnison -> pc_rehnisons
+on talk milli -> pc_milli
+on talk billy_rehnison -> pc_billy
+on oploc plagueelenadoorshut_cross_vis "Open" -> pc_house_door
+on talk clerk -> pc_clerk
+on oploc bravekdoorshut "Open" -> pc_bravek_door
+on talk bravek -> pc_bravek
+on usenpc hangover_cure bravek -> pc_bravek_cure_used
+on useheld chocolate_dust bucket_milk -> pc_choc_milk
+on useheld snape_grass chocolaty_milk -> pc_cure
+on oploc plaguekeybarrel "Search" -> pc_barrel
+on oploc elenagateshut "Open" -> pc_cell
+on useloc elenakey elenagateshut -> pc_cell_key
+on talk elenap_vis -> pc_elena
+on opheld ardougnescroll "Read" -> pc_scroll
+
+pc_edmond:
+  if var sote == 10 -> sote_edmond_remind
+  if status quest_songoftheelves unstarted & status quest_mourningsendpart2 done & status quest_makinghistory done -> sote_edmond_offer
+  if var progress >= 29 -> pc_edmond_done
+  if var progress == 28 -> pc_edmond_reward
+  if var progress >= 10 -> pc_edmond_searching
+  if var progress == 9 -> pc_edmond_pull
+  if var progress == 8 -> pc_edmond_grill
+  if var progress >= 2 -> pc_edmond_mask
+  if var progress == 1 -> pc_edmond_berries
+  player "Hello old man."
+  mesbox "The man looks upset."
+  player "What's wrong?"
+  npc "I've got to find my daughter. I pray that she is still alive..."
+  menu
+    "What's happened to her?" -> pc_edmond_what
+    "Well, good luck finding her." -> pc_edmond_luck
+
+pc_edmond_luck:
+  player "Well, good luck finding her."
+  end
+
+pc_edmond_what:
+  player "What's happened to her?"
+  npc "Elena's a missionary and a healer. Three weeks ago she managed to cross the Ardougne wall."
+  npc "No one's allowed to cross the wall in case they spread the plague, but after hearing the screams of suffering, she felt she had to help."
+  npc "She said she'd be gone for a few days, but we've heard nothing since."
+  menu
+    "Tell me more about the plague." -> pc_edmond_plague
+    "Can I help find her?" -> pc_edmond_help
+    "I'm sorry, I have to go." -> pc_edmond_go
+
+pc_edmond_plague:
+  player "Tell me more about the plague."
+  npc "The mourners can tell you more than me, they're the only ones allowed to cross the border. I do know the plague is a horrible way to go... That's why Elena felt she had to go help."
+  menu
+    "Can I help find her?" -> pc_edmond_help
+    "I'm sorry, I have to go." -> pc_edmond_go
+
+pc_edmond_go:
+  player "I'm sorry, I have to go."
+  npc "Okay, then, goodbye."
+  end
+
+pc_edmond_help:
+  player "Can I help find her?"
+  npc "Really, would you? I've been working on a plan to get over the wall, but I'm too old and tired to carry it through."
+  npc "If you're going over, the first thing you'll need is protection. My wife made a special gasmask for Elena with dwellberries rubbed into it."
+  npc "Dwellberries help repel the virus. We need some more though..."
+  player "Where can I find these Dwellberries?"
+  set progress 1
+  npc "The only place I know is McGrubor's Wood to the north."
+  player "Okay, I'll go get some."
+  end
+
+pc_edmond_berries:
+  player "Hello Edmond."
+  npc "Have you got the dwellberries?"
+  if has dwellberries -> pc_edmond_berries_yes
+  player "Sorry, I'm afraid not."
+  npc "You'll probably find them in McGrubor's Wood to the north."
+  end
+
+pc_edmond_berries_yes:
+  player "Yes, I have some here."
+  npc "Take them to my wife Alrena."
+  end
+
+pc_edmond_mask:
+  player "Hi Edmond, I've got the gas mask now."
+  npc "Good stuff, now for the digging. Beneath are the Ardougne sewers. There you'll find access to West Ardougne."
+  ifnot var progress == 2 -> pc_edmond_mask_soil
+  set progress 3
+  goto pc_edmond_mask_soil
+
+pc_edmond_mask_soil:
+  npc "The problem is the soil is rock hard. You'll need to pour on some buckets of water to soften it up. I'll keep an eye out for the mourners."
+  end
+
+pc_edmond_grill:
+  player "Edmond, I can't get through to West Ardougne! There's an iron grill blocking my way. I can't pull it off alone."
+  npc "If you get some rope you could tie to the grill, then we could both pull it from here."
+  end
+
+pc_edmond_pull:
+  player "I've tied the other end of this rope to the grill."
+  mesbox "Edmond gets a good grip on the rope. Together you tug the rope. You hear a clunk as you both fly backwards..."
+  npc "That's done the job."
+  npc "Remember to always wear the gasmask, otherwise you'll die over there for certain... Please bring my Elena back safe and sound."
+  set plaguecity_pipe 2
+  set progress 10
+  end
+
+pc_edmond_searching:
+  player "Hello."
+  npc "Have you found Elena yet?"
+  player "Not yet, it's a big city over there."
+  npc "I hope it's not too late."
+  end
+
+pc_edmond_reward:
+  npc "Thank you, thank you! Elena beat you back by minutes. Now I said I'd give you a reward. What can I give you as a reward I wonder? Here take this magic scroll, I have little use for it but it may help you."
+  npc "Now I'd recommend you go and see Elena. She'll want to thank you herself. She lives in the house opposite ours."
+  take elena_picture all
+  take elenakey all
+  take warrant all
+  take scruffy_note all
+  take turnip_book all
+  give ardougnescroll 1
+  complete
+  end
+
+pc_edmond_done:
+  player "Hello there."
+  npc "Ah hello. Thank you again for rescuing my daughter."
+  ifnot var progress == 29 -> pc_edmond_np
+  if has ardougnescroll -> pc_edmond_np
+  menu
+    "Do you have any more of those scrolls?" -> pc_edmond_scroll
+    "No problem." -> pc_edmond_np
+
+pc_edmond_scroll:
+  player "Do you have any more of those scrolls?"
+  give ardougnescroll 1
+  npc "Yes, here you go."
+  end
+
+pc_edmond_np:
+  player "No problem."
+  end
+
+pc_alrena:
+  if var progress >= 28 -> pc_alrena_done
+  if var progress >= 9 -> pc_alrena_word
+  if var progress == 8 -> pc_alrena_tunnel
+  if var progress == 7 -> pc_alrena_mourner
+  if var progress >= 2 -> pc_alrena_digging
+  if var progress == 1 -> pc_alrena_berries
+  player "Hello Madam."
+  npc "Oh, hello there."
+  player "Are you ok?"
+  npc "Not too bad... I've just got some troubles on my mind..."
+  end
+
+pc_alrena_berries:
+  player "Hello, Edmond has asked me to help find your daughter."
+  npc "Yes he told me. I've begun making your special gas mask, but I need some dwellberries to finish it."
+  if has dwellberries -> pc_alrena_mask
+  player "I'll try to get some."
+  npc "The best place to look is in McGrubor's Wood to the north."
+  end
+
+pc_alrena_mask:
+  player "Yes I've got some here."
+  objbox dwellberries "You give the dwellberries to Alrena."
+  mes "Alrena crushes the berries into a smooth paste."
+  delay 2
+  mes "She then smears the paste over a strange mask."
+  delay 2
+  set progress 2
+  take dwellberries 1
+  give gasmask 1
+  npc "There we go, all done. While in West Ardougne you must wear this at all times, or you'll never make it back."
+  objbox gasmask "Alrena has given you a gas mask."
+  npc "While you two are digging, I'll make a spare mask. I'll hide it in the cupboard incase the mourners come in."
+  end
+
+pc_alrena_digging:
+  player "Hello Alrena."
+  npc "Hello darling, how's that tunnel coming along?"
+  player "We're getting there..."
+  npc "Well I'm sure you're quicker than Edmond."
+  player "I just need to soften the soil and then we'll start digging."
+  npc "If you lose your protective clothing, I've made a spare set. They're hidden in the cupboard incase the mourners come in."
+  end
+
+pc_alrena_mourner:
+  player "Hello again Alrena."
+  npc "How's the tunnel going?"
+  player "I'm getting there."
+  npc "One of the mourners has been sniffling around asking questions about you and Edmond, you should keep an eye out for him."
+  player "Ok, thanks Alrena"
+  end
+
+pc_alrena_tunnel:
+  player "Hello Alrena."
+  npc "Hi, have you managed to get through to West Ardougne?"
+  player "Not yet, but I should be going soon."
+  npc "Make sure you wear your mask while you are over there! I can't think of a worse way to die."
+  end
+
+pc_alrena_word:
+  player "Hello Alrena."
+  npc "Hello, any word on Elena?"
+  player "Not yet I'm afraid."
+  end
+
+pc_alrena_done:
+  npc "Thank you for rescuing my daughter! Elena has told me of your bravery entering a house that could have been plague infected. I can't thank you enough!"
+  end
+
+pc_cupboard:
+  ifnot var progress >= 2 -> pc_cupboard_empty
+  if has gasmask -> pc_cupboard_empty
+  if worn gasmask -> pc_cupboard_empty
+  give gasmask 1
+  objbox gasmask "You find a protective mask."
+  end
+
+pc_cupboard_empty:
+  mes "You search the cupboard but you find nothing."
+  end
+
+pc_water:
+  ifnot var progress >= 3 -> pc_water_why
+  ifnot var progress < 7 -> pc_water_enough
+  take bucket_water 1
+  give bucket_empty 1
+  add progress 1
+  if var progress == 7 -> pc_water_soft
+  mesbox "You pour the water onto the soil. The soil softens slightly."
+  end
+
+pc_water_soft:
+  mesbox "You pour water onto the soil. The soil is now soft enough to dig into."
+  end
+
+pc_water_why:
+  mesbox "You see no reason to do that at the moment."
+  end
+
+pc_water_enough:
+  mesbox "You don't need to pour any more water. The soil is soft enough already."
+  end
+
+pc_dig:
+  if status quest_biohazard started -> pc_dig_filled
+  ifnot var progress >= 7 -> pc_dig_hard
+  objbox spade "You dig deep into the soft soil... Suddenly it crumbles away!"
+  if var progress >= 8 -> pc_dig_fall
+  set progress 8
+  goto pc_dig_fall
+
+pc_dig_fall:
+  set plaguecity_dug_mud_pile 1
+  set plaguecity_can_see_edmond_up_top 1
+  tele 2518 9759 0
+  mesbox "You fall through... ...you land in the sewer. Edmond follows you down the hole."
+  end
+
+pc_dig_hard:
+  objbox spade "You dig the soil... The ground is rather hard."
+  end
+
+pc_dig_filled:
+  objbox spade "The ground's been filled in and packed hard."
+  end
+
+pc_hole:
+  mes "You climb down the tunnel into the sewer."
+  delay 0
+  tele 2518 9759 0
+  end
+
+pc_mudpile:
+  delay 0
+  mes "You climb up the mud pile."
+  tele 2566 3332 0
+  end
+
+pc_grill:
+  ifnot var progress == 8 -> pc_grill_blocked
+  set plaguecity_checked_grill 1
+  mesbox "The grill is too secure. You can't pull it off alone."
+  end
+
+pc_grill_blocked:
+  mesbox "There is a grill blocking your way."
+  end
+
+pc_rope:
+  ifnot var progress == 8 -> pc_rope_nothing
+  ifnot var plaguecity_checked_grill == 1 -> pc_rope_first
+  take rope 1
+  set plaguecity_pipe 1
+  set progress 9
+  objbox rope "You tie the end of the rope to the sewer pipe's grill."
+  end
+
+pc_rope_first:
+  player "Maybe I should try opening it first."
+  end
+
+pc_rope_nothing:
+  mes "Nothing interesting happens."
+  end
+
+pc_pipe:
+  ifnot var progress >= 10 -> pc_grill_blocked
+  ifnot worn gasmask -> pc_pipe_mask
+  mes "You climb through the sewer pipe."
+  delay 3
+  tele 2529 3304 0
+  end
+
+pc_pipe_mask:
+  if var progress >= 29 -> pc_pipe_mask_done
+  npc edmond "I can't let you enter the city without your gas mask on."
+  end
+
+pc_pipe_mask_done:
+  mesbox "You should wear your gas mask before entering West Ardougne."
+  end
+
+pc_manhole:
+  mes "You pull back the manhole cover."
+  mes "You climb down through the manhole."
+  delay 0
+  tele 2514 9739 0
+  end
+
+pc_jethick:
+  ifnot var progress >= 10 -> pc_jethick_plain
+  ifnot var progress < 21 -> pc_jethick_newcomers
+  npc "Hello, I don't recognise you. We don't get many newcomers around here."
+  menu
+    "I'm looking for a woman from East Ardougne." -> pc_jethick_woman
+    "So who's in charge here?" -> pc_jethick_charge
+
+pc_jethick_plain:
+  npc "Hello, I don't recognise you. We don't get many newcomers around here."
+  end
+
+pc_jethick_newcomers:
+  npc "Hello. We don't get many newcomers around here."
+  end
+
+pc_jethick_woman:
+  player "I'm looking for a woman from East Ardougne."
+  npc "East Ardougnian women are easier to find in East Ardougne. Not many would come to West Ardougne to find one. Any particular woman you have in mind?"
+  player "Yes, a lady called Elena."
+  npc "What does she look like?"
+  ifnot has elena_picture -> pc_jethick_hair
+  objbox elena_picture "You show the picture to Jethick."
+  set progress 20
+  npc "Ah yes, I recognise her. She was over here to help aid plague victims."
+  npc "I think she is staying over with the Rehnison family. They live in the small timbered building at the far north side of town."
+  npc "I've not seen her around here in a while mind you."
+  if has turnip_book -> end
+  npc "I don't suppose you could run me a little errand while you're over there? I borrowed this book from them, can you return it?"
+  give turnip_book 1
+  objbox turnip_book "Jethick gives you a book."
+  end
+
+pc_jethick_hair:
+  player "Um... brown hair, in her twenties..."
+  npc "Hmmm, that doesn't narrow it down a huge amount... I'll need to know more than that."
+  end
+
+pc_jethick_charge:
+  player "So who's in charge here?"
+  npc "Well, King tyras has wandered off in to the west kingdom. He doesn't care about the mess he's left here. The city warder Bravek is in charge at the moment. He's not much better."
+  end
+
+pc_rehnison_door:
+  if side north -> pc_rehnison_pass
+  if var progress >= 21 -> pc_rehnison_pass
+  npc ted_rehnison "Go away. We don't want any."
+  ifnot var progress == 20 -> end
+  ifnot has turnip_book -> end
+  player "I'm a friend of Jethick's, I have come to return a book he borrowed."
+  npc ted_rehnison "Oh... Why didn't you say, come in then."
+  set progress 21
+  pass
+  take turnip_book 1
+  objbox turnip_book "You hand the book to Ted as you enter."
+  npc ted_rehnison "Thanks, I've been missing that."
+  end
+
+pc_rehnison_pass:
+  pass
+  end
+
+pc_rehnisons:
+  if var progress >= 28 -> pc_rehnisons_safe
+  if var progress >= 23 -> pc_rehnisons_luck
+  ifnot var progress >= 21 -> end
+  player "Hi, I hear a woman called Elena is staying here."
+  npc "Yes she was staying here, but slightly over a week ago she was getting ready to go back."
+  ifnot var progress == 21 -> pc_rehnisons_milli
+  set progress 22
+  goto pc_rehnisons_milli
+
+pc_rehnisons_milli:
+  npc "However she never managed to leave. My daughter Milli was playing near the west wall when she saw some shadowy figures jump out and grab her. Milli is upstairs if you wish to speak to her."
+  end
+
+pc_rehnisons_luck:
+  npc "Any luck with finding Elena yet?"
+  player "Not yet..."
+  npc "I wish you luck, she did a lot for us."
+  end
+
+pc_rehnisons_safe:
+  npc "Any luck finding Elena yet?"
+  player "Yes, she is safe at home now."
+  npc "That's good to hear, she helped us a lot."
+  end
+
+pc_milli:
+  if var progress >= 28 -> pc_milli_safe
+  if var progress >= 23 -> pc_milli_looking
+  if var progress == 22 -> pc_milli_tell
+  ifnot var progress == 21 -> end
+  player "Hello."
+  mes "Milli ignores you."
+  end
+
+pc_milli_tell:
+  player "Hello. Your parents say you saw what happened to Elena..."
+  npc "*sniff* Yes I was near the south east corner when I saw Elena walking by."
+  npc "I was about to run to greet her when some men jumped out. Shoved a sack over her head and dragged her into a building."
+  set progress 23
+  player "Which building?"
+  npc "It was the mossy windowless building in that south east corner of West Ardougne."
+  end
+
+pc_milli_looking:
+  npc "Have you found Elena yet?"
+  player "No... I am still looking."
+  npc "I hope you find her... She was nice."
+  end
+
+pc_milli_safe:
+  npc "Have you found Elena yet?"
+  player "Yes, she's safe at home now."
+  npc "I hope she comes and visits sometime."
+  player "Maybe."
+  end
+
+pc_billy:
+  mes "Billy isn't interested in talking."
+  end
+
+pc_house_door:
+  if in pc_house_in -> pc_rehnison_pass
+  if in pc_house_in_e -> pc_rehnison_pass
+  if var progress >= 28 -> pc_rehnison_pass
+  if var progress == 27 & has warrant -> pc_house_warrant
+  mesbox "The door won't open. You notice a black cross on the door."
+  npc mourner_elena_guard_vis "I'd stand away from there. That black cross means that house has been touched by the plague."
+  ifnot var progress == 23 -> end
+  menu
+    "But I think a kidnap victim is in here." -> pc_house_victim
+    "I fear not a mere plague." -> pc_house_fear
+    "Thanks for the warning." -> pc_house_thanks
+
+pc_house_warrant:
+  npc mourner_elena_guard_vis "I'd stand away from there. That black cross means that house has been touched by the plague."
+  player "I have a warrant from Bravek to enter here."
+  npc mourner_elena_guard_vis "This is highly irregular. Please wait while I speak to the Head Mourner."
+  pass
+  mesbox "You wait until the mourner's back is turned and sneak into the building."
+  end
+
+pc_house_victim:
+  player "But I think a kidnap victim is in here."
+  npc mourner_elena_guard_vis "Sounds unlikely, even kidnappers wouldn't go in there. Even if someone is in there, they're probably dead by now."
+  menu
+    "Good point." -> pc_house_good
+    "I want to check anyway." -> pc_house_check
+
+pc_house_good:
+  player "Good point."
+  end
+
+pc_house_check:
+  player "I want to check anyway."
+  npc mourner_elena_guard_vis "You don't have clearance to go in there."
+  goto pc_house_clearance
+
+pc_house_fear:
+  player "I fear not a mere plague."
+  npc mourner_elena_guard_vis "That's irrelevant. You don't have clearance to go in there."
+  goto pc_house_clearance
+
+pc_house_clearance:
+  player "How do I get clearance?"
+  npc mourner_elena_guard_vis "Well you'd need to apply to the head mourner, or I suppose Bravek the city warder."
+  set progress 24
+  npc mourner_elena_guard_vis "I wouldn't get your hopes up though."
+  end
+
+pc_house_thanks:
+  player "Thanks for the warning."
+  end
+
+pc_clerk:
+  if var progress == 25 -> pc_clerk_see
+  npc "Hello, welcome to the Civic Office of West Ardougne. How can I help you?"
+  ifnot var progress == 24 -> pc_clerk_menu2
+  menu
+    "I need permission to enter a plague house." -> pc_clerk_permission
+    "Who is through that door?" -> pc_clerk_door
+    "I'm just looking thanks." -> pc_clerk_looking
+
+pc_clerk_menu2:
+  menu
+    "Who is through that door?" -> pc_clerk_door
+    "I'm just looking thanks." -> pc_clerk_looking
+
+pc_clerk_door:
+  player "Who is through that door?"
+  npc "The city warder Bravek is in there."
+  player "Can I go in?"
+  if var progress == 24 -> pc_clerk_urgent_menu
+  if var progress >= 26 -> pc_clerk_suppose
+  npc "He has asked not to be disturbed."
+  end
+
+pc_clerk_suppose:
+  npc "I suppose so."
+  end
+
+pc_clerk_urgent_menu:
+  npc "He has asked not to be disturbed."
+  menu
+    "This is urgent though!" -> pc_clerk_urgent
+    "Ok I will leave him alone." -> pc_clerk_leave
+
+pc_clerk_looking:
+  player "I'm just looking thanks."
+  end
+
+pc_clerk_permission:
+  player "I need permission to enter a plague house."
+  npc "Rather you than me! Well, the mourners normally deal with that stuff, you should speak to them. Their headquarters are right near the city gate."
+  menu
+    "I'll try asking them then." -> pc_clerk_ask
+    "Surely you don't let them run everything for you?" -> pc_clerk_surely
+    "This is urgent though!" -> pc_clerk_urgent
+
+pc_clerk_ask:
+  player "I'll try asking them then."
+  end
+
+pc_clerk_surely:
+  player "Surely you don't let them run everything for you?"
+  npc "Well, they do know what they're doing here. If they did start doing something badly Bravek, the city warder, would have the power to override. I can't see that happening though."
+  menu
+    "I'll try asking them then." -> pc_clerk_ask
+    "Can I speak to Bravek anyway?" -> pc_clerk_anyway
+
+pc_clerk_anyway:
+  player "Can I speak to Bravek anyway?"
+  goto pc_clerk_urgent_menu
+
+pc_clerk_leave:
+  player "Ok I will leave him alone."
+  end
+
+pc_clerk_urgent:
+  player "This is urgent though!"
+  npc "I'll see what I can do I suppose."
+  npc "Mr Bravek there's someone here who really needs to speak to you."
+  set progress 25
+  npc bravek "I suppose they can come in then. If they keep it short."
+  end
+
+pc_clerk_see:
+  npc "Bravek will see you now but keep it short!"
+  player "Thanks, I won't take much of his time."
+  end
+
+pc_bravek_door:
+  if var progress >= 25 -> pc_rehnison_pass
+  npc bravek "Go away, I'm busy! I'm... Umm... In a meeting!"
+  end
+
+pc_bravek:
+  if var progress >= 27 -> pc_bravek_thanks
+  if var progress == 26 -> pc_bravek_cure
+  ifnot var progress == 25 -> end
+  npc "My head hurts! I'll speak to you another day..."
+  menu
+    "This is really important though!" -> pc_bravek_important
+    "Ok, goodbye." -> pc_bravek_bye
+
+pc_bravek_bye:
+  player "Ok, goodbye."
+  end
+
+pc_bravek_important:
+  player "This is really important though!"
+  npc "I can't possibly speak to you with my head spinning like this... I went a bit heavy on the drink again last night. Curse my herbalist, she made the best hang over cures. Darn inconvenient of her catching the plague."
+  menu
+    "Ok, goodbye." -> pc_bravek_bye
+    "You shouldn't drink so much then!" -> pc_bravek_drink
+    "Do you know what is in the cure?" -> pc_bravek_recipe
+
+pc_bravek_drink:
+  player "You shouldn't drink so much then!"
+  npc "Well position of responsibility are hard, I need something to take my mind off things... Especially with the problems this place has."
+  menu
+    "Ok, goodbye" -> pc_bravek_bye
+    "Do you know what is in the cure?" -> pc_bravek_recipe
+    "I don't think drink is the solution." -> pc_bravek_solution
+
+pc_bravek_solution:
+  player "I don't think drink is the solution."
+  npc "*uurgh* My head still hurts too much to think straight. Oh for one of Trudi's hangover cures..."
+  end
+
+pc_bravek_recipe:
+  player "Do you know what is in the cure?"
+  npc "Hmmm let me think... Ouch! Thinking isn't clever. Ah here, she did scribble it down for me."
+  set progress 26
+  give scruffy_note 1
+  objbox scruffy_note "Bravek hands you a tatty piece of paper."
+  end
+
+pc_bravek_cure_used:
+  ifnot var progress == 26 -> pc_rope_nothing
+  goto pc_bravek_cure
+
+pc_bravek_cure:
+  npc "*uurgh* My head still hurts too much to think straight. Oh for one of Trudi's hangover cures..."
+  ifnot has hangover_cure -> end
+  player "Try this."
+  take hangover_cure 1
+  set progress 27
+  objbox hangover_cure "You give Bravek the hangover cure. Bravek gulps down the foul-looking liquid."
+  npc "Ooh that's much better! Thanks, that's the clearest my head has felt in a month. Ah now, what was it you wanted me to do for you?"
+  player "I need to rescue a kidnap victim called Elena. She's being held in a plague house, I need permission to enter."
+  goto pc_bravek_mourners
+
+pc_bravek_thanks:
+  npc "Thanks again for the hangover cure."
+  ifnot var progress == 27 -> pc_bravek_whisky
+  if has warrant -> pc_bravek_whisky
+  npc "Ah now what was it you wanted me to do for you?"
+  player "I need to rescue Elena. She's now a kidnap victim! She's being held in a plague house, I need permission to enter."
+  goto pc_bravek_mourners
+
+pc_bravek_whisky:
+  player "Not a problem, happy to help out."
+  npc "I'm just having a little drop of whisky, then I'll feel really good."
+  end
+
+pc_bravek_mourners:
+  npc "Well the mourners deal with that sort of thing..."
+  menu
+    "Ok, I'll go speak to them." -> pc_bravek_speak
+    "Is that all anyone says around here?" -> pc_bravek_all
+    "They won't listen to me!" -> pc_bravek_listen
+
+pc_bravek_speak:
+  player "Ok, I'll go speak to them."
+  end
+
+pc_bravek_all:
+  player "Is that all anyone says around here?"
+  npc "Well, they know best about plague issues."
+  menu
+    "Don't you want to take an interest in it at all?" -> pc_bravek_interest
+    "They won't listen to me!" -> pc_bravek_listen
+
+pc_bravek_interest:
+  player "Don't you want to take an interest in it at all?"
+  npc "Nope I don't wish to take a deep interest in plagues. That stuff is too scary for me!"
+  menu
+    "I see why people say you're a weak leader." -> pc_bravek_weak
+    "Okay, I'll talk to the mourners." -> pc_bravek_talk
+    "They won't listen to me!" -> pc_bravek_listen
+
+pc_bravek_weak:
+  player "I see why people say you're a weak leader."
+  npc "Bah, people always criticise their leaders but delegating is the only way to lead. I delegate all plague issues to the mourners."
+  player "This whole city is a plague issue!"
+  end
+
+pc_bravek_talk:
+  player "Okay, I'll talk to the mourners."
+  end
+
+pc_bravek_listen:
+  player "They won't listen to me!"
+  player "They say I'm not properly equipped to go in the house, though I do have a very effective gas mask."
+  npc "Hmmm, well I guess they're not taking the issue of a kidnapping seriously enough. They do go a bit far sometimes."
+  npc "I've heard of Elena, she has helped us a lot... Okay, I'll give you this warrant to enter the house."
+  give warrant 1
+  objbox warrant "Bravek hands you a warrant."
+  end
+
+pc_choc_milk:
+  take chocolate_dust 1
+  take bucket_milk 1
+  give chocolaty_milk 1
+  objbox chocolaty_milk "You mix the chocolate into the bucket."
+  end
+
+pc_cure:
+  take snape_grass 1
+  take chocolaty_milk 1
+  give hangover_cure 1
+  objbox hangover_cure "You mix the snape grass into the bucket."
+  end
+
+pc_barrel:
+  ifnot var progress == 27 -> pc_barrel_empty
+  if has elenakey -> pc_barrel_empty
+  give elenakey 1
+  objbox elenakey "You find a small key in the barrel."
+  end
+
+pc_barrel_empty:
+  mes "The barrel is empty."
+  end
+
+pc_cell:
+  if side east -> pc_rehnison_pass
+  if var progress >= 28 -> pc_rehnison_pass
+  ifnot has elenakey -> pc_cell_locked
+  mesbox "You unlock the door."
+  pass
+  end
+
+pc_cell_key:
+  pass
+  end
+
+pc_cell_locked:
+  mesbox "The door is locked."
+  npc elenap_vis "Hey get me out of here please!"
+  player "I would do but I don't have a key."
+  npc elenap_vis "I think there may be one around somewhere. I'm sure I heard them stashing it somewhere."
+  menu
+    "Have you caught the plague?" -> pc_cell_plague
+    "Okay, I'll look for it." -> pc_cell_look
+
+pc_cell_plague:
+  player "Have you caught the plague?"
+  npc elenap_vis "No, I have none of the symptoms."
+  player "Strange, I was told this house was plague infected."
+  npc elenap_vis "I suppose that was a cover up by the kidnappers."
+  end
+
+pc_cell_look:
+  player "Okay, I'll look for it."
+  end
+
+pc_elena:
+  player "Hi, you're free to go! Your kidnappers don't seem to be about right now."
+  npc "Thank you, being kidnapped was so inconvenient. I was on my way back to East Ardougne with some samples, I want to see if I can diagnose a cure for this plague."
+  player "Well you can leave via the manhole in the middle of the city."
+  set progress 28
+  set plaguecity_elena_at_home 1
+  set plaguecity_can_see_edmond_up_top 0
+  npc "Go and see my father, I'll make sure he adequately rewards you."
+  end
+
+pc_scroll:
+  ifnot var progress == 29 -> pc_scroll_burn
+  objbox ardougnescroll "You memorise what is written on the scroll."
+  set progress 30
+  take ardougnescroll 1
+  mesbox "You can now cast the Ardougne Teleport spell provided you have the required runes and magic level."
+  end
+
+pc_scroll_burn:
+  take ardougnescroll 1
+  mesbox "The scroll bursts into flame."
+  end

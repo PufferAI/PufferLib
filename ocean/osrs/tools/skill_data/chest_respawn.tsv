@@ -1,0 +1,15 @@
+# page	respawn ticks (- = not a whole tick count, SKILL_NONE16; a fractional wiki time rounds up to the next tick)	source
+# Chests whose Thieving info has no time. wiki Thieving Thievable chests Respawn Time column, seconds / 0.6.
+Chest (10 coins)	6	wiki Thieving Thievable chests: 3.5 seconds (5.83 ticks), rounded up
+Chest (nature runes)	14	wiki Thieving Thievable chests: 8 seconds (13.3 ticks), rounded up
+Chest (Isle of Souls Dungeon)	2	wiki Thieving Thievable chests: 1.2 seconds
+Rusty chest	0	wiki Thieving Thievable chests: 0 seconds
+Chest (50 coins)	75	wiki Thieving Thievable chests: 45 seconds
+Chest (steel arrowtips)	125	wiki Thieving Thievable chests: 75 seconds
+Tarnished chest	0	wiki Thieving Thievable chests: 0 seconds
+Chest (Chaos Druid Tower)	200	wiki Thieving Thievable chests: blood runes chest 120 seconds
+Stone chest	0	wiki Thieving Thievable chests: 0 seconds
+Chest (Ardougne Castle)	400	wiki Thieving Thievable chests: 240 seconds
+Reinforced chest	0	wiki Thieving Thievable chests: 0 seconds
+Chest (Dorgesh-Kaan Rich)	500	wiki Thieving Thievable chests: 300 seconds
+Chest (Rogues' Castle)	34	wiki Thieving Thievable chests: 20.4 seconds

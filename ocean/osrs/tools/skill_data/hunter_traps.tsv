@@ -1,0 +1,3 @@
+# trap obj gameval	hunter level	set loc	failed loc	source
+hunting_ojibway_bird_snare	1	hunting_ojibway_trap	hunting_ojibway_trap_broken	wiki Bird snare (level 1 creatures); cache loc ops Dismantle/Investigate (set), Dismantle/Reset (failed)
+hunting_box_trap	27	hunting_boxtrap_empty	hunting_boxtrap_failed	wiki Box trap (Hunter 27 to lay); cache loc ops Dismantle/Investigate (set), Dismantle/Reset (failed)

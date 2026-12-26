@@ -1,0 +1,13 @@
+# npc gameval	source  (gen_world_econ.c: these traders also serve their Trade op across a counter within ap range 2)
+cassie	OpenRune db69cb0 content/areas/city/falador FaladorShopkeepersScript.kt onCounterTrade, CounterNpcs.kt COUNTER_RANGE = 2
+flynn	OpenRune db69cb0 content/areas/city/falador FaladorShopkeepersScript.kt onCounterTrade, CounterNpcs.kt COUNTER_RANGE = 2
+wayne	OpenRune db69cb0 content/areas/city/falador FaladorShopkeepersScript.kt onCounterTrade, CounterNpcs.kt COUNTER_RANGE = 2
+herquin	OpenRune db69cb0 content/areas/city/falador FaladorShopkeepersScript.kt onCounterTrade, CounterNpcs.kt COUNTER_RANGE = 2
+generalshopkeeper4	OpenRune db69cb0 content/areas/city/falador FaladorShopkeepersScript.kt GENERAL_STORE_STAFF onCounterTrade
+generalassistant4	OpenRune db69cb0 content/areas/city/falador FaladorShopkeepersScript.kt GENERAL_STORE_STAFF onCounterTrade
+poh_garden_supplier	OpenRune db69cb0 content/areas/city/falador FaladorShopkeepersScript.kt onCounterTrade
+grum	OpenRune db69cb0 content/areas/city/port-sarim PortSarimShopkeepersScript.kt onTradeAcross, ReachAcross.kt ACROSS_RANGE = 2
+poh_sawmill_opp	OpenRune db69cb0 content/other/sawmill SawmillOperatorScript.kt onApNpc4 approach, APPROACH_RANGE = 2
+prif_sawmill_operator	OpenRune db69cb0 content/other/sawmill SawmillOperatorScript.kt onApNpc4 approach, APPROACH_RANGE = 2
+auburn_sawmill_operator	OpenRune db69cb0 content/other/sawmill SawmillOperatorScript.kt onApNpc4 approach, APPROACH_RANGE = 2
+slayer_master_7	wiki Krystilia: locked in the Edgeville jail cell, every tile beside her spawn behind the cell wall; her Trade answers through the bars

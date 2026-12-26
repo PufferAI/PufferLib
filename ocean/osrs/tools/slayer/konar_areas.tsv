@@ -1,0 +1,64 @@
+# Konar quo Maten task areas: cache dbtable slayer_area area_id -> the bounding rectangles x0:y0:x1:y1:plane0:plane1 of each polygon of the OpenRune
+# area of that place (.data/raw-cache/map/area/<file>.toml, db69cb0; an L-shaped polygon as its two rectangles). Places without one: their map squares
+# where world.bin spawns their task's monsters (smoke devils 36-37,147; Molch and its Lizardman Temple; the Lizardman Settlement and its caves),
+# the Lizardman Canyon as OpenRune multiway.toml Lizardman canyons widened to the canyon's lizardman spawns (to x 1525), the Poison Waste Dungeon
+# widened to its warped creature spawns (to y 4342). Vampyrium (The Blood Moon Rises) and Wyrmscraig (62 Sailing) have no source polygon and no
+# world.bin spawn of their tasks: no task lands there.
+# access: what Konar's location roll needs of the player (wiki Konar quo Maten, Tasks: "If the player has not completed the quest that unlocks the
+# respective area, then the task will never be directed there"; per place from its wiki page Requirements and Transportation): quest suffixes of
+# OSRS_QUEST_ done, or :started (a gate on partial progress takes the quest started), and stat:level on the base level, comma-joined (all needed),
+# - for none. Unsettled on the wiki: Death Plateau (none), the Abyss (the world's own Abyss unlock, Enter the Abyss), Slepe (Morytania: Priest in Peril).
+# area_id	openrune area	rects	access
+1	catacombs_of_kourend	1585:9975:1750:10949:0:3	-
+2	stronghold_slayer_dungeon	2381:9757:2503:9843:0:0	-
+3	karuulm_slayer_dungeon	1216:10112:1408:10304:0:3	-
+4	chasm_of_fire	1408:10048:1471:10111:0:3	-
+5	brimhaven_dungeon	2624:9408:2752:9600:0:3	-
+6	taverley_dungeon	2752:9664:2973:9856:0:3,2752:9664:3007:9855:0:3	-
+7	witchaven_dungeon	2688:9664:2751:9727:0:3	-
+8	waterfall_dungeon	2560:9856:2623:9919:0:3	WATERFALL
+9	slayer_tower	3405:3531:3453:3580:0:3,3396:9924:3449:9977:0:3	PRIESTINPERIL
+10	godwars_dungeon	2815:5184:2943:5376:0:3	DEATHPLATEAU
+11	kalphite_lair	3456:9472:3519:9535:0:3	-
+12	kalphite_cave	3264:9472:3350:9551:0:3	-
+13	kraken_cove	2235:9980:2307:10052:0:0	-
+14	lighthouse_dungeon	2496:9984:2559:10047:0:3	HORRORFROMTHEDEEP:started
+15	waterbirth_dungeon	2433:10109:2564:10181:0:3,1870:4342:1975:4417:0:3,2880:4352:2943:4479:0:3,1792:4352:1983:4415:0:3	-
+16	lizardmancanyon	1474:3685:1525:3727:0:3,1415:3690:1461:3730:0:3	-
+17	molch	1280:3648:1343:3711:0:3,1280:10048:1343:10111:0:3	-
+18	lizardmansettlement	1280:3456:1407:3583:0:3,1280:9920:1343:9983:0:3	-
+19	smokedevildungeon	2304:9408:2431:9471:0:3	-
+20	smoke_dungeon	3199:9343:3329:9407:0:3	DESERTTREASURE:started
+21	death_plateau	2752:3520:2943:3711:0:3	-
+22	troll_stronghold	2816:10048:2879:10111:0:3	TROLLSTRONGHOLD:started
+23	keldagrim	2816:10112:2943:10239:0:3,2752:10112:2815:10175:0:3	GIANTDWARF:started
+24	southquidamortem	1149:3456:1362:3672:0:3	-
+25	jatneit	2298:3765:2431:3904:0:3	FREMENNIKTRIALS,FREMENNIKISLES:started
+26	fremennik_slayer_dungeon	2686:9945:2815:10047:0:3	-
+27	myths_guild_basement	1856:8960:2111:9087:0:3	DRAGONSLAYER2
+28	mourner_tunnels	1856:4608:2047:4671:0:3	MOURNINGSENDPART2:started
+29	lithkren_vault	1536:5056:1599:5119:0:3	DRAGONSLAYER2
+30	ancient_cavern	1590:5294:1806:5389:0:3	MINIQUEST_BARBARIANTRAINING:started
+31	stronghold_of_security	1854:5182:1919:5247:0:0,1980:5180:2049:5249:0:0,2108:5245:2179:5311:0:0,2304:5184:2367:5247:0:0	-
+32	fossil_island	3520:3584:3903:4031:0:3	BONEVOYAGE
+33	asgarnian_ice_dungeon	2983:9531:3087:9601:0:3	-
+34	ogreenclave	2560:9398:2623:9472:0:3	WATCHTOWER
+35	brineratcavern	2685:10112:2753:10179:0:3	OLAFS:started
+36	zanaris	2304:4416:2495:4479:0:3,2368:4352:2431:4415:0:3	LOSTCITY
+37	evil_chicken_lair	2432:4352:2495:4415:0:3	SUBQUEST_RFD_AMIKVARZE:started
+38	abyss	3003:4798:3080:4937:0:3	MINIQUEST_ENTERTHEABYSS
+39	kebos_swamp	1160:3572:1348:3668:0:3	-
+40	kourend_battlefront	1321:3673:1461:3772:0:3	-
+41	forthos_dungeon	1777:9871:1869:9998:0:3	-
+42	iorwerth_dungeon	3200:12416:3263:12479:0:3,3136:12416:3199:12479:0:3,3200:12352:3263:12415:0:3,3136:12352:3199:12415:0:3	SONGOFTHEELVES
+43	jormungandprison	2385:10344:2501:10473:0:3	FREMENNIKEXILES
+44	darkmeyer	3518:3311:3674:3403:0:3	SINSOFTHEFATHER:started
+45	slepe	3684:3283:3768:3397:0:3	PRIESTINPERIL
+46	meiyerditch_laboratories	3510:9667:3643:9843:0:3	DARKNESSOFHALLOWVALE:started
+47	isle_of_souls_dungeon	2112:9280:2175:9343:0:3	-
+48	giantsden	1410:9853:1473:9917:0:3	-
+49	poisonwastedungeon	1463:4226:1555:4342:0:3	PATHOFGLOUPHRIE:started
+50	perilousmoonsdungeon	1360:9533:1523:9714:0:3	PERILOUSMOONS
+51	tapoyauik	1557:9595:1729:9669:0:3	HEARTOFDARKNESS
+52	cryptoftonali	1259:9335:1350:9542:1:2	FINALDAWN
+54	charred_island_dungeon	2619:8815:2753:8901:0:3	sailing:60

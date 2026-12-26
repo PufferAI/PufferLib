@@ -1,0 +1,1331 @@
+# Animal Magnetism. Dialogue: wiki Transcript:Animal Magnetism and Transcript:Ava. Mechanics: cache anma_main (varbit 3185, 0..240),
+# 2009scape content/region/misthalin/draynor/quest/anma, wiki Animal Magnetism, Blessed axe, Buttons, Ava's accumulator.
+# Stages (cache anma_main): 0 unstarted, 10 Ava asks for 2 undead chickens, 20 Malcolm asks to tell Alice he loves her, 30 Alice asks
+# about savings, 40 Malcolm says bank, 50 Alice asks bank pass, 60 Malcolm refuses pass, 70 Alice suggests Old crone, 73 crone took
+# Alice's hair, 76 crone gave Crone-made amulet, 80 amulet given to Malcolm (anma_ghost_farmer_multi shows anma_ghost_farmer_amulet),
+# 90 Malcolm catching chickens cutscene, 100 Malcolm sells undead chickens (10 ecto-tokens each), 110 1 chicken given to Ava, 120 2
+# chickens given and Ava sends to Witch, 130 Witch asks for 5 iron bars, 140 Witch gave selected iron (hammer facing north at Rimmington
+# mine -> bar magnet), 150 magnet given to Ava (+50 Crafting XP, nasty_tree shows nasty_tree_choppable), 160 axe bounced off undead tree,
+# 170 Turael explains blessed axe, 180 Turael gave blessed axe (anma_multi_bed shows anma_comf_bed), 190 undead twigs given to Ava,
+# 200 research notes given, 210 notes translated, 220 pattern given, 230 container crafted (+50 Crafting XP), 240 done (cache endstate:
+# 1 QP, 1000 Crafting/Fletching/Slayer XP, 2500 Woodcutting XP, Ava's attractor or Ava's accumulator at 50+ Ranged).
+# Draynor Manor secret bookcase (155/156) and lever (160) already have bidirectional world.bin edges.
+# Old crone Talk-to lives in ghosts_ahoy.qst (ga_crone_talk) and jumps to am_crone when anma_main >= 70.
+quest quest_animalmagnetism
+var am_twig_roll 4
+var am_n1 1
+var am_n2 1
+var am_n3 1
+var am_n4 1
+var am_n5 1
+var am_n6 1
+var am_n7 1
+var am_n8 1
+var am_n9 1
+world amulet_of_ghostspeak amulet_of_ghostspeak_enchanted ectotoken iron_bar hammer blessedstar hard_leather digsitebuttons coins steel_arrow
+world mithril_axe adamant_axe rune_axe dragon_axe infernal_axe crystal_axe feather raw_chicken cooked_chicken
+objset am_good_axes mithril_axe adamant_axe rune_axe dragon_axe infernal_axe crystal_axe
+area am_rimmington_mine 2970 3230 2987 3249 0
+
+on talk anma_assistant -> am_ava
+on opnpc anma_assistant "Trade" -> am_ava_trade
+on opnpc anma_assistant "Devices" -> am_ava_devices_op
+on usenpc feather anma_assistant -> am_ava_use_feather
+on usenpc raw_chicken anma_assistant -> am_ava_use_raw
+on usenpc cooked_chicken anma_assistant -> am_ava_use_cooked
+on usenpc anma_chicken_sack_full anma_assistant -> am_ava_use_chicken
+on usenpc anma_iron_bar anma_assistant -> am_ava_use_iron
+on usenpc anma_wood anma_assistant -> am_ava_use_twigs
+on usenpc anma_garb_notes anma_assistant -> am_ava_use_notes
+on usenpc anma_p_buttons anma_assistant -> am_ava_use_mat
+on usenpc hard_leather anma_assistant -> am_ava_use_mat
+
+on talk farming_shopkeeper_4 -> am_alice
+on talk anma_ghost_farmer -> am_malcolm
+on talk anma_ghost_farmer_amulet -> am_malcolm
+on talk anma_witch -> am_witch
+on talk slayer_master_1_tureal -> am_turael
+
+on opnpc nasty_tree_choppable "Chop" -> am_chop_tree
+on usenpc anma_axe nasty_tree_choppable -> am_chop_blessed
+on usenpc mithril_axe nasty_tree_choppable -> am_chop_bounce
+on usenpc adamant_axe nasty_tree_choppable -> am_chop_bounce
+on usenpc rune_axe nasty_tree_choppable -> am_chop_bounce
+on usenpc dragon_axe nasty_tree_choppable -> am_chop_bounce
+
+on opheld amulet_of_humanspeak "Wear" -> am_wear_crone
+on useheld hammer anma_iron_bar -> am_hammer_iron
+on opheld anma_garb_notes "Translate" -> am_notes
+on opheld digsitebuttons "Polish" -> am_polish
+on useheld anma_pattern hard_leather -> am_container
+on useheld anma_pattern anma_p_buttons -> am_container
+on useheld hard_leather anma_p_buttons -> am_container
+
+# --- Ava ---
+
+am_ava_trade:
+  if status quest_animalmagnetism done -> am_ava_trade_open
+  npc "Hello there, I'm busy with my research. Come back in a bit, could you?"
+  end
+
+am_ava_trade_open:
+  openshop
+  end
+
+am_ava_devices_op:
+  if status quest_animalmagnetism done -> am_ava_devices
+  npc "Hello there, I'm busy with my research. Come back in a bit, could you?"
+  end
+
+am_ava_use_feather:
+  npc "What are you doing? I'm not ticklish."
+  end
+
+am_ava_use_raw:
+  npc "What are you doing? Yuck, dead things."
+  end
+
+am_ava_use_cooked:
+  npc "What are you doing? Do I look that thin?"
+  end
+
+am_ava_use_chicken:
+  if var progress >= 120 -> am_ava_use_chicken_have
+  goto am_ava
+
+am_ava_use_chicken_have:
+  npc "What would I want these for now; I already have two?"
+  end
+
+am_ava_use_iron:
+  npc "What is this? Whatever it is, I have no use for it."
+  end
+
+am_ava_use_twigs:
+  if var progress >= 190 -> am_ava_use_twigs_have
+  goto am_ava
+
+am_ava_use_twigs_have:
+  npc "What makes you think I want more twigs?"
+  end
+
+am_ava_use_notes:
+  npc "I gave you those and have plenty of copies; I need them to be translated."
+  end
+
+am_ava_use_mat:
+  npc "Why do you think I want these?"
+  end
+
+am_ava:
+  if status quest_animalmagnetism done -> am_ava_post
+  if var progress == 0 -> am_ava_start
+  if var progress < 100 -> am_ava_remind
+  if var progress == 100 -> am_ava_100
+  if var progress == 110 -> am_ava_110
+  if var progress == 120 -> am_ava_120
+  if var progress == 130 -> am_ava_130
+  if var progress == 140 -> am_ava_140
+  if var progress == 150 -> am_ava_150
+  if var progress == 160 -> am_ava_160
+  if var progress == 170 -> am_ava_170
+  if var progress == 180 -> am_ava_180
+  if var progress == 190 -> am_ava_190
+  if var progress == 200 -> am_ava_200
+  if var progress == 210 -> am_ava_210
+  if var progress == 220 -> am_ava_220
+  goto am_ava_230
+
+am_ava_start:
+  ifnot status quest_ernestthechicken done -> am_ava_noreq
+  ifnot status quest_restlessghost done -> am_ava_noreq
+  ifnot status quest_priestinperil done -> am_ava_noreq
+  ifnot stat slayer >= 18 & stat crafting >= 19 & stat ranged >= 30 & stat woodcutting >= 35 -> am_ava_noreq
+  npc "Hello and welcome to my humble abode. It's sadly rather more humble than I'd like, to be honest. Perhaps you can help with that?"
+  menu "Start the Animal Magnetism quest?"
+    "Yes." -> am_ava_yes
+    "No." -> am_ava_no
+
+am_ava_noreq:
+  npc "Hello and welcome to my humble abode. It's sadly rather more humble than I'd like, to be honest."
+  player "Well maybe I could help with that?"
+  npc "Tempting, but I don't think you're skilled enough unfortunately."
+  mesbox "You do not meet all of the requirements to start the Animal Magnetism quest."
+  end
+
+am_ava_yes:
+  player "I would be happy to make your home a better place."
+  npc "Yay, I didn't even have to talk about a reward; you're more gullible than most adventurers, that's for sure."
+  npc "Don't worry, though; I just need you to help fix this vile old bed for me. Then I'll find a suitable reward for you."
+  player "Great, will I be able to take a nap in it?"
+  npc "Don't be silly; everyone knows that true warriors don't ever sleep...or perform many other bodily functions, for that matter. I'll come up with something, though."
+  player "I'm not convinced by just a vague something; can you be a slight bit more inspiring in your offer?"
+  npc "What I need is simple: a couple of undead chickens. You should be able to pick some up at the farm near Port Phasmatys."
+  npc "I'll use one for my bed, then see what I can make from the other in the way of a reward. I have some ideas involving infinite feathers."
+  set progress 10
+  player "Very well then, I shall await my mystery prize with bated breath."
+  end
+
+am_ava_no:
+  player "I'm not much into interior design, to tell the truth."
+  npc "Very well, I suppose I'll just have to resort to the Professor's patented sleeping aid in order to get some rest. It does so bruise my head, though."
+  end
+
+am_ava_remind:
+  npc "Do you need a reminder what you are supposed to do? I know you must have shiny beads distracting you, but it is an important job you are doing for me."
+  menu "Select an option"
+    "Yes, please." -> am_ava_remind_yes
+    "No, thank you, I just came to gossip with you." -> am_ava_remind_no
+
+am_ava_remind_yes:
+  player "Yes, please."
+  npc "...And people say we scientists are absent minded..."
+  npc "You need to fetch 2 undead chickens for me to use in my redecoration. It's not rocket science."
+  player "Rocket?"
+  npc "If they existed, they would be like arrows but much, much bigger. Considering the mess you rangers make with small bits of sticks, we scientists have decided they don't exist. Now get chicken hunting."
+  end
+
+am_ava_remind_no:
+  player "No thank you; I just came to gossip with you."
+  npc "Well, the Witch next door has been cooking some rather nice gingerbread, but I don't think that counts as gossip."
+  npc "Can you head off and do adventurous stuff, please? I hear the Wilderness is fun this time of year."
+  end
+
+am_ava_100:
+  npc "My spiritometric devices show that you have been in close contact with ghostly animals. Are we closer to success?"
+  if worn anma_chicken_sack_full -> am_ava_wielding_chicken
+  if has anma_chicken_sack_full 2 -> am_ava_give_two
+  if has anma_chicken_sack_full 1 -> am_ava_give_one
+  player "Well, I can buy the ones you want but I don't have any on me."
+  npc "Stunning. I should have tried to hire some gnomes instead. They may be obsessed with their bellies but they can at least be trusted to deliver unpleasant perishables."
+  end
+
+am_ava_wielding_chicken:
+  player "Well, I have this one which I can use to club people."
+  npc "Are you going to hand it over or do you want to continue to waft it about menacingly?"
+  menu "Select an option"
+    "I prefer to keep this fine weapon with which to smite mine enemies." -> am_ava_wield_keep
+    "You can take it; it smells anyway." -> am_ava_wield_stow
+
+am_ava_wield_keep:
+  player "I prefer to keep this fine weapon with which to smite mine enemies."
+  npc "You would be more menacing if your weapon weren't quite so rotten."
+  end
+
+am_ava_wield_stow:
+  player "You can take it; it smells anyway."
+  npc "On second thought, the way you wave it about makes me fear for my life. Stow it in your back and talk to me again."
+  end
+
+am_ava_give_one:
+  player "Here's one."
+  take anma_chicken_sack_full 1
+  set progress 110
+  npc "Thanks! This is great for me, although I'll need another one if you want any sort of reward."
+  end
+
+am_ava_110:
+  if worn anma_chicken_sack_full -> am_ava_wielding_chicken
+  if has anma_chicken_sack_full 1 -> am_ava_give_second
+  npc "Why do you come back with no chickens? I'll be needing another one before I give you your reward! I'm not going to relent, even if you say 'plz plz plz' and claim you were just scammed."
+  end
+
+am_ava_give_second:
+  player "Here's the second one for my reward."
+  take anma_chicken_sack_full 1
+  set progress 120
+  goto am_ava_chickens_done
+
+am_ava_give_two:
+  player "Here they are."
+  take anma_chicken_sack_full 2
+  set progress 120
+  goto am_ava_chickens_done
+
+am_ava_chickens_done:
+  npc "Amazing! Success! I can look forward to some good nights' sleep after all."
+  player "Can I ask exactly how an undead chicken will help you sleep?"
+  npc "Well, I need the feathers to make my bed more comfortable. A comfortable bed will help me sleep. Obvious, really."
+  player "Obvious, yes, but why on Gielinor would you need an undead chicken when there are perfectly good live chickens just down the road?"
+  npc "Well, for a start, undead feathers are much cleaner than living ones; no dust mites or anything. Secondly, I always think of Ernest when I see a chicken, so my nerves can't take killing them."
+  player "Then why do I need a chicken for my reward; we already established that I don't use a bed?"
+  npc "Seeing as how you ranger types use so many feathers in your arrows, I was thinking I could harness an undead chicken to make an unending supply of arrow flights for you."
+  player "Beats chicken slaying or hanging around in fishing shops, I suppose. So, what next?"
+  npc "We'll need a magnet next, one with purely natural fields and made from a carefully selected iron bar. A firm impact when the iron is parallel to Gielinor's field will stabilise this field in the rod."
+  npc "Go and talk to the Witch next door."
+  end
+
+am_ava_120:
+  npc "Go and talk to the Witch next door. She'd talk the hind legs off a donkey but she can select the iron with which it is suitable for the chicken to interact."
+  npc "Despite my extensive studies, her years of experience make her better at instinctive magico-mystical interaction. Oh well, at least I'm cleverer, prettier and will have a better bed."
+  player "Okay, okay, you're great. Yes, I'll go and talk to her when you've finished praising yourself."
+  end
+
+am_ava_130:
+  player "I've talked to the Witch and she has asked me for some iron bars."
+  npc "Do I resemble an iron-bar merchant?"
+  player "Er, maybe; I've never met one."
+  npc "An entirely logical answer; you'll make a scientist yet."
+  end
+
+am_ava_140:
+  if has anma_magnet -> am_ava_give_magnet
+  player "I've talked to the Witch and now I've given her some iron bars."
+  npc "I'm thrilled for you. What about my magnet?"
+  player "The process is subject to some unexpected delays."
+  npc "I can see now why Fenkenstrain prefers to work with dead folk. It can't be more frustrating than working with you."
+  end
+
+am_ava_give_magnet:
+  player "I've manufactured the magnet; here it is."
+  take anma_magnet 1
+  set progress 150
+  xp crafting 50
+  mes "Your work with the magnet increases your Crafting experience slightly."
+  npc "Great stuff! With the Witch's influence within the magnet, the undead chicken can use this, I'm sure."
+  npc "The plan is that the chicken will operate the magnet to attract bits of iron and steel, maybe even your own recently fired arrows. There are plenty of totally lost arrowheads lying about in the fields of Gielinor, I bet."
+  npc "In addition, arrows which you fire should be able to be attracted back to your quiver by the cunning avian."
+  player "I begin to understand your plan. We've covered feathers and arrowheads now; what next?"
+  npc "We need a source of wood, but one which is spiritually active and can regenerate itself. That will save you some axework in the future."
+  npc "Try using a woodcutting axe on the pesky trees in the garden here, the ones that attack rather than the really dead ones. They are probably just the sort of thing we could use."
+  player "They will try to kill me, though, and I can't fight back!"
+  npc "Now you know how those poor guards feel when you hide behind mushrooms and fences and attack them from afar! Anyway, I reckon you'll need to try a mithril or better axe on the trees. At least the trees are pretty close."
+  end
+
+am_ava_150:
+  npc "So, what terrible hitch have you encountered now?"
+  player "Nothing really; I just decided to talk to you in case you have any great advice for me."
+  npc "Well, I've heard that all kinds of dragons and even basilisks can drop mithril axes, if that's why you are delaying. Most of these creatures are silly enough that you can even hide behind something and plink them to death in the brave ranger way."
+  end
+
+am_ava_160:
+  player "Well, I tried to hack the trees with my axe, but it just bounced off the trunk! It did all seem all-too-convenient to work on the first try."
+  npc "Fortunately for you, I've done some research and it seems to suggest that there are two choices open to you."
+  player "Tell me the worst."
+  npc "The first is more interesting. We cut off your arms, have them reanimated as undead, reattach them and then you should be able to cut the trees normally."
+  npc "Of course, you won't be able to pick your nose any more, so I suppose you'll want to try the second option."
+  player "I'm not exactly addicted to picking my nose, but I do think I'll pass on that method."
+  npc "Well, in that case, I think it may have something to do with Slayer abilities. After all, I did see Turael poking around the trees while I was moving in."
+  npc "As he's not known for his random touristic activities, you should try chatting with this Turael. He's the Slayer Master near Burthorpe."
+  player "Oh dear, I hope he doesn't want me to buy one of his ridiculous fashion accessories. Those earmuffs he sells make heroic adventurers into a laughing stock."
+  end
+
+am_ava_170:
+  player "Turael, the Slayer Master, told me what to do - with no earmuffs, spiky helmets or other laughable headgear involved."
+  npc "A pity; you'd look quite cute with rabbit ears. Perhaps I should have bribed him."
+  player "You scare me sometimes."
+  end
+
+am_ava_180:
+  if has anma_wood -> am_ava_give_twigs
+  player "I think I'm ready to cut those trees now."
+  npc "What do you want? A prize? Go and get the wood; it's not as if the trees are wandering about and hard to find."
+  end
+
+am_ava_give_twigs:
+  player "I have that undead wood at last. Well, twigs anyway."
+  take anma_wood 1
+  set progress 190
+  npc "You certainly took your time."
+  player "I'd say they didn't grow on trees, but I guess you'd just be sarcastic about my sense of humour."
+  npc "Quite. Now that we have all the ingredients for infinite arrows, we just need a container in which we can keep the components in the correct mutual alignment."
+  npc "I've gathered together some research notes from various sources but I can't quite make out what they mean. If you want to have a go at making them out, just ask me for a copy."
+  end
+
+am_ava_190:
+  player "I'd like to look at those research notes now, unless you have translated them without me?"
+  ifnot slots >= 1 -> am_ava_nospace
+  npc "They are still stumping me. Here are the notes; I really hope your head doesn't explode from reading them."
+  give anma_garb_notes 1
+  set progress 200
+  player "I'd find it slightly inconvenient, I'm sure."
+  npc "It wouldn't be all bad as your body would be useful for research after death. What I'd be upset about was if bits of you landed in my nice new bed."
+  player "Your concern is touching."
+  end
+
+am_ava_200:
+  if has anma_trans_notes -> am_ava_give_notes
+  if owns anma_garb_notes -> am_ava_notes_hint
+  player "I seem to have lost the research notes."
+  ifnot slots >= 1 -> am_ava_nospace
+  give anma_garb_notes 1
+  npc "Don't tell me, your cat ate them? You won't get out of the job that easily; here are some copies I made."
+  end
+
+am_ava_notes_hint:
+  player "I have the notes but haven't translated them yet. Any hints?"
+  npc "I know you have the notes; I gave them to you, in case you forgot! Furthermore, if I had hints, I'd have translated those notes myself."
+  npc "So, take the hint and go off and translate them. If it's too hard, you can always go and shoot demons in cages."
+  end
+
+am_ava_210:
+  if has anma_trans_notes -> am_ava_give_notes
+  npc "Let me guess, you've managed to mislay the notes after you translated them?"
+  player "I can't say I'm proud of it, but you aren't wrong."
+  ifnot slots >= 1 -> am_ava_nospace
+  give anma_garb_notes 1
+  set progress 200
+  npc "Luckily, I assumed you were terminally careless, so I can supply these copies."
+  end
+
+am_ava_give_notes:
+  player "I've translated those notes. See? I'm not just a thuggish moron like you seem to think."
+  npc "For all I know, it was pure luck, so don't jump to any conclusions about your mighty intellect."
+  player "I can see why you don't have any assistants; you're not exactly easy to work with."
+  npc "Let's get back to the work we're doing, then. Remember, this is all a favour to you; I could have just decided to fob you off with a feather duster."
+  take anma_trans_notes 1
+  give anma_pattern 1
+  set progress 220
+  npc "I've given you a pattern for the container; you'll need to combine them with some polished buttons and hard leather. Then we're almost done. Good news, eh?"
+  npc "If you are having trouble finding buttons, I've heard rumours that the H.A.M. society carry this sort of stuff more than most."
+  player "Really? How would you know this strange detail?"
+  npc "I hear they lose their clothes a lot to thieves so they have to make do with shoddy goods. Whatever the reason, they seem to carry buttons about in their pockets."
+  end
+
+am_ava_220:
+  if has anma_container -> am_ava_finish
+  if owns anma_pattern -> am_ava_pat_remind
+  player "The pattern seems to have vanished from my pack...not my fault, of course."
+  npc "You're pretty careless, aren't you. I assume you're the type who leaves a trail of arrows and knives behind them when they train?"
+  ifnot slots >= 1 -> am_ava_nospace
+  give anma_pattern 1
+  npc "Here's a replacement; perhaps if I charged for them, you'd be more careful."
+  end
+
+am_ava_pat_remind:
+  player "So what do I do with this pattern again?"
+  npc "Your short-term memory loss worries me. Combine the pattern with hard leather and some polished buttons, then hand the resulting container to me."
+  end
+
+am_ava_230:
+  if has anma_container -> am_ava_finish
+  if owns anma_pattern -> am_ava_pat_again
+  npc "You've made the container, I assume?"
+  player "Well, yes, although I seem to have mislaid it."
+  ifnot slots >= 1 -> am_ava_nospace
+  npc "It's only the final, vital step in your quest that you decided to leave who-knows-where. Don't worry, I have plenty of spares."
+  give anma_pattern 1
+  player "Why do I sense sarcasm somewhere here?"
+  end
+
+am_ava_pat_again:
+  npc "You've made one container; surely you can make another. Is it killing a cow or spotting those bright pink H.A.M. members that you are having troubles with?"
+  end
+
+am_ava_finish:
+  npc "Wow, great, now the arrow manufacturer is ready for use...there you are! Talk to me if you need more information later."
+  take anma_container 1
+  if stat ranged >= 50 -> am_ava_finish_50
+  give anma_30_reward 1
+  complete
+  end
+
+am_ava_finish_50:
+  npc "You are also skilled enough that I'm rewarding you with the upgraded version right away. Congratulations."
+  give anma_50_reward 1
+  complete
+  end
+
+am_ava_nospace:
+  player "Sorry, I don't have enough room in my backpack."
+  end
+
+am_ava_post:
+  if var ds2 == 125 & var ds2_mory >= 15 & var ds2_mory < 25 -> ds2_ava_orb
+  if status quest_dragonslayer2 done & has vorkath_head 1 -> ds2_ava_post_asm
+  npc "Hello again. Are you after another device, or some information, or would you like to see my goods for sale?"
+  menu "Select an option"
+    "Devices, please." -> am_ava_devices_talk
+    "I'd like information, please." -> am_ava_info
+    "I'd like to see your stuff for sale, please." -> am_ava_shop
+    "I'll just head off, I think." -> am_ava_bye
+
+am_ava_devices_talk:
+  player "Devices, please."
+  goto am_ava_devices
+
+am_ava_devices:
+  menu "Ava's Devices"
+    "Buy Ava's attractor (999 coins)" -> am_buy_attractor
+    "Buy or upgrade to Ava's accumulator (75 steel arrows)" -> am_buy_accumulator
+    "Cancel" -> end
+
+am_buy_attractor:
+  ifnot has coins 999 -> am_ava_no_coins
+  ifnot slots >= 1 -> am_ava_nospace
+  take coins 999
+  give anma_30_reward 1
+  npc "Here's your device; take good care of your chicken."
+  end
+
+am_ava_no_coins:
+  npc "You seem not to have enough cash; you could always sell some of your gear, though."
+  end
+
+am_buy_accumulator:
+  ifnot stat ranged >= 50 -> am_accum_low_ranged
+  ifnot has steel_arrow 75 -> am_accum_no_arrows
+  if has anma_30_reward -> am_accum_from_bag
+  if worn anma_30_reward -> am_accum_from_worn
+  if has coins 999 -> am_accum_from_coins
+  npc "I need either an Ava's attractor or 999 coins, plus 75 steel arrows, for the accumulator."
+  end
+
+am_accum_low_ranged:
+  mesbox "You need a Ranged level of 50 to do this."
+  end
+
+am_accum_no_arrows:
+  npc "I need 75 steel arrows for the upgrade process, I'm afraid."
+  end
+
+am_accum_from_bag:
+  take anma_30_reward 1
+  take steel_arrow 75
+  give anma_50_reward 1
+  npc "Here's your upgraded device; take good care of it."
+  end
+
+am_accum_from_worn:
+  ifnot slots >= 1 -> am_ava_nospace
+  take_worn anma_30_reward
+  take steel_arrow 75
+  give anma_50_reward 1
+  npc "Here's your upgraded device; take good care of it."
+  end
+
+am_accum_from_coins:
+  ifnot slots >= 1 -> am_ava_nospace
+  take coins 999
+  take steel_arrow 75
+  give anma_50_reward 1
+  npc "Here's your upgraded device; take good care of it."
+  end
+
+am_ava_info:
+  player "I'd like information, please."
+  npc "Just a few bits of information before you run away to persecute rock crabs or cows."
+  npc "Firstly, your new device won't work if you are wearing certain metallic chest armours."
+  npc "The magnetic attraction required for operation would cause feedback, so the device does not allow such incompatible item equip page."
+  npc "Secondly, although the device is calibrated to attract only arrow heads, there is a chance that other magnetically active items will be attracted."
+  npc "The arrow recovery function of the devices is slightly different and relies upon a harmonic bond between your arrows and the chicken's magnet. You'll thus only recover arrows which you have fired rather than those fired by nearby folks."
+  npc "You'll also need to move about if you want to collect arrows since the gathering of long-lost arrowheads can't work otherwise."
+  npc "Finally, the device will only work when worn. It automatically deactivates in other circumstances."
+  npc "I was worried about what would happen if you were to place it in a bank in its active state, so I've made sure it only works when it's on your back."
+  end
+
+am_ava_shop:
+  player "I'd like to see your stuff for sale, please."
+  npc "Here's my shop."
+  openshop 3
+  end
+
+am_ava_bye:
+  player "I'll just head off, I think."
+  npc "Thanks for the help with my bed; see you again."
+  end
+
+# --- Alice ---
+
+am_alice:
+  if var progress >= 80 -> am_alice_after
+  if var progress >= 10 -> am_alice_quest_menu
+  npc "Hello. How can I help you?"
+  menu "Select an option"
+    "What are you selling?" -> am_alice_shop
+    "I'm okay, thank you." -> am_alice_bye
+
+am_alice_after:
+  npc "Hello, friend, and thanks for allowing me to talk to my husband Malcolm. How can I help you?"
+  menu "Select an option"
+    "What are you selling?" -> am_alice_shop
+    "I'm okay, thank you." -> am_alice_bye
+
+am_alice_quest_menu:
+  npc "Hello. How can I help you?"
+  menu "Select an option"
+    "What are you selling?" -> am_alice_shop
+    "I'm okay, thank you." -> am_alice_bye
+    "I'm here about a quest." -> am_alice_quest
+
+am_alice_shop:
+  openshop 3
+  end
+
+am_alice_bye:
+  player "I'm okay, thank you."
+  end
+
+am_alice_quest:
+  if var progress == 10 -> am_alice_10
+  if var progress == 20 -> am_alice_20
+  if var progress == 30 -> am_alice_30
+  if var progress == 40 -> am_alice_40
+  if var progress == 50 -> am_alice_50
+  if var progress == 60 -> am_alice_60
+  if var progress == 76 -> am_alice_76
+  npc "Have you found a way for me to talk to my husband yet?"
+  player "I've not progressed at all, I'm afraid."
+  end
+
+am_alice_10:
+  player "I'm here about a quest."
+  player "I am after one of your, er, unhealthier poultry. Could you help me?"
+  npc "You need those useless, undead chickens? How odd you adventurers are."
+  npc "You need to talk to my husband Malcolm, though - not that I can these days."
+  player "Whyever would this be?"
+  npc "Can't you see, he is dead. I can't talk to the dead."
+  end
+
+am_alice_20:
+  player "I'm here about a quest."
+  player "I have a message from Malcolm. He wants you to know that he still loves you, despite his ghostly state."
+  npc "The curse of undeath was so cruel; all the men out here succumbed, but Lyra and I were left alive."
+  npc "Ever since that day, I've not been able to speak to him."
+  npc "Tell him I love him but I can't find our savings. I know he had our collection of gold and 'prize cow' rosettes just before the curse struck."
+  player "I'll have a word with him, then; magic has its uses I suppose."
+  set progress 30
+  end
+
+am_alice_30:
+  npc "Have you spoken to my husband yet?"
+  player "I'm working on it."
+  end
+
+am_alice_40:
+  player "I'm here about that quest."
+  player "Malcolm says he put the cash in the bank."
+  npc "I'll need his bank pass, in that case."
+  player "Can't you just take a ghostspeak amulet? Then you could talk to him directly."
+  npc "I tried that once, but all those other ghosts - and even the undead chickens and cows - scared me so much. I wouldn't try it again for all the cash in Varrock bank."
+  set progress 50
+  end
+
+am_alice_50:
+  npc "Have you asked him about the bank pass?"
+  player "Not yet."
+  end
+
+am_alice_60:
+  player "I'm here about that quest."
+  player "Malcolm says he won't trust me with the bank pass."
+  player "What if I gave some sort of altered ghostspeak amulet to him - surely that would work?"
+  npc "You're so clever; I've overheard passing adventurers say that there's some witch near here who changes ghostspeak amulets."
+  npc "I think she lives a bit west of that mad Professor Fenksomething, past the Farming patch."
+  player "I'll see if I can find her. Big nose and a monstrous hat, I assume? I wonder where the beautiful young witches hide..."
+  npc "Mysterious indeed, but in this case she actually looks pretty normal."
+  set progress 70
+  end
+
+am_alice_76:
+  npc "Have you handed him an enhanced amulet?"
+  player "I have obtained the amulet; I just haven't handed it over yet. So, it's looking good!"
+  end
+
+# --- Malcolm (Alice's husband) ---
+
+am_malcolm:
+  if worn amulet_of_ghostspeak -> am_malcolm_speak
+  if worn amulet_of_ghostspeak_enchanted -> am_malcolm_speak
+  npc "Woo woo!"
+  end
+
+am_malcolm_speak:
+  if var progress == 0 -> am_malcolm_0
+  if var progress == 10 -> am_malcolm_10
+  if var progress == 20 -> am_malcolm_20
+  if var progress == 30 -> am_malcolm_30
+  if var progress == 40 -> am_malcolm_40
+  if var progress == 50 -> am_malcolm_50
+  if var progress == 60 -> am_malcolm_60
+  if var progress < 80 -> am_malcolm_70
+  if var progress == 80 -> am_malcolm_80
+  if var progress == 90 -> am_malcolm_cutscene
+  goto am_malcolm_sell
+
+am_malcolm_0:
+  npc "Hi, I don't feel like talking."
+  end
+
+am_malcolm_10:
+  player "Your animals don't look too healthy."
+  npc "It's that fountain thingy in the temple to the east. It's turned them all into zombies."
+  player "What use are zombie animals?"
+  npc "None at all, mate, except that those worshippers at that temple keep comin' and killin' 'em all for their bones. Don't ask me why."
+  player "But you're a ghost - surely you know something about it."
+  npc "I don't know nuthin' about nuthin'. Oim a simple ghost with simple needs. All I know is, years ago, that temple started glowing green and, a few months later, I woke up dead. That's all there is to it."
+  npc "I do miss the wife though; tell 'er I still loves her."
+  player "Would I be able to buy some of your chickens?"
+  npc "Talk to my wife and I'll think about it."
+  set progress 20
+  end
+
+am_malcolm_20:
+  npc "'Ave you talked to my wife for me?"
+  player "Not yet; I've been distracted by the thought of undead cow milk."
+  end
+
+am_malcolm_30:
+  player "Your wife says she needs the family cash and wants to know what you did with it."
+  npc "Tell 'er I spent it on cheap spirits, har har."
+  player "Your sense of humour died too, it seems..."
+  npc "Hah, just trying to lift your spirits."
+  player "I rest my case."
+  npc "Suit yerself, stick-in-the-mud. Anyway, Oim not one o' them yokels. Tell 'er I putted the cash in the bank like she always told me to."
+  npc "A warning to ya, too: annoy her and I'll haunt ya til yer hair turns white."
+  set progress 40
+  end
+
+am_malcolm_40:
+  npc "Any luck wiv me wife?"
+  player "Nothing new, no."
+  end
+
+am_malcolm_50:
+  npc "'Ave you talked to 'er?"
+  player "You may not believe me, but she wants me to find your bank pass now."
+  npc "Maybe she said that, maybe she didn't. I think you're just after me savings. Tell 'er that no one but a fool gives away their pass numbers."
+  npc "Go tell 'er now, if you're not a double-dealin' scammer, that is."
+  set progress 60
+  end
+
+am_malcolm_60:
+  npc "'Ave you talked to 'er?"
+  player "Not since we last spoke."
+  end
+
+am_malcolm_70:
+  player "I talked to your wife and thought that if you had a special amulet, you could speak to her and sort out the bank situation without me being involved."
+  npc "Arr, that makes far more sense than I was expecting from a muscle-head like you. My wife's a clever one."
+  if has amulet_of_humanspeak -> am_malcolm_offer_amulet
+  player "Well...oh, never mind. I'm working on getting the amulet anyway."
+  end
+
+am_malcolm_offer_amulet:
+  player "Well... oh, never mind. I'm desperate enough for those chickens to let that pass."
+  npc "Give me that amulet, then, and we'll be seeing about your unnatural desire for chickens."
+  menu "Select an option"
+    "Okay, you need it more than I do, I suppose." -> am_malcolm_give_amulet
+    "I don't think I'm ready to hand it over yet." -> am_malcolm_hold_amulet
+
+am_malcolm_give_amulet:
+  player "Okay, you need it more than I do, I suppose."
+  ifnot has amulet_of_humanspeak -> am_malcolm_no_amulet
+  take amulet_of_humanspeak 1
+  set progress 80
+  npc "Ta, mate."
+  player "Lucky we had such a brilliant idea."
+  end
+
+am_malcolm_no_amulet:
+  npc "Ya din't seem to 'ave it."
+  end
+
+am_malcolm_hold_amulet:
+  player "I don't think I'm ready to hand it over yet."
+  end
+
+am_malcolm_80:
+  npc "Ahhh, many thanks. Now what was it you were wanting again?"
+  player "I need a couple of your chickens."
+  npc "Chickens is tricksy, 'specially dead 'uns. I'll have to catch 'em for ye."
+  player "They look pretty pathetic; how hard can it be?"
+  npc "Stand back while I catches 'em, ya city slicker."
+  set progress 90
+  goto am_malcolm_cutscene
+
+am_malcolm_cutscene:
+  npc anma_ghost_farmer_amulet "Here, chicky chicky!"
+  npc anma_ghost_farmer_amulet "Git 'ere, yer pesky bird!"
+  npc anma_ghost_farmer_amulet "Where'd she go?"
+  npc anma_ghost_farmer_amulet "Git orf my laaand!"
+  npc farming_shopkeeper_4 "You heard my husband: leave now!"
+  npc anma_cowkiller_cutscene "Always the same; I can never get these animals to myself."
+  npc farming_shopkeeper_4 "You killed Bessie!"
+  npc anma_cowkiller_cutscene "Buying cowhides and feathers - ahh, that chicken is next; feathers for me!"
+  npc anma_undead_chicken_cutscene "Woo woo woo!"
+  player "Well, that's one way to catch a chicken, I suppose."
+  set progress 100
+  end
+
+am_malcolm_sell:
+  npc "Hello, how can I help you? I'm sellin' if you have ecto-tokens."
+  menu "Select an option"
+    "Could I buy those chickens now, then?" -> am_malcolm_buy_menu
+    "Your animals don't look too healthy." -> am_malcolm_animals
+    "I'm okay, thank you." -> am_malcolm_bye
+    "Where can I get these ecto-tokens?" -> am_malcolm_tokens
+
+am_malcolm_buy_menu:
+  player "Could I buy those chickens now?"
+  npc "I can hand over a chicken if you give me 10 of them ecto-token thingies per bird."
+  menu "Select an option"
+    "Could I buy 1 chicken now?" -> am_malcolm_buy_1
+    "Could I buy 2 chickens?" -> am_malcolm_buy_2
+    "Your animals don't look too healthy; I'll buy elsewhere." -> am_malcolm_elsewhere
+
+am_malcolm_buy_1:
+  player "Could I buy 1 chicken now?"
+  ifnot has ectotoken 10 -> am_malcolm_poor
+  ifnot slots >= 1 -> am_ava_nospace
+  take ectotoken 10
+  give anma_chicken_sack_full 1
+  npc "Ta, some day soon I'll be havin' a nice undead bed to kip in."
+  end
+
+am_malcolm_buy_2:
+  player "Could I buy 2 chickens?"
+  ifnot has ectotoken 20 -> am_malcolm_poor
+  ifnot slots >= 2 -> am_ava_nospace
+  take ectotoken 20
+  give anma_chicken_sack_full 2
+  npc "Great! I'm laying away me tokens for some killer cows. That'll learn them bone rustlers."
+  end
+
+am_malcolm_poor:
+  npc "I'm not a charity here, ya know. Bad enough all you cow-killing folks are a'slaughterin' me beasts. Come back when ya have enough tokens."
+  end
+
+am_malcolm_elsewhere:
+  npc "Har har, how many ghost chicky farmers d'you know, den?"
+  end
+
+am_malcolm_animals:
+  player "Your animals don't look too healthy."
+  npc "It's that fountain thingy in the temple to the east. It's turned them all into zombies."
+  player "What use are zombie animals?"
+  npc "None at all, mate, except that those worshippers at that temple keep comin' and killin' 'em all for their bones. Don't ask me why."
+  player "But you're a ghost - surely you know something about it."
+  npc "I don't know nuthin' about nuthin'. Oim a simple ghost with simple needs. All I know is, years ago, that temple started glowing green and, a few months later, I woke up dead. That's all there is to it."
+  end
+
+am_malcolm_bye:
+  player "I'm okay, thank you."
+  end
+
+am_malcolm_tokens:
+  player "Where can I get ecto-tokens?"
+  npc "The ghosts I talk to say that the tokens have something to do with the tower just east of here. If you need to collect some I'd try there."
+  end
+
+# --- Old Crone (entered from ghosts_ahoy.qst ga_crone_talk when anma_main >= 70) ---
+
+am_crone:
+  player "I'm here about the farmers east of here."
+  if var progress == 70 -> am_crone_70
+  if var progress == 73 -> am_crone_73
+  if var progress == 76 -> am_crone_76
+  player "Hello there, just dropping in to thank you again. It all went perfectly. Alice and Malcolm can communicate again."
+  npc "I can't help but shed a tear about my own family. My sisters are so vile, I refuse to talk to them these days."
+  player "Sorry to hear that."
+  npc "Never mind; we've reunited a happy family of farmers; that's enough for me."
+  end
+
+am_crone_70:
+  player "Alice and her husband Malcolm are having trouble talking to one another and said you might be able to help."
+  npc "Ah, I know them; shame about those cows. Why would they think that I could help?"
+  player "Alice seems to think you could alter a ghostspeak amulet in order to allow them to communicate."
+  if status quest_ghostsahoy done -> am_crone_70_ga
+  goto am_crone_70_hair
+
+am_crone_70_ga:
+  player "In addition, when I was attempting to thwart Necrovarus, you created a new type of amulet for me. I thought that perhaps you might also do so on this occasion."
+  goto am_crone_70_hair
+
+am_crone_70_hair:
+  npc "Well, the poor young lady has such family problems; I quite feel her pain. I'd be happy to help."
+  npc "You seem to have one of her golden hairs on your shoulder, so I can use that..."
+  mesbox "In a flash, the crone whisks away an unseen hair from your shoulder."
+  npc "Talk to me again with a ghostspeak amulet and some space in your backpack and I'll be ready to work on this little good deed. The way I plan is quite simple, really."
+  npc "I can mirror part of the unused mystical essence of the ghostspeak amulet, bind it with Alice's hair and thus create a second amulet."
+  npc "The second amulet will be useful for the purpose you desire, though it won't work for any other ghost or human other than Malcolm and his wife."
+  set progress 73
+  end
+
+am_crone_73:
+  player "I'm here to see if you are ready to do your mystical stuff with my ghostspeak amulet."
+  if worn amulet_of_ghostspeak -> am_crone_73_has
+  if has amulet_of_ghostspeak -> am_crone_73_has
+  if worn amulet_of_ghostspeak_enchanted -> am_crone_73_has
+  if has amulet_of_ghostspeak_enchanted -> am_crone_73_has
+  npc "I most certainly am, but you don't have an ghostspeak amulet."
+  end
+
+am_crone_73_has:
+  ifnot slots >= 1 -> am_crone_73_full
+  npc "I most certainly am; there you go."
+  give amulet_of_humanspeak 1
+  set progress 76
+  player "Wow, that was quick and painless."
+  npc "Just being a good neighbour."
+  end
+
+am_crone_73_full:
+  npc "I most certainly am, but you don't have space in your backpack."
+  end
+
+am_crone_76:
+  if owns amulet_of_humanspeak -> am_crone_76_has
+  player "Would you be able to replace the amulet you made? I seem to have lost it."
+  if worn amulet_of_ghostspeak -> am_crone_76_rep
+  if has amulet_of_ghostspeak -> am_crone_76_rep
+  if worn amulet_of_ghostspeak_enchanted -> am_crone_76_rep
+  if has amulet_of_ghostspeak_enchanted -> am_crone_76_rep
+  npc "You need to bring me a ghostspeak amulet."
+  end
+
+am_crone_76_rep:
+  ifnot slots >= 1 -> am_crone_73_full
+  npc "Here you are; luckily, I saved some of Alice's hair in case you were careless. Which you were."
+  give amulet_of_humanspeak 1
+  end
+
+am_crone_76_has:
+  npc "Yes?"
+  player "Well, to tell the truth, I just came back to chat with you. Any news?"
+  npc "Disgraceful! Deliver that amulet; a young lady's happiness depends upon it."
+  end
+
+am_wear_crone:
+  mes "Your ghostliness isn't ethereal enough to wear this."
+  mes "Perhaps you should wait a few hundred years or so?"
+  end
+
+# --- Witch & Magnet ---
+
+am_witch:
+  if var progress == 120 -> am_witch_120
+  if var progress == 130 -> am_witch_130
+  if var progress == 140 -> am_witch_140
+  if var progress >= 150 -> am_witch_post
+  npc "Hello there, deary. Don't worry; I'm friendly."
+  player "You look very familiar but I can't remember chatting to you before."
+  npc "Well, my sisters used to live here but folk kept on killing them. A terrible affair, it was. I knew that no one would want to kill a chatty old dear like me, though."
+  player "Oh, well..."
+  npc "We still have a terrible problem with local louts, though. Poisoning my fish, spilling my compost all over the place and causing a nuisance for the dear count."
+  player "I think..."
+  npc "I'm sure a nice young sort like you won't be any trouble though. In any case, the Professor will soon share the secret of chickenisation with me... Not that I'd use it these days of course."
+  player "I have to go now."
+  end
+
+am_witch_120:
+  npc "Hello, hello, my poppet. What brings you to my little room?"
+  player "Ava told me to ask you about making magnets. Something about natural fields and other stuff. Sounded like she needed a farmer, to be honest."
+  npc "Don't worry, deary, I can tell you just what to do and you won't have to worry your pretty head about the complicated bits."
+  player "No need to patronise me quite so much, you know."
+  npc "I went to anger management classes, my lambkin; that's why I was treating you so kindly. It's either this way of talking or I'll go back to shoving children into ovens."
+  npc "Just bring me 5 iron bars, though, and you're well on the way to never having to talk to me again."
+  player "I'll be back."
+  set progress 130
+  end
+
+am_witch_130:
+  if has iron_bar 5 -> am_witch_130_give
+  if has iron_bar 1 -> am_witch_130_some
+  player "I am back."
+  npc "Oh, but sugarpie, I need 5 iron bars, you don't have any. Come back to me quickly with all 5 of them."
+  end
+
+am_witch_130_some:
+  player "I have some iron bars here."
+  npc "Oh, but sugarpie, I need 5 iron bars, you don't have enough. Come back to me quickly with all 5 of them."
+  end
+
+am_witch_130_give:
+  npc "Great, you'll go far! I made some nice painted metal toys for you, snookums."
+  player "Toys? Snookums? What are you on about, you deranged old bat?"
+  npc "Oh, forget it, then. If you won't react to kindness, I'm back to luring infants into my oven. You'll have it on your conscience."
+  npc "Go to the iron mine just north-east of Rimmington and hit the bar with a plain old smithing hammer while facing north. Then take your new magnet to Ava. Poor girl, having to deal with whippersnappers like you."
+  take iron_bar 5
+  give anma_iron_bar 1
+  set progress 140
+  end
+
+am_witch_140:
+  if owns anma_magnet -> am_witch_140_magnet
+  if owns anma_iron_bar -> am_witch_140_bar
+  ifnot slots >= 1 -> am_ava_nospace
+  npc "I can't say I didn't expect this; you'd lose your head if it weren't glued on. Lucky I made some replacements. Take this one and leave me in peace."
+  give anma_iron_bar 1
+  end
+
+am_witch_140_bar:
+  npc "You were sent to try my patience, weren't you? Go away and make that magnet, then hand it to Ava."
+  end
+
+am_witch_140_magnet:
+  npc "Hoorah for you, you have the magnet. Just hand it over to Ava. I'm working on my new recipe for spit-roast adventurer, so disturbing me isn't wise."
+  end
+
+am_witch_post:
+  npc "Hello my ickle...oh, it's you. What do you want?"
+  player "I wondered whether you had anything interesting to say."
+  npc "Clearly not."
+  end
+
+am_hammer_iron:
+  ifnot in am_rimmington_mine -> am_hammer_wrong_area
+  ifnot facing north -> am_hammer_wrong_dir
+  take anma_iron_bar 1
+  give anma_magnet 1
+  mes "You hammer the iron bar and create a magnet."
+  end
+
+am_hammer_wrong_area:
+  mes "You aren't in the right area for this to work."
+  end
+
+am_hammer_wrong_dir:
+  mes "You think that facing North might work better."
+  end
+
+# --- Undead trees & Turael ---
+
+am_chop_tree:
+  if var progress >= 180 -> am_chop_180
+  if carries am_good_axes -> am_chop_bounce
+  mes "You don't have an axe which could possibly affect this wood."
+  end
+
+am_chop_180:
+  if has anma_axe -> am_chop_blessed
+  if worn anma_axe -> am_chop_blessed
+  if carries am_good_axes -> am_chop_bounce
+  mes "You don't have an axe which could possibly affect this wood."
+  end
+
+am_chop_bounce:
+  if var progress == 150 -> am_chop_bounce_advance
+  mes "The axe bounces off the undead wood."
+  end
+
+am_chop_bounce_advance:
+  set progress 160
+  mes "The axe bounces off the undead wood. You should report this to Ava."
+  end
+
+am_chop_blessed:
+  ifnot slots >= 1 -> am_chop_full
+  delay 2
+  roll am_twig_roll 10
+  if var am_twig_roll > 7 -> am_chop_miss
+  give anma_wood 1
+  mes "You cut some undead twigs."
+  end
+
+am_chop_miss:
+  mes "You almost remove a suitable twig, but you don't quite manage it."
+  end
+
+am_chop_full:
+  mes "Your inventory is too full to hold any more undead twigs."
+  end
+
+am_turael:
+  npc "'Ello, and what are you after then?"
+  if var progress == 160 -> am_turael_menu_160
+  if var progress == 170 -> am_turael_menu_170
+  if var progress >= 180 -> am_turael_menu_180
+  menu "Select an option"
+    "Have you anything to trade?" -> am_turael_trade
+    "Er... Nothing..." -> end
+
+am_turael_menu_160:
+  menu "Select an option"
+    "I'm here about a quest." -> am_turael_160
+    "Have you anything to trade?" -> am_turael_trade
+    "Er... Nothing..." -> end
+
+am_turael_menu_170:
+  menu "Select an option"
+    "Hello, I'm here about those trees again." -> am_turael_170
+    "Have you anything to trade?" -> am_turael_trade
+    "Er... Nothing..." -> end
+
+am_turael_menu_180:
+  menu "Select an option"
+    "I'm here about blessed axes again." -> am_turael_180
+    "Have you anything to trade?" -> am_turael_trade
+    "Er... Nothing..." -> end
+
+am_turael_trade:
+  openshop 4
+  end
+
+am_turael_160:
+  player "I'm here about a quest. Ava said she saw you hanging around the moving trees near Draynor Manor."
+  npc "Ahh, you came to the right man; odd things, those trees. What is it you are needing exactly?"
+  player "I think I need some of the wood from them, but my axe just bounced off the trunk."
+  npc "Sounds like you need a blessed axe. No one really makes them, though, these days."
+  npc "Blessed axes are too soft to cut normal wood since the axe's edge must be replaced by holy silver. I can do you a favour, though."
+  npc "If you can give me a mithril axe and a holy symbol of Saradomin I can let you have my axe. I'll make myself a new one when no one is pestering me for Slayer tasks."
+  player "Okay, so I'll see whether I can spare an axe and a symbol. Thanks."
+  set progress 170
+  end
+
+am_turael_170:
+  player "Hello, I'm here about those trees again."
+  npc "I can make an axe for you now, if you wish. Remember, it will be no use for normal woodcutting after I have added the silver edge."
+  menu "Select an option"
+    "I'd love one, thanks." -> am_turael_make
+    "Not right now." -> am_turael_no
+
+am_turael_make:
+  player "I'd love one, thanks."
+  ifnot has mithril_axe -> am_turael_no_axe
+  ifnot has blessedstar -> am_turael_no_sym
+  take mithril_axe 1
+  take blessedstar 1
+  give anma_axe 1
+  set progress 180
+  npc "Here's a new axe; may it serve you well."
+  end
+
+am_turael_180:
+  player "Hello, I'm here about the blessed axe again."
+  if has anma_axe -> am_turael_180_has
+  npc "I suppose you want a new axe?"
+  goto am_turael_180_opt
+
+am_turael_180_has:
+  npc "You already have an axe in your bag but you want another?"
+  goto am_turael_180_opt
+
+am_turael_180_opt:
+  menu "Select an option"
+    "Actually, yes." -> am_turael_replace
+    "I can do without for now, thanks." -> am_turael_no
+
+am_turael_replace:
+  player "Actually, yes."
+  ifnot has mithril_axe -> am_turael_no_axe
+  ifnot has blessedstar -> am_turael_no_sym
+  take mithril_axe 1
+  take blessedstar 1
+  give anma_axe 1
+  npc "Here's the replacement; be more careful with this one, eh?"
+  end
+
+am_turael_no_axe:
+  npc "You'll need to hand over both a mithril axe and a holy symbol of Saradomin. You don't have an axe in your pack, so I'm not able to help."
+  end
+
+am_turael_no_sym:
+  npc "You'll need to hand over both a mithril axe and holy symbol of Saradomin. You don't have a symbol in your pack, so I'm not able to help."
+  end
+
+am_turael_no:
+  player "Not right now."
+  npc "Goodbye, then. You may, of course, return if you decide you want a new axe."
+  end
+
+# --- Research notes puzzle (toggle switches 1, 3, 4, 6, 7, 8; leave 2, 5, 9 untouched) ---
+
+am_notes:
+  set am_n1 0
+  set am_n2 0
+  set am_n3 0
+  set am_n4 0
+  set am_n5 0
+  set am_n6 0
+  set am_n7 0
+  set am_n8 0
+  set am_n9 0
+  mes "You fiddle with the notes."
+  goto am_notes_m1
+
+am_notes_m1:
+  menu "Translate research notes (1-3)"
+    "Toggle switch 1" -> am_n1_tog
+    "Toggle switch 2" -> am_n2_tog
+    "Toggle switch 3" -> am_n3_tog
+    "Switches 4-6" -> am_notes_m2
+    "Close notes" -> end
+
+am_notes_m2:
+  menu "Translate research notes (4-6)"
+    "Toggle switch 4" -> am_n4_tog
+    "Toggle switch 5" -> am_n5_tog
+    "Toggle switch 6" -> am_n6_tog
+    "Switches 7-9" -> am_notes_m3
+    "Switches 1-3" -> am_notes_m1
+
+am_notes_m3:
+  menu "Translate research notes (7-9)"
+    "Toggle switch 7" -> am_n7_tog
+    "Toggle switch 8" -> am_n8_tog
+    "Toggle switch 9" -> am_n9_tog
+    "Switches 1-3" -> am_notes_m1
+    "Close notes" -> end
+
+am_n1_tog:
+  if var am_n1 == 1 -> am_n1_off
+  set am_n1 1
+  goto am_notes_check1
+
+am_n1_off:
+  set am_n1 0
+  goto am_notes_check1
+
+am_n2_tog:
+  if var am_n2 == 1 -> am_n2_off
+  set am_n2 1
+  goto am_notes_check1
+
+am_n2_off:
+  set am_n2 0
+  goto am_notes_check1
+
+am_n3_tog:
+  if var am_n3 == 1 -> am_n3_off
+  set am_n3 1
+  goto am_notes_check1
+
+am_n3_off:
+  set am_n3 0
+  goto am_notes_check1
+
+am_n4_tog:
+  if var am_n4 == 1 -> am_n4_off
+  set am_n4 1
+  goto am_notes_check2
+
+am_n4_off:
+  set am_n4 0
+  goto am_notes_check2
+
+am_n5_tog:
+  if var am_n5 == 1 -> am_n5_off
+  set am_n5 1
+  goto am_notes_check2
+
+am_n5_off:
+  set am_n5 0
+  goto am_notes_check2
+
+am_n6_tog:
+  if var am_n6 == 1 -> am_n6_off
+  set am_n6 1
+  goto am_notes_check2
+
+am_n6_off:
+  set am_n6 0
+  goto am_notes_check2
+
+am_n7_tog:
+  if var am_n7 == 1 -> am_n7_off
+  set am_n7 1
+  goto am_notes_check3
+
+am_n7_off:
+  set am_n7 0
+  goto am_notes_check3
+
+am_n8_tog:
+  if var am_n8 == 1 -> am_n8_off
+  set am_n8 1
+  goto am_notes_check3
+
+am_n8_off:
+  set am_n8 0
+  goto am_notes_check3
+
+am_n9_tog:
+  if var am_n9 == 1 -> am_n9_off
+  set am_n9 1
+  goto am_notes_check3
+
+am_n9_off:
+  set am_n9 0
+  goto am_notes_check3
+
+am_notes_check1:
+  if var am_n1 == 1 & var am_n2 == 0 & var am_n3 == 1 & var am_n4 == 1 & var am_n5 == 0 -> am_notes_check1b
+  goto am_notes_m1
+
+am_notes_check1b:
+  if var am_n6 == 1 & var am_n7 == 1 & var am_n8 == 1 & var am_n9 == 0 -> am_notes_solved
+  goto am_notes_m1
+
+am_notes_check2:
+  if var am_n1 == 1 & var am_n2 == 0 & var am_n3 == 1 & var am_n4 == 1 & var am_n5 == 0 -> am_notes_check2b
+  goto am_notes_m2
+
+am_notes_check2b:
+  if var am_n6 == 1 & var am_n7 == 1 & var am_n8 == 1 & var am_n9 == 0 -> am_notes_solved
+  goto am_notes_m2
+
+am_notes_check3:
+  if var am_n1 == 1 & var am_n2 == 0 & var am_n3 == 1 & var am_n4 == 1 & var am_n5 == 0 -> am_notes_check3b
+  goto am_notes_m3
+
+am_notes_check3b:
+  if var am_n6 == 1 & var am_n7 == 1 & var am_n8 == 1 & var am_n9 == 0 -> am_notes_solved
+  goto am_notes_m3
+
+am_notes_solved:
+  set am_n1 0
+  set am_n2 0
+  set am_n3 0
+  set am_n4 0
+  set am_n5 0
+  set am_n6 0
+  set am_n7 0
+  set am_n8 0
+  set am_n9 0
+  take anma_garb_notes 1
+  give anma_trans_notes 1
+  mes "It suddenly all makes sense."
+  if var progress == 200 -> am_notes_prog
+  end
+
+am_notes_prog:
+  set progress 210
+  end
+
+# --- Buttons & Container ---
+
+am_polish:
+  ifnot boosted crafting >= 3 -> am_polish_low
+  take digsitebuttons 1
+  give anma_p_buttons 1
+  xp crafting 5
+  mes "You rub the buttons on your clothes and they become more shiny."
+  end
+
+am_polish_low:
+  mes "You rub the buttons on your clothes but they aren't improved by the process."
+  end
+
+am_container:
+  ifnot has anma_pattern -> am_container_no_pat
+  ifnot has hard_leather -> am_container_no_leather
+  ifnot has anma_p_buttons -> am_container_no_btn
+  ifnot stat crafting >= 19 -> am_container_low
+  take anma_pattern 1
+  take hard_leather 1
+  take anma_p_buttons 1
+  give anma_container 1
+  xp crafting 50
+  if var progress == 220 -> am_container_prog
+  end
+
+am_container_prog:
+  set progress 230
+  end
+
+am_container_no_pat:
+  mes "You need a pattern as well as these 2 items."
+  end
+
+am_container_no_leather:
+  mes "You need hard leather as well as these 2 items."
+  end
+
+am_container_no_btn:
+  mes "You need polished buttons as well as these 2 items."
+  end
+
+am_container_low:
+  mes "You need a Crafting level of 19 to make this."
+  end

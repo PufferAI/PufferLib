@@ -1,0 +1,894 @@
+# Monkey Madness II. Cache dbrow quest_monkeymadness2 (varbit mm2_progress 0..8, endstate 195, 4 QP,
+# 80,000 Slayer XP, 60,000 Agility XP, 50,000 Thieving XP, 50,000 Hunter XP, Royal seed pod,
+# 2x 50,000 combat XP post-quest training; unlocks Crash Site Cavern / Demonic Gorillas -> Zenyte,
+# Maniacal Monkeys, Heavy/Light Ballista wielding, and Ape Atoll free passage without greegree).
+# Prereqs: The Eyes of Glouphrie, Enlightened Journey, Troll Stronghold, Watchtower, Monkey Madness I;
+# 69 Slayer, 70 Crafting, 60 Hunter, 55 Agility, 55 Thieving, 60 Firemaking.
+# Cache varbits: mm2_progress, mm2_found_note, mm2_maze_return, mm2_antias_clue, mm2_read_note,
+# mm2_zep_gnome_pilot, mm2_tracking_kruk, mm2_nieve_at_tree, mm2_le_smith_pos,
+# mm2_platform_target_1..6.
+# Sources: OSRS Wiki Monkey Madness II / Quick guide, osrs-dumps rev 241.
+
+quest quest_monkeymadness2
+reward mm2_royal_seed_pod 1
+
+unlock crash_site_cavern quest_monkeymadness2
+unlock demonic_gorillas quest_monkeymadness2
+unlock maniacal_monkeys quest_monkeymadness2
+unlock royal_seed_pod quest_monkeymadness2
+wear demonic_gorillas heavy_ballista heavy_ballista_ornament light_ballista
+
+world tinderbox mm_monkey_talisman mm_amulet_of_monkey_speak
+
+var mm2_lab_tort 2
+var mm2_lab_dem 2
+var mm2_trained 2
+
+area mm2_stronghold_side 2425 3510 2450 3525 0
+area mm2_glough_lab 2195 5440 2225 5495 0
+
+# ---------- Triggers ----------
+
+on talk grandtree_narnode_2ops -> mm2_narnode_post
+on talk mm2_anita_postquest -> mm2_anita_done
+on talk mm2_nieve_waiting_vis -> mm2_nieve_talk
+on talk mm2_le_smith -> mm2_le_smith
+on talk mm2_monkey_boat_guard -> mm2_boat_guard
+on talk mm2_garkor_breach -> mm2_garkor_breach
+on talk mm2_zooknock_postboss -> mm2_zooknock_post
+
+on oploc mm2_glough_branch_up_active "Climb-up" -> mm2_attic_up
+on oploc mm2_glough_branch_down "Climb-down" -> mm2_attic_down
+on oploc mm2_gloughs_fireplace_note "Investigate" -> mm2_fireplace
+on oploc mm2_gloughs_fireplace_empty "Investigate" -> mm2_fireplace_empty
+on oploc mm2_gloughs_crates "Search" -> mm2_attic_crates
+on oploc mm2_gloughs_cupboard_closed "Open" -> mm2_attic_cupboard
+on opheld mm2_mysterious_note "Read" -> mm2_read_note
+on opheld mm2_translated_note "Read" -> mm2_read_translated
+
+on oploc mm2_kruks_tracks "Investigate" -> mm2_tracks
+on oploc mm2_secret_entrance_revealed "Investigate" -> mm2_kruk_dung_in
+on oploc mm2_secret_lair_exit "Climb-up" -> mm2_kruk_dung_out
+on oploc mm2_monkeybars_start "Swing across" -> mm2_monkeybars_north
+on oploc mm2_monkeybars_end "Swing across" -> mm2_monkeybars_south
+on oploc mm2_thieving_door "Picklock" -> mm2_tank_door
+on oploc mm2_thieving_door "Open" -> mm2_tank_door
+on oploc mm2_maze_return_hidden "Investigate" -> mm2_shortcut_open
+on oploc mm2_maze_return_open "Enter" -> mm2_shortcut_use
+on oploc mm2_kruk_battle_entrance "Enter" -> mm2_kruk_enter
+on oploc mm2_kruk_battle_exit "Exit" -> mm2_kruk_exit
+on kill mm2_kruk_combat -> mm2_kruk_dead
+on oploc mm2_kruks_remains "Take-remains" -> mm2_take_paw
+on usenpc mm2_kruk_remains mm_zooknock_aa -> mm2_zooknock_kruk
+
+on oploc mm2_shipyard_ladder_leave "Climb-down" -> mm2_platform_leave
+on oploc mm2_shipyard_ladder_bottom "Climb-up" -> mm2_platform_up
+on oploc mm2_shipyard_ladder_top "Climb-down" -> mm2_platform_down
+on oploc mm2_explosives_satchel_crates "Search" -> mm2_take_satchel
+on oploc mm2_explosives_barrel_open "Search" -> mm2_fill_satchel
+on useloc mm2_explosives_satchel mm2_explosives_barrel_open -> mm2_fill_satchel
+on oploc mm2_target_a "Investigate" -> mm2_sabotage_a
+on useloc mm2_explosives_satchel_full mm2_target_a -> mm2_sabotage_a
+on oploc mm2_target_b "Investigate" -> mm2_sabotage_b
+on useloc mm2_explosives_satchel_full mm2_target_b -> mm2_sabotage_b
+on oploc mm2_target_c "Investigate" -> mm2_sabotage_c
+on useloc mm2_explosives_satchel_full mm2_target_c -> mm2_sabotage_c
+on oploc mm2_target_d "Investigate" -> mm2_sabotage_d
+on useloc mm2_explosives_satchel_full mm2_target_d -> mm2_sabotage_d
+on oploc mm2_target_e "Investigate" -> mm2_sabotage_e
+on useloc mm2_explosives_satchel_full mm2_target_e -> mm2_sabotage_e
+on oploc mm2_target_f "Investigate" -> mm2_sabotage_f
+on useloc mm2_explosives_satchel_full mm2_target_f -> mm2_sabotage_f
+
+on oploc mm2_stronghold_fence_broken "Pass-through" -> mm2_fence_pass
+on oploc mm2_cavern_entrance "Enter" -> mm2_cavern_enter
+on oploc mm2_cave_boss_exit "Climb-up" -> mm2_cavern_exit
+on oploc mm2_secret_lab_exit "Enter" -> mm2_cavern_exit
+on oploc mm2_lab_mutagen_onyx_orb "Tamper" -> mm2_tamper_orb
+on kill mm2_tortured_gorilla_lab -> mm2_tortured_dead
+on hitnpc mm2_demon_gorilla_1_melee -> mm2_dg_hit
+on hitnpc mm2_demon_gorilla_1_magic -> mm2_dg_hit
+on kill mm2_demon_gorilla_1_melee -> mm2_demonic1_dead
+on kill mm2_demon_gorilla_1_magic -> mm2_demonic2_dead
+on hitnpc mm2_demon_glough -> mm2_glough_hit
+on hitnpc mm2_demon_glough_nomove -> mm2_glough_p3_hit
+on kill mm2_demon_glough -> mm2_glough_phase_dead
+on kill mm2_demon_glough_nomove -> mm2_glough_final_dead
+
+on oploc mm2_maze_exit_hole "Enter" -> mm2_maniacal_in
+on oploc mm2_maze_exit_rope "Climb-up" -> mm2_maniacal_out
+on opheld mm2_royal_seed_pod "Commune" -> mm2_pod_tele
+
+# ---------- Chapter 1: King Narnode, Anita & Glough's Secret Attic ----------
+
+mm2_narnode:
+  if status quest_monkeymadness2 done -> mm2_narnode_post
+  if var progress == 190 -> mm2_narnode_finish
+  if var progress == 180 -> mm2_narnode_talk_zooknock
+  if var progress >= 140 -> mm2_narnode_breach_remind
+  if var progress == 130 -> mm2_narnode_after_platform
+  if var progress >= 20 -> mm2_narnode_ape_remind
+  if var progress == 15 -> mm2_narnode_note_report
+  if var progress >= 5 -> mm2_narnode_attic_remind
+  ifnot status quest_eyesofglouphrie done -> mm2_narnode_noreq
+  ifnot status quest_enlightenedjourney done -> mm2_narnode_noreq
+  ifnot status quest_trollstronghold done -> mm2_narnode_noreq
+  ifnot status quest_watchtower done -> mm2_narnode_noreq
+  ifnot status quest_monkeymadness1 done -> mm2_narnode_noreq
+  ifnot stat slayer >= 69 -> mm2_narnode_noreq
+  ifnot stat crafting >= 70 -> mm2_narnode_noreq
+  ifnot stat hunter >= 60 -> mm2_narnode_noreq
+  ifnot stat agility >= 55 -> mm2_narnode_noreq
+  ifnot stat thieving >= 55 -> mm2_narnode_noreq
+  ifnot stat firemaking >= 60 -> mm2_narnode_noreq
+  npc "Hero! Terrible news! Glough has vanished from his treehouse, Assistant Le Smith disappeared from our hot air balloon, and dark rumours stir from Ape Atoll!"
+  npc "Will you investigate Glough's disappearance and uncover whatever final madness he has set in motion?"
+  menu "Start Monkey Madness II?"
+    "Yes, I'll stop Glough once and for all!" -> mm2_start
+    "Not right now." -> end
+
+mm2_narnode_noreq:
+  npc "Welcome back, honorary member of the 10th Squad! (Monkey Madness II requires The Eyes of Glouphrie, Enlightened Journey, Troll Stronghold, Watchtower, Monkey Madness I, and 69 Slayer, 70 Crafting, 60 Hunter, 55 Agility, 55 Thieving, and 60 Firemaking.)"
+  end
+
+mm2_start:
+  player "Yes, I'll stop Glough once and for all!"
+  set progress 5
+  set mm2_zep_gnome_pilot 0
+  npc "Thank Guthix! Start by speaking with Glough's former partner Anita in western Tree Gnome Stronghold, then search Glough's house for clues!"
+  end
+
+mm2_narnode_attic_remind:
+  npc "Speak with Anita in western Tree Gnome Stronghold and search Glough's house for clues about his plans!"
+  end
+
+mm2_anita:
+  player "Anita, Glough has disappeared again. Did he leave any hidden rooms or notes behind?"
+  npc "I feared he was up to something! He always kept a secret attic above his second floor — climb the sturdy tree branch outside his upper room and check his fireplace!"
+  set mm2_antias_clue 1
+  set progress 10
+  mes "Anita revealed Glough's secret upper attic! Climb the branch at Glough's house (2484,3465,2)."
+  end
+
+mm2_anita_remind:
+  npc "Check Glough's secret upper attic via the tree branch on his second floor!"
+  end
+
+mm2_anita_done:
+  npc "I am relieved Glough's reign of terror is finally over. Thank you, adventurer."
+  end
+
+mm2_attic_up:
+  tele 2485 3464 3
+  mes "You climb the hidden branch into Glough's secret attic."
+  end
+
+mm2_attic_down:
+  tele 2485 3465 2
+  end
+
+mm2_fireplace:
+  ifnot var progress >= 10 -> mm2_fireplace_empty
+  if owns mm2_mysterious_note -> mm2_fireplace_empty
+  ifnot slots >= 1 -> mm2_inv_full_mes
+  give mm2_mysterious_note 1
+  set mm2_found_note 1
+  objbox mm2_mysterious_note "You uncover a half-burned Mysterious note hidden in Glough's fireplace!"
+  end
+
+mm2_fireplace_empty:
+  mes "Nothing remains in Glough's fireplace but cold ash."
+  end
+
+mm2_attic_crates:
+  mes "The crates contain airship blueprints and shipping manifests bound for Ape Atoll."
+  end
+
+mm2_attic_cupboard:
+  mes "Empty vials of dark mutagenic residue rattle inside the cupboard."
+  end
+
+mm2_read_note:
+  if var progress == 10 -> mm2_decode_note
+  mesbox "Glough's Cipher: 'Le Smith delivered the balloon plans to Captain Kruk on Ape Atoll. Proceed to Phase III at the secret Airship Platform.'"
+  end
+
+mm2_decode_note:
+  set mm2_read_note 1
+  set progress 15
+  swap mm2_mysterious_note mm2_translated_note
+  mesbox "You decipher Glough's note! Assistant Le Smith handed balloon plans to Captain Kruk on Ape Atoll to build a war airship! Report this to King Narnode Shareen immediately."
+  end
+
+mm2_read_translated:
+  mesbox "Translated Note: 'Assistant Le Smith is hiding in Marim on Ape Atoll with Captain Kruk. Airship Platform construction nears completion.'"
+  end
+
+mm2_narnode_note_report:
+  player "Your Highness! Glough coerced Assistant Le Smith into giving balloon blueprints to Captain Kruk on Ape Atoll to build a massive war airship!"
+  npc "A gnome-engineered monkey war airship?! Travel to Ape Atoll at once, confront Assistant Le Smith in Marim, and track down Captain Kruk!"
+  set mm2_le_smith_pos 1
+  set progress 20
+  end
+
+mm2_narnode_ape_remind:
+  npc "Confront Assistant Le Smith on Ape Atoll, defeat Captain Kruk in his secret cavern, and destroy Glough's Airship Platform!"
+  end
+
+# ---------- Chapter 2: Le Smith, Kruk's Dungeon & Kruk Boss Fight ----------
+
+mm2_garkor_aa:
+  npc "Stay vigilant, comrade! Assistant Le Smith was spotted on the upper walkways of Marim, and Kruk has vanished into a hidden cavern north-west of the village."
+  end
+
+mm2_le_smith:
+  if var progress >= 30 -> mm2_le_smith_done
+  ifnot var progress == 20 -> mm2_le_smith_idle
+  player "Assistant Le Smith! King Narnode knows you handed the balloon blueprints to Glough and Kruk!"
+  npc "Please, I had no choice! Glough threatened my family! Kruk took the blueprints into his secret cavern beneath the tall grass north-west of Marim!"
+  set mm2_tracking_kruk 1
+  set progress 30
+  mes "Assistant Le Smith confessed! Track Kruk's footprints north-west of Marim and investigate the Jungle Grass entrance (2714,2788,0)."
+  end
+
+mm2_le_smith_done:
+  npc "Kruk's hidden cavern lies beneath the jungle grass north-west of Marim. Please stop Glough!"
+  end
+
+mm2_le_smith_idle:
+  npc "I'm just taking notes on ape aerodynamics..."
+  end
+
+mm2_tracks:
+  mes "Heavy gorilla tracks lead directly toward the thick jungle grass north-west of Marim!"
+  end
+
+mm2_kruk_dung_in:
+  if status quest_monkeymadness2 done -> mm2_kruk_dung_enter_now
+  ifnot var progress >= 30 -> mm2_kruk_dung_locked
+  ifnot stat hunter >= 60 -> mm2_need_hunter
+  if var progress == 30 -> mm2_kruk_dung_first
+  goto mm2_kruk_dung_enter_now
+
+mm2_kruk_dung_first:
+  set progress 35
+  goto mm2_kruk_dung_enter_now
+
+mm2_kruk_dung_enter_now:
+  tele 2510 9171 1
+  mes "You drop down into Kruk's subterranean cavern!"
+  end
+
+mm2_kruk_dung_locked:
+  mes "Thick jungle grass conceals the earth here."
+  end
+
+mm2_need_hunter:
+  mes "You need level 60 Hunter to track Kruk's trail into the cavern."
+  end
+
+mm2_kruk_dung_out:
+  tele 2714 2787 0
+  mes "You climb the bamboo ladder back up to Ape Atoll."
+  end
+
+mm2_monkeybars_north:
+  ifnot stat agility >= 55 -> mm2_need_agility
+  delay 2
+  tele 2504 9203 1
+  set mm2_maze_return 1
+  if var progress == 35 -> mm2_kruk_path_done
+  mes "You swing smoothly across the monkeybars along the Agility route."
+  end
+
+mm2_monkeybars_south:
+  ifnot stat agility >= 55 -> mm2_need_agility
+  delay 2
+  tele 2504 9189 1
+  end
+
+mm2_tank_door:
+  ifnot stat thieving >= 55 -> mm2_need_thieving
+  delay 2
+  set mm2_maze_return 1
+  if var progress == 35 -> mm2_kruk_path_done_tank
+  tele 2504 9203 1
+  mes "You pick the lock and push through the Tank route toward Kruk's inner sanctum!"
+  end
+
+mm2_kruk_path_done:
+  set progress 40
+  mes "You clear the Agility route and unlock the cavern shortcut! Enter Kruk's battle chamber to the east!"
+  end
+
+mm2_kruk_path_done_tank:
+  set progress 40
+  tele 2504 9203 1
+  mes "You breach the Tank route and reach the approach to Kruk's battle chamber!"
+  end
+
+mm2_shortcut_open:
+  set mm2_maze_return 1
+  mes "You clear the hidden shortcut passage."
+  end
+
+mm2_shortcut_use:
+  tele 2504 9203 1
+  mes "You slip through the shortcut toward Kruk's chamber."
+  end
+
+mm2_need_agility:
+  mes "You need level 55 Agility to swing across the monkeybars."
+  end
+
+mm2_need_thieving:
+  mes "You need level 55 Thieving to pick the lock on the cavern door."
+  end
+
+mm2_kruk_enter:
+  if var progress < 40 -> mm2_kruk_need_route
+  tele 2525 9210 1
+  if var progress == 40 -> mm2_kruk_spawn
+  end
+
+mm2_kruk_need_route:
+  mes "Navigate Kruk's Dungeon via the Agility monkeybars or the Tank thieving door first."
+  end
+
+mm2_kruk_spawn:
+  if npc_near mm2_kruk_combat 25 -> end
+  spawn mm2_kruk_combat 2530 9210 1
+  mes "Captain Kruk leaps into the arena, roaring for battle!"
+  end
+
+mm2_kruk_exit:
+  tele 2514 9210 1
+  end
+
+mm2_kruk_dead:
+  ifnot var progress == 40 -> end
+  set progress 45
+  mesbox "Captain Kruk falls! Take Kruk's paw from his remains in the arena so Zooknock can craft Kruk's monkey greegree!"
+  end
+
+mm2_take_paw:
+  ifnot var progress == 45 -> mm2_paw_none
+  ifnot slots >= 1 -> mm2_inv_full_mes
+  give mm2_kruk_remains 1
+  set progress 50
+  objbox mm2_kruk_remains "You recover Kruk's paw! Bring it with a Monkey talisman to Zooknock in the Ape Atoll Dungeon."
+  end
+
+mm2_paw_none:
+  mes "There is nothing else to take here."
+  end
+
+mm2_zooknock_kruk:
+  if var progress >= 71 -> mm2_zooknock_kruk_reissue
+  ifnot var progress == 50 -> mm2_zooknock_kruk_early
+  ifnot has mm2_kruk_remains 1 -> mm2_zooknock_need_paw
+  ifnot has mm_monkey_talisman 1 -> mm2_zooknock_need_talisman
+  ifnot stat crafting >= 70 -> mm2_need_crafting
+  take mm2_kruk_remains 1
+  take mm_monkey_talisman 1
+  give mm2_kruk_greegree 1
+  set progress 71
+  objbox mm2_kruk_greegree "Zooknock enchants Kruk's paw into a Kruk monkey greegree!"
+  npc "Wear Kruk's greegree to impersonate Captain Kruk, then speak with the Monkey guard by the north-west docks of Ape Atoll (2693,2784,0) to infiltrate Glough's Airship Platform!"
+  end
+
+mm2_zooknock_kruk_reissue:
+  if owns mm2_kruk_greegree -> mm2_zooknock_kruk_have
+  ifnot slots >= 1 -> mm2_inv_full
+  give mm2_kruk_greegree 1
+  npc "Lost your Kruk monkey greegree? Take this replacement!"
+  end
+
+mm2_zooknock_kruk_have:
+  npc "Use your Kruk monkey greegree to board the boat to Glough's Airship Platform!"
+  end
+
+mm2_zooknock_kruk_early:
+  npc "Defeat Captain Kruk and recover his paw first."
+  end
+
+mm2_zooknock_need_paw:
+  npc "Bring me Kruk's paw from his dungeon."
+  end
+
+mm2_zooknock_need_talisman:
+  npc "You need a Monkey talisman along with Kruk's paw to craft Kruk's greegree."
+  end
+
+mm2_need_crafting:
+  npc "You need level 70 Crafting to shape Kruk's greegree."
+  end
+
+# ---------- Chapter 3: Crash Site Airship Platform Sabotage ----------
+
+mm2_boat_guard:
+  ifnot var progress >= 71 -> mm2_boat_guard_idle
+  ifnot worn mm2_kruk_greegree -> mm2_boat_guard_disguise
+  npc "Captain Kruk! Welcome back, sir! Ready to sail straight to the Airship Platform?"
+  menu "Board the boat to the Airship Platform?"
+    "Yes, take me to the Airship Platform." -> mm2_sail_platform
+    "Not right now." -> end
+
+mm2_boat_guard_disguise:
+  npc "Halt! Only Captain Kruk has clearance for this boat! (Equip your Kruk monkey greegree.)"
+  end
+
+mm2_boat_guard_idle:
+  npc "Move along."
+  end
+
+mm2_sail_platform:
+  delay 2
+  if var progress == 71 -> mm2_sail_platform_first
+  tele 2066 5404 1
+  mes "The monkey guard rows you out to Glough's secret Airship Platform."
+  end
+
+mm2_sail_platform_first:
+  set progress 75
+  tele 2066 5404 1
+  mesbox "You infiltrate Glough's Airship Platform! Grab satchels from the crates, fill them with blasting powder at the barrel, and plant satchel charges on all 6 sabotage targets across floors 1, 2, and 3!"
+  end
+
+mm2_platform_leave:
+  tele 2694 2784 0
+  mes "You return to the north-west shore of Ape Atoll."
+  end
+
+mm2_platform_up:
+  if in mm2_glough_lab -> end
+  tele 2087 5387 2
+  end
+
+mm2_platform_down:
+  tele 2066 5404 1
+  end
+
+mm2_take_satchel:
+  ifnot var progress == 75 -> mm2_satchel_done
+  if has mm2_explosives_satchel 6 -> mm2_satchel_enough
+  if has mm2_explosives_satchel_full 6 -> mm2_satchel_enough
+  ifnot slots >= 1 -> mm2_inv_full_mes
+  give mm2_explosives_satchel 1
+  mes "You take an empty explosives satchel from the crate."
+  end
+
+mm2_satchel_enough:
+  mes "You already have enough satchels — fill them with blasting powder or plant them on the targets."
+  end
+
+mm2_satchel_done:
+  mes "The crates are empty."
+  end
+
+mm2_fill_satchel:
+  ifnot var progress == 75 -> mm2_satchel_done
+  if has mm2_explosives_satchel_full 6 -> mm2_satchel_enough
+  ifnot has mm2_explosives_satchel 1 -> mm2_need_empty_satchel
+  take mm2_explosives_satchel 1
+  give mm2_explosives_satchel_full 1
+  mes "You pack the satchel full of volatile blasting powder!"
+  end
+
+mm2_need_empty_satchel:
+  mes "Grab an empty satchel from the explosives crate first."
+  end
+
+mm2_sabotage_a:
+  ifnot var progress == 75 -> mm2_target_done
+  if var mm2_platform_target_1 == 1 -> mm2_target_done
+  ifnot stat firemaking >= 60 -> mm2_need_fm
+  ifnot has mm2_explosives_satchel_full 1 -> mm2_need_full_satchel
+  take mm2_explosives_satchel_full 1
+  set mm2_platform_target_1 1
+  mes "You plant a satchel charge on Compromised support A!"
+  goto mm2_check_sabotage
+
+mm2_sabotage_b:
+  ifnot var progress == 75 -> mm2_target_done
+  if var mm2_platform_target_2 == 1 -> mm2_target_done
+  ifnot stat firemaking >= 60 -> mm2_need_fm
+  ifnot has mm2_explosives_satchel_full 1 -> mm2_need_full_satchel
+  take mm2_explosives_satchel_full 1
+  set mm2_platform_target_2 1
+  mes "You plant a satchel charge on Compromised support B!"
+  goto mm2_check_sabotage
+
+mm2_sabotage_c:
+  ifnot var progress == 75 -> mm2_target_done
+  if var mm2_platform_target_3 == 1 -> mm2_target_done
+  ifnot stat firemaking >= 60 -> mm2_need_fm
+  ifnot has mm2_explosives_satchel_full 1 -> mm2_need_full_satchel
+  take mm2_explosives_satchel_full 1
+  set mm2_platform_target_3 1
+  mes "You plant a satchel charge on Compromised floorboards C!"
+  goto mm2_check_sabotage
+
+mm2_sabotage_d:
+  ifnot var progress == 75 -> mm2_target_done
+  if var mm2_platform_target_4 == 1 -> mm2_target_done
+  ifnot stat firemaking >= 60 -> mm2_need_fm
+  ifnot has mm2_explosives_satchel_full 1 -> mm2_need_full_satchel
+  take mm2_explosives_satchel_full 1
+  set mm2_platform_target_4 1
+  mes "You plant a satchel charge on Compromised floorboards D!"
+  goto mm2_check_sabotage
+
+mm2_sabotage_e:
+  ifnot var progress == 75 -> mm2_target_done
+  if var mm2_platform_target_5 == 1 -> mm2_target_done
+  ifnot stat firemaking >= 60 -> mm2_need_fm
+  ifnot has mm2_explosives_satchel_full 1 -> mm2_need_full_satchel
+  take mm2_explosives_satchel_full 1
+  set mm2_platform_target_5 1
+  mes "You plant a satchel charge on Gas cylinder E!"
+  goto mm2_check_sabotage
+
+mm2_sabotage_f:
+  ifnot var progress == 75 -> mm2_target_done
+  if var mm2_platform_target_6 == 1 -> mm2_target_done
+  ifnot stat firemaking >= 60 -> mm2_need_fm
+  ifnot has mm2_explosives_satchel_full 1 -> mm2_need_full_satchel
+  take mm2_explosives_satchel_full 1
+  set mm2_platform_target_6 1
+  mes "You plant a satchel charge on Gas cylinder F!"
+  goto mm2_check_sabotage
+
+mm2_check_sabotage:
+  ifnot var mm2_platform_target_1 == 1 & var mm2_platform_target_2 == 1 & var mm2_platform_target_3 == 1 -> end
+  ifnot var mm2_platform_target_4 == 1 & var mm2_platform_target_5 == 1 & var mm2_platform_target_6 == 1 -> end
+  ifnot has tinderbox 1 -> mm2_need_tinderbox
+  set progress 130
+  delay 2
+  tele 2694 2784 0
+  mesbox "BOOM! You spark the fuses with your tinderbox and leap off the Airship Platform as all six charges detonate! Glough's flagship streaks north in flames! Report back to King Narnode Shareen!"
+  end
+
+mm2_target_done:
+  mes "A satchel charge is already rigged here."
+  end
+
+mm2_need_fm:
+  mes "You need level 60 Firemaking to rig the explosive charges."
+  end
+
+mm2_need_full_satchel:
+  mes "You need a filled explosive Satchel to sabotage this target."
+  end
+
+mm2_need_tinderbox:
+  mes "All six charges are planted — bring a tinderbox to detonate them!"
+  end
+
+mm2_narnode_after_platform:
+  player "King Narnode! I destroyed Glough's Airship Platform, and his burning flagship crashed just north of the Stronghold!"
+  npc "You bought us precious time! Sergeant Garkor and Nieve are already at the northern fence ready to storm the Crash Site Cavern! Meet Garkor at the northern fence immediately!"
+  set mm2_nieve_at_tree 1
+  set progress 140
+  end
+
+mm2_narnode_breach_remind:
+  npc "Meet Sergeant Garkor at the northern Stronghold fence (2434,3519,0), breach Glough's laboratory in the Crash Site Cavern, and end Glough's threat!"
+  end
+
+mm2_nieve_talk:
+  npc "I'll stand with you against Glough's monstrous gorillas! Meet Garkor at the northern fence!"
+  end
+
+# ---------- Chapter 4: Crash Site, Glough's Laboratory & 3-Phase Glough Boss Fight ----------
+
+mm2_garkor_breach:
+  if var progress >= 145 -> mm2_garkor_breach_done
+  ifnot var progress == 140 -> mm2_garkor_breach_wait
+  player "Sergeant Garkor! Is the breach team ready?"
+  npc "Ready, hero! We're breaking through the northern Stronghold fence right now! Follow the Crash Site trail north to the Cavern entrance (2026,5612,0) and stop Glough!"
+  set progress 145
+  mes "Garkor breaches the northern Stronghold fence! Pass through the opening to reach the Crash Site."
+  end
+
+mm2_garkor_breach_done:
+  npc "Pass through the broken fence and enter the Crash Site Cavern at (2026,5612,0) to confront Glough!"
+  end
+
+mm2_garkor_breach_wait:
+  npc "Hold position until King Narnode gives the order."
+  end
+
+mm2_fence_pass:
+  if in mm2_stronghold_side -> mm2_fence_to_crash
+  tele 2435 3519 0
+  mes "You slip back through the fence into the Tree Gnome Stronghold."
+  end
+
+mm2_fence_to_crash:
+  tele 1987 5569 0
+  mes "You step through the breached fence onto the smoking Crash Site!"
+  end
+
+mm2_cavern_enter:
+  if status quest_monkeymadness2 done -> mm2_enter_crash_cavern_post
+  if var progress == 145 -> mm2_enter_lab_start
+  if var progress == 150 -> mm2_enter_lab_tort
+  if var progress == 155 -> mm2_enter_lab_dem
+  if var progress == 165 -> mm2_enter_lab_orb
+  if var progress == 170 -> mm2_enter_glough_p1
+  if var progress == 172 -> mm2_enter_glough_p2
+  if var progress == 175 -> mm2_enter_glough_p3
+  if var progress >= 180 -> mm2_enter_crash_cavern_post
+  mes "The cavern entrance is sealed until you breach the Crash Site."
+  end
+
+mm2_enter_crash_cavern_post:
+  tele 2129 5648 0
+  mes "You descend into the Crash Site Cavern — home to Tortured and Demonic Gorillas!"
+  end
+
+mm2_cavern_exit:
+  tele 2026 5611 0
+  mes "You climb out to the Crash Site."
+  end
+
+mm2_enter_lab_start:
+  set progress 150
+  set mm2_lab_tort 0
+  set mm2_lab_dem 0
+  tele 2207 5447 0
+  spawn mm2_tortured_gorilla_lab 2207 5454 0
+  mesbox "You storm into Glough's secret laboratory! Mutated Tortured Gorillas charge to defend the chamber!"
+  end
+
+mm2_enter_lab_tort:
+  tele 2207 5447 0
+  if npc_near mm2_tortured_gorilla_lab 30 -> end
+  spawn mm2_tortured_gorilla_lab 2207 5454 0
+  mes "A Tortured Gorilla lunges at you inside Glough's laboratory!"
+  end
+
+mm2_tortured_dead:
+  ifnot var progress == 150 -> end
+  if var mm2_lab_tort == 0 -> mm2_tortured_2
+  set mm2_lab_tort 2
+  set progress 155
+  set mm2_lab_dem 0
+  spawn mm2_demon_gorilla_1_melee 2207 5456 0
+  mes "The Tortured Gorillas fall! A colossal Demonic Gorilla leaps into the fray!"
+  end
+
+mm2_tortured_2:
+  set mm2_lab_tort 1
+  spawn mm2_tortured_gorilla_lab 2207 5458 0
+  mes "One Tortured Gorilla down — another charges forward!"
+  end
+
+mm2_enter_lab_dem:
+  tele 2207 5447 0
+  if var mm2_lab_dem == 0 -> mm2_respawn_dem1
+  if npc_near mm2_demon_gorilla_1_magic 30 -> end
+  spawn mm2_demon_gorilla_1_magic 2207 5456 0
+  end
+
+mm2_respawn_dem1:
+  if npc_near mm2_demon_gorilla_1_melee 30 -> end
+  spawn mm2_demon_gorilla_1_melee 2207 5456 0
+  end
+
+mm2_dg_hit:
+  mes "The Demonic Gorilla snarls and adapts its combat prayers!"
+  end
+
+mm2_demonic1_dead:
+  ifnot var progress == 155 -> end
+  set mm2_lab_dem 1
+  spawn mm2_demon_gorilla_1_magic 2207 5456 0
+  mes "First Demonic Gorilla defeated! A second Demonic Gorilla attacks with dark magic!"
+  end
+
+mm2_demonic2_dead:
+  ifnot var progress == 155 -> end
+  set mm2_lab_dem 2
+  set progress 165
+  mesbox "Both Demonic Gorillas are vanquished! Head to the north end of the laboratory and tamper with Glough's Zenyte Mutagen Device (2207,5488,0)!"
+  end
+
+mm2_enter_lab_orb:
+  tele 2207 5485 0
+  mes "Tamper with Glough's Zenyte Mutagen Device to draw Glough out!"
+  end
+
+mm2_tamper_orb:
+  ifnot var progress == 165 -> mm2_orb_done
+  set progress 170
+  spawn mm2_demon_glough 2207 5480 0
+  mesbox "You shatter Glough's Zenyte Mutagen Device! Mad with rage, Glough drinks the last Mutagen serum and mutates into a towering Demonic Monstrosity! Phase 1 begins!"
+  end
+
+mm2_orb_done:
+  mes "Glough's Zenyte Mutagen Device lies in shattered sparks."
+  end
+
+mm2_enter_glough_p1:
+  tele 2207 5485 0
+  if npc_near mm2_demon_glough 30 -> end
+  spawn mm2_demon_glough 2207 5480 0
+  mes "Glough (Phase 1) roars and charges!"
+  end
+
+mm2_enter_glough_p2:
+  tele 2207 5485 0
+  if npc_near mm2_demon_glough 30 -> end
+  spawn mm2_demon_glough 2207 5476 0
+  mes "Glough (Phase 2) hurls molten boulders across the cavern!"
+  end
+
+mm2_enter_glough_p3:
+  tele 2207 5485 0
+  if npc_near mm2_demon_glough_nomove 30 -> end
+  spawn mm2_demon_glough_nomove 2207 5482 0
+  mes "Glough (Phase 3) unleashes his final demonic fury!"
+  end
+
+mm2_glough_hit:
+  mes "Glough slams the ground with a demonic shockwave!"
+  end
+
+mm2_glough_p3_hit:
+  mes "Glough pulls at the cavern air with unstable demonic magic!"
+  end
+
+mm2_glough_phase_dead:
+  if var progress == 170 -> mm2_glough_to_p2
+  if var progress == 172 -> mm2_glough_to_p3
+  end
+
+mm2_glough_to_p2:
+  set progress 172
+  spawn mm2_demon_glough 2207 5476 0
+  mes "Phase 1 defeated! Glough surges with mutagen energy and shifts into Phase 2!"
+  end
+
+mm2_glough_to_p3:
+  set progress 175
+  spawn mm2_demon_glough_nomove 2207 5482 0
+  mes "Phase 2 defeated! Glough erupts into his final, devastating Phase 3 form!"
+  end
+
+mm2_glough_final_dead:
+  ifnot var progress == 175 -> end
+  set progress 180
+  tele 2026 5611 0
+  mesbox "Glough collapses in defeat! The cavern shudders as Zooknock pulls you safely outside! Speak with Zooknock right beside the cavern entrance."
+  end
+
+# ---------- Epilogue, Completion & Rewards ----------
+
+mm2_zooknock_post:
+  if var progress >= 190 -> mm2_zooknock_post_done
+  ifnot var progress == 180 -> mm2_zooknock_post_done
+  player "Zooknock! Glough is finished — his mutagen lab and Demonic Gorilla army are broken!"
+  npc "You did it! Though we grieve our fallen allies, both the Tree Gnome Stronghold and Ape Atoll owe you their freedom! Return to King Narnode Shareen at the Grand Tree for your honour and reward!"
+  set progress 190
+  end
+
+mm2_zooknock_post_done:
+  npc "King Narnode Shareen awaits you at the Grand Tree, hero!"
+  end
+
+mm2_narnode_talk_zooknock:
+  npc "Speak with Zooknock outside the Crash Site Cavern first so he can debrief you!"
+  end
+
+mm2_narnode_finish:
+  ifnot slots >= 1 -> mm2_inv_full
+  player "King Narnode, Glough is defeated and his airship fleet and laboratory are destroyed!"
+  npc "Guthix bless you, hero of the Grand Tree! Your courage has secured peace between Gnomes, Humans, and Apes forever!"
+  npc "Accept this Royal seed pod — commune with it anytime to return instantly to the Grand Tree. You also have free access to the Crash Site Cavern, Ape Atoll without disguise, and special 10th Squad combat training whenever you wish!"
+  complete
+  end
+
+mm2_narnode_post:
+  ifnot owns mm2_royal_seed_pod -> mm2_reissue_pod
+  if var mm2_trained < 2 -> mm2_narnode_train_menu
+  npc "Welcome back, saviour of the Grand Tree and hero of Monkey Madness II!"
+  end
+
+mm2_reissue_pod:
+  ifnot slots >= 1 -> mm2_inv_full
+  give mm2_royal_seed_pod 1
+  objbox mm2_royal_seed_pod "King Narnode Shareen hands you another Royal seed pod."
+  end
+
+mm2_narnode_train_menu:
+  npc "As grand champion of the 10th Squad, you may claim 50,000 combat XP training (up to 2 times). Which discipline shall we train?"
+  menu "Choose 50,000 Combat XP Training"
+    "Attack or Strength" -> mm2_train_melee
+    "Defence or Hitpoints" -> mm2_train_def_hp
+    "Ranged or Magic" -> mm2_train_rng_mag
+    "Not right now." -> end
+
+mm2_train_melee:
+  menu "Choose Attack or Strength (50,000 XP)"
+    "Attack" -> mm2_xp_att
+    "Strength" -> mm2_xp_str
+
+mm2_train_def_hp:
+  menu "Choose Defence or Hitpoints (50,000 XP)"
+    "Defence" -> mm2_xp_def
+    "Hitpoints" -> mm2_xp_hp
+
+mm2_train_rng_mag:
+  menu "Choose Ranged or Magic (50,000 XP)"
+    "Ranged" -> mm2_xp_rng
+    "Magic" -> mm2_xp_mag
+
+mm2_xp_att:
+  add mm2_trained 1
+  xp attack 50000
+  mes "You gain 50,000 Attack experience from 10th Squad combat drills!"
+  end
+
+mm2_xp_str:
+  add mm2_trained 1
+  xp strength 50000
+  mes "You gain 50,000 Strength experience from 10th Squad combat drills!"
+  end
+
+mm2_xp_def:
+  add mm2_trained 1
+  xp defence 50000
+  mes "You gain 50,000 Defence experience from 10th Squad combat drills!"
+  end
+
+mm2_xp_hp:
+  add mm2_trained 1
+  xp hitpoints 50000
+  mes "You gain 50,000 Hitpoints experience from 10th Squad combat drills!"
+  end
+
+mm2_xp_rng:
+  add mm2_trained 1
+  xp ranged 50000
+  mes "You gain 50,000 Ranged experience from 10th Squad combat drills!"
+  end
+
+mm2_xp_mag:
+  add mm2_trained 1
+  xp magic 50000
+  mes "You gain 50,000 Magic experience from 10th Squad combat drills!"
+  end
+
+# ---------- Post-Quest Rewards: Royal Seed Pod & Maniacal Monkeys ----------
+
+mm2_pod_tele:
+  ifnot status quest_monkeymadness2 done -> mm2_pod_locked
+  delay 2
+  tele 2465 3495 0
+  mes "You launch the Royal seed pod and land safely inside the Grand Tree!"
+  end
+
+mm2_pod_locked:
+  mes "You must complete Monkey Madness II to use the Royal seed pod."
+  end
+
+mm2_maniacal_in:
+  ifnot var progress >= 35 -> mm2_kruk_dung_locked
+  tele 2315 9158 1
+  mes "You drop down into the Maniacal Monkey caverns!"
+  end
+
+mm2_maniacal_out:
+  tele 2510 9171 1
+  mes "You climb the rope back up to Kruk's Dungeon."
+  end
+
+mm2_inv_full:
+  npc "Please free up at least one inventory space."
+  end
+
+mm2_inv_full_mes:
+  mes "You don't have enough free inventory space."
+  end

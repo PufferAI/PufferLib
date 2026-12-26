@@ -1,0 +1,249 @@
+# Clock Tower. Dialogue and mechanics: lostcity-content quest_cog (brother_kojo.rs2 with areas/area_ardougne_east brother_kojo.rs2's
+# dispatch, cogs.rs2, quest_cog_spindles.rs2, quest_cog_food_trough.rs2, quest_cog_gates_and_levers.rs2, quest_cog.rs2). Progress is
+# lostcity's cog step: 1 tasked, 2..5 one more cog placed each, 8 done (cache endstate). lostcity keeps the rat door in bit 4 of the same
+# varp; OSRS reads the whole varp as progress, so the door and lostcity's cog_bits are server vars here (ct_rats; ct_blue, ct_black,
+# ct_white, ct_red; ct_cooled the black cog's cooling). One cog is carried at a time; the black cog is taken with ice gloves worn
+# or once cooled by a bucket of water. The north lever (ctlevera) opens the rat cage's gate (server var ct_cage; lostcity swaps the lever
+# and the gate for 500 ticks, here the gate passes while the lever is up), the other lever only moves. The spindles and the trough have
+# no ops, so world_loc_keep.tsv keeps them. Not built: the poisoned rats walking off and dying (they stay), the sextant clue's watch.
+# The agent has no gender: Kojo's "sir".
+# Rewards: wiki Clock Tower, Rewards: 1 QP (cache row), 500 coins.
+quest quest_clocktower
+world bucket_water ice_gloves whitecog blackcog bluecog redcog rat_poison
+reward coins 500
+var ct_blue 1
+var ct_black 1
+var ct_white 1
+var ct_red 1
+var ct_cooled 1
+var ct_rats 1
+var ct_cage 1
+objset ct_cog_objs whitecog blackcog bluecog redcog
+
+on talk brother_kojo -> ct_kojo
+on opobj whitecog "Take" -> ct_take
+on opobj bluecog "Take" -> ct_take
+on opobj redcog "Take" -> ct_take
+on opobj blackcog "Take" -> ct_take_black
+on useobj bucket_water blackcog -> ct_cool
+on useloc blackcog brokeclockpole_black -> ct_place_black
+on useloc redcog brokeclockpole_red -> ct_place_red
+on useloc whitecog brokeclockpole_white -> ct_place_white
+on useloc bluecog brokeclockpole_blue -> ct_place_blue
+on useloc redcog brokeclockpole_black -> ct_misfit
+on useloc whitecog brokeclockpole_black -> ct_misfit
+on useloc bluecog brokeclockpole_black -> ct_misfit
+on useloc blackcog brokeclockpole_red -> ct_misfit
+on useloc whitecog brokeclockpole_red -> ct_misfit
+on useloc bluecog brokeclockpole_red -> ct_misfit
+on useloc blackcog brokeclockpole_white -> ct_misfit
+on useloc redcog brokeclockpole_white -> ct_misfit
+on useloc bluecog brokeclockpole_white -> ct_misfit
+on useloc blackcog brokeclockpole_blue -> ct_misfit
+on useloc redcog brokeclockpole_blue -> ct_misfit
+on useloc whitecog brokeclockpole_blue -> ct_misfit
+on useloc rat_poison ctfoodtrough -> ct_poison
+on oploc ctratgatec "Go-through" -> ct_gate
+on oploc ctlevera "Pull" -> ct_lever_a
+on oploc ctleverb "Pull" -> ct_lever_b
+on oploc ctratgatea "Open" -> ct_cage_gate
+
+ct_kojo:
+  if var progress >= 8 -> ct_kojo_after
+  if var progress == 5 -> ct_kojo_all
+  if var progress == 4 -> ct_kojo_three
+  if var progress == 3 -> ct_kojo_two
+  if var progress == 2 -> ct_kojo_one
+  if var progress == 1 -> ct_kojo_before
+  player "Hello monk."
+  npc "Hello adventurer. My name is Brother Kojo. Do you happen to know the time?"
+  player "No, sorry, I don't"
+  npc "Exactly! This clock tower has recently broken down, and without it nobody can tell the correct time. I must fix it before the town people become too angry!"
+  npc "I don't suppose you could assist me in the repairs? I'll pay you for your help."
+  goto ct_kojo_options
+
+ct_kojo_options:
+  menu
+    "OK old monk, what can I do?" -> ct_kojo_yes
+    "How much reward are we talking?" -> ct_kojo_reward
+    "Not now old monk." -> ct_kojo_not_now
+
+ct_kojo_yes:
+  player "OK old monk, what can I do?"
+  npc "Oh, thank you kind sir! In the cellar below, you'll find four cogs. They're too heavy for me, but you should be able to carry them one at a time."
+  npc "I know one goes on each floor... but I can't exactly remember which goes where specifically. Oh well, I'm sure you can figure it out fairly easily."
+  player "Well, I'll do my best."
+  set progress 1
+  npc "Thank you again! And remember to be careful, the cellar is full of strange beasts!"
+  end
+
+ct_kojo_reward:
+  player "So... how much reward are we talking then?"
+  npc "Well, I'm only a monk so I'm not exactly rich, but I assure you I will give you a fair reward for the time spent assisting me in repairing the clock."
+  goto ct_kojo_options
+
+ct_kojo_not_now:
+  player "Not now old monk."
+  npc "OK then. Come back and let me know if you change your mind."
+  end
+
+ct_kojo_before:
+  player "Hello again."
+  npc "Oh hello, are you having trouble? The cogs are in the four rooms below us. Place one cog on a pole on each of the four tower levels."
+  player "Right, gotcha. I'll do that then."
+  end
+
+ct_kojo_one:
+  player "I've placed a cog!"
+  npc "That's great. Come see me when you've done the other three."
+  end
+
+ct_kojo_two:
+  player "Two down!"
+  npc "Two to go."
+  end
+
+ct_kojo_three:
+  npc "One left."
+  end
+
+ct_kojo_all:
+  player "I have replaced all the cogs!"
+  npc "Really..? Wait, listen! Well done, well done! Yes yes yes, you've done it! You ARE clever!"
+  npc "The townsfolk will all be able to know the correct time now! Thank you so much for all of your help! And as promised, here is your reward!"
+  complete
+  end
+
+ct_kojo_after:
+  player "Hello again Brother Kojo."
+  npc "Oh hello there traveller. You've done a grand job with the clock. It's just like new."
+  end
+
+ct_take:
+  if var progress == 0 -> ct_not_started
+  if var progress >= 8 -> ct_already_done
+  if carries ct_cog_objs -> ct_too_heavy
+  pickup
+  end
+
+ct_not_started:
+  mes "You must speak to Brother Kojo to begin this quest."
+  end
+
+ct_already_done:
+  mes "You have already completed this quest."
+  end
+
+ct_too_heavy:
+  mes "The cogs are too heavy to carry more than one at a time."
+  end
+
+ct_take_black:
+  if var progress == 0 -> ct_not_started
+  if var progress >= 8 -> ct_already_done
+  if carries ct_cog_objs -> ct_too_heavy
+  if var ct_cooled == 1 -> ct_pickup
+  if worn ice_gloves -> ct_gloves
+  mesbox "The cog is red hot from flames. You cannot pick it up."
+  end
+
+ct_gloves:
+  set ct_cooled 1
+  pickup
+  mesbox "The ice gloves cool down the cog. You can carry it now."
+  end
+
+ct_pickup:
+  pickup
+  end
+
+ct_cool:
+  if var progress == 0 -> ct_not_started
+  if var progress >= 8 -> ct_already_done
+  if carries ct_cog_objs -> ct_too_heavy
+  swap bucket_water bucket_empty
+  set ct_cooled 1
+  mesbox "You pour water over the cog. It quickly cools down enough to take."
+  end
+
+ct_place_blue:
+  if var ct_blue == 1 -> ct_placed_already
+  set ct_blue 1
+  take bluecog 1
+  goto ct_fits
+
+ct_place_black:
+  if var ct_black == 1 -> ct_placed_already
+  set ct_black 1
+  take blackcog 1
+  goto ct_fits
+
+ct_place_white:
+  if var ct_white == 1 -> ct_placed_already
+  set ct_white 1
+  take whitecog 1
+  goto ct_fits
+
+ct_place_red:
+  if var ct_red == 1 -> ct_placed_already
+  set ct_red 1
+  take redcog 1
+  goto ct_fits
+
+ct_fits:
+  mes "The cog fits perfectly."
+  if var progress >= 8 -> end
+  add progress 1
+  end
+
+ct_placed_already:
+  mes "You have already placed a cog here."
+  end
+
+ct_misfit:
+  mes "The cog doesn't seem to fit."
+  end
+
+ct_poison:
+  take rat_poison 1
+  set ct_rats 1
+  mes "The rats swarm towards the poisoned food..."
+  mes "...and devour it hungrily."
+  mes "You see them smashing against the gates in panic."
+  mes "They seem to be dying."
+  end
+
+ct_gate:
+  ifnot var ct_rats == 1 -> ct_gate_shut
+  mesbox "The death throes of the rats seem to have shaken the door loose of its hinges. You pick it up and go through."
+  pass
+  end
+
+ct_gate_shut:
+  mes "This door does not seem to be openable."
+  end
+
+ct_lever_a:
+  if var ct_cage == 1 -> ct_lever_a_down
+  set ct_cage 1
+  end
+
+ct_lever_a_down:
+  set ct_cage 0
+  end
+
+ct_lever_b:
+  end
+
+ct_cage_gate:
+  if side west -> ct_cage_pass
+  ifnot var ct_cage == 1 -> ct_cage_shut
+  goto ct_cage_pass
+
+ct_cage_pass:
+  pass
+  end
+
+ct_cage_shut:
+  mes "The door doesn't seem to open from here..."
+  end

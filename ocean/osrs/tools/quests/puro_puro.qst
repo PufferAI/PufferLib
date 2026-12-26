@@ -1,0 +1,39 @@
+# Puro-Puro (wiki Puro-Puro): the Zanaris crop circle's centre (ii_magic_wheat_m_zanaris, Enter) takes an agent with 17 Hunter, not
+# boostable, to the maze's centre, the portal there (ii_rocks_floor_hard_02, Exit) back to the Zanaris crop circle. The maze's magical
+# wheat is pushed through to the tile across it: 6, 8 or 10 ticks by Strength (wiki Puro-Puro, Walls of magical wheat). Landings:
+# shortest-path transports.tsv for the way in, the crop circle's own tile for the way out. Not built: the Strength curve of the three push
+# times (here two chance rolls of 64 to 192 in 256), the push's Strength xp opt-in, the Farmer's Affinity of the overworld crop circles
+# and those circles, the wilting and growing wheat, the walk-through wheat's push (it blocks nothing), Elnock Inquisitor, and the
+# impling jars Puro-Puro's implings need.
+on oploc ii_magic_wheat_m_zanaris "Enter" -> puro_enter
+on oploc ii_rocks_floor_hard_02 "Exit" -> puro_exit
+on oploc ii_maze_wheat_block1 "Push-through" -> puro_push
+on oploc ii_maze_wheat_block2 "Push-through" -> puro_push
+on oploc ii_maze_wheat_block_moveable1 "Push-through" -> puro_push
+on oploc ii_maze_wheat_invis "Push-through" -> puro_push
+
+puro_enter:
+  ifnot stat hunter >= 17 -> end
+  tele 2591 4319 0
+  end
+
+puro_exit:
+  tele 2427 4446 0
+  end
+
+puro_push:
+  if chance strength 64 192 -> puro_push_fast
+  if chance strength 64 192 -> puro_push_mid
+  delay 10
+  pass
+  end
+
+puro_push_fast:
+  delay 6
+  pass
+  end
+
+puro_push_mid:
+  delay 8
+  pass
+  end

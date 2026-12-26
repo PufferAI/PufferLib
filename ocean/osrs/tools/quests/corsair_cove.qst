@@ -1,0 +1,23 @@
+# Corsair Cove crossings no world.bin edge reaches: the plank of Tock's cove ship (no transport row; its deck and quay op tiles), and two
+# hut stairs whose generic climb keeps an op tile the other floor lacks: up the north-west hut's (2550,2862 is off the upper floor, the
+# top's op tile is 2547,2862) and down the dock hut's (2555,2854 is a pocket under the stairs, the bottom's op tile is 2555,2857).
+on oploc ds2_corsair_cove_shipplank "Cross" at 2578 2838 1 -> cc_plank_ashore
+on oploc ds2_corsair_cove_shipplank "Cross" at 2578 2839 0 -> cc_plank_aboard
+on oploc ds2_corsair_cove_stairs "Climb-up" at 2548 2862 0 -> cc_gnocci_stairs
+on oploc ds2_corsair_cove_stairs_down "Climb-down" at 2555 2855 1 -> cc_dock_hut_down
+
+cc_plank_ashore:
+  tele 2578 2840 0
+  end
+
+cc_plank_aboard:
+  tele 2578 2837 1
+  end
+
+cc_gnocci_stairs:
+  tele 2547 2862 1
+  end
+
+cc_dock_hut_down:
+  tele 2555 2857 0
+  end

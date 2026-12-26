@@ -1,0 +1,25 @@
+# Entrana Dungeon ladder, lostcity-content area_entrana entrana_dungeon.rs2 and cave_monk.rs2: the cave monk warns, "Well that is a risk I
+# will have to take." climbs down to 0_44_152_6_46 = 2822,9774,0 (the generic same-tile climb landed in the wall at 2820,9773) and drains
+# Prayer (stat_sub 95%, kept as a full drain). The ladder only goes one way.
+
+on oploc entranaladdertop "Climb-down" -> ed_ladder
+on talk cave_monk -> ed_ladder
+
+ed_ladder:
+  npc cave_monk "Be careful going in there! You are unarmed, and there is much evilness lurking down there! The evilness seems to block off our contact with our gods,"
+  npc cave_monk "so our prayers seem to have less effect down there. Oh, also, you won't be able to come back this way - This ladder only goes one way!"
+  npc cave_monk "The only exit from the caves below is a portal which leads only to the deepest wilderness!"
+  menu
+    "I don't think I'm strong enough to enter then." -> ed_stay
+    "Well that is a risk I will have to take." -> ed_down
+
+ed_stay:
+  player "I don't think I'm strong enough to enter then."
+  end
+
+ed_down:
+  player "Well that is a risk I will have to take."
+  mes "You climb down the ladder."
+  tele 2822 9774 0
+  drain prayer
+  end

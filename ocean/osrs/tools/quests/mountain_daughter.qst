@@ -1,0 +1,763 @@
+# Mountain Daughter. Cache dbrow quest_mountaindaughter (varbit mdaughter_quest_var = 260, endstate 70, 2 QP,
+# 2,000 Prayer XP, 1,000 Attack XP, Bearhead). Requirements: 20 Agility (boostable).
+# Progress stages: 0 unstarted, 10 started with Hamal, 20 spoke to Asleif at Shining Pool,
+# 30 peace treaty and food supply both done and reported to Asleif (Kendal revealed),
+# 50 defeated The Kendal and recovered Asleif's corpse, 60 told Hamal of Asleif's death,
+# 70 buried Asleif and built cairn on island (complete).
+quest quest_mountaindaughter
+
+world rope spade woodplank leather_gloves mdaughter_stick mdaughter_rock
+world bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe
+world plainstaff staff_of_air staff_of_water staff_of_earth staff_of_fire
+
+objset md_picks bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+objset md_axes bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe
+objset md_poles mdaughter_stick plainstaff staff_of_air staff_of_water staff_of_earth staff_of_fire
+
+area md_island 2778 3688 2796 3700 0
+area md_north_bank 2770 3684 2776 3692 0
+area md_camp_tent_rock 2797 3657 2802 3665 0
+area md_camp_hamal 2805 3669 2813 3676 0
+area md_west_of_boulder 2758 3658 2764 3670 0
+
+on oploc mdaughter_rockslide "Climb-over" -> md_rockslide
+on oploc mdaughter_cliff_boulder "Push" -> md_boulder_push
+on useloc rope mdaughter_cliff_boulder -> md_boulder_rope
+
+on oploc mdaughter_tent_door "Open" -> md_tent_door_open
+on oploc mdaughter_tent_doorl "Open" -> md_tent_door_open
+on oploc mdaughter_tent_door_open "Close" -> md_tent_door_close
+on oploc mdaughter_tent_door_openl "Close" -> md_tent_door_close
+on oploc mdaughter_rocktent_door "Go-through" -> md_rocktent_door
+on oploc mdaughter_rocktent_doorl "Go-through" -> md_rocktent_door
+
+on oploc mdaughter_swampbubbles1 "Dig-up" -> md_dig_mud
+on useloc spade mdaughter_swampbubbles1 -> md_dig_mud
+on oploc mdaughter_roots_1 "Dig-below" -> md_dig_roots
+
+on useloc mdaughter_mud mdaughter_lake_tree -> md_tree_mud
+on oploc mdaughter_lake_tree "Climb" -> md_tree_climb
+on useloc mdaughter_stick mdaughter_polerocks ap -> md_polerocks
+on useloc plainstaff mdaughter_polerocks ap -> md_polerocks
+on useloc staff_of_air mdaughter_polerocks ap -> md_polerocks
+on useloc staff_of_water mdaughter_polerocks ap -> md_polerocks
+on useloc staff_of_earth mdaughter_polerocks ap -> md_polerocks
+on useloc staff_of_fire mdaughter_polerocks ap -> md_polerocks
+on oploc mdaughter_polerocks "Jump-across" ap -> md_polerocks
+on useloc woodplank mdaughter_flatstone1 -> md_flatstone_to_island
+on oploc mdaughter_flatstone1 "Jump-across" -> md_flatstone_to_island
+on useloc woodplank mdaughter_flatstone2 -> md_flatstone_to_shore
+on oploc mdaughter_flatstone2 "Jump-across" -> md_flatstone_to_shore
+
+on oploc mdaughter_sulphar_gas "Listen-to" -> md_pool_listen
+on oploc mdaughter_white_pearl_bush "Pick-from" -> md_pearl_pick
+on opheld mdaughter_white_pearl_fruit "Eat" -> md_pearl_eat
+
+on useloc bronze_pickaxe mdaughter_ancient_rock -> md_mine_rock
+on useloc iron_pickaxe mdaughter_ancient_rock -> md_mine_rock
+on useloc steel_pickaxe mdaughter_ancient_rock -> md_mine_rock
+on useloc black_pickaxe mdaughter_ancient_rock -> md_mine_rock
+on useloc mithril_pickaxe mdaughter_ancient_rock -> md_mine_rock
+on useloc adamant_pickaxe mdaughter_ancient_rock -> md_mine_rock
+on useloc rune_pickaxe mdaughter_ancient_rock -> md_mine_rock
+on useloc dragon_pickaxe mdaughter_ancient_rock -> md_mine_rock
+
+on oploc mdaughter_passable_tree "Chop down" at 2802 3703 0 -> md_tree1_chop
+on oploc mdaughter_passable_tree "Chop down" at 2807 3703 0 -> md_tree2_chop
+on oploc mdaughter_passable_tree_stump "Step-over" at 2802 3703 0 -> md_tree1_step
+on oploc mdaughter_passable_tree_stump "Step-over" at 2807 3703 0 -> md_tree2_step
+
+on oploc mdaughter_caveentrance "Enter" -> md_cave_enter
+on oploc mdaughter_caveexit "Exit" -> md_cave_exit
+on oploc mdaughter_caveexit_fake "Exit" -> md_cave_exit_fake
+on oploc mdaughter_bear_head "Take" -> md_spare_bearhead
+
+on opheld mdaughter_daughter_corpse "Bury" -> md_bury_corpse
+on useloc mdaughter_rock mdaughter_burialmound -> md_cairn_rock
+
+on talk mdaughter_rockslide_guard -> md_guard_rockslide
+on talk mdaughter_ancientrock_guard -> md_guard_ancient
+on talk mdaughter_hamal -> md_hamal
+on talk mdaughter_jokul -> md_jokul
+on talk mdaughter_svidi -> md_svidi
+on talk mdaughter_ragnar -> md_ragnar
+on talk mdaughter_bearman -> md_kendal_talk
+on hitnpc mdaughter_bearman -> md_kendal_hit
+on kill mdaughter_bearman -> md_kendal_kill
+
+# ---- Camp Entry & Obstacles ----
+
+md_rockslide:
+  if side south -> md_rockslide_north
+  tele 2760 3657 0
+  mes "You climb back over the rockslide."
+  end
+
+md_rockslide_north:
+  tele 2760 3660 0
+  mes "You climb over the rockslide."
+  end
+
+md_boulder_push:
+  mes "The boulder is far too heavy to push alone. Perhaps a rope would help you climb past it."
+  end
+
+md_boulder_rope:
+  if in md_west_of_boulder -> md_boulder_east
+  tele 2764 3666 0
+  mes "You tie your rope around the boulder and climb back west."
+  end
+
+md_boulder_east:
+  tele 2766 3665 0
+  mes "You tie your rope around the boulder and swing around the cliff edge into the camp."
+  end
+
+md_tent_door_open:
+  if in md_camp_hamal -> md_hamal_exit
+  if side west -> md_hamal_enter
+  if side south -> md_tent_north
+  tele_rel 0 -1
+  end
+
+md_hamal_enter:
+  tele 2805 3672 0
+  end
+
+md_hamal_exit:
+  tele 2804 3672 0
+  end
+
+md_tent_north:
+  tele_rel 0 1
+  end
+
+md_tent_door_close:
+  mes "The tent flap is tied open."
+  end
+
+md_rocktent_door:
+  if in md_camp_tent_rock -> md_rocktent_exit
+  tele 2799 3665 0
+  end
+
+md_rocktent_exit:
+  tele 2799 3666 0
+  end
+
+md_dig_mud:
+  ifnot has spade -> md_need_spade
+  ifnot slots >= 1 -> md_inv_full
+  give mdaughter_mud 1
+  mes "You dig up a handful of thick, sticky mud."
+  end
+
+md_need_spade:
+  mes "You need a spade to dig up the mud."
+  end
+
+md_dig_roots:
+  mes "You dig beneath the roots, but find only damp earth."
+  end
+
+md_tree_mud:
+  if var mdaughter_mud_var == 1 -> md_tree_already_mud
+  take mdaughter_mud 1
+  set mdaughter_mud_var 1
+  mes "You pack the mud around the base of the tall tree, giving yourself a foothold."
+  end
+
+md_tree_already_mud:
+  mes "There is already plenty of mud packed around the base of the tree."
+  end
+
+md_tree_climb:
+  if in md_north_bank -> md_tree_down
+  if var mdaughter_mud_var == 0 -> md_tree_too_high
+  tele 2772 3685 0
+  mes "You step on the mound of mud and climb up the tall tree onto the northern ridge."
+  end
+
+md_tree_too_high:
+  mes "The lowest branch is just out of reach. You need something to stand on."
+  end
+
+md_tree_down:
+  tele 2772 3678 0
+  mes "You climb back down the tall tree."
+  end
+
+md_polerocks:
+  ifnot boosted agility >= 20 -> md_need_agility
+  ifnot carries md_poles -> md_need_pole
+  if side south -> md_pole_north
+  tele 2773 3686 0
+  mes "You vault back across the gap."
+  end
+
+md_pole_north:
+  tele 2774 3691 0
+  mes "You pole vault gracefully across the gap!"
+  end
+
+md_need_agility:
+  mes "You need an Agility level of at least 20 to pole vault across here."
+  end
+
+md_need_pole:
+  mes "You need a pole or a staff to vault across the gap."
+  end
+
+md_flatstone_to_island:
+  ifnot has woodplank -> md_need_plank
+  tele 2778 3691 0
+  mes "You lay your plank across the flat stones and cross onto the island, picking it up behind you."
+  end
+
+md_flatstone_to_shore:
+  ifnot has woodplank -> md_need_plank
+  tele 2774 3691 0
+  mes "You lay your plank across the flat stones and return to the shore."
+  end
+
+md_need_plank:
+  mes "You need a wooden plank to bridge the gap between the flat stones."
+  end
+
+md_tree1_chop:
+  ifnot carries md_axes -> md_need_axe
+  locchange mdaughter_passable_tree mdaughter_passable_tree_stump 3 30
+  mes "You chop down the dead tree, leaving a low stump you can step over."
+  end
+
+md_tree2_chop:
+  ifnot carries md_axes -> md_need_axe
+  locchange mdaughter_passable_tree mdaughter_passable_tree_stump 3 30
+  mes "You chop down the dead tree, leaving a low stump you can step over."
+  end
+
+md_need_axe:
+  mes "You need an axe to chop down this dead tree."
+  end
+
+md_tree1_step:
+  if side west -> md_tree1_east
+  tele 2801 3703 0
+  end
+
+md_tree1_east:
+  tele 2803 3703 0
+  end
+
+md_tree2_step:
+  if side west -> md_tree2_east
+  tele 2806 3703 0
+  end
+
+md_tree2_east:
+  tele 2808 3703 0
+  end
+
+md_cave_enter:
+  tele 2807 10104 0
+  mes "You enter the dark mountain cave."
+  end
+
+md_cave_exit:
+  tele 2808 3703 0
+  mes "You emerge from the mountain cave."
+  end
+
+md_cave_exit_fake:
+  mes "This cave passage has collapsed."
+  end
+
+md_spare_bearhead:
+  if var progress < 50 -> md_spare_no
+  if owns mdaughter_bear_helmet -> md_spare_has
+  ifnot slots >= 1 -> md_inv_full
+  give mdaughter_bear_helmet 1
+  objbox mdaughter_bear_helmet "You pick up the Bearhead from the cave floor."
+  end
+
+md_spare_no:
+  mes "Nothing interesting happens."
+  end
+
+md_spare_has:
+  mes "You already have a Bearhead."
+  end
+
+# ---- Camp Guards ----
+
+md_guard_rockslide:
+  npc "Turn back, outsider! The mountain camp is no place for strangers."
+  end
+
+md_guard_ancient:
+  npc "Watch yourself around the Ancient Rock. It is sacred to our tribe."
+  end
+
+# ---- Hamal the Chieftain ----
+
+md_hamal:
+  if var progress >= 70 -> md_hamal_done
+  if var progress == 60 -> md_hamal_bury_remind
+  if var progress == 50 -> md_hamal_corpse
+  if var progress == 30 -> md_hamal_kendal_remind
+  if var progress == 20 -> md_hamal_tasks
+  if var progress == 10 -> md_hamal_started
+  npc "Who are you, outsider, and what business do you have in my camp?"
+  menu
+    "Why is everyone so hostile?" -> md_hamal_hostile
+    "Never mind, I'll leave." -> end
+
+md_hamal_hostile:
+  player "Why is everyone so hostile?"
+  npc "We have suffered long in these mountains. Strangers bring only trouble, and now my own daughter Asleif has vanished."
+  menu
+    "So what are you doing up here?" -> md_hamal_doing
+    "Sorry to hear that." -> end
+
+md_hamal_doing:
+  player "So what are you doing up here?"
+  npc "We broke away from Rellekka years ago, and now our food is running low and our spirits are broken. If only someone could find my daughter."
+  menu
+    "I will search for her!" -> md_hamal_accept
+    "I can't help right now." -> end
+
+md_hamal_accept:
+  player "I will search for her!"
+  set progress 10
+  npc "You would do that for us? Search the camp and the lake to the north. She often went down by the shining pool."
+  end
+
+md_hamal_started:
+  npc "Have you found any sign of my daughter Asleif? She loved the lake to the north-west."
+  end
+
+md_hamal_tasks:
+  npc "Have you any news of Asleif, or of our troubles?"
+  menu
+    "About the people of Rellekka..." -> md_hamal_rellekka
+    "About your food supplies..." -> md_hamal_food
+    "Nothing right now." -> end
+
+md_hamal_rellekka:
+  if var mdaughter_hamal_relations_done == 1 -> md_hamal_rellekka_done
+  if var mdaughter_relations_var >= 3 -> md_hamal_rellekka_finish
+  player "About the people of Rellekka... why do you hate them so much?"
+  npc "Brundt and the Fremennik drove us out! Even when I sent Svidi down the mountain to speak with them, they refused to guarantee his safety."
+  if var mdaughter_relations_var == 0 -> md_hamal_rellekka_set
+  end
+
+md_hamal_rellekka_set:
+  set mdaughter_relations_var 1
+  end
+
+md_hamal_rellekka_finish:
+  player "Svidi has Brundt's safety guarantee and will return to Rellekka to negotiate peace."
+  set mdaughter_hamal_relations_done 1
+  npc "Truly? If we can make peace with Rellekka, our camp may survive after all. Thank you!"
+  end
+
+md_hamal_rellekka_done:
+  npc "With Svidi negotiating peace with Rellekka, one great burden is lifted from us."
+  end
+
+md_hamal_food:
+  if var mdaughter_food_var >= 2 -> md_hamal_food_done
+  if has mdaughter_white_pearl_seed -> md_hamal_food_give
+  player "About your food supplies..."
+  npc "The soil here is harsh and rocky. Almost nothing grows on these slopes. Speak to Jokul north of my tent if you want to know more about our food."
+  if var mdaughter_food_var == 0 -> md_hamal_food_set
+  end
+
+md_hamal_food_set:
+  set mdaughter_food_var 1
+  end
+
+md_hamal_food_give:
+  player "I found a White Pearl seed on White Wolf Mountain. Jokul said it thrives in harsh mountain soil."
+  take mdaughter_white_pearl_seed 1
+  set mdaughter_food_var 2
+  npc "Remarkable! We can plant this right away and feed the whole tribe. You have done us a great service."
+  end
+
+md_hamal_food_done:
+  npc "The White Pearl seed will save our people from starvation."
+  end
+
+md_hamal_kendal_remind:
+  npc "You heard a voice at the shining pool? Be careful if you go near the northern cave."
+  end
+
+md_hamal_corpse:
+  ifnot has mdaughter_daughter_corpse -> md_hamal_corpse_missing
+  player "Hamal... I found Asleif. The Kendal had taken her. I am sorry, she is dead."
+  npc "No! Not my daughter... Wait, you challenged the mountain god The Kendal?!"
+  menu
+    "But he's not a god!" -> md_hamal_notgod
+    "I should go." -> end
+
+md_hamal_notgod:
+  player "But he's not a god! He was just a man wearing a bearskin suit!"
+  npc "A fraud? All this time we feared a false spirit! Please, will you bury my daughter on the island in the shining pool and raise a cairn of five muddy rocks over her?"
+  menu
+    "I will." -> md_hamal_will_bury
+    "Not yet." -> end
+
+md_hamal_will_bury:
+  player "I will."
+  set progress 60
+  set mdaughter_hamal_heardofdeath 1
+  npc "Thank you. Speak to Ragnar by the lake first, he wished to give her necklace for her burial, and gather five muddy rocks from around the camp."
+  end
+
+md_hamal_corpse_missing:
+  npc "You defeated The Kendal? Please bring back my daughter's remains from his cave."
+  end
+
+md_hamal_bury_remind:
+  npc "Please bury Asleif on the island in the shining pool with her necklace from Ragnar, and stack five muddy rocks to build her cairn."
+  end
+
+md_hamal_done:
+  npc "Peace has returned to our mountain, and Asleif rests at last. You will always be welcome in our camp."
+  end
+
+# ---- Shining Pool (Asleif's Spirit) ----
+
+md_pool_listen:
+  ifnot in md_island -> md_pool_too_far
+  if var progress >= 70 -> md_pool_done
+  if var progress >= 30 -> md_pool_cave_remind
+  if var progress == 20 -> md_pool_check_tasks
+  if var progress < 10 -> md_pool_unstarted
+  npc "Who is there? Someone can finally hear me..."
+  menu
+    "Hello! Who are you?" -> md_pool_who
+    "This is too eerie for me." -> end
+
+md_pool_too_far:
+  mes "You need to be on the island to listen closely to the shining pool."
+  end
+
+md_pool_unstarted:
+  mes "The pool shimmers strangely, as if whispering on the wind."
+  end
+
+md_pool_who:
+  player "Hello! Who are you?"
+  npc "I am Asleif, daughter of Hamal. My spirit cannot rest while my tribe starves and feuds with Rellekka."
+  menu
+    "So what exactly do you want from me?" -> md_pool_want
+    "I can't help a spirit." -> end
+
+md_pool_want:
+  player "So what exactly do you want from me?"
+  npc "Help my father make peace with Rellekka and find a new source of food for our camp. Then return to me here."
+  menu
+    "That sounds like something I can do." -> md_pool_accept
+    "That sounds too hard." -> end
+
+md_pool_accept:
+  player "That sounds like something I can do."
+  set progress 20
+  npc "Thank you, kind traveller. Speak to Hamal and Jokul in the camp."
+  end
+
+md_pool_check_tasks:
+  if var mdaughter_hamal_relations_done == 1 & var mdaughter_food_var >= 2 -> md_pool_reveal
+  npc "Please help my people make peace with Rellekka and secure a lasting food supply, then return to me."
+  end
+
+md_pool_reveal:
+  set progress 30
+  set mdaughter_bear_discovery 1
+  npc "You have saved my tribe! Now I can tell you the truth: the creature calling himself The Kendal slew me and keeps my body in the cave to the north-east."
+  npc "Chop through the dead trees east of the lake, confront The Kendal, and recover my remains so I may be laid to rest."
+  end
+
+md_pool_cave_remind:
+  npc "Confront The Kendal in the cave to the north-east, recover my remains, and lay me to rest here on the island."
+  end
+
+md_pool_done:
+  mes "The shining pool is calm and peaceful."
+  end
+
+# ---- Jokul, Svidi, Brundt, Ancient Rock, White Pearl, Ragnar ----
+
+md_jokul:
+  if var progress < 20 -> md_jokul_early
+  if var mdaughter_relations_var == 1 -> md_jokul_both
+  npc "If you're looking for food that grows in mountain rock, try the thorny bushes on White Wolf Mountain. The White Pearl fruit grows there, though you'll need gloves to pick it."
+  end
+
+md_jokul_early:
+  npc "These are dark times for the camp. Speak to Chieftain Hamal."
+  end
+
+md_jokul_both:
+  set mdaughter_relations_var 2
+  npc "Our scout Svidi is waiting out on the road between Rellekka and Keldagrim, too afraid to enter the town without Chieftain Brundt's guarantee."
+  npc "And as for our food, the White Pearl bush on White Wolf Mountain grows in bare rock! Wear gloves to pick a fruit, eat it for the seed, and bring the seed to Hamal."
+  end
+
+md_svidi:
+  if var mdaughter_relations_var >= 3 -> md_svidi_done
+  if has mdaughter_safety_guarantee -> md_svidi_give
+  if var mdaughter_relations_var < 1 -> md_svidi_early
+  npc "I was sent to talk peace with Rellekka, but I dare not walk into Brundt's longhall without a written guarantee of safe passage."
+  menu
+    "Can't I persuade you to go in there somehow?" -> md_svidi_persuade
+    "Good luck out here." -> end
+
+md_svidi_early:
+  npc "Stay back! I'm keeping watch on the road to Rellekka."
+  end
+
+md_svidi_persuade:
+  player "Can't I persuade you to go in there somehow?"
+  if var mdaughter_relations_var < 2 -> md_svidi_set
+  npc "Only if Chieftain Brundt himself gives me a written guarantee of safety."
+  end
+
+md_svidi_set:
+  set mdaughter_relations_var 2
+  npc "Only if Chieftain Brundt himself gives me a written guarantee of safety."
+  end
+
+md_svidi_give:
+  player "Here is a written guarantee of safe passage from Chieftain Brundt."
+  take mdaughter_safety_guarantee 1
+  set mdaughter_relations_var 3
+  npc "By the gods, you actually got it! Tell Hamal I am heading straight to Rellekka to make peace!"
+  end
+
+md_svidi_done:
+  npc "With Brundt's guarantee in hand, I can finally negotiate peace with Rellekka."
+  end
+
+# Brundt hooks called from fremennik_trials.qst
+
+md_brundt_unstarted_menu:
+  menu
+    "Ask about the mountain camp." -> md_brundt_talk
+    "What is this place?" -> ft_brundt_place
+    "Why will no-one talk to me?" -> ft_brundt_noone
+    "Do you have any quests?" -> ft_brundt_quests
+    "Nice hat!" -> ft_brundt_hat
+
+md_brundt_done_menu:
+  if status quest_lunardiplomacy started -> md_brundt_done_ld_menu
+  menu
+    "Ask about the mountain camp." -> md_brundt_talk
+    "I just came to say hello" -> ft_brundt_hello
+    "Do you have any quests?" -> ft_brundt_quests
+    "Nice hat!" -> ft_brundt_hat
+    "Can I hear the history of your people?" -> ft_brundt_history
+
+md_brundt_done_ld_menu:
+  menu
+    "Ask about the mountain camp." -> md_brundt_talk
+    "Ask about a Seal of Passage." -> ld_brundt_seal
+    "I just came to say hello" -> ft_brundt_hello
+    "Do you have any quests?" -> ft_brundt_quests
+    "Nice hat!" -> ft_brundt_hat
+
+md_brundt_votes_menu:
+  menu
+    "Ask about the mountain camp." -> md_brundt_talk
+    "Ask about becoming a Fremennik" -> ft_brundt_main
+
+md_brundt_talk:
+  if var mdaughter_brundt_done == 1 -> md_brundt_guarantee_check
+  if has mdaughter_half_rock -> md_brundt_give_guarantee
+  player "I'd like to ask about the mountain camp and a safety guarantee for their envoy Svidi."
+  npc "Those mountain folk stole our sacred Ancient Rock when they split from Rellekka! Bring me half of that rock and I will grant their envoy safe passage."
+  menu
+    "Did it contain vast magical powers?" -> md_brundt_rock_info
+    "I'll see what I can do." -> end
+
+md_brundt_rock_info:
+  player "Did it contain vast magical powers?"
+  npc "No, it is a symbol of our shared heritage! Chip off half of it with a pickaxe and bring it to me."
+  end
+
+md_brundt_give_guarantee:
+  ifnot slots >= 1 -> md_inv_full
+  player "I brought you half of the Ancient Rock from the mountain camp."
+  take mdaughter_half_rock 1
+  give mdaughter_safety_guarantee 1
+  set mdaughter_brundt_done 1
+  objbox mdaughter_safety_guarantee "Brundt hands you a written guarantee of safe passage for Svidi."
+  npc "Take this safety guarantee to Svidi. He will be welcomed in Rellekka without harm."
+  end
+
+md_brundt_guarantee_check:
+  if owns mdaughter_safety_guarantee -> md_brundt_already
+  if var mdaughter_relations_var >= 3 -> md_brundt_already
+  ifnot slots >= 1 -> md_inv_full
+  give mdaughter_safety_guarantee 1
+  npc "Lost the guarantee? Here is another copy for Svidi."
+  end
+
+md_brundt_already:
+  npc "I have already given my word that Svidi may enter Rellekka in peace."
+  end
+
+md_mine_rock:
+  if var progress < 20 -> md_mine_not_yet
+  if owns mdaughter_half_rock -> md_mine_already
+  ifnot carries md_picks -> md_need_pick
+  ifnot slots >= 1 -> md_inv_full
+  give mdaughter_half_rock 1
+  objbox mdaughter_half_rock "You strike the Ancient Rock cleanly with your pickaxe and split off half a rock."
+  end
+
+md_mine_not_yet:
+  mes "You have no reason to chip away at this sacred rock."
+  end
+
+md_mine_already:
+  mes "You already have half of the Ancient Rock."
+  end
+
+md_need_pick:
+  mes "You need a pickaxe to split the Ancient Rock."
+  end
+
+md_pearl_pick:
+  ifnot gloved -> md_pearl_thorns
+  ifnot slots >= 1 -> md_inv_full
+  give mdaughter_white_pearl_fruit 1
+  mes "You carefully pick a White Pearl from the thorny bush."
+  end
+
+md_pearl_thorns:
+  damage 2
+  mes "Ow! The thorns prick your bare hands! You should wear gloves."
+  end
+
+md_pearl_eat:
+  take mdaughter_white_pearl_fruit 1
+  give mdaughter_white_pearl_seed 1
+  mes "You eat the White Pearl fruit and spit out a hardy White Pearl seed."
+  end
+
+# ---- The Kendal ----
+
+md_kendal_talk:
+  if var progress < 30 -> md_kendal_early
+  if var mdaughter_bear_mayattack == 1 -> md_kendal_fight_ready
+  menu "Who dares enter the sacred cave of The Kendal?!"
+    "You look like a man in a bearsuit! Give me Asleif's remains!" -> md_kendal_challenge
+    "I'll leave right away!" -> end
+
+md_kendal_early:
+  npc "Leave this cave at once, mortal!"
+  end
+
+md_kendal_challenge:
+  set mdaughter_bear_mayattack 1
+  engage
+  npc "How dare you! I took Asleif when she uncovered my cave, and you will share her fate!"
+  end
+
+md_kendal_fight_ready:
+  npc "Come and face The Kendal!"
+  engage
+  end
+
+md_kendal_hit:
+  if var mdaughter_bear_mayattack == 1 -> end
+  nohit
+  mes "You should speak to The Kendal before attacking him."
+  end
+
+md_kendal_kill:
+  if var progress >= 50 -> end
+  set progress 50
+  set mdaughter_bear_multi_state 1
+  give mdaughter_daughter_corpse 1
+  give mdaughter_bear_helmet 1
+  mes "You have defeated The Kendal and recovered Asleif's remains and his bearhead!"
+  end
+
+# ---- Ragnar & Burial ----
+
+md_ragnar:
+  if var progress >= 70 -> md_ragnar_done
+  if var progress < 60 -> md_ragnar_early
+  if var mdaughter_ragnar_gavenecklace == 1 -> md_ragnar_again
+  ifnot slots >= 1 -> md_inv_full
+  player "Hamal told me to speak with you before burying Asleif."
+  give mdaughter_necklace 1
+  set mdaughter_ragnar_gavenecklace 1
+  objbox mdaughter_necklace "Ragnar hands you Asleif's necklace."
+  npc "Please bury this with her on the island in the shining pool. She loved it dearly."
+  end
+
+md_ragnar_early:
+  npc "Asleif is still missing... I fear the worst."
+  end
+
+md_ragnar_again:
+  if owns mdaughter_necklace -> md_ragnar_has
+  ifnot slots >= 1 -> md_inv_full
+  give mdaughter_necklace 1
+  npc "Here is Asleif's necklace again. Please bury it with her."
+  end
+
+md_ragnar_has:
+  npc "Please lay Asleif to rest with her necklace on the island."
+  end
+
+md_ragnar_done:
+  npc "Thank you for giving Asleif a proper burial. I will never forget your kindness."
+  end
+
+md_bury_corpse:
+  if var progress < 60 -> md_bury_not_ready
+  ifnot in md_island -> md_bury_wrong_place
+  ifnot has mdaughter_necklace -> md_bury_need_necklace
+  take mdaughter_daughter_corpse 1
+  take mdaughter_necklace 1
+  set mdaughter_burial_state 1
+  mes "You gently bury Asleif and her necklace beneath a fresh mound of earth. Now place five muddy rocks on the burial mound to build her cairn."
+  end
+
+md_bury_not_ready:
+  mes "You should speak with Hamal the Chieftain before burying Asleif."
+  end
+
+md_bury_wrong_place:
+  mes "You should bury Asleif on the island in the shining pool."
+  end
+
+md_bury_need_necklace:
+  mes "You should get Asleif's necklace from Ragnar before burying her."
+  end
+
+md_cairn_rock:
+  if var progress >= 70 -> end
+  if var mdaughter_burial_state != 1 -> end
+  ifnot has mdaughter_rock 5 -> md_cairn_need_five
+  take mdaughter_rock 5
+  set mdaughter_burial_state 2
+  set mdaughter_hamal_heardofburial 1
+  set progress 70
+  mes "You stack the five muddy rocks carefully over the mound, raising a proud cairn for Asleif."
+  complete
+  end
+
+md_cairn_need_five:
+  mes "You need five muddy rocks to build the burial cairn."
+  end
+
+md_inv_full:
+  mes "You do not have enough free inventory space."
+  end

@@ -1,0 +1,9 @@
+# Shantay's Buy-pass op (wiki Shantay: options Talk-to, Trade, Buy-pass; the confirmation was removed 3 March 2016): one Shantay pass
+# for 5 coins, the Shantay Pass Shop price (wiki Shantay pass (item)). No coins, no pass; the refusal line is unsourced and left out.
+on opnpc shantay "Buy-pass" -> buy_pass
+
+buy_pass:
+  ifnot has coins 5 -> end
+  take coins 5
+  give shantay_pass 1
+  end

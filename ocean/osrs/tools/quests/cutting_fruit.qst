@@ -1,0 +1,74 @@
+# A knife on a lemon, orange, lime or pineapple: lostcity-content skill_cooking/scripts/gnome_cooking/cutting_fruit.rs2 slice_or_dice_interface
+# (the multiobj2 choice as a menu, its "Would you like to..." title; a pineapple slices into four rings).
+on useheld knife lemon -> cf_lemon
+on useheld knife orange -> cf_orange
+on useheld knife lime -> cf_lime
+on useheld knife pineapple -> cf_pineapple
+
+cf_lemon:
+  menu "Would you like to..."
+    "Slice the lemon." -> cf_lemon_slice
+    "Dice the lemon." -> cf_lemon_dice
+
+cf_lemon_dice:
+  take lemon 1
+  give lemon_chunks 1
+  mes "You cut the lemon into chunks."
+  end
+
+cf_lemon_slice:
+  take lemon 1
+  give lemon_slices 1
+  mes "You cut the lemon into slices."
+  end
+
+cf_orange:
+  menu "Would you like to..."
+    "Slice the orange." -> cf_orange_slice
+    "Dice the orange." -> cf_orange_dice
+
+cf_orange_dice:
+  take orange 1
+  give orange_chunks 1
+  mes "You cut the orange into chunks."
+  end
+
+cf_orange_slice:
+  take orange 1
+  give orange_slices 1
+  mes "You cut the orange into slices."
+  end
+
+cf_lime:
+  menu "Would you like to..."
+    "Slice the lime." -> cf_lime_slice
+    "Dice the lime." -> cf_lime_dice
+
+cf_lime_dice:
+  take lime 1
+  give lime_chunks 1
+  mes "You cut the lime into chunks."
+  end
+
+cf_lime_slice:
+  take lime 1
+  give lime_slices 1
+  mes "You cut the lime into slices."
+  end
+
+cf_pineapple:
+  menu "Would you like to..."
+    "Slice the pineapple." -> cf_pineapple_slice
+    "Dice the pineapple." -> cf_pineapple_dice
+
+cf_pineapple_dice:
+  take pineapple 1
+  give pineapple_chunks 1
+  mes "You cut the pineapple into chunks."
+  end
+
+cf_pineapple_slice:
+  take pineapple 1
+  give pineapple_ring 4
+  mes "You cut the pineapple into rings."
+  end

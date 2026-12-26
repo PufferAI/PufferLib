@@ -1,0 +1,1603 @@
+# Dragon Slayer II. Cache dbrow quest_dragonslayer2 (varbit ds2 = dragonslayer2_main 0..8, endstate 215, 5 QP,
+# 80,000 Smithing XP, 60,000 Mining XP, 50,000 Agility XP, 50,000 Thieving XP, Mythical cape, Myths' Guild access,
+# Ungael/Vorkath access, Ava's assembler unlock, 4x 25,000 combat XP training from Ellen).
+# Prereqs: 200 QP; Legends' Quest, Dream Mentor, A Tail of Two Cats, Animal Magnetism, Ghosts Ahoy, Bone Voyage,
+# Client of Kourend; 75 Magic, 70 Smithing, 68 Mining, 62 Crafting, 60 Agility, 60 Thieving, 50 Construction, 50 Hitpoints.
+# Sources: OSRS Wiki Dragon Slayer II / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_dragonslayer2
+reward mythical_cape 1
+
+unlock myths_guild quest_dragonslayer2
+unlock ungael_vorkath var ds2_frem >= 20
+unlock avas_assembler quest_dragonslayer2
+wear myths_guild mythical_cape
+wear avas_assembler avas_assembler
+
+world bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world plank_oak swamppaste poh_saw hammer nails_bronze nails_iron nails nails_black nails_mithril nails_adamant nails_rune
+world twocats_amuletofcatspeak amulet_of_ghostspeak lunar_seal_of_passage
+world eadgar_goutweed_herb astralrune pestle_and_mortar tinderbox
+world dragonstone molten_glass glassblowingpipe chisel spade
+world firerune airrune bloodrune anma_50_reward mithril_arrow vorkath_head coins
+
+objset ds2_pickaxes bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+
+var ds2_map1 1
+var ds2_map2 1
+var ds2_map3 1
+var ds2_map4 1
+var ds2_map5 1
+
+area ds2_mory_dig_spot 3483 3423 3488 3428 0
+area ds2_tomb_inside 1495 9930 1512 9943 1
+area ds2_guild_inside 2440 2820 2480 2860 0
+area ds2_battle_deck 1625 5711 1637 5723 2
+area ds2_ungael_crater 2258 4054 2286 4076 0
+
+# ---------- Triggers ----------
+
+on talk alec_kincade -> ds2_alec
+on talk myths_guild_trainer -> ds2_ellen
+on oploc ds2_guild_bridge_entrance "Pass" -> ds2_guild_barrier
+on oploc ds2_guild_statue_entrance "Enter" -> ds2_guild_statue
+on oploc ds2_guild_dungeon_entrance "Pass" -> ds2_guild_dung_barrier
+on oploc ds2_guild_stairs_up "Climb-up" -> ds2_guild_up1
+on oploc ds2_guild_stairs_down "Climb-down" -> ds2_guild_dn1
+on oploc ds2_guild_mid_stairs "Climb-up" -> ds2_guild_up2
+on oploc ds2_guild_mid_stairs_top "Climb-down" -> ds2_guild_dn2
+
+on talk dallas_jones -> ds2_dallas
+on talk dallas_jones_cat -> ds2_dallas
+on talk jardric -> ds2_jardric
+on talk jardric_travel -> ds2_jardric_travel
+on opnpc jardric_travel "Travel" -> ds2_sail_lithkren
+on talk jardric_lithkren -> ds2_jardric_lithkren
+on opnpc jardric_lithkren "Travel" -> ds2_sail_fossil
+on talk death_growncat_black_child -> ds2_bob_child
+on talk sarah_corvo -> ds2_sarah
+
+on oploc dragon_slayer_mine_tunnel_right_investigate "Investigate" -> ds2_tunnel_investigate
+on oploc dragon_slayer_mine_tunnel_left_investigate "Investigate" -> ds2_tunnel_investigate
+on oploc dragon_slayer_mine_tunnel_right_mine "Mine" -> ds2_tunnel_mine
+on oploc dragon_slayer_mine_tunnel_left_mine "Mine" -> ds2_tunnel_mine
+on oploc dragon_slayer_mine_tunnel_right_enter "Enter" -> ds2_crandor_lab_in
+on oploc dragon_slayer_mine_tunnel_left_enter "Enter" -> ds2_crandor_lab_in
+on oploc crandor_lab_exit "Enter" -> ds2_crandor_lab_out
+on oploc crandor_lab_birthing_pool_mural "Investigate" -> ds2_crandor_mural
+on kill strange_spawn -> ds2_spawn_killed
+
+on oploc ds2_map_chest_1_op "Search" -> ds2_map_1
+on oploc ds2_map_chest_2_op "Search" -> ds2_map_2
+on oploc ds2_map_fungi_op "Search" -> ds2_map_3
+on oploc ds2_map_bush_op "Search" -> ds2_map_4
+on oploc ds2_map_tree_op "Search" -> ds2_map_5
+on oploc fossil_dragonkin_map_puzzle "Complete" -> ds2_map_solve
+on oploc fossil_rowboat_lithkren_hotspot "Build" -> ds2_build_rowboat
+on oploc fossil_rowboat_lithkren_built "Travel" -> ds2_sail_lithkren
+on oploc lithkren_rowboat "Travel" -> ds2_sail_fossil
+
+on oploc ds2_lithkren_surface_staircase_1 "Climb-up" -> ds2_lith_s1_up
+on oploc ds2_lithkren_surface_staircase_1_top "Climb-down" -> ds2_lith_s1_dn
+on oploc ds2_lithkren_surface_trapdoor_1 "Climb-down" -> ds2_lith_trap_dn
+on oploc ds2_lithkren_surface_trapdoor_1_ladder "Climb-up" -> ds2_lith_trap_up
+on oploc ds2_lithkren_surface_staircase_down "Climb-down" -> ds2_lith_dung_in
+on oploc ds2_lithkren_dungeon_stairs_active "Climb-up" -> ds2_lith_dung_out
+on oploc ds2_lithkren_dungeon_stairs_lower "Climb" -> ds2_lith_dung_lower
+on oploc lithkren_dungeon_skeleton_op "Search" -> ds2_lith_skeleton
+on opheld lithkren_diary "Read" -> ds2_read_diary
+on oploc ds2_lithkren_dungeon_vault_door_keyless "Inspect" -> ds2_vault_keyless
+on oploc ds2_lithkren_dungeon_vault_door_unlockable "Unlock" -> ds2_vault_unlock
+on useloc dragonkin_key ds2_lithkren_dungeon_vault_door_unlockable -> ds2_vault_unlock
+on oploc ds2_lithkren_dungeon_vault_door_complete "Enter" -> ds2_vault_enter
+on oploc ds2_lithkren_vault_door "Enter" -> ds2_vault_exit
+on oploc ds2_lithkren_vault_door_fixed "Enter" -> ds2_vault_exit
+on oploc ds2_lithkren_vault_kcmural "Read" -> ds2_vault_mural
+
+on useloc dream_vial_full lunar_moonclan_brazier_lit -> ds2_brazier_enter
+on useloc dream_vial_full lunar_moonclan_brazier -> ds2_brazier_unlit
+on oploc ds2_dream_plinth "Read" -> ds2_dream_leave
+on oploc ds2_dream_barrier "Pass-through" -> ds2_dream_barrier_pass
+on hitnpc dream_robert_combat -> ds2_robert_hit
+on kill dream_robert_combat -> ds2_robert_killed
+
+on oploc ds2_maze_entrance "Enter" -> ds2_karam_in
+on oploc ds2_karamja_maze_staircase "Climb-up" -> ds2_karam_out
+on oploc ds2_agility_trap_ns "Climb-over" -> ds2_trap_pass
+on oploc ds2_agility_trap_ew "Climb-over" -> ds2_trap_pass
+on oploc ds2_thieving_trap_ns "Disable" -> ds2_trap_pass
+on oploc ds2_thieving_trap_ew "Disable" -> ds2_trap_pass
+on oploc ds2_maze_plinth_key "Take-from" -> ds2_karam_take
+on oploc ds2_maze_plinth_teleport "Activate" -> ds2_karam_tele
+
+on oploc ds2_varrock_bookcase "Search" -> ds2_mory_bookcase
+on useheld glassblowingpipe dragonstone -> ds2_craft_orb
+on usenpc ds2_orb_inert anma_assistant -> ds2_ava_enchant_orb
+on opheld ds2_orb "Feel" -> ds2_orb_feel
+
+on talk torfinn_no_travel -> ds2_torfinn_no
+on talk torfinn_travel_rellekka -> ds2_torfinn_rellekka
+on talk torfinn_collect_rellekka -> ds2_torfinn_rellekka
+on opnpc torfinn_travel_rellekka "Ungael" -> ds2_sail_ungael
+on opnpc torfinn_collect_rellekka "Ungael" -> ds2_sail_ungael
+on oploc fremennik_boat_ungael_travel "Travel" -> ds2_sail_ungael
+on talk torfinn_travel_ungael -> ds2_torfinn_ungael
+on talk torfinn_collect_ungael -> ds2_torfinn_ungael
+on opnpc torfinn_travel_ungael "Rellekka" -> ds2_sail_rellekka
+on opnpc torfinn_collect_ungael "Rellekka" -> ds2_sail_rellekka
+on oploc ungael_boat "Travel" -> ds2_sail_rellekka
+on oploc ungael_crater_entrance "Climb-over" -> ds2_ungael_crater_climb
+on kill vorkath_quest -> ds2_vorkath_killed
+on oploc ungael_crater_exit_op "Climb-over" -> ds2_ungael_crater_north
+on oploc ungael_lab_entrance "Enter" -> ds2_ungael_lab_in
+on oploc ungael_lab_exit "Enter" -> ds2_ungael_lab_out
+on oploc ungael_lab_lever_off "Pull" -> ds2_ungael_lever
+on oploc ungael_lab_chest_open_quest "Search" -> ds2_ungael_chest
+
+on oploc ds2_tomb_entry "Enter" -> ds2_tomb_in
+on oploc ds2_tomb_exit "Climb-up" -> ds2_tomb_out
+on oploc ds2_tomb_stairs "Climb-up" -> ds2_tomb_up
+on oploc ds2_tomb_stairs_top "Climb-down" -> ds2_tomb_dn
+on oploc ds2_tomb_ladder "Climb-up" -> ds2_tomb_lad_up
+on oploc ds2_tomb_ladder_top "Climb-down" -> ds2_tomb_lad_dn
+on oploc ds2_tomb_ladder_right "Climb-up" -> ds2_tomb_lad_up
+on oploc ds2_tomb_ladder_top_right "Climb-down" -> ds2_tomb_lad_r_dn
+on oploc ds2_tomb_ladder_left "Climb-up" -> ds2_tomb_lad_up
+on oploc ds2_tomb_ladder_top_left "Climb-down" -> ds2_tomb_lad_dn
+on oploc ds2_tomb_door_camorra_l "Open" -> ds2_tomb_door
+on oploc ds2_tomb_door_camorra_r "Open" -> ds2_tomb_door
+on oploc ds2_tombstone_camorra_inspect "Inspect" -> ds2_tomb_inspect
+on oploc ds2_tombstone_camorra_open "Search" -> ds2_tomb_search
+on oploc ds2_tomb_bust_aivas_op "Take" -> ds2_take_aivas
+on oploc ds2_tomb_bust_camorra_op "Take" -> ds2_take_camorra
+on oploc ds2_tomb_bust_robert_op "Take" -> ds2_take_robert
+on oploc ds2_tomb_bust_tristan_op "Take" -> ds2_take_tristan
+on useloc ds2_bust_aivas ds2_tomb_plinth_empty at 1503 9941 1 -> ds2_place_north
+on useloc ds2_bust_camorra ds2_tomb_plinth_empty at 1503 9936 1 -> ds2_place_south
+on useloc ds2_bust_robert ds2_tomb_plinth_empty at 1501 9938 1 -> ds2_place_west
+on useloc ds2_bust_tristan ds2_tomb_plinth_empty at 1506 9938 1 -> ds2_place_east
+
+on oploc brut_whirlpool "Dive in" -> ds2_ac_dive
+on oploc brut_stair_lrg_top "Climb-down" -> ds2_ac_lrg_dn
+on oploc brut_stair_lrg_low "Climb-up" -> ds2_ac_lrg_up
+on oploc brut_cave_stairs_low "Climb-up" -> ds2_ac_cave_up
+on oploc brut_cave_stairs_top "Climb-down" -> ds2_ac_cave_dn
+on oploc brut_mithril_door "Open" -> ds2_mithril_in
+on oploc ds2_mithril_door "Open" -> ds2_mithril_out
+on useloc bloodrune ds2_dragonkin_orb_unlit -> ds2_light_forge
+on oploc ds2_forge_stairs_bottom "Climb-up" -> ds2_forge_up
+on oploc ds2_forge_stairs_top "Climb-down" -> ds2_forge_dn
+on oploc ds2_ac_forge_anvil "Smith" -> ds2_forge_key
+
+on oploc ds2_varrock_door "Open" -> ds2_varrock_council_door
+on oploc ds2_battle_entry_climb "Climb-over" -> ds2_battle_climb
+on oploc ds2_battle_entry_escape "Escape" -> ds2_battle_escape
+on kill ds2_black_dragon -> ds2_kill_black
+on kill ds2_brut_red_dragon -> ds2_kill_brut_red
+on kill ds2_mithril_dragon -> ds2_kill_mithril
+on kill ds2_adamant_dragon -> ds2_kill_adamant
+on kill ds2_rune_dragon -> ds2_kill_rune
+on kill galvek_fire -> ds2_kill_galvek_fire
+on kill galvek_water -> ds2_kill_galvek_water
+on kill galvek_wind -> ds2_kill_galvek_wind
+on kill galvek_earth -> ds2_kill_galvek_earth
+
+# ---------- Alec Kincade & Myths' Guild ----------
+
+ds2_alec:
+  if status quest_dragonslayer2 done -> ds2_alec_done
+  if var progress == 210 -> ds2_alec_finish
+  if var progress >= 5 -> ds2_alec_progress
+  npc "Greetings, adventurer. I am Alec Kincade, warden of the Myths' Guild."
+  menu "Select an Option"
+    "Who are you?" -> ds2_alec_who
+    "How can I gain access to the Guild?" -> ds2_alec_req_check
+    "Never mind." -> end
+
+ds2_alec_who:
+  player "Who are you?"
+  npc "I guard the entrance to the Myths' Guild, home to Gielinor's greatest heroes."
+  end
+
+ds2_alec_req_check:
+  player "How can I gain access to the Guild?"
+  ifnot qp >= 200 -> ds2_alec_noreq
+  ifnot status quest_legends done -> ds2_alec_noreq
+  ifnot status quest_dreammentor done -> ds2_alec_noreq
+  ifnot status quest_tailoftwocats done -> ds2_alec_noreq
+  ifnot status quest_animalmagnetism done -> ds2_alec_noreq
+  ifnot status quest_ghostsahoy done -> ds2_alec_noreq
+  ifnot status quest_bonevoyage done -> ds2_alec_noreq
+  ifnot status quest_clientofkourend done -> ds2_alec_noreq
+  ifnot stat magic >= 75 -> ds2_alec_noreq
+  ifnot stat smithing >= 70 -> ds2_alec_noreq
+  ifnot stat mining >= 68 -> ds2_alec_noreq
+  ifnot stat crafting >= 62 -> ds2_alec_noreq
+  ifnot stat agility >= 60 -> ds2_alec_noreq
+  ifnot stat thieving >= 60 -> ds2_alec_noreq
+  ifnot stat construction >= 50 -> ds2_alec_noreq
+  ifnot stat hitpoints >= 50 -> ds2_alec_noreq
+  npc "You have proven yourself across Gielinor, adventurer. A fellow adventurer, Dallas Jones, has requested help investigating the Dragonkin. Will you assist him?"
+  menu "Start Dragon Slayer II?"
+    "Yes." -> ds2_alec_start
+    "No." -> end
+
+ds2_alec_noreq:
+  npc "You are not yet ready for the Myths' Guild. You need 200 Quest Points, Legends' Quest, Dream Mentor, A Tail of Two Cats, Animal Magnetism, Ghosts Ahoy, Bone Voyage, Client of Kourend, and 75 Magic, 70 Smithing, 68 Mining, 62 Crafting, 60 Agility, 60 Thieving, 50 Construction and 50 Hitpoints."
+  end
+
+ds2_alec_start:
+  player "Yes."
+  set progress 5
+  npc "Excellent! Seek out Dallas Jones at the Musa Point pub on Karamja. Good luck, hero."
+  end
+
+ds2_alec_progress:
+  npc "How goes your investigation with Dallas Jones?"
+  player "Still working on it, Alec."
+  end
+
+ds2_alec_finish:
+  ifnot slots >= 1 -> ds2_inv_full
+  player "Let's talk about my quest."
+  npc "Word of your victory over Galvek and Zorgoth has already reached us! You saved Gielinor from the Dragonkin's wrath, though we mourn Dallas and brave Bob."
+  npc "Welcome to the Myths' Guild! Take this Mythical cape as a symbol of your triumph, and speak to Ellen inside for combat training."
+  complete
+  end
+
+ds2_alec_done:
+  if owns mythical_cape -> ds2_alec_done_hi
+  npc "Lost your Mythical cape? I can replace it for a 10,000 coin fee."
+  ifnot has coins 10000 -> ds2_alec_reclaim_poor
+  ifnot slots >= 1 -> ds2_inv_full
+  menu "Pay 10,000 coins for a Mythical cape?"
+    "Yes, I'll pay 10,000 coins." -> ds2_alec_reclaim_buy
+    "No thanks." -> end
+
+ds2_alec_reclaim_buy:
+  take coins 10000
+  give mythical_cape 1
+  npc "Here is another Mythical cape, champion of the Guild."
+  end
+
+ds2_alec_reclaim_poor:
+  player "I don't have that much money on me."
+  npc "Come back when you have 10,000 coins."
+  end
+
+ds2_alec_done_hi:
+  npc "Welcome back to the Myths' Guild, Dragon Slayer."
+  end
+
+ds2_ellen:
+  ifnot status quest_dragonslayer2 done -> ds2_ellen_not_member
+  if var ds2_combat_training >= 4 -> ds2_ellen_done
+  npc "Congratulations on defeating Galvek! I can share combat insights worth 25,000 experience each (up to 4 times). Which discipline shall we train?"
+  menu "Choose a combat skill (25,000 XP)"
+    "Attack or Strength" -> ds2_ellen_melee
+    "Defence or Hitpoints" -> ds2_ellen_def_hp
+    "Ranged or Magic" -> ds2_ellen_rng_mag
+    "Not right now." -> end
+
+ds2_ellen_melee:
+  menu "Choose Attack or Strength"
+    "Attack" -> ds2_ellen_att
+    "Strength" -> ds2_ellen_str
+
+ds2_ellen_def_hp:
+  menu "Choose Defence or Hitpoints"
+    "Defence" -> ds2_ellen_def
+    "Hitpoints" -> ds2_ellen_hp
+
+ds2_ellen_rng_mag:
+  menu "Choose Ranged or Magic"
+    "Ranged" -> ds2_ellen_rng
+    "Magic" -> ds2_ellen_mag
+
+ds2_ellen_att:
+  add ds2_combat_training 1
+  xp attack 25000
+  mes "Ellen grants you 25,000 Attack experience."
+  end
+
+ds2_ellen_str:
+  add ds2_combat_training 1
+  xp strength 25000
+  mes "Ellen grants you 25,000 Strength experience."
+  end
+
+ds2_ellen_def:
+  add ds2_combat_training 1
+  xp defence 25000
+  mes "Ellen grants you 25,000 Defence experience."
+  end
+
+ds2_ellen_hp:
+  add ds2_combat_training 1
+  xp hitpoints 25000
+  mes "Ellen grants you 25,000 Hitpoints experience."
+  end
+
+ds2_ellen_rng:
+  add ds2_combat_training 1
+  xp ranged 25000
+  mes "Ellen grants you 25,000 Ranged experience."
+  end
+
+ds2_ellen_mag:
+  add ds2_combat_training 1
+  xp magic 25000
+  mes "Ellen grants you 25,000 Magic experience."
+  end
+
+ds2_ellen_done:
+  npc "You have learned all the combat lessons I can offer, hero."
+  end
+
+ds2_ellen_not_member:
+  npc "Only members of the Myths' Guild may train with me."
+  end
+
+ds2_guild_barrier:
+  ifnot status quest_dragonslayer2 done -> ds2_guild_denied
+  if in ds2_guild_inside -> ds2_guild_bar_n
+  tele 2457 2858 0
+  end
+
+ds2_guild_bar_n:
+  tele 2457 2865 0
+  end
+
+ds2_guild_statue:
+  ifnot status quest_dragonslayer2 done -> ds2_guild_denied
+  tele 1969 8987 1
+  end
+
+ds2_guild_dung_barrier:
+  ifnot status quest_dragonslayer2 done -> ds2_guild_denied
+  tele 2457 2848 0
+  end
+
+ds2_guild_denied:
+  mes "Only members of the Myths' Guild may pass this magical barrier."
+  end
+
+ds2_guild_up1:
+  tele 2455 2838 1
+  end
+
+ds2_guild_dn1:
+  tele 2455 2838 0
+  end
+
+ds2_guild_up2:
+  tele 2452 2847 2
+  end
+
+ds2_guild_dn2:
+  tele 2452 2847 1
+  end
+
+# ---------- Act 1: Dallas Jones, Crandor Lab, House on the Hill, Lithkren ----------
+
+ds2_dallas:
+  if var progress == 5 -> ds2_dallas_musa
+  if var progress == 10 -> ds2_dallas_lair
+  if var progress == 30 -> ds2_dallas_lab_done
+  if var progress == 35 -> ds2_dallas_fossil_start
+  if var progress == 45 -> ds2_map_solve
+  if var progress == 50 -> ds2_dallas_fossil_done
+  if var progress == 70 -> ds2_dallas_lithkren
+  if var progress == 75 -> ds2_dallas_dungeon_intro
+  if var progress == 80 -> ds2_dallas_diary
+  npc "Let's keep pressing on with the investigation!"
+  end
+
+ds2_dallas_musa:
+  player "Alec Kincade sent me. You wanted help investigating the Dragonkin?"
+  npc "Indeed! I've tracked signs of a hidden Dragonkin laboratory right inside Elvarg's lair beneath Crandor. Do you know the way?"
+  menu "Select an Option"
+    "Yes I know it well." -> ds2_dallas_musa_go
+    "Not right now." -> end
+
+ds2_dallas_musa_go:
+  player "Yes I know it well."
+  set progress 10
+  npc "Meet me inside Elvarg's lair beneath Crandor, and bring a pickaxe!"
+  end
+
+ds2_dallas_lair:
+  player "I made it to Elvarg's lair. Where is the laboratory?"
+  npc "Look at the north wall — there's a collapsed tunnel hidden behind the rubble. Investigate and mine through it!"
+  set progress 15
+  end
+
+ds2_tunnel_investigate:
+  ifnot var progress == 15 -> end
+  set progress 16
+  mes "You spot a loose section of rubble blocking a Dragonkin tunnel. A pickaxe could clear it."
+  end
+
+ds2_tunnel_mine:
+  ifnot var progress == 16 -> end
+  ifnot carries ds2_pickaxes -> ds2_need_pick
+  ifnot stat mining >= 68 -> ds2_need_mining
+  delay 2
+  set progress 17
+  mes "You clear away the rubble, revealing a hidden tunnel into a Dragonkin laboratory!"
+  end
+
+ds2_need_pick:
+  mes "You need a pickaxe to clear the rubble."
+  end
+
+ds2_need_mining:
+  mes "You need level 68 Mining to clear this blockage."
+  end
+
+ds2_crandor_lab_in:
+  tele 2866 9674 0
+  end
+
+ds2_crandor_lab_out:
+  tele 2859 9646 0
+  end
+
+ds2_crandor_mural:
+  if var progress == 17 -> ds2_mural_spawn
+  if var progress == 22 -> ds2_mural_respawn
+  if var progress == 25 -> ds2_mural_read
+  mes "The ancient Dragonkin mural depicts a birthing pool used to create chromatic dragons."
+  end
+
+ds2_mural_spawn:
+  set progress 22
+  spawn strange_spawn 2866 9677 0
+  mes "A strange egg cracks open and a Dragonkin Spawn leaps out to attack you!"
+  end
+
+ds2_mural_respawn:
+  if npc_near strange_spawn 15 -> ds2_mural_busy
+  spawn strange_spawn 2866 9677 0
+  mes "Another Spawn emerges from the cracked egg!"
+  end
+
+ds2_mural_busy:
+  mes "Defeat the Spawn first!"
+  end
+
+ds2_spawn_killed:
+  ifnot var progress == 22 -> end
+  set progress 25
+  mes "With the Spawn defeated, investigate the Ancient Mural again."
+  end
+
+ds2_mural_read:
+  set progress 30
+  mesbox "The mural reveals that Elvarg was created here by the Dragonkin. A passage leads toward a greater fortress — Lithkren — marked on Fossil Island."
+  end
+
+ds2_dallas_lab_done:
+  player "This lab was a Dragonkin birthing pool! The notes point to Fossil Island."
+  npc "The House on the Hill on Fossil Island has ancient Dragonkin ruins beneath it! Meet me in the basement there."
+  set progress 35
+  end
+
+ds2_dallas_fossil_start:
+  player "Ask about the island."
+  npc "There is a broken Dragonkin map table right here, missing pieces scattered around the house and grounds. Search the chests inside, the fungi, the hook briar to the south, and the mushtree to the east!"
+  set progress 40
+  end
+
+ds2_map_1:
+  ifnot var progress == 40 -> end
+  if var ds2_map1 == 1 -> ds2_map_already
+  set ds2_map1 1
+  mes "You find 5 map pieces in the stone chest and fit them to the map table."
+  goto ds2_map_check_done
+
+ds2_map_2:
+  ifnot var progress == 40 -> end
+  if var ds2_map2 == 1 -> ds2_map_already
+  set ds2_map2 1
+  mes "You find 3 map pieces upstairs and fit them to the map table."
+  goto ds2_map_check_done
+
+ds2_map_3:
+  ifnot var progress == 40 -> end
+  if var ds2_map3 == 1 -> ds2_map_already
+  set ds2_map3 1
+  mes "You find 4 map pieces in the fungi and fit them to the map table."
+  goto ds2_map_check_done
+
+ds2_map_4:
+  ifnot var progress == 40 -> end
+  if var ds2_map4 == 1 -> ds2_map_already
+  set ds2_map4 1
+  mes "You find 7 map pieces in the hook briar and fit them to the map table."
+  goto ds2_map_check_done
+
+ds2_map_5:
+  ifnot var progress == 40 -> end
+  if var ds2_map5 == 1 -> ds2_map_already
+  set ds2_map5 1
+  mes "You find 5 map pieces in the mushtree and fit them to the map table."
+  goto ds2_map_check_done
+
+ds2_map_already:
+  mes "You have already found the map pieces here."
+  end
+
+ds2_map_check_done:
+  ifnot var ds2_map1 == 1 & var ds2_map2 == 1 & var ds2_map3 == 1 & var ds2_map4 == 1 & var ds2_map5 == 1 -> end
+  set progress 45
+  mes "You have recovered all 24 map pieces! Complete the Dragonkin map in the House on the Hill."
+  end
+
+ds2_map_solve:
+  ifnot var progress == 45 -> end
+  set progress 50
+  mesbox "You assemble the 24 pieces, revealing the charted sea route from Fossil Island's western shore to the lost Dragonkin island of Lithkren!"
+  end
+
+ds2_dallas_fossil_done:
+  player "The map points to Lithkren, north-west of Fossil Island!"
+  npc "We'll need a boat! Speak to Jardric at the Museum Camp about building a rowboat on the western shore."
+  set progress 55
+  end
+
+ds2_jardric:
+  if var progress == 55 -> ds2_jardric_agree
+  if var progress == 150 -> ds2_jardric_after_vault
+  if var progress == 161 -> ds2_jardric_varrock
+  npc "Fine day for a sea voyage, adventurer."
+  end
+
+ds2_jardric_agree:
+  player "Dallas Jones and I need a rowboat to reach the island of Lithkren."
+  npc "I know just the spot on the western shore. Bring 8 oak planks, 10 swamp paste, 12 nails, a hammer and a saw and we'll build it together!"
+  set progress 60
+  end
+
+ds2_build_rowboat:
+  ifnot var progress == 60 -> end
+  ifnot stat construction >= 50 -> ds2_boat_need_con
+  ifnot has plank_oak 8 & has swamppaste 10 & has hammer 1 & has poh_saw 1 -> ds2_boat_need_mats
+  if has nails_rune 12 -> ds2_boat_rune
+  if has nails_adamant 12 -> ds2_boat_adamant
+  if has nails_mithril 12 -> ds2_boat_mithril
+  if has nails_black 12 -> ds2_boat_black
+  if has nails 12 -> ds2_boat_steel
+  if has nails_iron 12 -> ds2_boat_iron
+  if has nails_bronze 12 -> ds2_boat_bronze
+  goto ds2_boat_need_mats
+
+ds2_boat_rune:
+  take nails_rune 12
+  goto ds2_boat_finish
+
+ds2_boat_adamant:
+  take nails_adamant 12
+  goto ds2_boat_finish
+
+ds2_boat_mithril:
+  take nails_mithril 12
+  goto ds2_boat_finish
+
+ds2_boat_black:
+  take nails_black 12
+  goto ds2_boat_finish
+
+ds2_boat_steel:
+  take nails 12
+  goto ds2_boat_finish
+
+ds2_boat_iron:
+  take nails_iron 12
+  goto ds2_boat_finish
+
+ds2_boat_bronze:
+  take nails_bronze 12
+  goto ds2_boat_finish
+
+ds2_boat_finish:
+  take plank_oak 8
+  take swamppaste 10
+  delay 2
+  set progress 65
+  mes "You construct a sturdy rowboat capable of reaching Lithkren!"
+  end
+
+ds2_boat_need_con:
+  mes "You need level 50 Construction to build the rowboat."
+  end
+
+ds2_boat_need_mats:
+  mes "You need 8 oak planks, 10 swamp paste, 12 nails, a hammer and a saw to build the rowboat."
+  end
+
+ds2_jardric_travel:
+  npc "Ready to sail to Lithkren?"
+  menu "Sail to Lithkren?"
+    "Yes, let's go." -> ds2_sail_lithkren
+    "Not yet." -> end
+
+ds2_sail_lithkren:
+  ifnot var progress >= 65 -> end
+  if var progress == 65 -> ds2_sail_lithkren_first
+  tele 3582 3973 0
+  mes "You row across the mist-shrouded sea to Lithkren."
+  end
+
+ds2_sail_lithkren_first:
+  set progress 70
+  tele 3582 3973 0
+  mes "You arrive on the ancient Dragonkin island of Lithkren!"
+  end
+
+ds2_jardric_lithkren:
+  npc "Would you like to return to Fossil Island?"
+  menu "Return to Fossil Island?"
+    "Yes, take me back." -> ds2_sail_fossil
+    "Stay on Lithkren." -> end
+
+ds2_sail_fossil:
+  tele 3661 3848 0
+  mes "You row back to the western shore of Fossil Island."
+  end
+
+ds2_dallas_lithkren:
+  player "We made it to Lithkren!"
+  npc "Head north-west into the ruined courtyard, climb the stairs, drop down the trapdoor, and follow the staircases deep beneath the island. I'll meet you inside!"
+  set progress 75
+  end
+
+ds2_lith_s1_up:
+  tele 3555 4003 1
+  end
+
+ds2_lith_s1_dn:
+  tele 3559 4003 0
+  end
+
+ds2_lith_trap_dn:
+  tele 3553 3998 0
+  end
+
+ds2_lith_trap_up:
+  tele 3554 4000 1
+  end
+
+ds2_lith_dung_in:
+  tele 3549 10389 0
+  end
+
+ds2_lith_dung_out:
+  tele 3554 4002 0
+  end
+
+ds2_lith_dung_lower:
+  if side south -> ds2_lith_dung_n
+  tele 3549 10408 0
+  end
+
+ds2_lith_dung_n:
+  tele 3548 10413 0
+  end
+
+ds2_dallas_dungeon_intro:
+  player "Look at those massive Ancient Doors!"
+  npc "They're sealed by a Dragonkin lock. Search that skeleton to the east — maybe whoever died here left clues."
+  set progress 80
+  end
+
+ds2_lith_skeleton:
+  ifnot var progress >= 80 -> end
+  if owns lithkren_diary -> ds2_lith_skel_done
+  ifnot slots >= 1 -> ds2_inv_full
+  give lithkren_diary 1
+  objbox lithkren_diary "You search the skeleton and recover Aivas' diary!"
+  end
+
+ds2_lith_skel_done:
+  mes "You have already taken Aivas' diary from the skeleton."
+  end
+
+ds2_read_diary:
+  mesbox "Aivas' diary tells of four heroes — Robert the Strong, Camorra, Tristan and Aivas — who sealed the Dragonkin Zorgoth inside this vault and split the Dragon key into four pieces."
+  end
+
+ds2_dallas_diary:
+  ifnot has lithkren_diary 1 -> ds2_dallas_need_diary
+  player "I found Aivas' diary! Four heroes led by Robert the Strong split the Dragon key into four pieces."
+  npc "Robert the Strong! Didn't you tell me Bob the Cat is his reincarnation? Go find Bob — he may hold the memories of where the four key pieces were hidden!"
+  set progress 90
+  end
+
+ds2_dallas_need_diary:
+  npc "Search the skeleton to the east for clues about this vault."
+  end
+
+ds2_vault_keyless:
+  mes "The Ancient Doors are sealed tight. You need the reforged Dragon key to unlock them."
+  end
+
+# ---------- Act 2: Bob the Cat, Sphinx, Oneiromancer, Robert the Strong ----------
+
+ds2_bob_start:
+  ifnot worn twocats_amuletofcatspeak -> ds2_bob_need_amulet
+  player "Bob! We discovered a sealed Dragonkin vault on Lithkren that Robert the Strong locked with a four-piece Dragon key. Can you remember where the pieces are?"
+  npc "Meow... fragments of stone and fire... I can't quite recall. Let's ask the Sphinx in Sophanem to help unlock my memories again!"
+  set progress 95
+  end
+
+ds2_bob_need_amulet:
+  npc "Meow!"
+  mes "Wear your Catspeak amulet(e) to speak with Bob."
+  end
+
+ds2_sphinx:
+  player "Ask the Sphinx for help with Bob's memories."
+  npc "A grave threat stirs on Lithkren. First, let me grant you my permanent blessing so you may understand all felines without an amulet."
+  npc "Bob's memories are buried too deeply for hypnosis alone. Seek the Oneiromancer on Lunar Isle — through Lunar dream magic you may step directly into Robert the Strong's past!"
+  set progress 100
+  end
+
+ds2_oneiro:
+  if var progress == 100 -> ds2_oneiro_give_vial
+  if owns dream_vial_empty -> ds2_oneiro_remind
+  if owns dream_vial_water -> ds2_oneiro_remind
+  if owns dream_vial_weed -> ds2_oneiro_remind
+  if owns dream_vial_full -> ds2_oneiro_remind
+  if var progress >= 110 -> ds2_oneiro_bob_brazier
+  ifnot slots >= 1 -> ds2_inv_full
+  give dream_vial_empty 1
+  npc "Take another Dream vial, fill it with water, add goutweed and ground astral rune, and pour it onto the lit Ceremonial Brazier."
+  end
+
+ds2_oneiro_give_vial:
+  player "Bob's memories."
+  npc "You wish to enter Bob's past life as Robert the Strong? Take this Dream vial, brew a Dream potion just as before, light the Ceremonial Brazier, and pour the potion onto the flames!"
+  ifnot slots >= 1 -> ds2_inv_full
+  give dream_vial_empty 1
+  set progress 105
+  end
+
+ds2_oneiro_remind:
+  npc "Brew the Dream potion (water, goutweed, ground astral rune), light the Ceremonial Brazier, and pour the potion onto the lit brazier."
+  end
+
+ds2_oneiro_bob_brazier:
+  npc "Speak to Bob beside the Ceremonial Brazier to re-enter his dream."
+  end
+
+ds2_brazier_unlit:
+  mes "You need to light the Ceremonial Brazier with a tinderbox first."
+  end
+
+ds2_brazier_enter:
+  ifnot var progress == 105 -> end
+  take dream_vial_full 1
+  set progress 110
+  mes "You pour the Dream potion onto the flames and drift into Bob's memory of Robert the Strong..."
+  tele 1823 5201 2
+  end
+
+ds2_dream_leave:
+  tele 2073 3912 0
+  mes "You awaken beside the Ceremonial Brazier on Lunar Isle."
+  end
+
+ds2_dream_barrier_pass:
+  ifnot var progress == 110 -> end
+  tele 1823 5218 2
+  spawn dream_robert_combat 1823 5224 2
+  mes "Robert the Strong steps forward to test your mettle! Only melee attacks can harm him!"
+  end
+
+ds2_robert_hit:
+  if hitstyle melee -> end
+  nohit
+  mes "Robert the Strong deflects your attack! Only melee weapons can damage him."
+  end
+
+ds2_robert_killed:
+  ifnot var progress == 110 -> end
+  set progress 120
+  tele 2073 3912 0
+  mesbox "You best Robert the Strong in combat! His memories flood back: the four Dragon key pieces lie in Karamja, Morytania, the Fremennik north (Ungael), and Kourend."
+  end
+
+ds2_bob_child:
+  if var progress == 110 -> ds2_bob_reenter_dream
+  if var progress == 120 -> ds2_bob_four_keys
+  if var progress == 150 -> ds2_bob_after_vault
+  if var progress == 161 -> ds2_bob_varrock
+  npc "Meow! We must stop Zorgoth before he unleashes his dragons!"
+  end
+
+ds2_bob_reenter_dream:
+  npc "Ready to step back into my dream and face Robert the Strong?"
+  menu "Re-enter the dream?"
+    "Yes, send me back in." -> ds2_bob_reenter_go
+    "Not yet." -> end
+
+ds2_bob_reenter_go:
+  tele 1823 5201 2
+  end
+
+ds2_bob_four_keys:
+  player "I defeated Robert the Strong in the dream! I remember where the four heroes hid the Dragon key pieces."
+  npc "Recover all four pieces from Karamja, Morytania, Ungael, and Kourend, then reforge the Dragon key at the Ancient Cavern dragon forge! I'll meet you back at Lithkren."
+  set progress 125
+  set ds2_zeah 5
+  end
+
+# ---------- Act 3A: Karamja Key Piece (ds2_karam) ----------
+
+ds2_karam_in:
+  ifnot var progress >= 125 -> ds2_karam_locked
+  tele 2847 9291 0
+  end
+
+ds2_karam_locked:
+  mes "You have no reason to enter this ancient temple yet."
+  end
+
+ds2_karam_out:
+  tele 2944 2894 0
+  end
+
+ds2_trap_pass:
+  pass
+  end
+
+ds2_karam_take:
+  ifnot var progress == 125 -> end
+  if var ds2_karam >= 20 -> ds2_karam_already
+  ifnot slots >= 1 -> ds2_inv_full
+  give dragonkin_key_karam 1
+  set ds2_karam 20
+  objbox dragonkin_key_karam "You claim the Karamja Dragon key piece from the temple plinth!"
+  end
+
+ds2_karam_already:
+  mes "You have already taken the Karamja key piece."
+  end
+
+ds2_karam_tele:
+  tele 2847 9289 0
+  mes "The ancient plinth teleports you back to the temple entrance."
+  end
+
+# ---------- Act 3B: Morytania Key Piece (ds2_mory) ----------
+
+ds2_reldo:
+  if var ds2_mory == 5 & has ds2_tristan_book 1 -> ds2_reldo_book
+  if var ds2_mory == 5 -> ds2_reldo_remind
+  menu "Select an Option"
+    "Ask about Tristan." -> ds2_reldo_start
+    "Never mind." -> end
+
+ds2_reldo_start:
+  player "Ask about Tristan."
+  npc "Tristan, one of Robert the Strong's companions? Check the Varrock census records in the bookcase just east of me."
+  set ds2_mory 5
+  end
+
+ds2_reldo_remind:
+  npc "Search the bookcase nearby for the Varrock census records about Tristan."
+  end
+
+ds2_mory_bookcase:
+  ifnot var progress == 125 -> ds2_bookcase_plain
+  ifnot var ds2_mory == 5 -> ds2_bookcase_plain
+  if owns ds2_tristan_book -> ds2_bookcase_plain
+  ifnot slots >= 1 -> ds2_inv_full
+  give ds2_tristan_book 1
+  objbox ds2_tristan_book "You find the Varrock census records mentioning Tristan!"
+  end
+
+ds2_bookcase_plain:
+  mes "You search the bookcase, but find nothing of interest."
+  end
+
+ds2_reldo_book:
+  player "I found the census records for Tristan."
+  take ds2_tristan_book 1
+  set ds2_mory 10
+  npc "Aha! Tristan's descendants settled in Port Phasmatys. Speak to Sarah west of the Port Phasmatys bank — bring your Ghostspeak amulet."
+  end
+
+ds2_sarah:
+  ifnot var progress == 125 -> ds2_sarah_plain
+  ifnot var ds2_mory == 10 -> ds2_sarah_plain
+  ifnot worn amulet_of_ghostspeak -> ds2_sarah_woo
+  player "I'm searching for Tristan's heirloom — a piece of the Dragon key."
+  npc "My ancestor Tristan carried it into Mort Myre Swamp, where it was lost in the mire. Ask Ava in Draynor Manor — her magnetic devices might locate Dragonkin metal!"
+  set ds2_mory 15
+  end
+
+ds2_sarah_woo:
+  npc "Woooo woooo!"
+  mes "Wear your Ghostspeak amulet to speak with Sarah."
+  end
+
+ds2_sarah_plain:
+  npc "The spirits of Port Phasmatys rest quietly today."
+  end
+
+ds2_ava_orb:
+  if has ds2_orb_inert 1 -> ds2_ava_enchant_orb
+  if var ds2_mory == 20 -> ds2_ava_remind
+  player "I need your help with a key piece."
+  npc "To locate a buried Dragonkin key piece, craft an inert locator orb by using a glassblowing pipe on a dragonstone with 2 molten glass and a chisel (62 Crafting), then bring it back to me!"
+  set ds2_mory 20
+  end
+
+ds2_ava_remind:
+  npc "Use your glassblowing pipe on a dragonstone (with 2 molten glass and a chisel) to make an inert locator orb, then hand it to me."
+  end
+
+ds2_craft_orb:
+  ifnot var progress == 125 -> end
+  ifnot var ds2_mory == 20 -> end
+  if owns ds2_orb_inert -> end
+  ifnot stat crafting >= 62 -> ds2_orb_need_craft
+  ifnot has dragonstone 1 & has molten_glass 2 & has chisel 1 -> ds2_orb_need_mats
+  take dragonstone 1
+  take molten_glass 2
+  give ds2_orb_inert 1
+  objbox ds2_orb_inert "You blow the molten glass around the dragonstone, creating an Inert locator orb."
+  end
+
+ds2_orb_need_craft:
+  mes "You need level 62 Crafting to shape the inert locator orb."
+  end
+
+ds2_orb_need_mats:
+  mes "You need a dragonstone, 2 molten glass, a glassblowing pipe and a chisel."
+  end
+
+ds2_ava_enchant_orb:
+  ifnot var progress == 125 -> end
+  ifnot has ds2_orb_inert 1 -> end
+  swap ds2_orb_inert ds2_orb
+  set ds2_mory 25
+  npc "There — your Locator orb is attuned! Feel it in Mort Myre Swamp and dig with a spade once you pinpoint the signal."
+  end
+
+ds2_orb_feel:
+  damage 5
+  if in ds2_mory_dig_spot -> ds2_orb_here
+  mes "The Locator orb sears your hand and pulls toward the eastern mire of Mort Myre Swamp (around 3485, 3425)."
+  end
+
+ds2_orb_here:
+  mes "The Locator orb pulses violently right beneath your feet! Dig here with a spade!"
+  end
+
+ds2_mory_dig:
+  ifnot in ds2_mory_dig_spot -> end
+  ifnot var progress == 125 -> end
+  ifnot var ds2_mory == 25 -> end
+  ifnot has ds2_orb 1 -> end
+  ifnot slots >= 1 -> ds2_inv_full
+  delay 2
+  give dragonkin_key_mory 1
+  set ds2_mory 30
+  objbox dragonkin_key_mory "You dig in Mort Myre Swamp and unearth the Morytania Dragon key piece!"
+  end
+
+# ---------- Act 3C: Ungael / Fremennik Key Piece & Quest Vorkath (ds2_frem) ----------
+
+ds2_brundt_frem:
+  menu "Select an Option"
+    "Ask about the dragonkin fortress." -> ds2_brundt_ungael
+    "Never mind." -> end
+
+ds2_brundt_ungael:
+  player "Ask about the dragonkin fortress."
+  npc "The cursed frozen isle of Ungael! Long ago our warriors sealed it off, for a terrible undead dragon sleeps within its crater. I have sent word to Torfinn on the northern dock — he will sail you there."
+  set ds2_frem 20
+  end
+
+ds2_torfinn_no:
+  npc "Brundt forbids sailing north to Ungael without his blessing."
+  end
+
+ds2_torfinn_rellekka:
+  if var progress >= 175 & var progress < 210 -> ds2_torfinn_fleet_menu
+  npc "Would you like to sail to Ungael?"
+  menu "Sail to Ungael?"
+    "Yes please." -> ds2_sail_ungael
+    "No thanks." -> end
+
+ds2_torfinn_fleet_menu:
+  npc "The allied fleet awaits off Ungael's coast! Where shall I take you?"
+  menu "Choose your destination"
+    "Board the assault fleet." -> ds2_board_fleet
+    "Sail to Ungael." -> ds2_sail_ungael
+    "No thanks." -> end
+
+ds2_sail_ungael:
+  ifnot var ds2_frem >= 20 -> ds2_torfinn_no
+  tele 2277 4035 0
+  mes "Torfinn sails you north across the icy sea to Ungael."
+  end
+
+ds2_torfinn_ungael:
+  npc "Ready to sail back to Rellekka?"
+  menu "Sail to Rellekka?"
+    "Yes please." -> ds2_sail_rellekka
+    "Stay on Ungael." -> end
+
+ds2_sail_rellekka:
+  tele 2640 3696 0
+  mes "Torfinn sails you back to Rellekka."
+  end
+
+ds2_ungael_crater_climb:
+  if in ds2_ungael_crater -> ds2_ungael_crater_leave
+  tele 2272 4056 0
+  ifnot var ds2_frem == 20 -> end
+  if npc_near vorkath_quest 25 -> end
+  spawn vorkath_quest 2269 4062 0
+  mes "Vorkath awakens in a blast of frost and dragonfire!"
+  end
+
+ds2_ungael_crater_leave:
+  tele 2272 4052 0
+  end
+
+ds2_vorkath_killed:
+  ifnot var ds2_frem == 20 -> end
+  set ds2_frem 30
+  mesbox "Vorkath collapses! The icy barrier at the north end of the crater gives way, opening the path to Zorgoth's Ungael laboratory."
+  end
+
+ds2_ungael_crater_north:
+  if in ds2_ungael_crater -> ds2_ungael_go_north
+  tele 2272 4075 0
+  end
+
+ds2_ungael_go_north:
+  tele 2272 4079 0
+  end
+
+ds2_ungael_lab_in:
+  tele 2259 10481 0
+  end
+
+ds2_ungael_lab_out:
+  tele 2249 4077 0
+  end
+
+ds2_ungael_lever:
+  ifnot var ds2_frem == 30 -> ds2_lever_already
+  set ds2_frem 35
+  mes "You pull the ancient lever! The eastern laboratory chamber unlocks."
+  end
+
+ds2_lever_already:
+  mes "The eastern laboratory chamber is already unlocked."
+  end
+
+ds2_ungael_chest:
+  ifnot var ds2_frem == 35 -> ds2_chest_cant
+  ifnot slots >= 2 -> ds2_inv_full
+  give dragonkin_key_frem 1
+  give ancient_cavern_key 1
+  set ds2_frem 40
+  objbox dragonkin_key_frem "You recover the Ungael Dragon key piece and an Ancient key from the stone chest!"
+  end
+
+ds2_chest_cant:
+  if var ds2_frem >= 40 -> ds2_chest_done
+  mes "Pull the laboratory lever to unlock the chest mechanism first."
+  end
+
+ds2_chest_done:
+  mes "You have already looted the stone chest."
+  end
+
+# ---------- Act 3D: Kourend Key Piece (ds2_zeah) ----------
+
+ds2_tomb_in:
+  ifnot var progress >= 125 -> ds2_tomb_locked
+  tele 1483 9951 3
+  end
+
+ds2_tomb_locked:
+  mes "The crypt beneath the Graveyard of Heroes is sealed."
+  end
+
+ds2_tomb_out:
+  tele 1483 3549 0
+  end
+
+ds2_tomb_up:
+  tele_rel 0 0 1
+  end
+
+ds2_tomb_dn:
+  tele_rel 0 0 -1
+  end
+
+ds2_tomb_lad_up:
+  tele_rel 0 0 1
+  end
+
+ds2_tomb_lad_dn:
+  tele_rel 0 0 -1
+  end
+
+ds2_tomb_lad_r_dn:
+  tele 1523 9967 2
+  end
+
+ds2_tomb_door:
+  if in ds2_tomb_inside -> ds2_tomb_door_n
+  tele 1503 9943 1
+  end
+
+ds2_tomb_door_n:
+  tele 1503 9945 1
+  end
+
+ds2_tomb_inspect:
+  ifnot var progress == 125 -> end
+  ifnot var ds2_zeah == 5 -> ds2_tomb_clue
+  set ds2_zeah 25
+  goto ds2_tomb_clue
+
+ds2_tomb_clue:
+  mesbox "The inscription reads: The hero from Zartharim (Aivas) sat North, opposite the axe-wielder (Camorra) South; the bowman (Robert) sat West, and the swordsman (Tristan) sat East. Take the four busts and place them on their plinths."
+  end
+
+ds2_take_aivas:
+  ifnot var ds2_zeah == 25 -> end
+  if var ds2_plinth_north == 3 -> end
+  if owns ds2_bust_aivas -> end
+  ifnot slots >= 1 -> ds2_inv_full
+  give ds2_bust_aivas 1
+  mes "You take the Aivas bust."
+  end
+
+ds2_take_camorra:
+  ifnot var ds2_zeah == 25 -> end
+  if var ds2_plinth_south == 2 -> end
+  if owns ds2_bust_camorra -> end
+  ifnot slots >= 1 -> ds2_inv_full
+  give ds2_bust_camorra 1
+  mes "You take the Camorra bust."
+  end
+
+ds2_take_robert:
+  ifnot var ds2_zeah == 25 -> end
+  if var ds2_plinth_west == 4 -> end
+  if owns ds2_bust_robert -> end
+  ifnot slots >= 1 -> ds2_inv_full
+  give ds2_bust_robert 1
+  mes "You take the Robert bust."
+  end
+
+ds2_take_tristan:
+  ifnot var ds2_zeah == 25 -> end
+  if var ds2_plinth_east == 1 -> end
+  if owns ds2_bust_tristan -> end
+  ifnot slots >= 1 -> ds2_inv_full
+  give ds2_bust_tristan 1
+  mes "You take the Tristan bust."
+  end
+
+ds2_place_north:
+  ifnot var ds2_zeah == 25 -> end
+  ifnot has ds2_bust_aivas 1 -> end
+  take ds2_bust_aivas 1
+  set ds2_plinth_north 3
+  mes "You place Aivas's bust on the northern plinth."
+  goto ds2_check_plinths
+
+ds2_place_south:
+  ifnot var ds2_zeah == 25 -> end
+  ifnot has ds2_bust_camorra 1 -> end
+  take ds2_bust_camorra 1
+  set ds2_plinth_south 2
+  mes "You place Camorra's bust on the southern plinth."
+  goto ds2_check_plinths
+
+ds2_place_west:
+  ifnot var ds2_zeah == 25 -> end
+  ifnot has ds2_bust_robert 1 -> end
+  take ds2_bust_robert 1
+  set ds2_plinth_west 4
+  mes "You place Robert's bust on the western plinth."
+  goto ds2_check_plinths
+
+ds2_place_east:
+  ifnot var ds2_zeah == 25 -> end
+  ifnot has ds2_bust_tristan 1 -> end
+  take ds2_bust_tristan 1
+  set ds2_plinth_east 1
+  mes "You place Tristan's bust on the eastern plinth."
+  goto ds2_check_plinths
+
+ds2_check_plinths:
+  ifnot var ds2_plinth_north == 3 & var ds2_plinth_south == 2 & var ds2_plinth_west == 4 & var ds2_plinth_east == 1 -> end
+  set ds2_zeah 30
+  mes "With all four heroes in place, Camorra's tomb grinds open!"
+  end
+
+ds2_tomb_search:
+  ifnot var ds2_zeah == 30 -> end
+  ifnot slots >= 1 -> ds2_inv_full
+  give dragonkin_key_zeah 1
+  set ds2_zeah 36
+  objbox dragonkin_key_zeah "You claim the Kourend Dragon key piece from Camorra's tomb!"
+  end
+
+# ---------- Act 4: Ancient Cavern Dragon Forge & Lithkren Vault ----------
+
+ds2_ac_dive:
+  tele 1763 5365 1
+  mes "You dive into the whirlpool and emerge inside the Ancient Cavern."
+  end
+
+ds2_ac_lrg_dn:
+  tele 1770 5364 0
+  end
+
+ds2_ac_lrg_up:
+  tele 1768 5365 1
+  end
+
+ds2_ac_cave_up:
+  tele 1778 5343 1
+  end
+
+ds2_ac_cave_dn:
+  tele 1778 5346 0
+  end
+
+ds2_mithril_in:
+  if var ds2_frem >= 45 -> ds2_mithril_go
+  ifnot has ancient_cavern_key 1 -> ds2_mithril_need_key
+  goto ds2_mithril_go
+
+ds2_mithril_go:
+  tele 1555 4877 0
+  mes "You unlock the Mithril door and step into the Dragonkin Forge chamber."
+  end
+
+ds2_mithril_need_key:
+  mes "The Mithril door is locked. You need the Ancient key from Ungael's laboratory."
+  end
+
+ds2_mithril_out:
+  tele 1759 5342 1
+  end
+
+ds2_light_forge:
+  ifnot var progress == 125 -> end
+  ifnot var ds2_frem == 40 -> end
+  ifnot stat magic >= 75 -> ds2_forge_need_magic
+  ifnot has firerune 21 & has airrune 15 & has bloodrune 3 -> ds2_forge_need_runes
+  take firerune 21
+  take airrune 15
+  take bloodrune 3
+  set ds2_dragon_head_west 1
+  set ds2_dragon_head_north 1
+  set ds2_dragon_head_east 1
+  set ds2_frem 45
+  mesbox "You cast Fire Wave upon all three Dragon heads! Blazing Dragonkin fire ignites the Ancient Forge below!"
+  end
+
+ds2_forge_need_magic:
+  mes "You need level 75 Magic to cast Fire Wave upon the Dragon heads."
+  end
+
+ds2_forge_need_runes:
+  mes "You need 21 fire runes, 15 air runes and 3 blood runes for three casts of Fire Wave."
+  end
+
+ds2_forge_up:
+  tele 1744 5321 1
+  end
+
+ds2_forge_dn:
+  tele 1744 5325 0
+  end
+
+ds2_forge_key:
+  ifnot var progress == 125 -> ds2_forge_plain
+  ifnot var ds2_frem >= 45 -> ds2_forge_cold
+  ifnot stat smithing >= 70 -> ds2_forge_need_smith
+  ifnot has hammer 1 -> ds2_forge_need_hammer
+  ifnot has dragonkin_key_karam 1 & has dragonkin_key_mory 1 & has dragonkin_key_frem 1 & has dragonkin_key_zeah 1 -> ds2_forge_need_pieces
+  take dragonkin_key_karam 1
+  take dragonkin_key_mory 1
+  take dragonkin_key_frem 1
+  take dragonkin_key_zeah 1
+  take ancient_cavern_key 1
+  give dragonkin_key 1
+  set progress 135
+  objbox dragonkin_key "Using the roaring Dragonkin forge, you reforge the four key pieces into the Dragon key!"
+  end
+
+ds2_forge_cold:
+  mes "The Dragonkin forge is cold. Light the three Dragon heads behind the Mithril door with Fire Wave first."
+  end
+
+ds2_forge_need_smith:
+  mes "You need level 70 Smithing to reforge the Dragon key."
+  end
+
+ds2_forge_need_hammer:
+  mes "You need a hammer to reforge the Dragon key."
+  end
+
+ds2_forge_need_pieces:
+  mes "You need all four Dragon key pieces (Karamja, Morytania, Ungael, and Kourend) to reforge the Dragon key."
+  end
+
+ds2_forge_plain:
+  mes "The Dragonkin anvil glows with ancient heat."
+  end
+
+ds2_vault_unlock:
+  ifnot var progress == 135 -> end
+  ifnot has dragonkin_key 1 -> ds2_vault_need_key
+  take dragonkin_key 1
+  set progress 140
+  mes "You turn the Dragon key in the lock! The Ancient Doors to the Lithkren Vault swing wide open."
+  end
+
+ds2_vault_need_key:
+  mes "You need the reforged Dragon key to unlock the Ancient Doors."
+  end
+
+ds2_vault_enter:
+  tele 1566 5061 0
+  ifnot var progress == 140 -> end
+  goto ds2_vault_zorgoth
+
+ds2_vault_mural:
+  if var progress == 140 -> ds2_vault_zorgoth
+  mes "The vault mural depicts Zorgoth's experiments to forge the ultimate dragon, Galvek."
+  end
+
+ds2_vault_zorgoth:
+  set progress 150
+  mesbox "Inside the Lithkren Vault, the Dragonkin Zorgoth awakens his masterpiece — Galvek! Dallas Jones falls defending you as Zorgoth launches an armada of dragons toward Varrock!"
+  mesbox "Jardric and Bob pull you to safety. Warn King Roald in Varrock Palace at once!"
+  end
+
+ds2_vault_exit:
+  tele 3549 10423 0
+  end
+
+ds2_jardric_after_vault:
+  npc "Dallas gave his life to buy us time! Warn King Roald in Varrock Palace immediately!"
+  end
+
+ds2_bob_after_vault:
+  npc "Meow... poor Dallas. Hurry to Varrock Palace and warn King Roald!"
+  end
+
+# ---------- Act 5: A World United, The Assault, Galvek 4-Phase Boss ----------
+
+ds2_roald_warn:
+  menu "Select an Option"
+    "Talk about the dragon threat." -> ds2_roald_rally
+    "Never mind." -> end
+
+ds2_roald_rally:
+  player "Talk about the dragon threat."
+  npc "A Dragonkin armada led by a dragon stronger than Elvarg?! We must unite the kingdoms! Rally Sir Amik Varze in Falador, King Lathas in East Ardougne, and Brundt in Rellekka, then return to me!"
+  set progress 155
+  end
+
+ds2_amik_threat:
+  menu "Select an Option"
+    "Talk about the dragon threat." -> ds2_amik_agree
+    "Never mind." -> end
+
+ds2_amik_agree:
+  player "Talk about the dragon threat."
+  npc "The White Knights of Falador will answer Varrock's call! Our ships and warriors stand ready."
+  set ds2_amik 1
+  end
+
+ds2_lathas_threat:
+  menu "Select an Option"
+    "Talk about the dragon threat." -> ds2_lathas_agree
+    "Never mind." -> end
+
+ds2_lathas_agree:
+  player "Talk about the dragon threat."
+  npc "East Ardougne will send its Paladins and fleet to meet the Dragonkin threat!"
+  set ds2_lathas 1
+  end
+
+ds2_brundt_threat:
+  menu "Select an Option"
+    "Talk about the dragon threat." -> ds2_brundt_agree
+    "Never mind." -> end
+
+ds2_brundt_agree:
+  player "Talk about the dragon threat."
+  npc "The Fremennik never turn from battle! Our longships will lead the charge off Ungael!"
+  set ds2_brundt 1
+  end
+
+ds2_roald_council:
+  ifnot var ds2_amik == 1 & var ds2_lathas == 1 & var ds2_brundt == 1 -> ds2_roald_waiting
+  goto ds2_council_cutscene
+
+ds2_roald_waiting:
+  npc "Have you rallied Sir Amik Varze in Falador, King Lathas in East Ardougne, and Brundt in Rellekka?"
+  end
+
+ds2_varrock_council_door:
+  if var progress == 155 & var ds2_amik == 1 & var ds2_lathas == 1 & var ds2_brundt == 1 -> ds2_council_cutscene
+  mes "The palace dining room doors are closed."
+  end
+
+ds2_council_cutscene:
+  npc king_roald "All the kingdoms stand united! Our combined fleet will strike Zorgoth's dragons at sea before they reach the mainland. Do you approve the plan?"
+  menu "Approve the battle plan?"
+    "It's a good plan." -> ds2_council_done
+    "Give me a moment." -> end
+
+ds2_council_done:
+  player "It's a good plan."
+  set progress 161
+  mesbox "The Council of War concludes! Speak with Bob outside the Varrock Palace dining room before heading to Rellekka."
+  end
+
+ds2_jardric_varrock:
+  npc "The fleet is setting sail from Rellekka! Speak to Bob, then meet Torfinn on Rellekka dock."
+  end
+
+ds2_bob_varrock:
+  player "Are you coming with us, Bob?"
+  npc "Meow! Robert the Strong never abandoned a friend, and neither will I. Meet Torfinn at Rellekka dock to board the assault fleet!"
+  set progress 175
+  end
+
+ds2_board_fleet:
+  ifnot var progress >= 175 -> end
+  if var progress >= 210 -> end
+  tele 1635 5706 2
+  mes "Torfinn brings you alongside Varrock's grand flagship! Climb over the debris to join the assault."
+  end
+
+ds2_battle_escape:
+  tele 2640 3696 0
+  mes "You retreat from the fleet back to Rellekka dock to regroup."
+  end
+
+ds2_battle_climb:
+  if in ds2_battle_deck -> ds2_battle_escape
+  if var progress == 175 -> ds2_wave1_start
+  if var progress == 180 -> ds2_wave2_start
+  if var progress == 185 -> ds2_galvek_start
+  mes "The battle on the flagship is over."
+  end
+
+ds2_wave1_start:
+  tele 1635 5711 2
+  if npc_near ds2_black_dragon 20 -> end
+  if npc_near ds2_brut_red_dragon 20 -> end
+  spawn ds2_black_dragon 1631 5717 2
+  mes "Assault Wave 1: A Black dragon swoops onto the flagship deck!"
+  end
+
+ds2_kill_black:
+  ifnot var progress == 175 -> end
+  spawn ds2_brut_red_dragon 1631 5717 2
+  mes "A Brutal red dragon descends onto the flagship deck!"
+  end
+
+ds2_kill_brut_red:
+  ifnot var progress == 175 -> end
+  set progress 180
+  mes "Checkpoint reached! Wave 1 defeated — climb the debris again (or teleport to restock) for Wave 2."
+  tele 1635 5706 2
+  end
+
+ds2_wave2_start:
+  tele 1635 5711 2
+  if npc_near ds2_mithril_dragon 20 -> end
+  if npc_near ds2_adamant_dragon 20 -> end
+  if npc_near ds2_rune_dragon 20 -> end
+  spawn ds2_mithril_dragon 1631 5717 2
+  mes "Assault Wave 2: A Mithril dragon lands on the flagship deck!"
+  end
+
+ds2_kill_mithril:
+  ifnot var progress == 180 -> end
+  spawn ds2_adamant_dragon 1631 5717 2
+  mes "An Adamant dragon crashes onto the deck!"
+  end
+
+ds2_kill_adamant:
+  ifnot var progress == 180 -> end
+  spawn ds2_rune_dragon 1631 5717 2
+  mes "A Rune dragon charged with lightning swoops down!"
+  end
+
+ds2_kill_rune:
+  ifnot var progress == 180 -> end
+  set progress 185
+  mes "Checkpoint reached! Metal dragons defeated — restock if needed, then climb the debris to face Galvek!"
+  tele 1635 5706 2
+  end
+
+ds2_galvek_start:
+  tele 1635 5711 2
+  if npc_near galvek_fire 25 -> end
+  if npc_near galvek_water 25 -> end
+  if npc_near galvek_wind 25 -> end
+  if npc_near galvek_earth 25 -> end
+  spawn galvek_fire 1628 5715 2
+  mes "Galvek descends in a storm of fire! Phase 1: Fire!"
+  end
+
+ds2_kill_galvek_fire:
+  ifnot var progress == 185 -> end
+  spawn galvek_water 1628 5715 2
+  mes "Galvek rises above the waves! Phase 2: Water (Tsunami)!"
+  end
+
+ds2_kill_galvek_water:
+  ifnot var progress == 185 -> end
+  spawn galvek_wind 1628 5715 2
+  mes "Galvek summons howling gales! Phase 3: Wind (Tornadoes & Stat-drain)!"
+  end
+
+ds2_kill_galvek_wind:
+  ifnot var progress == 185 -> end
+  spawn galvek_earth 1628 5715 2
+  mes "Galvek slams back onto the deck! Phase 4: Earth (Stone-bind)!"
+  end
+
+ds2_kill_galvek_earth:
+  ifnot var progress == 185 -> end
+  set progress 210
+  tele 2640 3696 0
+  mesbox "Galvek unleashes one final blast of dragonfire — Bob leaps in front of you, giving his life to save yours! Galvek collapses, incinerating Zorgoth!"
+  mesbox "The dragon armada scatters in defeat. Return to Alec Kincade outside the Myths' Guild to claim your place among legends."
+  end
+
+# ---------- Post-quest: Ava's Assembler ----------
+
+ds2_ava_post_asm:
+  npc "Is that Vorkath's head?! I can upgrade Ava's accumulator into Ava's assembler!"
+  menu "Select an option"
+    "Upgrade to Ava's assembler." -> ds2_ava_assembler
+    "Other devices, please." -> am_ava_devices
+    "Never mind." -> end
+
+ds2_ava_assembler:
+  ifnot status quest_dragonslayer2 done -> ds2_ava_need_ds2
+  ifnot has anma_50_reward 1 & has vorkath_head 1 & has mithril_arrow 75 -> ds2_ava_need_asm
+  take anma_50_reward 1
+  take vorkath_head 1
+  take mithril_arrow 75
+  give avas_assembler 1
+  npc "Magnificent! Vorkath's undead magnetism makes this my finest device yet — take Ava's assembler!"
+  end
+
+ds2_ava_need_ds2:
+  npc "Complete Dragon Slayer II before I can work with Vorkath's magnetism."
+  end
+
+ds2_ava_need_asm:
+  npc "Bring me Ava's accumulator, Vorkath's head, and 75 mithril arrows to craft Ava's assembler."
+  end
+
+ds2_inv_full:
+  mes "You need more free inventory space."
+  end

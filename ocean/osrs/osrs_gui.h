@@ -710,13 +710,7 @@ static void gui_require_sprite_by_osrs_id(GuiState* gs, int osrs_id) {
     (void)gui_load_required_sprite_by_osrs_id(gs, osrs_id);
 }
 
-static void gui_load_sprites(GuiState* gs) {
-    gs->named_asset_count = 0;
-    const char* interfaces_path = OSRS_ASSET("ui/interfaces.bin");
-    if (!osrs_ui_interfaces_load(&gs->ui_interfaces, interfaces_path)) {
-        fprintf(stderr, "GUI: failed to load required interfaces at %s\n", interfaces_path);
-        abort();
-    }
+static void gui_load_encounter_sprites(GuiState* gs) {
     gui_load_fonts(gs);
     gui_load_item_stack_variants(gs);
 
@@ -738,13 +732,6 @@ static void gui_load_sprites(GuiState* gs) {
         gs->slot_sprites[i] = gui_require_texture(slot_files[i]);
     }
 
-    for (int i = 0; i < GUI_NUM_PRAYERS; i++) {
-        char logical_path[64];
-        snprintf(logical_path, sizeof(logical_path), "sprites/gui/%d.png",
-            gui_prayer_on_sprite_id((GuiPrayerIdx)i));
-        gs->prayer_on[i] = gui_require_texture(OSRS_ASSET(logical_path));
-    }
-
     for (int i = 0; i < GUI_NUM_SPELLS; i++) {
         char on_logical_path[64];
         char off_logical_path[64];
@@ -755,8 +742,6 @@ static void gui_load_sprites(GuiState* gs) {
         gs->spell_on[i] = gui_require_texture(OSRS_ASSET(on_logical_path));
         gs->spell_off[i] = gui_require_texture(OSRS_ASSET(off_logical_path));
     }
-
-    gs->slot_tile = gui_require_texture(OSRS_ASSET("sprites/gui/slot_tile.png"));
 
     gs->minimap_compass =
         gui_require_texture(OSRS_ASSET("sprites/gui/compass.png"));
@@ -778,6 +763,27 @@ static void gui_load_sprites(GuiState* gs) {
         gui_require_texture(OSRS_ASSET("sprites/gui/minimap_dot_player.png"));
     gs->minimap_dot_npc =
         gui_require_texture(OSRS_ASSET("sprites/gui/minimap_dot_npc.png"));
+    gui_load_named_asset(gs, "compass_outline");
+    gui_load_named_asset(gs, "resize_map_mask");
+    gui_load_named_asset(gs, "tli_button01_orb01_34x34_0");
+    gs->item_sprite_count = 0;
+}
+
+/* Shared panel art. The world viewer owns its fonts and decodes items and spells from the cache. */
+static void gui_load_panel_sprites(GuiState* gs) {
+    gs->named_asset_count = 0;
+    const char* interfaces_path = OSRS_ASSET("ui/interfaces.bin");
+    if (!osrs_ui_interfaces_load(&gs->ui_interfaces, interfaces_path)) {
+        fprintf(stderr, "GUI: failed to load required interfaces at %s\n", interfaces_path);
+        abort();
+    }
+    gs->slot_tile = gui_require_texture(OSRS_ASSET("sprites/gui/slot_tile.png"));
+    for (int i = 0; i < GUI_NUM_PRAYERS; i++) {
+        char logical_path[64];
+        snprintf(logical_path, sizeof(logical_path), "sprites/gui/%d.png",
+            gui_prayer_on_sprite_id((GuiPrayerIdx)i));
+        gs->prayer_on[i] = gui_require_texture(OSRS_ASSET(logical_path));
+    }
 
     static const char* ui_asset_names[] = {
         "tradebacking_dark",
@@ -786,9 +792,6 @@ static void gui_load_sprites(GuiState* gs) {
         "osrs_stretch_side_columns_0",
         "osrs_stretch_side_columns_1",
         "osrs_stretch_mapsurround",
-        "compass_outline",
-        "resize_map_mask",
-        "tli_button01_orb01_34x34_0",
         "orb_xp_0",
         "ring_30",
         "worldmap_icon_0",
@@ -843,8 +846,11 @@ static void gui_load_sprites(GuiState* gs) {
     for (int i = 0; i < side_icon_count; i++) {
         gui_load_named_asset(gs, side_icon_names[i]);
     }
+}
 
-    gs->item_sprite_count = 0;
+static void gui_load_sprites(GuiState* gs) {
+    gui_load_panel_sprites(gs);
+    gui_load_encounter_sprites(gs);
 }
 
 static Texture2D gui_get_sprite_by_osrs_id(GuiState* gs, int osrs_id);
@@ -929,21 +935,23 @@ static void gui_format_stack_quantity(int quantity, char* dst, size_t cap) {
     }
 }
 
-static void gui_unload_sprites(GuiState* gs) {
+static void gui_unload_panel_sprites(GuiState* gs) {
     osrs_ui_interfaces_unload(&gs->ui_interfaces);
     for (int i = 0; i < gs->named_asset_count; i++) {
         UnloadTexture(gs->named_assets[i].tex);
     }
     gs->named_asset_count = 0;
+    for (int i = 0; i < GUI_NUM_PRAYERS; i++) UnloadTexture(gs->prayer_on[i]);
+    UnloadTexture(gs->slot_tile);
+}
+
+static void gui_unload_sprites(GuiState* gs) {
+    gui_unload_panel_sprites(gs);
     for (int i = 0; i < GUI_NUM_SLOT_SPRITES; i++) UnloadTexture(gs->slot_sprites[i]);
-    for (int i = 0; i < GUI_NUM_PRAYERS; i++) {
-        UnloadTexture(gs->prayer_on[i]);
-    }
     for (int i = 0; i < GUI_NUM_SPELLS; i++) {
         UnloadTexture(gs->spell_on[i]);
         UnloadTexture(gs->spell_off[i]);
     }
-    UnloadTexture(gs->slot_tile);
     UnloadTexture(gs->minimap_compass);
     UnloadTexture(gs->minimap_compass_masked);
     UnloadTexture(gs->minimap_alpha_mask);
@@ -3130,82 +3138,71 @@ static void gui_draw_spellbook(GuiState* gs, Player* p) {
         }
     }
 }
-typedef enum {
-    GUI_SKILL_PLAYER_ATTACK = 0,
-    GUI_SKILL_PLAYER_STRENGTH,
-    GUI_SKILL_PLAYER_DEFENCE,
-    GUI_SKILL_PLAYER_RANGED,
-    GUI_SKILL_PLAYER_PRAYER,
-    GUI_SKILL_PLAYER_MAGIC,
-    GUI_SKILL_PLAYER_HITPOINTS,
-    GUI_SKILL_PLAYER_OTHER,
-} GuiSkillValueKind;
-
 typedef struct {
     const char* component_name;
     const char* icon_asset;
-    GuiSkillValueKind value_kind;
+    OsrsSkill skill;
     Rectangle fallback;
 } GuiSkillPanelSlot;
 
 static const GuiSkillPanelSlot GUI_SKILL_PANEL_SLOTS[] = {
-    {"attack",       "skill_icon_0",  GUI_SKILL_PLAYER_ATTACK,    {1,   1,   62, 30}},
-    {"strength",     "skill_icon_1",  GUI_SKILL_PLAYER_STRENGTH,  {1,   31,  62, 30}},
-    {"defence",      "skill_icon_2",  GUI_SKILL_PLAYER_DEFENCE,   {1,   61,  62, 30}},
-    {"ranged",       "skill_icon_3",  GUI_SKILL_PLAYER_RANGED,    {1,   91,  62, 30}},
-    {"prayer",       "skill_icon_4",  GUI_SKILL_PLAYER_PRAYER,    {1,   121, 62, 30}},
-    {"magic",        "skill_icon_5",  GUI_SKILL_PLAYER_MAGIC,     {1,   151, 62, 30}},
-    {"runecraft",    "skill_icon_18", GUI_SKILL_PLAYER_OTHER,     {1,   181, 62, 30}},
-    {"construction", "skill_icon_22", GUI_SKILL_PLAYER_OTHER,     {1,   211, 62, 32}},
-    {"hitpoints",    "skill_icon_6",  GUI_SKILL_PLAYER_HITPOINTS, {64,  1,   62, 30}},
-    {"agility",      "skill_icon_7",  GUI_SKILL_PLAYER_OTHER,     {64,  31,  62, 30}},
-    {"herblore",     "skill_icon_8",  GUI_SKILL_PLAYER_OTHER,     {64,  61,  62, 30}},
-    {"thieving",     "skill_icon_9",  GUI_SKILL_PLAYER_OTHER,     {64,  91,  62, 30}},
-    {"crafting",     "skill_icon_10", GUI_SKILL_PLAYER_OTHER,     {64,  121, 62, 30}},
-    {"fletching",    "skill_icon_11", GUI_SKILL_PLAYER_OTHER,     {64,  151, 62, 30}},
-    {"slayer",       "skill_icon_19", GUI_SKILL_PLAYER_OTHER,     {64,  181, 62, 30}},
-    {"hunter",       "skill_icon_21", GUI_SKILL_PLAYER_OTHER,     {64,  211, 62, 32}},
-    {"mining",       "skill_icon_12", GUI_SKILL_PLAYER_OTHER,     {127, 1,   62, 30}},
-    {"smithing",     "skill_icon_13", GUI_SKILL_PLAYER_OTHER,     {127, 31,  62, 30}},
-    {"fishing",      "skill_icon_14", GUI_SKILL_PLAYER_OTHER,     {127, 61,  62, 30}},
-    {"cooking",      "skill_icon_15", GUI_SKILL_PLAYER_OTHER,     {127, 91,  62, 30}},
-    {"firemaking",   "skill_icon_16", GUI_SKILL_PLAYER_OTHER,     {127, 121, 62, 30}},
-    {"woodcutting",  "skill_icon_17", GUI_SKILL_PLAYER_OTHER,     {127, 151, 62, 30}},
-    {"farming",      "skill_icon_20", GUI_SKILL_PLAYER_OTHER,     {127, 181, 62, 30}},
-    {"sailing",      "skill_icon_23", GUI_SKILL_PLAYER_OTHER,     {127, 211, 62, 32}},
+    {"attack",       "skill_icon_0",  OSRS_SKILL_ATTACK,        {1,   1,   62, 30}},
+    {"strength",     "skill_icon_1",  OSRS_SKILL_STRENGTH,      {1,   31,  62, 30}},
+    {"defence",      "skill_icon_2",  OSRS_SKILL_DEFENCE,       {1,   61,  62, 30}},
+    {"ranged",       "skill_icon_3",  OSRS_SKILL_RANGED,        {1,   91,  62, 30}},
+    {"prayer",       "skill_icon_4",  OSRS_SKILL_PRAYER,        {1,   121, 62, 30}},
+    {"magic",        "skill_icon_5",  OSRS_SKILL_MAGIC,         {1,   151, 62, 30}},
+    {"runecraft",    "skill_icon_18", OSRS_SKILL_RUNECRAFT,     {1,   181, 62, 30}},
+    {"construction", "skill_icon_22", OSRS_SKILL_CONSTRUCTION,  {1,   211, 62, 32}},
+    {"hitpoints",    "skill_icon_6",  OSRS_SKILL_HITPOINTS,     {64,  1,   62, 30}},
+    {"agility",      "skill_icon_7",  OSRS_SKILL_AGILITY,       {64,  31,  62, 30}},
+    {"herblore",     "skill_icon_8",  OSRS_SKILL_HERBLORE,      {64,  61,  62, 30}},
+    {"thieving",     "skill_icon_9",  OSRS_SKILL_THIEVING,      {64,  91,  62, 30}},
+    {"crafting",     "skill_icon_10", OSRS_SKILL_CRAFTING,      {64,  121, 62, 30}},
+    {"fletching",    "skill_icon_11", OSRS_SKILL_FLETCHING,     {64,  151, 62, 30}},
+    {"slayer",       "skill_icon_19", OSRS_SKILL_SLAYER,        {64,  181, 62, 30}},
+    {"hunter",       "skill_icon_21", OSRS_SKILL_HUNTER,        {64,  211, 62, 32}},
+    {"mining",       "skill_icon_12", OSRS_SKILL_MINING,        {127, 1,   62, 30}},
+    {"smithing",     "skill_icon_13", OSRS_SKILL_SMITHING,      {127, 31,  62, 30}},
+    {"fishing",      "skill_icon_14", OSRS_SKILL_FISHING,       {127, 61,  62, 30}},
+    {"cooking",      "skill_icon_15", OSRS_SKILL_COOKING,       {127, 91,  62, 30}},
+    {"firemaking",   "skill_icon_16", OSRS_SKILL_FIREMAKING,    {127, 121, 62, 30}},
+    {"woodcutting",  "skill_icon_17", OSRS_SKILL_WOODCUTTING,   {127, 151, 62, 30}},
+    {"farming",      "skill_icon_20", OSRS_SKILL_FARMING,       {127, 181, 62, 30}},
+    {"sailing",      "skill_icon_23", OSRS_SKILL_SAILING,       {127, 211, 62, 32}},
 };
 
-static void gui_skill_values(const Player* p, GuiSkillValueKind kind, int* current, int* base) {
-    switch (kind) {
-        case GUI_SKILL_PLAYER_ATTACK:
+static void gui_skill_values(const Player* p, OsrsSkill skill, int* current, int* base) {
+    switch (skill) {
+        case OSRS_SKILL_ATTACK:
             *current = p->current_attack;
             *base = p->base_attack;
             break;
-        case GUI_SKILL_PLAYER_STRENGTH:
+        case OSRS_SKILL_STRENGTH:
             *current = p->current_strength;
             *base = p->base_strength;
             break;
-        case GUI_SKILL_PLAYER_DEFENCE:
+        case OSRS_SKILL_DEFENCE:
             *current = p->current_defence;
             *base = p->base_defence;
             break;
-        case GUI_SKILL_PLAYER_RANGED:
+        case OSRS_SKILL_RANGED:
             *current = p->current_ranged;
             *base = p->base_ranged;
             break;
-        case GUI_SKILL_PLAYER_PRAYER:
+        case OSRS_SKILL_PRAYER:
             *current = p->current_prayer;
             *base = p->base_prayer;
             break;
-        case GUI_SKILL_PLAYER_MAGIC:
+        case OSRS_SKILL_MAGIC:
             *current = p->current_magic;
             *base = p->base_magic;
             break;
-        case GUI_SKILL_PLAYER_HITPOINTS:
+        case OSRS_SKILL_HITPOINTS:
             *current = p->current_hitpoints;
             *base = p->base_hitpoints;
             break;
-        case GUI_SKILL_PLAYER_OTHER:
+        default: /* Encounter players have maxed noncombat skills. */
             *current = 99;
             *base = 99;
             break;
@@ -3259,7 +3256,7 @@ static void gui_draw_stats(GuiState* gs, Player* p) {
         const GuiSkillPanelSlot* slot = &GUI_SKILL_PANEL_SLOTS[i];
         int current = 0;
         int base = 0;
-        gui_skill_values(p, slot->value_kind, &current, &base);
+        gui_skill_values(p, slot->skill, &current, &base);
         total_level += base;
 
         Rectangle rect = gui_side_component_rect(gs, "stats", slot->component_name, slot->fallback);

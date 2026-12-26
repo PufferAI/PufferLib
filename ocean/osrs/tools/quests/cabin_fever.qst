@@ -1,0 +1,1670 @@
+# Cabin Fever. Dialogue and mechanics: OSRS wiki Cabin Fever, Transcript:Cabin Fever, Bill Teach, Transcript:Bill Teach,
+# Repair Locker, Gun Locker, Cannon (Cabin Fever), Book o' Piracy; Void CaveyDavey.kt, MosLeHarmlessCave.kt.
+# Progress is cache varp fever_quest (varp 656, endstate 140):
+# 0 unstarted, 10 agreed to help Bill Teach in Port Phasmatys pub, 20 spoke to Bill Teach on The Adventurous,
+# 30 set sail and attacked (sabotage enemy cannon), 40 enemy gunpowder barrel and cannon destroyed,
+# 50 tasked to repair 3 hull leaks, 60 all 3 hull leaks patched and waterproofed,
+# 70 tasked to plunder 10 loads from enemy ship, 80 stored 10 plunder in hold,
+# 90 tasked to repair broken cannon barrel, 100 new cannon barrel attached,
+# 110 tasked to hit enemy crew with canister shot, 120 enemy crew hit with canister,
+# 130 tasked to sink enemy ship with 3 cannonball hits,
+# 140 complete (2 QP, 7,000 Crafting/Smithing/Agility XP, Book o' Piracy, 10,000 gp post-quest claim,
+# Mos Le'Harmless ferry, Cave Horrors and Jungle Horrors Slayer tasks, halved charter ship fares).
+quest quest_cabinfever
+world tinderbox rope hammer swamppaste mcannonball witchwood_icon
+
+area cfv_phasmatys_ship 3710 3488 3718 3505 1
+area cfv_harmless_ship 3675 2945 3690 2953 1
+
+var cfv_chest_t 32
+var cfv_crate_t 32
+var cfv_barrel_t 32
+
+on talk fever_teach -> cfv_teach
+on talk fever_quest_ship_teach -> cfv_battle_teach
+on opnpc fever_quest_ship_teach "Return-Home" -> cfv_return_home
+on talk fever_harmless_teach -> cfv_harmless_teach
+on talk fever_harmless_port_ship_teach -> cfv_ferry_talk
+on opnpc fever_harmless_port_ship_teach "Travel" -> cfv_ferry_travel
+
+on oploc fever_gangplank "Cross" -> cfv_board_phasmatys
+on oploc fever_gangplank_exit "Cross" -> cfv_exit_phasmatys
+on oploc fever_gangplank_harmless "Cross" -> cfv_board_harmless
+on oploc fever_gangplank_exit_harmless "Cross" -> cfv_exit_harmless
+
+on oploc fever_ship_ladder "Climb-up" at 1815 4836 0 -> cfv_lad_ours_up
+on oploc fever_ship_laddertop "Climb-down" at 1815 4836 1 -> cfv_lad_ours_down
+on oploc fever_ship_ladder "Climb-up" at 1824 4829 0 -> cfv_lad_enemy_up
+on oploc fever_ship_laddertop "Climb-down" at 1824 4829 1 -> cfv_lad_enemy_down
+
+on oploc fever_climbing_net "Climb" at 1816 4831 1 -> cfv_net_ours_up
+on oploc fever_climb_down_location "Climb-down" at 1816 4831 2 -> cfv_net_ours_down
+on oploc fever_climbing_net "Climb" at 1823 4834 1 -> cfv_net_enemy_up
+on oploc fever_climb_down_location "Climb-down" at 1823 4834 2 -> cfv_net_enemy_down
+on useloc rope fever_sail1_hoistedl_climb at 1816 4830 2 -> cfv_swing_to_enemy
+on useloc rope fever_sail1_hoistedl_climb at 1821 4835 2 -> cfv_swing_to_ours
+
+on oploc fever_repair_locker "Open" -> cfv_repair_open
+on oploc fever_repair_locker_open "Search" -> cfv_repair_search
+on oploc fever_repair_locker_open "Close" -> cfv_repair_close
+on oploc fever_weapons_locker "Open" -> cfv_gun_open
+on oploc fever_weapons_locker_open "Search" -> cfv_gun_search
+on oploc fever_weapons_locker_open "Close" -> cfv_gun_close
+
+on oploc fever_gunpowder_barrel "Take-powder" -> cfv_enemy_barrel_op
+on useloc fever_fuse fever_gunpowder_barrel -> cfv_enemy_barrel_fuse
+on useloc tinderbox toms_fever_cannon_fused -> cfv_enemy_barrel_too_close
+on useloc tinderbox toms_fever_fuse -> cfv_enemy_fuse_light
+
+on oploc toms_fever_shiphull_leak "Fill" at 1816 4834 0 -> cfv_hole1_fill
+on useloc fever_repair_plank toms_fever_shiphull_leak at 1816 4834 0 -> cfv_hole1_fill
+on oploc toms_fever_shiphull_twickle "Waterproof" at 1816 4834 0 -> cfv_hole1_proof
+on useloc swamppaste toms_fever_shiphull_twickle at 1816 4834 0 -> cfv_hole1_proof
+on oploc toms_fever_shiphull_leak "Fill" at 1816 4832 0 -> cfv_hole2_fill
+on useloc fever_repair_plank toms_fever_shiphull_leak at 1816 4832 0 -> cfv_hole2_fill
+on oploc toms_fever_shiphull_twickle "Waterproof" at 1816 4832 0 -> cfv_hole2_proof
+on useloc swamppaste toms_fever_shiphull_twickle at 1816 4832 0 -> cfv_hole2_proof
+on oploc toms_fever_shiphull_leak "Fill" at 1816 4830 0 -> cfv_hole3_fill
+on useloc fever_repair_plank toms_fever_shiphull_leak at 1816 4830 0 -> cfv_hole3_fill
+on oploc toms_fever_shiphull_twickle "Waterproof" at 1816 4830 0 -> cfv_hole3_proof
+on useloc swamppaste toms_fever_shiphull_twickle at 1816 4830 0 -> cfv_hole3_proof
+
+on oploc fever_chestclosed "Plunder" -> cfv_chest_loot
+on oploc fever_chestopen "Plunder" -> cfv_chest_empty
+on oploc fever_crate "Loot" -> cfv_crate_loot
+on oploc fever_crate_empty "Loot" -> cfv_crate_empty
+on oploc fever_barrel_full "Ransack" -> cfv_barrel_loot
+on oploc fever_barrel_empty "Ransack" -> cfv_barrel_empty
+on oploc fever_plunder_deposit "Count-plunder" -> cfv_plunder_count
+on oploc fever_plunder_deposit "Store-plunder" -> cfv_plunder_store
+on useloc fever_plunder fever_plunder_deposit -> cfv_plunder_store
+
+on oploc fever_your_gunpowder_barrel "Take-powder" -> cfv_take_powder
+on oploc fever_cannon_destroyed "Repair" -> cfv_cannon_repair_broken
+on useloc fever_cannon fever_cannon_destroyed -> cfv_cannon_repair_broken
+on oploc fever_cannon_no_barrel "Repair" -> cfv_cannon_repair_nobarrel
+on useloc fever_cannon fever_cannon_no_barrel -> cfv_cannon_repair_nobarrel
+on oploc fever_cannon "Inspect" -> cfv_cannon_inspect
+on oploc fever_cannon "Empty-Out" -> cfv_cannon_empty
+on useloc fever_gunpowder fever_cannon -> cfv_cannon_powder
+on useloc fever_cannon_prod fever_cannon -> cfv_cannon_ramrod
+on useloc fever_cannister fever_cannon -> cfv_cannon_canister
+on useloc fever_cannon_ball fever_cannon -> cfv_cannon_ball
+on useloc fever_fuse fever_cannon -> cfv_cannon_fuse
+on useloc mcannonball fever_cannon -> cfv_cannon_steel_ball
+on oploc fever_cannon_loaded "Fire!" -> cfv_cannon_fire
+on useloc tinderbox fever_cannon_loaded -> cfv_cannon_fire
+
+on opheld fever_piracy_book "Read" -> cfv_read_book
+
+on opnpc fever_pirate_enemy_02 "Talk-To" -> cfv_enemy_pirate_1
+on opnpc fever_pirate_enemy_03 "Talk-To" -> cfv_enemy_pirate_2
+on opnpc fever_pirate_enemy_04 "Talk-To" -> cfv_enemy_pirate_3
+on opnpc fever_pirate_enemy_05 "Talk-To" -> cfv_enemy_pirate_4
+on opnpc fever_pirate_enemy_06 "Talk-To" -> cfv_enemy_pirate_5
+on opnpc fever_pirate_enemy_07 "Talk-To" -> cfv_enemy_pirate_6
+on opnpc fever_pirate_enemy_08 "Talk-To" -> cfv_enemy_pirate_7
+on opnpc fever_pirate_enemy_09 "Talk-To" -> cfv_enemy_pirate_8
+on opnpc fever_pirate_enemy_10 "Talk-To" -> cfv_enemy_pirate_1
+
+on talk fever_pirate_two_feet_charley -> cfv_mlh_shop_talk
+on opnpc fever_pirate_two_feet_charley "Trade" -> cfv_mlh_shop_trade
+on talk fever_smithing_smith -> cfv_mlh_shop_talk
+on opnpc fever_smithing_smith "Trade" -> cfv_mlh_shop_trade
+on talk fever_harpoon_joe -> cfv_mlh_shop_talk
+on opnpc fever_harpoon_joe "Trade" -> cfv_mlh_shop_trade
+on talk fever_dodgy_mike -> cfv_mlh_shop_talk
+on opnpc fever_dodgy_mike "Trade" -> cfv_mlh_shop_trade
+
+on talk harmless_island_cave_pirate -> cfv_cavey_davey
+
+# ---- Gangplanks & Ship Ladders ----
+
+cfv_board_phasmatys:
+  if var progress < 10 -> cfv_board_denied
+  tele 3712 3496 1
+  end
+
+cfv_board_denied:
+  player "I don't think that whoever owns this ship will be happy with me wandering all over it."
+  end
+
+cfv_exit_phasmatys:
+  tele 3709 3496 0
+  end
+
+cfv_board_harmless:
+  tele 3684 2950 1
+  end
+
+cfv_exit_harmless:
+  tele 3684 2953 0
+  end
+
+cfv_lad_ours_up:
+  tele 1814 4836 1
+  end
+
+cfv_lad_ours_down:
+  tele 1814 4836 0
+  end
+
+cfv_lad_enemy_up:
+  tele 1823 4829 1
+  end
+
+cfv_lad_enemy_down:
+  tele 1823 4829 0
+  end
+
+# ---- Bill Teach (Port Phasmatys Pub & Docked Ship) ----
+
+cfv_teach:
+  if in cfv_phasmatys_ship -> cfv_port_ship_teach
+  if var progress >= 140 -> cfv_pub_post_quest
+  if var progress >= 30 -> cfv_pub_after_runaway
+  if var progress >= 10 -> cfv_pub_started
+  npc "Mumblelandlubbermumblemumble..."
+  player "Hello!"
+  npc "What right have ye to be so happy, landlubber?"
+  player "Well it is quite a nice day."
+  npc "Aye, that it is."
+  npc "Will ye forgive an old sailor his temper lad? I'm in dire straits indeed."
+  player "What's the problem? I may be able to help."
+  npc "I dunno, lad, I need a pirate to help me with my problem, but none will sail with me."
+  npc "Well, ye look like ye might have the right stuff, tell me would ye like te be a pirate?"
+  menu
+    "Yes, I've always wanted to be a pirate!" -> cfv_teach_yes_pirate
+    "No thanks, it sounds quite dangerous." -> cfv_teach_no_pirate
+
+cfv_teach_no_pirate:
+  player "No thanks, it sounds quite dangerous."
+  npc "Aye, that it be. Come back when yer liver ain't so lily-like, lad."
+  end
+
+cfv_teach_yes_pirate:
+  player "Yes, I've always wanted to be a pirate!"
+  ifnot status quest_piratestreasure done -> cfv_teach_no_reqs
+  ifnot status quest_rumdeal done -> cfv_teach_no_reqs
+  ifnot status quest_priestinperil done -> cfv_teach_no_reqs
+  ifnot stat agility >= 42 -> cfv_teach_no_reqs
+  ifnot stat crafting >= 45 -> cfv_teach_no_reqs
+  ifnot stat smithing >= 50 -> cfv_teach_no_reqs
+  ifnot stat ranged >= 40 -> cfv_teach_no_reqs
+  npc "Well lad, I don't think ye could pirate yer way out of a chest full of piracy."
+  player "Awww..."
+  npc "But since nobody else will risk the trip ye'll do!"
+  npc "Well lad, I be Bill Teach, the Captain of the Adventurous, one of the finest ships ever to sail these waters."
+  npc "I'm in port doin' some legitimate tradin' before headin' back to Mos Le'Harmless."
+  player "Mos Le'Harmless? Where is that?"
+  npc "It's a pirate stronghold off the southern coast of Morytania. Been in existence for years it has and I reckon it's the best place for pirates to relax!"
+  player "Will it be OK for me to go there if I am not a pirate?"
+  npc "Of course lad, once we make landfall ye'll have worked as a sailor on a pirate vessel, which is one of the easiest ways to become a true pirate."
+  npc "This brings me back to the reason I'm stuck here of course, and the reason I need your help."
+  npc "Last night I got into a war o' words with another Cap'n, and he has vowed to sink my ship and put all of my crew to the sword."
+  player "How horrible! How did your crew react?"
+  npc "By desertin'."
+  player "All of them?"
+  npc "Every last one!"
+  npc "The second I leave port I'll come under attack. I think I'll be able te make it if I have another person helpin' out, but I wouldn't stand a chance by me self."
+  npc "Ye said ye would help me out lad, will ye stand by yer word?"
+  menu
+    "Yes, I am a man of my word." -> cfv_teach_accept
+    "No, if it's so dangerous your crew left, count me out." -> cfv_teach_decline
+
+cfv_teach_no_reqs:
+  npc "It takes more grit than most have te be a pirate, and I don't think ye've got what it takes lad."
+  mesbox "You do not meet all of the requirements to start the Cabin Fever quest."
+  end
+
+cfv_teach_decline:
+  player "No, if it's so dangerous your crew left, count me out."
+  npc "Well, that doesn't surprise me much."
+  npc "On yer way lad, leave me be."
+  end
+
+cfv_teach_accept:
+  player "Yes, I am a man of my word."
+  set progress 10
+  npc "Arr! Ye struck me as a man of integrity!"
+  npc "My ship is the Adventurous, and she's at the east dock."
+  player "You won't...err...I mean ye'll not regret it Cap'n!"
+  npc "I'm sure I won't."
+  end
+
+cfv_pub_started:
+  npc "Let me finish my drink, landlubber!"
+  npc "If ye ain't up te scratch as a pirate I may not get another one."
+  player "Aye aye Cap'n!"
+  npc "Just remember, he's all ye could get, Bill, and maybe ye'll get through it..."
+  end
+
+cfv_pub_after_runaway:
+  npc "Well, as much as this is an interestin' break, why don't ye head back to the ship and we'll see if we can beat them this time?"
+  npc "Stop sayin' that!"
+  end
+
+cfv_pub_post_quest:
+  if var fever_gold == 0 -> cfv_claim_gold
+  npc "If yer after a lift go to the ship and I'll take ye where ye want to go."
+  end
+
+cfv_port_ship_teach:
+  if var progress >= 30 -> cfv_port_ship_return
+  if var progress == 20 -> cfv_port_ship_ready_menu
+  npc "Ye came!"
+  player "You seem rather surprised."
+  npc "Well, I had the feelin' ye might have run off when ye realised how much of a task ye had ahead of ye."
+  player "Don't ye worry about me, Cap'n! I'm the scurviest, throat-cuttinest pirate to ever walk the mainplank! Arr!"
+  npc "Aye, I should have remembered ye was eager."
+  set progress 20
+  goto cfv_port_ship_ready_menu
+
+cfv_port_ship_return:
+  npc "All right, lad let's try this again. This time, try not te run away!"
+  goto cfv_port_ship_ready_menu
+
+cfv_port_ship_ready_menu:
+  npc "Ye all ready to go lad?"
+  menu
+    "Let's go Cap'n!" -> cfv_set_sail
+    "Can I just go grab something?" -> cfv_not_ready
+
+cfv_not_ready:
+  player "Can I just go grab something?"
+  npc "Aye lad, take yer time, I'm not goin' anywhere without ye."
+  end
+
+cfv_set_sail:
+  player "Let's go Cap'n!"
+  delay 2
+  tele 1814 4835 1
+  ifnot obj_at tinderbox 1814 4825 0 -> cfv_spawn_ship_tinderbox
+  goto cfv_spawn_ship_rope_chk
+
+cfv_spawn_ship_tinderbox:
+  drop_at tinderbox 1814 4825 0
+  goto cfv_spawn_ship_rope_chk
+
+cfv_spawn_ship_rope_chk:
+  ifnot obj_at rope 1822 4827 1 -> cfv_spawn_ship_rope
+  goto cfv_set_sail_stage
+
+cfv_spawn_ship_rope:
+  drop_at rope 1822 4827 1
+  goto cfv_set_sail_stage
+
+cfv_set_sail_stage:
+  if var progress >= 30 -> cfv_return_battle_msg
+  set progress 30
+  set fever_cannon 1
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 0
+  set fever_cannon_gonna_blow 0
+  set fever_enemy_cannon 0
+  set fever_gunpowder_barrel 0
+  set fever_fuse_1 0
+  set fever_fuse_2 0
+  set fever_hole_1 0
+  set fever_hole_2 0
+  set fever_hole_3 0
+  set fever_holes_patched 0
+  set fever_holes_proofed 0
+  set fever_plunder_points 0
+  set fever_chest 0
+  set fever_crate 0
+  set fever_barrel 0
+  set fever_holes_in_the_hull 0
+  player "Well, it looks like they've found us Cap'n."
+  npc fever_quest_ship_teach "Ye don't say lad."
+  npc fever_quest_ship_teach "Well, without anyone else te help ye'll have te do some hard work if we don't want to end up walkin' home on the sea bed."
+  player "What will you be doing?"
+  npc fever_quest_ship_teach "Well if their first shot hadn't taken out the cannon I'd be firing that at them."
+  npc fever_quest_ship_teach "Arr! They seek te hole the ship! Go and take care of their cannon."
+  player "How?"
+  npc fever_quest_ship_teach "If ye grab some fuse from the gun locker, and a rope from the repair locker, then ye can use the rope on the sails to swing over and deal with their cannon."
+  npc fever_quest_ship_teach "Just take the fuse, use it on the barrel of gunpowder next to the cannon, and then light it with something."
+  npc fever_quest_ship_teach "A lantern, a tinderbox, it doesn't matter."
+  npc fever_quest_ship_teach "End of problem."
+  player "How do I get back?"
+  npc fever_quest_ship_teach "They have masts as well don't they?"
+  npc fever_quest_ship_teach "Just do the same trick using some rope on their sails and swing over."
+  player "Arr! I'll hop to it Cap'n!"
+  npc fever_quest_ship_teach "Stop doin' that!"
+  npc fever_quest_ship_teach "Ye ain't a pirate yet by a long shot!"
+  npc fever_quest_ship_teach "I'll be on deck if ye need me."
+  player "Now to take care of that cannon!"
+  end
+
+cfv_return_battle_msg:
+  if var progress == 30 -> cfv_ret_30
+  if var progress <= 60 -> cfv_ret_50
+  if var progress <= 80 -> cfv_ret_70
+  if var progress <= 100 -> cfv_ret_90
+  if var progress <= 120 -> cfv_ret_110
+  npc fever_quest_ship_teach "Were almost there! Just hole their hull and we'll be able to make it past. Get to it!"
+  end
+
+cfv_ret_30:
+  npc fever_quest_ship_teach "One look at the enemy and ye run away."
+  npc fever_quest_ship_teach "Get over there and take out their cannon before I throw ye there me self."
+  end
+
+cfv_ret_50:
+  npc fever_quest_ship_teach "Looks like they haven't been back to port to get that cannon fixed, which is lucky."
+  npc fever_quest_ship_teach "Get below and fix the holes in the hull pronto, or we'll sink before they have a chance te kill us!"
+  end
+
+cfv_ret_70:
+  npc fever_quest_ship_teach "When yer quite done runnin' away lad ye've got a load of plunder to be grabbin'!"
+  end
+
+cfv_ret_90:
+  npc fever_quest_ship_teach "Have ye sorted out the cannon yet?"
+  player "Not yet."
+  npc fever_quest_ship_teach "Then hop to it lad!"
+  end
+
+cfv_ret_110:
+  npc fever_quest_ship_teach "We were on the home stretch lad why did we turn back?"
+  npc fever_quest_ship_teach "Never mind, just go shoot the pirates and let's press on."
+  end
+
+# ---- Bill Teach During Ship Battle ----
+
+cfv_battle_teach:
+  if var progress == 30 -> cfv_bt_30
+  if var progress == 40 -> cfv_bt_40
+  if var progress == 50 -> cfv_bt_50
+  if var progress == 60 -> cfv_bt_60
+  if var progress == 70 -> cfv_bt_70
+  if var progress == 80 -> cfv_bt_80
+  if var progress == 90 -> cfv_bt_90
+  if var progress == 100 -> cfv_bt_100
+  if var progress == 110 -> cfv_bt_110
+  if var progress == 120 -> cfv_bt_120
+  if var progress >= 130 & var progress < 140 -> cfv_bt_130
+  npc "Let's get back to port, lad."
+  end
+
+cfv_bt_30:
+  player "Just to clear everything up, what is it you want me to do?"
+  npc "Well, ye'll need to silence their cannon before it sinks us. Before ye do that though, ye'll need to swing over to their ship."
+  menu "Select an Option"
+    "How do I make a rope swing?" -> cfv_bt_30_swing
+    "How can I blow up their cannon?" -> cfv_bt_30_cannon
+
+cfv_bt_30_swing:
+  player "How do I make a rope swing?"
+  npc "Yer not much of a pirate are ye lad?"
+  npc "Ye climb up the mast and use a rope on the sails up there."
+  npc "If I have te explain how ye do THAT then I might as well just send out some biscuit weevles to do the job instead."
+  player "Aye aye Cap'n! One rope swing coming right up!"
+  npc "Egad..."
+  end
+
+cfv_bt_30_cannon:
+  player "How can I blow up their cannon?"
+  npc "Well, ye'll need some fuse from the cannon locker below decks."
+  npc "Swing over to the enemy ship and put the fuse in the barrel of gunpowder they'll have next to the cannon to speed up their firin'."
+  npc "Then, use something on the fuse te get it lit. A tinderbox, candle or any sort of flame will do."
+  npc "After that ye just step back and let it burn by its self."
+  player "Arr! I'll blow that cannon sky high, sez I!"
+  npc "Give me strength..."
+  end
+
+cfv_bt_40:
+  player "Arr! I've blown their cannon to smithereens Cap'n!"
+  npc "Yer not a pirate yet lad, so stop talkin' like that!"
+  npc "Well, ye've sorted out their cannon, but we're takin' on water."
+  npc "Go below deck and sort out the leaks."
+  player "Will smearing swamp paste on the holes do?"
+  npc "No lad, these holes were made by cannon fire."
+  npc "Ye'll need to get some planks from the repair locker and tack them in place. Then ye smear swamp paste over the planks to seal the hole."
+  set progress 50
+  player "Arr! I'll have this ship ship-shape in no time! Arr!"
+  npc "Wait 'till we make landfall before ye start actin' like a pirate!"
+  end
+
+cfv_bt_50:
+  player "Errr...I may well have been caught up in the whole 'pirate' thing, and I can't seem to remember what I need to do now..."
+  npc "Zounds..."
+  npc "Pay attention!"
+  npc "Ye'll need to get some planks from the repair locker and tack them in place. Then ye smear swamp paste over the planks to seal the hole."
+  player "Arr! I be rememberin' now Cap'n!"
+  npc "This is what I get when I ask random strangers for help..."
+  end
+
+cfv_bt_60:
+  player "The holes be plugged Cap'n!"
+  npc "Nailed shut and waterproofed?"
+  player "Aye!"
+  npc "Good work lad."
+  npc "Why not pay them a visit and go plunder their hold?"
+  player "Arr! I'll plunder their booty and no mistake!"
+  npc "Gadzooks..."
+  npc "Come back here and drop it in the chest in the hold."
+  take fever_repair_plank all
+  take fever_tack all
+  set progress 70
+  player "Aye aye Cap'n! One plunderin' comin' right up!"
+  npc "I've been a pirate all me life and I've never heard anyone keep harpin' on like that!"
+  npc "Stop it!"
+  end
+
+cfv_bt_70:
+  player "So...how many loads of plunder did you want me to get?"
+  npc "Ten! Can't ye count that high?"
+  player "Of course I can!"
+  player "What happens if I take all the plunder I find and there is less than ten loads?"
+  npc "Then ye wait for the pirates to stash some more in the hold. Since they are under attack they'll be dumpin' their gold and stuff in there every chance they get."
+  npc "Just give it a minute and head back!"
+  player "Arr! I'll keep plunderin' till the hold be full of booty!"
+  npc "Yer not making any friends here lad, just go and do it."
+  end
+
+cfv_bt_80:
+  npc "I warn ye, lad, if the first word out of yer mouth is 'Arr' I'll be wearing yer spleen as a novelty hat before ye reach the second 'r'!"
+  player "Ahoy shipmate!"
+  npc "I should have seen that comin'"
+  player "Cap'n! I've put ten loads of plunder in the chest, in the hold!"
+  if has fever_plunder -> cfv_bt_80_surplus
+  goto cfv_bt_80_cont
+
+cfv_bt_80_surplus:
+  player "I even had some left over!"
+  npc "Let me see that."
+  take fever_plunder all
+  player "Can I have those back?"
+  npc "Have what back?"
+  player "Nothing..."
+  goto cfv_bt_80_cont
+
+cfv_bt_80_cont:
+  player "Are we all done now?"
+  npc "Not yet! Let's give em a blast with the cannon before we leave!"
+  player "How, the cannon is broken."
+  npc "Alright lad, try and stay with me on this one."
+  npc "See, there is a secret technique for making things that be broken right again."
+  npc "We call this magical process...repairin'."
+  player "I know what repairing is!"
+  player "How do I repair the cannon?"
+  npc "Ye need to remove the old barrel, then replace it with a new one from the gun locker downstairs."
+  player "And then what?"
+  npc "I don't want to overload ye with too many details right now. Come tell me when the cannon is ready again."
+  set fever_chest 0
+  set fever_crate 0
+  set fever_barrel 0
+  set progress 90
+  end
+
+cfv_bt_90:
+  player "What was I doing again?"
+  npc "If ye know what is good for ye, yer off to fix the cannon!"
+  player "How was I going to do that again?"
+  npc "By replacing the broken barrel with a new one! Hop to it lad, the salt air is clearly eatin' into yer brains!"
+  end
+
+cfv_bt_100:
+  player "Cap'n I..."
+  npc "Have ye fixed the cannon yet, yes or no."
+  player "Yes."
+  npc "Ye did? Great!"
+  npc "Now ye can give those pirates a good shot across their bows."
+  npc "Ye'll need to load the cannon, and if ye get it wrong the barrel will blow, and ye'll need to start again."
+  npc "First, ye take some powder from the powder keg."
+  npc "Then ye use a ramrod from the gun locker on the powder to tamp the charge."
+  npc "Then ye use a canister round on the cannon."
+  npc "Finally ye use some fuse on the cannon, and light it like ye did the fuse on the barrel earlier."
+  npc "Then, ye'll need to use the ramrod on the cannon to clean it out for the next shot."
+  npc "Ye got all that?"
+  set progress 110
+  player "Yes, but if I forget I'll come and ask you."
+  npc "And te think this was all I could get te help..."
+  end
+
+cfv_bt_110:
+  npc "I can guess from the lack of an explosion that ye haven't fired the cannon yet, correct?"
+  player "Well, not as such no."
+  npc "And I'll bet ye want a quick recap of how to do it, correct?"
+  player "That would help to be honest."
+  npc "Ye'll need to load the cannon, and if ye get it wrong the barrel will blow, and ye'll need to start again."
+  npc "First, ye take some powder from the powder keg."
+  npc "Then ye use a ramrod from the gun locker on the powder to tamp the charge."
+  npc "Then ye use a canister round on the cannon."
+  npc "Finally ye use some fuse on the cannon, and light it like ye did the fuse on the barrel earlier."
+  npc "Then, ye'll need to use the ramrod on the cannon to clean it out for the next shot."
+  npc "Ye got all that this time?"
+  player "Aye Cap'n!"
+  npc "Yer still not a pirate, so cut that out!"
+  end
+
+cfv_bt_120:
+  player "Well, that seems to have showed them Cap'n!"
+  npc "Great! This ordeal will soon be over!"
+  player "Aye Cap'n, we'll beat these pirates yet!"
+  npc "Pirates?"
+  npc "Yes, that ordeal too!"
+  npc "Now lad, we'll send them to the bottom of the sea."
+  player "How?"
+  npc "Well, ye'll shoot holes in their hull with the cannon."
+  npc "Essentially ye do what ye just did, but use a cannonball from the gun locker in the hold instead of the canister rounds."
+  take fever_cannister all
+  set progress 130
+  player "Arr! I'll sink them scurvy dogs!"
+  npc "Again with the 'Arr!'..."
+  npc "Give it three tries and see if they sink, that many holes should do it."
+  end
+
+cfv_bt_130:
+  player "Cap'n, I know I need to load and fire the cannon at the enemy ship..."
+  npc "Aye lad?"
+  player "and I know I do this by adding powder to the cannon, tamping the charge with a ramrod, adding a cannonball, adding some fuse and then lighting it..."
+  npc "Aye lad?"
+  player "And I also remembered your warning about cleaning the barrel after every shot to avoid the cannon exploding..."
+  npc "Aye lad?"
+  player "But I've forgotten how many times I'm supposed to shoot the enemy ship..."
+  npc "Three! Three times lad! Three! One more than two, one less than four! Got it!"
+  player "There is no need to shout..."
+  end
+
+cfv_return_home:
+  player "Err, Cap'n, can we go back to port?"
+  npc "Go back?"
+  npc "Got a little scared now have we?"
+  player "It's not that, I just need to grab something from the bank, that's all..."
+  npc "A likely story."
+  npc "Are ye sure ye can't get by without it?"
+  menu "Select an Option"
+    "No, I need to go back now." -> cfv_return_home_yes
+    "I'll try..." -> cfv_return_home_no
+
+cfv_return_home_yes:
+  player "No, I need to go back now."
+  npc "I thought as much."
+  delay 2
+  take fever_plunder all
+  tele 3712 3496 1
+  mesbox "You return to port."
+  end
+
+cfv_return_home_no:
+  player "I'll try..."
+  npc "That's the spirit!"
+  end
+
+# ---- Climbing Nets & Rope Swings ----
+
+cfv_net_ours_up:
+  tele 1816 4830 2
+  end
+
+cfv_net_ours_down:
+  tele 1816 4830 1
+  end
+
+cfv_net_enemy_up:
+  tele 1823 4835 2
+  end
+
+cfv_net_enemy_down:
+  tele 1823 4835 1
+  end
+
+cfv_swing_to_enemy:
+  ifnot stat agility >= 42 -> cfv_swing_no_agil
+  take rope 1
+  delay 2
+  if chance agility 180 250 -> cfv_swing_to_enemy_ok
+  tele 1824 4834 1
+  mesbox "You fall in the water with a splash!"
+  mesbox "You have to swim across; which puts a considerable drain on your energy."
+  end
+
+cfv_swing_to_enemy_ok:
+  tele 1824 4834 1
+  mesbox "The rope falls off the mast! Clearly your knots are sub-sailor standard."
+  end
+
+cfv_swing_to_ours:
+  ifnot stat agility >= 42 -> cfv_swing_no_agil
+  take rope 1
+  delay 2
+  if chance agility 180 250 -> cfv_swing_to_ours_ok
+  tele 1815 4831 1
+  mesbox "You fall in the water with a splash!"
+  mesbox "You have to swim across; which puts a considerable drain on your energy."
+  end
+
+cfv_swing_to_ours_ok:
+  tele 1815 4831 1
+  mesbox "The rope falls off the mast! Clearly your knots are sub-sailor standard."
+  end
+
+cfv_swing_no_agil:
+  mes "You need an Agility level of 42 to swing across."
+  end
+
+# ---- Repair Locker & Gun Locker ----
+
+cfv_repair_open:
+  locchange fever_repair_locker fever_repair_locker_open 4 500
+  end
+
+cfv_repair_close:
+  locchange fever_repair_locker_open fever_repair_locker 4 1
+  end
+
+cfv_repair_search:
+  menu "What would you like to take?"
+    "Rope" -> cfv_rl_rope
+    "Hammer" -> cfv_rl_hammer
+    "Tacks" -> cfv_rl_tacks
+    "Repair planks" -> cfv_rl_planks
+    "Swamp paste" -> cfv_rl_paste
+
+cfv_rl_rope:
+  if var progress < 30 -> cfv_rl_not_needed
+  if var progress > 70 -> cfv_rl_not_needed
+  if has rope 4 -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give rope 1
+  mesbox "You take a coil of rope."
+  end
+
+cfv_rl_hammer:
+  if var progress != 50 -> cfv_rl_not_needed
+  if has hammer -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give hammer 1
+  mesbox "You take a hammer."
+  end
+
+cfv_rl_tacks:
+  if var progress != 50 -> cfv_rl_not_needed
+  if has fever_tack 30 -> cfv_rl_enough
+  if has fever_tack -> cfv_rl_tacks_give
+  ifnot slots >= 1 -> cfv_inv_full
+  goto cfv_rl_tacks_give
+
+cfv_rl_tacks_give:
+  give fever_tack 10
+  mesbox "You take some tacks."
+  end
+
+cfv_rl_planks:
+  if var progress != 50 -> cfv_rl_not_needed
+  if has fever_repair_plank 6 -> cfv_rl_enough
+  ifnot slots >= 2 -> cfv_inv_full
+  give fever_repair_plank 2
+  mesbox "You take some repair planks."
+  end
+
+cfv_rl_paste:
+  if var progress != 50 -> cfv_rl_not_needed
+  if has swamppaste 3 -> cfv_rl_enough
+  if has swamppaste -> cfv_rl_paste_give
+  ifnot slots >= 1 -> cfv_inv_full
+  goto cfv_rl_paste_give
+
+cfv_rl_paste_give:
+  give swamppaste 1
+  mesbox "You take some swamp paste."
+  end
+
+cfv_rl_not_needed:
+  mesbox "You don't need that right now."
+  end
+
+cfv_rl_enough:
+  mesbox "You already have enough of that."
+  end
+
+cfv_gun_open:
+  locchange fever_weapons_locker fever_weapons_locker_open 4 500
+  end
+
+cfv_gun_close:
+  locchange fever_weapons_locker_open fever_weapons_locker 4 1
+  end
+
+cfv_gun_search:
+  menu "What would you like to take?"
+    "Cannon barrel" -> cfv_gl_barrel
+    "Fuse" -> cfv_gl_fuse
+    "Ramrod" -> cfv_gl_ramrod
+    "Canister" -> cfv_gl_canister
+    "Cannon ball" -> cfv_gl_ball
+
+cfv_gl_barrel:
+  if var progress < 90 -> cfv_gl_no_barrel
+  if var progress >= 140 -> cfv_gl_no_barrel
+  if var fever_cannon == 0 -> cfv_gl_no_barrel
+  if var fever_cannon == 3 -> cfv_gl_no_barrel
+  if has fever_cannon -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_cannon 1
+  mesbox "You take a cannon barrel."
+  end
+
+cfv_gl_no_barrel:
+  mesbox "You don't need a cannon barrel right now."
+  end
+
+cfv_gl_fuse:
+  if var progress == 30 -> cfv_gl_fuse_30
+  if var progress == 110 -> cfv_gl_fuse_fire
+  if var progress >= 130 & var progress < 140 -> cfv_gl_fuse_fire
+  mesbox "You don't need any Fuse right now."
+  end
+
+cfv_gl_fuse_30:
+  if has fever_fuse 1 -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_fuse 1
+  mesbox "You take some fuse."
+  end
+
+cfv_gl_fuse_fire:
+  if has fever_fuse 4 -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_fuse 1
+  mesbox "You take some fuse."
+  end
+
+cfv_gl_ramrod:
+  if var progress == 110 -> cfv_gl_ramrod_give
+  if var progress >= 130 & var progress < 140 -> cfv_gl_ramrod_give
+  mesbox "You don't need a Ramrod right now."
+  end
+
+cfv_gl_ramrod_give:
+  if has fever_cannon_prod -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_cannon_prod 1
+  mesbox "You take a ramrod."
+  end
+
+cfv_gl_canister:
+  if var progress != 110 -> cfv_gl_no_canister
+  if has fever_cannister 4 -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_cannister 1
+  mesbox "You take a canister."
+  end
+
+cfv_gl_no_canister:
+  mesbox "You don't need a canister right now."
+  end
+
+cfv_gl_ball:
+  if var progress < 130 -> cfv_gl_no_ball
+  if var progress >= 140 -> cfv_gl_no_ball
+  if has fever_cannon_ball 4 -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_cannon_ball 1
+  mesbox "You take a cannon ball."
+  end
+
+cfv_gl_no_ball:
+  mesbox "You don't need a cannon ball right now."
+  end
+
+cfv_inv_full:
+  mes "You don't have enough inventory space."
+  end
+
+# ---- Sabotaging Enemy Cannon ----
+
+cfv_enemy_barrel_op:
+  mes "I shouldn't take powder from the enemy's barrel."
+  end
+
+cfv_enemy_barrel_fuse:
+  if var progress != 30 -> end
+  if var fever_gunpowder_barrel != 0 -> end
+  take fever_fuse 1
+  set fever_gunpowder_barrel 2
+  set fever_fuse_1 1
+  set fever_fuse_2 1
+  mesbox "You attach the fuse to the barrel."
+  end
+
+cfv_enemy_barrel_too_close:
+  mesbox "You are a little too close. Try lighting the end of the fuse."
+  end
+
+cfv_enemy_fuse_light:
+  if var progress != 30 -> end
+  if var fever_gunpowder_barrel != 2 -> end
+  mes "You light the fuse..."
+  delay 2
+  set fever_fuse_1 0
+  set fever_fuse_2 0
+  set fever_gunpowder_barrel 1
+  set fever_enemy_cannon 1
+  set progress 40
+  mesbox "...and destroy the barrel and the cannon."
+  end
+
+# ---- Repairing the 3 Hull Leaks ----
+
+cfv_hole1_fill:
+  if var progress < 40 -> cfv_hole_cannon_active
+  if var progress < 50 -> cfv_hole_tell_bill
+  if var fever_hole_1 != 0 -> end
+  ifnot has fever_repair_plank 2 -> cfv_hole_no_planks
+  ifnot has fever_tack 10 -> cfv_hole_no_tacks
+  ifnot has hammer -> cfv_hole_no_hammer
+  take fever_repair_plank 2
+  take fever_tack 10
+  set fever_hole_1 1
+  add fever_holes_patched 1
+  mesbox "You nail the Planks over the the hole!"
+  end
+
+cfv_hole1_proof:
+  if var fever_hole_1 != 1 -> end
+  ifnot has swamppaste -> cfv_hole_no_paste
+  take swamppaste 1
+  set fever_hole_1 2
+  add fever_holes_proofed 1
+  mesbox "You smear the Swamp Paste over the hole!"
+  goto cfv_holes_check_done
+
+cfv_hole2_fill:
+  if var progress < 40 -> cfv_hole_cannon_active
+  if var progress < 50 -> cfv_hole_tell_bill
+  if var fever_hole_2 != 0 -> end
+  ifnot has fever_repair_plank 2 -> cfv_hole_no_planks
+  ifnot has fever_tack 10 -> cfv_hole_no_tacks
+  ifnot has hammer -> cfv_hole_no_hammer
+  take fever_repair_plank 2
+  take fever_tack 10
+  set fever_hole_2 1
+  add fever_holes_patched 1
+  mesbox "You nail the Planks over the the hole!"
+  end
+
+cfv_hole2_proof:
+  if var fever_hole_2 != 1 -> end
+  ifnot has swamppaste -> cfv_hole_no_paste
+  take swamppaste 1
+  set fever_hole_2 2
+  add fever_holes_proofed 1
+  mesbox "You smear the Swamp Paste over the hole!"
+  goto cfv_holes_check_done
+
+cfv_hole3_fill:
+  if var progress < 40 -> cfv_hole_cannon_active
+  if var progress < 50 -> cfv_hole_tell_bill
+  if var fever_hole_3 != 0 -> end
+  ifnot has fever_repair_plank 2 -> cfv_hole_no_planks
+  ifnot has fever_tack 10 -> cfv_hole_no_tacks
+  ifnot has hammer -> cfv_hole_no_hammer
+  take fever_repair_plank 2
+  take fever_tack 10
+  set fever_hole_3 1
+  add fever_holes_patched 1
+  mesbox "You nail the Planks over the the hole!"
+  end
+
+cfv_hole3_proof:
+  if var fever_hole_3 != 1 -> end
+  ifnot has swamppaste -> cfv_hole_no_paste
+  take swamppaste 1
+  set fever_hole_3 2
+  add fever_holes_proofed 1
+  mesbox "You smear the Swamp Paste over the hole!"
+  goto cfv_holes_check_done
+
+cfv_holes_check_done:
+  if var fever_hole_1 == 2 & var fever_hole_2 == 2 & var fever_hole_3 == 2 -> cfv_holes_all_done
+  end
+
+cfv_holes_all_done:
+  if var progress == 50 -> cfv_holes_advance
+  end
+
+cfv_holes_advance:
+  set progress 60
+  end
+
+cfv_hole_cannon_active:
+  mesbox "Urgent as this looks, if I haven't taken out that cannon they will just hole the ship again."
+  end
+
+cfv_hole_tell_bill:
+  mesbox "I should tell Bill I've taken out their cannon first."
+  end
+
+cfv_hole_no_planks:
+  mesbox "You need 2 repair planks to repair this hole."
+  end
+
+cfv_hole_no_tacks:
+  mesbox "You need 10 tacks to repair this hole."
+  end
+
+cfv_hole_no_hammer:
+  mesbox "You need a Hammer to repair this hole."
+  end
+
+cfv_hole_no_paste:
+  mesbox "You need Swamp Paste to waterproof this hole."
+  end
+
+# ---- Plundering the Enemy Hold & Plunder Storage ----
+
+cfv_chest_loot:
+  if var progress < 70 -> cfv_plunder_no_time
+  if var progress >= 80 -> cfv_plunder_done_msg
+  if has fever_plunder 10 -> cfv_plunder_done_msg
+  ifnot slots >= 3 -> cfv_inv_full
+  give fever_plunder 3
+  set fever_chest 1
+  stamp cfv_chest_t
+  queue 100 cfv_chest_reset
+  mesbox "You find some plunder!"
+  end
+
+cfv_chest_empty:
+  if var progress < 70 -> cfv_plunder_no_time
+  if var progress >= 80 -> cfv_plunder_done_msg
+  ifnot since cfv_chest_t < 100 -> cfv_chest_reopen
+  mesbox "This chest has been recently plundered."
+  end
+
+cfv_chest_reopen:
+  set fever_chest 0
+  goto cfv_chest_loot
+
+cfv_chest_reset:
+  if var progress != 70 -> end
+  set fever_chest 0
+  end
+
+cfv_crate_loot:
+  if var progress < 70 -> cfv_plunder_no_time
+  if var progress >= 80 -> cfv_plunder_done_msg
+  if has fever_plunder 10 -> cfv_plunder_done_msg
+  ifnot slots >= 2 -> cfv_inv_full
+  give fever_plunder 2
+  set fever_crate 1
+  stamp cfv_crate_t
+  queue 60 cfv_crate_reset
+  mesbox "You find some plunder!"
+  end
+
+cfv_crate_empty:
+  if var progress < 70 -> cfv_plunder_no_time
+  if var progress >= 80 -> cfv_plunder_done_msg
+  ifnot since cfv_crate_t < 60 -> cfv_crate_reopen
+  mesbox "This crate has been recently looted."
+  end
+
+cfv_crate_reopen:
+  set fever_crate 0
+  goto cfv_crate_loot
+
+cfv_crate_reset:
+  if var progress != 70 -> end
+  set fever_crate 0
+  end
+
+cfv_barrel_loot:
+  if var progress < 70 -> cfv_plunder_no_time
+  if var progress >= 80 -> cfv_plunder_done_msg
+  if has fever_plunder 10 -> cfv_plunder_done_msg
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_plunder 1
+  set fever_barrel 1
+  stamp cfv_barrel_t
+  queue 30 cfv_barrel_reset
+  mesbox "You find some plunder!"
+  end
+
+cfv_barrel_empty:
+  if var progress < 70 -> cfv_plunder_no_time
+  if var progress >= 80 -> cfv_plunder_done_msg
+  ifnot since cfv_barrel_t < 30 -> cfv_barrel_reopen
+  mesbox "This barrel has been recently ransacked."
+  end
+
+cfv_barrel_reopen:
+  set fever_barrel 0
+  goto cfv_barrel_loot
+
+cfv_barrel_reset:
+  if var progress != 70 -> end
+  set fever_barrel 0
+  end
+
+cfv_plunder_no_time:
+  mesbox "I don't have time to search that."
+  end
+
+cfv_plunder_done_msg:
+  mesbox "I seem to have taken all the plunder."
+  end
+
+cfv_plunder_store:
+  if var progress < 70 -> end
+  if var fever_plunder_points >= 10 -> cfv_plunder_full
+  ifnot has fever_plunder -> cfv_plunder_none
+  deliver fever_plunder fever_plunder_points 10
+  if var fever_plunder_points >= 10 -> cfv_plunder_filled
+  mesbox "You deposit some plunder in the chest."
+  end
+
+cfv_plunder_filled:
+  if var progress == 70 -> cfv_plunder_advance
+  mesbox "You deposit as much plunder as you can."
+  end
+
+cfv_plunder_advance:
+  set progress 80
+  mesbox "You deposit as much plunder as you can."
+  end
+
+cfv_plunder_none:
+  mesbox "You have no plunder to deposit."
+  end
+
+cfv_plunder_full:
+  mesbox "This chest is full of plunder."
+  end
+
+cfv_plunder_count:
+  if var fever_plunder_points >= 10 -> cfv_plunder_full
+  if var fever_plunder_points == 9 -> cfv_pc_9
+  if var fever_plunder_points == 8 -> cfv_pc_8
+  if var fever_plunder_points == 7 -> cfv_pc_7
+  if var fever_plunder_points == 6 -> cfv_pc_6
+  if var fever_plunder_points == 5 -> cfv_pc_5
+  if var fever_plunder_points == 4 -> cfv_pc_4
+  if var fever_plunder_points == 3 -> cfv_pc_3
+  if var fever_plunder_points == 2 -> cfv_pc_2
+  if var fever_plunder_points == 1 -> cfv_pc_1
+  mesbox "This chest has 0 loads of plunder inside."
+  end
+
+cfv_pc_1:
+  mesbox "This chest has 1 loads of plunder inside."
+  end
+
+cfv_pc_2:
+  mesbox "This chest has 2 loads of plunder inside."
+  end
+
+cfv_pc_3:
+  mesbox "This chest has 3 loads of plunder inside."
+  end
+
+cfv_pc_4:
+  mesbox "This chest has 4 loads of plunder inside."
+  end
+
+cfv_pc_5:
+  mesbox "This chest has 5 loads of plunder inside."
+  end
+
+cfv_pc_6:
+  mesbox "This chest has 6 loads of plunder inside."
+  end
+
+cfv_pc_7:
+  mesbox "This chest has 7 loads of plunder inside."
+  end
+
+cfv_pc_8:
+  mesbox "This chest has 8 loads of plunder inside."
+  end
+
+cfv_pc_9:
+  mesbox "This chest has 9 loads of plunder inside."
+  end
+
+# ---- The Adventurous Cannon: Repair, Load, Inspect, Empty, Fire ----
+
+cfv_take_powder:
+  if var progress == 110 -> cfv_take_powder_ok
+  if var progress >= 130 & var progress < 140 -> cfv_take_powder_ok
+  mesbox "You don't need any gunpowder right now."
+  end
+
+cfv_take_powder_ok:
+  if has fever_gunpowder 4 -> cfv_rl_enough
+  ifnot slots >= 1 -> cfv_inv_full
+  give fever_gunpowder 1
+  mesbox "You take some gunpowder"
+  end
+
+cfv_cannon_repair_broken:
+  if var progress < 90 -> cfv_cannon_not_yet
+  if has fever_cannon -> cfv_cannon_attach
+  set fever_cannon 2
+  mesbox "You remove the broken cannon barrel. You need a new cannon barrel from the gun locker."
+  end
+
+cfv_cannon_repair_nobarrel:
+  if var progress < 90 -> cfv_cannon_not_yet
+  if has fever_cannon -> cfv_cannon_attach
+  mesbox "You need a new cannon barrel from the gun locker."
+  end
+
+cfv_cannon_not_yet:
+  mesbox "I have more pressing matters to deal with right now."
+  end
+
+cfv_cannon_attach:
+  take fever_cannon 1
+  set fever_cannon 0
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 1
+  set fever_cannon_gonna_blow 0
+  mesbox "You attach the new barrel to the cannon."
+  if var progress == 90 -> cfv_cannon_repaired_advance
+  end
+
+cfv_cannon_repaired_advance:
+  set progress 100
+  end
+
+cfv_cannon_steel_ball:
+  mes "This cannonball is far too big."
+  end
+
+cfv_cannon_powder:
+  if var progress < 110 -> end
+  if var fever_cannon_powder == 1 -> cfv_cannon_has_powder
+  take fever_gunpowder 1
+  set fever_cannon_powder 1
+  if var fever_cannon_clean == 0 -> cfv_cannon_mark_blow_powder
+  mesbox "You pour the powder into the cannon."
+  end
+
+cfv_cannon_mark_blow_powder:
+  set fever_cannon_gonna_blow 1
+  mesbox "You pour the powder into the cannon."
+  end
+
+cfv_cannon_has_powder:
+  mesbox "There is already powder in the cannon."
+  end
+
+cfv_cannon_ramrod:
+  if var fever_cannon_clean == 0 & var fever_cannon_powder == 0 & var fever_cannon_ammo == 0 -> cfv_cannon_clean_now
+  if var fever_cannon_powder == 1 & var fever_cannon_tamp == 0 & var fever_cannon_ammo == 0 -> cfv_cannon_tamp_now
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 1
+  set fever_cannon_gonna_blow 0
+  mesbox "You clean out the cannon."
+  end
+
+cfv_cannon_clean_now:
+  set fever_cannon_clean 1
+  set fever_cannon_gonna_blow 0
+  mesbox "You clean out the cannon."
+  end
+
+cfv_cannon_tamp_now:
+  set fever_cannon_tamp 1
+  mesbox "You shove the Ramrod into the cannon barrel."
+  end
+
+cfv_cannon_canister:
+  if var progress < 110 -> end
+  if var fever_cannon_ammo != 0 -> cfv_cannon_has_ammo
+  take fever_cannister 1
+  set fever_cannon_ammo 1
+  if var fever_cannon_powder == 0 -> cfv_cannon_mark_blow_can
+  if var fever_cannon_tamp == 0 -> cfv_cannon_mark_blow_can
+  if var fever_cannon_clean == 0 -> cfv_cannon_mark_blow_can
+  mesbox "You roll the canister round into the cannon."
+  end
+
+cfv_cannon_mark_blow_can:
+  set fever_cannon_gonna_blow 1
+  mesbox "You roll the canister round into the cannon."
+  end
+
+cfv_cannon_ball:
+  if var progress < 110 -> end
+  if var fever_cannon_ammo != 0 -> cfv_cannon_has_ammo
+  take fever_cannon_ball 1
+  set fever_cannon_ammo 2
+  if var fever_cannon_powder == 0 -> cfv_cannon_mark_blow_ball
+  if var fever_cannon_tamp == 0 -> cfv_cannon_mark_blow_ball
+  if var fever_cannon_clean == 0 -> cfv_cannon_mark_blow_ball
+  mesbox "You roll the cannon ball into the cannon."
+  end
+
+cfv_cannon_mark_blow_ball:
+  set fever_cannon_gonna_blow 1
+  mesbox "You roll the cannon ball into the cannon."
+  end
+
+cfv_cannon_has_ammo:
+  mesbox "There is already ammunition in the cannon."
+  end
+
+cfv_cannon_fuse:
+  if var progress < 110 -> end
+  if var fever_cannon_fuse == 1 -> end
+  take fever_fuse 1
+  set fever_cannon_fuse 1
+  set fever_cannon 3
+  mesbox "You ready the cannon for firing."
+  end
+
+cfv_cannon_inspect:
+  mesbox "You inspect the cannon..."
+  if var fever_cannon_clean == 0 -> cfv_insp_dirty
+  if var fever_cannon_powder == 1 -> cfv_insp_powder
+  if var fever_cannon_ammo != 0 -> cfv_insp_ammo
+  goto cfv_insp_summary
+
+cfv_insp_dirty:
+  mesbox "The cannon has been fired, but not cleaned with a Ramrod."
+  if var fever_cannon_powder == 1 -> cfv_insp_powder
+  if var fever_cannon_ammo != 0 -> cfv_insp_ammo
+  goto cfv_insp_summary
+
+cfv_insp_powder:
+  mesbox "The cannon has had powder added."
+  if var fever_cannon_tamp == 0 -> cfv_insp_untamped
+  if var fever_cannon_ammo != 0 -> cfv_insp_ammo
+  goto cfv_insp_summary
+
+cfv_insp_untamped:
+  mesbox "... but the powder had not been tamped down with a Ramrod"
+  if var fever_cannon_ammo != 0 -> cfv_insp_ammo
+  goto cfv_insp_summary
+
+cfv_insp_ammo:
+  mesbox "The cannon has been loaded with ammunition."
+  goto cfv_insp_summary
+
+cfv_insp_summary:
+  if var fever_cannon_gonna_blow == 1 -> cfv_insp_wrong
+  mesbox "Overall everything seems fine."
+  end
+
+cfv_insp_wrong:
+  mesbox "Something seems wrong, you should clean it out and start from the beginning."
+  end
+
+cfv_cannon_empty:
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_gonna_blow 0
+  mesbox "You clean out the cannon."
+  end
+
+cfv_cannon_fire:
+  ifnot has tinderbox -> cfv_cannon_no_tinder
+  if var fever_cannon_gonna_blow == 1 -> cfv_cannon_explode
+  if var fever_cannon_powder == 0 -> cfv_cannon_no_powder
+  if var fever_cannon_ammo == 0 -> cfv_cannon_no_ammo
+  if var fever_cannon_ammo == 1 -> cfv_cannon_fire_canister
+  goto cfv_cannon_fire_ball
+
+cfv_cannon_no_tinder:
+  mesbox "You need a tinderbox to fire the cannon."
+  end
+
+cfv_cannon_explode:
+  damage 5
+  set fever_cannon 1
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 0
+  set fever_cannon_gonna_blow 0
+  mesbox "The cannon blows up!"
+  end
+
+cfv_cannon_no_powder:
+  set fever_cannon 0
+  set fever_cannon_fuse 0
+  set fever_cannon_ammo 0
+  mesbox "There is no powder in this cannon, you will need to start again."
+  end
+
+cfv_cannon_no_ammo:
+  set fever_cannon 0
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 0
+  mesbox "Looks like you forgot to load it, you will need to start again."
+  end
+
+cfv_cannon_fire_canister:
+  set fever_cannon 0
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 0
+  mesbox "You fire the cannon at the crew!"
+  delay 2
+  if chance ranged 15 240 -> cfv_canister_hit
+  mesbox "You missed!"
+  mesbox "Try waiting for there to be pirates in front of the cannon next time you fire!"
+  end
+
+cfv_canister_hit:
+  mesbox "You hit them!"
+  if var progress == 110 -> cfv_canister_advance
+  end
+
+cfv_canister_advance:
+  set progress 120
+  end
+
+cfv_cannon_fire_ball:
+  set fever_cannon 0
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 0
+  mesbox "You shoot the cannon ball at the enemy ship!"
+  delay 2
+  if chance ranged 15 240 -> cfv_ball_hit
+  mesbox "You fail to damage the hull."
+  end
+
+cfv_ball_hit:
+  if var progress < 130 -> cfv_ball_hit_early
+  if var progress >= 140 -> cfv_ball_hit_early
+  add fever_holes_in_the_hull 1
+  if var fever_holes_in_the_hull >= 3 -> cfv_end_cutscene
+  if var fever_holes_in_the_hull == 1 -> cfv_ball_hit_1
+  set progress 132
+  mesbox "You put another hole in the hull!"
+  end
+
+cfv_ball_hit_1:
+  set progress 131
+  mesbox "You put a hole in the hull!"
+  end
+
+cfv_ball_hit_early:
+  mesbox "You put a hole in the hull!"
+  end
+
+# ---- End of Quest Cutscene (Mos Le'Harmless) ----
+
+cfv_end_cutscene:
+  take fever_gunpowder all
+  take fever_fuse all
+  take fever_cannister all
+  take fever_cannon_ball all
+  take fever_cannon_prod all
+  take fever_repair_plank all
+  take fever_tack all
+  take fever_plunder all
+  take fever_cannon all
+  take fever_broken_cannon all
+  set fever_cannon 0
+  set fever_cannon_powder 0
+  set fever_cannon_tamp 0
+  set fever_cannon_ammo 0
+  set fever_cannon_fuse 0
+  set fever_cannon_clean 0
+  set fever_cannon_gonna_blow 0
+  set fever_holes_in_the_hull 0
+  npc fever_quest_ship_teach "Ye've done it lad! They're sunk now!"
+  npc fever_quest_ship_teach "Let's head to the island!"
+  delay 2
+  tele 3667 2981 0
+  npc fever_mama_la_fiette "Bill? You look like you've been to Davey Jones' locker and back."
+  npc fever_harmless_teach "Oh, Miss La'Fiette, if only I were that lucky."
+  npc fever_harmless_teach "My crew deserted and I was stuck with an adventurer mannin' me ship."
+  npc fever_harmless_teach "He was as piratical as a bunch of Dwellberries..."
+  player "I am still here you know..."
+  npc fever_harmless_teach "Aye lad, I remember."
+  npc fever_mama_la_fiette "I'll leave you two alone."
+  npc fever_harmless_teach "All right..."
+  npc fever_harmless_teach "Ok lad, yer now a pirate, but..."
+  player "Arr!"
+  npc fever_harmless_teach "BUT ye can't just go around talking like some pirate in a fancy play."
+  npc fever_harmless_teach "No self-respectin' pirate says 'Arr' that much!"
+  npc fever_harmless_teach "Well, except for Fancy Dan, but that be another story."
+  npc fever_harmless_teach "Here, have this book. It'll learn ye how to be a pirate."
+  npc fever_harmless_teach "Or at least learn ye te talk proper like one."
+  if slots >= 1 -> cfv_give_book_finish
+  goto cfv_finish_nobook
+
+cfv_give_book_finish:
+  give fever_piracy_book 1
+  set fever_given_book 1
+  goto cfv_finish_lines
+
+cfv_finish_nobook:
+  npc fever_harmless_teach "Clear a space in yer pack and come see me fer that book."
+  goto cfv_finish_lines
+
+cfv_finish_lines:
+  player "So all I have to do is read this book and I'm a pirate?"
+  npc fever_harmless_teach "Aye...that be all ye need te do."
+  npc fever_harmless_teach "Ye'll need that book if ye want te trade with some of the pirates round here."
+  npc fever_harmless_teach "Outsiders tend not te understand them if ye catch me drift."
+  npc fever_harmless_teach "Anyway, I'd have been shark bait without ye."
+  npc fever_harmless_teach "If ye get a moment come see me fer yer share of the loot."
+  npc fever_harmless_teach "I'm sure as soon as ye stop yellin' 'Arr!' ye'll make a great pirate."
+  npc fever_harmless_teach "Thanks lad. If ye need a lift back, just come see me."
+  complete
+  end
+
+# ---- Post-Quest Bill Teach (10,000 gp Claim, Book Replacement, Ferry) ----
+
+cfv_claim_gold:
+  player "Can I have that gold now?"
+  if has coins -> cfv_claim_gold_give
+  ifnot slots >= 1 -> cfv_inv_full
+  goto cfv_claim_gold_give
+
+cfv_claim_gold_give:
+  npc "Sure ye can. Here."
+  give coins 10000
+  set fever_gold 1
+  end
+
+cfv_harmless_teach:
+  if var progress >= 140 & var fever_gold == 0 -> cfv_claim_gold
+  if var progress >= 140 -> cfv_harmless_teach_book
+  npc "Aye lad, enjoy Mos Le'Harmless."
+  end
+
+cfv_harmless_teach_book:
+  if owns fever_piracy_book -> cfv_harmless_teach_lift
+  player "Cap'n, I lost that book you gave me."
+  npc "Ye'll notice I'm not fallin' to the floor in shock right now. Look, if I gives ye another copy will ye keep a better eye on it?"
+  player "Aye Cap'n!"
+  ifnot slots >= 1 -> cfv_inv_full
+  npc "Then here, have this other copy I dug up."
+  give fever_piracy_book 1
+  set fever_given_book 1
+  end
+
+cfv_harmless_teach_lift:
+  npc "If yer after a lift back to Port Phasmatys, meet me aboard the Adventurous at the dock."
+  end
+
+cfv_ferry_travel:
+  ifnot var progress >= 140 -> end
+  if in cfv_phasmatys_ship -> cfv_sail_to_harmless
+  delay 2
+  tele 3712 3496 1
+  end
+
+cfv_sail_to_harmless:
+  delay 2
+  tele 3684 2950 1
+  end
+
+cfv_ferry_talk:
+  ifnot var progress >= 140 -> end
+  if var fever_gold == 0 -> cfv_claim_gold
+  npc "I suppose ye'll be wantin' a lift while yer here, right lad?"
+  ifnot owns fever_piracy_book -> cfv_ferry_menu_book
+  menu
+    "Yes Cap'n, I'd like a lift." -> cfv_ferry_yes
+    "No thanks, Cap'n." -> cfv_ferry_no
+
+cfv_ferry_menu_book:
+  menu
+    "Cap'n, I lost that book you gave me." -> cfv_ferry_replace_book
+    "Yes Cap'n, I'd like a lift." -> cfv_ferry_yes
+    "No thanks, Cap'n." -> cfv_ferry_no
+
+cfv_ferry_replace_book:
+  player "Cap'n, I lost that book you gave me."
+  npc "Ye'll notice I'm not fallin' to the floor in shock right now. Look, if I gives ye another copy will ye keep a better eye on it?"
+  player "Aye Cap'n!"
+  ifnot slots >= 1 -> cfv_inv_full
+  npc "Then here, have this other copy I dug up."
+  give fever_piracy_book 1
+  set fever_given_book 1
+  end
+
+cfv_ferry_yes:
+  player "Yes Cap'n, I'd like a lift. If you aren't busy."
+  if in cfv_phasmatys_ship -> cfv_ferry_yes_to_mlh
+  npc "Nothin' I won't put on hold. Come on lad, let's be off."
+  delay 2
+  tele 3712 3496 1
+  end
+
+cfv_ferry_yes_to_mlh:
+  npc "No, I should be gettin' back anyway. Come on lad, let's be off."
+  delay 2
+  tele 3684 2950 1
+  end
+
+cfv_ferry_no:
+  player "No thanks, Cap'n."
+  npc "Well, come see me if ye ever do."
+  end
+
+# ---- Book o' Piracy & Mos Le'Harmless Shops ----
+
+cfv_read_book:
+  mesbox "The Little Book o' Piracy, an AMCE product by Cap'n Hook-Hand Morrisane. Carrying this book lets ye understand and trade with the pirates of Mos Le'Harmless."
+  end
+
+cfv_mlh_shop_trade:
+  if has fever_piracy_book -> cfv_mlh_open_shop
+  npc "Yarr! Garble blimey swashbuckle!"
+  mes "You can't understand what they're saying without a Book o' Piracy."
+  end
+
+cfv_mlh_open_shop:
+  openshop
+  end
+
+cfv_mlh_shop_talk:
+  if has fever_piracy_book -> cfv_mlh_talk_ok
+  npc "Yarr! Garble blimey swashbuckle!"
+  mes "You can't understand what they're saying without a Book o' Piracy."
+  end
+
+cfv_mlh_talk_ok:
+  npc "Ahoy matey! Care to browse me wares?"
+  menu
+    "Yes, please." -> cfv_mlh_talk_shop
+    "No thanks." -> end
+
+cfv_mlh_talk_shop:
+  openshop 3
+  end
+
+# ---- Enemy Ship Pirates ----
+
+cfv_enemy_pirate_1:
+  npc "Kill the squid-lovin' dog!"
+  end
+
+cfv_enemy_pirate_2:
+  npc "I'll have ye guts fer garters!"
+  end
+
+cfv_enemy_pirate_3:
+  npc "Kill the landlubber!"
+  end
+
+cfv_enemy_pirate_4:
+  npc "Get off my ship!"
+  end
+
+cfv_enemy_pirate_5:
+  npc "Te Davy-Jones locker with ye!"
+  end
+
+cfv_enemy_pirate_6:
+  npc "Fancy a crumpet?"
+  player "What?"
+  npc "Sorry, I mean..."
+  npc "Arr! Run him through sez I!"
+  end
+
+cfv_enemy_pirate_7:
+  npc "I'm gonna kill ye!"
+  end
+
+cfv_enemy_pirate_8:
+  npc "Prepare te die!"
+  end
+
+# ---- Cavey Davey (Mos Le'Harmless Cave Entrance) ----
+
+cfv_cavey_davey:
+  if worn witchwood_icon -> cfv_davey_worn
+  if has witchwood_icon -> cfv_davey_inv
+  npc "Be ye mad? There be Horrors in this cave!"
+  player "What do you mean?"
+  npc "Have ye ever heard of the sort of evil, flesh-eatin' horrors that dwell in the darkest pits of the world?"
+  npc "The sort of dark, sanity-breakin' THINGS that cause the livin' to drop to their knees and weep for the fate of all creation?"
+  npc "Well, have ye?"
+  player "Yes, I think I've killed a few of them as well."
+  npc "Well, that's ok then."
+  npc "But, ye'll need a Witchwood Icon from a slayer master if ye want te go in these caves and live."
+  player "Why?"
+  npc "Well, ye see them Jungle Horrors? Well down in the caves there be Cave Horrors."
+  npc "They are bigger, badder, meaner, and have a howl that freezes the blood in yer veins."
+  npc "Wearin' earmuffs or a helmet won't work, cos them masks they wear make the sound magical. Only thing that works is wearin' a Witchwood Icon."
+  npc "That is, o'course, if ye can see them, cos if ye don't have any light down there then yer likely te be picked te bones by the insects before the Horrors get ye."
+  player "I see, thanks for the warning."
+  npc "Yer welcome."
+  end
+
+cfv_davey_worn:
+  npc "Be ye here te deal with the Horrors?"
+  player "I might well give it a shot."
+  npc "Aye, well, keep yer Icon with ye if ye wants te walk out alive again."
+  player "Don't worry, I will."
+  end
+
+cfv_davey_inv:
+  npc "Be ye some form of simpleton? Do ye not hear the howlin' of the Horrors?"
+  player "Well, I can hear something now you mention it..."
+  npc "That be them, howlin', always howlin'!"
+  npc "If ye value yer limbs ye'll put that Icon round yer neck, and hope they don't come out into the light!"
+  player "Err, all right, I'll get right on that."
+  end

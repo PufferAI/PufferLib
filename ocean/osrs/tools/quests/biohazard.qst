@@ -1,0 +1,1249 @@
+# Biohazard. Dialogue and flow: lostcity-content quest_biohazard (scripts/quests/quest_biohazard/*.rs2), areas/area_ardougne_east/scripts/
+# {elena,king_lathas}.rs2, areas/area_ardougne_west/scripts/{omart,kilron,mourner,nurse_sarah,doors}.rs2, areas/area_varrock/scripts/
+# east_gate.rs2 and areas/area_combat_training/scripts/combat_training_camp.rs2, stage numbers as lostcity's (cache endstate 16 is lostcity's
+# biohazard_complete). Checked against wiki Biohazard. OSRS where it differs (live cache): the watchtower and the stew cauldron are multilocs
+# on the progress varbit (biowatchtower Investigate at 2, the cauldron's op view at 5); bird feed goes on the watchtower and the pigeon cage
+# opens beside it (lostcity's zone 2559..2565 x 3299..3307); the errand runners' vials are server vars (lostcity's bioerrand varp is not in the
+# cache: 0 none, 1 the right vial, 2 a wrong one). The chemist keeps lostcity's 2005 lines (wiki: the option is "Your quest."). Cupboards
+# with no open def in world.bin search on Open. The Ardougne Wall Doors open after Biohazard (wiki Ardougne Wall Door; lostcity doors.rs2
+# moves the agent across both door tiles); the Combat Training Camp gates need it too. The Varrock east gate guard searches whoever enters
+# the fenced south-east of Varrock from the west between Elena's vials and Guidor's verdict and keeps the vials (lostcity east_gate.rs2).
+# The headquarters' spiral staircase lands where lostcity stairs.rs2 puts it (0_39_51_46_60 -> 1_39_51_47_62): the generic climb lands on its
+# own footprint upstairs, which walks nowhere. Rewards: wiki Biohazard (3 QP, 1,250 Thieving XP).
+quest quest_biohazard
+world rottenapples pigeons priest_gown priest_robe
+var bio_hops 2
+var bio_chancy 2
+var bio_davinci 2
+area bio_tower 2559 3299 2565 3307 0
+area bio_hq 2542 3321 2556 3327 0
+area bio_up_room 2547 3320 2556 3330 1
+area bio_vgate_out 3263 3404 3263 3407 0
+
+on talk elena2_vis -> bio_elena
+on talk jerico -> bio_jerico
+on oploc jericoscupboardshut "Open" -> bio_jerico_cupboard
+on useloc birdfeed biowatchtower_op -> bio_feed
+on useloc birdfeed biowatchtower_noop -> bio_feed
+on oploc biowatchtower_op "Investigate" -> bio_tower_look
+on opheld pigeons "Open" -> bio_pigeons
+on talk omart_vis -> bio_omart
+on talk kilron_vis -> bio_kilron
+on useloc rottenapples mournercauldron_op -> bio_cauldron
+on useloc rottenapples mournercauldron_noop -> bio_cauldron
+on oploc bionursescupboardshut "Open" -> bio_nurse_cupboard
+on talk bionurse -> bio_nurse
+on oploc mournerstewdoor "Open" -> bio_hq_door
+on oploc mournerstewdoorup "Open" -> bio_up_door
+on oploc spiralstairs "Climb-up" at 2542 3324 0 -> bio_hq_stairs
+on talk mournerstew1_vis -> bio_stew1
+on talk mournerstew3_vis -> bio_stew3
+on talk mournerstew2_vis -> bio_stew2
+on kill mournerstew2_vis -> bio_key
+on oploc mournerquaters_gatel "Open" -> bio_gate
+on oploc mournerquaters_gater "Open" -> bio_gate
+on useloc mournerkeytw mournerquaters_gatel -> bio_gate_key
+on useloc mournerkeytw mournerquaters_gater -> bio_gate_key
+on oploc mournercrateup "Search" -> bio_crate
+on talk chemist -> bio_chemist
+on talk drunk1 -> bio_hops
+on talk drunk2 -> bio_hops2
+on talk gambler1 -> bio_chancy
+on talk gambler2 -> bio_chancy2
+on talk artist1 -> bio_davinci
+on talk artist2 -> bio_davinci2
+on talk bioguard1 -> bio_bioguard
+on oploc guidorgatelclosed "Open" -> bio_vgate
+on oploc guidorgaterclosed "Open" -> bio_vgate
+on oploc guidordoor "Open" -> bio_guidor_door
+on talk guidors_wife -> bio_wife
+on talk guidor -> bio_guidor
+on talk kinglathas_vis -> bio_lathas
+on oploc ardougnedoor_l "Open" -> bio_wall
+on oploc ardougnedoor_r "Open" -> bio_wall
+on oploc lathastraining_gatel "Open" -> bio_camp
+on oploc lathastraining_gater "Open" -> bio_camp
+
+bio_pass:
+  pass
+  end
+
+bio_elena:
+  if var mourning_quest == 6 -> mep1_elena
+  if var progress >= 16 -> bio_elena_done
+  if var progress == 15 -> bio_elena_lathas
+  if var progress == 14 -> bio_elena_secret
+  if var progress >= 10 -> bio_elena_back
+  if var progress == 7 -> bio_elena_distillator
+  if var progress >= 5 -> bio_elena_again
+  if var progress == 4 -> bio_elena_pigeons
+  if var progress >= 2 -> bio_elena_jerico
+  if var progress == 1 -> bio_elena_started
+  player "Good day to you Elena."
+  npc "You too, thanks for freeing me."
+  npc "It's just a shame the mourners confiscated my equipment."
+  player "What did they take?"
+  npc "My distillator. I can't test any plague samples without it. They're holding it in the mourner quarters in West Ardougne."
+  npc "I must somehow retrieve that distillator if I am to find a cure for this awful affliction."
+  menu
+    "I'll try to retrieve it for you." -> bio_elena_start
+    "Well, good luck." -> bio_elena_luck
+
+bio_elena_luck:
+  player "Well, good luck."
+  npc "Thanks traveller."
+  end
+
+bio_elena_start:
+  player "I'll try to retrieve it for you."
+  npc "I was hoping you would say that. Unfortunately they discovered the tunnel and filled it in. We need another way over the wall."
+  player "Any ideas?"
+  set progress 1
+  set plaguecity_dug_mud_pile 0
+  npc "My father's friend Jerico is in communication with West Ardougne. He might be able to help us, he lives next to the chapel."
+  end
+
+bio_elena_started:
+  player "Hello Elena."
+  npc "Hello brave adventurer. Any luck finding my distillator?"
+  player "No, I'm afraid not."
+  npc "Speak to Jerico, he will help you to cross the wall. He lives next to the chapel."
+  end
+
+bio_elena_jerico:
+  player "Hello Elena, I've spoken to Jerico."
+  npc "Was he able to help?"
+  player "He has two friends who will help me cross the wall, but first I need to distract the watch tower."
+  npc "Hmm, could be tricky."
+  end
+
+bio_elena_pigeons:
+  player "Elena, I've distracted the guards at the watchtower."
+  npc "Yes, I saw. Quickly meet with Jerico's friends and cross the wall before the pigeons fly off."
+  end
+
+bio_elena_again:
+  player "Hello again."
+  npc "You're back, did you find the distillator?"
+  player "I'm afraid not."
+  npc "I can't test the samples without the distillator. Please don't give up until you find it."
+  end
+
+bio_elena_distillator:
+  npc "So, have you managed to retrieve my distillator?"
+  ifnot has distillator -> bio_elena_nodist
+  player "Yes, here it is!"
+  npc "You have? That's great! Now can you pass me those reaction agents please?"
+  mes "You hand Elena the distillator and an assortment of vials."
+  player "Those look pretty fancy."
+  npc "Well, yes and no. The liquid honey isn't worth much, but the others are. Especially this colourless ethenea. Be careful with the sulphuric broline, it's highly poisonous."
+  player "You're not kidding, I can smell it from here!"
+  delay 2
+  mes "Elena puts the agents through the distillator."
+  npc "I don't understand... the touch paper hasn't changed colour at all..."
+  npc "You'll need to go and see my old mentor Guidor. He lives in Varrock. Take these vials and this sample to him."
+  set progress 10
+  take distillator 1
+  give liquid_honey 1
+  give ethenea 1
+  give sulphuric_broline 1
+  give plaguesample 1
+  mes "Elena gives you three vials and a sample in a tin container."
+  delay 2
+  npc "But first you'll need some more touch paper. Go and see the chemist in Rimmington."
+  npc "Just don't get into any fights, and be careful who you speak to."
+  npc "Those vials are fragile, and plague carriers don't tend to be too popular."
+  end
+
+bio_elena_nodist:
+  player "I'm afraid not."
+  npc "Oh, you haven't... People may be dying even as we speak."
+  end
+
+bio_elena_back:
+  npc "What are you doing back here?"
+  menu
+    "I just find it hard to say goodbye sometimes." -> bio_elena_bye
+    "I'm afraid I've lost some of the stuff that you gave me..." -> bio_elena_lost
+    "I've forgotten what I need to do." -> bio_elena_forgot
+
+bio_elena_bye:
+  player "I just find it hard to say goodbye sometimes."
+  npc "Yes... I have feelings for you too..."
+  npc "Now get back to work!"
+  end
+
+bio_elena_lost:
+  player "I'm afraid I've lost some of the stuff that you gave me..."
+  npc "That's alright, I've got plenty."
+  if has liquid_honey -> bio_elena_lost2
+  give liquid_honey 1
+  goto bio_elena_lost2
+
+bio_elena_lost2:
+  if has ethenea -> bio_elena_lost3
+  give ethenea 1
+  goto bio_elena_lost3
+
+bio_elena_lost3:
+  if has sulphuric_broline -> bio_elena_lost4
+  give sulphuric_broline 1
+  goto bio_elena_lost4
+
+bio_elena_lost4:
+  if has plaguesample -> bio_elena_lost5
+  give plaguesample 1
+  goto bio_elena_lost5
+
+bio_elena_lost5:
+  mes "Elena replaces your items."
+  npc "Ok, so that's your colourless Ethenea... Some highly toxic sulphuric broline... And some bog-standard liquid honey..."
+  player "Great, I'll be on my way."
+  end
+
+bio_elena_forgot:
+  player "I've forgotten what I need to do."
+  npc "Go to Rimmington and get some touch paper from the chemist. Use his errand boys to smuggle the vials into Varrock."
+  npc "Then collect the samples and take them to Guidor, my old mentor."
+  player "Ok, I'll get to it."
+  end
+
+bio_elena_secret:
+  npc "You're back! So what did Guidor say?"
+  player "Nothing."
+  npc "What?"
+  player "He said that there is no plague."
+  npc "So what, this thing has all been a big hoax?"
+  player "Or maybe we're about to uncover something huge."
+  npc "Then I think this thing may be bigger than both of us."
+  player "What do you mean?"
+  npc "I mean you need to go right to the top... You need to see the King of East Ardougne!"
+  set progress 15
+  end
+
+bio_elena_lathas:
+  player "Hello Elena."
+  npc "You must go see King Lathas immediately!"
+  end
+
+bio_elena_done:
+  player "Hello Elena."
+  npc "Hey, how are you?"
+  player "Good thanks, yourself?"
+  npc "Not bad, let me know when you hear from King Lathas again."
+  player "Will do."
+  end
+
+bio_jerico:
+  if var progress >= 6 -> bio_jerico_busy
+  if var progress == 5 -> bio_jerico_returned
+  if var progress == 4 -> bio_jerico_birds
+  if var progress == 3 -> end
+  if var progress == 2 -> bio_jerico_idea
+  if var progress == 1 -> bio_jerico_start
+  player "Hello."
+  npc "Can I help you?"
+  player "Just passing by."
+  end
+
+bio_jerico_busy:
+  mes "Jerico is busy looking for his bird feed."
+  end
+
+bio_jerico_returned:
+  player "Hello again Jerico."
+  npc "So you've returned traveller. Did you get what you wanted?"
+  player "Not yet."
+  npc "Omart will be waiting by the wall, in case you need to cross again."
+  end
+
+bio_jerico_birds:
+  player "Hello there."
+  npc "The guards are distracted by the birds, you must go now, quickly traveller."
+  end
+
+bio_jerico_idea:
+  player "Hello Jerico, I need someway to distract the watch tower, any ideas?"
+  npc "Hmmm. Nothing springs to mind."
+  menu
+    "Maybe you could shout and scream, and call them away?" -> bio_jerico_shout
+    "Maybe I could use your messenger pigeons to distract them?" -> bio_jerico_pigeons
+    "Maybe if I'm really quiet they won't notice me?" -> bio_jerico_quiet
+    "I can't think of anything either." -> bio_jerico_nothing
+
+bio_jerico_shout:
+  player "Maybe you could shout and scream, and call them away?"
+  npc "So they chase after me?"
+  player "Yes. How quickly can you run?"
+  npc "No. I don't like this idea."
+  end
+
+bio_jerico_pigeons:
+  player "Maybe I could use your messenger pigeons to distract them?"
+  npc "You might have some luck with that idea. The pigeons are around the back of my house if you want to try that."
+  player "Ok, maybe I'll give it a go."
+  end
+
+bio_jerico_quiet:
+  player "Maybe if I'm really quiet they won't notice me?"
+  npc "And what stops them seeing you?"
+  player "Well... perhaps I wait till nightfall?"
+  npc "There's no time for that."
+  end
+
+bio_jerico_nothing:
+  player "I can't think of anything either."
+  npc "That's too bad."
+  end
+
+bio_jerico_start:
+  player "Hello Jerico."
+  npc "Hello, I've been expecting you. Elena tells me you need to cross the wall."
+  player "That's right."
+  npc "My messenger pigeons help me communicate with friends over the wall."
+  set progress 2
+  npc "I have arranged for two friends to aid you with a rope ladder. Omart is waiting for you at the southend of the wall."
+  npc "But be careful, if the mourners catch you the punishment will be severe."
+  player "Thanks Jerico."
+  end
+
+bio_jerico_cupboard:
+  objbox birdfeed "The cupboard is full of birdfeed."
+  ifnot var progress >= 2 -> bio_jerico_cupboard_love
+  if has birdfeed -> bio_jerico_cupboard_enough
+  if var progress >= 3 -> bio_jerico_cupboard_enough
+  player "Mmm, birdfeed! Now what could I do with that?"
+  give birdfeed 1
+  end
+
+bio_jerico_cupboard_love:
+  player "I guess pigeons really love this stuff."
+  end
+
+bio_jerico_cupboard_enough:
+  player "I don't need any more birdfeed."
+  end
+
+bio_feed:
+  ifnot var progress == 2 -> bio_nothing
+  take birdfeed 1
+  mes "You throw a hand full of seeds onto the watch tower"
+  delay 2
+  set progress 3
+  mes "The mourners do not seem to notice"
+  end
+
+bio_nothing:
+  mes "Nothing interesting happens."
+  end
+
+bio_tower_look:
+  npc mournerwatchtower_vis "Keep away civilian."
+  player "What's it to you?"
+  npc mournerwatchtower_vis "This tower's here for your protection."
+  end
+
+bio_pigeons:
+  ifnot var progress == 3 -> bio_pigeons_stay
+  ifnot in bio_tower -> bio_pigeons_stay
+  mes "The pigeons fly towards the watch tower"
+  take pigeons 1
+  give pigeoncage 1
+  set progress 4
+  delay 4
+  mes "The mourners frantically try to scare them away"
+  end
+
+bio_pigeons_stay:
+  mes "You open the cage"
+  mes "The pigeons don't want to leave"
+  end
+
+bio_climb_west:
+  mes "You climb up the rope ladder..."
+  ifnot var progress == 4 -> bio_climb_west2
+  set progress 5
+  goto bio_climb_west2
+
+bio_climb_west2:
+  delay 3
+  tele 2556 3267 0
+  mes "and drop down on the other side."
+  end
+
+bio_omart:
+  if var progress == 7 -> bio_omart_again
+  if var progress == 6 -> bio_omart_again
+  if var progress == 5 -> bio_omart_again
+  if var progress == 4 -> bio_omart_go
+  if var progress >= 2 & var progress < 4 -> bio_omart_jerico
+  if var progress < 2 -> bio_omart_hello
+  player "Hello Omart."
+  npc "Hello adventurer. I'm afraid it's too risky to use the ladder again, but I believe that Edmond's working on another tunnel."
+  end
+
+bio_omart_hello:
+  player "Hello there."
+  npc "Hello."
+  player "How are you?"
+  npc "Fine thanks."
+  end
+
+bio_omart_jerico:
+  player "Omart, Jerico said you might be able to help me."
+  npc "He informed me of your problem traveller. I would be glad to help, I have a rope ladder and my associate, Kilron, is waiting on the other side."
+  player "Good stuff."
+  npc "Unfortunately we can't risk it with the watch tower so close. So first we need to distract the guards in the tower."
+  player "How?"
+  npc "Try asking Jerico, if he's not too busy with his pigeons. I'll be waiting here for you."
+  end
+
+bio_omart_go:
+  npc "Well done, the guards are having real trouble with those birds. You must go now traveller, it's your only chance."
+  mes "Omart calls to his associate."
+  delay 5
+  npc "Kilron!"
+  mes "He throws one end of the rope ladder over the wall."
+  delay 3
+  npc "You must go now traveller."
+  menu
+    "Ok, lets do it." -> bio_omart_do
+    "I'll be back soon." -> bio_omart_soon
+
+bio_omart_again:
+  player "Hello Omart."
+  npc "Hello traveller. The guards are still distracted if you wish to cross the wall."
+  menu
+    "Ok, lets do it." -> bio_omart_do
+    "I'll be back soon." -> bio_omart_soon
+
+bio_omart_do:
+  player "Ok, lets do it."
+  goto bio_climb_west
+
+bio_omart_soon:
+  player "I'll be back soon."
+  npc "Don't take too long, those mourners will soon be rid of those birds."
+  end
+
+bio_kilron:
+  ifnot var progress >= 5 -> bio_kilron_busy
+  player "Hello Kilron."
+  npc "Hello traveller. Do you need to go back over?"
+  menu
+    "Not yet Kilron." -> bio_kilron_not
+    "Yes I do." -> bio_kilron_yes
+
+bio_kilron_not:
+  player "Not yet Kilron."
+  npc "Okay, just give me the word."
+  end
+
+bio_kilron_yes:
+  player "Yes I do."
+  npc "Okay, quickly now!"
+  mes "You climb up the rope ladder..."
+  delay 3
+  tele 2559 3267 0
+  mes "and drop down on the other side."
+  end
+
+bio_kilron_busy:
+  player "Hello there."
+  npc "Hello."
+  player "How are you?"
+  npc "Busy."
+  end
+
+bio_cauldron:
+  take rottenapples 1
+  mes "You place the rotten apple in the pot..."
+  delay 3
+  ifnot var progress == 5 -> bio_cauldron_nice
+  set progress 6
+  mes "and it quickly dissolves into the stew."
+  delay 2
+  goto bio_cauldron_nice
+
+bio_cauldron_nice:
+  mes "That wasn't very nice."
+  end
+
+bio_nurse_cupboard:
+  mes "You search the cupboard..."
+  ifnot var progress >= 6 -> bio_nurse_cupboard_none
+  if has doctor_gown -> bio_nurse_cupboard_none
+  if worn doctor_gown -> bio_nurse_cupboard_none
+  mes "and find a medical gown."
+  give doctor_gown 1
+  end
+
+bio_nurse_cupboard_none:
+  mes "but you find nothing of interest."
+  end
+
+bio_nurse:
+  if var progress == 6 -> bio_nurse_ill
+  if var progress == 5 -> bio_nurse_cope
+  player "Hello there."
+  npc "Hello my dear, how are you feeling?"
+  player "I'm okay thanks."
+  npc "Well in that case I'd better get back to work. Take care."
+  player "You too."
+  end
+
+bio_nurse_ill:
+  player "Hello nurse."
+  npc "Oh hello there."
+  npc "I'm afraid I can't stop and talk, a group of mourners have become ill with food poisoning. I need to go over and see what I can do."
+  player "Hmmm, strange that!"
+  end
+
+bio_nurse_cope:
+  player "Hello nurse."
+  npc "I don't know how much longer I can cope here."
+  player "What? Is the plague getting to you?"
+  npc "No, strangely enough the people here don't seem to be affected. It's just the awful living conditions that is making people ill."
+  player "I was under the impression that everyone here was affected."
+  npc "Me too, but that doesn't seem to be the case."
+  end
+
+bio_hq_door:
+  if in bio_hq -> bio_pass
+  if status quest_songoftheelves done -> bio_pass
+  if var mourning_quest >= 3 -> mep1_hq_door
+  if var progress == 6 -> bio_hq_doc
+  if var progress == 7 -> bio_hq_doc
+  if var progress >= 5 -> bio_hq_stew
+  npc mourner_armed_vis "Who are you? Go away!"
+  end
+
+bio_hq_stew:
+  mesbox "The door is locked. You can hear the mourners eating... You need to distract them from their stew."
+  end
+
+bio_hq_doc:
+  ifnot worn doctor_gown -> bio_hq_stay
+  npc mourner_armed_vis "In you go doc."
+  pass
+  end
+
+bio_hq_stay:
+  npc mourner_armed_vis "Stay away from there."
+  player "Why?"
+  npc mourner_armed_vis "Several mourners are ill with food poisoning, we're waiting for a doctor."
+  end
+
+bio_hq_stairs:
+  delay 0
+  tele 2543 3326 1
+  end
+
+bio_up_door:
+  if in bio_up_room -> bio_pass
+  if worn doctor_gown -> bio_pass
+  mes "The mourner is refusing to open the door."
+  end
+
+bio_stew1:
+  ifnot var progress == 6 -> bio_stew1_quiet
+  player "Hello there."
+  npc "Oh dear oh dear. I feel terrible, I think it was the stew."
+  player "You should be more careful with your ingredients."
+  ifnot worn doctor_gown -> bio_stew1_doctor
+  npc "There is one mourner who's really sick. They're resting upstairs. You should see to them first."
+  player "Okay, I'll see what I can do."
+  end
+
+bio_stew1_doctor:
+  npc "I need a doctor. The nurse's hut is to the south west. Go now and bring us a doctor, that's an order."
+  end
+
+bio_stew1_quiet:
+  mes "The mourner doesn't feel like talking."
+  end
+
+bio_stew3:
+  if var progress >= 16 -> end
+  ifnot worn doctor_gown -> bio_stew3_restricted
+  player "Hello there."
+  npc "Hello Doc, I feel terrible. I think it was the stew."
+  player "Be more careful with your ingredients next time."
+  end
+
+bio_stew3_restricted:
+  npc "How did you get in here? This is a restricted area!"
+  engage
+  end
+
+bio_stew2:
+  ifnot var progress == 6 -> bio_stew2_sick
+  ifnot worn doctor_gown -> bio_stew2_sick
+  player "Hello there."
+  npc "You're here at last! I don't know what I've eaten but I feel like I'm on death's door."
+  player "Hmm... interesting, sounds like food poisoning."
+  npc "Yes, I'd figured that out already. What can you give me to help."
+  menu
+    "Just hold your breath and count to ten." -> bio_stew2_breath
+    "The best I can do is pray for you." -> bio_stew2_pray
+    "There's nothing I can do, it's fatal." -> bio_stew2_fatal
+
+bio_stew2_breath:
+  player "Just hold your breath and count to ten."
+  npc "What? How will that help? What kind of doctor are you?"
+  player "Erm... I'm new, I just started."
+  npc "You're no doctor!"
+  engage
+  end
+
+bio_stew2_pray:
+  player "The best I can do is pray for you."
+  npc "Pray for me? You're no doctor... You're an imposter!"
+  engage
+  end
+
+bio_stew2_fatal:
+  player "There's nothing I can do, it's fatal."
+  npc "No, I'm too young to die! I've never even had a girlfriend."
+  player "That's life for you."
+  npc "Wait a minute, where's your equipment?"
+  player "It's erm... at home."
+  npc "You're no doctor!"
+  engage
+  end
+
+bio_stew2_sick:
+  mes "The mourner is sick."
+  delay 3
+  mes "He doesn't feel like talking."
+  end
+
+bio_key:
+  if has mournerkeytw -> end
+  mes "You search the mourner..."
+  mes "and find a key."
+  give mournerkeytw 1
+  end
+
+bio_gate:
+  if side east -> bio_pass
+  if has mournerkeytw -> bio_pass
+  mes "The gate is locked."
+  delay 3
+  mes "You need a key."
+  end
+
+bio_gate_key:
+  mes "The key fits the gate."
+  delay 3
+  pass
+  end
+
+bio_crate:
+  mes "You search the crate."
+  delay 3
+  if has distillator -> bio_crate_empty
+  if var progress > 7 -> bio_crate_empty
+  ifnot var progress == 6 -> bio_crate_give
+  set progress 7
+  goto bio_crate_give
+
+bio_crate_give:
+  give distillator 1
+  mes "and find Elena's distillator."
+  end
+
+bio_crate_empty:
+  mes "It's empty."
+  end
+
+bio_chemist:
+  if var regicide_quest == 11 -> reg_chemist
+  if var regicide_quest >= 12 & var regicide_quest < 14 -> reg_chemist_thanks
+  if var progress == 12 -> bio_chemist_again
+  if var progress == 14 -> bio_chemist_again
+  if var progress == 10 -> bio_chemist_closing
+  mes "The chemist is busy at the moment."
+  end
+
+bio_chemist_again:
+  player "Hello again."
+  npc "Oh hello, do you need more touch paper?"
+  if has touch_paper -> bio_chemist_hello
+  player "Yes please."
+  npc "Ok, here you go."
+  give touch_paper 1
+  mes "The chemist gives you some touch paper."
+  end
+
+bio_chemist_hello:
+  player "No, I just wanted to say hello."
+  npc "Oh.. ok then... hello."
+  player "Hi."
+  end
+
+bio_chemist_closing:
+  npc "Sorry, I'm afraid we're just closing now. You'll have to come back another time."
+  ifnot has plaguesample -> end
+  menu
+    "This can't wait, I'm carrying a plague sample." -> bio_chemist_cant_wait
+    "It's ok, I'm Elena's friend." -> bio_chemist_friend
+
+bio_chemist_cant_wait:
+  player "This can't wait, I'm carrying a plague sample that desperately needs analysis."
+  goto bio_chemist_confiscate
+
+bio_chemist_confiscate:
+  take plaguesample 1
+  npc "You idiot! A plague sample should be confined to a lab! I'm taking it off you. I'm afraid it's the only responsible thing to do."
+  mes "He takes the plague sample from you."
+  end
+
+bio_chemist_friend:
+  player "It's ok, I'm Elena's friend."
+  npc "Oh, well that's different then. Must be pretty important to come all this way."
+  npc "How's everyone doing there anyway? Wasn't there some plague scare?"
+  menu
+    "I need some more touch paper for this plague sample." -> bio_chemist_paper_plague
+    "I just need some touch paper for a guy called Guidor." -> bio_chemist_paper_guidor
+
+bio_chemist_paper_plague:
+  player "That's why I'm here. I need some more touch paper for this plague sample."
+  goto bio_chemist_confiscate
+
+bio_chemist_paper_guidor:
+  player "Who knows... I just need some touch paper for a guy called Guidor."
+  npc "Guidor? This one's on me then... the poor guy. Sorry for the interrogation."
+  npc "It's just that there've been rumours of a man travelling with the plague on him."
+  npc "They're even doing spot checks in Varrock. It's a pharmaceutical disaster!"
+  player "Oh right... so am I going to be ok carrying these three vials with me?"
+  npc "With touch paper as well? You're asking for trouble. You'd better use my errand boys, outside. Give them a vial each."
+  npc "They're not the most reliable people in the world. One's a painter, one's a gambler, and one's a drunk. Still if you pay peanuts you'll get monkeys, right?"
+  npc "It's better than entering Varrock with half a laboratory in your napsack."
+  player "Ok, thanks for your help. I know Elena appreciates it."
+  npc "Yes well don't stand around here gassing. You'd better hurry if you want to see Guidor... He won't be around for much longer."
+  set progress 12
+  give touch_paper 1
+  mes "He gives you the touch paper."
+  end
+
+bio_cant_give:
+  mesbox "You can't give him what you don't have."
+  end
+
+bio_hops:
+  ifnot var bio_hops == 0 -> bio_hops_going
+  ifnot var progress == 12 -> bio_hops_unfit
+  player "Hi, I've got something for you to take to Varrock."
+  npc "Sounds like pretty thirsty work."
+  player "Well, there's an Inn in Varrock if you're desperate."
+  npc "Don't worry, I'm a pretty resourceful fellow you know."
+  menu
+    "You give him the vial of ethenea..." -> bio_hops_ethenea
+    "You give him the vial of liquid honey..." -> bio_hops_honey
+    "You give him the vial of sulphuric broline..." -> bio_hops_broline
+
+bio_hops_going:
+  npc "I suppose I'd better get going. I'll meet you at the Dancing Donkey Inn."
+  end
+
+bio_hops_unfit:
+  mes "He isn't in a fit state to talk."
+  end
+
+bio_hops_ethenea:
+  ifnot has ethenea -> bio_cant_give
+  take ethenea 1
+  set bio_hops 2
+  mes "You give him the vial of ethenea."
+  goto bio_hops_see
+
+bio_hops_honey:
+  ifnot has liquid_honey -> bio_cant_give
+  take liquid_honey 1
+  set bio_hops 2
+  mes "You give him the vial of liquid honey."
+  goto bio_hops_see
+
+bio_hops_broline:
+  ifnot has sulphuric_broline -> bio_cant_give
+  take sulphuric_broline 1
+  set bio_hops 1
+  mes "You give him the vial of sulphuric broline."
+  goto bio_hops_see
+
+bio_hops_see:
+  player "Ok, I'll see you in Varrock."
+  npc "Sure, I'm a regular at the Dancing Donkey Inn as it happens."
+  end
+
+bio_hops2:
+  if var bio_hops == 1 -> bio_hops2_right
+  if var bio_hops == 2 -> bio_hops2_wrong
+  mes "He isn't in a fit state to talk."
+  end
+
+bio_hops2_right:
+  player "Hello, how was your journey?"
+  npc "Pretty thirst-inducing actually..."
+  player "Please tell me that you haven't drunk the contents..."
+  npc "Oh the gods no! What do you take me for?"
+  npc "Here's your vial anyway."
+  mes "He gives you the vial of sulphuric broline."
+  give sulphuric_broline 1
+  set bio_hops 0
+  delay 2
+  player "Thanks, I'll let you get your drink now."
+  end
+
+bio_hops2_wrong:
+  player "Hello, how was your journey?"
+  npc "Pretty thirst-inducing actually..."
+  player "Please tell me that you haven't drunk the contents..."
+  set bio_hops 0
+  npc "Of course I can tell you that I haven't drunk the contents..."
+  npc "But I'd be lying. Sorry about that me old mucker, can I get you a drink?"
+  player "No, I think you've done enough for now."
+  end
+
+bio_chancy:
+  ifnot var bio_chancy == 0 -> bio_chancy_given
+  ifnot var progress == 12 -> bio_chancy_quiet
+  player "Hello, I've got a vial for you to take to Varrock."
+  npc "Tssch... that chemist asks for a lot for the wages he pays."
+  player "Maybe you should ask him for more money."
+  npc "Nah... I just use my initiative here and there."
+  menu
+    "You give him the vial of ethenea..." -> bio_chancy_ethenea
+    "You give him the vial of liquid honey..." -> bio_chancy_honey
+    "You give him the vial of sulphuric broline..." -> bio_chancy_broline
+
+bio_chancy_given:
+  npc "Look, I've got your vial but I'm not taking two. I always like to play the percentages."
+  end
+
+bio_chancy_quiet:
+  mes "Chancy doesn't feel like talking."
+  end
+
+bio_chancy_ethenea:
+  ifnot has ethenea -> bio_cant_give
+  take ethenea 1
+  set bio_chancy 2
+  mes "You give him the vial of ethenea."
+  goto bio_chancy_lucky
+
+bio_chancy_honey:
+  ifnot has liquid_honey -> bio_cant_give
+  take liquid_honey 1
+  set bio_chancy 1
+  mes "You give him the vial of liquid honey."
+  goto bio_chancy_lucky
+
+bio_chancy_broline:
+  ifnot has sulphuric_broline -> bio_cant_give
+  take sulphuric_broline 1
+  set bio_chancy 2
+  mes "You give him the vial of sulphuric broline."
+  goto bio_chancy_lucky
+
+bio_chancy_lucky:
+  player "Right. I'll see you later in the Dancing Donkey Inn."
+  npc "Be lucky!"
+  end
+
+bio_chancy2:
+  if var bio_chancy == 1 -> bio_chancy2_right
+  if var bio_chancy == 2 -> bio_chancy2_wrong
+  mes "Chancy doesn't feel like talking."
+  end
+
+bio_chancy2_right:
+  player "Hi, thanks for doing that."
+  npc "No problem."
+  mes "He gives you the vial of liquid honey."
+  give liquid_honey 1
+  set bio_chancy 0
+  delay 2
+  npc "Next time give me something more valuable... I couldn't get anything for this on the blackmarket."
+  player "That was the idea."
+  end
+
+bio_chancy2_wrong:
+  player "Hi, thanks for doing that."
+  npc "No problem. I've got some money for you actually."
+  player "What do you mean?"
+  npc "Well, it turns out that potion you gave me, was quite valuable..."
+  player "What?"
+  set bio_chancy 0
+  npc "I know that I probably shouldn't have sold it... but some friends and I were having a little wager, the odds were just too good!"
+  player "You sold my vial and gambled with the money?!"
+  npc "Actually yes... but praise be to Saradoming because I won! So all's well that ends well right?"
+  menu
+    "No! Nothing could be further from the truth!" -> bio_chancy2_no
+    "You have no idea what you have just done!" -> bio_chancy2_idea
+
+bio_chancy2_no:
+  player "No! Nothing could be further from the truth!"
+  npc "Well, there's no pleasing some people."
+  end
+
+bio_chancy2_idea:
+  player "You have no idea what you have just done!"
+  npc "Ignorance is bliss I'm afraid."
+  end
+
+bio_davinci:
+  ifnot var bio_davinci == 0 -> bio_davinci_given
+  ifnot var progress == 12 -> bio_davinci_unmoved
+  player "Hello, I hear you're an errand boy for the chemist."
+  npc "Well that's my job yes. But I don't necessarily define my identity in such black and white terms."
+  player "Good for you. Now can you take a vial to Varrock for me?"
+  npc "Go on then."
+  menu
+    "You give him the vial of ethenea..." -> bio_davinci_ethenea
+    "You give him the vial of liquid honey..." -> bio_davinci_honey
+    "You give him the vial of sulphuric broline..." -> bio_davinci_broline
+
+bio_davinci_given:
+  npc "Oh, it's you again. Please don't distract me now, I'm contemplating the sublime."
+  end
+
+bio_davinci_unmoved:
+  mes "Da Vinci does not feel sufficiently moved to talk."
+  end
+
+bio_davinci_ethenea:
+  ifnot has ethenea -> bio_cant_give
+  take ethenea 1
+  set bio_davinci 1
+  mes "You give him the vial of ethenea."
+  goto bio_davinci_meet
+
+bio_davinci_honey:
+  ifnot has liquid_honey -> bio_cant_give
+  take liquid_honey 1
+  set bio_davinci 2
+  mes "You give him the vial of liquid honey."
+  goto bio_davinci_meet
+
+bio_davinci_broline:
+  ifnot has sulphuric_broline -> bio_cant_give
+  take sulphuric_broline 1
+  set bio_davinci 2
+  mes "You give him the vial of sulphuric broline."
+  goto bio_davinci_meet
+
+bio_davinci_meet:
+  player "Ok, we're meeting at the Dancing Donkey in Varrock right?."
+  npc "That's right."
+  end
+
+bio_davinci2:
+  if var bio_davinci == 1 -> bio_davinci2_right
+  if var bio_davinci == 2 -> bio_davinci2_wrong
+  mes "Da Vinci does not feel sufficiently moved to talk."
+  end
+
+bio_davinci2_right:
+  npc "Hello again. I hope your journey was as pleasant as mine."
+  player "Well, as they say, it's always sunny in RuneScape."
+  npc "Ok, here it is."
+  mes "He gives you the vial of ethenea."
+  give ethenea 1
+  set bio_davinci 0
+  player "Thanks, you've been a big help."
+  end
+
+bio_davinci2_wrong:
+  npc "Hello again. I hope your journey was as pleasant as mine."
+  player "Yep. Anyway, I'll take the package off you now."
+  npc "Package? That's a funny way to describe a liquid of such exquisite beauty!"
+  set bio_davinci 0
+  menu
+    "I'm getting a bad feeling about this." -> bio_davinci2_bad
+    "Just give me the stuff now please." -> bio_davinci2_stuff
+
+bio_davinci2_bad:
+  player "I'm getting a bad feeling about this."
+  goto bio_davinci2_art
+
+bio_davinci2_stuff:
+  player "Just give me the stuff now please."
+  goto bio_davinci2_art
+
+bio_davinci2_art:
+  player "You do still have it don't you?"
+  npc "Absolutely. It's just not stored in a vial anymore."
+  player "What?"
+  npc "Instead it has been liberated. It now gleams from the canvas of my latest epic: The Majesty of Varrock!"
+  player "That's great. Thanks to you I'll have to walk back to East Ardougne to get another vial."
+  npc "Well you can't put a price on art."
+  end
+
+bio_bioguard:
+  npc "Please don't disturb me, I've got to keep any eye out for suspicious individuals."
+  end
+
+bio_vgate:
+  ifnot in bio_vgate_out -> bio_pass
+  if has ethenea -> bio_vgate_check
+  if has liquid_honey -> bio_vgate_check
+  if has sulphuric_broline -> bio_vgate_check
+  pass
+  end
+
+bio_vgate_check:
+  ifnot var progress >= 10 -> bio_pass
+  ifnot var progress < 14 -> bio_pass
+  npc bioguard1 "Halt. I need to conduct a search on you. There have been reports of someone bringing a virus into Varrock."
+  mes "The guard searches you."
+  delay 3
+  ifnot has ethenea -> bio_vgate_honey
+  mes "He takes the vial of ethenea from you."
+  take ethenea 1
+  delay 3
+  goto bio_vgate_honey
+
+bio_vgate_honey:
+  ifnot has liquid_honey -> bio_vgate_broline
+  mes "He takes the vial of liquid honey from you."
+  take liquid_honey 1
+  delay 3
+  goto bio_vgate_broline
+
+bio_vgate_broline:
+  ifnot has sulphuric_broline -> bio_vgate_passed
+  mes "He takes the vial of sulphuric broline from you."
+  take sulphuric_broline 1
+  delay 3
+  goto bio_vgate_passed
+
+bio_vgate_passed:
+  npc bioguard1 "You may now pass."
+  pass
+  end
+
+bio_guidor_door:
+  if side east -> bio_pass
+  ifnot var progress >= 12 -> bio_guidor_door_bedroom
+  ifnot worn priest_gown -> bio_guidor_door_refuse
+  ifnot worn priest_robe -> bio_guidor_door_refuse
+  mes "Guidor's wife allows you to go in."
+  pass
+  end
+
+bio_guidor_door_bedroom:
+  player "That's someone's bedroom. I'm not going in there without a reason."
+  end
+
+bio_guidor_door_refuse:
+  mes "Guidor's wife refuses to let you enter."
+  npc guidors_wife "Please leave my husband alone. He's very sick, and I don't want anyone bothering him."
+  player "I'm sorry to hear that. Is there anything I can do?"
+  npc guidors_wife "Thank you, but I just want him to see a priest."
+  player "A priest? Hmmm..."
+  end
+
+bio_wife:
+  if var progress >= 15 -> bio_wife_ill
+  if var progress == 14 -> bio_wife_fear
+  if var progress == 12 -> bio_wife_guidor
+  npc "Oh dear! Oh dear! I don't have time to chat!"
+  end
+
+bio_wife_ill:
+  player "Hello."
+  npc "Oh hello, I can't chat now. I have to keep an eye on my husband. He's very ill!"
+  player "I'm sorry to hear that!"
+  end
+
+bio_wife_fear:
+  player "Hello again."
+  npc "Hello there. I fear Guidor may not be long for this world!"
+  end
+
+bio_wife_guidor:
+  ifnot worn priest_gown -> bio_wife_rogue
+  ifnot worn priest_robe -> bio_wife_rogue
+  npc "Father, thank heavens you're here! My husband is very ill! Perhaps you could read him his final rites?"
+  player "I'll see what I can do."
+  end
+
+bio_wife_rogue:
+  player "Hello, I'm a friend of Elena, here to see Guidor."
+  npc "I'm afraid...(she sobs)...that Guidor is not long for this world! So I'm not letting people see him now."
+  player "I'm really sorry to hear about Guidor."
+  player "But I do have some very important business to attend to!"
+  npc "You heartless rogue! What could be more important than Guidor's life? A life spent well, if not always wisely... I just hope that Saradomin shows mercy on his soul!"
+  player "Guidor is a religious man?"
+  npc "Oh god no! But I am! If only I could get him to see a priest!"
+  end
+
+bio_guidor:
+  if var progress >= 14 -> bio_guidor_again
+  ifnot var progress == 12 -> end
+  player "Hello, you must be Guidor. I understand that you are unwell."
+  npc "Is my wife asking priests to visit me now? I'm a man of science for god's sake."
+  npc "Ever since she heard rumors of a plague carrier travelling from Ardougne she's kept me under house arrest."
+  npc "Of course she means well, and I am quite frail now... So what brings you here?"
+  menu
+    "I've come to ask your assistance in stopping a plague." -> bio_guidor_plague
+    "I was just going to bless your room and I've done that now." -> bio_guidor_bless
+
+bio_guidor_bless:
+  player "Oh, nothing, I was just going to bless your room and I've done that now. Goodbye."
+  end
+
+bio_guidor_plague:
+  player "Well it's funny you should ask actually... I've come to ask your assistance in stopping a plague that could kill thousands."
+  npc "So you're the plague carrier!"
+  menu
+    "No! Well, yes..." -> bio_guidor_yes
+    "I've been sent by your old pupil Elena." -> bio_guidor_pupil
+
+bio_guidor_yes:
+  player "No! Well, yes... but not exactly. It's contained in a sealed unit from Elena."
+  goto bio_guidor_elena
+
+bio_guidor_pupil:
+  player "I've been sent by your old pupil Elena, she's trying to halt the virus."
+  goto bio_guidor_elena
+
+bio_guidor_elena:
+  npc "Elena eh?"
+  player "Yes, she wants you to analyse it. You might be the only one who can help."
+  npc "Right then, sounds like we'd better get to work!"
+  ifnot has plaguesample -> bio_guidor_empty
+  player "I have the plague sample."
+  npc "Now I'll be needing some liquid honey, some sulphuric broline, and then..."
+  player "... some ethenea?"
+  npc "Indeed!"
+  ifnot has sulphuric_broline -> bio_guidor_reagents
+  ifnot has liquid_honey -> bio_guidor_reagents
+  ifnot has ethenea -> bio_guidor_reagents
+  ifnot has touch_paper -> bio_guidor_paper
+  take sulphuric_broline 1
+  take liquid_honey 1
+  take ethenea 1
+  take plaguesample 1
+  take touch_paper 1
+  set progress 14
+  npc "Now I'll just apply these to the sample and... I don't get it... the touch paper has remained the same."
+  menu
+    "That's why Elena wanted you to do it." -> bio_guidor_why
+    "So what does that mean exactly?" -> bio_guidor_mean
+
+bio_guidor_why:
+  player "That's why Elena wanted you to do it, because she wasn't sure what was happening."
+  npc "Well that's just it, nothing has happened."
+  goto bio_guidor_noplague
+
+bio_guidor_mean:
+  player "So what does that mean exactly?"
+  goto bio_guidor_noplague
+
+bio_guidor_noplague:
+  npc "I don't know what this sample is, but it certainly isn't toxic."
+  player "So what about the plague?"
+  npc "Don't you understand? There is no Plague!"
+  npc "I'm very sorry, I can see that you've worked very hard for this... ... but it seems that someone has been lying to you."
+  npc "The only question is... ... why?"
+  end
+
+bio_guidor_empty:
+  npc "Seems like you don't actually HAVE the plague sample. It's a long way to come empty-handed... and quite a long way back to."
+  end
+
+bio_guidor_reagents:
+  npc "Look, I need all three reagents to test the plague sample. Come back when you've got them."
+  end
+
+bio_guidor_paper:
+  npc "Oh. You don't have any touch paper, and so I won't be able to help after all."
+  end
+
+bio_guidor_again:
+  player "Hello again Guidor."
+  npc "Well, hello traveller. I still can't understand why they would lie about the plague."
+  player "It's strange, anyway how are you doing?"
+  npc "I'm hanging in there."
+  player "Good for you."
+  end
+
+bio_lathas:
+  if var sote == 32 -> sote_lathas_confront
+  if var ds2 == 155 & var ds2_lathas == 0 -> ds2_lathas_threat
+  if var makinghistory_prog == 2 -> mh_lathas
+  if var makinghistory_prog == 3 -> mh_lathas_post_check
+  goto bio_lathas_cont
+
+bio_lathas_cont:
+  if var progress >= 16 -> up_lathas
+  ifnot var progress == 15 -> bio_lathas_busy
+  player "I assume that you are the King of East Ardougne?"
+  npc "You assume correctly, but where do you get such impertinence."
+  player "I get it from finding out that the plague is a hoax."
+  npc "A hoax? I've never heard such a ridiculous thing..."
+  player "I have evidence, from Guidor of Varrock."
+  npc "Ah... I see. Well then you are right about the plague. But I did it for the good of my people."
+  player "When is it ever good to lie to people like that?"
+  npc "When it protects them from a far greater danger, a fear too big to fathom."
+  menu
+    "I don't understand..." -> bio_lathas_understand
+    "Well I've wasted enough of my time here." -> bio_lathas_wasted
+
+bio_lathas_busy:
+  mes "The king is too busy to talk."
+  end
+
+bio_lathas_wasted:
+  player "I've wasted enough of my time here."
+  npc "No time is ever wasted, thanks for all you've done."
+  end
+
+bio_lathas_understand:
+  player "I don't understand..."
+  npc "Their King, Tyras, journeyed out to the West on a voyage of discovery. But he was captured by the Dark Lord."
+  npc "The Dark Lord agreed to spare his life, but only on one condition... That he would drink from the Chalice of Eternity."
+  player "So what happened?"
+  npc "The chalice corrupted him. He joined forces with the Dark Lord, the embodiment of pure evil, banished all those years ago..."
+  npc "And so I erected this wall, not just to protect my people, but to protect all the people of RuneScape."
+  npc "Now, with the King of West Ardougne, the Dark Lord has an ally on the inside."
+  npc "So I'm sorry that I lied about the plague. I just hope that you can understand my reasons."
+  player "Well at least I know now, but what can we do about it?"
+  npc "Nothing at the moment, I'm waiting for my scouts to come back. They will tell us how we can get through the mountains."
+  npc "When this happens, can I count on your support?"
+  player "Absolutely!"
+  npc "Thank the gods! I give you permission to use my training area."
+  npc "It's located just to the north west of Ardougne, there you can prepare for the challenge ahead."
+  player "Ok. There's just one thing I don't understand, how do you know so much about King Tyras?"
+  npc "How could I not do? He was my brother."
+  complete
+  end
+
+bio_wall:
+  mes "You pull on the large wooden doors..."
+  ifnot status quest_biohazard done -> bio_wall_shut
+  mes "...You open them and walk through."
+  if side west -> bio_wall_east
+  tele_rel -3 0
+  end
+
+bio_wall_east:
+  tele_rel 3 0
+  end
+
+bio_wall_shut:
+  delay 1
+  mes "...But they will not open."
+  end
+
+bio_camp:
+  ifnot status quest_biohazard done -> bio_camp_restricted
+  pass
+  end
+
+bio_camp_restricted:
+  npc lathastrainer1 "This is a restricted area. You can only enter under the authority of King Lathas."
+  end

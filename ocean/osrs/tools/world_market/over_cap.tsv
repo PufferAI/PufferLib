@@ -1,0 +1,3 @@
+# Liquid snapshot items priced above WM_MAX_PRICE (2^31-1): no outside market, ask = bid = 0, V = 0 (DEVIATIONS 10). prices.tsv volumes at fetch.
+# name
+Obligator (uncharged)

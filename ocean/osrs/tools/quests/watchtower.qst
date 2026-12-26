@@ -1,0 +1,2038 @@
+# Watchtower. Dialogue and mechanics: lostcity-content quest_itwatchtower (watchtower_wizard, toban, og, grew, gorad, city_guard, ogre_guard,
+# skavid, enclave_guard, ogre_shaman, ogre_potion, quest_itwatchtower.rs2). Progress is the cache's itwatchtower varp: 1 started,
+# 2 fingernails given, 3 relic made, 4 relic shown at the west gate, 5 riddle set, 6 riddle solved, 7 the mad skavid's crystal, 8 the
+# enclave guard fed nightshade, 9 potion learned, 10 magic potion made, 11 all four crystals, then the cache endstate from the lever and
+# 14 once the spell scroll is read. lostcity's itwatchtower_bits and gutanoth_gold are server vars here.
+# Built from other lostcity scripts: the trellis up the tower (quest_itwatchtower.rs2 loc_2299, the cache's qip_watchtower_trellis_base),
+# Grew's island by a rope on the branch ([oplocu,tree_ropeswing4_norope]) and back by the swing (shortcuts.rs2 _island_rope_swing,
+# tree_ropeswing3's params), the Gu'Tanoth rock cake counter (area_yanille ogre_trader.rs2 rockcounter_withcakes, the trader in its line
+# of walk). The six shamans are the cache's qip_watchtower_ogre_shaman_01..06, each removed by its watchtower_shaman_N varbit (npc_del).
+# Not built: the ogres called by Og and Grew when threatened (the threatened ogre attacks instead), the ogre trader's retaliation and the
+# counter's 12-tick empty, the dark skavid cave's rope search (the dark cave lands by its climbing rope), the Gu'Tanoth chests' prizes,
+# the rock cake's eat damage, Toban's bridge message.
+# Rewards: wiki Watchtower, Rewards: 4 QP, 15,250 Magic xp (cache row), 5,000 coins and the spell scroll.
+quest quest_watchtower
+world nightshade coins dragon_bones gold_bar deathrune guam_leaf jangerberries ground_bat_bones vial_water vial_empty guamvial jangervial guamjangervial ogre_potion
+var wt_relic_look 1
+var wt_toban 2
+var wt_og 2
+var wt_grew 2
+var wt_relic1 1
+var wt_relic2 1
+var wt_relic3 1
+var wt_market 2
+var wt_skavid 1
+var wt_ar 1
+var wt_ig 1
+var wt_cur 1
+var wt_nod 1
+var wt_shamans 3
+var wt_gold 2
+var wt_mad 2
+area wt_battlement_east 2508 3011 2508 3012 0
+objset wt_lights lit_candle lit_black_candle torch_lit
+reward coins 5000
+reward watchtowerspell 1
+
+on talk watchtower_wizard -> wt_wizard
+on usenpc fingernails watchtower_wizard -> wt_wizard_nails
+on usenpc relicpart1 watchtower_wizard -> wt_wizard_part1
+on usenpc relicpart2 watchtower_wizard -> wt_wizard_part2
+on usenpc relicpart3 watchtower_wizard -> wt_wizard_part3
+on usenpc ogre_potion watchtower_wizard -> wt_wizard_potion
+on usenpc powering_crystal1 watchtower_wizard -> wt_wizard_crystal
+on usenpc powering_crystal2 watchtower_wizard -> wt_wizard_crystal
+on usenpc powering_crystal3 watchtower_wizard -> wt_wizard_crystal
+on usenpc powering_crystal4 watchtower_wizard -> wt_wizard_crystal
+on oploc watchtowerbush "Search" -> wt_bush
+on oploc watchtowerbushnail "Search" -> wt_bush_nails
+on oploc watchtowerbushdagger "Search" -> wt_bush_dagger
+on oploc watchtowerbusheyepatch "Search" -> wt_bush_eyepatch
+on oploc watchtowerbushrobe "Search" -> wt_bush_robe
+on oploc watchtowerbusharmour "Search" -> wt_bush_armour
+on usenpc watchtowerdagger watchtower_wizard -> wt_wizard_not_evidence
+on usenpc watch_eye_patch watchtower_wizard -> wt_wizard_not_evidence
+on usenpc watchtowerrobe watchtower_wizard -> wt_wizard_not_evidence
+on usenpc watchtowerarmour watchtower_wizard -> wt_wizard_not_evidence
+on oploc towerladder "Climb-up" -> wt_tower_ladder
+on oploc qip_watchtower_trellis_base "Climb-up" -> wt_trellis
+on useloc rope tree_ropeswing4_norope -> wt_rope_branch
+on oploc tree_ropeswing3 "Swing-on" -> wt_swing_back
+on oploc rockcounter_withcakes "Steal-From" -> wt_rock_counter
+on talk toban -> wt_toban
+on usenpc dragon_bones toban -> wt_toban_bones
+on talk og -> wt_og
+on usenpc stolen_gold og -> wt_og_gold
+on talk grew -> wt_grew
+on usenpc ogretooth grew -> wt_grew_tooth
+on talk gorad -> wt_gorad
+on kill gorad -> wt_gorad_dead
+on oploc tobanchest "Open" -> wt_toban_chest
+on useloc toban_key tobanchest -> wt_toban_chest_key
+on oploc tobancave "Enter" -> wt_toban_cave
+on oploc tobanladderdown "Climb-down" -> wt_toban_ladder
+on oploc ogreguardgate1 "Open" -> wt_gate1
+on oploc ogreguardgate1right "Open" -> wt_gate1
+on oploc ogreguardgate2 "Open" -> wt_gate2
+on oploc ogreguardgate2right "Open" -> wt_gate2
+on talk ogre_guard1 -> wt_guard1
+on usenpc gold_bar ogre_guard1 -> wt_guard1
+on talk ogre_guard2 -> wt_guard2
+on usenpc ogrerelic ogre_guard2 -> wt_guard2_proof
+on talk ogre_guard3 -> wt_guard3
+on usenpc rockcake ogre_guard3 -> wt_guard3_cake
+on oploc ganothbattlement "Climb-over" -> wt_battlement
+on oploc tanothjump1 "Jump-Over" -> wt_jump
+on oploc tanothjump2 "Jump-Over" -> wt_jump_back
+on talk city_guard -> wt_city_guard
+on usenpc deathrune city_guard -> wt_city_guard_rune
+on oploc skavid_cave1 "Enter" -> wt_cave1
+on oploc skavid_cave2 "Enter" -> wt_cave2
+on oploc skavid_cave3 "Enter" -> wt_cave3
+on oploc skavid_cave4 "Enter" -> wt_cave4
+on oploc skavid_cave5 "Enter" -> wt_cave5
+on oploc skavid_cave6 "Enter" -> wt_cave6
+on oploc cave1exit "Leave" -> wt_cave1_exit
+on oploc cave2exit "Leave" -> wt_cave2_exit
+on oploc cave3exit "Leave" -> wt_cave3_exit
+on oploc cave4exit "Leave" -> wt_cave4_exit
+on oploc cave5exit "Leave" -> wt_cave5_exit
+on oploc cave6exit "Leave" -> wt_cave6_exit
+on oploc darkcave_escape "Climb" -> wt_dark_escape
+on talk scared_skavid -> wt_scared
+on talk skavidtalker1 -> wt_talker1
+on talk skavidtalker2 -> wt_talker2
+on talk skavidtalker3 -> wt_talker3
+on talk skavidtalker4 -> wt_talker4
+on talk mad_skavid -> wt_mad
+on talk enclave_guard -> wt_enclave
+on usenpc nightshade enclave_guard -> wt_enclave_nightshade
+on oploc shamanentrance "Enter" -> wt_shaman_entrance
+on oploc enclavecave "Enter" -> wt_enclave_exit
+on oploc yanilleholein "Climb-down" -> wt_yanille_hole
+on talk qip_watchtower_ogre_shaman_01_normal -> wt_shaman_talk
+on usenpc ogre_potion qip_watchtower_ogre_shaman_01_normal -> wt_shaman_weak
+on usenpc magic_ogre_potion qip_watchtower_ogre_shaman_01_normal -> wt_shaman1_potion
+on talk qip_watchtower_ogre_shaman_02_normal -> wt_shaman_talk
+on usenpc ogre_potion qip_watchtower_ogre_shaman_02_normal -> wt_shaman_weak
+on usenpc magic_ogre_potion qip_watchtower_ogre_shaman_02_normal -> wt_shaman2_potion
+on talk qip_watchtower_ogre_shaman_03_normal -> wt_shaman_talk
+on usenpc ogre_potion qip_watchtower_ogre_shaman_03_normal -> wt_shaman_weak
+on usenpc magic_ogre_potion qip_watchtower_ogre_shaman_03_normal -> wt_shaman3_potion
+on talk qip_watchtower_ogre_shaman_04_normal -> wt_shaman_talk
+on usenpc ogre_potion qip_watchtower_ogre_shaman_04_normal -> wt_shaman_weak
+on usenpc magic_ogre_potion qip_watchtower_ogre_shaman_04_normal -> wt_shaman4_potion
+on talk qip_watchtower_ogre_shaman_05_normal -> wt_shaman_talk
+on usenpc ogre_potion qip_watchtower_ogre_shaman_05_normal -> wt_shaman_weak
+on usenpc magic_ogre_potion qip_watchtower_ogre_shaman_05_normal -> wt_shaman5_potion
+on talk qip_watchtower_ogre_shaman_06_normal -> wt_shaman_talk
+on usenpc ogre_potion qip_watchtower_ogre_shaman_06_normal -> wt_shaman_weak
+on usenpc magic_ogre_potion qip_watchtower_ogre_shaman_06_normal -> wt_shaman6_potion
+on oploc rock_of_dalgroth "Prospect" -> wt_rock_prospect
+on oploc rock_of_dalgroth "Mine" -> wt_rock_mine
+on opheld shaman_robe "Search" -> wt_robe
+on oploc watchleverup "Pull" -> wt_lever
+on opheld watchtowerspell "Read" -> wt_scroll
+on useheld jangerberries vial_water -> wt_mix_janger_water
+on useheld jangerberries guamvial -> wt_mix_janger_guam
+on useheld guam_leaf jangervial -> wt_mix_guam_janger
+on useheld ground_bat_bones vial_water -> wt_mix_bones_water
+on useheld ground_bat_bones guamvial -> wt_mix_bones_guam
+on useheld ground_bat_bones jangervial -> wt_mix_bones_janger
+on useheld ground_bat_bones guamjangervial -> wt_mix_potion
+
+wt_wizard:
+  if var progress >= 14 -> wt_wiz_scroll_read
+  if status quest_watchtower done -> wt_wiz_done
+  if var progress == 11 -> wt_wiz_switch
+  if var progress == 10 -> wt_wiz_made_potion
+  if var progress == 9 -> wt_wiz_learned_potion
+  if var progress == 8 -> wt_wiz_fed
+  if var progress == 7 -> wt_wiz_skavid_crystal
+  if var progress == 6 -> wt_wiz_solved
+  if var progress == 5 -> wt_wiz_riddle
+  if var progress == 4 -> wt_wiz_given_relic
+  if var progress == 3 -> wt_wiz_made_relic
+  if var progress == 2 -> wt_wiz_nails_given
+  if var progress == 1 -> wt_wiz_started
+  npc "Oh my, oh my!"
+  menu
+    "What's the matter?" -> wt_wiz_matter
+    "You wizards are always complaining." -> wt_wiz_complaining
+
+wt_wiz_scroll_read:
+  npc "Greetings, friend. I trust all is well with you? Yanille is safe at last!"
+  end
+
+wt_wiz_done:
+  npc "Hello again adventurer. Thanks again for your help in keeping us safe."
+  menu
+    "I lost the scroll you gave me." -> wt_wiz_lost_scroll
+    "That's okay." -> wt_wiz_okay
+
+wt_wiz_lost_scroll:
+  player "I lost the scroll you gave me."
+  if has watchtowerspell -> wt_wiz_scroll_held
+  give watchtowerspell 1
+  npc "Never mind, have another..."
+  end
+
+wt_wiz_scroll_held:
+  npc "Ho, ho, ho! A comedian to the finish. There it is, in your backpack!"
+  end
+
+wt_wiz_okay:
+  player "That's okay."
+  npc "We are always in your debt..."
+  end
+
+wt_wiz_switch:
+  npc "The system is not activated yet. Throw the switch to start it."
+  end
+
+wt_wiz_made_potion:
+  npc "Hello again. Did the potion work?"
+  ifnot var wt_shamans == 6 -> wt_wiz_still_working
+  player "Indeed it did! I wiped out those ogre shamans!"
+  if has powering_crystal1 & has powering_crystal2 & has powering_crystal3 & has powering_crystal4 -> wt_wiz_all_crystals
+  menu
+    "I had another crystal but I lost it." -> wt_wiz_lost_crystal
+    "I am looking for another crystal." -> wt_wiz_looking_crystal
+    "I have found another crystal!" -> wt_wiz_found_crystal
+
+wt_wiz_still_working:
+  player "I am still working to rid us of the shamans..."
+  npc "May you have success in your task."
+  end
+
+wt_wiz_lost_crystal:
+  player "I had another crystal but I lost it."
+  npc "Dissappointing, dissappointing.. Well there's not much I can do... You had better go back and search the area again."
+  end
+
+wt_wiz_looking_crystal:
+  player "I am looking for another crystal."
+  npc "The rock of the shaman is the key. I understand their power is linked to it in some way. You may need something heavy to crack this boulder..."
+  end
+
+wt_wiz_found_crystal:
+  player "I have found another crystal!"
+  npc "Wonderful! Show it to me so I can confirm it's the real thing..."
+  end
+
+wt_wiz_learned_potion:
+  npc "Any more news?"
+  if has ogre_potion -> wt_wiz_make_magic
+  player "Can you tell me again what I need for the potion?"
+  npc "Yes indeed, you need some guam leaves, jangerberries and ground bat bones."
+  npc "Then the potion can be powered with magic and the ogre shaman can be destroyed."
+  end
+
+wt_wiz_fed:
+  player "I have found the cave of ogre shaman, but I cannot touch them!"
+  npc "That is because of their magical powers. We must fight them with their own methods; do not speak to them! I suggest a potion..."
+  npc "Collect a guam leaf, add jangerberries, then mix in some ground bat bones. You must return it to me before you use it, so that I can empower it with my magic."
+  npc "Be very careful how you mix it as it is extremely volatile. Mixing ingredients of this type in the wrong order can cause explosions!"
+  npc "I hope you've been brushing up Herblore and Magic? I must warn you, only experienced magicians can use the potion. It is too dangerous in the hands of the unskilled."
+  set progress 9
+  end
+
+wt_wiz_skavid_crystal:
+  npc "Hello again. How do you fare?"
+  menu
+    "It goes well. I can now navigate the skavid caves." -> wt_wiz_navigate
+    "I had a crystal but I lost it!" -> wt_wiz_lost_skavid_crystal
+    "I am now ready for the shamans." -> wt_wiz_ready_shamans
+
+wt_wiz_navigate:
+  player "It goes well. I can now navigate the skavid caves."
+  npc "That is good news. Let me know if you find anything of interest."
+  end
+
+wt_wiz_lost_skavid_crystal:
+  player "I had a crystal, but I lost it!"
+  npc "Oh no, well you had better go back there again then!"
+  end
+
+wt_wiz_ready_shamans:
+  player "I am now ready for the shamans."
+  npc "Remember all I told you, you must distract the guard somehow. The herbs with blue leaves and berries is what you are looking for."
+  npc "This herb is very poisonous however, handle it carefully. Also, be on your guard in that cave. Who knows what monsters may be in that awful place..."
+  end
+
+wt_wiz_solved:
+  npc "How is the quest going?"
+  player "I have worked out the guard's puzzle."
+  npc "My, my! A wordsmith as well as a hero."
+  menu
+    "I am still trying to navigate the skavid caves." -> wt_wiz_caves
+    "I am trying to get into the shamans' cave." -> wt_wiz_shaman_cave
+    "It is going well." -> wt_wiz_going_well
+
+wt_wiz_caves:
+  player "I am still trying to navigate the skavid caves."
+  npc "Take some illumination with you or else it will be dark."
+  end
+
+wt_wiz_shaman_cave:
+  player "I am trying to get into the shamans' cave."
+  npc "Yes, it will be well guarded. Hmmm, let me see..."
+  npc "Ah yes, I gather some ogres are allergic to certain herbs... Now what was it? It had white berries and blue leaves.... I remember that!"
+  npc "You should try looking through some of the caves..."
+  end
+
+wt_wiz_going_well:
+  player "It is going well."
+  npc "That's good to hear. We are much closer to fixing the tower now."
+  end
+
+wt_wiz_riddle:
+  npc "How are you doing?"
+  menu
+    "Some of the city guards have set me a puzzle." -> wt_wiz_puzzle
+    "Can you tell me more about the city?" -> wt_wiz_city
+
+wt_wiz_puzzle:
+  player "Some of the city guards have set me a puzzle"
+  npc "Ummm, is that so? I can't help you there, I never was much good at puzzles."
+  end
+
+wt_wiz_city:
+  player "Can you tell me more about the city?"
+  npc "Yes indeed, this city is very ancient. It's not clear whether the ogres actually constructed it, or whether they took it over from another race."
+  npc "What I can tell you is that the whole city is controlled by a group of ogre shamans."
+  player "Ogre Shamans?"
+  npc "Indeed, these ogres have harnessed the black arts. They wield great power."
+  player "They sounds nasty!"
+  npc "Indeed they are, but you must confront them to break the power of the ogres. They MUST be beaten!"
+  menu
+    "But I'm scared of those shamans!" -> wt_wiz_scared
+    "Leave it to me, I fear no ogre!" -> wt_wiz_fear_no_ogre
+
+wt_wiz_scared:
+  player "But I'm scared of those shamans!"
+  npc "Scared? To get this far and to falter now... Perchance, you are not ready for the final challenge?"
+  end
+
+wt_wiz_fear_no_ogre:
+  player "Leave it to me, I fear no ogre!"
+  npc "That's the spirit! May your search prove fruitful."
+  end
+
+wt_wiz_given_relic:
+  npc "How are you doing with the ogres?"
+  player "I have gained entry to the city!"
+  npc "Already? Excellent!"
+  player "I still can't navigate the skavid caves."
+  npc "You need a map of some kind... I bet one of the ogres has one."
+  player "Okay thanks, I'll go and find out."
+  end
+
+wt_wiz_made_relic:
+  npc "Ah, the warrior returns. Have you found a way into Gu'Tanoth yet?"
+  player "I can't get past the guards."
+  npc "Well, ogres dislike others apart from their own kind. What you need is some form of proof of friendship, something to trick them into believing you're their friend."
+  npc "Which shouldn't be too hard, considering their intelligence."
+  menu
+    "I have lost the relic you gave me." -> wt_wiz_lost_relic
+    "I will find my way in, no problem." -> wt_wiz_no_problem
+
+wt_wiz_lost_relic:
+  player "I have lost the relic you gave me."
+  if has ogrerelic -> wt_wiz_relic_held
+  npc "What? Lost the relic? How careless! It's a good job I copied its design, then! You can take this copy instead - it's just as good."
+  give ogrerelic 1
+  objbox ogrerelic "The wizard gives you another statue."
+  end
+
+wt_wiz_relic_held:
+  npc "Have you gone mad? I can see you have it with you!"
+  end
+
+wt_wiz_no_problem:
+  player "I will find my way in, no problem."
+  npc "Yes, I'm sure you will... Good luck!"
+  end
+
+wt_wiz_nails_given:
+  npc "How's it going?"
+  menu
+    "I am having difficulty with the tribes." -> wt_wiz_tribes
+    "I have everything under control." -> wt_wiz_control
+    "I have lost something the ogres gave to me." -> wt_wiz_lost_ogre_item
+
+wt_wiz_tribes:
+  player "I am having difficulty with the tribes."
+  npc "Talk to them face to face and don't show any fear. Make sure you are rested and well fed, and fight the good fight!"
+  end
+
+wt_wiz_control:
+  player "I have everything under control."
+  npc "Good, good! I will expect the crystals back shortly then..."
+  end
+
+wt_wiz_lost_ogre_item:
+  player "I have lost something the ogres gave to me."
+  npc "Oh, deary me! Well, there's nothing I can do about it. You will have to go back to them, I'm afraid."
+  end
+
+wt_wiz_started:
+  npc "Hello again. Did you find anything of interest?"
+  if has fingernails -> wt_wiz_give_nails
+  player "No, sorry, nothing yet."
+  npc "Oh dear, oh dear, there must be something, somewhere..."
+  end
+
+wt_wiz_matter:
+  player "What's the matter?"
+  npc "Oh dear, oh dear. Darn and drat!"
+  npc "We try hard to keep this town protected."
+  npc "But how can we do that when the Watchtower isn't working?"
+  player "What do you mean it isn't working?"
+  npc "The Watchtower here works by the power of magic. An ancient spell designed to ward off ogres that has been in place here for many moons."
+  npc "The exact knowledge of the spell is lost to us now, but the essence of the spell has been infused into four powering crystals that keep the tower protected from the hordes in the Feldips."
+  menu
+    "So how come the spell doesn't work?" -> wt_wiz_spell
+    "I'm not interested in your rantings." -> wt_wiz_rantings
+
+wt_wiz_complaining:
+  player "You wizards are always complaining."
+  npc "Complaining? Complaining!"
+  npc "What folks these days don't realise is that if it weren't for us wizards, this entire world would be overrun with every creature you could possibly imagine. And some you couldn't even conceive of!"
+  end
+
+wt_wiz_rantings:
+  player "I'm not interested in your rantings."
+  npc "Hmph! Suit yourself."
+  end
+
+wt_wiz_spell:
+  player "So how come the spell doesn't work?"
+  npc "The crystals! The crystals have been taken!"
+  player "Taken?"
+  npc "Stolen!"
+  player "Stolen?"
+  npc "Yes, yes! Do I have to repeat myself?"
+  menu
+    "Can I be of help?" -> wt_wiz_help
+    "I'm not sure I can help." -> wt_wiz_not_sure
+    "I'm not interested." -> wt_wiz_not_interested
+
+wt_wiz_help:
+  player "Can I be of help?"
+  npc "Help? Oh wonderful, dear traveller!"
+  npc "Yes I could do with an extra pair of eyes here."
+  player "???"
+  npc "There must be some evidence of what has happened here. Perhaps you could assist me in searching for clues?"
+  player "I would be happy to."
+  set progress 1
+  npc "Try searching the surrounding area. If you find anything unusual, bring it here."
+  end
+
+wt_wiz_not_sure:
+  player "I'm not sure I can help."
+  npc "Oh dear, what am I to do? The safety of this whole area is in jeopardy!"
+  end
+
+wt_wiz_not_interested:
+  player "I'm not interested."
+  npc "That's typical, nowadays. It's left to us wizards to do all the work."
+  end
+
+wt_wizard_nails:
+  ifnot var progress == 1 -> wt_wiz_no_evidence
+  goto wt_wiz_give_nails
+
+wt_wiz_no_evidence:
+  mes "The wizard has no more need for evidence."
+  end
+
+wt_wiz_give_nails:
+  player "Have a look at these..."
+  npc "Interesting, very interesting."
+  npc "Long nails... grey in colour. Well chewed..."
+  npc "Of course! They belong to a skavid!"
+  player "A skavid?"
+  npc "A servant race to the ogres: grey, depressed-looking creatures, always losing nails, teeth and hair!"
+  npc "They inhabit the caves in the Feldip Hills."
+  npc "They normally keep to themselves, though. It's unusual for them to venture from their caves."
+  menu
+    "What do you suggest I do?" -> wt_wiz_suggest
+    "Shall I search the caves?" -> wt_wiz_search_caves
+
+wt_wiz_suggest:
+  player "What do you suggest I do?"
+  goto wt_wiz_nails_more
+
+wt_wiz_search_caves:
+  player "Shall I search the caves?"
+  goto wt_wiz_nails_more
+
+wt_wiz_nails_more:
+  npc "It's no good searching the caves. Well, not yet, anyway."
+  player "Why not?"
+  npc "They are deep and complex. The only way you will navigate the caves is to have a map or something."
+  npc "It may be that the ogres have one..."
+  player "And how do you know that?"
+  npc "Well... I don't."
+  menu
+    "So what do I do?" -> wt_wiz_what_do
+    "I won't bother then." -> wt_wiz_wont_bother
+
+wt_wiz_what_do:
+  player "So what do I do?"
+  npc "You need to be fearless and gain entrance to Gu'Tanoth, the city of the ogres, then find out how to navigate the caves."
+  player "That sounds scary..."
+  npc "Ogres are nasty creatures, yes. Only a strong warrior, and a clever one at that, can get the better of them."
+  player "What do I need to do to get into the city?"
+  npc "Well, the guards need to be dealt with. You could start by checking out the ogre settlements found around here."
+  set progress 2
+  npc "Tribal ogres often dislike their neighbours..."
+  end
+
+wt_wiz_wont_bother:
+  player "I won't bother then."
+  npc "Won't bother? Won't bother!"
+  npc "Perhaps this quest is too hard for you?"
+  end
+
+wt_wizard_part1:
+  player "I had this given to me..."
+  if var wt_relic1 == 1 -> wt_wiz_have_part
+  npc "It's part of an ogre relic."
+  take relicpart1 1
+  set wt_relic1 1
+  goto wt_wiz_relic_check
+
+wt_wizard_part2:
+  player "I got given this by an ogre..."
+  if var wt_relic2 == 1 -> wt_wiz_have_part
+  npc "Good good, a part of an ogre relic."
+  take relicpart2 1
+  set wt_relic2 1
+  goto wt_wiz_relic_check
+
+wt_wizard_part3:
+  player "An ogre gave me this..."
+  if var wt_relic3 == 1 -> wt_wiz_have_part
+  npc "Ah, it's part of an old ogre statue."
+  take relicpart3 1
+  set wt_relic3 1
+  goto wt_wiz_relic_check
+
+wt_wiz_have_part:
+  npc "I already have that part..."
+  end
+
+wt_wiz_relic_check:
+  ifnot var wt_relic1 == 1 & var wt_relic2 == 1 & var wt_relic3 == 1 -> wt_wiz_more_parts
+  give ogrerelic 1
+  set progress 3
+  npc "Excellent! That seems to be all the pieces. Now I can assemble it..."
+  npc "Hmm, yes it is as I thought... A statue symbolising an ogre warrior of old."
+  npc "Well, if you ever wanted to make friends with an ogre, then this is the item to have!"
+  objbox ogrerelic "The wizard gives you a complete statue."
+  end
+
+wt_wiz_more_parts:
+  npc "There may be more parts to find... I'll keep this for later."
+  end
+
+wt_wizard_potion:
+  if status quest_watchtower done -> wt_wiz_another_potion
+  ifnot var progress == 9 -> wt_wiz_potion_early
+  goto wt_wiz_make_magic
+
+wt_wiz_potion_early:
+  npc "No, no. The potion is not complete yet."
+  end
+
+wt_wiz_another_potion:
+  npc "Another potion? Ooo no, I don't think so..."
+  npc "I can't let you use this now, it's just too dangerous. I'd better take it from you before you injure yourself."
+  take ogre_potion 1
+  end
+
+wt_wiz_make_magic:
+  take ogre_potion 1
+  give magic_ogre_potion 1
+  set progress 10
+  player "I have made the potion."
+  npc "That's great news; let me infuse it with magic..."
+  mes "The wizard mutters strange words over the liquid..."
+  npc "Here it is - a dangerous substance. I must remind you that this potion can only be used if your magic ability is high enough."
+  end
+
+wt_wizard_crystal:
+  if var progress >= 11 -> wt_wiz_more_crystals
+  player "Wizard, look what I have found."
+  npc "Well done, well done! That's a crystal found! You are clever; hold onto it until you have all four."
+  if var progress == 10 & has powering_crystal1 & has powering_crystal2 & has powering_crystal3 & has powering_crystal4 -> wt_wiz_last_crystal
+  npc "Keep searching for the others. If you've dropped any, then you will need to go back to where you got it from."
+  end
+
+wt_wiz_more_crystals:
+  npc "More crystals? I don't need any more now..."
+  end
+
+wt_wiz_last_crystal:
+  player "This is the last one."
+  goto wt_wiz_all_crystals
+
+wt_wiz_all_crystals:
+  npc "Magnificent! At last you've brought all the crystals."
+  npc "Now the shield generator can be activated again. And, once again, Yanille will be safe from the threat of the ogres."
+  set progress 11
+  npc "Throw the lever to activate the system..."
+  end
+
+wt_bush:
+  if var progress == 0 -> wt_bush_why
+  player "Hmmm, nothing here."
+  end
+
+wt_bush_why:
+  player "I am not sure why I am searching this bush."
+  end
+
+wt_bush_nails:
+  if var progress == 0 -> wt_bush_why
+  ifnot var progress == 1 -> wt_bush_searched
+  if has fingernails -> wt_bush_searched
+  give fingernails 1
+  player "What's this? Disgusting! Some fingernails. They may be a clue though... I'd better take them."
+  end
+
+wt_bush_dagger:
+  if var progress == 0 -> wt_bush_why
+  ifnot var progress == 1 -> wt_bush_nothing
+  if has watchtowerdagger -> wt_bush_searched
+  give watchtowerdagger 1
+  player "Aha a dagger! I wonder if this is evidence..."
+  end
+
+wt_bush_eyepatch:
+  if var progress == 0 -> wt_bush_why
+  ifnot var progress == 1 -> wt_bush_nothing
+  if has watch_eye_patch -> wt_bush_searched
+  give watch_eye_patch 1
+  player "I've found an eye patch; I had better show this to the Watchtower Wizard."
+  end
+
+wt_bush_robe:
+  if var progress == 0 -> wt_bush_why
+  ifnot var progress == 1 -> wt_bush_nothing
+  if has watchtowerrobe -> wt_bush_searched
+  give watchtowerrobe 1
+  player "Aha! A robe. This could be a clue..."
+  end
+
+wt_bush_armour:
+  if var progress == 0 -> wt_bush_why
+  ifnot var progress == 1 -> wt_bush_nothing
+  if has watchtowerarmour -> wt_bush_searched
+  give watchtowerarmour 1
+  player "Here's some armour; it could be evidence..."
+  end
+
+wt_bush_nothing:
+  player "Hmmm, nothing here."
+  end
+
+wt_wizard_not_evidence:
+  ifnot var progress == 1 -> wt_wiz_no_evidence
+  npc "Let me see..."
+  npc "No, sorry, this is not evidence. You need to keep searching, I'm afraid."
+  end
+
+wt_bush_searched:
+  player "I have already searched this place."
+  end
+
+wt_tower_ladder:
+  if var progress == 0 -> wt_tower_ladder_no
+  npc tower_guard "It is the wizards' helping hand - let 'em up."
+  traverse
+  end
+
+wt_rope_branch:
+  mes "You tie the rope to the tree..."
+  take rope 1
+  mes "You skillfully swing across."
+  tele 2505 3087 0
+  end
+
+wt_swing_back:
+  mes "You skillfully swing across."
+  xp agility 3
+  tele 2511 3096 0
+  end
+
+wt_trellis:
+  ifnot stat agility >= 18 -> wt_trellis_low
+  mes "You climb up the wall..."
+  mes "...and squeeze in through the window."
+  xp agility 31
+  tele 2548 3117 1
+  end
+
+wt_trellis_low:
+  mesbox "You need an Agility level of 18 to climb this wall."
+  end
+
+wt_rock_counter:
+  ifnot stat thieving >= 15 -> wt_rock_counter_low
+  if npc_near ogre_trader2 3 walk -> wt_rock_counter_caught
+  ifnot slots >= 1 -> wt_rock_counter_full
+  mes "You cautiously grab a cake from the stall."
+  give rockcake 1
+  xp thieving 6.5
+  end
+
+wt_rock_counter_low:
+  mesbox "You need a Thieving level of 15 to steal from this stall."
+  end
+
+wt_rock_counter_caught:
+  npc ogre_trader2 "Grr! Get your hands off those cakes!"
+  end
+
+wt_rock_counter_full:
+  mes "You don't have enough inventory space to take a rockcake."
+  end
+
+wt_tower_ladder_no:
+  npc tower_guard "You can't go up there. That's private that is."
+  end
+
+wt_toban:
+  if var progress >= 3 -> wt_toban_busy_done
+  if var wt_toban == 2 -> wt_toban_again
+  if var wt_toban == 1 -> wt_toban_spoken
+  if var progress >= 2 -> wt_toban_first
+  mes "He is busy at the moment."
+  end
+
+wt_toban_busy_done:
+  mes "The ogre is not interested in you anymore."
+  end
+
+wt_toban_again:
+  npc "The small thing returns; what do you want now?"
+  menu
+    "I seek another task." -> wt_toban_task
+    "I can't find the relic part you gave me." -> wt_toban_lost
+
+wt_toban_task:
+  player "I seek another task."
+  npc "Have you arrived for dinner? Hahaha! Be gone, small thing!"
+  end
+
+wt_toban_lost:
+  player "I can't find the relic part you gave me."
+  if has relicpart3 -> wt_toban_lie
+  give relicpart3 1
+  npc "Small thing, how could you be so careless? Here, take this one."
+  end
+
+wt_toban_lie:
+  npc "Small thing, you lie to me! I always says that small things are big trouble."
+  end
+
+wt_toban_bones:
+  ifnot var wt_toban == 1 -> wt_nothing
+  goto wt_toban_spoken
+
+wt_toban_spoken:
+  npc "Hahaha! Small thing returns. Did you bring the dragon bone?"
+  ifnot has dragon_bones -> wt_toban_none
+  take dragon_bones 1
+  give relicpart3 1
+  set wt_toban 2
+  player "When I say I will get something, I get it!"
+  npc "Hahaha! Small thing has done it. Toban is glad, take this..."
+  objbox relicpart3 "The ogre gives you part of a statue."
+  end
+
+wt_toban_none:
+  player "I don't have what you want."
+  npc "Then you shall get nothing from me!"
+  end
+
+wt_toban_first:
+  npc "What do you want, small thing?"
+  menu
+    "I seek entrance to the city of ogres." -> wt_toban_seek
+    "Die, creature!" -> wt_toban_die
+
+wt_toban_seek:
+  player "I seek entrance to the city of ogres."
+  npc "Hahaha! You'll never get in there."
+  player "I'll find a way, trust me."
+  npc "Bold words for a t'ing so small."
+  menu
+    "I could do something for you..." -> wt_toban_do
+    "Die, creature!" -> wt_toban_die
+
+wt_toban_do:
+  player "I could do something for you..."
+  npc "Hahaha! This creature t'inks it can help me! I would eat you now, but for your puny size."
+  set wt_toban 1
+  npc "Prove to me your might: bring me the bones of an adult dragon to chew on, and I'll eat them, not you."
+  end
+
+wt_toban_die:
+  player "Die, creature!"
+  npc "Hahaha! It t'inks it's a match for Toban, does it?"
+  damage 5
+  end
+
+wt_nothing:
+  mes "Nothing interesting happens."
+  end
+
+wt_og:
+  if var progress >= 3 -> wt_og_busy
+  if var progress < 2 -> wt_og_busy
+  if var wt_og == 2 -> wt_og_again
+  if var wt_og == 1 -> wt_og_spoken
+  npc "Why you here little rat?"
+  menu
+    "I seek entrance to the city of ogres." -> wt_og_seek
+    "I have come to kill you." -> wt_og_kill
+
+wt_og_busy:
+  mes "He's busy; try him another time."
+  end
+
+wt_og_again:
+  npc "It's the little rat again."
+  menu
+    "Do you have any other tasks for me?" -> wt_og_task
+    "I have lost the relic part you gave me." -> wt_og_lost
+
+wt_og_task:
+  player "Do you have any other tasks for me?"
+  npc "No, I have no more tasks for you, now go away."
+  end
+
+wt_og_lost:
+  player "I have lost the relic part you gave me."
+  if has relicpart1 -> wt_og_blind
+  give relicpart1 1
+  npc "Grrr, why do I bother? It's a good job I got another part."
+  end
+
+wt_og_blind:
+  npc "Are you blind? I can see you got it even from here!"
+  end
+
+wt_og_seek:
+  player "I seek entrance to the city of ogres."
+  npc "You got no business there!"
+  npc "Just a minute... Maybe if you did something for me, I might help you get in."
+  player "What can I do to help an ogre?"
+  npc "South-east of here der is more ogres - the name of the chieftain is Toban. He stole gold from me and I want it back!"
+  set wt_og 1
+  give toban_key 1
+  npc "Here is a key to the chest it's in. If you bring it here, I may reward you..."
+  end
+
+wt_og_kill:
+  player "I have come to kill you!"
+  npc "Kill me, eh? You shall be crushed like the vermin you are! Guards!"
+  engage
+  end
+
+wt_og_gold:
+  ifnot var wt_og == 1 -> wt_nothing
+  goto wt_og_spoken
+
+wt_og_spoken:
+  npc "Where my gold from dat dirty Toban?"
+  ifnot has stolen_gold -> wt_og_no_gold
+  player "I have your gold."
+  take stolen_gold 1
+  give relicpart1 1
+  set wt_og 2
+  npc "Well well, the little rat has got it! Take this to show little rat is a friend to the ogres. Hahahahaha!"
+  objbox relicpart1 "The ogre gives you part of a horrible statue."
+  end
+
+wt_og_no_gold:
+  menu
+    "I have your gold." -> wt_og_lie_gold
+    "I haven't got it yet." -> wt_og_not_yet
+    "I have lost the key!" -> wt_og_lost_key
+
+wt_og_lie_gold:
+  player "I have your gold."
+  npc "No you don't! If you want to impress me, get da gold I asked for!"
+  end
+
+wt_og_not_yet:
+  player "I haven't got it yet."
+  npc "Don't come back until you have it, unless you wanna be on tonight's menu!"
+  end
+
+wt_og_lost_key:
+  player "I have lost the key!"
+  if has toban_key -> wt_og_key_held
+  give toban_key 1
+  npc "Stoopid! Take another and don't lose it!"
+  end
+
+wt_og_key_held:
+  npc "Oh yeah? What's dat den?"
+  player "Oh yeah, I've got it right here."
+  npc "Stoopid!"
+  end
+
+wt_grew:
+  if status quest_watchtower done -> wt_toban_busy_done
+  if var wt_grew == 2 -> wt_grew_again
+  if var wt_grew == 1 -> wt_grew_spoken
+  if var progress >= 2 -> wt_grew_first
+  mes "The ogre has nothing to say to you at the moment."
+  end
+
+wt_grew_again:
+  npc "What are you doing here, morsel?"
+  if var wt_relic2 == 1 -> wt_grew_again_relic_in
+  menu
+    "Can I do anything else for you?" -> wt_grew_else
+    "I've lost the relic part you gave me." -> wt_grew_lost_part
+    "I've lost the crystal you gave me." -> wt_grew_lost_crystal
+
+wt_grew_again_relic_in:
+  menu
+    "Can I do anything else for you?" -> wt_grew_else
+    "I've lost the crystal you gave me." -> wt_grew_lost_crystal
+
+wt_grew_else:
+  player "Can I do anything else for you?"
+  npc "I have nothing left for you but the cooking pot!"
+  end
+
+wt_grew_lost_part:
+  player "I've lost the relic part you gave me."
+  if has relicpart2 -> wt_grew_lie
+  give relicpart2 1
+  npc "Stupid morsel, I have another. Take it and go now before I lose my temper."
+  end
+
+wt_grew_lie:
+  npc "You lie to me, morsel!"
+  end
+
+wt_grew_lost_crystal:
+  player "I've lost the crystal you gave me."
+  if has powering_crystal1 -> wt_grew_crystal_lie
+  give powering_crystal1 1
+  npc "I suppose you want another? I suppose just this once I could give you my copy..."
+  end
+
+wt_grew_crystal_lie:
+  npc "How dare you lie to me morsel! I will grind you up for my bread!"
+  end
+
+wt_grew_tooth:
+  ifnot var wt_grew == 1 -> wt_nothing
+  goto wt_grew_spoken
+
+wt_grew_spoken:
+  npc "The morsel is back. Does it have our tooth for us?"
+  ifnot has ogretooth -> wt_grew_no_tooth
+  set wt_grew 2
+  take ogretooth 1
+  give relicpart2 1
+  player "I have it."
+  npc "That'll annoy Gorad lots! Heheheheh!"
+  npc "Here's a token of my gratitude: some old gem I stole from Gorad, and an old part of a statue."
+  give powering_crystal1 1
+  objbox powering_crystal1 "You get part of a horrible statue... and one of the crystals!"
+  end
+
+wt_grew_no_tooth:
+  player "Err, I don't have it."
+  npc "Morsel, you dare to return without the tooth! Either you are stoopid, or wants to be eaten!"
+  end
+
+wt_grew_first:
+  npc "What do you want, little morsel? You would look good on my plate!"
+  player "I want to enter the city of ogres."
+  npc "Hah! I should eat you instead!"
+  menu
+    "Don't eat me; I can help you." -> wt_grew_help
+    "You will have to kill me first." -> wt_grew_kill
+
+wt_grew_help:
+  player "Don't eat me; I can help you."
+  npc "What can a morsel like you do for me?"
+  player "I am a mighty adventurer, slayer of monsters and user of magic powers."
+  npc "Well, well, perhaps the morsel can help after all..."
+  set wt_grew 1
+  npc "If you t'ink you're tough, find Gorad, my enemy to the south-east, and knock one of his teeth out! Heheheheh!"
+  end
+
+wt_grew_kill:
+  player "You will have to kill me first."
+  npc "That's not tricky - guards!"
+  engage
+  end
+
+wt_gorad:
+  if var wt_grew == 1 -> wt_gorad_fight
+  if var progress >= 2 -> wt_gorad_hello
+  mes "Gorad is busy; try again later."
+  end
+
+wt_gorad_fight:
+  player "I've come to knock your teeth out!"
+  npc "You shut your face! I smack you till you dead and sorry!"
+  engage
+  end
+
+wt_gorad_hello:
+  player "Hello!"
+  npc "You know who I is?"
+  menu
+    "A big, ugly creature." -> wt_gorad_ugly
+    "I don't know who you are." -> wt_gorad_who
+
+wt_gorad_ugly:
+  player "A big, ugly creature."
+  npc "I hit you!"
+  damage 12
+  end
+
+wt_gorad_who:
+  player "I don't know who you are."
+  npc "I am Gorad, and you are tiny. Go now and I won't chase you!"
+  end
+
+wt_gorad_dead:
+  if var progress >= 4 -> end
+  if has ogretooth -> end
+  ifnot slots >= 1 -> end
+  mes "Gorad has gone."
+  give ogretooth 1
+  objbox ogretooth "He's dropped a tooth; I'll keep that!"
+  end
+
+wt_toban_chest:
+  ifnot has toban_key -> wt_toban_chest_locked
+  mes "You use the key Og gave you."
+  take toban_key 1
+  goto wt_toban_chest_open
+
+wt_toban_chest_locked:
+  mes "The chest is locked."
+  player "I think I need a key of some sort."
+  end
+
+wt_toban_chest_key:
+  ifnot slots >= 1 -> wt_toban_chest_full
+  goto wt_toban_chest_open
+
+wt_toban_chest_full:
+  mesbox "There is something in there. But you don't have the free space to hold it."
+  end
+
+wt_toban_chest_open:
+  if has stolen_gold -> wt_toban_chest_had
+  give stolen_gold 1
+  objbox stolen_gold "You find a stash of gold inside."
+  end
+
+wt_toban_chest_had:
+  mes "You have already got the stolen gold."
+  end
+
+wt_toban_cave:
+  mes "You enter the cave."
+  tele 2576 3029 0
+  player "Wow! That tunnel went a long way."
+  end
+
+wt_toban_ladder:
+  mes "You climb down the ladder."
+  tele 2500 2988 0
+  end
+
+wt_gate1:
+  ifnot var wt_gold == 2 -> wt_guard1
+  pass
+  end
+
+wt_gate2:
+  ifnot var progress >= 4 -> wt_guard2
+  pass
+  end
+
+wt_guard1:
+  if var wt_gold == 2 -> wt_guard1_known
+  if var wt_gold == 1 -> wt_guard1_gold
+  npc ogre_guard1 "Halt! You cannot pass here."
+  player "I am a friend to ogres."
+  npc ogre_guard1 "You will be my friend only with gold. Bring me a bar of pure gold and I will let you pass."
+  set wt_gold 1
+  npc ogre_guard1 "For now - begone!"
+  goto wt_pushed_hill
+
+wt_guard1_known:
+  npc ogre_guard1 "I know you, creature; you may pass."
+  end
+
+wt_guard1_gold:
+  npc ogre_guard1 "Creature, did you bring me the gold?"
+  ifnot has gold_bar -> wt_guard1_no_gold
+  player "Here it is!"
+  take gold_bar 1
+  set wt_gold 2
+  npc ogre_guard1 "It's brought it! On your way."
+  end
+
+wt_guard1_no_gold:
+  player "No, I don't have it."
+  npc ogre_guard1 "No gold, no passage. Get out of this city!"
+  goto wt_pushed_hill
+
+wt_pushed_hill:
+  mes "The guard pushes you outside the city."
+  tele 2546 3065 0
+  end
+
+wt_guard2:
+  if var progress >= 4 -> wt_guard2_pass
+  if var wt_relic_look == 1 -> wt_guard2_proof
+  npc ogre_guard2 "Stop, creature! Only ogres and their friends allowed in this city. Show me a sign of companionship, like a lost relic or somefing, and you may pass"
+  npc ogre_guard2 "Until then, back to whence you came!"
+  set wt_relic_look 1
+  goto wt_pushed_down_hill
+
+wt_guard2_pass:
+  npc ogre_guard2 "It's the small creature; you may pass."
+  end
+
+wt_guard2_proof:
+  if var progress >= 4 -> wt_guard2_no_need
+  npc ogre_guard2 "Well, what proof of friendship did you bring?"
+  ifnot has ogrerelic -> wt_guard2_nothing
+  player "I have a relic from a chieftan!"
+  set progress 4
+  npc ogre_guard2 "It's got the statue of Dalgroth. Welcome to Gu'Tanoth, friend of the ogres."
+  end
+
+wt_guard2_no_need:
+  npc ogre_guard2 "Don't need anything from you, creature."
+  end
+
+wt_guard2_nothing:
+  player "I don't have anything."
+  npc ogre_guard2 "Why have you returned with no proof of companionship? Back to whence you came!"
+  goto wt_pushed_down_hill
+
+wt_pushed_down_hill:
+  mes "The guard pushes you back down the hill."
+  tele 2546 3065 0
+  end
+
+wt_guard3:
+  if var wt_market == 2 -> wt_guard3_let_go
+  if var wt_market == 1 -> wt_guard3_gift
+  npc ogre_guard3 "Oi! Where do you think you are going? You are for the cooking pot!"
+  menu
+    "But I am a friend to ogres..." -> wt_guard3_friend
+    "Not if I can help it." -> wt_guard3_not
+
+wt_guard3_let_go:
+  npc ogre_guard3 "It's that creature again. This time we will let it go."
+  end
+
+wt_guard3_gift:
+  npc ogre_guard3 "Stop, creature! Oh it's you. Well, what have you got for us, then?"
+  if has rockcake -> wt_guard3_rockcake
+  player "I didn't bring anything."
+  npc ogre_guard3 "Didn't bring anything! In that case shove off!"
+  mes "The guard pushes you out of the city."
+  tele 2523 2998 0
+  end
+
+wt_guard3_cake:
+  ifnot var wt_market == 1 -> wt_guard3_why_cake
+  goto wt_guard3_rockcake
+
+wt_guard3_why_cake:
+  player "Why am I giving this cake to an ogre?"
+  end
+
+wt_guard3_rockcake:
+  take rockcake 1
+  set wt_market 2
+  player "How about this?"
+  npc ogre_guard3 "Well, well, look at this. My favourite: rock cake! Okay, we will let it through."
+  end
+
+wt_guard3_friend:
+  player "But I am a friend to ogres..."
+  set wt_market 1
+  npc ogre_guard3 "Prove it to us with a gift. Get us something from the market."
+  player "Like what?"
+  npc ogre_guard3 "Surprise us..."
+  end
+
+wt_guard3_not:
+  player "Not if I can help it."
+  npc ogre_guard3 "You can help by being tonight's dinner, or you can go away. Now, which shall it be?"
+  menu
+    "Okay, okay, I'm going." -> wt_guard3_going
+    "I tire of ogres; prepare to die!" -> wt_guard3_die
+
+wt_guard3_going:
+  player "Okay, okay, I'm going."
+  npc ogre_guard3 "Back to whence you came!"
+  mes "The guard pushes you out of the city."
+  tele 2523 2998 0
+  end
+
+wt_guard3_die:
+  player "I tire of ogres; prepare to die!"
+  npc ogre_guard3 "Grrrrr!"
+  engage
+  end
+
+wt_battlement:
+  ifnot var wt_market == 2 -> wt_guard3
+  mes "You climb over the low wall."
+  if in wt_battlement_east -> wt_battlement_back
+  tele_rel 2 0
+  end
+
+wt_battlement_back:
+  tele_rel -2 0
+  end
+
+wt_jump:
+  ifnot stat agility >= 25 -> wt_jump_low
+  npc ogre_guard4 "Oi! Little thing, if you want to cross here, you can pay me first - 20 gold pieces!"
+  player "20 gold pieces to jump off a bridge!!?"
+  npc ogre_guard4 "That's what I said, like it or lump it."
+  menu
+    "Okay, I'll pay it." -> wt_jump_pay
+    "Forget it, I'm not paying." -> wt_jump_refuse
+
+wt_jump_low:
+  mes "You need an Agility level of 25 to attempt this jump."
+  end
+
+wt_jump_pay:
+  player "Okay, I'll pay it."
+  npc ogre_guard4 "A wise choice, little thing."
+  ifnot has coins 20 -> wt_jump_no_money
+  mes "You daringly jump across the chasm."
+  take coins 20
+  xp agility 5
+  tele 2530 3029 0
+  player "Phew! I just made it."
+  end
+
+wt_jump_no_money:
+  npc ogre_guard4 "And where is your money? Grrrr! Do you want to get hurt or something?"
+  end
+
+wt_jump_refuse:
+  player "Forget it, I'm not paying."
+  npc ogre_guard4 "In that case you're not crossing."
+  mes "The guard blocks your path."
+  end
+
+wt_jump_back:
+  tele 2531 3026 0
+  player "I'm glad that was easier on the way back!"
+  end
+
+wt_city_guard:
+  if var progress >= 6 -> wt_city_guard_after
+  npc "Grrrr, what business you got here?"
+  player "I am on an errand."
+  npc "So what you want with me?"
+  menu
+    "I am an ogre killer come to destroy you!" -> wt_city_guard_kill
+    "I seek passage into the skavid caves." -> wt_city_guard_passage
+
+wt_city_guard_kill:
+  player "I am an ogre killer come to destroy you!"
+  npc "I would like to see you try!"
+  engage
+  end
+
+wt_city_guard_passage:
+  player "I seek passage into the skavid caves."
+  npc "Is that so... You humour me small thing. Answer this riddle and I will help you..."
+  if var progress == 4 -> wt_city_guard_set_riddle
+  goto wt_city_guard_riddle
+
+wt_city_guard_set_riddle:
+  set progress 5
+  goto wt_city_guard_riddle
+
+wt_city_guard_riddle:
+  npc "I want you to bring me an item: I will give you all the letters of this item, you work out what it is..."
+  npc "My first is in days, but not in years, My second is in evil, and also in tears, My third is in all, but not in none, My fourth is in hot, but not in sun."
+  npc "My fifth is in heaven, and also in hate, My sixth is in fearing, but not in fate, My seventh is in plush, but not in place."
+  npc "My eighth is in nine, but not in eight, My last is in earth, and also in great."
+  npc "My whole is an object, that magic will make, It brings wrack and ruin to all in its wake... Now how long I wonder, will this riddle take?"
+  end
+
+wt_city_guard_after:
+  npc "What is it?"
+  menu
+    "Do you have any other riddles for me?" -> wt_city_guard_more
+    "I have lost the map you gave me." -> wt_city_guard_lost_map
+
+wt_city_guard_more:
+  player "Do you have any other riddles for me?"
+  npc "Yes, what looks good on a plate with salad?"
+  menu
+    "I don't know..." -> wt_city_guard_dunno
+    "A nice pizza?" -> wt_city_guard_pizza
+
+wt_city_guard_dunno:
+  player "I don't know..."
+  npc "You! Now go, and bother me no more.)"
+  end
+
+wt_city_guard_pizza:
+  player "A nice pizza?"
+  npc "Grr! Think you are a comedian, eh? Get lost!"
+  end
+
+wt_city_guard_lost_map:
+  player "I have lost the map you gave me."
+  if has skavidmap -> wt_city_guard_map_held
+  npc "What's the point? Take this copy and bother me no more!"
+  give skavidmap 1
+  end
+
+wt_city_guard_map_held:
+  npc "Are you blind? What is that you are carrying?"
+  player "Oh, that map..."
+  end
+
+wt_city_guard_rune:
+  if var progress > 5 -> wt_city_guard_not_listening
+  take deathrune 1
+  give skavidmap 1
+  set progress 6
+  player "I worked it out!"
+  npc "Well, well. The imp has done it! Thanks for the rune; This is what you be needing..."
+  mes "The guard gives you a map."
+  end
+
+wt_city_guard_not_listening:
+  mes "The guard is not listening to you."
+  end
+
+wt_cave1:
+  ifnot has skavidmap -> wt_cave1_nomap
+  ifnot carries wt_lights -> wt_dark_cave
+  mes "You enter the cave..."
+  tele 2498 9418 0
+  end
+
+wt_cave1_nomap:
+  mes "There's no way I can find my way through without a map of some kind."
+  tele 2523 3070 0
+  end
+
+wt_cave2:
+  ifnot has skavidmap -> wt_cave2_nomap
+  ifnot carries wt_lights -> wt_dark_cave
+  mes "You enter the cave..."
+  tele 2532 9469 0
+  end
+
+wt_cave2_nomap:
+  mes "There's no way I can find my way through without a map of some kind."
+  tele 2540 3055 0
+  end
+
+wt_cave3:
+  ifnot has skavidmap -> wt_cave3_nomap
+  ifnot carries wt_lights -> wt_dark_cave
+  mes "You enter the cave..."
+  tele 2518 9455 0
+  end
+
+wt_cave3_nomap:
+  mes "There's no way I can find my way through without a map of some kind."
+  tele 2553 3055 0
+  end
+
+wt_cave4:
+  ifnot has skavidmap -> wt_cave4_nomap
+  ifnot carries wt_lights -> wt_dark_cave
+  mes "You enter the cave..."
+  tele 2498 9451 0
+  end
+
+wt_cave4_nomap:
+  mes "There's no way I can find my way through without a map of some kind."
+  tele 2552 3034 0
+  end
+
+wt_cave5:
+  ifnot has skavidmap -> wt_cave5_nomap
+  ifnot carries wt_lights -> wt_dark_cave
+  mes "You enter the cave..."
+  tele 2504 9441 0
+  end
+
+wt_cave5_nomap:
+  mes "There's no way I can find my way through without a map of some kind."
+  tele 2563 3024 0
+  end
+
+wt_cave6:
+  ifnot has skavidmap -> wt_cave6_nomap
+  ifnot carries wt_lights -> wt_dark_cave
+  mes "You enter the cave..."
+  tele 2522 9411 0
+  end
+
+wt_cave6_nomap:
+  mes "There's no way I can find my way through without a map of some kind."
+  tele 2523 3070 0
+  end
+
+wt_dark_cave:
+  tele 2505 9460 0
+  player "Oh my! It's dark! All I can see are lots of rocks on the floor. I suppose I better search them for a way out."
+  end
+
+wt_cave1_exit:
+  tele 2562 3024 0
+  end
+
+wt_cave2_exit:
+  tele 2524 3070 0
+  end
+
+wt_cave3_exit:
+  tele 2540 3054 0
+  end
+
+wt_cave4_exit:
+  tele 2553 3054 0
+  end
+
+wt_cave5_exit:
+  tele 2552 3034 0
+  end
+
+wt_cave6_exit:
+  tele 2529 3013 0
+  end
+
+wt_dark_escape:
+  tele 2540 3054 0
+  player "Phew! At last I'm out... Next time I will take some light!"
+  end
+
+wt_scared:
+  if status quest_watchtower done -> wt_scared_done
+  if var wt_skavid == 1 & var wt_ar == 1 & var wt_ig == 1 & var wt_cur == 1 & var wt_nod == 1 -> wt_scared_learned
+  if var wt_skavid == 1 -> wt_scared_learning
+  npc "Tanath cur, tanath cur!"
+  player "???"
+  npc "Don't hurt me, don't hurt me!"
+  player "Stop moaning, creature. I know about you skavids - you serve those monsters, the ogres."
+  npc "Please don't touch me!"
+  player "You have something that belongs to me..."
+  npc "I don't have anything; please believe me!"
+  player "Somehow, I find your words hard to believe."
+  npc "I'm begging your kindness; I don't have it!"
+  menu
+    "I don't believe you, hand it over!" -> wt_scared_hand_over
+    "Okay, okay, I'm not going to hurt you." -> wt_scared_teach
+
+wt_scared_done:
+  npc "Ah, master. You did well to understand our language."
+  end
+
+wt_scared_learned:
+  npc "Master, my kinsmen tell me you have learned skavid. You should speak to the mad ones in their cave."
+  end
+
+wt_scared_learning:
+  npc "Master, how are you doing learning our language?"
+  player "I am studying the speech of your kind..."
+  end
+
+wt_scared_hand_over:
+  player "I don't believe you, hand it over!"
+  npc "Ahhhhh, help!"
+  player "Oh great, I'm not getting anywhere."
+  end
+
+wt_scared_teach:
+  player "Okay, okay, I'm not going to hurt you."
+  npc "Thank you, kind one."
+  npc "I'll tells you where that things you wants is. The mad skavids have it in their cave in the city."
+  npc "You will have to learn skavid, otherwise they will not talks to you. Make sure you remembers all that you hear."
+  npc "Let me tells you the most common skavid words..."
+  npc "Ar, nod, gor, ig, cur."
+  npc "Those will gets you started..."
+  set wt_skavid 1
+  end
+
+wt_talker1:
+  if var wt_ig == 1 -> wt_talker1_done
+  npc "Cur bidith..."
+  ifnot var wt_skavid == 1 -> wt_talker_no_words
+  mes "The skavid is trying to communicate..."
+  menu
+    "Cur." -> wt_say_cur_wrong
+    "Ar." -> wt_say_ar_wrong
+    "Ig." -> wt_talker1_right
+    "Nod." -> wt_say_nod_wrong
+    "Gor." -> wt_say_gor_wrong
+
+wt_talker1_done:
+  npc "Bidith ig!"
+  goto wt_talker_done
+
+wt_talker1_right:
+  player "Ig."
+  set wt_ig 1
+  mes "It seems the skavid understood you."
+  npc "Ig! Bidith ig!"
+  end
+
+wt_talker2:
+  if var wt_ar == 1 -> wt_talker2_done
+  npc "Gor cur..."
+  ifnot var wt_skavid == 1 -> wt_talker_no_words
+  mes "The skavid is trying to communicate..."
+  menu
+    "Cur." -> wt_say_cur_wrong
+    "Ar." -> wt_talker2_right
+    "Ig." -> wt_say_ig_wrong
+    "Nod." -> wt_say_nod_wrong
+    "Gor." -> wt_say_gor_wrong
+
+wt_talker2_done:
+  npc "Ar cur!"
+  goto wt_talker_done
+
+wt_talker2_right:
+  player "Ar."
+  set wt_ar 1
+  mes "It seems the skavid understood you."
+  npc "Ar, Ar cur!"
+  end
+
+wt_talker3:
+  if var wt_cur == 1 -> wt_talker3_done
+  npc "Bidith tanath..."
+  ifnot var wt_skavid == 1 -> wt_talker_no_words
+  mes "The skavid is trying to communicate..."
+  menu
+    "Cur." -> wt_talker3_right
+    "Ar." -> wt_say_ar_wrong
+    "Ig." -> wt_say_ig_wrong
+    "Nod." -> wt_say_nod_wrong
+    "Gor." -> wt_say_gor_wrong
+
+wt_talker3_done:
+  npc "Cur tanath!"
+  goto wt_talker_done
+
+wt_talker3_right:
+  player "Cur."
+  set wt_cur 1
+  mes "It seems the skavid understood you."
+  npc "Cur, cur tanath!"
+  end
+
+wt_talker4:
+  if var wt_nod == 1 -> wt_talker4_done
+  npc "Tanath gor..."
+  ifnot var wt_skavid == 1 -> wt_talker_no_words
+  mes "The skavid is trying to communicate..."
+  menu
+    "Cur." -> wt_say_cur_wrong
+    "Ar." -> wt_say_ar_wrong
+    "Ig." -> wt_say_ig_wrong
+    "Nod." -> wt_talker4_right
+    "Gor." -> wt_say_gor_wrong
+
+wt_talker4_done:
+  npc "Gor nod!"
+  goto wt_talker_done
+
+wt_talker4_right:
+  player "Nod."
+  set wt_nod 1
+  mes "It seems the skavid understood you."
+  npc "Nod, Gor nod!"
+  end
+
+wt_talker_done:
+  if status quest_watchtower done -> wt_talker_language
+  mes "You have already talked to this skavid."
+  end
+
+wt_talker_language:
+  mes "You have already learned the skavid language."
+  end
+
+wt_talker_no_words:
+  player "???"
+  mes "The skavid is trying to communicate..."
+  mes "You don't know any skavid words yet!"
+  end
+
+wt_say_cur_wrong:
+  player "Cur."
+  goto wt_skavid_fail
+
+wt_say_ar_wrong:
+  player "Ar."
+  goto wt_skavid_fail
+
+wt_say_ig_wrong:
+  player "Ig."
+  goto wt_skavid_fail
+
+wt_say_nod_wrong:
+  player "Nod."
+  goto wt_skavid_fail
+
+wt_say_gor_wrong:
+  player "Gor."
+  goto wt_skavid_fail
+
+wt_skavid_fail:
+  npc "???"
+  mes "It seems that was the wrong reply."
+  end
+
+wt_mad:
+  if var progress >= 7 -> wt_mad_have
+  ifnot var wt_skavid == 1 & var wt_ar == 1 & var wt_ig == 1 & var wt_cur == 1 & var wt_nod == 1 -> wt_mad_cannot
+  roll wt_mad 3
+  if var wt_mad == 2 -> wt_mad_bidith
+  if var wt_mad == 3 -> wt_mad_cur
+  npc "Ar cur..."
+  menu
+    "Cur." -> wt_mad_wrong_cur
+    "Ar." -> wt_mad_upset
+    "Bidith." -> wt_mad_wrong_bidith
+    "Tanath." -> wt_mad_wrong_tanath
+    "Gor." -> wt_mad_right_gor
+
+wt_mad_bidith:
+  npc "Bidith ig..."
+  menu
+    "Cur." -> wt_mad_right_cur
+    "Ar." -> wt_mad_upset
+    "Bidith." -> wt_mad_wrong_bidith
+    "Tanath." -> wt_mad_wrong_tanath
+    "Gor." -> wt_mad_wrong_gor
+
+wt_mad_cur:
+  npc "Cur tanath..."
+  menu
+    "Cur." -> wt_mad_wrong_cur
+    "Ar." -> wt_mad_upset
+    "Bidith." -> wt_mad_right_bidith
+    "Tanath." -> wt_mad_wrong_tanath
+    "Gor." -> wt_mad_wrong_gor
+
+wt_mad_cannot:
+  npc "Tanath gor ar bidith?"
+  player "???"
+  mes "You cannot communicate with the skavid."
+  mes "It seems you haven't learned enough of their language yet..."
+  end
+
+wt_mad_upset:
+  player "Ar."
+  mes "It seems your response has upset the skavid."
+  npc "Grrr!"
+  end
+
+wt_mad_wrong_cur:
+  player "Cur."
+  goto wt_mad_wrong
+
+wt_mad_wrong_bidith:
+  player "Bidith."
+  goto wt_mad_wrong
+
+wt_mad_wrong_tanath:
+  player "Tanath."
+  goto wt_mad_wrong
+
+wt_mad_wrong_gor:
+  player "Gor."
+  goto wt_mad_wrong
+
+wt_mad_wrong:
+  mes "The response was wrong."
+  npc "???"
+  end
+
+wt_mad_right_gor:
+  player "Gor."
+  goto wt_mad_correct
+
+wt_mad_right_cur:
+  player "Cur."
+  goto wt_mad_correct
+
+wt_mad_right_bidith:
+  player "Bidith."
+  goto wt_mad_correct
+
+wt_mad_correct:
+  npc "Heh-heh! So you speak a little skavid eh? I'm impressed, here take this prize..."
+  objbox powering_crystal2 "The skavid gives you a large crystal."
+  give powering_crystal2 1
+  set progress 7
+  end
+
+wt_mad_have:
+  npc "What, you gots the crystal..."
+  menu
+    "But I've lost it!" -> wt_mad_lost
+    "Oh, okay then." -> wt_mad_okay
+
+wt_mad_lost:
+  player "But I've lost it!"
+  if status quest_watchtower done -> wt_mad_no_more
+  if has powering_crystal2 -> wt_mad_no_more
+  npc "Alright, take this one then..."
+  objbox powering_crystal2 "The skavid gives you a crystal."
+  give powering_crystal2 1
+  end
+
+wt_mad_no_more:
+  npc "I haves no more for you."
+  end
+
+wt_mad_okay:
+  player "Oh, okay then."
+  npc "You be on your way, then."
+  end
+
+wt_enclave:
+  if var progress < 7 -> wt_enclave_minion
+  npc "What do you want?"
+  menu
+    "I want to go in there." -> wt_enclave_go_in
+    "I want to rid the world of ogres." -> wt_enclave_rid
+
+wt_enclave_minion:
+  npc "Stop bothering me, minion!"
+  end
+
+wt_enclave_go_in:
+  if status quest_watchtower done -> wt_enclave_run_past
+  player "I want to go in there."
+  npc "Oh you do, do you? How about 'no'?"
+  engage
+  end
+
+wt_enclave_run_past:
+  mes "The guard looks at you suspiciously..."
+  mes "You run past while the guard is thinking..."
+  tele 2588 9410 0
+  end
+
+wt_enclave_rid:
+  player "I want to rid the world of ogres."
+  npc "You dare mock me, creature!"
+  engage
+  end
+
+wt_enclave_nightshade:
+  if var progress < 7 -> wt_enclave_skavids_first
+  take nightshade 1
+  if var progress == 7 -> wt_enclave_fed
+  goto wt_enclave_burns
+
+wt_enclave_fed:
+  set progress 8
+  goto wt_enclave_burns
+
+wt_enclave_burns:
+  npc "What is this!!! Arrrrgh! I cannot stand this plant! Ahhh, it burns! It burns!!!"
+  mes "You run past the guard while he's busy."
+  tele 2588 9410 0
+  end
+
+wt_enclave_skavids_first:
+  player "I think I had better deal with those skavids first..."
+  end
+
+wt_shaman_entrance:
+  ifnot npc_near enclave_guard 5 -> end
+  npc enclave_guard "No you don't!"
+  end
+
+wt_enclave_exit:
+  tele 2540 3054 0
+  end
+
+wt_yanille_hole:
+  mes "You enter the tunnel."
+  mes "So that's how the skavids are getting into Yanille!"
+  tele 2585 3108 0
+  xp agility 4
+  end
+
+wt_shaman_talk:
+  mes "A magic blast comes from the shaman."
+  mes "You are badly injured by the blast."
+  damage 20
+  npc "Grr! How dare you talk to us. We will destroy you!"
+  end
+
+wt_shaman_weak:
+  mes "There is a small flash..."
+  mes "...but the potion was ineffective."
+  player "Oh no! I better go back to the wizards about this!"
+  end
+
+wt_shaman1_potion:
+  ifnot stat magic >= 14 -> wt_shaman_magic_low
+  set watchtower_shaman_1 1
+  goto wt_shaman_potion
+
+wt_shaman2_potion:
+  ifnot stat magic >= 14 -> wt_shaman_magic_low
+  set watchtower_shaman_2 1
+  goto wt_shaman_potion
+
+wt_shaman3_potion:
+  ifnot stat magic >= 14 -> wt_shaman_magic_low
+  set watchtower_shaman_3 1
+  goto wt_shaman_potion
+
+wt_shaman4_potion:
+  ifnot stat magic >= 14 -> wt_shaman_magic_low
+  set watchtower_shaman_4 1
+  goto wt_shaman_potion
+
+wt_shaman5_potion:
+  ifnot stat magic >= 14 -> wt_shaman_magic_low
+  set watchtower_shaman_5 1
+  goto wt_shaman_potion
+
+wt_shaman6_potion:
+  ifnot stat magic >= 14 -> wt_shaman_magic_low
+  set watchtower_shaman_6 1
+  goto wt_shaman_potion
+
+wt_shaman_potion:
+  mes "There is a bright flash!"
+  mes "The ogre dissolves into spirit form."
+  if var wt_shamans >= 6 -> end
+  add wt_shamans 1
+  if var wt_shamans == 1 -> wt_shaman_one
+  if var wt_shamans == 2 -> wt_shaman_two
+  if var wt_shamans == 3 -> wt_shaman_three
+  if var wt_shamans == 4 -> wt_shaman_four
+  if var wt_shamans == 5 -> wt_shaman_five
+  mes "You hear a scream..."
+  mes "The shaman dissolves before your eyes!"
+  mes "A crystal drops from the hand of the dissappearing ogre!"
+  mes "You snatch it up quickly."
+  take magic_ogre_potion 1
+  give vial_empty 1
+  give powering_crystal3 1
+  end
+
+wt_shaman_magic_low:
+  mes "You need a Magic level of 14 or over to use this potion."
+  end
+
+wt_shaman_one:
+  player "That's one destroyed..."
+  end
+
+wt_shaman_two:
+  player "That's the second one gone..."
+  end
+
+wt_shaman_three:
+  player "That's the next one dealt with..."
+  end
+
+wt_shaman_four:
+  player "There goes another one..."
+  end
+
+wt_shaman_five:
+  player "Thats five, only one more left now..."
+  end
+
+wt_rock_prospect:
+  mes "You examine the rock for ores..."
+  delay 3
+  mes "The rock contains a crystal!"
+  end
+
+wt_rock_mine:
+  if status quest_watchtower done -> wt_rock_cant
+  ifnot var wt_shamans == 6 -> wt_rock_cant
+  if has powering_crystal4 -> wt_rock_have
+  ifnot stat mining >= 40 -> wt_rock_low
+  mes "You swing your pick at the rock..."
+  delay 3
+  mes "A crack appears in the rock and you prize a crystal out."
+  give powering_crystal4 1
+  end
+
+wt_rock_cant:
+  player "I can't touch it... Perhaps it is linked with the shamans in some strange way?"
+  end
+
+wt_rock_have:
+  player "I already have this crystal. There is no benefit to getting another."
+  end
+
+wt_rock_low:
+  mes "You need at least level 40 Mining to mine this rock."
+  end
+
+wt_robe:
+  mes "You search the robe."
+  if has powering_crystal3 -> wt_robe_nothing
+  if status quest_watchtower done -> wt_robe_nothing
+  ifnot var wt_shamans == 6 -> wt_robe_nothing
+  mes "You find a crystal wrapped in the folds of the material."
+  give powering_crystal3 1
+  end
+
+wt_robe_nothing:
+  mes "You find nothing."
+  end
+
+wt_lever:
+  mes "You pull the lever..."
+  ifnot var progress == 11 & has powering_crystal1 & has powering_crystal2 & has powering_crystal3 & has powering_crystal4 -> wt_lever_nothing
+  mes "The magic forcefield activates."
+  take powering_crystal1 all
+  take powering_crystal2 all
+  take powering_crystal3 all
+  take powering_crystal4 all
+  complete
+  if npc_near watchtower_wizard 6 -> wt_lever_wizard
+  end
+
+wt_lever_wizard:
+  npc watchtower_wizard "Marvellous! It works! The town will now be safe."
+  npc watchtower_wizard "Your help was invaluable. Take this payment as a token of my gratitude..."
+  npc watchtower_wizard "Also, let me improve your Magic level for you."
+  npc watchtower_wizard "Here is a special item for you... It's a new spell. Read the scroll and you will be able to teleport yourself here magically..."
+  end
+
+wt_lever_nothing:
+  mes "It had no effect."
+  end
+
+wt_scroll:
+  mesbox "You memorise what is written on the scroll."
+  take watchtowerspell 1
+  mesbox "You can now cast the Watchtower Teleport spell... ...providing you have the required runes and magic level."
+  mes "The scroll crumbles to dust."
+  if var progress >= 14 -> end
+  ifnot status quest_watchtower done -> end
+  set progress 14
+  end
+
+wt_mix_janger_water:
+  if var progress < 9 -> wt_mix_unsure
+  ifnot stat herblore >= 14 -> wt_mix_low
+  take jangerberries 1
+  take vial_water 1
+  give jangervial 1
+  xp herblore 10
+  mes "You mix the jangerberries into the water."
+  end
+
+wt_mix_janger_guam:
+  if var progress < 9 -> wt_mix_unsure
+  ifnot stat herblore >= 14 -> wt_mix_low
+  take jangerberries 1
+  take guamvial 1
+  give guamjangervial 1
+  xp herblore 10
+  mes "You mix the jangerberries into your potion."
+  end
+
+wt_mix_guam_janger:
+  ifnot stat herblore >= 14 -> wt_mix_low
+  mes "You mix the guam leaf into the liquid."
+  mes "You mixed the ingredients incorrectly and the mixure exploded."
+  take guam_leaf 1
+  take jangervial 1
+  give vial_empty 1
+  damage 5
+  end
+
+wt_mix_bones_water:
+  if var progress < 9 -> wt_mix_unsure_bones
+  ifnot stat herblore >= 14 -> wt_mix_low
+  take ground_bat_bones 1
+  take vial_water 1
+  give vial_empty 1
+  player "Oh dear, the mixture has evaporated."
+  end
+
+wt_mix_bones_guam:
+  if var progress < 9 -> wt_mix_unsure_bones
+  ifnot stat herblore >= 14 -> wt_mix_low
+  mes "You mix the ground bones into the liquid."
+  mes "You mixed the ingredients incorrectly and the mixure exploded."
+  take ground_bat_bones 1
+  take guamvial 1
+  give vial_empty 1
+  damage 5
+  end
+
+wt_mix_bones_janger:
+  if var progress < 9 -> wt_mix_unsure_bones
+  ifnot stat herblore >= 14 -> wt_mix_low
+  mes "You mix the ground bones into the liquid."
+  take ground_bat_bones 1
+  take jangervial 1
+  give vial_empty 1
+  damage 5
+  end
+
+wt_mix_potion:
+  ifnot stat herblore >= 14 -> wt_mix_low
+  take ground_bat_bones 1
+  take guamjangervial 1
+  give ogre_potion 1
+  xp herblore 10
+  mes "You mix the ground bones into the liquid."
+  mes "You produce a strong potion."
+  end
+
+wt_mix_unsure:
+  player "Hmm, perhaps I shouldn't mix these together. It might have unpredictable results..."
+  end
+
+wt_mix_unsure_bones:
+  player "Hmmm. Perhaps I shouldn't try and mix these items together. It might have unpredictable results..."
+  end
+
+wt_mix_low:
+  mes "You need a Herblore level of 14 or above to make this potion."
+  end

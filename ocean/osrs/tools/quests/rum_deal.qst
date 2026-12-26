@@ -1,0 +1,1618 @@
+# Rum Deal. Dialogue and mechanics: Void RumDeal.kt, PiratePete.kt, CaptainBraindeath.kt, CaptainDonnie.kt,
+# Davey.kt, Brewer.kt, Luke.kt, ZombieProtester.kt, ZombieSwab.kt; OSRS wiki Rum Deal, Blindweed Patch,
+# Evil spirit, Fever spider, Holy wrench.
+# Progress is cache varp deal_quest (varp 600, endstate 19):
+# 0 unstarted, 1 agreed to help find sword, 2 agreed to slay Barrelor, 3 met Braindeath (no space for seed),
+# 4 given blindweed seed, 5 harvested blindweed, 6 showed blindweed to Braindeath, 7 added blindweed to hopper,
+# 8 sent for stagnant water, 9 collected stagnant water, 10 poured stagnant water in hopper,
+# 11 sent to catch 5 sea creatures, 12 pressurised 5 sea creatures (controls possessed),
+# 13 given wrench to bless and smite controls, 14 banished Evil Spirit, 15 sent to kill Fever Spider,
+# 16 added fever spider body to hopper, 17 brewed swill (output vat ready), 18 gave swill to Donnie (Rabid Jack),
+# 19 complete (2 QP, 7,000 Fishing/Prayer/Farming XP, Holy wrench, Braindeath Island ferry & Fever Spiders).
+# Cabin Fever hook: quest_cabinfever requires quest_rumdeal done (deal_quest >= 19).
+# Engine combat & consumables in world_combat.h / osrs_encounter.h: Fever spider Slayer gloves protection vs
+# 12.5% HP hit + Disease(40), Holy wrench +2% prayer restoration on prayer/super restore/Sanfew potions.
+quest quest_rumdeal
+world deal_slayer_gloves tinderbox bucket_compost bucket_supercompost bucket_ultracompost
+
+var rmd_fish_roll 2
+
+on talk deal_pete -> rmd_pete_mainland
+on talk deal_island_pete -> rmd_pete_island
+
+on talk deal_captian_braindeath -> rmd_braindeath
+on usenpc deal_slugling deal_captian_braindeath -> rmd_bd_slugling
+on usenpc deal_karamthulhu deal_captian_braindeath -> rmd_bd_karamthulhu
+on usenpc deal_spider_body deal_captian_braindeath -> rmd_bd_spider
+
+on talk deal_davey -> rmd_davey
+
+on talk deal_brewer_1 -> rmd_brewer_1
+on talk deal_brewer_2 -> rmd_brewer_2
+on talk deal_brewer_3 -> rmd_brewer_3
+on talk deal_brewer_4 -> rmd_brewer_4
+on talk deal_brewer_5 -> rmd_brewer_5
+on talk deal_brewer_6 -> rmd_brewer_6
+on talk deal_brewer_7 -> rmd_brewer_7
+on talk deal_brewer_8 -> rmd_brewer_8
+
+on talk deal_captian_donnie -> rmd_donnie
+on usenpc deal_bucket_swill deal_captian_donnie -> rmd_donnie
+
+on talk deal_50luke -> rmd_luke
+on usenpc tinderbox deal_50luke -> rmd_luke_tinderbox
+on oploc deal_gate_closed "Open" -> rmd_luke_gate
+
+on talk deal_zombie_protester_1 -> rmd_protester
+on talk deal_zombie_protester_2 -> rmd_protester
+on talk deal_zombie_protester_3 -> rmd_protester
+on talk deal_zombie_protester_4 -> rmd_protester
+on talk deal_zombie_protester_5 -> rmd_protester
+on talk deal_zombie_protester_6 -> rmd_protester
+
+on talk deal_pirate_a -> rmd_swab_a_talk
+on talk deal_pirate_b -> rmd_swab_b_talk
+on talk deal_pirate_c -> rmd_swab_c_talk
+on talk deal_pirate_d -> rmd_swab_d_talk
+on talk deal_pirate_e -> rmd_swab_e_talk
+on talk deal_pirate_f -> rmd_swab_f_talk
+on opnpc deal_pirate_a "Intimidate" -> rmd_swab_a_intim
+on opnpc deal_pirate_b "Intimidate" -> rmd_swab_b_intim
+on opnpc deal_pirate_c "Intimidate" -> rmd_swab_c_intim
+on opnpc deal_pirate_d "Intimidate" -> rmd_swab_d_intim
+on opnpc deal_pirate_e "Intimidate" -> rmd_swab_e_intim
+on opnpc deal_pirate_f "Intimidate" -> rmd_swab_f_intim
+
+on oploc deal_stairs_bottom "Climb-up" at 2151 5109 0 -> rmd_stair_n_up
+on oploc deal_stairs_top "Climb-down" at 2153 5109 1 -> rmd_stair_n_down
+on oploc deal_stairs_bottom "Climb-up" at 2163 5088 0 -> rmd_stair_se_up
+on oploc deal_stairs_top "Climb-down" at 2163 5088 1 -> rmd_stair_se_down
+on oploc deal_stairs_bottom "Climb-up" at 2149 5088 0 -> rmd_stair_sm_up
+on oploc deal_stairs_top "Climb-down" at 2149 5088 1 -> rmd_stair_sm_down
+on oploc deal_stairs_bottom "Climb-up" at 2137 5088 0 -> rmd_stair_sw_up
+on oploc deal_stairs_top "Climb-down" at 2137 5088 1 -> rmd_stair_sw_down
+on oploc deal_stairs_bottom "Climb-up" at 2129 5094 0 -> rmd_stair_w_up
+on oploc deal_stairs_top "Climb-down" at 2129 5096 1 -> rmd_stair_w_down
+on oploc deal_ladder_up "Climb-up" at 2139 5105 0 -> rmd_lad_nw_up
+on oploc deal_laddertop "Climb-down" at 2139 5105 1 -> rmd_lad_nw_down
+on oploc deal_ladder_up "Climb-up" at 2163 5092 1 -> rmd_lad_attic_up
+on oploc deal_laddertop "Climb-down" at 2163 5092 2 -> rmd_lad_attic_down
+
+on oploc deal_broomcupboard "Open" -> rmd_cupboard_open
+on oploc deal_broomcupboard_open "Shut" -> rmd_cupboard_shut
+on oploc deal_broomcupboard_open "Search" -> rmd_cupboard_search
+
+on oploc deal_overgrown_patch "Inspect" -> rmd_patch_trashed
+on oploc deal_blindweed_weeds3 "Inspect" -> rmd_patch_inspect_weeds
+on oploc deal_blindweed_weeds2 "Inspect" -> rmd_patch_inspect_weeds
+on oploc deal_blindweed_weeds1 "Inspect" -> rmd_patch_inspect_weeds
+on oploc deal_blindweed_empty "Inspect" -> rmd_patch_inspect_empty
+on oploc deal_blindweed_seed "Inspect" -> rmd_patch_inspect_growing
+on oploc deal_blindweed_fullygrown "Inspect" -> rmd_patch_inspect_grown
+on useloc rake deal_blindweed_weeds3 -> rmd_patch_rake_3
+on useloc rake deal_blindweed_weeds2 -> rmd_patch_rake_2
+on useloc rake deal_blindweed_weeds1 -> rmd_patch_rake_1
+on useloc deal_blindweed_seed deal_blindweed_empty -> rmd_patch_plant
+on useloc bucket_compost deal_blindweed_empty -> rmd_patch_compost
+on useloc bucket_supercompost deal_blindweed_empty -> rmd_patch_compost
+on useloc bucket_ultracompost deal_blindweed_empty -> rmd_patch_compost
+on oploc deal_blindweed_fullygrown "Pick" -> rmd_patch_pick
+
+on useloc deal_blindweed deal_hopper -> rmd_hopper_blindweed
+on useloc deal_stagnant_bucket deal_hopper -> rmd_hopper_water
+on useloc deal_spider_body deal_hopper -> rmd_hopper_spider
+
+on useloc bucket_empty deal_stagnant -> rmd_stagnant_fill
+on opheld deal_stagnant_bucket "Empty" -> rmd_stagnant_empty
+
+on opheld fishbowl_net "Untangle" -> rmd_fishbowl_untangle
+on useheld fishbowl_empty big_net -> rmd_fishbowl_combine
+on opnpc deal_squid "Fish" -> rmd_fish_spot
+
+on useloc deal_slugling deal_pressure -> rmd_barrel_slug
+on useloc deal_karamthulhu deal_pressure -> rmd_barrel_karam
+on oploc deal_pressure "Count" -> rmd_barrel_count
+on oploc deal_lever_down "Pull" -> rmd_lever_not_ready
+on oploc deal_lever_up "Pull" -> rmd_lever_pull
+
+on useloc deal_wrench_blessed deal_brew_control_spin -> rmd_smite_controls
+on kill deal_evil_spirit -> rmd_evil_spirit_kill
+
+on kill deal_fever_spiders1 -> rmd_fever_spider_kill
+
+on oploc deal_brewvat_tap "Turn" -> rmd_tap_turn
+on useloc bucket_empty deal_brewvat_tap -> rmd_tap_bucket
+
+# ---- Braindeath Island Stairs and Ladders ----
+
+rmd_stair_n_up:
+  tele 2153 5108 1
+  end
+
+rmd_stair_n_down:
+  tele 2150 5109 0
+  end
+
+rmd_stair_se_up:
+  tele 2163 5089 1
+  end
+
+rmd_stair_se_down:
+  tele 2166 5088 0
+  end
+
+rmd_stair_sm_up:
+  tele 2149 5089 1
+  end
+
+rmd_stair_sm_down:
+  tele 2152 5088 0
+  end
+
+rmd_stair_sw_up:
+  tele 2137 5089 1
+  end
+
+rmd_stair_sw_down:
+  tele 2140 5088 0
+  end
+
+rmd_stair_w_up:
+  tele 2130 5096 1
+  end
+
+rmd_stair_w_down:
+  tele 2129 5093 0
+  end
+
+rmd_lad_nw_up:
+  tele 2138 5105 1
+  end
+
+rmd_lad_nw_down:
+  tele 2138 5105 0
+  end
+
+rmd_lad_attic_up:
+  tele 2162 5092 2
+  end
+
+rmd_lad_attic_down:
+  tele 2162 5092 1
+  end
+
+# ---- Pirate Pete (Port Phasmatys & Braindeath Island) ----
+
+rmd_pete_mainland:
+  if var progress == 0 -> rmd_pete_start
+  if var progress == 1 -> rmd_pete_stage1
+  if var progress == 2 -> rmd_pete_stage2
+  player "Do I know you?"
+  npc "Yes, you owe me some money."
+  npc "Want a lift to Braindeath Island?"
+  player "Well, possibly, but could I go to Mos Le'Harmless instead?"
+  npc "Nope. It's Braindeath island or nothing. Interested?"
+  menu
+    "Okay!" -> rmd_pete_to_island
+    "Not now" -> rmd_pete_not_now
+    "Why do I get a headache every time I see you?" -> rmd_pete_headache
+    "Are you any relation to Party Pete?" -> rmd_pete_party
+
+rmd_pete_island:
+  player "Do I know you?"
+  npc "Yes, you owe me some money."
+  npc "Want a lift to Port Phasmatys?"
+  menu
+    "Okay!" -> rmd_pete_to_mainland
+    "Not now" -> rmd_pete_not_now
+    "Why do I get a headache every time I see you?" -> rmd_pete_headache
+    "Are you any relation to Party Pete?" -> rmd_pete_party
+
+rmd_pete_to_island:
+  player "Okay!"
+  npc "Well I'll be more than happy to..."
+  npc "Egad! Did you see that?"
+  player "What? Where?"
+  delay 2
+  tele 2162 5114 1
+  player "Ooooh... my head..."
+  npc "Are you ok? You, errr... hit your head on my oars while I was rowing over. Twice."
+  player "Wow... I'm lucky I wasn't seriously hurt!"
+  end
+
+rmd_pete_to_mainland:
+  player "Okay!"
+  npc "Err... sure..."
+  player "Why are you looking over my shoulder?"
+  delay 2
+  tele 3680 3536 0
+  player "Ooooh... my head..."
+  npc "Are you ok? You, errr... slipped and fell down some stairs."
+  player "Wow... I'm lucky I wasn't seriously hurt!"
+  end
+
+rmd_pete_not_now:
+  player "I'm getting an awful headache talking to you. Any idea why?"
+  npc "No idea whatsoever."
+  end
+
+rmd_pete_headache:
+  player "Why do I get a headache every time I see you?"
+  npc "Well, it's possibly the weight of all of your expensive items giving you a sore back."
+  npc "As a doctor I can tell you that sometimes a bad back can manifest as a headache."
+  player "You're a doctor?"
+  npc "I'm on a break."
+  npc "Regardless, I can tell you that if you hand me your most expensive items, then the pain will disappear."
+  npc "CoughonceyouturnaroundagainCough!"
+  end
+
+rmd_pete_party:
+  player "Are you any relation to Party Pete?"
+  npc "Yes I am, he's my cousin."
+  player "Well, you don't sound too happy about it. What happened?"
+  npc "Well, I arranged with all my friends to have a party at his place."
+  npc "But then I humiliated myself by trying to dance with the knights."
+  npc "All of them collapsed on me in a horrific, jangling pile."
+  npc "I tried to salvage the night by having all the balloons come down..."
+  player "So what happened?"
+  npc "I didn't know that someone had swapped the balloons with cannonballs!"
+  npc "The casualties were horrific... That was the worst fifth birthday party in the history of the world."
+  player "I'm sure it wasn't that bad."
+  npc "Not according to the Official History of Gielinor! Every edition... the pictures bring it all back..."
+  player "Ouch..."
+  end
+
+rmd_pete_start:
+  player "Hello there!"
+  npc "Mornin'."
+  ifnot status quest_zogreflesheaters done -> rmd_pete_no_reqs
+  ifnot status quest_priestinperil done -> rmd_pete_no_reqs
+  ifnot stat slayer >= 42 -> rmd_pete_no_reqs
+  npc "Hey...you're an adventurer, right?"
+  player "Yes I am!"
+  player "Got any quests for me?"
+  npc "Yeah, I do, as a matter of fact! (Ahem.)"
+  npc "I am a poor, dispossessed nobleman, forced by circumstance to lurk in the middle of nowhere, soliciting help from passers-by."
+  npc "You see, my fiendish half-brother has seized my estates and forced me into exile."
+  npc "The simple lemon farmers suffer under his tyrannous yoke, and only a brave adventurer can lift his iron boot from the neck of the poor."
+  npc "To reclaim my lands I will need to have my family sword returned to me so that I may present it as proof of my rulership."
+  npc "Will you help me find my family sword?"
+  menu
+    "Yes!" -> rmd_pete_yes_sword
+    "No." -> rmd_pete_no_sword
+
+rmd_pete_no_reqs:
+  player "Got any quests?"
+  npc "I may have a quest, but you don't look like you'd be able handle the kind of monsters I have problems with."
+  end
+
+rmd_pete_no_sword:
+  player "No, I don't think I'll help you out this time."
+  goto rmd_pete_heroic
+
+rmd_pete_yes_sword:
+  player "Yes! Your uncorroborated sob story has touched my heart. When do we set off?"
+  set progress 1
+  npc "You'll help! Wonderful!"
+  npc "But, alas, my half brother has a powerful ally, the mighty demon... Err... Barrelor!"
+  npc "Yes, the mighty, fearsome, tall, deadly, oaken, round demon Barrelor the Destroyer."
+  player "Barrelor?"
+  npc "That's what I said! Barrelor is an awesome opponent, and to reclaim my family sword you will need to defeat him, for he guards it within the deadly Trapped Pit of Barrelor."
+  npc "Wanna give it a shot?"
+  menu
+    "Of course, I fear no demon!" -> rmd_pete_yes_barrelor
+    "Not a chance, this sounds too dangerous." -> rmd_pete_no_barrelor
+
+rmd_pete_no_barrelor:
+  player "Not a chance, this sounds too dangerous."
+  goto rmd_pete_heroic
+
+rmd_pete_stage1:
+  player "Had any luck finding someone to slay the demon?"
+  npc "What? Oh! Yes! The demon, with the oppression and stuff! No, not yet. Why?"
+  menu
+    "Because I came to offer to help." -> rmd_pete_yes_barrelor
+    "No reason." -> rmd_pete_no_reason
+
+rmd_pete_yes_barrelor:
+  player "Of course, I fear no demon!"
+  set progress 2
+  npc "Atta lad! When I am reinstated in my rightful place, I will not be a very wealthy man, as my half-brother has squandered my family fortune."
+  npc "However, I will gladly give you every bent penny of what is left, and starve in the gutter with my many adorable children if you say you will help me."
+  menu
+    "Nonsense! Keep the money!" -> rmd_pete_set_off
+    "Great, I'll take the cash in used coins please." -> rmd_pete_cash
+
+rmd_pete_cash:
+  player "Great, I'll take the cash in used coins please."
+  npc "Er..."
+  goto rmd_pete_heroic
+
+rmd_pete_stage2:
+  player "Hello again!"
+  npc "Oh, it's you again. So, what brings you down here today?"
+  menu
+    "I've decided to help you for free." -> rmd_pete_set_off
+    "No reason." -> rmd_pete_no_reason
+
+rmd_pete_no_reason:
+  player "No reason. I was just in the area and I thought I would ask."
+  npc "I see..."
+  goto rmd_pete_heroic
+
+rmd_pete_heroic:
+  npc "Look, I think I'll wait here for someone a little more... you know... heroic."
+  end
+
+rmd_pete_set_off:
+  player "Nonsense! Keep the money! I will dispose of this evil half-brother of yours and leave you what little money is left to feed your family."
+  npc "Wonderful! Just pick up your diversion and we'll leave!"
+  player "What diversion?"
+  delay 2
+  mes "Ow!"
+  tele 2144 5108 1
+  npc deal_captian_braindeath "Arrr... 'Tis lookin' bleak..."
+  npc deal_pete "Good news Cap'n! I found us a hero down by the docks! They were willing to help out some random stranger with a good enough sob story, so I smacked them with a bottle and rowed them over."
+  npc deal_captian_braindeath "Brilliant! The island's location will remain a secret! Bring 'em here and wake 'em up. We may make it through this yet..."
+  end
+
+# ---- Captain Braindeath ----
+
+rmd_braindeath:
+  if var progress == 2 -> rmd_bd_intro
+  if var progress == 3 -> rmd_bd_seed_retry
+  if var progress == 5 -> rmd_bd_deliver_blindweed
+  if var progress == 7 -> rmd_bd_next_water
+  if var progress == 10 -> rmd_bd_next_slugs
+  if var progress == 12 -> rmd_bd_slug_shock
+  if var progress == 14 -> rmd_bd_final_ingredient
+  if var progress == 16 -> rmd_bd_brew
+  if var progress == 17 -> rmd_bd_donnie_not_yet
+  if var progress == 18 -> rmd_bd_donnie_done
+  if var progress >= 19 -> rmd_bd_post_quest
+  player "So..."
+  menu
+    "What exactly do you want me to do?" -> rmd_bd_reminder
+    "Why do you talk like a pirate?" -> rmd_bd_why_pirate
+    "So what do you make here anyway?" -> rmd_bd_what_make
+
+rmd_bd_intro:
+  npc "Are ye alright, lad?"
+  player "Ohhhh... My head... It feels like someone has smacked me one with a bottle..."
+  npc "Arr... Those devils gave ye a nasty knock when ye came to aid us. But now yer here we'll run those evil brain-eatin' dogs off the island fer good!"
+  player "What? What is going on here? I can't seem to remember anything beyond chatting to a man at the docks."
+  npc "Arr. Well, lad, that would be Pete, one of my men. When ye arrived ye took a nasty knock to the head, so ye probably don't remember agreein' to help us out. But I swear to ye that ye did."
+  player "Okay... I'll buy that. So where am I, and what is going on?"
+  npc "Yer on Braindeath Island! Ye are standin' in the brewery of Cap'n Braindeath, purveyor of the most vitriolic alcoholic beverages in the world!"
+  npc "These be dark times, though, lad. See, a week ago we awoke to find ourselves beseiged by zombie pirates protesting outside!"
+  player "...protesting?"
+  npc "Arr, lad! Day and night they seek to break our will with their chantin', and their singin' and their passive resistance!"
+  player "So, what do you want me to do?"
+  npc "Well, me and the lads got our heads together and decided that if we can get their Cap'n drunk enough, perhaps they'll stop protestin'."
+  npc "First of all, we need someone to go out the front and grow us some Blindweed. 'Tis one of the ingredients of our 'rum'."
+  npc "The only problem is that those rottin' fiends have torn up and destroyed all but one of the Blindweed Patches."
+  ifnot slots >= 1 -> rmd_bd_intro_full
+  give deal_blindweed_seed 1
+  set progress 4
+  npc "Here, lad. I'll give ye the seed you'll need fer growin' the herb. Help yerself to the gardenin' equipment in the basement."
+  npc "I'll warn ye again that those devils are sat right on top of the patch. Try hecklin' 'em from a distance. Those Swabs may talk a good fight, but if ye can put a scare in 'em they'll keep out of yer way!"
+  end
+
+rmd_bd_intro_full:
+  set progress 3
+  npc "Well, I have some Blindweed seeds fer ye. When ye have some free space fer them, come and talk to me."
+  end
+
+rmd_bd_seed_retry:
+  ifnot slots >= 1 -> rmd_bd_seed_still_full
+  give deal_blindweed_seed 1
+  set progress 4
+  npc "Finally, lad! Here, take this seed and grow us some Blindweed. Ye can help yerself to the gardenin' equipment in the basement, just be quick about it!"
+  npc "Try hecklin' 'em from a distance. Those Swabs may talk a good fight, but if ye can put a scare in 'em they'll keep out of yer way!"
+  end
+
+rmd_bd_seed_still_full:
+  npc "Well, I need ye to go grow me some Blindweed, but ye are carryin' too much stuff fer me to give ye the seed."
+  end
+
+rmd_bd_deliver_blindweed:
+  if has deal_blindweed -> rmd_bd_has_blindweed
+  player "Captain... I grew some blindweed but then I lost it..."
+  npc "There there, lad. 'Tis all right."
+  ifnot slots >= 1 -> rmd_bd_blindweed_full
+  give deal_blindweed 1
+  set progress 6
+  npc "Here, I've been savin' some fer an emergency. Go shove that in the Intake Hopper, and try not ter lose this lot!"
+  end
+
+rmd_bd_blindweed_full:
+  npc "Clear a little space from yer pack first though, lad, or ye'll be hard pressed to hold it."
+  end
+
+rmd_bd_has_blindweed:
+  player "Here! I have your Blindweed!"
+  npc "Splendid, lad! Go shove it in the Intake Hopper upstairs. We'll beat them zombies yet! Arr!"
+  set progress 6
+  end
+
+rmd_bd_next_water:
+  player "Well, that takes care of the Blindweed. What now?"
+  npc "Well, now ye've shoved the Blindweed into the mix, what we need is a bucket of stagnant water."
+  player "Where can I get some of that?"
+  npc "It's up the mountain to the north. Well, 'tis technically a volcano, but ye get the general idea."
+  npc "All ye have to do is get past the keen-eyed lookout that's been spottin' my men when I send 'em."
+  player "When is it ever..."
+  npc "Don't ferget yer bucket!"
+  set progress 8
+  if has bucket_empty -> end
+  ifnot slots >= 1 -> end
+  give bucket_empty 1
+  end
+
+rmd_bd_next_slugs:
+  player "So is that everything?"
+  npc "No, lad, next ye'll need to go outside and catch five loads of Sluglings fer the brew."
+  player "What? Sluglings? That's disgusting! Why Sluglings?"
+  npc "'Cos, lad they're one of our super-secret ingredients! Yer not too susceptible to mind control are ye lad? Because they have been known te, well, influence people every now and again."
+  if status quest_seaslug done -> rmd_bd_seaslug_line
+  npc "I'm sure ye've got nothing te worry about!"
+  goto rmd_bd_slugs_cont
+
+rmd_bd_seaslug_line:
+  player "They aren't related to those Seaslugs are they?"
+  npc "Aye they're related! Tis a good job they'll starve if they tried te eat yer brains!"
+  goto rmd_bd_slugs_cont
+
+rmd_bd_slugs_cont:
+  player "So what should I do with these Sluglings anyway?"
+  npc "Well, ye shove them in the Pressure Barrel in the attic. And then ye... Pressurise 'em."
+  player "Pressurise them?!"
+  npc "Look, we don't have all day, get movin'."
+  set progress 11
+  if has fishbowl_net -> rmd_bd_has_net
+  ifnot slots >= 1 -> rmd_bd_net_full
+  give fishbowl_net 1
+  npc "Here. Ye'll need this to catch them. Just dunk it in the water. Oh, and if ye haul up some squiddy-looking things, don't hesitate to shove 'em in the barrel too."
+  end
+
+rmd_bd_has_net:
+  npc "Arr! I see ye've already got a fishbowl in a net. Just dunk it in the water."
+  end
+
+rmd_bd_net_full:
+  npc "Ye'll be needin' a fishbowl in a big net to help ye catch them slimy little blighters. Pity ye ain't got any free space to carry one."
+  end
+
+rmd_bd_slug_shock:
+  player "How could I kill my sluggy brethren...?"
+  npc "Snap out of it, lad! Yer in slug-shock!"
+  player "What? Who? Gah! Sorry about that."
+  npc "No problem. Well, now ye have just one more ingredient to grab from the basement, and then we can get this 'rum' flowin'!"
+  npc "Hold yer horses, lad! While ye was off gallivantin' with yer slimy aquatic playmates, the 'rum' achieved spiritual critical mass. To put it in terms ye'll understand: the brewin' equipment is possessed."
+  player "Possessed!"
+  npc "Don't ye worry yerself about it! This happens all the time."
+  set progress 13
+  ifnot slots >= 1 -> rmd_bd_wrench_full
+  give deal_wrench 1
+  npc "Give the controls a couple of belts with this wrench. One of the lads did a little priestin' on the side before he came here. Get him to bless it and ye'll do fine."
+  end
+
+rmd_bd_wrench_full:
+  npc "We've got a special item fer dealin' with this problem. Dump some of that stuff yer carryin' and I'll hand it over!"
+  end
+
+rmd_bd_final_ingredient:
+  npc "Well, now that ye've got that spirit out of there ye can dump in the final ingredient."
+  player "And that is?"
+  npc "We need the body of a diseased Fever Spider!"
+  player "Remind me never to drink anything you have ever made. Or touched."
+  npc "When yer quite done flappin' yer lips, go down into the basement and whack spiders until ye find a fever spider body. Shove it in the hopper, and then we're in business."
+  set progress 15
+  if worn deal_slayer_gloves -> rmd_bd_gloves_worn
+  if has deal_slayer_gloves -> rmd_bd_gloves_inv
+  npc "Ye may want to hop back to the mainland and see a Slayer Master. These Fever Spiders carry a nasty disease, and ye'll need a pair of Slayer Gloves on to not catch it!"
+  end
+
+rmd_bd_gloves_worn:
+  npc "I see yer already wearin' some Slayer Gloves. That'll keep the Fever Spiders from gnawin' yer hands off!"
+  end
+
+rmd_bd_gloves_inv:
+  npc "Ye'll be wanting to put them Slayer Gloves of yours on before ye head off lad, as those Fever Spiders carry a nasty disease."
+  end
+
+rmd_bd_brew:
+  player "Well, I stuck your spider in the hopper, what now?"
+  npc "Now ye stand well back and watch the glory of brewin' at its best!"
+  delay 3
+  set deal_multi_hopper 2
+  player "Is that it?"
+  npc "Aye lad! Now get outside and feed that stuff to the pirates. Try givin' it to the Captain, he's in charge. Get him bladdered and the rest will fall!"
+  if has bucket_empty -> rmd_bd_brew_has_bucket
+  ifnot slots >= 1 -> rmd_bd_brew_no_space
+  give bucket_empty 1
+  set progress 17
+  npc "Here, ye'll need to use one of these. The rum tends to eat through almost everything else."
+  end
+
+rmd_bd_brew_has_bucket:
+  set progress 17
+  npc "Ye'll need to use that bucket of yours. Most stuff can't stand bein' in contact with our 'rum' fer too long."
+  end
+
+rmd_bd_brew_no_space:
+  set progress 17
+  npc "Oh, and don't try using anything but a bucket. Our 'rum' tends to eat through stuff."
+  end
+
+rmd_bd_donnie_not_yet:
+  npc "So, what did he say?"
+  player "Who?"
+  npc "The Cap'n!"
+  player "Oh! I haven't spoken to him yet!"
+  npc "Well, get a move on! And don't ferget the 'rum'!"
+  end
+
+rmd_bd_donnie_done:
+  npc "So, what did he say?"
+  player "Not much that was coherent. Who is Rabid Jack?"
+  npc "Rabid Jack! THE Rabid Jack! Egad... I haven't heard that name... before."
+  player "So, who is he?"
+  npc "Dunno lad. Almost as if I aren't changing subjects, well done!"
+  npc "With those rottin' dogs legless they'll never keep fighting us now, so we've decided to stay here and keep the 'rum' flowin'!"
+  npc "Thanks, lad. We'd never have managed without ye!"
+  set deal_barrel 0
+  set deal_slug 0
+  set deal_thulhu 0
+  set deal_multi_hopper 2
+  set deal_farming 0
+  set deal_multi_pirate_a 1
+  set deal_multi_pirate_b 1
+  set deal_multi_pirate_c 1
+  set deal_multi_pirate_d 1
+  set deal_multi_pirate_e 1
+  set deal_multi_pirate_f 1
+  ifnot owns deal_wrench_blessed -> rmd_bd_give_wrench_and_complete
+  complete
+  end
+
+rmd_bd_give_wrench_and_complete:
+  give deal_wrench_blessed 1
+  complete
+  end
+
+rmd_bd_post_quest:
+  npc "Fancy some 'rum', lad? It's still fresh. Well, fresh-ish..."
+  player "No... I think I'll pass."
+  end
+
+rmd_bd_reminder:
+  if var progress == 4 -> rmd_bd_rem_4
+  if var progress == 6 -> rmd_bd_rem_6
+  if var progress == 8 -> rmd_bd_rem_8
+  if var progress == 9 -> rmd_bd_rem_9
+  if var progress == 11 -> rmd_bd_rem_11
+  if var progress == 13 -> rmd_bd_rem_13
+  if var progress == 15 -> rmd_bd_rem_15
+  end
+
+rmd_bd_rem_4:
+  npc "Arr, well I want ye to get outside and grow some Blindweed."
+  if var deal_farming >= 4 -> rmd_bd_rem_4_planted
+  if has deal_blindweed_seed -> end
+  player "And what happens if I lose the seed?"
+  npc "Then I'll have ye flogged, hung, slapped with a haddock and sent back out there to fight the zombie hordes with little more than harsh language!"
+  ifnot slots >= 1 -> rmd_bd_rem_4_full
+  give deal_blindweed_seed 1
+  npc "Arr... Here, lad. Just take this and get goin'!"
+  end
+
+rmd_bd_rem_4_planted:
+  npc "Ye'll need ter keep an eye on yer plants, lad. Wouldn't want them pirates to trample all over 'em, would ye?"
+  end
+
+rmd_bd_rem_4_full:
+  npc "Come back and see me when ye ain't loaded down with stuff, and I'll give ye another."
+  end
+
+rmd_bd_rem_6:
+  npc "I want ye to go put yer Blindweed in the intake hopper, and to be sharp about it!"
+  if has deal_blindweed -> end
+  player "And what happens if I lose the Blindweed between here and the intake hopper?"
+  npc "Gah! Yer nothin' better than a sea-slug wearin', lilly-legged, bandy-livered landlubber!"
+  ifnot slots >= 1 -> rmd_bd_rem_6_full
+  give deal_blindweed 1
+  npc "Here, I was savin' a little fer an emergency, so take this and shove it in the hopper before I bung ye in there and turn the handle!"
+  end
+
+rmd_bd_rem_6_full:
+  npc "I've got a little put aside fer an emergency. Drop some of that junk yer carryin', and come see me to get it."
+  end
+
+rmd_bd_rem_8:
+  npc "To get off yer lazy behind and head out to the stagnant lake on top of the volcano. Chop chop, lad."
+  if has bucket_empty -> rmd_bd_rem_8_end
+  ifnot slots >= 1 -> rmd_bd_rem_8_end
+  give bucket_empty 1
+  goto rmd_bd_rem_8_end
+
+rmd_bd_rem_8_end:
+  npc "Don't ferget yer bucket!"
+  end
+
+rmd_bd_rem_9:
+  npc "I want ye to go pour yer bucket into yonder hopper. Take yer time, lad, we're only bein' besieged by zombies."
+  if has deal_stagnant_bucket -> end
+  player "Err... Captain... on my way over to the hopper some big boy stole the bucket and ran away..."
+  npc "Give me strength! If ye weren't so good at distractin' the zombies I'd skin ye alive!"
+  ifnot slots >= 1 -> rmd_bd_rem_9_full
+  give deal_stagnant_bucket 1
+  npc "Take this bucket and pour it into the hopper. If ye don't get it right this time I'll have yer guts fer garters!"
+  end
+
+rmd_bd_rem_9_full:
+  npc "Well, 'tis a good job I saved a little, isn't it? Now get rid of something so I can give it to ye."
+  end
+
+rmd_bd_rem_11:
+  npc "I want ye to go outside and catch five sea creatures from the squid fishin' spot. When ye've grabbed them, jam 'em in the barrel in the attic and pressurise 'em."
+  if has fishbowl_net -> end
+  player "How am I supposed to catch these things? And if I don't have one?"
+  if has big_net -> rmd_bd_rem_11_has_net
+  if has fishbowl_empty -> rmd_bd_rem_11_has_bowl
+  npc "Why, I oughta..."
+  ifnot slots >= 1 -> rmd_bd_rem_11_full
+  give fishbowl_net 1
+  npc "Here! Try not ter lose this one! These things don't grow on trees, ye know."
+  end
+
+rmd_bd_rem_11_has_net:
+  if has fishbowl_empty -> end
+  ifnot slots >= 1 -> rmd_bd_rem_11_full
+  give fishbowl_empty 1
+  npc "Yer lucky all my precious fish died last week, lad. Take this and wrap it in that net, then go grab some Sluglings!"
+  end
+
+rmd_bd_rem_11_has_bowl:
+  npc "Gah! I don't believe it!"
+  ifnot slots >= 1 -> rmd_bd_rem_11_full
+  give big_net 1
+  npc "Here, wrap this around yer fishbowl and get back out there!"
+  end
+
+rmd_bd_rem_11_full:
+  npc "Come see me when yer not so laden down. I've got another one fer ye if ye need it."
+  end
+
+rmd_bd_rem_13:
+  npc "I want ye to go clear the Evil Spirit out of the brewin' controls. Use the wrench I gave ye, but get it blessed first."
+  if has deal_wrench_blessed -> rmd_bd_rem_13_holy
+  if has deal_wrench -> end
+  player "I said, what if I've lost the wrench?"
+  ifnot slots >= 1 -> rmd_bd_rem_13_full
+  give deal_wrench 1
+  npc "Arr! I'd get more work out of a minty flavoured brick! If ye lose this one I'll have ye turned inside out, covered with spiders and turned rightside in so they'll eat ye alive!"
+  player "Steady on!"
+  end
+
+rmd_bd_rem_13_holy:
+  npc "I see ye've got the wrench good and blessed, so go whack the controls till the Evil Spirit pops out."
+  end
+
+rmd_bd_rem_13_full:
+  npc "Look, I've got another wrench, but ye don't have any free space fer it. Come back when ye do."
+  end
+
+rmd_bd_rem_15:
+  if has deal_spider_body -> rmd_bd_rem_15_body
+  if worn deal_slayer_gloves -> rmd_bd_gloves_worn
+  npc "I want ye to go kill a Fever Spider and jam its body in the hopper. Whenever yer ready, lad."
+  end
+
+rmd_bd_rem_15_body:
+  npc "I want ye to jam that body into the hopper and come see me. Arr! Yer not as slow as I took ye fer!"
+  end
+
+rmd_bd_why_pirate:
+  player "Why do you talk like a pirate? Didn't you tell me you were an alchemist?"
+  npc "Arr, lad, 'tis true. However, 'tis also true that I stumbled across the basic recipe fer my most potent of brews in a terrible alchemical accident."
+  npc "It seems the fumes from that first batch of me 'rum' burned out the tiny, specialised part of me brain that tells me not to talk like a pirate."
+  player "That sounds utterly impossible!"
+  npc "Arr! That be what I told them!"
+  end
+
+rmd_bd_what_make:
+  player "So what do you make here anyway?"
+  npc "'Rum', lad! The finest, most potent, most flammable and most debilitatin' 'rum' in the whole of Gielinor!"
+  npc "Technically, what we're brewin' here is Artificially Produced Hyper Condensed Sweetened 'Rum' Flavour Distillate. Want a drop?"
+  player "No thanks... I think I'll skip it for now."
+  end
+
+rmd_bd_slugling:
+  player "The slugs are talking to me... They tell me to do bad things..."
+  npc "Gimme that!"
+  mesbox "The Captain takes the Slugling and stamps on it until it stops squirming, then hands it back."
+  player "Egad... what just happened?"
+  npc "What happened is ye were messin' about with Sluglings! Don't ye have anything better to do?"
+  end
+
+rmd_bd_karamthulhu:
+  npc "Gah! Get that slimy thing away from me!"
+  end
+
+rmd_bd_spider:
+  npc "What are ye doin', lad? I want ye to shove that in the hopper, not in me face! Ye just can't get good help these days..."
+  end
+
+# ---- Davey (Holy Wrench Blessing & Replacement) ----
+
+rmd_davey:
+  if var progress == 13 -> rmd_davey_bless
+  if var progress >= 19 -> rmd_davey_post
+  player "Hello!"
+  npc "'Ello guv."
+  player "Why are you not helping out the others?"
+  npc "Well you see, guv, I've got these unshakable religious convictions. I used to do a bit of the old priestin' on the side."
+  npc "All that priestin' left me with an unshakable faith in three things: the power of good over evil, the true glory of the human spirit, and that I ain't goin out there with those things runnin' around."
+  end
+
+rmd_davey_bless:
+  player "You used to be a priest, right?"
+  npc "I didn't nick anything, guv. I've got twenty people who'll swear blind I was..."
+  player "Never mind. I need some help with the spirit in the brewing equipment."
+  if has deal_wrench_blessed -> rmd_davey_already
+  ifnot has deal_wrench -> rmd_davey_no_wrench
+  player "Could you bless this wrench for me?"
+  ifnot boosted prayer >= 47 -> rmd_davey_low_prayer
+  npc "I might well do. Remember, only the first one's free."
+  npc "Dominoes Ad Nauseum, Romanes Eunt Domus. Sorted."
+  player "Is that it?"
+  npc "Oh, you want the full package deal. All right. Brace yourself."
+  swap deal_wrench deal_wrench_blessed
+  delay 3
+  player "Groovy. Thanks!"
+  npc "No problem, guv. Good luck with your little problem. You might find that little wrench worth hanging on to after you're done with the Spirit."
+  npc "Well, it may not look much, but you'll find that you might need a few less prayer potions if you have it in your pack, if you know what I mean."
+  player "Well, no. I don't know what you mean, but I'm sure I'll find out!"
+  end
+
+rmd_davey_already:
+  npc "You mean more help? I've already blessed one wrench for you, that should be enough."
+  end
+
+rmd_davey_no_wrench:
+  npc "Well, I'll bless something for you if you need it, but just don't spread it around that I'm giving out freebies."
+  end
+
+rmd_davey_low_prayer:
+  npc "Nope. You don't strike me as being... devout, you know? Your holy aura, it's a little shoddy, if you catch my drift."
+  npc "You need a Prayer of 47."
+  player "Oh! Well why didn't you just say so?"
+  npc "I might have had a bit of an overestimation problem guv. I'm sure it won't happen again."
+  end
+
+rmd_davey_post:
+  if owns deal_wrench_blessed -> rmd_davey_post_has
+  npc "Ello again guv. I take it you're here about the wrench?"
+  player "What? The Holy Wrench? But I lost it somewhere..."
+  npc "Well guv, maybe that's what I want you to think."
+  ifnot slots >= 1 -> rmd_davey_post_full
+  give deal_wrench_blessed 1
+  npc "There you go. I've kept it nice and holy for you."
+  player "Thanks..."
+  end
+
+rmd_davey_post_has:
+  npc "Ello again guv. How's things?"
+  player "Good! Everything seems to have worked out ok."
+  npc "I'm sure it'll stay that way so long as you don't know it's missing."
+  player "What?"
+  npc "Nothin' guv, you just have a nice day."
+  end
+
+rmd_davey_post_full:
+  npc "As soon as you've got somewhere to put it I'll hand it over. I'll keep it nice and holy until then."
+  end
+
+# ---- Brewers (1..8) ----
+
+rmd_brewer_1:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br1_holy
+  if var progress == 13 -> rmd_br1_ask
+  if var progress >= 19 -> rmd_br1_post
+  player "So... how are you holding up?"
+  npc "Who are you? You're one of THEM aren't you!"
+  player "O...kay... walking away now, smiling and not making eye contact."
+  end
+rmd_br1_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "Oooh... It's so shiny..."
+  end
+rmd_br1_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "What possible plan could involve a priest and a wrench?"
+  end
+rmd_br1_post:
+  player "Hello there!"
+  npc "I don't know what your game is, but I know you're one of THEM!"
+  player "But I just saved you!"
+  npc "The voices tell me different. It's all part of a plot! Confess!"
+  end
+
+rmd_brewer_2:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br2_holy
+  if var progress == 13 -> rmd_br2_ask
+  if var progress >= 19 -> rmd_br2_post
+  player "So... how are you holding up?"
+  npc "Game over, man! Game over!"
+  player "Errr... keep up the good work."
+  end
+rmd_br2_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "(Sob) It's so beautiful..."
+  end
+rmd_br2_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "What? Are you gonna build some strange mechanical priest to save us? What if it runs riot? We'll all be killed!"
+  end
+rmd_br2_post:
+  player "Hello there!"
+  npc "Have they gone yet? What are we gonna do now, huh?"
+  player "In your case I would say relax."
+  end
+
+rmd_brewer_3:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br3_holy
+  if var progress == 13 -> rmd_br3_ask
+  if var progress >= 19 -> rmd_br3_post
+  player "So... how are you holding up?"
+  npc "Very well, considering that I've been crawling into the corner to cry whenever nobody is looking."
+  player "Wow... I always thought pirates were tough..."
+  end
+rmd_br3_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "I am not worthy to gaze upon it!"
+  end
+rmd_br3_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "Well good luck. If you find any spare trousers please pass them my way."
+  end
+rmd_br3_post:
+  player "Hello there!"
+  npc "Hello yourself! Fine... I think you going over there would be for the best!"
+  end
+
+rmd_brewer_4:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br4_holy
+  if var progress == 13 -> rmd_br4_ask
+  if var progress >= 19 -> rmd_br4_post
+  player "So... how are you holding up?"
+  npc "Don't sneak up on me like that! Don't you know there's a war on? I've spent most of my time in the toilet to be honest."
+  end
+rmd_br4_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "I can feel the aura of Wrenchly Power radiating from it!"
+  end
+rmd_br4_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "Well the usual combo is an old priest and a young priest, but whatever floats your boat lad."
+  end
+rmd_br4_post:
+  player "Hello there!"
+  npc "Hello yerself Landlubber! Overall everything is good!"
+  end
+
+rmd_brewer_5:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br5_holy
+  if var progress == 13 -> rmd_br5_ask
+  if var progress >= 19 -> rmd_br5_post
+  player "So... how are you holding up?"
+  npc "Don't talk to me! If I play this right, I can sell you lot out and make it to the mainland!"
+  end
+rmd_br5_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "Take it away, I am not worthy to be in its Wrenchly presence."
+  end
+rmd_br5_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "What are you going to do to that priest? No, wait, I don't want to know."
+  end
+rmd_br5_post:
+  player "Hello there!"
+  npc "Hello there, brave hero, in whom I had total confidence! On a completely unrelated note, I would steer clear of Hungry Frank for a while."
+  end
+
+rmd_brewer_6:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br6_holy
+  if var progress == 13 -> rmd_br6_ask
+  if var progress >= 19 -> rmd_br6_post
+  player "So... how are you holding up?"
+  npc "No school today mother, my brain hurts real baaaad... I no sleep in many, many, many days."
+  end
+rmd_br6_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "Wow... I don't feel tired any more..."
+  end
+rmd_br6_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "Try Davey, he might have seen it."
+  player "Thanks!"
+  npc "His giant, green, inflatable dwarf might be able to tell you where one is as well."
+  end
+rmd_br6_post:
+  player "So... got any sleep yet?"
+  npc "My brain is no longer capable of sleep. I was gonna try and will myself dead."
+  player "Right... good luck with that."
+  end
+
+rmd_brewer_7:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br7_holy
+  if var progress == 13 -> rmd_br7_ask
+  if var progress >= 19 -> rmd_br7_post
+  player "So... how are you holding up?"
+  npc "How do I know you're not one of them?"
+  player "Well, the way I'm breathing could give it away."
+  npc "That means nothing! NOTHING!"
+  end
+rmd_br7_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "Such power!"
+  end
+rmd_br7_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "If this is some sort of secret zombie code then I don't get it."
+  end
+rmd_br7_post:
+  player "Hello there!"
+  npc "Well you proved that you're probably not a zombie. So what are you then? A ghoul? A vampire?"
+  player "I'm not any form of undead!"
+  end
+
+rmd_brewer_8:
+  if var progress == 13 & has deal_wrench_blessed -> rmd_br8_holy
+  if var progress == 13 -> rmd_br8_ask
+  if var progress >= 19 -> rmd_br8_post
+  player "So... how are you holding up?"
+  npc "Very well. Oh Guthix, who am I kidding? We're all gonna die!"
+  end
+rmd_br8_holy:
+  player "Bask in the glory of my Holy Wrench!"
+  npc "We're saved!"
+  end
+rmd_br8_ask:
+  player "I'm looking for a priest. And a wrench."
+  npc "Well I can't help you there. What if they get me while I sleep? I don't wanna die!"
+  end
+rmd_br8_post:
+  player "Hello there!"
+  npc "You saved us! Huzzah!"
+  end
+
+# ---- 50% Luke and Luke's Gate ----
+
+rmd_luke:
+  player "Are you all right?"
+  npc "Who goes there? Arr! A landlubber! Begone afore I take my cutlass to ye!"
+  player "That's not a cutlass. I think it's a twig."
+  npc "Ye cheeky begger! I was wavin' my finger at ye! Just 'cos me body happens to be 50% wood does not mean I'm heartless."
+  menu
+    "What happened to you?" -> rmd_luke_what
+    "How flammable are you?" -> rmd_luke_flammable
+    "So what is going on here anyway?" -> rmd_luke_going_on
+
+rmd_luke_what:
+  player "What happened to you?"
+  npc "Well, it all starts with this albatross... Wait, never mind. I fell from the crows nest onto two coral reefs, so the shipwright carved me half a body out of Witchwood Planks."
+  npc "So, that be the tale of how I managed to lose precisely 50% of my body."
+  player "There there."
+  end
+
+rmd_luke_flammable:
+  player "So how flammable are you?"
+  npc "What kind of a question is that?"
+  player "A rather rude, personal one?"
+  npc "Ye've got that right!"
+  end
+
+rmd_luke_going_on:
+  player "So what is going on here anyway?"
+  npc "Ye expect me to talk?"
+  player "No Mr. Luke, I expect you to die!"
+  npc "Hah! I'm one step ahead of ye! Look, lad I'm not tellin' ye a thing! So clear out while ye still can!"
+  end
+
+rmd_luke_tinderbox:
+  npc "Don't make me angry! Ye'll not like me when I'm angry!"
+  end
+
+rmd_luke_gate:
+  if side north -> rmd_luke_gate_in
+  npc deal_50luke "Arr! Tryin' ter get away eh? Well ye'll never sneak past me, I'm the best lookout this crew has ever seen!"
+  if var progress < 8 -> rmd_luke_gate_fail
+  player "Oh my! Is that a genuine 3rd Age Diversion?"
+  npc deal_50luke "Where?"
+  pass
+  end
+
+rmd_luke_gate_fail:
+  player "Err... look... an astonishing... thing. There. Behind you."
+  npc deal_50luke "Ye'll have te do better than that, landlubber!"
+  end
+
+rmd_luke_gate_in:
+  npc deal_50luke "Hey! What are you doing out there? Cap'n Donnie said no livin' landlubbers were allowed out of the compound. So get yerself back in here, or yer for it!"
+  pass
+  end
+
+# ---- Zombie Protesters and Zombie Swabs ----
+
+rmd_protester:
+  if var progress >= 18 -> rmd_protester_drunk
+  player "Excuse me, but..."
+  npc "Arr!"
+  player "Is there any way you could..."
+  npc "ARRR!"
+  player "Is there anyone else I could..."
+  npc "Arrrrrrrrrr!!!"
+  player "Fiiine..."
+  end
+
+rmd_protester_drunk:
+  npc "Arrrr! Tis yerself! Have a drink!"
+  player "Errr... Arrr! I will in a sec, I've just got to, err, plunder some landlubbers..."
+  npc "Good huntin'!"
+  end
+
+rmd_swab_a_talk:
+  if var deal_multi_pirate_a == 0 -> rmd_swab_no_talk
+  npc "Arr! Do what ye like, just don't hurt my face!"
+  end
+
+rmd_swab_b_talk:
+  if var deal_multi_pirate_b == 0 -> rmd_swab_no_talk
+  npc "(Gulp) Be there anything ye want, sir?"
+  end
+
+rmd_swab_c_talk:
+  if var deal_multi_pirate_c == 0 -> rmd_swab_no_talk
+  npc "Be there anything I can say to get out of here undead?"
+  end
+
+rmd_swab_d_talk:
+  if var deal_multi_pirate_d == 0 -> rmd_swab_no_talk
+  npc "Arrgh! It's him! Run fer it lads!"
+  end
+
+rmd_swab_e_talk:
+  if var deal_multi_pirate_e == 0 -> rmd_swab_no_talk
+  npc "No! Not the flyswatter! I'll be good!"
+  end
+
+rmd_swab_f_talk:
+  if var deal_multi_pirate_f == 0 -> rmd_swab_no_talk
+  npc "Egad! 'Tis him!"
+  end
+
+rmd_swab_no_talk:
+  mes "I don't think he wants to talk to you."
+  end
+
+rmd_swab_already:
+  mes "I don't think he will be causing any more trouble."
+  end
+
+rmd_swab_a_intim:
+  if var deal_multi_pirate_a == 1 -> rmd_swab_already
+  player "Hey you!"
+  npc "Arr! Prepare to die!"
+  mesbox "We interrupt this insult to bring you this soothing picture of a kitten. Normal service will be resumed shortly. Thank you for your patience."
+  set deal_multi_pirate_a 1
+  player "...meaning you'll need a dozen Ogres and a team of highly skilled surgeons to remove them!"
+  npc "That be the most intimidatin' thing I've ever heard! I'm not messin' with you!"
+  end
+
+rmd_swab_b_intim:
+  if var deal_multi_pirate_b == 1 -> rmd_swab_already
+  player "Hey you!"
+  npc "Yer a deadman, sez I!"
+  mesbox "We interrupt this insult to bring you this soothing picture of a kitten. Normal service will be resumed shortly. Thank you for your patience."
+  set deal_multi_pirate_b 1
+  player "...leading to the eventual, violent explosion of those organs!"
+  npc "That be the most intimidatin' thing I've ever heard! I'm not messin' with you!"
+  end
+
+rmd_swab_c_intim:
+  if var deal_multi_pirate_c == 1 -> rmd_swab_already
+  player "Hey you!"
+  npc "Yer brave, but stupid!"
+  mesbox "We interrupt this insult to bring you this soothing picture of a kitten. Normal service will be resumed shortly. Thank you for your patience."
+  set deal_multi_pirate_c 1
+  player "...and then I'll use a wrench to remove the handles, so you'll see it every time you cough!"
+  npc "That be the most intimidatin' thing I've ever heard! I'm not messin' with you!"
+  end
+
+rmd_swab_d_intim:
+  if var deal_multi_pirate_d == 1 -> rmd_swab_already
+  player "Hey you!"
+  npc "Hahahaha! Yer goin ter die!"
+  mesbox "We interrupt this insult to bring you this soothing picture of a kitten. Normal service will be resumed shortly. Thank you for your patience."
+  set deal_multi_pirate_d 1
+  mes "He seems to have vanished... you must have scared him off."
+  npcdel
+  end
+
+rmd_swab_e_intim:
+  if var deal_multi_pirate_e == 1 -> rmd_swab_already
+  player "Hey you!"
+  npc "Who? Me?"
+  mesbox "We interrupt this insult to bring you this soothing picture of a kitten. Normal service will be resumed shortly. Thank you for your patience."
+  set deal_multi_pirate_e 1
+  mes "He seems to have vanished... you must have scared him off."
+  npcdel
+  end
+
+rmd_swab_f_intim:
+  if var deal_multi_pirate_f == 1 -> rmd_swab_already
+  player "Hey you!"
+  npc "Hey yerself, landlubber!"
+  mesbox "We interrupt this insult to bring you this soothing picture of a kitten. Normal service will be resumed shortly. Thank you for your patience."
+  set deal_multi_pirate_f 1
+  player "...so that you will know exactly what time it is due to the horrible pain in your earlobes!"
+  npc "That be the most intimidatin' thing I've ever heard! I'm not messin' with you!"
+  end
+
+# ---- Basement Tool Cupboard ----
+
+rmd_cupboard_open:
+  locchange deal_broomcupboard deal_broomcupboard_open 4 500
+  end
+
+rmd_cupboard_shut:
+  locchange deal_broomcupboard_open deal_broomcupboard 4 1
+  end
+
+rmd_cupboard_search:
+  mesbox "There is a tangle of rusty old farming equipment in here."
+  menu "What would you like to take?"
+    "A rake" -> rmd_cup_rake
+    "A seed dibber" -> rmd_cup_dibber
+    "A watering can" -> rmd_cup_can
+    "All of the above!" -> rmd_cup_all
+
+rmd_cup_rake:
+  if has rake -> rmd_cup_has_rake
+  ifnot slots >= 1 -> rmd_cup_full
+  give rake 1
+  mesbox "You take an old rake."
+  end
+
+rmd_cup_has_rake:
+  mesbox "You can't find another rake. Good job you already have one."
+  end
+
+rmd_cup_dibber:
+  if has dibber -> rmd_cup_has_dibber
+  ifnot slots >= 1 -> rmd_cup_full
+  give dibber 1
+  mesbox "You take an old seed dibber."
+  end
+
+rmd_cup_has_dibber:
+  mesbox "The only dibber you find has a bent dibbing bit. You should use the one you have."
+  end
+
+rmd_cup_can:
+  if has watering_can_0 -> rmd_cup_has_can
+  ifnot slots >= 1 -> rmd_cup_full
+  give watering_can_0 1
+  mesbox "You take an old watering can."
+  end
+
+rmd_cup_has_can:
+  mesbox "You can't find any watering cans without holes in them, so you decide to use your own."
+  end
+
+rmd_cup_all:
+  if has watering_can_0 & has rake & has dibber -> rmd_cup_all_has
+  ifnot slots >= 1 -> rmd_cup_full
+  ifnot has rake -> rmd_cup_all_rake
+  goto rmd_cup_all_check_dibber
+
+rmd_cup_all_rake:
+  give rake 1
+  goto rmd_cup_all_check_dibber
+
+rmd_cup_all_check_dibber:
+  if has dibber -> rmd_cup_all_check_can
+  ifnot slots >= 1 -> rmd_cup_all_done
+  give dibber 1
+  goto rmd_cup_all_check_can
+
+rmd_cup_all_check_can:
+  if has watering_can_0 -> rmd_cup_all_done
+  ifnot slots >= 1 -> rmd_cup_all_done
+  give watering_can_0 1
+  goto rmd_cup_all_done
+
+rmd_cup_all_done:
+  mesbox "You help yourself to what you need."
+  end
+
+rmd_cup_all_has:
+  mesbox "The remaining stuff seems fused together in a lump of spiky, tetanus-inducing rust. Best leave it alone for now."
+  end
+
+rmd_cup_full:
+  mesbox "You do not have any free space for these items."
+  end
+
+# ---- Blindweed Patch ----
+
+rmd_patch_trashed:
+  mes "The soil here is too poor to farm on."
+  end
+
+rmd_patch_inspect_weeds:
+  mes "This is a Blindweed patch. The patch needs weeding."
+  end
+
+rmd_patch_inspect_empty:
+  mes "This is a Blindweed patch. The patch is empty and weeded."
+  end
+
+rmd_patch_inspect_growing:
+  mes "This is a Blindweed patch. Something is growing here."
+  end
+
+rmd_patch_inspect_grown:
+  mes "This is a Blindweed patch. The Blindweed is fully grown and ready to pick."
+  end
+
+rmd_patch_rake_3:
+  delay 3
+  set deal_farming 1
+  xp farming 4
+  delay 3
+  set deal_farming 2
+  xp farming 4
+  delay 3
+  set deal_farming 3
+  xp farming 4
+  mes "You rake the Blindweed patch clear of weeds."
+  end
+
+rmd_patch_rake_2:
+  delay 3
+  set deal_farming 2
+  xp farming 4
+  delay 3
+  set deal_farming 3
+  xp farming 4
+  mes "You rake the Blindweed patch clear of weeds."
+  end
+
+rmd_patch_rake_1:
+  delay 3
+  set deal_farming 3
+  xp farming 4
+  mes "You rake the Blindweed patch clear of weeds."
+  end
+
+rmd_patch_compost:
+  mes "The soil in this patch is so poor that this will not make any difference."
+  end
+
+rmd_patch_plant:
+  ifnot stat farming >= 40 -> rmd_patch_low_farm
+  ifnot has dibber -> rmd_patch_no_dibber
+  take deal_blindweed_seed 1
+  set deal_farming 4
+  xp farming 32
+  mes "You plant a blindweed seed in the patch."
+  queue 500 rmd_blindweed_grow
+  end
+
+rmd_patch_low_farm:
+  mes "You need to be a level 40 Farmer to do that."
+  end
+
+rmd_patch_no_dibber:
+  mes "You need a seed dibber to plant seeds."
+  end
+
+rmd_blindweed_grow:
+  ifnot var deal_farming == 4 -> end
+  set deal_farming 5
+  mes "I wonder how my Blindweed is coming along..."
+  end
+
+rmd_patch_pick:
+  ifnot slots >= 1 -> rmd_patch_pick_full
+  give deal_blindweed 1
+  xp farming 45
+  set deal_farming 3
+  mes "You harvest the Blindweed."
+  if var progress == 4 -> rmd_patch_picked_advance
+  end
+
+rmd_patch_picked_advance:
+  set progress 5
+  end
+
+rmd_patch_pick_full:
+  mes "You do not have enough inventory space to pick the Blindweed."
+  end
+
+# ---- Intake Hopper ----
+
+rmd_hopper_blindweed:
+  ifnot var progress == 6 -> rmd_nothing
+  set progress 7
+  delay 1
+  mes "You stuff the Blindweed into the Hopper."
+  take deal_blindweed 1
+  delay 2
+  end
+
+rmd_hopper_water:
+  ifnot var progress == 9 -> rmd_nothing
+  set progress 10
+  delay 1
+  mes "You dump the water into the hopper."
+  take deal_stagnant_bucket 1
+  give bucket_empty 1
+  delay 5
+  end
+
+rmd_hopper_spider:
+  ifnot var progress == 15 -> rmd_nothing
+  set progress 16
+  delay 1
+  mes "You cram the diseased Fever Spider body into the hopper."
+  take deal_spider_body 1
+  delay 2
+  end
+
+rmd_nothing:
+  mes "Nothing interesting happens."
+  end
+
+# ---- Stagnant Water ----
+
+rmd_stagnant_fill:
+  take bucket_empty 1
+  give deal_stagnant_bucket 1
+  mes "You scoop up a bucket of the stagnant water."
+  delay 3
+  if var progress == 8 -> rmd_stagnant_advance
+  end
+
+rmd_stagnant_advance:
+  set progress 9
+  end
+
+rmd_stagnant_empty:
+  take deal_stagnant_bucket 1
+  give bucket_empty 1
+  mes "You empty the bucket."
+  end
+
+# ---- Fishbowl & Net, Squid Fishing, Pressure Barrel & Lever ----
+
+rmd_fishbowl_untangle:
+  ifnot slots >= 1 -> rmd_fishbowl_untangle_full
+  mes "You unwrap the net from the fishbowl."
+  take fishbowl_net 1
+  give fishbowl_empty 1
+  give big_net 1
+  end
+
+rmd_fishbowl_untangle_full:
+  mes "You do not have enough space to unwrap the net from the fishbowl."
+  end
+
+rmd_fishbowl_combine:
+  mes "You wrap the net around the empty bowl."
+  take fishbowl_empty 1
+  take big_net 1
+  give fishbowl_net 1
+  end
+
+rmd_fish_spot:
+  ifnot var progress == 11 -> rmd_fish_no_time
+  ifnot stat fishing >= 50 -> rmd_fish_low_lvl
+  ifnot has fishbowl_net -> rmd_fish_no_gear
+  ifnot slots >= 1 -> rmd_fish_full
+  mes "You dunk the bowl in the water..."
+  delay 4
+  roll rmd_fish_roll 3
+  if var rmd_fish_roll == 1 -> rmd_fish_karam
+  set rmd_fish_roll 0
+  mes "...and you catch some Sluglings!"
+  give deal_slugling 1
+  end
+
+rmd_fish_karam:
+  set rmd_fish_roll 0
+  mes "...and you catch a Karamthulhu!"
+  give deal_karamthulhu 1
+  end
+
+rmd_fish_no_time:
+  mes "You don't think you have time for fishing."
+  end
+
+rmd_fish_low_lvl:
+  mes "You cannot fish here, you need a Fishing level of at least 50."
+  end
+
+rmd_fish_no_gear:
+  mes "You do not have the correct equipment to fish here."
+  end
+
+rmd_fish_full:
+  mes "You do not have any free space for anything that you will catch!"
+  end
+
+rmd_barrel_slug:
+  ifnot var progress == 11 -> rmd_nothing
+  if var deal_barrel >= 5 -> rmd_barrel_full_slug
+  add deal_barrel 1
+  add deal_slug 1
+  mes "You stuff the squirming Sluglings into the barrel."
+  take deal_slugling 1
+  delay 2
+  end
+
+rmd_barrel_full_slug:
+  mes "You don't think you can stuff any more Sluglings in there."
+  end
+
+rmd_barrel_karam:
+  ifnot var progress == 11 -> rmd_nothing
+  if var deal_barrel >= 5 -> rmd_barrel_full_karam
+  add deal_barrel 1
+  add deal_thulhu 1
+  mes "You stuff the squirming Karamthulhu into the barrel."
+  take deal_karamthulhu 1
+  delay 2
+  end
+
+rmd_barrel_full_karam:
+  mes "You don't think you can stuff any more Karamthulhu in there."
+  end
+
+rmd_barrel_count:
+  if var deal_barrel == 0 -> rmd_barrel_empty
+  mes "There are assorted sea creatures squirming in this barrel."
+  end
+
+rmd_barrel_empty:
+  mes "This barrel is empty and smells nasty."
+  end
+
+rmd_lever_not_ready:
+  mes "You do not yet have five sea creatures in the barrel!"
+  end
+
+rmd_lever_pull:
+  ifnot var deal_barrel == 5 -> rmd_lever_not_ready
+  set deal_barrel 0
+  set deal_slug 0
+  set deal_thulhu 0
+  mes "You pressurise the assorted sea creatures."
+  delay 2
+  set progress 12
+  set deal_multi_hopper 1
+  delay 2
+  end
+
+# ---- Brewing Controls & Evil Spirit ----
+
+rmd_smite_controls:
+  ifnot var progress == 13 -> rmd_nothing
+  mes "You raise your wrench on high and smite the controls mightily!"
+  delay 2
+  mes "The Evil Spirit is forced from the controls!"
+  spawnfor deal_evil_spirit 800
+  end
+
+rmd_evil_spirit_kill:
+  set deal_multi_hopper 0
+  if var progress == 13 -> rmd_evil_spirit_advance
+  mes "You have banished the Evil Spirit!"
+  end
+
+rmd_evil_spirit_advance:
+  set progress 14
+  mes "You have banished the Evil Spirit!"
+  end
+
+# ---- Fever Spider Kill ----
+
+rmd_fever_spider_kill:
+  ifnot var progress == 15 -> end
+  drop deal_spider_body 1
+  end
+
+# ---- Output Tap & Captain Donnie ----
+
+rmd_tap_turn:
+  if var progress >= 18 -> rmd_tap_done
+  ifnot var progress == 17 -> rmd_nothing
+  ifnot has bucket_empty -> rmd_nothing
+  take bucket_empty 1
+  give deal_bucket_swill 1
+  mes "You carefully fill the bucket with the foul-smelling swill."
+  end
+
+rmd_tap_bucket:
+  if var progress >= 18 -> rmd_tap_done
+  ifnot var progress == 17 -> rmd_tap_empty
+  take bucket_empty 1
+  give deal_bucket_swill 1
+  mes "You carefully fill the bucket with the foul-smelling swill."
+  end
+
+rmd_tap_empty:
+  mes "The vat is empty."
+  end
+
+rmd_tap_done:
+  mes "You thankfully have no need to do that any more."
+  end
+
+rmd_donnie:
+  if has deal_bucket_swill & var progress == 17 -> rmd_donnie_first
+  if has deal_bucket_swill -> rmd_donnie_repeat
+  npc "Arr! What be ye wantin?"
+  player "I, err, came to..."
+  menu
+    "Tell you to leave." -> rmd_donnie_leave
+    "Ask what you wanted." -> rmd_donnie_want
+    "Join your crew." -> rmd_donnie_join
+
+rmd_donnie_leave:
+  player "I have come to tell you to leave."
+  npc "Hahahahahahahahahahahahaha! Gadzooks lad, that be the funniest thing I've heard all day! Stop lad! I'll shatter me ribs!"
+  end
+
+rmd_donnie_want:
+  player "I've come to ask you what you want."
+  npc "Whadda we want? 'Rum'! When do we want it? Now! If ye were to give us 'rum' we'd kill ye quickly, as opposed to over a few weeks."
+  player "Oh..."
+  end
+
+rmd_donnie_join:
+  player "I've come to join your crew! Arr! Shiver me mainbraces!"
+  npc "Well, ye'll be glad to know that after that little performance I'd be glad to have ye on me crew! Course, I'll have te kill ye first."
+  npc "After we take the island I'll have the boss haul yer body to the temple and... Err, never mind. Ferget I said anything."
+  end
+
+rmd_donnie_first:
+  npc "Be that the finest, most abrasive 'rum' I've ever smelled?"
+  player "Yes! That it be!"
+  npc "Hand it over or I'll run ye through!"
+  take deal_bucket_swill 1
+  set progress 18
+  set deal_multi_pirate_a 1
+  set deal_multi_pirate_b 1
+  set deal_multi_pirate_c 1
+  set deal_multi_pirate_d 1
+  set deal_multi_pirate_e 1
+  set deal_multi_pirate_f 1
+  mesbox "The Captain drinks the 'rum' as quickly as possible."
+  npc "Arr. Ye be a good lad, fer a filthy livin' landlubber."
+  player "So... I take it your boss will be pleased?"
+  npc "Arr, that he will. I'll tell... Wait a minute... Arr, ye tricky dog! Ye tried to trick old Donnie!"
+  npc "Besides, Rabid Jack would have my hide if I told ye it were him that sent me!"
+  player "I'm sure he would. Good job you caught me out, eh!"
+  npc "Aye! Now get ye gone, and don't return without more 'rum'!"
+  end
+
+rmd_donnie_repeat:
+  npc "Hey you! I can smell the 'rum' on ye! If it isn't in my belly by the time I count ter three, I'll have ye flogged!"
+  take deal_bucket_swill 1
+  mesbox "Donnie drinks the 'rum' like it is water."
+  npc "Arrr... that hits the spot..."
+  end

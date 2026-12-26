@@ -1,0 +1,1127 @@
+# Creature of Fenkenstrain. Dialogue: wiki Transcript:Creature of Fenkenstrain (truth); mechanics: Void CreatureOfFenkenstrain.kt,
+# DrFenkenstrain.kt, GardenerGhost.kt, LordRologarth.kt and 2009scape creatureoffenkenstrain (verified against live cache).
+# Progress is cache varbit creatureoffenkenstrain (13715 on varp 3403, endstate 9): 1 signpost read, 2 hired (body parts), 3 sewing
+# (needle and 5 thread), 4 conductor, 5 creature alive, 6 tower key given, 7 creature convinced, 9 done. Cache varp fenk_quest (399)
+# drives the multinpc/multiloc views: 0..7 Dr Fenkenstrain downstairs and Fenkenstrain's Monster in the tower, 3 corpse on fenk_table_multi,
+# 8 Dr Fenkenstrain hidden in the tower and Lord Rologarth downstairs. Cache varbits on fenk_flags track body parts, needle/thread, memorial
+# star amulet (fenk_coffin), clock letter, gardener intro and unlocked doors (kept post-quest so the Experiment cave and tower stay open).
+# The level 51 Experiment (fenk_experiment_1) drops fenk_mausoleum_key via drops_generated.h and is spared via hitnpc once the key is held
+# or the cavern unlocked. The conductor is cast at any furnace via the skill row (Silver bar + Conductor mould, Crafting 20, 50 XP, 3 ticks).
+# Not built: the Gardener Ghost walking to his grave as a follower (his dialogue gives the name and grave hint; Ed Lestwit's grave at
+# 3608,3491 is diggable once hired), the zombie head Easter egg, the Construction 59 bridge shortcut to the mausoleum island.
+# Rewards: wiki Creature of Fenkenstrain: 2 QP, 1,000 Thieving XP (cache row), Ring of Charos (reclaimable by pickpocketing Fenkenstrain).
+quest quest_creatureoffenkenstrain
+reward ring_of_charos 1
+world amulet_of_ghostspeak amulet_of_ghostspeak_enchanted spade coins needle thread bronzecraftwire fenk_conductor
+
+area cf_brain_table 3492 3474 3492 3474 0
+area cf_grave_torso 3501 3575 3503 3576 0
+area cf_grave_arms 3504 3576 3504 3578 0
+area cf_grave_legs 3505 3575 3507 3576 0
+area cf_grave_head 3607 3490 3609 3492 0
+
+on oploc fenk_signpost "Read" -> cf_signpost
+on opobj fenk_brain "Take" -> cf_take_brain
+on talk fenk_fenkenstrain_model -> cf_fenk_talk
+on opnpc fenk_fenkenstrain_model "Pickpocket" -> cf_fenk_pickpocket
+on usenpc fenk_arms fenk_fenkenstrain_model -> cf_fenk_use_arms
+on usenpc fenk_legs fenk_fenkenstrain_model -> cf_fenk_use_legs
+on usenpc fenk_torso fenk_fenkenstrain_model -> cf_fenk_use_torso
+on usenpc fenk_head_full fenk_fenkenstrain_model -> cf_fenk_use_head
+on usenpc fenk_head_empty fenk_fenkenstrain_model -> cf_fenk_use_head_empty
+on usenpc fenk_brain fenk_fenkenstrain_model -> cf_fenk_use_brain
+on usenpc fenk_conductor fenk_fenkenstrain_model -> cf_fenk_use_conductor
+on talk fenk_gardener -> cf_gardener
+on talk fenk_creature_model -> cf_monster
+on talk fenk_creature_model_2 -> cf_rologarth_done
+on hitnpc fenk_experiment_1 -> cf_exp_hit
+
+on oploc fenk_bookcase "Search" at 3542 3558 1 -> cf_west_bookcase
+on oploc fenk_bookcase "Search" at 3555 3558 1 -> cf_east_bookcase
+on oploc fenk_bookcase "Search" -> cf_plain_bookcase
+on useheld fenk_marble_amulet fenk_obsidian_amulet -> cf_star_amulet
+on useheld fenk_brain fenk_head_empty -> cf_fill_head
+
+on useloc fenk_star_amulet fenk_coffin at 3578 3527 0 -> cf_memorial_amulet
+on oploc fenk_coffin "Search" at 3578 3527 0 -> cf_memorial_search_east
+on oploc fenk_coffin "Search" -> cf_memorial_search_plain
+on oploc fenk_coffin "Push" at 3578 3527 0 -> cf_memorial_push_east
+on oploc fenk_coffin "Push" at 3505 3571 0 -> cf_memorial_push_island
+on oploc fenk_coffin "Push" -> cf_memorial_push_plain
+
+on oploc fenk_mausoleum_door "Open" -> cf_cavern_door
+on useloc fenk_mausoleum_key fenk_mausoleum_door -> cf_cavern_door
+on oploc ladder_from_cellar_directional "Climb-up" at 3504 9970 0 -> cf_mausoleum_ladder
+on oploc fenk_chest_open "Search" -> cf_cavern_chest
+on oploc fenk_chest_open "Close" -> cf_cavern_chest_close
+
+on oploc fenk_grave "Read" at 3502 3576 0 -> cf_read_rolomere
+on oploc fenk_grave "Read" at 3504 3577 0 -> cf_read_rolovanne
+on oploc fenk_grave "Read" at 3506 3576 0 -> cf_read_rologray
+on oploc fenk_grave "Read" -> cf_read_unknown
+on oploc fenk_grave_poor "Read" at 3608 3491 0 -> cf_read_ed
+on oploc fenk_grave_poor "Read" at 3593 3509 0 -> cf_read_elena
+on oploc fenk_grave_poor "Read" at 3594 3491 0 -> cf_read_isla
+on oploc fenk_grave_poor "Read" at 3585 3497 0 -> cf_read_marabella
+on oploc fenk_grave_poor "Read" -> cf_read_unknown
+
+on oploc fenk_grave "Dig" at 3502 3576 0 -> cf_dig_torso
+on oploc fenk_grave "Dig" at 3504 3577 0 -> cf_dig_arms
+on oploc fenk_grave "Dig" at 3506 3576 0 -> cf_dig_legs
+on oploc fenk_grave "Dig" -> cf_dig_empty_check
+on oploc fenk_grave_poor "Dig" at 3608 3491 0 -> cf_dig_head
+on oploc fenk_grave_poor "Dig" -> cf_dig_empty_check
+
+on oploc fenk_shed_door "Open" -> cf_shed_door
+on useloc fenk_shed_key fenk_shed_door -> cf_shed_door
+on oploc fenk_broomcupboard "Open" -> cf_cupboard_open
+on oploc fenk_broomcupboard_open "Search" -> cf_cupboard_search
+on oploc fenk_broomcupboard_open "Shut" -> cf_cupboard_shut
+on oploc fenk_canepile "Take-from" -> cf_canepile
+on useheld fenk_cane fenk_brush0 -> cf_extend_0
+on useheld fenk_cane fenk_brush1 -> cf_extend_1
+on useheld fenk_cane fenk_brush2 -> cf_extend_2
+on useheld fenk_cane fenk_brush3 -> cf_extend_3
+on useloc fenk_brush1 fenk_fireplace -> cf_sweep_short
+on useloc fenk_brush2 fenk_fireplace -> cf_sweep_short
+on useloc fenk_brush3 fenk_fireplace at 3544 3555 1 -> cf_sweep_west
+on useloc fenk_brush3 fenk_fireplace -> cf_sweep_other
+
+on oploc fenk_door "Open" at 3549 3543 1 -> cf_balcony_door
+on oploc fenk_door_mirror "Open" at 3548 3543 1 -> cf_balcony_door
+on oploc fenk_conductor_broken "Repair" -> cf_repair_conductor
+on useloc fenk_conductor fenk_conductor_broken -> cf_repair_conductor
+on oploc fenk_tower_door "Open" -> cf_tower_door
+on useloc fenk_tower_key fenk_tower_door -> cf_tower_door
+
+on oploc fenk_clock "Wind" -> cf_clock
+on opheld fenk_letter "Read" -> cf_read_letter
+
+cf_signpost:
+  if status quest_creatureoffenkenstrain done -> cf_signpost_done
+  if var fenk_quest >= 1 -> cf_signpost_filled
+  if var progress >= 1 -> cf_signpost_wanted
+  ifnot status quest_priestinperil done -> cf_signpost_wanted
+  ifnot status quest_restlessghost done -> cf_signpost_wanted
+  menu "Start the Creature of Fenkenstrain quest?"
+    "Yes." -> cf_signpost_start
+    "No." -> end
+
+cf_signpost_start:
+  set fenk_read_signpost 1
+  set progress 1
+  goto cf_signpost_wanted
+
+cf_signpost_wanted:
+  mesbox "The signpost has a note pinned onto it. The note says: '----Braindead Butler Wanted---- Gravedigging skills essential - Hunchback advantageous See Dr Fenkenstrain at the castle NE of Canifis'"
+  end
+
+cf_signpost_filled:
+  mesbox "The signpost has a note pinned onto it. The note says: '~~~Braindead Butler Position Filled~~~ ****No Further Applicants Please****'"
+  end
+
+cf_signpost_done:
+  mesbox "The signpost has a note pinned onto it. The note says: 'AAARRGGGHHHHH!!!!!'"
+  end
+
+cf_take_brain:
+  ifnot loc_in cf_brain_table -> cf_brain_pickup
+  if has fenk_brain -> cf_brain_already
+  npc werewolfinnkeeper "You're interested in our speciality, I see. Would you like to buy some?"
+  player "What exactly is in the jar?"
+  npc werewolfinnkeeper "Pickled brain, my friend. Only 50 gold to you."
+  player "Err...pickled brain from what animal?"
+  npc werewolfinnkeeper "Animal? Don't be disgusting, man! No, this is a human brain - only the best for my customers."
+  ifnot has coins 50 -> cf_brain_poor
+  menu "Select an option"
+    "I'll buy one." -> cf_brain_buy
+    "I'm not hungry." -> cf_brain_no
+
+cf_brain_pickup:
+  pickup
+  end
+
+cf_brain_already:
+  npc werewolfinnkeeper "You can leave that alone, my friend. I've already sold you one of your own - eat that. I can't afford to give away freebies in this business!"
+  end
+
+cf_brain_poor:
+  player "That sounds very nice, but I'm afraid I don't have enough gold at the moment."
+  end
+
+cf_brain_buy:
+  player "I'll buy one, please."
+  ifnot slots >= 1 -> cf_inv_full
+  take coins 50
+  give fenk_brain 1
+  npc werewolfinnkeeper "A very wise choice, sir. Don't eat it all at once, savour every morsel - that's my advice to you."
+  end
+
+cf_brain_no:
+  player "I'm afraid I'm not really hungry at the moment."
+  end
+
+cf_inv_full:
+  mes "You don't have enough inventory space."
+  end
+
+cf_fenk_talk:
+  if var fenk_quest >= 8 -> cf_fenk_done
+  if var fenk_quest == 6 -> cf_fenk_convinced
+  if var fenk_quest == 5 -> cf_fenk_loose
+  if var fenk_quest == 4 -> cf_fenk_alive
+  if var fenk_quest == 3 -> cf_fenk_conductor
+  if var fenk_quest == 2 -> cf_fenk_sewing
+  if var fenk_quest == 1 -> cf_fenk_body_parts
+  ifnot status quest_priestinperil done -> cf_fenk_no_req
+  ifnot status quest_restlessghost done -> cf_fenk_no_req
+  npc "Have you come to apply for the job?"
+  menu "Select an option"
+    "Yes." -> cf_fenk_interview
+    "No." -> cf_fenk_no_job
+
+cf_fenk_no_req:
+  npc "Have you come to apply for the job?"
+  player "What job?"
+  npc "I've posted a note on the signpost in Canifis about it. Go take a look at it first."
+  end
+
+cf_fenk_no_job:
+  player "No thanks, I wouldn't work here if you paid me."
+  npc "Charming."
+  end
+
+cf_fenk_interview:
+  player "Yes, if it pays well."
+  npc "I'll have to ask you some questions first."
+  player "Okay..."
+  npc "How would you describe yourself in one word?"
+  menu "Select an option"
+    "Stunning" -> cf_fenk_rejected
+    "Awe-inspiring" -> cf_fenk_rejected
+    "Breathtaking" -> cf_fenk_rejected
+    "Braindead" -> cf_fenk_q2
+
+cf_fenk_q2:
+  npc "Mmmm, I see."
+  npc "Just one more question. What would you say is your greatest skill?"
+  menu "Select an option"
+    "Combat" -> cf_fenk_rejected
+    "Magic" -> cf_fenk_rejected
+    "Cooking" -> cf_fenk_rejected
+    "Grave-digging" -> cf_fenk_hired
+
+cf_fenk_rejected:
+  npc "Mmmm, I see."
+  npc "I'm sorry, but I don't think you have the aptitude for this position."
+  end
+
+cf_fenk_hired:
+  set fenk_quest 1
+  set progress 2
+  npc "Mmmm, I see."
+  npc "Looks like you're just the man for the job! Welcome aboard!"
+  player "Is there anything you'd like me to do for you, sir?"
+  npc "Yes, there is. You're highly skilled at grave-digging, yes?"
+  player "Err...yes, that's what I said."
+  npc "Excellent. Now listen carefully."
+  npc "I need you to find some...stuff...for me."
+  player "Stuff?"
+  npc "That's what I said...stuff."
+  player "What kind of stuff?"
+  npc "Well...dead stuff."
+  player "Go on..."
+  npc "I need you to get me enough dead body parts for me to stitch together a complete body, which I plan to bring to life."
+  player "Right...okay...if you insist."
+  end
+
+cf_fenk_body_parts:
+  if var fenk_arms == 1 & var fenk_legs == 1 & var fenk_torso == 1 & var fenk_head == 1 -> cf_fenk_all_parts
+  if var fenk_arms == 0 & has fenk_arms -> cf_fenk_menu_has
+  if var fenk_legs == 0 & has fenk_legs -> cf_fenk_menu_has
+  if var fenk_torso == 0 & has fenk_torso -> cf_fenk_menu_has
+  if var fenk_head == 0 & has fenk_head_full -> cf_fenk_menu_has
+  menu "Select an Option"
+    "Do you know where I could find body parts?" -> cf_fenk_where
+    "Remind me what you want me to do." -> cf_fenk_remind
+    "Why are you trying to make this creature?" -> cf_fenk_why
+    "Will this creature put me out of a job?" -> cf_fenk_job_safe
+    "I must get back to work, sir." -> cf_fenk_back
+
+cf_fenk_menu_has:
+  menu "Select an option"
+    "I have some body parts for you." -> cf_fenk_give_parts
+    "Remind me what you want me to do." -> cf_fenk_remind
+    "Why are you trying to make this creature?" -> cf_fenk_why
+    "Will this creature put me out of a job?" -> cf_fenk_job_safe
+    "I must get back to work, sir." -> cf_fenk_back
+
+cf_fenk_where:
+  player "Do you know where I could find body parts?"
+  npc "The soil of Morytania is unique in its ability to preserve the bodies of the dead, which is one reason why I have chosen to carry out my experiments here."
+  npc "I recommend digging up some graves in the local area. To the south-east you will find the Haunted Woods; I believe there are many graves there."
+  npc "There is also a mausoleum on an island west of this castle. I expect the bodies that are buried there to be extremely well preserved, as they were wealthy in life."
+  end
+
+cf_fenk_remind:
+  player "What do you want me to do, again?"
+  npc "I need you to get me enough dead body parts for me to stitch together a complete body, which I plan to bring to life."
+  player "Right...okay...if you insist."
+  end
+
+cf_fenk_why:
+  player "Why do you want to make a creature?"
+  npc "I came to the land of Morytania many years ago, to find a safe sanctuary for my experiments. This abandoned castle suited my purposes exactly."
+  player "What were you experimenting in?"
+  npc "Oh, perfectly innocent experiments - for the good of mankind."
+  player "Then why did you need to come to Morytania?"
+  npc "Enough questions, now. Get back to your work."
+  end
+
+cf_fenk_job_safe:
+  player "Will this creature put me out of a job?"
+  npc "No, my friend. I have a very special purpose in mind for this creature."
+  end
+
+cf_fenk_back:
+  player "I must get back to work, sir."
+  end
+
+cf_fenk_give_parts:
+  player "I have some body parts for you."
+  goto cf_fenk_check_arms
+
+cf_fenk_check_arms:
+  ifnot var fenk_arms == 0 & has fenk_arms -> cf_fenk_check_legs
+  take fenk_arms 1
+  set fenk_arms 1
+  npc "Great, you've brought me some arms."
+  goto cf_fenk_check_legs
+
+cf_fenk_check_legs:
+  ifnot var fenk_legs == 0 & has fenk_legs -> cf_fenk_check_torso
+  take fenk_legs 1
+  set fenk_legs 1
+  npc "Excellent, you've brought me some legs."
+  goto cf_fenk_check_torso
+
+cf_fenk_check_torso:
+  ifnot var fenk_torso == 0 & has fenk_torso -> cf_fenk_check_head
+  take fenk_torso 1
+  set fenk_torso 1
+  npc "Splendid, you've brought me a torso."
+  goto cf_fenk_check_head
+
+cf_fenk_check_head:
+  ifnot var fenk_head == 0 & has fenk_head_full -> cf_fenk_check_done
+  take fenk_head_full 1
+  set fenk_head 1
+  npc "Fantastic, you've brought me a head."
+  goto cf_fenk_check_done
+
+cf_fenk_check_done:
+  if var fenk_arms == 1 & var fenk_legs == 1 & var fenk_torso == 1 & var fenk_head == 1 -> cf_fenk_all_parts
+  end
+
+cf_fenk_use_arms:
+  ifnot var fenk_quest == 1 & var fenk_arms == 0 -> end
+  take fenk_arms 1
+  set fenk_arms 1
+  npc "Great, you've brought me some arms."
+  goto cf_fenk_check_done
+
+cf_fenk_use_legs:
+  ifnot var fenk_quest == 1 & var fenk_legs == 0 -> end
+  take fenk_legs 1
+  set fenk_legs 1
+  npc "Excellent, you've brought me some legs."
+  goto cf_fenk_check_done
+
+cf_fenk_use_torso:
+  ifnot var fenk_quest == 1 & var fenk_torso == 0 -> end
+  take fenk_torso 1
+  set fenk_torso 1
+  npc "Splendid, you've brought me a torso."
+  goto cf_fenk_check_done
+
+cf_fenk_use_head:
+  ifnot var fenk_quest == 1 & var fenk_head == 0 -> end
+  take fenk_head_full 1
+  set fenk_head 1
+  npc "Fantastic, you've brought me a head."
+  goto cf_fenk_check_done
+
+cf_fenk_use_head_empty:
+  npc "I can't use this head, adventurer. It's missing the most important part - the old grey matter."
+  end
+
+cf_fenk_use_brain:
+  npc "A pickled brain? What do you expect me to do with it - eat it with a packet of crisps?!?"
+  end
+
+cf_fenk_use_conductor:
+  ifnot var fenk_quest == 3 -> end
+  npc "Very good, you have made a new conductor - now get up on the roof and repair it before this storm passes!"
+  mes "Dr Fenkenstrain doesn't want this."
+  end
+
+cf_fenk_all_parts:
+  set fenk_quest 2
+  set progress 3
+  npc "Superb!! Those are all the parts I need. Now to sew them together ..."
+  npc "Oh bother! I haven't got a needle or thread!"
+  npc "Go and get me a needle, and I'll need 5 lots of thread."
+  end
+
+cf_fenk_sewing:
+  if var fenk_needle == 1 & var fenk_threads_given == 5 -> cf_fenk_sew
+  if var fenk_needle == 0 & var fenk_threads_given < 5 -> cf_fenk_ask_both
+  if var fenk_threads_given < 5 -> cf_fenk_ask_thread
+  npc "Where's my needle, adventurer?"
+  goto cf_fenk_take_needle
+
+cf_fenk_ask_both:
+  npc "Where are my needle and thread, adventurer?"
+  goto cf_fenk_take_needle
+
+cf_fenk_ask_thread:
+  npc "Where's my thread, adventurer?"
+  goto cf_fenk_take_thread
+
+cf_fenk_take_needle:
+  ifnot var fenk_needle == 0 & has needle -> cf_fenk_take_thread
+  take needle 1
+  set fenk_needle 1
+  npc "Ah, a needle. Wonderful."
+  goto cf_fenk_take_thread
+
+cf_fenk_take_thread:
+  ifnot var fenk_threads_given < 5 & has thread -> cf_fenk_check_sew
+  deliver thread fenk_threads_given 5
+  npc "Some thread, excellent."
+  goto cf_fenk_check_sew
+
+cf_fenk_check_sew:
+  if var fenk_needle == 1 & var fenk_threads_given == 5 -> cf_fenk_sew
+  end
+
+cf_fenk_sew:
+  set fenk_quest 3
+  set progress 4
+  mesbox "Fenkenstrain uses the needle and thread to sew the body parts together. Soon, a hideous creature lies inanimate on the ritual table."
+  npc "Perfect. But I need one more thing from you - flesh and bones by themselves do not make life."
+  player "Really?"
+  npc "I have honed to perfection an ancient ritual that will give life to this creature, but for this I must harness the very power of Nature."
+  player "And what power is this?"
+  npc "The power of lightning."
+  player "Sorry, can't make lightning, you've got the wrong man-"
+  npc "Silence your insolent tongue! The storm that brews overhead will create the lightning. What I need you to do is to repair the lightning conductor on the balcony above."
+  player "Repair the lightning conductor, right. Can I have a break, soon? By law I'm entitled to 15 minutes every-"
+  npc "Repair the conductor and BEGONE!!!"
+  end
+
+cf_fenk_conductor:
+  if has fenk_conductor -> cf_fenk_has_conductor
+  player "How do I repair the lightning conductor?"
+  npc "Oh, it would be easier to do it myself! If you find a conductor mould you should be able to cast a new one."
+  npc "Remember this, adventurer: my experiment will only work with a conductor made from silver."
+  end
+
+cf_fenk_has_conductor:
+  npc "Very good, you have made a new conductor - now get up on the roof and repair it before this storm passes!"
+  end
+
+cf_fenk_alive:
+  player "So did it work, then?"
+  npc "Yes, I'm afraid it did, adventurer - all too well."
+  player "I can't see it anywhere."
+  npc "I tricked it into going up to the Tower, and there it remains, imprisoned."
+  player "So the creature wasn't all you'd hoped, then?"
+  npc "...oh, what have I done..."
+  player "Oh, I see, we're developing a sense of right and wrong now are we?"
+  player "Bit late for that, I'd say."
+  npc "I have no control over it! It's coming to get me!"
+  player "What do you want me to do about it?"
+  ifnot slots >= 1 -> cf_inv_full
+  set fenk_quest 5
+  set progress 6
+  give fenk_tower_key 1
+  npc "Destroy it!!! Take the key to the Tower and take back the life I never should have granted!!!"
+  end
+
+cf_fenk_loose:
+  npc "So have you destroyed it?!!?"
+  if var fenk_unlocked_tower == 1 -> cf_fenk_not_yet
+  if owns fenk_tower_key -> cf_fenk_not_yet
+  player "I seem to have lost the Tower key."
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_tower_key 1
+  npc "Oh, for goodness sake. Here's a copy I had made."
+  end
+
+cf_fenk_not_yet:
+  player "Not yet."
+  npc "Please, hurry - save me!!!!"
+  end
+
+cf_fenk_convinced:
+  npc "So have you destroyed it?!!?"
+  player "Never, now that he has told me the truth!"
+  npc "Oh my, oh my, this is exactly what I feared!"
+  npc "Why did you have to pick Rologarth's brain of all brains?!?"
+  player "I'm through working for you."
+  npc "No!! I refuse to release you!! You must help me build another creature to destroy this dreadful mistake!!"
+  goto cf_fenk_post_chat
+
+cf_fenk_done:
+  npc "theyrecomingtogetme theyrecomingtogetme..."
+  goto cf_fenk_post_chat
+
+cf_fenk_post_chat:
+  player "It is all you deserve. Lord Rologarth is master of this castle once more. Let him protect you - if he wants to."
+  npc "theyrecomingtogetme theyrecomingtogetme..."
+  end
+
+cf_fenk_pickpocket:
+  ifnot stat thieving >= 25 -> cf_fenk_pp_level
+  if var fenk_quest == 6 -> cf_fenk_pp_complete
+  if var fenk_quest >= 8 -> cf_fenk_pp_reclaim
+  npc "What do you think you're doing???"
+  end
+
+cf_fenk_pp_level:
+  mesbox "You need level 25 Thieving to pickpocket Fenkenstrain."
+  end
+
+cf_fenk_pp_complete:
+  ifnot slots >= 1 -> cf_inv_full
+  mes "You steal the Ring of Charos from Fenkenstrain."
+  set fenk_quest 8
+  complete
+  end
+
+cf_fenk_pp_reclaim:
+  if owns ring_of_charos -> cf_fenk_pp_refuse
+  if owns ring_of_charos_unlocked -> cf_fenk_pp_refuse
+  ifnot slots >= 1 -> cf_inv_full
+  mes "You steal the Ring of Charos from Fenkenstrain."
+  give ring_of_charos 1
+  end
+
+cf_fenk_pp_refuse:
+  npc "What do you think you're doing???"
+  end
+
+cf_gardener:
+  if worn amulet_of_ghostspeak -> cf_gardener_speak
+  if worn amulet_of_ghostspeak_enchanted -> cf_gardener_speak
+  if var fenk_quest == 0 -> cf_gardener_no_ammy_0
+  if var fenk_quest >= 4 -> cf_gardener_no_ammy_4
+  mesbox "The Headless Gardener's neck twitches at you, but the lack of any head prevents him from speaking."
+  end
+
+cf_gardener_no_ammy_0:
+  player "Who are you?"
+  mesbox "The Headless Gardener's neck twitches at you, but the lack of any head prevents him from speaking."
+  end
+
+cf_gardener_no_ammy_4:
+  player "How are you?"
+  mesbox "The Headless Gardener's neck twitches at you, but the lack of any head prevents him from speaking."
+  end
+
+cf_gardener_speak:
+  if var fenk_quest == 0 -> cf_gardener_unstarted
+  if var fenk_quest >= 4 -> cf_gardener_after
+  if var fenk_quest == 3 -> cf_gardener_conductor
+  menu "Select an option"
+    "Tell me about Fenkenstrain." -> cf_gardener_story
+    "What happened to your head?" -> cf_gardener_head
+    "What's your name?" -> cf_gardener_name
+
+cf_gardener_unstarted:
+  player "Who are you?"
+  if var fenk_spoken_to_gardener == 0 -> cf_gardener_intro_0
+  npc "Oim the 'eadless gardener, mate."
+  end
+
+cf_gardener_intro_0:
+  set fenk_spoken_to_gardener 1
+  objbox amulet_of_ghostspeak "You feel power emanate from the Amulet of Ghostspeak, and the air around you vibrates with the ghostly voice of the Headless Gardener..."
+  npc "Oim the 'eadless gardener, mate."
+  end
+
+cf_gardener_after:
+  player "How are you?"
+  npc "Same as ever, mate, just gettin' on with it regardless."
+  player "Good for you...err...mate."
+  end
+
+cf_gardener_conductor:
+  if var fenk_unlocked_shed == 1 -> cf_gardener_cond_nokey
+  if has fenk_shed_key -> cf_gardener_cond_nokey
+  menu "Select an option"
+    "Tell me about Fenkenstrain." -> cf_gardener_story
+    "Do you know where the key to the shed is?" -> cf_gardener_shed_key
+    "Do you know where a conductor mould is?" -> cf_gardener_mould
+    "What happened to your head?" -> cf_gardener_head
+
+cf_gardener_cond_nokey:
+  menu "Select an option"
+    "Tell me about Fenkenstrain." -> cf_gardener_story
+    "Do you know where a conductor mould is?" -> cf_gardener_mould
+    "What happened to your head?" -> cf_gardener_head
+
+cf_gardener_shed_key:
+  player "Do you know where the key to the shed is?"
+  if var fenk_spoken_to_gardener == 0 -> cf_gardener_intro_key
+  goto cf_gardener_give_key
+
+cf_gardener_intro_key:
+  set fenk_spoken_to_gardener 1
+  objbox amulet_of_ghostspeak "You feel power emanate from the Amulet of Ghostspeak, and the air around you vibrates with the ghostly voice of the Headless Gardener..."
+  goto cf_gardener_give_key
+
+cf_gardener_give_key:
+  ifnot slots >= 1 -> cf_inv_full
+  npc "Got it right 'ere in my pocket. Here you go."
+  give fenk_shed_key 1
+  objbox fenk_shed_key "The headless gardener hands you a rusty key."
+  end
+
+cf_gardener_mould:
+  player "Do you know where I can find a lightning conductor mould?"
+  npc "A conductive mould, you say? Let me see-"
+  npc "There used to be a bloke 'ere, sort of an 'andyman e was. Did everything round the place - fixed what was broke, swept the chimneys and the like. He would 'ave had a mould, I imagine."
+  player "Where is he now?"
+  npc "E's dead, just like everyone else round 'ere ... 'cept for me."
+  end
+
+cf_gardener_story:
+  player "Can you tell me anything about Fenkenstrain?"
+  if var fenk_spoken_to_gardener == 0 -> cf_gardener_intro_story
+  goto cf_gardener_story_body
+
+cf_gardener_intro_story:
+  set fenk_spoken_to_gardener 1
+  objbox amulet_of_ghostspeak "You feel power emanate from the Amulet of Ghostspeak, and the air around you vibrates with the ghostly voice of the Headless Gardener..."
+  goto cf_gardener_story_body
+
+cf_gardener_story_body:
+  npc "Oi could tell you a few things about old Fenky, yeah."
+  player "Go on."
+  npc "Once, this castle were full o' good folk - my friends. Fenky was just the castle doctor you know, to the Lord and the castle folk."
+  npc "I don't know what happened to them all, but one by one they all disappeared. When they were gone a while, I went an dug graves for 'em, in the forest."
+  npc "After a while there weren't no-one left, but the Lord, Fenkenstrain, and meself."
+  npc "Old Fenky sent me into the Forest to dig 'im a pit. Never said what for. Then would you believe it, someone chops me head off."
+  player "Did you see who did it, before ..."
+  npc "Before oi kicked the bucket, you mean?"
+  player "Umm..."
+  npc "Don't worry yourself, I'm not worried about bein' dead. Worse things could happen, I suppose."
+  npc "One thing I do know is, there ain't no Lord of the castle anymore, 'cept for old Fenky. Makes you think a bit, don't it?"
+  end
+
+cf_gardener_head:
+  player "What happened to your head?"
+  npc "Oi was in the old 'aunted Forest to the south, diggin' a pit for moi old maaster, old Fenkenstrain, when would you believe it, someone chops me head off. Awful bad luck, weren't it?"
+  player "Oh yes, dreadful bad luck."
+  npc "So oi thinks to meself, I don't needs any 'ead to be gettin on with me gardenin', long as I got me hands and me spade."
+  ifnot var fenk_quest == 1 -> end
+  player "Would you show me where the place was?"
+  if has fenk_head_empty -> cf_gardener_has_head
+  if has fenk_head_full -> cf_gardener_has_head
+  if var fenk_head == 1 -> cf_gardener_has_head
+  npc "My grave's out in them Haunted Woods to the south-east, mate. Look for Ed Lestwit."
+  end
+
+cf_gardener_has_head:
+  npc "No mate, you've found my head already, oi think."
+  end
+
+cf_gardener_name:
+  player "What's your name?"
+  npc "Me name? It's been a moivellous long while, mate, since I had any use for such a thing as a name."
+  player "Don't worry, I was just trying to make conversation."
+  npc "No, no, I can't be havin' that - I'll remember in a minute-"
+  player "Please, don't worry."
+  npc "Lestwit, that's it! Ed Lestwit!"
+  end
+
+cf_west_bookcase:
+  if var fenk_quest < 1 -> cf_plain_bookcase
+  menu "Which book would you like to read?"
+    "1001 Ways To Eat Fried Gizzards" -> cf_book_gizzards
+    "Practical Gardening For The Headless" -> cf_book_gardening
+    "Human Taxidermy for Nincompoops" -> cf_book_taxidermy
+    "The Joy of Gravedigging" -> cf_book_marble
+
+cf_book_gizzards:
+  objbox fenk_journal "This book leaves you contemplating vegetarianism."
+  end
+
+cf_book_gardening:
+  objbox fenk_journal "This book has some very enlightening points to make, but you are at a loss to know how anyone without a head could possibly read it."
+  end
+
+cf_book_taxidermy:
+  objbox fenk_journal "This book seems to have been read hundreds of times, and has scribbles and formulae on every page. One such scribble says 'None good enough - have had to lock them in the caverns...'"
+  end
+
+cf_book_marble:
+  objbox fenk_journal "As you pull the book a hidden latch springs into place, and the bookcase swings open, revealing a secret compartment."
+  if var fenk_coffin == 1 -> cf_book_empty
+  if has fenk_marble_amulet -> cf_book_empty
+  if has fenk_star_amulet -> cf_book_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_marble_amulet 1
+  objbox fenk_marble_amulet "You find a marble amulet in the secret compartment."
+  end
+
+cf_east_bookcase:
+  if var fenk_quest < 1 -> cf_plain_bookcase
+  menu "Which book would you like to read?"
+    "Men are from Morytania, Women are from Lumbridge" -> cf_book_men
+    "Chimney Sweeping on a Budget" -> cf_book_chimney
+    "Handy Maggot Avoidance Techniques" -> cf_book_obsidian
+    "My Family and Other Zombies" -> cf_book_zombies
+
+cf_book_men:
+  objbox fenk_journal "You discover some fascinating insights into the mind of the male kind."
+  end
+
+cf_book_chimney:
+  mesbox "Page 26: ...in this kind of situation any normal long-handled brush might be a suitable replacement, although when attaching extensions to the handle make sure to use something sturdy like wire."
+  end
+
+cf_book_zombies:
+  objbox fenk_journal "The book is a mediocre read."
+  end
+
+cf_book_obsidian:
+  objbox fenk_journal "As you pull the book a hidden latch springs into place, and the bookcase swings open, revealing a secret compartment."
+  if var fenk_coffin == 1 -> cf_book_empty
+  if has fenk_obsidian_amulet -> cf_book_empty
+  if has fenk_star_amulet -> cf_book_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_obsidian_amulet 1
+  objbox fenk_obsidian_amulet "You find an obsidian amulet in the secret compartment."
+  end
+
+cf_book_empty:
+  mesbox "The secret compartment is empty."
+  end
+
+cf_plain_bookcase:
+  mes "It is a bookcase full of books."
+  end
+
+cf_star_amulet:
+  take fenk_marble_amulet 1
+  take fenk_obsidian_amulet 1
+  give fenk_star_amulet 1
+  objbox fenk_star_amulet "The marble and obsidian amulets snap together tightly to form a six-pointed amulet."
+  end
+
+cf_fill_head:
+  take fenk_brain 1
+  take fenk_head_empty 1
+  give fenk_head_full 1
+  objbox fenk_head_full "You squeeze the pickled brain into the decapitated head."
+  end
+
+cf_memorial_amulet:
+  if var fenk_coffin == 1 -> cf_memorial_already
+  take fenk_star_amulet 1
+  set fenk_coffin 1
+  objbox fenk_star_amulet "The star amulet fits exactly into the depression on the coffin lid."
+  end
+
+cf_memorial_already:
+  mes "The memorial stone holds a star amulet in place on its lid."
+  end
+
+cf_memorial_search_east:
+  if var fenk_coffin == 1 -> cf_memorial_already
+  mes "You find a depression in the memorial stone in the shape of a six-pointed star."
+  end
+
+cf_memorial_search_plain:
+  mes "You find nothing remarkable about the memorial stone."
+  end
+
+cf_memorial_push_east:
+  if var fenk_coffin == 1 -> cf_memorial_descend_east
+  if status quest_creatureoffenkenstrain done -> cf_memorial_descend_east
+  mes "This coffin is incredibly heavy, and does not budge."
+  end
+
+cf_memorial_descend_east:
+  delay 3
+  tele 3577 9927 0
+  end
+
+cf_memorial_push_island:
+  delay 3
+  tele 3504 9969 0
+  end
+
+cf_mausoleum_ladder:
+  delay 2
+  tele 3504 3569 0
+  end
+
+cf_memorial_push_plain:
+  mes "This coffin is incredibly heavy, and does not budge."
+  end
+
+cf_exp_hit:
+  if var fenk_unlocked_cavern == 1 -> cf_exp_spare
+  if has fenk_mausoleum_key -> cf_exp_spare
+  end
+
+cf_exp_spare:
+  nohit
+  mes "You don't have the heart to kill this poor creature again."
+  end
+
+cf_cavern_door:
+  if var fenk_unlocked_cavern == 1 -> cf_pass
+  if has fenk_mausoleum_key -> cf_cavern_unlock
+  mes "The door is locked."
+  end
+
+cf_cavern_unlock:
+  take fenk_mausoleum_key 1
+  set fenk_unlocked_cavern 1
+  pass
+  end
+
+cf_cavern_chest:
+  if var fenk_unlocked_cavern == 1 -> cf_cavern_chest_empty
+  if has fenk_mausoleum_key -> cf_cavern_chest_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_mausoleum_key 1
+  objbox fenk_mausoleum_key "You take a key out of the chest."
+  end
+
+cf_cavern_chest_empty:
+  mes "The chest is empty."
+  end
+
+cf_cavern_chest_close:
+  mes "The hinges are filled with rust and won't budge."
+  end
+
+cf_read_rolomere:
+  mes "The grave says:"
+  mes " 'Here lies Rolomere, 14th Lord of the North Coast - REST IN PEACE.'"
+  end
+
+cf_read_rolovanne:
+  mes "The grave says:"
+  mes " 'Here lies Rolovanne, 13th Lord of the North Coast - REST IN PEACE.'"
+  end
+
+cf_read_rologray:
+  mes "The grave says:"
+  mes " 'Here lies Rologray, 12th Lord of the North Coast - REST IN PEACE.'"
+  end
+
+cf_read_ed:
+  mes "The grave says:"
+  mes " 'Here lies Ed Lestwit - REST IN PEACE.'"
+  end
+
+cf_read_elena:
+  mes "The grave says:"
+  mes " 'Here lies Elena Frey - REST IN PEACE.'"
+  end
+
+cf_read_isla:
+  mes "The grave says:"
+  mes " 'Here lies Isla Skye - REST IN PEACE.'"
+  end
+
+cf_read_marabella:
+  mes "The grave says:"
+  mes " 'Here lies Marabella Kludge - REST IN PEACE.'"
+  end
+
+cf_read_unknown:
+  mes "The grave says:"
+  mes " 'Here lies Unknown - REST IN PEACE.'"
+  end
+
+cf_dig:
+  if in cf_grave_torso -> cf_dig_torso
+  if in cf_grave_arms -> cf_dig_arms
+  if in cf_grave_legs -> cf_dig_legs
+  if in cf_grave_head -> cf_dig_head
+  goto ft1_dig
+
+cf_dig_no_spade:
+  mes "You don't have anything to dig with."
+  end
+
+cf_dig_empty_check:
+  ifnot has spade -> cf_dig_no_spade
+  mes "You start digging..."
+  delay 5
+  mes "...but the grave is empty."
+  end
+
+cf_dig_torso:
+  ifnot has spade -> cf_dig_no_spade
+  mes "You start digging..."
+  delay 5
+  if var fenk_quest < 1 -> cf_dig_empty
+  if var fenk_torso == 1 -> cf_dig_empty
+  if has fenk_torso -> cf_dig_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_torso 1
+  objbox fenk_torso "... and you unearth a torso."
+  end
+
+cf_dig_arms:
+  ifnot has spade -> cf_dig_no_spade
+  mes "You start digging..."
+  delay 5
+  if var fenk_quest < 1 -> cf_dig_empty
+  if var fenk_arms == 1 -> cf_dig_empty
+  if has fenk_arms -> cf_dig_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_arms 1
+  objbox fenk_arms "... and you unearth a pair of arms."
+  end
+
+cf_dig_legs:
+  ifnot has spade -> cf_dig_no_spade
+  mes "You start digging..."
+  delay 5
+  if var fenk_quest < 1 -> cf_dig_empty
+  if var fenk_legs == 1 -> cf_dig_empty
+  if has fenk_legs -> cf_dig_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_legs 1
+  objbox fenk_legs "... and you unearth a pair of legs."
+  end
+
+cf_dig_head:
+  ifnot has spade -> cf_dig_no_spade
+  mes "You start digging..."
+  delay 5
+  if var fenk_quest < 1 -> cf_dig_empty
+  if var fenk_head == 1 -> cf_dig_empty
+  if has fenk_head_empty -> cf_dig_empty
+  if has fenk_head_full -> cf_dig_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_head_empty 1
+  objbox fenk_head_empty "... and you unearth a decapitated head."
+  end
+
+cf_dig_empty:
+  mes "...but the grave is empty."
+  end
+
+cf_shed_door:
+  if var fenk_unlocked_shed == 1 -> cf_pass
+  if has fenk_shed_key -> cf_shed_unlock
+  mes "The door is locked."
+  end
+
+cf_shed_unlock:
+  take fenk_shed_key 1
+  set fenk_unlocked_shed 1
+  pass
+  end
+
+cf_cupboard_open:
+  locchange fenk_broomcupboard fenk_broomcupboard_open 4 500
+  end
+
+cf_cupboard_shut:
+  locchange fenk_broomcupboard_open fenk_broomcupboard 4 1
+  end
+
+cf_cupboard_search:
+  if has fenk_brush0 -> cf_cupboard_empty
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_brush0 1
+  objbox fenk_brush0 "You find a garden brush in the cupboard."
+  end
+
+cf_cupboard_empty:
+  mes "You search the cupboard but find nothing."
+  end
+
+cf_canepile:
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_cane 1
+  mes "You take a garden cane from the pile."
+  end
+
+cf_extend_0:
+  ifnot has bronzecraftwire -> cf_extend_need_wire
+  ifnot stat crafting >= 20 -> cf_extend_level
+  take bronzecraftwire 1
+  take fenk_cane 1
+  take fenk_brush0 1
+  give fenk_brush1 1
+  mes "You attach the cane to the brush."
+  end
+
+cf_extend_1:
+  ifnot has bronzecraftwire -> cf_extend_need_wire
+  ifnot stat crafting >= 20 -> cf_extend_level
+  take bronzecraftwire 1
+  take fenk_cane 1
+  take fenk_brush1 1
+  give fenk_brush2 1
+  mes "You attach the cane to the brush."
+  end
+
+cf_extend_2:
+  ifnot has bronzecraftwire -> cf_extend_need_wire
+  ifnot stat crafting >= 20 -> cf_extend_level
+  take bronzecraftwire 1
+  take fenk_cane 1
+  take fenk_brush2 1
+  give fenk_brush3 1
+  mes "You attach the cane to the brush."
+  end
+
+cf_extend_3:
+  mes "The brush is too long to attach any more canes."
+  end
+
+cf_extend_need_wire:
+  mesbox "You try to attach the canes, but you need something suitable to hold them together."
+  end
+
+cf_extend_level:
+  mes "You need Level 20 Crafting to attach the cane to the brush."
+  end
+
+cf_sweep_short:
+  mes "You stick the garden brush up the chimney, but it is not long enough to clear the blockage."
+  end
+
+cf_sweep_west:
+  if var fenk_quest >= 4 -> cf_sweep_other
+  if has fenk_lightning_mould -> cf_sweep_other
+  ifnot slots >= 1 -> cf_inv_full
+  give fenk_lightning_mould 1
+  objbox fenk_lightning_mould "A lightning conductor mould falls down out of the chimney."
+  end
+
+cf_sweep_other:
+  mes "You give the chimney a jolly good clean out."
+  end
+
+cf_balcony_door:
+  if var fenk_quest < 3 -> cf_balcony_locked
+  pass
+  end
+
+cf_balcony_locked:
+  mes "The door to the lightning conductor is locked."
+  end
+
+cf_repair_conductor:
+  if var fenk_quest > 3 -> cf_conductor_beyond
+  ifnot has fenk_conductor -> cf_conductor_none
+  take fenk_conductor 1
+  locchange fenk_conductor_broken fenk_conductor_repaired 4 5
+  set fenk_conductor_repaired 1
+  set fenk_quest 4
+  set progress 5
+  mesbox "You repair the lightning conductor not one moment too soon - a tremendous bolt of lightning melts the new lightning conductor, and power blazes throughout the castle, if only briefly."
+  end
+
+cf_conductor_beyond:
+  mes "The lightning conductor is now beyond repair."
+  end
+
+cf_conductor_none:
+  mes "You don't have anything to repair the conductor with."
+  end
+
+cf_tower_door:
+  if var fenk_unlocked_tower == 1 -> cf_pass
+  if has fenk_tower_key -> cf_tower_unlock
+  mes "The door is locked."
+  end
+
+cf_tower_unlock:
+  take fenk_tower_key 1
+  set fenk_unlocked_tower 1
+  pass
+  end
+
+cf_pass:
+  pass
+  end
+
+cf_monster:
+  if var fenk_quest >= 8 -> cf_rologarth_done
+  if var fenk_quest == 6 -> cf_monster_ring
+  ifnot var fenk_quest == 5 -> end
+  player "I am commanded to destroy you, creature!"
+  npc "Oh that's *hic* not very *hic* nice ..."
+  player "Are you feeling okay?"
+  npc "Abso *hic* lutely. Never *buuurrp* better."
+  player "You don't look very dangerous."
+  npc "How *hic* do I look?"
+  player "You really don't know, do you? Have a look for yourself."
+  mesbox "The creature stumbles over towards the mirror, focuses upon his reflection and..."
+  npc "AAAAARRGGGGHHHH!"
+  mesbox "The creature becomes instantly sober, horror all too evident in his undead eyes."
+  player "I'm sorry. I suppose I'm partly to blame for this."
+  npc "No - it was him I wager - Fenkenstrain - wasn't it? He's brought me back to life!"
+  player "Who are - were - you?"
+  npc "I was Rologarth, Lord of the North Coast - this castle was once mine. Fenkenstrain was the castle doctor."
+  player "So the castle wasn't really abandoned when he found it?"
+  npc "Is that what he told you? No, no, this castle was once full of people and life. Fenkenstrain advised me to sell them to the vampyres, which - I am sad to say - I did."
+  player "I found your brain in a jar in Canifis, so he must have sold you too."
+  npc "Of that I will not speak. There lie memories that should rest with the dead, the living unable to bear them."
+  player "That's it - I'm leaving this dreadful place, whether I get paid or not. Is there anything I can do for you before I leave?"
+  set fenk_quest 6
+  set progress 7
+  npc "Only one - please stop Fenkenstrain from carrying on his experiments, once and for all, so that no other poor soul has to endure suffering such as that of my people and I."
+  end
+
+cf_monster_ring:
+  player "Do you know how I can stop Fenkenstrain's experiments?"
+  npc "Take the Ring of Charos from him."
+  player "What is this ring?"
+  npc "It was my birthright, passed down to me through the ages, its origin forgotten."
+  npc "The Ring of Charos has many powers, but Fenkenstrain has bent them to his own evil purposes. Without the power of the ring, he will not be able to raise the dead from their sleep."
+  npc "It has one other, extremely important use - it confuses the werewolves' senses, making them believe that they smell one of their own kind. Without the ring, Fenkenstrain will be at their mercy."
+  end
+
+cf_rologarth_done:
+  npc "How goes it, friend?"
+  player "I stole the Ring of Charos from Fenkenstrain."
+  npc "I saw him climb up into the Tower to hide it. It doesn't matter - soon the werewolves will come for him, and his experiments will be forever ceased."
+  player "Do you want the ring back? It is yours after all."
+  npc "No, you keep it, my friend. Werewolves hunger for the scent of live flesh - I have no need for the ring. I have my castle back, if not my soul."
+  end
+
+cf_clock:
+  if var fenk_wound_clock == 1 -> cf_clock_plain
+  if has fenk_letter -> cf_clock_plain
+  ifnot slots >= 1 -> cf_clock_plain
+  set fenk_wound_clock 1
+  give fenk_letter 1
+  objbox fenk_letter "As you wind the old clock a letter falls out. Judging by the thick covering of dust it must have been here for some time."
+  mes "You wind the old clock."
+  end
+
+cf_clock_plain:
+  mes "You wind the old clock."
+  end
+
+cf_read_letter:
+  mes "You read the letter."
+  mesbox "Rologarric, I have been weak, letting my doctor rule in my stead. He sold my people to the vampires in exchange for this castle. I have sent them all to their doom, and now I fear my own. Your brother, Rologarth, 15th Lord of the North Coast."
+  end

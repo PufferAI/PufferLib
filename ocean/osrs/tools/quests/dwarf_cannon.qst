@@ -1,0 +1,580 @@
+# Dwarf Cannon. Dialogue and flow: lostcity-content quest_mcannon (npcs/lawgof2, npcs/nulodion, npcs/dwarfchildtw1, locs/railings,
+# locs/mcannon_cave, locs/mcannon_crate, locs/mcannon_broken_cannon, quest_mcannon.rs2), checked against wiki Dwarf Cannon. Stages
+# (lostcity quest_mcannon.constant): 1 railings, 2 watch tower, 3 goblin cave, 4 finding Lollk, 5 Lollk freed, 6 fixing the cannon,
+# 7 cannon inspected, 8 repaired, 9 Nulodion, 10 notes and mould, then the cache endstate. The six railings are the cache varbits
+# mcannon_railing1..6_fixed (their multilocs show the fixed railing), the four cannon parts server bits (lostcity %mcannonmulti 0..3). Railing replacement: stat_random(crafting, 60, 150), a failure cuts for 1
+# (lostcity base hitpoints / 10 at most 3, fixed at its 10-19 hitpoints value). Cannon: inspecting or fixing needs stat_random(smithing, 80, 300) or stat_random(crafting, 80, 350); a
+# fixed part gives 1.2 Crafting XP. Lollk appears from the crate at 0_40_153_11_59 = 2571,9851,0; the cave entrance lands on
+# 0_40_153_60_5 = 2620,9797,0. The dwarf remains are the world's ground spawn (2_40_53_7_52); taking them is not stage-gated (no opobj).
+# Rewards: wiki Dwarf Cannon, Rewards: 1 QP, 750 Crafting XP (cache row), the right to buy a cannon from Nulodion.
+quest quest_dwarfcannon
+var dc_pipe 1
+var dc_barrel 1
+var dc_axle 1
+var dc_shaft 1
+world mcannonremains
+
+on talk lawgof2 -> dc_lawgof
+on oploc mcannonplain "Inspect" -> dc_plain
+on oploc mcannonrailing1 "Inspect" -> dc_rail1
+on oploc mcannonrailing2 "Inspect" -> dc_rail2
+on oploc mcannonrailing3 "Inspect" -> dc_rail3
+on oploc mcannonrailing4 "Inspect" -> dc_rail4
+on oploc mcannonrailing5 "Inspect" -> dc_rail5
+on oploc mcannonrailing6 "Inspect" -> dc_rail6
+on oploc mcannoncave "Enter" -> dc_cave
+on oploc mcannoncrateboy "Search" -> dc_crate
+on talk dwarfchildtw1 -> dc_lollk
+on oploc broken_multicannon "Inspect" -> dc_cannon
+on talk nulodion -> dc_nulodion
+
+dc_lawgof:
+  if status quest_dwarfcannon done -> dc_lawgof_done
+  if var progress == 1 -> dc_lawgof_1
+  if var progress == 2 -> dc_lawgof_2
+  if var progress == 3 -> dc_lawgof_3
+  if var progress == 4 -> dc_lawgof_4
+  if var progress == 5 -> dc_lawgof_5
+  if var progress == 6 -> dc_lawgof_fixing
+  if var progress == 7 -> dc_lawgof_fixing
+  if var progress == 8 -> dc_lawgof_8
+  if var progress == 9 -> dc_lawgof_9
+  if var progress == 10 -> dc_lawgof_10
+  player "Hello."
+  npc "Hello traveller, I'm pleased to see you. We were hoping to find an extra pair of hands. That's if you don't mind helping?"
+  player "Why, what's wrong?"
+  npc "As part of the Dwarven Black Guard, it is our duty to protect these mines, but we just don't have the man power. Could you help?"
+  menu
+    "I'm sorry, I'm too busy mining." -> dc_lawgof_busy
+    "Yeah, I'd love to help." -> dc_lawgof_help
+
+dc_lawgof_busy:
+  player "I'm sorry, I'm too busy mining."
+  npc "Ok then, we'll have to find someone else."
+  end
+
+dc_lawgof_help:
+  player "Yeah, I'd love to help."
+  set progress 1
+  npc "Thank you, we have no time to waste. The Goblins are attacking from the forests to the south, they managed to get through the broken railings, could you please replace them with these new ones?"
+  player "Sounds easy enough..."
+  mesbox "The Dwarf Commander gives you six railings."
+  give mcannonrailing1_obj 6
+  npc "Let me know once you've fixed the railings."
+  player "Ok, commander."
+  end
+
+dc_lawgof_1:
+  player "Hello."
+  npc "Hello again traveller. How are you doing with those railings?"
+  player "I'm getting there."
+  if var mcannon_railing1_fixed == 1 & var mcannon_railing2_fixed == 1 & var mcannon_railing3_fixed == 1 & var mcannon_railing4_fixed == 1 & var mcannon_railing5_fixed == 1 & var mcannon_railing6_fixed == 1 -> dc_lawgof_railed
+  npc "The goblins are still getting in, so there must still be some broken railings."
+  player "Don't worry I'll find them soon enough."
+  if has mcannonrailing1_obj -> end
+  player "But I'm out of railings..."
+  npc "Ok, we've got plenty."
+  mesbox "The Dwarf Commander gives you another railing."
+  give mcannonrailing1_obj 1
+  end
+
+dc_lawgof_railed:
+  npc "The goblins seemed to have stopped getting in, I think you've done the job."
+  player "Good stuff."
+  npc "Could you do me one more favour? I need you to go check up on a guard, he should be in the Black Guard watch tower just to the South of here."
+  npc "He should have reported in by now."
+  player "Ok, I'll see what I can find out."
+  npc "Thanks traveller."
+  set progress 2
+  end
+
+dc_lawgof_2:
+  player "Hello."
+  npc "Have you been to the watch tower yet?"
+  player "Yes, I went up but there was no one."
+  ifnot has mcannonremains -> dc_lawgof_noremains
+  npc "That's strange, Gilob never leaves his post."
+  player "I may have some bad news for you commander."
+  mesbox "You show the Dwarf Commander the remains."
+  set progress 3
+  take mcannonremains 1
+  npc "What's this? Oh no, it can't be!"
+  player "Sorry, it looks like the goblins got him."
+  npc "Noooo... Those... those animals. But where is Gilob's son? He was also there."
+  player "The goblins must have taken him."
+  npc "Please traveller, seek out the Goblins base and return the lad to us. They must sleep somewhere!"
+  player "Ok, I'll see if I can find their hide out."
+  end
+
+dc_lawgof_noremains:
+  npc "That's strange, Gilob never leaves his post. His son was also with him, it's too strange. Can you return and look for clues?"
+  player "Ok then."
+  end
+
+dc_lawgof_3:
+  player "Hello again."
+  npc "Traveller have you managed to find the Goblin's base?"
+  player "Not yet I'm afraid, but I'll keep looking..."
+  end
+
+dc_lawgof_4:
+  player "Hello again."
+  npc "Traveller have you managed to find the Goblin's base?"
+  player "I have, but I haven't managed to find Gilob's son yet."
+  npc "You must keep looking!"
+  end
+
+dc_lawgof_5:
+  player "Hello, has Lollk returned yet?"
+  npc "He has, and I thank you from the bottom of my heart - without you he'd be goblin barbecue!"
+  player "Always a pleasure to help."
+  npc "In that case I have one more favour to ask you..."
+  npc "As you've seen, our defences are too weak against those goblins. The Black Guard have sent us a cannon to help the situation."
+  player "Sounds good."
+  npc "Unfortunately we're having trouble fixing the thing. The cannon is stored in our shed. If you could fix it, it would be a great help."
+  menu
+    "Ok, I'll see what I can do." -> dc_lawgof_toolkit
+    "Sorry, I've done enough for today." -> dc_lawgof_enough
+
+dc_lawgof_toolkit:
+  player "Ok, I'll see what I can do."
+  give mcannontoolkit 1
+  set progress 6
+  mes "The Dwarf Commander gives you a tool kit."
+  npc "Let me know how you get on."
+  end
+
+dc_lawgof_enough:
+  player "Sorry, I've done enough for today."
+  npc "Fair enough, take care traveller."
+  end
+
+dc_lawgof_fixing:
+  npc "How are you doing in there bold adventurer? We've been trying our best with that thing, but I just haven't got the patience."
+  player "It's not an easy job, but I'm getting there."
+  npc "Good stuff, let me know if you have any luck. If we manage to get that thing working... those goblins will be no trouble at all."
+  if has mcannontoolkit -> end
+  player "I'm afraid I lost the toolkit..."
+  npc "That was silly... never mind, here you go."
+  give mcannontoolkit 1
+  mes "The Dwarf Commander gives you another toolkit."
+  end
+
+dc_lawgof_8:
+  player "Hello again."
+  npc "Hello there traveller, how's things?"
+  player "Well, I think I've done it, take a look..."
+  npc "Really?"
+  delay 1
+  mes "The Dwarf Commander pops into the shed to take a closer look."
+  delay 1
+  npc lawgof2 "Well I don't believe it, it seems to be in working order."
+  player "Not bad for an adventurer, eh?"
+  npc lawgof2 "Not bad at all, your effort is appreciated my friend. Now, if I could only figure out what the thing uses as ammo...."
+  npc lawgof2 "The Black Guard forgot to send instructions. I know I said that was the last favour... but..."
+  player "What now?"
+  npc lawgof2 "I can't leave this post, could you go to the Black Guard base and find out what this thing actually shoots?"
+  menu
+    "Sorry, I've really done enough." -> dc_lawgof_really
+    "Ok then, just for you!" -> dc_lawgof_ammo
+
+dc_lawgof_really:
+  player "Sorry, I've really done enough."
+  npc "Fair enough."
+  end
+
+dc_lawgof_ammo:
+  player "Ok then, just for you!"
+  npc "You're a good adventurer, we were lucky to find you. The base is located just South of the Ice Mountain."
+  npc "You'll need to speak to Nulodion, the Dwarf Cannon Engineer. He's the Weapons Development Chief for the Black Guard, so if anyone knows how to fire that thing, it'll be him."
+  player "Ok, I'll see what I can do."
+  set progress 9
+  end
+
+dc_lawgof_9:
+  player "Hi again."
+  npc "Hello traveller, any word from the Cannon Engineer?"
+  player "Not yet."
+  npc "The Black Guard camp is South of the Ice Mountain, the quicker we can get some ammo for this thing the quicker those goblins will leave us be."
+  player "I'll get to it."
+  end
+
+dc_lawgof_10:
+  player "Hi."
+  npc "Hello traveller, any word from the Cannon Engineer?"
+  player "Yes, I have spoken to him."
+  ifnot has ammo_mould & has nulodions_notes -> dc_lawgof_lost
+  player "He gave me these to give you..."
+  mes "You hand the Dwarf Commander the mould and the notes."
+  npc "Aah, of course, we have to make the ammo! This is great, now we will be able to defend ourselves. I don't know how to thank you."
+  player "You could give me a cannon..."
+  npc "Hah! You'd be lucky, those things are worth a fortune."
+  npc "Hmmm, now I think about it the Cannon Engineer may be able to help. He controls the production of the cannons."
+  npc "He won't be able to give you one, but for the right price, I'm sure he'll sell one to you."
+  player "Hmmm... sounds interesting."
+  npc "Take care of yourself traveller, and thanks again."
+  player "You take care too."
+  take ammo_mould 1
+  take nulodions_notes 1
+  complete
+  end
+
+dc_lawgof_lost:
+  player "He gave me some items to give to you... but I seem to have lost something."
+  npc "If you could go back and get another, I'd appreciate it."
+  player "Oh, okay then."
+  end
+
+dc_lawgof_done:
+  player "Hello."
+  npc "Well, hello there, how you doing?"
+  player "Not bad, yourself?"
+  npc "I'm great now, those goblins can't get close with this cannon blasting at them!"
+  end
+
+dc_plain:
+  if status quest_dwarfcannon unstarted -> dc_nothing
+  ifnot var progress == 1 -> dc_rail_done_all
+  mes "You search the railing..."
+  delay 2
+  mes "but find nothing of interest."
+  end
+
+dc_nothing:
+  mes "Nothing interesting happens."
+  end
+
+dc_rail_done_all:
+  player "I've fixed all these railings now."
+  end
+
+dc_rail_fixed:
+  mes "You have already fixed this railing."
+  end
+
+dc_rail1:
+  if var mcannon_railing1_fixed == 1 & var progress == 1 -> dc_rail_fixed
+  if status quest_dwarfcannon unstarted -> dc_nothing
+  ifnot var progress == 1 -> dc_rail_done_all
+  mes "You search the railing..."
+  mes "One railing is broken and needs to be replaced."
+  menu
+    "Try to replace the railing." -> dc_rail1_try
+    "Leave it be." -> end
+
+dc_rail1_try:
+  ifnot has mcannonrailing1_obj -> end
+  delay 2
+  mes "You attempt to replace the missing railing..."
+  ifnot chance crafting 60 150 -> dc_rail_cut
+  mes "You replace the railing with no problems."
+  set mcannon_railing1_fixed 1
+  take mcannonrailing1_obj 1
+  end
+
+dc_rail2:
+  if var mcannon_railing2_fixed == 1 & var progress == 1 -> dc_rail_fixed
+  if status quest_dwarfcannon unstarted -> dc_nothing
+  ifnot var progress == 1 -> dc_rail_done_all
+  mes "You search the railing..."
+  mes "One railing is broken and needs to be replaced."
+  menu
+    "Try to replace the railing." -> dc_rail2_try
+    "Leave it be." -> end
+
+dc_rail2_try:
+  ifnot has mcannonrailing1_obj -> end
+  delay 2
+  mes "You attempt to replace the missing railing..."
+  ifnot chance crafting 60 150 -> dc_rail_cut
+  mes "You replace the railing with no problems."
+  set mcannon_railing2_fixed 1
+  take mcannonrailing1_obj 1
+  end
+
+dc_rail3:
+  if var mcannon_railing3_fixed == 1 & var progress == 1 -> dc_rail_fixed
+  if status quest_dwarfcannon unstarted -> dc_nothing
+  ifnot var progress == 1 -> dc_rail_done_all
+  mes "You search the railing..."
+  mes "One railing is broken and needs to be replaced."
+  menu
+    "Try to replace the railing." -> dc_rail3_try
+    "Leave it be." -> end
+
+dc_rail3_try:
+  ifnot has mcannonrailing1_obj -> end
+  delay 2
+  mes "You attempt to replace the missing railing..."
+  ifnot chance crafting 60 150 -> dc_rail_cut
+  mes "You replace the railing with no problems."
+  set mcannon_railing3_fixed 1
+  take mcannonrailing1_obj 1
+  end
+
+dc_rail4:
+  if var mcannon_railing4_fixed == 1 & var progress == 1 -> dc_rail_fixed
+  if status quest_dwarfcannon unstarted -> dc_nothing
+  ifnot var progress == 1 -> dc_rail_done_all
+  mes "You search the railing..."
+  mes "One railing is broken and needs to be replaced."
+  menu
+    "Try to replace the railing." -> dc_rail4_try
+    "Leave it be." -> end
+
+dc_rail4_try:
+  ifnot has mcannonrailing1_obj -> end
+  delay 2
+  mes "You attempt to replace the missing railing..."
+  ifnot chance crafting 60 150 -> dc_rail_cut
+  mes "You replace the railing with no problems."
+  set mcannon_railing4_fixed 1
+  take mcannonrailing1_obj 1
+  end
+
+dc_rail5:
+  if var mcannon_railing5_fixed == 1 & var progress == 1 -> dc_rail_fixed
+  if status quest_dwarfcannon unstarted -> dc_nothing
+  ifnot var progress == 1 -> dc_rail_done_all
+  mes "You search the railing..."
+  mes "One railing is broken and needs to be replaced."
+  menu
+    "Try to replace the railing." -> dc_rail5_try
+    "Leave it be." -> end
+
+dc_rail5_try:
+  ifnot has mcannonrailing1_obj -> end
+  delay 2
+  mes "You attempt to replace the missing railing..."
+  ifnot chance crafting 60 150 -> dc_rail_cut
+  mes "You replace the railing with no problems."
+  set mcannon_railing5_fixed 1
+  take mcannonrailing1_obj 1
+  end
+
+dc_rail6:
+  if var mcannon_railing6_fixed == 1 & var progress == 1 -> dc_rail_fixed
+  if status quest_dwarfcannon unstarted -> dc_nothing
+  ifnot var progress == 1 -> dc_rail_done_all
+  mes "You search the railing..."
+  mes "One railing is broken and needs to be replaced."
+  menu
+    "Try to replace the railing." -> dc_rail6_try
+    "Leave it be." -> end
+
+dc_rail6_try:
+  ifnot has mcannonrailing1_obj -> end
+  delay 2
+  mes "You attempt to replace the missing railing..."
+  ifnot chance crafting 60 150 -> dc_rail_cut
+  mes "You replace the railing with no problems."
+  set mcannon_railing6_fixed 1
+  take mcannonrailing1_obj 1
+  end
+
+dc_rail_cut:
+  mes "but fail and cut yourself trying."
+  damage 1
+  end
+
+dc_cave:
+  delay 1
+  mes "You cautiously enter the cave."
+  ifnot var progress == 3 -> dc_cave_in
+  set progress 4
+  goto dc_cave_in
+
+dc_cave_in:
+  tele 2620 9797 0
+  end
+
+dc_crate:
+  ifnot var progress == 4 -> dc_crate_empty
+  mes "You search the crate..."
+  mes "Inside you see a dwarf child, tied up!"
+  mes "You untie the child."
+  spawn dwarfchildtw1 2571 9851 0
+  goto dc_lollk
+
+dc_crate_empty:
+  mes "You search the crate..."
+  mes "but it's empty."
+  end
+
+dc_lollk:
+  npc dwarfchildtw1 "Thank the heavens, you saved me! I thought I'd be goblin lunch for sure!"
+  player "Are you okay?"
+  npc dwarfchildtw1 "I think so, I'd better run off home."
+  player "That's right, you get going. I'll catch up."
+  npc dwarfchildtw1 "Thanks again, brave adventurer."
+  mes "The dwarf child runs off into the caverns."
+  ifnot var progress == 4 -> dc_lollk_gone
+  set progress 5
+  goto dc_lollk_gone
+
+dc_lollk_gone:
+  delay 3
+  despawn dwarfchildtw1
+  end
+
+dc_cannon:
+  if var progress == 6 -> dc_cannon_first
+  ifnot var progress == 7 -> dc_cannon_strange
+  mes "You inspect the multi cannon."
+  if var dc_pipe == 1 & var dc_barrel == 1 & var dc_axle == 1 & var dc_shaft == 1 -> dc_cannon_works
+  if chance smithing 80 300 -> dc_cannon_found
+  if chance crafting 80 350 -> dc_cannon_found
+  mes "You try, but can't quite find the problem."
+  mes "Maybe you should inspect it again."
+  end
+
+dc_cannon_first:
+  player "I guess I'd better fix it with the toolkit I was given."
+  set progress 7
+  end
+
+dc_cannon_strange:
+  mes "It's a strange dwarf contraption."
+  end
+
+dc_cannon_works:
+  set progress 8
+  delay 2
+  player "The Cannon seems to be in working order, The Commander will be pleased."
+  end
+
+dc_cannon_found:
+  mes "You see that there are some damaged components."
+  mes "A pipe, a gun, a barrel, an axle and a shaft seem to be damaged."
+  delay 3
+  menu "Which part of the cannon will you attempt to fix?"
+    "Pipe" -> dc_fix_pipe
+    "Barrel" -> dc_fix_barrel
+    "Axle" -> dc_fix_axle
+    "Shaft" -> dc_fix_shaft
+    "None" -> end
+
+dc_fixed_already:
+  mes "You've already fixed this part of the cannon."
+  end
+
+dc_no_kit:
+  mes "You need a tool kit to repair the cannon."
+  end
+
+dc_fix_fail:
+  mes "It's too hard you fail to fix it."
+  mes "Maybe you should try again."
+  end
+
+dc_fix_pipe:
+  if var dc_pipe == 1 -> dc_fixed_already
+  ifnot has mcannontoolkit -> dc_no_kit
+  mes "You use your tool kit and attempt to fix the pipe..."
+  delay 2
+  if chance smithing 80 300 -> dc_fixed_pipe
+  if chance crafting 80 350 -> dc_fixed_pipe
+  goto dc_fix_fail
+
+dc_fixed_pipe:
+  mes "After some tinkering you manage to fix it."
+  set dc_pipe 1
+  xp crafting 1.2
+  delay 2
+  end
+
+dc_fix_barrel:
+  if var dc_barrel == 1 -> dc_fixed_already
+  ifnot has mcannontoolkit -> dc_no_kit
+  mes "You use your tool kit and attempt to fix the barrel..."
+  delay 2
+  if chance smithing 80 300 -> dc_fixed_barrel
+  if chance crafting 80 350 -> dc_fixed_barrel
+  goto dc_fix_fail
+
+dc_fixed_barrel:
+  mes "After some tinkering you manage to fix it."
+  set dc_barrel 1
+  xp crafting 1.2
+  delay 2
+  end
+
+dc_fix_axle:
+  if var dc_axle == 1 -> dc_fixed_already
+  ifnot has mcannontoolkit -> dc_no_kit
+  mes "You use your tool kit and attempt to fix the axle..."
+  delay 2
+  if chance smithing 80 300 -> dc_fixed_axle
+  if chance crafting 80 350 -> dc_fixed_axle
+  goto dc_fix_fail
+
+dc_fixed_axle:
+  mes "After some tinkering you manage to fix it."
+  set dc_axle 1
+  xp crafting 1.2
+  delay 2
+  end
+
+dc_fix_shaft:
+  if var dc_shaft == 1 -> dc_fixed_already
+  ifnot has mcannontoolkit -> dc_no_kit
+  mes "You use your tool kit and attempt to fix the shaft..."
+  delay 2
+  if chance smithing 80 300 -> dc_fixed_shaft
+  if chance crafting 80 350 -> dc_fixed_shaft
+  goto dc_fix_fail
+
+dc_fixed_shaft:
+  mes "After some tinkering you manage to fix it."
+  set dc_shaft 1
+  xp crafting 1.2
+  delay 2
+  end
+
+dc_nulodion:
+  if var progress == 9 -> dc_nul_first
+  if var progress == 10 -> dc_nul_again
+  if status quest_dwarfcannon done -> dc_nul_done
+  end
+
+dc_nul_first:
+  player "Hello there."
+  npc "Can I help you?"
+  player "Thee Dwarf Commander sent me, he's having trouble with his cannon."
+  npc "Of course, we forgot to send the ammo mould."
+  player "It fires a mould?"
+  npc "Don't be silly, the ammo's made by using a mould. Here, take these to him, the instructions explain everything."
+  give nulodions_notes 1
+  give ammo_mould 1
+  set progress 10
+  player "That's great, thanks."
+  npc "Thank you, adventurer. The Dwarf Black Guard will remember this."
+  end
+
+dc_nul_again:
+  player "Hello again."
+  ifnot has nulodions_notes -> dc_nul_notes
+  ifnot has ammo_mould -> dc_nul_mould
+  npc "So has the commander figured out how to work the cannon?"
+  player "Not yet, but I'm sure he will."
+  npc "If you can get those items to him it'll help."
+  end
+
+dc_nul_notes:
+  player "I've lost the notes..."
+  npc "Here take these."
+  give nulodions_notes 1
+  end
+
+dc_nul_mould:
+  player "I've lost the cannon ball mould..."
+  npc "Deary me, you are in trouble. Here, take this one."
+  give ammo_mould 1
+  end
+
+dc_nul_done:
+  player "Hello."
+  npc "Hello traveller, how's things?"
+  player "Not bad thanks, yourself?"
+  npc "I'm good, just working hard as usual..."
+  end

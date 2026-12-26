@@ -1,0 +1,10 @@
+# Map locs the bake deletes before collision: x	y	plane	loc gameval name	source
+3104	9765	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3099	9765	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3102	9762	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3097	9762	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3104	9760	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3108	9757	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3099	9760	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3102	9757	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)
+3099	9755	0	blankwall_no_blockrange	OpenRune ErnestGateClearance.kt (the wall beside an Ernest basement gate leaves it one-directional)

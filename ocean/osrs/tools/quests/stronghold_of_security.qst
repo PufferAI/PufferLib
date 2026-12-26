@@ -1,0 +1,26 @@
+# Stronghold of Security doors (wiki Stronghold of Security, Doors): every room of the four floors sits between pairs of doors
+# (Gate of War, Rickety door, Oozing barrier, Portal of Death, each a face and a mirrored half); Open walks the agent through to the other
+# side. The entrance, ladders, ropes and chains are world.bin transports (shortest-path transports.tsv). DEVIATION: the security
+# questions some second doors ask new visitors are not asked (wiki: they stop once the stronghold is completed, and a wrong answer only
+# repeats the door); the reward chests are not built, and so the portals to them (wiki: usable once that floor's reward room is reached)
+# refuse.
+
+on oploc sos_war_door_face "Open" -> sos_door
+on oploc sos_war_door_face_mirr "Open" -> sos_door
+on oploc sos_fam_door_face "Open" -> sos_door
+on oploc sos_fam_door_face_mirr "Open" -> sos_door
+on oploc sos_pest_door_face "Open" -> sos_door
+on oploc sos_pest_door_face_mirr "Open" -> sos_door
+on oploc sos_death_door_face "Open" -> sos_door
+on oploc sos_death_door_face_mirr "Open" -> sos_door
+on oploc sos_war_portal "Use" -> sos_portal
+on oploc sos_fam_portal "Use" -> sos_portal
+on oploc sos_pest_portal "Use" -> sos_portal
+on oploc sos_death_portal "Use" -> sos_portal
+
+sos_portal:
+  end
+
+sos_door:
+  pass
+  end

@@ -1,0 +1,27 @@
+# Goblin Village ladders whose ends no generic climb reaches: the lookout (plane 0 to 2, the Goblin Diplomacy crate) and the cave under
+# the village. OpenRune db69cb0 GoblinCaveLadders.kt: arriveDelay, the reach anim for a tick, telejump; ops from osrs-dumps rev 241 dump.loc.
+on oploc goblin_ladder_bottom "Climb-up" -> lookout_up
+on oploc goblin_ladder_top "Climb-down" -> lookout_down
+on oploc 100_goblin_ladder_down "Climb-down" -> cave_down
+on oploc 100_goblin_ladder_up "Climb-up" -> cave_up
+on oploc 100_goblin_ladder_up_charred "Climb-up" -> cave_up
+
+lookout_up:
+  delay 1
+  tele 2955 3497 2
+  end
+
+lookout_down:
+  delay 1
+  tele 2955 3497 0
+  end
+
+cave_down:
+  delay 1
+  tele 2981 9875 0
+  end
+
+cave_up:
+  delay 1
+  tele 2960 3506 0
+  end

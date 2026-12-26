@@ -1,0 +1,347 @@
+# Pirate's Treasure. Dialogue: wiki Transcript:Pirate's Treasure (truth), Transcript:Pirate message (the note). Options listed without text
+# (Frank's Arr and trade, Wydin's shop lines) are left out. Mechanics: lostcity-content quest_hunt (luthas.rs2, banana_crate.rs2,
+# food_store.rs2, redbeard_frank.rs2, dig.rs2: the spade digs within 1 of 2999,3383 once the note is read) and the wiki walkthrough:
+# Luthas's job, ten bananas and the rum in the crate, 30 coins pay, the shipped crate's rum found in Wydin's back-room crate, the white
+# apron worn for the job and the back door. Progress: 1 rum wanted, 2 chest key, 3 note read, 4 done (cache endstate). Server vars hold the
+# crate (pt_bananas, pt_rum_stashed), the shipment (pt_rum_shipped) and the jobs. The customs officer's search and confiscation, the
+# teleport rum break and the irate gardener on the first dig are not modelled: the first dig at progress 3 finds the casket.
+# Rewards: wiki Pirate's Treasure, Reward: 2 QP (cache row), the casket (opens to 450 coins, a gold ring and an emerald).
+quest quest_piratestreasure
+var pt_employed 1
+var pt_bananas 4
+var pt_rum_stashed 1
+var pt_rum_shipped 1
+var pt_wydin_job 1
+world karamja_rum banana white_apron spade
+reward pirate_casket 1
+area pt_dig_spot 2998 3382 3000 3384 0
+area pt_backroom 3005 3200 3011 3210 0
+
+on talk redbeard_frank -> pt_frank
+on usenpc karamja_rum redbeard_frank -> pt_frank_rum_use
+on talk luthas -> pt_luthas
+on useloc banana bananacrate -> pt_crate_banana
+on oploc bananacrate "Fill" -> pt_crate_fill
+on oploc bananacrate "Search" -> pt_crate_search
+on useloc karamja_rum bananacrate -> pt_crate_rum
+on talk wydin -> pt_wydin
+on oploc wydindoor "Open" -> pt_wydin_door
+on oploc grocerycrate "Search" -> pt_grocery_crate
+on oploc piratechest "Open" -> pt_chest_locked
+on useloc chest_key piratechest -> pt_chest
+on opheld piratemessage "Read" -> pt_note
+on opheld spade "Dig" -> pt_dig
+on opheld pirate_casket "Open" -> pt_casket
+
+pt_frank:
+  npc "Arr, Matey!"
+  if status quest_piratestreasure done -> end
+  if var progress >= 2 -> pt_frank_key
+  if var progress == 1 -> pt_frank_rum
+  player "I'm in search of treasure."
+  npc "Arr, treasure you be after eh? Well I might be able to tell you where to find some... For a price..."
+  player "What sort of price?"
+  npc "Well for example if you can get me a bottle of rum... Not just any rum mind..."
+  npc "I'd like some rum made on Karamja Island. There's no rum like Karamja Rum!"
+  menu "Start the Pirate's Treasure quest?"
+    "Yes." -> pt_frank_yes
+    "No." -> pt_frank_no
+
+pt_frank_no:
+  player "Not right now."
+  npc "Fair enough. I'll still be here and thirsty whenever you feel like helpin' out."
+  end
+
+pt_frank_yes:
+  player "Ok, I will bring you some rum."
+  set progress 1
+  npc "Yer a saint, although it'll take a miracle to get it off Karamja."
+  player "What do you mean?"
+  npc "The Customs office has been clampin' down on the export of spirits. You seem like a resourceful young adventurer, I'm sure ye'll be able to find a way to slip the stuff past them."
+  player "Well I'll give it a shot."
+  npc "Arr, that's the spirit!"
+  end
+
+pt_frank_rum:
+  npc "Have ye brought some rum for yer ol' mate Frank?"
+  if has karamja_rum -> pt_frank_deal
+  player "No, not yet."
+  npc "Not surprising, tis no easy task to get it off Karamja."
+  player "What do you mean?"
+  npc "The Customs office has been clampin' down on the export of spirits. You seem like a resourceful young adventurer, I'm sure ye'll be able to find a way to slip the stuff past them."
+  player "Well I'll give it another shot."
+  end
+
+pt_frank_rum_use:
+  ifnot var progress == 1 -> end
+  player "Frank, I have some Karamja Rum."
+  goto pt_frank_story
+
+pt_frank_deal:
+  player "Yes, I've got some."
+  goto pt_frank_story
+
+pt_frank_story:
+  npc "Now a deal's a deal, I'll tell ye about the treasure. I used to serve under a pirate captain called One-Eyed Hector."
+  npc "Hector were very successful and became very rich. But about a year ago we were boarded by the Customs and Excise Agents."
+  npc "Hector were killed along with many of the crew, I were one of the few to escape and I escaped with this."
+  take karamja_rum 1
+  give chest_key 1
+  set progress 2
+  objbox chest_key "Frank happily takes the rum... and hands you a key."
+  npc "This be Hector's key. I believe it opens his chest in his old room in the Blue Moon Inn in Varrock."
+  npc "With any luck his treasure will be in there."
+  menu "Select an Option"
+    "Ok thanks, I'll go and get it." -> pt_frank_thanks
+    "So why didn't you ever get it?" -> pt_frank_why
+
+pt_frank_thanks:
+  player "Ok thanks, I'll go and get it."
+  end
+
+pt_frank_why:
+  player "So why didn't you ever get it?"
+  npc "I'm not allowed in the Blue Moon Inn. Apparently I'm a drunken trouble maker."
+  end
+
+pt_frank_key:
+  ifnot var progress == 2 -> end
+  if owns chest_key -> end
+  player "I seem to have lost my chest key..."
+  npc "Arr, silly you. Fortunately I took the precaution to have another one made."
+  give chest_key 1
+  objbox chest_key "Frank hands you a chest key."
+  end
+
+pt_luthas:
+  npc "Hello I'm Luthas, I run the banana plantation here."
+  if var pt_employed == 1 & var pt_bananas == 10 -> pt_luthas_pay
+  menu "Select an Option"
+    "Could you offer me employment on your plantation?" -> pt_luthas_job
+    "That customs officer is annoying isn't she?" -> pt_luthas_customs
+
+pt_luthas_job:
+  player "Could you offer me employment on your plantation?"
+  npc "Yes, I can sort something out. There's a crate ready to be loaded onto the ship."
+  set pt_employed 1
+  npc "You wouldn't believe the demand for bananas from Wydin's shop over in Port Sarim. I think this is the third crate I've shipped him this month.."
+  npc "If you could fill it up with bananas, I'll pay you 30 gold."
+  end
+
+pt_luthas_customs:
+  player "That customs officer is annoying isn't she?"
+  npc "Well I know her pretty well. She doesn't cause me any trouble any more."
+  npc "She doesn't even search my export crates any more. She knows they only contain bananas."
+  player "Really? How interesting. Whereabouts do you send those to?"
+  npc "There is a little shop over in Port Sarim that buys them up by the crate. I believe it is run by a man called Wydin."
+  end
+
+pt_luthas_pay:
+  player "I've filled a crate with bananas."
+  npc "Well done, here's your payment."
+  give coins 30
+  set pt_bananas 0
+  if var pt_rum_stashed == 0 -> pt_luthas_paid
+  set pt_rum_stashed 0
+  set pt_rum_shipped 1
+  goto pt_luthas_paid
+
+pt_luthas_paid:
+  mes "Luthas hands you 30 coins."
+  menu "Select an Option"
+    "Will you pay me for another crate full?" -> pt_luthas_another
+    "Thank you, I'll be on my way" -> pt_luthas_on_my_way
+    "So where are these bananas going to be delivered to?" -> pt_luthas_where
+    "That customs officer is annoying isn't she?" -> pt_luthas_customs
+
+pt_luthas_another:
+  player "Will you pay me for another crate full?"
+  npc "Yes certainly."
+  npc "If you go outside you should see the old crate has been loaded on to the ship, and there is another empty crate in its place."
+  end
+
+pt_luthas_on_my_way:
+  player "Thank you, I'll be on my way."
+  end
+
+pt_luthas_where:
+  player "So where are these bananas going to be delivered to?"
+  npc "I sell them to Wydin who runs a grocery store in Port Sarim."
+  end
+
+pt_crate_banana:
+  ifnot var pt_employed == 1 -> pt_crate_why
+  if var pt_bananas == 10 -> pt_crate_full
+  deliver banana pt_bananas 10
+  mesbox "You pack a banana into the crate."
+  end
+
+pt_crate_fill:
+  ifnot var pt_employed == 1 -> pt_crate_why
+  if var pt_bananas == 10 -> pt_crate_full
+  deliver banana pt_bananas 10
+  mesbox "You pack all your bananas into the crate."
+  end
+
+pt_crate_full:
+  mes "The crate is already full."
+  end
+
+pt_crate_why:
+  mes "Why would I want to do that?"
+  end
+
+pt_crate_rum:
+  ifnot var pt_employed == 1 -> pt_crate_why
+  if var pt_rum_stashed == 1 -> pt_crate_has_rum
+  take karamja_rum 1
+  set pt_rum_stashed 1
+  mesbox "You stash the rum in the crate."
+  end
+
+pt_crate_has_rum:
+  mes "There's already some rum in here..."
+  end
+
+pt_crate_search:
+  if var pt_bananas == 10 -> pt_crate_search_full
+  mes "The crate has some bananas inside."
+  goto pt_crate_search_rum
+
+pt_crate_search_full:
+  mesbox "The crate is full of bananas."
+  goto pt_crate_search_rum
+
+pt_crate_search_rum:
+  ifnot var pt_rum_stashed == 1 -> end
+  mesbox "There is also some rum stashed in here too."
+  end
+
+pt_wydin:
+  if var pt_wydin_job == 1 -> pt_wydin_tidy
+  npc "Welcome to my food store! Would you like to buy anything?"
+  ifnot var progress >= 1 -> end
+  menu "Select an Option"
+    "Can I get a job here?" -> pt_wydin_job
+    "No, thank you." -> end
+
+pt_wydin_job:
+  player "Can I get a job here?"
+  npc "Well, you're keen, I'll give you that. Okay, I'll give you a go. Have you got your own white apron?"
+  if worn white_apron -> pt_wydin_hired
+  if has white_apron -> pt_wydin_hired
+  player "No, I haven't."
+  npc "Well, you can't work here unless you have a white apron. Health and safety regulations, you understand."
+  player "Where can I get one of those?"
+  npc "Well, I get all of mine over at the clothing shop in Varrock. They sell them cheap there."
+  npc "Oh, and I'm sure that I've seen a spare one over in Gerrant's fish store somewhere. It's the little place just north of here."
+  end
+
+pt_wydin_hired:
+  player "Yes, I have one right here."
+  npc "Wow - you are well prepared! You're hired. Go through to the back and tidy up for me, please."
+  set pt_wydin_job 1
+  if worn white_apron -> end
+  npc "You need to put your white apron on first though."
+  end
+
+pt_wydin_tidy:
+  npc wydin "Is it nice and tidy round the back now?"
+  menu "Select an Option"
+    "Yes, can I work out front now?" -> pt_wydin_front
+    "Yes, are you going to pay me yet?" -> pt_wydin_pay
+    "No, it's a complete mess" -> pt_wydin_mess
+
+pt_wydin_front:
+  player "Yes, can I work out front now?"
+  npc "No, I'm the one who works here."
+  end
+
+pt_wydin_pay:
+  player "Yes, are you going to pay me yet?"
+  npc "Umm... No, not yet."
+  end
+
+pt_wydin_mess:
+  player "No, it's a complete mess."
+  npc "Ah well, it'll give you something to do, won't it."
+  end
+
+pt_wydin_door:
+  if in pt_backroom -> pt_pass
+  if var pt_wydin_job == 1 & worn white_apron -> pt_pass
+  if var pt_wydin_job == 1 -> pt_wydin_apron_on
+  npc wydin "Hey, you can't go in there. Only employees of the grocery store can go in."
+  menu "Select an Option"
+    "Well, can I get a job here?" -> pt_wydin_job
+    "Sorry, I didn't realise." -> pt_wydin_sorry
+
+pt_wydin_apron_on:
+  npc wydin "Can you put your white apron on before going in there, please?"
+  end
+
+pt_wydin_sorry:
+  player "Sorry, I didn't realise."
+  end
+
+pt_pass:
+  pass
+  end
+
+pt_grocery_crate:
+  mes "There are a lot of bananas in the crate."
+  ifnot var pt_rum_shipped == 1 -> end
+  set pt_rum_shipped 0
+  give karamja_rum 1
+  mes "You find your bottle of rum in amongst the bananas."
+  end
+
+pt_chest_locked:
+  if var progress == 3 -> pt_replace_note
+  mes "The chest is locked."
+  end
+
+pt_chest:
+  ifnot var progress == 2 -> pt_chest_locked
+  mes "You unlock the chest."
+  goto pt_replace_note
+
+pt_replace_note:
+  if owns piratemessage -> end
+  mes "All that's in the chest is a message..."
+  give piratemessage 1
+  mes "You take the message from the chest."
+  end
+
+pt_note:
+  mesbox "Visit the city of the White Knights. In the park, Saradomin points to the X which marks the spot."
+  ifnot var progress == 2 -> end
+  ifnot has chest_key -> pt_note_read
+  take chest_key 1
+  goto pt_note_read
+
+pt_note_read:
+  set progress 3
+  end
+
+pt_dig:
+  ifnot in pt_dig_spot -> xm_dig
+  ifnot var progress == 3 -> pt_dig_flowers
+  mes "You dig a hole in the ground..."
+  delay 4
+  mes "and find a little chest of treasure."
+  complete
+  end
+
+# lostcity quest_hunt dig.rs2 before the note is read.
+pt_dig_flowers:
+  mes "It seems a shame to dig up these nice flowers for no reason."
+  end
+
+pt_casket:
+  take pirate_casket 1
+  give coins 450
+  give gold_ring 1
+  give emerald 1
+  mesbox "You open the casket, and find One-Eyed Hector's treasure."
+  end

@@ -1,0 +1,244 @@
+# Sheep Shearer. Progress: sheep 0 not started, 1 started, +1 per ball handed in, 21 done (cache endstate 21 = 1 + 20 balls).
+# Dialogue and hand-in rule: openrune-server db69cb0c1e89 content/quest/area/lumbridge/SheepShearer.kt, checked against wiki
+# Transcript:Sheep Shearer. Rewards: wiki Sheep Shearer, Rewards: 60 coins (150 Crafting XP and 1 QP from the cache row).
+# sheep_saw_thing is server-only there as well (sheep_shearer_saw_thing).
+quest quest_sheepshearer
+var sheep_saw_thing 1
+world ball_of_wool wool shears
+reward coins 60
+
+on talk fred_the_farmer -> fred
+on opnpc sheep_shearer_the_thing "Shear" -> thing_shear
+on usenpc shears sheep_shearer_the_thing -> thing_shear
+on opnpc sheep_shearer_the_thing "Talk-to" -> thing_talk
+
+thing_shear:
+  ifnot has shears -> thing_no_shears
+  mes "The... whatever it is... manages to get away from you!"
+  set sheep_saw_thing 1
+  end
+
+thing_no_shears:
+  mes "You need a set of shears to do this."
+  end
+
+thing_talk:
+  player "That's a sheep...I think. I can't talk to sheep."
+  end
+
+fred:
+  if status quest_sheepshearer done -> fred_after
+  if status quest_sheepshearer started -> fred_during
+  npc "What are you doing on my land? You're not the one who keeps leaving all my gates open and letting out all my sheep, are you?"
+  menu
+    "I'm looking for a quest." -> fred_offer
+    "I'm looking for something to kill." -> fred_kill
+    "I'm lost." -> fred_lost
+
+fred_kill:
+  player "I'm looking for something to kill."
+  npc "What, on my land? Leave my livestock alone you scoundrel!"
+  end
+
+fred_lost:
+  player "I'm lost."
+  npc "How can you be lost? Just follow the road east and south. You'll end up in Lumbridge fairly quickly."
+  end
+
+fred_offer:
+  player "I'm looking for a quest."
+  npc "You're after a quest, you say? Actually, I could do with a bit of help."
+  npc "My sheep are getting mighty woolly. I'd be much obliged if you could shear them. And while you're at it, spin the wool for me too."
+  npc "Yes, that's it. Bring me 20 balls of wool. And I'm sure I could sort out some sort of payment. Of course, there's the small matter of The Thing."
+  player "What do you mean, The Thing?"
+  npc "Well now, no one has ever seen The Thing. That's why we call it The Thing, 'cos we don't know what it is."
+  npc "Some say it's a black hearted shapeshifter, hungering for the souls of hard working decent folk like me. Others say it's just a sheep."
+  npc "Well I don't have all day to stand around and gossip. Are you going to shear my sheep or what!"
+  menu "Start the Sheep Shearer quest?"
+    "Yes." -> fred_yes
+    "No." -> fred_no
+
+fred_no:
+  player "No, I'll give it a miss."
+  npc "Suit yourself."
+  end
+
+fred_yes:
+  player "Yes, okay. I can do that."
+  set progress 1
+  if has ball_of_wool 20 -> fred_already
+  npc "Good! Now one more thing, do you actually know how to shear a sheep?"
+  player "Err. No, I don't know actually."
+  if has shears -> fred_shear_have
+  goto fred_shear_give
+
+fred_shear_have:
+  npc "Well, you're half way there already! You have a set of shears in your inventory. Just use those on a Sheep to shear it."
+  player "That's all I have to do?"
+  npc "Well once you've collected some wool you'll need to spin it into balls."
+  goto fred_spin_ask
+
+fred_shear_give:
+  npc "Well, first things first, you need a pair of shears. I've got some here you can use."
+  give shears 1
+  objbox shears "Fred gives you a set of sharp shears."
+  npc "You just need to go and use them on the sheep out in my field."
+  player "Sounds easy!"
+  npc "That's what they all say!"
+  npc "Some of the sheep don't like it too much... Persistence is the key."
+  npc "Once you've collected some wool you can spin it into balls."
+  goto fred_spin_ask
+
+fred_spin_ask:
+  npc "Do you know how to spin wool?"
+  player "I don't know how to spin wool, sorry."
+  npc "Don't worry, it's quite simple!"
+  goto fred_spin_help
+
+fred_spin_help:
+  npc "The nearest Spinning Wheel can be found on the first floor of Lumbridge Castle."
+  npc "To get to Lumbridge Castle just follow the road east."
+  objbox crafting_icon_dummy "This icon denotes a Spinning Wheel on the world map."
+  player "Thank you!"
+  end
+
+fred_already:
+  player "In fact Fred, funnily enough, I actually have 20 balls of wool already on me."
+  npc "Have you been shearing my sheep without permission!?"
+  player "No! Well, maybe... They just looked a little woolly! Surely you like a shave once in a while, too?"
+  npc "It's rude to shave another person without permission - don't be coming at me with them shears!"
+  player "I'm sorry, I'll ask permission next time."
+  npc "I guess no real 'arm was done. Hand the balls over and we can put this whole thing behind us."
+  ifnot has ball_of_wool 20 -> end
+  mesbox "You give Fred 20 balls of wool."
+  goto fred_last
+
+fred_last:
+  player "That's the last of them."
+  npc "I guess I'd better pay you then."
+  ifnot slots >= 1 -> fred_no_room
+  deliver ball_of_wool progress 21
+  complete
+  end
+
+fred_no_room:
+  mes "You don't have enough room for the reward."
+  end
+
+fred_during:
+  npc "What are you doing on my land?"
+  if var sheep_saw_thing == 1 -> fred_during_menu
+  goto fred_shearing
+
+fred_during_menu:
+  menu
+    "I need to talk to you about shearing these sheep!" -> fred_shearing
+    "Fred! Fred! I've seen The Thing!" -> fred_thing
+
+fred_shearing:
+  player "I need to talk to you about shearing these sheep!"
+  npc "Oh. How are you doing getting those balls of wool?"
+  if has ball_of_wool -> fred_handin
+  player "How many more do I need to give you?"
+  npc "You need to collect {sheep_remaining} more balls of wool."
+  if has wool -> fred_raw_wool
+  player "I haven't got any at the moment."
+  npc "Ah well at least you haven't been eaten. You know what you're doing, right?"
+  menu
+    "How do I shear sheep, again?" -> fred_how_shear
+    "Remind me how to spin wool." -> fred_remind_spin
+    "Yeah, I think so." -> fred_think_so
+
+fred_raw_wool:
+  player "I've got some wool. I've not managed to make it into a ball though."
+  npc "Well go find a spinning wheel then. You can find one on the first floor of Lumbridge Castle, just walk east on the road outside my house and you'll find Lumbridge."
+  end
+
+fred_how_shear:
+  player "How do I shear sheep, again?"
+  if has shears -> fred_how_shear_have
+  npc "Well, first things first, you need a pair of shears. I've got some here you can use."
+  give shears 1
+  objbox shears "Fred gives you a set of sharp shears."
+  npc "You just need to go and use them on the sheep out in my field."
+  player "Sounds easy!"
+  npc "That's what they all say!"
+  npc "Some of the sheep don't like it too much... Persistence is the key."
+  npc "Once you've collected some wool you can spin it into balls."
+  goto fred_know_spin
+
+fred_how_shear_have:
+  npc "Well, you're half way there already! You have a set of shears in your inventory. Just use those on a Sheep to shear it."
+  player "That's all I have to do?"
+  npc "Well once you've collected some wool you'll need to spin it into balls."
+  goto fred_know_spin
+
+fred_know_spin:
+  npc "Do you know how to spin wool?"
+  menu
+    "Yes, I know how to spin wool." -> fred_spin_yes
+    "I don't know how to spin wool, sorry." -> fred_spin_no
+
+fred_spin_yes:
+  player "Yes, I know how to spin wool."
+  npc "Great!"
+  end
+
+fred_spin_no:
+  player "I don't know how to spin wool, sorry."
+  npc "Don't worry, it's quite simple!"
+  goto fred_spin_help
+
+fred_remind_spin:
+  player "Remind me how to spin wool."
+  goto fred_spin_help
+
+fred_think_so:
+  player "Yeah, I think so."
+  npc "You can get to it, then!"
+  end
+
+fred_handin:
+  player "I have some."
+  npc "Give 'em here then."
+  deliver ball_of_wool progress 21
+  if var progress >= 21 -> fred_handin_done
+  mesbox "You give Fred {sheep_given} balls of wool."
+  player "That's all I've got so far."
+  npc "I need {sheep_remaining} more before I can pay you."
+  player "Ok I'll work on it."
+  end
+
+fred_handin_done:
+  complete
+  player "That's the last of them."
+  npc "I guess I'd better pay you then."
+  end
+
+fred_thing:
+  player "Fred! Fred! I've seen The Thing!"
+  npc "You ... you actually saw it?"
+  npc "Run for the hills! {player} grab as many chickens as you can! We have to ..."
+  player "Fred!"
+  npc "... flee! Oh, woe is me! The shapeshifter is coming! We're all ..."
+  player "FRED!"
+  npc "... doomed. What!"
+  player "It's not a shapeshifter or any other kind of monster!"
+  npc "Well then what is it?"
+  player "Well ... it's just two Penguins; Penguins disguised as a sheep."
+  npc "..."
+  npc "Have you been out in the sun too long?"
+  end
+
+fred_after:
+  npc "What are you doing on my land?"
+  if var sheep_saw_thing == 1 -> fred_after_thing
+  menu
+    "I'm looking for something to kill." -> fred_kill
+    "I'm lost." -> fred_lost
+
+fred_after_thing:
+  menu
+    "I'm looking for something to kill." -> fred_kill
+    "I'm lost." -> fred_lost
+    "Fred! Fred! I've seen The Thing!" -> fred_thing

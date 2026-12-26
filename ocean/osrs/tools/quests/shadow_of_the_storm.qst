@@ -1,0 +1,1409 @@
+# Shadow of the Storm. Sources: wiki Shadow of the Storm, Shadow of the Storm/Quick guide, Transcript:Shadow of the Storm, Agrith Naar,
+# Darklight, Silverlight, Demonic sigil, Black dye, and live cache configs (varp agrith_quest_varp 602, varbits 1372..1382, multinpcs
+# 913/1984..1988, multilocs 10242..10245/10249, objs 6745..6752).
+# Progress is cache varbit agrith_quest (bits 0..6 of agrith_quest_varp, 0..125):
+# 0 unstarted, 10 started with Father Reen in Al Kharid (badden_uzer=1; gives Silverlight if not owned), 20 spoke to Father Badden in Uzer,
+# 30 infiltrated cult via Evil Dave (wearing 3+ black items, no undyed Silverlight; reen_uzer=1), 40 Denath gave backwards incantation &
+# sigil task, 50 Matthew asked about Josef's book, 60 Clay Golem told about kilns (kilns 10242..10245 shift to Look-in), 70 showed Demonic
+# tome to Matthew without Silverlight, 80 ready for ritual 1, 90 chanted backwards incantation -> Denath/Agrith-Naar banished to own plane
+# (sandstorms & Eric's rubble appear; Denath/Tanya/Eric sigils; rally Evil Dave, Badden, Reen, Clay Golem with Strange implement), 100 ready
+# for ritual 2 with Matthew, 110 chanted forwards incantation -> Matthew killed, Agrith-Naar (911) summoned, 120 Agrith-Naar slain with
+# Silverlight in melee range (transforms into Darklight; golem returns to Uzer), 125 chose 10,000 XP in a combat skill (complete; 1 QP).
+# The live incantation is a random permutation of Caldar, Nahudu, Agrith-Naar, Camerinthum and Tarren per player; fixed here to the
+# transcript order (backwards: Nahudu Camerinthum Caldar Agrith-Naar Tarren; forwards: Tarren Agrith-Naar Caldar Camerinthum Nahudu).
+# Demonic sigil is cast at any furnace via the skill table (Silver bar + Demonic sigil mould, Crafting 30, 50 XP, 3 ticks).
+# Post-quest: Sir Prysin replaces lost Silverlight (500 gp) before Shadow of the Storm or lost Darklight (1,000 gp) after completion.
+quest quest_shadowofthestorm
+var sots_kiln 3
+var sots_word 3
+var sots_wrong 1
+var sots_tanya_dead 1
+world coins golem_mushroom golem_ink golem_golemkey vial_empty desert_shirt desert_robe bluewizhat wizards_robe agrith_sigil
+
+area sots_throneroom 2706 4880 2736 4918 2
+
+objset sots_black_items agrith_desert_shirt_dyed agrith_desert_robe_dyed black_full_helm black_med_helm black_chainbody black_platebody black_platelegs black_plateskirt black_sq_shield black_kiteshield black_armoured_boots hundred_gauntlets_level_5
+objset sots_black_items priest_gown priest_robe black_cape blackwizhat blackwizhat_gold blackwizhat_trim black_robe black_wizards_robe_gold black_wizards_robe_trim black_skirt black_skirt_gold black_skirt_trim
+objset sots_black_items mystic_hat_dark mystic_robe_top_dark mystic_robe_bottom_dark mystic_gloves_dark mystic_boots_dark secret_ghost_hat secret_ghost_top secret_ghost_bottom secret_ghost_cloak secret_ghost_gloves secret_ghost_boots
+objset sots_black_items blackrobetop blackrobebottom black_dragonhide_body black_dragonhide_chaps black_dragon_vambraces black_dhide_shield darklight black_partyhat black_santa_hat halloweenmask_black dragonmask_black trail_pirate_hat
+
+on talk agrith_reen -> sots_reen
+on talk agrith_badden -> sots_badden
+on talk agrith_dave -> sots_dave
+on talk agrith_denath -> sots_denath
+on talk agrith_jennifer -> sots_jennifer
+on talk agrith_matthew -> sots_matthew
+on talk agrith_patrick -> sots_patrick
+on talk agrith_tanya -> sots_tanya
+on talk agrith_eric -> sots_eric
+on talk agrith_golem_throneroom -> sots_golem_throne
+
+on useheld golem_mushroom silverlight -> sots_dye_sword_mushroom
+on useheld golem_ink silverlight -> sots_dye_sword_ink
+on useheld golem_ink desert_shirt -> sots_dye_shirt
+on useheld golem_ink desert_robe -> sots_dye_robe
+on useheld golem_ink bluewizhat -> sots_dye_wizhat
+on useheld golem_ink wizards_robe -> sots_dye_wizrobe
+
+on oploc golem_kiln_smashed1_lookin "Look-in" -> sots_kiln_1
+on oploc golem_kiln_smashed2_lookin "Look-in" -> sots_kiln_2
+on oploc golem_kiln_smashed3_lookin "Look-in" at 3472 3092 0 -> sots_kiln_3
+on oploc golem_kiln_smashed3_lookin "Look-in" at 3500 3084 0 -> sots_kiln_4
+
+on opheld agrith_book "Read" -> sots_read_book
+on opheld agrith_sigil "Chant" -> sots_chant
+
+on dienpc agrith_naar -> sots_agrith_dienpc
+on kill agrith_naar -> sots_agrith_kill
+
+# ---- Father Reen (Al Kharid, Uzer, Throne room) ----
+
+sots_reen:
+  if var progress == 120 -> sots_xp_choice
+  if in sots_throneroom -> sots_reen_throne
+  if var progress >= 30 -> sots_reen_uzer
+  if var progress >= 10 -> sots_reen_alkharid_prog
+  ifnot status quest_golem done -> sots_reen_noreq
+  ifnot status quest_demonslayer done -> sots_reen_noreq
+  ifnot stat crafting >= 30 -> sots_reen_noreq
+  npc "Excuse me, I'm looking for an adventurer. I have an urgent job for you."
+  menu "Start the Shadow of the Storm quest?"
+    "Yes." -> sots_reen_accept
+    "No." -> sots_reen_decline
+
+sots_reen_noreq:
+  npc "Excuse me, I am looking for an experienced demon-slayer who has explored the ruins of Uzer and possesses skill in Crafting."
+  end
+
+sots_reen_decline:
+  player "I'll let you know if I see someone like that."
+  end
+
+sots_reen_accept:
+  player "That's me!"
+  set progress 10
+  set agrith_badden_uzer 1
+  npc "Thank Saradomin I found you!"
+  if owns silverlight -> sots_reen_has_sword
+  if owns agrith_silverlight_dyed -> sots_reen_has_sword
+  npc "Now, do you recognise this sword?"
+  give silverlight 1
+  objbox silverlight "Reen hands you a shining silver sword."
+  player "Silverlight! That's the sword I used to defeat the demon Delrith!"
+  goto sots_reen_brief
+
+sots_reen_has_sword:
+  npc "I believe you still have the magical sword Silverlight?"
+  player "The sword I used to defeat the demon Delrith? Yes, I still have it."
+  goto sots_reen_brief
+
+sots_reen_brief:
+  npc "There is an urgent task that only you can do - and only with Silverlight!"
+  npc "My partner Badden and I have been observing the dark wizard Denath, who we believe has been preparing to summon the powerful demon Agrith-Naar."
+  npc "A week ago he took a group of apprentice dark wizards and moved to Uzer, the lost city in the desert. We think he's going to use the city's ancient temple to summon the demon!"
+  player "So you want me to stop him?"
+  npc "Stop him? No! We want you to wait until Agrith-Naar is summoned and then kill him once and for all!"
+  npc "Let me explain. Agrith-Naar is not an ordinary demon. He has immense magical powers, and he can use these powers to influence the mortal plane."
+  npc "This summoning is our chance to rid the world of his evil influence!"
+  npc "You should go to Uzer and find Badden at once. I'll follow once I've finished some business here."
+  end
+
+sots_reen_alkharid_prog:
+  if owns silverlight -> sots_reen_hurry
+  if owns agrith_silverlight_dyed -> sots_reen_hurry
+  ifnot slots >= 1 -> sots_inv_full
+  npc "You idiot! You lost Silverlight! I found it on the sand!"
+  give silverlight 1
+  objbox silverlight "Reen hands you Silverlight."
+  npc "You need to take it with you and see Badden in Uzer."
+  end
+
+sots_reen_hurry:
+  npc "Did you go to Uzer to see Badden?"
+  player "Not yet."
+  npc "You must hurry!"
+  end
+
+sots_reen_uzer:
+  if var progress == 90 & var agrith_reen_uzer == 1 -> sots_reen_rally
+  if owns silverlight -> sots_reen_uzer_chat
+  if owns agrith_silverlight_dyed -> sots_reen_uzer_chat
+  ifnot slots >= 1 -> sots_inv_full
+  npc "You idiot! You lost Silverlight! I found it on the sand!"
+  give silverlight 1
+  objbox silverlight "Reen hands you Silverlight."
+  end
+
+sots_reen_uzer_chat:
+  npc "Phew! It's too hot for me out here. But at least I found my way through the desert!"
+  menu "Select an Option"
+    "Why didn't you take the magic carpet?" -> sots_reen_carpet
+    "Why don't you change out of your heavy robes?" -> sots_reen_robes
+    "Don't worry, soon I'll have killed the demon and we can all go home!" -> sots_reen_wizards
+
+sots_reen_carpet:
+  player "Why didn't you take the magic carpet?"
+  npc "Oh dear no, you won't get me up in one of those things! What if the magic failed?"
+  end
+
+sots_reen_robes:
+  player "Why don't you change out of your heavy robes?"
+  npc "But the rules of my order say I must wear them!"
+  player "Perhaps the rules were made in a colder place than this?"
+  npc "Saradomin's rules are once and for all! It is not our place to question them!"
+  end
+
+sots_reen_wizards:
+  player "Don't worry, soon I'll have killed the demon and we can all go home!"
+  npc "Summoning a demon! Those wizards make me sick! What kind of sad people would call on a supernatural being to solve their problems for them?"
+  player "Um, isn't that like what you do when you pray?"
+  npc "What? No, that's totally different, because... um... because we always give thanks to Saradomin, even when he doesn't do anything!"
+  end
+
+sots_reen_rally:
+  npc "What's happening? This sandstorm came out of nowhere!"
+  player "Denath was Agrith-Naar all along! Now he's back in his own dimension!"
+  npc "Oh no! What can we do?"
+  player "You've got to help me perform the ritual again so I can kill him!"
+  npc "Oh! Oh dear! I don't think I could take part in a demonic ritual!"
+  ifnot has agrith_sigil -> sots_reen_nosigil
+  goto sots_reen_rally_menu
+
+sots_reen_nosigil:
+  player "I'll need to get you a demonic sigil anyway."
+  npc "A demonic sigil?!"
+  end
+
+sots_reen_rally_menu:
+  menu "Select an Option"
+    "But isn't that what you and Badden asked me to do?" -> sots_reen_rally_asked
+    "But the wizards will all die!" -> sots_reen_rally_die
+    "Oh, don't be so simple-minded!" -> sots_reen_rally_ok
+
+sots_reen_rally_asked:
+  player "But isn't that what you and Badden asked me to do?"
+  npc "But things are different for me! I'm a monk! What if my order found out?"
+  goto sots_reen_rally_menu
+
+sots_reen_rally_die:
+  player "But the wizards will all die! Now Agrith-Naar is in his own dimension he's killing them one by one!"
+  npc "They should have known better than to join Denath in his evil schemes!"
+  goto sots_reen_rally_menu
+
+sots_reen_rally_ok:
+  player "Oh, don't be so simple-minded! You'll be summoning a demon in order to kill it, to rid the world of great evil!"
+  npc "Well... all right."
+  take agrith_sigil 1
+  set agrith_reen_uzer 2
+  player "Now take this demonic sigil, and hurry inside!"
+  mes "Father Reen heads into the ruins with the demonic sigil."
+  end
+
+sots_reen_throne:
+  if var progress == 110 -> sots_reen_fight
+  if var progress == 100 -> sots_reen_ready
+  npc "So Agrith-Naar was trapped in our dimension all along, and didn't have any influence until the wizards un-summoned him?"
+  npc "I thought slaying him would make the world better, but now we're fighting to return it to how it was before!"
+  player "Perhaps we can't blame demons for everything that's wrong with the world. Sometimes it's just not that simple."
+  end
+
+sots_reen_ready:
+  npc "We'd better get on with the ritual. Let's get this over with!"
+  end
+
+sots_reen_fight:
+  npc "Help! Quickly, use Silverlight!"
+  end
+
+# ---- Father Badden (Uzer, Throne room) ----
+
+sots_badden:
+  if var progress == 120 -> sots_xp_choice
+  if in sots_throneroom -> sots_badden_throne
+  if var progress == 90 & var agrith_badden_uzer == 1 -> sots_badden_rally
+  if var progress >= 20 -> sots_badden_prog
+  npc "What brings you to this godsforsaken desert?"
+  menu "Select an Option"
+    "Reen sent me." -> sots_badden_reen
+    "Just passing through." -> sots_badden_pass
+
+sots_badden_pass:
+  player "Just passing through."
+  npc "Oh dear. I was hoping the adventurer Reen sent would arrive."
+  end
+
+sots_badden_reen:
+  player "Reen sent me."
+  if has silverlight -> sots_badden_sword
+  if worn silverlight -> sots_badden_sword
+  if has agrith_silverlight_dyed -> sots_badden_sword
+  if worn agrith_silverlight_dyed -> sots_badden_sword
+  npc "Saradomin be praised!"
+  npc "But you will need Silverlight for this task. You should go back and get it."
+  end
+
+sots_badden_sword:
+  npc "Saradomin be praised! And you have Silverlight! You're willing to help us, then?"
+  goto sots_badden_menu
+
+sots_badden_menu:
+  menu "Select an Option"
+    "Tell me more about Agrith-Naar." -> sots_badden_agrith
+    "Tell me more about Denath." -> sots_badden_denath
+    "So what do you want me to do?" -> sots_badden_task
+
+sots_badden_agrith:
+  player "Tell me more about Agrith-Naar."
+  npc "Agrith-Naar is not so much a demon as a force of nature. While he is in his own dimension his evil magics can reach everywhere in the world."
+  npc "No one knows how far his power extends, but Reen and I believe that much of the suffering in the world is due to him."
+  npc "The accident that cripples a man, the storm that sweeps a ship under the sea, the sudden fire in the blood that makes a wolf pack attack a town - all that is Agrith-Naar!"
+  if var progress == 10 -> sots_badden_menu
+  end
+
+sots_badden_denath:
+  player "Tell me more about Denath."
+  npc "We've been keeping an eye on Denath for some years now, but we've never been able to move against him."
+  npc "He was part of the group that summoned Delrith, but he left Varrock before you arrived and defeated the demon."
+  npc "He's been studying Agrith-Naar for years, but when he brought his group here we knew he was about to make his move."
+  if var progress == 10 -> sots_badden_menu
+  end
+
+sots_badden_task:
+  player "So what do you want me to do?"
+  npc "You have to be in position to kill Agrith-Naar as soon as he is summoned. The best way to do that is to infiltrate the group that is summoning him!"
+  menu "Select an Option"
+    "How can I do that?" -> sots_badden_how
+    "I'd never take part in a demonic ritual!" -> sots_badden_never
+
+sots_badden_how:
+  player "How can I do that?"
+  set progress 20
+  npc "I don't know. You'll have to find some way to convince them you're one of them."
+  end
+
+sots_badden_never:
+  player "I'd never take part in a demonic ritual!"
+  npc "Oh, don't be so simple-minded! You'll be summoning a demon in order to kill it, to rid the world of great evil! You won't really be joining the group, just infiltrating it."
+  player "How can I do that?"
+  set progress 20
+  npc "I don't know. You'll have to find some way to convince them you're one of them."
+  end
+
+sots_badden_prog:
+  npc "How is it going?"
+  if var progress == 50 -> sots_badden_prog_50
+  if var progress >= 30 -> sots_badden_prog_30
+  menu "Select an Option"
+    "I haven't managed to infiltrate the group yet." -> sots_badden_notyet
+    "Tell me more about Agrith-Naar." -> sots_badden_agrith
+    "Tell me more about Denath." -> sots_badden_denath
+
+sots_badden_notyet:
+  player "I haven't managed to infiltrate the group yet."
+  npc "Oh dear. Do try again. You must be in place when they summon the demon!"
+  end
+
+sots_badden_prog_30:
+  menu "Select an Option"
+    "I managed to get into the group." -> sots_badden_in
+    "Tell me more about Agrith-Naar." -> sots_badden_agrith
+    "Tell me more about Denath." -> sots_badden_denath
+
+sots_badden_in:
+  player "I managed to get into the group."
+  npc "Oh, that is good! Make sure you are in place when they summon the demon!"
+  end
+
+sots_badden_prog_50:
+  menu "Select an Option"
+    "Did you see anything happen here last night?" -> sots_badden_night
+    "Tell me more about Agrith-Naar." -> sots_badden_agrith
+    "Tell me more about Denath." -> sots_badden_denath
+
+sots_badden_night:
+  player "Did you see anything happen here last night?"
+  npc "I was sleeping last night. I'm only human after all!"
+  npc "But I had this odd dream, about fear and panic, and... fire..."
+  end
+
+sots_badden_rally:
+  npc "What's happening? The wind suddenly picked up! It's a desert sandstorm!"
+  player "Denath was Agrith-Naar all along! We've just sent him back to his own dimension!"
+  npc "Saradomin protect us! From his own dimension he'll be able to wreak havoc!"
+  player "You've got to help me summon him again, so I can slay him with Silverlight!"
+  npc "All right!"
+  ifnot has agrith_sigil -> sots_badden_nosigil
+  take agrith_sigil 1
+  set agrith_badden_uzer 2
+  player "You'll need to hold this sigil for the ritual."
+  mes "Father Badden heads into the ruins with the demonic sigil."
+  end
+
+sots_badden_nosigil:
+  player "But first I'll need to get you a demonic sigil."
+  npc "All right, I'll wait here."
+  end
+
+sots_badden_throne:
+  if var progress == 110 -> sots_badden_fight
+  npc "Let's get this ritual over with! I don't want to spend any more time with that golem than I have to!"
+  player "What's your problem with the golem? It doesn't mind you!"
+  npc "Bah!"
+  end
+
+sots_badden_fight:
+  npc "So that's Agrith-Naar's true form! Quickly, slay him with Silverlight!"
+  end
+
+# ---- Dyeing Silverlight and black clothing ----
+
+sots_dye_sword_mushroom:
+  take golem_mushroom 1
+  swap silverlight agrith_silverlight_dyed
+  objbox agrith_silverlight_dyed "You slice the mushroom with Silverlight, and it stains the blade black."
+  end
+
+sots_dye_sword_ink:
+  swap golem_ink vial_empty
+  swap silverlight agrith_silverlight_dyed
+  objbox agrith_silverlight_dyed "You pour the black dye over Silverlight, and it stains the blade black."
+  end
+
+sots_dye_shirt:
+  swap golem_ink vial_empty
+  swap desert_shirt agrith_desert_shirt_dyed
+  objbox agrith_desert_shirt_dyed "You dye the desert shirt black."
+  end
+
+sots_dye_robe:
+  swap golem_ink vial_empty
+  swap desert_robe agrith_desert_robe_dyed
+  objbox agrith_desert_robe_dyed "You dye the desert robe black."
+  end
+
+sots_dye_wizhat:
+  swap golem_ink vial_empty
+  swap bluewizhat blackwizhat
+  objbox blackwizhat "You dye the wizard hat black."
+  end
+
+sots_dye_wizrobe:
+  swap golem_ink vial_empty
+  swap wizards_robe black_robe
+  objbox black_robe "You dye the wizard robe black."
+  end
+
+# ---- Evil Dave (portal guard, throne room, passage) ----
+
+sots_dave:
+  if var progress == 120 -> sots_xp_choice
+  if in sots_throneroom -> sots_dave_throne
+  if var progress == 90 & var agrith_convinced_dave == 1 -> sots_dave_passage
+  if var progress >= 30 -> sots_dave_outside_joined
+  npc "What do you want?"
+  if var progress == 20 -> sots_dave_menu_20
+  menu "Select an Option"
+    "I want to go through the portal." -> sots_dave_portal
+    "Oh, nothing." -> sots_dave_nothing
+    "Where did you get those robes?" -> sots_dave_robes
+
+sots_dave_menu_20:
+  menu "Select an Option"
+    "I want to go through the portal." -> sots_dave_portal
+    "I want to join your group." -> sots_dave_join
+    "Oh, nothing." -> sots_dave_nothing
+    "Where did you get those robes?" -> sots_dave_robes
+
+sots_dave_portal:
+  player "I want to go through the portal."
+  npc "Go away! This is OUR portal now!"
+  end
+
+sots_dave_nothing:
+  player "Oh, nothing."
+  npc "Go away then!"
+  end
+
+sots_dave_robes:
+  player "Where did you get those robes?"
+  npc "Yeah, evil, aren't they? One of the group made them. He said he found some mushrooms in the ruins that could dye things really black."
+  end
+
+sots_dave_outside_joined:
+  npc "Go through the portal! Denath is waiting!"
+  end
+
+sots_dave_join:
+  player "I want to join your group."
+  npc "Well we do need one more person now, since... um."
+  npc "But we're an evil group! To join, you have to be evil!"
+  menu "Select an Option"
+    "I'm evil!" -> sots_dave_check_evil
+    "Never mind, I'm not evil." -> sots_dave_not_me
+
+sots_dave_not_me:
+  player "Never mind, I'm not evil."
+  npc "Well get out of our evil temple then!"
+  end
+
+sots_dave_check_evil:
+  player "I'm evil!"
+  ifnot worn_count sots_black_items >= 3 -> sots_dave_not_evil
+  if has silverlight -> sots_dave_shiny
+  if worn silverlight -> sots_dave_shiny
+  npc "Yeah, I can see that. That outfit is totally evil!"
+  npc "Okay, I'll take you through to see Denath."
+  mesbox "Evil Dave escorts you into the demonic throne room."
+  set progress 30
+  set agrith_reen_uzer 1
+  tele 2720 4884 2
+  spawn agrith_denath 2720 4900 2
+  spawn agrith_matthew 2718 4899 2
+  spawn agrith_jennifer 2722 4899 2
+  spawn agrith_patrick 2717 4898 2
+  spawn agrith_tanya 2723 4898 2
+  spawn agrith_eric 2718 4897 2
+  spawn agrith_dave 2722 4897 2
+  npc agrith_dave "Master! This person wants to join us!"
+  npc agrith_denath "Indeed? Well we are one wizard short since Josef ran away. Can you vouch for them?"
+  npc agrith_dave "Yeah! They're totally evil!"
+  npc agrith_denath "Thank you, Dave."
+  goto sots_denath_intro
+
+sots_dave_not_evil:
+  npc "You don't look evil. You certainly don't dress evil!"
+  player "I'm evil in disguise?"
+  npc "There's no need for the disguise here! We're all evil!"
+  end
+
+sots_dave_shiny:
+  npc "Yeah, I can see that. That outfit is totally evil!"
+  npc "But what's that sword? It's far too shiny to be evil. We won't have any silver glowing swords in here!"
+  end
+
+sots_dave_throne:
+  if var progress == 110 -> sots_dave_fight
+  if var progress == 100 -> sots_dave_ritual2
+  if var progress == 90 -> sots_dave_back
+  if var progress == 80 -> sots_dave_ritual1
+  npc "Welcome! Soon we'll summon the great demon! Aren't we evil?"
+  menu "Select an Option"
+    "Yeah!" -> sots_dave_yeah
+    "But isn't evil, you know, bad?" -> sots_dave_bad
+    "Do you have the demonic sigil mould?" -> sots_dave_mould
+    "Do you know what happened to Josef?" -> sots_dave_josef
+
+sots_dave_yeah:
+  player "Yeah!"
+  npc "Yeah!"
+  if var golem_throne_gems == 1 -> sots_dave_gems
+  end
+
+sots_dave_gems:
+  npc "And we've got such an evil throne room to do our ritual in! It's just a pity someone's removed the gems from the throne. That kind of vandalism is TOTALLY NOT EVIL."
+  player "Um... Yeah, who would do a thing like that?"
+  end
+
+sots_dave_bad:
+  player "But isn't evil, you know, bad?"
+  npc "Yeah! We're BAD!"
+  end
+
+sots_dave_mould:
+  player "Do you have the demonic sigil mould?"
+  npc "No. Last I heard, Matthew had it."
+  end
+
+sots_dave_josef:
+  player "Do you know what happened to Josef?"
+  npc "I didn't see anything. He left last night, and Denath only posted me here this morning."
+  end
+
+sots_dave_ritual1:
+  npc "Our evil moment is at hand! You should get to your place in the circle so the ritual can start!"
+  end
+
+sots_dave_back:
+  npc "That demon killed Eric! When are you going to start the ritual and slay him?"
+  end
+
+sots_dave_ritual2:
+  npc "Hurry up with the ritual! That demon killed Eric!"
+  end
+
+sots_dave_fight:
+  npc "Kill him!"
+  end
+
+sots_dave_passage:
+  npc "Eric's dead! Agrith-Naar killed him! That's EVIL!"
+  npc "I mean, it's bad! In a BAD way!"
+  goto sots_dave_passage_menu
+
+sots_dave_passage_menu:
+  menu "Select an Option"
+    "What happened?" -> sots_dave_happened
+    "You've got to get back to the throne room!" -> sots_dave_convince
+    "By using 'evil' as a term of praise..." -> sots_dave_praise
+
+sots_dave_happened:
+  player "What happened?"
+  npc "The ceiling collapsed without warning! When I moved towards the staircase the walls started to shake."
+  npc "I'm scared of what will happen to me if I try to leave!"
+  goto sots_dave_passage_menu
+
+sots_dave_praise:
+  player "By using 'evil' as a term of praise you have left yourself without a word to describe real evil!"
+  npc "There's no time for that! Eric's DEAD!"
+  goto sots_dave_passage_menu
+
+sots_dave_convince:
+  player "You've got to get back to the throne room!"
+  npc "But the portal is closing! We'll be trapped!"
+  player "Our only hope is to summon Agrith-Naar again so I can kill him! But I need eight people."
+  npc "You can kill him?"
+  ifnot slots >= 1 -> sots_inv_full
+  npc "You'd better take this then. It was Eric's sigil. Everyone in the ritual will need one!"
+  give agrith_sigil 1
+  set agrith_convinced_dave 2
+  objbox agrith_sigil "Evil Dave hands you Eric's demonic sigil and runs back through the portal."
+  end
+
+# ---- Portal entry / exit hooks from the_golem.qst ----
+
+sots_portal_blocked:
+  npc agrith_dave "Go away! This is OUR portal now!"
+  end
+
+sots_enter_portal:
+  mes "You step into the portal."
+  tele 2720 4884 2
+  goto sots_enter_throneroom
+
+sots_exit_portal:
+  mes "You step into the portal."
+  tele 2721 4911 0
+  goto sots_exit_throneroom
+
+sots_enter_throneroom:
+  if var progress <= 80 -> sots_spawn_cult
+  spawn agrith_jennifer 2722 4899 2
+  spawn agrith_patrick 2717 4898 2
+  if var progress <= 100 -> sots_spawn_matthew
+  goto sots_spawn_allies
+
+sots_spawn_matthew:
+  spawn agrith_matthew 2718 4899 2
+  goto sots_spawn_allies
+
+sots_spawn_allies:
+  if var agrith_convinced_dave == 2 -> sots_spawn_dave
+  goto sots_spawn_badden_chk
+
+sots_spawn_dave:
+  spawn agrith_dave 2722 4897 2
+  goto sots_spawn_badden_chk
+
+sots_spawn_badden_chk:
+  if var agrith_badden_uzer == 2 -> sots_spawn_badden
+  goto sots_spawn_reen_chk
+
+sots_spawn_badden:
+  spawn agrith_badden 2718 4897 2
+  goto sots_spawn_reen_chk
+
+sots_spawn_reen_chk:
+  if var agrith_reen_uzer == 2 -> sots_spawn_reen
+  goto sots_spawn_golem_chk
+
+sots_spawn_reen:
+  spawn agrith_reen 2723 4898 2
+  goto sots_spawn_golem_chk
+
+sots_spawn_golem_chk:
+  if var agrith_convinced_golem == 3 -> sots_spawn_golem
+  goto sots_spawn_boss_chk
+
+sots_spawn_golem:
+  spawn agrith_golem_throneroom 2720 4897 2
+  goto sots_spawn_boss_chk
+
+sots_spawn_boss_chk:
+  if var progress == 110 -> sots_spawn_boss
+  end
+
+sots_spawn_boss:
+  spawn agrith_naar 2719 4898 2
+  end
+
+sots_spawn_cult:
+  spawn agrith_denath 2720 4900 2
+  spawn agrith_matthew 2718 4899 2
+  spawn agrith_jennifer 2722 4899 2
+  spawn agrith_patrick 2717 4898 2
+  spawn agrith_tanya 2723 4898 2
+  spawn agrith_eric 2718 4897 2
+  spawn agrith_dave 2722 4897 2
+  end
+
+sots_exit_throneroom:
+  despawn agrith_denath
+  despawn agrith_matthew
+  despawn agrith_jennifer
+  despawn agrith_patrick
+  despawn agrith_tanya
+  despawn agrith_eric
+  despawn agrith_dave
+  despawn agrith_badden
+  despawn agrith_reen
+  despawn agrith_golem_throneroom
+  despawn agrith_naar
+  if var progress == 90 & var sots_tanya_dead == 0 -> sots_tanya_dies
+  end
+
+sots_tanya_dies:
+  set sots_tanya_dead 1
+  mes "You see Tanya killed by ghosts!"
+  drop_at agrith_sigil 2721 4911 0
+  end
+
+# ---- Denath, Jennifer, Matthew, Patrick, Tanya, Eric ----
+
+sots_denath:
+  if var progress == 30 -> sots_denath_intro
+  if var progress == 80 -> sots_denath_ritual
+  npc "Leave me alone! I am preparing for the summoning ritual. You should make yourself a demonic sigil and practice the incantation with the other wizards."
+  menu "Select an Option"
+    "Isn't this, you know, wrong?" -> sots_denath_wrong
+    "How do you know Agrith-Naar will do all this for us?" -> sots_denath_bind
+    "Why did Josef run away?" -> sots_denath_josef
+    "I forgot the incantation." -> sots_denath_forgot
+
+sots_denath_intro:
+  npc agrith_denath "So you wish to join us? You have made a wise choice. When we summon the demon Agrith-Naar, he will grant all our worldly desires."
+  npc agrith_denath "An abyssal whip, a dragon chain mail? To conjure these items is trivial for Agrith-Naar."
+  npc agrith_denath "But you will not need such weapons or armour, for Agrith-Naar will grant you the power of life and death over all creatures!"
+  goto sots_denath_intro_menu
+
+sots_denath_intro_menu:
+  menu "Select an Option"
+    "Isn't this, you know, wrong?" -> sots_denath_wrong
+    "How do you know Agrith-Naar will do all this for us?" -> sots_denath_bind
+    "Why did Josef run away?" -> sots_denath_josef
+    "What do I have to do?" -> sots_denath_do
+
+sots_denath_wrong:
+  player "Isn't this, you know, wrong?"
+  npc agrith_denath "Right and wrong are for the weak! This is your chance to choose to be on the side of the strong, and have all your desires granted, while the weak are crushed beneath Agrith-Naar's demonic feet!"
+  if var progress == 30 -> sots_denath_intro_menu
+  end
+
+sots_denath_bind:
+  player "How do you know Agrith-Naar will do all this for us?"
+  npc agrith_denath "My binding spells will make Agrith-Naar my slave! You would be wise not to question my powers again, lest I turn the same spells on you!"
+  if var progress == 30 -> sots_denath_intro_menu
+  end
+
+sots_denath_josef:
+  player "Why did Josef run away?"
+  npc agrith_denath "Obviously he was a coward who did not have the strength to abandon his old-fashioned morality. I hope you will not be a similar disappointment."
+  if var progress == 30 -> sots_denath_intro_menu
+  end
+
+sots_denath_do:
+  player "What do I have to do?"
+  set progress 40
+  npc agrith_denath "When I have finished preparing the magic circle, we will all recite the incantation that will summon Agrith-Naar."
+  npc agrith_denath "You must memorize the incantation carefully. It is Nahudu Camerinthum Caldar Agrith-Naar Tarren."
+  npc agrith_denath "You will also need to make yourself a demonic sigil to act as a focus of power. One of the group has the mould you need to make it."
+  npc agrith_denath "Now let me continue with my preparations!"
+  end
+
+sots_denath_forgot:
+  player "I forgot the incantation."
+  npc "Ignoramus! Are you incapable of even the simplest task? The incantation is Nahudu Camerinthum Caldar Agrith-Naar Tarren."
+  end
+
+sots_denath_ritual:
+  npc "It is time for the ritual to commence! Stand in the circle and chant using your demonic sigil!"
+  menu "Select an Option"
+    "I'm ready!" -> end
+    "I forgot the incantation." -> sots_denath_forgot
+
+sots_jennifer:
+  if var progress == 120 -> sots_xp_choice
+  if var progress == 110 -> sots_jennifer_fight
+  if var progress == 100 -> sots_jennifer_r2
+  if var progress == 90 -> sots_jennifer_90
+  if var progress == 80 -> sots_jennifer_r1
+  npc "Huh."
+  menu "Select an Option"
+    "What?" -> sots_jennifer_what
+    "Do you have the demonic sigil mould?" -> sots_jennifer_mould
+    "Do you know what happened to Josef?" -> sots_jennifer_josef
+
+sots_jennifer_what:
+  player "What?"
+  npc "You don't understand. Nobody understands."
+  end
+
+sots_jennifer_mould:
+  player "Do you have the demonic sigil mould?"
+  if has agrith_sigil_mould -> sots_jennifer_already
+  ifnot slots >= 1 -> sots_jennifer_full
+  npc "Huh. So that's all you want. Here it is."
+  give agrith_sigil_mould 1
+  objbox agrith_sigil_mould "Jennifer hands you a demonic sigil mould."
+  player "Thanks!"
+  npc "Huh."
+  end
+
+sots_jennifer_already:
+  npc "I already gave that to you! Go away!"
+  end
+
+sots_jennifer_full:
+  npc "Come back when you've got free space."
+  end
+
+sots_jennifer_josef:
+  player "Do you know what happened to Josef?"
+  npc "He didn't understand!"
+  player "No, I don't suppose he did."
+  end
+
+sots_jennifer_r1:
+  npc "You ought to get to your place in the circle. Denath wants YOU to lead the ritual."
+  end
+
+sots_jennifer_90:
+  npc "We should have known it was too good to be true. It's always the same, everyone wants to use you. Even demons."
+  menu "Select an Option"
+    "Do you have the demonic sigil mould?" -> sots_jennifer_mould
+    "We'll stop him." -> end
+
+sots_jennifer_r2:
+  npc "You ought to get to the head of the circle and lead the incantation. Let's get this over with."
+  end
+
+sots_jennifer_fight:
+  npc "Help!"
+  end
+
+sots_matthew:
+  if var progress == 100 -> sots_matthew_r2
+  if var progress == 90 -> sots_matthew_90
+  if var progress == 80 -> sots_matthew_r1
+  if var progress == 70 -> sots_matthew_70
+  if var progress == 60 -> sots_matthew_60
+  if var progress == 50 -> sots_matthew_50
+  npc "Hello. Are you Josef's replacement?"
+  menu "Select an Option"
+    "Yes, I suppose I am." -> sots_matthew_yes
+    "Do you have the demonic sigil mould?" -> sots_matthew_mould
+    "Do you know what happened to Josef?" -> sots_matthew_josef
+
+sots_matthew_yes:
+  player "Yes, I suppose I am."
+  npc "It just goes to show how little Denath values us. Denath told us we would learn the secrets of demonic magic, but all we've done is memorize one incantation."
+  end
+
+sots_matthew_mould:
+  player "Do you have the demonic sigil mould?"
+  npc "No, I think Jennifer has it."
+  end
+
+sots_matthew_josef:
+  player "Do you know what happened to Josef?"
+  npc "Shh! Listen, Denath doesn't know this..."
+  npc "Josef was more curious than me. Last night, he secretly read a book that Denath was keeping from us."
+  npc "I saw him read it, and then his face turned white, and he took the book and ran through the portal."
+  npc "A bit later Denath returned, without Josef or the book. I want you to find out what happened to Josef, and try to find that book!"
+  if var progress == 40 -> sots_matthew_set50
+  end
+
+sots_matthew_set50:
+  set progress 50
+  end
+
+sots_matthew_50:
+  npc "Have you found out what happened to Josef yet? Maybe someone outside the temple saw him last night."
+  menu "Select an Option"
+    "Not yet." -> end
+    "Do you have the demonic sigil mould?" -> sots_matthew_mould
+
+sots_matthew_60:
+  npc "Did you find that book?"
+  if has agrith_book -> sots_matthew_book
+  menu "Select an Option"
+    "Not yet." -> sots_matthew_nobook
+    "Do you have the demonic sigil mould?" -> sots_matthew_mould
+
+sots_matthew_nobook:
+  player "Not yet."
+  npc "I really want to know what's in it. I think Denath is hiding something from us, but we won't know what unless we read that book!"
+  end
+
+sots_matthew_book:
+  player "Yes. The golem saw Josef hide it in one of the broken kilns in the city."
+  npc "Did the golem see what happened to Josef?"
+  player "It said Denath killed him."
+  npc "Oh no! Let me look at the book then."
+  objbox agrith_book "Matthew quickly reads the book then hands it back to you."
+  npc "I don't understand. Look at the incantation in the book. The words are in the reverse order to the order that Denath taught us."
+  player "The incantation in the book is backwards?"
+  npc "More likely the book has the correct incantation and the one Denath taught us was backwards. I think Agrith-Naar is going to kill us all!"
+  player "Don't worry. I'm here to kill the demon!"
+  if has agrith_silverlight_dyed -> sots_matthew_ready_r1
+  if worn agrith_silverlight_dyed -> sots_matthew_ready_r1
+  if has silverlight -> sots_matthew_ready_r1
+  if worn silverlight -> sots_matthew_ready_r1
+  player "But I need to find a way to smuggle Silverlight in here. It's the only weapon that can defeat Agrith-Naar!"
+  set progress 70
+  npc "Thank goodness! I will try to stall the ritual until you have Silverlight. Hurry!"
+  end
+
+sots_matthew_70:
+  if has agrith_silverlight_dyed -> sots_matthew_ready_r1
+  if worn agrith_silverlight_dyed -> sots_matthew_ready_r1
+  if has silverlight -> sots_matthew_ready_r1
+  if worn silverlight -> sots_matthew_ready_r1
+  npc "Do you have Silverlight yet? Hurry, Denath is nearly ready for the ritual!"
+  end
+
+sots_matthew_ready_r1:
+  player "This is the demon-slaying sword Silverlight, the only weapon that can kill Agrith-Naar!"
+  set progress 80
+  npc "Thank goodness! I think Denath is nearly ready for the ritual. We must prepare!"
+  npc agrith_denath "It is time for the ritual to commence! Take your place in the circle and chant with your demonic sigil!"
+  end
+
+sots_matthew_r1:
+  npc "This is it! Use your demonic sigil and say the words!"
+  end
+
+sots_matthew_90:
+  if var agrith_convinced_dave == 2 & var agrith_badden_uzer == 2 & var agrith_reen_uzer == 2 & var agrith_convinced_golem == 3 -> sots_matthew_all8
+  npc "We've got to perform the ritual again, forwards this time, so you can kill Agrith-Naar. I'll prepare for it here while you find the remaining people."
+  menu "Select an Option"
+    "Okay." -> sots_matthew_ok
+    "I don't understand what happened!" -> sots_matthew_explain
+
+sots_matthew_ok:
+  player "Okay!"
+  npc "Hurry!"
+  end
+
+sots_matthew_explain:
+  player "I don't understand what happened!"
+  npc "Denath must have been Agrith-Naar all along! Ellemar's book said that Agrith-Naar can only use his powerful magics from the demon plane."
+  npc "Ellemar must have trapped him in human form to stop him using his magics. So the reason he assembled us was to send him back to his own plane! That's why the ritual was backwards!"
+  npc "But if we can perform the ritual forwards then you can kill him using Silverlight and end his evil magics once and for all!"
+  end
+
+sots_matthew_all8:
+  npc "We've got eight people now. Are you ready to summon Agrith-Naar and slay him?"
+  menu "Select an Option"
+    "Yes." -> sots_matthew_start_r2
+    "No." -> sots_matthew_no_r2
+    "I don't understand what happened!" -> sots_matthew_explain
+
+sots_matthew_no_r2:
+  player "No."
+  npc "Do hurry! We haven't got much time!"
+  end
+
+sots_matthew_start_r2:
+  player "Yes."
+  ifnot has agrith_sigil -> sots_matthew_nosigil
+  if has agrith_silverlight_dyed -> sots_matthew_go_r2
+  if worn agrith_silverlight_dyed -> sots_matthew_go_r2
+  if has silverlight -> sots_matthew_go_r2
+  if worn silverlight -> sots_matthew_go_r2
+  npc "Where is Silverlight? It's impossible to kill Agrith-Naar without that magic sword!"
+  end
+
+sots_matthew_nosigil:
+  npc "Where's your demonic sigil? You'll need that in order to lead the ritual."
+  end
+
+sots_matthew_go_r2:
+  set progress 100
+  npc "*gulp* Okay, here we go... Chant the incantation forwards with your demonic sigil!"
+  end
+
+sots_matthew_r2:
+  npc "What are we waiting for? Chant the incantation forwards with your demonic sigil and kill Agrith-Naar! We're all counting on you!"
+  end
+
+sots_patrick:
+  if var progress == 120 -> sots_xp_choice
+  if var progress == 110 -> sots_patrick_fight
+  if var progress >= 90 -> sots_patrick_90
+  if var progress == 80 -> sots_patrick_r1
+  npc "Agrith-Naar is going to make us all sooo rich!"
+  menu "Select an Option"
+    "Yeah! We'll all be rich!" -> sots_patrick_rich
+    "Do you have the demonic sigil mould?" -> sots_patrick_mould
+    "Do you know what happened to Josef?" -> sots_patrick_josef
+
+sots_patrick_rich:
+  player "Yeah! We'll all be rich!"
+  npc "Yeah! I'm going to get myself a dragon longsword! And a million rune ores! And a small piece of coloured paper to put on my head!"
+  end
+
+sots_patrick_mould:
+  player "Do you have the demonic sigil mould?"
+  npc "Right now I don't have anything. But soon, I will have everything!"
+  end
+
+sots_patrick_josef:
+  player "Do you know what happened to Josef?"
+  npc "Denath says he ran away. I don't know why."
+  end
+
+sots_patrick_r1:
+  npc "Get to your place in the circle and lead the ritual! I'm so excited!"
+  end
+
+sots_patrick_90:
+  npc "I guess none of us are going to get rich now. Let's do what needs to be done!"
+  end
+
+sots_patrick_fight:
+  npc "Help! Save me from the demon!"
+  end
+
+sots_tanya:
+  if var progress == 80 -> sots_tanya_r1
+  npc "Soon, all will bow down before me!"
+  menu "Select an Option"
+    "Oh?" -> sots_tanya_oh
+    "Do you have the demonic sigil mould?" -> sots_tanya_mould
+    "Do you know what happened to Josef?" -> sots_tanya_josef
+
+sots_tanya_oh:
+  player "Oh?"
+  npc "Agrith-Naar will make us the rulers of the world! I shall be a dark queen over all Gielinor! All shall love me and despair!"
+  end
+
+sots_tanya_mould:
+  player "Do you have the demonic sigil mould?"
+  npc "Hah! Carrying such humble implements is beneath me!"
+  end
+
+sots_tanya_josef:
+  player "Do you know what happened to Josef?"
+  npc "He was a fool who could not cope with power!"
+  end
+
+sots_tanya_r1:
+  npc "Get to your place in the circle and lead the ritual! I'm so excited!"
+  end
+
+sots_eric:
+  if var progress == 80 -> sots_eric_r1
+  npc "They won't ignore me for much longer!"
+  menu "Select an Option"
+    "Who?" -> sots_eric_who
+    "Do you have the demonic sigil mould?" -> sots_eric_mould
+    "Do you know what happened to Josef?" -> sots_eric_josef
+
+sots_eric_who:
+  player "Who?"
+  npc "Everyone! When I have demonic powers, they'll all have to pay attention to me!"
+  end
+
+sots_eric_mould:
+  player "Do you have the demonic sigil mould?"
+  npc "No. I gave it to Matthew."
+  end
+
+sots_eric_josef:
+  player "Do you know what happened to Josef?"
+  npc "He went away and left us. He probably didn't like me."
+  end
+
+sots_eric_r1:
+  npc "We'd better do the ritual!"
+  end
+
+# ---- Clay Golem (hooked from the_golem.qst outside, and in throne room) ----
+
+sots_golem:
+  if var progress == 120 -> sots_xp_choice
+  if var progress == 90 -> sots_golem_90
+  npc "It is good to see a friendly face here. The priest has said nothing to me but 'Get ye away, foul construct!'"
+  if var progress == 50 -> sots_golem_menu_50
+  menu "Select an Option"
+    "Why does Badden hate you?" -> sots_golem_badden
+    "Do you know anything about the dark wizards who arrived here?" -> sots_golem_wizards
+
+sots_golem_menu_50:
+  menu "Select an Option"
+    "Why does Badden hate you?" -> sots_golem_badden
+    "Do you know anything about the dark wizards who arrived here?" -> sots_golem_wizards
+    "Did you see anything happen last night?" -> sots_golem_night
+
+sots_golem_badden:
+  player "Why does Badden hate you?"
+  npc "I do not know. I heard him say that Saradomin hates all artificial creatures. He should know that I could never hurt him. The first command in a golem's mind is that it cannot allow a human being to come to harm."
+  end
+
+sots_golem_wizards:
+  player "Do you know anything about the dark wizards who arrived here?"
+  npc "As they passed me I felt a sense of dark foreboding, something I have not felt since the great enemy was nearby. I fear they are planning some great evil."
+  end
+
+sots_golem_night:
+  player "Did you see anything happen last night?"
+  npc "I saw one of the men in dark robes run out of the temple. He looked very frightened and I feared for his safety."
+  npc "He was carrying a large book. He started to head out into the desert, but then turned back and hid the book in one of the broken kilns in which my kind were created long ago."
+  npc "Then another man came out of the temple. He said magical words and threw a fireball at the first man, turning him to dust!"
+  player "Which kiln did he hide the book in?"
+  npc "I cannot remember. The shock of seeing a human being killed wiped the details of the incident from my memory."
+  roll sots_kiln 4
+  set progress 60
+  end
+
+sots_golem_90:
+  if var agrith_convinced_golem == 2 -> sots_golem_reprogrammed
+  npc "I sensed a great darkness, as of a demon revelling in its moment of triumph. And now this sandstorm appears, the likes of which I have not seen in three thousand years. What can it mean?"
+  player "Denath was Agrith-Naar all along! We've accidentally helped him get back to his own dimension!"
+  npc "It is a terrible thing for a demon to be victorious. I wish there was something I could do to rectify the situation."
+  player "You could help me summon the demon again so I could kill him!"
+  npc "I cannot do that. It is forbidden for a golem to enter the portal."
+  goto sots_golem_forbid_menu
+
+sots_golem_forbid_menu:
+  menu "Select an Option"
+    "But I really need you to." -> sots_golem_need
+    "Why is it forbidden?" -> sots_golem_why
+    "I could just reprogram you again." -> sots_golem_reprog_opt
+
+sots_golem_need:
+  player "But I really need you to!"
+  npc "A golem cannot disobey the commands in its mind!"
+  goto sots_golem_forbid_menu
+
+sots_golem_why:
+  player "Why is it forbidden?"
+  npc "I do not know. I was not privy to the thoughts of my designers, and now they cannot be asked."
+  goto sots_golem_forbid_menu
+
+sots_golem_reprog_opt:
+  player "I could just reprogram you again."
+  set agrith_convinced_golem 1
+  npc "That is true. Perhaps if you opened my head and removed the instruction concerning the portal I would be able to help you."
+  npc "But there must have been a reason why my builders imposed this restriction. I do not know what would happen to me if I went through the portal."
+  end
+
+sots_golem_reprogram:
+  mesbox "You open the golem's head and search through the dusty scrolls inside..."
+  mesbox "You find one that says 'THOU SHALT NOT ENTER THE PORTAL OF THAMMARON', and remove it."
+  set agrith_convinced_golem 2
+  end
+
+sots_golem_reprogrammed:
+  npc "It is a terrible thing for a demon to be victorious. What are we waiting for? What do I need to do?"
+  ifnot has agrith_sigil -> sots_golem_nosigil
+  take agrith_sigil 1
+  set agrith_convinced_golem 3
+  set golem_clay 5
+  player "Take this demonic sigil and go through the portal."
+  mes "The clay golem takes the demonic sigil and marches towards the temple."
+  end
+
+sots_golem_nosigil:
+  player "I need to get you a demonic sigil."
+  npc "I will wait."
+  end
+
+sots_golem_throne:
+  if var progress == 120 -> sots_xp_choice
+  npc "Strength low... This realm... sapping strength... combat capability impaired..."
+  npc "This must be... reason... portal forbidden..."
+  player "I just need your help with the ritual. Do you think you can do that?"
+  npc "Speech functions not impaired."
+  end
+
+# ---- Four broken kilns and Demonic tome ----
+
+sots_kiln_1:
+  if var sots_kiln == 1 -> sots_kiln_found
+  goto sots_kiln_empty
+
+sots_kiln_2:
+  if var sots_kiln == 2 -> sots_kiln_found
+  goto sots_kiln_empty
+
+sots_kiln_3:
+  if var sots_kiln == 3 -> sots_kiln_found
+  goto sots_kiln_empty
+
+sots_kiln_4:
+  if var sots_kiln == 4 -> sots_kiln_found
+  goto sots_kiln_empty
+
+sots_kiln_empty:
+  mesbox "You look in the kiln but you see only sand and fragments of ancient golems."
+  end
+
+sots_kiln_found:
+  if owns agrith_book -> sots_kiln_already
+  ifnot slots >= 1 -> sots_inv_full
+  give agrith_book 1
+  objbox agrith_book "You find a book in the kiln."
+  end
+
+sots_kiln_already:
+  mesbox "You have already found the book."
+  end
+
+sots_read_book:
+  mesbox "The Confession of Ellemar: We summoned the great demon Agrith-Naar with the words: Tarren... Agrith-Naar... Caldar... Camerinthum... Nahudu. With difficulty we bound him so his evil magic could not reach across the planes. The last pages have been torn out."
+  end
+
+# ---- Demonic sigil chanting (Ritual 1 backwards, Ritual 2 forwards, free emote) ----
+
+sots_chant:
+  set sots_word 0
+  set sots_wrong 0
+  if in sots_throneroom & var progress == 80 -> sots_r1_menu
+  if in sots_throneroom & var progress == 100 -> sots_r2_menu
+  mes "You hold up the demonic sigil and chant, but nothing happens."
+  end
+
+# Ritual 1 (backwards: Nahudu Camerinthum Caldar Agrith-Naar Tarren)
+sots_r1_menu:
+  menu "Select a word."
+    "Caldar" -> sots_r1_caldar
+    "Nahudu" -> sots_r1_nahudu
+    "Agrith-Naar" -> sots_r1_agrith
+    "Camerinthum" -> sots_r1_camerinthum
+    "Tarren" -> sots_r1_tarren
+
+sots_r1_nahudu:
+  ifnot var sots_word == 0 -> sots_r1_bad
+  goto sots_r1_next
+
+sots_r1_camerinthum:
+  ifnot var sots_word == 1 -> sots_r1_bad
+  goto sots_r1_next
+
+sots_r1_caldar:
+  ifnot var sots_word == 2 -> sots_r1_bad
+  goto sots_r1_next
+
+sots_r1_agrith:
+  ifnot var sots_word == 3 -> sots_r1_bad
+  goto sots_r1_next
+
+sots_r1_tarren:
+  ifnot var sots_word == 4 -> sots_r1_bad
+  goto sots_r1_next
+
+sots_r1_bad:
+  set sots_wrong 1
+  goto sots_r1_next
+
+sots_r1_next:
+  add sots_word 1
+  if var sots_word < 5 -> sots_r1_menu
+  if var sots_wrong == 1 -> sots_r1_fail
+  mesbox "A magic circle appears in the floor... Denath steps into the portal and vanishes!"
+  despawn agrith_denath
+  despawn agrith_tanya
+  despawn agrith_eric
+  despawn agrith_dave
+  drop_at agrith_sigil 2720 4900 2
+  set agrith_convinced_dave 1
+  set progress 90
+  npc agrith_matthew "Of course! How could we be so stupid? What do you get when you perform a summoning ritual backwards?"
+  npc agrith_matthew "Denath was Agrith-Naar all along! We've just helped him return to his own dimension!"
+  npc agrith_matthew "Tanya, Eric and Evil Dave ran out! Quick, get them to come back, take Denath's sigil, and find enough people to make eight!"
+  end
+
+sots_r1_fail:
+  npc agrith_denath "You fool! Do it again, and get it right!"
+  end
+
+# Ritual 2 (forwards: Tarren Agrith-Naar Caldar Camerinthum Nahudu)
+sots_r2_menu:
+  menu "Select a word."
+    "Caldar" -> sots_r2_caldar
+    "Nahudu" -> sots_r2_nahudu
+    "Agrith-Naar" -> sots_r2_agrith
+    "Camerinthum" -> sots_r2_camerinthum
+    "Tarren" -> sots_r2_tarren
+
+sots_r2_tarren:
+  ifnot var sots_word == 0 -> sots_r2_bad
+  goto sots_r2_next
+
+sots_r2_agrith:
+  ifnot var sots_word == 1 -> sots_r2_bad
+  goto sots_r2_next
+
+sots_r2_caldar:
+  ifnot var sots_word == 2 -> sots_r2_bad
+  goto sots_r2_next
+
+sots_r2_camerinthum:
+  ifnot var sots_word == 3 -> sots_r2_bad
+  goto sots_r2_next
+
+sots_r2_nahudu:
+  ifnot var sots_word == 4 -> sots_r2_bad
+  goto sots_r2_next
+
+sots_r2_bad:
+  set sots_wrong 1
+  goto sots_r2_next
+
+sots_r2_next:
+  add sots_word 1
+  if var sots_word < 5 -> sots_r2_menu
+  if var sots_wrong == 1 -> sots_r2_fail
+  despawn agrith_matthew
+  set progress 110
+  spawn agrith_naar 2719 4898 2
+  npc agrith_naar "Matthew! How dare you summon me?"
+  npc agrith_matthew "Aaaargh!"
+  player "He didn't summon you. I did!"
+  npc agrith_naar "Then prepare to die!"
+  end
+
+sots_r2_fail:
+  npc agrith_matthew "No, we need to perform the ritual forwards, as it appears in the book!"
+  end
+
+# ---- Agrith-Naar final blow, Darklight transformation, and 10,000 combat XP choice ----
+
+sots_agrith_dienpc:
+  if worn agrith_silverlight_dyed & near 1 -> end
+  if worn silverlight & near 1 -> end
+  npcheal 12
+  mes "Agrith-Naar can only be slain with Silverlight in melee range!"
+  end
+
+sots_agrith_kill:
+  ifnot var progress == 110 -> end
+  if worn agrith_silverlight_dyed -> sots_kill_dyed
+  if worn silverlight -> sots_kill_plain
+  end
+
+sots_kill_dyed:
+  swap agrith_silverlight_dyed darklight
+  goto sots_kill_finish
+
+sots_kill_plain:
+  swap silverlight darklight
+  goto sots_kill_finish
+
+sots_kill_finish:
+  set progress 120
+  set golem_clay 4
+  set agrith_badden_uzer 0
+  set agrith_reen_uzer 0
+  objbox darklight "You try to wipe Silverlight clean, but Agrith-Naar's blood has fused with the blade. You heft the sword and sense that it has become more powerful."
+  goto sots_xp_choice
+
+sots_xp_choice:
+  mesbox "You feel the power flowing up into your arm. You can direct it into any combat skill..."
+  goto sots_xp_menu1
+
+sots_xp_menu1:
+  menu "Select a skill to advance"
+    "* Strength *" -> sots_xp_str
+    "* Attack *" -> sots_xp_att
+    "* Defence *" -> sots_xp_def
+    "--- More ---" -> sots_xp_menu2
+
+sots_xp_menu2:
+  menu "Select a skill to advance"
+    "* Hitpoints *" -> sots_xp_hp
+    "* Magic *" -> sots_xp_mag
+    "* Ranged *" -> sots_xp_rng
+    "--- Previous ---" -> sots_xp_menu1
+
+sots_xp_str:
+  xp strength 10000
+  goto sots_complete
+
+sots_xp_att:
+  xp attack 10000
+  goto sots_complete
+
+sots_xp_def:
+  xp defence 10000
+  goto sots_complete
+
+sots_xp_hp:
+  xp hitpoints 10000
+  goto sots_complete
+
+sots_xp_mag:
+  xp magic 10000
+  goto sots_complete
+
+sots_xp_rng:
+  xp ranged 10000
+  goto sots_complete
+
+sots_complete:
+  complete
+  mesbox "Congratulations! You have completed Shadow of the Storm!"
+  end
+
+# ---- Post-quest Sir Prysin Silverlight / Darklight buyback (hooked from demon_slayer.qst) ----
+
+sots_prysin_post:
+  if status quest_shadowofthestorm done -> sots_prysin_darklight
+  if owns silverlight -> sots_prysin_thanks
+  if owns agrith_silverlight_dyed -> sots_prysin_thanks
+  npc "Have you lost Silverlight? I can provide a replacement for 500 coins."
+  menu "Buy replacement Silverlight for 500 coins?"
+    "Yes, please." -> sots_prysin_buy_silver
+    "No thanks." -> end
+
+sots_prysin_buy_silver:
+  ifnot has coins 500 -> sots_prysin_poor
+  ifnot slots >= 1 -> sots_inv_full
+  take coins 500
+  give silverlight 1
+  objbox silverlight "Sir Prysin hands you a replacement Silverlight."
+  end
+
+sots_prysin_darklight:
+  if owns darklight -> sots_prysin_thanks_dl
+  if owns silverlight -> sots_prysin_thanks_dl
+  if owns agrith_silverlight_dyed -> sots_prysin_thanks_dl
+  npc "Have you lost Darklight? I can provide a replacement for 1,000 coins."
+  menu "Buy replacement Darklight for 1,000 coins?"
+    "Yes, please." -> sots_prysin_buy_dark
+    "No thanks." -> end
+
+sots_prysin_buy_dark:
+  ifnot has coins 1000 -> sots_prysin_poor
+  ifnot slots >= 1 -> sots_inv_full
+  take coins 1000
+  give darklight 1
+  objbox darklight "Sir Prysin hands you a replacement Darklight."
+  end
+
+sots_prysin_thanks:
+  npc "Hello again, great demon-slayer! Thank you for saving Varrock from Delrith."
+  end
+
+sots_prysin_thanks_dl:
+  npc "Hello again, great demon-slayer! Take good care of Darklight."
+  end
+
+sots_prysin_poor:
+  npc "You don't have enough coins for that."
+  end
+
+sots_inv_full:
+  mes "You don't have enough inventory space."
+  end

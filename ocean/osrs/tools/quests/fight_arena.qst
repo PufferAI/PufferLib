@@ -1,0 +1,596 @@
+# Fight Arena. Dialogue: wiki Transcript:Fight Arena (truth, the reworked quest with Sammy Servil). Mechanics: lostcity-content quest_arena
+# (quest_arena.rs2, lady_servil.rs2, jeremy_servil.rs2, khazard_guard.rs2, khazard_barman.rs2, hengrad.rs2, general_khazard.rs2, bouncer.rs2,
+# khazard_ogre.rs2, khazard_scorpion.rs2, justin_servil.rs2). Progress is lostcity's arenaquest: 1 started, 2 armour from the chest, 3 the Head
+# Guard spoke of Khali brew, 5 keys for the brew, 6 Sammy freed and the ogre loose, 8 ogre dead, 9 jailed, 10 scorpion dead, 11 Bouncer dead,
+# 12 the Servils freed, 13 General Khazard beaten, 14 done (cache endstate; lostcity's 15 for a beaten Khazard is 14 here). The cache's
+# multinpc views follow it: Sammy in his cell to 5, in the arena 6..11; Justin, General Khazard and his guard beside the arena from 9.
+# The fights are the agent's own spawns, released inside the arena by the cage gates (lostcity npc_add beside them: the ogre at Sammy's
+# freeing, the scorpion when Hengrad's guard comes, Bouncer at the scorpion's death, General Khazard at Bouncer's); the caged spawns stay
+# shut in. The jail is Hengrad's cell. Through the arena door the agent leaves ("Are you sure you want to leave?") and comes back to the
+# fight it left ("Return to the arena?"), moved across the diagonal door (lostcity forcemove). The prison doors open from inside, from
+# outside only in both Khazard armour pieces, back to the jail once jailed or to the arena after the scorpion (the Door Guard); the
+# cell gates stay shut. Sammy and Hengrad talk through their bars (an ap trigger within 2 tiles).
+# Not built: the cutscenes (the guards' shift change, Sammy running to the arena, the guard walking the agent to the cells), the Head
+# Guard's spare keys reaching the floor on a full inventory, the guards attacking after Bouncer dies, the dialogues of the slaves,
+# Joe and Kelvin, the spectators and the other Khazard guards. lostcity's pre-rework lines stand where the transcript has none: the
+# chest's find, the barman's beer and news, the Door Guard to strangers, the keys used on Sammy's gate once he is out, and Lady Servil
+# after the quest. The agent has no gender: Khazard's "take them to the cells".
+# Rewards: wiki Fight Arena, Rewards: 2 QP, 12,175 Attack and 2,175 Thieving XP (cache row), 1,000 coins.
+quest quest_fightarena
+world coins
+reward coins 1000
+var fa_sammy 1
+area fa_arena 2581 3152 2606 3171 0
+area fa_prison 2585 3139 2620 3171 0
+
+on talk lady_servil_vis -> fa_lady
+on oploc arena_guard_chest_shut "Search" -> fa_chest
+on talk arena_guard3 -> fa_offduty
+on oploc fightarena_door1 "Open" -> fa_door
+on talk arena_guard_door_1 -> fa_door_guard
+on talk arena_guard_door_2 -> fa_door_guard
+on talk arena_guard2 -> fa_head
+on usenpc khali_brew arena_guard2 -> fa_head_brew_use
+on talk khazard_barman -> fa_barman
+on talk sammy_servil_vis ap -> fa_sammy_ap
+on useloc khazard_cellkeys arena_jeremydoor -> fa_sammy_gate
+on useloc khazard_cellkeys arena_prisondoor -> fa_wrong_gate
+on oploc arena_jeremydoor "Open" -> fa_gate_locked
+on oploc arena_prisondoor "Open" -> fa_gate_locked
+on oploc fightarena_door2 "Open" -> fa_arena_door
+on talk hengrad ap -> fa_hengrad_ap
+on kill arena_ogre -> fa_ogre_dead
+on kill arena_scorpion -> fa_scorpion_dead
+on kill arena_bouncer -> fa_bouncer_dead
+on kill general_khazard -> fa_khazard_dead
+
+fa_lady:
+  if var progress >= 14 -> fa_lady_after
+  if var progress == 13 -> fa_lady_beaten
+  if var progress == 12 -> fa_lady_escaped
+  if var progress >= 6 -> fa_lady_arena
+  if var progress >= 3 -> fa_lady_inside
+  if var progress == 2 -> fa_lady_armour
+  if var progress == 1 -> fa_lady_again
+  player "Hi there. Looks like you're in some trouble."
+  npc "The cart? That's the least of my problems. I've got to find my family..."
+  if combat >= 50 -> fa_lady_start
+  mesbox "Before starting this quest, be aware that your combat level is lower than the recommended level of 50."
+  goto fa_lady_start
+
+fa_lady_start:
+  menu "Start the Fight Arena quest?"
+    "Yes." -> fa_lady_yes
+    "No." -> fa_lady_no
+
+fa_lady_no:
+  player "Well I hope it works out. Good luck."
+  end
+
+fa_lady_yes:
+  player "Your family? Can I help?"
+  npc "You'd be willing to?"
+  player "Of course. Tell me what happened."
+  npc "Well, I'm Lady Servil. I was travelling to Ardougne with my husband, Justin, and son, Sammy, when our cart broke on some rocks."
+  npc "Some of General Khazard's men spotted us and offered to help, but they demanded my husband and son fight in their arena first! We said no, but they took them anyway!"
+  player "General Khazard?"
+  npc "He's a menace! This entire area is under the control of him and his mercenary group, the Khazard Army. They prey on the weak and vulnerable, making them fight in that arena of theirs, all for entertainment!"
+  player "That's horrible! How are they able to get away with it?"
+  npc "The authorities don't care. Khazard's men just pay them off if they ever come to investigate."
+  player "Well they won't stop me. I'm going to try my best to find your family."
+  set progress 1
+  npc "Thank you. They'll be somewhere inside the arena. I'll be waiting here for you."
+  end
+
+fa_lady_again:
+  npc "Adventurer, please... bring back my family. They'll be somewhere inside the arena."
+  player "Don't worry, I'll find them."
+  end
+
+fa_lady_armour:
+  player "Hello Lady Servil."
+  npc "Have you had any luck with freeing my family?"
+  player "I've managed to get a guard's uniform, hopefully I can infiltrate the arena."
+  npc "Please hurry."
+  end
+
+fa_lady_inside:
+  player "Lady Servil, I have managed to infiltrate General Khazard's arena."
+  npc "And my family?"
+  player "I'm working on it."
+  npc "Please hurry."
+  end
+
+fa_lady_arena:
+  player "Lady Servil, I freed your son, but he went to help your husband."
+  npc "No! Please, you have to help them!"
+  end
+
+fa_lady_escaped:
+  player "Lady Servil."
+  npc "You're alive! I feared General Khazard would have killed you!"
+  player "He tried, but I escaped."
+  npc "Thank goodness. I'd have never forgiven myself if you'd have died saving my family."
+  goto fa_lady_reward
+
+fa_lady_beaten:
+  player "Lady Servil."
+  npc "You're alive! I feared General Khazard would have killed you!"
+  player "He tried, but I was able to defeat him."
+  npc "You killed General Khazard?"
+  player "I thought I had at first, but it seems he is not that easy to kill."
+  npc "Well, at least you're alive."
+  goto fa_lady_reward
+
+fa_lady_reward:
+  npc "Now, you'll be pleased to know that my son and husband are safe and recovering at home. Without you they would certainly be dead. Thank you, for everything."
+  player "It's not a problem."
+  npc "Please, take this payment. It's the least you deserve."
+  complete
+  end
+
+fa_lady_after:
+  player "Hello Lady Servil."
+  npc "Oh hello my dear. My husband and son are resting while I wait for the cart fixer."
+  player "I hope he's not too long."
+  npc "Thanks again for everything."
+  end
+
+fa_chest:
+  if var progress == 0 -> fa_chest_locked
+  mes "You open the chest."
+  if has khazard_helmet -> fa_chest_helmet
+  if worn khazard_helmet -> fa_chest_helmet
+  if has khazard_platemail -> fa_chest_give_helmet
+  if worn khazard_platemail -> fa_chest_give_helmet
+  ifnot slots >= 2 -> fa_chest_full
+  give khazard_helmet 1
+  give khazard_platemail 1
+  if var progress >= 2 -> fa_chest_found
+  set progress 2
+  goto fa_chest_found
+
+fa_chest_found:
+  mesbox "You search the chest, and find the helmet and armour of a Khazard guard."
+  end
+
+fa_chest_full:
+  mesbox "You search the chest and find a helmet and platebody. However, you don't have enough room to take them."
+  end
+
+fa_chest_helmet:
+  if has khazard_platemail -> fa_chest_empty
+  if worn khazard_platemail -> fa_chest_empty
+  ifnot slots >= 1 -> fa_chest_full
+  give khazard_platemail 1
+  mesbox "You search the chest, and find the armour of a Khazard guard."
+  end
+
+fa_chest_give_helmet:
+  ifnot slots >= 1 -> fa_chest_full
+  give khazard_helmet 1
+  mesbox "You search the chest, and find the helmet of a Khazard guard."
+  end
+
+fa_chest_empty:
+  mes "You search the chest, but find nothing."
+  end
+
+fa_chest_locked:
+  mesbox "The chest is securely locked."
+  end
+
+fa_offduty:
+  player "Hello."
+  if var progress >= 2 -> fa_offduty_robbed
+  npc "Can I help you?"
+  player "I'm not sure."
+  npc "Well I'm off-duty right now, so why don't you go and bother someone else."
+  end
+
+fa_offduty_robbed:
+  npc "Despicable thieving scum!"
+  player "What happened?"
+  if worn khazard_helmet & worn khazard_platemail -> fa_offduty_guard
+  npc "None of your business. Clear off!"
+  end
+
+fa_offduty_guard:
+  npc "Someone came in and stole my armour!"
+  player "Oh no! I'll let you know if I see anyone suspicious..."
+  end
+
+fa_door:
+  if in fa_prison -> fa_door_pass
+  goto fa_door_outside
+
+fa_door_pass:
+  pass
+  end
+
+fa_door_outside:
+  if var progress >= 12 -> fa_door_bouncer
+  if var progress >= 9 -> fa_back_for_more
+  player "This door appears to be locked."
+  ifnot var progress >= 2 -> end
+  ifnot worn khazard_helmet & worn khazard_platemail -> end
+  npc arena_guard1 "Nice observation guard. You could have just asked to be let in like a normal person."
+  pass
+  end
+
+fa_door_bouncer:
+  player "Hello."
+  npc arena_guard1 "You! You're the one who killed Bouncer."
+  end
+
+fa_door_guard:
+  if var progress >= 12 -> fa_door_bouncer
+  if var progress >= 9 -> fa_door_guard_back
+  player "Hello."
+  if worn khazard_helmet & worn khazard_platemail -> fa_door_guard_new
+  npc "I don't know you stranger. Get off our land."
+  end
+
+fa_door_guard_new:
+  npc "Are you new? I've never seen you around here before."
+  player "You could say that. Long live General Khazard!"
+  npc "Er... yeah..."
+  end
+
+fa_door_guard_back:
+  player "Hello."
+  goto fa_back_for_more
+
+fa_back_for_more:
+  npc arena_guard_door_1 "So you're back for more are you? General Khazard will be pleased."
+  if var progress >= 10 -> fa_back_arena
+  tele 2600 3143 0
+  end
+
+fa_back_arena:
+  tele 2603 3156 0
+  ifnot var progress == 10 -> end
+  spawn arena_bouncer 2605 3162 0
+  end
+
+fa_head:
+  if var progress >= 5 -> fa_head_drunk
+  ifnot worn khazard_helmet & worn khazard_platemail -> fa_head_restricted
+  if var progress >= 3 -> fa_head_again
+  player "Long live General Khazard!"
+  npc "Er... yes... quite right. Did you need something?"
+  player "Just checking if you have any orders for me."
+  npc "Not right now. Things are all very boring at the moment. What I'd give to be over at the bar having a nice Khali brew..."
+  player "Khali brew? Can't say I've ever had one."
+  ifnot var progress == 2 -> fa_head_khali
+  set progress 3
+  goto fa_head_khali
+
+fa_head_khali:
+  npc "Oh, nothing beats them! Mind you, don't make the mistake of having too many. Last time I did, I ended up falling straight to sleep."
+  player "Good to know, thanks."
+  end
+
+fa_head_restricted:
+  npc "This area is restricted. Leave now!"
+  end
+
+fa_head_again:
+  player "Hello again."
+  npc "What a boring day. You'd think the slaves would be more entertaining."
+  if has khali_brew -> fa_head_brew
+  player "Not long now until you get a break though, right?"
+  npc "Too right! Then it's straight to the bar for a nice Khali brew."
+  end
+
+fa_head_brew_use:
+  ifnot var progress == 3 -> end
+  ifnot worn khazard_helmet & worn khazard_platemail -> fa_head_restricted
+  goto fa_head_brew
+
+fa_head_brew:
+  player "Do you still fancy a drink?"
+  npc "I really shouldn't..."
+  player "Are you sure?"
+  npc "Oh... okay then, but just the one."
+  take khali_brew 1
+  set progress 5
+  mesbox "You hand a bottle of Khali brew to the Head Guard and he quickly drinks it all."
+  npc "That is some gooood stuff... yeah... wooh, yeah!"
+  player "Are you alright?"
+  npc "Yeesshh! Oooh, maybe I sshould relax for a while."
+  player "Good idea. I'll look after the prisoners."
+  npc "Yeesh... that shounds reasonable. Here, take the keysch. Any trouble, you give... you give 'em a good beating."
+  give khazard_cellkeys 1
+  mesbox "The Head Guard gives you some keys."
+  player "Don't worry, I'll keep them in line"
+  end
+
+fa_head_drunk:
+  ifnot worn khazard_helmet & worn khazard_platemail -> fa_head_drunk_stranger
+  if var progress >= 6 -> fa_head_drunk_hello
+  if has khazard_cellkeys -> fa_head_drunk_hello
+  player "Hi, er... I lost the keys."
+  npc "What? You're foolish... and I'm all drunk. Here... takes my shpare shh... set!"
+  give khazard_cellkeys 1
+  mesbox "The Head Guard gives you some keys."
+  end
+
+fa_head_drunk_hello:
+  player "Hello there."
+  npc "Pleash... leave me alone. Did the walls always shway soooo much?"
+  end
+
+fa_head_drunk_stranger:
+  npc "Thish areash resh... restricted! We don't like strangersh... 'specially ones who sway. Oooh!"
+  end
+
+fa_barman:
+  player "Hello."
+  npc "Hi, what can I get you? We have a range of quality brews."
+  if var progress >= 3 -> fa_barman_khali_menu
+  menu
+    "I'll have a beer please." -> fa_barman_beer
+    "Got any news?" -> fa_barman_news
+    "I'm good, thanks." -> fa_barman_good
+
+fa_barman_khali_menu:
+  menu
+    "I'll have a beer please." -> fa_barman_beer
+    "I'd like a Khali brew please." -> fa_barman_khali
+    "Got any news?" -> fa_barman_news
+    "I'm good, thanks." -> fa_barman_good
+
+fa_barman_beer:
+  player "I'll have a beer please."
+  ifnot has coins 2 -> fa_barman_beer_short
+  take coins 2
+  give beer 1
+  npc "There you go, that's two gold coins."
+  end
+
+fa_barman_beer_short:
+  npc "That'll be two coins please."
+  player "Oh, I don't have enough money with me."
+  end
+
+fa_barman_khali:
+  player "I'd like a Khali brew please."
+  npc "That'll be five gold coins please."
+  ifnot has coins 5 -> fa_barman_short
+  ifnot slots >= 1 -> fa_barman_full
+  take coins 5
+  give khali_brew 1
+  npc "There you go, that's five gold coins. I suggest lying down before you drink it. That way you have less distance to collapse."
+  mesbox "The barman gives you a Khali brew in exchange for five coins."
+  end
+
+fa_barman_short:
+  player "Oh, I don't have enough money with me."
+  end
+
+fa_barman_full:
+  player "Oh, I don't have enough room for one."
+  end
+
+fa_barman_news:
+  player "Got any news?"
+  npc "If you want to see the action around here you should visit the famous Khazard fight arena. I've seen some grand battles in my time. Ogres, goblins, even dragons have fought there."
+  npc "Although you have to feel sorry for some of the slaves sent in there."
+  end
+
+fa_barman_good:
+  player "I'm good, thanks."
+  end
+
+fa_bars:
+  aprange 2
+  end
+
+fa_sammy_ap:
+  ifnot near 2 -> fa_bars
+  if var progress == 5 & has khazard_cellkeys -> fa_sammy_keys
+  if var fa_sammy == 1 -> fa_sammy_again
+  player "Hello. Are you Sammy?"
+  npc "Please... don't hurt me."
+  player "Don't worry, I'm here to help. Where do they keep the keys?"
+  npc "The Head Guard has them. He's the one with the big sword."
+  player "Don't lose heart, I'll be back."
+  set fa_sammy 1
+  end
+
+fa_sammy_again:
+  player "Hello, Sammy."
+  npc "Hello. Do you have the keys?"
+  player "Not yet."
+  npc "Please hurry. The Head Guard has them. He's the one with the big sword."
+  end
+
+fa_sammy_gate:
+  if var progress == 5 -> fa_sammy_keys
+  if var progress >= 6 -> fa_sammy_gone
+  mes "The cell gate is securely locked."
+  end
+
+fa_sammy_gone:
+  mes "You've already rescued Sammy from the fight arena."
+  end
+
+fa_sammy_keys:
+  player "Sammy look, I have the keys."
+  npc sammy_servil_vis "Wow! Please hurry and set me free."
+  player "We'll need to wait for the guards to change shift, but don't worry, you'll be out soon..."
+  player "Alright, the coast is clear."
+  player "Now, let's get you out of here."
+  npc sammy_servil_vis "Not yet! We need to find my dad!"
+  player "Sammy, wait!"
+  set progress 6
+  tele 2603 3156 0
+  npc sammy_servil_vis "Quick, help him!"
+  spawn arena_ogre 2605 3165 0
+  end
+
+fa_wrong_gate:
+  player "The gate is locked, but Sammy's not in there anyway."
+  end
+
+fa_gate_locked:
+  mesbox "The gate is securely locked."
+  end
+
+fa_arena_door:
+  if in fa_arena -> fa_arena_inside
+  if var progress == 6 -> fa_return_ogre
+  if var progress == 9 -> fa_return_scorpion
+  if var progress == 10 -> fa_return_bouncer
+  mesbox "The door is securely locked."
+  end
+
+fa_arena_inside:
+  if var progress == 8 -> fa_ogre_lines
+  if var progress == 11 -> fa_bouncer_lines
+  menu "Are you sure you want to leave?"
+    "Yes." -> fa_arena_leave
+    "No." -> end
+
+fa_arena_leave:
+  tele 2607 3151 0
+  end
+
+fa_return_ogre:
+  menu "Return to the arena?"
+    "Yes." -> fa_return_ogre_yes
+    "No." -> end
+
+fa_return_ogre_yes:
+  tele 2605 3153 0
+  spawn arena_ogre 2605 3165 0
+  end
+
+fa_return_scorpion:
+  menu "Return to the arena?"
+    "Yes." -> fa_return_scorpion_yes
+    "No." -> end
+
+fa_return_scorpion_yes:
+  tele 2605 3153 0
+  spawn arena_scorpion 2605 3159 0
+  end
+
+fa_return_bouncer:
+  menu "Return to the arena?"
+    "Yes." -> fa_return_bouncer_yes
+    "No." -> end
+
+fa_return_bouncer_yes:
+  tele 2605 3153 0
+  spawn arena_bouncer 2605 3162 0
+  end
+
+fa_ogre_dead:
+  ifnot var progress == 6 -> end
+  set progress 8
+  goto fa_ogre_lines
+
+fa_ogre_lines:
+  npc general_khazard "Well, well, well, you seem to be in quite the rush. Do you have somewhere else to be?"
+  npc sammy_servil_vis "Oh no..."
+  player "General Khazard, I presume?"
+  npc general_khazard "You presume correct. I must say, I sense a great air of defiance to you. Does my appearance not fill you with fear?"
+  player "I've seen worse."
+  npc general_khazard "How arrogant. No matter though, you will come to learn."
+  npc general_khazard "Now, despite your entertaining show, the two individuals you are attempting to leave with are my property."
+  player "They belong to nobody!"
+  npc general_khazard "Ha! Well if their freedom is so valuable to you, how about a trade? Fight in my arena, and if you win, I'll let them go."
+  player "And what if I refuse your offer?"
+  npc general_khazard "Well... I wasn't actually giving you a choice. Guards, take them to the cells."
+  set progress 9
+  tele 2600 3143 0
+  end
+
+fa_hengrad_ap:
+  ifnot near 2 -> fa_bars
+  if var progress == 9 -> fa_hengrad_jail
+  if var progress >= 10 -> fa_hengrad_escaped
+  player "Hello there."
+  if var progress >= 3 -> fa_hengrad_later
+  if worn khazard_helmet & worn khazard_platemail -> fa_hengrad_guard
+  npc "You're not a guard. What are you doing in here?"
+  player "I'm looking for the Servil family."
+  goto fa_hengrad_advice
+
+fa_hengrad_guard:
+  npc "Hmm... You don't seem like a real guard to me. Who are you?"
+  player "No one important. I'm looking for the Servil family."
+  goto fa_hengrad_advice
+
+fa_hengrad_advice:
+  npc "I've seen them in here, but my advice to you is to leave them. Whatever plan you have will only end with you in a cell as well."
+  end
+
+fa_hengrad_later:
+  if worn khazard_helmet & worn khazard_platemail -> fa_hengrad_later_guard
+  npc "You're not a guard. What are you doing in here?"
+  player "Nothing important."
+  npc "If you say so."
+  end
+
+fa_hengrad_later_guard:
+  npc "Hmm... You don't seem like a real guard to me. Who are you?"
+  player "No one important."
+  npc "If you say so."
+  end
+
+fa_hengrad_escaped:
+  player "Hello again."
+  npc "I don't know how you managed to escape, but you may not be as lucky next time. Get out of here while you can."
+  end
+
+fa_hengrad_jail:
+  npc "Hello there. So Khazard got his hands on you too?"
+  player "Unfortunately so."
+  npc "Well if you're lucky, you might last as long as me."
+  player "How long have you been here?"
+  npc "As long as I can remember. I was a child when his men kidnapped me. My whole life has been spent killing and fighting, all in the hope that one day I might escape."
+  player "Don't give up."
+  npc "Thanks, friend."
+  npc "Wait... sounds like the guard is coming. Looks like you'll be going back into the arena. Good luck, friend."
+  tele 2603 3156 0
+  npc general_khazard "Now watch closely, friends. I fear this may be where your protector dies."
+  npc justin_servil_vis "Ignore him! You can do it!"
+  spawn arena_scorpion 2605 3159 0
+  end
+
+fa_scorpion_dead:
+  ifnot var progress == 9 -> end
+  set progress 10
+  npc general_khazard "Impressive, but now for a proper challenge. Time for my puppy. Bring on Bouncer!"
+  spawn arena_bouncer 2605 3162 0
+  end
+
+fa_bouncer_dead:
+  ifnot var progress == 10 -> end
+  set progress 11
+  goto fa_bouncer_lines
+
+fa_bouncer_lines:
+  npc general_khazard "Bouncer! No!"
+  npc general_khazard "You monster! You'll pay for what you've done!"
+  player "I only did what you asked. I fought in your arena. Now let the Servils go."
+  npc general_khazard "Fine! I am not a coward who makes false promises. I have no need of them anyway. You on the other hand, won't be going anywhere."
+  npc general_khazard "Guard, escort the Servils out. I'll take great pleasure in dealing with this one myself!"
+  npc sammy_servil_vis "Don't try to fight him! Just run!"
+  set progress 12
+  spawn general_khazard 2606 3154 0
+  end
+
+fa_khazard_dead:
+  ifnot var progress == 12 -> end
+  set progress 13
+  npc general_khazard "Going somewhere?"
+  player "But... I killed you!"
+  npc general_khazard "Ha! Arrogant fool! You think you can kill me? I am General Khazard! My power is absolute!"
+  npc general_khazard "Now, part of me would very much like to kill you for what you've done today, but let it be known that I am not without generosity."
+  npc general_khazard "You proved yourself in battle against me. That is something few can boast of. For that, you may leave. However, if you ever oppose me again, I won't hesitate to wipe you from existence!"
+  npc general_khazard "Now go. I have business to attend to elsewhere that is far more important than you."
+  end

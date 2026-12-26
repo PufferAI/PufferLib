@@ -1,0 +1,79 @@
+# The Wilderness God Wars Dungeon (wiki Wilderness God Wars Dungeon, Boulder (Wilderness God Wars Dungeon), Jutting wall (Wilderness God
+# Wars Dungeon)): the level 28 cave leads to an entry cave on plane 3 with the exit crevice; the boulder (60 Strength, +5.5 going in) opens
+# the west hallway to the Armadylean encampment, the jutting wall (60 Agility, +5.5 going in) the south hallway to the Bandosian one; each
+# hallway's crevice drops into the main dungeon and that camp's crevice climbs back. No source lists the squares: every landing is the op
+# square of the loc it pairs with in world.bin (cave 3016,3738 / exit crevice 3065,10160; hallway crevices 3049,10165 and 3066,10142 on
+# plane 3 / camp crevices 3035,10158 and 3062,10131 on plane 0), the obstacles land on the first open square past them.
+area gwd_boulder_east 3055 10149 3069 10165 3
+on oploc wilderness_gwd_entrance "Enter" -> gwd_enter
+on oploc wilderness_gwd_crevice "Use" at 3065 10160 3 -> gwd_exit
+on oploc wilderness_gwd_crevice "Use" at 3049 10165 3 -> gwd_down_armadyl
+on oploc wilderness_gwd_crevice "Use" at 3066 10142 3 -> gwd_down_bandos
+on oploc wilderness_gwd_crevice2 "Use" at 3035 10158 0 -> gwd_up_armadyl
+on oploc wilderness_gwd_crevice2 "Use" at 3062 10131 0 -> gwd_up_bandos
+on oploc wilderness_gwd_agilityobstacle "Pass" -> gwd_wall
+on opnpc wilderness_gwd_boulder "Move" -> gwd_boulder
+
+gwd_enter:
+  delay 1
+  tele 3065 10159 3
+  end
+
+gwd_exit:
+  delay 1
+  tele 3017 3740 0
+  end
+
+gwd_down_armadyl:
+  delay 1
+  tele 3034 10158 0
+  end
+
+gwd_down_bandos:
+  delay 1
+  tele 3062 10130 0
+  end
+
+gwd_up_armadyl:
+  delay 1
+  tele 3050 10165 3
+  end
+
+gwd_up_bandos:
+  delay 1
+  tele 3066 10143 3
+  end
+
+gwd_wall:
+  ifnot stat agility >= 60 -> gwd_wall_low
+  ifnot side north -> gwd_wall_out
+  delay 1
+  xp agility 5.5
+  tele 3066 10147 3
+  end
+
+gwd_wall_out:
+  delay 1
+  tele 3066 10149 3
+  end
+
+gwd_wall_low:
+  mes "You need an Agility level of 60 to pass this wall."
+  end
+
+gwd_boulder:
+  ifnot stat strength >= 60 -> gwd_boulder_low
+  ifnot in gwd_boulder_east -> gwd_boulder_out
+  delay 1
+  xp strength 5.5
+  tele 3052 10165 3
+  end
+
+gwd_boulder_out:
+  delay 1
+  tele 3055 10165 3
+  end
+
+gwd_boulder_low:
+  mes "You need a Strength level of 60 to move this boulder."
+  end

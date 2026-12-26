@@ -1,0 +1,22 @@
+# role	npc	spawn x	spawn y	reason  (test_world_econ.c census: plane-0 economy spawns an agent 3 to 7 tiles away in sight never gets served by in 40 ticks; the test fails when the set changes)
+shop	13345	1723	3077	route never brings the agent into serving range
+shop	14913	1861	3295	route never brings the agent into serving range
+banker	3843	2097	3921	route never brings the agent into serving range
+banker	3843	2098	3921	route never brings the agent into serving range
+shop	1332	2145	3122	route never brings the agent into serving range
+shop	5613	2201	4942	route never brings the agent into serving range
+shop	1334	2587	2851	route never brings the agent into serving range
+banker	1618	2657	3280	route never brings the agent into serving range
+shop	1330	2673	3144	route never brings the agent into serving range
+# the two Seers back-row bankers stand 3 tiles behind the booths; LostCity banker.rs2 serves within p_aprange(2), the booths and the front banker serve
+banker	1618	2726	3496	no walkable tile within 2 in line of sight
+banker	1618	2729	3496	no walkable tile within 2 in line of sight
+shop	1334	2759	3239	route never brings the agent into serving range
+banker	2472	2841	3543	route never brings the agent into serving range
+shop	1331	3042	3192	route never brings the agent into serving range
+shop	1333	3672	2930	route never brings the agent into serving range
+shop	4017	3673	2970	route never brings the agent into serving range
+banker	4054	3682	2981	route never brings the agent into serving range
+banker	4054	3682	2983	route never brings the agent into serving range
+shop	4022	3695	2978	route never brings the agent into serving range
+shop	1330	3701	3503	route never brings the agent into serving range

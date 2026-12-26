@@ -1,0 +1,468 @@
+# Sheep Herder. Dialogue and mechanics: lostcity-content quest_sheepherder (npcs/councillor_halgrive.rs2, doctor_orbon.rs2, farmer_brumty.rs2,
+# npcs/diseased_sheep.rs2, locs/sheepherder_gate.rs2, locs/sheepherder_furnace.rs2, quest_sheepherder.rs2). Progress is the cache's
+# sheepherderquest varp: 1 sent to Doctor Orbon, 2 disposing of the sheep, then the cache endstate. Each sheep's state is its cache varbit
+# sheepherder_sheep_a..d (sheepherdervar bits 1..3, 4..6, 7..9, 10..12, lostcity's start bits): 1 in the pen, 2 fed the poison, 6 burnt.
+# The herded sheep are the world's shared plaguesheep spawns (wiki: a friend can body block them), the sheep in the pen are the cache's
+# enclosure spawns, which the agent sees while its varbit is 1 (multinpc views -1, herder sheep).
+# A prod checks the gate before it pushes (wiki: "prod the sheep one last time to get it IN the pen when you are close"). In the gate the
+# herded sheep leaves (lostcity npc_del, it respawns at home) and the agent's sheep shows in the pen. Otherwise it walks four tiles straight
+# away from the agent (lostcity's comment on OSRS, lostcity itself one tile) and drifts home on its wander, the anchor unmoved (wiki: "The
+# sheep can return back to their initial locations if you wait too long to prod").
+# Not built: the sheep's overhead BAAAAA! and Baa, the poisoned sheep's death animation, the 2025 nudge of a stuck sheep to an open tile,
+# the incinerator's line for bars and ores (lostcity category_91), the journal.
+# Rewards: wiki Sheep Herder, Rewards: 4 QP (cache row), 3,100 coins, 1,000 Hunter xp (3 November 2026 update, after the cache's row).
+quest quest_sheepherder
+var sh_colour 3
+export sheep_a sheepherder_sheep_a
+export sheep_b sheepherder_sheep_b
+export sheep_c sheepherder_sheep_c
+export sheep_d sheepherder_sheep_d
+reward coins 3100
+world cattleprod coins
+
+area sh_pen 2595 3351 2609 3364 0
+area sh_gate 2592 3360 2594 3363 0
+objset sh_prod cattleprod
+
+on talk councillor_halgrive_vis -> sh_halgrive
+on talk doctor_orbon -> sh_orbon
+on talk farmer_brumty -> sh_brumty
+on oploc plaguesheep_gatel "Open" -> sh_gate
+on oploc plaguesheep_gater "Open" -> sh_gate
+on opnpc herder_plaguesheep_1 "Prod" -> sh_prod_a
+on opnpc herder_plaguesheep_2 "Prod" -> sh_prod_b
+on opnpc herder_plaguesheep_3 "Prod" -> sh_prod_c
+on opnpc herder_plaguesheep_4 "Prod" -> sh_prod_d
+on usenpc cattleprod herder_plaguesheep_1 -> sh_prod_held
+on usenpc cattleprod herder_plaguesheep_2 -> sh_prod_held
+on usenpc cattleprod herder_plaguesheep_3 -> sh_prod_held
+on usenpc cattleprod herder_plaguesheep_4 -> sh_prod_held
+on usenpc poisoned_feed herder_plaguesheep_1 -> sh_feed_a
+on usenpc poisoned_feed herder_plaguesheep_2 -> sh_feed_b
+on usenpc poisoned_feed herder_plaguesheep_3 -> sh_feed_c
+on usenpc poisoned_feed herder_plaguesheep_4 -> sh_feed_d
+on useloc sheepbonesa plaguesheep_furnace -> sh_burn_a
+on useloc sheepbonesb plaguesheep_furnace -> sh_burn_b
+on useloc sheepbonesc plaguesheep_furnace -> sh_burn_c
+on useloc sheepbonesd plaguesheep_furnace -> sh_burn_d
+
+# ---- Councillor Halgrive (lostcity councillor_halgrive.rs2) ----
+
+sh_halgrive:
+  if status quest_sheepherder done -> sh_hal_after
+  if var progress == 2 -> sh_hal_disposing
+  if var progress == 1 -> sh_hal_orbon
+  player "Hello. How are you?"
+  npc "I've been better."
+  menu
+    "What's wrong?" -> sh_hal_wrong
+    "That's life for you." -> sh_hal_life
+
+sh_hal_life:
+  player "That's life for you."
+  npc "That's what concerns me... There might not be much life around here soon."
+  end
+
+sh_hal_wrong:
+  player "What's wrong?"
+  npc "You may or may not be aware, but a plague has spread across West Ardougne. Now, so far, our efforts to contain it have been largely successful, for the most part."
+  npc "However, four sheep recently escaped from a farm near the city. When they were found, we noticed that they were strangely discoloured, so we asked the mourners to examine them."
+  npc "They believe that the sheep have become infected with the plague."
+  npc "As the councillor responsible for public health and safety here in East Ardougne, I am looking for someone to herd these sheep into a safe enclosure, kill them quickly and cleanly and then dispose of the remains hygienically in a special incinerator."
+  npc "Unfortunately nobody wants to risk catching the plague, and I am unable to find someone willing to undertake this mission for me."
+  menu
+    "I can do that for you." -> sh_hal_yes
+    "That's not a job for me." -> sh_hal_no
+
+sh_hal_no:
+  player "That's not a job for me."
+  npc "I do not blame you adventurer. It is not particularly pleasant work. My problem remains however. If you know anyone suitable please send them this way; time is of the essence."
+  end
+
+sh_hal_yes:
+  player "I can do that for you."
+  npc "Y-you will??? That is excellent news! Head to the enclosure we have set up on Farmer Brumty's land to the north of the city; the four infected sheep should still be somewhere in that vicinity."
+  npc "Before you will be allowed to enter the enclosure, however, you must ensure you have some kind of protective clothing to prevent contagion."
+  player "Where can I find some protective clothing then?"
+  npc "Doctor Orbon wears it when conducting mercy missions to the infected parts of the city. You should be able to find him in the chapel just north of here."
+  npc "Please also take this poisoned sheep feed; we believe poisoning the sheep will minimise the risk of airborne contamination, and is of course also more humane to the sheep."
+  mesbox "The councillor gives you some poisoned sheep feed."
+  give poisoned_feed 1
+  set progress 1
+  player "How will I know which sheep are infected?"
+  npc "The poor creatures have developed strangely discoloured wool and flesh. You should have no trouble spotting them."
+  end
+
+sh_hal_orbon:
+  npc "Please... please find and dispose of those four diseased sheep as quickly as possible. Every second the risk of contamination grows!"
+  npc "If you need some more protective clothing, speak to Doctor Orbon in the chapel just north of here."
+  ifnot has poisoned_feed -> sh_hal_feed
+  player "I'll do my best sir."
+  end
+
+sh_hal_disposing:
+  ifnot var sheepherder_sheep_a == 6 -> sh_hal_not_yet
+  ifnot var sheepherder_sheep_b == 6 -> sh_hal_not_yet
+  ifnot var sheepherder_sheep_c == 6 -> sh_hal_not_yet
+  ifnot var sheepherder_sheep_d == 6 -> sh_hal_not_yet
+  npc "Have you managed to find and dispose of those four sheep yet?"
+  player "Yes, I have."
+  npc "Excellent work adventurer! Please let me reimburse you the 100 gold it cost you to purchase your protective clothing."
+  npc "And in recognition of your service to the public health of Ardougne please accept this further 3000 coins as a reward."
+  xp hunter 1000
+  complete
+  end
+
+sh_hal_not_yet:
+  ifnot has poisoned_feed -> sh_hal_feed
+  npc "Have you managed to find and dispose of those four sheep yet?"
+  player "Uh... yeah... not quite just yet..."
+  npc "Not quite's not good enough. It is vital you catch, kill, and incinerate all four sheep as quickly as possible. Each second they are free, the risk of further contagion increases."
+  player "Ok, I'll get to it."
+  end
+
+sh_hal_feed:
+  player "Some more sheep poison would be appreciated..."
+  npc "Certainly adventurer. Please hurry!"
+  mesbox "The councillor gives you some more poisoned sheep feed."
+  give poisoned_feed 1
+  end
+
+sh_hal_after:
+  player "Hello again sir."
+  npc "Well hello again adventurer! How are you today?"
+  player "Fine thank you. And yourself?"
+  npc "Much better now I don't have to worry about those sheep."
+  end
+
+# ---- Doctor Orbon (lostcity doctor_orbon.rs2) ----
+
+sh_orbon:
+  if status quest_sheepherder done -> sh_orbon_after
+  if var progress == 2 -> sh_orbon_during
+  if var progress == 1 -> sh_orbon_suit
+  player "Hello."
+  npc "How do you feel? No heavy flu, shivers, nausea or loss of appetite?"
+  player "Uh... no... I feel fine..."
+  npc "How about nightmares then? Are you experiencing any problems with especially scary nightmares?"
+  player "No... not since I was young."
+  npc "Good, good, I had to make sure. This plague really has an incredible fast contagion rate. It spreads faster than the common cold!"
+  menu
+    "The plague? Tell me more." -> sh_orbon_plague
+    "Ok, I'll be careful." -> sh_orbon_careful
+
+sh_orbon_plague:
+  player "The plague? Tell me more."
+  npc "It came from the west somewhere. It is extremely quick spreading, and utterly deadly."
+  player "What are the symptoms?"
+  npc "It varies slightly from case to case, but usually abnormal nightmares and flu-like symptoms, progressing as you succumb more."
+  npc "Eventually it results in the presence of a thick black tar-like substance secreted from the nose and eyes."
+  npc "Unfortunately if you reach this stage of infection then no one can save you."
+  goto sh_orbon_careful
+
+sh_orbon_careful:
+  player "Ok, I'll be careful."
+  npc "You do that traveller. You do not want to become infected by the plague."
+  end
+
+sh_orbon_suit:
+  player "Hi Doctor."
+  player "I need to acquire some protective clothing so I can dispose of some diseased sheep."
+  npc "Protective clothing? I'm afraid I only have the one suit which I made myself to prevent infection from any contaminated patients I treat."
+  npc "I suppose I could sell you this one and make myself another, but it would cost you at least 100 gold so that I could afford a replacement."
+  goto sh_orbon_offer
+
+sh_orbon_offer:
+  menu
+    "Ok, I'll take it." -> sh_orbon_take
+    "Sorry doc, that's too much." -> sh_orbon_too_much
+
+sh_orbon_take:
+  player "Ok, I'll take it."
+  ifnot has coins 100 -> sh_orbon_broke
+  take coins 100
+  give plague_jacket 1
+  give plague_trousers 1
+  ifnot var progress == 1 -> sh_orbon_handed
+  set progress 2
+  goto sh_orbon_handed
+
+sh_orbon_handed:
+  mesbox "You give Doctor Orbon 100 coins. He hands over a protective suit."
+  npc "These should protect you from infection."
+  end
+
+sh_orbon_broke:
+  player "Oops, sorry, I don't have enough money."
+  npc "That's ok. Just don't go near those sheep. When you can find the money come back here."
+  end
+
+sh_orbon_too_much:
+  player "Sorry doc, that's too much."
+  npc "I'm afraid it will cost me that much to replace. I cannot possibly sell it for less."
+  end
+
+sh_orbon_during:
+  player "Hello again."
+  npc "Did you dispose of those infected sheep yet?"
+  player "Not yet."
+  npc "You should hurry, they could infect the entire town in a matter of a few days!"
+  ifnot owns plague_jacket -> sh_orbon_more
+  ifnot owns plague_trousers -> sh_orbon_more
+  end
+
+sh_orbon_more:
+  npc "I notice you do not appear to have your protective clothing with you. Would you care to buy some more? Same price as before."
+  menu
+    "Ok, I'll take it." -> sh_orbon_take
+    "No, I don't need anymore." -> sh_orbon_no_more
+
+sh_orbon_no_more:
+  player "No, I don't need anymore."
+  npc "I suggest you go and retrieve your protective suit then. Trust me, you do not want to be infected."
+  end
+
+sh_orbon_after:
+  npc "Well hello again. I hear you managed to dispose of those sheep. Good work."
+  end
+
+# ---- Farmer Brumty (lostcity farmer_brumty.rs2) ----
+
+sh_brumty:
+  if status quest_sheepherder done -> sh_brumty_after
+  if var progress == 2 -> sh_brumty_during
+  if var progress == 1 -> sh_brumty_orbon
+  player "Hello there."
+  npc "I have all the bad luck. My sheep all run off somewhere, and then those mourners tell me they're infected!"
+  player "Well, I hope things start to look up for you."
+  end
+
+sh_brumty_orbon:
+  player "Hello there. I've spoken to Councillor Halgrive. He has asked me to round up your sheep and slaughter them."
+  npc "Well, I always knew someone would have to. Make sure you're careful about it; there should be a cattleprod in the barn you can use to herd up the sheep."
+  end
+
+sh_brumty_during:
+  player "Hello."
+  npc "Hello adventurer. Be careful herding those sheep; I don't think they've wandered far, but if you touch them you risk getting infected by the plague. I suggest"
+  npc "you use the cattle prod from the barn over there to herd them, that way you won't have to touch them directly and risk infection."
+  end
+
+sh_brumty_after:
+  player "Hello there. I'm sorry about your sheep..."
+  npc "That's ok, it had to be done for the sake of the town."
+  end
+
+# ---- the enclosure gate (lostcity sheepherder_gate.rs2) ----
+
+sh_gate:
+  ifnot side west -> sh_gate_pass
+  ifnot var progress >= 1 -> sh_gate_restricted
+  ifnot worn plague_jacket -> sh_gate_unsafe
+  ifnot worn plague_trousers -> sh_gate_unsafe
+  goto sh_gate_pass
+
+sh_gate_pass:
+  pass
+  end
+
+sh_gate_restricted:
+  mesbox "This is a restricted area. You cannot enter without protective clothing."
+  end
+
+sh_gate_unsafe:
+  player "It doesn't look very safe in there. I'm not going in without decent protective clothing."
+  end
+
+# ---- prodding (lostcity diseased_sheep.rs2 prod_sheep) ----
+
+sh_prod_held:
+  player "I think I'd do better to equip the cattleprod before I prod the sheep."
+  end
+
+sh_prod_a:
+  set sh_colour 0
+  goto sh_prod_check
+
+sh_prod_b:
+  set sh_colour 1
+  goto sh_prod_check
+
+sh_prod_c:
+  set sh_colour 2
+  goto sh_prod_check
+
+sh_prod_d:
+  set sh_colour 3
+  goto sh_prod_check
+
+sh_prod_check:
+  ifnot var progress >= 1 -> sh_prod_ill
+  if status quest_sheepherder done -> sh_prod_done
+  ifnot worn plague_jacket -> sh_prod_unsuited
+  ifnot worn plague_trousers -> sh_prod_unsuited
+  if worn cattleprod -> sh_prod_armed
+  if wields_only sh_prod -> sh_prod_hands
+  player "I don't want to attack the sheep. I need to make it move!"
+  player "I'll need to wield an appropriate tool."
+  end
+
+sh_prod_ill:
+  mes "The sheep looks extremely ill and you haven't any reason to interfere with it."
+  end
+
+sh_prod_done:
+  mesbox "There's no need for you to do that. You've already completed the Sheep Herder quest."
+  end
+
+sh_prod_unsuited:
+  player "The sheep looks extremely unwell. I don't want to touch it without a full protective suit."
+  end
+
+sh_prod_hands:
+  player "I'm not prodding a sickly-looking sheep with my hands!"
+  player "I'll need to wield an appropriate tool."
+  end
+
+sh_prod_armed:
+  if loc_in sh_pen -> sh_prod_penned
+  if var sh_colour == 0 -> sh_prod_colour_a
+  if var sh_colour == 1 -> sh_prod_colour_b
+  if var sh_colour == 2 -> sh_prod_colour_c
+  goto sh_prod_colour_d
+
+sh_prod_penned:
+  mesbox "The sheep is already in the enclosure. You don't need to prod it."
+  end
+
+sh_prod_colour_a:
+  if has sheepbonesa -> sh_prod_bones
+  if var sheepherder_sheep_a == 6 -> sh_prod_disposed
+  ifnot loc_in sh_gate -> sh_push
+  npcdel
+  set sheepherder_sheep_a 1
+  mes "The sheep obligingly jumps over the gate and into the enclosure."
+  end
+
+sh_prod_colour_b:
+  if has sheepbonesb -> sh_prod_bones
+  if var sheepherder_sheep_b == 6 -> sh_prod_disposed
+  ifnot loc_in sh_gate -> sh_push
+  npcdel
+  set sheepherder_sheep_b 1
+  mes "The sheep obligingly jumps over the gate and into the enclosure."
+  end
+
+sh_prod_colour_c:
+  if has sheepbonesc -> sh_prod_bones
+  if var sheepherder_sheep_c == 6 -> sh_prod_disposed
+  ifnot loc_in sh_gate -> sh_push
+  npcdel
+  set sheepherder_sheep_c 1
+  mes "The sheep obligingly jumps over the gate and into the enclosure."
+  end
+
+sh_prod_colour_d:
+  if has sheepbonesd -> sh_prod_bones
+  if var sheepherder_sheep_d == 6 -> sh_prod_disposed
+  ifnot loc_in sh_gate -> sh_push
+  npcdel
+  set sheepherder_sheep_d 1
+  mes "The sheep obligingly jumps over the gate and into the enclosure."
+  end
+
+sh_prod_bones:
+  mesbox "You've already got bones from a sheep like this. You don't need to fetch another one now."
+  end
+
+sh_prod_disposed:
+  mesbox "You have already disposed of this sheep; there's no need to prod it again."
+  end
+
+sh_push:
+  npcpush 4
+  end
+
+# ---- the poisoned feed (lostcity diseased_sheep.rs2 poison_sheep) ----
+
+sh_feed_a:
+  ifnot loc_in sh_pen -> sh_feed_outside
+  if var sheepherder_sheep_a == 6 -> sh_feed_again
+  if has sheepbonesa -> sh_feed_again
+  set sheepherder_sheep_a 2
+  mesbox "You feed the poisoned food to the sheep. It happily eats it all up. You watch as the sheep collapses dead onto the floor."
+  delay 2
+  drop sheepbonesa 1
+  end
+
+sh_feed_b:
+  ifnot loc_in sh_pen -> sh_feed_outside
+  if var sheepherder_sheep_b == 6 -> sh_feed_again
+  if has sheepbonesb -> sh_feed_again
+  set sheepherder_sheep_b 2
+  mesbox "You feed the poisoned food to the sheep. It happily eats it all up. You watch as the sheep collapses dead onto the floor."
+  delay 2
+  drop sheepbonesb 1
+  end
+
+sh_feed_c:
+  ifnot loc_in sh_pen -> sh_feed_outside
+  if var sheepherder_sheep_c == 6 -> sh_feed_again
+  if has sheepbonesc -> sh_feed_again
+  set sheepherder_sheep_c 2
+  mesbox "You feed the poisoned food to the sheep. It happily eats it all up. You watch as the sheep collapses dead onto the floor."
+  delay 2
+  drop sheepbonesc 1
+  end
+
+sh_feed_d:
+  ifnot loc_in sh_pen -> sh_feed_outside
+  if var sheepherder_sheep_d == 6 -> sh_feed_again
+  if has sheepbonesd -> sh_feed_again
+  set sheepherder_sheep_d 2
+  mesbox "You feed the poisoned food to the sheep. It happily eats it all up. You watch as the sheep collapses dead onto the floor."
+  delay 2
+  drop sheepbonesd 1
+  end
+
+sh_feed_outside:
+  player "I don't think I should kill the sheep outside the enclosure. The councillor was worried that it might spread the disease."
+  end
+
+sh_feed_again:
+  player "I've already disposed of this sheep like this. I should find another."
+  end
+
+# ---- the incinerator (lostcity sheepherder_furnace.rs2) ----
+
+sh_burn_a:
+  mes "You put the remains into the furnace."
+  take sheepbonesa 1
+  delay 3
+  mes "The remains burn to dust."
+  set sheepherder_sheep_a 6
+  end
+
+sh_burn_b:
+  mes "You put the remains into the furnace."
+  take sheepbonesb 1
+  delay 3
+  mes "The remains burn to dust."
+  set sheepherder_sheep_b 6
+  end
+
+sh_burn_c:
+  mes "You put the remains into the furnace."
+  take sheepbonesc 1
+  delay 3
+  mes "The remains burn to dust."
+  set sheepherder_sheep_c 6
+  end
+
+sh_burn_d:
+  mes "You put the remains into the furnace."
+  take sheepbonesd 1
+  delay 3
+  mes "The remains burn to dust."
+  set sheepherder_sheep_d 6
+  end

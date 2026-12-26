@@ -566,6 +566,118 @@ typedef enum {
 } EncounterArenaTopologyLosMode;
 
 
+struct EncounterArenaTopology;
+
+/* Read-only route view of a column-major tile grid (index = local_x * height + local_y).
+   flags: collision flags, footprint_blocked/step_masks: per footprint size 1..max_footprint_size.
+   revision identifies the contents for route caches. los_topology: cached LoS owner, NULL for world windows.
+   Edge contract: step masks clear every step whose destination or diagonal side footprint leaves the window,
+   so the solver never reads outside it. osrs_step_grid_require_clipped checks it. */
+typedef struct {
+    int origin_x;
+    int origin_y;
+    int width;
+    int height;
+    int tile_count;
+    int max_footprint_size;
+    uint64_t revision;
+    const uint32_t* flags;
+    const uint8_t* footprint_blocked[ENCOUNTER_ARENA_TOPOLOGY_MAX_FOOTPRINT_SIZE];
+    const uint8_t* step_masks[ENCOUNTER_ARENA_TOPOLOGY_MAX_FOOTPRINT_SIZE];
+    const struct EncounterArenaTopology* los_topology;
+} OsrsStepGrid;
+
+static inline int osrs_step_grid_contains(
+    const OsrsStepGrid* grid,
+    int x,
+    int y
+) {
+    int64_t local_x = (int64_t)x - grid->origin_x;
+    int64_t local_y = (int64_t)y - grid->origin_y;
+    return local_x >= 0 && local_x < grid->width &&
+        local_y >= 0 && local_y < grid->height;
+}
+
+static inline int osrs_step_grid_index(
+    const OsrsStepGrid* grid,
+    int x,
+    int y
+) {
+    int64_t local_x = (int64_t)x - grid->origin_x;
+    int64_t local_y = (int64_t)y - grid->origin_y;
+    return (int)(local_x * grid->height + local_y);
+}
+
+static inline int osrs_step_grid_footprint_in_bounds(
+    const OsrsStepGrid* grid,
+    int x,
+    int y,
+    int size
+) {
+    int64_t local_x = (int64_t)x - grid->origin_x;
+    int64_t local_y = (int64_t)y - grid->origin_y;
+    return local_x >= 0 && local_y >= 0 &&
+        local_x + size <= grid->width &&
+        local_y + size <= grid->height;
+}
+
+static inline int osrs_step_grid_footprint_blocked(
+    const OsrsStepGrid* grid,
+    int x,
+    int y,
+    int size
+) {
+    if (!osrs_step_grid_footprint_in_bounds(grid, x, y, size)) return 1;
+    return grid->footprint_blocked[size - 1][
+        osrs_step_grid_index(grid, x, y)] != 0;
+}
+
+static inline int osrs_step_grid_step_allowed(
+    const OsrsStepGrid* grid,
+    int x,
+    int y,
+    int size,
+    int dx,
+    int dy
+) {
+    if (!osrs_step_grid_contains(grid, x, y)) return 0;
+    int bit = (dy + 1) * 3 + (dx + 1);
+    if (bit > 4) bit--;
+    return (grid->step_masks[size - 1][osrs_step_grid_index(grid, x, y)] &
+        (uint8_t)(1u << bit)) != 0;
+}
+
+/* Aborts unless every step mask honours the OsrsStepGrid edge contract. Scans only edge tiles. */
+static inline void osrs_step_grid_require_clipped(const OsrsStepGrid* grid) {
+    for (int size = 1; size <= grid->max_footprint_size; size++) {
+        for (int lx = 0; lx < grid->width; lx++) {
+            for (int ly = 0; ly < grid->height; ly++) {
+                if (lx > 0 && ly > 0 &&
+                        lx + size < grid->width && ly + size < grid->height)
+                    continue;
+                int x = grid->origin_x + lx;
+                int y = grid->origin_y + ly;
+                uint8_t clipped = 0;
+                if (osrs_step_grid_footprint_in_bounds(grid, x, y, size)) {
+                    for (int bit = 0; bit < 8; bit++) {
+                        int cell = bit < 4 ? bit : bit + 1;
+                        if (osrs_step_grid_footprint_in_bounds(
+                                grid, x + cell % 3 - 1, y + cell / 3 - 1, size))
+                            clipped |= (uint8_t)(1u << bit);
+                    }
+                }
+                uint8_t mask = grid->step_masks[size - 1][lx * grid->height + ly];
+                if (mask & ~clipped) {
+                    fprintf(stderr,
+                        "OsrsStepGrid step mask 0x%02x leaves the window at (%d, %d) size %d\n",
+                        mask, x, y, size);
+                    abort();
+                }
+            }
+        }
+    }
+}
+
 typedef struct EncounterArenaTopology {
     int origin_x;
     int origin_y;
@@ -588,6 +700,7 @@ typedef struct EncounterArenaTopology {
     uint64_t static_los_bits[ENCOUNTER_ARENA_TOPOLOGY_LOS_WORDS];
     uint32_t nearby_unit_footprint_masks
         [ENCOUNTER_ARENA_TOPOLOGY_MAX_TILES];
+    OsrsStepGrid grid;
 } EncounterArenaTopology;
 
 static inline void encounter_arena_topology_abort(
@@ -1009,6 +1122,20 @@ static inline void encounter_arena_topology_finalize(
     if (!topology) encounter_arena_topology_abort("finalize", 0);
     if (topology->finalized)
         encounter_arena_topology_abort("double finalization", 1);
+    OsrsStepGrid* grid = &topology->grid;
+    grid->origin_x = topology->origin_x;
+    grid->origin_y = topology->origin_y;
+    grid->width = topology->width;
+    grid->height = topology->height;
+    grid->tile_count = topology->tile_count;
+    grid->max_footprint_size = topology->max_footprint_size;
+    grid->revision = topology->revision;
+    grid->flags = topology->static_collision_flags;
+    for (int size = 0; size < ENCOUNTER_ARENA_TOPOLOGY_MAX_FOOTPRINT_SIZE; size++) {
+        grid->footprint_blocked[size] = topology->footprint_blocked[size];
+        grid->step_masks[size] = topology->legal_step_masks[size];
+    }
+    grid->los_topology = topology;
     topology->finalized = 1;
 }
 static inline void encounter_arena_topology_require_spec(

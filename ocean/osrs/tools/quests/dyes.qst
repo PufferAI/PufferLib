@@ -1,0 +1,27 @@
+# Mixing two dyes (lostcity skill_crafting dye_cape.rs2 craft_dyes, dye_cape.struct processmessage; wiki Orange, Green and Purple dye
+# recipes): red and yellow make orange, red and blue purple, blue and yellow green, no xp. Dyeing a cape is the crafting skill rows (wiki
+# recipes). Its own file: no quest owns the mixing.
+on useheld reddye yellowdye -> dye_orange
+on useheld reddye bluedye -> dye_purple
+on useheld bluedye yellowdye -> dye_green
+
+dye_orange:
+  take reddye 1
+  take yellowdye 1
+  give orangedye 1
+  mes "You mix the two dyes and make an orange one."
+  end
+
+dye_purple:
+  take reddye 1
+  take bluedye 1
+  give purpledye 1
+  mes "You mix the two dyes and make a purple one."
+  end
+
+dye_green:
+  take bluedye 1
+  take yellowdye 1
+  give greendye 1
+  mes "You mix the two dyes and make a green one."
+  end

@@ -1,0 +1,6 @@
+# name	value	source
+volume_floor_per_day	100	multiagent-lifecycle 2.6: items under the floor get liquidation value 0 and no outside liquidity (stale low-volume prices are the cheapest reward hack). Build constant, revisit per snapshot
+unknown_restock_ticks	100	storeline rows with a finite stock and restock N/A or -1: rsmod/OpenRune restockCycles mode (1922 of 4551 OpenRune rows are 100, economy spec 1.3)
+non_stock_decay_ticks	100	rsmod api/shops ShopRestockProcess.kt NON_STOCK_NORMALIZE_CYCLES (wiki Shop == Stock == gives no number)
+shop_inv_size	40	cache dump.inv generalshop1 size=40 (economy spec 1.3): distinct items a shop holds
+infinite_stock_purchase_cap	10	wiki Shop == Stock ==: infinite-stock shops (The Flaming Arrow, Farming Supplies) allow up to 10 items per purchase

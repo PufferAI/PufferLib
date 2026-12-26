@@ -1,0 +1,362 @@
+# Enlightened Journey. Cache dbrow quest_enlightenedjourney (varbit zep_quest 0..7, endstate 200, 1 QP,
+# 4,000 Firemaking XP, 3,000 Farming XP, 2,000 Crafting XP, 1,500 Woodcutting XP, Bomber cap, Bomber jacket;
+# unlocks the Hot Air Balloon transport network).
+# Prereqs: 20 Quest Points, 36 Crafting, 30 Farming, 20 Firemaking.
+# Cache varbits: zep_quest, zep_multi_basket, zep_multi_piccard, zep_multi_cast, zep_multi_gno,
+# zep_multi_craft, zep_multi_varr, zep_rdye, zep_ydye, zep_sandbags, zep_silk, zep_logs, zep_bowl, zep_alldye.
+# Sources: OSRS Wiki Enlightened Journey / Quick guide, osrs-dumps rev 241.
+
+quest quest_enlightenedjourney
+reward zep_bomber_cap 1
+reward zep_bomber_jacket 1
+
+unlock hot_air_balloons quest_enlightenedjourney
+
+world papyrus ball_of_wool unlit_candle willow_branch silk sack_empty bucket_sand bowl_empty
+world reddye yellowdye logs oak_logs willow_logs yew_logs magic_logs tinderbox
+
+objset ej_entrana_allowed wizards_robe wizards_robe_trim wizards_robe_trim_gold bluewizhat bluewizhat_trim bluewizhat_trim_gold blackwizhat blackwizhat_gold blackwizhat_trim boots_wizard zamrobetop zamrobebottom ham_shirt ham_robe ham_hood ham_cloak ham_gloves ham_boots leather_gloves leather_boots ice_gloves death_climbingboots death_spikedboots ikov_bootsoflightness ikov_bootsoflightnessworn boots_of_stone barbassault_penance_gloves saradomin_cape guthix_cape zamorak_cape saradominbook_complete zamorakbook_complete guthixbook_complete
+
+area ej_taverley 2925 3410 2950 3435 0
+
+# ---------- Triggers ----------
+
+on talk zep_piccard -> ej_auguste
+on opnpc zep_piccard "Fly" -> ej_fly_menu
+on talk zep_assist_tav -> ej_assistant
+on talk zep_assist_craft -> ej_assistant
+on talk zep_assist_varr -> ej_assistant
+on talk zep_assist_cast -> ej_assistant
+on talk zep_assist_gno -> ej_assistant
+on talk zep_assist_gno_replacement_vis -> ej_assistant
+on opnpc zep_assist_tav "Fly" -> ej_fly_menu
+on opnpc zep_assist_craft "Fly" -> ej_fly_menu
+on opnpc zep_assist_varr "Fly" -> ej_fly_menu
+on opnpc zep_assist_cast "Fly" -> ej_fly_menu
+on opnpc zep_assist_gno "Fly" -> ej_fly_menu
+on opnpc zep_assist_gno_replacement_vis "Fly" -> ej_fly_menu
+
+on oploc zep_basket_entrana "Use" -> ej_basket_entrana
+on oploc zep_basket "Use" -> ej_fly_menu
+on oploc zep_piccards_bookcase "Search" -> ej_bookcase
+
+on useheld papyrus ball_of_wool -> ej_craft_struc
+on useheld unlit_candle zep_test_balloon_struc -> ej_craft_origami
+on useheld bucket_sand sack_empty -> ej_fill_sandbag
+
+# ---------- Crafting Helpers ----------
+
+ej_craft_struc:
+  if has zep_test_balloon_struc 1 -> ej_have_struc
+  ifnot has papyrus 3 -> ej_need_papyrus
+  take papyrus 3
+  take ball_of_wool 1
+  give zep_test_balloon_struc 1
+  mes "You fold three sheets of papyrus and tie them with a ball of wool into a Balloon structure."
+  end
+
+ej_have_struc:
+  mes "You already have a Balloon structure."
+  end
+
+ej_need_papyrus:
+  mes "You need 3 sheets of papyrus and a ball of wool to fold a Balloon structure."
+  end
+
+ej_craft_origami:
+  if has zep_test_balloon 1 -> ej_have_origami
+  take unlit_candle 1
+  take zep_test_balloon_struc 1
+  give zep_test_balloon 1
+  objbox zep_test_balloon "You attach the candle to the balloon structure, creating an Origami balloon!"
+  end
+
+ej_have_origami:
+  mes "You already have an Origami balloon."
+  end
+
+ej_fill_sandbag:
+  if has zep_sandbag 8 -> ej_have_sandbags
+  take bucket_sand 1
+  take sack_empty 1
+  give zep_sandbag 1
+  mes "You fill the empty sack with sand, creating a heavy Sandbag."
+  end
+
+ej_have_sandbags:
+  mes "You already have enough sandbags for the hot air balloon."
+  end
+
+ej_bookcase:
+  mes "Auguste's shelves are packed with sketches of hot air balloons and wind currents."
+  end
+
+# ---------- Auguste (Entrana & Taverley) ----------
+
+ej_auguste:
+  if status quest_enlightenedjourney done -> ej_auguste_done
+  if var progress == 180 -> ej_auguste_finish
+  if var progress == 140 -> ej_auguste_maiden_ready
+  if var progress == 100 -> ej_auguste_ballast
+  if var progress == 60 -> ej_auguste_build_frame
+  if var progress == 20 -> ej_auguste_origami_check
+  npc "Ah, greetings fellow dreamer! I am Auguste. I believe mankind can take to the skies in a great hot air balloon!"
+  ifnot qp >= 20 -> ej_noreq
+  ifnot stat crafting >= 36 -> ej_noreq
+  ifnot stat farming >= 30 -> ej_noreq
+  ifnot stat firemaking >= 20 -> ej_noreq
+  npc "Will you help me test my theory and build the first full-scale hot air balloon here on Entrana?"
+  menu "Start Enlightened Journey?"
+    "Yes, let's build a hot air balloon!" -> ej_start
+    "Not right now." -> end
+
+ej_noreq:
+  npc "You will need at least 20 Quest Points, 36 Crafting, 30 Farming, and 20 Firemaking to help me pioneer balloon flight."
+  end
+
+ej_start:
+  player "Yes, let's build a hot air balloon!"
+  set progress 20
+  npc "Marvellous! First let us test lift with a small Origami balloon. Fold 3 papyrus with a ball of wool, attach a candle, and bring the Origami balloon back to me!"
+  end
+
+ej_auguste_origami_check:
+  if has zep_test_balloon -> ej_auguste_launch_origami
+  if has papyrus 3 & has ball_of_wool 1 & has unlit_candle 1 -> ej_auguste_make_and_launch
+  npc "Bring me an Origami balloon (made from 3 papyrus, a ball of wool, and a candle) so we can test hot air lift!"
+  end
+
+ej_auguste_make_and_launch:
+  take papyrus 3
+  take ball_of_wool 1
+  take unlit_candle 1
+  goto ej_auguste_origami_done
+
+ej_auguste_launch_origami:
+  take zep_test_balloon 1
+  goto ej_auguste_origami_done
+
+ej_auguste_origami_done:
+  set progress 60
+  mesbox "You light the candle beneath the Origami balloon — it rises smoothly into the Entrana sky!"
+  npc "It flies! Now for the real vessel! Bring me 12 willow branches, 10 silk, a bowl, red dye, and yellow dye so we can weave the basket and stitch the balloon canvas!"
+  end
+
+ej_auguste_build_frame:
+  ifnot has willow_branch 12 & has silk 10 & has bowl_empty 1 & has reddye 1 & has yellowdye 1 -> ej_need_frame_mats
+  take willow_branch 12
+  take silk 10
+  take bowl_empty 1
+  take reddye 1
+  take yellowdye 1
+  set zep_multi_basket 1
+  set zep_silk 10
+  set zep_bowl 1
+  set zep_rdye 1
+  set zep_ydye 1
+  set zep_alldye 1
+  set progress 100
+  mesbox "With Auguste's guidance, you weave the willow basket and stitch a vivid red-and-yellow silk envelope!"
+  npc "Splendid craftsmanship! Next we need ballast and fuel: bring 8 sandbags (or 8 empty sacks and 8 buckets of sand), 10 regular logs, and a tinderbox!"
+  end
+
+ej_need_frame_mats:
+  npc "We still need 12 willow branches, 10 silk, an empty bowl, red dye, and yellow dye to assemble the balloon basket and canvas."
+  end
+
+ej_auguste_ballast:
+  if has zep_sandbag 8 & has logs 10 & has tinderbox 1 -> ej_ballast_from_bags
+  if has sack_empty 8 & has bucket_sand 8 & has logs 10 & has tinderbox 1 -> ej_ballast_from_sacks
+  npc "Bring 8 sandbags (or 8 empty sacks and 8 buckets of sand), 10 regular logs, and a tinderbox to load the burner and inflate the balloon!"
+  end
+
+ej_ballast_from_bags:
+  take zep_sandbag 8
+  take logs 10
+  goto ej_ballast_done
+
+ej_ballast_from_sacks:
+  take sack_empty 8
+  take bucket_sand 8
+  take logs 10
+  goto ej_ballast_done
+
+ej_ballast_done:
+  set zep_sandbags 8
+  set zep_logs 10
+  set zep_multi_basket 2
+  set progress 140
+  mesbox "You ignite the logs in the burner! Hot air fills the brightly dyed canvas until the great balloon strains against its mooring ropes!"
+  npc "She's ready for her maiden flight to Taverley! Climb into the balloon basket whenever you're ready to fly!"
+  end
+
+ej_auguste_maiden_ready:
+  npc "Ready to embark on our maiden flight from Entrana to Taverley?"
+  menu "Board the Hot Air Balloon?"
+    "Yes, let's fly to Taverley!" -> ej_maiden_flight
+    "Give me a moment." -> end
+
+ej_basket_entrana:
+  if var progress == 140 -> ej_maiden_flight
+  if status quest_enlightenedjourney done -> ej_fly_menu
+  mes "The hot air balloon is not ready to fly yet. Speak with Auguste."
+  end
+
+# ---------- Maiden Flight Puzzle (Entrana -> Taverley) ----------
+
+ej_maiden_flight:
+  mesbox "You and Auguste cast off the mooring ropes and lift into the clouds above Entrana! Coastal cliffs loom straight ahead!"
+  menu "Flight Segment 1: Entrana Cliffs"
+    "Burn a log (Ascend)" -> ej_flight_s2
+    "Pull red rope (Descend)" -> ej_flight_crash
+
+ej_flight_s2:
+  mes "The burner roars and the balloon rises cleanly over the Entrana cliffs! Ahead, storm gusts swirl over White Wolf Mountain!"
+  menu "Flight Segment 2: White Wolf Mountain"
+    "Pull red rope (Descend)" -> ej_flight_crash
+    "Drop a sandbag (Climb high)" -> ej_flight_s3
+
+ej_flight_s3:
+  mes "Lightened by the jettisoned sandbag, the balloon sails smoothly over the peaks! Taverley's green meadow stretches below!"
+  menu "Flight Segment 3: Taverley Landing"
+    "Burn a log (Ascend)" -> ej_flight_crash
+    "Pull red rope (Descend gently)" -> ej_flight_land
+
+ej_flight_crash:
+  mesbox "Oof! A sudden crosswind blows you off course back to Entrana's launch site. Try adjusting your altitude carefully!"
+  end
+
+ej_flight_land:
+  delay 2
+  set zep_multi_piccard 1
+  set progress 180
+  tele 2937 3421 0
+  mesbox "Touchdown! The basket settles gently onto the grass south of Taverley! Speak with Auguste to celebrate your historic flight."
+  end
+
+ej_auguste_finish:
+  ifnot in ej_taverley -> ej_auguste_meet_tav
+  ifnot slots >= 2 -> ej_inv_full
+  player "We actually made it from Entrana to Taverley!"
+  npc "History has been made today! Take this Bomber cap and Bomber jacket as symbols of our triumph."
+  npc "I am commissioning balloon stations across Gielinor — Entrana, Taverley, Crafting Guild, Varrock, Castle Wars, and the Tree Gnome Stronghold! Use any balloon basket with the right logs to fly."
+  set zep_multi_piccard 2
+  set zep_multi_craft 1
+  set zep_multi_varr 1
+  set zep_multi_cast 1
+  set zep_multi_gno 1
+  set mm2_zep_gnome_pilot 1
+  complete
+  end
+
+ej_auguste_meet_tav:
+  npc "Meet me at our landing site south of Taverley to celebrate!"
+  end
+
+ej_auguste_done:
+  npc "Good day, fellow aviator! Ready to take to the skies?"
+  goto ej_fly_menu
+
+ej_assistant:
+  ifnot status quest_enlightenedjourney done -> ej_assist_locked
+  npc "Good day! Would you like to travel by hot air balloon?"
+  goto ej_fly_menu
+
+ej_assist_locked:
+  npc "Speak with Auguste on Entrana if you wish to learn the art of hot air ballooning."
+  end
+
+# ---------- Post-Quest Hot Air Balloon Transport Network ----------
+
+ej_fly_menu:
+  ifnot status quest_enlightenedjourney done -> ej_assist_locked
+  menu "Hot Air Balloon Destinations"
+    "Entrana (1 normal log, no weapons/armour)" -> ej_fly_entrana
+    "Taverley (1 normal log)" -> ej_fly_taverley
+    "Crafting Guild (1 oak log)" -> ej_fly_craft
+    "Varrock (1 willow log)" -> ej_fly_varrock
+    "More destinations..." -> ej_fly_menu2
+
+ej_fly_menu2:
+  menu "Hot Air Balloon Destinations (Page 2)"
+    "Castle Wars (1 yew log)" -> ej_fly_castle
+    "Tree Gnome Stronghold (1 magic log)" -> ej_fly_gnome
+    "Back." -> ej_fly_menu
+    "Cancel." -> end
+
+ej_fly_entrana:
+  if armed ej_entrana_allowed -> ej_fly_no_arms
+  ifnot has logs 1 -> ej_fly_need_logs
+  take logs 1
+  delay 2
+  tele 2808 3355 0
+  mes "You float peacefully down to Entrana's balloon launch site."
+  end
+
+ej_fly_taverley:
+  ifnot has logs 1 -> ej_fly_need_logs
+  take logs 1
+  delay 2
+  tele 2937 3421 0
+  mes "You drift down to the Taverley balloon station."
+  end
+
+ej_fly_craft:
+  ifnot has oak_logs 1 -> ej_fly_need_oak
+  take oak_logs 1
+  delay 2
+  tele 2923 3301 0
+  mes "You land beside the Crafting Guild balloon station."
+  end
+
+ej_fly_varrock:
+  ifnot has willow_logs 1 -> ej_fly_need_willow
+  take willow_logs 1
+  delay 2
+  tele 3296 3480 0
+  mes "You touch down north-east of Varrock."
+  end
+
+ej_fly_castle:
+  ifnot has yew_logs 1 -> ej_fly_need_yew
+  take yew_logs 1
+  delay 2
+  tele 2460 3109 0
+  mes "You land outside Castle Wars."
+  end
+
+ej_fly_gnome:
+  ifnot has magic_logs 1 -> ej_fly_need_magic
+  take magic_logs 1
+  delay 2
+  tele 2480 3457 0
+  mes "You land outside the Grand Tree in the Tree Gnome Stronghold."
+  end
+
+ej_fly_no_arms:
+  mes "You cannot fly to holy Entrana carrying weapons or armour."
+  end
+
+ej_fly_need_logs:
+  mes "You need 1 regular log to fly to that destination."
+  end
+
+ej_fly_need_oak:
+  mes "You need 1 oak log to fly to the Crafting Guild."
+  end
+
+ej_fly_need_willow:
+  mes "You need 1 willow log to fly to Varrock."
+  end
+
+ej_fly_need_yew:
+  mes "You need 1 yew log to fly to Castle Wars."
+  end
+
+ej_fly_need_magic:
+  mes "You need 1 magic log to fly to the Tree Gnome Stronghold."
+  end
+
+ej_inv_full:
+  npc "Please free up at least two inventory spaces for your reward."
+  end

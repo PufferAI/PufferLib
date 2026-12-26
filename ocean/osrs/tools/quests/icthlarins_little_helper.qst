@@ -1,0 +1,661 @@
+# Icthlarin's Little Helper. Cache dbrow quest_icthlarinslittlehelper (varbit ics_little_var = 418, endstate 26, 2 QP,
+# 4,500 Thieving XP, 4,000 Agility XP, 4,000 Woodcutting XP, Catspeak amulet, Sophanem gate and magic carpet access).
+# Prereq: Gertrude's Cat.
+# Sources: OSRS Wiki Icthlarin's Little Helper / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_icthlarinslittlehelper
+reward ics_little_amulet_of_catspeak 1
+
+world tinderbox water_skin4 willow_logs bucket_empty ics_little_sap_bucket slayer_bag_of_salt coins
+world kittenobject kittenobject_light kittenobject_brown kittenobject_black kittenobject_browngrey kittenobject_bluegrey
+
+objset ilh_cats kittenobject kittenobject_light kittenobject_brown kittenobject_black kittenobject_browngrey kittenobject_bluegrey
+
+area ilh_sophanem_inside 3272 2750 3322 2809 0
+area ilh_west_room 3275 9191 3288 9198 0
+area ilh_east_room 3299 9191 3312 9198 0
+
+on talk ics_little_redheadlady -> ilh_wanderer
+on oploc sophanem_gate_left "Open" -> ilh_gate_north
+on oploc sophanem_gate_right "Open" -> ilh_gate_north
+on oploc sophanem_gate_small "Open" -> ilh_gate_se
+on oploc icthalarins_door_arch "Open" -> ilh_door_arch
+on oploc icthalarins_door_arch_mirror "Open" -> ilh_door_arch
+on oploc icthalarins_temple_door "Open" -> ilh_pyramid_door
+on oploc ics_ladder "Climb-up" -> ilh_pyramid_exit
+on oploc ics_little_pit_to "Jump-across" -> ilh_pit_north
+on oploc ics_little_pit_from "Jump-across" -> ilh_pit_south
+on oploc icthalarins_ancient_temple_door_1 "Open" -> ilh_west_door
+on oploc icthalarins_ancient_temple_door_2 "Open" -> ilh_east_door
+on oploc ics_little_pot_liver "Take" -> ilh_jar_take
+on oploc ics_little_pot_lungs "Take" -> ilh_jar_wrong
+on oploc ics_little_pot_stomach "Take" -> ilh_jar_wrong
+on oploc ics_little_pot_intestines "Take" -> ilh_jar_wrong
+on opheld ics_little_canopic_jar_liver "Drop" -> ilh_jar_drop
+on useloc ics_little_canopic_jar_liver ics_sarcophigi_door_2_op -> ilh_jar_return
+on kill ics_little_het -> ilh_het_kill
+on talk ics_little_sphinx -> ilh_sphinx
+on talk ics_little_hipriest_vis -> ilh_high_priest
+on talk ics_little_embalmer -> ilh_embalmer
+on talk ics_little_linen1_1op -> ilh_raetul
+on talk ics_little_linen1_2op -> ilh_raetul
+on talk ics_little_carpenter -> ilh_carpenter
+on oploc icthalarins_waters_edge "Collect" -> ilh_saltwater
+on useloc bucket_empty icthalarins_waters_edge -> ilh_saltwater
+on oploc icthalarins_suntrap_centre "Use" -> ilh_suntrap
+on useloc ics_little_saltwaterbucket icthalarins_suntrap_centre -> ilh_suntrap
+on useloc ics_little_holy_symbol ics_sarcophigi_door_2_op -> ilh_sarcophagus_symbol
+on oploc ics_sarcophigi_door_2_op "Search" -> ilh_sarcophagus_search
+on kill ics_little_possessedpriest -> ilh_priest_kill
+on talk ics_little_hipriest_ceremony_op -> ilh_ceremony_priest
+on talk ics_little_priestdoorman -> ilh_doorman
+on talk ics_little_priestdoorman_alt -> ilh_doorman
+
+# ---------- Wanderer ----------
+
+ilh_wanderer:
+  if var progress >= 2 -> ilh_wanderer_done
+  if var progress == 1 -> ilh_wanderer_supplies
+  ifnot status quest_gertrudescat done -> ilh_wanderer_prereq
+  ifnot carries ilh_cats -> ilh_wanderer_nocat
+  npc "I see you have a feline companion with you. Keep that creature away from me!"
+  menu
+    "Never mind." -> end
+    "Why? What's your problem with it?" -> ilh_wanderer_why
+
+ilh_wanderer_prereq:
+  npc "The desert is harsh enough without strangers wandering about. Come back once you have helped Gertrude find her cat."
+  end
+
+ilh_wanderer_nocat:
+  npc "Leave me be, traveller. I am resting in the shade."
+  end
+
+ilh_wanderer_why:
+  player "Why? What's your problem with it?"
+  npc "Cats are Icthlarin's spies, watching everything in Sophanem. Still, I am in desperate need of supplies: a tinderbox and a full waterskin."
+  menu
+    "Ok I'll get your supplies." -> ilh_wanderer_accept
+    "No thanks." -> end
+
+ilh_wanderer_accept:
+  player "Ok I'll get your supplies."
+  set progress 1
+  npc "Thank you. Bring me a tinderbox and a full waterskin(4) and I will reward you."
+  end
+
+ilh_wanderer_supplies:
+  npc "Have you brought the tinderbox and full waterskin I asked for?"
+  menu
+    "Not yet." -> end
+    "What did you need again?" -> ilh_wanderer_remind
+    "Never mind." -> end
+    "Yes. I have them all here." -> ilh_wanderer_give
+
+ilh_wanderer_remind:
+  npc "I need a tinderbox and a full waterskin(4)."
+  end
+
+ilh_wanderer_give:
+  ifnot carries ilh_cats -> ilh_wanderer_need_cat
+  ifnot has tinderbox 1 -> ilh_wanderer_missing
+  ifnot has water_skin4 1 -> ilh_wanderer_missing
+  player "Yes. I have them all here."
+  take tinderbox 1
+  take water_skin4 1
+  set progress 2
+  npc "Excellent. Take a sip of this refreshing drink to cool off from the desert heat..."
+  mesbox "You suddenly feel very drowsy and collapse into the sand. When you wake up, you are inside the city of Sophanem outside a dark pyramid!"
+  tele 3294 2780 0
+  end
+
+ilh_wanderer_need_cat:
+  npc "Wait, where is your cat? Bring your feline companion with you."
+  end
+
+ilh_wanderer_missing:
+  npc "You don't seem to have both a tinderbox and a full waterskin(4) with you."
+  end
+
+ilh_wanderer_done:
+  npc "You have done your part, traveller."
+  end
+
+# ---------- Sophanem gates and doors ----------
+
+ilh_gate_north:
+  if status quest_icthlarinslittlehelper done -> ilh_gate_north_pass
+  if in ilh_sophanem_inside -> ilh_gate_north_locked
+  mes "The gates of Sophanem are sealed due to a plague. The priests will not let you in."
+  end
+
+ilh_gate_north_locked:
+  mes "The main gates are quarantined. Look for a hole in the eastern wall if you need to leave Sophanem."
+  end
+
+ilh_gate_north_pass:
+  if in ilh_sophanem_inside -> ilh_gate_north_out
+  tele 3283 2808 0
+  mes "You pass through the northern gates into Sophanem."
+  end
+
+ilh_gate_north_out:
+  tele 3283 2810 0
+  mes "You leave Sophanem through the northern gates."
+  end
+
+ilh_gate_se:
+  if status quest_icthlarinslittlehelper done -> ilh_gate_se_pass
+  mes "The south-eastern gate of Sophanem is locked."
+  end
+
+ilh_gate_se_pass:
+  if in ilh_sophanem_inside -> ilh_gate_se_out
+  tele 3321 2761 0
+  mes "You pass through the south-eastern gate into Sophanem."
+  end
+
+ilh_gate_se_out:
+  tele 3324 2761 0
+  mes "You pass through the south-eastern gate towards the desert cliffs."
+  end
+
+ilh_door_arch:
+  pass
+  end
+
+ilh_doorman:
+  if status quest_icthlarinslittlehelper done -> ilh_doorman_open
+  npc "Sophanem is under quarantine because of the plague. None may pass through the gates."
+  end
+
+ilh_doorman_open:
+  npc "Welcome to Sophanem, friend of Icthlarin. The gates are open to you."
+  end
+
+# ---------- Klenter's Pyramid ----------
+
+ilh_pyramid_door:
+  ifnot var progress >= 2 -> ilh_pyramid_locked
+  if var progress == 2 -> ilh_pyramid_first
+  mes "You open the heavy pyramid door and climb down into the tomb."
+  tele 3277 9172 0
+  end
+
+ilh_pyramid_locked:
+  mes "The pyramid door is sealed shut."
+  end
+
+ilh_pyramid_first:
+  set progress 3
+  mesbox "As you touch the pyramid door, a strange vision flashes through your mind and you find yourself inside Klenter's Pyramid!"
+  tele 3277 9172 0
+  end
+
+ilh_pyramid_exit:
+  mes "You climb back up the ladder into Sophanem."
+  tele 3294 2780 0
+  end
+
+ilh_pit_north:
+  if var progress == 10 -> ilh_pit_flash2
+  if var progress == 13 -> ilh_pit_to14
+  if var progress == 21 -> ilh_pit_to22
+  mes "You take a running jump across the pit."
+  tele 3292 9198 0
+  end
+
+ilh_pit_flash2:
+  set progress 11
+  mesbox "Another vision grips you as you leap across the pit: the Devourer's servants stole a canopic jar from the western chamber!"
+  tele 3292 9198 0
+  end
+
+ilh_pit_to14:
+  set progress 14
+  mes "You leap back across the pit toward the burial chamber."
+  tele 3292 9198 0
+  end
+
+ilh_pit_to22:
+  set progress 22
+  mes "You leap back across the pit. You hear chanting echoing from the eastern chamber!"
+  tele 3292 9198 0
+  end
+
+ilh_pit_south:
+  if var progress == 12 -> ilh_pit_to13
+  if var progress == 20 -> ilh_pit_to21
+  mes "You jump back across the pit to the southern side."
+  tele 3292 9192 0
+  end
+
+ilh_pit_to13:
+  set progress 13
+  mes "You leap across the pit with the canopic jar."
+  tele 3292 9192 0
+  end
+
+ilh_pit_to21:
+  set progress 21
+  mes "You leap back across the pit. Something stirs behind you in the tomb."
+  tele 3292 9192 0
+  end
+
+ilh_west_door:
+  if in ilh_west_room -> ilh_west_door_out
+  if var progress == 3 -> ilh_west_puzzle
+  if var progress == 11 -> ilh_west_enter
+  if var progress == 14 -> ilh_west_enter
+  if var progress >= 15 -> ilh_west_enter
+  mes "The western burial chamber door is sealed."
+  end
+
+ilh_west_door_out:
+  tele 3280 9200 0
+  mes "You step back out of the western chamber."
+  end
+
+ilh_west_enter:
+  tele 3280 9198 0
+  mes "You open the door and step into the western burial chamber."
+  end
+
+ilh_west_puzzle:
+  mesbox "A golden bird tile puzzle locks the door. You align the matching jackal, ibis, scarab and crocodile tiles around the central emblem."
+  menu "Solve the golden bird tile lock?"
+    "Align the tiles to unlock the door." -> ilh_west_puzzle_ok
+    "Step back." -> end
+
+ilh_west_puzzle_ok:
+  set progress 6
+  tele 3280 9198 0
+  mesbox "The tiles click into place and the door swings open! A chilling vision of the Devourer fills the room. Your cat hisses: you should ask the Sphinx in Sophanem for help!"
+  end
+
+ilh_jar_take:
+  ifnot var progress == 11 -> ilh_jar_leave
+  if owns ics_little_canopic_jar_liver -> ilh_jar_already
+  ifnot slots >= 1 -> ilh_inv_full
+  give ics_little_canopic_jar_liver 1
+  set ics_liverpot_vis 1
+  spawn ics_little_het 3283 9195 0
+  mes "You pick up the canopic jar of Het. A furious Apparition materialises to guard it!"
+  end
+
+ilh_jar_wrong:
+  mes "This canopic jar is firmly stuck to the pedestal. Only the jar of the warrior Het can be lifted."
+  end
+
+ilh_jar_leave:
+  mes "You have no reason to disturb the canopic jars right now."
+  end
+
+ilh_jar_already:
+  mes "You already have the canopic jar."
+  end
+
+ilh_het_kill:
+  ifnot var progress == 11 -> end
+  set progress 12
+  mes "You defeat the Apparition! Leave the chamber, jump across the pit, then return and replace the canopic jar."
+  end
+
+ilh_jar_drop:
+  if in ilh_west_room & var progress == 14 -> ilh_jar_return
+  mes "You shouldn't drop the canopic jar here. Return it inside the western burial chamber."
+  end
+
+ilh_jar_return:
+  ifnot var progress == 14 -> ilh_jar_not_yet
+  ifnot has ics_little_canopic_jar_liver 1 -> end
+  take ics_little_canopic_jar_liver 1
+  set ics_liverpot_vis 0
+  set progress 15
+  mesbox "You gently return the canopic jar to its resting place. The pyramid falls quiet. Report back to the High Priest in Sophanem."
+  end
+
+ilh_jar_not_yet:
+  mes "You should jump across the pit and back before returning the canopic jar."
+  end
+
+# ---------- Sphinx ----------
+
+ilh_sphinx:
+  if var ds2 == 95 -> ds2_sphinx
+  if var twocats_quest == 30 -> tc_sphinx_menu
+  if status quest_icthlarinslittlehelper done -> ilh_sphinx_done
+  if var progress >= 8 -> ilh_sphinx_helped
+  ifnot var progress == 6 -> ilh_sphinx_idle
+  ifnot carries ilh_cats -> ilh_sphinx_nocat
+  npc "You stand before the Sphinx, mortal. Why do you disturb my contemplation?"
+  menu
+    "I need help." -> ilh_sphinx_help
+    "Nothing, sorry." -> end
+
+ilh_sphinx_idle:
+  npc "The sands shift and the Devourer watches. Speak to me when you have seen the truth within the pyramid."
+  end
+
+ilh_sphinx_nocat:
+  npc "You dare approach me without a feline companion? Bring your cat if you wish to speak."
+  end
+
+ilh_sphinx_help:
+  player "I need help."
+  npc "I may aid you against the Devourer, mortal, if you can answer my riddle. Will you try?"
+  menu
+    "Okay, that sounds fair." -> ilh_sphinx_riddle
+    "No thanks." -> end
+
+ilh_sphinx_riddle:
+  player "Okay, that sounds fair."
+  npc "As I was going to Sophanem, I met a man with seven wives. Each wife had seven sacks, each sack had seven cats, each cat had seven kits. Kits, cats, sacks, wives, how many were going to Sophanem?"
+  menu
+    "1." -> ilh_sphinx_wrong
+    "9." -> ilh_sphinx_nine
+    "2801." -> ilh_sphinx_wrong
+
+ilh_sphinx_wrong:
+  npc "Think more carefully, mortal! Count only those actually going to Sophanem, including yourself and your cat."
+  end
+
+ilh_sphinx_nine:
+  player "9."
+  npc "Are you completely certain of your answer?"
+  menu
+    "Totally positive." -> ilh_sphinx_correct
+    "Wait, let me think again." -> end
+
+ilh_sphinx_correct:
+  ifnot slots >= 1 -> ilh_inv_full
+  player "Totally positive."
+  give ics_little_sphinxstatue 1
+  set progress 8
+  npc "Wisely answered! Take my token to the High Priest in the temple to the south-west. He will know I sent you."
+  end
+
+ilh_sphinx_helped:
+  if owns ics_little_sphinxstatue -> ilh_sphinx_remind
+  if var progress >= 10 -> ilh_sphinx_remind
+  ifnot slots >= 1 -> ilh_inv_full
+  give ics_little_sphinxstatue 1
+  npc "Here is another token. Bring it to the High Priest."
+  end
+
+ilh_sphinx_remind:
+  npc "Aid the High Priest in stopping the Devourer's scheme."
+  end
+
+ilh_sphinx_done:
+  if owns ics_little_amulet_of_catspeak -> ilh_sphinx_done_ok
+  ifnot slots >= 1 -> ilh_inv_full
+  give ics_little_amulet_of_catspeak 1
+  npc "You have misplaced your Catspeak amulet. Take another, friend of Icthlarin."
+  end
+
+ilh_sphinx_done_ok:
+  npc "May Icthlarin's blessing guard you and your feline companion."
+  end
+
+# ---------- High Priest (Sophanem temple — also branches to Contact! and Beneath Cursed Sands) ----------
+
+ilh_high_priest:
+  if status quest_icthlarinslittlehelper done -> ct_high_priest
+  if var progress == 25 -> ilh_hp_finish
+  if var progress == 15 -> ilh_hp_ceremony_prep
+  if var progress >= 10 -> ilh_hp_pyramid_remind
+  if var progress == 8 -> ilh_hp_token
+  npc "Greetings, stranger. Sophanem is beset by dark omens and plague."
+  end
+
+ilh_hp_token:
+  ifnot has ics_little_sphinxstatue 1 -> ilh_hp_need_token
+  player "The Sphinx sent me with this token. The Devourer is interfering inside Klenter's Pyramid."
+  take ics_little_sphinxstatue 1
+  set progress 10
+  npc "The Sphinx's token! Then the danger is grave indeed. Return to Klenter's Pyramid, cross the pit, defeat the guardian and restore the disturbed canopic jar to its resting place."
+  end
+
+ilh_hp_need_token:
+  npc "If the Sphinx sent you, please show me her token."
+  end
+
+ilh_hp_pyramid_remind:
+  npc "Return to Klenter's Pyramid, cross the pit, recover and replace the canopic jar, then report back to me."
+  end
+
+ilh_hp_ceremony_prep:
+  player "I defeated the guardian and returned the canopic jar."
+  npc "Well done! Now we must prepare Klenter's burial ceremony to keep the Devourer at bay. Will you gather the embalming supplies for the Embalmer and willow logs for the Carpenter?"
+  menu
+    "Sure, no problem." -> ilh_hp_prep_yes
+    "Not right now." -> end
+
+ilh_hp_prep_yes:
+  player "Sure, no problem."
+  set progress 16
+  npc "Speak to the Embalmer in the house south of this temple for the linen, salt and sap, and to the Carpenter to the east for a holy symbol carved from willow logs. I shall meet you in the eastern chamber of the pyramid once you are ready."
+  end
+
+ilh_hp_finish:
+  player "Icthlarin appeared and banished the Devourer from the pyramid!"
+  npc "Praise be to Icthlarin! You have saved Sophanem from utter ruin. Please accept this Catspeak amulet and the gratitude of our city. The gates and carpet routes of Sophanem are now open to you."
+  complete
+  end
+
+# ---------- Preparing for the ceremony: Embalmer, Raetul, Salt, Carpenter ----------
+
+ilh_embalmer:
+  if var progress >= 18 -> ilh_embalmer_done
+  ifnot var progress == 16 -> ilh_embalmer_idle
+  if var ics_gotsalt == 1 & var ics_gotsap == 1 & var ics_gotlinen == 1 -> ilh_embalmer_done
+  if var ics_metembalmer == 0 -> ilh_embalmer_intro
+  if has ics_little_linen 1 & has ics_little_sap_bucket 1 & has slayer_bag_of_salt 1 -> ilh_embalmer_take_bag
+  if has ics_little_linen 1 & has ics_little_sap_bucket 1 & has ics_little_pileofsalt 1 -> ilh_embalmer_take_pile
+  npc "I still need linen (from Raetul by the spinning wheel), a bucket of sap, and salt (a bag of salt or pile of salt from the suntrap)."
+  end
+
+ilh_embalmer_idle:
+  npc "I prepare the departed for their journey to the underworld."
+  end
+
+ilh_embalmer_intro:
+  set ics_metembalmer 1
+  npc "The High Priest told me you would help with Klenter's embalming. Please bring me a piece of linen, a bucket of sap, and salt."
+  npc "You can buy linen from Raetul to the north-east for 30 coins, and you can make a pile of salt by evaporating saltwater from the northern pond on the suntrap outside, or bring a bag of salt."
+  if has ics_little_linen 1 & has ics_little_sap_bucket 1 & has slayer_bag_of_salt 1 -> ilh_embalmer_take_bag
+  if has ics_little_linen 1 & has ics_little_sap_bucket 1 & has ics_little_pileofsalt 1 -> ilh_embalmer_take_pile
+  end
+
+ilh_embalmer_take_bag:
+  take ics_little_linen 1
+  take ics_little_sap_bucket 1
+  take slayer_bag_of_salt 1
+  goto ilh_embalmer_complete
+
+ilh_embalmer_take_pile:
+  take ics_little_linen 1
+  take ics_little_sap_bucket 1
+  take ics_little_pileofsalt 1
+  goto ilh_embalmer_complete
+
+ilh_embalmer_complete:
+  set ics_gotsalt 1
+  set ics_gotsap 1
+  set ics_gotlinen 1
+  npc "Wonderful! That is everything I need for the embalming."
+  if var ics_metcarpenter == 1 -> ilh_prep_advance
+  npc "Make sure you also bring willow logs to the Carpenter to the east."
+  end
+
+ilh_embalmer_done:
+  npc "The embalming supplies are ready. Good luck with the ceremony."
+  end
+
+ilh_raetul:
+  ifnot var progress == 16 -> ilh_raetul_idle
+  ifnot var ics_metembalmer == 1 -> ilh_raetul_idle
+  if owns ics_little_linen -> ilh_raetul_have
+  npc "The Embalmer sent you for linen? I can sell you a fine bolt of linen for 30 coins."
+  menu
+    "Buy linen for 30 coins." -> ilh_raetul_buy
+    "No thanks." -> end
+
+ilh_raetul_idle:
+  npc "Welcome to Raetul and Co's Cloth Store."
+  end
+
+ilh_raetul_have:
+  npc "Bring that linen straight to the Embalmer."
+  end
+
+ilh_raetul_buy:
+  ifnot has coins 30 -> ilh_raetul_poor
+  ifnot slots >= 1 -> ilh_inv_full
+  take coins 30
+  give ics_little_linen 1
+  npc "Here is your linen."
+  end
+
+ilh_raetul_poor:
+  npc "You need 30 coins for the linen."
+  end
+
+ilh_saltwater:
+  ifnot has bucket_empty 1 -> ilh_need_bucket
+  take bucket_empty 1
+  give ics_little_saltwaterbucket 1
+  mes "You fill the bucket with salty pond water."
+  end
+
+ilh_need_bucket:
+  mes "You need an empty bucket to collect saltwater."
+  end
+
+ilh_suntrap:
+  ifnot has ics_little_saltwaterbucket 1 -> ilh_need_saltwater
+  take ics_little_saltwaterbucket 1
+  give bucket_empty 1
+  give ics_little_pileofsalt 1
+  mes "The desert sun quickly evaporates the saltwater, leaving a pile of salt."
+  end
+
+ilh_need_saltwater:
+  mes "You can evaporate a bucket of saltwater here."
+  end
+
+ilh_carpenter:
+  if var progress >= 18 -> ilh_carpenter_reclaim
+  ifnot var progress == 16 -> ilh_carpenter_idle
+  if var ics_metcarpenter == 1 -> ilh_carpenter_reclaim
+  ifnot has willow_logs 1 -> ilh_carpenter_need_logs
+  ifnot slots >= 1 -> ilh_inv_full
+  take willow_logs 1
+  give ics_little_holy_symbol 1
+  set ics_metcarpenter 1
+  npc "Fine willow logs! I have carved you a holy symbol of Icthlarin for Klenter's sarcophagus."
+  if var ics_gotsalt == 1 & var ics_gotsap == 1 & var ics_gotlinen == 1 -> ilh_prep_advance
+  npc "Don't forget to deliver the linen, salt and sap to the Embalmer."
+  end
+
+ilh_carpenter_idle:
+  npc "I craft coffins and sacred symbols for the temple."
+  end
+
+ilh_carpenter_need_logs:
+  npc "Bring me some willow logs and I will carve a holy symbol of Icthlarin for the ceremony."
+  end
+
+ilh_carpenter_reclaim:
+  if owns ics_little_holy_symbol -> ilh_carpenter_have
+  if var progress >= 20 -> ilh_carpenter_done
+  ifnot slots >= 1 -> ilh_inv_full
+  give ics_little_holy_symbol 1
+  npc "Lost the symbol? Here, take another holy symbol for the ceremony."
+  end
+
+ilh_carpenter_have:
+  npc "Take that holy symbol into the eastern chamber of Klenter's Pyramid."
+  end
+
+ilh_carpenter_done:
+  npc "My work for the ceremony is finished."
+  end
+
+ilh_prep_advance:
+  set progress 18
+  mes "All preparations are complete! Return to Klenter's Pyramid with the holy symbol and enter the eastern chamber."
+  end
+
+# ---------- Third flashback, Possessed Priest fight, Fourth flashback ----------
+
+ilh_east_door:
+  if in ilh_east_room -> ilh_east_door_out
+  if var progress == 18 -> ilh_east_enter
+  if var progress == 22 -> ilh_east_boss
+  if var progress == 23 -> ilh_east_ceremony
+  mes "The eastern burial chamber door is sealed."
+  end
+
+ilh_east_door_out:
+  tele 3306 9200 0
+  mes "You step back out of the eastern chamber."
+  end
+
+ilh_east_enter:
+  tele 3306 9198 0
+  mes "You open the door and step into the eastern burial chamber."
+  end
+
+ilh_east_boss:
+  tele 3306 9198 0
+  if npc_near ics_little_possessedpriest 20 -> end
+  spawn ics_little_possessedpriest 3306 9194 0
+  mes "A Possessed Priest turns on you in the name of Amascut!"
+  end
+
+ilh_east_ceremony:
+  tele 3306 9198 0
+  if npc_near ics_little_hipriest_ceremony_op 20 -> end
+  spawn ics_little_hipriest_ceremony_op 3306 9194 0
+  end
+
+ilh_sarcophagus_search:
+  if in ilh_east_room & var progress == 18 & has ics_little_holy_symbol 1 -> ilh_sarcophagus_symbol
+  if in ilh_west_room & var progress == 14 & has ics_little_canopic_jar_liver 1 -> ilh_jar_return
+  mes "You search the ancient sarcophagus but find nothing unusual."
+  end
+
+ilh_sarcophagus_symbol:
+  ifnot in ilh_east_room -> ilh_sarc_wrong_room
+  ifnot var progress == 18 -> end
+  ifnot has ics_little_holy_symbol 1 -> end
+  take ics_little_holy_symbol 1
+  set progress 20
+  mesbox "You place the symbol on Klenter's sarcophagus. A dark laugh echoes through the tomb! Leave the room, cross the pit and return to face whatever awaits."
+  end
+
+ilh_sarc_wrong_room:
+  mes "You need to place the symbol on a sarcophagus in the eastern chamber."
+  end
+
+ilh_priest_kill:
+  ifnot var progress == 22 -> end
+  set progress 23
+  spawn ics_little_hipriest_ceremony_op 3306 9194 0
+  mes "The Possessed Priest falls! Speak to the High Priest here in the chamber."
+  end
+
+ilh_ceremony_priest:
+  ifnot var progress == 23 -> end
+  npc "You drove the Devourer's corruption from my brother! Look, Icthlarin himself answers our prayers!"
+  mesbox "Icthlarin appears in blinding light and drives Amascut back into the shadows, restoring peace to Klenter's tomb."
+  npc "Leave the pyramid and speak to me in the Sophanem temple for your reward."
+  despawn ics_little_hipriest_ceremony_op
+  set progress 25
+  end
+
+ilh_inv_full:
+  mes "You don't have enough inventory space."
+  end

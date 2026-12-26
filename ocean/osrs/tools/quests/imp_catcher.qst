@@ -1,0 +1,93 @@
+# Imp Catcher. Dialogue: wiki Transcript:Imp Catcher (truth). Mechanics: wiki Imp Catcher walkthrough (all four beads at once) and lostcity-content
+# quest_imp (imp_quest_complete gives the amulet). Progress 1 started, 2 done; the cache multinpc wizard_mizgog shows wizard_mizgog_quest for
+# 0 and 1 and wizard_mizgog_post from 2. The post-quest Mizgog has no sourced dialogue here.
+# Rewards: wiki Imp Catcher, Rewards: 1 QP and 875 Magic XP (cache row), amulet of accuracy.
+quest quest_impcatcher
+world red_bead yellow_bead black_bead white_bead
+reward amulet_of_accuracy 1
+
+on talk wizard_mizgog_quest -> ic_mizgog
+
+ic_mizgog:
+  if var progress == 1 -> ic_progress
+  player "Give me a quest!"
+  npc "Give me a quest what?"
+  menu "Select an Option"
+    "Give me a quest please." -> ic_please
+    "Give me a quest or else!" -> ic_or_else
+    "Just stop messing around and give me a quest!" -> ic_messing
+
+ic_please:
+  player "Give me a quest please."
+  npc "Well seeing as you asked nicely... I could do with some help."
+  npc "The wizard Grayzag next door decided he didn't like me so he enlisted an army of hundreds of imps."
+  npc "These imps stole all sorts of my things. Most of these things I don't really care about, just eggs and balls of string and things."
+  npc "But they stole my four magical beads. There was a red one, a yellow one, a black one, and a white one."
+  npc "These imps have now spread out all over the kingdom. Could you get my beads back for me?"
+  menu "Start the Imp Catcher quest?"
+    "Yes." -> ic_yes
+    "No." -> ic_no
+
+ic_yes:
+  set progress 1
+  if has red_bead & has yellow_bead & has black_bead & has white_bead -> ic_surprise
+  player "I'll try."
+  npc "That's great, thank you."
+  end
+
+ic_surprise:
+  player "Well this is a surprising turn of events!"
+  npc "What?"
+  player "Well I just so happen to have all of those beads on me!"
+  npc "Are you saying that you stole my beads all this time and I've been blaming these imps!?"
+  player "No, not at all! I just found them throughout my travels and presumed somebody would need them at some point."
+  npc "Bah! Fine."
+  goto ic_finish
+
+ic_no:
+  player "I've better things to do than chase imps."
+  npc "Well if you're not interested in the quests I have to give you, don't waste my time by asking me for them."
+  end
+
+ic_or_else:
+  player "Give me a quest or else!"
+  npc "Or else what? You'll attack me?"
+  npc "Hahaha!"
+  end
+
+ic_messing:
+  player "Just stop messing around and give me a quest!"
+  npc "Ah now you're assuming I have one to give."
+  end
+
+ic_progress:
+  npc "So how are you doing finding my beads?"
+  if has red_bead & has yellow_bead & has black_bead & has white_bead -> ic_all
+  if has red_bead -> ic_some
+  if has yellow_bead -> ic_some
+  if has black_bead -> ic_some
+  if has white_bead -> ic_some
+  player "I've not found any yet."
+  npc "Well get on with it. I've lost a white bead, a red bead, a black bead, and a yellow bead. Go kill some imps!"
+  end
+
+ic_some:
+  player "I have found some of your beads."
+  npc "Come back when you have them all. The colour of the four beads that I need are red, yellow, black, and white. Go chase some imps!"
+  end
+
+ic_all:
+  player "I've got all four beads. It was hard work I can tell you."
+  goto ic_finish
+
+ic_finish:
+  npc "Give them here and I'll check that they really are MY beads, before I give you your reward. You'll like it, it's an amulet of accuracy."
+  ifnot has red_bead & has yellow_bead & has black_bead & has white_bead -> end
+  take red_bead 1
+  take yellow_bead 1
+  take black_bead 1
+  take white_bead 1
+  mesbox "You give four coloured beads to Wizard Mizgog."
+  mes "The wizard hands you an amulet."
+  complete
+  end

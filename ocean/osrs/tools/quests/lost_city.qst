@@ -1,0 +1,288 @@
+# Lost City. Dialogue and flow: lostcity-content quest_zanaris (quest_zanaris.rs2, shamus.rs2, tree_spirit.rs2) and
+# areas/area_lumbridge/scripts/{warrior,monk}_zanaris.rs2, checked against wiki Lost City. Stages (lostcity quest_zanaris.constant):
+# 1 started, 2 Shamus told, 3 spirit defeated, 4 branch cut, 5 staff made, then the cache endstate when the shed door is used with the
+# staff worn. Requirements (cache row): 31 Crafting, 36 Woodcutting. Shamus appears at 0_49_50_3_11 = 3139,3211,0 when an axe holder
+# chops his tree; the tree spirit at 0_44_152_44_9 = 2860,9737,0 when the Dramen tree is chopped at stage 2. The branch cut keeps
+# lostcity's single branch per chop (no woodcutting roll). Zanaris arrival: the shed door's teleport, wiki Zanaris (2452,4473,0).
+# Rewards: wiki Lost City, Rewards: 3 QP, access to Zanaris (unlock zanaris in unlocks.qst), no xp.
+quest quest_lostcity
+world bronze_axe knife
+area lc_swamp 3190 3160 3201 3178 0
+objset lc_axes bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe
+
+on talk warrioradventurerpg -> lc_warrior
+on talk monkadventurerpg -> lc_monk
+on oploc leprechauntree "Chop" -> lc_lep_tree
+on talk zanarisleprechaun -> lc_shamus
+on oploc dramentree "Chop down" -> lc_dramen
+on kill tree_spirit -> lc_spirit_dead
+on useheld knife dramen_branch -> lc_staff
+on oploc zanarisdoor "Open" -> lc_shed
+
+lc_warrior:
+  if status quest_lostcity done -> lc_warrior_done
+  if var progress == 1 -> lc_warrior_1
+  if status quest_lostcity started -> lc_warrior_found
+  npc "Hello there traveller."
+  menu
+    "What are you camped here for?" -> lc_camped
+    "Do you know any good adventures I can go on?" -> lc_adventures
+
+lc_warrior_1:
+  player "So let me get this straight: I need to search the trees around here for a leprechaun; and then when I find him, he will tell me where this 'Zanaris' is?"
+  npc "What? How did you know that? Uh... I mean, no, no you're very wrong. Very wrong, and not right at all, and I definitely didn't tell you about that at all."
+  end
+
+lc_warrior_found:
+  player "Have you found anything yet?"
+  npc "We're still searching for Zanaris...GAH! I mean we're not doing anything here at all."
+  player "I haven't found it yet either."
+  end
+
+lc_warrior_done:
+  player "Hey, thanks for all the information. It REALLY helped me out in finding the lost city of Zanaris and all."
+  npc "Oh please don't say that anymore! If the rest of my party knew I'd helped you they'd probably throw me out and make me walk home by myself!"
+  npc "So anyway, what have you found out? Where is the fabled Zanaris? Is it all the legends say it is?"
+  player "You know.... I think I'll keep that to myself."
+  end
+
+lc_camped:
+  player "What are you camped here for?"
+  npc "We're looking for Zanaris...GAH! I mean we're not here for any particular reason at all."
+  menu
+    "Who's Zanaris?" -> lc_who
+    "What's Zanaris?" -> lc_what
+    "What makes you think it's out here?" -> lc_think
+
+lc_who:
+  player "Who's Zanaris?"
+  npc "Ahahahaha! Zanaris isn't a person! It's a magical hidden city filled with treasures and rich.. uh, nothing. It's nothing."
+  goto lc_hidden_menu
+
+lc_what:
+  player "What's Zanaris?"
+  npc "I don't think we want other people competing with us to find it. Forget I said anything."
+  menu
+    "Please tell me." -> lc_please
+    "Oh well. Never mind." -> lc_never
+
+lc_never:
+  player "Oh well. Never mind."
+  end
+
+lc_think:
+  player "What makes you think it's out here?"
+  npc "Don't you know of the legends that tell of the magical city, hidden in the swam... Uh, no, you're right, we're wasting our time here."
+  goto lc_hidden_menu
+
+lc_hidden_menu:
+  menu
+    "If it's hidden how are you planning to find it?" -> lc_hidden
+    "There's no such thing!" -> lc_no_such
+
+lc_no_such:
+  player "There's no such thing!"
+  npc "When we've found Zanaris you'll... GAH! I mean, we're not here for any particular reason at all."
+  menu
+    "Who's Zanaris?" -> lc_who
+    "What's Zanaris?" -> lc_what
+    "What makes you think it's out here?" -> lc_think
+
+lc_hidden:
+  player "If it's hidden how are you planning to find it?"
+  npc "Well, we don't want to tell anyone else about that, because we don't want anyone else sharing in all that glory and treasure."
+  menu
+    "Please tell me?" -> lc_please
+    "Looks like you don't know either." -> lc_dont_know
+
+lc_dont_know:
+  player "Well, it looks to me like YOU don't know EITHER seeing as you're all just sat around here."
+  npc "Of course we know! We just haven't found which tree the stupid leprechaun's hiding in yet!"
+  player "Leprechaun?"
+  npc "GAH! I didn't mean to tell you that! Look, just forget I said anything okay?"
+  player "So a leprechaun knows where Zanaris is eh?"
+  set progress 1
+  npc "Ye.. uh, no. No, not at all. And even if he did - which he doesn't - he DEFINITELY ISN'T hiding in some tree around here. Nope, definitely not. Honestly."
+  player "Thanks for the help!"
+  npc "Help? What help? I didn't help! Please don't say I did, I'll get in trouble!"
+  end
+
+lc_adventures:
+  player "Do you know any good adventures I can go on?"
+  npc "Well we're on an adventure right now. Mind you, this is OUR adventure and we don't want to share it - find your own!"
+  menu
+    "Please tell me?" -> lc_please
+    "I don't think you've found a good adventure at all!" -> lc_no_good
+
+lc_no_good:
+  player "I don't think you've found a good adventure at all!"
+  npc "Hah! Adventurers of our calibre don't just hang around in forests for fun, whelp!"
+  player "Oh really?"
+  goto lc_camped
+
+lc_please:
+  player "Please tell me?"
+  npc "No."
+  player "Please?"
+  npc "No!"
+  player "PLEEEEEEEEEEEEEEEEEEEEEEASE???"
+  npc "NO!"
+  end
+
+lc_monk:
+  if var progress == 1 -> lc_monk_1
+  if status quest_lostcity started -> lc_monk_done
+  player "Why are all of you standing around here?"
+  npc "None of your business. Get lost."
+  end
+
+lc_monk_1:
+  player "Have you found the tree with the leprechaun yet?"
+  npc "No, we've looked for ages but haven't... Hey! Wait a minute! How did you know about that?"
+  player "Thanks for the information!"
+  npc "...You tricked me. I'm not talking to you anymore."
+  end
+
+lc_monk_done:
+  npc "I already told you. I'm not talking to you anymore."
+  end
+
+lc_lep_tree:
+  ifnot carries lc_axes -> lc_no_axe
+  spawn zanarisleprechaun 3139 3211 0
+  end
+
+lc_no_axe:
+  mes "You do not have an axe which you have the Woodcutting level to use."
+  end
+
+lc_shamus:
+  npc "Ay yer big elephant! Yer've caught me, to be sure! What would an elephant like yer be wanting wid ol' Shamus then?"
+  if status quest_lostcity unstarted -> lc_shamus_none
+  if var progress == 1 -> lc_shamus_1
+  menu
+    "I'm not sure." -> lc_shamus_unsure
+    "How do I get to Zanaris again?" -> lc_shamus_again
+
+lc_shamus_none:
+  player "I'm not sure."
+  npc "Well you'll have to be catchin' me again when yer are, elephant!"
+  goto lc_shamus_gone
+
+lc_shamus_unsure:
+  player "I'm not sure."
+  npc "Ha! Look at yer! Look at the stupid elephant who tries to go catching a leprechaun when he don't even be knowing what he wants!"
+  goto lc_shamus_gone
+
+lc_shamus_again:
+  player "How do I get to Zanaris again?"
+  npc "Yer stupid elephant! I'll tell yer again! Yer need to be entering the shed in the middle of the swamp while holding a dramenwood staff! Yer can make the Dramen staff"
+  npc "from a dramen tree branch, and there's a Dramen tree on Entrana! Now leave me alone yer great elephant!"
+  goto lc_shamus_gone
+
+lc_shamus_1:
+  player "I want to find Zanaris."
+  npc "Zanaris is it now? Well well well... Yer'll be needing to be going to that funny little shed out there in the swamp, so you will."
+  player "...but... I thought... Zanaris was a city...?"
+  npc "Aye that it is!"
+  menu
+    "How does it fit in a shed then?" -> lc_shamus_fit
+    "I've been in that shed, I didn't see a city." -> lc_shamus_been
+
+lc_shamus_fit:
+  player "..How does it fit in a shed then?"
+  npc "Ah yer stupid elephant! The city isn't IN the shed! The doorway to the shed is being a portal to Zanaris, so it is."
+  player "So I just walk into the shed and end up in Zanaris then?"
+  goto lc_shamus_staff
+
+lc_shamus_been:
+  player "I've been in that shed. I didn't see a city."
+  goto lc_shamus_staff
+
+lc_shamus_staff:
+  npc "Oh, was I fergetting to say? Yer need to be carrying a Dramenwood staff to be getting there! Otherwise Yer'll just be ending up in the shed."
+  player "So where would I get a staff?"
+  npc "Dramenwood staffs are crafted from branches of the Dramen tree, so they are. I hear there's a Dramen tree over on the island of Entrana in a cave"
+  npc "or some such. There would probably be a good place for an elephant like yer to be starting looking I reckon."
+  npc "The monks are running a ship from Port Sarim to Entrana, I hear too. Now leave me alone yer elephant!"
+  set progress 2
+  goto lc_shamus_gone
+
+lc_shamus_gone:
+  mesbox "The leprechaun magically disappears."
+  despawn zanarisleprechaun
+  end
+
+lc_dramen:
+  if var progress < 2 -> lc_dramen_aura
+  ifnot carries lc_axes -> lc_no_axe
+  ifnot stat woodcutting >= 36 -> lc_dramen_level
+  if var progress == 2 -> lc_dramen_spirit
+  ifnot slots >= 1 -> lc_dramen_full
+  mes "You cut a branch from the Dramen tree."
+  ifnot var progress == 3 -> lc_dramen_give
+  set progress 4
+  goto lc_dramen_give
+
+lc_dramen_give:
+  give dramen_branch 1
+  delay 1
+  end
+
+lc_dramen_aura:
+  mesbox "The tree seems to have a ominous aura to it. You do not feel like chopping it down."
+  end
+
+lc_dramen_level:
+  mes "You are not a high enough Woodcutting level to chop down this tree."
+  mes "You need a Woodcutting level of 36."
+  end
+
+lc_dramen_full:
+  mes "You don't have space to take a branch."
+  end
+
+lc_dramen_spirit:
+  spawn tree_spirit 2860 9737 0
+  mes "You must defeat me before touching the tree!"
+  end
+
+lc_spirit_dead:
+  ifnot var progress == 2 -> end
+  set progress 3
+  mesbox "With the Tree Spirit defeated you can now chop the tree."
+  end
+
+lc_staff:
+  ifnot stat crafting >= 31 -> lc_staff_level
+  mes "You carve the branch into a staff."
+  take dramen_branch 1
+  give dramen_staff 1
+  ifnot var progress == 4 -> end
+  set progress 5
+  end
+
+lc_staff_level:
+  mes "You need at least level 31 Crafting to make this into a staff."
+  end
+
+lc_shed:
+  if worn dramen_staff -> lc_shed_ok
+  if worn lunar_moonclan_liminal_staff -> lc_shed_ok
+  goto lc_shed_pass
+
+lc_shed_ok:
+  ifnot in lc_swamp -> lc_shed_pass
+  mes "The world starts to shimmer..."
+  ifnot var progress == 5 -> lc_shed_tele
+  complete
+  goto lc_shed_tele
+
+lc_shed_tele:
+  delay 1
+  tele 2452 4473 0
+  end
+
+lc_shed_pass:
+  pass
+  end

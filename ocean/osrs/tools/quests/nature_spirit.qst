@@ -1,0 +1,1033 @@
+# Nature Spirit. Dialogue: wiki Transcript:Nature Spirit (truth). Mechanics: lostcity-content quest_druidspirit (quest_druidspirit.rs2,
+# filliman.rs2, ghast.rs2, mort_myre_gate_guard.rs2) and areas/area_mausoleum drezel.rs2. Progress is lostcity's druidspirit: 5 started,
+# 15 the spirit met without a ghostspeak amulet, 20 with one, 25 the mirror shown, 30 the journal given, 35 the bloom spell, 40 blessed,
+# 45 cast, 50 the fungus picked, 55 shown, 60 the ritual, 65 into the grotto, 70 the Nature Spirit, 75 the sickle blessed, 80 its bloom
+# cast, 85 picked, 90 the pouch filled, 95..105 one per Ghast, 110 done (cache endstate). Drezel starts it from Priest in Peril's
+# post-quest talk in the mausoleum (one handler per npc op: priest_in_peril.qst hands over), once Priest in Peril and The Restless Ghost
+# are done. Filliman's spirit is the agent's own spawn: at his camp when the grotto is entered before the ritual, in the grotto when its
+# pool is searched (lostcity npc_add), turning into the Nature Spirit there at 65. The bloom spell and the blessed sickle turn the nearest
+# rotting log within a tile into fungi on a log for 25 ticks, picked once (lostcity loc_change; it changes one log, lostcity each further
+# log by chance); the sickle costs 4 prayer points (lostcity a random 1..7). The druid pouch takes three fungi at a time (lostcity also pears
+# and budding stems). The puzzle: the fungus on the nature stone, the spell on the spirit stone, the agent on the faith stone.
+# Not built: the gate's warning and stage 10 (the swamp is open around the gate here: 5 counts as entered), the invisible Ghasts (Mort
+# Myre's Ghasts are visible here; a kill counts with a charge in the pouch, which it takes) with their food rot, the swamp decay and the
+# camp's aura, the Ghasts' prayer XP, the transformations' shows, the grotto's prayer boost, and Drezel's farewell lines the transcript
+# does not give (lostcity's stand). The agent has no gender: Ulizius and Filliman say "fellow" as written.
+# Rewards: wiki Nature Spirit, Rewards: 2 QP, 3,000 Crafting, 2,000 Defence and 2,000 Hitpoints XP (cache row).
+quest quest_naturespirit
+world amulet_of_ghostspeak silver_sickle mirror
+var ns_nature 1
+var ns_spirit 1
+area ns_swamp 3392 3328 3519 3455 0
+area ns_faith 3440 3335 3440 3335 0
+
+on talk mort_myre_gate_guard -> ns_ulizius
+on oploc grotto_door_druidicspirit "Enter" -> ns_grotto_door
+on oploc underground_rootwall_door "Exit" -> ns_grotto_exit
+on oploc underground_rootwall_door_green "Exit" -> ns_grotto_exit
+on talk filliman_tarlock_spirit ap -> ns_filliman
+on usenpc mirror filliman_tarlock_spirit -> ns_mirror
+on usenpc filliman_journal filliman_tarlock_spirit -> ns_journal
+on talk filliman_tarlock_ns -> ns_spirit_talk
+on opobj bowl_empty_filliman "Take" -> ns_bowl
+on oploc grotto_druidicspirit "Look-at" -> ns_tree_look
+on oploc grotto_druidicspirit "Search" -> ns_tree_search
+on opheld filliman_journal "Read" -> ns_journal_read
+on oploc stonedisc_ds_faith "Search" -> ns_faith_stone
+on oploc stonedisc_ds_nature "Search" -> ns_nature_stone
+on oploc stonedisc_ds_spirit "Search" -> ns_spirit_stone
+on useloc mortmyremushroom stonedisc_ds_nature -> ns_place_fungus
+on useloc bloom_spell stonedisc_ds_spirit -> ns_place_spell
+on useloc used_bloom_spell stonedisc_ds_spirit -> ns_place_used_spell
+on useloc mirror stonedisc_ds_spirit -> ns_wrong_stone
+on opheld bloom_spell "Cast" -> ns_bloom
+on opheld silver_sickle_blessed "Cast Bloom" -> ns_sickle_bloom
+on oploc log_druidicspirit2 "Pick" -> ns_pick
+on oploc branch_druidicspirit2 "Take-cutting" -> ns_pick_stem
+on oploc peartree_druidicspirit2 "Pick" -> ns_pick_pear
+on oploc druidic_spirit_grotto "Search" -> ns_grotto_search
+on useloc silver_sickle druidic_spirit_grotto -> ns_grotto_bless
+on opheld druid_pouch_empty "Fill" -> ns_fill_empty
+on opheld druid_pouch "Fill" -> ns_fill
+on useheld mortmyremushroom druid_pouch_empty -> ns_fill_empty
+on useheld mortmyremushroom druid_pouch -> ns_fill
+on kill ghast_vis -> ns_ghast
+
+ns_drezel:
+  if var progress >= 110 -> ns_dz_done
+  if var progress >= 95 -> ns_dz_ghasts
+  if var progress == 90 -> ns_dz_pouch
+  if var progress == 85 -> ns_dz_picked_sickle
+  if var progress == 80 -> ns_dz_sickle_bloom
+  if var progress == 75 -> ns_dz_blessed_sickle
+  if var progress == 70 -> ns_dz_transformed
+  if var progress == 65 -> ns_dz_grotto
+  if var progress == 60 -> ns_dz_ritual
+  if var progress == 55 -> ns_dz_shown
+  if var progress == 50 -> ns_dz_picked
+  if var progress == 45 -> ns_dz_cast
+  if var progress == 40 -> ns_dz_blessed
+  if var progress == 35 -> ns_dz_bless
+  if var progress == 30 -> ns_dz_journal
+  if var progress == 25 -> ns_dz_mirror
+  if var progress == 20 -> ns_dz_spoken
+  if var progress == 15 -> ns_dz_failed
+  if var progress >= 5 -> ns_dz_again
+  player "Hello again, Drezel. Is there anything that I can help you out with around here?"
+  ifnot status quest_restlessghost done -> ns_dz_no_reqs
+  npc "Well... there is something you could do for me if you're interested. Though it is quite dangerous."
+  menu
+    "Well, what is it, I may be able to help?" -> ns_dz_what
+    "Sorry, not interested." -> ns_dz_not_interested
+
+ns_dz_no_reqs:
+  npc "Well... I don't think so. There's not much to do in that place."
+  mesbox "You do not meet all of the requirements to start the Nature Spirit quest."
+  end
+
+ns_dz_not_interested:
+  player "Sorry, not interested."
+  npc "Of course. I understand."
+  end
+
+ns_dz_what:
+  player "Well, what is it, I may be able to help?"
+  npc "There's a man called Filliman who lives in Mort Myre. He comes by the temple from time to time but I haven't seen him recently. I was wondering if you could check in on him?"
+  npc "I must warn you, it could be dangerous. Mort Myre is filled with ghasts!"
+  menu "Start Nature Spirit quest?"
+    "Yes." -> ns_dz_yes
+    "No." -> ns_dz_no
+
+ns_dz_no:
+  player "Sorry, I don't think I can help."
+  npc "That's fine, I'm sure someone else will be along shortly who can. Now, if you will excuse me, I do have some things to be getting on with."
+  end
+
+ns_dz_yes:
+  player "Yes, I'll go and look for him."
+  set progress 5
+  npc "That's great! Many thanks!"
+  npc "Now, please be aware of the ghasts, you cannot attack them, only Filliman knew how to take them on. Just run from them if you can. If you get lost, try to make your way back to the temple."
+  give meat_pie 1
+  give apple_pie 1
+  mesbox "Drezel hands you some food."
+  npc "Please take this food to Filliman, he'll likely appreciate it. His home is somewhere in the southern end of Mort Myre. I don't know the exact location I'm afraid."
+  player "Don't worry, if he's there and he's still alive, I'll find him."
+  goto ns_dz_start_menu
+
+ns_dz_start_menu:
+  menu
+    "Who exactly is this Filliman?" -> ns_dz_who
+    "Where's Mort Myre?" -> ns_dz_where
+    "What's a ghast?" -> ns_dz_ghast
+    "I'd better get going." -> ns_dz_going
+
+ns_dz_who:
+  player "Who exactly is this Filliman?"
+  npc "Filliman Tarlock is his full name and he's a druid. He lives in Mort Myre much like a hermit, but there's many a traveller who he's helped."
+  npc "Most people that come this way tell stories of when they were lost and paths that just seemed to 'open up' before them! I think it was Filliman Tarlock helping out."
+  goto ns_dz_start_menu
+
+ns_dz_where:
+  player "Where's Mort Myre?"
+  npc "Mort Myre is a decayed and dangerous swamp to the south east of here. Legend says it was once a beautiful forest called Humblethorn. Now, it's filled with vile emanations from within Morytania."
+  npc "The swamp decays everything. We put a fence around it to stop unwary travellers going in. Anyone who dies in the swamp is forever cursed to haunt it as a ghast."
+  npc "Ghasts attack travellers, turning food to rotten filth."
+  goto ns_dz_start_menu
+
+ns_dz_ghast:
+  player "What's a ghast?"
+  npc "A Ghast is a poor soul who died in Mort Myre. They're undead of a special class and they're untouchable as far as I'm aware! Filliman knows how to tackle them though."
+  npc "When they attack, ghasts will devour any food you have. If you have no food, they'll draw their nourishment from you!"
+  goto ns_dz_start_menu
+
+ns_dz_going:
+  player "I'd better get going."
+  end
+
+ns_dz_again:
+  player "Hello again!"
+  npc "Have you managed to find Filliman yet?"
+  player "No not yet."
+  npc "Please go and look for him, I would appreciate it!"
+  goto ns_dz_again_menu
+
+ns_dz_again_menu:
+  menu
+    "Where should I look for Filliman Tarlock again?" -> ns_dz_look_again
+    "Explain to me what a Ghast is again." -> ns_dz_ghast_again
+    "What's the story with Mort Myre?" -> ns_dz_myre_story
+    "What's the story with Filliman Tarlock?" -> ns_dz_filliman_story
+    "Ok, thanks." -> ns_dz_ok
+
+ns_dz_look_again:
+  player "Where should I look for Filliman Tarlock again?"
+  npc "Search to the south of Mort Myre. Remember that he's a druid so he can conceal himself within nature quite well. My guess is that he lives in the southern area of the swamp, though he could be anywhere."
+  goto ns_dz_again_menu
+
+ns_dz_ghast_again:
+  player "Explain to me what a Ghast is again."
+  npc "A Ghast is a poor soul who died in Mort Myre. They're undead of a special class, they're untouchable apart from with special druidic items."
+  npc "Filliman knew how to tackle them, but I've not heard from him in a long time. Ghasts, when they attack, will devour any food you have. If you have no food, they'll draw their nourishment from you!"
+  goto ns_dz_again_menu
+
+ns_dz_myre_story:
+  player "What's the story with Mort Myre?"
+  npc "Mort Myre was once a beautiful forest by the name of Humblethorn until the evil denizens of Morytania descended. Now their evil emanations have putrified and diseased the forest into a decaying swamp of death."
+  goto ns_dz_again_menu
+
+ns_dz_filliman_story:
+  player "What's the story with Filliman Tarlock?"
+  npc "Filliman is a druid of some considerable power. He helped many people in Morytania escape when the evil descended upon the land. His knowledge of plants and nature was exceptional."
+  npc "But one day, he was betrayed by some of the people who he had tried to help. This naturally made him more careful when dealing with strangers again and so, instead of showing himself, he would follow them."
+  npc "He would follow them at a distance and make the path clear for them, showing them to the temple and to salvation. Saradomin bless him! He is a good man."
+  goto ns_dz_again_menu
+
+ns_dz_ok:
+  player "Ok, thanks."
+  npc "Many thanks to you!"
+  end
+
+ns_dz_failed:
+  player "I've found Filliman and you should prepare for some sad news."
+  npc "You mean... he's dead?"
+  player "Well, er sort of. I got to his camp and I encountered a spirit of some kind. I don't think it was a Ghast, it tried to communicate with me, but made no sense, it was all 'ooooh' this and 'oooh' that."
+  npc "Hmmm, that's very interesting, I seem to remember Father Aereck in Lumbridge and his predecessor Father Urhney having a similar issue. Though this is probably not related to your problem."
+  npc "I will pray that it wasn't the spirit of my friend Filliman, but some lost soul who needs some help. Please do let me know how you get on with it."
+  end
+
+ns_dz_spoken:
+  player "I've spoken with the spirit and it is Filliman Tarlock, he's been slain."
+  npc "Oh dear, such grave news. Filliman and I used to have such lovely chats..."
+  player "Well, he's still quite conversational actually but he won't accept that he's dead. No matter what I say, he won't accept it."
+  npc "Hmm, it sounds like he's trapped here until he can accept that he's dead. He still see's the world as if he were in it. If he could somehow see that he is no longer here, that might just do the trick."
+  player "How would I do that?"
+  npc "Hmm, I've no clue really my friend, the life of a priest does not mirror your adventurous life style. I'll certainly reflect on the matter, but I'm sure you'll come up with the answer before too long."
+  end
+
+ns_dz_mirror:
+  player "Filliman wants his journal."
+  npc "He was always losing things in his camp, take a good look around."
+  end
+
+ns_dz_journal:
+  player "Filliman has to make some plans, but I'm not sure what to do."
+  npc "Well, it sounds like he needs some help, have you tried offering to help him?"
+  end
+
+ns_dz_bless:
+  player "Hello again! I'm helping Filliman, he plans to become a nature spirit. I have a spell to cast but first I need to be blessed. Can you bless me?"
+  npc "But you haven't sneezed!"
+  player "You're so funny!"
+  player "But can you bless me?"
+  npc "Very well my friend, prepare yourself for the blessings of Saradomin. Here we go!"
+  set progress 40
+  npc "There you go my friend, you're now blessed. It's funny, now I look at you, there seems to be something of the faith about you. Anyway, good luck with your quest!"
+  player "Many thanks!"
+  end
+
+ns_dz_blessed:
+  npc "How's life been treating you since you got blessed?"
+  player "Not so bad!"
+  npc "It's funny, because when I look at you, there does seem to be something of the faith about you. Have you considered a life of service to Saradomin?"
+  player "I serve Saradomin in other ways."
+  npc "Fair enough!"
+  end
+
+ns_dz_cast:
+  player "Hello there, I've cast the spell in the swamp, but I'm not sure what to do now."
+  npc "Perhaps the nature of the spell should give some guidance here. It is a bloom spell isn't it?"
+  npc "Perhaps you should harvest natures bounty? In any case, you'll need another bloom scroll, go and see Filliman, he may have another."
+  player "Ok, thanks."
+  end
+
+ns_dz_picked:
+  player "I've picked the Fungus, but I'm not sure what to do now."
+  npc "Well, perhaps Filliman needs it? Why not show it to him."
+  end
+
+ns_dz_shown:
+  player "I've shown Filliman the fungus, but I'm not sure what to do now?"
+  npc "Well, what does he need now? Has he asked for any other things? What does it take to become a Nature Spirit?"
+  end
+
+ns_dz_ritual:
+  player "I've placed all the items and Filliman said that spell was cast. What do I do now?"
+  npc "Where did he go to? Why not ask him for some help. Perhaps he went into his grotto."
+  end
+
+ns_dz_grotto:
+  player "I've entered Fillimans underground grotto, but I'm not sure what to do."
+  npc "Well, is there anything down there that might relate to Filliman? Perhaps if you search around you can contact him."
+  end
+
+ns_dz_transformed:
+  if has silver_sickle -> ns_dz_sickle
+  if worn silver_sickle -> ns_dz_sickle
+  player "Hi again. Filliman has turned into the Nature Spirit. I now need to get a silver sickle so that I can try and defeat the Ghasts. Do you know where I could get something like that?"
+  npc "Well, let me think now. Aha, yes, if you're making something from silver, you'll more than likely need a mould, most crafting shops sell them, you could get one from Al Kharid."
+  npc "You can mine silver from a silver rock, you can find some on the way to Al Kharid."
+  end
+
+ns_dz_sickle:
+  player "Hi again. Filliman has turned into the Nature Spirit. I've just gotten the Silver sickle that he asked me to get. He says he's going to bless it!"
+  npc "Well, that's great! You'd best take it to him then with all haste!"
+  end
+
+ns_dz_blessed_sickle:
+  player "Hey there, Filliman blessed my silver sickle, but now I've got to kill three Ghasts, but I'm not sure how to make them appear."
+  npc "Well, did Filliman give you any special instructions on how to combat them?"
+  player "Only something about harvesting natures bounty... that's all!"
+  npc "Well, perhaps it has something to do with the silver sickle, do you think that in blessing it, it did something special to it?"
+  end
+
+ns_dz_sickle_bloom:
+  player "Hey again.. I've cast the spell in the swamp, but I'm not too sure what to do now."
+  npc "Well, did anything happen when you cast the spell? If there was no effect I would keep trying. I know that Filliman always used to be able to survive in the swamp by collecting things that grow there."
+  player "But nothing does grow there!"
+  npc "Yes, you're right, come to think of it, that's a bit odd now isn't it? I always thought that there was something a bit odd about that man."
+  end
+
+ns_dz_picked_sickle:
+  player "Hello again. I've collected something from the swamp, but I'm not sure what to do with it?"
+  npc "Hmm, did Filliman ask you to do something special with it? Perhaps it has a special purpose? I'd keep it safe until you need it though, do you have somewhere safe to keep it?"
+  end
+
+ns_dz_pouch:
+  player "Hi there, I've added the blossomed things to the pouch, but I'm not sure what to do now."
+  npc "Perhaps it has some effect in the swamp? Have you tried using it?"
+  end
+
+ns_dz_ghasts:
+  if var progress == 105 -> ns_dz_ghasts3
+  if var progress == 100 -> ns_dz_ghasts2
+  player "Hiya, I'm a mighty Ghast killer! I've killed 1 so far!"
+  npc "That's great! How many did Filliman ask you kill?"
+  player "He asked me to kill 3!"
+  npc "So, you've got two more to kill then!"
+  end
+
+ns_dz_ghasts2:
+  player "Hiya, I'm a mighty Ghast killer! I've killed 2 so far!"
+  npc "That's great! How many did Filliman ask you kill?"
+  player "He asked me to kill 3!"
+  npc "So, you've got one more to kill then!"
+  end
+
+ns_dz_ghasts3:
+  player "Hiya, I'm a mighty Ghast killer! I've killed 3 so far!"
+  npc "That's great! How many did Filliman ask you kill?"
+  player "He asked me to kill 3!"
+  npc "So, you've killed them all then! Go and tell him, I'll bet he'll be pleased."
+  end
+
+ns_dz_done:
+  goto iam_drezel
+
+ns_dz_done_after:
+  player "Hi there! Filliman says I've completed the quest!"
+  npc "That's fantastic, well done!"
+  end
+
+ns_ulizius:
+  player "Hello there."
+  npc "What... Oh, don't creep up on me like that... I thought you were a Ghast!"
+  player "Can I go through the gate please?"
+  if var progress >= 110 -> ns_ulizius_done
+  npc "Absolutely not! I've been given strict instructions not to let anyone through. It's just too dangerous. No one gets in without Drezels say so!"
+  if var progress >= 5 -> ns_ulizius_quest
+  player "Where is Drezel?"
+  npc "Oh, he's in the temple, just go back over the bridge, down the ladder and along the hallway, you can't miss him."
+  end
+
+ns_ulizius_quest:
+  player "But I'm doing a quest for Drezel!"
+  npc "Ok, on your way then!"
+  end
+
+ns_ulizius_done:
+  npc "Yes of course my friend, you seem to be able to handle yourself with those ghasts really well."
+  end
+
+ns_grotto_door:
+  mes "You prepare to enter the Druid's grotto."
+  if var progress >= 60 -> ns_grotto_enter
+  spawn filliman_tarlock_spirit 3440 3336 0
+  goto ns_filliman
+
+ns_grotto_enter:
+  mes "You see a beautifully tended small grotto area."
+  if var progress >= 110 -> ns_grotto_altar
+  tele 3442 9734 0
+  ifnot var progress == 60 -> end
+  set progress 65
+  end
+
+ns_grotto_altar:
+  tele 3442 9734 1
+  if var fairy_farmers_quest == 60 -> ft1_grotto_spawn
+  if var fairy_farmers_quest == 70 -> ft1_grotto_spawn
+  end
+
+ns_grotto_exit:
+  mes "You prepare to exit the Druid's grotto."
+  mes "You crawl back out of the grotto."
+  tele 3440 3337 0
+  end
+
+ns_filliman:
+  if var progress >= 70 -> ns_filliman_ethereal
+  if var progress >= 20 -> ns_filliman_known
+  ifnot var progress >= 5 -> end
+  mesbox "A shifting apparition appears in front of you."
+  if worn amulet_of_ghostspeak -> ns_filliman_meet
+  npc filliman_tarlock_spirit "Cannot wake up... Where am I?"
+  player "Huh? What's this?"
+  npc filliman_tarlock_spirit "What did I write down now? Put it in the knot hole."
+  if var progress >= 15 -> ns_filliman_mumble
+  set progress 15
+  goto ns_filliman_mumble
+
+ns_filliman_mumble:
+  npc filliman_tarlock_spirit "Ahhrs Oooohh arhhhhAHhhh."
+  player "Huh! Now you're just not making any sense at all! I just cannot understand you!"
+  end
+
+ns_filliman_meet:
+  player "Hello?"
+  npc filliman_tarlock_spirit "Oh, I understand you! At last, someone who doesn't just mumble. I understand what you're saying!"
+  goto ns_ghost_menu
+
+ns_ghost_menu:
+  menu
+    "I'm wearing an amulet of ghost speak!" -> ns_ghostspeak
+    "How long have you been a ghost?" -> ns_long_ghost
+    "What's it like being a ghost?" -> ns_like_ghost
+    "Ok, thanks." -> ns_ok
+
+ns_ghostspeak:
+  player "I'm wearing an amulet of ghost speak!"
+  npc filliman_tarlock_spirit "Why you poor fellow, have you passed away and you want to send a message back to a loved one?"
+  player "Err.. Not exactly..."
+  npc filliman_tarlock_spirit "You have come to haunt my dreams until I pass on your message to a dearly loved one. I understand. Pray, tell me who would you like me to pass a message on to?"
+  player "Ermm, you don't understand... It's just that.."
+  npc filliman_tarlock_spirit "Yes!"
+  player "Well, please don't be upset or anything... But you're the ghost!"
+  npc filliman_tarlock_spirit "Don't be silly now! That in no way reflects the truth!"
+  goto ns_ghost_spoken
+
+ns_long_ghost:
+  player "How long have you been a ghost?"
+  npc filliman_tarlock_spirit "What?! Don't be preposterous! I'm not a ghost! How could you say something like that?"
+  player "But it's true, you're a ghost... well, at least that is to say, you're sort of not alive anymore."
+  npc filliman_tarlock_spirit "Don't be silly, I can see you, I can see that tree. If I were dead, I wouldn't be able to see anything.. What you say just doesn't reflect the truth. You'll have to try harder to pull one over on me!"
+  goto ns_ghost_spoken
+
+ns_like_ghost:
+  player "What's it like being a ghost?"
+  npc filliman_tarlock_spirit "Oh, it's quite.... Oh... Trying to catch me out were you! Anyone can clearly see that I am not a ghost!"
+  player "But you are a ghost, look at yourself! I can see straight through you! You're as dead as this swamp! Err... No offence or anything..."
+  npc filliman_tarlock_spirit "No I won't take offence because I'm not dead and I'm afraid you'll have to come up with some pretty conclusive proof before I believe it. What a strange dream this is."
+  goto ns_ghost_spoken
+
+ns_ghost_spoken:
+  if var progress >= 20 -> ns_ghost_menu
+  set progress 20
+  goto ns_ghost_menu
+
+ns_ok:
+  player "Ok thanks."
+  end
+
+ns_filliman_ethereal:
+  mes "This spirit seems too ethereal to communicate with."
+  end
+
+ns_filliman_known:
+  ifnot worn amulet_of_ghostspeak -> ns_filliman_ghost
+  if var progress == 65 -> ns_filliman_entered
+  if var progress == 60 -> ns_filliman_grotto
+  if var progress == 55 -> ns_filliman_again2
+  if var progress == 50 -> ns_filliman_fungus
+  if var progress == 45 -> ns_filliman_cast
+  if var progress == 40 -> ns_filliman_blessed
+  if var progress == 35 -> ns_filliman_not_blessed
+  if var progress == 30 -> ns_filliman_plans
+  if var progress == 25 -> ns_filliman_knot
+  player "Hello again!"
+  npc filliman_tarlock_spirit "Oh, hello there, do you still think I'm dead? It's hard to see how I could be dead when I'm still in the world. I can see everything quite clearly. And nothing of what you say reflects the truth."
+  player "Yes, I do think you're dead and I'll prove it somehow."
+  goto ns_ghost_menu
+
+ns_filliman_ghost:
+  npc filliman_tarlock_spirit "Ahhrs Oooohh arhhhhAHhhh."
+  end
+
+ns_filliman_knot:
+  player "Hello again.."
+  npc filliman_tarlock_spirit "Oh, hello... Sorry, you've caught me at a bad time, it's just that I've had a sign you see and I need to find my journal."
+  player "Where did you put it?"
+  npc filliman_tarlock_spirit "Well, if I knew that, I wouldn't still be looking for it. However, I do remember something about a knot? Perhaps I was meant to tie a knot or something?"
+  end
+
+ns_filliman_plans:
+  npc filliman_tarlock_spirit "Thanks for the journal, I've been reading it. It looks like I came to a violent and bitter end but that's not really important. I just have to figure out what I am going to do now?"
+  goto ns_plan_menu
+
+ns_plan_menu:
+  menu
+    "Being dead, what options do you think you have?" -> ns_be_dead
+    "So, what's your plan?" -> ns_plan
+    "Well, good luck with that." -> ns_good_luck
+    "How can I help?" -> ns_how_help
+    "Ok thanks." -> ns_ok
+
+ns_be_dead:
+  player "Being dead, what options do you think you have? I'm not trying to be rude or something, but it's not like you have many options is it? I mean, it's either up or down for you isn't it?"
+  npc filliman_tarlock_spirit "Hmm, well you're a poetic one aren't you. Your material world logic stands you in good stead... If you're standing in the material world..."
+  goto ns_plan_menu
+
+ns_plan:
+  player "So, what's your plan?"
+  npc filliman_tarlock_spirit "In my former incarnation I was Filliman Tarlock, a great druid of some power. I spent many years in this place, which was once a forest and I would wish to protect it as a nature sprit."
+  goto ns_plan_menu
+
+ns_good_luck:
+  player "Well, good luck with that."
+  npc filliman_tarlock_spirit "Won't you help me to become a nature spirit? I could really use your help!"
+  goto ns_plan_menu
+
+ns_how_help:
+  player "How can I help?"
+  npc filliman_tarlock_spirit "Will you help me to become a nature spirit? The directions for becoming one are a bit vague, I need three things but I know how to get one of them. Perhaps you can help collect the rest?"
+  player "I might be interested, what's involved?"
+  npc filliman_tarlock_spirit "Well, the book says, that I need, and I quote:- 'Something with faith', 'something from nature' and 'something of the 'spirit-to-become' freely given'. Hmm, I know how to get something from nature."
+  player "Well, that does seem a bit vague."
+  npc filliman_tarlock_spirit "Hmm, it does and I could understand if you didn't want to help. However, if you could perhaps at least get the item from nature, that would be a start. Perhaps we can figure out the rest as we go along."
+  give bloom_spell 1
+  set progress 35
+  objbox bloom_spell "The druid produces a small sheet of papyrus with some writing on it."
+  npc filliman_tarlock_spirit "This spell needs to be cast in the swamp after you have been blessed. I'm afraid you'll need to go to the temple to the North and ask a member of the clergy to bless you."
+  player "Blessed, what does that do?"
+  npc filliman_tarlock_spirit "It is required if you're to cast this druid spell. Once you've cast the spell, you should find something from nature. Bring it back to me and then we'll try to figure out the other things we need."
+  end
+
+ns_filliman_not_blessed:
+  npc filliman_tarlock_spirit "Hello there, have you been blessed yet?"
+  player "No, not yet."
+  npc filliman_tarlock_spirit "Well, hurry up!"
+  if has bloom_spell -> end
+  goto ns_another_bloom
+
+ns_filliman_blessed:
+  player "Hello, I've been blessed but I don't know what to do now."
+  npc filliman_tarlock_spirit "Well, you need to bring 'something from nature', 'something with faith' and 'something of the spirit-to-become freely given.'"
+  player "Yeah, but what does that mean?"
+  npc filliman_tarlock_spirit "Hmm, it is a conundrum, however, if you use that Bloom spell I gave you, you should be able to get something from nature. Once you have that, we may be able to puzzle the rest out."
+  if has bloom_spell -> end
+  goto ns_another_bloom
+
+ns_filliman_cast:
+  player "Hi there, I've cast the spell, but I'm not sure what to do?"
+  npc filliman_tarlock_spirit "Well, when you cast the spell, did anything happen? The spell has the ability to grow things within a certain range of the caster. Keep trying until you manage to get something to bloom."
+  if has bloom_spell -> end
+  goto ns_another_bloom
+
+ns_filliman_fungus:
+  npc filliman_tarlock_spirit "Did you manage to get something from nature?"
+  ifnot has mortmyremushroom -> ns_filliman_fungus_told
+  objbox mortmyremushroom "You show the fungus to Filliman."
+  goto ns_filliman_fungus_right
+
+ns_filliman_fungus_told:
+  player "I picked a fungus that grew when I cast the bloom spell."
+  goto ns_filliman_fungus_right
+
+ns_filliman_fungus_right:
+  npc filliman_tarlock_spirit "Wonderful, the mushroom represents 'something from nature'. Now we need to work out what the other components of the spell are!"
+  set progress 55
+  goto ns_puzzle_menu
+
+ns_filliman_again2:
+  npc filliman_tarlock_spirit "Hello again! I don't suppose you've found out what the other components of the Nature spell are have you?"
+  goto ns_puzzle_menu
+
+ns_puzzle_menu:
+  menu
+    "What are the things that are needed?" -> ns_what_need
+    "What should I do when I have those things?" -> ns_what_do
+    "I think I've solved the puzzle!" -> ns_puzzle
+    "Could I have another bloom scroll please?" -> ns_another_bloom
+    "Ok, thanks." -> ns_ok
+
+ns_what_need:
+  npc filliman_tarlock_spirit "The three things are: 'Something with faith', 'something from nature' and 'something of the spirit-to-become freely given'."
+  player "Ok, and 'something from nature' is the mushroom from the bloom spell you gave me?"
+  npc filliman_tarlock_spirit "Yes, that's correct, that seems right to me. The other things we need are 'something with faith' and 'something of the spirit-to-become freely given."
+  player "Do you have any ideas what those things are?"
+  npc filliman_tarlock_spirit "I'm sorry my friend, but I do not."
+  goto ns_puzzle_menu
+
+ns_what_do:
+  player "What should we do when we have those things?"
+  npc filliman_tarlock_spirit "Ah yes, I looked this up. It says,.. 'to arrange upon three rocks around the spirit-to-become...'. Then I must cast a spell. As you can see, I've already placed the rocks. I must have planned to do this before I died!"
+  player "Can we just place the components on any rock?"
+  npc filliman_tarlock_spirit "Well, the only thing the journal says is that 'something with faith stands south of the spirit-to-become', but I'm so confused now I don't really know what that means. Oh, if only I had all my faculties!"
+  goto ns_puzzle_menu
+
+ns_puzzle:
+  player "I think I've solved the puzzle!"
+  npc filliman_tarlock_spirit "Oh really.. Have you placed all the items on the stones? Ok, well, lets try! ~ The druid attempts to cast a spell.~"
+  if var ns_nature == 1 & var ns_spirit == 1 & in ns_faith -> ns_puzzle_solved
+  npc filliman_tarlock_spirit "Hmm, something still doesn't seem right. I think we need something more before we can continue."
+  end
+
+ns_puzzle_solved:
+  set progress 60
+  npc filliman_tarlock_spirit "Aha, everything seems to be in place! You can come through now into the grotto for the final section of my transformation."
+  end
+
+ns_another_bloom:
+  player "Could I have another bloom scroll please?"
+  if has bloom_spell -> ns_another_bloom_held
+  ifnot slots >= 1 -> ns_another_bloom_full
+  npc filliman_tarlock_spirit "Sure, but please look after this one."
+  give bloom_spell 1
+  objbox bloom_spell "The spirit of Filliman Tarlock gives you another bloom spell."
+  end
+
+ns_another_bloom_held:
+  npc filliman_tarlock_spirit "You've already got one! You don't need two!"
+  end
+
+ns_another_bloom_full:
+  npc filliman_tarlock_spirit "I would my friend, but you don't seem to have enough space in your inventory."
+  end
+
+ns_filliman_grotto:
+  npc filliman_tarlock_spirit "Please come down into the grotto, we have much to discuss."
+  end
+
+ns_filliman_entered:
+  if in ns_swamp -> ns_filliman_grotto
+  npc filliman_tarlock_spirit "Well, hello there again, I was just enjoying the grotto. Many thanks for your help, I couldn't have become a Spirit of nature without you."
+  npc filliman_tarlock_spirit "I must complete the transformation now. Just stand there and watch the show, apparently it's quite good!"
+  despawn filliman_tarlock_spirit
+  spawn filliman_tarlock_ns 3441 9738 0
+  set progress 70
+  npc filliman_tarlock_ns "Hmmm, good, the transformation is complete. Now, my friend, in return for your assistance, I will help you to kill the Ghasts. First bring to me a silver sickle so that I can bless it for you."
+  player "A silver sickle? What's that?"
+  npc filliman_tarlock_ns "The sickle is the symbol and weapon of the Druid, you need to construct one of silver so that I can bless it, with its powers you will be able to defeat the Ghasts of Mort Myre."
+  goto ns_sickle_menu
+
+ns_sickle_menu:
+  menu
+    "Where would I get a silver sickle?" -> ns_where_sickle
+    "What will you do to the silver sickle?" -> ns_what_sickle
+    "How can a blessed sickle help me to defeat the Ghasts?" -> ns_defeat_ghasts
+    "Ok, thanks." -> ns_ok
+
+ns_where_sickle:
+  player "Where would I get a silver sickle?"
+  npc filliman_tarlock_ns "You could make one yourself if you're artisan enough. I've heard of a distant sandy place where you can buy the mould that you require, it's similar in many respects to the creating of a holy symbol."
+  goto ns_sickle_menu
+
+ns_what_sickle:
+  player "What will you do to the silver sickle?"
+  npc filliman_tarlock_ns "Why, I will give it my blessings so that the very swamp in which you stand will blossom and bloom!"
+  goto ns_sickle_menu
+
+ns_defeat_ghasts:
+  player "How can a blessed sickle help me to defeat the Ghasts?"
+  npc filliman_tarlock_ns "My blessings will entice nature to bloom in Mort Myre! And then with natures harvest you can fill a druids pouch and release the Ghasts from their torment."
+  goto ns_sickle_menu
+
+ns_mirror:
+  ifnot worn amulet_of_ghostspeak -> ns_filliman_ghost
+  ifnot var progress >= 20 -> ns_mirror_early
+  if var progress >= 25 -> ns_mirror_again
+  objbox mirror "You use the mirror on the spirit of the dead Filliman Tarlock."
+  player "Here take a look at this, perhaps you can see that you're utterly transparent now!"
+  objbox mirror "The spirit of Filliman reaches forwards and takes the mirror."
+  take mirror 1
+  set progress 25
+  npc "Well, that is the most peculiar thing I've ever experienced. This mirror must somehow be dysfunctional. Strange how well it reflects the stagnant swamp behind me, but there is nothing of my own visage apparent."
+  player "That's because you're dead! Dead as a door nail.. Deader in fact... You bear a remarkable resemblance to worm bait! Err.. No offence..."
+  npc "I think you might be right my friend, though I still feel very much alive. It is strange how I still come to be here and yet I've not turned into a Ghast."
+  npc "It must be a sign... Yes a sign... I must try to find out what it means. Now, where did I put my journal?"
+  end
+
+ns_mirror_early:
+  mes "The spirit doesn't seem interested in this right now."
+  end
+
+ns_mirror_again:
+  npc "Yes, I know, I'm already dead! Thanks for reminding me."
+  end
+
+ns_journal:
+  ifnot worn amulet_of_ghostspeak -> ns_filliman_ghost
+  ifnot var progress >= 25 -> ns_journal_keep
+  if var progress >= 30 -> ns_journal_spare
+  objbox filliman_journal "You give the journal to Filliman Tarlock."
+  player "Here, I found this, maybe you can use it?"
+  npc "My journal! That should help to collect my thoughts."
+  take filliman_journal 1
+  set progress 30
+  objbox filliman_journal "~ The spirit starts leafing through the journal. ~ ~ He seems quite distant as he regards the pages. ~ ~ After some time the druid faces you again. ~"
+  npc "It's all coming back to me now. It looks like I came to a violent and bitter end but that's not important now. I just have to figure out what I am going to do now?"
+  goto ns_plan_menu
+
+ns_journal_keep:
+  npc "Oh, keep hold of that, I may need it later."
+  end
+
+ns_journal_spare:
+  npc "Oh, that's handy, it's just what I needed!"
+  take filliman_journal 1
+  end
+
+ns_spirit_talk:
+  if var progress >= 110 -> ns_spirit_busy
+  ifnot var progress >= 70 -> ns_spirit_occupied
+  ifnot worn amulet_of_ghostspeak -> ns_spirit_ghost
+  if var progress == 70 -> ns_spirit_sickle
+  npc "Hello again my friend, have you defeated three Ghasts as I asked you?"
+  if var progress == 105 -> ns_spirit_done
+  player "Not yet."
+  npc "Well, when you do, please come to me and I'll reward you!"
+  goto ns_ghast_menu
+
+ns_spirit_busy:
+  if var fairy_farmers_quest == 60 -> ft1_nature_spirit
+  if var fairy_farmers_quest == 70 -> ft1_nature_spirit
+  mes "This spirit seems to be busy."
+  end
+
+ns_spirit_occupied:
+  mes "This spirit seems to be occupied with other-worldly matters."
+  end
+
+ns_spirit_ghost:
+  npc "Ahhrs Oooohh arhhhhAHhhh."
+  end
+
+ns_spirit_sickle:
+  npc "Have you brought me the silver sickle?"
+  if has silver_sickle -> ns_spirit_bless
+  player "No sorry, not yet!"
+  npc "Well, come to me when you have it."
+  goto ns_sickle_menu
+
+ns_spirit_bless:
+  player "Yes, here it is. What are you going to do with it?"
+  npc "My friend, I will bless it for you and you will then be able to accomplish great things. Now then, I must cast the enchantment. You can bless a new sickle by dipping it in the holy water of the grotto."
+  swap silver_sickle silver_sickle_blessed
+  set progress 75
+  objbox silver_sickle_blessed "Your sickle has been blessed! ~ If you lose the blessed sickle, you can bless ~ ~ a new sickle by dipping it in the grotto waters. ~"
+  npc "Now you can go forth and make the swamp bloom. Collect natures bounty to fill a druids pouch. So armed will the Ghasts be bound to you until, you flee or they are defeated."
+  npc "Before I can make this grotto into an Altar of Nature, I need to be sure that the Ghasts will be kept at bay. Go forth into Mort Myre and slay three Ghasts. You'll be releasing their souls from Mort Myre."
+  goto ns_spirit_pouch
+
+ns_spirit_pouch:
+  ifnot slots >= 1 -> ns_spirit_pouch_full
+  give druid_pouch_empty 1
+  objbox druid_pouch_empty "The nature spirit gives you an empty pouch."
+  npc "You'll need this in order to collect together natures bounty. When it contains items, it will bind the Ghast to you until you flee or it is defeated."
+  end
+
+ns_spirit_pouch_full:
+  npc filliman_tarlock_spirit "I would give you the druid pouch, but you don't seem to have enough space in your inventory."
+  end
+
+ns_ghast_menu:
+  menu
+    "How do I get to attack the Ghasts?" -> ns_attack_ghasts
+    "What's this pouch for?" -> ns_what_pouch
+    "What can I do with this sickle?" -> ns_what_sickle2
+    "I've lost my sickle." -> ns_lost_sickle
+    "Ok, thanks." -> ns_ok
+
+ns_attack_ghasts:
+  player "How do I get to attack the Ghasts?"
+  npc "Go forth and with the sickle make the swamp bloom. Collect natures bounty to fill a druids pouch. So armed will the Ghasts be bound to you until, you flee or they are defeated."
+  goto ns_ghast_menu
+
+ns_what_pouch:
+  player "What's this pouch for?"
+  npc "It is for collecting natures bounty, once it contains the blossomed items of the swamp, it will make the Ghasts appear and you can then attack them."
+  goto ns_ghast_menu
+
+ns_what_sickle2:
+  player "What can I do with this sickle?"
+  npc "You may use it wisely within the area of Mort Myre to affect natures balance and bring forth a bounty of natures harvest. Once collected into the druid pouch will the Ghast be apparent."
+  goto ns_ghast_menu
+
+ns_lost_sickle:
+  player "I've lost my sickle!"
+  npc "If you should lose the blessed sickle, simply bring another to my altar of nature and refresh it in the grotto waters."
+  goto ns_ghast_menu
+
+ns_spirit_done:
+  player "Yes, I've killed all three and their spirits have been released!"
+  npc "Many thanks my friend, you have completed your quest! I can now change this place into a holy sanctuary! And forever will it now be an Altar of Nature!"
+  complete
+  npc "Welcome to my Altar to Nature! Farewell my friend, and keep those Ghasts at bay!"
+  end
+
+ns_bowl:
+  pickup
+  if has mirror -> end
+  drop_at mirror here
+  mes "You find a small mirror under the washing bowl."
+  end
+
+ns_tree_look:
+  mes "It looks like a tree on a large rock with roots trailing down to the ground."
+  end
+
+ns_tree_search:
+  if has filliman_journal -> ns_tree_nothing
+  if var progress >= 30 -> ns_tree_nothing
+  give filliman_journal 1
+  objbox filliman_journal "You search the strange rock. You find a knot and inside of it you discover a small tome. The words on the front are a bit vague, but you make out the words 'Tarlock' and 'journal'."
+  end
+
+ns_tree_nothing:
+  mes "You find nothing interesting."
+  end
+
+ns_journal_read:
+  objbox filliman_journal "Most of the writing is pretty uninteresting, but something inside refers to a nature spirit. The requirements are:"
+  objbox filliman_journal "'Something from nature', 'something with faith' and 'something of the spirit-to-become freely given'. It's all pretty vague."
+  end
+
+ns_faith_stone:
+  if in ns_faith -> ns_faith_complete
+  if var progress >= 60 -> ns_faith_complete
+  mesbox "You search the stone and find that it has some sort of faith symbol scratched into it."
+  end
+
+ns_faith_complete:
+  mesbox "You search the stone and find that it has some sort of faith symbol scratched into it. This stone seems to be complete somehow."
+  end
+
+ns_nature_stone:
+  if var ns_nature == 1 -> ns_nature_complete
+  if var progress >= 60 -> ns_nature_complete
+  mesbox "You search the stone and find that it has some sort of nature symbol scratched into it."
+  end
+
+ns_nature_complete:
+  mesbox "You search the stone and find that it has some sort of nature symbol scratched into it. This stone seems complete in some way."
+  end
+
+ns_spirit_stone:
+  if var ns_spirit == 1 -> ns_spirit_complete
+  if var progress >= 60 -> ns_spirit_complete
+  mesbox "You search the stone and find that it has some sort of spirit symbol scratched into it."
+  end
+
+ns_spirit_complete:
+  mesbox "You search the stone and find that it has some sort of spirit symbol scratched into it. This stone seems to be complete in some way."
+  end
+
+ns_place_fungus:
+  if var ns_nature == 1 -> ns_stone_full
+  if var progress >= 60 -> ns_stone_full
+  ifnot var progress >= 50 -> ns_fungus_dry
+  set ns_nature 1
+  take mortmyremushroom 1
+  drop_at mortmyremushroom here
+  mes "The stone seems to absorb the fungus."
+  end
+
+ns_fungus_dry:
+  mes "The fungus seems to be quite old and dry, not fresh."
+  npc filliman_tarlock_spirit "Hmm, that dried up fungus doesn't really represent nature does it? Did you pick it yourself? Go and get a fresh one!"
+  end
+
+ns_stone_full:
+  mes "This stone seems to be complete already."
+  end
+
+ns_place_spell:
+  if var ns_spirit == 1 -> ns_stone_full
+  if var progress >= 60 -> ns_stone_full
+  set ns_spirit 1
+  take bloom_spell 1
+  drop_at bloom_spell here
+  mes "The stone seems to absorb the spell scroll."
+  end
+
+ns_place_used_spell:
+  if var ns_spirit == 1 -> ns_stone_full
+  if var progress >= 60 -> ns_stone_full
+  set ns_spirit 1
+  take used_bloom_spell 1
+  drop_at used_bloom_spell here
+  mes "The stone seems to absorb the used spell scroll."
+  npc filliman_tarlock_spirit "Aha, yes, that seems right well done!"
+  end
+
+ns_wrong_stone:
+  if var ns_spirit == 1 -> ns_stone_full
+  npc filliman_tarlock_spirit "Hmm, that doesn't seem quite right."
+  end
+
+ns_bloom:
+  ifnot var progress >= 40 -> ns_not_blessed
+  ifnot in ns_swamp -> ns_bloom_outside
+  mes "You cast the spell in the swamp."
+  ifnot loc_near log_druidicspirit 1 -> ns_no_material
+  locchange log_druidicspirit log_druidicspirit2 1 25
+  swap bloom_spell used_bloom_spell
+  ifnot var progress == 40 -> end
+  set progress 45
+  end
+
+ns_not_blessed:
+  mes "You need to be blessed before you can cast this spell."
+  end
+
+ns_bloom_outside:
+  mes "This spell has no effect outside of Mort Myre swamp."
+  end
+
+ns_no_material:
+  mes "There is no suitable material to be affected in this area."
+  end
+
+ns_sickle_bloom:
+  ifnot var progress >= 40 -> ns_not_blessed
+  ifnot stat prayer >= 1 -> ns_no_prayer
+  drain prayer 4
+  if loc_near log_druidicspirit 1 -> ns_bloom_log
+  if loc_near branch_druidicspirit 1 -> ns_bloom_branch
+  if loc_near peartree_druidicspirit 1 -> ns_bloom_pear
+  end
+
+ns_bloom_log:
+  locchange log_druidicspirit log_druidicspirit2 1 25
+  ifnot var progress == 75 -> end
+  set progress 80
+  end
+
+ns_bloom_branch:
+  locchange branch_druidicspirit branch_druidicspirit2 1 25
+  end
+
+ns_bloom_pear:
+  locchange peartree_druidicspirit peartree_druidicspirit2 1 25
+  end
+
+ns_pick_stem:
+  ifnot slots >= 1 -> ns_pick_full
+  locchange branch_druidicspirit2 branch_druidicspirit 1 25
+  give mortmyrebuddingstem 1
+  mes "You take a stem from the branch."
+  end
+
+ns_pick_pear:
+  ifnot slots >= 1 -> ns_pick_full
+  locchange peartree_druidicspirit2 peartree_druidicspirit 1 25
+  give mortmyrepear 1
+  mes "You pick a pear from the bush."
+  end
+
+ns_no_prayer:
+  mes "You need some prayer points to activate the power of the sickle."
+  end
+
+ns_pick:
+  ifnot slots >= 1 -> ns_pick_full
+  locchange log_druidicspirit2 log_druidicspirit 1 25
+  give mortmyremushroom 1
+  mes "You pick a mushroom from the log."
+  if var progress == 45 -> ns_pick_first
+  ifnot var progress == 80 -> end
+  set progress 85
+  end
+
+ns_pick_first:
+  set progress 50
+  end
+
+ns_pick_full:
+  mes "Your inventory is too full to take that."
+  end
+
+ns_grotto_search:
+  if var progress >= 70 -> ns_grotto_spirit
+  spawn filliman_tarlock_spirit 3441 9738 0
+  goto ns_filliman
+
+ns_grotto_spirit:
+  spawn filliman_tarlock_ns 3441 9738 0
+  goto ns_spirit_talk
+
+ns_grotto_bless:
+  ifnot var progress >= 75 -> end
+  if has silver_sickle_blessed -> ns_grotto_has_blessed
+  swap silver_sickle silver_sickle_blessed
+  objbox silver_sickle_blessed "You dip the sickle into the grotto water to bless it."
+  end
+
+ns_grotto_has_blessed:
+  mes "You already have a blessed sickle."
+  end
+
+ns_fill_empty:
+  ifnot var progress >= 85 -> ns_fill_untold
+  ifnot has mortmyremushroom 3 -> ns_fill_short
+  take mortmyremushroom 3
+  take druid_pouch_empty 1
+  goto ns_fill_add
+
+ns_fill:
+  ifnot var progress >= 85 -> ns_fill_untold
+  ifnot has mortmyremushroom 3 -> ns_fill_short
+  take mortmyremushroom 3
+  goto ns_fill_add
+
+ns_fill_add:
+  give druid_pouch 3
+  mes "You add 3 natures harvests to your druid pouch."
+  ifnot var progress == 85 -> end
+  set progress 90
+  end
+
+ns_fill_untold:
+  objbox druid_pouch_empty "You've not been told how to use this item yet."
+  end
+
+ns_fill_short:
+  mes "You need at least three blossomed items to add something to the druid pouch."
+  end
+
+ns_ghast:
+  ifnot var progress >= 90 -> end
+  if var progress >= 105 -> end
+  ifnot has druid_pouch -> end
+  take druid_pouch 1
+  if has druid_pouch -> ns_ghast_count
+  give druid_pouch_empty 1
+  mes "You have nothing left in your druid pouch!"
+  goto ns_ghast_count
+
+ns_ghast_count:
+  if var progress == 100 -> ns_ghast_three
+  if var progress == 95 -> ns_ghast_two
+  mes "That's one Ghast, 2 more to kill."
+  set progress 95
+  end
+
+ns_ghast_two:
+  mes "That's two Ghasts, 1 more to kill."
+  set progress 100
+  end
+
+ns_ghast_three:
+  mes "That's all three Ghasts!"
+  set progress 105
+  end

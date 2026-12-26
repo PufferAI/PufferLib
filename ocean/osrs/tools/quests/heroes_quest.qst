@@ -1,0 +1,747 @@
+# Heroes' Quest. Dialogue and flow: lostcity-content quest_hero (quest_hero.rs2, npcs/{charlie_the_cook,garv,grip,grubor,trobert}.rs2,
+# locs/brimhaven_{restaurant,blackarm_hq,scarface_mansion}.rs2, objs/fire_feather.rs2, objs/oily_fishing_rod.rs2) and
+# areas/{areas_heroes_guild/achietties.rs2, heroes_entrance.rs2, area_brimhaven/alfonse_the_waiter.rs2, area_port_sarim/gerrant.rs2,
+# area_varrock/{straven,katrine}.rs2}, checked against wiki Heroes' Quest. Progress is the cache varp heroquest with lostcity's stages:
+# 1 started; Phoenix 2 Straven, 3 Alfonse, 4 Charlie, 5 Grip killed, 6 armband; Black Arm 7 Katrine, 8 hideout password, 9 ID papers,
+# 10 past Garv, 11 papers to Grip, 12 chest looted, 13 armband; 15 done. A gang member is phoenixgang >= 9 or blackarmgang >= 3 (Shield
+# of Arrav's joined values). Two agents, one per gang: the Black Arm agent gets Grip's misc key and hands it over, the Phoenix agent opens
+# the windowed room (pete_sidedoor) with it; the Black Arm agent opens Grip's drinks cabinet so Grip walks into the cabinet room
+# (lostcity npc_walk to 0_43_49_25_62), shuts the door behind him, the Phoenix agent kills him through the window (a wall that passes
+# projectiles); his keys show to everyone, the Black Arm agent opens the treasure room and takes both candlesticks, one goes to the
+# partner. Only a Phoenix agent past Charlie hurts Grip (lostcity grip_attack). The fire feather: the Entrana firebird's drop, too hot
+# without worn ice gloves (the Ice Queen's drop): a hit of 1 + 12% of current hitpoints (lostcity hitpoints / 8 + 1). The lava eel:
+# Gerrant's slime, the herblore Blamish oil, the oily rod, Fishing 53 at the Taverley Dungeon lava (skill_data/fish.tsv), Cooking 53.
+# Not built: the Entrana monks' firebird hints, Grip's cabinet loc_change to open, the chest's open state (Open searches it), the
+# firebird's feather after the quest (it stays in the wiki drop table; the pickup refuses).
+# Rewards: wiki Heroes' Quest, Rewards: 1 QP, xp from the cache row, the Heroes' Guild.
+quest quest_heroes
+world misc_key grip_keys petecandlestick id_papers hot_feather lava_eel raw_lava_eel blamish_snail_slime blamish_oil oily_fishing_rod master_thief_armband fishing_rod vial_empty
+
+on talk achietties -> hq_achietties
+on oploc herodoor_l "Open" -> hq_guild_door
+on oploc herodoor_r "Open" -> hq_guild_door
+on opobj hot_feather "Take" -> hq_feather
+on talk gerrant -> hq_gerrant
+on useheld blamish_oil fishing_rod -> hq_oil_rod
+on talk alfonse_the_waiter -> hq_alfonse
+on talk charlie_the_cook -> hq_charlie
+on oploc herokitchendoor "Open" -> hq_kitchen_door
+on oploc herokitchenpanel "Push" -> hq_panel
+on oploc grubordoor "Open" -> hq_grubor_door
+on talk grubor -> hq_grubor
+on talk trobert -> hq_trobert
+on talk garv -> hq_garv
+on oploc garvdoor "Open" -> hq_garv_door
+on talk grip -> hq_grip
+on hitnpc grip -> hq_grip_hit
+on kill grip -> hq_grip_dead
+on oploc gripcbshut "Open" -> hq_cabinet
+on oploc pete_sidedoor "Open" -> hq_side_door
+on useloc misc_key pete_sidedoor -> hq_pass
+on oploc pete_treasuredoor "Open" -> hq_treasure_door
+on useloc grip_keys pete_treasuredoor -> hq_treasure_key
+on oploc shutcandlechest "Open" -> hq_chest
+
+hq_achietties:
+  npc "Greetings. Welcome to the Heroes' Guild."
+  if status quest_heroes done -> end
+  if status quest_heroes started -> hq_achietties_progress
+  npc "Only the greatest heroes of this land may gain entrance to this guild."
+  menu
+    "I'm a hero, may I apply to join?" -> hq_apply
+    "Good for the foremost heroes of the land." -> hq_foremost
+
+hq_foremost:
+  player "Good for the foremost heroes of the land."
+  npc "Yes. Yes it is."
+  end
+
+hq_apply:
+  player "I'm a hero. May I apply to join?"
+  ifnot qp >= 55 -> hq_apply_qp
+  ifnot status quest_shieldofarrav done -> hq_apply_quests
+  ifnot status quest_lostcity done -> hq_apply_quests
+  ifnot status quest_merlinscrystal done -> hq_apply_quests
+  ifnot status quest_dragonslayer1 done -> hq_apply_quests
+  npc "Well, you have a lot of quest points, and you have done all the required quests, so you may now begin the tasks to meet the entry requirements for membership in the Hero's Guild. The three items required"
+  npc "for entrance are: An Entranan Firebird feather, a Master Thieves' armband, and a cooked Lava Eel."
+  set progress 1
+  goto hq_hints
+
+hq_apply_qp:
+  npc "You're a hero? I've never heard of YOU. You are required to possess at least 55 quest points to file an application."
+  npc "Additionally you must have completed the Shield of Arrav, Lost City, Merlin's Crystal and Dragon Slayer quests."
+  end
+
+hq_apply_quests:
+  npc "Well, you have a lot of quest points, but to be deemed worthy, you must have completed the Shield of Arrav, Lost City, Merlin's Crystal and Dragon Slayer quests."
+  end
+
+hq_achietties_progress:
+  npc "How goes thy quest adventurer?"
+  if has hot_feather & has lava_eel & has master_thief_armband -> hq_finish
+  player "It's tough. I've not done it yet."
+  npc "Remember, the items you need to enter are:"
+  npc "An Entranan Firebirds' feather, A Master Thieves armband, and a cooked Lava Eel."
+  goto hq_hints
+
+hq_hints:
+  menu
+    "Any hints on getting the thieves armband?" -> hq_hint_armband
+    "Any hints on getting the feather?" -> hq_hint_feather
+    "Any hints on getting the eel?" -> hq_hint_eel
+    "I'll start looking for all those things then." -> hq_hint_go
+
+hq_hint_armband:
+  player "Any hints on getting the thieves armband?"
+  npc "I'm sure you have the relevant contacts to find out about that."
+  end
+
+hq_hint_feather:
+  player "Any hints on getting the feather?"
+  npc "Not really - other than Entranan firebirds tend to live on Entrana."
+  end
+
+hq_hint_eel:
+  player "Any hints on getting the eel?"
+  npc "Maybe go and find someone who knows a lot about fishing?"
+  end
+
+hq_hint_go:
+  player "I'll start looking for all those things then."
+  npc "Good luck with that."
+  end
+
+hq_finish:
+  player "I have all the required items."
+  npc "I see that you have. Well done; Now, to complete the quest, and gain entry to the Hero's Guild in your final task all that you have to do is..."
+  player "W-what? What do you mean? There's MORE???"
+  npc "I'm sorry, I was just having a little fun with you. Just a little Hero's Guild humour there. What I really meant was"
+  npc "Congratulations! You have completed the Hero's Guild entry requirements! You will find the door now open for you! Enter, Hero! And take this reward!"
+  take hot_feather 1
+  take master_thief_armband 1
+  take lava_eel 1
+  complete
+  end
+
+hq_guild_door:
+  if status quest_heroes done -> hq_pass
+  ifnot npc_near achietties 5 -> hq_guild_shut
+  npc achietties "Greetings. Welcome to the Heroes' Guild."
+  if status quest_heroes started -> hq_achietties_progress
+  npc achietties "Only the greatest heroes of this land may gain entrance to this guild."
+  menu
+    "I'm a hero, may I apply to join?" -> hq_apply
+    "Good for the foremost heroes of the land." -> hq_foremost
+
+hq_guild_shut:
+  mes "You need to speak to Achietties to get through this door."
+  end
+
+hq_pass:
+  pass
+  end
+
+hq_feather:
+  if status quest_heroes done -> hq_feather_hot
+  ifnot status quest_heroes started -> hq_feather_hot
+  ifnot worn ice_gloves -> hq_feather_burn
+  pickup
+  end
+
+hq_feather_hot:
+  mes "It looks dangerously hot, and you have no reason to take it."
+  end
+
+hq_feather_burn:
+  damage 1 12
+  mes "It is too hot to take. You need something cold to pick it up with."
+  end
+
+hq_gerrant:
+  npc "Welcome! You can buy fishing equipment at my store. We'll also buy anything you catch off you."
+  if status quest_heroes done -> hq_gerrant_plain
+  if status quest_heroes started -> hq_gerrant_eel
+  goto hq_gerrant_plain
+
+hq_gerrant_plain:
+  menu
+    "Let's see what you've got then." -> hq_gerrant_shop
+    "Sorry, I'm not interested." -> hq_gerrant_no
+
+hq_gerrant_eel:
+  menu
+    "Let's see what you've got then." -> hq_gerrant_shop
+    "Sorry, I'm not interested." -> hq_gerrant_no
+    "I want to find out how to catch a lava eel." -> hq_gerrant_lava
+
+hq_gerrant_shop:
+  player "Let's see what you've got then."
+  openshop 3
+  end
+
+hq_gerrant_no:
+  player "Sorry, I'm not interested."
+  end
+
+hq_gerrant_lava:
+  player "I want to find out how to catch a lava eel."
+  if owns blamish_snail_slime -> hq_gerrant_again
+  if owns blamish_oil -> hq_gerrant_again
+  if owns oily_fishing_rod -> hq_gerrant_again
+  npc "Lava eels eh? That's a tricky one that is, you'll need a lava-proof fishing line. The method for making this would be to take an ordinary fishing rod, and then cover it with the fire-proof Blamish Oil."
+  npc "You know... thinking about it... I may have a jar of Blamish Slime around here somewhere... Now where did I put it?"
+  ifnot slots >= 1 -> hq_gerrant_full
+  mesbox "Gerrant searches around a bit."
+  give blamish_snail_slime 1
+  npc "Aha! Here it is! Take this slime, mix it with some Harralander and water and you'll have the Blamish Oil you need for treating your fishing rod."
+  end
+
+hq_gerrant_again:
+  npc "You'll need a lava-proof fishing line. I'm sure I already gave you what you need for this - take an ordinary fishing rod, and then cover it with the fire-proof Blamish Oil."
+  end
+
+hq_gerrant_full:
+  player "Don't worry about that for now. I don't have space to take anything from you."
+  end
+
+hq_oil_rod:
+  take blamish_oil 1
+  take fishing_rod 1
+  give vial_empty 1
+  give oily_fishing_rod 1
+  mes "You rub the oil into the fishing rod."
+  end
+
+hq_straven:
+  if var progress >= 6 -> hq_straven_after
+  if var progress >= 2 & has petecandlestick -> hq_straven_candle
+  if var progress == 1 -> hq_straven_armband
+  if var progress >= 2 -> hq_straven_again
+  npc "Greetings fellow gang member."
+  end
+
+hq_straven_after:
+  ifnot owns master_thief_armband -> hq_straven_spare
+  npc "Greetings fellow gang member."
+  end
+
+hq_straven_spare:
+  player "I'm afraid I've lost my master thief armband."
+  npc "Lucky for you I have a spare. Don't lose it again!"
+  give master_thief_armband 1
+  end
+
+hq_straven_armband:
+  player "How would I go about getting a master thief armband?"
+  npc "Ooh... tricky stuff. Took me YEARS to get that rank."
+  npc "Well, what some of the more aspiring thieves in our gang are working on right now is to steal some very valuable rare candlesticks From Scarface Pete - the pirate leader on Karamja."
+  npc "His security is excellent, and the target very valuable so that might be enough to get you the rank."
+  npc "Go talk to our man Alfonse, the waiter in the Shrimp and Parrot."
+  npc "Use the secret word 'gherkin' to show you're one of us."
+  set progress 2
+  end
+
+hq_straven_again:
+  player "What am I supposed to be doing again?"
+  npc "You told me you wanted to get a Master thief's armband! Now pay attention."
+  npc "Some of the more aspiring thieves in our gang are working on right now is to steal some very valuable candlesticks from Scarface Pete - the pirate leader on Karamja."
+  npc "His security is excellent, and the target very valuable so that might be enough to get you the rank."
+  npc "Go talk to our man Alfonse, the waiter in the Shrimp and Parrot."
+  npc "Use the secret word 'gherkin' to show you're one of us."
+  end
+
+hq_straven_candle:
+  player "I have retrieved a candlestick!"
+  ifnot var progress == 5 -> hq_straven_fake
+  npc "Hmmm. Not bad, not bad. Let's see it, make sure it's genuine."
+  mesbox "You hand Straven the candlestick."
+  player "So is this enough to get me a master thief armband?"
+  npc "Hmm..."
+  npc "I dunno..."
+  npc "Aww, go on then. I suppose I'm in a generous mood today."
+  mesbox "Straven hands you a master thief armband."
+  take petecandlestick 1
+  give master_thief_armband 1
+  set progress 6
+  end
+
+hq_straven_fake:
+  npc "Well, in all honesty, you didn't actually retrieve it yourself, did you? You don't qualify as a master thief unless you actually steal it yourself, you know..."
+  end
+
+hq_katrine:
+  player "Hey."
+  npc "Hey."
+  if var progress >= 13 -> hq_katrine_after
+  if var progress >= 7 & has petecandlestick -> hq_katrine_candle_menu
+  if var progress >= 1 & var progress <= 12 -> hq_katrine_master_menu
+  goto hq_katrine_menu
+
+hq_katrine_after:
+  ifnot owns master_thief_armband -> hq_katrine_spare
+  goto hq_katrine_menu
+
+hq_katrine_menu:
+  menu
+    "Who are all those people in there?" -> hq_katrine_people
+    "Teach me to be a top class criminal." -> hq_katrine_teach
+
+hq_katrine_master_menu:
+  menu
+    "Who are all those people in there?" -> hq_katrine_people
+    "Is there any way I can get the rank of master thief?" -> hq_katrine_master
+
+hq_katrine_candle_menu:
+  menu
+    "Who are all those people in there?" -> hq_katrine_people
+    "I have a candlestick now!" -> hq_katrine_candle
+
+hq_katrine_people:
+  player "Who are all those people in there?"
+  npc "They're just various rogues and thieves."
+  player "They don't say a lot..."
+  npc "Nope."
+  end
+
+hq_katrine_teach:
+  player "Teach me to be a top class criminal."
+  npc "Teach yourself."
+  end
+
+hq_katrine_master:
+  player "Is there any way I can get the rank of master thief?"
+  npc "Master thief? Ain't we the ambitious one!"
+  npc "Well, you're gonna have to do something pretty amazing."
+  player "Anything you can suggest?"
+  npc "Well some of the MOST coveted prizes in thiefdom right now are in the pirate town of Brimhaven on Karamja."
+  npc "The pirate leader Scarface Pete has a pair of extremely valuable candlesticks."
+  npc "His security is VERY good."
+  npc "We, of course, have gang members in a town like Brimhaven who may be able to help you."
+  npc "Visit our hideout in the alleyway on palm street."
+  npc "To get in you will need to tell them the secret password 'four leafed clover'."
+  ifnot var progress == 1 -> end
+  set progress 7
+  end
+
+hq_katrine_candle:
+  player "I have a candlestick now!"
+  ifnot var progress == 12 -> hq_katrine_fake
+  npc "Wow.... is... it REALLY it?"
+  npc "This really is a FINE bit of thievery."
+  npc "Us thieves have been trying to get ahold of this one for a while!"
+  npc "You wanted to be ranked as a master thief didn't you? Well, I guess this just about ranks as good enough!"
+  mesbox "Katrine gives you a master thief armband."
+  take petecandlestick 1
+  give master_thief_armband 1
+  set progress 13
+  end
+
+hq_katrine_fake:
+  npc "Good for you. I'll give a master thief's armband to the one who retrieved that. I know it wasn't you."
+  end
+
+hq_katrine_spare:
+  player "I have lost my master thief's armband..."
+  npc "Lucky I 'ave a spare ain't it? Don't lose it again."
+  give master_thief_armband 1
+  end
+
+hq_alfonse:
+  npc "Welcome to the Shrimp and Parrot. Would you like to order, sir?"
+  if var progress == 2 -> hq_alfonse_gherkin
+  menu
+    "Yes please." -> hq_alfonse_shop
+    "No thank you." -> hq_alfonse_no
+
+hq_alfonse_gherkin:
+  menu
+    "Yes please." -> hq_alfonse_shop
+    "No thank you." -> hq_alfonse_no
+    "Do you sell Gherkins?" -> hq_alfonse_wink
+
+hq_alfonse_shop:
+  player "Yes please."
+  openshop 3
+  end
+
+hq_alfonse_no:
+  player "No thank you."
+  end
+
+hq_alfonse_wink:
+  player "Do you sell Gherkins?"
+  npc "Hmmmm Gherkins eh? Ask Charlie the cook, round the back. He may have some 'gherkins' for you!"
+  set progress 3
+  mesbox "Alfonse winks at you."
+  end
+
+hq_kitchen_door:
+  if var progress >= 3 & var phoenixgang >= 9 -> hq_pass
+  mes "This door seems to be locked..."
+  end
+
+hq_charlie:
+  npc "Hey! What are you doing back here?"
+  menu
+    "I'm looking for a gherkin..." -> hq_charlie_gherkin
+    "I'm a fellow member of the Phoenix gang." -> hq_charlie_fellow
+    "Just exploring..." -> hq_charlie_exploring
+
+hq_charlie_gherkin:
+  player "I'm looking for a gherkin..."
+  goto hq_charlie_phoenix
+
+hq_charlie_fellow:
+  player "I'm a fellow member of the Phoenix gang."
+  goto hq_charlie_phoenix
+
+hq_charlie_exploring:
+  player "Just exploring..."
+  npc "Well get out! This kitchen isn't for exploring! It's a private establishment! It's out of bounds to customers!"
+  end
+
+hq_charlie_phoenix:
+  npc "Aaaaaah... a fellow Phoenix! So, tell me compadre... what brings you to sunny Brimhaven?"
+  menu
+    "Sun, sand and the fresh sea air!" -> hq_charlie_sun
+    "I want to steal Scarface Pete's candlesticks." -> hq_charlie_steal
+
+hq_charlie_sun:
+  player "Sun, sand and the fresh sea air!"
+  npc "Well, can't say I blame you compadre. I used to be a city boy myself, but have to admit it's a lot nicer living here nowadays. Brimhaven's certainly good for it."
+  end
+
+hq_charlie_steal:
+  player "I want to steal Scarface Pete's candlesticks."
+  npc "Ah yes, of course. The candlesticks. Well, I have to be honest with you compadre, we haven't made much progress in that task ourselves so far. We can however offer"
+  npc "a little assistance. The setting up of this restaurant was the start of things; we have a secret door out the back of here that leads through the back of Mr Olbors' garden."
+  if var progress == 3 -> hq_charlie_set
+  goto hq_charlie_rest
+
+hq_charlie_set:
+  set progress 4
+  goto hq_charlie_rest
+
+hq_charlie_rest:
+  npc "Now, at the other side of Mr Olbors' garden, is an old side entrance to Scarface Pete's mansion. It seems to have been blocked off from the rest of the mansion some years ago"
+  npc "and we can't seem to find a way through. We're positive this is the key to entering the house undetected however, and I promise to let you know if we find anything there."
+  player "Mind if I check it out for myself?"
+  npc "Not at all! The more minds we have working on the problem, the quicker we get that loot!"
+  end
+
+hq_panel:
+  if var progress >= 4 -> hq_pass
+  mes "Nothing interesting happens."
+  end
+
+hq_grubor_door:
+  if var progress >= 8 & var blackarmgang >= 3 -> hq_pass
+  ifnot npc_near grubor 10 -> end
+  npc grubor "Yes? What do you want?"
+  if var progress >= 7 & var blackarmgang >= 3 -> hq_grubor_password
+  menu
+    "Would you like your hedges trimming?" -> hq_grubor_hedges
+    "I want to come in." -> hq_grubor_in
+    "Do you want to trade?" -> hq_grubor_trade
+
+hq_grubor_hedges:
+  player "Would you like your hedges trimming?"
+  npc grubor "Eh? Don't be daft! We don't even HAVE any hedges!"
+  end
+
+hq_grubor_in:
+  player "I want to come in."
+  npc grubor "No, go away."
+  end
+
+hq_grubor_trade:
+  player "Do you want to trade?"
+  npc grubor "No, I'm busy."
+  end
+
+hq_grubor_password:
+  menu
+    "Rabbit's foot." -> hq_grubor_rabbit
+    "Four leaved clover." -> hq_grubor_clover
+    "Lucky horseshoe." -> hq_grubor_horseshoe
+    "Black cat." -> hq_grubor_cat
+
+hq_grubor_clover:
+  player "Four leaved clover."
+  npc grubor "Oh you're one of the gang are you? Ok, hold up a second, I'll just let you in through here."
+  set progress 8
+  mesbox "You hear the door being unbarred from inside."
+  end
+
+hq_grubor_rabbit:
+  player "Rabbit's foot."
+  goto hq_grubor_wrong
+
+hq_grubor_horseshoe:
+  player "Lucky horseshoe."
+  goto hq_grubor_wrong
+
+hq_grubor_cat:
+  player "Black cat."
+  goto hq_grubor_wrong
+
+hq_grubor_wrong:
+  npc grubor "Eh? What are you on about? Go away!"
+  end
+
+hq_grubor:
+  player "Hi."
+  npc "Hi. I'm a little busy right now."
+  end
+
+hq_trobert:
+  if var progress >= 11 -> hq_trobert_fine
+  if owns id_papers -> hq_trobert_fine
+  if var progress >= 9 -> hq_trobert_lost
+  npc "Hi. Welcome to our Brimhaven headquarters. I'm Trobert and I'm in charge here."
+  menu
+    "So can you help me get Scarface Pete's candlesticks?" -> hq_trobert_help
+    "Pleased to meet you" -> hq_trobert_pleased
+
+hq_trobert_fine:
+  npc "How's it going?"
+  player "Fine, thanks."
+  end
+
+hq_trobert_lost:
+  player "I have lost Hartigen's ID papers."
+  npc "Well, that was careless of you, wasn't it? Fortunately for you, he had a spare. Take this one, but please try to be more careful with this one."
+  give id_papers 1
+  end
+
+hq_trobert_pleased:
+  player "Pleased to meet you."
+  npc "Likewise."
+  end
+
+hq_trobert_help:
+  player "So can you help me get Scarface Pete's candlesticks?"
+  npc "Well, we have made some progress there. We know that one of the only keys to Pete's treasure room is carried by Grip, the head guard, so we thought it might be good to get close to him somehow."
+  npc "Grip was taking on a new deputy called Hartigen, an Asgarnian Black Knight who was desserting the Black Knight Foretress and seeking new employment here on Brimhaven."
+  npc "We managed to waylay him on the journey here, and steal his I.D. papers. Now all we need is to find somebody willing to impersonate him and take the deputy role to get that key for us."
+  menu
+    "I volunteer to undertake that mission!" -> hq_trobert_volunteer
+    "Well, good luck then." -> hq_trobert_luck
+
+hq_trobert_volunteer:
+  player "I volunteer to undertake that mission!"
+  give id_papers 1
+  if var progress == 8 -> hq_trobert_set
+  goto hq_trobert_papers
+
+hq_trobert_set:
+  set progress 9
+  goto hq_trobert_papers
+
+hq_trobert_papers:
+  npc "Good good. Well, Here's the I.D. papers, take them and introduce yourself to the guards at Scarface Pete's mansion, we'll have that treasure in no time."
+  end
+
+hq_trobert_luck:
+  player "Well, good luck then."
+  npc "Someone will show up eventually."
+  end
+
+hq_garv:
+  if var progress == 9 -> hq_garv_hartigen
+  npc "Hello. What do you want?"
+  if status quest_heroes done -> hq_garv_nothing
+  menu
+    "Can I go in there?" -> hq_garv_in
+    "I want for nothing!" -> hq_garv_nothing
+
+hq_garv_in:
+  player "Can I go in there?"
+  if var progress >= 10 & var blackarmgang >= 3 -> hq_garv_work
+  npc "No. In there is private."
+  end
+
+hq_garv_work:
+  npc "Yes, of course you can. You DO work here."
+  end
+
+hq_garv_nothing:
+  player "I want for nothing!"
+  npc "You're one of a very lucky few then."
+  end
+
+hq_garv_hartigen:
+  player "Hi. I'm Hertigen. I've come to work here."
+  ifnot worn black_full_helm -> hq_garv_dress
+  ifnot worn black_platebody -> hq_garv_dress
+  ifnot worn black_platelegs -> hq_garv_dress
+  npc "I assume you have your I.D. papers then?"
+  ifnot has id_papers -> hq_garv_papers
+  npc "You'd better come in then. Grip will want to talk to you."
+  set progress 10
+  end
+
+hq_garv_dress:
+  npc "Hartigen the Black Knight? I don't think so. He doesn't dress like that."
+  end
+
+hq_garv_papers:
+  player "Uh... yeeeeaaaaah.... about that.... I must have left them in my other suit of armour...."
+  end
+
+hq_garv_door:
+  if var progress >= 10 & var blackarmgang >= 3 -> hq_pass
+  if status quest_heroes done & var phoenixgang >= 9 -> hq_garv_reason
+  ifnot npc_near garv 7 -> end
+  npc garv "Oi! Where do you think you're going pal?"
+  ifnot var progress == 9 -> end
+  player "Hi. I'm Hertigen. I've come to work here."
+  ifnot worn black_full_helm -> hq_garv_dress_door
+  ifnot worn black_platebody -> hq_garv_dress_door
+  ifnot worn black_platelegs -> hq_garv_dress_door
+  npc garv "I assume you have your I.D. papers then?"
+  ifnot has id_papers -> hq_garv_papers
+  npc garv "You'd better come in then. Grip will want to talk to you."
+  set progress 10
+  end
+
+hq_garv_dress_door:
+  npc garv "Hartigen the Black Knight? I don't think so. He doesn't dress like that."
+  end
+
+hq_garv_reason:
+  mes "You don't have any reason to go in there."
+  end
+
+hq_grip:
+  if var progress >= 11 -> hq_grip_menu
+  player "Hi there. I am Hertigen. reporting for duty as your new deputy sir!"
+  npc "Ah good, at last. You took your time getting here! Now let me see..."
+  npc "I'll get your hours and duty roster sorted out in a while. Oh, and do you have your I.D. papers with you? Internal security is almost as important as external security for a guard."
+  ifnot has id_papers -> hq_grip_no_papers
+  player "Right here sir!"
+  mesbox "You hand the ID papers over to Grip."
+  take id_papers 1
+  set progress 11
+  goto hq_grip_menu
+
+hq_grip_no_papers:
+  player "Oh dear... I don't have that with me anymore.."
+  npc "Well that's no good! Go get them immediately, then report back for duty."
+  end
+
+hq_grip_menu:
+  menu
+    "So can I guard the treasure room please?" -> hq_grip_treasure
+    "So what do my duties involve?" -> hq_grip_duties
+    "Well, I'd better sort my new room out." -> hq_grip_room
+
+hq_grip_treasure:
+  player "So can I guard the treasure room please?"
+  npc "Well, I might post you outside it sometimes. I prefer to be the only one allowed inside however."
+  npc "There's some pretty valuable artefacts in there! Those keys stay ONLY with the head guard and Scarface Pete."
+  menu
+    "So what do my duties involve?" -> hq_grip_duties
+    "Well, I'd better sort my new room out." -> hq_grip_room
+
+hq_grip_duties:
+  player "So what do my duties involve?"
+  npc "You'll have various guard related duties on various shifts. I'll assign specific duties as they are required as and when they become necessary. Just so you know, if anything happens to me"
+  npc "you'll need to take over as head guard here. You'll find important keys to the treasure room and Pete's quarters inside my jacket - although I doubt anything bad's going to happen to"
+  npc "me anytime soon!"
+  mesbox "Grip laughs to himself at the thought."
+  menu
+    "So can I guard the treasure room please?" -> hq_grip_treasure
+    "Well, I'd better sort my new room out." -> hq_grip_room
+    "Anything I can do now?" -> hq_grip_now
+
+hq_grip_room:
+  player "Well, I'd better sort my new room out."
+  npc "Yeah, I'll give you time to settle in. Better get a good nights sleep, I expect you to report for duty at oh five hundred hours tomorrow on the dot!"
+  end
+
+hq_grip_now:
+  player "Anything I can do now?"
+  if owns misc_key -> hq_grip_nothing
+  npc "Hmm. Well, you could find out what this key opens for me. Apparently it's for something in this building, but for the life of me I can't find what."
+  mesbox "Grip hands you a key."
+  give misc_key 1
+  end
+
+hq_grip_nothing:
+  npc "Can't think of anything right now."
+  end
+
+hq_grip_hit:
+  if var progress >= 4 & var phoenixgang >= 9 -> end
+  nohit
+  player "I can't attack the head guard here! There are too many witnesses around to see me do it! I'd have the whole of Brimhaven after me! Besides, if he dies I want the promotion!"
+  mesbox "Perhaps you need another player's help...?"
+  end
+
+hq_grip_dead:
+  dropall grip_keys 1
+  ifnot var progress == 4 -> end
+  set progress 5
+  end
+
+hq_cabinet:
+  ifnot npc_near pirate_guard 4 -> end
+  npc pirate_guard "I don't think Mr Grip will like you opening that. That's his private drinking cabinet."
+  menu
+    "He won't notice me having a quick look." -> hq_cabinet_look
+    "Ok, I'll leave it." -> hq_cabinet_leave
+
+hq_cabinet_look:
+  player "He won't notice me having a quick look."
+  ifnot npc_near grip 12 -> end
+  npcwalk grip 2777 3198 0
+  npc grip "Stay out of my drinks cabinet!"
+  end
+
+hq_cabinet_leave:
+  player "Ok, I'll leave it."
+  end
+
+hq_side_door:
+  if axis -> hq_pass
+  mesbox "This door is locked."
+  player "This room isn't a lot of use on its own... Maybe I can get extra help from the inside somehow... I wonder if any of the other players have found a way in."
+  end
+
+hq_treasure_door:
+  if axis -> hq_treasure_out
+  mes "The door is locked."
+  end
+
+hq_treasure_out:
+  mes "The door locks shut behind you."
+  pass
+  end
+
+hq_treasure_key:
+  ifnot var progress >= 11 -> hq_treasure_nofit
+  mes "Grip's key unlocks the door."
+  pass
+  end
+
+hq_treasure_nofit:
+  mes "The key doesn't fit."
+  end
+
+hq_chest:
+  mes "You open the chest."
+  if owns petecandlestick -> hq_chest_empty
+  mesbox "You find two candlesticks in the chest. So that will be one for you, and one for the person who killed Grip for you."
+  give petecandlestick 2
+  if var progress == 11 -> hq_chest_set
+  end
+
+hq_chest_set:
+  set progress 12
+  end
+
+hq_chest_empty:
+  mesbox "The chest is empty."
+  end

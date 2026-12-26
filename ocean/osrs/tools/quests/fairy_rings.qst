@@ -1,0 +1,803 @@
+# Fairy Ring network (wiki Fairy rings, Fairytale II - Cure a Queen, shortest-path fairy_rings.tsv).
+# Unlocked at Fairytale II stage 40 (fairyring_permission >= 1) while wielding a Dramen or Lunar staff.
+# Minor rings (fairyring_minorhub 29495) return to Zanaris (op1) or Configure directly (op2), Zanaris hub
+# (fairyring_homehub 29560) Configures via 3-dial 4x4x4 menus (A-D / I-L / P-S). Last-destination (op3) repeats
+# the last valid code (fr_last 1..55). Hideout sequence: AIR -> DLR -> DJQ -> AJS (fr_seq 0..3; Zanaris op1
+# preserves fr_seq).
+var fr_seq 2
+var fr_last 6
+
+on oploc fairyring_minorhub "Zanaris" -> fr_zanaris
+on oploc fairyring_minorhub "Configure" -> fr_configure
+on oploc fairyring_minorhub "Last-destination" -> fr_last_dest
+on oploc fairyring_minorhub "Favourites" -> fr_configure
+on oploc fairyring_homehub "Configure" -> fr_configure
+on oploc fairyring_homehub "Last-destination" -> fr_last_dest
+on oploc fairyring_homehub "Favourites" -> fr_configure
+
+fr_no_perm:
+  mes "You don't have permission to use that fairy ring."
+  end
+
+fr_no_staff:
+  mes "The fairy ring only works for those who wield fairy magic."
+  end
+
+fr_zanaris:
+  ifnot var fairyring_permission >= 1 -> fr_no_perm
+  if worn dramen_staff -> fr_zanaris_go
+  if worn lunar_moonclan_liminal_staff -> fr_zanaris_go
+  goto fr_no_staff
+
+fr_zanaris_go:
+  mes "You travel through the fairy ring to Zanaris."
+  tele 2412 4434 0
+  end
+
+fr_configure:
+  ifnot var fairyring_permission >= 1 -> fr_no_perm
+  if worn dramen_staff -> fr_dial1
+  if worn lunar_moonclan_liminal_staff -> fr_dial1
+  goto fr_no_staff
+
+fr_dial1:
+  menu "Select first letter"
+    "A" -> fr_a
+    "B" -> fr_b
+    "C" -> fr_c
+    "D" -> fr_d
+
+fr_a:
+  menu "Select second letter (A)"
+    "I" -> fr_ai
+    "J" -> fr_aj
+    "K" -> fr_ak
+    "L" -> fr_al
+
+fr_b:
+  menu "Select second letter (B)"
+    "I" -> fr_bi
+    "J" -> fr_bj
+    "K" -> fr_bk
+    "L" -> fr_bl
+
+fr_c:
+  menu "Select second letter (C)"
+    "I" -> fr_ci
+    "J" -> fr_cj
+    "K" -> fr_ck
+    "L" -> fr_cl
+
+fr_d:
+  menu "Select second letter (D)"
+    "I" -> fr_di
+    "J" -> fr_dj
+    "K" -> fr_dk
+    "L" -> fr_dl
+
+fr_ai:
+  menu "Select third letter (AI)"
+    "P" -> fr_unattached
+    "Q" -> fr_aiq
+    "R" -> fr_air
+    "S" -> fr_ais
+
+fr_aj:
+  menu "Select third letter (AJ)"
+    "P" -> fr_ajp
+    "Q" -> fr_ajq
+    "R" -> fr_ajr
+    "S" -> fr_ajs
+
+fr_ak:
+  menu "Select third letter (AK)"
+    "P" -> fr_akp
+    "Q" -> fr_akq
+    "R" -> fr_akr
+    "S" -> fr_aks
+
+fr_al:
+  menu "Select third letter (AL)"
+    "P" -> fr_alp
+    "Q" -> fr_alq
+    "R" -> fr_alr
+    "S" -> fr_als
+
+fr_bi:
+  menu "Select third letter (BI)"
+    "P" -> fr_bip
+    "Q" -> fr_biq
+    "R" -> fr_unattached
+    "S" -> fr_bis
+
+fr_bj:
+  menu "Select third letter (BJ)"
+    "P" -> fr_bjp
+    "Q" -> fr_unattached
+    "R" -> fr_bjr
+    "S" -> fr_bjs
+
+fr_bk:
+  menu "Select third letter (BK)"
+    "P" -> fr_bkp
+    "Q" -> fr_bkq
+    "R" -> fr_bkr
+    "S" -> fr_bks
+
+fr_bl:
+  menu "Select third letter (BL)"
+    "P" -> fr_blp
+    "Q" -> fr_blq
+    "R" -> fr_blr
+    "S" -> fr_bls
+
+fr_ci:
+  menu "Select third letter (CI)"
+    "P" -> fr_cip
+    "Q" -> fr_ciq
+    "R" -> fr_cir
+    "S" -> fr_cis
+
+fr_cj:
+  menu "Select third letter (CJ)"
+    "P" -> fr_unattached
+    "Q" -> fr_cjq
+    "R" -> fr_cjr
+    "S" -> fr_unattached
+
+fr_ck:
+  menu "Select third letter (CK)"
+    "P" -> fr_ckp
+    "Q" -> fr_ckq
+    "R" -> fr_ckr
+    "S" -> fr_cks
+
+fr_cl:
+  menu "Select third letter (CL)"
+    "P" -> fr_clp
+    "Q" -> fr_unattached
+    "R" -> fr_clr
+    "S" -> fr_cls
+
+fr_di:
+  menu "Select third letter (DI)"
+    "P" -> fr_dip
+    "Q" -> fr_unattached
+    "R" -> fr_dir
+    "S" -> fr_dis
+
+fr_dj:
+  menu "Select third letter (DJ)"
+    "P" -> fr_djp
+    "Q" -> fr_djq
+    "R" -> fr_djr
+    "S" -> fr_unattached
+
+fr_dk:
+  menu "Select third letter (DK)"
+    "P" -> fr_dkp
+    "Q" -> fr_unattached
+    "R" -> fr_dkr
+    "S" -> fr_dks
+
+fr_dl:
+  menu "Select third letter (DL)"
+    "P" -> fr_unattached
+    "Q" -> fr_dlq
+    "R" -> fr_dlr
+    "S" -> fr_dls
+
+fr_unattached:
+  set fr_seq 0
+  mes "Wow, fairy magic sure is useful, I hardly moved at all!"
+  end
+
+fr_locked:
+  set fr_seq 0
+  mes "You haven't unlocked that fairy ring destination yet."
+  end
+
+# --- A destinations ---
+
+fr_aiq:
+  set fr_seq 0
+  set fr_last 1
+  goto fr_go_aiq
+
+fr_go_aiq:
+  tele 2996 3114 0
+  end
+
+fr_air:
+  set fr_seq 1
+  set fr_last 2
+  goto fr_go_air
+
+fr_go_air:
+  tele 2700 3247 0
+  end
+
+fr_ais:
+  ifnot status quest_childrenofthesun done -> fr_locked
+  set fr_seq 0
+  set fr_last 3
+  goto fr_go_ais
+
+fr_go_ais:
+  tele 1429 3324 0
+  end
+
+fr_ajp:
+  ifnot status quest_childrenofthesun done -> fr_locked
+  set fr_seq 0
+  set fr_last 4
+  goto fr_go_ajp
+
+fr_go_ajp:
+  tele 1651 3010 0
+  end
+
+fr_ajq:
+  ifnot status quest_deathtothedorgeshuun done -> fr_locked
+  set fr_seq 0
+  set fr_last 5
+  goto fr_go_ajq
+
+fr_go_ajq:
+  tele 2735 5221 0
+  end
+
+fr_ajr:
+  set fr_seq 0
+  set fr_last 6
+  goto fr_go_ajr
+
+fr_go_ajr:
+  tele 2780 3613 0
+  end
+
+fr_ajs:
+  if var fr_seq == 3 -> fr_ajs_check
+  set fr_last 7
+  goto fr_go_ajs
+
+fr_go_ajs:
+  set fr_seq 0
+  tele 2500 3896 0
+  end
+
+fr_ajs_check:
+  set fr_seq 0
+  if var fairy2_queencure_quest >= 90 -> fr_hideout
+  if has fairytale2_nuffs_certificate & var fairy2_certificute_examined == 1 & var fairy2_sign_read >= 1 -> fr_hideout
+  if has fairytale2_nuffs_certificate -> fr_hideout_investigate
+  mes "Maybe you should bring that certificate with you."
+  set fr_last 7
+  tele 2500 3896 0
+  end
+
+fr_hideout_investigate:
+  mes "Maybe you need to investigate further first..."
+  set fr_last 7
+  tele 2500 3896 0
+  end
+
+fr_hideout:
+  tele 2328 4426 0
+  end
+
+fr_akp:
+  ifnot status quest_beneathcursedsands done -> fr_locked
+  set fr_seq 0
+  set fr_last 8
+  goto fr_go_akp
+
+fr_go_akp:
+  tele 3284 2706 0
+  end
+
+fr_akq:
+  set fr_seq 0
+  set fr_last 9
+  goto fr_go_akq
+
+fr_go_akq:
+  tele 2319 3619 0
+  end
+
+fr_akr:
+  set fr_seq 0
+  set fr_last 10
+  goto fr_go_akr
+
+fr_go_akr:
+  tele 1826 3540 0
+  end
+
+fr_aks:
+  set fr_seq 0
+  set fr_last 11
+  goto fr_go_aks
+
+fr_go_aks:
+  tele 2571 2956 0
+  end
+
+fr_alp:
+  set fr_seq 0
+  set fr_last 12
+  goto fr_go_alp
+
+fr_go_alp:
+  tele 2503 3636 0
+  end
+
+fr_alq:
+  set fr_seq 0
+  set fr_last 13
+  goto fr_go_alq
+
+fr_go_alq:
+  tele 3597 3495 0
+  end
+
+fr_alr:
+  set fr_seq 0
+  set fr_last 14
+  goto fr_go_alr
+
+fr_go_alr:
+  tele 3059 4875 0
+  end
+
+fr_als:
+  set fr_seq 0
+  set fr_last 15
+  goto fr_go_als
+
+fr_go_als:
+  tele 2644 3495 0
+  end
+
+# --- B destinations ---
+
+fr_bip:
+  set fr_seq 0
+  set fr_last 16
+  goto fr_go_bip
+
+fr_go_bip:
+  tele 3410 3324 0
+  end
+
+fr_biq:
+  set fr_seq 0
+  set fr_last 17
+  goto fr_go_biq
+
+fr_go_biq:
+  tele 3251 3095 0
+  end
+
+fr_bis:
+  set fr_seq 0
+  set fr_last 18
+  goto fr_go_bis
+
+fr_go_bis:
+  tele 2635 3266 0
+  end
+
+fr_bjp:
+  set fr_seq 0
+  set fr_last 19
+  goto fr_go_bjp
+
+fr_go_bjp:
+  tele 2264 2976 0
+  end
+
+fr_bjr:
+  ifnot status quest_holygrail done -> fr_locked
+  set fr_seq 0
+  set fr_last 20
+  goto fr_go_bjr
+
+fr_go_bjr:
+  tele 2650 4730 0
+  end
+
+fr_bjs:
+  ifnot status quest_regicide done -> fr_locked
+  set fr_seq 0
+  set fr_last 21
+  goto fr_go_bjs
+
+fr_go_bjs:
+  tele 2150 3070 0
+  end
+
+fr_bkp:
+  set fr_seq 0
+  set fr_last 22
+  goto fr_go_bkp
+
+fr_go_bkp:
+  tele 2385 3035 0
+  end
+
+fr_bkq:
+  set fr_seq 0
+  set fr_last 23
+  goto fr_go_bkq
+
+fr_go_bkq:
+  tele 3041 4532 0
+  end
+
+fr_bkr:
+  set fr_seq 0
+  set fr_last 24
+  goto fr_go_bkr
+
+fr_go_bkr:
+  tele 3469 3431 0
+  end
+
+fr_bks:
+  set fr_seq 0
+  set fr_last 25
+  goto fr_go_bks
+
+fr_go_bks:
+  tele 2412 4434 0
+  end
+
+fr_blp:
+  set fr_seq 0
+  set fr_last 26
+  goto fr_go_blp
+
+fr_go_blp:
+  tele 2437 5126 0
+  end
+
+fr_blq:
+  ifnot status quest_landofthegoblins done -> fr_locked
+  set fr_seq 0
+  set fr_last 27
+  goto fr_go_blq
+
+fr_go_blq:
+  tele 3572 4372 0
+  end
+
+fr_blr:
+  set fr_seq 0
+  set fr_last 28
+  goto fr_go_blr
+
+fr_go_blr:
+  tele 2740 3351 0
+  end
+
+fr_bls:
+  set fr_seq 0
+  set fr_last 29
+  goto fr_go_bls
+
+fr_go_bls:
+  tele 1295 3493 0
+  end
+
+# --- C destinations ---
+
+fr_cip:
+  ifnot status quest_fremenniktrials done -> fr_locked
+  set fr_seq 0
+  set fr_last 30
+  goto fr_go_cip
+
+fr_go_cip:
+  tele 2513 3884 0
+  end
+
+fr_ciq:
+  set fr_seq 0
+  set fr_last 31
+  goto fr_go_ciq
+
+fr_go_ciq:
+  tele 2528 3127 0
+  end
+
+fr_cir:
+  set fr_seq 0
+  set fr_last 32
+  goto fr_go_cir
+
+fr_go_cir:
+  tele 1302 3762 0
+  end
+
+fr_cis:
+  set fr_seq 0
+  set fr_last 33
+  goto fr_go_cis
+
+fr_go_cis:
+  tele 1639 3868 0
+  end
+
+fr_cjq:
+  ifnot status quest_troubledtortugans done -> fr_locked
+  set fr_seq 0
+  set fr_last 34
+  goto fr_go_cjq
+
+fr_go_cjq:
+  tele 3178 2447 0
+  end
+
+fr_cjr:
+  set fr_seq 0
+  set fr_last 35
+  goto fr_go_cjr
+
+fr_go_cjr:
+  tele 2705 3576 0
+  end
+
+fr_ckp:
+  set fr_seq 0
+  set fr_last 36
+  goto fr_go_ckp
+
+fr_go_ckp:
+  set fairyring_cosmic_plane 1
+  tele 2075 4848 0
+  spawn fairy2_starflower_fullgrown 2080 4844 0
+  end
+
+fr_ckq:
+  ifnot status quest_childrenofthesun done -> fr_locked
+  set fr_seq 0
+  set fr_last 37
+  goto fr_go_ckq
+
+fr_go_ckq:
+  tele 1359 2941 0
+  end
+
+fr_ckr:
+  set fr_seq 0
+  set fr_last 38
+  goto fr_go_ckr
+
+fr_go_ckr:
+  tele 2801 3003 0
+  end
+
+fr_cks:
+  set fr_seq 0
+  set fr_last 39
+  goto fr_go_cks
+
+fr_go_cks:
+  tele 3447 3470 0
+  end
+
+fr_clp:
+  set fr_seq 0
+  set fr_last 40
+  goto fr_go_clp
+
+fr_go_clp:
+  tele 3082 3206 0
+  end
+
+fr_clr:
+  ifnot status quest_monkeymadness1 done -> fr_locked
+  set fr_seq 0
+  set fr_last 41
+  goto fr_go_clr
+
+fr_go_clr:
+  tele 2740 2738 0
+  end
+
+fr_cls:
+  set fr_seq 0
+  set fr_last 42
+  goto fr_go_cls
+
+fr_go_cls:
+  tele 2682 3081 0
+  end
+
+# --- D destinations ---
+
+fr_dip:
+  set fr_seq 0
+  set fr_last 43
+  goto fr_go_dip
+
+fr_go_dip:
+  tele 3037 4763 0
+  end
+
+fr_dir:
+  set fr_seq 0
+  set fr_last 44
+  goto fr_go_dir
+
+fr_go_dir:
+  set fairyring_gorack_plane 1
+  tele 3038 5348 0
+  end
+
+fr_dis:
+  set fr_seq 0
+  set fr_last 45
+  goto fr_go_dis
+
+fr_go_dis:
+  tele 3108 3149 0
+  end
+
+fr_djp:
+  set fr_seq 0
+  set fr_last 46
+  goto fr_go_djp
+
+fr_go_djp:
+  tele 2658 3230 0
+  end
+
+fr_djq:
+  if var fr_seq == 2 -> fr_djq_seq
+  set fr_seq 0
+  mes "Wow, fairy magic sure is useful, I hardly moved at all!"
+  end
+
+fr_djq_seq:
+  set fr_seq 3
+  mes "Wow, fairy magic sure is useful, I hardly moved at all!"
+  end
+
+fr_djr:
+  set fr_seq 0
+  set fr_last 47
+  goto fr_go_djr
+
+fr_go_djr:
+  tele 1455 3658 0
+  end
+
+fr_dkp:
+  set fr_seq 0
+  set fr_last 48
+  goto fr_go_dkp
+
+fr_go_dkp:
+  tele 2900 3111 0
+  end
+
+fr_dkr:
+  set fr_seq 0
+  set fr_last 49
+  goto fr_go_dkr
+
+fr_go_dkr:
+  tele 3129 3496 0
+  end
+
+fr_dks:
+  set fr_seq 0
+  set fr_last 50
+  goto fr_go_dks
+
+fr_go_dks:
+  tele 2744 3719 0
+  end
+
+fr_dlq:
+  set fr_seq 0
+  set fr_last 51
+  goto fr_go_dlq
+
+fr_go_dlq:
+  tele 3423 3016 0
+  end
+
+fr_dlr:
+  if var fr_seq == 1 -> fr_dlr_seq
+  set fr_last 52
+  goto fr_go_dlr
+
+fr_go_dlr:
+  set fr_seq 0
+  tele 2213 3099 0
+  end
+
+fr_dlr_seq:
+  set fr_seq 2
+  set fr_last 52
+  tele 2213 3099 0
+  end
+
+fr_dls:
+  ifnot status quest_insearchofthemyreque done -> fr_locked
+  set fr_seq 0
+  set fr_last 53
+  goto fr_go_dls
+
+fr_go_dls:
+  tele 3447 9824 0
+  end
+
+# --- Last-destination (op3) ---
+
+fr_last_dest:
+  ifnot var fairyring_permission >= 1 -> fr_no_perm
+  if worn dramen_staff -> fr_last_go
+  if worn lunar_moonclan_liminal_staff -> fr_last_go
+  goto fr_no_staff
+
+fr_last_go:
+  set fr_seq 0
+  if var fr_last == 1 -> fr_go_aiq
+  if var fr_last == 2 -> fr_go_air
+  if var fr_last == 3 -> fr_go_ais
+  if var fr_last == 4 -> fr_go_ajp
+  if var fr_last == 5 -> fr_go_ajq
+  if var fr_last == 6 -> fr_go_ajr
+  if var fr_last == 7 -> fr_go_ajs
+  if var fr_last == 8 -> fr_go_akp
+  if var fr_last == 9 -> fr_go_akq
+  if var fr_last == 10 -> fr_go_akr
+  if var fr_last == 11 -> fr_go_aks
+  if var fr_last == 12 -> fr_go_alp
+  if var fr_last == 13 -> fr_go_alq
+  if var fr_last == 14 -> fr_go_alr
+  if var fr_last == 15 -> fr_go_als
+  if var fr_last == 16 -> fr_go_bip
+  if var fr_last == 17 -> fr_go_biq
+  if var fr_last == 18 -> fr_go_bis
+  if var fr_last == 19 -> fr_go_bjp
+  if var fr_last == 20 -> fr_go_bjr
+  if var fr_last == 21 -> fr_go_bjs
+  if var fr_last == 22 -> fr_go_bkp
+  if var fr_last == 23 -> fr_go_bkq
+  if var fr_last == 24 -> fr_go_bkr
+  if var fr_last == 25 -> fr_go_bks
+  if var fr_last == 26 -> fr_go_blp
+  if var fr_last == 27 -> fr_go_blq
+  if var fr_last == 28 -> fr_go_blr
+  if var fr_last == 29 -> fr_go_bls
+  if var fr_last == 30 -> fr_go_cip
+  if var fr_last == 31 -> fr_go_ciq
+  if var fr_last == 32 -> fr_go_cir
+  if var fr_last == 33 -> fr_go_cis
+  if var fr_last == 34 -> fr_go_cjq
+  if var fr_last == 35 -> fr_go_cjr
+  if var fr_last == 36 -> fr_go_ckp
+  if var fr_last == 37 -> fr_go_ckq
+  if var fr_last == 38 -> fr_go_ckr
+  if var fr_last == 39 -> fr_go_cks
+  if var fr_last == 40 -> fr_go_clp
+  if var fr_last == 41 -> fr_go_clr
+  if var fr_last == 42 -> fr_go_cls
+  if var fr_last == 43 -> fr_go_dip
+  if var fr_last == 44 -> fr_go_dir
+  if var fr_last == 45 -> fr_go_dis
+  if var fr_last == 46 -> fr_go_djp
+  if var fr_last == 47 -> fr_go_djr
+  if var fr_last == 48 -> fr_go_dkp
+  if var fr_last == 49 -> fr_go_dkr
+  if var fr_last == 50 -> fr_go_dks
+  if var fr_last == 51 -> fr_go_dlq
+  if var fr_last == 52 -> fr_go_dlr
+  if var fr_last == 53 -> fr_go_dls
+  mes "You haven't travelled to any fairy ring destination yet."
+  end

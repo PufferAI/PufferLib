@@ -1,0 +1,29 @@
+# Slayer Rewards interface data the cache does not carry. Unlock costs, names and order come from the cache dbtable slayer_unlock, the item rewards
+# from cache enums 840 (shop index -> obj), 841 (obj -> quantity per purchase) and 842 (obj -> point cost) (osrs-dumps rev 241).
+# unlock	bit	effect: a slayer_unlock bit whose effect is a mechanic rather than a task row (wiki Slayer Rewards): helm (Malevolent masquerade,
+#         Slayer helmet assembly), superior (Bigger and Badder), broader (Broader Fletching: skill_data/recipe_gates.tsv). Task unlocks, extensions, weightings and blocks come from the task dbtables,
+#         finisher unlocks from finishers.tsv.
+# key	the brimstone key Konar's task kills drop (wiki Brimstone key).
+# chest	the brimstone chest placed by Konar (the multiloc whose closed view has Unlock and Check; OpenRune BrimstoneChestScript: Unlock spends a
+#         key for one roll of brimstone_chest.tsv, the loot to the inventory or the floor; Check shows the open count) and its pre-roll chance (wiki
+#         Brimstone chest: 1/100).
+# check	objs whose Check iop shows the task (wiki Enchanted gem, Slayer ring): the task, its kills left and Konar's area are in the obs already;
+#         then the worn op that does on the wearable ones (osrs-dumps dump.obj slayer_ring param_451 Check).
+# helm	output	inputs	Crafting level: OpenRune Crafting.kt dbrow crafting_slayer_helm (no xp; the goggles row needs A Porcine of Interest, absent),
+#         wiki Slayer helmet (55 Crafting, boosts work, Disassemble gives the parts back).
+# item	obj	requirements stat:level (OpenRune SlayerRewardShop.checkBuyRequirements), unique: one owned at a time (inventory and bank).
+# cost	cancel / block points (wiki Slayer reward point: cancel 30, block 100), the quest points each block slot needs (OpenRune SlayerBlockSlots,
+#         wiki Slayer task#Blocking: 50 to 300; the 7th slot needs the Lumbridge & Draynor elite diary, absent).
+helm	slayer_helm	harmless_black_mask,slayer_earmuffs,slayer_facemask,slayer_nosepeg,wallbeast_spike_helmet,slayer_gem	55
+unlock	5	helm
+unlock	35	superior
+unlock	7	broader
+item	slayer_broad_bolt	slayer:55,ranged:61	0
+item	slayer_broad_arrows	slayer:55,ranged:50	0
+item	slayer_herb_sack	herblore:58	1
+cost	cancel	30
+cost	block	100
+cost	block_qp	50,100,150,200,250,300
+key	konar_key
+chest	brimstone_konar_chest_parent	100
+check	slayer_gem,slayer_ring_8,slayer_ring_7,slayer_ring_6,slayer_ring_5,slayer_ring_4,slayer_ring_3,slayer_ring_2,slayer_ring_1,slayer_ring_eternal	1

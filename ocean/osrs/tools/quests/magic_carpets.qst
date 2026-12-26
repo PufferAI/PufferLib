@@ -1,0 +1,349 @@
+# Magic carpets (wiki Magic carpet, Rug Merchant, Transcript:Rug Merchant). Shantay Pass rides to Uzer (after The Golem), the Bedabin
+# Camp and north Pollnivneach, south Pollnivneach to Nardah, each back to its hub; 200 coins a ride (Rogue Trader, the Ring of Charos(a)
+# and the hard Desert Diary do not exist). Sophanem and Menaphos need Icthlarin's Little Helper, which does not exist: those rides are not
+# offered and their merchants have no handler. Ride ticks: wiki Magic carpet, Travel time. Landing tiles: Skretzo/shortest-path
+# magic_carpets.tsv destinations. Talk-to: the transcript's greeting and travel branch (the Ali Morrisane, fleet and questions topics are
+# left out); Travel (the right-click op since 4 January 2007): the destination menu at once, Void RugMerchant.kt's options; the fare
+# lines and a short purse: Void RugMerchant.kt.
+area rug_shantay 3305 3103 3317 3115 0
+area rug_uzer 3461 3104 3473 3116 0
+area rug_bedabin 3176 3037 3188 3049 0
+area rug_poll_north 3344 2995 3356 3007 0
+area rug_poll_south 3342 2936 3354 2948 0
+area rug_nardah 3395 2912 3407 2924 0
+area rug_sophanem 3281 2807 3293 2819 0
+area rug_menaphos 3237 2807 3249 2819 0
+
+on talk magic_carpet_seller1 -> rug
+on talk magic_carpet_seller2 -> rug
+on talk magic_carpet_seller3 -> rug
+on talk magic_carpet_seller4 -> rug
+on talk magic_carpet_seller8 -> rug
+on opnpc magic_carpet_seller1 "Travel" -> rug_travel
+on opnpc magic_carpet_seller2 "Travel" -> rug_travel
+on opnpc magic_carpet_seller3 "Travel" -> rug_travel
+on opnpc magic_carpet_seller4 "Travel" -> rug_travel
+on opnpc magic_carpet_seller8 "Travel" -> rug_travel
+
+rug:
+  player "Hello."
+  npc "Greetings, desert traveler. Do you require the services of Ali Morrisane's flying carpet fleet?"
+  menu
+    "Yes please." -> rug_yes
+    "No thanks." -> rug_no
+
+rug_no:
+  npc "Come back anytime."
+  end
+
+rug_yes:
+  player "Yes please."
+  if in rug_shantay -> rug_shantay
+  if in rug_uzer -> rug_uzer
+  if in rug_bedabin -> rug_bedabin
+  if in rug_poll_north -> rug_poll_north
+  if in rug_poll_south -> rug_poll_south
+  if in rug_nardah -> rug_nardah
+  if in rug_sophanem -> rug_sophanem
+  if in rug_menaphos -> rug_menaphos
+  end
+
+rug_shantay:
+  npc "From here you can travel to Uzer, to the Bedabin camp or to the North of Pollnivneach."
+  npc "The second major carpet hub station, to the south of Pollnivneach is in easy walking distance from there."
+  if status quest_golem done -> rug_shantay_uzer
+  menu
+    "I want to travel to the Bedabin camp." -> rug_t_bedabin
+    "I want to travel to Pollnivneach." -> rug_t_poll_north
+    "I don't want to travel to any of those places." -> rug_t_none
+
+rug_shantay_uzer:
+  menu
+    "I want to travel to Uzer." -> rug_t_uzer
+    "I want to travel to the Bedabin camp." -> rug_t_bedabin
+    "I want to travel to Pollnivneach." -> rug_t_poll_north
+    "I don't want to travel to any of those places." -> rug_t_none
+
+rug_uzer:
+  npc "You can travel from here back to the Shantay Pass."
+  menu
+    "That sounds good, take me there." -> rug_t_shantay_uzer
+    "I don't want to travel there." -> rug_t_not
+
+rug_bedabin:
+  npc "From here you can travel to the Shantay Pass."
+  menu
+    "Take me there." -> rug_t_shantay_bedabin
+    "I don't want to travel there." -> rug_t_not
+
+rug_poll_north:
+  npc "From here you can travel to the Shantay Pass - the Southern gate of Al Kharid."
+  menu
+    "Take me to the Pass then." -> rug_t_shantay_poll
+    "I don't want to travel there." -> rug_t_not
+
+rug_poll_south:
+  npc "From here you can travel to Nardah and the Menaphite cities of Sophanem and Menaphos."
+  if status quest_icthlarinslittlehelper done -> rug_poll_south_ilh
+  menu
+    "I want to travel to Nardah." -> rug_t_nardah
+    "I don't want to travel to any of those places." -> rug_t_none
+
+rug_poll_south_ilh:
+  menu
+    "I want to travel to Nardah." -> rug_t_nardah
+    "I want to travel to Sophanem." -> rug_t_sophanem
+    "I want to travel to Menaphos." -> rug_t_menaphos
+    "I don't want to travel to any of those places." -> rug_t_none
+
+rug_sophanem:
+  npc "The carpets here will take you to the south of Pollnivneach."
+  menu
+    "Let's go then." -> rug_t_poll_south_from_soph
+    "I don't want to travel there." -> rug_t_not
+
+rug_menaphos:
+  npc "The carpets here will take you to the south of Pollnivneach."
+  menu
+    "Let's go then." -> rug_t_poll_south_from_soph
+    "I don't want to travel there." -> rug_t_not
+
+rug_nardah:
+  npc "The carpets here will take you to the south of Pollnivneach."
+  menu
+    "Let's go then." -> rug_t_poll_south
+    "I don't want to travel there." -> rug_t_not
+
+rug_t_none:
+  player "I don't want to travel to any of those places."
+  goto rug_walk
+
+rug_t_not:
+  player "I don't want to travel there."
+  goto rug_walk
+
+rug_walk:
+  npc "Fair enough, magic carpet travel isn't for everyone. Enjoy the walk."
+  end
+
+rug_t_uzer:
+  player "I want to travel to Uzer."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_uzer
+
+rug_t_shantay_uzer:
+  player "That sounds good, take me there."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_shantay_uzer
+
+rug_t_bedabin:
+  player "I want to travel to the Bedabin camp."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_bedabin
+
+rug_t_poll_north:
+  player "I want to travel to Pollnivneach."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_poll_north
+
+rug_t_shantay_bedabin:
+  player "Take me there."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_shantay_bedabin
+
+rug_t_shantay_poll:
+  player "Take me to the Pass then."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_shantay_poll
+
+rug_t_nardah:
+  player "I want to travel to Nardah."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_nardah
+
+rug_t_poll_south:
+  player "Let's go then."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_poll_south
+
+rug_t_sophanem:
+  player "I want to travel to Sophanem."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_sophanem
+
+rug_t_menaphos:
+  player "I want to travel to Menaphos."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_menaphos
+
+rug_t_poll_south_from_soph:
+  player "Let's go then."
+  npc "There is a fare for this service you know : it's 200 gold per journey."
+  ifnot has coins 200 -> rug_poor
+  player "Here you go."
+  goto rug_to_poll_south_soph
+
+rug_poor:
+  player "I don't have enough money with me."
+  npc "Looks like you're walking then."
+  end
+
+rug_travel:
+  if in rug_shantay -> rug_travel_shantay
+  if in rug_uzer -> rug_travel_uzer
+  if in rug_bedabin -> rug_travel_bedabin
+  if in rug_poll_north -> rug_travel_poll_north
+  if in rug_poll_south -> rug_travel_poll_south
+  if in rug_nardah -> rug_travel_nardah
+  if in rug_sophanem -> rug_travel_sophanem
+  if in rug_menaphos -> rug_travel_sophanem
+  end
+
+rug_travel_shantay:
+  if status quest_golem done -> rug_travel_shantay_uzer
+  menu "Where do you wish to travel?"
+    "I want to travel to the Bedabin camp." -> rug_to_bedabin
+    "I want to travel to Pollnivneach." -> rug_to_poll_north
+    "I don't want to travel to any of those places." -> end
+
+rug_travel_shantay_uzer:
+  menu "Where do you wish to travel?"
+    "I want to travel to Uzer." -> rug_to_uzer
+    "I want to travel to the Bedabin camp." -> rug_to_bedabin
+    "I want to travel to Pollnivneach." -> rug_to_poll_north
+    "I don't want to travel to any of those places." -> end
+
+rug_travel_uzer:
+  menu "Where do you wish to travel?"
+    "I want to travel to Shantay Pass." -> rug_to_shantay_uzer
+    "Actually, I've changed my mind." -> end
+
+rug_travel_bedabin:
+  menu "Where do you wish to travel?"
+    "I want to travel to Shantay Pass." -> rug_to_shantay_bedabin
+    "Actually, I've changed my mind." -> end
+
+rug_travel_poll_north:
+  menu "Where do you wish to travel?"
+    "I want to travel to Shantay Pass." -> rug_to_shantay_poll
+    "Actually, I've changed my mind." -> end
+
+rug_travel_poll_south:
+  if status quest_icthlarinslittlehelper done -> rug_travel_poll_south_ilh
+  menu "Where do you wish to travel?"
+    "I want to travel to Nardah." -> rug_to_nardah
+    "Actually, I've changed my mind." -> end
+
+rug_travel_poll_south_ilh:
+  menu "Where do you wish to travel?"
+    "I want to travel to Nardah." -> rug_to_nardah
+    "I want to travel to Sophanem." -> rug_to_sophanem
+    "I want to travel to Menaphos." -> rug_to_menaphos
+    "Actually, I've changed my mind." -> end
+
+rug_travel_sophanem:
+  menu "Where do you wish to travel?"
+    "I want to travel to Pollnivneach." -> rug_to_poll_south_soph
+    "Actually, I've changed my mind." -> end
+
+rug_travel_nardah:
+  menu "Where do you wish to travel?"
+    "I want to travel to Pollnivneach." -> rug_to_poll_south
+    "Actually, I've changed my mind." -> end
+
+rug_to_uzer:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 67
+  tele 3467 3110 0
+  end
+
+rug_to_shantay_uzer:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 63
+  tele 3311 3109 0
+  end
+
+rug_to_bedabin:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 77
+  tele 3182 3043 0
+  end
+
+rug_to_poll_north:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 63
+  tele 3350 3001 0
+  end
+
+rug_to_shantay_bedabin:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 73
+  tele 3311 3109 0
+  end
+
+rug_to_shantay_poll:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 58
+  tele 3311 3109 0
+  end
+
+rug_to_nardah:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 36
+  tele 3401 2918 0
+  end
+
+rug_to_poll_south:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 36
+  tele 3348 2942 0
+  end
+
+rug_to_sophanem:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 50
+  tele 3287 2813 0
+  end
+
+rug_to_menaphos:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 50
+  tele 3243 2813 0
+  end
+
+rug_to_poll_south_soph:
+  ifnot has coins 200 -> rug_poor
+  take coins 200
+  delay 50
+  tele 3348 2942 0
+  end

@@ -11,6 +11,8 @@
 /** Standard OSRS accuracy formula over pre-computed rolls
     (eff_level * (bonus + 64)); returns hit probability in [0, 1]. */
 static inline float osrs_hit_chance(int att_roll, int def_roll) {
+    if (att_roll < 0) att_roll = 0;
+    if (def_roll < 0) def_roll = 0;
     if (att_roll > def_roll)
         return 1.0f - (float)(def_roll + 2) / (2.0f * (float)(att_roll + 1));
     else
@@ -66,6 +68,8 @@ static inline void osrs_hit_chance_fraction(
     uint64_t* numerator,
     uint64_t* denominator
 ) {
+    if (att_roll < 0) att_roll = 0;
+    if (def_roll < 0) def_roll = 0;
     if (att_roll > def_roll) {
         *numerator = (uint64_t)(2 * att_roll - def_roll);
         *denominator = (uint64_t)(2 * (att_roll + 1));
@@ -91,6 +95,8 @@ static inline void osrs_hit_chance_double_fraction(
     uint64_t* numerator,
     uint64_t* denominator
 ) {
+    if (att_roll < 0) att_roll = 0;
+    if (def_roll < 0) def_roll = 0;
     uint64_t a = (uint64_t)att_roll;
     uint64_t d = (uint64_t)def_roll;
     if (att_roll >= def_roll) {
@@ -628,4 +634,126 @@ static inline void osrs_sum_equipment_bonuses(const uint8_t loadout[NUM_GEAR_SLO
 
 #include "osrs_venator.h"
 
-#endif /* OSRS_COMBAT_H */
+/* wiki Sanguinesti staff (22 July 2026): a successful hit leeches 1 time in 5, dealing 8 more damage and healing half the damage. */
+enum { OSRS_SANGUINESTI_LEECH_CHANCE = 5, OSRS_SANGUINESTI_LEECH_DAMAGE = 8, OSRS_SANGUINESTI_MIN_MAX_HIT = 6 };
+
+/** Built-in spell max hit of a powered staff at the given Magic level, before magic damage bonuses (osrs-dps-calc PlayerVsNPCCalc:
+    trident of the swamp m/3-2, shadow m/3+1, eye of ayak m/3-6; wiki Sanguinesti staff: m/3, at least 6). */
+static inline int osrs_powered_staff_base_damage(uint16_t weapon_item, int magic_level) {
+    int third = magic_level / 3;
+    switch (weapon_item) {
+        case ITEM_TRIDENT_OF_SWAMP: return third - 2 > 1 ? third - 2 : 1;
+        case ITEM_SANGUINESTI_STAFF: return third > OSRS_SANGUINESTI_MIN_MAX_HIT ? third : OSRS_SANGUINESTI_MIN_MAX_HIT;
+        case ITEM_TUMEKENS_SHADOW: return third + 1;
+        case ITEM_EYE_OF_AYAK: return third - 6 > 1 ? third - 6 : 1;
+    }
+    fprintf(stderr, "osrs_powered_staff_base_damage: item %u is not a powered staff\n", weapon_item);
+    abort();
+}
+
+/** Built-in spell max hit of the trident of the seas (wiki Trident of the seas: floor(Magic / 3) - 5, at least 1). */
+static inline int osrs_trident_of_the_seas_base_damage(int magic_level) {
+    int third = magic_level / 3;
+    return third - 5 > 1 ? third - 5 : 1;
+}
+
+/* wiki Tumeken's shadow: its built-in spell triples the worn magic attack and magic damage bonuses (negative ones too), the damage at
+   most 100%. */
+#define OSRS_TUMEKENS_SHADOW_MULTIPLIER 3
+
+/** Tumeken's shadow's worn magic attack bonus. */
+static inline int osrs_tumekens_shadow_magic_attack(int bonus) { return bonus * OSRS_TUMEKENS_SHADOW_MULTIPLIER; }
+
+/** Tumeken's shadow's worn magic damage bonus in tenths of a percent. */
+static inline int osrs_tumekens_shadow_magic_damage_tenths(int tenths) {
+    return tenths * OSRS_TUMEKENS_SHADOW_MULTIPLIER < 1000 ? tenths * OSRS_TUMEKENS_SHADOW_MULTIPLIER : 1000;
+}
+
+/** Exact osrs-dps-calc Twisted bow accuracy percentage (0..140) with configurable cap (250 normally, 350 in CoX). */
+static inline int osrs_tbow_acc_pct_cap(int target_magic, int cap) {
+    int m = target_magic < 0 ? 0 : target_magic < cap ? target_magic : cap;
+    int64_t q = 3 * (int64_t)m - 1000;
+    int pct = 140 + (3 * m - 10) / 100 - (int)((q * q) / 10000);
+    if (pct > 140) pct = 140;
+    if (pct < 0) pct = 0;
+    return pct;
+}
+
+/** Exact osrs-dps-calc Twisted bow damage percentage (0..250) with configurable cap (250 normally, 350 in CoX). */
+static inline int osrs_tbow_dmg_pct_cap(int target_magic, int cap) {
+    int m = target_magic < 0 ? 0 : target_magic < cap ? target_magic : cap;
+    int64_t q = 3 * (int64_t)m - 1400;
+    int pct = 250 + (3 * m - 14) / 100 - (int)((q * q) / 10000);
+    if (pct > 250) pct = 250;
+    if (pct < 0) pct = 0;
+    return pct;
+}
+
+/* wiki Chinchompa: up to 11 targets against NPCs, 9 against players. */
+#define CHINCHOMPA_MAX_HITS_NPC 11
+#define CHINCHOMPA_MAX_HITS_PLAYER 9
+
+typedef struct {
+    int active;          /* in: 1 if this target slot is valid */
+    int x, y;            /* in: SW corner tile */
+    int size;            /* in: footprint in tiles */
+    int def_roll;        /* in: the target's defence roll against the attack */
+    int npc_idx;         /* in: index into the caller's NPC array */
+    int* frozen_ticks;   /* in: NULL = no freeze tracking */
+    int rolled;          /* out */
+    int hit;             /* out */
+    int damage;          /* out: 0 if missed */
+} OsrsAoeTarget;
+
+typedef struct {
+    int total_damage;
+    int num_hits;
+    int num_successful;
+} OsrsAoeResult;
+
+/* EACH: every target rolls its own accuracy (barrage). PRIMARY: the primary's accuracy roll decides every target, damage still rolls per
+   target (wiki Chinchompa, Mod Ash 7 May 2025). */
+typedef enum { OSRS_AOE_ACCURACY_EACH, OSRS_AOE_ACCURACY_PRIMARY } OsrsAoeAccuracy;
+
+/** A size x size footprint at (x, y) touches the 3x3 around (px, py). */
+static inline int osrs_aoe_touches(int px, int py, int x, int y, int size) {
+    assert(size >= 1);
+    return x <= px + 1 && x + size - 1 >= px - 1 && y <= py + 1 && y + size - 1 >= py - 1;
+}
+
+/** Area attack on targets[0] plus the active targets whose footprint touches the 3x3 around its south-west tile (wiki Ancient
+    Magicks: a large target's origin square is its south-west tile; OpenRune AncientSpellEffects.overlapsAoe), at most max_hits rolled.
+    The primary takes the double accuracy roll when asked. ICE freezes for the Ice Barrage ticks at cast time through each target's
+    frozen_ticks pointer; the caller still queues the returned damage as delayed pending hits. */
+static inline OsrsAoeResult osrs_aoe_resolve(
+    OsrsAoeTarget* targets, int max_targets,
+    int att_roll, int max_hit, int max_hits, OsrsAoeAccuracy accuracy, uint32_t* rng_state,
+    int spell_type,
+    int primary_use_double_accuracy
+) {
+    OsrsAoeResult result = { 0, 0, 0 };
+
+    if (max_targets < 1 || !targets[0].active) return result;
+
+    int px = targets[0].x, py = targets[0].y;
+    for (int i = 0; i < max_targets && result.num_hits < max_hits; i++) {
+        if (!targets[i].active || !osrs_aoe_touches(px, py, targets[i].x, targets[i].y, targets[i].size)) continue;
+
+        targets[i].rolled = 1;
+        targets[i].hit = i > 0 && accuracy == OSRS_AOE_ACCURACY_PRIMARY ? targets[0].hit
+            : i == 0 && primary_use_double_accuracy ? encounter_roll_hit_chance_double(rng_state, att_roll, targets[i].def_roll)
+            : encounter_roll_hit_chance(rng_state, att_roll, targets[i].def_roll);
+        targets[i].damage = targets[i].hit ? encounter_rand_int(rng_state, max_hit + 1) : 0;
+        result.total_damage += targets[i].damage;
+        result.num_hits++;
+        if (targets[i].hit) {
+            result.num_successful++;
+            if (spell_type == ENCOUNTER_SPELL_ICE && targets[i].frozen_ticks)
+                *targets[i].frozen_ticks = OSRS_ANCIENT_SPELLS[OSRS_ICE_BARRAGE].effect;
+        }
+    }
+
+    return result;
+}
+
+#endif

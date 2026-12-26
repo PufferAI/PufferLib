@@ -1,0 +1,28 @@
+# Progression unlocks of quests that have no playable source yet, as gates other modules check (equip, area entry, spellbooks).
+# Each gate is "quest done". Sources: wiki item and area pages, Requirements / "requires completion of":
+#   dragon longsword, dragon dagger, Zanaris: Lost City. Dragon scimitar: Monkey Madness I. Dragon battleaxe, dragon mace: Heroes' Quest.
+#   Dragon sq shield: Legends' Quest.
+#   Ancient Magicks: Desert Treasure I. Lunar spellbook: Lunar Diplomacy. Ava's accumulator: Animal Magnetism.
+unlock dragon_longsword quest_lostcity
+unlock dragon_dagger quest_lostcity
+unlock zanaris quest_lostcity
+unlock dragon_scimitar quest_monkeymadness1
+unlock dragon_battleaxe quest_heroes
+unlock dragon_mace quest_heroes
+unlock dragon_sq_shield quest_legends
+unlock ancient_magicks quest_deserttreasure
+unlock lunar_spellbook quest_lunardiplomacy
+unlock avas_accumulator quest_animalmagnetism
+unlock helm_of_neitiznot quest_fremennikisles
+# The active spellbook (cache varbit spellbook: 0 standard, 1 Ancient Magicks, 2 Lunar, 3 Arceuus), an account var the magic owner reads.
+export spellbook spellbook
+# Wear gates (wiki item pages, "requires completion of ... to wield/wear"), ornament and poison variants included.
+wear dragon_longsword dragon_longsword
+wear dragon_dagger dragon_dagger dragon_dagger_p dragon_dagger_p+ dragon_dagger_p++
+wear dragon_scimitar dragon_scimitar dragon_scimitar_ornament
+wear dragon_battleaxe dragon_battleaxe
+wear dragon_mace dragon_mace
+wear dragon_halberd dragon_halberd
+wear dragon_sq_shield dragon_sq_shield dragon_sq_shield_gold
+wear avas_accumulator anma_30_reward anma_50_reward
+wear helm_of_neitiznot fris_kingly_helm bh_fris_kingly_helm_corrupted

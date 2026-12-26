@@ -1,0 +1,969 @@
+# Death to the Dorgeshuun. Dialogue: wiki Transcript:Death to the Dorgeshuun (truth).
+# Mechanics: cache varbits on varp dttd_base (dttd_main 0..13 = cache endstate, dttd_tour_duke/priest/goblins/citizens/sun/shop,
+# dttd_zanik_in_cellar, dttd_tour_ham_civilians/deacon/johanhus, dttd_ham_trapdoor_state 0 hidden/1 closed/2 open, dttd_zanik_corpse,
+# dttd_collecting_tears) and varp dttd_temp (dttd_guard_1_warned..dttd_guard_5_dead, dttd_mill_guards_dead 0..3).
+# Cache multilocs/multinpcs: dttd_zanik_cellar (dttd_zanik_in_cellar=1), dttd_ham_trapdoor (dttd_ham_trapdoor_state 0..2),
+# dttd_zanik_corpse (dttd_zanik_corpse=1), dttd_zanik_corpse_juna (dttd_main=7), dttd_mill_trapdoor (0..6 closed, 7..15 open),
+# dttd_delivery_dwarf (7..9), dttd_tunnel_mineside/millside (0..12 blocked, 13 open), dttd_maze_guide (Dartog at 13),
+# lost_tribe_mistag/guide (lost_tribe_quest=12 adds Watermill op), dorgesh_zanik (dorgesh_zanik_in_city=1).
+# Stages (dttd_main): 1 started via Mistag (Zanik in cellar), 2 gave Zanik HAM robes (Lumbridge tour: sun, Duke, Aereck, Bob,
+# citizen/Cook/Hans/Donie/Gee, goblins), 3 Zanik mark story told -> infiltrate HAM Hideout (guard, Deacon/Sigmund, Johanhus -> spot
+# hidden trapdoor), 4 pick-lock hidden trapdoor (Thieving 23) -> HAM Storerooms stealth (Agility 23 cracks, 5 guards -> listen at
+# meeting room double doors -> arrested), 5 jailed (Jimmy the Chisel -> escape -> inspect Zanik's corpse outside), 6 carry Zanik's
+# body to Juna in Chasm of Tears, 7 collect 20 Tears of Guthix -> revive Zanik + flashback, 8 infiltrate Watermill in HAM robes
+# (hide Zanik in empty crate), 9 descend Watermill trapdoor with crate into quest cellar (31_79), 10 defeat 3 HAM Guards (unlocks
+# Zanik crossbow distraction -> Sigmund switches to Protect from Missiles) and defeat Sigmund (melee/magic), 11 smash drilling
+# machine -> broken cellar, 12 unblock southern tunnel -> Dorgesh-Kaan council cutscene -> complete (13: 1 QP, 2,000 Thieving XP,
+# 2,000 Ranged XP, Dorgesh-Kaan, Watermill tunnel + Dartog/Kazgar/Mistag, HAM Storerooms, Molanisks slayer).
+quest quest_deathtothedorgeshuun
+unlock dorgesh_kaan quest_deathtothedorgeshuun
+var dttd_tears 2
+world ham_shirt ham_robe ham_hood ham_cloak ham_badge ham_gloves ham_boots
+world lit_black_candle lit_candle torch_lit oil_lamp_lit candle_lantern_lit candle_lantern_black_lit oil_lantern_lit
+world bullseye_lantern_lit tog_sapphire_lantern_lit cave_goblin_mining_helmet_lit
+
+objset dttd_lights lit_black_candle lit_candle torch_lit oil_lamp_lit candle_lantern_lit candle_lantern_black_lit oil_lantern_lit bullseye_lantern_lit tog_sapphire_lantern_lit cave_goblin_mining_helmet_lit
+
+area dttd_lumb_sun 3217 3209 3236 3229 0
+area dttd_lumb_goblins 3242 3222 3263 3255 0
+area dttd_ham_deacon_area 3162 9626 3168 9632 0
+area dttd_ham_rubble_area 3164 9620 3169 9624 0
+area dttd_ham_surface_area 3158 3242 3169 3255 0
+area dttd_mill_boss_area 1995 5082 2015 5094 0
+area dttd_mill_quest_cellar 1994 5074 2028 5094 0
+area dttd_tog_inside 3253 9514 3261 9520 2
+
+on talk dttd_zanik_marked -> dttd_zanik_cellar_talk
+on talk favour_guard_male_no_beard -> dttd_ham_guard_talk
+on talk favour_guard_male_bearded -> dttd_ham_guard_talk
+on talk favour_guard_long_beard -> dttd_ham_guard_talk
+on talk favour_johanhus_ulsbrecht -> dttd_johanhus
+on talk favour_jimmy -> dttd_jimmy
+on oploc dttd_ham_trapdoor_closed "Open" -> dttd_ham_td_open
+on oploc dttd_ham_trapdoor_closed "Pick-lock" -> dttd_ham_td_pick
+on oploc dttd_ham_trapdoor_open "Climb-down" -> dttd_ham_td_down
+on opnpc dttd_ham_guard_1_postquest "Talk-to" -> dttd_sr_guard1
+on opnpc dttd_ham_guard_2_postquest "Talk-to" -> dttd_sr_guard2
+on opnpc dttd_ham_guard_3_postquest "Talk-to" -> dttd_sr_guard3
+on opnpc dttd_ham_guard_4_postquest "Talk-to" -> dttd_sr_guard4
+on opnpc dttd_ham_guard_5_postquest "Talk-to" -> dttd_sr_guard5
+on oploc poordoor_double_inner "Open" at 2571 5204 0 -> dttd_meeting_door
+on oploc poordoor_doubler_inner "Open" at 2572 5204 0 -> dttd_meeting_door
+on oploc dttd_zanik_dead_body "Inspect" -> dttd_inspect_corpse
+on opheld dttd_dead_zanik "Drop" -> dttd_no_drop_zanik
+on talk dttd_delivery_dwarf_there -> dttd_dwarf
+on oploc dttd_machine_parts_crate_small_full "Search" -> dttd_zanik_crate_search
+on oploc dttd_mill_trapdoor_closed "Open" -> dttd_mill_td_closed
+on oploc dttd_mill_trapdoor_open "Go-down" -> dttd_mill_td_down
+on oploc dttd_ladder_up_out_of_mill_basement "Climb-up" -> dttd_mill_ladder_up
+on talk dttd_zanik_follower_showdown -> dttd_zanik_showdown_talk
+on hitnpc dttd_sigmund_melee -> dttd_sigmund_immune
+on hitnpc dttd_sigmund_ranged -> dttd_sigmund_immune
+on hitnpc dttd_sigmund_magic -> dttd_sigmund_immune
+on hitnpc dttd_sigmund_ranged_vs_zanik -> dttd_sigmund_vs_zanik_hit
+on kill dttd_ham_guard_mill -> dttd_mill_guard_kill
+on kill dttd_sigmund_ranged_vs_zanik -> dttd_sigmund_kill
+on oploc dttd_drilling_machine "Smash" -> dttd_smash_machine
+on oploc dttd_cave_entrance_millside_blocked "Unblock" -> dttd_unblock_tunnel
+on oploc dttd_cave_entrance_millside_open "Squeeze-through" -> dttd_tunnel_to_mines
+on oploc dttd_cave_entrance_hamside_open "Squeeze-through" -> dttd_tunnel_to_mill
+on oploc cave_goblin_city_doorr "Open" -> dttd_city_door
+on oploc cave_goblin_city_doorl "Open" -> dttd_city_door
+on opnpc lost_tribe_mistag_3ops "Watermill" -> dttd_guide_watermill
+on opnpc lost_tribe_guide_3ops "Watermill" -> dttd_guide_watermill
+on talk dttd_maze_guide_there -> dttd_dartog_talk
+on opnpc dttd_maze_guide_there "Mines" -> dttd_dartog_mines
+on opnpc dttd_maze_guide_there "Cellar" -> dttd_dartog_cellar
+on talk dorgesh_urtaq -> dttd_urtag_talk
+on talk dorgesh_zanik_there -> dttd_zanik_city_talk
+on enter dttd_lumb_sun -> dttd_enter_sun
+on enter dttd_lumb_goblins -> dttd_enter_goblins
+on enter dttd_ham_deacon_area -> dttd_enter_deacon
+on enter dttd_ham_rubble_area -> dttd_enter_rubble
+on enter dttd_ham_surface_area -> dttd_enter_ham_surface
+on enter dttd_mill_boss_area -> dttd_enter_mill_boss
+
+# ---- Mistag Start (branched from the_lost_tribe.qst) ----
+
+dttd_mistag_menu:
+  npc "It is good to see you again! The Dorgeshuun Council would like to ask a favour of you, if you are interested?"
+  menu "Select an option"
+    "What is this favour?" -> dttd_mistag_favour
+    "Can I sell you some ore?" -> tlt_mistag_sell
+    "Why do the Dorgeshuun live underground?" -> tlt_mistag_why
+    "What happened to your arm?" -> tlt_mistag_arm
+    "Can you show me the way out of the mines?" -> tlt_mistag_out
+
+dttd_mistag_favour:
+  player "What is this favour?"
+  npc "Surface-dwellers have been visiting the mines for some time now, but no Dorgeshuun has yet visited the surface."
+  npc "We are curious about the surface, and we are also worried about the dangers it poses. We know that Lumbridge is friendly but we are worried that the HAM group may be plotting against us."
+  npc "We are planning to send an agent to the surface and we would like you to act as a guide."
+  menu "Start the Death to the Dorgeshuun quest?"
+    "Yes." -> dttd_mistag_yes
+    "No." -> dttd_mistag_no
+
+dttd_mistag_no:
+  player "I'm too busy."
+  npc "Oh dear! Our agent is ready, but the Council will not let an expedition go ahead without a guide. If you reconsider, please let me know!"
+  end
+
+dttd_mistag_yes:
+  player "I'll act as a guide."
+  set progress 1
+  set dttd_zanik_in_cellar 1
+  npc "Thank you!"
+  npc "In order to get into the HAM base undetected you will both need to go in disguise. You should get two full sets of HAM robes. Once you have them, our agent will meet you in the cellar of Lumbridge castle."
+  end
+
+# ---- Zanik in Lumbridge Castle Cellar ----
+
+dttd_zanik_cellar_talk:
+  if var progress == 1 -> dttd_zanik_s1
+  if var progress == 2 -> dttd_zanik_s2
+  if var progress == 3 -> dttd_zanik_s3
+  if var progress == 4 -> dttd_zanik_s4
+  if var progress == 8 -> dttd_zanik_s8
+  if var progress == 9 -> dttd_zanik_s8
+  npc "Good luck!"
+  end
+
+dttd_zanik_s1:
+  npc "Hi! Have you got our disguises yet?"
+  if has ham_shirt 2 -> dttd_chk_robe
+  if worn ham_shirt & has ham_shirt 1 -> dttd_chk_robe
+  goto dttd_zanik_need_robes
+
+dttd_chk_robe:
+  if has ham_robe 2 -> dttd_chk_hood
+  if worn ham_robe & has ham_robe 1 -> dttd_chk_hood
+  goto dttd_zanik_need_robes
+
+dttd_chk_hood:
+  if has ham_hood 2 -> dttd_chk_cloak
+  if worn ham_hood & has ham_hood 1 -> dttd_chk_cloak
+  goto dttd_zanik_need_robes
+
+dttd_chk_cloak:
+  if has ham_cloak 2 -> dttd_chk_badge
+  if worn ham_cloak & has ham_cloak 1 -> dttd_chk_badge
+  goto dttd_zanik_need_robes
+
+dttd_chk_badge:
+  if has ham_badge 2 -> dttd_chk_gloves
+  if worn ham_badge & has ham_badge 1 -> dttd_chk_gloves
+  goto dttd_zanik_need_robes
+
+dttd_chk_gloves:
+  if has ham_gloves 2 -> dttd_chk_boots
+  if worn ham_gloves & has ham_gloves 1 -> dttd_chk_boots
+  goto dttd_zanik_need_robes
+
+dttd_chk_boots:
+  if has ham_boots 2 -> dttd_zanik_give_robes
+  if worn ham_boots & has ham_boots 1 -> dttd_zanik_give_robes
+  goto dttd_zanik_need_robes
+
+dttd_zanik_need_robes:
+  menu "Select an option"
+    "Not yet." -> dttd_zanik_not_yet
+    "Where do I get the robes?" -> dttd_zanik_where_robes
+    "Aren't you scared of the surface?" -> dttd_zanik_scared
+    "What's that mark on your forehead?" -> dttd_zanik_mark_early
+
+dttd_zanik_not_yet:
+  player "Not yet."
+  npc "I'm so looking forward to seeing the surface. But the Council insists that I get the disguise first."
+  end
+
+dttd_zanik_where_robes:
+  player "Where do I get the robes?"
+  npc "How should I know? You're the surface-dweller! Maybe you could steal them from the HAM people or something."
+  npc "We'll need two sets of full robes: shirt, robe, hood, cloak, gloves, boots and badge."
+  end
+
+dttd_zanik_scared:
+  player "Aren't you scared of the surface?"
+  npc "Well... a bit. All our legends say it's a terrible place. But I've always wondered what's beyond the next cave! The surface is a whole new world to explore, and I can't wait!"
+  end
+
+dttd_zanik_mark_early:
+  player "What's that mark on your forehead?"
+  npc "To be honest I don't know. If you don't mind, I'd rather not talk about it now. Maybe once you've shown me some of the surface."
+  end
+
+dttd_zanik_give_robes:
+  player "Yes, I have two sets of robes!"
+  npc "Pleased to meet you! I'm Zanik of the Dorgeshuun!"
+  npc "All right, let's go! I can't wait to see all around Lumbridge!"
+  take ham_shirt 1
+  take ham_robe 1
+  take ham_hood 1
+  take ham_cloak 1
+  take ham_badge 1
+  take ham_gloves 1
+  take ham_boots 1
+  set progress 2
+  mesbox "Zanik takes a set of H.A.M. robes from you."
+  end
+
+# ---- Stage 2: Tour of Lumbridge ----
+
+dttd_enter_sun:
+  ifnot var progress == 2 -> end
+  if var dttd_tour_sun == 1 -> end
+  set dttd_tour_sun 1
+  npc dttd_zanik_marked "So this is the surface! What's that? The giant light?"
+  player "That's the sun."
+  npc dttd_zanik_marked "It's so bright! I can't look at it! For generations my people have lived with rock over our heads. But now I can see the sky!"
+  end
+
+dttd_duke_tour:
+  set dttd_tour_duke 1
+  npc "It's good to see a visitor from the Dorgeshuun! I am Duke Horacio."
+  npc dttd_zanik_marked "I'm Zanik of the Dorgeshuun! Headman Ur-Tag sends his greetings."
+  npc "Tell Ur-Tag that he is welcome here, and I hope our peoples remain friends."
+  end
+
+dttd_aereck_tour:
+  set dttd_tour_priest 1
+  npc "Welcome to the church of holy Saradomin. Ah, a visitor from the Dorgeshuun!"
+  npc dttd_zanik_marked "Wait - you're a priest of a god? That's strange, you seem friendly. I thought servants of gods would be much more aggressive."
+  npc "Saradomin is a god of wisdom and order. You are welcome in this church."
+  end
+
+dttd_bob_tour:
+  set dttd_tour_shop 1
+  npc "What's this? A cave goblin in my shop?"
+  npc dttd_zanik_marked "I promised Tignik I would bring back a souvenir from the surface. This 'wood' is an odd material - heavier than bone, but not as brittle. It would be good for making crossbows out of!"
+  npc "Well, if you've got coins, you're as good a customer as anyone."
+  end
+
+dttd_cook_tour:
+  set dttd_tour_citizens 1
+  npc "Oh my! Is that one of the cave goblins from the cellar?"
+  npc dttd_zanik_marked "I'm Zanik of the Dorgeshuun! You make food for the whole castle?"
+  npc "Indeed I do! Tell your people they're welcome in my kitchen anytime."
+  end
+
+dttd_hans_tour:
+  set dttd_tour_citizens 1
+  npc "A cave goblin! You're one of the Dorgeshuun from beneath the cellar, aren't you?"
+  npc dttd_zanik_marked "I'm Zanik of the Dorgeshuun! I'm taking a tour of the surface."
+  npc "It's odd seeing a goblin wandering around Lumbridge, but the Duke signed a peace treaty with you."
+  end
+
+dttd_citizen_tour:
+  set dttd_tour_citizens 1
+  npc "Eeek! What is it? A cave goblin?"
+  npc dttd_zanik_marked "I'm Zanik of the Dorgeshuun!"
+  npc "It's all very well the duke signing a peace treaty with those creatures, but wandering around the surface?"
+  npc dttd_zanik_marked "Stop talking about me like I'm not here!"
+  end
+
+dttd_enter_goblins:
+  ifnot var progress == 2 -> end
+  if var dttd_tour_goblins == 1 -> end
+  set dttd_tour_goblins 1
+  npc dttd_zanik_marked "Those poor goblins. It's hard to believe I'm the same species as them. No wonder the HAM people hate us if they assume we're like them."
+  end
+
+dttd_zanik_s2:
+  npc "What are we waiting for? Let's explore Lumbridge!"
+  menu "Select an option"
+    "Have you seen enough of Lumbridge yet?" -> dttd_zanik_enough
+    "Will you tell me about the mark on your forehead?" -> dttd_zanik_mark_wait
+    "Follow me!" -> dttd_zanik_follow
+
+dttd_zanik_mark_wait:
+  player "Will you tell me about the mark on your forehead?"
+  npc "I will tell you, but not just yet. Finish showing me around Lumbridge and then I'll tell you."
+  end
+
+dttd_zanik_follow:
+  player "Follow me!"
+  npc "Okay!"
+  end
+
+dttd_zanik_enough:
+  player "Have you seen enough of Lumbridge yet?"
+  if var dttd_tour_sun == 0 -> dttd_need_sun
+  if var dttd_tour_duke == 0 -> dttd_need_duke
+  if var dttd_tour_citizens == 0 -> dttd_need_citizens
+  if var dttd_tour_priest == 0 -> dttd_need_priest
+  if var dttd_tour_goblins == 0 -> dttd_need_goblins
+  if var dttd_tour_shop == 0 -> dttd_need_shop
+  npc "I think I've seen enough of Lumbridge now. If you like I'll tell you about the mark on my forehead."
+  menu "Select an option"
+    "Yes please!" -> dttd_zanik_mark_story
+    "Maybe later." -> end
+
+dttd_need_sun:
+  npc "Let's go outside the castle! I want to see the sun!"
+  end
+
+dttd_need_duke:
+  npc "Perhaps we could talk to the Duke of Lumbridge. Headman Ur-Tag asked me to give him his regards."
+  end
+
+dttd_need_citizens:
+  npc "You must introduce me to some of the surface people around Lumbridge!"
+  end
+
+dttd_need_priest:
+  npc "Our legends all talk about the gods living on the surface. Is there a priest around here who might know about them?"
+  end
+
+dttd_need_goblins:
+  npc "Are there still goblins living on the surface near Lumbridge? I should see them!"
+  end
+
+dttd_need_shop:
+  npc "I promised Tignik I would bring a souvenir back from the surface. Will you take me to a shop, like Bob's?"
+  end
+
+dttd_zanik_mark_story:
+  player "Yes please!"
+  mesbox "It was about the same time the passage to the surface opened up. Zanik was visiting Juna, the Story-Snake, to drink the Tears of Guthix."
+  npc dttd_zanik_marked "I collected the tears like I had before... and suddenly this mark appeared on my forehead!"
+  npc tog_juna_dummy "It is a sign. The power of the Tears has marked you for a special purpose. That mark will soon fade, but someday it will glow again, and on that day you should return to me."
+  npc dttd_zanik_marked "Ever since then I've wondered what the sign meant. Now let's put on our HAM disguises and go to the HAM hideout!"
+  set progress 3
+  end
+
+# ---- Stage 3: Infiltrating the H.A.M. Hideout ----
+
+dttd_zanik_s3:
+  npc "Put on your full HAM disguise and let's investigate the HAM hideout! Talk to the guards and whoever is in charge."
+  end
+
+dttd_zanik_s4:
+  npc "What are we waiting for? We ought to go down that hidden trapdoor in the HAM hideout and find out where they're making their plans!"
+  end
+
+dttd_ham_guard_talk:
+  if var progress == 3 -> dttd_ham_guard_s3
+  if var progress >= 5 & var progress <= 7 -> dttd_ham_guard_s5
+  npc "Keep your eyes peeled; I've heard there are thieves amongst us!"
+  end
+
+dttd_ham_guard_s3:
+  ifnot worn ham_shirt & worn ham_robe & worn ham_hood & worn ham_cloak & worn ham_badge & worn ham_gloves & worn ham_boots -> dttd_ham_no_disguise
+  npc "Hello, brother, you fit in much better now that you're correctly attired. Is the monster problem very bad where your friend Zanik is from?"
+  npc dttd_zanik_follower_ham "Oh yes. My whole city is overrun by goblins."
+  npc "You know, there are goblins living right underneath Lumbridge! Johanhus doesn't tell his plans to ordinary members like us, but I've heard he and Sigmund are planning something big."
+  npc dttd_zanik_follower_ham "No... I'm sure the threat will be dealt with soon."
+  set dttd_tour_ham_civilians 1
+  end
+
+dttd_ham_no_disguise:
+  npc "You're not even wearing full HAM robes! Get out of here, outsider!"
+  end
+
+dttd_ham_guard_s5:
+  npc "Did you hear? They caught a goblin spy down in the store rooms! Sigmund and some of the guys took it upstairs and dealt with it."
+  end
+
+dttd_enter_deacon:
+  ifnot var progress == 3 -> end
+  if var dttd_tour_ham_deacon == 1 -> end
+  ifnot worn ham_shirt & worn ham_robe & worn ham_hood & worn ham_cloak & worn ham_badge & worn ham_gloves & worn ham_boots -> end
+  set dttd_tour_ham_deacon 1
+  npc dttd_zanik_follower_ham "Listen to what that speaker's saying! They're just sitting there while he fills their minds with hate!"
+  end
+
+dttd_sigmund_ham:
+  npc "So you've brought a friend down here to mock me? Well soon I will be the one mocking you!"
+  npc dttd_zanik_follower_ham "Is that Sigmund? The one who tried to start the war between Lumbridge and the cave goblins?"
+  npc "Yes, I am! Soon Johanhus and I will be meeting to discuss the details. And there's nothing you can do about it!"
+  set dttd_tour_ham_deacon 1
+  end
+
+dttd_johanhus:
+  if var progress == 3 -> dttd_johanhus_s3
+  if var progress >= 5 & var progress <= 7 -> dttd_johanhus_s5
+  npc "Welcome... to our organisation... Ours is a fight for humanity in all its shapes and forms."
+  end
+
+dttd_johanhus_s3:
+  ifnot worn ham_shirt & worn ham_robe & worn ham_hood & worn ham_cloak & worn ham_badge & worn ham_gloves & worn ham_boots -> dttd_ham_no_disguise
+  npc "Welcome brother... to our organisation... Ours is a fight for humanity in all its shapes and forms..."
+  menu "Select an option"
+    "Are you planning to do anything about the cave goblins?" -> dttd_johanhus_goblins
+    "Ok, thanks." -> end
+
+dttd_johanhus_goblins:
+  player "Are you planning to do anything about the cave goblins?"
+  npc "You should know, brother... we don't let ordinary members in on all our plans... but rest assured those foul creatures will be dealt with very soon!"
+  player "Can't you please tell me?"
+  npc "No! That kind of information is for only senior members of the group. Ordinary members like you must learn to trust your leaders."
+  set dttd_tour_ham_johanhus 1
+  end
+
+dttd_johanhus_s5:
+  npc "So, you got out of the cell? No matter... your goblin friend has already been dealt with... and Sigmund is on his way to deal with the rest of her foul brood!"
+  end
+
+dttd_enter_rubble:
+  ifnot var progress == 3 -> end
+  if var dttd_tour_ham_civilians == 0 -> end
+  if var dttd_tour_ham_johanhus == 0 -> end
+  ifnot worn ham_shirt & worn ham_robe & worn ham_hood & worn ham_cloak & worn ham_badge & worn ham_gloves & worn ham_boots -> end
+  set dttd_ham_trapdoor_state 1
+  set progress 4
+  npc dttd_zanik_follower_ham "Look, there! Over there. There's a trapdoor hidden by dirt."
+  player "You cave goblins must have better eyesight than humans. I would never have noticed it without you!"
+  end
+
+# ---- Stage 4: Hidden Trapdoor & H.A.M. Storerooms Stealth ----
+
+dttd_ham_td_open:
+  mes "The trapdoor is locked. Try picking the lock."
+  end
+
+dttd_ham_td_pick:
+  if stat thieving < 23 -> dttd_ham_td_low
+  delay 2
+  set dttd_ham_trapdoor_state 2
+  xp thieving 3.8
+  mes "You pick the lock and open the hidden trapdoor."
+  end
+
+dttd_ham_td_low:
+  mesbox "You need a Thieving level of 23 in order to pick the lock of that trapdoor."
+  npc dttd_zanik_follower_ham "Can't you get it open? You'd better get some thieving training done."
+  end
+
+dttd_ham_td_down:
+  delay 0
+  tele 2568 5185 0
+  ifnot var progress == 4 -> end
+  npc dttd_zanik_follower_ham "The room where the HAM members make their plans must be down here somewhere. We've got to get past the guards without getting caught!"
+  end
+
+dttd_sr_guard1:
+  ifnot var progress == 4 -> dttd_sr_guard_post
+  if var dttd_guard_1_dead == 1 -> dttd_sr_guard_already
+  if var dttd_guard_1_warned == 0 -> dttd_sr_g1_warn
+  npc "Hey! Where do you think you're going? Uh!"
+  set dttd_guard_1_dead 1
+  npc dttd_zanik_follower_ham "We can get through this if we work together. Squeeze through the crack in the wall to the west, and distract the other guards so I can shoot them from behind!"
+  end
+
+dttd_sr_g1_warn:
+  set dttd_guard_1_warned 1
+  npc "Hey! Ordinary members aren't allowed here! Go back upstairs and I'll say nothing about it."
+  npc dttd_zanik_follower_ham "*whispers* Get him to turn his back on me! Talk to him again while I line up my shot."
+  end
+
+dttd_sr_guard3:
+  ifnot var progress == 4 -> dttd_sr_guard_post
+  if var dttd_guard_1_dead == 0 -> dttd_sr_caught
+  if var dttd_guard_3_dead == 1 -> dttd_sr_guard_already
+  npc "Hey! What are you-- Unk!"
+  set dttd_guard_3_dead 1
+  npc dttd_zanik_follower_ham "Thanks! That's two down! Now distract the patrolling guard to the north!"
+  end
+
+dttd_sr_guard2:
+  ifnot var progress == 4 -> dttd_sr_guard_post
+  if var dttd_guard_3_dead == 0 -> dttd_sr_caught
+  if var dttd_guard_2_dead == 1 -> dttd_sr_guard_already
+  npc dttd_zanik_follower_ham "I'll take care of the patrolling guard! Just tell me when his back is to us..."
+  menu "Select an option"
+    "Now!" -> dttd_sr_g2_now
+    "Wait a moment." -> end
+
+dttd_sr_g2_now:
+  player "Now!"
+  set dttd_guard_2_dead 1
+  npc dttd_zanik_follower_ham "We got him! Three down, two more to go. Lure the eastern guard next!"
+  end
+
+dttd_sr_guard4:
+  ifnot var progress == 4 -> dttd_sr_guard_post
+  if var dttd_guard_2_dead == 0 -> dttd_sr_caught
+  if var dttd_guard_4_dead == 1 -> dttd_sr_guard_already
+  npc "You there! You aren't allowed in here! Unk!"
+  set dttd_guard_4_dead 1
+  npc dttd_zanik_follower_ham "Another one down! Just one guard left by the meeting room door!"
+  end
+
+dttd_sr_guard5:
+  ifnot var progress == 4 -> dttd_sr_guard_post
+  if var dttd_guard_4_dead == 0 -> dttd_sr_caught
+  if var dttd_guard_5_dead == 1 -> dttd_sr_guard_already
+  npc "Hey! You there! Uh!"
+  set dttd_guard_5_dead 1
+  npc dttd_zanik_follower_ham "That's the last of them! Now let's listen at the double doors to hear what's happening in the meeting room!"
+  end
+
+dttd_sr_caught:
+  npc "Hey! You aren't allowed down here! Guards!"
+  set dttd_guard_1_warned 0
+  set dttd_guard_1_dead 0
+  set dttd_guard_2_dead 0
+  set dttd_guard_3_dead 0
+  set dttd_guard_4_dead 0
+  set dttd_guard_5_dead 0
+  tele 3184 9611 0
+  npc dttd_zanik_follower_ham "Wake up! The guards caught you, but I managed to slip away. Pick the lock on the cell door and let's try again!"
+  end
+
+dttd_sr_guard_already:
+  mes "Zanik has already knocked this guard out of the way."
+  end
+
+dttd_sr_guard_post:
+  npc "Ordinary members aren't supposed to loiter in the storerooms."
+  end
+
+dttd_meeting_door:
+  if var progress >= 5 -> dttd_meeting_door_pass
+  ifnot var progress == 4 -> dttd_meeting_door_pass
+  if var dttd_guard_5_dead == 0 -> dttd_meeting_door_guards
+  mesbox "You listen at the door..."
+  player "I can't hear anything."
+  npc dttd_zanik_follower_ham "Shh! I can hear them. They're saying something about... a machine... Oh! Oh no!"
+  player "What are they saying?"
+  npc dttd_zanik_follower_ham "We've got to do something! They're going to--"
+  npc dttd_ham_guard_extra "Got you, you spy!"
+  set progress 5
+  set dttd_zanik_in_cellar 0
+  set dttd_zanik_corpse 1
+  tele 3184 9611 0
+  player "Oww... my head... Zanik? Where's Zanik?"
+  end
+
+dttd_meeting_door_guards:
+  npc dttd_zanik_follower_ham "We can't listen at the door while the guards are still watching! Deal with all five guards first."
+  end
+
+dttd_meeting_door_pass:
+  pass
+  end
+
+# ---- Stage 5 & 6: Jail, Jimmy the Chisel, Zanik's Corpse, Juna ----
+
+dttd_jimmy:
+  if var progress == 5 -> dttd_jimmy_s5
+  npc "Hello mate! Keep your nose clean."
+  end
+
+dttd_jimmy_s5:
+  npc "Hello mate!"
+  player "Did you see what happened to my friend?"
+  npc "There was a lot of commotion when they dragged you in here. There was someone else, she was struggling like anything. They said they'd take her outside. Dunno what happened to her then."
+  player "Oh no! I've got to find her!"
+  end
+
+dttd_enter_ham_surface:
+  ifnot var progress == 6 -> end
+  if has dttd_dead_zanik -> end
+  if var dttd_zanik_corpse == 1 -> end
+  set dttd_zanik_corpse 1
+  end
+
+dttd_inspect_corpse:
+  if var progress < 5 -> end
+  if has dttd_dead_zanik -> end
+  player "Zanik? Are you okay? Zanik!"
+  mesbox "Zanik is not breathing..."
+  objbox dttd_dead_zanik "But you notice that the mark on her forehead is glowing brightly."
+  player "Juna told Zanik that when the mark glowed again she should go to see her. Perhaps I should take Zanik's body to Juna."
+  if slots < 1 -> dttd_corpse_nospace
+  give dttd_dead_zanik 1
+  set dttd_zanik_corpse 0
+  if var progress == 5 -> dttd_corpse_adv
+  objbox dttd_dead_zanik "You pick up Zanik's body."
+  end
+
+dttd_corpse_adv:
+  set progress 6
+  objbox dttd_dead_zanik "You pick up Zanik's body."
+  end
+
+dttd_corpse_nospace:
+  player "I'll have to free up an inventory slot first."
+  end
+
+dttd_no_drop_zanik:
+  player "I can't just leave Zanik's body lying around! I should take her to Juna."
+  end
+
+# ---- Stage 6 & 7: Juna & Tears of Guthix Revival ----
+
+dttd_juna:
+  if in dttd_tog_inside -> dttd_juna_leave
+  if var progress == 6 -> dttd_juna_s6
+  if var progress == 7 -> dttd_juna_s7
+  npc tog_juna_dummy "Tell me... a story..."
+  end
+
+dttd_juna_leave:
+  npc tog_juna_dummy "Are you ready to leave the cavern?"
+  menu "Select an option"
+    "Yes, let me out." -> dttd_juna_out
+    "No, I'll stay." -> end
+
+dttd_juna_out:
+  tele 3251 9517 2
+  end
+
+dttd_juna_s6:
+  ifnot has dttd_dead_zanik -> dttd_juna_need_body
+  npc tog_juna_dummy "Tell me... a story..."
+  player "Zanik is dead!"
+  npc tog_juna_dummy "That cannot be. She had not yet returned to learn of her destiny. The mark that the tears gave her had not begun to glow again."
+  player "It's glowing now. Look."
+  take dttd_dead_zanik 1
+  set progress 7
+  set dttd_tears 0
+  objbox dttd_dead_zanik "You lay Zanik's corpse in front of Juna."
+  npc tog_juna_dummy "Zanik's death was premature. The gods will allow it to be reversed. You must collect twenty blue tears using Zanik's tear-bowl."
+  goto dttd_juna_ready_menu
+
+dttd_juna_need_body:
+  npc tog_juna_dummy "Bring Zanik's body to me if her mark is glowing."
+  end
+
+dttd_juna_s7:
+  npc tog_juna_dummy "You must collect twenty blue tears using Zanik's tear-bowl to restore Zanik to life. Are you ready?"
+  goto dttd_juna_ready_menu
+
+dttd_juna_ready_menu:
+  menu "Enter the Tears of Guthix cavern?"
+    "Yes." -> dttd_juna_enter
+    "No." -> end
+
+dttd_juna_enter:
+  player "Yes."
+  set dttd_collecting_tears 1
+  npc tog_juna_dummy "Twenty tears should be sufficient. Collect twenty blue tears from the weeping walls."
+  tele 3256 9517 2
+  end
+
+dttd_collect_tears:
+  ifnot var progress == 7 -> dttd_tears_other
+  delay 2
+  if var dttd_tears == 0 -> dttd_tears_half
+  set dttd_tears 2
+  set dttd_collecting_tears 0
+  set progress 8
+  set dttd_zanik_in_cellar 1
+  mes "You have collected twenty tears."
+  tele 3251 9517 2
+  player "I have the Tears."
+  npc tog_juna_dummy "Then I will call upon their power."
+  mesbox "Zanik hovers in the air before returning to life."
+  npc dttd_zanik_marked "Uuuhhh! They killed me, didn't they?"
+  player "Yes. Juna brought you back from the dead."
+  npc tog_juna_dummy "Listen to me, Zanik. You are marked for a special purpose, and you have been granted new life so that you can carry it out. Your destiny is to lead all goblins into a new age. Today you must hurry to foil the plot that threatens your home!"
+  npc dttd_zanik_marked "The plot! I've got to tell you what I heard outside the meeting room!"
+  mesbox "~ Flashback: The H.A.M. Council Meeting ~"
+  npc dttd_cutscene_sigmund "Good news, brothers! Our tunnel from the water mill cellar has reached the cave goblin tunnels, and the last shipment of machinery is on its way from Keldagrim."
+  npc dttd_cutscene_sigmund "Soon the mighty River Lum will wash away those evil goblins forever! Death to the Dorgeshuun!"
+  npc dttd_zanik_marked "Let's go! We've got to get to the Lumbridge water mill in our HAM disguises and foil Sigmund's plan!"
+  end
+
+dttd_tears_half:
+  set dttd_tears 1
+  mes "You collect ten blue tears in Zanik's bowl. Collect ten more!"
+  end
+
+dttd_tears_other:
+  mes "Juna has not granted you permission to collect the Tears of Guthix right now."
+  end
+
+# ---- Stage 8 & 9: Infiltrating the Lumbridge Watermill ----
+
+dttd_zanik_s8:
+  npc "Quick! Put on your HAM disguise and let's go to the Lumbridge water mill to stop Sigmund from destroying my home!"
+  end
+
+dttd_dwarf:
+  if worn ham_shirt & worn ham_robe & worn ham_hood & worn ham_cloak & worn ham_badge & worn ham_gloves & worn ham_boots -> dttd_dwarf_ham
+  npc "Move along! These crates are private business."
+  end
+
+dttd_dwarf_ham:
+  npc "Oh, it's another one of you funny people. Okay, grab one of the crates and take it downstairs. Your boss Sigmund is waiting for you slackers."
+  end
+
+dttd_zanik_crate_search:
+  if var progress == 8 -> dttd_crate_hide
+  if var progress == 9 -> dttd_crate_reget
+  mes "The crate is full of machine parts."
+  end
+
+dttd_crate_reget:
+  if has dttd_zanik_crate -> dttd_crate_have
+  if worn dttd_zanik_crate -> dttd_crate_have
+  goto dttd_crate_hide
+
+dttd_crate_have:
+  mes "Zanik is already hiding in your crate."
+  end
+
+dttd_crate_hide:
+  npc dttd_zanik_marked "Are you thinking what I'm thinking?"
+  menu "Select an option"
+    "I don't know, what are you thinking?" -> dttd_crate_plan
+    "I doubt it." -> end
+
+dttd_crate_plan:
+  player "I don't know, what are you thinking?"
+  npc dttd_zanik_marked "I could hide in one of those crates, and then you could carry me downstairs as if you were carrying some of the machinery."
+  menu "Put Zanik in the crate?"
+    "Good idea." -> dttd_crate_yes
+    "Not now." -> end
+
+dttd_crate_yes:
+  if slots < 1 -> dttd_nospace
+  give dttd_zanik_crate 1
+  set progress 9
+  objbox dttd_zanik_crate "Zanik climbs into the crate and you pick it up."
+  end
+
+dttd_nospace:
+  mes "You don't have enough inventory space."
+  end
+
+dttd_mill_td_closed:
+  mes "The trapdoor is locked tight."
+  end
+
+dttd_mill_td_down:
+  if var progress >= 12 -> dttd_mill_td_main
+  if var progress == 10 -> dttd_mill_td_reenter
+  if var progress == 11 -> dttd_mill_td_reenter
+  ifnot worn ham_shirt & worn ham_robe & worn ham_hood & worn ham_cloak & worn ham_badge & worn ham_gloves & worn ham_boots -> dttd_mill_no_disguise
+  if has dttd_zanik_crate -> dttd_mill_enter_inv
+  if worn dttd_zanik_crate -> dttd_mill_enter_worn
+  npc dttd_delivery_dwarf_there "Hey! What do you think you're doing going down there empty-handed? Get a crate and carry it down!"
+  end
+
+dttd_mill_no_disguise:
+  npc dttd_delivery_dwarf_there "Where do you think you're going? Only people helping assemble the machine are allowed down there!"
+  end
+
+dttd_mill_enter_inv:
+  take dttd_zanik_crate 1
+  goto dttd_mill_enter_go
+
+dttd_mill_enter_worn:
+  take_worn dttd_zanik_crate
+  goto dttd_mill_enter_go
+
+dttd_mill_enter_go:
+  set progress 10
+  set dttd_zanik_in_cellar 0
+  set dttd_mill_guards_dead 0
+  tele 2023 5087 0
+  npc dttd_zanik_follower_showdown "It worked! Now let's head into the west room and deal with Sigmund!"
+  end
+
+dttd_mill_td_reenter:
+  tele 2023 5087 0
+  end
+
+dttd_mill_td_main:
+  tele 3239 9695 0
+  end
+
+dttd_mill_ladder_up:
+  despawn dttd_zanik_follower_showdown
+  despawn dttd_ham_guard_mill
+  despawn dttd_sigmund_melee
+  despawn dttd_sigmund_ranged
+  despawn dttd_sigmund_magic
+  despawn dttd_sigmund_ranged_vs_zanik
+  tele 3230 3285 0
+  end
+
+# ---- Stage 10 & 11: Boss Fight (Sigmund & 3 Guards) + Drilling Machine ----
+
+dttd_enter_mill_boss:
+  ifnot var progress == 10 -> end
+  if npc_near dttd_sigmund_melee 20 -> end
+  if npc_near dttd_sigmund_ranged 20 -> end
+  if npc_near dttd_sigmund_magic 20 -> end
+  if npc_near dttd_sigmund_ranged_vs_zanik 20 -> end
+  spawn dttd_zanik_follower_showdown 2005 5087 0
+  if var dttd_mill_guards_dead >= 3 -> dttd_spawn_sig_alone
+  spawn dttd_sigmund_melee 2001 5088 0
+  spawn dttd_ham_guard_mill 2002 5086 0
+  spawn dttd_ham_guard_mill 2002 5088 0
+  spawn dttd_ham_guard_mill 2003 5087 0
+  npc dttd_sigmund_mill "You and your goblin friend have interfered for the last time! Guards, kill them!"
+  npc dttd_zanik_follower_showdown "I won't let you destroy my home, Sigmund! Take out his guards first so I can distract him with my crossbow!"
+  end
+
+dttd_spawn_sig_alone:
+  spawn dttd_sigmund_ranged_vs_zanik 2001 5088 0
+  npc dttd_zanik_follower_showdown "Now let's finish off Sigmund! I'll keep him praying against ranged attacks!"
+  end
+
+dttd_zanik_showdown_talk:
+  if var progress == 11 -> dttd_zanik_smash_hint
+  npc "Let's get them! Defeat the guards first, then attack Sigmund with melee or magic while I distract him!"
+  end
+
+dttd_zanik_smash_hint:
+  npc "Quick, let's smash that drilling machine before Sigmund returns!"
+  end
+
+dttd_sigmund_immune:
+  nohit
+  if hitstyle magic -> dttd_sig_prot_magic
+  if hitstyle ranged -> dttd_sig_prot_ranged
+  changetype dttd_sigmund_melee
+  mes "Sigmund: Saradomin protect me from melee! Defeat his guards so Zanik can distract him!"
+  end
+
+dttd_sig_prot_magic:
+  changetype dttd_sigmund_magic
+  mes "Sigmund: Saradomin protect me from magic! Defeat his guards so Zanik can distract him!"
+  end
+
+dttd_sig_prot_ranged:
+  changetype dttd_sigmund_ranged
+  mes "Sigmund: Saradomin protect me from ranged! Defeat his guards so Zanik can distract him!"
+  end
+
+dttd_mill_guard_kill:
+  ifnot var progress == 10 -> end
+  if var dttd_mill_guards_dead >= 3 -> end
+  add dttd_mill_guards_dead 1
+  if var dttd_mill_guards_dead < 3 -> end
+  despawn dttd_sigmund_melee
+  despawn dttd_sigmund_ranged
+  despawn dttd_sigmund_magic
+  spawn dttd_sigmund_ranged_vs_zanik 2001 5088 0
+  mes "Zanik shoots Sigmund with her bone crossbow!"
+  mes "Sigmund: Saradomin protect me from this foul goblin! (Sigmund prays Protect from Missiles - attack with melee or magic!)"
+  end
+
+dttd_sigmund_vs_zanik_hit:
+  if hitstyle ranged -> dttd_sig_block_ranged
+  end
+
+dttd_sig_block_ranged:
+  nohit
+  mes "Sigmund's Protect from Missiles blocks your ranged attack!"
+  end
+
+dttd_sigmund_kill:
+  ifnot var progress == 10 -> end
+  set progress 11
+  despawn dttd_ham_guard_mill
+  npc dttd_sigmund_mill "Curse you, and your goblin friend! You win this time, but we will meet again!"
+  npc dttd_zanik_follower_showdown "What happened? He vanished!"
+  player "He must have had a ring of life! It looks like he got away from us this time, Zanik."
+  npc dttd_zanik_follower_showdown "The important thing is we stopped him! Now let's smash that drilling machine and then get back to Dorgesh-Kaan!"
+  end
+
+dttd_smash_machine:
+  if var progress < 11 -> dttd_smash_early
+  if var progress > 11 -> end
+  delay 2
+  locchange dttd_drilling_machine dttd_drilling_machine_broken 8 500
+  despawn dttd_zanik_follower_showdown
+  set progress 12
+  tele 3217 9695 0
+  mes "You smash the drilling machine to pieces!"
+  npc dttd_zanik_marked "Now let's get back to Dorgesh-Kaan to tell them what happened! Follow the tunnel south and unblock the passage to the Dorgeshuun mine."
+  end
+
+dttd_smash_early:
+  mesbox "You should deal with Sigmund first."
+  end
+
+# ---- Stage 12 -> 13: Unblock Tunnel, Dorgesh-Kaan Council & Completion ----
+
+dttd_unblock_tunnel:
+  if var progress < 12 -> dttd_unblock_early
+  npc dttd_zanik_marked "I'll show you the way through to the city. Wait till we tell Mistag about what happened!"
+  mesbox "~ You and Zanik return victorious to the Dorgeshuun mine ~"
+  npc dorgesh_urtaq "Welcome back, Zanik. What have you to report?"
+  npc dttd_zanik_marked "The city is safe! The HAM group was plotting against us, but we stopped them!"
+  npc dorgesh_urtaq "You stopped them this time, but the surface still poses a danger. The council wants you to make a recommendation."
+  npc dttd_zanik_marked "The surface is a strange and wonderful place! We should embrace it, not shut ourselves off! Without our friend here the city would have been destroyed for sure!"
+  npc dorgesh_urtaq "Adventurer, we are in your debt once again. The council has voted that humans from Lumbridge should be allowed into the city. You may now enter Dorgesh-Kaan!"
+  npc dttd_zanik_marked "Thank you for taking me on that adventure! I'll show you how to use the bone crossbow like I promised I would!"
+  mesbox "Zanik shows you how to use the bone crossbow's special attack."
+  npc dttd_zanik_marked "Come find me in the city if you ever want to chat!"
+  tele 3318 9604 0
+  set lost_tribe_quest 12
+  set dorgesh_zanik_in_city 1
+  complete
+  if carries dttd_lights -> end
+  if slots < 1 -> end
+  give torch_lit 1
+  mesbox "Zanik gives you a torch so you can see."
+  end
+
+dttd_unblock_early:
+  mes "The tunnel is blocked."
+  end
+
+# ---- Post-Quest: Dorgesh-Kaan Entrance, Watermill Tunnel, Dartog, Ur-tag & Zanik ----
+
+dttd_city_door:
+  if status quest_deathtothedorgeshuun done -> dttd_city_enter
+  npc cave_goblin_guard1 "Surface-dweller! You may not pass through that door!"
+  ifnot var progress == 2 -> end
+  npc dttd_zanik_marked "I'm sorry. I'd like to show you around the city, but the council has decided not to let any surface-dwellers in yet."
+  end
+
+dttd_city_enter:
+  delay 0
+  tele 2747 5374 0
+  end
+
+dttd_tunnel_to_mines:
+  delay 1
+  tele 3245 9648 0
+  end
+
+dttd_tunnel_to_mill:
+  delay 1
+  tele 3245 9662 0
+  end
+
+dttd_guide_watermill:
+  ifnot carries dttd_lights -> dttd_guide_dark
+  mes "You are guided through the tunnels to the watermill."
+  tele 3245 9648 0
+  end
+
+dttd_guide_dark:
+  npc "You'll need a light source to travel through the tunnels."
+  end
+
+dttd_dartog_talk:
+  npc "Hello, friend! Where would you like me to guide you?"
+  menu "Select an option"
+    "Show me the way to the mines." -> dttd_dartog_mines
+    "Show me the way to the castle cellar." -> dttd_dartog_cellar
+    "Nowhere right now." -> end
+
+dttd_dartog_mines:
+  ifnot carries dttd_lights -> dttd_guide_dark
+  mes "Dartog guides you through the tunnels to the Dorgeshuun mines."
+  tele 3313 9613 0
+  end
+
+dttd_dartog_cellar:
+  ifnot carries dttd_lights -> dttd_guide_dark
+  mes "Dartog guides you through the tunnels to the Lumbridge Castle cellar."
+  tele 3232 9610 0
+  end
+
+dttd_urtag_talk:
+  npc "Welcome to Dorgesh-Kaan, friend! Our city owes you a great debt."
+  end
+
+dttd_zanik_city_talk:
+  npc "Hello again! Welcome to Dorgesh-Kaan! I'm still thinking about what Juna said about my destiny, but I'm glad you're here!"
+  end

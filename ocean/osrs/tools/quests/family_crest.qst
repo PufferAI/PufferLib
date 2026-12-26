@@ -1,0 +1,850 @@
+# Family Crest. Dialogue and mechanics: lostcity-content quest_crest (crest_dimintheis, crest_caleb, crest_man, crest_boot, crest_johnathon,
+# quest_crest.rs2) and areas/area_alkharid gem_trader.rs2 (its crest branch); Chronozon's blasts and death are chronozon.qst's. Progress is
+# lostcity's crestquest: 1 Dimintheis, 2 Caleb's fish asked, 3 Caleb's piece, 4 told of Avan, 5 the gem trader, 6 Avan, 7 Boot, 8 Avan's
+# piece, 9 Johnathon poisoned, 10 cured, 11 done (cache endstate). lostcity's crest_spells_levers_gauntlets bits are server vars: the blasts
+# chronozon.qst's fc_wind..fc_fire, the levers fc_north_room_lever, fc_north_lever, fc_south_lever, the gauntlets fc_cooking,
+# fc_goldsmithing, fc_chaos. Perfect gold ore is the gold rocks' output in the Witchaven Dungeon's room (skill_data/skill_areas.tsv
+# perfect_gold); the perfect bar, ring and necklace are the shared skill rows. The pieces carry lostcity's names: Caleb gives avan_crest,
+# Avan caleb_crest.
+# Not built: the Talk-to of the kebab seller, silk trader and Zeke (their crest lines only), the gem trader's shop from its Talk-to (its Trade
+# op stays), the cache's post-quest Gauntlets op (the 25,000 coin swap, later than lostcity), the levers' look (lostcity loc_change for 500 ticks: a
+# lever keeps its placed look, each Pull flips its var), the non-members message, the bank counted for lost pieces (lostcity
+# obj_gettotal): only the inventory.
+# Rewards: wiki Family Crest, Rewards: 1 QP, steel gauntlets (cache row).
+quest quest_familycrest
+world swordfish bass tuna salmon shrimp perfect_ruby_ring perfect_ruby_necklace 1doseantipoison 2doseantipoison 3doseantipoison 4doseantipoison
+var fc_north_room_lever 1
+var fc_north_lever 1
+var fc_south_lever 1
+var fc_cooking 1
+var fc_goldsmithing 1
+var fc_chaos 1
+reward steel_gauntlets 1
+
+on talk dimintheis -> fc_dimintheis
+on talk caleb_fitzharmon_1op -> fc_caleb
+on talk caleb_fitzharmon_2ops -> fc_caleb
+on talk avan_fitzharmon_man -> fc_avan
+on talk avan_fitzharmon_avan_1op -> fc_avan
+on talk avan_fitzharmon_avan_2ops -> fc_avan
+on talk boot_the_dwarf -> fc_boot
+on talk johnathon_fitzharmon_1op -> fc_johnathon
+on talk johnathon_fitzharmon_2ops -> fc_johnathon
+on usenpc 1doseantipoison johnathon_fitzharmon_1op -> fc_antipoison1
+on usenpc 2doseantipoison johnathon_fitzharmon_1op -> fc_antipoison2
+on usenpc 3doseantipoison johnathon_fitzharmon_1op -> fc_antipoison3
+on usenpc 4doseantipoison johnathon_fitzharmon_1op -> fc_antipoison4
+on usenpc 1doseantipoison johnathon_fitzharmon_2ops -> fc_antipoison1
+on usenpc 2doseantipoison johnathon_fitzharmon_2ops -> fc_antipoison2
+on usenpc 3doseantipoison johnathon_fitzharmon_2ops -> fc_antipoison3
+on usenpc 4doseantipoison johnathon_fitzharmon_2ops -> fc_antipoison4
+on talk gem_trader -> fc_gem_trader
+on oploc leveri "Pull" -> fc_leveri
+on oploc leveri2 "Pull" -> fc_leveri
+on oploc leverg "Pull" -> fc_leverg
+on oploc leverg2 "Pull" -> fc_leverg
+on oploc leverh "Pull" -> fc_leverh
+on oploc leverh2 "Pull" -> fc_leverh
+on oploc famcrest_doorh2g1 "Open" -> fc_door_h2g1
+on oploc famcrest_doorh2 "Open" -> fc_door_h2
+on oploc famcrest_doorg2h1 "Open" -> fc_door_g2h1
+on oploc famcrest_doori2h1 "Open" -> fc_door_i2h1
+on useheld avan_crest caleb_crest -> fc_combine
+on useheld avan_crest johnathon_crest -> fc_combine
+on useheld caleb_crest johnathon_crest -> fc_combine
+
+fc_dimintheis:
+  if var progress >= 11 -> fc_dim_gauntlets
+  if var progress == 1 -> fc_dim_where_caleb
+  if var progress > 2 -> fc_dim_news
+  npc "Hello. My name is Dimintheis, of the noble family Fitzharmon."
+  menu
+    "Why would a nobleman live in a dump like this?" -> fc_dim_dump
+    "You're rich then? Can I have some money?" -> fc_dim_rich
+    "Hi, I am a bold adventurer." -> fc_dim_adventurer
+
+fc_dim_where_caleb:
+  player "Where did you say I could find your son Caleb again?"
+  npc "The only thing I have heard of my son Caleb is that he is trying to earn his fortune as a great chef in the lands beyond White Wolf Mountain."
+  end
+
+fc_dim_news:
+  if has family_crest -> fc_dim_complete
+  npc "Have you any news on my crest yet?"
+  player "I'm still looking for it."
+  end
+
+fc_dim_dump:
+  player "Why would a nobleman live in a dump like this?"
+  npc "The King has taken my estate from me until such time as I can show my family crest to him."
+  menu
+    "Why would he do that?" -> fc_dim_why
+    "So where is this crest?" -> fc_dim_where
+
+fc_dim_why:
+  player "Why would he do that?"
+  goto fc_dim_lore
+
+fc_dim_lore:
+  npc "Well, there is a long standing rule of chivalry amongst the Varrockian aristocracy, where each noble family is in"
+  npc "possession of a unique crest, which signifies the honour and lineage of the family. More than this however, it also represents the lawful rights of each family"
+  npc "to prove their ownership of their wealth and lands. If the family crest is lost, then the family's estate is handed over to the current monarch until the crest is restored."
+  npc "This dates back to the times when there was much in- fighting amongst the noble families and their clans, and was introduced as a way of reducing the"
+  npc "bloodshed that was devestating the ranks of the ruling classes at that time. When you captured a rival family's clan, you also captured their lands and wealth."
+  goto fc_dim_where
+
+fc_dim_where:
+  player "So where is this crest?"
+  npc "Well, my three sons took it with them many years ago when they rode out to fight in the war against the undead necromancer and his army in"
+  npc "the battle to save Varrock. For many years I had assumed them all dead, as I had heard no word from them, but recently I heard word that my son"
+  npc "Caleb is alive and well, and trying to earn his fortune as a great chef in the lands beyond White Wolf Mountain, although I know not where."
+  menu
+    "Ok, I will help you." -> fc_dim_accept
+    "I'm not interested in that adventure right now." -> fc_dim_decline
+
+fc_dim_accept:
+  set progress 1
+  player "Ok, I will help you."
+  npc "I thank you greatly adventurer! Also... if you find Caleb... please... let him know his father still loves him...."
+  end
+
+fc_dim_decline:
+  player "I'm not interested in that adventure right now."
+  npc "I realise it was a lot to ask of a stranger."
+  end
+
+fc_dim_rich:
+  player "You're rich then? Can I have some money?"
+  npc "Gah! Lousy Beggar! Your sort is what's ruining this great land! Why don't you just go and get a job if you need the money so badly?"
+  end
+
+fc_dim_adventurer:
+  player "Hi, I am a bold adventurer."
+  npc "An adventurer hmmm? How lucky. I may have an adventure for you. I desperately need my family crest returning to me. It is of utmost importance."
+  menu
+    "Why are you so desperate for it?" -> fc_dim_desperate
+    "So where is this crest?" -> fc_dim_where
+    "I'm not interested in that adventure right now." -> fc_dim_decline
+
+fc_dim_desperate:
+  player "Why are you so desperate for it?"
+  goto fc_dim_lore
+
+fc_dim_complete:
+  player "I have retrieved your crest."
+  take family_crest 1
+  set fc_wind 0
+  set fc_water 0
+  set fc_earth 0
+  set fc_fire 0
+  set fc_north_room_lever 0
+  set fc_north_lever 0
+  set fc_south_lever 0
+  complete
+  npc "Adventurer... I can only thank you for your kindness, although the words are insufficient to express the gratitude I feel!"
+  npc "You are truly a hero in every sense, and perhaps your efforts can begin to patch the wounds that have torn this family apart..."
+  npc "I know not how I can adequately reward you for your efforts... although"
+  npc "I do have these mystical gauntlets, a family heirloom that through some power unknown to me, have always returned to the head of the family"
+  npc "whenever lost, or if the owner has died. I will pledge these to you, and if you should lose them return to me, and they will be here."
+  npc "They can also be granted extra powers. Take them to one of my sons, they should be able to imbue them with a skill for you."
+  end
+
+fc_dim_gauntlets:
+  npc "You have my eternal gratitude adventurer, for all you have done in saving my family's honour. Perhaps some day my sons will overcome their differences."
+  if var fc_cooking == 1 -> fc_dim_cooking
+  if var fc_goldsmithing == 1 -> fc_dim_goldsmithing
+  if var fc_chaos == 1 -> fc_dim_chaos
+  if has steel_gauntlets -> end
+  if worn steel_gauntlets -> end
+  ifnot slots >= 1 -> fc_dim_full_steel
+  npc "Your steel gauntlets returned to me through their magic power recently. Would you like them back?"
+  menu
+    "Yes please." -> fc_dim_give_steel
+    "Not right now." -> fc_dim_later
+
+fc_dim_cooking:
+  if has gauntlets_of_cooking -> end
+  if worn gauntlets_of_cooking -> end
+  ifnot slots >= 1 -> fc_dim_full_cooking
+  npc "Your cooking gauntlets returned to me through their magic power recently. Would you like them back?"
+  menu
+    "Yes please." -> fc_dim_give_cooking
+    "Not right now." -> fc_dim_later
+
+fc_dim_goldsmithing:
+  if has gauntlets_of_goldsmithing -> end
+  if worn gauntlets_of_goldsmithing -> end
+  ifnot slots >= 1 -> fc_dim_full_goldsmithing
+  npc "Your goldsmithing gauntlets returned to me through their magic power recently. Would you like them back?"
+  menu
+    "Yes please." -> fc_dim_give_goldsmithing
+    "Not right now." -> fc_dim_later
+
+fc_dim_chaos:
+  if has gauntlets_of_chaos -> end
+  if worn gauntlets_of_chaos -> end
+  ifnot slots >= 1 -> fc_dim_full_chaos
+  npc "Your chaos gauntlets returned to me through their magic power recently. Would you like them back?"
+  menu
+    "Yes please." -> fc_dim_give_chaos
+    "Not right now." -> fc_dim_later
+
+fc_dim_full_steel:
+  npc "Your steel gauntlets returned to me through their magic power recently. Clear some space and you can have them back."
+  end
+
+fc_dim_full_cooking:
+  npc "Your cooking gauntlets returned to me through their magic power recently. Clear some space and you can have them back."
+  end
+
+fc_dim_full_goldsmithing:
+  npc "Your goldsmithing gauntlets returned to me through their magic power recently. Clear some space and you can have them back."
+  end
+
+fc_dim_full_chaos:
+  npc "Your chaos gauntlets returned to me through their magic power recently. Clear some space and you can have them back."
+  end
+
+fc_dim_give_steel:
+  player "Yes please."
+  npc "Here you go."
+  give steel_gauntlets 1
+  end
+
+fc_dim_give_cooking:
+  player "Yes please."
+  npc "Here you go."
+  give gauntlets_of_cooking 1
+  end
+
+fc_dim_give_goldsmithing:
+  player "Yes please."
+  npc "Here you go."
+  give gauntlets_of_goldsmithing 1
+  end
+
+fc_dim_give_chaos:
+  player "Yes please."
+  npc "Here you go."
+  give gauntlets_of_chaos 1
+  end
+
+fc_dim_later:
+  player "Not right now."
+  npc "Well, come back if you change your mind any time. I owe you for your trouble."
+  end
+
+fc_caleb:
+  if var progress == 0 -> fc_caleb_prequest
+  if var progress == 1 -> fc_caleb_start
+  if var progress == 2 -> fc_caleb_fish
+  if var progress == 3 -> fc_caleb_salad
+  if var progress == 4 -> fc_caleb_avan
+  if var progress >= 11 -> fc_caleb_gauntlets
+  goto fc_caleb_pieces
+
+fc_caleb_prequest:
+  npc "Who are you? What are you after?"
+  menu
+    "Nothing, I will be on my way." -> fc_caleb_nothing
+    "I see you are a chef, will you cook me anything?" -> fc_caleb_chef
+
+fc_caleb_start:
+  npc "Who are you? What are you after?"
+  menu
+    "Are you Caleb Fitzharmon?" -> fc_caleb_areyou
+    "Nothing, I will be on my way." -> fc_caleb_nothing
+    "I see you are a chef, will you cook me anything?" -> fc_caleb_chef
+
+fc_caleb_areyou:
+  player "Are you Caleb Fitzharmon?"
+  npc "Why... yes I am, but I don't believe I know you... how did you know my name?"
+  player "I have been sent by your father. He wishes the Fitzharmon Crest be restored."
+  npc "Ah... well... hmmm... yes... I do have a piece of it anyway..."
+  menu
+    "Uh... what happened to the rest of it?" -> fc_caleb_rest
+    "So can I have your bit?" -> fc_caleb_bit
+
+fc_caleb_rest:
+  player "Uh... what happened to the rest of it?"
+  npc "Well... my brothers and I had a slight disagreement about it... we all wanted to be heir to my fathers' lands, and we each ended up with a piece of the crest."
+  npc "None of us wanted to give up our rights to our brothers, so we didn't want to give up our pieces of the crest, but none of us wanted to face our father by"
+  npc "returning to him with an incomplete crest... We each went our seperate ways many years past, none of us seeing our father or willing to give up our fragments."
+  ifnot var progress == 3 -> end
+  player "So do you know where I could find any of your brothers?"
+  npc "Well, we haven't really kept in touch... what with the dispute over the crest and all... I did hear from my brother Avan a while ago though.."
+  set progress 4
+  npc "He said he was on some kind of search for treasure, or gold, or something out in the desert. You might want to ask around there for him."
+  npc "Avan always did have expensive tastes however. You may find he is not prepared to hand over his crest piece to you as easily as I have."
+  end
+
+fc_caleb_bit:
+  player "So can I have your bit?"
+  npc "Well, I am the oldest son, so by the rules of chivalry, I am most entitled to be rightful bearer of the crest."
+  player "It's not really much use without the other fragments is it though?"
+  npc "Well that is true... perhaps it is time to put my pride aside... I'll tell you what: I'm struggling to complete this fish salad of mine,"
+  npc "so if you will assist me in my search for the ingredients, then I will let you take my piece as reward for your assistance."
+  player "So what ingredients are you missing?"
+  npc "I require the following cooked fish: Swordfish, Bass, Tuna, Salmon and Shrimp."
+  menu
+    "Ok, I will get those." -> fc_caleb_will
+    "Why don't you just give me the crest?" -> fc_caleb_why_not
+
+fc_caleb_will:
+  set progress 2
+  player "Ok, I will get those."
+  npc "You will? It would help me a lot!"
+  end
+
+fc_caleb_why_not:
+  player "Why don't you just give me the crest?"
+  set progress 2
+  npc "It's a valuable family heirloom. I think the least you can do is prove you're worthy of it before I hand it over."
+  end
+
+fc_caleb_fish:
+  npc "How is the fish collecting going?"
+  ifnot has swordfish -> fc_caleb_not_all
+  ifnot has bass -> fc_caleb_not_all
+  ifnot has tuna -> fc_caleb_not_all
+  ifnot has salmon -> fc_caleb_not_all
+  ifnot has shrimp -> fc_caleb_not_all
+  player "Got them all with me."
+  mesbox "You exchange the fish for Caleb's piece of the crest."
+  set progress 3
+  take swordfish 1
+  take bass 1
+  take tuna 1
+  take salmon 1
+  take shrimp 1
+  give avan_crest 1
+  menu
+    "Uh... what happened to the rest of it?" -> fc_caleb_rest
+    "Thank you very much!" -> fc_caleb_thanks
+
+fc_caleb_not_all:
+  player "I didn't manage to get them all yet..."
+  npc "Remember, I want the following cooked fish: Swordfish, Bass, Tuna, Salmon, and Shrimp."
+  end
+
+fc_caleb_thanks:
+  player "Thank you very much."
+  npc "You're welcome."
+  end
+
+fc_caleb_salad:
+  npc "Hello again. I'm just putting the finishing touches to my masterful salad."
+  menu
+    "Uh... what happened to the rest of it?" -> fc_caleb_rest
+    "Good luck with that then." -> fc_caleb_luck
+
+fc_caleb_luck:
+  player "Good luck with that then."
+  npc "Luck? LUCK? With my cooking skill, I don't really need LUCK."
+  end
+
+fc_caleb_avan:
+  player "Where did you say I could find Avan again?"
+  npc "Last I heard he was on some stupid treasure hunt out in the desert somewhere. Your best bet is asking around there."
+  goto fc_caleb_pieces
+
+fc_caleb_pieces:
+  npc "How are you doing getting the crest pieces?"
+  if has family_crest -> fc_caleb_got_it
+  if has avan_crest -> fc_caleb_working
+  menu
+    "I am still working on it." -> fc_caleb_working
+    "I have lost the piece you gave me." -> fc_caleb_lost
+
+fc_caleb_got_it:
+  player "I've got it right here!"
+  npc "Excellent work! Please take it to my father immediately."
+  end
+
+fc_caleb_working:
+  player "I am still working on it."
+  npc "Then why are you wasting your time here?"
+  end
+
+fc_caleb_lost:
+  player "I have lost the fragment you gave me..."
+  npc "I have some good news for you then. One of my customers found this on their travels and recognised it as mine and returned it to me here."
+  mesbox "Caleb hands over his crest piece again."
+  give avan_crest 1
+  npc "I suggest you be less careless in the future. The crest is extremely valuable, and utterly irreplaceable."
+  end
+
+fc_caleb_nothing:
+  player "Nothing, I will be on my way."
+  end
+
+fc_caleb_chef:
+  player "I see you are a chef... Could you cook me something?"
+  npc "I would, but I am very busy. I am trying to increase my reknown as one of the worlds' leading chefs by preparing a special and unique fish salad."
+  end
+
+fc_caleb_gauntlets:
+  npc "I hear you brought the completed crest to my father. I must say, that was awfully impressive work."
+  if var fc_cooking == 1 -> end
+  if var fc_goldsmithing == 1 -> end
+  if var fc_chaos == 1 -> end
+  ifnot has steel_gauntlets -> fc_caleb_bring
+  player "I believe your father mentioned you would be able to improve these gauntlets for me..."
+  npc "Yes, that is correct. I can slightly alter these gauntlets to allow you some of my skill at preparing seafood by making them cooking gauntlets."
+  npc "When you wear them you will burn lobsters, sharks and swordfish a lot less. It will be a permanent modification however, so make sure this is what you want."
+  menu
+    "Yes, please do that for me." -> fc_caleb_cooking
+    "I'll see what your brothers have to offer first." -> fc_caleb_brothers
+
+fc_caleb_cooking:
+  player "Yes, please do that for me."
+  mesbox "Caleb takes the gauntlets from you, pours some herbs and seasonings on them, bakes them on his range for a short time, then hands them back to you."
+  set fc_cooking 1
+  swap steel_gauntlets gauntlets_of_cooking
+  end
+
+fc_caleb_brothers:
+  player "I'll see what your brothers have to offer first."
+  npc "As you wish. Let me know if you change your mind."
+  end
+
+fc_caleb_bring:
+  player "I believe your father mentioned you would be able to improve some gauntlets for me..."
+  npc "Bring them to me, and I'll see what I can do."
+  end
+
+fc_gem_trader:
+  npc "Good day to you traveller. Would you be interested in buying some gems?"
+  if var progress == 4 -> fc_gem_crest_menu
+  menu
+    "Yes please." -> fc_gem_yes
+    "No thank you." -> fc_gem_no
+
+fc_gem_crest_menu:
+  menu
+    "Yes please." -> fc_gem_yes
+    "No thank you." -> fc_gem_no
+    "I'm in search of a man named Avan Fitzharmon." -> fc_gem_crest
+
+fc_gem_yes:
+  player "Yes please."
+  end
+
+fc_gem_no:
+  player "No thank you."
+  npc "Eh, suit yourself."
+  end
+
+fc_gem_crest:
+  player "I'm in search of a man named Avan Fitzharmon."
+  npc "Fitzharmon eh? Hmmm.... If I'm not mistaken that's the family name of a member of the Varrockian nobility. You know, I HAVE seen someone of that"
+  npc "persuasion around here recently... Wearing a poncey yellow cape he was! Came in here all la-di-dah, high and mighty, asking for jewelry made"
+  npc "from 'perfect gold' - whatever that is - like 'normal' golds just not good enough for little lord fancy pants there! I told him to head to the desert"
+  npc "'Cos I know theres gold out there, in them there sand dunes... and if it's not up to his lordships high standards of 'gold perfection'..."
+  npc "Maybe we'll all get lucky and the scorpions will deal with him."
+  set progress 5
+  end
+
+fc_avan:
+  if var progress < 5 -> fc_avan_busy
+  if var progress == 5 -> fc_avan_intro
+  if var progress == 6 -> fc_avan_gold
+  if var progress == 7 -> fc_avan_jewelry
+  if var progress == 8 -> fc_avan_where
+  if var progress >= 11 -> fc_avan_gauntlets
+  goto fc_avan_pieces
+
+fc_avan_busy:
+  npc "What? Can't you see I'm busy?"
+  player "Well, sooooorry..."
+  end
+
+fc_avan_intro:
+  menu
+    "Why are you hanging around in a scorpion pit?" -> fc_avan_lurking
+    "I'm looking for a man named Avan Fitzharmon." -> fc_avan_found
+
+fc_avan_lurking:
+  player "Why are you lurking around a scorpion pit?"
+  npc "It's a good place to find gold..."
+  end
+
+fc_avan_found:
+  player "I'm looking for a man... his name is Avan Fitzharmon."
+  npc "Then you have found him. My name is Avan Fitzharmon."
+  player "You have a part of your family crest. I am on a quest to retrieve all of the fragmented pieces and restore the crest."
+  npc "Ha! I suppose one of my worthless brothers has sent you on this quest then?"
+  player "No, it was your father who has asked me to do this for him."
+  npc "My... my father wishes this? Then that is a different matter. I will let you have my crest shard, adventurer, but you must first do something for me."
+  npc "There is a certain lady I am trying to impress. As a man of noble birth, I can not give her just any old trinket to show my devotion. What I intend to give her,"
+  npc "is a golden ring, embedded with the finest precious red stone available, and a necklace to match this ring. The problem however for me, is that"
+  npc "not just any old gold will be suitable. I seek only the purest, the most high quality of gold - what I seek, if you will, is perfect gold."
+  npc "None of the gold around here is even remotely suitable in terms of quality. I have searched far and wide for the perfect gold I desire, but have had no success so"
+  npc "in finding it I am afraid. If you can find me my perfect gold, make a ring and necklace from it, and add rubies to them, I will"
+  npc "gladly hand over my fragment of the family crest to you."
+  player "Can you give me any help on finding this 'perfect gold'?"
+  npc "I thought I had found a solid lead on its whereabouts when I heard of a dwarf who is an expert on gold who goes by the name of 'Boot'."
+  npc "Unfortunately he has apparently returned to his home, somewhere in the mountains, and I have no idea how to find him."
+  set progress 6
+  player "Well, I'll see what I can do."
+  end
+
+fc_avan_gold:
+  npc "So how are you doing getting me my perfect gold jewelry?"
+  player "I'm still after that 'perfect gold'."
+  npc "I know how you feel... for such a long time I have searched and searched for the elusive perfect gold... I thought I had gotten a good lead on finding it"
+  npc "when I heard talk of a dwarven expert on gold named Boot some time back, but unfortunately for me, he has returned to his mountain home, which I cannot find."
+  end
+
+fc_avan_jewelry:
+  npc "So how are you doing getting me my perfect gold jewelry?"
+  ifnot has perfect_ruby_ring -> fc_avan_no_jewelry
+  ifnot has perfect_ruby_necklace -> fc_avan_no_jewelry
+  player "I have the ring and necklace right here."
+  mesbox "You hand Avan the perfect gold ring and necklace."
+  set progress 8
+  take perfect_ruby_ring 1
+  take perfect_ruby_necklace 1
+  give caleb_crest 1
+  npc "These... these are exquisite! EXACTLY what I was searching for all of this time! Please, take my crest fragment!"
+  npc "Now, I suppose you will be wanting to find my brother Johnathon who is in possession of the final piece of the family's crest?"
+  player "That's correct."
+  goto fc_avan_johnathon
+
+fc_avan_no_jewelry:
+  player "I have spoken to Boot the dwarf about the location of 'perfect gold' but haven't managed to make you your jewelry yet."
+  npc "Well, I won't entrust you with my piece of the crest until you have brought me a necklace of perfect gold with a red precious stone, and a perfect gold ring to match."
+  end
+
+fc_avan_where:
+  player "Where did you say I could find your brother Johnathon again?"
+  goto fc_avan_johnathon
+
+fc_avan_johnathon:
+  npc "Well, the last I heard of my brother Johnathon, he was studying the magical arts, and trying to hunt some demon or other out in The Wilderness."
+  npc "Unsurprisingly, I do not believe he is doing a particularly good job of things, and spends most of his time recovering from his injuries in"
+  npc "some tavern or other near the edge of The Wilderness. You'll probably find him still there."
+  player "Thanks Avan."
+  end
+
+fc_avan_pieces:
+  npc "Greetings again, adventurer. How are you doing on retrieving the crest pieces?"
+  if has family_crest -> fc_avan_assembled
+  if has caleb_crest -> fc_avan_working
+  menu
+    "I am still working on it." -> fc_avan_working
+    "I have lost the fragment you gave me." -> fc_avan_lost
+
+fc_avan_assembled:
+  player "I have assembled all of the pieces!"
+  npc "Very well done adventurer! Now please return it to my father!"
+  end
+
+fc_avan_working:
+  player "I am still working on it."
+  npc "I hope you succeed for my father's sake."
+  end
+
+fc_avan_lost:
+  player "I have lost the fragment that you gave me..."
+  npc "I have a confession myself adventurer... I did not fully trust you with the actual part of my family's crest before, and gave you a worthless replica before..."
+  npc "In hindsight, it seems I was right. I will give you the real piece now, but PLEASE try not to lose it; it is a priceless family heirloom."
+  give caleb_crest 1
+  end
+
+fc_avan_gauntlets:
+  npc "I have received word from my father of your assistance to our family in this matter. You have my thanks for restoring our honour."
+  if var fc_cooking == 1 -> end
+  if var fc_goldsmithing == 1 -> end
+  if var fc_chaos == 1 -> end
+  ifnot has steel_gauntlets -> fc_avan_bring
+  player "Your father mentioned that you could improve these gauntlets in some way for me..."
+  npc "Indeed I can. In my long time searching for the 'perfect' gold I learned a lot about gold items. I can improve these gauntlets so that they provide more than normal."
+  npc "experience when smithing gold. I can easily modify these for you."
+  menu
+    "That sounds good, improve them for me." -> fc_avan_goldsmithing
+    "I think I'll check my other options with your brothers." -> fc_avan_brothers
+
+fc_avan_goldsmithing:
+  player "That sounds good, improve them for me."
+  mesbox "Avan takes your gauntlets, takes out a small hammer, and pounds them into a slightly new shape, then hands them back to you."
+  set fc_goldsmithing 1
+  swap steel_gauntlets gauntlets_of_goldsmithing
+  end
+
+fc_avan_brothers:
+  player "I think I'll check my other options with your brothers before committing myself."
+  npc "If you feel you really must consort with the likes of them. I await your decision."
+  end
+
+fc_avan_bring:
+  player "Your father mentioned that you could improve some gauntlets for me."
+  npc "Bring them to me, and I'll see what I can do."
+  end
+
+fc_boot:
+  npc "Hello tall person."
+  ifnot var progress >= 6 -> fc_boot_plain
+  ifnot var progress < 8 -> fc_boot_plain
+  menu
+    "Hello. I'm in search of very high quality gold." -> fc_boot_gold
+    "Hello short person." -> fc_boot_hello
+    "Why are you called boot?" -> fc_boot_why
+
+fc_boot_plain:
+  menu
+    "Hello short person." -> fc_boot_hello
+    "Why are you called boot?" -> fc_boot_why
+
+fc_boot_gold:
+  player "Hello. I'm in search of very high quality gold."
+  if var progress == 6 -> fc_boot_told
+  goto fc_boot_east
+
+fc_boot_told:
+  set progress 7
+  goto fc_boot_east
+
+fc_boot_east:
+  npc "High quality gold eh? Hmmm... Well, the very best quality gold that I know of, is just East of the large city Ardougne, underground somewhere."
+  npc "I don't believe it's exactly easy to get to though..."
+  end
+
+fc_boot_hello:
+  player "Hello short person."
+  end
+
+fc_boot_why:
+  player "Why are you called Boot?"
+  npc "I'm called Boot, because when I was very young, I used to sleep, in a large boot."
+  player "Yeah, great, I didn't want your life story."
+  end
+
+fc_johnathon:
+  if var progress < 8 -> fc_john_tired
+  if var progress == 8 -> fc_john_intro
+  if var progress == 9 -> fc_john_spider
+  if var progress == 10 -> fc_john_postcure
+  goto fc_john_gauntlets
+
+fc_john_tired:
+  npc "I am so very tired... Leave me be... to rest..."
+  end
+
+fc_antipoison1:
+  if var progress >= 10 -> fc_john_alright
+  ifnot var progress == 9 -> fc_john_why_would
+  take 1doseantipoison 1
+  goto fc_john_cure
+
+fc_antipoison2:
+  if var progress >= 10 -> fc_john_alright
+  ifnot var progress == 9 -> fc_john_why_would
+  take 2doseantipoison 1
+  goto fc_john_cure
+
+fc_antipoison3:
+  if var progress >= 10 -> fc_john_alright
+  ifnot var progress == 9 -> fc_john_why_would
+  take 3doseantipoison 1
+  goto fc_john_cure
+
+fc_antipoison4:
+  if var progress >= 10 -> fc_john_alright
+  ifnot var progress == 9 -> fc_john_why_would
+  take 4doseantipoison 1
+  goto fc_john_cure
+
+fc_john_alright:
+  npc "I'm feeling alright now, thanks."
+  end
+
+fc_john_why_would:
+  player "Why would I do that?"
+  end
+
+fc_john_cure:
+  set progress 10
+  npc "Ooooh... thank you... Wow! That's completely cured me!"
+  npc "How can I reward you?"
+  player "I've come here for your piece of the Fitzharmon family crest."
+  npc "You have? Unfortunately I don't have it any more... in my attempts to slay the fiendish Chronozon, the blood demon, I lost a lot of equipment in"
+  npc "our last battle when he bested me and forced me away from his den. He probably still has it now."
+  menu
+    "So is this Chronozon hard to defeat?" -> fc_john_hard
+    "Where can I find Chronozon?" -> fc_john_where
+    "So how did you end up getting poisoned?" -> fc_john_how
+
+fc_john_intro:
+  player "Greetings. Would you happen to be Johnathon Fitzharmon?"
+  npc "That... I am..."
+  player "I am here to retrieve your fragment of the Fitzharmon family crest."
+  set progress 9
+  npc "The.. poison.. it is all.. too much... My head... will not... stop spinning..."
+  mesbox "Sweat is pouring down Johnathons' face."
+  end
+
+fc_john_spider:
+  npc "What... what did that spider... DO to me? I... I feel so weak... I can hardly... think at all..."
+  end
+
+fc_john_postcure:
+  if has johnathon_crest -> fc_john_have
+  player "I'm trying to kill this demon Chronozon that you mentioned..."
+  menu
+    "So is this Chronozon hard to defeat?" -> fc_john_hard
+    "Where can I find Chronozon?" -> fc_john_where
+    "Wish me luck." -> fc_john_luck
+
+fc_john_have:
+  player "I have your piece of the crest!"
+  npc "Well done! Now return it to my father!"
+  end
+
+fc_john_hard:
+  player "So is this Chronozon hard to defeat?"
+  npc "Well... you will have to be a skilled Mage to defeat him, and my powers are not good enough yet. You will need to hit him once with each of the four elemental spells of death"
+  npc "before he will be defeated."
+  menu
+    "Where can I find Chronozon?" -> fc_john_where
+    "So how did you end up getting poisoned?" -> fc_john_how
+    "I will be on my way now." -> fc_john_leave
+
+fc_john_where:
+  player "Where can I find Chronozon?"
+  npc "The fiend has made his lair in the Wilderness below the Obelisk of Air."
+  menu
+    "So is this Chronozon hard to defeat?" -> fc_john_hard
+    "So how did you end up getting poisoned?" -> fc_john_how
+    "I will be on my way now." -> fc_john_leave
+
+fc_john_how:
+  player "So how did you end up getting poisoned?"
+  npc "Those accursed poison spiders that surround the entrance to Chronozon's lair... I must have taken a nip from one of them as I attempted to make my escape."
+  menu
+    "So is this Chronozon hard to defeat?" -> fc_john_hard
+    "Where can I find Chronozon?" -> fc_john_where
+    "I will be on my way now." -> fc_john_leave
+
+fc_john_leave:
+  player "I will be on my way now."
+  npc "My thanks for the assistance adventurer."
+  end
+
+fc_john_luck:
+  player "Wish me luck."
+  npc "Good luck. You'll need it."
+  end
+
+fc_john_gauntlets:
+  npc "Hello again. My family now considers you a hero."
+  if var fc_cooking == 1 -> end
+  if var fc_goldsmithing == 1 -> end
+  if var fc_chaos == 1 -> end
+  ifnot has steel_gauntlets -> fc_john_bring
+  player "Your father tells me you can improve these gauntlets for me..."
+  npc "And right he is at that. Although my skill with Death Rune magiks was not great enough to defeat Chronozon, I am adequately skilled at Chaos Rune magiks."
+  npc "If you give me your gauntlets I will bestow upon them some of my power, and make any bolt spells you wish to cast more effective."
+  menu
+    "That sounds good to me." -> fc_john_chaos
+    "I shall see what options your brothers can offer me first." -> fc_john_brothers
+
+fc_john_chaos:
+  player "That sounds good to me!"
+  mesbox "Johnathon takes your gauntlets from you, and begins a low chant over them. You see them begin to glow and sparkle, before he returns them to you."
+  set fc_chaos 1
+  swap steel_gauntlets gauntlets_of_chaos
+  end
+
+fc_john_brothers:
+  player "I think I'll check my other options with your brothers before committing myself."
+  npc "I doubt they will offer anything as useful as my magical boost, but as you wish."
+  end
+
+fc_john_bring:
+  player "Your father told me you could improve some gauntlets for me."
+  npc "Bring them to me, and I'll see what I can do."
+  end
+
+fc_leveri:
+  if var fc_north_room_lever == 1 -> fc_leveri_down
+  set fc_north_room_lever 1
+  goto fc_lever_up
+
+fc_leveri_down:
+  set fc_north_room_lever 0
+  goto fc_lever_down
+
+fc_leverg:
+  if var fc_north_lever == 1 -> fc_leverg_down
+  set fc_north_lever 1
+  goto fc_lever_up
+
+fc_leverg_down:
+  set fc_north_lever 0
+  goto fc_lever_down
+
+fc_leverh:
+  if var fc_south_lever == 1 -> fc_leverh_down
+  set fc_south_lever 1
+  goto fc_lever_up
+
+fc_leverh_down:
+  set fc_south_lever 0
+  goto fc_lever_down
+
+fc_lever_up:
+  mes "The lever is now up."
+  end
+
+fc_lever_down:
+  mes "The lever is now down."
+  end
+
+fc_door_h2g1:
+  if var fc_north_lever == 1 -> fc_door_locked
+  ifnot var fc_south_lever == 1 -> fc_door_locked
+  pass
+  end
+
+fc_door_h2:
+  ifnot var fc_north_lever == 1 -> fc_door_locked
+  ifnot var fc_south_lever == 1 -> fc_door_locked
+  pass
+  end
+
+fc_door_g2h1:
+  ifnot var fc_north_lever == 1 -> fc_door_locked
+  if var fc_south_lever == 1 -> fc_door_locked
+  pass
+  end
+
+fc_door_i2h1:
+  if var progress >= 11 -> fc_door_pass
+  ifnot var fc_north_lever == 1 -> fc_door_locked
+  if var fc_south_lever == 1 -> fc_door_locked
+  ifnot var fc_north_room_lever == 1 -> fc_door_locked
+  goto fc_door_pass
+
+fc_door_pass:
+  pass
+  end
+
+fc_door_locked:
+  mes "This door is locked."
+  end
+
+fc_combine:
+  ifnot has avan_crest -> fc_combine_more
+  ifnot has caleb_crest -> fc_combine_more
+  ifnot has johnathon_crest -> fc_combine_more
+  take avan_crest 1
+  take caleb_crest 1
+  take johnathon_crest 1
+  give family_crest 1
+  mes "You have restored the Family Crest."
+  end
+
+fc_combine_more:
+  mes "You still need one more piece of the crest."
+  end

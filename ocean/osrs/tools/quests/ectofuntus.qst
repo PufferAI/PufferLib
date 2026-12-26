@@ -1,0 +1,51 @@
+# The Ectofuntus's tokens and the way down to the slime (wiki Ectofuntus, Ghost disciple, Transcript:Ghost disciple; 2009scape phas
+# PhasmatysZone.java, GhostDiscipleDialogue.java). Worship, the bone grinder and the pool of slime are skill rows (gen_skill_data.py
+# ectofuntus); world_skill.h owes ECTO_TOKENS a worship into ecto_owed. A ghost disciple talked to with a ghostspeak amulet worn pays
+# them out, with a free slot or tokens already held. The trapdoor west of the Ectofuntus opens and climbs at once, as the other
+# trapdoors here, to the top of the slime caverns (2009scape: 3669,9888,3).
+# An empty Ectophial used on the Ectofuntus refills (Void Ectophial.kt; Void uses it there by itself on landing, here the agent does).
+# Not built: the disciples' lore menu, Morytania legs 2+ for the amulet, the bonecrusher, the trapdoor's Close.
+var ecto_owed 10
+export ecto_owed ecto_owed
+
+on talk ahoy_disciple -> ecto_disciple
+on oploc ahoy_trapdoor "Open" -> ecto_trapdoor
+on useloc ectophial_empty ahoy_ectofuntus -> ecto_refill
+
+ecto_disciple:
+  if worn amulet_of_ghostspeak -> ecto_speak
+  if worn amulet_of_ghostspeak_enchanted -> ecto_speak
+  npc "Woooo wooo wooooo woooo"
+  end
+
+ecto_speak:
+  if var ecto_owed == 0 -> ecto_fountain
+  player "Can I have the tokens I have earned?"
+  if has ectotoken -> ecto_pay
+  ifnot slots >= 1 -> ecto_full
+  goto ecto_pay
+
+ecto_pay:
+  npc "Certainly, mortal. Here's your ectotokens."
+  give_var ectotoken ecto_owed
+  set ecto_owed 0
+  end
+
+ecto_full:
+  npc "I have ectotokens waiting for you mortal, but you do not have room in your inventory for them."
+  end
+
+ecto_fountain:
+  player "What is this strange fountain?"
+  npc "This is the Ectofuntus, the most marvellous creation of Necrovarus, our glorious leader."
+  end
+
+ecto_trapdoor:
+  mes "You climb down through the trapdoor..."
+  tele 3669 9888 3
+  end
+
+ecto_refill:
+  swap ectophial_empty ectophial
+  mes "You refill the ectophial from the Ectofuntus."
+  end

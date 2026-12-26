@@ -1,0 +1,264 @@
+# Recipe for Disaster - Another Cook's Quest (Intro) & Culinaromancer's Chest.
+# Cache dbrow subquest_rfd_intro (varbit hundred_main_quest_var 0..6, unstarted 0, endstate 2, 1 QP).
+# Prereqs: Cook's Assistant, 10 Cooking.
+# Completing Another Cook's Quest advances hundred_main_quest_var to 2, and entering Lumbridge Castle
+# dining room triggers the Culinaromancer's time-freeze (hundred_main_quest_var = 3, sets all 8 guest
+# visibility bits to 1, and unlocks Culinaromancer's Chest in Lumbridge Castle cellar).
+# Sources: OSRS Wiki Recipe for Disaster/Another Cook's Quest & Culinaromancer's Chest, osrs-dumps rev 241.
+
+quest subquest_rfd_intro
+
+unlock barrows_gloves subquest_rfd_finale
+wear barrows_gloves hundred_gauntlets_level_10
+
+world eye_of_newt greenmans_ale rotten_tomato fruit_blast ashes coins
+
+# ---------- Triggers ----------
+
+on useheld ashes fruit_blast -> rfd_make_dirty_blast
+on oploc hundred_lumbridge_door "Open" -> rfd_dining_door
+on oploc hundred_lumbridge_doubledoorl "Open" -> rfd_dining_door
+on oploc hundred_lumbridge_doubledoorr "Open" -> rfd_dining_door
+on oploc hundred_goodchest_base "Buy-items" -> rfd_chest_items
+on oploc hundred_goodchest_base "Buy-food" -> rfd_chest_food
+
+# ---------- Cook Dialogue (hooked from cooks_assistant.qst) ----------
+
+rfd_cook_talk:
+  if var hundred_main_quest_var >= 3 -> rfd_cook_frozen
+  if var hundred_main_quest_var == 2 -> rfd_cook_enter_dining
+  if var hundred_main_quest_var == 1 -> rfd_cook_check
+  ifnot stat cooking >= 10 -> rfd_cook_low_cooking
+  npc "Actually, yes! Today is the ten-year anniversary of the Lumbridge Council! I must prepare the legendary dish of my ancestors for our esteemed guests."
+  npc "I need an Eye of newt, a Greenman's ale, a Rotten tomato, and a Dirty blast — made by adding ashes to a Fruit blast. Will you fetch them for me?"
+  menu "Start Recipe for Disaster - Another Cook's Quest?"
+    "Yes, I'll help you." -> rfd_intro_start
+    "No, not right now." -> end
+
+rfd_cook_low_cooking:
+  npc "I'm preparing a grand anniversary feast, but I need an assistant with at least 10 Cooking."
+  end
+
+rfd_intro_start:
+  player "Yes, I'll help you."
+  set progress 1
+  npc "Splendid! Bring me an Eye of newt, a Greenman's ale, a Rotten tomato, and a Dirty blast (fruit blast mixed with ashes)."
+  end
+
+rfd_make_dirty_blast:
+  take ashes 1
+  take fruit_blast 1
+  give hundred_fruit_blast 1
+  mes "You sprinkle the ashes into the fruit blast, making a Dirty blast."
+  end
+
+rfd_cook_check:
+  if has eye_of_newt & has greenmans_ale & has rotten_tomato & has hundred_fruit_blast -> rfd_intro_handin
+  npc "Have you brought the Eye of newt, Greenman's ale, Rotten tomato, and Dirty blast yet?"
+  end
+
+rfd_intro_handin:
+  player "Here are all four ingredients for the feast!"
+  take eye_of_newt 1
+  take greenmans_ale 1
+  take rotten_tomato 1
+  take hundred_fruit_blast 1
+  complete
+  npc "Magnificent! Now hurry through the door into the Lumbridge Castle dining room to witness the anniversary banquet!"
+  end
+
+rfd_cook_enter_dining:
+  npc "Go right through the door into the dining room! The guests are waiting!"
+  end
+
+rfd_cook_frozen:
+  if status subquest_rfd_finale done -> rfd_cook_done
+  npc "Oh, the horror! The Culinaromancer froze the whole Lumbridge Council! Speak to Gypsy Aris and inspect each frozen guest to save them, and check the chest down in the cellar!"
+  end
+
+rfd_cook_done:
+  npc "You defeated the Culinaromancer and saved the entire Lumbridge Council! You're a true hero of Gielinor!"
+  end
+
+# ---------- Dining Room Door & Culinaromancer Freeze ----------
+
+rfd_dining_door:
+  if var hundred_main_quest_var == 2 -> rfd_freeze_cutscene
+  traverse
+  end
+
+rfd_freeze_cutscene:
+  set hundred_main_quest_var 3
+  set 100dwarfvisible 1
+  set 100goblinsvisible 1
+  set 100piratevisible 1
+  set 100guidevisible 1
+  set 100davevisible 1
+  set 100ogrevisible 1
+  set 100amikvisible 1
+  set 100monkeyvisible 1
+  set 100culinaromancervisible 1
+  npc hundred_culinaromancer_base "Mwahaha! The Lumbridge Council's feast is ruined! Now feast upon my culinary wrath!"
+  npc hundred_aris_base "Hold! I have cast a time-freeze spell over the dining room before his curse could slay them!"
+  npc hundred_aris_base "Inspect each of the eight guests to learn their favourite dish and free them one by one. When all eight are saved, we shall confront the Culinaromancer!"
+  mes "A strange chest has also appeared in the Lumbridge Castle cellar."
+  traverse
+  end
+
+# ---------- Culinaromancer's Chest (Gloves & Food Supplies) ----------
+
+rfd_chest_items:
+  if status subquest_rfd_finale done -> rfd_chest_barrows_menu
+  if var hundred_subquest_tally >= 8 -> rfd_chest_dragon_menu
+  if var hundred_subquest_tally >= 6 -> rfd_chest_rune_menu
+  if var hundred_subquest_tally >= 4 -> rfd_chest_mith_menu
+  menu "Culinaromancer's Chest - Equipment"
+    "Hardleather gloves (65 gp)" -> rfd_buy_hardleather
+    "Bronze gloves (130 gp)" -> rfd_buy_bronze
+    "Steel gloves (650 gp)" -> rfd_buy_steel
+    "Nothing." -> end
+
+rfd_chest_mith_menu:
+  menu "Culinaromancer's Chest - Equipment"
+    "Mithril gloves (1,950 gp)" -> rfd_buy_mithril
+    "Adamant gloves (3,250 gp)" -> rfd_buy_adamant
+    "Steel gloves (650 gp)" -> rfd_buy_steel
+    "Nothing." -> end
+
+rfd_chest_rune_menu:
+  menu "Culinaromancer's Chest - Equipment"
+    "Rune gloves (6,500 gp)" -> rfd_buy_rune
+    "Adamant gloves (3,250 gp)" -> rfd_buy_adamant
+    "Mithril gloves (1,950 gp)" -> rfd_buy_mithril
+    "Nothing." -> end
+
+rfd_chest_dragon_menu:
+  menu "Culinaromancer's Chest - Equipment"
+    "Dragon gloves (130,000 gp)" -> rfd_buy_dragon
+    "Rune gloves (6,500 gp)" -> rfd_buy_rune
+    "Adamant gloves (3,250 gp)" -> rfd_buy_adamant
+    "Nothing." -> end
+
+rfd_chest_barrows_menu:
+  menu "Culinaromancer's Chest - Equipment"
+    "Barrows gloves (130,000 gp)" -> rfd_buy_barrows
+    "Dragon gloves (130,000 gp)" -> rfd_buy_dragon
+    "Rune gloves (6,500 gp)" -> rfd_buy_rune
+    "Nothing." -> end
+
+rfd_buy_hardleather:
+  ifnot has coins 65 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 65
+  give hundred_gauntlets_level_1 1
+  objbox hundred_gauntlets_level_1 "You purchase Hardleather gloves from the Culinaromancer's Chest."
+  end
+
+rfd_buy_bronze:
+  ifnot has coins 130 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 130
+  give hundred_gauntlets_level_2 1
+  objbox hundred_gauntlets_level_2 "You purchase Bronze gloves from the Culinaromancer's Chest."
+  end
+
+rfd_buy_steel:
+  ifnot has coins 650 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 650
+  give hundred_gauntlets_level_4 1
+  objbox hundred_gauntlets_level_4 "You purchase Steel gloves from the Culinaromancer's Chest."
+  end
+
+rfd_buy_mithril:
+  ifnot has coins 1950 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 1950
+  give hundred_gauntlets_level_6 1
+  objbox hundred_gauntlets_level_6 "You purchase Mithril gloves from the Culinaromancer's Chest."
+  end
+
+rfd_buy_adamant:
+  ifnot has coins 3250 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 3250
+  give hundred_gauntlets_level_7 1
+  objbox hundred_gauntlets_level_7 "You purchase Adamant gloves from the Culinaromancer's Chest."
+  end
+
+rfd_buy_rune:
+  ifnot has coins 6500 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 6500
+  give hundred_gauntlets_level_8 1
+  objbox hundred_gauntlets_level_8 "You purchase Rune gloves from the Culinaromancer's Chest."
+  end
+
+rfd_buy_dragon:
+  ifnot has coins 130000 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 130000
+  give hundred_gauntlets_level_9 1
+  objbox hundred_gauntlets_level_9 "You purchase Dragon gloves from the Culinaromancer's Chest."
+  end
+
+rfd_buy_barrows:
+  ifnot status subquest_rfd_finale done -> rfd_chest_locked
+  ifnot has coins 130000 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 130000
+  give hundred_gauntlets_level_10 1
+  objbox hundred_gauntlets_level_10 "You purchase Barrows gloves from the Culinaromancer's Chest!"
+  end
+
+rfd_chest_food:
+  menu "Culinaromancer's Chest - Food Supplies"
+    "Bucket of milk (7 gp)" -> rfd_buy_milk
+    "Pot of flour (13 gp)" -> rfd_buy_flour
+    "Egg (5 gp)" -> rfd_buy_egg
+    "Spice (299 gp)" -> rfd_buy_spice
+    "Nothing." -> end
+
+rfd_buy_milk:
+  ifnot has coins 7 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 7
+  give bucket_milk 1
+  mes "You buy a bucket of milk from the Culinaromancer's Chest."
+  end
+
+rfd_buy_flour:
+  ifnot has coins 13 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 13
+  give pot_flour 1
+  mes "You buy a pot of flour from the Culinaromancer's Chest."
+  end
+
+rfd_buy_egg:
+  ifnot has coins 5 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 5
+  give egg 1
+  mes "You buy an egg from the Culinaromancer's Chest."
+  end
+
+rfd_buy_spice:
+  ifnot has coins 299 -> rfd_chest_poor
+  ifnot slots >= 1 -> rfd_chest_full
+  take coins 299
+  give spicespot 1
+  mes "You buy a pot of spice from the Culinaromancer's Chest."
+  end
+
+rfd_chest_locked:
+  mes "You must defeat the Culinaromancer to unlock Barrows gloves."
+  end
+
+rfd_chest_poor:
+  mes "You don't have enough coins to buy that."
+  end
+
+rfd_chest_full:
+  mes "You don't have enough inventory space."
+  end

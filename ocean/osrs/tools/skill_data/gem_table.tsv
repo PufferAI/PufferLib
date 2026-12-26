@@ -1,0 +1,7 @@
+# obj (gameval, - nothing)	weight /128	source
+# Rolled when the 1/SKILL_GEM_PREROLL_DEN pre-roll before an ore roll hits on a gem_preroll rock.
+-	70	wiki Template:MiningPreGemDropTable (70/32/16/8/2 of 128)
+uncut_sapphire	32	wiki Template:MiningPreGemDropTable
+uncut_emerald	16	wiki Template:MiningPreGemDropTable
+uncut_ruby	8	wiki Template:MiningPreGemDropTable
+uncut_diamond	2	wiki Template:MiningPreGemDropTable

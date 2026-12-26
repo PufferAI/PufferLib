@@ -27,6 +27,22 @@ static void test_double_hit_chance_fraction_matches_closed_form(void) {
     assert(den == 6ull * 251ull * 251ull);
 }
 
+static void test_negative_equipment_rolls(void) {
+    uint64_t num, den;
+    int attack = osrs_player_att_roll(108, -65);
+    assert(osrs_hit_chance(attack, 200) == 0.0f);
+    osrs_hit_chance_fraction(attack, 200, &num, &den);
+    assert(num == 0 && den > 0);
+    osrs_hit_chance_double_fraction(attack, 200, &num, &den);
+    assert(num == 0 && den > 0);
+
+    assert(osrs_hit_chance(3, -1) == 0.75f);
+    osrs_hit_chance_fraction(3, -1, &num, &den);
+    assert(num == 6 && den == 8);
+    osrs_hit_chance_double_fraction(3, -1, &num, &den);
+    assert(num == 90 && den == 96);
+}
+
 static void test_roll_ratio_consumes_rng_for_certain_outcomes(void) {
     uint32_t rng_zero = 12345;
     uint32_t rng_one = 12345;
@@ -40,6 +56,7 @@ static void test_roll_ratio_consumes_rng_for_certain_outcomes(void) {
 int main(void) {
     test_hit_chance_fraction_matches_osrs_formula();
     test_double_hit_chance_fraction_matches_closed_form();
+    test_negative_equipment_rolls();
     test_roll_ratio_consumes_rng_for_certain_outcomes();
     return 0;
 }

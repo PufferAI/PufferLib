@@ -1,0 +1,2602 @@
+# Shilo Village. Dialogue and mechanics: lostcity-content quest_zombiequeen (mosol_rei.rs2, quest_zombiequeen.rs2, nazastarool.rs2,
+# rashiliyia.rs2), area_karamja trufitus.rs2 (its Shilo Village branches) and general scroll.rs2 (the scrolls' text). Progress is lostcity's
+# zombiequeen: 1 started, 2 mound found, 3 searched, 4 dug, 5 lit, 6 roped, 7 in Ah Za Rhoon, 8 left it, 9 in Bervirius' tomb, 10 the
+# hillside doors unlocked, 11 entered with the beads, 12 the tomb door's bones, 14 the corpse, 15 done (cache endstate), 16 and 17 Trufitus
+# spoken to after. lostcity's zq_map_mechanisms bits are server vars; the hillside doors are the cache's zqdoor_multi (0 the jungle plant,
+# 1 closed, 2 open) where lostcity changes locs. The tomb of Bervirius' rock crawl is the quest's (the shortest-path row is dropped at bake,
+# world_edge_fix.tsv); its handholds stay the shortest-path climb. The bone beads and the bone key are a chisel on the pommel and the shard at
+# the wiki's Crafting 20 for 3 XP (wiki Bone beads, Bone key (Shilo Village); lostcity 15 and 4, 20 and 3); the beads of the dead are the
+# shared Crafting row (wiki Beads of the Dead: 20, 4 XP; lostcity 16 and 3 behind the crumpled scroll read).
+# Not built: the raft ride's and the waterfall's moving locs and forced walks (the agent lands where lostcity's last move ends); Cairn
+# Isle's bridge balance and its climbing rocks' falls and xp (the rocks stay the shortest-path agility shortcut); the handholds' fall;
+# Rashiliyia's minions are one random undead (lostcity 1 to 3, an owned spawn is one per type) and her choke is 2 hitpoints (lostcity 1 to
+# 3); the green mist hits 2 a round (lostcity 2 to 3); the tomb door's and the metal gates' loc changes; the corpse dropped is gone at once and a stray corpse on the dolmen stays on the floor;
+# items counted in the bank (lostcity obj_gettotal) count only when carried; the dolmen gives the corpse only with a free slot.
+# Rewards: wiki Shilo Village, Rewards: 2 QP, 3,875 Crafting XP (cache row).
+quest quest_shilovillage
+world rope spade lit_candle lit_black_candle torch_lit chisel bones papyrus charcoal
+var sv_table_logs 1
+var sv_plaque 1
+var sv_dolmen_paper 1
+var sv_crystal_always 1
+var sv_found_door 1
+var sv_read_tattered 1
+var sv_naz1 1
+var sv_naz2 1
+var sv_naz3 1
+var sv_bones 2
+var sv_undead 3
+var sv_rash_t 32
+area sv_gate_outside 2875 2940 2890 2965 0
+area sv_mist_zone 2868 2945 2874 2959 0
+area sv_rubble_north 2880 9345 2943 9407 0
+area sv_waterfall_south 2880 9280 2943 9350 0
+area sv_bury 2794 3087 2798 3090 0
+area sv_crystal_white 2907 3083 2925 3101 0
+area sv_crystal_yellow 2867 3043 2965 3141 0
+area sv_crystal_red 2817 2993 3015 3191 0
+area sv_crystal_blue 2717 2893 3115 3291 0
+area sv_rash_tomb 2880 9472 2943 9535 0
+area sv_rocks_top 2880 9513 2943 9535 0
+
+on talk mosol_rei -> sv_opnpc1_mosol_rei
+on talk mosol_rei_complete -> sv_opnpc1_mosol_rei
+on usenpc mosol_wampum_belt trufitus -> sv_use_mosol_wampum_belt
+on usenpc zqcorpse trufitus -> sv_use_zqcorpse
+on usenpc zqbonekey trufitus -> sv_use_zqbonekey
+on usenpc zqdeadbeads trufitus -> sv_use_zqdeadbeads
+on usenpc zqberviriusscroll2 trufitus -> sv_use_zqberviriusscroll2
+on usenpc zqbonebeads trufitus -> sv_use_zqbonebeads
+on usenpc zqboneshard trufitus -> sv_use_zqboneshard
+on usenpc zqzadimusbones trufitus -> sv_use_zqzadimusbones
+on usenpc zqplaque trufitus -> sv_use_zqplaque
+on usenpc zqcrystal trufitus -> sv_use_zqcrystal
+on usenpc zqberviriusscroll trufitus -> sv_use_zqberviriusscroll
+on usenpc zqrashiliyiascroll trufitus -> sv_use_zqrashiliyiascroll
+on usenpc zqbevsword trufitus -> sv_use_zqbevsword
+on oploc shilo_brokencart_original "Look-at" -> sv_cart_look
+on oploc shilo_brokencart_original "Search" -> sv_cart_search
+on oploc shilo_brokencart_postquest "Climb over" -> sv_cart_search
+on oploc zqshilogateclosedl "Open" -> sv_metal_gate
+on oploc zqshilogateclosedr "Open" -> sv_metal_gate
+on oploc zqwoodengateclosed_l "Open" -> sv_wooden_gate
+on oploc zqwoodengateclosed_r "Open" -> sv_wooden_gate
+on oploc ahzarhoon_entrance "Look-at" -> sv_mound_look
+on oploc ahzarhoon_entrance "Search" -> sv_mound_search
+on useloc spade ahzarhoon_entrance -> sv_mound_dig
+on oploc ahzarhoon_entrance_fissure "Look-at" -> sv_fissure_look
+on oploc ahzarhoon_entrance_fissure "Search" -> sv_fissure_search
+on useloc rope ahzarhoon_entrance_fissure -> sv_fissure_rope
+on useloc lit_candle ahzarhoon_entrance_fissure -> sv_fissure_candle
+on useloc lit_black_candle ahzarhoon_entrance_fissure -> sv_fissure_black_candle
+on useloc torch_lit ahzarhoon_entrance_fissure -> sv_fissure_torch
+on oploc ahzarhoon_entrance_fissure_withrope "Look-at" -> sv_withrope_look
+on oploc ahzarhoon_entrance_fissure_withrope "Search" -> sv_withrope_search
+on oploc zqsecretstone "Look-at" -> sv_stone_look
+on oploc zqsecretstone "Investigate" -> sv_stone_investigate
+on useloc chisel zqsecretstone -> sv_stone_chisel
+on useloc spade zqsecretstone -> sv_stone_spade
+on opheld zqplaque "Read" -> sv_plaque_read
+on opheld zqplaque "Drop" -> sv_plaque_drop
+on oploc zqtableraft "Look-at" -> sv_table_look
+on oploc zqtableraft "Craft" -> sv_table_craft
+on oploc secretrubble "Search" -> sv_rubble
+on oploc secretrubblebook "Search" -> sv_rubble_book
+on opheld zqberviriusscroll "Read" -> sv_scroll_tattered
+on opheld zqberviriusscroll "Drop" -> sv_tattered_drop
+on oploc zqsacks "Search" -> sv_sacks
+on opheld zqrashiliyiascroll "Read" -> sv_scroll_crumpled
+on opheld zqrashiliyiascroll "Drop" -> sv_crumpled_drop
+on oploc zqgallows "Look-at" -> sv_gallows_look
+on oploc zqgallows "Search" -> sv_gallows_search
+on opheld zqzadimusbones "Bury" -> sv_bury_zadimus
+on opheld zqzadimusbones "Drop" -> sv_bury_zadimus
+on oploc zqwaterfallrocks "Look-at" -> sv_waterfall_look
+on oploc zqwaterfallrocks "Search" -> sv_waterfall_search
+on oploc zqrocks "Investigate" -> sv_rocks_investigate
+on oploc zqrocks "Search" -> sv_rocks_search
+on oploc zqdolmen "Inspect" -> sv_dolmen_inspect
+on oploc zqdolmen "Search" -> sv_dolmen_search
+on useloc zqcorpse zqdolmen -> sv_dolmen_corpse
+on opheld zqberviriusscroll2 "Read" -> sv_notes_read
+on opheld zqberviriusscroll2 "Drop" -> sv_notes_drop
+on opheld zqboneshard "Inspect" -> sv_shard_inspect
+on opheld zqboneshard "Drop" -> sv_shard_drop
+on opheld zqbonekey "Drop" -> sv_key_drop
+on opheld zqbevsword "Drop" -> sv_pommel_drop
+on opheld zqbonebeads "Drop" -> sv_beads_drop
+on opheld zqdeadbeads "Destroy" -> sv_deadbeads_destroy
+on opheld zqcrystal "Activate" -> sv_crystal_activate
+on opheld zqcrystal "Drop" -> sv_crystal_drop
+on opheld zqcorpse "Drop" -> sv_corpse_drop
+on useheld chisel zqbevsword -> sv_craft_beads
+on useheld chisel zqboneshard -> sv_craft_key
+on oploc zqquest_hidytree "Search" -> sv_hidytree
+on oploc hillsideclosedl "Open" -> sv_hillside_open
+on oploc hillsideclosedr "Open" -> sv_hillside_open
+on oploc hillsideclosedl "Search" -> sv_hillside_search
+on oploc hillsideclosedr "Search" -> sv_hillside_search
+on useloc zqbonekey hillsideclosedl -> sv_hillside_key
+on useloc zqbonekey hillsideclosedr -> sv_hillside_key
+on oploc hillsidedooropenl "Enter" -> sv_hillside_enter
+on oploc hillsidedooropenr "Enter" -> sv_hillside_enter
+on oploc hillsideexitclosedl "Open" -> sv_exit_open
+on oploc hillsideexitclosedr "Open" -> sv_exit_open
+on oploc hillsideexitclosedl "Search" -> sv_exit_search
+on oploc hillsideexitclosedr "Search" -> sv_exit_search
+on useloc zqbonekey hillsideexitclosedl -> sv_exit_key
+on useloc zqbonekey hillsideexitclosedr -> sv_exit_key
+on oploc zombiequeengateclosedl "Open" -> sv_gate_open
+on oploc zombiequeengateclosedr "Open" -> sv_gate_open
+on oploc zombiequeengateclosedl "Search" -> sv_gate_search
+on oploc zombiequeengateclosedr "Search" -> sv_gate_search
+on oploc zq_rashrocks "Climb" -> sv_rash_rocks
+on oploc thzq_tombrooml1 "Open" -> sv_tombdoor_open
+on oploc thzq_tombroomr1 "Open" -> sv_tombdoor_open
+on oploc thzq_tombrooml1 "Search" -> sv_tombdoor_search
+on oploc thzq_tombroomr1 "Search" -> sv_tombdoor_search
+on useloc bones thzq_tombrooml1 -> sv_tombdoor_bones
+on useloc bones thzq_tombroomr1 -> sv_tombdoor_bones
+on oploc zqrashdolmen "Look-at" -> sv_rash_dolmen
+on oploc zqrashdolmen "Search" -> sv_rash_dolmen
+on kill zq_mainzombie1 -> sv_naz_dead1
+on kill zq_mainzombie2 -> sv_naz_dead2
+on kill zq_mainzombie3 -> sv_naz_dead3
+on opobj zqcorpse "Take" -> sv_corpse_take
+
+sv_opnpc1_mosol_rei:
+  ifnot status quest_junglepotion done -> sv_opnpc1_mosol_rei_i_x2
+  goto sv_opnpc1_mosol_rei_n_x1
+
+sv_opnpc1_mosol_rei_n_x1:
+  if var progress == 15 -> sv_opnpc1_mosol_rei_n_x1_s_x3
+  if var progress == 16 -> sv_opnpc1_mosol_rei_n_x1_s_x3
+  if var progress == 17 -> sv_opnpc1_mosol_rei_n_x1_s_x3
+  if var progress == 0 -> sv_opnpc1_mosol_rei_n_x1_s_x5
+  goto sv_opnpc1_mosol_rei_n_x1_s_x4
+
+sv_opnpc1_mosol_rei_i_x2:
+  npc "Sorry Bwana, I cannot help you at this time. Go and talk to Trufitus at Tai Bwo Wannai, I believe he needs some help."
+  end
+
+sv_opnpc1_mosol_rei_n_x1_s_x3:
+  player "Greetings!"
+  npc "Greetings Bwana! We've removed the threat of Rashiliyia and though there are still some random outbreaks of undead activity we are more than able to deal with it."
+  npc "You're welcome to enter the village now Bwana, shall I show you the way?"
+  menu "You can now enter Shilo Village."
+    "Yes, I'll give it a go!" -> sv_opnpc1_mosol_rei_n_x1_s_x3_n_x6
+    "I think I'll see it some other time." -> sv_opnpc1_mosol_rei_n_x1_s_x3_i_x7
+
+sv_opnpc1_mosol_rei_n_x1_s_x4:
+  goto sv_mosol_belt
+
+sv_opnpc1_mosol_rei_n_x1_s_x5:
+  if has mosol_wampum_belt -> sv_opnpc1_mosol_rei_n_x1_s_x5_i_x9
+  goto sv_opnpc1_mosol_rei_n_x1_s_x5_n_x8
+
+sv_opnpc1_mosol_rei_n_x1_s_x3_n_x6:
+  mesbox "Mosol leads you into the village."
+  tele 2866 2952 0
+  mes "Mosol leaves you by the gate and walks back out into the jungle."
+  end
+
+sv_opnpc1_mosol_rei_n_x1_s_x3_i_x7:
+  mes "You decide not to visit the village."
+  end
+
+sv_opnpc1_mosol_rei_n_x1_s_x5_n_x8:
+  mesbox "Mosol seems to be looking around very cautiously. He jumps a little when you approach and talk to him."
+  npc "Run! Run for your life! Save yourself! I'll keep them back as long as I can..."
+  menu
+    "Why do I need to run?" -> sv_mosol_whyrun
+    "Yeah... Ok, I'm running!" -> sv_mosol_yeahok
+    "Who are you?" -> sv_mosol_who
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_opnpc1_mosol_rei_n_x1_s_x5_i_x9:
+  goto sv_mosol_belt
+
+sv_mosol_belt:
+  npc "Hey there Bwana, have you delivered that Wampum Belt to Trufitus yet?"
+  menu
+    "Yes, of course!" -> sv_mosol_belt_c_x11
+    "Not yet, I've been busy." -> sv_mosol_belt_c_x12
+
+sv_mosol_belt_n_x10:
+  menu
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+    "Why are the undead here?" -> sv_mosol_whyundead
+
+sv_mosol_belt_c_x11:
+  player "Yes, of course!"
+  npc "Well hopefully Trufitus will come up with some good ideas on how to resolve this problem with Rashiliyia. You should talk to him if you really want to help."
+  goto sv_mosol_belt_n_x10
+
+sv_mosol_belt_c_x12:
+  player "Not yet, I've been busy."
+  npc "If you can take it to him quickly, it would help me out a lot. If not, please can you give it back to me so that I can send a scout to deliver it."
+  goto sv_mosol_belt_n_x10
+
+sv_mosol_whyrun:
+  player "Why do I need to run?"
+  npc "Your very life is in danger. Rashiliyia has returned and we are all doomed."
+  menu
+    "Rashiliyia? Who is she?" -> sv_mosol_whoisshe
+    "What danger is there around here?" -> sv_mosol_danger
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_whoisshe:
+  player "Rashiliyia? Who is she?"
+  npc "Rashiliyia is the Queen of the dead. She has returned and has brought a plague of undead with her. They now occupy our village and we have them trapped. I warn people like yourself to stay away."
+  menu
+    "What can we do?" -> sv_mosol_whatcanwe
+    "Uh, it sounds nasty, just the kind of thing I want to avoid." -> sv_mosol_avoid
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_whatcanwe:
+  player "What can we do?"
+  npc "We're doing all we can to keep the undead at bay. The village is covered in a deadly green mist. If you go into the village, a terrible sickness will befall you."
+  npc "And the undead are even stronger beyond the gates. My guess is that it has something to do with the Legend of Rashiliyia."
+  npc "But you would need to talk to the Shaman in Tai Bwo Wannai village to get more details about that. I really have to go now and fight these undead."
+  menu
+    "Why are the undead here?" -> sv_mosol_whyundead
+    "What can we do?" -> sv_mosol_whatcanwe
+    "Can I help in any way?" -> sv_mosol_canhelp
+    "I'll go to see the Shaman." -> sv_mosol_shaman
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_whyundead:
+  player "Why are the undead here?"
+  npc "Rashiliyia! The Queen of the undead has risen! She is the mother of the undead creatures that roam this land. But alas I know nothing of the legend that surrounds her."
+  menu
+    "Legend you say?" -> sv_mosol_legend
+    "I don't think this is something I can help with at the moment." -> sv_mosol_dontthink
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_legend:
+  player "Legend you say?"
+  npc "Yes.... I said it is a legend that I know nothing about."
+  menu
+    "Oh, ok, sorry for bothering you." -> sv_mosol_sorrybother
+    "Oh come on, you must know something." -> sv_mosol_knowsomething
+    "Maybe you know someone who does know something?" -> sv_mosol_whoknow
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_knowsomething:
+  player "Oh come on, you must know something?"
+  mesbox "Mosol lowers his head in deep concentration."
+  npc "Well, let me think now..."
+  mesbox "He scratches his head..."
+  npc "Hmmm, there was something I think that might help..."
+  mesbox "Mosol strains to remember something..."
+  npc "Nope, sorry. It's gone."
+  menu
+    "Maybe you know someone who does know something?" -> sv_mosol_knowsomething
+    "Oh, Ok, sorry for bothering you." -> sv_mosol_sorrybother
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_whoknow:
+  player "Maybe you know someone who does know something?"
+  npc "My guess is that this has something to do with the legend of Rashiliyia. But you need to speak to the Shaman in 'Tai Bwo Wannai' village to get more details about that."
+  npc "I really have to fight these undead now Bwana, before they take over the world!"
+  menu
+    "Oh, ok, sorry for bothering you." -> sv_mosol_sorrybother
+    "I'll go to see the Shaman." -> sv_mosol_shaman
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_sorrybother:
+  player "Oh, Ok, sorry for bothering you."
+  npc "Ok, perhaps you'd like to be on your way now?"
+  end
+
+sv_mosol_shaman:
+  player "I'll go to see the Shaman."
+  if has mosol_wampum_belt -> sv_mosol_shaman_i_x14
+  if var progress > 1 -> sv_mosol_shaman_i_x14
+  goto sv_mosol_shaman_e_x15
+
+sv_mosol_shaman_n_x13:
+  menu
+    "Errr, I'm having second thoughts now." -> sv_mosol_secondthoughts
+    "Yes, I'm sure and I'll take the Wampum belt to Trufitus." -> sv_mosol_wampumbelt
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_shaman_i_x14:
+  npc "Well, if you go to see the Shaman, please give him that Wampum belt I gave to you, it will give him more details about our situation down here."
+  goto sv_mosol_shaman_n_x13
+
+sv_mosol_shaman_e_x15:
+  npc "Well, that would be helpful Bwana. If you're sure you want to go, you can take a Wampum belt to him for me. It will give the Shaman, Trufitus the story of our problems down here. Are you sure you want to go?"
+  goto sv_mosol_shaman_n_x13
+
+sv_mosol_wampumbelt:
+  player "Yes, I'm sure and I'll take the Wampum belt to Trufitus."
+  if has mosol_wampum_belt -> sv_mosol_wampumbelt_i_x17
+  if var progress > 1 -> sv_mosol_wampumbelt_i_x17
+  goto sv_mosol_wampumbelt_n_x16
+
+sv_mosol_wampumbelt_n_x16:
+  npc "I would be very grateful if you did. Here take this..."
+  give mosol_wampum_belt 1
+  objbox mosol_wampum_belt "Mosol gives you a Wampum belt."
+  npc "Please can you give it to Trufitus. He may be able to give you extra details on the legend surrounding Rashiliyia. Good luck!"
+  end
+
+sv_mosol_wampumbelt_i_x17:
+  npc "That's great Bwana, if you give Trufitus the Wampum belt I gave you, it will give him more details of our current situation."
+  end
+
+sv_mosol_secondthoughts:
+  player "Errr, I'm having second thoughts now."
+  npc "That's Ok Bwana, it's a big responsibility. Come back and see me if you change your mind."
+  end
+
+sv_mosol_dontthink:
+  player "Sorry, but I don't think this is something that I can help with at the moment!"
+  npc "Ok, I understand Bwana! You may as well be on your way then."
+  end
+
+sv_mosol_canhelp:
+  player "Can I help in any way?"
+  npc "I don't think so Bwana, but you may want to consult with Trufitus the Shaman in Tai Bwo Wannai village, he may have some information which could help."
+  menu
+    "Why are the undead here?" -> sv_mosol_whyundead
+    "What can we do?" -> sv_mosol_whatcanwe
+    "I'll go to see the Shaman." -> sv_mosol_shaman
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_who:
+  player "Who are you?"
+  npc "I am Mosol Rei, I am a Jungle Warrior. I used to live in this village, but it is too dangerous for you to stay around here."
+  menu
+    "Mosol Rei, that's a nice name." -> sv_mosol_nicename
+    "What danger is there around here?" -> sv_mosol_danger
+    "Ok. Thanks for your help." -> sv_mosol_ok_thanks
+
+sv_mosol_avoid:
+  player "Uh, it sounds nasty, just the kind of thing I want to avoid!"
+  npc "Quite right, Bwana, please make all haste! Before your spine turns to water as we speak."
+  end
+
+sv_mosol_nicename:
+  player "Mosol Rei, that's a nice name."
+  mesbox "Mosol looks at you and shakes his head in bewilderment."
+  npc "Thanks, but you really should leave."
+  end
+
+sv_mosol_danger:
+  player "What danger is there around here?"
+  npc "Can you not see Bwana? This whole area is infested with the living dead."
+  mes "Mosol Rei: Arrggghhh, here are some now!"
+  roll sv_undead 4
+  if var sv_undead == 1 -> sv_mosol_undead_1
+  if var sv_undead == 2 -> sv_mosol_undead_2
+  if var sv_undead == 3 -> sv_mosol_undead_3
+  spawn zqzombie_armed here
+  end
+
+sv_mosol_undead_1:
+  spawn zqskeleton_unarmed here
+  end
+
+sv_mosol_undead_2:
+  spawn zqskeleton_armed here
+  end
+
+sv_mosol_undead_3:
+  spawn zqzombie_unarmed here
+  end
+
+sv_mosol_yeahok:
+  player "Yeah... Ok, I'm running!"
+  npc "God speed to you my friend."
+  end
+
+sv_mosol_ok_thanks:
+  player "Ok. Thanks for your help."
+  npc "You're welcome Bwana, good luck."
+  end
+
+
+sv_trufitus_rashiliyia:
+  player "What do you know about Rashiliyia?"
+  npc "Hmmm, it's been a long time since I heard that name. Rashiliyia is the Queen of the Undead. And a more fearsome enemy you will be unlikely to find."
+  npc "I fear that you bring me news that she has returned to plague us once again? Alas I know of no weakness that she has."
+  menu
+    "So there is nothing we can do?" -> sv_trufitus_nothing
+    "Should I start to evacuate the island?" -> sv_trufitus_evacuate
+    "Mosol Rei said something about a legend?" -> sv_trufitus_legend
+
+sv_trufitus_nothing:
+  player "So there is nothing we can do?"
+  npc "Not that I can think of."
+  menu
+    "Oh, ok!" -> sv_trufitus_ohok
+    "Should I start to evacuate the Island?" -> sv_trufitus_evacuate
+
+sv_trufitus_ohok:
+  player "Oh, ok!"
+  npc "Yes, it's a bit sad really, I liked that village."
+  mesbox "Trufitus seems deeply touched..."
+  npc "Well, I hope you will excuse me, but I need to get back to my studies."
+  end
+
+sv_trufitus_evacuate:
+  player "Should I start to evacuate the island?"
+  npc "Yes, that may be a good idea. Many people could die! If only there was a way to defeat her!"
+  menu
+    "Mosol Rei said something about a legend?" -> sv_trufitus_legend
+    "Will you pack your things now?" -> sv_trufitus_pack
+
+sv_trufitus_pack:
+  player "Will you pack your things now?"
+  npc "I will wait and see what will happen. Maybe Rashiliyia does not have the power to strike too far from her resting place? But there are many things that I need to do now."
+  menu
+    "Is her resting place important?" -> sv_trufitus_restingplace
+    "Oh, ok!" -> sv_trufitus_ohok
+
+sv_trufitus_restingplace:
+  player "Is her resting place important?"
+  npc "I believe it is! It might be that her physical remains are the focal point of her supernatural powers. It is said that many years ago, a group of adventurers once infiltrated her tomb to try to rid the world of Rashiliyia."
+  npc "These adventurers reported seeing a wraith- like creature."
+  npc "Although the adventurers disturbed Rashiliyia's bones, they were not able to properly sanctify them. And this is the most likely reason why she still plagues us today."
+  npc "Of course, she only has to order one of her minions to move her bones and she can quite quickly and easily set up a new headquarters anywhere and continue to launch her plague of undead."
+  menu
+    "What are minions?" -> sv_trufitus_minions
+    "What are onions?" -> sv_trufitus_onions
+    "Does she have any weaknesses?" -> sv_trufitus_weakness
+
+sv_trufitus_minions:
+  player "What are minions?"
+  npc "Minions are the fiendish undead creatures that she controls. She has very few living worshippers, but they need to be dealt with at some point."
+  npc "Usually a strong creature of some sort will be guarding her remains. And of course, she is a very powerful spell caster herself. Not to be tackled lightly."
+  menu
+    "Thanks for the information!" -> sv_trufitus_info
+    "Does she have any weaknesses?" -> sv_trufitus_weakness
+
+sv_trufitus_info:
+  player "Thanks for the information!"
+  npc "What information?"
+  player "About Ah Za Rhoon and where it is."
+  mesbox "Trufitus looks at you blankly..."
+  npc "Hmmm, well, you are welcome bwana."
+  end
+
+sv_trufitus_weakness:
+  player "Does she have any weaknesses?"
+  npc "I am not sure, but the legend about her certainly is long. It's a pity that the temple of Ah Za Rhoon has crumbled as there may be some clues that could help us to defeat her."
+  npc "I think the largest problem will be in locating her resting place."
+  menu
+    "Why was it called Ah Za Rhoon?" -> sv_trufitus_why_ah_za_rhoon
+    "Is her resting place important?" -> sv_trufitus_restingplace
+
+sv_trufitus_why_ah_za_rhoon:
+  player "Why was it called Ah Za Rhoon?"
+  npc "It is from an ancient language. The direct translation is... 'Magnificence floating on water'. But my research makes me believe that the temple was built on land."
+  npc "And most likely between large bodies of water, for example large lakes. However, many people have searched for the temple, and have failed. I would hate to see you waste your time on a pointless search like that."
+  menu
+    "Thanks for the information!" -> sv_trufitus_info
+    "Do you know anything more about the temple?" -> sv_trufitus_temple
+    "I am going to search for Ah Za Rhoon!" -> sv_trufitus_searchfor
+    "It's a pity that I can't search for Ah Za Rhoon now." -> sv_trufitus_pity
+
+sv_trufitus_pity:
+  player "It's a pity that I can't search for Ah Za Rhoon now."
+  npc "Well, I understand. Perhaps you can search for it another time? Come back when you think you're ready. Excuse me now won't you while I return to my studies."
+  mes "Trufitus goes back to his studies."
+  end
+
+sv_trufitus_temple:
+  player "Do you know anything more about the temple?"
+  npc "Not much... I would say that is about it..."
+  npc "Even the great priest Zadimus who built the temple did not survive. Some say that Rashiliyia caused the temple to collapse."
+  npc "She was angry at Zadimus for not returning her affections. She was a great sorceress even before they met."
+  menu
+    "Tell me more." -> sv_trufitus_tellmemore
+    "Are there any traps there?" -> sv_trufitus_traps
+    "Thanks for the information!" -> sv_trufitus_info
+
+sv_trufitus_tellmemore:
+  player "Tell me more."
+  npc "I don't know anymore. You're very demanding aren't you!"
+  menu
+    "Thanks for the information!" -> sv_trufitus_info
+    "Do you know anything more about the temple?" -> sv_trufitus_temple
+    "I am going to search for Ah Za Rhoon!" -> sv_trufitus_searchfor
+    "It's a pity that I can't search for Ah Za Rhoon now." -> sv_trufitus_pity
+
+sv_trufitus_traps:
+  player "Are there any traps there?"
+  npc "How am I supposed to know? A lot of what I know is most probably wrong but some of it seems right to me. Excuse me but I must get back to my studies."
+  end
+
+sv_trufitus_searchfor:
+  player "I am going to search for Ah Za Rhoon!"
+  npc "What?! You must be crazy! That place has passed into myth and legend, it has been buried under rubble for years. It's most likely buried 20 men deep, and that's if you can actually find it."
+  npc "Are you sure you're going to go and look for it? I may be able to do some research into this if you agree. Only I don't want to waste my time if you're not serious about this!"
+  menu
+    "Yes, I will seriously look for Ah Za Rhoon and I'd appreciate your help." -> sv_trufitus_searchfor_c_x3
+    "Actually, now it comes to it, I'm having second thoughts." -> sv_trufitus_searchfor_c_x4
+
+sv_trufitus_searchfor_c_x3:
+  player "Yes, I will seriously look for Ah Za Rhoon and I'd appreciate your help."
+  npc "Ok then Bwana, good luck with your quest, and remember to stock up well with adventuring supplies before setting off. You never know how useful some fairly ordinary things might be when you're adventuring."
+  set progress 1
+  take mosol_wampum_belt 1
+  npc "I'll hold on to this Wampum belt for you for the time being. I'll give it back to you when we have completed this quest."
+  end
+
+sv_trufitus_searchfor_c_x4:
+  player "Actually, now it comes to it, I'm having second thoughts."
+  npc "Well, I understand. Perhaps you can search for it another time? Come back when you think you're ready. Excuse me now won't you while I return to my studies."
+  end
+
+sv_trufitus_legend:
+  player "Mosol Rei said something about a legend?"
+  npc "Ah, yes, there is a legend, but it is lost in the midst of antiquity..."
+  npc "The last place to hold any details regarding this mystery was in the temple of Ah Za Rhoon....and that has long since vanished... it crumbled into dust..."
+  menu
+    "Why was it called Ah Za Rhoon?" -> sv_trufitus_why_ah_za_rhoon
+    "Do you know anything more about the temple?" -> sv_trufitus_temple
+
+sv_trufitus_onions:
+  player "What are onions?"
+  mesbox "Trufitus looks at you blankly"
+  npc "Surely you mean Minions?"
+  player "Yes of course, I mean Minions, what made you think I said Onions?"
+  mesbox "Trufitus frowns at you but continues about...minions..."
+  npc "Minions are the fiendish undead creatures that Rashiliyia controls. She has very few living worshippers, but they need to be dealt with at some point."
+  npc "Usually a strong creature of some sort will be guarding the bones and it is not to be tackled lightly."
+  end
+
+sv_trufitus_floating:
+  player "Do you think it was floating on water?"
+  npc "It's very doubtful. I suspect it was built to 'appear' as if it was floating on water. Perhaps on an island or between large bodies of water."
+  npc "If you search for somewhere like this, you may find something worth investigating."
+  end
+
+sv_trufitus_okthanks:
+  player "Ok thanks for your help."
+  npc "You're welcome Bwana, I only hope it helped."
+  end
+
+sv_trufitus_started_zombiequeen:
+  npc "Hello Bwana, how goes your quest to find Ah Za Rhoon?"
+  menu
+    "Well thanks..." -> sv_trufitus_started_zombiequeen_c_x5
+    "Erm, I don't know where to look?" -> sv_trufitus_started_zombiequeen_c_x6
+
+sv_trufitus_started_zombiequeen_c_x5:
+  player "Well thanks..."
+  npc "Well that's very good news. Let me know if you find anything useful, I may be able to help out."
+  end
+
+sv_trufitus_started_zombiequeen_c_x6:
+  player "Erm, I don't know where to look?"
+  npc "Hmm, that doesn't surprise me. The only information I have refers to its name. Ah Za Rhoon, its name means 'Magnificence Floating on Water'."
+  set progress 2
+  menu
+    "Do you think it was floating on water?" -> sv_trufitus_floating
+    "Ok thanks for your help." -> sv_trufitus_okthanks
+
+sv_trufitus_fissure:
+  player "What's a fissure?"
+  npc "A fissure is a long, narrow crack, usually in rock. Just the kind of thing that adventurers love to find and explore."
+  menu
+    "Are fissures dangerous?" -> sv_trufitus_fissuredanger
+    "Ok, thanks!" -> sv_trufitus_okthanks2
+
+sv_trufitus_fissuredanger:
+  player ""
+  npc "It most likely is, but that isn't normally a barrier to most adventurers! And it may very well lead to something very interesting."
+  menu
+    "What's a fissure?" -> sv_trufitus_fissure
+    "Ok, thanks!" -> sv_trufitus_okthanks2
+
+sv_trufitus_okthanks2:
+  player "Ok, thanks!"
+  npc "You're quite welcome Bwana."
+  end
+
+sv_trufitus_items:
+  player "I have some items that I need help with."
+  npc "Well, just let me see the item and I'll help as much as I can."
+  if has zqplaque -> sv_trufitus_items_i_x8
+  goto sv_trufitus_items_e_x9
+
+sv_trufitus_items_n_x7:
+  if var progress >= 9 -> sv_trufitus_items_n_x7_i_x11
+  if has zqberviriusscroll -> sv_trufitus_items_n_x7_i_x11
+  goto sv_trufitus_items_n_x7_e_x12
+
+sv_trufitus_items_i_x8:
+  npc "We need to identify that the place you have found is indeed Ah Za Rhoon."
+  goto sv_trufitus_items_n_x7
+
+sv_trufitus_items_e_x9:
+  npc "Look for something that can identify the place. Leave no stone unturned."
+  goto sv_trufitus_items_n_x7
+
+sv_trufitus_items_n_x7_n_x10:
+  if has zqrashiliyiascroll -> sv_trufitus_items_n_x7_n_x10_i_x14
+  goto sv_trufitus_items_n_x7_n_x10_e_x15
+
+sv_trufitus_items_n_x7_i_x11:
+  npc "Any scrolls or information about Rashiliyia's kin would be helpful."
+  goto sv_trufitus_items_n_x7_n_x10
+
+sv_trufitus_items_n_x7_e_x12:
+  npc "Look for details of Rashiliyia's kin, these may be well hidden."
+  goto sv_trufitus_items_n_x7_n_x10
+
+sv_trufitus_items_n_x7_n_x10_n_x13:
+  if has zqzadimusbones -> sv_trufitus_items_n_x7_n_x10_n_x13_i_x17
+  goto sv_trufitus_items_n_x7_n_x10_n_x13_e_x18
+
+sv_trufitus_items_n_x7_n_x10_i_x14:
+  npc "Have you got any items concerning Rashiliyia? If so, please show me them."
+  goto sv_trufitus_items_n_x7_n_x10_n_x13
+
+sv_trufitus_items_n_x7_n_x10_e_x15:
+  npc "There is a legend about Rashiliyia, look for it in the temple."
+  goto sv_trufitus_items_n_x7_n_x10_n_x13
+
+sv_trufitus_items_n_x7_n_x10_n_x13_n_x16:
+  npc "And best of luck!"
+  goto sv_trufitus_tombops
+
+sv_trufitus_items_n_x7_n_x10_n_x13_i_x17:
+  npc "There must be something relating to Zadimus at the temple. Did you find anything? If so, let me see it."
+  goto sv_trufitus_items_n_x7_n_x10_n_x13_n_x16
+
+sv_trufitus_items_n_x7_n_x10_n_x13_e_x18:
+  npc "Look for something relating to Zadimus at the temple. He was the Priest who built the temple."
+  goto sv_trufitus_items_n_x7_n_x10_n_x13_n_x16
+
+sv_trufitus_zadimus:
+  player "I need help with Zadimus."
+  if has zqzadimusbones -> sv_trufitus_zadimus_i_x20
+  goto sv_trufitus_zadimus_n_x19
+
+sv_trufitus_zadimus_n_x19:
+  npc "All I know is that Zadimus was a high priest of Zamorak. Rashiliyia loved him, but he did not return her affections."
+  npc "When she became a more powerful sorceress she attacked Ah Za Rhoon, reducing it to rubble. What Zadimus' fate was, I do not know."
+  npc "If you find anything relating to him at the temple of Ah Za Rhoon, please let me see it."
+  goto sv_trufitus_tombops2
+
+sv_trufitus_zadimus_i_x20:
+  npc "Zadimus is a spirit yearning for freedom. Bury him in a sacred place to release his spirit."
+  menu
+    "Is there any sacred ground around here?" -> sv_trufitus_sacredground
+    "I need help with Bervirius." -> sv_trufitus_bervirius
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+    "Ok, thanks!" -> sv_trufitus_okthanks2
+
+sv_trufitus_helprash:
+  player "I need help with Rashiliyia."
+  npc "We need to find Rashiliyia's resting place and learn how to put her spirit to rest. You may find some clues to her resting place in Ah Za Rhoon or Bervirius' Tomb."
+  goto sv_trufitus_tombops
+
+sv_trufitus_helptemple:
+  player "I need some help with the Temple of Ah Za Rhoon."
+  npc "If you have found the temple, you should search it thoroughly and see if there are any clues about Rashiliyia."
+  if has zqplaque -> sv_trufitus_helptemple_i_x22
+  goto sv_trufitus_helptemple_e_x23
+
+sv_trufitus_helptemple_n_x21:
+  if var progress >= 9 -> sv_trufitus_helptemple_n_x21_i_x25
+  if has zqberviriusscroll -> sv_trufitus_helptemple_n_x21_i_x25
+  goto sv_trufitus_helptemple_n_x21_e_x26
+
+sv_trufitus_helptemple_i_x22:
+  npc "We need to identify that the place you have found is indeed Ah Za Rhoon."
+  goto sv_trufitus_helptemple_n_x21
+
+sv_trufitus_helptemple_e_x23:
+  npc "Look for something that can identify the place. Leave no stone unturned."
+  goto sv_trufitus_helptemple_n_x21
+
+sv_trufitus_helptemple_n_x21_n_x24:
+  if has zqrashiliyiascroll -> sv_trufitus_helptemple_n_x21_n_x24_i_x28
+  goto sv_trufitus_helptemple_n_x21_n_x24_e_x29
+
+sv_trufitus_helptemple_n_x21_i_x25:
+  npc "Any scrolls or information about Rashiliyia's kin would be helpful."
+  goto sv_trufitus_helptemple_n_x21_n_x24
+
+sv_trufitus_helptemple_n_x21_e_x26:
+  npc "Look for details of Rashiliyia's kin, these may be well hidden."
+  goto sv_trufitus_helptemple_n_x21_n_x24
+
+sv_trufitus_helptemple_n_x21_n_x24_n_x27:
+  if has zqzadimusbones -> sv_trufitus_helptemple_n_x21_n_x24_n_x27_i_x31
+  goto sv_trufitus_helptemple_n_x21_n_x24_n_x27_e_x32
+
+sv_trufitus_helptemple_n_x21_n_x24_i_x28:
+  npc "Have you got any items concerning Rashiliyia? If so, please show me them."
+  goto sv_trufitus_helptemple_n_x21_n_x24_n_x27
+
+sv_trufitus_helptemple_n_x21_n_x24_e_x29:
+  npc "There is a legend about Rashiliyia, look for it in the temple."
+  goto sv_trufitus_helptemple_n_x21_n_x24_n_x27
+
+sv_trufitus_helptemple_n_x21_n_x24_n_x27_n_x30:
+  npc "And best of luck!"
+  goto sv_trufitus_tombops
+
+sv_trufitus_helptemple_n_x21_n_x24_n_x27_i_x31:
+  npc "There must be something relating to Zadimus at the temple. Did you find anything? If so, let me see it."
+  goto sv_trufitus_helptemple_n_x21_n_x24_n_x27_n_x30
+
+sv_trufitus_helptemple_n_x21_n_x24_n_x27_e_x32:
+  npc "Look for something relating to Zadimus at the temple. He was the Priest who built the temple."
+  goto sv_trufitus_helptemple_n_x21_n_x24_n_x27_n_x30
+
+sv_trufitus_bervtomb:
+  player "I think I found Bervirius' Tomb."
+  npc "Congratulations Bwana. Show me any items you have found though. I may be able to help."
+  menu
+    "I actually need help with something else." -> sv_trufitus_somethingelse
+    "I didn't find anything in the tomb." -> sv_trufitus_didnttomb
+
+sv_trufitus_somethingelse:
+  player "I actually need help with something else."
+  npc "What could I possibly help you with Bwana?"
+  menu
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need help with Bervirius." -> sv_trufitus_bervirius
+    "Ok, thanks!" -> sv_trufitus_okthanks2
+
+sv_trufitus_didntfind:
+  player "No, I didn't find a thing."
+  npc "That is a shame Bwana. We really do need to act against Rashiliyia soon if we are ever to stand a chance of defeating her."
+  menu
+    "Actually I did find the tomb, I was just joking." -> sv_trufitus_joking
+    "I actually need help with something else." -> sv_trufitus_somethingelse
+    "I didn't find anything in the tomb." -> sv_trufitus_didnttomb
+
+sv_trufitus_joking:
+  player "Actually I did find the tomb, I was just joking."
+  npc "Well, Bwana, this is no laughing matter. We need to take this very seriously and act now! If you have found any items at the tomb that you need help with please let me see them and I will help as much as I can."
+  menu
+    "I didn't find anything in the tomb." -> sv_trufitus_didnttomb
+    "I actually need help with something else." -> sv_trufitus_somethingelse
+
+sv_trufitus_didnttomb:
+  player "I didn't find anything in the tomb."
+  npc "Maybe you need to look around a little more. There must be some small detail at least that can help us."
+  menu
+    "I have some items that I need some help with." -> sv_trufitus_didnttomb_c_x33
+    "I actually need help with something else." -> sv_trufitus_didnttomb_c_x34
+
+sv_trufitus_didnttomb_c_x33:
+  player "I have some items that I need some help with."
+  npc "Well, just show me the items and I'll help as much as I can."
+  menu
+    "I actually need help with something else." -> sv_trufitus_somethingelse
+    "Thanks!" -> sv_trufitus_thanks
+
+sv_trufitus_didnttomb_c_x34:
+  goto sv_trufitus_somethingelse
+
+sv_trufitus_thanks:
+  player "Thanks!"
+  npc "You're more than welcome Bwana! Good luck for the rest of your quest."
+  end
+
+sv_trufitus_bronzeneck:
+  player "How do I make a bronze necklace?"
+  npc "Well, Bwana, I would guess that you would need to get some bronze metal and work it into something that could be turned into a necklace?"
+  menu
+    "What should I put on the necklace?" -> sv_trufitus_putneck
+    "Thanks!" -> sv_trufitus_thanks
+
+sv_trufitus_putneck:
+  player "What should I put on the necklace?"
+  npc "Perhaps Zadimus' clue has the answer? Now, what was it that he said again? Something about kin and keys? That sword pommel belonged to Bervirius didn't it?"
+  menu
+    "How do I make a bronze necklace?" -> sv_trufitus_bronzeneck
+    "Thanks!" -> sv_trufitus_thanks
+
+sv_trufitus_anything:
+  player "Anything that can help?"
+  npc "Hmmm, well just that part about the wards..."
+  mesbox "Trufitus seems to drift off in thought."
+  npc "It may be possible to make a ward like that... But what is the best thing to make it from? Perhaps something close to Bervirius, an item of some significance to him."
+  end
+
+sv_trufitus_bervirius:
+  player "I need help with Bervirius."
+  npc "Bervirius is the son of Rashiliyia. His tomb may hold some clues as to how Rashiliyia may be defeated."
+  goto sv_trufitus_tombops
+
+sv_trufitus_zadimuscorp:
+  player "It appeared when I buried Zadimus' corpse."
+  npc "Ah, interesting, so you think that Zadimus gave you the bone? What makes you say that?"
+  menu
+    "He said something after he gave it to me." -> sv_trufitus_said
+    "I'm not sure." -> sv_trufitus_notsure
+
+sv_trufitus_said:
+  player "He said something after he gave it to me."
+  npc "What did he say?"
+  goto sv_trufitus_spiritops
+
+sv_trufitus_spiritops:
+  menu
+    "The spirit said something about keys and kin?" -> sv_trufitus_spiritops_c_x35
+    "The spirit rambled on about some nonsense." -> sv_trufitus_spiritops_c_x36
+
+sv_trufitus_spiritops_c_x35:
+  player "The spirit said something about keys and kin?"
+  npc "Hmmm, maybe it's a clue of some kind?"
+  npc "Rashiliyia's only kin was a son, 'Bervirius'. His remains were entombed on a small island which lies to the South West. I will do some research into this to see if I can find any other details."
+  if has zqbevsword -> sv_trufitus_spiritops_c_x35_e_x38
+  if has zqbonebeads -> sv_trufitus_spiritops_c_x35_e_x38
+  if has zqdeadbeads -> sv_trufitus_spiritops_c_x35_e_x38
+  goto sv_trufitus_spiritops_c_x35_i_x37
+
+sv_trufitus_spiritops_c_x36:
+  player "The spirit rambled on about some nonsense."
+  npc "Oh, so it most likely was not very important then."
+  end
+
+sv_trufitus_spiritops_c_x35_i_x37:
+  npc "But I think we must take Zadimus' clue literally and get some item that belonged to Bervirius as it may be the only way to approach Rashiliyia. Perhaps something like this exists in his tomb?"
+  end
+
+sv_trufitus_spiritops_c_x35_e_x38:
+  npc "I still think we need to take this clue quite literally. Perhaps you found something at Bervirius' Tomb that could help to protect you from Rashiliyia's attacks?"
+  end
+
+sv_trufitus_noreason:
+  player "No reason really."
+  npc "Well why are you showing it to me then?"
+  menu
+    "It appeared when I buried Zadimus' corpse." -> sv_trufitus_zadimuscorp
+    "I'm not sure." -> sv_trufitus_notsure
+
+sv_trufitus_notsure:
+  player "I'm not sure."
+  npc "Oh, right. Come back and talk with me if you get an idea."
+  end
+
+sv_trufitus_sacredground:
+  player "Is there any sacred ground around here?"
+  npc "The ground in the centre of the village is very sacred to us. Maybe you could try there?"
+  end
+
+sv_trufitus_opens:
+  player "Do you know what it opens?"
+  npc "You must already know what it opens to have carved it so pefectly. Perhaps in your travels you have come across some unique doors with a unique lock? I hope this helps with your quest."
+  end
+
+sv_trufitus_bonezadimus:
+  player "I made it from the bone shard that Zadimus gave me."
+  npc "How very inventive Bwana. You must have seen the lock to have crafted it so well. Does the key work?"
+  menu
+    "Yes and I explored inside some sort of cavern." -> sv_trufitus_cavern
+    "I don't know, I haven't tried it yet." -> sv_trufitus_tried
+
+sv_trufitus_tried:
+  player "I don't know, I haven't tried it yet."
+  npc "It may be an idea to try it and then scout out the area. If it relates to Rashiliyia, it might help us to defeat her."
+  end
+
+sv_trufitus_cavern:
+  player "Yes and I explored inside some sort of cavern."
+  npc "How interesting Bwana, did you find anything?"
+  menu
+    "Not really." -> sv_trufitus_cavern_c_x39
+    "Yes, I found lots of things." -> sv_trufitus_cavern_c_x40
+
+sv_trufitus_cavern_c_x39:
+  player "Not really."
+  npc "Maybe you should go back and try to find some more things."
+  npc "Maybe there are more items to be found at Ah Za Rhoon?"
+  end
+
+sv_trufitus_cavern_c_x40:
+  player "Yes, I found lots of things."
+  npc "If you let me see them Bwana, perhaps I can offer you some extra information."
+  end
+
+sv_trufitus_buried:
+  player "I have just buried Zadimus' corpse."
+  npc "Something seems different about you. You look like you have seen a ghost?"
+  player "It just so happens that I have!"
+  npc "Oh! So you managed to bury Zadimus's corpse?"
+  player "Yes, it was pretty grisly!"
+  goto sv_trufitus_spiritops
+
+sv_trufitus_takethem:
+  player "Can you take them off my hands?"
+  npc "I dare not take them, I may be taken over by the evil spirit of Rashiliyia!"
+  menu
+    "What should I do with them?" -> sv_trufitus_whatcorpse
+    "Thanks!" -> sv_trufitus_thanks
+
+sv_trufitus_whatcorpse:
+  player "What should I do with them?"
+  npc "Hmm, I'm not exactly sure... Perhaps there is a clue in one of the artefacts you have found?"
+  menu
+    "Can you take them off my hands?" -> sv_trufitus_takethem
+    "Thanks!" -> sv_trufitus_thanks
+
+sv_trufitus_postquest_item:
+  player "Have a look at this."
+  npc "Hmmm, I'm not sure you will get much use out of this. Why not see if you can sell it in Shilo Village."
+  end
+
+sv_trufitus_tombops:
+  if var progress >= 9 & has zqboneshard -> sv_trufitus_tombops_i_x41
+  if var progress >= 9 -> sv_trufitus_tombops_i_x42
+  if has zqboneshard -> sv_trufitus_tombops_i_x43
+  goto sv_trufitus_tombops_e_x44
+
+sv_trufitus_tombops_i_x41:
+  menu
+    "I have just buried Zadimus' corpse." -> sv_trufitus_buried
+    "I need help with Bervirius." -> sv_trufitus_bervirius
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+
+sv_trufitus_tombops_i_x42:
+  menu
+    "I need help with Bervirius." -> sv_trufitus_bervirius
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+
+sv_trufitus_tombops_i_x43:
+  menu
+    "I have just buried Zadimus' corpse." -> sv_trufitus_buried
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+
+sv_trufitus_tombops_e_x44:
+  menu
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+
+sv_trufitus_tombops2:
+  if var progress >= 9 & has zqboneshard -> sv_trufitus_tombops2_i_x45
+  if var progress >= 9 -> sv_trufitus_tombops2_i_x46
+  if has zqboneshard -> sv_trufitus_tombops2_i_x47
+  goto sv_trufitus_tombops2_e_x48
+
+sv_trufitus_tombops2_i_x45:
+  menu
+    "I have just buried Zadimus' corpse." -> sv_trufitus_buried
+    "I need help with Bervirius." -> sv_trufitus_bervirius
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+
+sv_trufitus_tombops2_i_x46:
+  menu
+    "I need help with Bervirius." -> sv_trufitus_bervirius
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+
+sv_trufitus_tombops2_i_x47:
+  menu
+    "I have just buried Zadimus' corpse." -> sv_trufitus_buried
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+
+sv_trufitus_tombops2_e_x48:
+  menu
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+
+
+sv_use_zqcorpse:
+  mesbox "You show Trufitus the remains..."
+  player "Could you have a look at this.."
+  npc "This is truly incredible bwana... So these are the remains of the dread Queen Rashiliyia?"
+  player "Yes, I think so."
+  menu
+    "What should I do with them?" -> sv_trufitus_whatcorpse
+    "Can you take them off my hands?" -> sv_trufitus_takethem
+
+sv_use_zqbonekey:
+  player "Have a look at this!"
+  npc "This is amazing Bwana, the level of detail is incredible. Where did you find it?"
+  menu
+    "I made it from the bone shard that Zadimus gave me." -> sv_trufitus_bonezadimus
+    "Do you know what it opens?" -> sv_trufitus_opens
+
+sv_use_zqdeadbeads:
+  if var progress >= 15 -> sv_trufitus_postquest_item
+  mesbox "You show Trufitus the 'Beads of the Dead'."
+  player "Take a look at this..."
+  npc "This is very impressive Bwana, I'm quite surprised at your ingenuity. This should be a good protection against Rashiliyia if you ever find her Tomb."
+  end
+
+sv_use_zqberviriusscroll2:
+  if var progress >= 15 -> sv_trufitus_postquest_item
+  mesbox "You hand the notes over to Trufitus."
+  npc "Hmm, these notes are quite extraordinary Bwana. They give location details of Rashiliyia's tomb, and some information on how to use the crystal."
+  npc "The information is quite specific, North of Ah Za Rhoon! That's a great place to start looking!"
+  end
+
+sv_use_zqbonebeads:
+  mesbox "You show Trufitus the beads that you crafted."
+  player "Take a look at these."
+  npc "Hmm, very interesting Bwana, your abilities are much more focused than I had initially thought. I presume these are to be part of the ward to protect you from Rashiliyia?"
+  end
+
+sv_use_zqboneshard:
+  mesbox "You show Trufitus the Bone Shard."
+  player "Could you have a look at this please?"
+  mesbox "Trufitus looks at the object for a moment."
+  npc "It looks like a simple shard of bone. Why do you think it is significant?"
+  menu
+    "It appeared when I buried Zadimus' corpse." -> sv_trufitus_zadimuscorp
+    "No reason really." -> sv_trufitus_noreason
+
+sv_use_zqzadimusbones:
+  mesbox "You show Trufitus the corpse."
+  player "What do you make of this?"
+  npc "! GASP ! That's incredible, where did you find it?"
+  player "I found the corpse in a decomposing gallows. I get a very strange feeling every time I try to bury the body."
+  npc "Hmmm, that sounds very strange. I sense a spirit in torment, you should try to bury the remains."
+  menu
+    "Is there any sacred ground around here?" -> sv_use_zqzadimusbones_c_x1
+    "Can you dispose of this for me?" -> sv_use_zqzadimusbones_c_x2
+
+sv_use_zqzadimusbones_c_x1:
+  goto sv_trufitus_sacredground
+
+sv_use_zqzadimusbones_c_x2:
+  player "Can you dispose of this for me?"
+  mesbox "Trufitus pulls away from you..."
+  npc "I dare not touch it. I am a spiritual man and the spirit of this being may possess me and turn me into a minion of Rashiliyia."
+  end
+
+sv_use_zqplaque:
+  if var progress >= 15 -> sv_trufitus_postquest_item
+  mesbox "You hand over the Stone Plaque to Trufitus."
+  player "Can you decipher this please?"
+  npc "This is an ancient artefact!"
+  mesbox "Trufitus looks at the item in awe."
+  npc "I can certainly try! Hmm, incredible, it seems very ancient and mentions something about Zadimus and Ah Za Rhoon. It says, 'Here lies the traitor Zadimus, let his spirit be forever tormented'."
+  set sv_plaque 1
+  mesbox "Trufitus hands the Stone Plaque back."
+  end
+
+sv_use_zqcrystal:
+  if var progress >= 15 -> sv_trufitus_postquest_item
+  mesbox "You show Trufitus the Locating Crystal."
+  npc "This is incredible Bwana."
+  player "It is?"
+  npc "Absolutely! This will help you to locate the entrance to Rashiliyia's tomb. Simply activate it when you think you are near, and it should glow different colours to show how near you are."
+  end
+
+sv_use_zqberviriusscroll:
+  if var progress >= 15 -> sv_trufitus_postquest_item
+  mesbox "You hand the tattered scroll to Trufitus."
+  player "What do you make of this?"
+  npc "Truly amazing Bwana, this scroll must be ancient. I'm not sure if I get more meaning from it than you though. Perhaps Bervirius' tomb is still accessible?"
+  mesbox "Trufitus hands the tattered scroll back to you."
+  end
+
+sv_use_zqrashiliyiascroll:
+  if var progress >= 15 -> sv_trufitus_postquest_item
+  mesbox "You hand the crumpled scroll to Trufitus."
+  player "Have a look at this, tell me what you think."
+  npc "I am speechless Bwana, this is truly ancient. Where did you find it?"
+  player "In an underground building of some sort."
+  npc "You must truly have found the temple of Ah Za Rhoon! The scroll gives some interesting details about Rashiliyia, some things I didn't know before."
+  mesbox "Trufitus gives back the scroll."
+  menu
+    "Anything that can help?" -> sv_trufitus_anything
+    "Ok, thanks!" -> sv_trufitus_okthanks2
+
+sv_use_zqbevsword:
+  mesbox "You show Trufitus the sword pommel."
+  npc "It is a very nice item Bwana. It may be just what you need to gain access to Rashiliyia's tomb. While you were away, I did some research."
+  npc "Rashiliyia would spare the lives of those who wore bronze necklaces. This pommel may have some significance to Bervirius. Perhaps you can craft something from it that can help?"
+  npc "My guess is that you will need some protection from Rashiliyia if you intend to enter her tomb!"
+  menu
+    "How do I make a bronze necklace?" -> sv_trufitus_bronzeneck
+    "What should I put on the necklace?" -> sv_trufitus_putneck
+
+sv_use_mosol_wampum_belt:
+  if var progress == 0 -> sv_use_mosol_wampum_belt_i_x3
+  goto sv_use_mosol_wampum_belt_e_x4
+
+sv_use_mosol_wampum_belt_i_x3:
+  objbox mosol_wampum_belt "You show Trufitus the Wampum belt, he studies it for a long time."
+  npc "Hello Bwana, this message from Mosol Rei bears bad news... Yes, things do look very bad indeed."
+  menu
+    "What do you know about Rashiliyia?" -> sv_trufitus_rashiliyia
+    "Mosol Rei said something about a legend?" -> sv_trufitus_legend
+
+sv_use_mosol_wampum_belt_e_x4:
+  npc "You've already given me one of these Bwana. I'm aware of the situation with Rashiliyia."
+  end
+
+sv_talk_zombiequeen_complete_spoken_trufitus2:
+  player "Hello Bwana!"
+  npc "Greetings! I hope things are going well for you now. I have no new information since last we spoke. Needless to say, that if something does come up I will certainly get in touch directly."
+  end
+
+sv_talk_zombiequeen_complete_spoken_trufitus1:
+  player "Hello!"
+  set progress 17
+  npc "Hello again Bwana! Well Done again for helping to defeat Rashiliyia. Hopefully things will return to normal around here now."
+  end
+
+sv_talk_zombiequeen_complete:
+  player "Greetings."
+  set progress 16
+  npc "Hello Bwana. I conclude that you have been successful. Mosol sent word that the village is clearing of zombies. You have done us all a great deed!"
+  end
+
+sv_talk_zombiequeen_entered_with_beads:
+  player "Hello."
+  npc "Greetings again Bwana. I hope that you have managed to locate Rashiliyia's Tomb. Again, if you found anything interesting, please show it to me."
+  menu
+    "What should I do now?" -> sv_talk_zq_what_now
+    "Thanks!" -> sv_trufitus_thanks
+
+sv_talk_zq_what_now:
+  player "What should I do now?"
+  mesbox "Trufitus scratches his head."
+  npc "Well Bwana, if you have Rashiliyia's remains, you need to find a way to put her spirit to rest. Perhaps there was a clue with one of the artefacts that you have?"
+  npc "Why not have a look through the artefacts that you have found and see if there is some clue that might help? If you do not have her remains, you will need to find them."
+  end
+
+sv_talk_zombiequeen_entered_tomb_bervirius:
+  player "Greetings..."
+  npc "Greetings Bwana, did you find Bervirius' Tomb?"
+  menu
+    "I think I found Bervirius' Tomb." -> sv_trufitus_bervtomb
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+    "No, I didn't find a thing." -> sv_trufitus_didntfind
+
+sv_talk_zombiequeen_entered_ah_za_rhoon:
+  player "Greetings..."
+  npc "Greetings Bwana, you have been away! The situation with Rashiliyia is worsening! I pray that you have some good news for me."
+  player "I think I found the temple of Ah Za Rhoon."
+  npc "Well that sounds great Bwana. Tell me, what did you find?"
+  menu
+    "I have some items that I need help with." -> sv_trufitus_items
+    "I need help with Zadimus." -> sv_trufitus_zadimus
+    "I need help with Rashiliyia." -> sv_trufitus_helprash
+    "I need some help with the Temple of Ah Za Rhoon." -> sv_trufitus_helptemple
+
+sv_talk_zombiequeen_lit_mound:
+  player "Greetings..."
+  npc "Greetings Bwana, you have been away! The situation with Rashiliyia is worsening! I pray that you have some good news for me."
+  player "I think I have found the temple of Ah Za Rhoon. I excavated a hole and illuminated it, there is a fissure with a large drop."
+  npc "Trufitus Perhaps you should explore it? If it's the temple of Ah Za Rhoon, it may be our only chance against Rashiliyia. I implore you to investigate Bwana."
+  end
+
+sv_talk_zombiequeen_dug_mound:
+  player "Greetings..."
+  npc "Greetings Bwana, you have been away! The situation with Rashiliyia is worsening! I pray that you have some good news for me."
+  player "I think I have found the temple of Ah Za Rhoon."
+  player "I excavated a hole and found a fissure. Should I go through it?"
+  npc "Well, I would certainly investigate it.."
+  menu
+    "What's a fissure?" -> sv_trufitus_fissure
+    "Are fissures dangerous?" -> sv_trufitus_fissuredanger
+
+sv_talk_zombiequeen_searched_mound:
+  player "Greetings..."
+  npc "Greetings Bwana, you have been away! The situation with Rashiliyia is worsening! I pray that you have some good news for me."
+  player "I think I found something, but I am not sure what it is."
+  npc "Well, investigate it further, you may find something interesting!"
+  end
+
+sv_talk_zombiequeen_found_mound:
+  goto sv_trufitus_started_zombiequeen
+
+
+sv_trufitus:
+  if var progress == 17 -> sv_talk_zombiequeen_complete_spoken_trufitus2
+  if var progress == 16 -> sv_talk_zombiequeen_complete_spoken_trufitus1
+  if var progress == 15 -> sv_talk_zombiequeen_complete
+  if var progress >= 11 -> sv_talk_zombiequeen_entered_with_beads
+  if var progress == 10 -> end
+  if var progress == 9 -> sv_talk_zombiequeen_entered_tomb_bervirius
+  if var progress >= 7 -> sv_talk_zombiequeen_entered_ah_za_rhoon
+  if var progress >= 5 -> sv_talk_zombiequeen_lit_mound
+  if var progress == 4 -> sv_talk_zombiequeen_dug_mound
+  if var progress == 3 -> sv_talk_zombiequeen_searched_mound
+  goto sv_talk_zombiequeen_found_mound
+
+sv_cart_look:
+  mesbox "You see a broken cart has been placed here. You suspect it's intended to keep people out."
+  end
+
+sv_cart_search:
+  if side west -> sv_cart_climb_back
+  mesbox "You approach the cart and see undead creatures gathering by the village gates. There is a note attached to the cart. The note says, :: Danger :: Deadly green mist DO NOT ENTER IF YOU VALUE YOUR LIFE!"
+  mesbox "It looks as if you can climb across the cart. Would you like to try?"
+  menu
+    "Yes, I am very nimble and agile!" -> sv_cart_climb
+    "No, I am happy where I am thanks!" -> sv_cart_stay
+
+sv_cart_climb_back:
+  mes "You climb up onto the cart."
+  mes "You nimbly jump from one side of the cart..."
+  delay 1
+  mes "...to the other and climb down again."
+  tele 2880 2952 0
+  end
+
+sv_cart_climb:
+  mes "You search the cart."
+  mes "You attempt to climb up onto the cart..."
+  tele 2876 2952 0
+  end
+
+sv_cart_stay:
+  mes "You think better of clambering over the cart, you might get dirty."
+  end
+
+sv_metal_gate:
+  ifnot in sv_gate_outside -> sv_metal_gate_pass
+  if var progress >= 15 -> sv_metal_gate_pass
+  mesbox "The gate feels very cold to your touch! Are you sure you want to go through?"
+  menu
+    "Yes, I am very nimble and agile!" -> sv_metal_gate_in
+    "No, actually, I have a bad feeling about this!" -> sv_metal_gate_no
+
+sv_metal_gate_in:
+  mes "The gates slowly begin to open..."
+  delay 1
+  mes "Suddenly some Zombies grab you and start dragging you inside!"
+  queue 16 sv_mist
+  tele 2870 2953 0
+  end
+
+sv_metal_gate_no:
+  mes "You drag your quivering body away from the gates."
+  delay 2
+  mes "You look around, but you don't think anyone saw you."
+  end
+
+sv_metal_gate_pass:
+  pass
+  if var progress < 15 -> end
+  if in sv_gate_outside -> sv_metal_gate_out
+  mes "You open the gates and make your way through into the village."
+  end
+
+sv_metal_gate_out:
+  mes "You open the gates and make your way back out of the village."
+  end
+
+sv_wooden_gate:
+  ifnot var progress >= 15 -> sv_wooden_gate_shut
+  pass
+  end
+
+sv_wooden_gate_shut:
+  mes "The gate won't open."
+  end
+
+sv_mound_look:
+  if var progress == 0 -> sv_mound_bumpy
+  if var progress >= 4 -> sv_mound_fissure_look
+  ifnot var progress < 2 -> sv_mound_buried
+  set progress 2
+  goto sv_mound_buried
+
+sv_mound_buried:
+  mesbox "It looks as if something is buried here."
+  end
+
+sv_mound_bumpy:
+  mesbox "It just looks like some bumpy ground."
+  end
+
+sv_mound_search:
+  if var progress == 0 -> sv_mound_bumpy
+  if var progress >= 4 -> sv_mound_fissure_search
+  ifnot var progress < 3 -> sv_mound_tools
+  set progress 3
+  goto sv_mound_tools
+
+sv_mound_tools:
+  mesbox "It looks as if something is buried here. You may need some tools to excavate further."
+  end
+
+sv_mound_fissure_look:
+  if var progress >= 6 -> sv_fissure_rope_look
+  locchange ahzarhoon_entrance ahzarhoon_entrance_fissure 2 50
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. It's very dark beyond the fissure."
+  end
+
+sv_mound_fissure_search:
+  if var progress >= 6 -> sv_fissure_rope_search
+  locchange ahzarhoon_entrance ahzarhoon_entrance_fissure 2 50
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. It's very dark beyond the fissure. Do you want to try to crawl through the fissure?"
+  goto sv_fissure_enter
+
+sv_fissure_rope_look:
+  locchange ahzarhoon_entrance ahzarhoon_entrance_fissure_withrope 2 50
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby."
+  end
+
+sv_fissure_rope_search:
+  locchange ahzarhoon_entrance ahzarhoon_entrance_fissure_withrope 2 50
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby."
+  goto sv_fissure_enter
+
+sv_mound_dig:
+  if var progress == 0 -> sv_mound_dig_unknown
+  if var progress >= 4 -> sv_mound_dug
+  set progress 4
+  mes "You start digging..."
+  delay 1
+  mes "You dig a small hole and almost immediately hit granite."
+  delay 1
+  mes "You excavate the hole a bit more..."
+  delay 1
+  mes "And see that there is a small fissure..."
+  delay 1
+  locchange ahzarhoon_entrance ahzarhoon_entrance_fissure 2 50
+  mes "You might just be able to crawl through it..."
+  end
+
+sv_mound_dug:
+  locchange ahzarhoon_entrance ahzarhoon_entrance_fissure 2 50
+  mesbox "You have already excavated this area. Your spade clangs against the granite."
+  end
+
+sv_mound_dig_unknown:
+  mesbox "You start digging... But without knowing what you're digging for... You decide to give up."
+  end
+
+sv_fissure_look:
+  if var progress < 4 -> sv_fissure_fill
+  if var progress >= 6 -> sv_fissure_with_rope_look
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. Beyond the fissure is a long fall."
+  end
+
+sv_fissure_with_rope_look:
+  locchange ahzarhoon_entrance_fissure ahzarhoon_entrance_fissure_withrope 2 50
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby."
+  end
+
+sv_fissure_search:
+  if var progress < 4 -> sv_fissure_fill
+  if var progress >= 6 -> sv_fissure_with_rope_search
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. Beyond the fissure is a long fall. Do you want to try to crawl through the fissure?"
+  goto sv_fissure_enter
+
+sv_fissure_with_rope_search:
+  locchange ahzarhoon_entrance_fissure ahzarhoon_entrance_fissure_withrope 2 50
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby. Do you want to try to crawl through the fissure?"
+  goto sv_fissure_enter
+
+sv_fissure_fill:
+  mes "Some earth falls down and fills in the fissure."
+  locchange ahzarhoon_entrance_fissure ahzarhoon_entrance 2 50
+  end
+
+sv_withrope_look:
+  if var progress < 4 -> sv_withrope_fill
+  if var progress < 6 -> sv_withrope_dark
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby."
+  end
+
+sv_withrope_search:
+  if var progress < 4 -> sv_withrope_fill
+  if var progress < 6 -> sv_withrope_dark
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby. Do you want to try to crawl through the fissure?"
+  goto sv_fissure_enter
+
+sv_withrope_fill:
+  mes "Some earth falls down and fills in the fissure."
+  locchange ahzarhoon_entrance_fissure_withrope ahzarhoon_entrance 2 50
+  end
+
+sv_withrope_dark:
+  locchange ahzarhoon_entrance_fissure_withrope ahzarhoon_entrance_fissure 2 50
+  mesbox "You see a small fissure in the granite that you might just be able to crawl through. It's very dark beyond the fissure. Do you want to try to crawl through the fissure?"
+  end
+
+sv_fissure_enter:
+  menu "Climb into the fissure?"
+    "Yes, I'll give it a go!" -> sv_fissure_go
+    "No thanks, I'm having second thoughts." -> sv_fissure_scared
+
+sv_fissure_scared:
+  mesbox "You think better of attempting to squeeze into the fissure."
+  end
+
+sv_fissure_go:
+  if var progress == 4 -> sv_fissure_dark
+  if var progress == 5 -> sv_fissure_drop
+  ifnot stat agility >= 32 -> sv_fissure_agility
+  mes "You start to contort your body..."
+  tele 2922 3000 0
+  mes "With some difficulty you manage to push yourself through the small crack in"
+  mes "the rock."
+  if var progress == 6 -> sv_fissure_first
+  goto sv_fissure_lower
+
+sv_fissure_first:
+  set progress 7
+  goto sv_fissure_lower
+
+sv_fissure_lower:
+  mes "You cleverly use the rope to slowly lower yourself to the floor."
+  xp agility 3
+  tele 2898 9401 0
+  end
+
+sv_fissure_dark:
+  mesbox "The fissure looks very dark, you're not sure what lies beyond."
+  end
+
+sv_fissure_drop:
+  mesbox "It looks like there is a steep drop just after the fissure. It may be dangerous to try to climb down without any sort of support."
+  end
+
+sv_fissure_agility:
+  mes "You need a level 32 agility to attempt this."
+  end
+
+sv_fissure_rope:
+  if var progress < 4 -> sv_fissure_fill
+  if var progress == 4 -> sv_fissure_rope_dark
+  if var progress >= 6 -> sv_fissure_rope_already
+  take rope 1
+  locchange ahzarhoon_entrance_fissure ahzarhoon_entrance_fissure_withrope 2 50
+  set progress 6
+  objbox rope "You see where to attach the rope very clearly. You secure the rope well."
+  end
+
+sv_fissure_rope_dark:
+  mes "It's too dark to clearly see where to fix that."
+  end
+
+sv_fissure_rope_already:
+  mes "There is already a rope attached!"
+  end
+
+sv_fissure_candle:
+  if var progress < 4 -> sv_fissure_fill
+  if var progress > 5 -> sv_fissure_seen
+  take lit_candle 1
+  objbox lit_candle "You drop the lit candle into the fissure and see that there is quite a large drop after you get through the hole. There is a good anchor point nearby onto which you could tie a rope."
+  goto sv_fissure_lit
+
+sv_fissure_black_candle:
+  if var progress < 4 -> sv_fissure_fill
+  if var progress > 5 -> sv_fissure_seen
+  take lit_black_candle 1
+  objbox lit_black_candle "You drop the lit black candle into the fissure and see that there is quite a large drop after you get through the hole. There is a good anchor point nearby onto which you could tie a rope."
+  goto sv_fissure_lit
+
+sv_fissure_torch:
+  if var progress < 4 -> sv_fissure_fill
+  if var progress > 5 -> sv_fissure_seen
+  take torch_lit 1
+  objbox torch_lit "You drop the lit torch into the fissure and see that there is quite a large drop after you get through the hole. There is a good anchor point nearby onto which you could tie a rope."
+  goto sv_fissure_lit
+
+sv_fissure_lit:
+  set progress 5
+  mesbox "The light burns out."
+  mesbox "Some rope might help here."
+  end
+
+sv_fissure_seen:
+  mes "You have already seen inside the fissure."
+  end
+
+sv_stone_look:
+  if var progress >= 15 -> sv_stone_plain
+  mesbox "This stone seems to have strange markings on it."
+  end
+
+sv_stone_investigate:
+  if var progress >= 15 -> sv_stone_plain
+  mesbox "This stone seems to have strange markings on it. Maybe Trufitus can decipher them? The stone is too heavy to carry but the letters stand proud on a plaque. Maybe you could seperate the plaque from the rock?"
+  end
+
+sv_stone_plain:
+  mes "You notice nothing significant about this stone."
+  end
+
+sv_stone_chisel:
+  if var progress >= 15 -> sv_stone_plain
+  ifnot stat crafting >= 9 -> sv_stone_chisel_level
+  goto sv_stone_cut
+
+sv_stone_spade:
+  if var progress >= 15 -> sv_stone_plain
+  ifnot stat crafting >= 29 -> sv_stone_spade_level
+  goto sv_stone_cut
+
+sv_stone_chisel_level:
+  mesbox "You need a crafting skill of at least 9 to complete this task with this tool."
+  end
+
+sv_stone_spade_level:
+  mesbox "You need a crafting skill of at least 29 to complete this task with this tool."
+  end
+
+sv_stone_cut:
+  if has zqplaque -> sv_stone_cut_already
+  give zqplaque 1
+  objbox zqplaque "You cleanly cut the plaque of letters away from the rock. You place it carefully into your inventory."
+  end
+
+sv_stone_cut_already:
+  mesbox "It looks as if something has been cut from this stone."
+  end
+
+sv_plaque_read:
+  if var sv_plaque == 1 -> sv_plaque_known
+  mesbox "The markings are very intricate. It's a very strange language. The meaning of it evades you though. Perhaps Trufitus can decipher the markings?"
+  end
+
+sv_plaque_known:
+  mesbox "You remember what Trufitus told you about this. 'Here lies the traitor Zadimus, let his spirit be forever tormented.'"
+  end
+
+sv_table_look:
+  mesbox "This table might be useful with some adjustment."
+  end
+
+sv_table_craft:
+  if var sv_table_logs == 1 -> sv_table_empty
+  mesbox "You may be able to turn this dilapidated table into something that could help you to get out of this place. What would you like to try and turn this table into?"
+  menu
+    "A ladder" -> sv_table_ladder
+    "A crude raft" -> sv_table_raft
+    "A pole vault" -> sv_table_vault
+
+sv_table_empty:
+  mesbox "There isn't enough wood left in this table to make anything!"
+  end
+
+sv_table_ladder:
+  if chance crafting 125 250 -> sv_table_ladder_wise
+  set sv_table_logs 1
+  mesbox "You happily start hacking away at the table but realise that you won't have enough wood to properly finish the item off!"
+  end
+
+sv_table_ladder_wise:
+  xp crafting 0.5
+  mesbox "Your experience in crafting tells you that there isn't enough wood to complete this task."
+  end
+
+sv_table_vault:
+  if chance crafting 125 250 -> sv_table_vault_wise
+  set sv_table_logs 1
+  mesbox "You happily start hacking away at the table but realise that you won't have enough wood to properly finish the item off!"
+  end
+
+sv_table_vault_wise:
+  mesbox "Your experience in crafting tells you that there isn't enough wood to complete this task."
+  end
+
+sv_table_raft:
+  ifnot chance crafting 125 250 -> sv_table_raft_short
+  mesbox "You see that this table already looks very sea worthy it takes virtually no time at all to help fix it into a crude raft."
+  mes "You place it carefully on the water!"
+  xp crafting 3
+  set sv_table_logs 1
+  mes "You board the raft!"
+  delay 1
+  mes "You push off!"
+  delay 3
+  mes "You come to a huge waterfall..."
+  delay 1
+  mes "...And plough through it!"
+  delay 1
+  mes "The raft soons breaks up."
+  tele 2931 2951 0
+  goto sv_left_temple
+
+sv_left_temple:
+  ifnot var progress == 7 -> end
+  set progress 8
+  end
+
+sv_table_raft_short:
+  set sv_table_logs 1
+  mesbox "You happily start hacking away at the table but realise that you won't have enough wood to properly finish the item off!"
+  end
+
+sv_rubble:
+  mesbox "You see that there is a narrow gap through into the darkness. You could try to wriggle through and see where it takes you."
+  menu "Wriggle through the rubble?"
+    "Yes, I'll wriggle through." -> sv_rubble_go
+    "No, I'll stay here." -> sv_rubble_stay
+
+sv_rubble_go:
+  if in sv_rubble_north -> sv_rubble_to_south
+  tele 2887 9374 0
+  mes "You manage to wriggle through the rubble."
+  end
+
+sv_rubble_to_south:
+  tele 2888 9283 0
+  mes "You manage to wriggle through the rubble."
+  end
+
+sv_rubble_stay:
+  mes "You decide to stay where you are."
+  end
+
+sv_rubble_book:
+  if var progress >= 15 -> sv_nothing_significant
+  if has zqberviriusscroll -> sv_rubble_book_empty
+  mesbox "You can see that there is something hidden behind some rocks. Do you want to have a look? It looks a bit dangerous as the ceiling doesn't look at all safe."
+  menu
+    "Yes, I'm quite sure." -> sv_rubble_book_move
+    "No, I think I'll keep it." -> sv_rubble_book_leave
+
+sv_rubble_book_empty:
+  mesbox "You see nothing here but an empty bookcase behind some rocks."
+  end
+
+sv_rubble_book_move:
+  mesbox "You start to slowly move the rocks to one side."
+  ifnot chance agility 75 250 -> sv_rubble_book_cave_in
+  give zqberviriusscroll 1
+  xp agility 1.5
+  objbox zqberviriusscroll "You carefully manage to remove enough rocks to see a book shelf. You gingerly remove a delicate scroll from the shelf and place it in your inventory."
+  end
+
+sv_rubble_book_cave_in:
+  damage 1 10
+  mesbox "You accidentally knock some rocks and the ceiling starts to cave in. Some rocks fall on you."
+  end
+
+sv_rubble_book_leave:
+  mesbox "You decide to leave the rocks well alone. The ceiling does look a little unsafe."
+  end
+
+sv_nothing_significant:
+  mes "You notice nothing significant about this."
+  end
+
+sv_scroll_tattered:
+  mesbox "This looks like part of a scroll about someone called Bervirius. Would you like to read it?"
+  menu
+    "Yes please." -> sv_scroll_tattered_read
+    "No thanks." -> sv_scroll_tattered_no
+
+sv_scroll_tattered_read:
+  set sv_read_tattered 1
+  mesbox "Bervirius, son of King Danthalas, was killed in battle. His devout Mother Rashiliyia was so heartbroken that she swore fealty to Zamorak if he would return her son to her. Bervirius returned as an undead creature and terrorized the King and Queen. Many guards died fighting the Undead Bervirius. Eventually the undead Bervirius was set on fire and soon only the bones remained.His remains were taken far to the South, and then towards the setting sun to a tomb that is surrounded by and level with the sea. The only remedy for containing the spirits of witches and undead."
+  end
+
+sv_scroll_tattered_no:
+  mesbox "You decide not to open the scroll. But instead place it carefully back in your inventory."
+  end
+
+sv_sacks:
+  if var progress >= 15 -> sv_nothing_significant
+  if has zqrashiliyiascroll -> sv_sacks_empty
+  give zqrashiliyiascroll 1
+  objbox zqrashiliyiascroll "You find a tattered but very ornate scroll, which you place carefully in your inventory."
+  end
+
+sv_sacks_empty:
+  mes "You find nothing in the sacks."
+  end
+
+sv_scroll_crumpled:
+  mesbox "This looks like a scroll about Rashiliyia. Would you like to read it?"
+  menu
+    "Yes please." -> sv_scroll_crumpled_read
+    "No thanks." -> sv_scroll_crumpled_no
+
+sv_scroll_crumpled_read:
+  mesbox "Rashiliyia's rage went unchecked. She killed without mercy for revenge of her son's life. Like a spectre through the night she entered houses and one by one quietly strangled life from the occupants. It is said that only a handful survived, protected by necklace wards to keep the Witch Queen at bay."
+  end
+
+sv_scroll_crumpled_no:
+  mes "You decide to leave the scroll well alone."
+  end
+
+sv_gallows_look:
+  if var progress >= 15 -> sv_nothing_significant
+  mesbox "You take a look at the gallows. It's pretty eerie looking."
+  mesbox "A grisly sight meets your eyes. A human corpse hangs from the noose. His hands have been tied behind his back."
+  end
+
+sv_gallows_search:
+  if var progress >= 15 -> sv_nothing_significant
+  mes "You search the gallows..."
+  delay 2
+  if has zqzadimusbones -> sv_gallows_nothing
+  if has zqboneshard -> sv_gallows_nothing
+  if has zqbonekey -> sv_gallows_nothing
+  mesbox "You find a human corpse hanging in the noose. It looks as if the corpse can be removed easily. Would you like to remove the corpse from the noose?"
+  menu
+    "I don't think so, it might animate and attack me!" -> sv_gallows_leave
+    "Yes, I may find something else on the corpse." -> sv_gallows_take
+
+sv_gallows_nothing:
+  mesbox "The gallows look pretty eerie. You search but find nothing."
+  end
+
+sv_gallows_leave:
+  mesbox "You move away from the corpse quietly and slowly... ...you have an eerie feeling about this!"
+  end
+
+sv_gallows_take:
+  objbox zqzadimusbones "You gently support the frame of the skeleton and lift the skull through the noose."
+  give zqzadimusbones 1
+  objbox zqzadimusbones "You find an old sack and place the skeleton in it. Maybe Trufitus can give you some tips on what to do with it."
+  mesbox "You sense that there is a spirit that needs to be put to rest."
+  end
+
+sv_bury_zadimus:
+  mes "You feel an unearthly compunction to bury this corpse!"
+  delay 1
+  ifnot in sv_bury -> sv_bury_wail
+  mes "You dig a hole for the remains."
+  delay 1
+  mes "You lay the remains of Zadimus to rest."
+  delay 1
+  mesbox "You hear an unearthly moaning sound as you see an apparition materialise right in front of you."
+  npc zadimus_ghost "You have released me from my torture, and now I shall aid you. You seek to dispell the one who tortured and killed me. Remember this... 'I am the key, but only kin may approach her.'"
+  take zqzadimusbones 1
+  give zqboneshard 1
+  objbox zqboneshard "The apparition disappears into the ground where you buried the corpse. You see the ground in front of you shake as a shard of bone forces its way to the surface. You take the bone shard and place it in your inventory."
+  end
+
+sv_bury_wail:
+  mesbox "You hear a ghostly wailing sound coming from the corpse and a whispering voice says,'Let me rest in a sacred place and assist you I will'"
+  end
+
+sv_waterfall_look:
+  mesbox "There is a huge cascading waterfall in front of you, the roar of the water is quite loud. To the east you can see what looks like a trecherous pathway, it might lead outside."
+  end
+
+sv_waterfall_search:
+  mesbox "You see a huge waterfall blocking your path. The path leads on through the cascading waterfall, but it looks quite dangerous. Would you like to try and follow the path?"
+  menu "Follow the path?"
+    "Yes, I'll follow the path." -> sv_waterfall_go
+    "No, I'll look for another exit." -> sv_waterfall_stay
+
+sv_waterfall_stay:
+  mesbox "You decide to have another look around. And see if you can find a better way to get out."
+  end
+
+sv_waterfall_go:
+  mes "You start carefully edging along the slippery path..."
+  ifnot chance agility 75 250 -> sv_waterfall_fall
+  mes "You climb your way out of the cavern into the heat of the Jungle."
+  xp agility 0.5
+  if in sv_waterfall_south -> sv_waterfall_out_south
+  tele 2929 2952 0
+  goto sv_left_temple
+
+sv_waterfall_out_south:
+  tele 2929 2946 0
+  goto sv_left_temple
+
+sv_waterfall_fall:
+  mes "You fall!"
+  mes "You're pumelled as the thrashing water throws you against the rocks."
+  damage 3 30
+  if in sv_waterfall_south -> sv_waterfall_fall_south
+  tele 2932 2945 0
+  goto sv_left_temple
+
+sv_waterfall_fall_south:
+  tele 2932 2953 0
+  goto sv_left_temple
+
+sv_dolmen_inspect:
+  if var progress >= 15 -> sv_dolmen_nothing_new
+  goto sv_dolmen_look
+
+sv_dolmen_nothing_new:
+  mes "There is nothing new about this dolmen."
+  end
+
+sv_dolmen_look:
+  ifnot has zqcrystal -> sv_dolmen_look_some
+  if has zqbevsword -> sv_dolmen_look_none
+  if has zqbonebeads -> sv_dolmen_look_none
+  if has zqdeadbeads -> sv_dolmen_look_none
+  if worn zqdeadbeads -> sv_dolmen_look_none
+  goto sv_dolmen_look_one
+
+sv_dolmen_look_some:
+  if has zqbevsword -> sv_dolmen_look_one
+  if has zqbonebeads -> sv_dolmen_look_one
+  if has zqdeadbeads -> sv_dolmen_look_one
+  if worn zqdeadbeads -> sv_dolmen_look_one
+  mesbox "The dolmen is intricately decorated with the symbol of two crossed palm trees. It might be the family crest? You can see that there are some items on the dolmen."
+  end
+
+sv_dolmen_look_one:
+  mesbox "The dolmen is intricately decorated with the symbol of two crossed palm trees. It might be the family crest? You can see an item on the dolmen."
+  end
+
+sv_dolmen_look_none:
+  mesbox "The dolmen is intricately decorated with the symbol of two crossed palm trees. It might be the family crest? You can see nothing on the dolmen."
+  end
+
+sv_dolmen_search:
+  if var progress >= 15 -> sv_dolmen_nothing_new
+  ifnot has zqcrystal -> sv_dolmen_search_some
+  if has zqbevsword -> sv_dolmen_search_none
+  if has zqbonebeads -> sv_dolmen_search_none
+  if has zqdeadbeads -> sv_dolmen_search_none
+  if worn zqdeadbeads -> sv_dolmen_search_none
+  mesbox "The dolmen is intricately decorated with the symbol of two crossed palm trees. It might be the family crest? You can see an item on the dolmen."
+  goto sv_dolmen_pommel
+
+sv_dolmen_search_some:
+  if has zqbevsword -> sv_dolmen_search_one
+  if has zqbonebeads -> sv_dolmen_search_one
+  if has zqdeadbeads -> sv_dolmen_search_one
+  if worn zqdeadbeads -> sv_dolmen_search_one
+  mesbox "The dolmen is intricately decorated with the symbol of two crossed palm trees. It might be the family crest? You can see that there are some items on the dolmen."
+  goto sv_dolmen_pommel
+
+sv_dolmen_search_one:
+  mesbox "The dolmen is intricately decorated with the symbol of two crossed palm trees. It might be the family crest? You can see an item on the dolmen."
+  goto sv_dolmen_pommel
+
+sv_dolmen_search_none:
+  mesbox "The dolmen is intricately decorated with the symbol of two crossed palm trees. It might be the family crest? You can see nothing on the dolmen."
+  goto sv_dolmen_notes
+
+sv_dolmen_pommel:
+  if has zqbevsword -> sv_dolmen_crystal
+  if has zqbonebeads -> sv_dolmen_crystal
+  if has zqdeadbeads -> sv_dolmen_crystal
+  if worn zqdeadbeads -> sv_dolmen_crystal
+  give zqbevsword 1
+  objbox zqbevsword "You find a rusty sword with an ivory pommel. You take the Ivory pommel and place it in your inventory."
+  goto sv_dolmen_crystal
+
+sv_dolmen_crystal:
+  if has zqcrystal -> sv_dolmen_notes
+  give zqcrystal 1
+  objbox zqcrystal "You find a Crystal Sphere. You take the crystal and place it carefully in your inventory."
+  goto sv_dolmen_notes
+
+sv_dolmen_notes:
+  if has zqberviriusscroll2 -> end
+  if var sv_dolmen_paper == 1 -> sv_dolmen_notes_again
+  give zqberviriusscroll2 1
+  set sv_dolmen_paper 1
+  objbox zqberviriusscroll2 "You find some writing on the dolmen, you grab some nearby scraps of delicate paper together and copy the text as best you can and collect them together as a scroll."
+  end
+
+sv_dolmen_notes_again:
+  ifnot has papyrus -> sv_dolmen_notes_need
+  ifnot has charcoal -> sv_dolmen_notes_need
+  mesbox "Do you want to take some notes from this dolmen using your papyrus and charcoal?"
+  menu
+    "Yes, I'll make some notes." -> sv_dolmen_notes_make
+    "No, I don't want to make any notes." -> sv_dolmen_notes_no
+
+sv_dolmen_notes_need:
+  mesbox "You find some writing on the dolmen. You'll need some papyrus and charcoal to make new notes from this dolmen."
+  end
+
+sv_dolmen_notes_make:
+  take papyrus 1
+  give zqberviriusscroll2 1
+  objbox zqberviriusscroll2 "You find some writing on the dolmen, you take some of your papyrus and using the charcoal copy the text as best you can and collect them together as a scroll."
+  end
+
+sv_dolmen_notes_no:
+  mesbox "You decide not to take any notes from the dolmen."
+  end
+
+sv_dolmen_corpse:
+  ifnot var progress == 14 -> end
+  objbox zqcorpse "You carefully place Rashiliyia's remains on the dolmen. You feel a strange vibration in the air."
+  npc zqzombiequeen "You have my gratitude for releasing my spirit. I have suffered a vengeful and evil existence. I was tricked by Zamorak. He returned my son to me as an undead creature."
+  npc zqzombiequeen "My hatred and bitterness corrupted me. I tried to destroy all life... now I am released. And am grateful to contemplate eternal rest..."
+  mes "Without warning the spirit of Rashiliyia disappears."
+  take zqcorpse 1
+  complete
+  end
+
+sv_notes_read:
+  objbox zqberviriusscroll2 "This scroll is a collection of writings. Some of them are just scraps of papyrus with what looks like random scribblings. Which would you like to read?"
+  menu
+    "Tattered Yellow papyrus." -> sv_notes_yellow
+    "Decayed White papyrus." -> sv_notes_white
+    "Crusty Orange papyrus." -> sv_notes_orange
+
+sv_notes_yellow:
+  mesbox "...and rest like your mother who is silent in the peace of her tomb far to the North of Ah Za Rhoon. Near the sea, and under the hills deep in the underground to watch all of nature from the darkness of her final resting place."
+  end
+
+sv_notes_white:
+  mesbox "...Rashiliyia did so love objects of beauty. Her tomb was adorned with crystals that glowed brightly when near to each other."
+  end
+
+sv_notes_orange:
+  mesbox "...the sphere is activated when power of a spiritual nature is expended upon it, this can be very draining on the body..."
+  end
+
+sv_notes_drop:
+  take zqberviriusscroll2 1
+  objbox zqberviriusscroll2 "As you drop the delicate scrolls onto the floor, they disintegrate immediately."
+  end
+
+sv_shard_inspect:
+  mesbox "You look at the shard of bone. The words of Zadimus come back to you. 'I am the key, but only kin may approach her.'"
+  end
+
+sv_shard_drop:
+  mesbox "You remember the words that Zadimus said when he appeared in front of you. 'I am the key, but only kin may approach her.' Are you sure you want to drop this?"
+  menu "Drop the Bone Shard?"
+    "Yes, I'll drop it." -> sv_shard_drop_yes
+    "No, I'll keep the Bone Shard." -> sv_shard_drop_no
+
+sv_shard_drop_yes:
+  objbox zqboneshard "You decide to drop the Bone Shard."
+  take zqboneshard 1
+  mes "The Bone Shard crumbles into dust as soon as it hits the floor."
+  end
+
+sv_shard_drop_no:
+  objbox zqboneshard "You decide to keep the Bone Shard."
+  end
+
+sv_key_drop:
+  mesbox "This looks quite valuable. As you go to throw the item away Zadimus' words come to you again. 'I am the key, but only kin may approach her.'"
+  menu "Drop the Bone Key?"
+    "Yes, I'll drop it." -> sv_key_drop_yes
+    "No, I'll keep the Bone Key." -> sv_key_drop_no
+
+sv_key_drop_yes:
+  objbox zqbonekey "You decide to drop the Bone Key."
+  take zqbonekey 1
+  mes "The Bone Key crumbles into dust as soon as it hits the floor."
+  end
+
+sv_key_drop_no:
+  objbox zqbonekey "You decide to keep the Bone Key."
+  end
+
+sv_pommel_drop:
+  take zqbevsword 1
+  objbox zqbevsword "You drop the sword pommel on the floor. It turns to dust as soon as it hits the ground."
+  end
+
+sv_beads_drop:
+  take zqbonebeads 1
+  objbox zqbonebeads "As the beads hit the floor, they disintegrate into puffs of white powder."
+  end
+
+sv_deadbeads_destroy:
+  objbox zqdeadbeads "Are you sure you want to drop the Beads of the Dead? It looks very rare and unique."
+  menu "Drop the Beads of the Dead?"
+    "Yes, I'm sure." -> sv_deadbeads_destroy_yes
+    "Nope, I've had second thoughts." -> sv_deadbeads_destroy_no
+
+sv_deadbeads_destroy_yes:
+  take zqdeadbeads 1
+  objbox zqdeadbeads "As the necklace hits the floor, it disintigrates into a puff of white powder. and you start to wonder if it ever really existed?"
+  end
+
+sv_deadbeads_destroy_no:
+  objbox zqdeadbeads "You decide not to drop the Beads of the Dead."
+  end
+
+sv_crystal_drop:
+  objbox zqcrystal "Are you sure you want to drop this crystal? It looks very delicate and it may break."
+  menu "Drop the Locating Crystal?"
+    "Yes I am sure." -> sv_crystal_drop_yes
+    "No, I've reconsidered, I'll keep it!" -> sv_crystal_drop_no
+
+sv_crystal_drop_yes:
+  take zqcrystal 1
+  ifnot stat hitpoints >= 15 -> sv_crystal_drop_half
+  damage 10
+  goto sv_crystal_drop_cut
+
+sv_crystal_drop_half:
+  damage 0 50
+  goto sv_crystal_drop_cut
+
+sv_crystal_drop_cut:
+  objbox zqcrystal "As you drop the crystal, it hits a rock and explodes. You are lascerated by shards of glass."
+  end
+
+sv_crystal_drop_no:
+  objbox zqcrystal "You decide to keep the Locating Crystal tucked into your inventory safe and sound."
+  end
+
+sv_plaque_drop:
+  mesbox "This looks quite important, are you sure you want to drop it?"
+  menu
+    "Yes, I'm quite sure." -> sv_plaque_drop_yes
+    "No, I think I'll keep it." -> sv_drop_keep
+
+sv_plaque_drop_yes:
+  mesbox "You decide to throw the item away..."
+  take zqplaque 1
+  mesbox "As you drop the item, it bounces into a stream, never to be seen again."
+  end
+
+sv_drop_keep:
+  mes "You decide against throwing the item away."
+  end
+
+sv_tattered_drop:
+  mesbox "This looks quite important, are you sure you want to drop it?"
+  menu
+    "Yes, I'm quite sure." -> sv_tattered_drop_yes
+    "No, I think I'll keep it." -> sv_drop_keep
+
+sv_tattered_drop_yes:
+  mesbox "You decide to throw the item away..."
+  take zqberviriusscroll 1
+  mesbox "As you drop the item, it falls down a narrow crevice, never to be seen again."
+  end
+
+sv_crumpled_drop:
+  mesbox "This looks quite important, are you sure you want to drop it?"
+  menu
+    "Yes, I'm quite sure." -> sv_crumpled_drop_yes
+    "No, I think I'll keep it." -> sv_drop_keep
+
+sv_crumpled_drop_yes:
+  mesbox "You decide to throw the item away."
+  take zqrashiliyiascroll 1
+  mesbox "As you drop the item, it gets carried away by the wind, never to be seen again."
+  end
+
+sv_crystal_activate:
+  if var progress >= 15 -> sv_crystal_dead
+  ifnot stat prayer >= 10 -> sv_crystal_no_prayer
+  if var sv_crystal_always == 1 -> sv_crystal_glow
+  objbox zqcrystal "You feel the crystal trying to draw upon your spiritual energy. Do you want to let it?"
+  menu
+    "Yes, just this once." -> sv_crystal_glow
+    "Yes, always let it draw from my spiritual energy." -> sv_crystal_always
+    "No, it sounds a bit dangerous." -> sv_crystal_refuse
+
+sv_crystal_dead:
+  mes "The crystal does not respond anymore."
+  end
+
+sv_crystal_no_prayer:
+  objbox zqcrystal "You feel the crystal trying to draw upon your spiritual energy, but you have no spiritual energy at the moment. You need a Prayer level of at least 10 for it to work."
+  end
+
+sv_crystal_refuse:
+  mesbox "You decide not to allow the crystal to draw on your spiritual energy."
+  end
+
+sv_crystal_always:
+  set sv_crystal_always 1
+  goto sv_crystal_glow
+
+sv_crystal_glow:
+  drain prayer 0 3
+  if in sv_crystal_white -> sv_crystal_blazes
+  if in sv_crystal_yellow -> sv_crystal_bright
+  if in sv_crystal_red -> sv_crystal_glows
+  if in sv_crystal_blue -> sv_crystal_faint
+  objbox zqcrystal "There is nothing different about the crystal. You're most likely not close enough for it to be active."
+  end
+
+sv_crystal_blazes:
+  objbox zqcrystal_white "The crystal blazes brilliantly."
+  end
+
+sv_crystal_bright:
+  objbox zqcrystal_yellow "The crystal is very bright."
+  end
+
+sv_crystal_glows:
+  objbox zqcrystal_red "The crystal glows brightly."
+  end
+
+sv_crystal_faint:
+  objbox zqcrystal_blue "The crystal glows faintly."
+  end
+
+sv_craft_beads:
+  objbox zqbevsword "You prepare the ivory pommel and the chisel to start crafting..."
+  ifnot stat crafting >= 20 -> sv_craft_beads_level
+  swap zqbevsword zqbonebeads
+  xp crafting 3
+  objbox zqbonebeads "You successfully craft some of the ivory into beads. They may look good as part of a necklace."
+  end
+
+sv_craft_beads_level:
+  mesbox "You need a Crafting level of at least 20 to complete this task."
+  end
+
+sv_craft_key:
+  ifnot stat crafting >= 20 -> sv_craft_key_level
+  ifnot var sv_found_door == 1 -> sv_craft_key_unsure
+  xp crafting 3
+  swap zqboneshard zqbonekey
+  mesbox "Remembering Zadimus' words and the strange bone lock, you start to craft the bone. You successfully make a key out of the bone shard."
+  end
+
+sv_craft_key_level:
+  mesbox "You need to have a Crafting level of at least 20 to work this material."
+  end
+
+sv_craft_key_unsure:
+  mesbox "You're not quite sure what to make with this. Perhaps it will come to you as you discover more about Rashiliyia?"
+  end
+
+sv_rocks_investigate:
+  mesbox "These rocks look like they have been stacked uniformly."
+  end
+
+sv_rocks_search:
+  ifnot var sv_read_tattered == 1 -> sv_rocks_nothing
+  mesbox "You investigate the rocks and find a dank, narrow crawl-way. Do you want to crawl into this dank, dark, narrow, possibly dangerous hole?"
+  menu "Crawl into hole?"
+    "Yes Please, I can think of nothing nicer!" -> sv_rocks_crawl
+    "No way could you get me to go in there!" -> sv_rocks_stay
+
+sv_rocks_nothing:
+  mesbox "You find nothing of significance. And it does look quite scary."
+  end
+
+sv_rocks_stay:
+  mes "You decide that the surface is the place for you!"
+  end
+
+sv_rocks_crawl:
+  ifnot stat agility >= 32 -> sv_rocks_level
+  mesbox "You contort your body and prepare to squirm worm like into the hole."
+  ifnot chance agility 170 253 -> sv_rocks_stuck
+  mesbox "You struggle through the narrow crevice in the rocks."
+  if var progress == 7 -> sv_rocks_first
+  if var progress == 8 -> sv_rocks_first
+  goto sv_rocks_drop
+
+sv_rocks_first:
+  set progress 9
+  goto sv_rocks_drop
+
+sv_rocks_drop:
+  tele 2760 9389 0
+  mesbox "And drop to your feet into a narrow underground corridor."
+  end
+
+sv_rocks_level:
+  mes "You need an Agility level of at least 32 to squeeze in there."
+  end
+
+sv_rocks_stuck:
+  mes "You manage to get yourself stuck."
+  delay 1
+  mes "You have to wrench yourself free to get out."
+  delay 2
+  mes "You manage to pull yourself out, but are hurt in the process."
+  delay 1
+  mes "Maybe you'll have better luck next time?"
+  damage 3
+  end
+
+sv_hidytree:
+  if var zqdoor_multi >= 1 -> sv_hidytree_open
+  mes "You search the palm trees..."
+  mes "...and reveal an ancient doorway set into the side of the hill!"
+  set zqdoor_multi 1
+  queue 50 sv_hide_doors
+  end
+
+sv_hidytree_open:
+  mes "The trees are already pulled apart revealing some doors."
+  end
+
+sv_hide_doors:
+  if var zqdoor_multi == 0 -> end
+  set zqdoor_multi 0
+  mes "The trees spring back into place and hide the doors again."
+  end
+
+sv_hillside_open:
+  if var progress >= 10 -> sv_hillside_unlock
+  mesbox "There seems to be some sort of recepticle on the door. Perhaps it needs a key?"
+  end
+
+sv_hillside_search:
+  if var progress >= 10 -> sv_hillside_unlock
+  if var progress == 9 -> sv_hillside_found
+  goto sv_hillside_bone
+
+sv_hillside_found:
+  set sv_found_door 1
+  goto sv_hillside_bone
+
+sv_hillside_bone:
+  mesbox "Examining the door, you see that it has a very strange lock. You're shocked to find that it seems to be made out of bone!"
+  end
+
+sv_hillside_key:
+  mes "You try the bone key with the lock."
+  delay 1
+  if var progress == 9 -> sv_hillside_key_first
+  goto sv_hillside_unlock
+
+sv_hillside_key_first:
+  set progress 10
+  goto sv_hillside_unlock
+
+sv_hillside_unlock:
+  set zqdoor_multi 2
+  mes "A shimmering light dances over the doors, before you can blink, the doors"
+  mes "creak open."
+  end
+
+sv_hillside_enter:
+  if var progress < 10 -> sv_hillside_hide
+  mes "You walk into the darkness of the cavern."
+  tele 2929 9525 0
+  mesbox "The doors close behind you with the sound of crunching bone. Before you stretches a winding tunnel blocked by an ancient gate."
+  queue 6 sv_rash
+  end
+
+sv_hillside_hide:
+  set zqdoor_multi 0
+  mes "The trees spring back into place and hide the doors again."
+  end
+
+sv_rash:
+  if var progress >= 15 -> end
+  if worn zqdeadbeads -> end
+  ifnot in sv_rash_tomb -> end
+  if since sv_rash_t < 200 -> end
+  stamp sv_rash_t
+  mes "Rashiliyia appears!"
+  npc zqzombiequeen "Which non-kin dares enter my tomb?"
+  npc zqzombiequeen "Let me squeeze the life from your mortal frame."
+  mes "You feel invisible hands starting to choke you..."
+  damage 2
+  npc zqzombiequeen "My minions will finish thee!"
+  roll sv_undead 4
+  if var sv_undead == 1 -> sv_rash_skeleton
+  if var sv_undead == 2 -> sv_rash_skeleton_armed
+  if var sv_undead == 3 -> sv_rash_zombie
+  spawn zqzombie_armed here
+  end
+
+sv_rash_skeleton:
+  spawn zqskeleton_unarmed here
+  end
+
+sv_rash_skeleton_armed:
+  spawn zqskeleton_armed here
+  end
+
+sv_rash_zombie:
+  spawn zqzombie_unarmed here
+  end
+
+sv_exit_open:
+  delay 3
+  if has zqbonekey -> sv_exit_locked
+  tele 2916 3093 0
+  mesbox "The doors creak open revealing the bright daylight. You walk outside into the warmth of the jungle heat."
+  goto sv_rash
+
+sv_exit_locked:
+  mes "The door seems to be locked!"
+  player "Oh no, I'm going to be stuck in here forever!"
+  player "How will I ever get out!"
+  player "I'm too young to die!"
+  goto sv_rash
+
+sv_exit_search:
+  mesbox "You can see a small recepticle, not unlike the one on the opposite side of the door!"
+  goto sv_rash
+
+sv_exit_key:
+  mes "You unlock the door with the key."
+  delay 1
+  mes "The doors creak open revealing bright daylight."
+  delay 1
+  mes "You walk outside into the warmth of the jungle heat."
+  delay 1
+  tele 2916 3093 0
+  if var progress >= 15 -> end
+  if has zqcorpse -> end
+  mes "You get a sense that something seems incomplete."
+  end
+
+sv_gate_search:
+  mesbox "There is an ancient symbol on the gate. It looks like a human figure with something around its neck. It looks pretty scary."
+  end
+
+sv_gate_open:
+  ifnot side north -> sv_gate_from_south
+  ifnot worn zqdeadbeads -> sv_rash
+  tele 2929 9515 0
+  goto sv_gate_beads
+
+sv_gate_from_south:
+  tele 2929 9518 0
+  goto sv_gate_beads
+
+sv_gate_beads:
+  ifnot worn zqdeadbeads -> sv_rash
+  mes "The Beads of the Dead start to glow..."
+  if var progress >= 11 -> end
+  set progress 11
+  end
+
+sv_rash_rocks:
+  ifnot in sv_rocks_top -> sv_rash_rocks_up
+  if var progress >= 15 -> sv_rash_rocks_down
+  ifnot worn zqdeadbeads -> sv_rash_rocks_cant
+  goto sv_rash_rocks_down
+
+sv_rash_rocks_cant:
+  mes "You simply cannot concentrate enough to climb down the rocks."
+  goto sv_rash
+
+sv_rash_rocks_down:
+  mes "You carefully pick your way down the rocks."
+  ifnot chance agility 150 252 -> sv_rash_rocks_fall
+  delay 2
+  tele 2928 9511 0
+  mes "You manage to carefully clamber down."
+  xp agility 1
+  goto sv_rash
+
+sv_rash_rocks_up:
+  mes "You carefully pick your way through the rocks."
+  ifnot chance agility 150 252 -> sv_rash_rocks_fall
+  delay 2
+  tele 2929 9515 0
+  mes "You manage to carefully clamber up."
+  xp agility 1
+  goto sv_rash
+
+sv_rash_rocks_fall:
+  mes "You fall!"
+  delay 2
+  tele 2928 9511 0
+  mes "You take damage!"
+  damage 1
+  goto sv_rash
+
+sv_tombdoor_open:
+  queue 6 sv_rash
+  if var progress < 12 -> sv_tombdoor_sealed
+  goto sv_tombdoor_enter
+
+sv_tombdoor_sealed:
+  mes "This door is completely sealed, it is very ornately carved."
+  end
+
+sv_tombdoor_enter:
+  ifnot side south -> sv_tombdoor_leave
+  tele 2892 9481 0
+  end
+
+sv_tombdoor_leave:
+  tele 2892 9480 0
+  end
+
+sv_tombdoor_search:
+  if var sv_bones == 3 -> sv_tombdoor_search3
+  if var sv_bones == 2 -> sv_tombdoor_search2
+  if var sv_bones == 1 -> sv_tombdoor_search1
+  mesbox "The door is ornately carved with depictions of skeletal warriors. You notice that some of the skeletal warriors depictions are not complete.Instead, there are recesses where some of the bones should be. There are three recesses."
+  goto sv_rash
+
+sv_tombdoor_search1:
+  mesbox "The door is ornately carved with depictions of skeletal warriors. You notice that some of the skeletal warriors depictions are not complete.Instead, there are recesses where some of the bones should be. There are two recesses."
+  goto sv_rash
+
+sv_tombdoor_search2:
+  mesbox "The door is ornately carved with depictions of skeletal warriors. You notice that some of the skeletal warriors depictions are not complete.Instead, there are recesses where some of the bones should be. There are one recess."
+  goto sv_rash
+
+sv_tombdoor_search3:
+  mesbox "The door is ornately carved with depictions of skeletal warriors. All the skeletons are complete. It looks as if you walk through this door."
+  goto sv_rash
+
+sv_tombdoor_bones:
+  if var progress >= 12 -> sv_tombdoor_full
+  mes "You carefully place a bone in the door..."
+  take bones 1
+  add sv_bones 1
+  if var sv_bones == 3 -> sv_tombdoor_last
+  if var sv_bones == 2 -> sv_tombdoor_two
+  objbox bones "You place the bone into the skeletal door and it fits. There are two recesses left now."
+  goto sv_rash
+
+sv_tombdoor_two:
+  objbox bones "You place the bone into the skeletal door and it fits. There is just one recess left now."
+  goto sv_rash
+
+sv_tombdoor_last:
+  set progress 12
+  objbox bones "You place the bone into the last recess on the skeletal door and it fits. All the recesses are filled..."
+  mes "You fit the last bone into the recess."
+  mesbox "The door seems to change slightly. Two depictions of skeletal warriors turn their heads towards you. They are alive! The Skeletons wrench themselves free of the door. Stepping out of the door, with grinning teeth they push the huge doors open."
+  goto sv_tombdoor_enter
+
+sv_tombdoor_full:
+  mes "There are no more recesses to fill, you filled them all."
+  goto sv_rash
+
+sv_rash_dolmen:
+  if var progress >= 15 -> sv_rash_dolmen_done
+  if has zqcorpse -> sv_rash_dolmen_nothing
+  if var sv_naz3 == 1 -> sv_rash_dolmen_corpse
+  if npc_near zq_mainzombie1 5 -> sv_rash_dolmen_silent
+  if npc_near zq_mainzombie2 5 -> sv_rash_dolmen_silent
+  if npc_near zq_mainzombie3 5 -> sv_rash_dolmen_silent
+  mesbox "You touch the dolmen, and the ground starts to shake. You hear an unearthly voice booming and you step away from the dolmen in anticipation."
+  delay 5
+  goto sv_naz_summon
+
+sv_rash_dolmen_done:
+  mes "You have already completed this quest."
+  mes "Rashiliyia's remains have been put to rest."
+  end
+
+sv_rash_dolmen_nothing:
+  mes "You find nothing new on the dolmen."
+  goto sv_rash
+
+sv_rash_dolmen_silent:
+  mes "The dolmen remains silent."
+  end
+
+sv_rash_dolmen_corpse:
+  objbox zqcorpse "You search the dolmen... And find the mumified remains of a human female."
+  ifnot slots >= 1 -> end
+  if var progress == 12 -> sv_rash_dolmen_first
+  goto sv_rash_dolmen_take
+
+sv_rash_dolmen_first:
+  set progress 14
+  goto sv_rash_dolmen_take
+
+sv_rash_dolmen_take:
+  set sv_naz1 0
+  set sv_naz2 0
+  set sv_naz3 0
+  give zqcorpse 1
+  objbox zqcorpse "You carefully place the remains in your inventory."
+  end
+
+sv_naz_summon:
+  if has zqcorpse -> end
+  ifnot in sv_rash_tomb -> end
+  if var sv_naz1 == 0 -> sv_naz_one
+  if var sv_naz2 == 0 -> sv_naz_two
+  if var sv_naz3 == 0 -> sv_naz_three
+  end
+
+sv_naz_one:
+  spawn zq_mainzombie1 here
+  npc zq_mainzombie1 "Who dares disturb Rashiliyia's rest?"
+  npc zq_mainzombie1 "I am Nazastarool! Prepare to die!"
+  end
+
+sv_naz_two:
+  spawn zq_mainzombie2 here
+  npc zq_mainzombie2 "Quake in fear, for I am reborn!"
+  npc zq_mainzombie2 "Your death will be swift."
+  end
+
+sv_naz_three:
+  spawn zq_mainzombie3 here
+  npc zq_mainzombie3 "Nazastarool returns with vengeance!"
+  npc zq_mainzombie3 "Soon you will serve Rashiliyia."
+  end
+
+sv_naz_dead1:
+  set sv_naz1 1
+  mesbox "You defeat Nazastarool and the corpse falls to the ground. The bones start to move again and soon they reform into a grisly giant skeleton."
+  goto sv_naz_summon
+
+sv_naz_dead2:
+  set sv_naz2 1
+  mesbox "You defeat Nazastarool and the skeleton falls to the ground. An ethereal form starts taking shape above the bones and you soon face the vengeful ghost of Nazastarool."
+  goto sv_naz_summon
+
+sv_naz_dead3:
+  set sv_naz3 1
+  drop_at zqcorpse 2893 9487 0
+  mes "You see something appear on the dolmen."
+  mes "Nazastarool: May you perish in the fires of Zamorak's furnace! Rashiliyia's"
+  mes "Nazastarool: curse is upon you!"
+  mesbox "You hear a disembodied voice fading away into the distance, 'May you perish in the fires of Zamorak's furnace! Rashiliyia's curse is upon you!'"
+  mesbox "You see something appear on the dolmen."
+  end
+
+sv_corpse_take:
+  if var progress >= 15 -> sv_corpse_trick
+  if has zqcorpse -> sv_corpse_trick
+  ifnot var sv_naz3 == 1 -> sv_corpse_trick
+  pickup
+  if var progress == 12 -> sv_corpse_take_first
+  goto sv_corpse_taken
+
+sv_corpse_take_first:
+  set progress 14
+  goto sv_corpse_taken
+
+sv_corpse_taken:
+  set sv_naz1 0
+  set sv_naz2 0
+  set sv_naz3 0
+  objbox zqcorpse "You take the mummified remains of a human female. You feel certain that these are Rashiliyia's remains. You carefully place the remains in your inventory."
+  end
+
+sv_corpse_trick:
+  mes "The object must have been a trick of the light..."
+  end
+
+sv_corpse_drop:
+  objbox zqcorpse "The remains of Rashiliyia look quite delicate. You sense that a spirit needs to be put to rest. Are you sure that you want to drop the remains?"
+  menu
+    "Yes, I am sure." -> sv_corpse_drop_yes
+    "No, I'll keep hold of the remains." -> sv_corpse_drop_no
+
+sv_corpse_drop_yes:
+  take zqcorpse 1
+  npc zqzombiequeen "You have my gratitude for releasing me, there is still much that needs to be done before Shilo Village is utterly destroyed. Please excuse me, I have plans and people to execute!"
+  mesbox "The figure turns and soars away, quickly disappearing into the distance."
+  end
+
+sv_corpse_drop_no:
+  mes "You decide to keep hold of Rashiliyia's remains."
+  end
+
+sv_mist:
+  ifnot in sv_mist_zone -> end
+  mes "A green thick mist rises from the ground and starts choking you."
+  damage 2
+  queue 4 sv_mist2
+  end
+
+sv_mist2:
+  ifnot in sv_mist_zone -> end
+  damage 2
+  queue 4 sv_mist3
+  end
+
+sv_mist3:
+  ifnot in sv_mist_zone -> end
+  damage 2
+  queue 4 sv_mist4
+  end
+
+sv_mist4:
+  ifnot in sv_mist_zone -> end
+  damage 2
+  end

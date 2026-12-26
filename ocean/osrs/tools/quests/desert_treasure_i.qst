@@ -1,0 +1,1767 @@
+# Desert Treasure I. Dialogue: wiki Transcript:Desert Treasure I. Flow and mechanics: wiki Desert Treasure I walkthrough, wiki Secure chest
+# (53 Thieving, 3 locks at 52/256 level 1 .. 128/256 level 99 each, Mod Ash 11 Jul 2019, 150 Thieving xp, a fail breaks the lockpick and hits
+# 2-3), 2009scape region/desert/quest/deserttreasure (torch burnout 150 s = 250 ticks, Fareed at 3315,9376, Damis at 2739,5088 entering
+# 2731,5085..2748,5097, Kamil at 2857,3754 entering 2850,3750..2880,3770, Dessous at 3570,3405, ice gate, cave, ledge and gate
+# destinations, Draynor sewer trapdoors 3118,3244 -> 3118,9643 and 3084,3272 -> 3085,9672). Cache multis pin the progress values the views
+# read: Eblis is in the village for progress 0..10 and by the mirrors for 10..15, Azzanadra is real at 13 and 14, the troll child is
+# crying at subquest 0, the parents stand at the gate at 4 and 5. Main progress (varbit deserttreasure, values between the pinned ones
+# inferred): 1 etchings, 2 Terry translating, 3 translation, 4 translation given, 5 partners, 6 drink bought, 7 diamonds heard of,
+# 8 ingredients asked, 10 mirrors set up, 11 hunt started, 13 every obelisk holds its diamond, then the cache endstate from Azzanadra.
+# Subquests on the cache varbits: fdvw_subquest 1 deal, 2 pot plan, 3 Dessous dead, 4 diamond; fd_shadowwarrior_quest 1 deal, 2 cross,
+# 3 ring, 4 first form dead, 5 Damis dead; fd_icewarrior_subquest 1 sweet, 2 deal, 3 Kamil dead, 4 parents free, 5 diamond.
+# Fareed (firediamond_firewarrior) takes damage only from water spells, Kamil (icediamond_icewarrior) only from fire spells, magic of
+# any other kind rolling 0 with no damage xp and no effect (wiki Fareed, wiki Kamil; 2009scape FareedBehavior and KamilBehavior).
+# Rewards: wiki Desert Treasure I, Rewards: 3 QP and 20,006.9 Magic xp (cache row), the Ancient Magicks spellbook (cache varbit
+# spellbook 1), toggled with standard at the pyramid altar, which drains Prayer to 0.
+quest quest_deserttreasure
+var dt_torch1 32
+var dt_torch2 32
+var dt_torch3 32
+var dt_torch4 32
+var dt_lockdmg 2
+world coins magic_logs cert_magic_logs steel_bar cert_steel_bar molten_glass cert_molten_glass ashes charcoal bloodrune bones cert_bones
+world tinderbox lockpick silver_bar garlic pestle_and_mortar spicespot death_spikedboots fd_crushed_garlic
+world cake partial_cake cake_slice chocolate_cake partial_chocolate_cake chocolate_slice chocolate_bar cooking_apple pineapple_pizza
+area dt_fw_room 3305 9366 3325 9386 0
+area dt_damis_cave 2731 5085 2748 5097 0
+area dt_kamil_area 2850 3750 2880 3770 0
+# The Shadow Dungeon ladder (fd_shadowladder1) shows while the ring of visibility is worn: its view var reads 1 then.
+wornvar shadow_realm_visibility 1 fd_ring_visibility
+
+on talk fourdiamonds_indiana_vis -> dt_smith
+on talk fourdiamonds_bartender -> dt_bar
+on talk fd_elder_village -> dt_eblis
+on usenpc magic_logs fd_elder_village -> dt_eblis_give
+on usenpc cert_magic_logs fd_elder_village -> dt_eblis_give
+on usenpc steel_bar fd_elder_village -> dt_eblis_give
+on usenpc cert_steel_bar fd_elder_village -> dt_eblis_give
+on usenpc molten_glass fd_elder_village -> dt_eblis_give
+on usenpc cert_molten_glass fd_elder_village -> dt_eblis_give
+on usenpc ashes fd_elder_village -> dt_eblis_give
+on usenpc charcoal fd_elder_village -> dt_eblis_give
+on usenpc bloodrune fd_elder_village -> dt_eblis_give
+on usenpc bones fd_elder_village -> dt_eblis_bones
+on usenpc cert_bones fd_elder_village -> dt_eblis_bones
+on talk fd_elder_by_mirrors -> dt_mirrors
+on oploc fd_mirror1 "Look-into" -> dt_mirror_look
+on oploc fd_mirror2 "Look-into" -> dt_mirror_look
+on oploc fd_mirror3 "Look-into" -> dt_mirror_look
+on oploc fd_mirror4 "Look-into" -> dt_mirror_look
+on oploc fd_mirror5 "Look-into" -> dt_mirror_look
+on oploc fd_mirror6 "Look-into" -> dt_mirror_look
+
+on useloc tinderbox 4d_standing_torch1_unlit -> dt_light1
+on useloc tinderbox 4d_standing_torch1_lit -> dt_light1
+on useloc tinderbox 4d_standing_torch2_unlit -> dt_light2
+on useloc tinderbox 4d_standing_torch2_lit -> dt_light2
+on useloc tinderbox 4d_standing_torch3_unlit -> dt_light3
+on useloc tinderbox 4d_standing_torch3_lit -> dt_light3
+on useloc tinderbox 4d_standing_torch4_unlit -> dt_light4
+on useloc tinderbox 4d_standing_torch4_lit -> dt_light4
+on oploc fd_firedungeon_shutchest "Open" -> dt_fw_chest
+on oploc fd_fw_metalgateclosed_l "Open" -> dt_fw_gate
+on oploc fd_fw_metalgateclosed_r "Open" -> dt_fw_gate
+on kill firediamond_firewarrior -> dt_fw_dead
+on hitnpc firediamond_firewarrior -> dt_fareed_hit
+
+on talk shadow_warrior_rasool -> dt_rasolo
+on oploc fd_bandit_shutchest "Open" -> dt_chest
+on useloc lockpick fd_bandit_shutchest -> dt_chest_pick
+on oploc fd_shadow_ladder_there "Climb-down" -> dt_shadow_down
+on oploc fd_shadowladder "Climb-up" -> dt_shadow_up
+on enter dt_damis_cave -> dt_damis_cave
+on kill fd_damis_normal -> dt_damis_first
+on kill fd_damis_tougher -> dt_damis_dead
+
+on talk fourdiamonds_vampire_lord -> dt_malak
+on talk malak -> dt_ruantun
+on oploc vampire_trap1 "Open" at 3118 3244 0 -> dt_trap_se
+on oploc vampire_trap1 "Open" at 3084 3272 0 -> dt_trap_nw
+on talk high_priest_of_entrana -> dt_priest
+on usenpc fd_silver_pot high_priest_of_entrana -> dt_priest_bless
+on usenpc fd_silver_pot_blood high_priest_of_entrana -> dt_priest_b
+on usenpc fd_silver_pot_blood_garlic high_priest_of_entrana -> dt_priest_g
+on usenpc fd_silver_pot_blood_spiced high_priest_of_entrana -> dt_priest_s
+on usenpc fd_silver_pot_blood_garlic_spiced high_priest_of_entrana -> dt_priest_gs
+on useheld fd_crushed_garlic fd_silver_pot_blood -> dt_garlic_a
+on useheld fd_crushed_garlic fd_silver_pot_blood_blessed -> dt_garlic_b
+on useheld fd_crushed_garlic fd_silver_pot_blood_spiced -> dt_garlic_c
+on useheld fd_crushed_garlic fd_silver_pot_blood_spiced_blessed -> dt_garlic_d
+on useheld spicespot fd_silver_pot_blood -> dt_spice_a
+on useheld spicespot fd_silver_pot_blood_blessed -> dt_spice_b
+on useheld spicespot fd_silver_pot_blood_garlic -> dt_spice_c
+on useheld spicespot fd_silver_pot_blood_garlic_blessed -> dt_spice_d
+on useloc fd_silver_pot_blood_garlic_spiced_blessed vampire_big_grave_noblood -> dt_tomb
+on useloc fd_silver_pot_blessed vampire_big_grave_noblood -> dt_tomb_empty
+on kill blooddiamond_vampirewarrior -> dt_dessous_dead
+
+on talk fourdiamonds_troll_child_crying -> dt_child_cry
+on talk fourdiamonds_troll_child_okay -> dt_child
+on usenpc cake fourdiamonds_troll_child_crying -> dt_child_cake
+on usenpc partial_cake fourdiamonds_troll_child_crying -> dt_child_partial_cake
+on usenpc cake_slice fourdiamonds_troll_child_crying -> dt_child_cake_slice
+on usenpc chocolate_cake fourdiamonds_troll_child_crying -> dt_child_choc_cake
+on usenpc partial_chocolate_cake fourdiamonds_troll_child_crying -> dt_child_partial_choc
+on usenpc chocolate_slice fourdiamonds_troll_child_crying -> dt_child_choc_slice
+on usenpc chocolate_bar fourdiamonds_troll_child_crying -> dt_child_choc_bar
+on usenpc cooking_apple fourdiamonds_troll_child_crying -> dt_child_apple
+on usenpc pineapple_pizza fourdiamonds_troll_child_crying -> dt_child_pizza
+on oploc icegate_left "Go-through" -> dt_ice_gate
+on oploc icegate_right "Go-through" -> dt_ice_gate
+on kill trollrescue_icetroll_melee1 -> dt_ice_troll
+on kill trollrescue_icetroll_melee2 -> dt_ice_troll
+on kill trollrescue_icetroll_melee3 -> dt_ice_troll
+on kill trollrescue_icetroll_melee4 -> dt_ice_troll
+on kill trollrescue_icetroll_melee5 -> dt_ice_troll
+on kill trollrescue_icetroll_melee6 -> dt_ice_troll
+on kill trollrescue_icetroll_melee7 -> dt_ice_troll
+on oploc trollrescue_troll_cave_entrance1 "Enter" -> dt_cave_iced
+on oploc trollrescue_troll_cave_entrance2 "Enter" -> dt_cave_iced
+on oploc trollrescue_troll_cave_entrance3 "Enter" -> dt_cave_iced
+on oploc trollrescue_troll_cave_entrance4 "Enter" -> dt_cave_iced
+on oploc trollrescue_troll_cave_entrance5 "Enter" -> dt_cave_iced
+on oploc trollrescue_troll_cave_entrance_multi "Enter" -> dt_cave_enter
+on enter dt_kamil_area -> dt_kamil_area
+on kill icediamond_icewarrior -> dt_kamil_dead
+on hitnpc icediamond_icewarrior -> dt_kamil_hit
+on oploc trollrescue_blankmodel "Use" at 2837 3804 0 -> dt_ledge
+on oploc trollrescue_blankmodel "Use" at 2838 3804 0 -> dt_ledge
+on oploc icegate_left_small "Go-through" -> dt_ice_gate_top
+on oploc icegate_right_small "Go-through" -> dt_ice_gate_top
+on talk fd_trollblock1 -> dt_block_talk
+on talk fd_trollblock2 -> dt_block_talk
+on opnpc fd_trollblock1 "Smash-ice" -> dt_smash_dad
+on opnpc fd_trollblock2 "Smash-ice" -> dt_smash_mum
+on talk fd_troll_dad -> dt_dad
+on talk fd_troll_mum -> dt_mum
+
+on useloc fd_blood_diamond desert_treasure_oblix_a -> dt_ob_blood
+on useloc fd_diamond_fire desert_treasure_oblix_b -> dt_ob_smoke
+on useloc fd_icediamond desert_treasure_oblix_c -> dt_ob_ice
+on useloc fd_dark_diamond desert_treasure_oblix_d -> dt_ob_shadow
+on oploc four_diamonds_door_1 "Open" -> dt_pyramid_door
+on oploc four_diamonds_door_mirror "Open" -> dt_pyramid_door
+on oploc desert_trasure_back_door_skew "Enter" -> dt_back_door
+on oploc dt_portal "Use" -> dt_portal
+on oploc dt_zaros_altar "Pray-at" -> dt_altar
+on talk azzanadra_real -> dt_azzanadra
+
+dt_smith:
+  player "Hello there."
+  if status quest_deserttreasure done -> dt_smith_after
+  if var progress >= 13 -> dt_smith_columns
+  if var progress >= 11 -> dt_smith_hunt
+  if var progress >= 5 -> dt_smith_partners
+  if var progress == 4 -> dt_smith_treasure
+  if var progress >= 3 -> dt_smith_translation
+  if var progress >= 1 -> dt_smith_etchings
+  ifnot status quest_templeofikov done & status quest_trollstronghold done & status quest_touristtrap done & status quest_digsite done & status quest_waterfall done & status quest_priestinperil done -> dt_smith_lost
+  npc "Howdy stranger. What brings you out to these parts?"
+  goto dt_smith_menu
+
+dt_smith_lost:
+  mesbox "He seems to be lost in his own thoughts..."
+  end
+
+dt_smith_menu:
+  menu "Select an option"
+    "What are you doing here?" -> dt_smith_doing
+    "Do you have any quests?" -> dt_smith_quest
+    "Who are you?" -> dt_smith_who
+    "Nothing really." -> dt_smith_nothing
+
+dt_smith_doing:
+  player "Nothing much - What are you doing here? It doesn't seem like there's much to do out here in the desert!"
+  npc "Well, that's where you'd be wrong. I work for the Archaeological Society of Varrock, and have been excavating around here recently."
+  npc "Was there something you specifically wanted?"
+  goto dt_smith_menu
+
+dt_smith_who:
+  player "Who are you, anyway?"
+  npc "You don't recognise me??? I am the world famous Asgarnia Smith, Archaeologist extraordinaire!"
+  npc "I am the one who discovered the long forgotten Temple of Ikov! The one who unearthed the strange trap filled arena in Brimhaven!"
+  npc "I'm the leading archaeological expert of our time! I was voted archaeologist of the year four years running by the Varrock Herald! Are you REALLY sure you've never heard of me?"
+  player "No, I really haven't."
+  npc "Well then, I'm confused. Why did you come over and speak to me if you don't know who I am? What do you want?"
+  goto dt_smith_menu
+
+dt_smith_nothing:
+  player "Nothing really. I'm just wandering around for no good reason."
+  npc "Uh-huh. Well, if you'll excuse me, I have a lot more work to do before I can bed down for the night."
+  end
+
+dt_smith_quest:
+  player "Do you have any quests? Call it a hunch, but you look like the type of man who might..."
+  npc "Well, it's funny you should say that. I'm not sure if I would really call it a quest as such, but I found this ancient stone tablet in one of my excavations, and it would really help me out if you could go and take it back to the digsite for me and get it examined."
+  npc "It's very old, and I don't recognise any of the inscriptions on it."
+  if stat thieving >= 53 & stat magic >= 50 & stat firemaking >= 50 & stat slayer >= 10 -> dt_smith_start
+  mesbox "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it."
+  goto dt_smith_start
+
+dt_smith_start:
+  menu "Start the Desert Treasure I quest?"
+    "Yes." -> dt_smith_yes
+    "No." -> dt_smith_no
+
+dt_smith_no:
+  player "No thanks. Playing delivery boy doesn't really sound much like fun to me."
+  npc "Well, okay. Can't say as I blame you for thinking that. I'll go take it there myself later I guess."
+  end
+
+dt_smith_yes:
+  player "Sure, I was heading that way anyway. Any particular person at the digsite you want me to talk to?"
+  set progress 1
+  npc "His name's Terry Balando. Give it to nobody but him. I'm sorry, I can't entrust you with the actual tablet I found, it is far too valuable to give away, but I took these etchings - they should be enough for him to make"
+  npc "a preliminary translation on. Come back and let me know what he says, I would hate to waste my time excavating anything that isn't worth my time as a world famous archaeologist!"
+  give four_diamonds_etchings 1
+  end
+
+dt_smith_etchings:
+  npc "So what did Terry Balando say about those etchings? Did he give you a translation for me?"
+  if has four_diamonds_etchings -> dt_smith_not_yet
+  if var progress == 2 -> dt_smith_not_yet
+  player "Um... yeah... about that... I kind of lost those etchings you gave me..."
+  npc "Well how in the world did you do that? (sigh) Okay, I'll make another set, but try not to lose these ones this time!"
+  give four_diamonds_etchings 1
+  end
+
+dt_smith_not_yet:
+  player "Um... yeah... about that... I kind of didn't go and speak to him yet..."
+  npc "Well what are you waiting for? A written invitation? All I want you to do is take those etchings up to the digsite for me!"
+  player "Okay, I'll do that then."
+  end
+
+dt_smith_translation:
+  npc "So what did Terry Balando say about those etchings? Did he give you a translation for me?"
+  if has four_diamonds_translation_primer -> dt_smith_book
+  player "Yeah, he did. But I don't have it with me."
+  npc "..."
+  npc "I see."
+  npc "Well could you go and get me that translation? It could be vital!"
+  end
+
+dt_smith_book:
+  player "Yeah, he did. I have it here in this book."
+  npc "Did you take a ready of this? It will do you good to understand how this profession works. Here, have a read."
+  menu "Select an option"
+    "Read book" -> end
+    "Don't read book" -> dt_smith_give_book
+
+dt_smith_give_book:
+  player "Yeah, I did. Kind of boring really."
+  take four_diamonds_translation_primer 1
+  set progress 4
+  npc "Excellent. Just give me a moment to read this, and talk to me again in a second."
+  end
+
+dt_smith_treasure:
+  npc "Hmmm. Interesting. It seems to me like there's some kind of treasure hidden out in the desert."
+  npc "So what do you say? Fancy being a treasure hunter like me?"
+  player "Uh... don't you mean archaeologist?"
+  npc "Yeeees... An archaeologist..."
+  npc "It's all this hot sun getting to me I think."
+  npc "Well anyway, let's just assume there is a treasure hidden in the desert somewhere, and let's just say for the sake of argument that maybe if I found a big stash of gold and treasure I wouldn't necessarily just hand it"
+  npc "all over to the Museum of Varrock."
+  npc "Let's also say, purely hypothetically, that if there were such a big stash of treasure and someone were to help me find it, then that hypothetical person might be entitled to, oh, let's say a purely for the sake of"
+  npc "argument thirty percent split..."
+  player "Fifty percent."
+  npc "That's right!"
+  npc "A purely for the sake of argument fifty-fifty split on this hypothetical treasure, should it exist..."
+  npc "Do you see where I'm going with this?"
+  player "You want me to help you find some treasure for a fifty percent share, as long as I don't tell anybody, and your reputation as an esteemed archaeologist with the Museum of Varrock remains intact, and nobody"
+  player "discovers you're actually just a treasure hunter?"
+  npc "Uh... yes, but the way you said it makes it sound like I'm doing something wrong..."
+  npc "So what do you say? Partners?"
+  menu "Select an option"
+    "Help him" -> dt_smith_help
+    "Don't help him" -> dt_smith_refuse
+
+dt_smith_refuse:
+  player "This all sounds very immoral, and I don't want any part of your seedy little schemes."
+  npc "Aw, c'mon, cut me a break here! Look, nobody is really getting hurt, right? This treasure is either going to lie around in some underground ruin, or lie around in some museum for"
+  npc "people to look at!"
+  npc "It makes sense for the people to go to all the risk to get a little payback for it, right? Besides, anything of real historical value we can hand over to the museum - we'll just keep the cash for"
+  npc "ourselves!"
+  menu "Select an option"
+    "Help him" -> dt_smith_help
+    "Don't help him" -> dt_smith_refuse_again
+
+dt_smith_refuse_again:
+  player "I don't trust anything about your little scheme, including you! I want nothing to do with this!"
+  npc "Eh, you'll come running back when you realise just how much money we could be talking here."
+  npc "I'll see you again when you come crawling back, begging to be cut in on the deal."
+  end
+
+dt_smith_help:
+  player "Well... I guess nobody is really going to lose out on anything, and we don't even know if there is any treasure..."
+  player "Aw, go on then. Count me in."
+  set progress 5
+  npc "That's what I like to hear! Now, if we split up we'll be able to find treasure quicker."
+  npc "I'll continue searching around here in this Bedabin Camp, you head due South to the Bandit Village. If either of us find anything, we'll come find each other and say what, okay?"
+  npc "You head due South, see what you can find out about this tablet."
+  end
+
+dt_smith_partners:
+  npc "Hello again. You find any signs of that treasure yet?"
+  player "Not yet..."
+  npc "Well, head south to that bandit camp. I bet if there's anything out here, they'll know about it."
+  npc "Don't let on it might be valuable though! Those thieves will steal it as soon as look at you!"
+  end
+
+dt_smith_hunt:
+  if has fd_blood_diamond & has fd_diamond_fire & has fd_icediamond & has fd_dark_diamond -> dt_smith_four
+  npc "Hello again. You find any signs of that treasure yet?"
+  player "Not as such... Although I think I'm onto something of a promising lead..."
+  player "Did you ever hear of something called the Diamonds of Azzanadra?"
+  npc "Diamonds of Azzanadra? That sounds very promising indeed!"
+  player "So you have heard of them?"
+  npc "Nope, never heard of them before, but you said diamonds! Diamonds are always promising!"
+  end
+
+dt_smith_four:
+  npc "Hello again. How's the treasure hunting going?"
+  player "Well, I've found four diamonds."
+  npc "What? But you've been gone ages!"
+  npc "C'mon, you can be square with me, you must have found more treasure than just four measly diamonds by now!"
+  player "No, I really haven't."
+  npc "Hmmm. Well, okay a deal is a deal. Hand two of them over."
+  player "Actually, I think I'm going to need them to gain access to the real treasure..."
+  npc "REALLY? Great, I love treasure!"
+  npc "Don't worry about two measly diamonds if you think they'll lead to something better!"
+  npc "I don't usually get out of bed for less than a hundred gold bars!"
+  end
+
+dt_smith_columns:
+  npc "Hello again, apprentice archaeologist. How's the treasure hunting going?"
+  player "Well... I found four diamonds..."
+  npc "Great! Pass me my share, and it's a good job all around!"
+  player "Um... sorry, I can't."
+  npc "Huh? You're not trying to break a deal here are ya???"
+  player "No, it's just... There were these weird pillars around this pyramid..."
+  npc "Yes?"
+  player "Um... Well..."
+  player "They kind of... ate the diamonds..."
+  npc "Pyramid columns ate your diamonds?"
+  npc "That's a crazy story kid. Why would you go putting diamonds into them in the first place anyway? Diamonds!"
+  npc "Of all things!"
+  player "Well, I have this feeling there is some better treasure inside that pyramid, and I needed to put the diamonds in to gain entrance."
+  npc "Well what are you wasting time talking to me for?"
+  npc "Go get me some treasure, pal!"
+  end
+
+dt_smith_after:
+  npc "Hello again. You find any signs of that treasure yet?"
+  player "Not yet..."
+  end
+
+dt_terry:
+  player "Hello, are you Terry Balando?"
+  npc "That's right, who wants to know...?"
+  if var progress >= 4 -> dt_terry_done
+  if var progress == 3 -> dt_terry_given
+  if var progress == 2 -> dt_terry_write
+  if var progress == 1 -> dt_terry_etchings
+  end
+
+dt_terry_etchings:
+  npc "Ah yes, I recognise you! You're the fellow who found that strange artefact about Zaros for the museum, aren't you? What can I do for you now?"
+  if has four_diamonds_etchings -> dt_terry_take
+  player "I had some etchings to deliver to you, but I don't have them on me..."
+  npc "Then... you better go get them for me?"
+  end
+
+dt_terry_take:
+  player "That's right. I was in the desert down by the Bedabin Camp, and I found an archaeologist who asked me to deliver this to you."
+  take four_diamonds_etchings 1
+  set progress 2
+  npc "You spoke to the legendary Asgarnia Smith??? Quickly, let me see what he had to give you! He is always at the forefront of archaeological breakthroughs!"
+  player "So what does the inscription say? Anything interesting?"
+  npc "This... this is fascinating! These cuneiforms seem to predate even the settlement we are excavating here... Yes, yes, this is most interesting indeed!"
+  player "Can you translate it for me?"
+  npc "Well, I am not familiar with this particular language, but the similarities inherent in the pictographs seem to show a prevalent trend towards a syllabary consistent with the phonemes we have discovered in this excavation!"
+  player "Um... So, can you translate it for me or not?"
+  npc "Well, unfortunately this is the only example of this particular language I have ever seen, but I might be able to make a rough translation, of sorts..."
+  npc "It might be slightly obscure on the finer details, but it should be good enough to understand the rough meaning of what was originally written. Please, just wait a moment, I will write up what I can"
+  npc "translate into a journal for you. Then you can take it back to Asgarnia, I think he will be extremely interested in the translation!"
+  end
+
+dt_terry_write:
+  npc "There you go, that book contains the sum of my translating ability. If you would be so kind as to take that back to Asgarnia, I think it will reassure him that he is on the"
+  npc "right track for a find of great archaeological importance"
+  give four_diamonds_translation_primer 1
+  set progress 3
+  player "Wow! You write really quickly don't you?"
+  npc "What can I say? It's a skill I picked up through my many years of taking field notes!"
+  end
+
+dt_terry_given:
+  if has four_diamonds_translation_primer -> dt_terry_not_taken
+  player "I lost that translation you gave me..."
+  npc "Oh, no matter, I mostly remember what it said anyway! Here you go!"
+  give four_diamonds_translation_primer 1
+  end
+
+dt_terry_not_taken:
+  npc "Hello again. Was that translation any use to Asgarnia?"
+  player "I, uh, kind of didn't take it to him yet..."
+  npc "Whyever not? You're the strangest delivery boy I've ever met!"
+  end
+
+dt_terry_done:
+  npc "Hello again. Was that translation any use to Asgarnia?"
+  player "I think it was, thanks!"
+  end
+
+dt_bar:
+  if var progress >= 7 -> dt_bar_after
+  if var progress == 6 -> dt_bar_drunk
+  npc "If you're not buying anything, I have nothing to say to you."
+  if var progress < 5 -> end
+  menu "Select an option"
+    "Ask about Desert Treasure I" -> dt_bar_treasure
+    "Buy a drink" -> dt_bar_buy
+
+dt_bar_treasure:
+  player "As I understand it there's some kind of hidden treasure in these parts..."
+  npc "Look around pal. Does it looks like there's any treasure near here?"
+  npc "If I were you I'd get lost before someone takes a dislike to your face and removes it for you."
+  end
+
+dt_bar_buy:
+  ifnot has coins 650 -> dt_bar_poor
+  npc "What's that? You wanna buy a beer? It'll cost ya 650 coins."
+  menu "Select an option"
+    "Buy a beer" -> dt_bar_beer
+    "Don't buy anything" -> dt_bar_no_beer
+
+dt_bar_poor:
+  npc "You ain't got the 650 coins it costs to buy it, and I'm glad 'cos I didn't want to serve you anyway."
+  end
+
+dt_bar_no_beer:
+  npc "Get out of my bar then! We don't like your sort round here!"
+  end
+
+dt_bar_beer:
+  ifnot has coins 650 -> dt_bar_poor
+  take coins 650
+  give bandit_brew 1
+  set progress 6
+  npc "There you go. Now get out, we don't like your sort around here."
+  end
+
+dt_bar_drunk:
+  npc "You've had your drink, now get out of here. I have nothing to say to the-"
+  player "No, Wait! Look, I'm here on an archaeological expedition for the Museum of Varrock."
+  player "I am only here looking for artefacts..."
+  npc "Oh really? Our inheritance is only sand and death. What do you expect to find out here in this desert forsaken by the gods?"
+  menu "Select an option"
+    "I heard about treasure..." -> dt_bar_treasure
+    "I heard about four diamonds..." -> dt_bar_four
+    "I heard about a fortress..." -> dt_bar_fortress
+
+dt_bar_four:
+  player "I heard a rumour about four diamonds or crystals..."
+  npc "The four diamonds of Azzanadra??? How came you to know of this?"
+  player "You've heard of them then?"
+  set progress 7
+  npc "It's just a fairy tale for children. Maybe one of the village elders might know more, but it's not really something I care about."
+  npc "Now get out of here, your sort isn't welcome in my bar."
+  end
+
+dt_bar_fortress:
+  player "Certain things have led me to believe there may be some kind of ruined fortress around here..."
+  npc "Doubt it. What in the world would someone need to guard against in the middle of this desert?"
+  npc "A bad attack of sand? I think you're on the wrong track here, stranger."
+  end
+
+dt_bar_after:
+  npc "You've had your drink, now get out of here. I have nothing to say to the-"
+  player "No, Wait! Look, I'm here on an archaeological expedition for the Museum of Varrock."
+  player "I am only here looking for artefacts..."
+  npc "Oh really? Our inheritance is only sand and death. What do you expect to find out here in this desert forsaken by the gods?"
+  menu "Select an option"
+    "I heard about treasure..." -> dt_bar_treasure
+    "I heard about four diamonds..." -> dt_bar_four_again
+    "I heard about a fortress..." -> dt_bar_fortress
+    "I heard of the Diamonds of Azzanadra." -> dt_bar_legend
+
+dt_bar_four_again:
+  player "I heard a rumour about four diamonds or crystals..."
+  npc "The four diamonds of Azzanadra??? How came you to know of this?"
+  player "You've heard of them then?"
+  npc "It's just a fairy tale for children. Maybe one of the village elders might know more, but it's not really something I care about."
+  npc "Now get out of here, your sort isn't welcome in my bar."
+  end
+
+dt_bar_legend:
+  player "Tell me all you know about the Diamonds of Azzanadra."
+  npc "Not that I think it's any of your business, but when I was a child I remember hearing the legend."
+  npc "I don't recall it particularly well, other than they are said to contain an incredible power."
+  npc "If you really want to hear more about it you'd be best off finding someone who cares about the past, and the history of this area, and stop bothering me."
+  end
+
+dt_eblis:
+  if var progress >= 10 -> dt_eblis_moving
+  if var progress >= 8 -> dt_eblis_give
+  goto dt_eblis_intro
+
+dt_eblis_intro:
+  player "Hello. I represent the Museum of Varrock, and I have reason to believe there may be some kinds of artefacts of historical significance in the nearby area..."
+  npc "Ah yes. The only time people care about our existence is when they think they have something to gain from us."
+  npc "I have nothing to say to you. You and your kind are not welcome here."
+  player "Please, if I can just have a few minutes of your time to ask some questions...?"
+  npc "(sigh) I suppose I can spare you that. What do you wish to know about?"
+  if var progress == 7 -> dt_eblis_menu_diamonds
+  menu "Select an option"
+    "Why is this village so hostile?" -> dt_eblis_hostile
+    "Do you know anything about treasure near here?" -> dt_eblis_treasure
+    "Do you know anything about a fortress near here?" -> dt_eblis_fortress
+    "Nothing thanks." -> dt_eblis_nothing
+
+dt_eblis_menu_diamonds:
+  menu "Select an option"
+    "Why is this village so hostile?" -> dt_eblis_hostile
+    "Do you know anything about treasure near here?" -> dt_eblis_treasure
+    "Do you know anything about a fortress near here?" -> dt_eblis_fortress
+    "Tell me of The four diamonds of Azzanadra" -> dt_eblis_diamonds
+    "Nothing thanks." -> dt_eblis_nothing
+
+dt_eblis_hostile:
+  player "Why are all of the people here so hostile? You would think I was asking you for money instead of just for answers to a few questions..."
+  npc "It is a long story, and I doubt you have much interest in hearing it. Your sort never are, you just take what you can of ours, and then abandon us once more to the desert."
+  menu "Select an option"
+    "No, I want to hear this story." -> dt_eblis_story
+    "I don't care about your story." -> dt_eblis_no_story
+
+dt_eblis_story:
+  player "Actually, I'd be quite interested to hear what it is you have to say to excuse the attitude everybody in this village seems to have."
+  npc "Ah, it all begun many generations ago, when our ancestors were the proud rulers of these lands..."
+  npc "My ancestors lived far to the North of here, and our lands stretched from the sea in the East to the river Lum, and the mountain of ice. From coast to coast, North to South, our domain was absolute."
+  npc "Our god was kind to us, and blessed us with prosperity and happiness, and in return we were merciless to his enemies wherever we found them."
+  npc "Then came the betrayal."
+  npc "Our god was banished, leaving us helpless to our fates."
+  npc "Without his protection, we were forced to fend for ourselves once more, against the enemies that sought to destroy us through their petty jealousies."
+  npc "But we did not succumb without fighting! The spiteful Saradomin and pathetic Zamorak warred with each other, but the hatred they had for each other was as nothing to the hatred they held towards us!"
+  npc "With each battle they waged, we lost more and more land, unable to fight on all fronts, and were pushed further and further South into this gods-forsaken desert."
+  npc "Our greatest hero, Azzanadra, was finally trapped in a strange stone structure to the South of here, and bound within by terrible powers..."
+  npc "And with that our lands, our homes, our very lives were stolen from us! Too weak to reclaim what was rightfully ours, we made our homes here, knowing that someday Azzanadra will"
+  npc "return with his magnificent power, and bring us back to our former glory..."
+  player "So you're upset because of something that happened hundreds of years ago?"
+  player "Seems to me like maybe you should find some closure, and let the past go..."
+  npc "The insults heaped upon my race will never be forgotten, will never be forgiven and will never again be overlooked."
+  npc "Someday, a harsh wind will blow upon this land, uncovering the wrongs of the past, and we will get back what is rightfully ours. Until such a day we will bide our time here, and will"
+  npc "always be ready with our blades for our righteous vengeance."
+  end
+
+dt_eblis_no_story:
+  player "I don't really care what your story is to be honest, there is no excuse for such rudeness or hostility."
+  player "I have done nothing wrong to you, but everybody here treats me like I have committed some great crime against the village."
+  npc "That is because, from our point of view, you have."
+  player "What? Just because I entered your village?"
+  npc "You have no right to be here! You have no right to the life you have, for it was taken at our expense!"
+  player "Whatever... No wonder all you loonies live out here in the desert by yourselves."
+  end
+
+dt_eblis_treasure:
+  player "I was wondering if you knew anything about some treasure somewhere around here?"
+  player "I have some evidence that there might be some kind of treasure hidden very close to this village..."
+  npc "If I knew of any treasure I would not choose to spend my life in this gods-forsaken desert."
+  end
+
+dt_eblis_fortress:
+  player "Do you know anything about some kind of fortress nearby? I have reason to believe there is, or at least used to be, some kind of fortress very close to here..."
+  npc "Nobody would build anything in this wasteland unless they were forced to, to survive."
+  npc "I know of no fortress, I know of no reason why anyone would ever bother doing anything out here in the desert."
+  end
+
+dt_eblis_nothing:
+  player "Actually, there was nothing I really wanted to ask you about."
+  npc "Yes, it is exactly like your sort to waste my time in such a way."
+  end
+
+dt_eblis_diamonds:
+  player "So tell me... Did you ever hear of something called the Diamonds of Azzanadra?"
+  npc "This is the treasure which you seek???"
+  npc "Please accept my apologies! I thought you were but some opportunistic thief, looking to steal what heritage we have left! Now I see that you are in fact a brave adventurer,"
+  npc "looking to restore our glories back upon us!"
+  player "Uh... yeah... So anyway, you have heard of them?"
+  npc "Heard of them? Of course I have heard of them! They are the legacy of the great Mahjarrat hero, Azzanadra!"
+  player "So... do you have any idea where they might be? I have a feeling they will be very valuable."
+  player "Uh, valuable as historical artefacts I mean, obviously."
+  npc "They were stolen by warriors of the false god Zamorak generations ago. When you find the warriors, you will find the diamonds."
+  npc "I suspect they will not willingly part with such objects of power however."
+  npc "Beware too, for these warriors are very powerful; they have taken the powers of the diamonds into themselves!"
+  player "How do you mean?"
+  npc "Each diamond has an elemental quality..."
+  npc "There is the Diamond of Blood, the Diamond of Ice, the Diamond of Smoke and the Diamond of Shadow."
+  npc "You should expect the warriors to have taken some aspect of these diamonds as their own..."
+  player "Do you have any idea how I could track down these warriors somehow, then?"
+  npc "There is an ancient spell I know of that may spy upon such power... But it will require a few ingredients for it to work."
+  npc "Should you be willing to get these ingredients for me, I will be able to locate the rough area where each of these warriors has taken refuge. The spell is imprecise, but it should help you get on the"
+  npc "right track in your search."
+  npc "Is your desire for our freedom strong enough? Will you gather the ingredients for this spell for me?"
+  menu "Select an option"
+    "Yes" -> dt_eblis_yes
+    "No" -> dt_eblis_no
+
+dt_eblis_no:
+  player "Actually I don't feel like going on a shopping trip for you right now."
+  npc "As you wish. I should have known not to get my hopes up that our long cursed life may soon be at an end..."
+  end
+
+dt_eblis_yes:
+  player "Sure, what do you need?"
+  set progress 8
+  npc "For this spell, I will need to make some scrying glasses. I will need enough so that we can view the realm in its entirety."
+  npc "When enchanted, the scrying glass will be able to let us view any area that has been influenced by the presence of the Diamonds of Azzanadra."
+  player "Okay, but what exactly do you need for this spell?"
+  goto dt_eblis_list
+
+dt_eblis_list:
+  npc "Well, six scrying glasses should be sufficient. For each scrying glass, I will need two magic logs, a steel bar and some molten glass. This makes a total of 12 magic logs, 6 pieces of molten"
+  npc "glass, and 6 steel bars."
+  npc "In addition, for the actual spell to enchant the glasses, I will require one set of normal bones, some ash, some charcoal and a single blood rune."
+  npc "Do you understand me, adventurer?"
+  player "Quick question; what kind of bones do you need?"
+  npc "Standard bones. Other types of bones are of no use to me in this spell."
+  menu "Select an option"
+    "Yes, I will go get those for you." -> dt_eblis_go
+    "No, please repeat those ingredients." -> dt_eblis_list
+
+dt_eblis_go:
+  player "It's a slightly odd collection of ingredients, but I shouldn't have too much trouble getting those for you."
+  end
+
+dt_eblis_give:
+  if var progress < 8 -> dt_eblis_intro
+  if var progress >= 10 -> dt_eblis_moving
+  deliver magic_logs fd_magiclog 12
+  deliver cert_magic_logs fd_magiclog 12
+  deliver steel_bar fd_steelbar 6
+  deliver cert_steel_bar fd_steelbar 6
+  deliver molten_glass fd_glass 6
+  deliver cert_molten_glass fd_glass 6
+  deliver ashes fd_ash 1
+  deliver charcoal fd_charcoal 1
+  deliver bloodrune fd_bloodrune 1
+  goto dt_eblis_count
+
+dt_eblis_bones:
+  if var progress < 8 -> dt_eblis_intro
+  if var progress >= 10 -> dt_eblis_moving
+  if var fd_bones == 1 -> dt_eblis_count
+  deliver bones fd_bones 1
+  deliver cert_bones fd_bones 1
+  mes "You hand over some bones."
+  npc "Thank you, those are enough bones for the spell."
+  goto dt_eblis_count
+
+dt_eblis_count:
+  ifnot var fd_magiclog == 12 & var fd_steelbar == 6 & var fd_glass == 6 & var fd_bones == 1 -> dt_eblis_still
+  ifnot var fd_ash == 1 & var fd_charcoal == 1 & var fd_bloodrune == 1 -> dt_eblis_still
+  set fd_mirror_present 1
+  set progress 10
+  npc "Excellent! Those are all the ingredients I need to create the scrying glasses."
+  npc "I will find a suitable spot in the desert to the East of here, and set them up. When you are ready to begin your search, please come and find me there, I will show you how to utilise the"
+  npc "mirrors to find the diamonds."
+  end
+
+dt_eblis_still:
+  npc "Before I can complete the spell I will still need the following items;"
+  npc "12 magic logs, 6 steel bars, 6 molten glass, bones, ashes, charcoal and a blood rune, less what you have handed me."
+  end
+
+dt_eblis_moving:
+  npc "Meet me again in the desert East of here, I will use these ingredients to create a scrying glass for you."
+  end
+
+dt_mirrors:
+  if status quest_deserttreasure done -> dt_mirrors_done
+  if var progress >= 13 -> dt_mirrors_columns
+  if has fd_blood_diamond & has fd_diamond_fire & has fd_icediamond & has fd_dark_diamond -> dt_mirrors_four
+  goto dt_mirrors_help
+
+dt_mirrors_help:
+  player "So can you give me any help on where to find these warriors and their diamonds?"
+  set progress 11
+  npc "No, the magic used in this spell is powerful, but inaccurate. The direction the scrying glass faces is roughly the direction you will find the warrior, but I'm afraid I"
+  npc "can't be any more help than that."
+  player "I don't understand why there are six mirrors when there are only four diamonds..."
+  npc "As I say, the enchantment is very inaccurate."
+  npc "I can only focus upon the aura the diamonds have left behind them, so any place where the Diamonds were present for a significant period of time will still be shown - such as the Bandit Camp where I make my home."
+  npc "My apologies, but magic is an inaccurate art in many respects."
+  npc "Don't forget to come back here when you have collected all four diamonds."
+  end
+
+dt_mirrors_four:
+  player "So I have all four of these Diamonds of Azzanadra, now what?"
+  npc "Azzanadra was a Mahjarrat hero. He was unkillable, and the cowardly traitors who stole our lands did not know what to do with him, for his hatred for them was as strong as his magics."
+  npc "In the end, they cast a spell upon him, to trap him in the stone structure to the South of here."
+  npc "They stole his very life force, the essence of his power, and trapped it within four crystals - the very same Four Diamonds which you have now recovered from the brigands who stole from us."
+  npc "The four pillars surrounding the structure are keeping the containment spell intact. By placing a diamond into each, you will breach the magical defences and begin to restore Azzanadra's"
+  npc "power, and be able to enter the structure."
+  npc "Go, place the diamonds, and free my lord Azzanadra!"
+  npc "The path will be hard, for his prison is full of traps and danger to prevent his rescue, but he will reward you beyond your wildest dreams when freed!"
+  npc "Quickly... After all these centuries, Lord Azzanadra is nearly free! You must spare no time, place the Diamonds upon the pillars and enter the pyramid so that you may free him!"
+  end
+
+dt_mirrors_columns:
+  player "I used the Four Diamonds on the pillars surrounding the pyramid..."
+  npc "Yes? And what happened?"
+  player "Er... they changed colour."
+  npc "Ah, that was the power being re-absorbed back into them. That should have been sufficient to break the magic seal preventing anyone exiting or entering the structure."
+  npc "Quickly, you must let Lord Azzanadra know that he is free again after these many years!"
+  npc "Please, when you have freed Azzanadra, let me know what words he has for his faithful followers..."
+  end
+
+dt_mirrors_done:
+  npc "So have you spoken to my Lord Azzanadra yet?"
+  player "Yes I have."
+  npc "And what words did he have for his followers?"
+  player "Er.... He didn't really mention you at all, but he did teach me some cool new magic spells."
+  npc "It is understandable perhaps... His poor mind must be addled after all of those years of confinement, he would not willingly ignore his followers..."
+  end
+
+dt_mirror_look:
+  mes "You gaze into the mirror..."
+  end
+
+dt_light1:
+  ifnot stat firemaking >= 50 -> dt_light_low
+  set fd_torch_count1 1
+  stamp dt_torch1
+  goto dt_light_done
+
+dt_light2:
+  ifnot stat firemaking >= 50 -> dt_light_low
+  set fd_torch_count2 1
+  stamp dt_torch2
+  goto dt_light_done
+
+dt_light3:
+  ifnot stat firemaking >= 50 -> dt_light_low
+  set fd_torch_count3 1
+  stamp dt_torch3
+  goto dt_light_done
+
+dt_light4:
+  ifnot stat firemaking >= 50 -> dt_light_low
+  set fd_torch_count4 1
+  stamp dt_torch4
+  goto dt_light_done
+
+dt_light_low:
+  mes "You need a firemaking level of 50 to light this torch."
+  end
+
+dt_light_done:
+  mes "You light the torch."
+  ifnot since dt_torch1 < 250 & since dt_torch2 < 250 & since dt_torch3 < 250 & since dt_torch4 < 250 -> end
+  mes "The path is lit, now claim the key..."
+  end
+
+dt_fw_chest:
+  if var fd_firechest == 1 -> dt_fw_chest_open
+  ifnot since dt_torch1 < 250 & since dt_torch2 < 250 & since dt_torch3 < 250 & since dt_torch4 < 250 -> dt_fw_chest_shut
+  set fd_firechest 1
+  goto dt_fw_chest_open
+
+dt_fw_chest_shut:
+  mesbox "There seems to be no way to open this chest. Engraved where the keyhole should be is a message; 'Light the path, and find the key...'"
+  end
+
+dt_fw_chest_open:
+  if has fd_firekey -> dt_fw_chest_empty
+  if var fd_firewargate == 1 -> dt_fw_chest_empty
+  give fd_firekey 1
+  mes "You open the chest and take a key."
+  end
+
+dt_fw_chest_empty:
+  mes "The chest is empty."
+  end
+
+dt_fw_gate:
+  if status quest_deserttreasure done -> dt_fw_pass
+  if var fd_firewargate == 1 -> dt_fw_unlocked
+  ifnot has fd_firekey -> dt_fw_locked
+  take fd_firekey 1
+  set fd_firewargate 1
+  mes "You unlock the gate and enter the room."
+  goto dt_fw_unlocked
+
+dt_fw_locked:
+  mesbox "This gate is locked."
+  end
+
+dt_fw_pass:
+  pass
+  end
+
+dt_fw_unlocked:
+  if in dt_fw_room -> dt_fw_pass
+  pass
+  if var fd_killed_firewarrior == 1 -> dt_fw_lost
+  spawn firediamond_firewarrior 3315 9376 0
+  end
+
+dt_fw_lost:
+  if has fd_diamond_fire -> end
+  if var fd_column_fire == 1 -> end
+  mes "The Diamond of Smoke seems to have mystically found its way back here."
+  drop_at fd_diamond_fire 3315 9376 0
+  end
+
+dt_fw_dead:
+  set fd_killed_firewarrior 1
+  mes "You take the Diamond of Smoke from the ashes of the warrior."
+  give fd_diamond_fire 1
+  end
+
+dt_rasolo:
+  npc "Greetings friend. I am Rasolo, the famous merchant. Would you care to see my wares?"
+  if var progress < 11 -> end
+  if var fd_shadowwarrior_quest >= 5 -> end
+  if var fd_shadowwarrior_quest >= 3 -> dt_rasolo_after
+  if var fd_shadowwarrior_quest >= 1 -> dt_rasolo_waiting
+  menu "Select an option"
+    "Ask about the Diamonds of Azzanadra" -> dt_rasolo_ask
+    "No" -> end
+
+dt_rasolo_ask:
+  player "No, actually I was looking for something specific..."
+  npc "Hmmmm? And what would that be?"
+  player "I am looking for one of the Diamonds of Azzanadra. I have reason to believe it may be somewhere around here..."
+  npc "Ahhh... The Shadow Diamond..."
+  npc "I know the object of which you speak. It is guarded by a fearsome warrior known as Damis, they say, who lives in the shadows, invisible to prying eyes..."
+  player "How can I find this 'Damis' then?"
+  goto dt_rasolo_offer
+
+dt_rasolo_offer:
+  npc "Well now... perhaps we can help each other out here."
+  npc "I have in my possession a small trinket, a ring, that allows its wearer to see the unseen..."
+  player "How much do you want for it?"
+  npc "Ah, but it is not for sale... As such..."
+  npc "I am offering to trade it for an item that was rightfully mine, but that was stolen by a bandit named Laheeb."
+  npc "The item in question is a gilded cross, that has some sentimental value to myself. I wish for you to recover this item for me, and I will happily let you have my ring of visibility."
+  player "Where can I find this Laheeb?"
+  npc "Well, as a travelling merchant I have roamed these lands for many years..."
+  npc "To the far east of here there is an area that is dry, and barren like the desert... it is called..."
+  player "Al Kharid?"
+  npc "...Yes, Al Kharid. Now, to the south of Al Kharid there is a passageway, it is called the..."
+  player "Shantay Pass."
+  npc "...Yes. I didn't realise you had travelled there yourself."
+  npc "Anyway, when you have gone through the Shantay Pass, you will find yourself in a hostile desert... You will need to bring water with you to keep your life. Now, to the south-west of this pass, you will find a small"
+  npc "village..."
+  player "The Bedabin camp."
+  npc "If you know where Laheeb lives, why did you ask me?"
+  player "I don't. Sorry, please continue."
+  npc "Well, okay then. Anyway, south of this encampment there is an area where few have ever been... It is a village of murderous bandits, and treacherous"
+  npc "thieves... This is where Laheeb makes his home."
+  npc "He will have hidden his stolen treasure somewhere in that village, I am sure of it. When you find his loot, you will find my gilded cross. Return it to me, and I will reward you with my ring"
+  npc "of visibility, so that you may find Damis. Does this seem fair to you?"
+  menu "Select an option"
+    "Yes" -> dt_rasolo_yes
+    "No" -> dt_rasolo_no
+
+dt_rasolo_yes:
+  player "Not a problem. I'll be back with your cross before you know it."
+  set fd_shadowwarrior_quest 1
+  end
+
+dt_rasolo_no:
+  player "Sounds like too much effort to me. I'll find this Damis by myself."
+  npc "As you wish."
+  end
+
+dt_rasolo_waiting:
+  if has fd_sword_cross -> dt_rasolo_cross
+  npc "Have you retrieved my gilded cross for me yet?"
+  player "No, not yet..."
+  npc "Well what seems to be the problem?"
+  menu "Select an option"
+    "Where can I find Laheeb?" -> dt_rasolo_where
+    "Can't I just buy your ring?" -> dt_rasolo_buy
+    "Is Damis near here, then?" -> dt_rasolo_near
+
+dt_rasolo_where:
+  player "Where can I find this Laheeb?"
+  npc "Well, as a travelling merchant I have roamed these lands for many years..."
+  npc "Anyway, when you have gone through the Shantay Pass, you will find yourself in a hostile desert... You will need to bring water with you to keep your life. Now, to the south-west of this pass, you will find a small"
+  npc "village..."
+  npc "Well, okay then. Anyway, south of this encampment there is an area where few have ever been... It is a village of murderous bandits, and treacherous"
+  npc "thieves... This is where Laheeb makes his home."
+  end
+
+dt_rasolo_buy:
+  player "Can't I just buy your ring?"
+  npc "No, it is not for sale. Some things are more important than money, and the return of my gilded cross is one of them."
+  end
+
+dt_rasolo_near:
+  player "Is Damis near here, then?"
+  npc "You would be surprised to know just how close he is..."
+  end
+
+dt_rasolo_cross:
+  npc "Have you retrieved my gilded cross for me yet?"
+  player "Yes I have!"
+  take fd_sword_cross 1
+  give fd_ring_visibility 1
+  set fd_shadowwarrior_quest 3
+  npc "Excellent, excellent. Here, take this ring. While you wear it, you will be able to see the things that live in shadows..."
+  npc "And you will be able to find the entrance to Damis' lair."
+  end
+
+dt_rasolo_after:
+  npc "So how goes your quest? Did you manage to find the Diamond you were looking for yet?"
+  player "Not yet..."
+  if has fd_ring_visibility -> dt_rasolo_close
+  if worn fd_ring_visibility -> dt_rasolo_close
+  player "I lost that ring you gave me..."
+  npc "Then by all means, take another. Only a foolish merchant would give away his only stock!"
+  give fd_ring_visibility 1
+  end
+
+dt_rasolo_close:
+  npc "Well, his lair is very close to here. I suggest you look around for it."
+  end
+
+dt_chest:
+  if var fd_banditchest_disarmed == 1 -> dt_chest_open
+  if var fd_shadowwarrior_quest < 1 -> dt_chest_hostile
+  ifnot stat thieving >= 53 -> dt_chest_level
+  mesbox "Your skill as a thief allows you to see some kind of elaborate booby trapped locking mechanism on this chest."
+  menu "Try to open the chest?"
+    "Yes" -> dt_chest_pick
+    "No" -> end
+
+dt_chest_hostile:
+  player "These bandits are hostile enough without me trying to rob them!"
+  end
+
+dt_chest_level:
+  mes "You need a Thieving level of 53 to pick this lock."
+  end
+
+dt_chest_pick:
+  if var fd_banditchest_disarmed == 1 -> dt_chest_open
+  if var fd_shadowwarrior_quest < 1 -> dt_chest_hostile
+  ifnot stat thieving >= 53 -> dt_chest_level
+  ifnot has lockpick -> dt_chest_no_pick
+  mes "You attempt to pick the first lock..."
+  delay 2
+  ifnot chance thieving 52 128 -> dt_chest_fail
+  mes "...You successfully picked the first lock!"
+  mes "You attempt to pick the second lock..."
+  delay 2
+  ifnot chance thieving 52 128 -> dt_chest_fail
+  mes "...You successfully picked the second lock!"
+  mes "You attempt to pick the final lock..."
+  delay 2
+  ifnot chance thieving 52 128 -> dt_chest_fail
+  mes "You manage to pick final lock."
+  set fd_banditchest_disarmed 1
+  xp thieving 150
+  goto dt_chest_open
+
+dt_chest_no_pick:
+  mes "You will need a lockpick for this lock."
+  end
+
+dt_chest_fail:
+  mes "...and fail. The locking mechanism has reset itself."
+  ifnot has lockpick -> dt_chest_hurt
+  take lockpick 1
+  mes "Your lock pick snapped while attempting to pick the lock."
+  goto dt_chest_hurt
+
+dt_chest_hurt:
+  roll dt_lockdmg 2
+  if var dt_lockdmg == 2 -> dt_chest_hurt3
+  damage 2
+  end
+
+dt_chest_hurt3:
+  damage 3
+  end
+
+dt_chest_open:
+  if has fd_sword_cross -> dt_chest_nothing
+  if var fd_shadowwarrior_quest >= 3 -> dt_chest_nothing
+  give fd_sword_cross 1
+  set fd_shadowwarrior_quest 2
+  mes "Inside the chest, hidden under some rags, you find a Gilded Cross."
+  end
+
+dt_chest_nothing:
+  mes "You find nothing of interest inside the chest."
+  end
+
+dt_shadow_down:
+  tele 2630 5071 0
+  end
+
+dt_shadow_up:
+  tele 2547 3422 0
+  end
+
+dt_damis_cave:
+  ifnot worn fd_ring_visibility -> end
+  if var fd_shadowwarrior_quest == 4 -> dt_damis_again
+  if var fd_shadowwarrior_quest >= 5 -> dt_damis_lost
+  if var fd_shadowwarrior_quest < 3 -> end
+  mes "A voice seems to come from the walls around you;"
+  mes "'You... do not be... long in this... place..."
+  mes "Turn... back now, or... prepare... to meet your... doom...'"
+  spawn fd_damis_normal 2739 5088 0
+  end
+
+dt_damis_again:
+  spawn fd_damis_tougher 2739 5088 0
+  end
+
+dt_damis_lost:
+  if has fd_dark_diamond -> end
+  if var fd_column_shadow == 1 -> end
+  mes "The Diamond of Shadow seems to have mystically found its way back here..."
+  drop_at fd_dark_diamond 2739 5088 0
+  end
+
+dt_damis_first:
+  if var fd_shadowwarrior_quest != 3 -> end
+  set fd_shadowwarrior_quest 4
+  spawn fd_damis_tougher 2739 5088 0
+  end
+
+dt_damis_dead:
+  set fd_shadowwarrior_quest 5
+  set fd_killed_ninja 1
+  drop fd_dark_diamond 1
+  end
+
+dt_malak:
+  if var progress < 11 -> dt_malak_not_yet
+  if var fdvw_subquest >= 4 -> dt_malak_after
+  if var fdvw_subquest == 3 -> dt_malak_reward
+  if var fdvw_subquest >= 1 -> dt_malak_waiting
+  npc "A human, eh? Give me one good reason why I should not just take you to Lord Drakan now."
+  npc "You had better make it a good one too, or you will not survive the night, I'll wager."
+  goto dt_malak_reason
+
+dt_malak_not_yet:
+  npc "A human, eh? Give me one good reason why I should not just take you to Lord Drakan now."
+  end
+
+dt_malak_reason:
+  menu "Select an option"
+    "I am here to worship Zamorak" -> dt_malak_zamorak
+    "I am here to praise Lord Drakan" -> dt_malak_drakan
+    "I am here to worship you, oh mighty Malak" -> dt_malak_worship
+    "I am here to kill Lord Drakan" -> dt_malak_kill
+    "I am looking for a special Diamond..." -> dt_malak_diamond
+
+dt_malak_zamorak:
+  player "I am here to worship the almighty Zamorak! Yay! Go Zamorak!"
+  npc "I see. You are a moron. You have probably settled right in with the rest of the idiots in this pathetic excuse for a village."
+  npc "Unfortunately for you, that is not a good enough reason to explain your presence here."
+  npc "Now tell me the reason for your coming here, or I will ensure you suffer a horrible fate indeed."
+  goto dt_malak_reason
+
+dt_malak_drakan:
+  player "I am here only to serve the mighty Drakan. Yup, Drakan, he's the man."
+  if status quest_vampyreslayer done -> dt_malak_drakan_blood
+  npc "Really? That is interesting, that you would want to give your life by tresspassing in this land for such an unbelievable reason."
+  npc "Now speak, what is your purpose in coming here?"
+  goto dt_malak_reason
+
+dt_malak_drakan_blood:
+  npc "I see. I would perhaps be more inclined to believe you if I could not smell the death blood of his brother Draynor upon you."
+  npc "What are you real intentions here?"
+  goto dt_malak_reason
+
+dt_malak_worship:
+  player "I came here looking for you, oh mighty Malak, so that I might serve your glory."
+  npc "Please. Do not think that I am so vain and foolish as to allow you to avoid my question with such obvious sycophancy."
+  npc "Now tell me the reason behind your being here, or I will ensure that you suffer."
+  goto dt_malak_reason
+
+dt_malak_kill:
+  player "I am here to kill Lord Drakan, and every stinking one of his vampyre brood!"
+  npc "Hah! Most entertaining, human!"
+  npc "Now tell me the reason you are here, or we shall soon see who will be killing whom."
+  goto dt_malak_reason
+
+dt_malak_diamond:
+  player "I am here looking for a special diamond... I have reason to believe it is somewhere in this vicinity, and it is probably in the possession of a warrior of Zamorak."
+  player "I'm fairly sure it will have some kind of magical aura or something too. I don't suppose you've seen it, or know where it might be?"
+  npc "Interesting... Well perhaps we can come to a little... arrangement, human."
+  npc "I may have information that may assist you, but you in turn will have to do something for me. What do you say? Do you think we could come to some form of"
+  npc "agreement?"
+  player "Well, what kind of something? No offence, but you're not exactly the trustworthy type..."
+  npc "Ah, you have a healthy sense of paranoia, I see. It is not a particularly unfair request on my part..."
+  npc "All I ask is that you ensure that the current owner of the diamond is killed. For my part, I will let you know his whereabouts, and how exactly to kill him."
+  npc "When he is dead, you may take the diamond from his corpse and do with it what you will. I have no interest in such baubles."
+  npc "So what say you? A life for a diamond. As a mark of good faith, I will give you some information free:"
+  npc "The current owner of this diamond is named Dessous."
+  menu "Agree to this arrangement?"
+    "Yes" -> dt_malak_yes
+    "No" -> dt_malak_no
+
+dt_malak_no:
+  player "I don't trust you, or anything you say. I'm afraid I have to decline."
+  npc "As you wish human. I doubt anybody near here knows of the diamond you seek, however."
+  npc "If you wish to claim it as your own, you have little choice but to accept my bargain. I will wait here until such time as you change your mind."
+  end
+
+dt_malak_yes:
+  player "Well... I can't see any drawback. Okay, I accept your offer. Now tell me what you know."
+  set fdvw_subquest 1
+  npc "What I know? Hah! After you have been alive for as long as I, the things I know are enough to fill a library."
+  npc "I'm afraid you will need to be a little more specific."
+  goto dt_malak_info
+
+dt_malak_info:
+  menu "Select an option"
+    "Why do you want Dessous dead?" -> dt_malak_why
+    "Where can I find Dessous?" -> dt_malak_where
+    "How can I kill Dessous?" -> dt_malak_how
+    "Actually, I don't need to know anything." -> dt_malak_enough
+
+dt_malak_why:
+  player "I don't see exactly how this bargain benefits you... Why exactly do you want Dessous killed anyway?"
+  npc "That is an impertinent question to demand from myself."
+  npc "However, if it will help seal our deal, I will let you know some of the details."
+  npc "As you may or may not know, myself and my blood kin are the rulers of this land, all serving under Lord Drakan. However, we tend not to die of old age or similar"
+  npc "natural causes, which means that to gain another Lords tithe or land, there often need to be..."
+  npc "Unnatural causes of death involved. Let us just say, that Dessous is in control of some land that I myself would like some say in, and that it is not in my interest to be seen to be responsible for the"
+  npc "death of a fellow Lord."
+  npc "It would however be extremely advantageous to myself should some random human adventurer take it upon themself to remove this rival for me... Do you understand?"
+  player "Yes... I think so..."
+  npc "Good, we understand each other then. We will both benefit from the death of Dessous."
+  goto dt_malak_info
+
+dt_malak_where:
+  player "Where can I find this Dessous?"
+  npc "He currently resides in a graveyard to the South-East of here. You will not be able to move the gravestone which he lies beneath however, you will need to find some way to"
+  npc "lure him out from his tomb."
+  player "And how exactly would I go about doing that?"
+  npc "Well, he is a vampyre, so fresh blood would almost certainly entice him out."
+  npc "However, even though he is a frail and decrepit example of our species, he will be able to kill a weakling human such as yourself extremely easily. Having him in a bloodlust as he does so, will not make"
+  npc "your job any easier."
+  goto dt_malak_info
+
+dt_malak_how:
+  player "So what advice can you give me on killing Dessous?"
+  npc "As ancient and weak as Dessous is, he is still more than a match for the likes of you."
+  npc "That is, assuming you were to fight him fairly."
+  npc "My proposal would be for you to even the odds up a little bit..."
+  player "How would I go about doing that?"
+  if var fdvw_subquest < 2 -> dt_malak_plan_set
+  goto dt_malak_plan
+
+dt_malak_plan_set:
+  set fdvw_subquest 2
+  goto dt_malak_plan
+
+dt_malak_plan:
+  npc "Well, my plan would be as follows. First, take a silver bar to the man living in the sewers in Draynor. He was an assistant to Count Draynor in some of his..."
+  npc "more interesting experiments many years past. Tell him you need a sacrificial offering pot. He will know what you speak of, it is a unique type of container used in various ancient vampyric ceremonies."
+  npc "Then take the pot to Entrana and get it blessed by the Head Monk. This will lend the pot some holy power."
+  npc "If you then bring that silver pot back to me, I will provide you with some fresh blood, to put into it. To that pot of blood, you will add some crushed garlic, and some spice to disguise the smell."
+  npc "Use that pot of blood upon Dessous' tomb, and he will be unable to resist rising and drinking from it."
+  npc "The combination of garlic, silver, and blessings from Saradomin will act upon him as a poison, and allow you to kill him."
+  npc "This is just my suggestion of course, you may ignore it if you wish, although I offer no guarantees of your ability to defeat him otherwise."
+  npc "Was there anything else you wanted?"
+  goto dt_malak_info
+
+dt_malak_enough:
+  player "Never mind, I will figure out all I need to know by myself."
+  npc "As you wish. Come and see me when you have managed to kill Dessous."
+  end
+
+dt_malak_waiting:
+  if has fd_silver_pot_blessed -> dt_malak_fill_blessed
+  if has fd_silver_pot -> dt_malak_fill
+  npc "Why are you still here? I notice Dessous still lives."
+  menu "Select an option"
+    "Where can I find Dessous?" -> dt_malak_where_again
+    "How do I kill Dessous again?" -> dt_malak_how_again
+    "Actually, I don't need to know anything." -> dt_malak_enough
+
+dt_malak_where_again:
+  player "Where can I find this Dessous?"
+  npc "He currently resides in a graveyard to the South-East of here. You will not be able to move the gravestone which he lies beneath however, you will need to find some way to"
+  npc "lure him out from his tomb."
+  player "And how exactly would I go about doing that?"
+  npc "Come and see my when you have prepared a silver ritual pot in the manner I have told you."
+  npc "I will ensure that you get some fresh blood that you may taint with garlic and spices, to lure our Dessous."
+  end
+
+dt_malak_how_again:
+  player "How am I supposed to kill Dessous again?"
+  if var fdvw_subquest < 2 -> dt_malak_how_set
+  goto dt_malak_how_text
+
+dt_malak_how_set:
+  set fdvw_subquest 2
+  goto dt_malak_how_text
+
+dt_malak_how_text:
+  npc "Take a silver bar to the man in the Draynor sewers. He will fashion a ritualistic pot for you, which you should then take to Entrana and get blessed."
+  npc "When you have done that, come back here and speak to me, I will provide you with some fresh blood which you will then crush some garlic into, and then add some spices to hide the garlic."
+  npc "In this way, you will be able to lure him from his tomb and he should be sufficiently weakened to be vulnerable to your attacks."
+  end
+
+dt_malak_fill_blessed:
+  player "I found Ruantun in Draynors sewers. He made me this pot, now where can I get some fresh blood to fill it with?"
+  take fd_silver_pot_blessed 1
+  give fd_silver_pot_blood_blessed 1
+  goto dt_malak_cut
+
+dt_malak_fill:
+  player "I found Ruantun in Draynors sewers. He made me this pot, now where can I get some fresh blood to fill it with?"
+  take fd_silver_pot 1
+  give fd_silver_pot_blood 1
+  goto dt_malak_cut
+
+dt_malak_cut:
+  mes "Malak cuts you and pours some of your blood into the pot."
+  damage 5
+  player "Ow!"
+  npc "There you go. As fresh as it gets."
+  player "Thanks for nothing."
+  npc "Come and speak to me again when you have managed to kill Dessous."
+  end
+
+dt_malak_reward:
+  npc "Ah, the wandering hero returns! I take it you have dispatched poor old Dessous for me?"
+  player "Quit playing games with me, Malak. I want that diamond, and I want it now!"
+  npc "Do not take that tone of voice with me, meat. You should be thankful I have allowed you your life."
+  npc "Here, take your precious little bauble."
+  give fd_blood_diamond 1
+  set fdvw_subquest 4
+  if has fd_silver_pot_blessed -> dt_malak_take_pot
+  goto dt_malak_bye
+
+dt_malak_take_pot:
+  take fd_silver_pot_blessed 1
+  goto dt_malak_bye
+
+dt_malak_bye:
+  npc "I will take that silver pot from you as well, humans are not meant to possess such artefacts. Now get out of my sight, our deal is complete, and if I see you here again I will not hesitate to take you to"
+  npc "Lord Drakan."
+  npc "He will be extremely pleased to meet the murderer of poor Dessous, I suspect."
+  end
+
+dt_malak_after:
+  if has fd_blood_diamond -> dt_malak_done
+  if var fd_column_blood == 1 -> dt_malak_done
+  player "Where is the Diamond of Blood? I know you have it!"
+  npc "Do not take that tone of voice with me, meat. Here, take your bauble. I have no use for it."
+  give fd_blood_diamond 1
+  end
+
+dt_malak_done:
+  npc "Be lucky I have let you live, meat. Our deal is done, I wish no further dealing with you."
+  end
+
+dt_ruantun:
+  player "Hello."
+  npc "You ssshould not be down here..."
+  player "Are you an assistant to Count Draynor?"
+  npc "I usssed to have that honour... Why do you ssseek me?"
+  if var fdvw_subquest < 2 -> end
+  if var fdvw_subquest >= 3 -> end
+  if has silver_bar -> dt_ruantun_pot
+  player "I understand that you can make me a 'sacrificial offering pot' if I bring you a bar of silver?"
+  npc "And where did you hear thisss?"
+  player "It was from Malak in Canifis."
+  npc "Ah, I sssee... Yesss, I know how to make sssuch an item... It has been many yearsss sssince I have needed to however..."
+  npc "It is not my wisssh to quessstion your desssire for sssuch an item. I wasss merely sssurprisssed that one sssuch as you would make sssuch a requessst..."
+  npc "I will happily make you thisss pot, but you mussst bring me a bar of sssilver... Alasss, I can no longer collect my own ingredientsss, and mussst remain here..."
+  end
+
+dt_ruantun_pot:
+  player "I have a silver bar with me, I was wondering if you could make it into a 'sacrificial offering pot' for me?"
+  take silver_bar 1
+  give fd_silver_pot 1
+  npc "Yesss, of courssse... There you are, put it to good usssse..."
+  end
+
+dt_trap_se:
+  tele 3118 9643 0
+  end
+
+dt_trap_nw:
+  tele 3085 9672 0
+  end
+
+dt_priest:
+  npc "Many greetings. Welcome to our fair island."
+  if var grail >= 3 & var grail < 8 -> hg_priest
+  if has fd_silver_pot -> dt_priest_bless_talk
+  end
+
+dt_priest_bless_talk:
+  player "Hi, I was wondering, can you quickly bless this for me?"
+  take fd_silver_pot 1
+  give fd_silver_pot_blessed 1
+  npc "A somewhat strange request, but I see no harm in it. There you go. May Saradomin walk with you."
+  end
+
+dt_priest_bless:
+  npc "Many greetings. Welcome to our fair island."
+  goto dt_priest_bless_talk
+
+dt_priest_b:
+  take fd_silver_pot_blood 1
+  give fd_silver_pot_blood_blessed 1
+  goto dt_priest_blood
+
+dt_priest_g:
+  take fd_silver_pot_blood_garlic 1
+  give fd_silver_pot_blood_garlic_blessed 1
+  goto dt_priest_blood
+
+dt_priest_s:
+  take fd_silver_pot_blood_spiced 1
+  give fd_silver_pot_blood_spiced_blessed 1
+  goto dt_priest_blood
+
+dt_priest_gs:
+  take fd_silver_pot_blood_garlic_spiced 1
+  give fd_silver_pot_blood_garlic_spiced_blessed 1
+  goto dt_priest_blood
+
+dt_priest_blood:
+  npc "Many greetings. Welcome to our fair island."
+  player "Hi, I was wondering, can you quickly bless this for me?"
+  npc "A somewhat strange request, but I see no harm in... Wait a moment... is that BLOOD?"
+  player "Erm... yes..."
+  npc "Why do you want me to bless a pot full of someones blood???"
+  player "Oh, don't worry, it's not 'someones', it's my own!"
+  npc "I... see... Well it is an unusual thing, but I see no harm in it. Take this, and walk in peace with Saradomin."
+  end
+
+dt_garlic_a:
+  take fd_crushed_garlic 1
+  take fd_silver_pot_blood 1
+  give fd_silver_pot_blood_garlic 1
+  goto dt_garlic_mes
+
+dt_garlic_b:
+  take fd_crushed_garlic 1
+  take fd_silver_pot_blood_blessed 1
+  give fd_silver_pot_blood_garlic_blessed 1
+  goto dt_garlic_mes
+
+dt_garlic_c:
+  take fd_crushed_garlic 1
+  take fd_silver_pot_blood_spiced 1
+  give fd_silver_pot_blood_garlic_spiced 1
+  goto dt_garlic_mes
+
+dt_garlic_d:
+  take fd_crushed_garlic 1
+  take fd_silver_pot_blood_spiced_blessed 1
+  give fd_silver_pot_blood_garlic_spiced_blessed 1
+  goto dt_garlic_mes
+
+dt_garlic_mes:
+  mes "You add some crushed garlic to the pot."
+  end
+
+dt_spice_a:
+  take spicespot 1
+  take fd_silver_pot_blood 1
+  give fd_silver_pot_blood_spiced 1
+  goto dt_spice_mes
+
+dt_spice_b:
+  take spicespot 1
+  take fd_silver_pot_blood_blessed 1
+  give fd_silver_pot_blood_spiced_blessed 1
+  goto dt_spice_mes
+
+dt_spice_c:
+  take spicespot 1
+  take fd_silver_pot_blood_garlic 1
+  give fd_silver_pot_blood_garlic_spiced 1
+  goto dt_spice_mes
+
+dt_spice_d:
+  take spicespot 1
+  take fd_silver_pot_blood_garlic_blessed 1
+  give fd_silver_pot_blood_garlic_spiced_blessed 1
+  goto dt_spice_mes
+
+dt_spice_mes:
+  mes "You add some spices to the pot."
+  end
+
+dt_tomb:
+  take fd_silver_pot_blood_garlic_spiced_blessed 1
+  give fd_silver_pot_blessed 1
+  mes "You pour the blood from the pot onto the tomb."
+  delay 2
+  spawn blooddiamond_vampirewarrior 3570 3405 0
+  end
+
+dt_tomb_empty:
+  mes "There is nothing in the pot to pour onto the grave."
+  end
+
+dt_dessous_dead:
+  if var fdvw_subquest >= 3 -> end
+  set fdvw_subquest 3
+  player "Well that's Dessous dead, but where is the Diamond he was supposed to have?"
+  player "If Malak lied to me about it, he is going to pay!"
+  end
+
+dt_child_cry:
+  player "Hello there."
+  npc "Waaaaaaa!"
+  mesbox "This troll seems very upset about something. Maybe some sweet food would take his mind off things?"
+  end
+
+dt_child_cake:
+  take cake 1
+  goto dt_child_sweet
+
+dt_child_partial_cake:
+  take partial_cake 1
+  goto dt_child_sweet
+
+dt_child_cake_slice:
+  take cake_slice 1
+  goto dt_child_sweet
+
+dt_child_choc_cake:
+  take chocolate_cake 1
+  goto dt_child_sweet
+
+dt_child_partial_choc:
+  take partial_chocolate_cake 1
+  goto dt_child_sweet
+
+dt_child_choc_slice:
+  take chocolate_slice 1
+  goto dt_child_sweet
+
+dt_child_choc_bar:
+  take chocolate_bar 1
+  goto dt_child_sweet
+
+dt_child_apple:
+  take cooking_apple 1
+  goto dt_child_sweet
+
+dt_child_pizza:
+  take pineapple_pizza 1
+  goto dt_child_sweet
+
+dt_child_sweet:
+  player "Hey there little troll... Take this and dry those tears..."
+  set fd_icewarrior_subquest 1
+  npc "(sniff)"
+  end
+
+dt_child:
+  if var fd_icewarrior_subquest >= 5 -> dt_child_after
+  if var fd_icewarrior_subquest >= 2 -> dt_child_waiting
+  player "Hello there."
+  npc "-sniff- H-hello there."
+  player "Why so sad, little troll?"
+  npc "It was the bad man! He hurt my mommy and daddy! He made them all freezey!"
+  player "Bad man...?"
+  npc "He said it was because they stole his diamond! But they never did! They found it, and didn't know who it belonged to!"
+  npc "My mommy always told me stealing is wrong, they would never steal from someone!"
+  npc "Then he did some wavey hand thing and my mommy and daddy got frozified!"
+  if var progress < 11 -> end
+  player "A diamond you say? Listen, I think I might be able to help your parents, but I need that Diamond in return."
+  npc "-sniff- I don't think they really wanted it anyway, they would have given it back to the bad man if he'd asked before freezifying them..."
+  npc "I give you my promise, that if you unfreeze my mommy and daddy, you can have the stupid diamond."
+  npc "Do we have a deal?"
+  menu "Select an option"
+    "Yes" -> dt_child_yes
+    "No" -> dt_child_no
+
+dt_child_yes:
+  player "Absolutely. Don't worry kid, I'll get your parents back to you safe and sound."
+  set fd_icewarrior_subquest 2
+  end
+
+dt_child_no:
+  player "Sorry, I can't make any promises about that, and I don't think I have the time to waste trying to defrost some stupid ice trolls."
+  npc "Waaaaaaa!"
+  end
+
+dt_child_waiting:
+  npc "You didn't free my mommy and daddy yet?"
+  player "Not yet..."
+  npc "Please try harder! I love my mommy and daddy!"
+  end
+
+dt_child_after:
+  if has fd_icediamond -> dt_child_thanks
+  if var fd_column_ice == 1 -> dt_child_thanks
+  player "I lost that diamond of Ice you gave me..."
+  npc "That's okay, it blew back on an icy wind... It's almost like it wants to stay here! Here, take it back, you've earned it."
+  give fd_icediamond 1
+  end
+
+dt_child_thanks:
+  npc "Thanks for all your help! I'm surprised you managed to survive the blizzard, being a thin skinned fleshy and all!"
+  player "What can I say? I'm a lot tougher than I look."
+  end
+
+dt_ice_gate:
+  if status quest_deserttreasure done -> dt_ice_squeeze
+  if var fd_icewarrior_subquest < 2 -> dt_ice_frozen
+  if var fd_trollchild_intro == 1 -> dt_ice_squeeze
+  set fd_trollchild_intro 1
+  npc fourdiamonds_troll_child_okay "Oh, I'm sorry. My mommy says that we ice trolls are so cold we can freeze the air around us when we are upset or angry."
+  npc fourdiamonds_troll_child_okay "I'm afraid I must have frozen those gates too much when I was crying, but since you told me you are going to help rescue my mommy and daddy you should be able to squeeze through the bars."
+  npc fourdiamonds_troll_child_okay "You are much smaller than most trolls, it should be easy for you!"
+  end
+
+dt_ice_frozen:
+  mesbox "The bars are frozen tightly shut and a sturdy layer of ice prevents you from slipping through."
+  end
+
+dt_ice_squeeze:
+  mes "You squeeze through the large icy bars of the gate."
+  if side east -> dt_ice_out
+  tele 2839 3739 0
+  end
+
+dt_ice_out:
+  tele 2837 3739 0
+  end
+
+dt_ice_troll:
+  if var fd_icewarrior_subquest != 2 -> end
+  if var fd_icewarrior_trollskilled >= 5 -> end
+  add fd_icewarrior_trollskilled 1
+  mes "A chunk of ice falls away from the cave entrance."
+  end
+
+dt_cave_iced:
+  mes "The entrance to the cave is covered in too much ice to get through."
+  end
+
+dt_cave_enter:
+  delay 3
+  tele 2874 3720 0
+  end
+
+dt_kamil_area:
+  if var fd_icewarrior_subquest != 2 -> end
+  mes "You can feel an evil presence nearby..."
+  spawn icediamond_icewarrior 2857 3754 0
+  end
+
+dt_kamil_dead:
+  if var fd_icewarrior_subquest != 2 -> end
+  set fd_icewarrior_subquest 3
+  set fd_icewarrior_dead 1
+  player "Well, that must have been the 'bad man' that the troll kid was on about... His parents must be up ahead somewhere."
+  end
+
+dt_ledge:
+  if status quest_deserttreasure done -> dt_ledge_boots
+  if var fd_icewarrior_subquest < 3 -> dt_ledge_kamil
+  goto dt_ledge_boots
+
+dt_ledge_kamil:
+  mes "You have not defeated Kamil yet."
+  end
+
+dt_ledge_boots:
+  ifnot worn death_spikedboots -> dt_ledge_slip
+  tele 2838 3803 1
+  end
+
+dt_ledge_slip:
+  player "I don't think I'll make much headway along that icy slope without some spiked boots..."
+  end
+
+dt_ice_gate_top:
+  mes "You Squeeze through the large icy bars of the gate."
+  tele 2852 3810 2
+  end
+
+dt_block_talk:
+  mesbox "There is a thick layer of ice covering this troll. You will have to find some way of shattering it."
+  end
+
+dt_smash_dad:
+  if var fd_icewarrior_subquest != 3 -> dt_block_talk
+  delay 3
+  set fd_icewarrior_dadfree 1
+  if var fd_icewarrior_mumfree == 1 -> dt_reunion
+  npc fd_troll_dad "Oh thank you! It was really cold in there! But please, you must free my wife as well! Our son is depending on us!"
+  end
+
+dt_smash_mum:
+  if var fd_icewarrior_subquest != 3 -> dt_block_talk
+  delay 3
+  set fd_icewarrior_mumfree 1
+  if var fd_icewarrior_dadfree == 1 -> dt_reunion
+  npc fd_troll_mum "Wow, thanks for breaking me out of that ice! But please, my husband is still trapped in there!"
+  end
+
+dt_dad:
+  if var fd_icewarrior_subquest >= 4 -> dt_dad_thanks
+  if var fd_icewarrior_mumfree == 1 -> dt_reunion
+  npc "Oh thank you! It was really cold in there! But please, you must free my wife as well! Our son is depending on us!"
+  end
+
+dt_dad_thanks:
+  npc "Thanks again for freeing me from that ice block! I might be a troll, but it was real uncomfortable in there!"
+  end
+
+dt_mum:
+  if var fd_icewarrior_subquest >= 4 -> dt_mum_thanks
+  if var fd_icewarrior_dadfree == 1 -> dt_reunion
+  npc "Wow, thanks for breaking me out of that ice! But please, my husband is still trapped in there!"
+  end
+
+dt_mum_thanks:
+  npc "Thanks again for freeing me from that ice block! I don't know what my little snookums would have done without us!"
+  end
+
+dt_reunion:
+  npc fd_troll_dad "Phew! Am I glad to be out of that big ice cube! Are you okay too darling?"
+  npc fd_troll_mum "Yes, I thought we were done for! Why ever did that nasty Kamil freeze us up there anyway?"
+  player "He must have been trying to protect his Diamond..."
+  npc fd_troll_dad "You mean that diamond I found the other day belonged to him? But why didn't he just ask for it back? It's not like I really want it or anything!"
+  npc fd_troll_dad "And how did you know we had that diamond anyway, fleshy?"
+  player "Your son told me. That's why I rescued you, it is very important that I have that diamond..."
+  npc fd_troll_mum "Ooohhhhh, my poor baby! He must have been so worried about us..."
+  npc fd_troll_dad "Yes, but he certainly inherited his Dad's smarts!"
+  npc fd_troll_dad "If he'd told this fleshy that he had the Diamond and not us, we might never have been rescued!"
+  player "Wait... what? That stupid little troll kid had the diamond all along?"
+  npc fd_troll_mum "Don't you talk about my baby like that!"
+  npc fd_troll_dad "Now, now dear, all's well that ends well. We've been freed and this fleshy has certainly earned himself that diamond."
+  npc fd_troll_dad "Let's get out of this terrible place and see our son!"
+  set fd_icewarrior_subquest 4
+  tele 2835 3740 0
+  npc fourdiamonds_troll_child_okay "Mommy! Daddy! You're free!"
+  npc fd_troll_dad "That's right son, and it's all thanks to this brave adventurer here. Now, make sure you hand over that diamond he was looking for."
+  npc fd_troll_dad "It has been nothing but trouble for us, let's just get back to our cave and have dinner."
+  npc fd_troll_mum "That's right son, it's your favorite tonight too! A big plate of raw mackerel!"
+  npc fourdiamonds_troll_child_okay "RAW MACKEREL! YUMMY!"
+  npc fourdiamonds_troll_child_okay "Here ya go! Thanks for getting my mom and dad away from the bad man!"
+  give fd_icediamond 1
+  set fd_icewarrior_subquest 5
+  player "Don't worry about it, just as long as I don't have to go back into that blizzard."
+  end
+
+dt_ob_blood:
+  ifnot stat magic >= 50 -> dt_ob_weak
+  take fd_blood_diamond 1
+  set fd_column_blood 1
+  goto dt_ob_absorbed
+
+dt_ob_smoke:
+  ifnot stat magic >= 50 -> dt_ob_weak
+  take fd_diamond_fire 1
+  set fd_column_fire 1
+  goto dt_ob_absorbed
+
+dt_ob_ice:
+  ifnot stat magic >= 50 -> dt_ob_weak
+  take fd_icediamond 1
+  set fd_column_ice 1
+  goto dt_ob_absorbed
+
+dt_ob_shadow:
+  ifnot stat magic >= 50 -> dt_ob_weak
+  take fd_dark_diamond 1
+  set fd_column_shadow 1
+  goto dt_ob_absorbed
+
+dt_ob_weak:
+  mes "You are not a powerful enough mage to breach the protective aura."
+  mes "You need a magic level of at least 50 to enter the Pyramid."
+  end
+
+dt_ob_absorbed:
+  mes "The diamond is absorbed into the pillar..."
+  ifnot var fd_column_blood == 1 & var fd_column_fire == 1 & var fd_column_ice == 1 & var fd_column_shadow == 1 -> end
+  if var progress >= 13 -> end
+  mes "The force preventing access to the Pyramid has now vanished."
+  set progress 13
+  end
+
+dt_pyramid_door:
+  if var progress < 13 -> dt_pyramid_sealed
+  pass
+  end
+
+dt_pyramid_sealed:
+  mes "A mystical power has sealed this door..."
+  end
+
+dt_back_door:
+  ifnot status quest_deserttreasure done -> dt_back_door_shut
+  tele 3233 9313 0
+  end
+
+dt_back_door_shut:
+  mes "This passage doesn't seem to lead anywhere..."
+  end
+
+dt_portal:
+  tele 3233 2887 0
+  end
+
+dt_altar:
+  ifnot status quest_deserttreasure done -> dt_altar_nothing
+  if var spellbook == 1 -> dt_altar_standard
+  set spellbook 1
+  drain prayer
+  end
+
+dt_altar_standard:
+  set spellbook 0
+  drain prayer
+  end
+
+dt_altar_nothing:
+  mes "This altar seems to do nothing..."
+  end
+
+dt_azzanadra:
+  if status quest_deserttreasure done -> end
+  if var progress < 13 -> end
+  npc "I knew they could not trap me here for long! Well done, friend. Tell me, how goes the war?"
+  player "War?"
+  npc "You do not know of the war for our survival? More time must have passed than I had thought..."
+  npc "Tell me, what news of great Paddewwa? Do the shining spires of Lassar still stand? And what of glorious Annakarl? The fortress is still intact?"
+  player "Er... sorry, I've never heard of them..."
+  npc "No! My lord... what has become of you? I cannot hear your voice anymore!"
+  npc "My thanks to you friend for your help in freeing me from this accursed place, but it seems I have much to do to make amends. If our empire no longer stands, it means that we must have failed my lord..."
+  npc "How long have I been trapped here? Master... have you truly been dispatched from this world?"
+  npc "My friend, for your efforts in freeing me, I offer you the gift of knowledge. We Mahjarrat were once granted powerful ancient magicks by our lord. I now bestow their power upon you."
+  npc "They will replace the knowledge you previously had, but you may switch between them by praying at the altar in this room at any time. May you use them well."
+  npc "I trust that we shall meet again, but now I must leave you. Feel free to use the portal I shall create to return here easily in the future!"
+  set spellbook 1
+  complete
+  player "I should go and let Eblis know what's happened here..."
+  end
+
+dt_fareed_hit:
+  ifnot hitstyle magic -> end
+  if hitspell water -> end
+  nohit
+  end
+
+dt_kamil_hit:
+  ifnot hitstyle magic -> end
+  if hitspell fire -> end
+  nohit
+  end

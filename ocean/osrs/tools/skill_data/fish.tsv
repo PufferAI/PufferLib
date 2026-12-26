@@ -1,0 +1,28 @@
+# spot_page	op (| alternatives: one row per op name)	tools (gameval any-of)	bait (gameval any-of, - none)	fish_page	level	xp	amount (N, or N+level/S: the current level)	low/high or tier class	source
+# One row per fish of a spot op. Rows of one spot op are a cascade, rolled highest level first (wiki Skilling success rate
+# Cascading chances). Spot npc ids from the spot page Infobox NPC. The generator checks level and xp against the fish page
+# Fishing info and every low/high pair against a Skilling success chart on the fish or spot page.
+# A spot op opens at its lowest fish's level, or at the spot page's lowest Fishing info level when higher (the karambwanji spot's shrimp).
+# class:Label=low/high,... gives low/high per tool tier (tool_tiers.tsv labels), chart order harpoon, dragon, crystal.
+Fishing spot (small net, bait)	Small Net|Net	net	-	Raw anchovies	15	40	1	24/128	wiki Raw anchovies chart Shrimp + anchovies fishing chance
+Fishing spot (small net, bait)	Small Net|Net	net	-	Raw shrimps	1	10	1	48/256	wiki Raw shrimps chart Shrimp + anchovies fishing chance
+Fishing spot (small net, bait)	Bait	fishing_rod;fishingrod_pearl	fishing_bait	Raw herring	10	30	1	24/128	wiki Raw herring chart Herring + sardine fishing chance
+Fishing spot (small net, bait)	Bait	fishing_rod;fishingrod_pearl	fishing_bait	Raw sardine	5	20	1	32/192	wiki Raw sardine chart Herring + sardine fishing chance
+Rod Fishing spot (lure, bait)	Lure	fly_fishing_rod;fishingrod_pearl_fly	feather	Raw salmon	30	70	1	16/96	wiki Raw salmon chart Trout + salmon fishing chance
+Rod Fishing spot (lure, bait)	Lure	fly_fishing_rod;fishingrod_pearl_fly	feather	Raw trout	20	50	1	32/192	wiki Raw trout chart Trout + salmon fishing chance
+Rod Fishing spot (lure, bait)	Bait	fishing_rod;fishingrod_pearl	fishing_bait	Raw pike	25	60	1	16/96	wiki Raw pike chart Pike fishing chance
+Fishing spot (cage, harpoon)	Cage	lobster_pot	-	Raw lobster	40	90	1	6/95	wiki Raw lobster chart Lobster fishing chance
+Fishing spot (cage, harpoon)	Harpoon	harpoon;hunting_barbed_harpoon;dragon_harpoon;infernal_harpoon;crystal_harpoon	-	Raw swordfish	50	100	1	harpoon:Harpoon=4/48,Dragon=4/57,Crystal=5/64	wiki Raw swordfish charts Swordfish + tuna fishing chance (3 charts: harpoon, dragon, crystal)
+Fishing spot (cage, harpoon)	Harpoon	harpoon;hunting_barbed_harpoon;dragon_harpoon;infernal_harpoon;crystal_harpoon	-	Raw tuna	35	80	1	harpoon:Harpoon=8/64,Dragon=9/76,Crystal=10/86	wiki Raw tuna charts Swordfish + tuna fishing chance (3 charts: harpoon, dragon, crystal)
+Fishing spot (big net, harpoon)	Big Net|Net	big_net	-	Raw bass	46	100	1	3/40	wiki Raw bass chart Big net fishing chance
+Fishing spot (big net, harpoon)	Big Net|Net	big_net	-	Raw cod	23	45	1	4/55	wiki Raw cod chart Big net fishing chance
+Fishing spot (big net, harpoon)	Big Net|Net	big_net	-	Raw mackerel	16	20	1	5/65	wiki Raw mackerel chart Big net fishing chance
+Fishing spot (big net, harpoon)	Harpoon	harpoon;hunting_barbed_harpoon;dragon_harpoon;infernal_harpoon;crystal_harpoon	-	Raw shark	76	110	1	harpoon:Harpoon=3/40,Dragon=3/48,Crystal=4/54	wiki Raw shark chart Shark fishing chance (Harpoon, Dragon, Crystal)
+Fishing spot (Piscatoris Fishing Colony)	Net	net	-	Raw monkfish	62	120	1	48/90	wiki Raw monkfish chart Monkfish fishing chance
+Fishing spot (karambwan)	Fish	tbwt_karambwan_vessel_loaded_with_karambwanji	tbwt_raw_karambwanji	Raw karambwan	65	50	1	5/160	wiki Raw karambwan chart Karambwan fishing chance
+Fishing spot (karambwanji)	Net	net	-	Raw karambwanji	5	5	1+level/5	100/250	wiki Raw karambwanji chart Karambwanji + shrimp fishing chance, catches by level floor(level/5)+1
+Fishing spot (karambwanji)	Net	net	-	Raw shrimps	1	10	1	48/256	wiki Raw karambwanji chart Karambwanji + shrimp fishing chance
+Fishing spot (lava eel)	Bait	oily_fishing_rod	fishing_bait	Raw lava eel	53	60	1	16/96	wiki Raw lava eel chart Lava eel fishing chance
+Fishing spot (dark crab)	Cage	lobster_pot	wilderness_fishing_bait	Raw dark crab	85	130	1	3/40	wiki Raw dark crab chart Dark crab fishing chance (Normal)
+Fishing spot (frog spawn, eels)	Bait	fishing_rod;fishingrod_pearl	fishing_bait	Raw cave eel	38	80	1	10/80	wiki Raw cave eel chart Slimy + cave eel fishing chance
+Fishing spot (frog spawn, eels)	Bait	fishing_rod;fishingrod_pearl	fishing_bait	Raw slimy eel	28	80	1	10/80	wiki Raw slimy eel chart Slimy + cave eel fishing chance

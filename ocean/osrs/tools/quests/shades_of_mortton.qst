@@ -1,0 +1,2943 @@
+# Shades of Mort'ton. Ported from lostcity quest_mortton (serum_book.rs2, quest_mortton.rs2, afflicted.rs2, razmire_keelgan.rs2,
+# ulsquire_shauncy.rs2) and game_mortton (mortton_shades.rs2 [label,level1_shade_death], flamtaer_temple.rs2, mortton_pyre.rs2), the serum
+# mix from skill_herblore herblore.rs2 and brew_potion.rs2, the pyre logs from skill_fletching cut_logs.rs2. Progress: 5 the diary read to its
+# last page, 10 serum 207 mixed, 15 Razmire's five shades taken on, 20..40 one to five shades killed, 45 two remains given to Razmire, 47 one
+# shown to Ulsquire, 50 Ulsquire asked about the temple, 55 the first repair, 60 the temple wholly repaired, 65 sacred oil, 70 pyre logs,
+# 75 logs on a pyre, 80 a shade cremated, 85 done (Ulsquire told).
+# The Flamtaer temple (world_mortton.h, the temple effect): the build is the world's, each agent's resource pool (a plank, five swamp paste
+# and a limestone brick for 800) and sanctity its own. The walls' stages last 9000 ticks; the altar shows unbroken for 99 ticks after a try
+# at 100% repaired, lit for 99. Sanctity drains 30 every 100 ticks once started; a lit altar's sanctity buys sacred oil (27 a dose) and
+# serum 208 (150 a dose, 20% held; wiki 31 July 2024). Sacred oil on logs makes pyre logs (5 Firemaking xp a dose, wiki 31 July 2024);
+# pyre logs, remains and a tinderbox on a Mort'ton funeral pyre cremate a shade for its key or coins (the 2021 rework's chances, wiki
+# Shades of Mort'ton (minigame) Obtaining keys: 21% coins, the key within its group even).
+# Razmire and Ulsquire spawn afflicted. Serum 207 on either shows the cured form for 200 ticks and lets that agent talk to them for 200
+# ticks (lostcity morttonmulti razmire_visible, ulsquire_visible); an agent who cannot talks him back to the afflicted form (lostcity's
+# shared npc_changetype). Serum on an afflicted villager cures it for 50 ticks for one of lostcity's cure rewards (random 256).
+# Not built: the diary's page turning (Read shows the last page and its index), the afflicted villagers' random gibberish (here one fixed
+# draw of lostcity's eleven words), the shades walking to the temple and knocking its walls down (lostcity's Razmire timer, shade_level1
+# aploc on the walls; here the build only rises), the temple overlay and its full-pool warning, the "it can now be lit" message to nearby
+# players, each pyre's owner (here any pyre is the agent's while its 49 ticks last), shade_heaven, the reward left on the pyre's pillar
+# (here given), the counts in Razmire's and Ulsquire's coin lines; in the Shade catacombs a key used on the doors (Open does the same), the
+# doors' open-and-close animation; a key used on a chest (Open does the same), the opened chest's loc, an undead zealot from a chest
+# (wiki 1/20), the ring of wealth's and a held clue's chest rates, clue scrolls in the chests, the coin count in the chest's message.
+# The Shade catacombs: the wooden doors north of Razmire's shop open after his word on the lair with any shade key held; inside, a
+# steel, black, silver or gold door (the gold doors from the 2021 rework) wants a key of its tier or better going in, none going out. A
+# chest opens to its own key, which dissolves, for its wiki table's roll and coins (world_mortton.h wmt_chest).
+quest quest_shadesofmortton
+var mt_used_on_ulsquire 1
+var mt_ulsquire_visible 1
+var mt_used_on_razmire 1
+var mt_razmire_visible 1
+var mt_table_searched 1
+var mt_gave_diary 1
+var mt_reward 10
+var mt_amount 13
+var mt_resources 14
+var mt_sanctity 12
+var mt_drain_on 1
+var mt_repaired 7
+var mt_razmire_perm 1
+var mt_ulsquire_perm 1
+var mt_made_perm 1
+var mt_oil_given 1
+var mt_lair 1
+var mt_pyre_logs 1
+var mt_pyre_shade 3
+var mt_burning 1
+var mt_drain_since 32
+var mt_action_delay 32
+var mt_pyre_at 32
+engine mt_resources mt_sanctity mt_repaired
+export mt_resources mt_resources
+export mt_sanctity mt_sanctity
+export mt_drain_on mt_drain_on
+export mt_drain_since mt_drain_since
+export mt_action_delay mt_action_delay
+export mt_repaired mt_repaired
+area mt_temple 3492 3308 3518 3323 0
+objset shade_keys shadekey_bronze_bloodred shadekey_bronze_brown shadekey_bronze_crimson shadekey_bronze_black shadekey_bronze_purple shadekey_steel_bloodred shadekey_steel_brown shadekey_steel_crimson shadekey_steel_black shadekey_steel_purple shadekey_black_bloodred shadekey_black_brown shadekey_black_crimson shadekey_black_black shadekey_black_purple shadekey_silver_bloodred shadekey_silver_brown shadekey_silver_crimson shadekey_silver_black shadekey_silver_purple shadekey_gold_bloodred shadekey_gold_brown shadekey_gold_crimson shadekey_gold_black shadekey_gold_purple
+objset shade_keys_steel shadekey_steel_bloodred shadekey_steel_brown shadekey_steel_crimson shadekey_steel_black shadekey_steel_purple shadekey_black_bloodred shadekey_black_brown shadekey_black_crimson shadekey_black_black shadekey_black_purple shadekey_silver_bloodred shadekey_silver_brown shadekey_silver_crimson shadekey_silver_black shadekey_silver_purple shadekey_gold_bloodred shadekey_gold_brown shadekey_gold_crimson shadekey_gold_black shadekey_gold_purple
+objset shade_keys_black shadekey_black_bloodred shadekey_black_brown shadekey_black_crimson shadekey_black_black shadekey_black_purple shadekey_silver_bloodred shadekey_silver_brown shadekey_silver_crimson shadekey_silver_black shadekey_silver_purple shadekey_gold_bloodred shadekey_gold_brown shadekey_gold_crimson shadekey_gold_black shadekey_gold_purple
+objset shade_keys_gold shadekey_gold_bloodred shadekey_gold_brown shadekey_gold_crimson shadekey_gold_black shadekey_gold_purple
+objset shade_keys_silver shadekey_silver_bloodred shadekey_silver_brown shadekey_silver_crimson shadekey_silver_black shadekey_silver_purple shadekey_gold_bloodred shadekey_gold_brown shadekey_gold_crimson shadekey_gold_black shadekey_gold_purple
+export mt_lair mt_lair
+unlock mortton_serum var progress >= 5
+world mort_serum1 mort_serum2 mort_serum3 mort_serum4 mort_serum_perm1 mort_serum_perm2 mort_serum_perm3 mort_serum_perm4 vial_empty vial_water unidentified_tarromin unidentified_rogues_purse coins swamppaste oliveoil1 oliveoil2 oliveoil3 oliveoil4 sacred_oil1 sacred_oil2 sacred_oil3 sacred_oil4 logs oak_logs willow_logs maple_logs yew_logs magic_logs logs_pyre oak_logs_pyre willow_logs_pyre maple_logs_pyre yew_logs_pyre magic_logs_pyre hammer shade_bones1 shade_bones2 shade_bones3 shade_bones4 shade_bones5 woodplank limestonebrick tinderbox
+
+on opheld serum_book "Read" -> mt_diary
+on oploc shades_experimentshelf "Search" -> mt_shelf
+on oploc shades_experimenttable "Search" -> mt_table
+on usenpc serum_book apothecary -> mt_apothecary
+on obtain mort_serum3 -> mt_mixed
+on kill shadeshadow_level1 -> mt_shade_kill
+on kill shade_level1 -> mt_shade_kill
+
+on talk mort_afflicted_man -> mt_afflicted_talk
+on talk mort_afflicted_woman -> mt_afflicted_talk
+on talk mort_afflicted_man2 -> mt_afflicted_talk
+on talk mort_afflicted_woman2 -> mt_afflicted_talk
+on talk mort_man -> mt_cured_talk
+on talk mort_woman -> mt_cured_talk
+on talk mort_man2 -> mt_cured_talk
+on talk mort_woman2 -> mt_cured_talk
+on usenpc mort_serum4 mort_afflicted_man -> mt_cure_m4
+on usenpc mort_serum3 mort_afflicted_man -> mt_cure_m3
+on usenpc mort_serum2 mort_afflicted_man -> mt_cure_m2
+on usenpc mort_serum1 mort_afflicted_man -> mt_cure_m1
+on usenpc mort_serum4 mort_afflicted_woman -> mt_cure_w4
+on usenpc mort_serum3 mort_afflicted_woman -> mt_cure_w3
+on usenpc mort_serum2 mort_afflicted_woman -> mt_cure_w2
+on usenpc mort_serum1 mort_afflicted_woman -> mt_cure_w1
+on usenpc mort_serum4 mort_afflicted_man2 -> mt_cure_m24
+on usenpc mort_serum3 mort_afflicted_man2 -> mt_cure_m23
+on usenpc mort_serum2 mort_afflicted_man2 -> mt_cure_m22
+on usenpc mort_serum1 mort_afflicted_man2 -> mt_cure_m21
+on usenpc mort_serum4 mort_afflicted_woman2 -> mt_cure_w24
+on usenpc mort_serum3 mort_afflicted_woman2 -> mt_cure_w23
+on usenpc mort_serum2 mort_afflicted_woman2 -> mt_cure_w22
+on usenpc mort_serum1 mort_afflicted_woman2 -> mt_cure_w21
+
+on talk razmire_keelgan -> rz_op_talk
+on talk razmire_keelgan_afflicted -> rz_afflicted_op_talk
+on opnpc razmire_keelgan "Trade-General-Store" -> rz_op_general
+on opnpc razmire_keelgan "Trade-Builders-Store" -> rz_op_builders
+on usenpc mort_serum4 razmire_keelgan -> rz_serum4
+on usenpc mort_serum3 razmire_keelgan -> rz_serum3
+on usenpc mort_serum2 razmire_keelgan -> rz_serum2
+on usenpc mort_serum1 razmire_keelgan -> rz_serum1
+on usenpc mort_serum4 razmire_keelgan_afflicted -> rz_serum4
+on usenpc mort_serum3 razmire_keelgan_afflicted -> rz_serum3
+on usenpc mort_serum2 razmire_keelgan_afflicted -> rz_serum2
+on usenpc mort_serum1 razmire_keelgan_afflicted -> rz_serum1
+
+on usenpc mort_serum_perm4 razmire_keelgan -> rz_perm4
+on usenpc mort_serum_perm4 razmire_keelgan_afflicted -> rz_perm4
+on usenpc mort_serum_perm3 razmire_keelgan -> rz_perm3
+on usenpc mort_serum_perm3 razmire_keelgan_afflicted -> rz_perm3
+on usenpc mort_serum_perm2 razmire_keelgan -> rz_perm2
+on usenpc mort_serum_perm2 razmire_keelgan_afflicted -> rz_perm2
+on usenpc mort_serum_perm1 razmire_keelgan -> rz_perm1
+on usenpc mort_serum_perm1 razmire_keelgan_afflicted -> rz_perm1
+on usenpc mort_serum_perm4 ulsquire_shauncy -> us_perm4
+on usenpc mort_serum_perm4 ulsquire_shauncy_afflicted -> us_perm4
+on usenpc mort_serum_perm3 ulsquire_shauncy -> us_perm3
+on usenpc mort_serum_perm3 ulsquire_shauncy_afflicted -> us_perm3
+on usenpc mort_serum_perm2 ulsquire_shauncy -> us_perm2
+on usenpc mort_serum_perm2 ulsquire_shauncy_afflicted -> us_perm2
+on usenpc mort_serum_perm1 ulsquire_shauncy -> us_perm1
+on usenpc mort_serum_perm1 ulsquire_shauncy_afflicted -> us_perm1
+on oploc templewall_base "Repair" -> tw_repair
+on oploc templewall_1 "Repair" -> tw_repair
+on oploc templewall_2 "Repair" -> tw_repair
+on oploc templewall_3 "Repair" -> tw_repair
+on oploc templewall_4 "Repair" -> tw_repair
+on oploc templewall_5 "Repair" -> tw_repair
+on oploc templewall_6 "Repair" -> tw_repair
+on oploc templewall_7 "Repair" -> tw_repair
+on oploc templewall_8 "Repair" -> tw_repair
+on oploc templewall_9 "Repair" -> tw_repair
+on oploc templewall_10 "Reinforce" -> tw_repair
+on oploc templewallcorner_base "Repair" -> tw_repair
+on oploc templewallcorner_1 "Repair" -> tw_repair
+on oploc templewallcorner_2 "Repair" -> tw_repair
+on oploc templewallcorner_3 "Repair" -> tw_repair
+on oploc templewallcorner_4 "Repair" -> tw_repair
+on oploc templewallcorner_5 "Repair" -> tw_repair
+on oploc templewallcorner_6 "Repair" -> tw_repair
+on oploc templewallcorner_7 "Repair" -> tw_repair
+on oploc templewallcorner_8 "Repair" -> tw_repair
+on oploc templewallcorner_9 "Repair" -> tw_repair
+on oploc templewallcorner_10 "Reinforce" -> tw_repair
+on oploc templefire_altar_nofire "Light" -> al_light
+on useloc tinderbox templefire_altar_nofire -> al_light_use
+on useloc oliveoil4 templefire_altar -> al_oil4
+on useloc mort_serum4 templefire_altar -> al_serum4
+on useloc oliveoil3 templefire_altar -> al_oil3
+on useloc mort_serum3 templefire_altar -> al_serum3
+on useloc oliveoil2 templefire_altar -> al_oil2
+on useloc mort_serum2 templefire_altar -> al_serum2
+on useloc oliveoil1 templefire_altar -> al_oil1
+on useloc mort_serum1 templefire_altar -> al_serum1
+on useheld sacred_oil4 logs -> pl_logs4
+on useheld sacred_oil3 logs -> pl_logs3
+on useheld sacred_oil2 logs -> pl_logs2
+on useheld sacred_oil1 logs -> pl_logs1
+on useloc logs temple_pyre -> pb_raw
+on useloc logs_pyre temple_pyre -> pb_logs
+on useloc shade_bones1 temple_pyre_logs -> pr_logs1
+on useloc shade_bones2 temple_pyre_logs -> pr_logs2
+on useloc shade_bones3 temple_pyre_logs -> pr_logs3
+on useloc shade_bones4 temple_pyre_logs -> pr_logs4
+on useloc shade_bones5 temple_pyre_logs -> pr_logs5
+on oploc temple_pyre_bones_logs "Light" -> py_logs
+on useloc tinderbox temple_pyre_bones_logs -> py_logs_use
+on useheld sacred_oil4 oak_logs -> pl_oak4
+on useheld sacred_oil3 oak_logs -> pl_oak3
+on useheld sacred_oil2 oak_logs -> pl_oak2
+on useheld sacred_oil1 oak_logs -> pl_oak1
+on useloc oak_logs temple_pyre -> pb_raw
+on useloc oak_logs_pyre temple_pyre -> pb_oak
+on useloc shade_bones1 temple_pyre_oak -> pr_oak1
+on useloc shade_bones2 temple_pyre_oak -> pr_oak2
+on useloc shade_bones3 temple_pyre_oak -> pr_oak3
+on useloc shade_bones4 temple_pyre_oak -> pr_oak4
+on useloc shade_bones5 temple_pyre_oak -> pr_oak5
+on oploc temple_pyre_bones_oak "Light" -> py_oak
+on useloc tinderbox temple_pyre_bones_oak -> py_oak_use
+on useheld sacred_oil4 willow_logs -> pl_willow4
+on useheld sacred_oil3 willow_logs -> pl_willow3
+on useheld sacred_oil2 willow_logs -> pl_willow2
+on useheld sacred_oil1 willow_logs -> pl_willow1
+on useloc willow_logs temple_pyre -> pb_raw
+on useloc willow_logs_pyre temple_pyre -> pb_willow
+on useloc shade_bones1 temple_pyre_willow -> pr_willow1
+on useloc shade_bones2 temple_pyre_willow -> pr_willow2
+on useloc shade_bones3 temple_pyre_willow -> pr_willow3
+on useloc shade_bones4 temple_pyre_willow -> pr_willow4
+on useloc shade_bones5 temple_pyre_willow -> pr_willow5
+on oploc temple_pyre_bones_willow "Light" -> py_willow
+on useloc tinderbox temple_pyre_bones_willow -> py_willow_use
+on useheld sacred_oil4 maple_logs -> pl_maple4
+on useheld sacred_oil3 maple_logs -> pl_maple3
+on useheld sacred_oil2 maple_logs -> pl_maple2
+on useheld sacred_oil1 maple_logs -> pl_maple1
+on useloc maple_logs temple_pyre -> pb_raw
+on useloc maple_logs_pyre temple_pyre -> pb_maple
+on useloc shade_bones1 temple_pyre_maple -> pr_maple1
+on useloc shade_bones2 temple_pyre_maple -> pr_maple2
+on useloc shade_bones3 temple_pyre_maple -> pr_maple3
+on useloc shade_bones4 temple_pyre_maple -> pr_maple4
+on useloc shade_bones5 temple_pyre_maple -> pr_maple5
+on oploc temple_pyre_bones_maple "Light" -> py_maple
+on useloc tinderbox temple_pyre_bones_maple -> py_maple_use
+on useheld sacred_oil4 yew_logs -> pl_yew4
+on useheld sacred_oil3 yew_logs -> pl_yew3
+on useheld sacred_oil2 yew_logs -> pl_yew2
+on useheld sacred_oil1 yew_logs -> pl_yew1
+on useloc yew_logs temple_pyre -> pb_raw
+on useloc yew_logs_pyre temple_pyre -> pb_yew
+on useloc shade_bones1 temple_pyre_yew -> pr_yew1
+on useloc shade_bones2 temple_pyre_yew -> pr_yew2
+on useloc shade_bones3 temple_pyre_yew -> pr_yew3
+on useloc shade_bones4 temple_pyre_yew -> pr_yew4
+on useloc shade_bones5 temple_pyre_yew -> pr_yew5
+on oploc temple_pyre_bones_yew "Light" -> py_yew
+on useloc tinderbox temple_pyre_bones_yew -> py_yew_use
+on useheld sacred_oil4 magic_logs -> pl_magic4
+on useheld sacred_oil3 magic_logs -> pl_magic3
+on useheld sacred_oil2 magic_logs -> pl_magic2
+on useheld sacred_oil1 magic_logs -> pl_magic1
+on useloc magic_logs temple_pyre -> pb_raw
+on useloc magic_logs_pyre temple_pyre -> pb_magic
+on useloc shade_bones1 temple_pyre_magic -> pr_magic1
+on useloc shade_bones2 temple_pyre_magic -> pr_magic2
+on useloc shade_bones3 temple_pyre_magic -> pr_magic3
+on useloc shade_bones4 temple_pyre_magic -> pr_magic4
+on useloc shade_bones5 temple_pyre_magic -> pr_magic5
+on oploc temple_pyre_bones_magic "Light" -> py_magic
+on useloc tinderbox temple_pyre_bones_magic -> py_magic_use
+on useloc tinderbox temple_pyre -> pb_tinderbox
+
+on oploc shadelairentrancel "Open" -> sl_enter
+on oploc shadelairentrancer "Open" -> sl_enter
+on oploc shadelair_bronzedoor "Open" at 3493 9726 0 -> sl_exit
+on oploc shadelair_bronzedoor "Open" -> sl_bronze
+on oploc shadelair_steeldoor "Open" -> sl_steel
+on oploc shadelair_blackdoor "Open" -> sl_black
+on oploc shadelair_silverdoor "Open" -> sl_silver
+on oploc shadelair_golddoor "Open" -> sl_gold
+on oploc shadechest_bronze_bloodred "Open" -> sc_bronze_bloodred
+on oploc shadechest_bronze_brown "Open" -> sc_bronze_brown
+on oploc shadechest_bronze_crimson "Open" -> sc_bronze_crimson
+on oploc shadechest_bronze_black "Open" -> sc_bronze_black
+on oploc shadechest_bronze_purple "Open" -> sc_bronze_purple
+on oploc shadechest_steel_bloodred "Open" -> sc_steel_bloodred
+on oploc shadechest_steel_brown "Open" -> sc_steel_brown
+on oploc shadechest_steel_crimson "Open" -> sc_steel_crimson
+on oploc shadechest_steel_black "Open" -> sc_steel_black
+on oploc shadechest_steel_purple "Open" -> sc_steel_purple
+on oploc shadechest_black_bloodred "Open" -> sc_black_bloodred
+on oploc shadechest_black_brown "Open" -> sc_black_brown
+on oploc shadechest_black_crimson "Open" -> sc_black_crimson
+on oploc shadechest_black_black "Open" -> sc_black_black
+on oploc shadechest_black_purple "Open" -> sc_black_purple
+on oploc shadechest_silver_bloodred "Open" -> sc_silver_bloodred
+on oploc shadechest_silver_brown "Open" -> sc_silver_brown
+on oploc shadechest_silver_crimson "Open" -> sc_silver_crimson
+on oploc shadechest_silver_black "Open" -> sc_silver_black
+on oploc shadechest_silver_purple "Open" -> sc_silver_purple
+on oploc shadechest_gold_bloodred "Open" -> sc_gold_bloodred
+on oploc shadechest_gold_brown "Open" -> sc_gold_brown
+on oploc shadechest_gold_crimson "Open" -> sc_gold_crimson
+on oploc shadechest_gold_black "Open" -> sc_gold_black
+on oploc shadechest_gold_purple "Open" -> sc_gold_purple
+
+on talk ulsquire_shauncy -> us_op_talk
+on talk ulsquire_shauncy_afflicted -> us_afflicted_op_talk
+on usenpc mort_serum4 ulsquire_shauncy -> us_serum4
+on usenpc mort_serum3 ulsquire_shauncy -> us_serum3
+on usenpc mort_serum2 ulsquire_shauncy -> us_serum2
+on usenpc mort_serum1 ulsquire_shauncy -> us_serum1
+on usenpc mort_serum4 ulsquire_shauncy_afflicted -> us_serum4
+on usenpc mort_serum3 ulsquire_shauncy_afflicted -> us_serum3
+on usenpc mort_serum2 ulsquire_shauncy_afflicted -> us_serum2
+on usenpc mort_serum1 ulsquire_shauncy_afflicted -> us_serum1
+
+# ---- the diary, the shelf, the table, the apothecary ----
+
+mt_diary:
+  objbox serum_book "~ Diary of Herbi Flax ~ You prepare to read the book."
+  if var progress > 0 -> mt_diary_index
+  set progress 5
+  goto mt_diary_index
+
+mt_diary_index:
+  mesbox "~ Page 25 ~ Index of Solution content value (ScV) Water ScV(100) Tarromin ScV(94) Fyrneght ScV(13) Water+Tarromin ScV(194) Fyrneght+Water ScV(113)"
+  end
+
+mt_shelf:
+  if owns serum_book -> mt_shelf_nothing
+  ifnot slots >= 1 -> mt_shelf_full
+  give serum_book 1
+  objbox serum_book "You find an interesting looking book on the shelf."
+  end
+
+mt_shelf_full:
+  objbox serum_book "There's a book on the shelf but you don't have room to take it."
+  end
+
+mt_shelf_nothing:
+  mes "You find nothing useful here."
+  end
+
+mt_table:
+  if var mt_table_searched == 1 -> mt_table_nothing
+  ifnot slots >= 3 -> mt_table_full
+  set mt_table_searched 1
+  give unidentified_tarromin 1
+  give unidentified_rogues_purse 1
+  give unidentified_tarromin 1
+  objbox unidentified_tarromin "You find a selection of herbs."
+  end
+
+mt_table_full:
+  objbox unidentified_tarromin "You see three herbs inside, but you don't have enough inventory space to take them."
+  end
+
+mt_table_nothing:
+  mes "You search the table but find nothing."
+  end
+
+mt_apothecary:
+  objbox serum_book "You show the Serum book to the Apothecary."
+  if var progress >= 10 -> mt_apothecary_trade
+  npc "Hmm, this is an interesting tome... Herbi Flax, yes, I'm familiar with his work... I wondered where he'd gotten to."
+  player "Do you know what the book means? It just looks like random thoughts to me."
+  npc "Hmm, it looks like he's made some sort of serum to counteract the effects of an existing disease. Hmm, it looks like he uses the academic name for ashes, Fyrneght."
+  npc "The writing is a little involved, but it looks like the serum is just a simple combination of tarromin and ashes, in a vial of water of course."
+  player "Oh, ok, thanks!"
+  npc "When you've finished with that diary, I'd be happy to take it off your hands and give you some training in herblore in return."
+  end
+
+mt_apothecary_trade:
+  if var mt_gave_diary == 1 -> mt_apothecary_sold
+  npc "Do you want to trade the diary yet? I'd like to pass the information on to the scientific community in Varrock."
+  menu "Select an Option"
+    "Yes, I'll trade it for Herblore training." -> mt_apothecary_give
+    "No thanks, I want to keep hold if it a bit longer." -> mt_apothecary_keep
+
+mt_apothecary_give:
+  player "Yes, I'll trade it for Herblore training."
+  npc "Great..."
+  take serum_book 1
+  set mt_gave_diary 1
+  xp herblore 335
+  objbox serum_book "The apothecary trains you in Herblore."
+  npc "Ok, that's all I can teach you. Many thanks for the diary."
+  end
+
+mt_apothecary_keep:
+  player "No thanks, I want to keep hold if it a bit longer."
+  npc "Oh, that's a shame... Come back if you change your mind."
+  end
+
+mt_apothecary_sold:
+  npc "Hmm, this is an interesting tome... But you've already sold me one, thanks!"
+  end
+
+mt_mixed:
+  if var progress == 5 -> mt_mixed_first
+  end
+
+mt_mixed_first:
+  set progress 10
+  end
+
+# ---- the afflicted villagers ----
+
+mt_afflicted_talk:
+  npc "gurghl mee's ughugh zurgle"
+  npc "~ This person doesn't make any sense at all. ~"
+  end
+
+mt_cured_talk:
+  npc "Oh I feel much better for that super serum, I really hate it when I'm afflicted!"
+  end
+
+mt_cure_m4:
+  swap mort_serum4 mort_serum3
+  changetype mort_man 50
+  goto mt_cure
+mt_cure_m3:
+  swap mort_serum3 mort_serum2
+  changetype mort_man 50
+  goto mt_cure
+mt_cure_m2:
+  swap mort_serum2 mort_serum1
+  changetype mort_man 50
+  goto mt_cure
+mt_cure_m1:
+  swap mort_serum1 vial_empty
+  changetype mort_man 50
+  goto mt_cure
+mt_cure_w4:
+  swap mort_serum4 mort_serum3
+  changetype mort_woman 50
+  goto mt_cure
+mt_cure_w3:
+  swap mort_serum3 mort_serum2
+  changetype mort_woman 50
+  goto mt_cure
+mt_cure_w2:
+  swap mort_serum2 mort_serum1
+  changetype mort_woman 50
+  goto mt_cure
+mt_cure_w1:
+  swap mort_serum1 vial_empty
+  changetype mort_woman 50
+  goto mt_cure
+mt_cure_m24:
+  swap mort_serum4 mort_serum3
+  changetype mort_man2 50
+  goto mt_cure
+mt_cure_m23:
+  swap mort_serum3 mort_serum2
+  changetype mort_man2 50
+  goto mt_cure
+mt_cure_m22:
+  swap mort_serum2 mort_serum1
+  changetype mort_man2 50
+  goto mt_cure
+mt_cure_m21:
+  swap mort_serum1 vial_empty
+  changetype mort_man2 50
+  goto mt_cure
+mt_cure_w24:
+  swap mort_serum4 mort_serum3
+  changetype mort_woman2 50
+  goto mt_cure
+mt_cure_w23:
+  swap mort_serum3 mort_serum2
+  changetype mort_woman2 50
+  goto mt_cure
+mt_cure_w22:
+  swap mort_serum2 mort_serum1
+  changetype mort_woman2 50
+  goto mt_cure
+mt_cure_w21:
+  swap mort_serum1 vial_empty
+  changetype mort_woman2 50
+  goto mt_cure
+
+mt_cure:
+  queue 0 mt_cure_reward
+  npc "Oh... thank you, you used the serum on me. Here have something for your trouble."
+  end
+
+mt_cure_reward:
+  roll mt_reward 256
+  if var mt_reward <= 59 -> mt_reward_coins
+  if var mt_reward <= 85 -> mt_reward_paste
+  if var mt_reward <= 105 -> mt_reward_oil1
+  if var mt_reward <= 120 -> mt_reward_oil2
+  if var mt_reward <= 128 -> mt_reward_oil3
+  if var mt_reward <= 139 -> mt_reward_oil4
+  if var mt_reward <= 169 -> mt_reward_water
+  if var mt_reward <= 209 -> mt_reward_logs
+  if var mt_reward <= 243 -> mt_reward_herbs
+  if var mt_reward <= 246 -> mt_reward_hammer
+  roll mt_amount 3
+  give_var vial_empty mt_amount
+  objbox vial_water "The local gives you some empty vials."
+  end
+
+mt_reward_coins:
+  roll mt_amount 11
+  add mt_amount 9
+  give_var coins mt_amount
+  objbox coins "The local gives you some coins."
+  end
+
+mt_reward_paste:
+  roll mt_amount 20
+  give_var swamppaste mt_amount
+  objbox swamppaste "The local gives you some swamp paste."
+  end
+
+mt_reward_oil1:
+  roll mt_amount 3
+  give_var oliveoil1 mt_amount
+  objbox oliveoil1 "The local gives you some olive oil."
+  end
+
+mt_reward_oil2:
+  roll mt_amount 3
+  give_var oliveoil2 mt_amount
+  objbox oliveoil2 "The local gives you some olive oil."
+  end
+
+mt_reward_oil3:
+  give oliveoil3 1
+  objbox oliveoil3 "The local gives you some olive oil."
+  end
+
+mt_reward_oil4:
+  give oliveoil4 1
+  objbox oliveoil4 "The local gives you some olive oil."
+  end
+
+mt_reward_water:
+  roll mt_amount 3
+  give_var vial_water mt_amount
+  objbox vial_water "The local gives you some water vials."
+  end
+
+mt_reward_logs:
+  roll mt_amount 5
+  give_var logs mt_amount
+  objbox logs "The local gives you some logs."
+  end
+
+mt_reward_herbs:
+  roll mt_amount 3
+  give_var unidentified_tarromin mt_amount
+  objbox unidentified_tarromin "The local gives you some herbs."
+  end
+
+mt_reward_hammer:
+  give hammer 1
+  objbox hammer "The local gives you a hammer."
+  end
+
+# ---- the shade kills ----
+
+mt_shade_kill:
+  if in mt_temple & var progress > 47 -> mt_shade_temple
+  goto mt_shade_count
+
+mt_shade_temple:
+  temple kill
+  goto mt_shade_count
+
+mt_shade_count:
+  if var progress == 15 -> mt_shade1
+  if var progress == 20 -> mt_shade2
+  if var progress == 25 -> mt_shade3
+  if var progress == 30 -> mt_shade4
+  if var progress == 35 -> mt_shade5
+  end
+
+mt_shade1:
+  set progress 20
+  mes "That's one Shade!"
+  end
+mt_shade2:
+  set progress 25
+  mes "That's two Shades!"
+  end
+mt_shade3:
+  set progress 30
+  mes "That's three Shades!"
+  end
+mt_shade4:
+  set progress 35
+  mes "That's four Shades!"
+  end
+mt_shade5:
+  set progress 40
+  mes "That's all five Shades!"
+  end
+
+# ---- Razmire Keelgan ----
+
+rz_op_talk:
+  if var mt_razmire_visible == 0 & var mt_razmire_perm == 0 -> rz_turn_afflicted
+  goto rz_talk
+
+rz_afflicted_op_talk:
+  if var mt_razmire_visible == 0 & var mt_razmire_perm == 0 -> mt_afflicted_talk
+  changetype razmire_keelgan 200
+  goto rz_talk
+
+rz_turn_afflicted:
+  changetype razmire_keelgan_afflicted 200
+  goto mt_afflicted_talk
+
+rz_op_general:
+  if var mt_razmire_visible == 0 & var mt_razmire_perm == 0 -> rz_turn_afflicted
+  if var progress >= 45 -> rz_general_open
+  if var progress > 15 -> rz_killed_shades
+  goto rz_stores_closed_general
+
+rz_op_builders:
+  if var mt_razmire_visible == 0 & var mt_razmire_perm == 0 -> rz_turn_afflicted
+  if var progress >= 45 -> rz_building_open
+  if var progress > 15 -> rz_killed_shades
+  goto rz_stores_closed_builders
+
+rz_serum4:
+  swap mort_serum4 mort_serum3
+  goto rz_serum
+rz_serum3:
+  swap mort_serum3 mort_serum2
+  goto rz_serum
+rz_serum2:
+  swap mort_serum2 mort_serum1
+  goto rz_serum
+rz_serum1:
+  swap mort_serum1 vial_empty
+  goto rz_serum
+
+rz_serum:
+  if var progress < 10 -> rz_serum_stale
+  changetype razmire_keelgan 200
+  queue 200 rz_reset
+  set mt_razmire_visible 1
+  if var mt_razmire_perm == 1 -> rz_perm_again
+  goto rz_talk
+
+rz_perm_again:
+  npc razmire_keelgan "You've already used the permanent serum on me, you don't need to use that any more."
+  goto rz_talk
+
+rz_serum_stale:
+  changetype razmire_keelgan 1
+  npc razmire_keelgan "The serum it works...but it's not too fresh, make some yourself and then it might work for longer."
+  goto mt_afflicted_talk
+
+rz_reset:
+  set mt_razmire_visible 0
+  end
+
+rz_talk:
+  if var mt_used_on_razmire == 1 -> rz_talk_again
+  set mt_used_on_razmire 1
+  npc razmire_keelgan "Ah, excellent, you've made your own serum and it seems to work well! Many thanks for using the Serum on me! But beware, I may start to change back soon!"
+  goto rz_talk_progress
+
+rz_talk_again:
+  npc razmire_keelgan "Ah, it's you, how's it going?"
+  goto rz_talk_progress
+
+rz_talk_progress:
+  if var progress < 15 -> rz_questions
+  if var progress < 40 -> rz_not_yet
+  if var progress == 40 -> rz_killed_five
+  if var progress <= 50 -> rz_hello_again
+  if var progress == 55 -> rz_rebuilding
+  if var progress < 80 -> rz_store_post_oil
+  if var mt_lair == 1 -> rz_store_post_oil
+  player "Hey, I've laid a Shade to rest, can you tell me where the Shade lair is now?"
+  set mt_lair 1
+  npc razmire_keelgan "Yeah, great job on putting that Shade to rest. The entrance to the Shade Lair is due North of my shop. Good hunting in the lair my friend!"
+  goto rz_store_post_oil
+
+rz_rebuilding:
+  player "Hello there, I've started repairing the temple."
+  npc razmire_keelgan "That's great, carry on the good work."
+  goto rz_questions_post_rebuild
+
+rz_questions_post_rebuild:
+  menu "Select an Option"
+    "What should I do when the temple is built?" -> rz_temple_built
+    "The Shades keep knocking the temple down!" -> rz_temple_knocked_down
+    "I keep running out of building materials!" -> rz_building_materials
+    "Can you open a store for me?" -> rz_store_post_oil
+    "Ok, thanks." -> rz_thanks
+
+rz_temple_built:
+  player "What should I do when the temple is built?"
+  npc razmire_keelgan "Well, you could always have a nice picnic... oh.. but then there's the problem with the Shades... hmmm, not nice... not nice at all! Well, I'll be honest, I don't really know! But I bet Ulsquire will know."
+  goto rz_questions_post_rebuild
+
+rz_temple_knocked_down:
+  player "The Shades keep knocking the temple down!"
+  npc razmire_keelgan "Interesting...perhaps they have something against the temple? Perhaps it represents something bad to them? Hmm, interesting stuff, but you'd best speak to Ulsquire about that sort of thing... do you need any supplies?"
+  goto rz_questions_post_rebuild
+
+rz_building_materials:
+  player "I keep running out of building materials!"
+  npc razmire_keelgan "Oh really... that's interesting... I have just the thing for you!"
+  goto rz_building_open
+
+rz_store_post_oil:
+  player "Can you open a store for me?"
+  npc razmire_keelgan "Sure, which store do you wanna see?"
+  menu "Select an Option"
+    "Can I see the general store please?" -> rz_general_open
+    "Can I see the building store please?" -> rz_building_open
+    "Ok, thanks." -> rz_thanks
+
+rz_not_yet:
+  npc razmire_keelgan "Hey, have you killed the five shades yet?"
+  player "No, not yet!"
+  npc razmire_keelgan "Come back then when you have. And remember to bring me the remains, Ulsquire seems to think we might be able to send these poor souls to a better place."
+  end
+
+rz_killed_five:
+  npc razmire_keelgan "Hey, have you killed the five shades yet?"
+  player "Yes, I have actually!"
+  ifnot has shade_bones1 5 -> rz_no_remains
+  take shade_bones1 2
+  set progress 45
+  objbox shade_bones1 "Razmire takes two Shade remains."
+  npc razmire_keelgan "Great, I'll experiment on these! I think that Ulsquire might be keen to see some shade remains, if you take some over to him, he can possibly give you some extra information about them."
+  npc razmire_keelgan "Now that you've slayed some of those nasty shades, I feel motivated to help you out, I can trade with you now if you like."
+  goto rz_store_selection
+
+rz_no_remains:
+  npc razmire_keelgan "Hmm, yes, but you don't have the five shade remains I asked of you! Come back when you have them."
+  end
+
+rz_hello_again:
+  npc razmire_keelgan "Hello again...what can I do for you now?"
+  goto rz_store_selection
+
+rz_questions:
+  menu "Select an Option"
+    "Who are you?" -> rz_who
+    "What is this place?" -> rz_place
+    "What's going on around here?" -> rz_going_on
+    "What are all these shadow creatures?" -> rz_creatures
+    "Is there anything worth doing around here?" -> rz_worth_doing
+
+rz_who:
+  player "Who are you?"
+  npc razmire_keelgan "My name is Razmire Keelgan, I run a couple of shops in Mort'ton but don't get much custom these days."
+  player "Which stores do you run?"
+  npc razmire_keelgan "I run a general store with a few useful items, and I have a building supplies store, I'm hoping that when things get better down here, people will want to buy items to repair their buildings."
+  menu "Select an Option"
+    "Can I see your general store please" -> rz_stores_closed_general
+    "Can I see your build supplies store please" -> rz_stores_closed_builders
+    "I have other questions for you." -> rz_questions
+
+rz_place:
+  player "What is this place?"
+  npc razmire_keelgan "This place is called Mort'ton, it used to be a quiet town with a specialism in death. That is to say that many burial tombs were created here in the naturally formed caves under this very village."
+  goto rz_questions
+
+rz_going_on:
+  player "What's going on around here?"
+  npc razmire_keelgan "Well, the people of the village, my usual customers... are all affected by the emanations from some place to the North East. Ulsquire can give you the name."
+  npc razmire_keelgan "Needless to say Herbi was working on a serum to help us and you stumbled across the recipe! I for one am grateful to you, but there's a lot left to do before Mort'ton is returned to it's former glory."
+  goto rz_questions
+
+rz_creatures:
+  player "What are all these shadowy creatures?"
+  npc razmire_keelgan "Those disgusting entities are the filth that have ruined my life. They're the restless spirits of the dead who jealously guard their burial treasure yet feed on the life force of the living."
+  npc razmire_keelgan "I've heard that they jealously guard their tomb treasure and that it's worth plundering. I need you to kill five shades and bring me their remains so that I can conduct some experiments. Will you do it?"
+  goto rz_five_menu
+
+rz_five_menu:
+  menu "Kill five Shades?"
+    "Yes, I'll dispatch those dark and evil creatures." -> rz_yes
+    "Sorry, not right now, I need to do something else first." -> rz_not_now
+    "I have another question." -> rz_questions
+
+rz_not_now:
+  player "Sorry, not right now, I need to do something else first."
+  npc razmire_keelgan "Ok, fair enough..."
+  end
+
+rz_yes:
+  player "Yes, I'll dispatch those dark and evil creatures."
+  set progress 15
+  npc razmire_keelgan "Great, that's what I wanted to hear. When you've done it, bring back all the remains,  I want to inspect them."
+  end
+
+rz_worth_doing:
+  player "Is there anything worth doing around here?"
+  npc razmire_keelgan "Life is a daily struggle with those Shades around here. They attack when you least expect it...it's terrifying! I tell you what, if you kill five of those Shades I'll see if I can help you out! Is it a deal?"
+  goto rz_five_menu
+
+rz_stores_closed_general:
+  npc razmire_keelgan "Well to be honest, all of my stock is packed away right now seeing as the town is all overrun with these Shades. I tell you what. You put an end to five Shades for me and I'll open the store for you!"
+  npc razmire_keelgan "I have details on that dilapidated temple to the North. These shades have a purpose - they jealously guard their burial treasure! If you can do me some favours, I could help you to locate it!"
+  goto rz_five_menu
+
+rz_stores_closed_builders:
+  npc razmire_keelgan "Well to be honest, all of my stock is packed away right now seeing as the town is all overrun with these Shades. I tell you what. You put an end to five Shades for me and I'll open the store for you!"
+  npc razmire_keelgan "I have details on that dilapidated temple to the North. These shades have a purpose - they jealously guard their burial treasure! If you can do me some favours, I could help you to locate it!"
+  menu "Kill five Shades for Razmire?"
+    "Yes, I'll dispatch those dark and evil creatures." -> rz_yes
+    "Sorry, not right now, I need to do something else first." -> rz_not_now
+
+rz_store_selection:
+  menu "Select an Option"
+    "Can I see the general store please?" -> rz_general_open
+    "Can I see the building store please?" -> rz_building_open
+    "I have another question." -> rz_questions_post_shades
+    "Ok, thanks." -> rz_thanks
+
+rz_questions_post_shades:
+  menu "Select an Option"
+    "What do you know out about the shades?" -> rz_shades
+    "What can you tell me about that temple?" -> rz_temple
+    "Do you know how I could make this serum permanent?" -> rz_serum_permanent
+    "Can you open a store for me?" -> rz_store
+    "Ok, thanks." -> rz_thanks
+
+rz_shades:
+  player "What do you know about the shades?"
+  npc razmire_keelgan "Ulsqire says they're the incarnation of the dead who were interred in the tombs under Mort'ton. If you can find a way to put these spirits to rest, I'll show you a way into their lair!"
+  npc razmire_keelgan "Mind you...there must be thousands of them buried under there! Just imagine all the treasure they must have buried under there!"
+  goto rz_questions_post_shades
+
+rz_temple:
+  player "What can you tell me about the temple?"
+  npc razmire_keelgan "It's ancient and has been desecrated since before I was born. I've always felt that it was quite a nice place to sit and have a picnic, quite a nice view out of the swamps of Mort Myre."
+  npc razmire_keelgan "I told Ulsquire that if he can afford to go half's with me on the building materials, I'd help him to try and fix it up one day. I've always wondered what it looked like back in pagan times."
+  goto rz_questions_post_shades
+
+rz_serum_permanent:
+  player "Do you know how I could make this serum permanent?"
+  npc razmire_keelgan "I'd say not my friend. That clever Flax chap was always experimentatin', I guess he was a scholarly type. He always dismissed Ulsquires learned speculations about the temple, I'd say that was a bit short sighted myself."
+  player "What's that supposed to mean?"
+  npc razmire_keelgan "Well, you made the serum yourself so I guess you'll experimentate with it. I'd say that the temple might be able to change the serum in some way. Well, yes, I guess it sounds superstitious, but what's to be lost?"
+  goto rz_questions_post_shades
+
+rz_store:
+  player "Can you open a store for me?"
+  npc razmire_keelgan "Sure, which store do you wanna see?"
+  goto rz_store_selection
+
+rz_general_open:
+  openshop 3
+  end
+
+rz_building_open:
+  openshop 4
+  end
+
+rz_thanks:
+  player "Ok, thanks"
+  end
+
+rz_killed_shades:
+  npc razmire_keelgan "Have you killed those Shades yet?"
+  player "No, sorry, not yet."
+  npc razmire_keelgan "Well, come back when you have."
+  end
+
+# ---- Ulsquire Shauncy ----
+
+us_op_talk:
+  if var mt_ulsquire_visible == 0 & var mt_ulsquire_perm == 0 -> us_turn_afflicted
+  goto us_talk
+
+us_afflicted_op_talk:
+  if var mt_ulsquire_visible == 0 & var mt_ulsquire_perm == 0 -> mt_afflicted_talk
+  changetype ulsquire_shauncy 200
+  goto us_talk
+
+us_turn_afflicted:
+  changetype ulsquire_shauncy_afflicted 200
+  goto mt_afflicted_talk
+
+us_serum4:
+  swap mort_serum4 mort_serum3
+  goto us_serum
+us_serum3:
+  swap mort_serum3 mort_serum2
+  goto us_serum
+us_serum2:
+  swap mort_serum2 mort_serum1
+  goto us_serum
+us_serum1:
+  swap mort_serum1 vial_empty
+  goto us_serum
+
+us_serum:
+  if var progress < 10 -> us_serum_stale
+  changetype ulsquire_shauncy 200
+  queue 200 us_reset
+  set mt_ulsquire_visible 1
+  if var mt_ulsquire_perm == 1 -> us_perm_again
+  goto us_talk
+
+us_perm_again:
+  npc ulsquire_shauncy "You've already used the permanent serum on me, you don't need to use that any more."
+  goto us_talk
+
+us_serum_stale:
+  changetype ulsquire_shauncy 1
+  npc ulsquire_shauncy "The serum it works...but it's not too fresh, make some yourself and then it might work for longer."
+  goto mt_afflicted_talk
+
+us_reset:
+  set mt_ulsquire_visible 0
+  end
+
+us_talk:
+  if var mt_used_on_ulsquire == 1 -> us_talk_again
+  set mt_used_on_ulsquire 1
+  npc ulsquire_shauncy "Ah, excellent, you've made your own serum and it seems to work well! Many thanks for using the Serum on me! But beware, I may start to change back soon!"
+  goto us_talk_progress
+
+us_talk_again:
+  npc ulsquire_shauncy "Ah, hello again, what can I do for you now?"
+  goto us_talk_progress
+
+us_talk_progress:
+  if var progress < 15 -> us_questions
+  if var progress < 45 -> us_razmire_asked
+  if var progress == 45 -> us_razmire_sent
+  if var progress <= 50 -> us_questions_post_shades
+  if var progress <= 60 -> us_rebuilding
+  if var progress == 65 -> us_oil_made
+  if var progress == 70 -> us_logs_made
+  if var progress == 75 -> us_logs_placed
+  if var progress == 80 -> us_shade_rested
+  player "Hello there."
+  npc ulsquire_shauncy "Hello again! Many thanks for helping us to solve the riddle with the Shades, we can start to work now putting all those Shade spirits to rest and get a little bit of a reward to go along with it!"
+  end
+
+us_rebuilding:
+  player "Hello there, I've started repairing the temple."
+  npc ulsquire_shauncy "That's great, carry on the good work. I'm sure that the temple is the key to unlocking a better life for all of us in Mort'ton."
+  goto us_questions_post_rebuild
+
+us_oil_made:
+  player "Hello there, I used the olive oil on the flame and it gave me sacred oil! What should I do now?"
+  npc ulsquire_shauncy "From what I've learned, the ancients used to use the sacred oil on logs in order to make pyre logs for cremation. You could try that!"
+  end
+
+us_logs_made:
+  player "Hello there, I used the sacred oil on the logs and I made pyre logs! What should I do now?"
+  npc ulsquire_shauncy "Now you need to place the sacred logs on the pyre, then add the remains of a shade, then set fire to the pyre. This should release the Shade from it's eternal damnation and help it pass on to the other side."
+  end
+
+us_logs_placed:
+  player "I've placed the logs on the pyre. What do I do now?"
+  npc ulsquire_shauncy "You need to place the remains of the shade on top of the logs and then set alight to it."
+  end
+
+us_shade_rested:
+  player "I've put the Shade's spirit to rest!"
+  npc ulsquire_shauncy "Great! Well done my friend!"
+  complete
+  end
+
+us_questions_post_rebuild:
+  menu "Select an Option"
+    "What should I do when the temple is built?" -> us_temple_built
+    "The Shades keep knocking the temple down!" -> us_shades_knockdown
+    "I keep running out of building materials!" -> us_materials
+    "Ok, thanks." -> us_thanks
+
+us_temple_built:
+  player "What should I do when the temple is built?"
+  npc ulsquire_shauncy "I've researched this much, it seems that the temple was dedicated to the worship of elemental flame or fire. The sacred flame was said to be very holy and was used somehow to sanctify oil for use in cremations."
+  if var mt_oil_given == 1 -> us_oil_buy
+  ifnot slots >= 1 -> us_oil_buy
+  npc ulsquire_shauncy "The pagans believed that sacred oil sanctified the cremation ceremony and thus helped the deceased pass onto the next life, and it helped the logs to burn! In case there's any truth in the story, have this!"
+  set mt_oil_given 1
+  give oliveoil3 1
+  objbox oliveoil3 "Ulsquire gives you some olive oil."
+  player "Thanks!"
+  goto us_questions_post_rebuild
+
+us_oil_buy:
+  npc ulsquire_shauncy "The pagans believed that sacred oil sanctified the cremation ceremony and thus helped the deceased pass onto the next life, and it helped the logs to burn! You can buy olive oil from Razmire, it's quite cheap."
+  goto us_questions_post_rebuild
+
+us_shades_knockdown:
+  player "The Shades keep knocking the temple down!"
+  npc ulsquire_shauncy "I'm not surprised. The temple represents holiness. They may feel that it has power over them in some way. My advice is to carry on and finish the temple if you can, and see what happens. You may need help though!"
+  player "How do you mean?"
+  npc ulsquire_shauncy "You may need help building the temple or defending yourself against the Shades. I'm sure if you ask around nicely you would be able to get some help."
+  menu "Select an Option"
+    "Tell me more about the Shades." -> us_shades_more
+    "What should I do when the temple is built?" -> us_temple_built
+    "I keep running out of building materials!" -> us_materials
+    "Ok, thanks." -> us_thanks
+
+us_materials:
+  player "I keep running out of building materials!"
+  npc ulsquire_shauncy "I'd go and see Razmire, perhaps he has some items in stock?"
+  goto us_questions_post_rebuild
+
+us_shades_more:
+  player "Tell me more about the Shades."
+  npc ulsquire_shauncy "All undead hate mortal spirituality. It's a symbol of mortal hope in the face of death and the unknown. The temple represents the finality of true death where all ties to the mortal world are lost."
+  npc ulsquire_shauncy "The Shades wish to forever possess the value of their tomb treasures and jealously guard them in death as they did in life. They are afraid of true death and so try to destroy anything which reminds them of it."
+  goto us_questions_post_rebuild
+
+us_razmire_asked:
+  player "How's it going? I talked to Razmire and he's asked me to slay five shades."
+  npc ulsquire_shauncy "I can't say that I'm surprised, Razmire hates them, but it would be interesting to see the remains of one and investigate it somehow. I might find something useful!"
+  menu "Select an Option"
+    "Who are you?" -> us_who
+    "What is this place?" -> us_place
+    "What's going on around here?" -> us_going_on
+    "What are all these shadow creatures?" -> us_creatures
+    "Ok, thanks" -> us_thanks
+
+us_razmire_sent:
+  player "Razmire said to come and talk to you."
+  npc ulsquire_shauncy "Oh yes, well, that's very nice."
+  ifnot has shade_bones1 1 -> us_no_remains
+  player "I just slayed 5 shades for Razmire, he said you might be interested in seeing some shade remains?"
+  npc ulsquire_shauncy "Oh yes, that would be interesting!"
+  take shade_bones1 1
+  set progress 47
+  objbox shade_bones1 "You show the shade remains to the priest. He wanders off to study the bones."
+  end
+
+us_no_remains:
+  player "I just slayed five shades for Razmire. He said that you might be interested in seeing the shade remains. Unfortunately I don't have any with me at the moment..."
+  npc ulsquire_shauncy "That is a shame, I would have liked to have seen the remains. Razmire was right. I'm keen to study them and perhaps see if I can work out a way to put their spirits to rest."
+  end
+
+us_thanks:
+  player "Ok, thanks"
+  end
+
+us_questions:
+  menu "Select an Option"
+    "Who are you?" -> us_who
+    "What is this place?" -> us_place
+    "What's going on around here?" -> us_going_on
+    "What are all these shadow creatures?" -> us_creatures
+    "Is there anything else worth talking to around here?" -> us_talk_to
+
+us_questions_post_shades:
+  menu "Select an Option"
+    "What did you find out about the remains?" -> us_remains
+    "What can you tell me about that temple?" -> us_temple
+    "Do you know how I could make this serum permanent?" -> us_serum_permanent
+    "What should I do now?" -> us_do_now
+    "Ok thanks" -> us_thanks
+
+us_remains:
+  player "What did you find out about the remains."
+  npc ulsquire_shauncy "The shade remains are made of a strange substance which I've not come across before. I believe we should put these tormented spirits to rest."
+  player "How do we do that? You can't even bury the remains!"
+  npc ulsquire_shauncy "Quite right...I was thinking that a holy cremation would do the trick, but the funeral pyres need specially prepared 'pyre logs' - normal logs that have been treated with 'sacred oil' to give it a nice holy touch."
+  player "How would I make some sacred oil?"
+  npc ulsquire_shauncy "You won't! It's a pagan secret lost a long time ago. Normally I would try to bless some commonly found vegetable oil, but I'm so weak from this illness that I know I just won't be able to do it."
+  npc ulsquire_shauncy "Huh! I used to joke with Herbi Flax that if 'Flaemtaer temple' was still standing, we could practice some ancient pagan rituals and incite the sacred flame! Huh, I'm not surprised that he never took me seriously!"
+  goto us_questions_post_shades
+
+us_temple:
+  player "What can you tell me about that temple?"
+  npc ulsquire_shauncy "Hmm, interesting question. It is an ancient pagan temple referred to as Flaemtaer. I've studied it quite a lot, one day I hope to be able to rebuild it, who knows what ancient power it could unleash?"
+  player "How can you rebuild a totally destroyed temple?"
+  if var progress >= 50 -> us_temple_rebuild
+  set progress 50
+  goto us_temple_rebuild
+
+us_temple_rebuild:
+  npc ulsquire_shauncy "I couldn't do it alone, I'd need a few expert artisans to help with the construction. I'd also need a good supply of limestone bricks, swamp paste and wooden planks. Thankfully Razmire stocks all these items. (Sigh)"
+  goto us_questions_post_shades
+
+us_serum_permanent:
+  player "Do you know how I could make this serum permanent?"
+  npc ulsquire_shauncy "The serum is a product of science. Herbi was a clever man to have made it, but he didn't integrate anything from the spiritual world into his work - and for all of his hard science there is still something missing."
+  player "So, you don't know then!"
+  npc ulsquire_shauncy "I'm a man of faith...that's all I know. Sometimes I feel that we should experiment with the sacred and the holy, not just the crude matter we find around us everyday."
+  goto us_questions_post_shades
+
+us_do_now:
+  player "What should I do now?"
+  npc ulsquire_shauncy "That's up to you my friend! I once heard someone say that making your own decisions is the only real freedom you have. Exercise your freedom my friend, while you still can."
+  goto us_questions_post_shades
+
+us_who:
+  player "Who are you?"
+  npc ulsquire_shauncy "My name is Ulsquire Shauncy, I'm the local teacher and priest around here. You've really come at a time when Mort'ton is in a terrible state."
+  npc ulsquire_shauncy "The emanations from the rest of Morytania affect the people here terribly turning them into mindless creatures. And, as if that wasn't enough, we get picked off by the evil Shades that exist in this area."
+  player "Wow, you guys seem to be really at the bottom of the food chain around here."
+  goto us_questions
+
+us_place:
+  player "What is this place?"
+  npc ulsquire_shauncy "This sad and afflicted little town is called 'Mort'ton'. In it's heyday it was a busy and bustling market town with a speciality for interring the dead."
+  npc ulsquire_shauncy "The vile emanations from the Sanguinesti area started to spread and the town hasn't been the same since. The serum you made was the one that Herbi Flax was working on. Unfortunately the serum isn't permanent."
+  player "Do you know how I could make the serum permanent?"
+  npc ulsquire_shauncy "I remember Herbi Flax talking about the serum. He said it worked on what he called the 'biological' effects of the affliction but that some other secondary effect was at work which he didn't quite understand."
+  npc ulsquire_shauncy "He was interested in 'Flaemtaer', the ruined temple to the North. I found this odd. A man of science studying a structure dedicated to faith and the struggle of good verus evil, another concept he didn't understand."
+  goto us_questions
+
+us_going_on:
+  player "What's going on around here?"
+  npc ulsquire_shauncy "The people are affected by the emanations from the rest of Morytania and the dead from the tombs have manifested into shadow creatures."
+  goto us_questions
+
+us_creatures:
+  player "What are all these shadowy creatures?"
+  npc ulsquire_shauncy "They are the disturbed spirits of those interred in the earth beneath Mort'ton. Their eternal spirits have been poisoned by the close vicinity to the evil nature of the inhabitants of the Sanguinesti area."
+  goto us_questions
+
+us_talk_to:
+  player "Is there anyone else worth talking to around here?"
+  npc ulsquire_shauncy "Well, there's my good friend Razmire Keelgan. He's a prominent shop owner in Mort'ton, at least he was before he was affected by the area."
+  npc ulsquire_shauncy "I know he tried to gather the militia together to fight the shades. He might know something about the temple. Razmire lives in the building to the west just over there, go and talk to him."
+  end
+
+# ---- the temple, its altar, the pyres ----
+
+rz_perm4:
+  changetype razmire_keelgan 200
+  if var mt_razmire_perm == 1 -> rz_perm_again
+  swap mort_serum_perm4 mort_serum_perm3
+  goto rz_perm_first
+
+rz_perm3:
+  changetype razmire_keelgan 200
+  if var mt_razmire_perm == 1 -> rz_perm_again
+  swap mort_serum_perm3 mort_serum_perm2
+  goto rz_perm_first
+
+rz_perm2:
+  changetype razmire_keelgan 200
+  if var mt_razmire_perm == 1 -> rz_perm_again
+  swap mort_serum_perm2 mort_serum_perm1
+  goto rz_perm_first
+
+rz_perm1:
+  changetype razmire_keelgan 200
+  if var mt_razmire_perm == 1 -> rz_perm_again
+  swap mort_serum_perm1 vial_empty
+  goto rz_perm_first
+
+rz_perm_first:
+  npc razmire_keelgan "Well done - I feel this serum is really working on me. I think you've cracked it, my friend! I'd like to give you something for your trouble!"
+  set mt_razmire_perm 1
+  roll mt_amount 41
+  add mt_amount 179
+  give_var coins mt_amount
+  objbox coins "Razmire gives you some gold coins."
+  goto rz_talk
+
+us_perm4:
+  changetype ulsquire_shauncy 200
+  if var mt_ulsquire_perm == 1 -> us_perm_again
+  swap mort_serum_perm4 mort_serum_perm3
+  goto us_perm_first
+
+us_perm3:
+  changetype ulsquire_shauncy 200
+  if var mt_ulsquire_perm == 1 -> us_perm_again
+  swap mort_serum_perm3 mort_serum_perm2
+  goto us_perm_first
+
+us_perm2:
+  changetype ulsquire_shauncy 200
+  if var mt_ulsquire_perm == 1 -> us_perm_again
+  swap mort_serum_perm2 mort_serum_perm1
+  goto us_perm_first
+
+us_perm1:
+  changetype ulsquire_shauncy 200
+  if var mt_ulsquire_perm == 1 -> us_perm_again
+  swap mort_serum_perm1 vial_empty
+  goto us_perm_first
+
+us_perm_first:
+  npc ulsquire_shauncy "Well done - I feel this serum is really working on me. I think you've cracked it, my friend! I'd like to give you something for your trouble!"
+  set mt_ulsquire_perm 1
+  roll mt_amount 41
+  add mt_amount 179
+  give_var coins mt_amount
+  objbox coins "Ulsquire gives you some gold coins."
+  goto us_talk
+
+tw_repair:
+  ifnot var progress >= 50 -> tw_unsure
+  ifnot stat crafting >= 20 -> tw_crafting
+  ifnot has hammer 1 -> tw_hammer_check
+  goto tw_has_hammer
+
+tw_hammer_check:
+  ifnot has flamtaer_hammer 1 -> tw_hammer
+  goto tw_has_hammer
+
+tw_has_hammer:
+  if var mt_resources > 100 -> tw_again
+  if has woodplank 1 & has swamppaste 5 & has limestonebrick 1 -> tw_again
+  goto tw_not_enough
+
+tw_again:
+  temple repair
+  if var mt_resources >= 100 -> tw_progress
+  if has woodplank 1 & has swamppaste 5 & has limestonebrick 1 -> tw_progress
+  goto tw_not_enough
+
+tw_progress:
+  if var progress == 50 -> tw_started
+  if var progress == 55 & var mt_repaired == 100 -> tw_whole
+  end
+
+tw_started:
+  set progress 55
+  end
+
+tw_whole:
+  mes "You are now allowed to light the holy fire altar."
+  set progress 60
+  end
+
+tw_unsure:
+  mesbox "You're not sure how you would go about fixing this."
+  end
+
+tw_crafting:
+  mesbox "You need a crafting skill level of at least 20 to repair the temple."
+  end
+
+tw_hammer:
+  objbox hammer "You need a hammer to repair this temple."
+  end
+
+tw_not_enough:
+  mesbox "~ Repairing the temple ~ To repair the temple you need to increase your material resource pool by bringing limestone bricks, wooden planks and swamp paste in your inventory."
+  mesbox "~ Resources needed ~ Wooden planks, Limestone bricks, Swamp paste"
+  end
+
+al_light:
+  ifnot has tinderbox 1 -> al_no_tinderbox
+  goto al_light_use
+
+al_no_tinderbox:
+  mes "You need a tinderbox to light the fire altar."
+  end
+
+al_light_use:
+  ifnot var progress >= 60 -> al_unrepaired
+  temple sync
+  if var mt_sanctity < 300 -> al_unsanctified
+  mes "You attempt to light the fire altar."
+  goto al_try
+
+al_try:
+  delay 3
+  ifnot loc_near templefire_altar_nofire 3 -> end
+  if chance firemaking 100 250 -> al_lit
+  mes "You don't manage to light the fire this time."
+  goto al_try
+
+al_lit:
+  mes "You light the temple fire."
+  locchange templefire_altar_nofire templefire_altar 3 99
+  xp firemaking 160
+  end
+
+al_unrepaired:
+  mesbox "You need to have repaired or reinforced the walls of the temple before you can light the sacred flame."
+  end
+
+al_unsanctified:
+  mesbox "You haven't sanctified enough of the temple to allow you to light the fire. Repair or reinforce the wall to increase your sanctity. You need at least 10% Sanctity to attempt to light the fire."
+  end
+
+al_flame_unrepaired:
+  mesbox "You need to have repaired or reinforced the walls of the temple before you can use the sacred flame."
+  end
+
+al_oil4:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 300 -> al_oil_unsanctified
+  add mt_sanctity -108
+  swap oliveoil4 sacred_oil4
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var progress == 60 -> al_oil_first
+  end
+
+al_serum4:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 600 -> al_serum_unsanctified
+  add mt_sanctity -600
+  swap mort_serum4 mort_serum_perm4
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var mt_made_perm == 1 -> end
+  set mt_made_perm 1
+  objbox mort_serum_perm4 "You sanctify serum 207 in the sacred flame and rename it to serum 207(p)."
+  end
+
+al_oil3:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 300 -> al_oil_unsanctified
+  add mt_sanctity -81
+  swap oliveoil3 sacred_oil3
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var progress == 60 -> al_oil_first
+  end
+
+al_serum3:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 600 -> al_serum_unsanctified
+  add mt_sanctity -450
+  swap mort_serum3 mort_serum_perm3
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var mt_made_perm == 1 -> end
+  set mt_made_perm 1
+  objbox mort_serum_perm3 "You sanctify serum 207 in the sacred flame and rename it to serum 207(p)."
+  end
+
+al_oil2:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 300 -> al_oil_unsanctified
+  add mt_sanctity -54
+  swap oliveoil2 sacred_oil2
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var progress == 60 -> al_oil_first
+  end
+
+al_serum2:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 600 -> al_serum_unsanctified
+  add mt_sanctity -300
+  swap mort_serum2 mort_serum_perm2
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var mt_made_perm == 1 -> end
+  set mt_made_perm 1
+  objbox mort_serum_perm2 "You sanctify serum 207 in the sacred flame and rename it to serum 207(p)."
+  end
+
+al_oil1:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 300 -> al_oil_unsanctified
+  add mt_sanctity -27
+  swap oliveoil1 sacred_oil1
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var progress == 60 -> al_oil_first
+  end
+
+al_serum1:
+  ifnot var progress >= 60 -> al_flame_unrepaired
+  temple sync
+  if var mt_sanctity < 600 -> al_serum_unsanctified
+  add mt_sanctity -150
+  swap mort_serum1 mort_serum_perm1
+  mes "You carefully sanctify the oil in the sacred flame."
+  if var mt_made_perm == 1 -> end
+  set mt_made_perm 1
+  objbox mort_serum_perm1 "You sanctify serum 207 in the sacred flame and rename it to serum 207(p)."
+  end
+
+al_oil_first:
+  set progress 65
+  end
+
+al_oil_unsanctified:
+  mesbox "You need to increase your sanctity to at least 10% before you can use the sacred flame. Using the sacred flame reduces your sanctity."
+  end
+
+al_serum_unsanctified:
+  mesbox "You need to increase your sanctity to %20 before you can use the sacred flame for this purpose.  Using the sacred flame reduces your sanctity."
+  end
+
+pl_logs4:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(4) on the Logs and get Pyre logs."
+  swap sacred_oil4 sacred_oil2
+  swap logs logs_pyre
+  xp firemaking 10
+  if var progress == 65 -> pl_first
+  end
+
+pl_logs3:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(3) on the Logs and get Pyre logs."
+  swap sacred_oil3 sacred_oil1
+  swap logs logs_pyre
+  xp firemaking 10
+  if var progress == 65 -> pl_first
+  end
+
+pl_logs2:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(2) on the Logs and get Pyre logs."
+  swap sacred_oil2 vial_empty
+  swap logs logs_pyre
+  xp firemaking 10
+  if var progress == 65 -> pl_first
+  end
+
+pl_logs1:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Logs: This needs 2 doses of sacred oil."
+  end
+
+pb_logs:
+  ifnot var progress >= 70 -> pb_early
+  if var mt_burning == 1 -> pb_burning
+  ifnot stat firemaking >= 5 -> pb_level_logs
+  if var mt_pyre_logs == 1 & since mt_pyre_at < 49 -> pb_started
+  set mt_pyre_logs 1
+  stamp mt_pyre_at
+  take logs_pyre 1
+  mes "You put some logs on the pyre."
+  locchange temple_pyre temple_pyre_logs 4 49
+  if var progress < 75 -> pb_first
+  end
+
+pb_level_logs:
+  mes "You need a Firemaking level of 5 to make a pyre from these logs."
+  end
+
+pr_logs1:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 1
+  stamp mt_pyre_at
+  locchange temple_pyre_logs temple_pyre_bones_logs 4 49
+  take shade_bones1 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_logs2:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 2
+  stamp mt_pyre_at
+  locchange temple_pyre_logs temple_pyre_bones_logs 4 49
+  take shade_bones2 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_logs3:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 3
+  stamp mt_pyre_at
+  locchange temple_pyre_logs temple_pyre_bones_logs 4 49
+  take shade_bones3 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_logs4:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 4
+  stamp mt_pyre_at
+  locchange temple_pyre_logs temple_pyre_bones_logs 4 49
+  take shade_bones4 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_logs5:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 5
+  stamp mt_pyre_at
+  locchange temple_pyre_logs temple_pyre_bones_logs 4 49
+  take shade_bones5 1
+  mes "You place the shade's remains on the logs."
+  end
+
+py_logs:
+  ifnot has tinderbox 1 -> py_no_tinderbox
+  goto py_logs_use
+
+py_logs_use:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> py_not_yours
+  ifnot since mt_pyre_at < 49 -> py_not_yours
+  mes "You attempt to light the funeral pyre."
+  goto py_logs_try
+
+py_logs_try:
+  delay 3
+  ifnot loc_near temple_pyre_bones_logs 4 -> end
+  if chance firemaking 64 512 -> py_logs_lit
+  goto py_logs_try
+
+py_logs_lit:
+  if var mt_pyre_shade > 2 -> py_logs_fail
+  if var progress < 80 -> py_logs_quest
+  goto py_logs_burn
+
+py_logs_quest:
+  set progress 80
+  goto py_logs_burn
+
+py_logs_burn:
+  xp firemaking 50
+  if var mt_pyre_shade == 1 -> py_logs_xp1
+  if var mt_pyre_shade == 2 -> py_logs_xp2
+  end
+
+py_logs_fail:
+  mes "You failed to light the funeral pyre."
+  locchange temple_pyre_bones_logs temple_pyre 4 1
+  set mt_pyre_logs 0
+  end
+
+py_logs_reward:
+  ifnot loc_near temple_pyre_bones_logs 4 -> py_reward
+  locchange temple_pyre_bones_logs temple_pyre 4 1
+  goto py_reward
+
+py_logs_xp1:
+  xp prayer 25
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_logs_reward
+  end
+
+py_logs_xp2:
+  xp prayer 37.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_logs_reward
+  end
+
+pl_oak4:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(4) on the Oak logs and get Oak pyre logs."
+  swap sacred_oil4 sacred_oil2
+  swap oak_logs oak_logs_pyre
+  xp firemaking 10
+  if var progress == 65 -> pl_first
+  end
+
+pl_oak3:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(3) on the Oak logs and get Oak pyre logs."
+  swap sacred_oil3 sacred_oil1
+  swap oak_logs oak_logs_pyre
+  xp firemaking 10
+  if var progress == 65 -> pl_first
+  end
+
+pl_oak2:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(2) on the Oak logs and get Oak pyre logs."
+  swap sacred_oil2 vial_empty
+  swap oak_logs oak_logs_pyre
+  xp firemaking 10
+  if var progress == 65 -> pl_first
+  end
+
+pl_oak1:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Oak logs: This needs 2 doses of sacred oil."
+  end
+
+pb_oak:
+  ifnot var progress >= 70 -> pb_early
+  if var mt_burning == 1 -> pb_burning
+  ifnot stat firemaking >= 20 -> pb_level_oak
+  if var mt_pyre_logs == 1 & since mt_pyre_at < 49 -> pb_started
+  set mt_pyre_logs 1
+  stamp mt_pyre_at
+  take oak_logs_pyre 1
+  mes "You put some logs on the pyre."
+  locchange temple_pyre temple_pyre_oak 4 49
+  if var progress < 75 -> pb_first
+  end
+
+pb_level_oak:
+  mes "You need a Firemaking level of 20 to make a pyre from these logs."
+  end
+
+pr_oak1:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 1
+  stamp mt_pyre_at
+  locchange temple_pyre_oak temple_pyre_bones_oak 4 49
+  take shade_bones1 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_oak2:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 2
+  stamp mt_pyre_at
+  locchange temple_pyre_oak temple_pyre_bones_oak 4 49
+  take shade_bones2 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_oak3:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 3
+  stamp mt_pyre_at
+  locchange temple_pyre_oak temple_pyre_bones_oak 4 49
+  take shade_bones3 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_oak4:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 4
+  stamp mt_pyre_at
+  locchange temple_pyre_oak temple_pyre_bones_oak 4 49
+  take shade_bones4 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_oak5:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 5
+  stamp mt_pyre_at
+  locchange temple_pyre_oak temple_pyre_bones_oak 4 49
+  take shade_bones5 1
+  mes "You place the shade's remains on the logs."
+  end
+
+py_oak:
+  ifnot has tinderbox 1 -> py_no_tinderbox
+  goto py_oak_use
+
+py_oak_use:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> py_not_yours
+  ifnot since mt_pyre_at < 49 -> py_not_yours
+  mes "You attempt to light the funeral pyre."
+  goto py_oak_try
+
+py_oak_try:
+  delay 3
+  ifnot loc_near temple_pyre_bones_oak 4 -> end
+  if chance firemaking 57 506 -> py_oak_lit
+  goto py_oak_try
+
+py_oak_lit:
+  if var mt_pyre_shade > 2 -> py_oak_fail
+  if var progress < 80 -> py_oak_quest
+  goto py_oak_burn
+
+py_oak_quest:
+  set progress 80
+  goto py_oak_burn
+
+py_oak_burn:
+  xp firemaking 70
+  if var mt_pyre_shade == 1 -> py_oak_xp1
+  if var mt_pyre_shade == 2 -> py_oak_xp2
+  end
+
+py_oak_fail:
+  mes "You failed to light the funeral pyre."
+  locchange temple_pyre_bones_oak temple_pyre 4 1
+  set mt_pyre_logs 0
+  end
+
+py_oak_reward:
+  ifnot loc_near temple_pyre_bones_oak 4 -> py_reward
+  locchange temple_pyre_bones_oak temple_pyre 4 1
+  goto py_reward
+
+py_oak_xp1:
+  xp prayer 33
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_oak_reward
+  end
+
+py_oak_xp2:
+  xp prayer 45.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_oak_reward
+  end
+
+pl_willow4:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(4) on the Willow logs and get Willow pyre logs."
+  swap sacred_oil4 sacred_oil1
+  swap willow_logs willow_logs_pyre
+  xp firemaking 15
+  if var progress == 65 -> pl_first
+  end
+
+pl_willow3:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(3) on the Willow logs and get Willow pyre logs."
+  swap sacred_oil3 vial_empty
+  swap willow_logs willow_logs_pyre
+  xp firemaking 15
+  if var progress == 65 -> pl_first
+  end
+
+pl_willow2:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Willow logs: This needs 3 doses of sacred oil."
+  end
+
+pl_willow1:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Willow logs: This needs 3 doses of sacred oil."
+  end
+
+pb_willow:
+  ifnot var progress >= 70 -> pb_early
+  if var mt_burning == 1 -> pb_burning
+  ifnot stat firemaking >= 35 -> pb_level_willow
+  if var mt_pyre_logs == 1 & since mt_pyre_at < 49 -> pb_started
+  set mt_pyre_logs 1
+  stamp mt_pyre_at
+  take willow_logs_pyre 1
+  mes "You put some logs on the pyre."
+  locchange temple_pyre temple_pyre_willow 4 49
+  if var progress < 75 -> pb_first
+  end
+
+pb_level_willow:
+  mes "You need a Firemaking level of 35 to make a pyre from these logs."
+  end
+
+pr_willow1:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 1
+  stamp mt_pyre_at
+  locchange temple_pyre_willow temple_pyre_bones_willow 4 49
+  take shade_bones1 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_willow2:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 2
+  stamp mt_pyre_at
+  locchange temple_pyre_willow temple_pyre_bones_willow 4 49
+  take shade_bones2 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_willow3:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 3
+  stamp mt_pyre_at
+  locchange temple_pyre_willow temple_pyre_bones_willow 4 49
+  take shade_bones3 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_willow4:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 4
+  stamp mt_pyre_at
+  locchange temple_pyre_willow temple_pyre_bones_willow 4 49
+  take shade_bones4 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_willow5:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 5
+  stamp mt_pyre_at
+  locchange temple_pyre_willow temple_pyre_bones_willow 4 49
+  take shade_bones5 1
+  mes "You place the shade's remains on the logs."
+  end
+
+py_willow:
+  ifnot has tinderbox 1 -> py_no_tinderbox
+  goto py_willow_use
+
+py_willow_use:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> py_not_yours
+  ifnot since mt_pyre_at < 49 -> py_not_yours
+  mes "You attempt to light the funeral pyre."
+  goto py_willow_try
+
+py_willow_try:
+  delay 3
+  ifnot loc_near temple_pyre_bones_willow 4 -> end
+  if chance firemaking 50 500 -> py_willow_lit
+  goto py_willow_try
+
+py_willow_lit:
+  if var mt_pyre_shade > 3 -> py_willow_fail
+  if var progress < 80 -> py_willow_quest
+  goto py_willow_burn
+
+py_willow_quest:
+  set progress 80
+  goto py_willow_burn
+
+py_willow_burn:
+  xp firemaking 100
+  if var mt_pyre_shade == 1 -> py_willow_xp1
+  if var mt_pyre_shade == 2 -> py_willow_xp2
+  if var mt_pyre_shade == 3 -> py_willow_xp3
+  end
+
+py_willow_fail:
+  mes "You failed to light the funeral pyre."
+  locchange temple_pyre_bones_willow temple_pyre 4 1
+  set mt_pyre_logs 0
+  end
+
+py_willow_reward:
+  ifnot loc_near temple_pyre_bones_willow 4 -> py_reward
+  locchange temple_pyre_bones_willow temple_pyre 4 1
+  goto py_reward
+
+py_willow_xp1:
+  xp prayer 33.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_willow_reward
+  end
+
+py_willow_xp2:
+  xp prayer 46
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_willow_reward
+  end
+
+py_willow_xp3:
+  xp prayer 61
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_willow_reward
+  end
+
+pl_maple4:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(4) on the Maple logs and get Maple pyre logs."
+  swap sacred_oil4 sacred_oil1
+  swap maple_logs maple_logs_pyre
+  xp firemaking 15
+  if var progress == 65 -> pl_first
+  end
+
+pl_maple3:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(3) on the Maple logs and get Maple pyre logs."
+  swap sacred_oil3 vial_empty
+  swap maple_logs maple_logs_pyre
+  xp firemaking 15
+  if var progress == 65 -> pl_first
+  end
+
+pl_maple2:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Maple logs: This needs 3 doses of sacred oil."
+  end
+
+pl_maple1:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Maple logs: This needs 3 doses of sacred oil."
+  end
+
+pb_maple:
+  ifnot var progress >= 70 -> pb_early
+  if var mt_burning == 1 -> pb_burning
+  ifnot stat firemaking >= 50 -> pb_level_maple
+  if var mt_pyre_logs == 1 & since mt_pyre_at < 49 -> pb_started
+  set mt_pyre_logs 1
+  stamp mt_pyre_at
+  take maple_logs_pyre 1
+  mes "You put some logs on the pyre."
+  locchange temple_pyre temple_pyre_maple 4 49
+  if var progress < 75 -> pb_first
+  end
+
+pb_level_maple:
+  mes "You need a Firemaking level of 50 to make a pyre from these logs."
+  end
+
+pr_maple1:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 1
+  stamp mt_pyre_at
+  locchange temple_pyre_maple temple_pyre_bones_maple 4 49
+  take shade_bones1 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_maple2:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 2
+  stamp mt_pyre_at
+  locchange temple_pyre_maple temple_pyre_bones_maple 4 49
+  take shade_bones2 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_maple3:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 3
+  stamp mt_pyre_at
+  locchange temple_pyre_maple temple_pyre_bones_maple 4 49
+  take shade_bones3 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_maple4:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 4
+  stamp mt_pyre_at
+  locchange temple_pyre_maple temple_pyre_bones_maple 4 49
+  take shade_bones4 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_maple5:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 5
+  stamp mt_pyre_at
+  locchange temple_pyre_maple temple_pyre_bones_maple 4 49
+  take shade_bones5 1
+  mes "You place the shade's remains on the logs."
+  end
+
+py_maple:
+  ifnot has tinderbox 1 -> py_no_tinderbox
+  goto py_maple_use
+
+py_maple_use:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> py_not_yours
+  ifnot since mt_pyre_at < 49 -> py_not_yours
+  mes "You attempt to light the funeral pyre."
+  goto py_maple_try
+
+py_maple_try:
+  delay 3
+  ifnot loc_near temple_pyre_bones_maple 4 -> end
+  if chance firemaking 44 494 -> py_maple_lit
+  goto py_maple_try
+
+py_maple_lit:
+  if var mt_pyre_shade > 3 -> py_maple_fail
+  if var progress < 80 -> py_maple_quest
+  goto py_maple_burn
+
+py_maple_quest:
+  set progress 80
+  goto py_maple_burn
+
+py_maple_burn:
+  xp firemaking 175
+  if var mt_pyre_shade == 1 -> py_maple_xp1
+  if var mt_pyre_shade == 2 -> py_maple_xp2
+  if var mt_pyre_shade == 3 -> py_maple_xp3
+  end
+
+py_maple_fail:
+  mes "You failed to light the funeral pyre."
+  locchange temple_pyre_bones_maple temple_pyre 4 1
+  set mt_pyre_logs 0
+  end
+
+py_maple_reward:
+  ifnot loc_near temple_pyre_bones_maple 4 -> py_reward
+  locchange temple_pyre_bones_maple temple_pyre 4 1
+  goto py_reward
+
+py_maple_xp1:
+  xp prayer 34
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_maple_reward
+  end
+
+py_maple_xp2:
+  xp prayer 46.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_maple_reward
+  end
+
+py_maple_xp3:
+  xp prayer 61.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_maple_reward
+  end
+
+pl_yew4:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(4) on the Yew logs and get Yew pyre logs."
+  swap sacred_oil4 vial_empty
+  swap yew_logs yew_logs_pyre
+  xp firemaking 20
+  if var progress == 65 -> pl_first
+  end
+
+pl_yew3:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Yew logs: This needs 4 doses of sacred oil."
+  end
+
+pl_yew2:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Yew logs: This needs 4 doses of sacred oil."
+  end
+
+pl_yew1:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Yew logs: This needs 4 doses of sacred oil."
+  end
+
+pb_yew:
+  ifnot var progress >= 70 -> pb_early
+  if var mt_burning == 1 -> pb_burning
+  ifnot stat firemaking >= 65 -> pb_level_yew
+  if var mt_pyre_logs == 1 & since mt_pyre_at < 49 -> pb_started
+  set mt_pyre_logs 1
+  stamp mt_pyre_at
+  take yew_logs_pyre 1
+  mes "You put some logs on the pyre."
+  locchange temple_pyre temple_pyre_yew 4 49
+  if var progress < 75 -> pb_first
+  end
+
+pb_level_yew:
+  mes "You need a Firemaking level of 65 to make a pyre from these logs."
+  end
+
+pr_yew1:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 1
+  stamp mt_pyre_at
+  locchange temple_pyre_yew temple_pyre_bones_yew 4 49
+  take shade_bones1 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_yew2:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 2
+  stamp mt_pyre_at
+  locchange temple_pyre_yew temple_pyre_bones_yew 4 49
+  take shade_bones2 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_yew3:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 3
+  stamp mt_pyre_at
+  locchange temple_pyre_yew temple_pyre_bones_yew 4 49
+  take shade_bones3 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_yew4:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 4
+  stamp mt_pyre_at
+  locchange temple_pyre_yew temple_pyre_bones_yew 4 49
+  take shade_bones4 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_yew5:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 5
+  stamp mt_pyre_at
+  locchange temple_pyre_yew temple_pyre_bones_yew 4 49
+  take shade_bones5 1
+  mes "You place the shade's remains on the logs."
+  end
+
+py_yew:
+  ifnot has tinderbox 1 -> py_no_tinderbox
+  goto py_yew_use
+
+py_yew_use:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> py_not_yours
+  ifnot since mt_pyre_at < 49 -> py_not_yours
+  mes "You attempt to light the funeral pyre."
+  goto py_yew_try
+
+py_yew_try:
+  delay 3
+  ifnot loc_near temple_pyre_bones_yew 4 -> end
+  if chance firemaking 38 488 -> py_yew_lit
+  goto py_yew_try
+
+py_yew_lit:
+  if var mt_pyre_shade > 4 -> py_yew_fail
+  if var progress < 80 -> py_yew_quest
+  goto py_yew_burn
+
+py_yew_quest:
+  set progress 80
+  goto py_yew_burn
+
+py_yew_burn:
+  xp firemaking 255
+  if var mt_pyre_shade == 1 -> py_yew_xp1
+  if var mt_pyre_shade == 2 -> py_yew_xp2
+  if var mt_pyre_shade == 3 -> py_yew_xp3
+  if var mt_pyre_shade == 4 -> py_yew_xp4
+  end
+
+py_yew_fail:
+  mes "You failed to light the funeral pyre."
+  locchange temple_pyre_bones_yew temple_pyre 4 1
+  set mt_pyre_logs 0
+  end
+
+py_yew_reward:
+  ifnot loc_near temple_pyre_bones_yew 4 -> py_reward
+  locchange temple_pyre_bones_yew temple_pyre 4 1
+  goto py_reward
+
+py_yew_xp1:
+  xp prayer 34.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_yew_reward
+  end
+
+py_yew_xp2:
+  xp prayer 47
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_yew_reward
+  end
+
+py_yew_xp3:
+  xp prayer 62
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_yew_reward
+  end
+
+py_yew_xp4:
+  xp prayer 79.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_yew_reward
+  end
+
+pl_magic4:
+  ifnot var progress >= 65 -> pl_stale
+  mes "You use the Sacred oil(4) on the Magic logs and get Magic pyre logs."
+  swap sacred_oil4 vial_empty
+  swap magic_logs magic_logs_pyre
+  xp firemaking 20
+  if var progress == 65 -> pl_first
+  end
+
+pl_magic3:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Magic logs: This needs 4 doses of sacred oil."
+  end
+
+pl_magic2:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Magic logs: This needs 4 doses of sacred oil."
+  end
+
+pl_magic1:
+  ifnot var progress >= 65 -> pl_stale
+  mes "Magic logs: This needs 4 doses of sacred oil."
+  end
+
+pb_magic:
+  ifnot var progress >= 70 -> pb_early
+  if var mt_burning == 1 -> pb_burning
+  ifnot stat firemaking >= 80 -> pb_level_magic
+  if var mt_pyre_logs == 1 & since mt_pyre_at < 49 -> pb_started
+  set mt_pyre_logs 1
+  stamp mt_pyre_at
+  take magic_logs_pyre 1
+  mes "You put some logs on the pyre."
+  locchange temple_pyre temple_pyre_magic 4 49
+  if var progress < 75 -> pb_first
+  end
+
+pb_level_magic:
+  mes "You need a Firemaking level of 80 to make a pyre from these logs."
+  end
+
+pr_magic1:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 1
+  stamp mt_pyre_at
+  locchange temple_pyre_magic temple_pyre_bones_magic 4 49
+  take shade_bones1 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_magic2:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 2
+  stamp mt_pyre_at
+  locchange temple_pyre_magic temple_pyre_bones_magic 4 49
+  take shade_bones2 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_magic3:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 3
+  stamp mt_pyre_at
+  locchange temple_pyre_magic temple_pyre_bones_magic 4 49
+  take shade_bones3 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_magic4:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 4
+  stamp mt_pyre_at
+  locchange temple_pyre_magic temple_pyre_bones_magic 4 49
+  take shade_bones4 1
+  mes "You place the shade's remains on the logs."
+  end
+
+pr_magic5:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> pr_no_wood
+  ifnot since mt_pyre_at < 49 -> pr_no_wood
+  set mt_pyre_shade 5
+  stamp mt_pyre_at
+  locchange temple_pyre_magic temple_pyre_bones_magic 4 49
+  take shade_bones5 1
+  mes "You place the shade's remains on the logs."
+  end
+
+py_magic:
+  ifnot has tinderbox 1 -> py_no_tinderbox
+  goto py_magic_use
+
+py_magic_use:
+  if var mt_burning == 1 -> pr_burning
+  ifnot var mt_pyre_logs == 1 -> py_not_yours
+  ifnot since mt_pyre_at < 49 -> py_not_yours
+  mes "You attempt to light the funeral pyre."
+  goto py_magic_try
+
+py_magic_try:
+  delay 3
+  ifnot loc_near temple_pyre_bones_magic 4 -> end
+  if chance firemaking 34 482 -> py_magic_lit
+  goto py_magic_try
+
+py_magic_lit:
+  if var mt_pyre_shade > 5 -> py_magic_fail
+  if var progress < 80 -> py_magic_quest
+  goto py_magic_burn
+
+py_magic_quest:
+  set progress 80
+  goto py_magic_burn
+
+py_magic_burn:
+  xp firemaking 404.5
+  if var mt_pyre_shade == 1 -> py_magic_xp1
+  if var mt_pyre_shade == 2 -> py_magic_xp2
+  if var mt_pyre_shade == 3 -> py_magic_xp3
+  if var mt_pyre_shade == 4 -> py_magic_xp4
+  if var mt_pyre_shade == 5 -> py_magic_xp5
+  end
+
+py_magic_fail:
+  mes "You failed to light the funeral pyre."
+  locchange temple_pyre_bones_magic temple_pyre 4 1
+  set mt_pyre_logs 0
+  end
+
+py_magic_reward:
+  ifnot loc_near temple_pyre_bones_magic 4 -> py_reward
+  locchange temple_pyre_bones_magic temple_pyre 4 1
+  goto py_reward
+
+py_magic_xp1:
+  xp prayer 35
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_magic_reward
+  end
+
+py_magic_xp2:
+  xp prayer 47.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_magic_reward
+  end
+
+py_magic_xp3:
+  xp prayer 62.5
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_magic_reward
+  end
+
+py_magic_xp4:
+  xp prayer 80
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_magic_reward
+  end
+
+py_magic_xp5:
+  xp prayer 100
+  set mt_pyre_logs 0
+  set mt_burning 1
+  queue 2 py_magic_reward
+  end
+
+pl_stale:
+  mes "This sacred oil doesn't seem fresh. You should make your own."
+  end
+
+pl_first:
+  set progress 70
+  end
+
+pb_raw:
+  mesbox "These logs won't burn hot enough to cremate the dead. You need to make pyre logs."
+  end
+
+pb_early:
+  mes "You can't do that until you have made your own funeral pyre logs."
+  end
+
+pb_burning:
+  mes "Your pyre is still burning!"
+  end
+
+pb_started:
+  mes "You have already started a funeral."
+  end
+
+pb_first:
+  set progress 75
+  end
+
+pr_burning:
+  mes "You've already set fire to a funeral pyre."
+  end
+
+pr_no_wood:
+  mes "You need to put wood on the pyre before adding the remains."
+  end
+
+py_not_yours:
+  mes "This funeral pyre is not yours."
+  end
+
+py_no_tinderbox:
+  mes "You'll need a tinderbox to light a funeral pyre."
+  end
+
+pb_tinderbox:
+  mes "You should add some pyre logs and some suitable remains"
+  mes "before you light the pyre."
+  end
+
+py_reward:
+  set mt_burning 0
+  roll mt_reward 1000
+  if var mt_pyre_shade == 1 -> py_reward1
+  if var mt_pyre_shade == 2 -> py_reward2
+  if var mt_pyre_shade == 3 -> py_reward3
+  if var mt_pyre_shade == 4 -> py_reward4
+  if var mt_pyre_shade == 5 -> py_reward5
+  end
+
+py_reward1:
+  if var mt_reward <= 790 -> py_reward1_high
+  roll mt_amount 101
+  add mt_amount 199
+  give_var coins mt_amount
+  end
+
+py_reward1_high:
+  roll mt_amount 3
+  if var mt_amount == 1 -> py_key_shadekey_bronze_bloodred
+  if var mt_amount == 2 -> py_key_shadekey_bronze_brown
+  goto py_key_shadekey_bronze_crimson
+
+py_reward2:
+  if var mt_reward <= 125 -> py_reward2_low
+  if var mt_reward <= 790 -> py_reward2_high
+  roll mt_amount 101
+  add mt_amount 399
+  give_var coins mt_amount
+  end
+
+py_reward2_low:
+  roll mt_amount 2
+  if var mt_amount == 1 -> py_key_shadekey_bronze_black
+  goto py_key_shadekey_bronze_purple
+
+py_reward2_high:
+  roll mt_amount 3
+  if var mt_amount == 1 -> py_key_shadekey_steel_bloodred
+  if var mt_amount == 2 -> py_key_shadekey_steel_brown
+  goto py_key_shadekey_steel_crimson
+
+py_reward3:
+  if var mt_reward <= 125 -> py_reward3_low
+  if var mt_reward <= 790 -> py_reward3_high
+  roll mt_amount 101
+  add mt_amount 599
+  give_var coins mt_amount
+  end
+
+py_reward3_low:
+  roll mt_amount 2
+  if var mt_amount == 1 -> py_key_shadekey_steel_black
+  goto py_key_shadekey_steel_purple
+
+py_reward3_high:
+  roll mt_amount 3
+  if var mt_amount == 1 -> py_key_shadekey_black_bloodred
+  if var mt_amount == 2 -> py_key_shadekey_black_brown
+  goto py_key_shadekey_black_crimson
+
+py_reward4:
+  if var mt_reward <= 282 -> py_reward4_low
+  if var mt_reward <= 790 -> py_reward4_high
+  roll mt_amount 101
+  add mt_amount 799
+  give_var coins mt_amount
+  end
+
+py_reward4_low:
+  roll mt_amount 3
+  if var mt_amount == 1 -> py_key_shadekey_black_crimson
+  if var mt_amount == 2 -> py_key_shadekey_black_black
+  goto py_key_shadekey_black_purple
+
+py_reward4_high:
+  roll mt_amount 2
+  if var mt_amount == 1 -> py_key_shadekey_silver_bloodred
+  goto py_key_shadekey_silver_brown
+
+py_reward5:
+  if var mt_reward <= 634 -> py_reward5_low
+  if var mt_reward <= 790 -> py_reward5_high
+  roll mt_amount 2001
+  add mt_amount 1999
+  give_var coins mt_amount
+  end
+
+py_reward5_low:
+  roll mt_amount 4
+  if var mt_amount == 1 -> py_key_shadekey_silver_brown
+  if var mt_amount == 2 -> py_key_shadekey_silver_crimson
+  if var mt_amount == 3 -> py_key_shadekey_silver_black
+  goto py_key_shadekey_silver_purple
+
+py_reward5_high:
+  goto py_key_shadekey_gold_bloodred
+
+py_key_shadekey_black_black:
+  give shadekey_black_black 1
+  end
+
+py_key_shadekey_black_bloodred:
+  give shadekey_black_bloodred 1
+  end
+
+py_key_shadekey_black_brown:
+  give shadekey_black_brown 1
+  end
+
+py_key_shadekey_black_crimson:
+  give shadekey_black_crimson 1
+  end
+
+py_key_shadekey_black_purple:
+  give shadekey_black_purple 1
+  end
+
+py_key_shadekey_bronze_black:
+  give shadekey_bronze_black 1
+  end
+
+py_key_shadekey_bronze_bloodred:
+  give shadekey_bronze_bloodred 1
+  end
+
+py_key_shadekey_bronze_brown:
+  give shadekey_bronze_brown 1
+  end
+
+py_key_shadekey_bronze_crimson:
+  give shadekey_bronze_crimson 1
+  end
+
+py_key_shadekey_bronze_purple:
+  give shadekey_bronze_purple 1
+  end
+
+py_key_shadekey_gold_bloodred:
+  give shadekey_gold_bloodred 1
+  end
+
+py_key_shadekey_silver_black:
+  give shadekey_silver_black 1
+  end
+
+py_key_shadekey_silver_bloodred:
+  give shadekey_silver_bloodred 1
+  end
+
+py_key_shadekey_silver_brown:
+  give shadekey_silver_brown 1
+  end
+
+py_key_shadekey_silver_crimson:
+  give shadekey_silver_crimson 1
+  end
+
+py_key_shadekey_silver_purple:
+  give shadekey_silver_purple 1
+  end
+
+py_key_shadekey_steel_black:
+  give shadekey_steel_black 1
+  end
+
+py_key_shadekey_steel_bloodred:
+  give shadekey_steel_bloodred 1
+  end
+
+py_key_shadekey_steel_brown:
+  give shadekey_steel_brown 1
+  end
+
+py_key_shadekey_steel_crimson:
+  give shadekey_steel_crimson 1
+  end
+
+py_key_shadekey_steel_purple:
+  give shadekey_steel_purple 1
+  end
+
+# ---- the Shade catacombs (lostcity mortton_catacombs.rs2) ----
+
+sl_enter:
+  if var mt_lair == 0 -> sl_locked
+  ifnot carries shade_keys -> sl_locked
+  mes "You use your Shade key to unlock the door."
+  tele 3493 9725 0
+  end
+
+sl_locked:
+  mes "The door seems locked. Perhaps you need a key."
+  end
+
+sl_exit:
+  mes "You make your way back out of the Shade tombs."
+  tele 3485 3322 0
+  end
+
+sl_bronze:
+  if axis -> sl_in
+  goto sl_out
+
+sl_steel:
+  ifnot axis -> sl_out
+  ifnot carries shade_keys_steel -> sl_no_key
+  goto sl_in
+
+sl_black:
+  ifnot axis -> sl_out
+  ifnot carries shade_keys_black -> sl_no_key
+  goto sl_in
+
+sl_silver:
+  ifnot axis -> sl_out
+  ifnot carries shade_keys_silver -> sl_no_key
+  goto sl_in
+
+sl_gold:
+  ifnot axis -> sl_out
+  ifnot carries shade_keys_gold -> sl_no_key
+  goto sl_in
+
+sl_in:
+  mes "You open the ominous tomb door."
+  pass
+  end
+
+sl_out:
+  mes "You walk back through the ominous door."
+  pass
+  end
+
+sl_no_key:
+  mes "You need a key to open this door."
+  end
+
+# ---- the Shade catacombs' chests (lostcity mortton_catacombs.rs2 open_shade_chest; loot: world_mortton.h wmt_chest) ----
+
+sc_bronze_bloodred:
+  ifnot has shadekey_bronze_bloodred 1 -> sc_bronze_bloodred_locked
+  take shadekey_bronze_bloodred 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_bronze_bloodred_locked:
+  mes "You don't have the correct key."
+  mes "You need a bronze key with a red trim to open this chest."
+  end
+
+sc_bronze_brown:
+  ifnot has shadekey_bronze_brown 1 -> sc_bronze_brown_locked
+  take shadekey_bronze_brown 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_bronze_brown_locked:
+  mes "You don't have the correct key."
+  mes "You need a bronze key with a brown trim to open this chest."
+  end
+
+sc_bronze_crimson:
+  ifnot has shadekey_bronze_crimson 1 -> sc_bronze_crimson_locked
+  take shadekey_bronze_crimson 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_bronze_crimson_locked:
+  mes "You don't have the correct key."
+  mes "You need a bronze key with a crimson trim to open this chest."
+  end
+
+sc_bronze_black:
+  ifnot has shadekey_bronze_black 1 -> sc_bronze_black_locked
+  take shadekey_bronze_black 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_bronze_black_locked:
+  mes "You don't have the correct key."
+  mes "You need a bronze key with a black trim to open this chest."
+  end
+
+sc_bronze_purple:
+  ifnot has shadekey_bronze_purple 1 -> sc_bronze_purple_locked
+  take shadekey_bronze_purple 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_bronze_purple_locked:
+  mes "You don't have the correct key."
+  mes "You need a bronze key with a purple trim to open this chest."
+  end
+
+sc_steel_bloodred:
+  ifnot has shadekey_steel_bloodred 1 -> sc_steel_bloodred_locked
+  take shadekey_steel_bloodred 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_steel_bloodred_locked:
+  mes "You don't have the correct key."
+  mes "You need a steel key with a red trim to open this chest."
+  end
+
+sc_steel_brown:
+  ifnot has shadekey_steel_brown 1 -> sc_steel_brown_locked
+  take shadekey_steel_brown 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_steel_brown_locked:
+  mes "You don't have the correct key."
+  mes "You need a steel key with a brown trim to open this chest."
+  end
+
+sc_steel_crimson:
+  ifnot has shadekey_steel_crimson 1 -> sc_steel_crimson_locked
+  take shadekey_steel_crimson 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_steel_crimson_locked:
+  mes "You don't have the correct key."
+  mes "You need a steel key with a crimson trim to open this chest."
+  end
+
+sc_steel_black:
+  ifnot has shadekey_steel_black 1 -> sc_steel_black_locked
+  take shadekey_steel_black 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_steel_black_locked:
+  mes "You don't have the correct key."
+  mes "You need a steel key with a black trim to open this chest."
+  end
+
+sc_steel_purple:
+  ifnot has shadekey_steel_purple 1 -> sc_steel_purple_locked
+  take shadekey_steel_purple 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_steel_purple_locked:
+  mes "You don't have the correct key."
+  mes "You need a steel key with a purple trim to open this chest."
+  end
+
+sc_black_bloodred:
+  ifnot has shadekey_black_bloodred 1 -> sc_black_bloodred_locked
+  take shadekey_black_bloodred 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_black_bloodred_locked:
+  mes "You don't have the correct key."
+  mes "You need a black key with a red trim to open this chest."
+  end
+
+sc_black_brown:
+  ifnot has shadekey_black_brown 1 -> sc_black_brown_locked
+  take shadekey_black_brown 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_black_brown_locked:
+  mes "You don't have the correct key."
+  mes "You need a black key with a brown trim to open this chest."
+  end
+
+sc_black_crimson:
+  ifnot has shadekey_black_crimson 1 -> sc_black_crimson_locked
+  take shadekey_black_crimson 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_black_crimson_locked:
+  mes "You don't have the correct key."
+  mes "You need a black key with a crimson trim to open this chest."
+  end
+
+sc_black_black:
+  ifnot has shadekey_black_black 1 -> sc_black_black_locked
+  take shadekey_black_black 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_black_black_locked:
+  mes "You don't have the correct key."
+  mes "You need a black key with a black trim to open this chest."
+  end
+
+sc_black_purple:
+  ifnot has shadekey_black_purple 1 -> sc_black_purple_locked
+  take shadekey_black_purple 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_black_purple_locked:
+  mes "You don't have the correct key."
+  mes "You need a black key with a purple trim to open this chest."
+  end
+
+sc_silver_bloodred:
+  ifnot has shadekey_silver_bloodred 1 -> sc_silver_bloodred_locked
+  take shadekey_silver_bloodred 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_silver_bloodred_locked:
+  mes "You don't have the correct key."
+  mes "You need a silver key with a red trim to open this chest."
+  end
+
+sc_silver_brown:
+  ifnot has shadekey_silver_brown 1 -> sc_silver_brown_locked
+  take shadekey_silver_brown 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_silver_brown_locked:
+  mes "You don't have the correct key."
+  mes "You need a silver key with a brown trim to open this chest."
+  end
+
+sc_silver_crimson:
+  ifnot has shadekey_silver_crimson 1 -> sc_silver_crimson_locked
+  take shadekey_silver_crimson 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_silver_crimson_locked:
+  mes "You don't have the correct key."
+  mes "You need a silver key with a crimson trim to open this chest."
+  end
+
+sc_silver_black:
+  ifnot has shadekey_silver_black 1 -> sc_silver_black_locked
+  take shadekey_silver_black 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_silver_black_locked:
+  mes "You don't have the correct key."
+  mes "You need a silver key with a black trim to open this chest."
+  end
+
+sc_silver_purple:
+  ifnot has shadekey_silver_purple 1 -> sc_silver_purple_locked
+  take shadekey_silver_purple 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_silver_purple_locked:
+  mes "You don't have the correct key."
+  mes "You need a silver key with a purple trim to open this chest."
+  end
+
+sc_gold_bloodred:
+  ifnot has shadekey_gold_bloodred 1 -> sc_gold_bloodred_locked
+  take shadekey_gold_bloodred 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_gold_bloodred_locked:
+  mes "You don't have the correct key."
+  mes "You need a gold key with a red trim to open this chest."
+  end
+
+sc_gold_brown:
+  ifnot has shadekey_gold_brown 1 -> sc_gold_brown_locked
+  take shadekey_gold_brown 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_gold_brown_locked:
+  mes "You don't have the correct key."
+  mes "You need a gold key with a brown trim to open this chest."
+  end
+
+sc_gold_crimson:
+  ifnot has shadekey_gold_crimson 1 -> sc_gold_crimson_locked
+  take shadekey_gold_crimson 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_gold_crimson_locked:
+  mes "You don't have the correct key."
+  mes "You need a gold key with a crimson trim to open this chest."
+  end
+
+sc_gold_black:
+  ifnot has shadekey_gold_black 1 -> sc_gold_black_locked
+  take shadekey_gold_black 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_gold_black_locked:
+  mes "You don't have the correct key."
+  mes "You need a gold key with a black trim to open this chest."
+  end
+
+sc_gold_purple:
+  ifnot has shadekey_gold_purple 1 -> sc_gold_purple_locked
+  take shadekey_gold_purple 1
+  temple chest
+  mes "You find some treasure. The key strangely dissolves into the chest lock."
+  end
+
+sc_gold_purple_locked:
+  mes "You don't have the correct key."
+  mes "You need a gold key with a purple trim to open this chest."
+  end

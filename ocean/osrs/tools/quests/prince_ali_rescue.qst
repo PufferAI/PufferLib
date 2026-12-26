@@ -1,0 +1,980 @@
+# Prince Ali Rescue. Dialogue: wiki Transcript:Prince Ali Rescue (truth); options listed without text (Hassan's heat, warriors and leave,
+# Keli's Katrine lines) are left out. Ned's wig branch hangs off the Ned handler in dragon_slayer_i.qst
+# (one handler per NPC). Mechanics: lostcity-content quest_prince progress values (10 started, 20 Osman, 30 preparations done, 40 guard
+# drunk, 50 Keli tied, 100 Prince free, 110 done = cache endstate) agree with the cache multinpcs: lady_keli shows lady_keli_vis to 40,
+# prince_ali_prison shows prince_ali_vis_blackeye to 90, joe shows joe_vis to 100. Wiki walkthrough: Osman copies the key from a key print
+# and a bronze bar and sends it to Leela (server var pa_key), Leela hands it over once the disguise (blond wig, pink skirt, skin paste) and a
+# rope are held, Joe takes three beers, rope on Keli or talking ties her, the key opens the cell door, the Prince takes the disguise.
+# Yellow dye on the plain wig makes the blond wig (wiki Wig). Leela's replacement key costs 15 coins.
+# Aggie lives here (one handler per NPC): wiki Transcript:Aggie (truth) and lostcity aggie.rs2 (the skin paste option only from Osman's
+# brief until the Prince is saved, the dye checks and payments, the fines). A red, yellow or blue dye is 3 redberries, 2 onions or 2 woad
+# leaves and 5 coins, through her dialogue or by using the ingredient on her. Talking to her sets gobdip_met_aggie, so her multinpc shows
+# aggie_2ops and its Dyes op, the live Make-All (2025): here a choice of colour that makes as many as the ingredients and coins allow,
+# one a tick on a soft queue (no source for the live rate).
+# Rewards: wiki Prince Ali Rescue, Rewards: 3 QP (cache row), 700 coins, free passage through the Al Kharid toll gate (unlock).
+quest quest_princealirescue
+var pa_key 1
+var pa_leela_met 1
+var pa_keli_join 1
+world softclay bronze_bar ball_of_wool yellowdye pink_skirt rope beer ashes pot_flour bucket_water jug_water redberries onion woadleaf coins
+reward coins 700
+unlock alkharid_toll quest_princealirescue
+
+on talk hassan -> pa_hassan
+on talk osman -> pa_osman
+on talk leela -> pa_leela
+on talk joe_vis -> pa_joe
+on talk lady_keli_vis -> pa_keli
+on usenpc rope lady_keli_vis -> pa_keli_rope
+on talk prince_ali_vis_blackeye -> pa_prince
+on talk aggie_1op -> pa_aggie
+on talk aggie_2ops -> pa_aggie
+on opnpc aggie_2ops "Dyes" -> pa_aggie_make
+on usenpc redberries aggie_1op -> pa_aggie_red_ok
+on usenpc redberries aggie_2ops -> pa_aggie_red_ok
+on usenpc onion aggie_1op -> pa_aggie_yellow_ok
+on usenpc onion aggie_2ops -> pa_aggie_yellow_ok
+on usenpc woadleaf aggie_1op -> pa_aggie_blue_ok
+on usenpc woadleaf aggie_2ops -> pa_aggie_blue_ok
+on useheld yellowdye plainwig -> pa_dye_wig
+on oploc alidoor "Open" -> pa_cell_locked
+on useloc princeskey alidoor -> pa_cell
+on oploc kharidmetalgateclosedl_2op "Open" -> pa_toll_talk
+on oploc kharidmetalgateclosedr_2op "Open" -> pa_toll_talk
+on oploc kharidmetalgateclosedl_2op "Pay-toll(10gp)" -> pa_toll_pay
+on oploc kharidmetalgateclosedr_2op "Pay-toll(10gp)" -> pa_toll_pay
+
+pa_hassan:
+  if status quest_princealirescue done -> end
+  if var progress == 100 -> pa_hassan_reward
+  if var progress >= 20 -> pa_hassan_after_osman
+  if var progress == 10 -> pa_hassan_again
+  npc "Greetings! I am Hassan, Chancellor to the Emir of Al Kharid."
+  player "Is there anything I can help you with?"
+  npc "Well... we do currently have a very urgent issue we need to resolve, and I suppose you look like someone who knows how to get a job done. Are you definitely interested in helping?"
+  menu "Start the Prince Ali Rescue quest?"
+    "Yes." -> pa_hassan_yes
+    "No." -> pa_hassan_no
+
+pa_hassan_no:
+  player "Actually, I've changed my mind."
+  npc "I see. Well you know where to find me if you do wish to help us."
+  end
+
+pa_hassan_yes:
+  player "Of course."
+  set progress 10
+  npc "You'll find our Spymaster, Osman, just outside the palace. Go to him and tell him I sent you. He will fill you in on the details of our problem."
+  player "Alright, I'll get to it."
+  end
+
+pa_hassan_again:
+  npc "Hello again. Have you spoken to Osman yet? He should be just outside the palace."
+  player "Not yet. I'll go and see him."
+  end
+
+pa_hassan_after_osman:
+  npc "Hello again. I hear you have agreed to help rescue Prince Ali. On behalf of the Emir, I will have a reward ready for you upon your success."
+  end
+
+pa_hassan_reward:
+  npc "Prince Ali is home safe. You have the eternal gratitude of the Emir for rescuing his son. Please, take this payment as a thank you."
+  complete
+  end
+
+pa_osman:
+  if status quest_princealirescue done -> ct_osman
+  if var progress == 100 -> pa_osman_safe
+  if var progress >= 20 -> pa_osman_again
+  ifnot var progress == 10 -> end
+  player "Osman? I was told by the Chancellor to come and speak to you. Apparently you have an issue that I can help with."
+  npc "That would be an apt description. However, I find you to be an interesting choice by the Chancellor. Why has he chosen to trust you with this task over one of our own?"
+  player "Er... I just asked if he needed help and he said yes."
+  npc "That man is far too trusting at a time when we must take extra care. However, if he has made his decision, I will not question it. Still, you should know that I will be keeping a close eye on you."
+  player "Fair enough. So what is this issue?"
+  npc "Prince Ali, heir to the Emir of Al Kharid, has been taken. My spies have already discovered where he is being held, but we need someone to make the rescue."
+  player "Well I'm sure I can manage that. How do I go about rescuing him?"
+  npc "The Prince has been taken by a group of bandits led by the self-proclaimed 'Lady' Keli. They are holding him in the abandoned jail just east of Draynor Village."
+  npc "According to our information, Keli is the only one able to freely move around the area. For you to get the Prince out, you will need to disguise him as her. She will of course need dealing with first."
+  player "Why can't I just go in and kill her and her bandits?"
+  npc "And endanger the life of the Prince in the process? No. There will be no unnecessary risks. We need to do this with as little bloodshed as possible."
+  player "You make a fair point. Do you know what Keli looks like?"
+  npc "She has blonde hair and wears pink clothes. My daughter, Leela, one of my spies, is currently in Draynor Village keeping an eye on the jail. I'm sure she can help you with the specifics."
+  npc "Before you go, there is one more thing. You'll need a key to get the Prince out of his cell. Keli has the only one. You could steal it, but that seems like a risk we should avoid."
+  player "But if she has the only copy, and I can't just steal it, how do I get the key?"
+  npc "If you bring me an imprint of the key along with a bronze bar, I can show you how to make a copy. You should be able to make an imprint of the key using some soft clay."
+  npc "Of course, you'll need to find a way to get Keli to show you the key without causing suspicion. I'm sure Leela can help you with that."
+  player "Sounds like I should head on over to Draynor Village and see Leela then."
+  set progress 20
+  npc "Indeed. Do you have any further questions before you go?"
+  goto pa_osman_questions
+
+pa_osman_questions:
+  menu "Select an Option"
+    "Do you know why they've taken the Prince?" -> pa_osman_why
+    "Where abouts in Draynor is Leela?" -> pa_osman_leela
+    "No. I think I know everything I need to." -> pa_osman_done
+
+pa_osman_why:
+  player "Do you know why they've taken the Prince?"
+  npc "No, but we have our theories."
+  player "Care to share them?"
+  npc "No. You have not yet proven yourself enough to be trusted with that information."
+  npc "Now, do you have any further questions?"
+  goto pa_osman_questions
+
+pa_osman_leela:
+  player "Where abouts in Draynor is Leela?"
+  npc "She will be somewhere near the abandoned jail that the bandits are using. It's just east of the village."
+  npc "Do you have any further questions?"
+  goto pa_osman_questions
+
+pa_osman_done:
+  player "No. I think I know everything I need to."
+  npc "Then you should get going."
+  end
+
+pa_osman_again:
+  npc "You again. How are things going in Draynor?"
+  if has keyprint & has bronze_bar -> pa_osman_key
+  if has keyprint -> pa_osman_print
+  player "I'm still working on gathering all the items I need."
+  npc "Well if you need help, just talk to Leela."
+  goto pa_osman_again_menu
+
+pa_osman_print:
+  player "I have an imprint of the key."
+  npc "Good. Bring me a bronze bar, and I'll get a copy made."
+  goto pa_osman_again_menu
+
+pa_osman_key:
+  player "I have an imprint of the key."
+  take keyprint 1
+  take bronze_bar 1
+  set pa_key 1
+  mesbox "You give Osman the imprint along with a bronze bar."
+  npc "I'll use this to have a copy of the key made. I'll send it to Leela once it's ready."
+  goto pa_osman_again_menu
+
+pa_osman_again_menu:
+  menu "Select an Option"
+    "Do you know why they've taken the Prince?" -> pa_osman_why
+    "Where abouts in Draynor is Leela?" -> pa_osman_leela
+    "I'll get going." -> pa_osman_going
+
+pa_osman_going:
+  player "I'll get going."
+  end
+
+pa_osman_safe:
+  npc "Prince Ali is safe once more. Chancellor Hassan has your payment."
+  end
+
+pa_leela:
+  if status quest_princealirescue done -> pa_leela_safe
+  if var progress == 100 -> pa_leela_safe
+  if var progress >= 30 -> pa_leela_check_key
+  ifnot var progress == 20 -> end
+  if var pa_key == 1 & has blondwig & has pink_skirt & has skinpaste & has rope -> pa_leela_ready
+  if var pa_leela_met == 1 -> pa_leela_again
+  player "You must be Leela. Your father sent me to help rescue Prince Ali."
+  npc "Yes, he sent word ahead that you'd be coming. Are you aware of the plan?"
+  player "I need to obtain a copy of the key to the Prince's cell, create a disguise for him that makes him look like Keli and then break him out of the jail."
+  set pa_leela_met 1
+  npc "I'd say that's a good summary. Now, do you have any questions for me about any part of the plan?"
+  menu "Select an Option"
+    "Any ideas for the key?" -> pa_leela_key
+    "Any ideas for the disguise?" -> pa_leela_disguise
+    "Don't think so. I'll go and prepare." -> pa_leela_prepare
+
+pa_leela_again:
+  npc "You're back. Do you have everything needed yet?"
+  goto pa_leela_menu
+
+pa_leela_menu:
+  menu "Select an Option"
+    "Any ideas for the key?" -> pa_leela_key
+    "Any ideas for the disguise?" -> pa_leela_disguise
+    "Not yet. I'll go and prepare." -> pa_leela_prepare
+
+pa_leela_key:
+  player "Any ideas for the key?"
+  npc "Keli keeps it on her at all times, on a chain around her neck. If you can convince her to show it to you, you might be able to use some soft clay to take an imprint."
+  if has keyprint -> pa_leela_have_print
+  player "That doesn't sound easy."
+  npc "My suggestion is that you pretend to be interested in joining her bandits. From there, you should be able to steer the conversation towards the key."
+  npc "Once you have the imprint, take it to my father along with a bronze bar. He'll then be able to make us a copy."
+  npc "Do you have any other questions about the plan?"
+  goto pa_leela_menu
+
+pa_leela_have_print:
+  player "I already have the imprint!"
+  npc "Then you should take it to my father along with a bronze bar. He'll then be able to make us a copy."
+  npc "Do you have any other questions about the plan?"
+  goto pa_leela_menu
+
+pa_leela_disguise:
+  player "Any ideas for the disguise?"
+  npc "To make the Prince look like Keli, you'll need a blonde wig and a pink skirt. You'll also want some skin paste to hide the black eye he got when they captured him."
+  npc "There's an old sailor in the village who makes rope. Perhaps he could make you a wig. Don't forget to dye it once you have one."
+  npc "For the skin paste, there's a local witch who's apparently an expert on all sorts of potions. I'm sure she could make you some. I hear she also sells dye, if you need some for the wig."
+  npc "Finally there's the skirt. I imagine you could just buy one from any clothes shop. Thessalia's Fine Clothes in Varrock is probably the closest."
+  npc "Do you have any other questions about the plan?"
+  goto pa_leela_menu
+
+pa_leela_prepare:
+  player "Not yet. I'll go and prepare."
+  end
+
+pa_leela_ready:
+  npc "You're back. Do you have everything needed yet?"
+  player "I do indeed."
+  give princeskey 1
+  set progress 30
+  npc "Good work. Now, before breaking the Prince out, you'll need to find a way to deal with his personal guard. He's talkative, so try to find a weakness. Remember, we don't want any unneeded violence."
+  player "Alright. I'll go have a chat to this guard."
+  end
+
+pa_leela_check_key:
+  ifnot owns princeskey -> pa_leela_lost_key
+  if var progress >= 40 -> pa_leela_drunk
+  goto pa_leela_guard
+
+pa_leela_guard:
+  npc "You're back. How are things going with that guard?"
+  menu "Select an Option"
+    "I could attack him." -> pa_leela_attack
+    "I might be able to get him drunk." -> pa_leela_drink
+    "Maybe I could bribe him to leave." -> pa_leela_bribe
+    "I'm not sure yet." -> pa_leela_not_sure
+
+pa_leela_attack:
+  player "I could attack him."
+  npc "I don't think that's a good idea. Any violence could put the Prince at risk."
+  menu "Select an Option"
+    "I might be able to get him drunk." -> pa_leela_drink
+    "Maybe I could bribe him to leave." -> pa_leela_bribe
+    "I'll keep thinking." -> pa_leela_thinking
+
+pa_leela_thinking:
+  player "I'll keep thinking."
+  end
+
+pa_leela_drink:
+  player "I might be able to get him drunk."
+  npc "Yes, that could work. I'd imagine three beers would do it. Why don't you give it a try?"
+  end
+
+pa_leela_bribe:
+  player "Maybe I could bribe him to leave."
+  npc "It would take a lot of gold to convince him to betray Keli. She's not known to be kind to those she believes to be traitors. Perhaps there's something else you could try."
+  goto pa_leela_guard
+
+pa_leela_not_sure:
+  player "I'm not sure yet."
+  npc "You should try talking to him. He might give away some sort of weakness."
+  end
+
+pa_leela_lost_key:
+  npc "You're back. How are things going?"
+  player "I'm afraid I lost that key you gave me."
+  npc "Well that was foolish. I can sort you out with another, but it will cost you 15 coins."
+  ifnot has coins 15 -> pa_leela_no_coins
+  player "Here, I have 15 coins."
+  take coins 15
+  give princeskey 1
+  objbox princeskey "Leela gives you a key."
+  if var progress >= 40 -> end
+  npc "Now, how are things going with that guard?"
+  player "I haven't spoken to him yet."
+  npc "Well you'd better get on it then. We need him out of the way."
+  end
+
+pa_leela_no_coins:
+  player "I haven't got that much."
+  npc "Then come back to me when you do."
+  end
+
+pa_leela_drunk:
+  npc "You're back. How are things going with that guard?"
+  player "He's been dealt with."
+  npc "Great! I think that means we're ready. Go in and use some rope to tie Keli up. Once she's dealt with, use the key to free the Prince. Don't forget to give him his disguise so the guards outside don't spot him."
+  end
+
+pa_leela_safe:
+  npc "You did it! Prince Ali is now safe again. You should head back to Al Kharid. I expect you will be well rewarded for your work."
+  end
+
+pa_aggie:
+  set gobdip_met_aggie 1
+  npc "What can I help you with?"
+  if var progress >= 20 & var progress < 100 -> pa_aggie_quest
+  menu "Select an Option"
+    "What could you make for me?" -> pa_aggie_what
+    "Cool, do you turn people into frogs?" -> pa_aggie_frogs
+    "You mad old witch, you can't help me." -> pa_aggie_insult
+    "Can you make dyes for me please?" -> pa_aggie_please
+
+pa_aggie_quest:
+  menu "Select an Option"
+    "Can you make skin paste?" -> pa_aggie_paste
+    "What could you make for me?" -> pa_aggie_what
+    "Cool, do you turn people into frogs?" -> pa_aggie_frogs
+    "You mad old witch, you can't help me." -> pa_aggie_insult
+    "Can you make dyes for me please?" -> pa_aggie_please
+
+pa_aggie_what:
+  player "What could you make for me?"
+  npc "I mostly just make what I find pretty. I sometimes make dye for the women's clothes to brighten the place up. I can make red, yellow and blue dyes. If you'd like some, just bring me the appropriate ingredients."
+  goto pa_aggie_dyes
+
+pa_aggie_dyes:
+  menu "Select an Option"
+    "What do you need to make red dye?" -> pa_aggie_red_ask
+    "What do you need to make yellow dye?" -> pa_aggie_yellow_ask
+    "What do you need to make blue dye?" -> pa_aggie_blue_ask
+    "No thanks, I am happy the colour I am." -> pa_aggie_happy
+
+pa_aggie_please:
+  player "Can you make dyes for me please?"
+  npc "What sort of dye would you like? Red, yellow or blue?"
+  menu "Select an Option"
+    "What do you need to make red dye?" -> pa_aggie_red_ask
+    "What do you need to make yellow dye?" -> pa_aggie_yellow_ask
+    "What do you need to make blue dye?" -> pa_aggie_blue_ask
+
+pa_aggie_happy:
+  player "No thanks, I am happy the colour I am."
+  npc "You are easily pleased with yourself then. When you need dyes, come to me."
+  end
+
+pa_aggie_red_ask:
+  player "What do you need to make red dye?"
+  npc "3 lots of redberries and 5 coins to you."
+  menu "Select an Option"
+    "Okay, make me some red dye please." -> pa_aggie_red_ok
+    "I don't think I have all the ingredients yet." -> pa_aggie_ingredients
+    "I can do without dye at that price." -> pa_aggie_price
+    "Where do I get redberries?" -> pa_aggie_where_red
+    "What other colours can you make?" -> pa_aggie_other
+
+pa_aggie_yellow_ask:
+  player "What do you need to make yellow dye?"
+  npc "Yellow is a strange colour to get, comes from onion skins. I need 2 onions and 5 coins to make yellow dye."
+  menu "Select an Option"
+    "Okay, make me some yellow dye please." -> pa_aggie_yellow_ok
+    "I don't think I have all the ingredients yet." -> pa_aggie_ingredients
+    "I can do without dye at that price." -> pa_aggie_price
+    "Where do I get onions?" -> pa_aggie_where_yellow
+    "What other colours can you make?" -> pa_aggie_other
+
+pa_aggie_blue_ask:
+  player "What do you need to make blue dye?"
+  npc "2 woad leaves and 5 coins to you."
+  menu "Select an Option"
+    "Okay, make me some blue dye please." -> pa_aggie_blue_ok
+    "I don't think I have all the ingredients yet." -> pa_aggie_ingredients
+    "I can do without dye at that price." -> pa_aggie_price
+    "Where do I get woad leaves?" -> pa_aggie_where_blue
+    "What other colours can you make?" -> pa_aggie_other
+
+pa_aggie_ingredients:
+  player "I don't think I have all the ingredients yet."
+  npc "You know what you need to get, now come back when you have them. Goodbye for now."
+  end
+
+pa_aggie_price:
+  player "I can do without dye at that price."
+  npc "That's your choice, but I would think you have killed for less. I can see it in your eyes."
+  end
+
+pa_aggie_where_red:
+  player "Where do I get redberries?"
+  npc "I pick mine from the woods south of Varrock. The food shop in Port Sarim sometimes has some as well."
+  goto pa_aggie_where_more
+
+pa_aggie_where_yellow:
+  player "Where do I get onions?"
+  npc "There are some onions growing on a farm to the East of here, next to the sheep field."
+  goto pa_aggie_where_more
+
+pa_aggie_where_blue:
+  npc "Woad leaves are fairly hard to find. My other customers tell me the chief gardener in Falador grows them."
+  goto pa_aggie_where_more
+
+pa_aggie_where_more:
+  menu "Select an Option"
+    "What other colours can you make?" -> pa_aggie_other
+    "Thanks" -> pa_aggie_thanks
+
+pa_aggie_other:
+  player "What other colours can you make?"
+  npc "Red, yellow and blue. Which one would you like?"
+  goto pa_aggie_dyes
+
+pa_aggie_thanks:
+  player "Thanks."
+  npc "You're welcome!"
+  end
+
+pa_aggie_red_ok:
+  player "Okay, make me some red dye please."
+  ifnot has redberries 3 -> pa_aggie_red_short
+  ifnot has coins 5 -> pa_aggie_poor
+  take coins 5
+  take redberries 3
+  give reddye 1
+  objbox reddye "You hand the berries and payment to Aggie. Aggie takes a red bottle from nowhere and hands it to you."
+  end
+
+pa_aggie_yellow_ok:
+  player "Okay, make me some yellow dye please."
+  ifnot has onion 2 -> pa_aggie_yellow_short
+  ifnot has coins 5 -> pa_aggie_poor
+  take coins 5
+  take onion 2
+  give yellowdye 1
+  objbox yellowdye "You hand the onions and payment to Aggie. Aggie takes a yellow bottle from nowhere and hands it to you."
+  end
+
+pa_aggie_blue_ok:
+  player "Okay, make me some blue dye please."
+  ifnot has woadleaf 2 -> pa_aggie_blue_short
+  ifnot has coins 5 -> pa_aggie_poor
+  take coins 5
+  take woadleaf 2
+  give bluedye 1
+  objbox bluedye "You hand the woad leaves and payment to Aggie. Aggie takes a blue bottle from nowhere and hands it to you."
+  end
+
+pa_aggie_red_short:
+  mesbox "You don't have enough berries to make the red dye."
+  end
+
+pa_aggie_yellow_short:
+  mesbox "You don't have enough onions to make the yellow dye."
+  end
+
+pa_aggie_blue_short:
+  mesbox "You don't have enough woad leaves to make the blue dye."
+  end
+
+pa_aggie_poor:
+  mesbox "You don't have enough coins to pay for the dye!"
+  end
+
+pa_aggie_make:
+  menu "What would you like to make?"
+    "Red dye" -> pa_aggie_make_red
+    "Yellow dye" -> pa_aggie_make_yellow
+    "Blue dye" -> pa_aggie_make_blue
+
+pa_aggie_make_red:
+  ifnot has redberries 3 -> pa_aggie_red_short
+  ifnot has coins 5 -> pa_aggie_poor
+  take coins 5
+  take redberries 3
+  give reddye 1
+  ifnot has redberries 3 -> end
+  ifnot has coins 5 -> end
+  queue 1 pa_aggie_make_red
+  end
+
+pa_aggie_make_yellow:
+  ifnot has onion 2 -> pa_aggie_yellow_short
+  ifnot has coins 5 -> pa_aggie_poor
+  take coins 5
+  take onion 2
+  give yellowdye 1
+  ifnot has onion 2 -> end
+  ifnot has coins 5 -> end
+  queue 1 pa_aggie_make_yellow
+  end
+
+pa_aggie_make_blue:
+  ifnot has woadleaf 2 -> pa_aggie_blue_short
+  ifnot has coins 5 -> pa_aggie_poor
+  take coins 5
+  take woadleaf 2
+  give bluedye 1
+  ifnot has woadleaf 2 -> end
+  ifnot has coins 5 -> end
+  queue 1 pa_aggie_make_blue
+  end
+
+pa_aggie_frogs:
+  player "Cool, do you turn people into frogs?"
+  npc "Oh, not for years, but if you meet a talking chicken, you have probably met the professor in the manor north of here. A few years ago it was flying fish. That machine is a menace."
+  end
+
+pa_aggie_insult:
+  player "You mad old witch, you can't help me."
+  if has coins 101 -> pa_aggie_fine20
+  if has coins 21 -> pa_aggie_fine5
+  if has pot_flour -> pa_aggie_fine_flour
+  npc "You should be careful about insulting a witch. You never know what shape you could wake up in."
+  end
+
+pa_aggie_fine5:
+  npc "Oh, you like to call a witch names do you?"
+  take coins 5
+  objbox coins_250 "Aggie waves her hands about, and you seem to be five coins poorer."
+  npc "That's a fine for insulting a witch. You should learn some respect."
+  end
+
+pa_aggie_fine20:
+  npc "Oh, you like to call a witch names do you?"
+  take coins 20
+  objbox coins_250 "Aggie waves her hands about, and you seem to be 20 coins poorer."
+  npc "That's a fine for insulting a witch. You should learn some respect."
+  end
+
+pa_aggie_fine_flour:
+  npc "Oh, you like to call a witch names do you?"
+  take pot_flour 1
+  objbox pot_flour "Aggie waves her hands about, and you seem to have a pot of flour less."
+  npc "Thank you for your kind present of some flour. I am sure you never meant to insult me."
+  end
+
+pa_aggie_paste:
+  player "Can you make skin paste?"
+  if has ashes & has pot_flour & has bucket_water & has redberries -> pa_aggie_has
+  if has ashes & has pot_flour & has jug_water & has redberries -> pa_aggie_has
+  npc "Why, it's one of my most popular potions! Lots of people around here like to pretty their faces up a bit. I can make it for you if you get me what's needed."
+  player "What do you need?"
+  npc "Well dearie, you need a base for the paste. That's a mix of ash, flour and water. Then you need redberries to colour it as you want. Bring me those four items and I will make you some."
+  end
+
+pa_aggie_has:
+  npc "Yes I can. I see you already have the ingredients. Would you like me to mix some for you now?"
+  menu "Select an Option"
+    "Yes please. Mix me some skin paste." -> pa_aggie_mix
+    "No thank you. I don't need any skin paste right now." -> pa_aggie_no
+
+pa_aggie_no:
+  player "No thank you. I don't need any skin paste right now."
+  npc "Okay dearie, that's always your choice."
+  end
+
+pa_aggie_mix:
+  player "Yes please. Mix me some skin paste."
+  npc "That should be simple. Hand the things to Aggie then."
+  take ashes 1
+  take pot_flour 1
+  take redberries 1
+  if has bucket_water -> pa_aggie_bucket
+  take jug_water 1
+  goto pa_aggie_brew
+
+pa_aggie_bucket:
+  take bucket_water 1
+  goto pa_aggie_brew
+
+pa_aggie_brew:
+  mesbox "You hand the ash, flour, water and redberries to Aggie. She tips the ingredients into a cauldron and mutters some words."
+  npc "Tourniquet, Fenderbaum, Tottenham, Marshmallow, Marblearch."
+  give skinpaste 1
+  objbox skinpaste "Aggie hands you the skin paste."
+  npc "There you go dearie. That will make you look good at the Varrock dances."
+  end
+
+pa_ned_other:
+  player "Could you make other things apart from rope?"
+  npc "I'm sure I can. What are you thinking of?"
+  menu "Select an Option"
+    "Could you knit me a sweater?" -> pa_ned_sweater
+    "How about some sort of wig?" -> pa_ned_wig
+    "Could you repair the arrow holes in the back of my shirt?" -> pa_ned_shirt
+    "Actually, I don't need anything." -> pa_ned_nothing
+
+pa_ned_sweater:
+  player "Could you knit me a sweater?"
+  npc "Do I look like a member of a sewing circle? Be off wi' you. I have fought monsters that would turn your hair blue."
+  npc "I don't need to be laughed at just 'cos I'm getting a bit old."
+  end
+
+pa_ned_wig:
+  player "How about some sort of wig?"
+  npc "Well... that's an interesting thought. Yes, I think I could do something. Give me three balls of wool and I might be able to do it."
+  if has ball_of_wool 3 -> pa_ned_wig_menu
+  player "Great, I will get some. I think a wig would be useful."
+  end
+
+pa_ned_wig_menu:
+  menu "Select an Option"
+    "I have them here. Please make me a wig." -> pa_ned_wig_make
+    "Actually, I don't need one right now." -> pa_ned_wig_no
+
+pa_ned_wig_make:
+  player "I have them here. Please make me a wig."
+  npc "Okay, I'll have a go."
+  take ball_of_wool 3
+  give plainwig 1
+  objbox plainwig "Ned gives you a pretty good wig."
+  npc "Here you go. How's that for a quick effort? Not bad I think!"
+  player "Thanks Ned. There's more to you than meets the eye."
+  end
+
+pa_ned_wig_no:
+  player "Actually, I don't need one right now."
+  npc "Fair enough."
+  end
+
+pa_ned_shirt:
+  player "Could you repair the arrow holes in the back of my shirt?"
+  npc "Ah yes, it's a tough world these days. There's a few brave enough to attack from ten metres away."
+  mesbox "Ned pulls out a needle and attacks your shirt."
+  npc "There you go, good as new."
+  player "Thanks Ned. Maybe next time they will attack me face to face."
+  end
+
+pa_ned_nothing:
+  player "Actually, I don't need anything."
+  end
+
+pa_dye_wig:
+  take yellowdye 1
+  take plainwig 1
+  give blondwig 1
+  end
+
+pa_keli:
+  if var progress == 40 & has rope -> pa_keli_tie
+  if var pa_keli_join == 1 -> pa_keli_again
+  player "Are you the famous Lady Keli? Leader of the toughest gang of bandits around?"
+  npc "Yes, I am Keli. You've heard of me then?"
+  menu "Select an Option"
+    "Heard of you? You're famous in Gielinor!" -> pa_keli_famous
+    "I've heard rumours that you kill people." -> pa_keli_rumours
+    "No, I've never really heard of you." -> pa_keli_never
+
+pa_keli_famous:
+  player "Heard of you? You're famous in Gielinor!"
+  goto pa_keli_famous_reply
+
+pa_keli_famous_reply:
+  npc "That's very kind of you to say. Reputations are not easily earned. I have managed to succeed where many fail."
+  goto pa_keli_main_menu
+
+pa_keli_main_menu:
+  menu "Select an Option"
+    "What's your latest plan then?" -> pa_keli_plan
+    "You must have trained a lot for this work." -> pa_keli_trained
+    "I shouldn't disturb someone as tough as you." -> pa_keli_disturb
+
+pa_keli_rumours:
+  player "I've heard rumours that you kill people."
+  npc "There's always someone ready to spread rumours. I hear all sort of ridiculous things these days."
+  goto pa_keli_main_menu
+
+pa_keli_never:
+  player "No, I've never really heard of you."
+  npc "You must be new around here then. Everyone knows of Lady Keli and her prowess with a sword."
+  menu "Select an Option"
+    "No, still doesn't ring a bell." -> pa_keli_bell
+    "Actually, I have heard of you. You're famous in Gielinor!" -> pa_keli_actually
+    "You must have trained a lot for this work." -> pa_keli_trained
+    "I shouldn't disturb someone as tough as you." -> pa_keli_disturb
+
+pa_keli_actually:
+  player "Actually, I have heard of you. You're famous in Gielinor!"
+  goto pa_keli_famous_reply
+
+pa_keli_bell:
+  player "No, still doesn't ring a bell."
+  npc "Well, you know of me now. You should also know that I will wring your neck if you don't show some respect."
+  menu "Select an Option"
+    "I don't show respect to killers and hoodlums." -> pa_keli_hoodlums
+    "What's your latest plan then?" -> pa_keli_plan
+    "You must have trained a lot for this work." -> pa_keli_trained
+    "I shouldn't disturb someone as tough as you." -> pa_keli_disturb
+
+pa_keli_hoodlums:
+  player "I don't show respect to killers and hoodlums."
+  npc "You should, you really should. I am wealthy enough to place a bounty on your head, or I could just remove your head myself. Luckily, I am too busy to deal with the likes of you, so clear off!"
+  end
+
+pa_keli_trained:
+  player "You must have trained a lot for this work."
+  npc "I have used a sword since I was a girl. My first kill was before I was even six years old."
+  menu "Select an Option"
+    "What's your latest plan then?" -> pa_keli_plan
+    "I shouldn't disturb someone as tough as you." -> pa_keli_disturb
+
+pa_keli_disturb:
+  player "I shouldn't disturb someone as tough as you."
+  npc "Yes, I am very busy. Goodbye."
+  end
+
+pa_keli_plan:
+  player "What's your latest plan then?"
+  npc "Why do you want to know?"
+  player "Well I was actually hoping to join your group."
+  npc "Join us? Interesting... I suppose you do look the type."
+  set pa_keli_join 1
+  npc "You'll of course need to properly prove yourself before we let you join us. However, what I can tell you is that we currently have a very valuable prisoner. If all goes well, he will make us very rich."
+  goto pa_keli_prisoner_menu
+
+pa_keli_again:
+  player "Hello again!"
+  npc "Oh, it's you. What do you want?"
+  player "I was hoping we could talk more about your prisoner."
+  npc "Until you join us, I can say little. What I can tell you is that he is very valuable. If all goes well, he will make us very rich."
+  goto pa_keli_prisoner_menu
+
+pa_keli_prisoner_menu:
+  menu "Select an Option"
+    "Ah, I see. You must have been very skillful." -> pa_keli_skillful
+    "How do you know someone won't try to free him?" -> pa_keli_free
+    "Well good luck with it." -> pa_keli_luck
+
+pa_keli_skillful:
+  player "Ah, I see. You must have been very skillful."
+  npc "To catch him? Oh yes. We had to grab him without his bodyguards noticing. It was a stroke of genius. Mostly my doing, of course."
+  menu "Select an Option"
+    "How do you know someone won't try to free him?" -> pa_keli_free
+    "Well good luck with it." -> pa_keli_luck
+
+pa_keli_luck:
+  player "Well good luck with it."
+  end
+
+pa_keli_free:
+  player "How do you know someone won't try to free him?"
+  npc "There is no way to release him. The only key to his cell is on a chain around my neck, and the locksmith who made it died very suddenly."
+  npc "There isn't another key like this in the world."
+  menu "Select an Option"
+    "Could I see the key please?" -> pa_keli_see
+    "That is a good way to keep secrets." -> pa_keli_secrets
+    "Well I'll be off. Good luck." -> pa_keli_off
+
+pa_keli_secrets:
+  player "That is a good way to keep secrets."
+  npc "It is the best way I know. Dead men tell no tales."
+  goto pa_keli_prisoner_menu
+
+pa_keli_off:
+  player "Well I'll be off. Good luck."
+  end
+
+pa_keli_see:
+  player "Could I see the key please?"
+  npc "Why?"
+  player "It will be something I can tell my grandchildren, when you are even more famous than you are now."
+  npc "Well I suppose there's no harm in letting you see it. After all, you have no hope of stealing it."
+  objbox princeskey "Keli shows you a small key on a strong looking chain."
+  ifnot has softclay -> pa_keli_thanks
+  if has keyprint -> pa_keli_thanks
+  menu "Select an Option"
+    "Could I touch the key for a moment please?" -> pa_keli_touch
+    "Thank you. I'd better go now." -> pa_keli_thanks
+
+pa_keli_thanks:
+  player "Thank you. I'd better go now."
+  end
+
+pa_keli_touch:
+  player "Could I touch the key for a moment please?"
+  npc "Well... only for a moment then."
+  take softclay 1
+  give keyprint 1
+  objbox keyprint "As you touch the key, you take an imprint of it using your soft clay."
+  player "Thank you so much! You are too kind."
+  npc "You are welcome, but run along now. I will need some time to consider your request to join us."
+  end
+
+pa_keli_tie:
+  player "Hello! I'm here to tie you up!"
+  npc "What?"
+  goto pa_keli_tied
+
+pa_keli_rope:
+  ifnot var progress == 40 -> pa_keli_not_ready
+  goto pa_keli_tied
+
+pa_keli_tied:
+  take rope 1
+  set progress 50
+  mesbox "You overpower Keli, tie her up, and put her in a cupboard."
+  end
+
+pa_keli_not_ready:
+  mesbox "You cannot tie Keli up until you have all equipment and disabled the guard!"
+  end
+
+pa_joe:
+  if var progress == 100 -> pa_joe_after
+  if var progress >= 40 -> pa_joe_drunk
+  ifnot var progress == 30 -> pa_joe_secret
+  player "Hi there."
+  npc "What do you want?"
+  goto pa_joe_menu
+
+pa_joe_secret:
+  player "Hi. Who are you guarding here?"
+  npc "Can't say. It's all very secret. You should get out of here. I am not supposed to talk while I guard."
+  end
+
+pa_joe_menu:
+  menu "Select an Option"
+    "I have some beer here. Fancy one?" -> pa_joe_beer
+    "Tell me about the life of a guard." -> pa_joe_life
+    "What did you want to be when you were a boy?" -> pa_joe_boy
+    "I'd better go." -> pa_joe_go
+
+pa_joe_beer:
+  ifnot has beer -> pa_joe_menu
+  player "I have some beer here. Fancy one?"
+  npc "Ah, that would be lovely. Only one though, just to wet my throat."
+  player "Of course. It must be tough being here without a drink."
+  take beer 1
+  objbox beer "You hand a beer to the guard. He drinks it in seconds."
+  npc "That was perfect! I can't thank you enough."
+  player "How are you? Still okay? Not too drunk?"
+  if has beer 2 -> pa_joe_more
+  npc "No, I don't get drunk from only one drink. I reckon I'd need at least two more for that. Still, thanks for the beer."
+  end
+
+pa_joe_more:
+  player "Would you care for another beer, my friend?"
+  npc "I'd better not. I don't want to be drunk on duty."
+  player "Here, just keep these for later. I hate to see a thirsty guard."
+  take beer 2
+  set progress 40
+  objbox beer "You hand two more beers to the guard. He takes a sip of one, and then he quickly drinks them both."
+  npc "Franksh! That wash jusht what I need to shtay on guard. No more beersh, I don't want to get drunk."
+  end
+
+pa_joe_life:
+  player "Tell me about the life of a guard."
+  npc "Well, the hours are good, but most of those hours are a drag."
+  npc "Sometimes I wonder if I should have spent more time learning when I was a young boy. Maybe I wouldn't be here now, scared of Keli."
+  menu "Select an Option"
+    "What did you want to be when you were a boy?" -> pa_joe_boy
+    "I'd better go." -> pa_joe_go
+
+pa_joe_boy:
+  player "What did you want to be when you were a boy?"
+  npc "Well, I loved to sit by the lake, with my toes in the water. I'd shoot the fish with my bow and arrow."
+  player "That's a strange hobby for a boy."
+  npc "It kept us from goblin hunting, which was what most boys did."
+  npc "Hang on... Why do you ask? What do you want?"
+  menu "Select an Option"
+    "Hey, chill out. I won't cause you trouble." -> pa_joe_chill
+    "Tell me about the life of a guard." -> pa_joe_life
+    "I'd better go." -> pa_joe_go
+
+pa_joe_chill:
+  player "Hey, chill out. I won't cause you trouble."
+  npc "Sorry, it's hard to relax when I'm on duty. Stress of the job, and all."
+  player "So why do you do it?"
+  npc "There's good money in it, and some of the shouting I rather like."
+  npc "RESISTANCE IS USELESS!"
+  menu "Select an Option"
+    "So what do you buy with your great wages?" -> pa_joe_wages
+    "Tell me about the life of a guard." -> pa_joe_life
+    "Would you be interested in making a little more money?" -> pa_joe_money
+    "I'd better go." -> pa_joe_go
+
+pa_joe_wages:
+  player "So what do you buy with your great wages?"
+  npc "Really, after working here, there's only time for a drink or three. All us guards go to the same pub and drink ourselves stupid."
+  npc "It's what I enjoy these days. I can't resist the sight of a really cold beer."
+  goto pa_joe_menu
+
+pa_joe_money:
+  player "Would you be interested in making a little more money?"
+  npc "What? Are you trying to bribe me? I may not be a great guard, but I am loyal. How dare you try to bribe me!"
+  player "No, no, you've got the wrong idea, totally. I just wondered if you wanted some part-time bodyguard work."
+  npc "Oh... sorry. No, I don't need money. As long as you were not offering me a bribe."
+  goto pa_joe_menu
+
+pa_joe_go:
+  player "I'd better go."
+  npc "Thanks, I appreciate that. Talking on duty can be punished by having your mouth stitched up. These are tough people, make no mistake."
+  end
+
+pa_joe_drunk:
+  npc "Halt! Who goes there?"
+  player "Hello friend. I'm just here to rescue the Prince, if thats okay?"
+  npc "Thatsh a funny joke. You are lucky I'm shober. Go in peace, friend."
+  end
+
+pa_joe_after:
+  npc "Did yoush say something about shome Prince?"
+  player "No."
+  npc "Oh... okay."
+  end
+
+pa_cell_locked:
+  ifnot side north -> pa_cell_pass
+  mes "The door is locked."
+  end
+
+pa_cell:
+  if var progress < 50 -> pa_cell_keli
+  goto pa_cell_pass
+
+pa_cell_pass:
+  pass
+  end
+
+pa_cell_keli:
+  mesbox "You'll need to deal with Lady Keli before freeing the Prince."
+  end
+
+pa_prince:
+  ifnot var progress == 50 -> end
+  player "Prince Ali? I'm here to rescue you."
+  npc "Oh thank goodness! What's your plan?"
+  if has blondwig & has pink_skirt & has skinpaste & has princeskey -> pa_prince_escape
+  player "I've already dealt with Lady Keli and the guard. I'm going to get you a disguise so the guards outside don't spot you leaving. I'll be back once I have it."
+  end
+
+pa_prince_escape:
+  player "Take this disguise. You can use it to get past the guards outside."
+  npc "Thank you, my friend. I must leave you now, but my father will pay you well for this."
+  take blondwig 1
+  take pink_skirt 1
+  take skinpaste 1
+  take princeskey 1
+  set progress 100
+  mesbox "Prince Ali puts on the disguise and uses it to escape."
+  end
+
+# Al Kharid toll gate (wiki Gate (Al Kharid), Transcript:Border Guard): the gate's two-op views (quest progress below 100, the cache
+# multiloc) charge 10 coins, Open through the border guard's dialogue and Pay-toll(10gp) at once; the one-op views from progress 100 pass
+# free on the engine's Open edge. The guards' lines are spoken by the Lumbridge-side guard on both sides.
+pa_toll_talk:
+  player "Can I come through this gate?"
+  npc borderguard1 "You must pay a toll of 10 gold coins to pass."
+  menu
+    "No thank you, I'll walk around." -> pa_toll_no
+    "Who does my money go to?" -> pa_toll_who
+    "Yes, ok." -> pa_toll_yes
+
+pa_toll_no:
+  player "No, thank you. I'll walk around."
+  npc borderguard1 "Ok suit yourself."
+  end
+
+pa_toll_who:
+  player "Who does my money go to?"
+  npc borderguard1 "The money goes to the city of Al-Kharid."
+  end
+
+pa_toll_yes:
+  player "Yes, ok."
+  ifnot has coins 10 -> pa_toll_broke
+  mesbox "You pay the guard."
+  goto pa_toll_pay
+
+pa_toll_broke:
+  player "Oh dear, I don't actually seem to have enough money."
+  end
+
+pa_toll_pay:
+  ifnot has coins 10 -> end
+  take coins 10
+  pass
+  end

@@ -1,0 +1,521 @@
+# Jarvald's boat between Rellekka and Waterbirth Island (wiki Jarvald: 1000 coins a trip before The Fremennik Trials, free after; wiki
+# Transcript:Jarvald for the lines). The Rellekka Jarvald is multinpc viking_dagganoth_cave_ferryman_rellekka on varbit
+# dag_island_quick_travel (osrs-dumps rev 241 dump.npc, dump.varbit: dagganoth_area_project bit 13): 0 shows the Talk-to only view, 1 the
+# view with the Waterbirth Island op. The island Jarvald's Rellekka op is a plain npc travel edge. Landings: shortest-path boats.tsv.
+# Not built: the varbit's source in the game (here the first sail sets it), the Fremennik name (lostcity's roll-0 name, Raklak), the
+# armour-component lines, the Fremennik Exiles exile lines, and the line for a fare the agent cannot pay (unsourced, here the dialogue ends).
+# The dungeon: the island's cave entrance (dagannoth_caveentrance_rock, Enter) leads down to the rocky steps (dagannoth_rocky_steps, Climb)
+# in the main cavern (wiki Waterbirth Island Dungeon). The three pressure doors (dagannoth_pressure_door/2/3 at x=2491) open into
+# dagannoth_pressure_open for 30 ticks unconditionally from the east, or from the west when both pads (x=2490, y and y+2) hold an alive
+# agent or a dropped pet rock (vt_useless_rock). The three door-supports (dagannoth_weak_door_south/west/north) are destroyed at range from
+# another path (or all three at once via a rune thrownaxe special attack on the west support), clearing their dagcave_invisibleblocking
+# tiles for 55 ticks. The 85 Agility mountain shortcut leads to dagannoth_caveentrance_ice straight into the central ladder room. Sublevels
+# 2-5 ladders (dagexp_ladder1..34), the 81 Agility one-way crevice (dagannoth_crevice), the peek root/crack and the Kings' ladder
+# (dagexp_bossroomladder_down_normal -> Standard 2900,4449,0 / Slayer 2900,4385,0, dagexp_bossroomladder_up -> 1912,4367,0) open full
+# traversal to the Dagannoth Kings and back out.
+
+area wb_sup_north 2540 10146 2555 10160 0
+area wb_sup_west 2528 10140 2542 10146 0
+area wb_sup_south 2540 10128 2555 10140 0
+
+on talk viking_dagganoth_cave_ferryman_1op -> jv_talk
+on talk viking_dagganoth_cave_ferryman_island -> jv_talk
+on opnpc viking_dagganoth_cave_ferryman_island "Waterbirth Island" -> jv_quick
+on talk viking_dagganoth_cave_waterbirth_island -> jv_island
+on oploc dagannoth_caveentrance_rock "Enter" -> wb_cave_in
+on oploc dagannoth_rocky_steps "Climb" -> wb_cave_out
+on oploc dagannoth_caveentrance_ice "Enter" -> wb_ice_in
+on oploc dagannoth_pressure_door "Open" -> wb_door_n
+on oploc dagannoth_pressure_door2 "Open" -> wb_door_m
+on oploc dagannoth_pressure_door3 "Open" -> wb_door_s
+on opnpc dagannoth_weak_door_north "Destroy" ap -> wb_sup_n
+on opnpc dagannoth_weak_door_west "Destroy" ap -> wb_sup_w
+on opnpc dagannoth_weak_door_south "Destroy" ap -> wb_sup_s
+on oploc dagannoth_ladder_base_ext2 "Climb" -> wb_iron_menu
+on oploc dagannoth_ladder_base_ext2 "Climb-up" -> wb_iron_up
+on oploc dagannoth_ladder_base_ext2 "Climb-down" -> wb_iron_down
+on oploc dagexp_entrance_ladder "Climb-up" -> wb_ice_in
+on oploc dagexp_exit_ladder "Climb-up" -> wb_lighthouse_out
+on oploc dagexp_ladder1 "Climb-down" -> wb_l1
+on oploc dagexp_ladder2 "Climb-up" -> wb_l2
+on oploc dagexp_ladder3 "Climb-down" -> wb_l3
+on oploc dagexp_ladder4 "Climb-up" -> wb_l4
+on oploc dagexp_ladder5 "Climb-down" -> wb_l5
+on oploc dagexp_ladder6 "Climb-up" -> wb_l6
+on oploc dagexp_ladder7 "Climb-down" -> wb_l7
+on oploc dagexp_ladder8 "Climb-up" -> wb_l8
+on oploc dagexp_ladder9 "Climb-up" -> wb_l9
+on oploc dagexp_ladder10 "Climb-down" -> wb_l10
+on oploc dagexp_ladder11 "Climb-down" -> wb_l11
+on oploc dagexp_ladder12 "Climb-up" -> wb_l12
+on oploc dagexp_ladder13 "Climb-up" -> wb_l13
+on oploc dagexp_ladder14 "Climb-down" -> wb_l14
+on oploc dagexp_ladder15 "Climb-down" -> wb_l15
+on oploc dagexp_ladder16 "Climb-up" -> wb_l16
+on oploc dagexp_ladder17 "Climb-up" -> wb_l17
+on oploc dagexp_ladder18 "Climb-down" -> wb_l18
+on oploc dagexp_ladder19 "Climb-down" -> wb_l19
+on oploc dagexp_ladder20 "Climb-up" -> wb_l20
+on oploc dagexp_ladder21 "Climb-down" -> wb_l21
+on oploc dagexp_ladder22 "Climb-up" -> wb_l22
+on oploc dagexp_ladder23 "Climb-up" -> wb_l23
+on oploc dagexp_ladder24 "Climb-down" -> wb_l24
+on oploc dagexp_ladder25 "Climb-up" -> wb_l25
+on oploc dagexp_ladder26 "Climb-down" -> wb_l26
+on oploc dagexp_ladder27 "Climb-down" -> wb_l27
+on oploc dagexp_ladder28 "Climb-up" -> wb_l28
+on oploc dagexp_ladder29 "Climb-down" -> wb_l29
+on oploc dagexp_ladder30 "Climb-up" -> wb_l30
+on oploc dagexp_ladder31 "Climb-down" -> wb_l31
+on oploc dagexp_ladder32 "Climb-up" -> wb_l32
+on oploc dagexp_ladder33 "Climb-down" -> wb_l33
+on oploc dagexp_ladder34 "Climb-up" -> wb_l34
+on oploc dagannoth_crevice "Squeeze-Through" at 1853 4406 3 -> wb_crevice_in
+on oploc dagannoth_crevice "Squeeze-Through" at 1861 4406 1 -> wb_crevice_back
+on oploc dk_peek_root "Step-over" -> wb_peek_root
+on oploc dk_peek_crack "Peek" -> wb_peek_crack
+on oploc dagexp_bossroomladder_down_normal "Standard" -> wb_dk_standard
+on oploc dagexp_bossroomladder_down_normal "Slayer" -> wb_dk_slayer
+on oploc dagexp_bossroomladder_down_normal "Peek" -> wb_dk_peek
+on oploc dagexp_bossroomladder_up "Climb-up" -> wb_dk_up
+
+wb_cave_in:
+  tele 2442 10147 0
+  end
+
+wb_cave_out:
+  tele 2521 3736 0
+  end
+
+wb_ice_in:
+  tele 2545 10143 0
+  end
+
+wb_door_n:
+  if side east -> wb_door_n_open
+  if agent_at 2490 10162 0 -> wb_door_n_p2
+  if obj_at vt_useless_rock 2490 10162 0 -> wb_door_n_p2
+  mes "You cannot see a way to open this door..."
+  end
+
+wb_door_n_p2:
+  if agent_at 2490 10164 0 -> wb_door_n_open
+  if obj_at vt_useless_rock 2490 10164 0 -> wb_door_n_open
+  mes "You cannot see a way to open this door..."
+  end
+
+wb_door_n_open:
+  locchange dagannoth_pressure_door dagannoth_pressure_open 4 30
+  end
+
+wb_door_m:
+  if side east -> wb_door_m_open
+  if agent_at 2490 10146 0 -> wb_door_m_p2
+  if obj_at vt_useless_rock 2490 10146 0 -> wb_door_m_p2
+  mes "You cannot see a way to open this door..."
+  end
+
+wb_door_m_p2:
+  if agent_at 2490 10148 0 -> wb_door_m_open
+  if obj_at vt_useless_rock 2490 10148 0 -> wb_door_m_open
+  mes "You cannot see a way to open this door..."
+  end
+
+wb_door_m_open:
+  locchange dagannoth_pressure_door2 dagannoth_pressure_open 4 30
+  end
+
+wb_door_s:
+  if side east -> wb_door_s_open
+  if agent_at 2490 10130 0 -> wb_door_s_p2
+  if obj_at vt_useless_rock 2490 10130 0 -> wb_door_s_p2
+  mes "You cannot see a way to open this door..."
+  end
+
+wb_door_s_p2:
+  if agent_at 2490 10132 0 -> wb_door_s_open
+  if obj_at vt_useless_rock 2490 10132 0 -> wb_door_s_open
+  mes "You cannot see a way to open this door..."
+  end
+
+wb_door_s_open:
+  locchange dagannoth_pressure_door3 dagannoth_pressure_open 4 30
+  end
+
+wb_sup_n:
+  if in wb_sup_north -> wb_sup_blocked
+  goto wb_sup_go
+
+wb_sup_w:
+  if in wb_sup_west -> wb_sup_blocked
+  goto wb_sup_go
+
+wb_sup_s:
+  if in wb_sup_south -> wb_sup_blocked
+  goto wb_sup_go
+
+wb_sup_blocked:
+  mes "The door is propped securely shut from this side..."
+  end
+
+wb_sup_go:
+  ifnot near 10 -> wb_sup_ap
+  wbsupport
+  end
+
+wb_sup_ap:
+  aprange 10
+  end
+
+wb_iron_menu:
+  menu "Select an Option"
+    "Climb Up." -> wb_iron_up
+    "Climb Down." -> wb_iron_down
+
+wb_iron_up:
+  tele 2544 3741 0
+  end
+
+wb_iron_down:
+  tele 1799 4406 3
+  end
+
+wb_lighthouse_out:
+  ifnot status quest_horrorfromthedeep done -> end
+  tele 2515 10001 0
+  end
+
+wb_l1:
+  tele 1810 4405 2
+  end
+
+wb_l2:
+  tele 1807 4405 3
+  end
+
+wb_l3:
+  tele 1822 4404 2
+  end
+
+wb_l4:
+  tele 1825 4404 3
+  end
+
+wb_l5:
+  tele 1834 4387 2
+  end
+
+wb_l6:
+  tele 1834 4390 3
+  end
+
+wb_l7:
+  tele 1809 4394 1
+  end
+
+wb_l8:
+  tele 1812 4394 2
+  end
+
+wb_l9:
+  tele 1799 4386 2
+  end
+
+wb_l10:
+  tele 1799 4389 1
+  end
+
+wb_l11:
+  tele 1799 4382 1
+  end
+
+wb_l12:
+  tele 1796 4382 2
+  end
+
+wb_l13:
+  tele 1800 4369 2
+  end
+
+wb_l14:
+  tele 1803 4369 1
+  end
+
+wb_l15:
+  tele 1828 4362 1
+  end
+
+wb_l16:
+  tele 1825 4362 2
+  end
+
+wb_l17:
+  tele 1863 4373 2
+  end
+
+wb_l18:
+  tele 1863 4370 1
+  end
+
+wb_l19:
+  tele 1864 4390 1
+  end
+
+wb_l20:
+  tele 1864 4387 2
+  end
+
+wb_l21:
+  tele 1890 4409 0
+  end
+
+wb_l22:
+  tele 1890 4406 1
+  end
+
+wb_l23:
+  tele 1957 4373 1
+  end
+
+wb_l24:
+  tele 1957 4370 0
+  end
+
+wb_l25:
+  tele 1824 4379 3
+  end
+
+wb_l26:
+  tele 1824 4382 2
+  end
+
+wb_l27:
+  tele 1838 4374 2
+  end
+
+wb_l28:
+  tele 1838 4377 3
+  end
+
+wb_l29:
+  tele 1850 4384 1
+  end
+
+wb_l30:
+  tele 1850 4387 2
+  end
+
+wb_l31:
+  tele 1932 4377 1
+  end
+
+wb_l32:
+  tele 1932 4380 2
+  end
+
+wb_l33:
+  tele 1960 4391 2
+  end
+
+wb_l34:
+  tele 1961 4393 3
+  end
+
+wb_crevice_in:
+  ifnot boosted agility >= 81 -> wb_crevice_low
+  tele 1862 4406 1
+  end
+
+wb_crevice_low:
+  mes "You need an Agility level of 81 to squeeze through this crevice."
+  end
+
+wb_crevice_back:
+  mes "You can't go back through this crevice."
+  end
+
+wb_peek_root:
+  pass
+  end
+
+wb_peek_crack:
+  mes "You peek through the crack."
+  end
+
+wb_dk_standard:
+  tele 2900 4449 0
+  end
+
+wb_dk_slayer:
+  tele 2900 4385 0
+  end
+
+wb_dk_peek:
+  mes "You peek down the ladder."
+  end
+
+wb_dk_up:
+  tele 1912 4367 0
+  end
+
+jv_talk:
+  if status quest_fremenniktrials done -> jv_fremennik
+  npc "What do you want from me outerlander? It is our policy not to associate with those not of our tribe."
+  menu "What would you like to ask about?"
+    "Where is your chieftain?" -> jv_chieftain
+    "What Jarvald is doing." -> jv_doing
+    "Nothing" -> jv_nothing
+
+jv_chieftain:
+  player "Where is your chieftain? I find it highly discriminatory to refuse to talk to someone on the grounds that they are not part of your tribe."
+  npc "I don't rightly understand your speech outerlander, but my loyalty is with Chieftain Brundt."
+  npc "He resides in our longhall; it is the large building over there, you should speak to him for he speaks for us all."
+  end
+
+jv_doing:
+  player "So what are you doing here?"
+  npc "This should not concern you, outerlander. I am awaiting other Fremenniks to join me on an expedition to Waterbirth Island."
+  goto jv_doing_menu
+
+jv_doing_menu:
+  menu "Select an Option"
+    "Waterbirth Island?" -> jv_island_what
+    "Can I come?" -> jv_come
+    "Nice hat!" -> jv_hat
+    "Ok, 'bye." -> jv_bye
+
+jv_island_what:
+  npc "It is a small crescent-shaped island just north-west of here, outerlander."
+  npc "We have many legends about it, such as the tale of the broken sky, and the day of the green seas."
+  npc "The reason I am travelling there is more serious Fremennik business, however. I doubt an outerlander would be interested."
+  goto jv_doing_menu
+
+jv_come:
+  player "Can I come?"
+  npc "An outerlander join us on an honoured hunt???"
+  npc "Well.... I guess... I might be able to allow you to join us, although it is a breach of many of our customs..."
+  player "Oh, pleeeeease? I really LOVE killing stuff!"
+  npc "Well... I remain unconvinced that it would be wise to allow an outerlander to join us in such dangerous battle, but your enthusiasm seems genuine enough..."
+  npc "I will allow you to escort us, but you must pay me a sum of money first."
+  player "What? That's outrageous, why charge me money? And, uh, how much does it cost me?"
+  npc "Ah, the outerlanders have stolen from my people for many years, in this way you can help my community with a small amount of money..."
+  npc "Let us say... 1,000 coins. Payable in advance, of course."
+  npc "For this I will take you to Waterbirth Island on my boat, and will bring you back here when you have had your fill of the hunt. Assuming you are still alive to wish to leave, of course."
+  npc "So do you have the 1,000 coins for my service, and are you ready to leave now?"
+  menu "Select an Option"
+    "YES" -> jv_pay
+    "NO" -> jv_no
+
+jv_pay:
+  ifnot has coins 1000 -> end
+  take coins 1000
+  goto jv_sail
+
+jv_no:
+  player "No, actually I have some stuff to do here first."
+  npc "As you wish. Come and see me when your bloodlust needs sating."
+  end
+
+jv_hat:
+  player "Hey, I have to say, that's a fine looking hat you are wearing there."
+  if status quest_fremenniktrials done -> jv_hat_fremennik
+  npc "It is actually a helm, outerlander, but the sentiment is appreciated nonetheless."
+  end
+
+jv_hat_fremennik:
+  npc "Aye, that it is Raklak! Skulgrimen fashioned it for me from the carcass of one of the monsters on Waterbirth Island after our last hunt!"
+  npc "I hope to kill enough creatures to fashion some fine armour as well when next we leave!"
+  goto jv_fremennik_menu
+
+jv_bye:
+  player "Wow, you Fremenniks sure know how to party. Well, see ya around."
+  end
+
+jv_nothing:
+  player "Actually, I don't think I have anything to speak to you about..."
+  end
+
+jv_fremennik:
+  npc "Greetings, Raklak!"
+  npc "So what brings you back to fair Rellekka? It has been too long since you have drunk in the longhall with us and sang of your battles!"
+  menu "Select an Option"
+    "What Jarvald is doing." -> jv_doing_fremennik
+    "Nothing" -> jv_nothing
+
+jv_doing_fremennik:
+  player "So what are you doing here?"
+  npc "You have not heard, Raklak? I am leading an expedition to Waterbirth Island!"
+  goto jv_fremennik_menu
+
+jv_fremennik_menu:
+  menu "Select an Option"
+    "Waterbirth Island?" -> jv_island_fremennik
+    "Can I come?" -> jv_come_fremennik
+    "Nice hat!" -> jv_hat
+    "Ok, 'bye." -> jv_bye
+
+jv_island_fremennik:
+  npc "You have not ever travelled to Waterbirth Island, Raklak? I am surprised, it is a place of outstanding natural beauty."
+  npc "Or at least it used to be! But things have now changed..."
+  player "Changed? How do you mean, changed?"
+  npc "It seems as though the sea-beasts known to us as the dagger-mouths have begun their hatching once again... And there may be others of their ilk there too."
+  player "Dagger-mouths?"
+  npc "Aye, the dagger-mouths! The vile creatures lived near here once, but we had thought them all driven back to the ocean depths many moons past."
+  npc "I can only imagine a dagger-mouth queen has nested somewhere nearby, and spawned her foul brood under the sea once more, and some of them have migrated to fair Waterbirth Island."
+  player "So you're scared they might attack Rellekka?"
+  npc "Scared? Ha ha ha!"
+  npc "You wound us with your questioning, Raklak!"
+  npc "We are glad the dagger-mouths have returned to these shores, for it means we will get the chance to hunt them once again as our ancestors did!"
+  npc "When treated in the correct manner, the creatures' remains can be used to make fine battleworthy armour!"
+  goto jv_fremennik_menu
+
+jv_come_fremennik:
+  player "Can I come?"
+  npc "Of course, Raklak! Your presence is more than welcome on this cull! You wish to leave now?"
+  menu "Select an Option"
+    "YES" -> jv_sail
+    "NO" -> jv_no
+
+jv_quick:
+  if status quest_fremenniktrials done -> jv_sail
+  goto jv_pay
+
+jv_sail:
+  set dag_island_quick_travel 1
+  delay 7
+  tele 2544 3761 0
+  ifnot status quest_fremenniktrials done -> jv_landed_outerlander
+  end
+
+jv_landed_outerlander:
+  npc "I suggest you head to the cave with some urgency outerlander, the cold air out here might be too much for the likes of you..."
+  end
+
+jv_island:
+  if status quest_fremenniktrials done -> jv_island_fremennik_greet
+  npc "Ah, you live yet, outerlander!"
+  npc "Have you had your fill of the hunt and wish to return, or are you still feeling the joy of the cull?"
+  goto jv_island_menu
+
+jv_island_fremennik_greet:
+  npc "Ah, Raklak! Such glorious battle makes you feel glad of life, does it not?"
+  npc "So what say you, stay here for the hunt, or return home to sweet Rellekka to feast and drink with your tribe?"
+  goto jv_island_menu
+
+jv_island_menu:
+  menu "Select an Option"
+    "I wish to return to Rellekka." -> jv_return
+    "I want to stay here." -> jv_stay
+
+jv_return:
+  player "I wish to return to Rellekka."
+  npc "Then let us away; There will be death to bring here another day!"
+  delay 7
+  tele 2621 3683 0
+  end
+
+jv_stay:
+  player "I want to stay here."
+  npc "Ha Ha Ha! A true huntsman at heart!"
+  npc "I myself have killed over a hundred of the dagger- mouths, and did not think it too many!"
+  end

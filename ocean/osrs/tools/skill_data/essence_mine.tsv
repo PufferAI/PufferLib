@@ -1,0 +1,12 @@
+# kind	gameval	view gameval or spotanim height	exit x or spotanim delay	exit y	exit plane	source
+# teleporter: a spawned npc (base gameval) whose view (view gameval) has the Teleport op; its exit is where the mine's portals return the agent
+# (OR essence_mine.toml enum essence_mine_teleporter_exits; spawn: the teleporter's own spawn tile, wiki Portal (Rune essence mine): back to the NPC).
+# portal: exit portal locs placed in the mine (OR EssencePortals onOpLoc1 blankrunestone_exit_portal). spot: the teleport's spotanims (OR RuneEssenceTeleport.kt).
+teleporter	aubury	aubury_3op	3253	3401	0	OR essence_mine.toml npc.aubury 53300553 (x 3253 z 3401)
+teleporter	head_wizard	head_wizard_2op	3105	9572	0	OR essence_mine.toml npc.head_wizard 50881892 (x 3105 z 9572)
+teleporter	guild_wizard	guild_wizard_2op	spawn	-	-	wiki Rune essence mine Transportation: Wizard Distentor (Wizards' Guild)
+teleporter	gnome_brimstail	gnome_brimstail_2op	spawn	-	-	wiki Rune essence mine Transportation: Brimstail (Tree Gnome Stronghold)
+teleporter	ardounge_wizard	cromperty_pre_diary	spawn	-	-	wiki Rune essence mine Transportation: Wizard Cromperty (East Ardougne)
+portal	blankrunestone_exit_portal	-	-	-	-	OR RuneEssenceTeleport.kt onOpLoc1 loc.blankrunestone_exit_portal
+spot	curse_casting	92	0	-	-	OR RuneEssenceTeleport.kt npc.spotanim(curse_casting, height 92) at the cast
+spot	curse_impact	124	15	-	-	OR RuneEssenceTeleport.kt spotanim(curse_impact, delay 15, height 124) on the agent two ticks after the cast and at a portal

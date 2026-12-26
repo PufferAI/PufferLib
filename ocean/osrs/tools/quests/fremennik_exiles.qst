@@ -1,0 +1,703 @@
+# The Fremennik Exiles. Cache dbrow quest_fremennikexiles (varbit vikingexile 0..8, endstate 130, 2 QP,
+# 50,000 Slayer XP, 50,000 Crafting XP, 30,000 Runecraft XP, V's shield, Island of Stone & Jormungand's Prison access,
+# Basilisk Knights -> Basilisk jaw -> Neitiznot faceguard).
+# Prereqs: The Fremennik Isles, Lunar Diplomacy, Mountain Daughter, Heroes' Quest;
+# 65 Crafting, 60 Slayer, 60 Smithing, 60 Fishing, 55 Runecraft.
+# Sources: OSRS Wiki The Fremennik Exiles / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_fremennikexiles
+
+unlock island_of_stone var vikingexile >= 85
+unlock jormungand_prison quest_fremennikexiles
+wear jormungand_prison neitiznot_faceguard
+
+world slayer_mirror_shield viking_shield molten_glass astralrune quest_lunar_magic_bar hammer
+world vt_useless_rock ice_gloves fishing_rod glassblowingpipe keg_of_beer basilisk_jaw fris_kingly_helm coins lunar_seal_of_passage
+
+# ---------- Triggers ----------
+
+on talk vikingexile_brundt_child -> fe_brundt_se
+on talk vikingexile_brundt_child_shield -> fe_brundt_island
+on talk vikingexile_brundt_child_collect -> fe_brundt_island_collect
+on opnpc vikingexile_brundt_child_collect "Collect" -> fe_brundt_island_collect
+
+on oploc viking_sandpit_op "Search" -> fe_sandpit
+on kill vikingexile_youngling -> fe_youngling_killed
+on hitnpc vikingexile_youngling -> fe_basilisk_hit
+on opheld vikingexile_letter "Read" -> fe_read_letter
+on opheld vikingexile_letterreadonly "Read" -> fe_read_letter
+on oploc vikingexile_rocks_op "Search" -> fe_search_rocks
+on oploc vikingexile_boxes_op "Search" -> fe_search_boxes
+on oploc vikingexile_boxes_ballad "Search" -> fe_search_ballad
+on opheld vikingexile_ballad "Read" -> fe_read_ballad
+
+on useloc vikingexile_lunarglass_imbued astral_altar -> fe_astral_glass
+on useloc quest_lunar_magic_bar anvil -> fe_smith_sigil
+on useloc quest_lunar_magic_bar viking_anvil -> fe_smith_sigil
+on useloc vikingexile_v_sigil_unenchanted viking_lake_shrine_altar -> fe_enchant_sigil
+on useloc vt_useless_rock vikingexile_geyser_large_op -> fe_geyser_rock
+on oploc vikingexile_geyser_large_op "Inspect" -> fe_geyser_inspect
+on oploc vikingexile_geyser_small_op "Inspect" -> fe_geyser_small
+
+on useheld vikingexile_lunarglass_enchanted vikingexile_v_sigil_enchanted -> fe_assemble_shield
+on useheld vikingexile_lunarglass_enchanted vikingexile_polishing_rock -> fe_assemble_shield
+on useheld vikingexile_lunarglass_enchanted viking_shield -> fe_assemble_shield
+on useheld vikingexile_v_sigil_enchanted vikingexile_polishing_rock -> fe_assemble_shield
+on useheld vikingexile_v_sigil_enchanted viking_shield -> fe_assemble_shield
+on useheld vikingexile_polishing_rock viking_shield -> fe_assemble_shield
+
+on hitnpc vikingexile_basilisk -> fe_basilisk_hit
+on hitnpc vikingexile_basilisk_huntplayer -> fe_basilisk_hit
+on hitnpc vikingexile_basilisk_superior -> fe_basilisk_hit
+on kill vikingexile_basilisk -> fe_market_basilisk_killed
+on kill vikingexile_basilisk_huntplayer -> fe_market_basilisk_killed
+on kill vikingexile_basilisk_superior -> fe_market_basilisk_killed
+
+on talk haskell_no_travel -> fe_haskell_locked
+on talk haskell_travel -> fe_haskell_rellekka
+on opnpc haskell_travel "Island of Stone" -> fe_sail_island
+on oploc fremennik_boat_stone_travel "Travel" -> fe_sail_island
+on talk haskell_stone -> fe_haskell_stone
+on opnpc haskell_stone "Rellekka" -> fe_sail_rellekka
+on oploc island_of_stone_boat "Travel" -> fe_sail_rellekka
+
+on oploc island_of_stone_cave_closed "Enter" -> fe_cave_puzzle
+on oploc island_of_stone_cave_open "Enter" -> fe_cave_enter
+on oploc island_of_stone_cave_exit "Exit" -> fe_cave_exit
+on oploc vikingexile_prison_steps_bottom "Climb" -> fe_prison_steps
+
+on kill typhor -> fe_typhor_killed
+on hitnpc jormungand -> fe_jormungand_hit
+on kill jormungand -> fe_jormungand_killed
+
+on useheld basilisk_jaw fris_kingly_helm -> fe_craft_faceguard
+on opheld neitiznot_faceguard "Dismantle" -> fe_dismantle_faceguard
+
+# ---------- Brundt in Rellekka Longhall ----------
+
+fe_brundt_start_offer:
+  ifnot status quest_fremennikisles done -> fe_brundt_post_done
+  ifnot status quest_lunardiplomacy done -> fe_brundt_post_done
+  ifnot status quest_mountaindaughter done -> fe_brundt_post_done
+  ifnot status quest_heroes done -> fe_brundt_post_done
+  ifnot stat crafting >= 65 -> fe_brundt_low_stats
+  ifnot stat slayer >= 60 -> fe_brundt_low_stats
+  ifnot stat smithing >= 60 -> fe_brundt_low_stats
+  ifnot stat fishing >= 60 -> fe_brundt_low_stats
+  ifnot stat runecraft >= 55 -> fe_brundt_low_stats
+  npc "Ah, Raklak! A grave disturbance has struck Rellekka. Last night a monstrous beast attacked the northern edge of town near Freygerd's house."
+  npc "I need a trusted Fremennik to investigate the scene and speak with Freygerd. Will you help us?"
+  menu "Start The Fremennik Exiles?"
+    "Yes." -> fe_start_yes
+    "No." -> end
+
+fe_brundt_low_stats:
+  npc "A strange menace threatens Rellekka, Raklak, yet you need 65 Crafting, 60 Slayer, 60 Smithing, 60 Fishing, and 55 Runecraft before I can send you into such danger."
+  end
+
+fe_start_yes:
+  player "Yes, Chieftain. I will investigate at once."
+  set progress 10
+  npc "Good. Go north of the market and speak with Freygerd in the house south of the sandpit. Bring a mirror shield if you have one."
+  end
+
+fe_brundt_active:
+  if var progress == 120 -> fe_brundt_complete
+  if var progress == 70 -> fe_brundt_invasion
+  if var progress == 20 -> fe_brundt_report
+  if var progress == 10 -> fe_brundt_go_freygerd
+  if var progress == 15 -> fe_brundt_go_freygerd
+  if var progress >= 85 -> fe_brundt_go_island
+  npc "Meet me south-east of Rellekka once you are ready to forge V's shield."
+  end
+
+fe_brundt_go_freygerd:
+  npc "Speak with Freygerd in the house north of the market, south of the sandpit, and search the scene for clues."
+  end
+
+fe_brundt_report:
+  player "I spoke with Freygerd and found a basilisk youngling, a venomous fang, a venom gland, and an unsealed letter warning of an exile's return."
+  npc "By the gods... The Jormungand stirs, and the Basilisk Knights march under an ancient Fremennik exile!"
+  npc "This cannot be discussed inside the hall. Meet me on the dirt path south-east of Rellekka at once."
+  set progress 35
+  end
+
+# ---------- Freygerd & Rellekka Investigation ----------
+
+fe_freygerd:
+  if var progress == 20 -> fe_freygerd_done
+  if var progress == 15 -> fe_freygerd_check
+  player "Chieftain Brundt sent me to investigate the disturbance here."
+  npc "Oh, thank goodness! A terrible serpent-like creature tore through the yard last night. I hid indoors until dawn."
+  npc "Please search the sandpit to the north, the rockslide to the west, and the boxes to the south for any clues. Wear a mirror shield in case it is still lurking!"
+  set progress 15
+  end
+
+fe_freygerd_check:
+  if var vikingexile_youngling_killed == 1 & var vikingexile_letter_read == 1 & has vikingexile_fang & has vikingexile_gland -> fe_freygerd_handin
+  npc "Have you searched the sandpit, the rockslide to the west, and the boxes to the south, and read anything you found?"
+  end
+
+fe_freygerd_handin:
+  player "I slew a Basilisk Youngling in the sandpit, read its unsealed letter, and recovered this venomous fang and venom gland."
+  take vikingexile_fang 1
+  take vikingexile_gland 1
+  set vikingexile_freygerd_told 1
+  set progress 20
+  npc "A basilisk in Rellekka?! Take your findings back to Chieftain Brundt in the Longhall immediately!"
+  end
+
+fe_freygerd_done:
+  npc "Please report everything to Chieftain Brundt in the Longhall."
+  end
+
+fe_sandpit:
+  if var progress != 15 -> fe_sandpit_empty
+  if var vikingexile_youngling_killed == 1 -> fe_sandpit_reclaim
+  if npc_near vikingexile_youngling 10 -> fe_sandpit_already
+  set vikingexile_youngling_found 1
+  spawn vikingexile_youngling here
+  mes "A Basilisk Youngling bursts out of the sandpit!"
+  end
+
+fe_sandpit_already:
+  mes "The Basilisk Youngling is already attacking you!"
+  end
+
+fe_sandpit_reclaim:
+  if owns vikingexile_letter -> fe_sandpit_empty
+  ifnot slots >= 1 -> fe_inv_full
+  give vikingexile_letter 1
+  mes "You find the unsealed letter half-buried in the sandpit."
+  end
+
+fe_sandpit_empty:
+  mes "You search the sandpit and find nothing of interest."
+  end
+
+fe_youngling_killed:
+  if var progress != 15 -> end
+  set vikingexile_youngling_killed 1
+  ifnot owns vikingexile_letter -> fe_youngling_letter
+  end
+
+fe_youngling_letter:
+  give vikingexile_letter 1
+  mes "As the Basilisk Youngling falls, you recover an Unsealed letter."
+  end
+
+fe_read_letter:
+  set vikingexile_letter_read 1
+  mesbox "The letter speaks of the Island of Stone, the return of The Jormungand, and an ancient Fremennik exile who vowed vengeance on Rellekka."
+  end
+
+fe_search_rocks:
+  if var progress != 15 -> fe_nothing
+  if has vikingexile_fang -> fe_already_have
+  ifnot slots >= 1 -> fe_inv_full
+  give vikingexile_fang 1
+  objbox vikingexile_fang "You search the rockslide and find a venomous fang."
+  end
+
+fe_search_boxes:
+  if var progress != 15 -> fe_nothing
+  if has vikingexile_gland -> fe_already_have
+  ifnot slots >= 1 -> fe_inv_full
+  give vikingexile_gland 1
+  objbox vikingexile_gland "You search the boxes and find a venom gland."
+  end
+
+fe_search_ballad:
+  if owns vikingexile_ballad -> fe_nothing
+  ifnot slots >= 1 -> fe_inv_full
+  give vikingexile_ballad 1
+  set vikingexile_ballad 1
+  objbox vikingexile_ballad "You find the Ballad of the Basilisk."
+  end
+
+fe_read_ballad:
+  mesbox "The Ballad of the Basilisk recounts how V forged a great mirror-glass shield to stand against The Jormungand."
+  end
+
+fe_basilisk_hit:
+  if worn v_shield -> end
+  if worn slayer_mirror_shield -> end
+  nohit
+  drain attack 5 10
+  drain strength 5 10
+  drain defence 5 10
+  damage 8
+  mes "The basilisk's gaze sears through your eyes! You need a Mirror shield or V's shield!"
+  end
+
+# ---------- Brundt SE of Rellekka & Forging V's Shield ----------
+
+fe_brundt_se:
+  if var progress == 60 -> fe_brundt_se_shield
+  if var progress == 50 -> fe_brundt_se_check
+  if var progress == 35 -> fe_brundt_se_brief
+  npc "Return to the Longhall, Raklak."
+  end
+
+fe_brundt_se_brief:
+  player "Chieftain, what is this legend of The Jormungand?"
+  npc "Centuries ago, our hero V forged a mirror-plated shield strong enough to withstand The Jormungand's petrifying gaze. A regular mirror shield will shatter before its might."
+  npc "To recreate V's shield, you must gather four components and combine them with a glassblowing pipe:"
+  npc "First, a Fremennik shield. Second, Lunar glass: have Baba Yaga imbue molten glass, then infuse it at the Astral Altar with 100 astral runes."
+  npc "Third, V's sigil: smith three lunar bars on an anvil and enchant the sigil at Fossegrimen's Strange Altar."
+  npc "Fourth, a polishing rock: drop a pet rock into the large geyser north of the Mountain Camp, consult Peer the Seer, and fish it back out wearing ice gloves."
+  set vikingexile_shield_info 1
+  set vikingexile_glass_info 1
+  set vikingexile_sigil_info 1
+  set progress 50
+  end
+
+fe_brundt_se_check:
+  if has v_shield -> fe_brundt_se_advance
+  if worn v_shield -> fe_brundt_se_advance
+  goto fe_brundt_se_remind
+
+fe_brundt_se_remind:
+  npc "Assemble V's shield from a Fremennik shield, Lunar glass, an enchanted V sigil, and a polishing rock using a glassblowing pipe, then bring it to me."
+  end
+
+fe_brundt_se_advance:
+  set progress 60
+  goto fe_brundt_se_shield
+
+fe_brundt_se_shield:
+  ifnot owns v_shield -> fe_brundt_se_remind
+  player "I have forged V's shield, Chieftain!"
+  npc "Magnificent! Just like the tales of old! Hurry back to the Longhall with two kegs of beer for our warriors; the basilisks are massing outside Rellekka!"
+  set progress 70
+  end
+
+# ---------- Component 2: Lunar Glass (Baba Yaga + Astral Altar) ----------
+
+fe_baba_glass:
+  player "Baba Yaga, can you imbue this molten glass with lunar magic for V's shield?"
+  ifnot has molten_glass -> fe_baba_need_glass
+  take molten_glass 1
+  give vikingexile_lunarglass_imbued 1
+  set vikingexile_glass_info 2
+  objbox vikingexile_lunarglass_imbued "Baba Yaga swirls the molten glass in moonfire, turning it into Molten glass (i)."
+  npc "Take that to the Astral Altar with 100 astral runes to complete the Lunar glass."
+  end
+
+fe_baba_need_glass:
+  npc "Bring me some molten glass if you want me to imbue it."
+  end
+
+fe_astral_glass:
+  if var progress < 50 -> fe_nothing
+  ifnot stat runecraft >= 55 -> fe_rc_low
+  ifnot has astralrune 100 -> fe_need_astrals
+  take vikingexile_lunarglass_imbued 1
+  take astralrune 100
+  give vikingexile_lunarglass_enchanted 1
+  xp runecraft 1000
+  objbox vikingexile_lunarglass_enchanted "You channel 100 astral runes through the Astral Altar, crystallising the glass into Lunar glass."
+  end
+
+fe_rc_low:
+  mes "You need 55 Runecraft to infuse the Lunar glass at the Astral Altar."
+  end
+
+fe_need_astrals:
+  mes "You need 100 astral runes to infuse the Molten glass (i) at the Astral Altar."
+  end
+
+# ---------- Component 3: V Sigil (Anvil + Fossegrimen) ----------
+
+fe_smith_sigil:
+  if var progress < 50 -> fe_smith_pass
+  if var progress >= 60 -> fe_smith_pass
+  ifnot stat smithing >= 60 -> fe_smith_low
+  ifnot has hammer -> fe_need_hammer
+  ifnot has quest_lunar_magic_bar 3 -> fe_need_bars
+  take quest_lunar_magic_bar 3
+  give vikingexile_v_sigil_unenchanted 1
+  xp smithing 1000
+  objbox vikingexile_v_sigil_unenchanted "You hammer the three lunar bars into the shape of V's sigil."
+  end
+
+fe_smith_pass:
+  fallthrough
+  end
+
+fe_smith_low:
+  mes "You need 60 Smithing to forge V's sigil."
+  end
+
+fe_need_hammer:
+  mes "You need a hammer to smith V's sigil."
+  end
+
+fe_need_bars:
+  mes "You need 3 lunar bars to smith V's sigil."
+  end
+
+fe_enchant_sigil:
+  if var progress < 50 -> fe_nothing
+  take vikingexile_v_sigil_unenchanted 1
+  give vikingexile_v_sigil_enchanted 1
+  npc viking_lake_spirit "The power of V endures. I bless this sigil against the serpent's gaze."
+  objbox vikingexile_v_sigil_enchanted "Fossegrimen enchants the sigil into V sigil (e)."
+  end
+
+# ---------- Component 4: Polishing Rock (Geyser + Peer the Seer) ----------
+
+fe_geyser_rock:
+  if var progress != 50 -> fe_nothing
+  if var vikingexile_rock_info >= 1 -> fe_geyser_already_in
+  menu "Drop your Pet rock into the steaming geyser?"
+    "It's for the good of the Province!" -> fe_geyser_drop
+    "No way!" -> end
+
+fe_geyser_drop:
+  take vt_useless_rock 1
+  set vikingexile_rock_info 1
+  mes "You drop your pet rock into the large geyser. The boiling mineral water begins to polish it smooth, but it is far too hot to touch."
+  mes "Perhaps Peer the Seer in Rellekka knows how to retrieve it."
+  end
+
+fe_geyser_already_in:
+  mes "Your pet rock is already sitting at the bottom of the geyser."
+  end
+
+fe_peer_rock:
+  player "Peer, I dropped my pet rock into the geyser north of the Mountain Camp to make a polishing rock. How do I get it out?"
+  npc "The mineral steam will sear bare flesh, Raklak. Put on a pair of Ice gloves and pull it out with a fishing rod!"
+  set vikingexile_rock_info 2
+  end
+
+fe_geyser_inspect:
+  if var progress != 50 -> fe_geyser_hot
+  if var vikingexile_rock_gone == 1 -> fe_geyser_reclaim
+  if var vikingexile_rock_info == 0 -> fe_geyser_need_petrock
+  if var vikingexile_rock_info == 1 -> fe_geyser_need_peer
+  ifnot stat fishing >= 60 -> fe_fish_low
+  ifnot has fishing_rod -> fe_need_rod
+  ifnot worn ice_gloves -> fe_need_ice_gloves
+  ifnot slots >= 1 -> fe_inv_full
+  set vikingexile_rock_gone 1
+  give vikingexile_polishing_rock 1
+  xp fishing 1000
+  objbox vikingexile_polishing_rock "Wearing your ice gloves, you hook the gleaming Polishing rock from the geyser."
+  end
+
+fe_geyser_reclaim:
+  if owns vikingexile_polishing_rock -> fe_geyser_hot
+  ifnot worn ice_gloves -> fe_need_ice_gloves
+  ifnot has fishing_rod -> fe_need_rod
+  ifnot slots >= 1 -> fe_inv_full
+  give vikingexile_polishing_rock 1
+  objbox vikingexile_polishing_rock "You fish another Polishing rock from the geyser."
+  end
+
+fe_geyser_need_petrock:
+  mes "The geyser boils with mineral-rich water. You could drop a pet rock into it."
+  end
+
+fe_geyser_need_peer:
+  mes "The rock is gleaming inside the boiling geyser, but it is far too hot. Speak to Peer the Seer in Rellekka."
+  end
+
+fe_geyser_hot:
+  mes "Scalding steam erupts from the geyser."
+  end
+
+fe_geyser_small:
+  mes "This geyser is too small to polish a rock properly. Try the large geyser nearby."
+  end
+
+fe_fish_low:
+  mes "You need 60 Fishing to hook the polishing rock from the geyser."
+  end
+
+fe_need_rod:
+  mes "You need a fishing rod to pull the polishing rock out of the geyser."
+  end
+
+fe_need_ice_gloves:
+  mes "The rock is scalding hot! Equip Ice gloves before fishing it from the geyser."
+  end
+
+# ---------- Assemble V's Shield ----------
+
+fe_assemble_shield:
+  if var progress < 50 -> fe_nothing
+  ifnot stat crafting >= 65 -> fe_craft_low
+  ifnot has glassblowingpipe -> fe_need_pipe
+  ifnot has viking_shield -> fe_need_parts
+  ifnot has vikingexile_lunarglass_enchanted -> fe_need_parts
+  ifnot has vikingexile_v_sigil_enchanted -> fe_need_parts
+  ifnot has vikingexile_polishing_rock -> fe_need_parts
+  take viking_shield 1
+  take vikingexile_lunarglass_enchanted 1
+  take vikingexile_v_sigil_enchanted 1
+  take vikingexile_polishing_rock 1
+  give v_shield 1
+  set vikingexile_shield_given 1
+  xp crafting 1500
+  objbox v_shield "Using the polishing rock and glassblowing pipe, you fuse the Lunar glass and V's sigil onto the Fremennik shield to forge V's shield!"
+  if var progress == 50 -> fe_shield_advance
+  end
+
+fe_shield_advance:
+  set progress 60
+  end
+
+fe_craft_low:
+  mes "You need 65 Crafting to assemble V's shield."
+  end
+
+fe_need_pipe:
+  mes "You need a glassblowing pipe to fuse the Lunar glass onto the shield."
+  end
+
+fe_need_parts:
+  mes "You need a Fremennik shield, Lunar glass, V sigil (e), a Polishing rock, and a glassblowing pipe to assemble V's shield."
+  end
+
+# ---------- Rellekka Market Basilisk Invasion ----------
+
+fe_brundt_invasion:
+  ifnot owns v_shield -> fe_brundt_need_shield
+  if var vikingexile_basilisk_kills >= 3 -> fe_invasion_done
+  ifnot has keg_of_beer 2 -> fe_brundt_need_kegs
+  take keg_of_beer 2
+  npc "Raise your shields, brothers! The basilisks are breaching Rellekka market! Slay three of their vanguard with V's shield equipped!"
+  spawn vikingexile_basilisk 2656 3674 0
+  spawn vikingexile_basilisk 2652 3674 0
+  spawn vikingexile_basilisk_superior 2654 3678 0
+  end
+
+fe_brundt_need_shield:
+  npc "You must bring V's shield before we face the basilisks!"
+  end
+
+fe_brundt_need_kegs:
+  npc "Bring two kegs of beer for our warriors before we rally against the basilisk attack!"
+  end
+
+fe_market_basilisk_killed:
+  if var progress != 70 -> end
+  add vikingexile_basilisk_kills 1
+  if var vikingexile_basilisk_kills >= 3 -> fe_invasion_done
+  mes "You strike down one of the invading basilisks! Keep defending Rellekka!"
+  end
+
+fe_invasion_done:
+  set progress 85
+  mes "The basilisk attack on Rellekka is broken! Meet Haskell at the western pier to sail to the Island of Stone!"
+  end
+
+# ---------- Boat to Island of Stone (Haskell) ----------
+
+fe_haskell_locked:
+  npc "I won't sail anyone out to the Island of Stone while those monsters are swarming. Speak to Chieftain Brundt first."
+  end
+
+fe_haskell_rellekka:
+  npc "Ready to sail to the Island of Stone, Raklak?"
+  menu "Sail to the Island of Stone?"
+    "Yes, take me to the Island of Stone." -> fe_sail_island
+    "Not right now." -> end
+
+fe_sail_island:
+  if var progress < 85 -> fe_haskell_locked
+  mes "Haskell sails you north-west to the Island of Stone."
+  delay 2
+  tele 2470 3994 0
+  end
+
+fe_haskell_stone:
+  npc "Want to sail back to Rellekka, Raklak?"
+  menu "Sail back to Rellekka?"
+    "Yes, take me back to Rellekka." -> fe_sail_rellekka
+    "No, I'll stay here." -> end
+
+fe_sail_rellekka:
+  mes "Haskell sails you back to Rellekka."
+  delay 2
+  tele 2621 3689 0
+  end
+
+fe_brundt_go_island:
+  npc "Sail with Haskell from the western pier to the Island of Stone and confront The Jormungand!"
+  end
+
+# ---------- Island of Stone: Gate Puzzle, Typhor & The Jormungand ----------
+
+fe_brundt_island:
+  if var progress >= 95 -> fe_brundt_island_enter
+  npc "The ancient seal on Jormungand's cave is locked by four Fremennik runes: Air, Water, Earth, and Fire."
+  npc "Inspect the cave entrance to align the seal, then prepare for battle with V's shield equipped!"
+  end
+
+fe_brundt_island_enter:
+  npc "The cave seal is open! Enter Jormungand's Prison with V's shield equipped and put an end to the beast!"
+  end
+
+fe_brundt_island_collect:
+  if var progress == 120 -> fe_brundt_island_won
+  npc "Typhor has fallen, Raklak! Only The Jormungand remains inside the prison. Keep V's shield raised!"
+  end
+
+fe_brundt_island_won:
+  npc "You slew The Jormungand! Return to me in the Rellekka Longhall so the whole clan may honour your victory!"
+  end
+
+fe_cave_puzzle:
+  if var progress < 85 -> fe_cave_locked
+  if var progress >= 95 -> fe_cave_enter
+  mesbox "Four weathered runes glow on the seal: one for the sky, one for the tide, one for the stone, and one for the hearth."
+  menu "Align the four elemental runes on the seal"
+    "Air - Water - Earth - Fire" -> fe_puzzle_solve
+    "Fire - Earth - Water - Air" -> fe_puzzle_wrong
+    "Water - Fire - Air - Earth" -> fe_puzzle_wrong
+
+fe_puzzle_wrong:
+  mes "The runes flash red and reset. Try aligning them in natural elemental order."
+  end
+
+fe_puzzle_solve:
+  set progress 95
+  mes "All four runes glow emerald green! The seal grinds open, unveiling the entrance to Jormungand's Prison!"
+  end
+
+fe_cave_locked:
+  mes "The cave entrance is sealed tightly by ancient Fremennik runes."
+  end
+
+fe_cave_enter:
+  if var progress < 95 -> fe_cave_locked
+  tele 2464 10412 0
+  if var progress == 95 -> fe_spawn_typhor
+  if var progress == 100 -> fe_spawn_jormungand
+  mes "You descend into Jormungand's Prison."
+  end
+
+fe_cave_exit:
+  tele 2464 4011 0
+  mes "You climb back out onto the Island of Stone."
+  end
+
+fe_prison_steps:
+  if var progress == 95 -> fe_spawn_typhor
+  if var progress == 100 -> fe_spawn_jormungand
+  mes "The deeper chambers of Jormungand's Prison echo with the hiss of Basilisk Knights."
+  end
+
+fe_spawn_typhor:
+  if npc_near typhor 20 -> end
+  spawn typhor 2464 10406 0
+  npc typhor "Foolish Fremennik! None shall disturb The Jormungand's awakening!"
+  end
+
+fe_typhor_killed:
+  if var progress != 95 -> end
+  set progress 100
+  mes "Typhor collapses! A checkpoint is reached; step forward or re-enter the cave when ready to face The Jormungand!"
+  spawn jormungand 2464 10402 0
+  mes "The Jormungand uncoils from the stone!"
+  end
+
+fe_spawn_jormungand:
+  if npc_near jormungand 20 -> end
+  spawn jormungand 2464 10402 0
+  mes "The Jormungand uncoils from the stone! Keep V's shield equipped!"
+  end
+
+fe_jormungand_hit:
+  if worn v_shield -> end
+  nohit
+  drain attack 10 15
+  drain strength 10 15
+  drain defence 10 15
+  drain magic 10 15
+  drain ranged 10 15
+  damage 18
+  mes "The Jormungand's petrifying gaze overwhelms you! You must wield V's shield!"
+  end
+
+fe_jormungand_killed:
+  if var progress != 100 -> end
+  set progress 120
+  mes "The Jormungand crashes to the cavern floor, vanquished at last! Return to Chieftain Brundt in the Rellekka Longhall!"
+  end
+
+# ---------- Completion & Post-Quest (Neitiznot Faceguard & V's Shield Reclaim) ----------
+
+fe_brundt_complete:
+  player "Chieftain Brundt, Typhor and The Jormungand are slain! Rellekka is safe."
+  npc "Skal, Raklak! Songs of your triumph on the Island of Stone will ring through the Longhall for ages!"
+  npc "Keep V's shield as a mark of honour. The Island of Stone and Jormungand's Prison are now yours to explore, and the Basilisk Knights within may yield a Basilisk jaw to forge the mighty Neitiznot faceguard."
+  set vikingexile_helm_unlock 1
+  complete
+  end
+
+fe_brundt_post_check:
+  if owns v_shield -> fe_brundt_post_done
+  goto fe_brundt_reclaim_shield
+
+fe_brundt_post_done:
+  npc "Not at the moment Raklak. Rest assured, should your services to the Fremennik be required, I will call upon you."
+  end
+
+fe_brundt_reclaim_shield:
+  if owns v_shield -> fe_brundt_has_shield
+  npc "I can replace V's shield for you, Raklak, though it will cost 50,000 coins."
+  ifnot has coins 50000 -> fe_brundt_reclaim_poor
+  ifnot slots >= 1 -> fe_inv_full
+  menu "Pay 50,000 coins for V's shield?"
+    "Yes, I'll pay 50,000 coins." -> fe_brundt_reclaim_buy
+    "No thanks." -> end
+
+fe_brundt_reclaim_buy:
+  take coins 50000
+  give v_shield 1
+  objbox v_shield "Brundt hands you back V's shield."
+  end
+
+fe_brundt_reclaim_poor:
+  player "I don't have that much money on me."
+  npc "Well, come back when you do."
+  end
+
+fe_brundt_has_shield:
+  npc "You already possess V's shield, Raklak."
+  end
+
+fe_craft_faceguard:
+  ifnot status quest_fremennikexiles done -> fe_faceguard_locked
+  take basilisk_jaw 1
+  take fris_kingly_helm 1
+  give neitiznot_faceguard 1
+  objbox neitiznot_faceguard "You attach the Basilisk jaw to the Helm of Neitiznot, crafting the Neitiznot faceguard!"
+  end
+
+fe_faceguard_locked:
+  mes "You must complete The Fremennik Exiles before crafting the Neitiznot faceguard."
+  end
+
+fe_dismantle_faceguard:
+  ifnot slots >= 1 -> fe_inv_full
+  take neitiznot_faceguard 1
+  give fris_kingly_helm 1
+  give basilisk_jaw 1
+  mes "You detach the Basilisk jaw from your Helm of Neitiznot."
+  end
+
+fe_nothing:
+  mes "Nothing interesting happens."
+  end
+
+fe_already_have:
+  mes "You already have that."
+  end
+
+fe_inv_full:
+  mes "You don't have enough inventory space."
+  end

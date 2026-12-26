@@ -1,0 +1,4591 @@
+# Legends' Quest, stages 1-3: the Legends' Guild gate and its guards, Radimus Erkle's start, the machete cupboard, the Kharazi Jungle cut
+# through and mapped; the jungle foresters' bullroarer for a copy of the map, Gujuo called by it, to the rescue of Ungadulu accepted;
+# Ungadulu's cave behind the three rocks, its notes and tome, the flaming octagram, Ungadulu's warnings, Gujuo on pure water, the golden
+# bowl blessed, a hollow reed and the sacred pool's pure water in the blessed bowl; the bookcase crevice, the lockpicked gates, the three
+# boulders, the Strength gates, the jagged wall, the marked wall's runes (soul, mind, earth, law, law), the seven gems on their carved rocks,
+# the Book of Binding, Nezikchened summoned from Ungadulu and beaten; Ungadulu's Yommi tree seeds, the seeds germinated in the blessed
+# bowl's pure water, the sacred pool found dried up, Gujuo's recipe for a bravery potion; the magic gate opened by a Charge Orb spell, the winch roped, the bravery potion mixed
+# and drunk, the climb down into the Viyeldi caves; its ledges and rocks, the three heroes' crystal pieces fused in the furnace, the
+# heart given life at the dragon's eye and set in the recess, the barrier, the boulder's spirit Echned Zekin and his dark dagger; Viyeldi raised from his hat and stabbed, or the dagger shown to Ungadulu for
+# the Holy Force spell, Nezikchened revealed and beaten by the source, the boulder pushed aside and the sacred water collected; the Yommi tree planted, watered, felled and carved into a totem pole,
+# Nezikchened beaten a last time at the corrupted totem (after the three heroes when Viyeldi died), the totem replaced, Gujuo's gilded
+# totem, Radimus's guild and four trainings. Dialogue and flow: lostcity-content quest_legends (legends_gate.rs2, legends_guard.rs2, radimus_erkle.rs2,
+# radimus_notes.rs2, jungle_tree.rs2, quest_legends.rs2 [oploc2,legends_cupboardopen], legends_zones.dbrow, jungle_forester.rs2,
+# bullroarer.rs2, gujuo.rs2, ungadulu.rs2, quest_legends.rs2 shaman cave, fire walls, sacred water and tall reeds), checked against wiki
+# Legends' Quest. Progress is the cache varp legendsquest with lostcity's stages (1 started, 2 jungle mapped, 3 bullroarer, 5 Ungadulu's
+# rescue accepted, 6 cave found, 7 Ungadulu spoken, 8 Gujuo asked for pure water, 10 the blessed bowl filled, 11 Nezikchened summoned, 12 Nezikchened beaten, 13 seeds germinated, 14 the pool dried up, 15 Gujuo's
+# potion recipe, 16 down the winch into the Viyeldi caves, 17 the heart crystal fused,
+# 18 the heart in the recess, 19 Echned Zekin met, 20 his dagger taken, 22 Nezikchened beaten by the source, 25 the sacred
+# water collected, 30 the totem lifted, 32 the demon summoned at the totem, 35 beaten, 40 the totem replaced, 45 the gilded totem,
+# 50 Radimus's guild, 55-70 the trainings, then the endstate); the three map sections are
+# server vars. The gate: before the quest a nearby guard (legends_guild_guard1/2) talks first and opens it for an eligible agent (Family
+# Crest, Heroes' Quest, Shilo Village, Underground Pass and Waterfall Quest done, 107 QP); once started it opens with a nod. Jungle
+# plants and trees (kharazi_jungle_*): a map, an axe for the agent's level and a machete, then lostcity's swing every 4 ticks, a
+# stat_random(woodcutting, 70, 233) hit, half of hits giving logs and 100 Woodcutting xp, 3 in 4 hits cutting through to the far side;
+# without the tools inside the dense jungle the agent may scrabble out (1 damage). Mapping: Crafting 50, papyrus and charcoal, a
+# stat_random(crafting, 100, 250) success per section, lostcity's 40/25/25/38 of 128 failure split. The bullroarer: 8 ticks between swings;
+# in the jungle 5 in 6 call Gujuo for 500 ticks (spawnfor), who talks at once (lostcity has him walk up first); outside it 4 ticks later
+# nothing, and a forester within 4 tiles suggests the jungle.
+# Trials (lostcity's rates): the bookcase crevice stat_random(agility, 60, 254), the gate's lock stat_random(thieving, 0, 255) at Thieving 50
+# with a lockpick, a boulder stat_random(mining, 90, 255) at Mining 52 with a pickaxe (a miss drains 1 Mining), the Strength gates
+# stat_random(strength, 0, 255) at Strength 50 (a miss drains 2 Strength), the jagged wall at Agility 50 (a stat_random(agility, 50, 200)
+# miss lands hurt, 5). Nezikchened (wiki: level 187, 150 hitpoints, max hit 18) is the agent's own for 500 ticks and drains 90% of Prayer;
+# beaten in the cave he strikes for up to 16 as he crumbles (lostcity random(17)).
+# Viyeldi cave ledges and rocks (lostcity: one way is safe; the other asks and rolls stat_random(agility, 110, 250)): a ledge slip
+# still crosses, hurt 1-10 and an Agility drained (lostcity 1-10 on the third ledge, 5 here); a rock slip falls off the path
+# (1-30, 1-25, 1-20, 1-15, 1-10 or nothing, one in six each).
+# The winch slip takes a third of current hitpoints (lostcity: a third of base). The quest cast spends the spell's runes and orb with its xp,
+# without the cast animation.
+# Not built: a jungle wolf, savage or oomlie bird nearby taking a dislike to the bullroarer (1 in 6 each), the guard naming only the missing quests (he lists all five), the cut plant's slashed and stumped forms for their 4 ticks (no placed def), the golden bowl's water evaporating on a teleport, the guards' patrol and lines, Radimus's lost-map copy fee, Radimus waiting in the main hall for the training (lostcity checks he stands
+# there; this world has one Radimus, outside it, so he trains the agent where he stands), a gem dropped beside its rock gliding onto it, the gems spinning back into view, the Book of Binding's vial enchantment and
+# Gujuo's talks between the source and the totem, the Yommi tree's dead and rotten forms (a missed step reverts it to soil after
+# 51 ticks) and their logs, damaged earth, the good totem pole's look, Ungadulu's spell answers, the boulder rolling aside (here its pool appears under it, from any side), the boulder pool's lesser
+# containers, Nezikchened's dagger throw in the Viyeldi caves, a held heart crystal dropped by the dragon's eye, lostcity's no-op on the flames from inside the octagram after the demon (its todo; here they
+# pass either way, as Ungadulu says), Nezikchened's magic at range and his 0-hitpoint stand before the queue ends him.
+quest quest_legends
+var lg_map_w 1
+var lg_map_m 1
+var lg_map_e 1
+var lg_roll 8
+var lg_swung 32
+var lg_cavern 1
+var lg_asked_where 1
+var lg_asked_who 1
+var lg_vacu 1
+var lg_bowl_uses 4
+var lg_rope 1
+var lg_brave 1
+var lg_smelt_a 1
+var lg_smelt_b 1
+var lg_smelt_c 1
+var lg_viyeldi 1
+var lg_dagger_given 1
+var lg_tree_spot 3
+var lg_beat_san 1
+var lg_beat_irvig 1
+var lg_beat_ranalph 1
+var lg_runes 3
+var lg_gem_opal 1
+var lg_gem_jade 1
+var lg_gem_topaz 1
+var lg_gem_sapphire 1
+var lg_gem_diamond 1
+var lg_gem_ruby 1
+var lg_gem_emerald 1
+world logs papyrus charcoal coins thkaramjamap thkaramjamapcomp machette knife reed_hollow goldbowl_empty goldbowl_pure bowl_empty bowl_water bucket_empty bucket_water jug_empty jug_water vial_empty vial_water lockpick soulrune mindrune earthrune lawrune opal jade red_topaz sapphire diamond ruby emerald bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world rope stafforb waterrune earthrune firerune airrune cosmicrune snake_weed ardrigal snakeweed_sol ardrigal_sol vial_empty
+objset lg_axes rune_axe dragon_axe
+objset lg_picks bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+area lg_jungle 2757 2882 2974 2935 0
+area lg_cave 2752 9280 2815 9343 0
+area lg_jag_se 2790 9280 2815 9295 0
+area lg_viyeldi_caves 2368 4672 2431 4735 0
+area lg_spot_1 2778 2916 2778 2916 0
+area lg_spot_2 2808 2904 2808 2904 0
+area lg_spot_3 2831 2921 2831 2921 0
+area lg_spot_4 2867 2923 2867 2923 0
+area lg_spot_5 2894 2921 2894 2921 0
+area lg_spot_6 2911 2905 2911 2905 0
+area lg_boulder_1 2373 4692 2373 4692 0
+area lg_boulder_2 2386 4689 2386 4689 0
+area lg_boulder_3 2392 4678 2392 4678 0
+area lg_octagram_a 2788 9328 2797 9329 0
+area lg_octagram_b 2792 9324 2793 9333 0
+area lg_octagram_c 2789 9325 2796 9332 0
+area lg_jungle_w 2757 2882 2815 2935 0
+area lg_jungle_m 2816 2882 2879 2935 0
+area lg_jungle_e 2880 2882 2974 2935 0
+area lg_dense_1 2759 2934 2765 2941 0
+area lg_dense_2 2789 2935 2802 2941 0
+area lg_dense_3 2816 2935 2823 2938 0
+area lg_dense_4 2858 2934 2873 2939 0
+area lg_dense_5 2930 2937 2941 2941 0
+objset lg_axes_1 bronze_axe iron_axe
+objset lg_axes_6 steel_axe
+objset lg_axes_11 black_axe
+objset lg_axes_21 mithril_axe
+objset lg_axes_31 adamant_axe
+objset lg_axes_41 rune_axe
+objset lg_axes_61 dragon_axe
+objset lg_machete machette
+
+on oploc legendsguildgatel "Open" -> lg_gate
+on oploc legendsguildgater "Open" -> lg_gate
+on talk legends_guild_guard1 -> lg_guard
+on talk legends_guild_guard2 -> lg_guard
+on talk radimus_erkle -> lg_radimus
+on oploc legends_cupboard "Open" -> lg_cupboard
+on oploc kharazi_jungle_plant1 "Chop-down" -> lg_chop
+on oploc kharazi_jungle_plant2 "Chop-down" -> lg_chop
+on oploc kharazi_jungle_tree1 "Chop-down" -> lg_chop
+on oploc kharazi_jungle_tree2 "Chop-down" -> lg_chop
+on oploc kharazi_jungle_tree_logs "Chop-down" -> lg_chop
+on opheld thkaramjamap "Read" -> lg_notes
+on opheld thkaramjamap "Complete" -> lg_map
+on opheld thkaramjamapcomp "Read" -> lg_notes_done
+on talk jungleforester_m -> lg_forester
+on talk jungleforester_f -> lg_forester
+on usenpc thkaramjamapcomp jungleforester_m -> lg_forester_map_shown
+on usenpc thkaramjamapcomp jungleforester_f -> lg_forester_map_shown
+on opheld bullroarer "Swing" -> lg_roar
+on talk gujuo -> lg_gujuo
+on oploc lgshamancaverock1 "Search" -> lg_rocks
+on oploc lgshamancaverock2 "Search" -> lg_rocks
+on oploc lgshamancaverock3 "Search" -> lg_rocks
+on oploc shaman_entrance_cavel "Walk through" -> lg_cave_out
+on oploc shaman_entrance_caver "Walk through" -> lg_cave_out
+on oploc shaman_small_table "Search" -> lg_table
+on oploc shaman_crate "Search" -> lg_crate
+on oploc shaman_poor_bed "Search" -> lg_bed
+on oploc shaman_desk "Search" -> lg_desk
+on opheld scrawled_note1 "Read" -> lg_note1
+on opheld scrawled_note2 "Read" -> lg_note2
+on opheld scrawled_note3 "Read" -> lg_note3
+on opheld shamans_tome "Read" -> lg_tome
+on oploc lqfirewall_straight "Touch" -> lg_fire_touch
+on oploc lqfirewall_diagonal "Touch" -> lg_fire_touch
+on oploc lqfirewall_straight "Investigate" -> lg_fire_look
+on oploc lqfirewall_diagonal "Investigate" -> lg_fire_look
+on useloc goldbowlbless_pure lqfirewall_straight -> lg_fire_douse
+on useloc goldbowlbless_pure lqfirewall_diagonal -> lg_fire_douse
+on useloc bucket_water lqfirewall_straight -> lg_fire_steam
+on useloc bucket_water lqfirewall_diagonal -> lg_fire_steam
+on useloc vial_water lqfirewall_straight -> lg_fire_steam
+on useloc vial_water lqfirewall_diagonal -> lg_fire_steam
+on useloc jug_water lqfirewall_straight -> lg_fire_steam
+on useloc jug_water lqfirewall_diagonal -> lg_fire_steam
+on talk ungadulu_good -> lg_ungadulu
+on usenpc goldbowl_empty gujuo -> lg_gujuo_bowl
+on useloc knife tall_reeds -> lg_reed_knife
+on useloc machette tall_reeds -> lg_reed_machete
+on oploc sacred_water "Look" -> lg_pool_look
+on oploc sacred_water "Investigate" -> lg_pool_investigate
+on oploc shaman_bookcase "Search" -> lg_bookcase
+on oploc shaman_cave_crevice "Look-at" -> lg_crevice_look
+on oploc shaman_cave_crevice "Search" -> lg_crevice_back
+on oploc lglockpickgatebottoml "Open" -> lg_lock_open
+on oploc lglockpickgatebottomr "Open" -> lg_lock_open
+on oploc lglockpickgatebottoml "Search" -> lg_lock_search
+on oploc lglockpickgatebottomr "Search" -> lg_lock_search
+on useloc lockpick lglockpickgatebottoml -> lg_lock_search
+on useloc lockpick lglockpickgatebottomr -> lg_lock_search
+on oploc mine_test_boulder1 "Smash-to-bits" -> lg_boulder_1
+on oploc mine_test_boulder2 "Smash-to-bits" -> lg_boulder_2
+on oploc mine_test_boulder3 "Smash-to-bits" -> lg_boulder_3
+on oploc lgstrengthtrialgatel "Open" -> lg_str_gate
+on oploc lgstrengthtrialgater "Open" -> lg_str_gate
+on oploc crumbled_wall "Jump-over" -> lg_jagged
+on oploc lg_gemplacerock "Look" -> lg_gemrock_look
+on oploc lg_gemplacerock "Search" -> lg_gemrock_search
+on obtain book_of_binding -> lg_binding_taken
+on opheld book_of_binding "Read" -> lg_binding_read
+on useheld yommiseeds goldbowlbless_pure -> lg_germinate
+on spellloc lgmagictrialgateclosed -> lg_orb_gate
+on oploc lgmagictrialgateclosed "Open" -> lg_mgate_open
+on oploc lgmagictrialgateclosed "Search" -> lg_mgate_search
+on oploc lg_winchdown_norope "Search" -> lg_winch_search
+on useloc rope lg_winchdown_norope -> lg_winch_rope
+on oploc lg_winchdown_rope "Climb-down" -> lg_winch_climb
+on oploc lgclimbrope_viyeldicaves "Climb" -> lg_viy_up
+on oploc rocky_ledge "Climb-over" -> lg_ledge0
+on oploc rocky_ledge1 "Climb-over" -> lg_ledge1
+on oploc rocky_ledge2 "Climb-over" -> lg_ledge2
+on oploc viycaves_climbrock1 "Climb-over" -> lg_rock1
+on oploc viycaves_climbrock2 "Climb-over" -> lg_rock2
+on oploc viycaves_climbrock3 "Climb-over" -> lg_rock3
+on talk san_tojalon -> lg_hero_a_talk
+on talk irvig_senay -> lg_hero_b_talk
+on talk ranalph_devere -> lg_hero_c_talk
+on kill san_tojalon -> lg_hero_a
+on kill irvig_senay -> lg_hero_b
+on kill ranalph_devere -> lg_hero_c
+on oploc furnace_legendsquest "Search" -> lg_furnace
+on useloc heartcrystal_sectiona furnace_legendsquest -> lg_furnace_a
+on useloc heartcrystal_sectionb furnace_legendsquest -> lg_furnace_b
+on useloc heartcrystal_sectionc furnace_legendsquest -> lg_furnace_c
+on opheld heartcrystal "Look-at" -> lg_heart_read
+on oploc dragons_eye_rock "Search" -> lg_eye
+on useloc heartcrystal dragons_eye_rock -> lg_eye_heart
+on oploc heart_recess_empty "Search" -> lg_recess
+on useloc heartcrystal heart_recess_empty -> lg_recess_dull
+on useloc heartcrystal_glow heart_recess_empty -> lg_recess_glow
+on oploc heart_recess_full "Search" -> lg_recess_full
+on oploc legendsquest_force_barrier "Walk-through" -> lg_barrier
+on opnpc boulder_legends "Push" -> lg_boulder
+on talk echned_zekin -> lg_echned_talk
+on opobj viyeldihat "Take" -> lg_hat
+on talk viyeldi -> lg_viyeldi_talk
+on usenpc deathdagger viyeldi -> lg_viyeldi_stab
+on opnpc viyeldi "Attack" -> lg_viyeldi_attack
+on usenpc deathdagger echned_zekin -> lg_echned_dagger_back
+on usenpc deathdaggerdone echned_zekin -> lg_echned_glowing
+on usenpc deathdagger ungadulu_good -> lg_ungadulu_dagger
+on usenpc deathdaggerdone ungadulu_good -> lg_ungadulu_glowing
+on opheld holyforce "Cast Spell" -> lg_holyforce
+on oploc lgwaterpool "Look" -> lg_pool_look2
+on useloc yommiseeds fertilesoil -> lg_soil_raw
+on useloc yommiseeds_germ fertilesoil -> lg_plant
+on useloc goldbowlbless_pure yommitree_sapling -> lg_tree_water
+on useloc rune_axe yommitree_adult -> lg_tree_fell
+on useloc dragon_axe yommitree_adult -> lg_tree_fell
+on useloc rune_axe yommitree_felled -> lg_tree_trim
+on useloc dragon_axe yommitree_felled -> lg_tree_trim
+on useloc rune_axe yommitree_trimmed -> lg_tree_carve
+on useloc dragon_axe yommitree_trimmed -> lg_tree_carve
+on oploc yommitree_totem "Lift" -> lg_tree_lift
+on useloc thtotempole lg_ord_totem_pole -> lg_totem_use
+on oploc lg_ord_totem_pole "Look" -> lg_totem_look
+on useloc goldbowlbless_empty lgwaterpool -> lg_source_bowl
+on useheld snake_weed ardrigal_sol -> lg_brave_mix
+on useheld ardrigal snakeweed_sol -> lg_brave_mix2
+on opheld bravery_pot "Drink" -> lg_brave_drink
+on usenpc book_of_binding ungadulu_good -> lg_binding_use
+on kill nezikchened -> lg_demon_dead
+on oploc lgancientwalldoor "Use" at 2776 9303 0 -> lg_wall_use_a
+on oploc lgancientwalldoor "Search" at 2776 9303 0 -> lg_wall_search_a
+on useloc soulrune lgancientwalldoor at 2776 9303 0 -> lg_rune_soul_a
+on useloc mindrune lgancientwalldoor at 2776 9303 0 -> lg_rune_mind_a
+on useloc earthrune lgancientwalldoor at 2776 9303 0 -> lg_rune_earth_a
+on useloc lawrune lgancientwalldoor at 2776 9303 0 -> lg_rune_law_a
+on oploc lgancientwalldoor "Use" at 2779 9305 0 -> lg_wall_use_b
+on oploc lgancientwalldoor "Search" at 2779 9305 0 -> lg_wall_search_b
+on useloc soulrune lgancientwalldoor at 2779 9305 0 -> lg_rune_soul_b
+on useloc mindrune lgancientwalldoor at 2779 9305 0 -> lg_rune_mind_b
+on useloc earthrune lgancientwalldoor at 2779 9305 0 -> lg_rune_earth_b
+on useloc lawrune lgancientwalldoor at 2779 9305 0 -> lg_rune_law_b
+on useloc opal lg_gemplacerock at 2764 9309 0 -> lg_gem_opal
+on useloc opal lg_gemplacerock -> lg_gem_wrong
+on useloc jade lg_gemplacerock at 2771 9303 0 -> lg_gem_jade
+on useloc jade lg_gemplacerock -> lg_gem_wrong
+on useloc red_topaz lg_gemplacerock at 2772 9295 0 -> lg_gem_topaz
+on useloc red_topaz lg_gemplacerock -> lg_gem_wrong
+on useloc sapphire lg_gemplacerock at 2781 9291 0 -> lg_gem_sapphire
+on useloc sapphire lg_gemplacerock -> lg_gem_wrong
+on useloc diamond lg_gemplacerock at 2774 9287 0 -> lg_gem_diamond
+on useloc diamond lg_gemplacerock -> lg_gem_wrong
+on useloc ruby lg_gemplacerock at 2767 9289 0 -> lg_gem_ruby
+on useloc ruby lg_gemplacerock -> lg_gem_wrong
+on useloc emerald lg_gemplacerock at 2757 9297 0 -> lg_gem_emerald
+on useloc emerald lg_gemplacerock -> lg_gem_wrong
+on useloc reed_hollow sacred_water -> lg_pool_reed
+
+lg_gate:
+  if var progress >= 1 -> lg_gate_nod
+  ifnot npc_near legends_guild_guard1 14 -> lg_gate_guard2
+  mes "A nearby guard approaches you..."
+  goto lg_guard_menu
+
+lg_gate_guard2:
+  ifnot npc_near legends_guild_guard2 14 -> end
+  mes "A nearby guard approaches you..."
+  goto lg_guard_menu
+
+lg_gate_nod:
+  mes "A guard nods at you as you walk past."
+  pass
+  end
+
+lg_guard:
+  mes "You approach a nearby guard..."
+  if var progress >= 1 -> lg_guard_going
+  goto lg_guard_menu
+
+lg_guard_going:
+  mes "A guard nods at you as you walk past."
+  end
+
+lg_guard_menu:
+  npc "Yes sir, how can I help you?"
+  menu
+    "What is this place?" -> lg_guard_what
+    "How do I get in here?" -> lg_guard_how
+    "Can I speak to someone in charge?" -> lg_guard_charge
+    "It's ok thanks." -> lg_guard_thanks
+
+lg_guard_what:
+  player "What is this place?"
+  npc "This is the Legends Guild, sir!"
+  npc "Legendary RuneScape citizens are invited on a quest in order to become members of the guild."
+  menu
+    "Can I go on the quest?" -> lg_guard_eligible
+    "What kind of quest is it?" -> lg_guard_kind
+
+lg_guard_how:
+  player "How do I get in here?"
+  npc "Well sir, you'll need to be a legendary citizen of RuneScape."
+  npc "If you want to use the Legends Hall, you'll be invited to complete a quest. Once you have completed that quest, you'll be a fully fledged member of the Guild."
+  menu
+    "What is this place?" -> lg_guard_what
+    "Can I speak to someone in charge?" -> lg_guard_charge
+    "Can I go on the quest?" -> lg_guard_eligible
+
+lg_guard_charge:
+  player "Can I speak to someone in charge?"
+  npc "Well sir, Radimus Erkle is the Grand Vizier of the Legends Guild. He's a very busy man. And he'll only talk to those people eligible for the quest."
+  menu
+    "Can I go on the quest?" -> lg_guard_eligible
+    "What kind of quest is it?" -> lg_guard_kind
+
+lg_guard_kind:
+  player "What kind of quest is it?"
+  npc "Well, to be honest sir, I'm not really sure. You'll need to talk to Grand Vizier Erkle to find that out."
+  menu
+    "Can I go on the quest?" -> lg_guard_eligible
+    "Thanks for your help." -> lg_guard_thanks_help
+
+lg_guard_thanks:
+  player "It's ok thanks."
+  npc "Very well sir!"
+  end
+
+lg_guard_thanks_help:
+  player "Thanks for your help."
+  npc "You're welcome..."
+  end
+
+lg_guard_eligible:
+  player "Can I go on the quest?"
+  mesbox "The guard gets out a scroll of paper and starts looking through it."
+  ifnot status quest_familycrest done -> lg_guard_quests
+  ifnot status quest_heroes done -> lg_guard_quests
+  ifnot status quest_shilovillage done -> lg_guard_quests
+  ifnot status quest_undergroundpass done -> lg_guard_quests
+  ifnot status quest_waterfall done -> lg_guard_quests
+  ifnot qp >= 107 -> lg_guard_qp
+  npc "Well, it looks as if you are eligible for the quest. Grand Vizier Erkle will give you the details about the quest. You can go and talk to him about it if you like?"
+  menu
+    "Who is Grand Vizier Erkle?" -> lg_guard_who
+    "Yes, I'd like to talk to Grand Vizier Erkle." -> lg_guard_enter
+    "Some other time perhaps." -> lg_guard_decline
+
+lg_guard_quests:
+  npc "I'm very sorry but you need to complete more quests before you can go on this quest."
+  menu
+    "Which quests do I need to complete?" -> lg_guard_which
+    "Ok thanks." -> lg_guard_ok
+
+lg_guard_which:
+  player "Which quests do I need to complete?"
+  npc "Well, you'll need to complete the following quests: Heroes' Quest, Family Crest, Shilo Village, Underground Pass and Waterfall Quest."
+  end
+
+lg_guard_ok:
+  player "Ok, thanks."
+  npc "That's no problem... Best of luck if you intend to become a member!"
+  end
+
+lg_guard_qp:
+  npc "Well, you've completed the required quests. However, you also need to have 107 Quest points. They don't call it the Legends Guild for nothing you know!"
+  end
+
+lg_guard_who:
+  player "Who is Grand Vizier Erkle?"
+  npc "He is the head of the Legends Guild. His full name is Radimus Erkle. Would you like to talk to him about the quest?"
+  menu
+    "Yes, I'd like to talk to Grand Vizier Erkle." -> lg_guard_enter
+    "Some other time perhaps." -> lg_guard_decline
+
+lg_guard_decline:
+  player "Some other time perhaps?"
+  end
+
+lg_guard_enter:
+  player "Yes, I'd like to talk to Grand Vizier Erkle."
+  npc "Ok, very well... You need to go into the building on the left, he's in his study."
+  mesbox "The guard unlocks the gate and pushes it open for you."
+  npc "Good Luck!"
+  tele 2728 3350 0
+  end
+
+lg_radimus:
+  if status quest_legends done -> lg_radimus_post
+  if var progress >= 50 -> lg_radimus_hall
+  if var progress == 45 & has thtotempolegift & has thkaramjamapcomp -> lg_radimus_hand_in
+  if var progress >= 1 -> lg_radimus_mid
+  npc "Good day to you Sir! No doubt you are keen to become a member of the Legends Guild?"
+  menu
+    "Yes actually, what's involved?" -> lg_radimus_yes
+    "Maybe some other time." -> lg_radimus_decline
+    "Who are you?" -> lg_radimus_who
+
+lg_radimus_post:
+  npc "Hello there! How are you enjoying the Legends Guild?"
+  mesbox "Radimus looks busy..."
+  npc "Excuse me a moment, won't you? Do feel free to explore the rest of the building."
+  end
+
+lg_radimus_who:
+  player "Who are you?"
+  npc "My name is Radimus Erkle. I am the Grand Vizier of the Legends' Guild. Are you interested in becoming a member?"
+  menu
+    "Yes actually, what's involved?" -> lg_radimus_yes
+    "Maybe some other time." -> lg_radimus_decline
+
+lg_radimus_decline:
+  player "Maybe some other time."
+  npc "As you wish..."
+  end
+
+lg_radimus_yes:
+  player "Yes actually, what's involved?"
+  npc "Well, you need to complete a quest for us. You need to map an area called the Kharazi Jungle. It is the unexplored southern part of Karamja Island."
+  npc "We'd also like you to befriend a native from the Kharazi tribe in order to get a gift or token of friendship. We want to display it in the Legends Guild Main hall. Are you interested in this quest?"
+  menu
+    "Yes, it sounds great!" -> lg_radimus_accept
+    "Not just at the moment." -> lg_radimus_not_now
+
+lg_radimus_not_now:
+  player "Not just at the moment."
+  npc "Very well, if you change your mind, please come back and see me."
+  end
+
+lg_radimus_accept:
+  player "Yes, it sounds great!"
+  npc "Excellent!"
+  ifnot slots >= 1 -> lg_radimus_space
+  npc "Ok, you'll need this starting map of the Kharazi Jungle."
+  objbox thkaramjamap "Grand Vizier Erkle gives you some notes and a map."
+  set progress 1
+  give thkaramjamap 1
+  npc "Complete this map when you get to the Kharazi Jungle. It's towards the southern most part of Karamja."
+  mesbox "Radimus shuffles around the back of his desk and gives you a stern look."
+  npc "It is likely to be very tough going. You'll need an axe and machete to cut through the dense Kharazi Jungle, collect a machete from the cupboard before you leave. You'll need to find your own axe, preferably a good"
+  npc "one."
+  npc "Finally, we really do need some sort of display item for the Guild hall. Bring back some sort of token which we can display in the Guild. And very good luck to you!"
+  end
+
+lg_radimus_space:
+  npc "Please make yourself some space, I have something for you."
+  end
+
+lg_radimus_mid:
+  npc "Hello there, how is the quest going?"
+  menu
+    "It's ok, but I have forgotten what to do." -> lg_radimus_forgot
+    "I need another machete." -> lg_radimus_machete
+    "I've run out of charcoal." -> lg_radimus_charcoal
+    "I've run out of papyrus." -> lg_radimus_papyrus
+    "I've completed the quest." -> lg_radimus_lie
+
+lg_radimus_forgot:
+  player "It's ok, but I have forgotten what to do."
+  npc "Tut! How forgetful! You need to find a way into the Kharazi Jungle. Then you need to explore and map that entire area."
+  npc "While you're there you need to make contact with any jungle natives. Bring back a tribal gift from the natives so that we can display it in the Legends Guild. I hope that answers your question!"
+  end
+
+lg_radimus_machete:
+  player "I need another machete."
+  npc "Well, just get another one from the cupboard."
+  end
+
+lg_radimus_charcoal:
+  player "I've run out of charcoal."
+  npc "Well, get some more! Be proactive and get some more from somewhere."
+  npc "It's hardly legendary if you fail a quest because you can't find some charcoal!"
+  end
+
+lg_radimus_papyrus:
+  player "I've run out of papyrus."
+  npc "Well, get some more! Be proactive and try to find some!"
+  npc "It's hardly legendary if you fail a quest because you can't find some papyrus!"
+  end
+
+lg_radimus_lie:
+  player "I've completed the quest."
+  npc "Well, if you have, show me the gift the Kharazi people gave you! Becoming a legend is more than just fighting you know. It also requires some careful diplomacy and problem solving."
+  npc "Also complete the map of Kharazi Jungle and we will admit you to the Guild."
+  end
+
+lg_cupboard:
+  ifnot npc_near radimus_erkle 5 -> end
+  if status quest_legends done -> lg_cupboard_buy
+  if carries lg_machete -> lg_cupboard_have
+  give machette 1
+  objbox machette "You find a machete in the cupboard."
+  mes "You find a machete."
+  end
+
+lg_cupboard_buy:
+  npc radimus_erkle "Hey, I think it's about time you started buying your own machetes. I'm sure there must be some jungle native down in Karamja who can sell you one."
+  end
+
+lg_cupboard_have:
+  npc radimus_erkle "Hey, you've already got one machete, you don't need two do you?"
+  end
+
+lg_chop:
+  if status quest_legends done -> lg_chop_tools
+  if has thkaramjamap -> lg_chop_tools
+  if has thkaramjamapcomp -> lg_chop_tools
+  mesbox "You'll get lost in this jungle without a map. You decide not to go any further."
+  end
+
+lg_chop_tools:
+  if carries lg_axes_1 -> lg_chop_machete
+  if stat woodcutting >= 6 & carries lg_axes_6 -> lg_chop_machete
+  if stat woodcutting >= 11 & carries lg_axes_11 -> lg_chop_machete
+  if stat woodcutting >= 21 & carries lg_axes_21 -> lg_chop_machete
+  if stat woodcutting >= 31 & carries lg_axes_31 -> lg_chop_machete
+  if stat woodcutting >= 41 & carries lg_axes_41 -> lg_chop_machete
+  if stat woodcutting >= 61 & carries lg_axes_61 -> lg_chop_machete
+  mesbox "You'll need an axe to get through this rough jungle. You don't think it would be a good idea to continue without one you've got the level to use."
+  goto lg_dense
+
+lg_chop_machete:
+  if carries lg_machete -> lg_chop_swing
+  mesbox "You need a machete to cut your way through this dense jungle bush."
+  goto lg_dense
+
+lg_chop_swing:
+  mes "You swing at the jungle."
+  delay 4
+  ifnot chance woodcutting 70 233 -> lg_chop_swing
+  roll lg_roll 2
+  if var lg_roll == 1 & slots >= 1 -> lg_chop_logs
+  goto lg_chop_deplete
+
+lg_chop_logs:
+  give logs 1
+  xp woodcutting 100
+  mes "You get some logs."
+  goto lg_chop_deplete
+
+lg_chop_deplete:
+  roll lg_roll 4
+  if var lg_roll == 4 -> lg_chop_swing
+  mes "You hack your way through the jungle."
+  mes "You move deeper into the jungle."
+  pass
+  end
+
+lg_dense:
+  if in lg_dense_1 -> lg_dense_ask
+  if in lg_dense_2 -> lg_dense_ask
+  if in lg_dense_3 -> lg_dense_ask
+  if in lg_dense_4 -> lg_dense_ask
+  if in lg_dense_5 -> lg_dense_ask
+  end
+
+lg_dense_ask:
+  mesbox "It looks like you're lost in the jungle! Would you like to try and scrabble out?"
+  menu
+    "Yes, I'll scrabble out of this jungle." -> lg_dense_out
+    "No, I think I can find my own way out." -> lg_dense_stay
+
+lg_dense_stay:
+  mes "You decide to stay where you are."
+  end
+
+lg_dense_out:
+  if in lg_dense_5 -> lg_dense_out_5
+  if in lg_dense_4 -> lg_dense_out_4
+  if in lg_dense_2 -> lg_dense_out_2
+  tele 2820 2941 0
+  goto lg_dense_hurt
+
+lg_dense_out_5:
+  tele 2937 2943 0
+  goto lg_dense_hurt
+
+lg_dense_out_4:
+  tele 2866 2941 0
+  goto lg_dense_hurt
+
+lg_dense_out_2:
+  tele 2795 2942 0
+  goto lg_dense_hurt
+
+lg_dense_hurt:
+  mes "You scrabble out of the jungle."
+  mes "You're scratched to pieces by the dense jungle trees,"
+  mes "but at least you're alive and out of the jungle."
+  damage 1
+  end
+
+lg_notes:
+  objbox thkaramjamap "You open and start to read the scrolls that Radimus gave you."
+  menu
+    "Read Mission Briefing." -> lg_notes_brief
+    "Start Mapping Kharazi Jungle." -> lg_map
+
+lg_notes_done:
+  objbox thkaramjamapcomp "The map of the Kharazi Jungle is complete, Sir Radimus Erkle will be pleased."
+  menu
+    "Read Mission Briefing." -> lg_notes_brief
+    "Close." -> lg_notes_close
+
+lg_notes_close:
+  mes "You put the scrolls away."
+  end
+
+lg_notes_brief:
+  mesbox "*** Legends Guild Quest *** Map the Kharazi Jungle (Southern end of Karamja), there are three main areas that need to be mapped. Try to meet up with the local friendly natives. Some are not so friendly so be careful. See if you can get a trophy or native jungle"
+  mesbox "item from the natives to display in the Legends Guild. You may be given a task or test to earn this. * Note - You may need to get help from other people near the jungle, for example, the local woodsmen may have some knowledge of the Jungle area."
+  end
+
+lg_map:
+  if in lg_jungle_w -> lg_map_west
+  if in lg_jungle_m -> lg_map_middle
+  if in lg_jungle_e -> lg_map_east
+  mesbox "You're not even in the Kharazi Jungle yet. You need to get to the Southern end of Karamja before you can start mapping."
+  end
+
+lg_map_west:
+  if var lg_map_w == 1 -> lg_map_already
+  goto lg_map_try
+
+lg_map_middle:
+  if var lg_map_m == 1 -> lg_map_already
+  goto lg_map_try
+
+lg_map_east:
+  if var lg_map_e == 1 -> lg_map_already
+  goto lg_map_try
+
+lg_map_already:
+  objbox thkaramjamap "You have already completed this part of the map."
+  end
+
+lg_map_try:
+  ifnot has papyrus -> lg_map_no_papyrus
+  ifnot has charcoal -> lg_map_no_charcoal
+  ifnot stat crafting >= 50 -> lg_map_level
+  mesbox "You prepare to start mapping this area..."
+  ifnot chance crafting 100 250 -> lg_map_fail
+  take papyrus 1
+  delay 1
+  objbox thkaramjamap "You use your crafting skill to neatly add a new section to your map."
+  delay 1
+  if in lg_jungle_w -> lg_map_set_w
+  if in lg_jungle_m -> lg_map_set_m
+  set lg_map_e 1
+  goto lg_map_check
+
+lg_map_set_w:
+  set lg_map_w 1
+  goto lg_map_check
+
+lg_map_set_m:
+  set lg_map_m 1
+  goto lg_map_check
+
+lg_map_check:
+  if var lg_map_w == 1 & var lg_map_m == 1 & var lg_map_e == 1 -> lg_map_done
+  mes "You still have some sections of the map to complete."
+  end
+
+lg_map_done:
+  take thkaramjamap 1
+  give thkaramjamapcomp 1
+  set lg_map_w 0
+  set lg_map_m 0
+  set lg_map_e 0
+  if var progress == 1 -> lg_map_progress
+  goto lg_map_msg
+
+lg_map_progress:
+  set progress 2
+  goto lg_map_msg
+
+lg_map_msg:
+  objbox thkaramjamapcomp "Well done! You have completed mapping the Kharazi Jungle. Grand Vizier Erkle will be pleased."
+  end
+
+lg_map_no_papyrus:
+  ifnot has charcoal -> lg_map_neither
+  objbox papyrus "You'll need some additional papyrus to complete this map."
+  end
+
+lg_map_neither:
+  objbox papyrus "You'll need some papyrus and charcoal to complete this map."
+  end
+
+lg_map_no_charcoal:
+  objbox charcoal "You'll need some additional charcoal to complete this map."
+  end
+
+lg_map_level:
+  mesbox "Mapping the Kharazi jungle is a difficult task. You need a Crafting level of at least 50 to complete the map."
+  end
+
+lg_map_fail:
+  roll lg_roll 128
+  if var lg_roll <= 40 -> lg_map_mess
+  if var lg_roll <= 65 -> lg_map_snap
+  if var lg_roll <= 90 -> lg_map_ruin
+  take papyrus 1
+  take charcoal 1
+  mesbox "You fall over, landing on your charcoal and papyrus, destroying them both."
+  end
+
+lg_map_mess:
+  objbox thkaramjamap "You make a mess but are able to rescue the paper."
+  end
+
+lg_map_snap:
+  take charcoal 1
+  objbox charcoal "You snap your stick of charcoal."
+  end
+
+lg_map_ruin:
+  take papyrus 1
+  objbox papyrus "You make a mess of the map, the paper is totally ruined."
+  end
+
+lg_forester:
+  npc "Hello friend. You're a long way from civilisation!"
+  if var progress >= 1 -> lg_forester_menu_quest
+  menu
+    "What do you do here?" -> lg_forester_what
+    "How do I get into the Kharazi Jungle?" -> lg_forester_how
+    "Who are you?" -> lg_forester_who
+
+lg_forester_menu_quest:
+  menu
+    "How do I get into the Kharazi Jungle?" -> lg_forester_how
+    "What do you do here?" -> lg_forester_what
+    "Have you seen any natives in the jungle?" -> lg_forester_natives
+
+lg_forester_natives:
+  player "Have you seen any natives in the jungle?"
+  npc "Well, I've heard some funny sounds and I think I've seen a native... but I'm not sure. They generally don't like to be seen I guess."
+  npc "But I found an item that you might be interested in. You swing it above your head and it makes a strange sound, it seems to attract their attention."
+  menu
+    "Can I have the item please?" -> lg_forester_item
+    "How do I get into the Kharazi jungle?" -> lg_forester_how
+    "Ok thanks." -> lg_forester_thanks
+
+lg_forester_item:
+  player "Can I have the item please?"
+  npc "Well, I wish I could give it to you. However, I have grown fond of it. And it may help me in case I get lost in the jungle."
+  menu
+    "Will you trade something for it?" -> lg_forester_trade
+    "Ok thanks." -> lg_forester_thanks
+
+lg_forester_trade:
+  player "Will you trade something for it?"
+  npc "Well, if you have something interesting, let me have a look at it and I'll offer you something in return. OK, I have to go now, but it's been nice talking with you."
+  end
+
+lg_forester_what:
+  player "What do you do here?"
+  npc "I'm a forester, and I specialise in exotic woods. I've not managed to penetrate the Kharazi Jungle very far but I have found some interesting tree specimens."
+  npc "If you do happen to get into the Kharazi Jungle, do come and let me know. I'd love to be able to safely navigate my own way in and out."
+  menu
+    "How do I get into the Kharazi Jungle?" -> lg_forester_how
+    "Who are you?" -> lg_forester_who
+    "Ok thanks." -> lg_forester_thanks
+
+lg_forester_who:
+  player "Who are you?"
+  npc "I'm a jungle forester. Names mean little in this part of the world."
+  menu
+    "What do you do here?" -> lg_forester_what
+    "How do I get into the Kharazi Jungle?" -> lg_forester_how
+
+lg_forester_how:
+  player "How do I get into the Kharazi Jungle?"
+  npc "Well, I've not managed it yet but I heard that someone managed to find a way in. But they only just managed to escape the jungle with their lives."
+  npc "Apparently he was on a mission to map the area. How foolish is that?"
+  if var progress >= 1 -> lg_forester_how_quest
+  menu
+    "So someone managed to get into the jungle?" -> lg_forester_someone
+    "What do you do here?" -> lg_forester_what
+    "Ok thanks." -> lg_forester_thanks
+
+lg_forester_how_quest:
+  menu
+    "Well, in fact I plan to map that area myself." -> lg_forester_plan
+    "Are you calling me foolish?" -> lg_forester_foolish
+    "What do you do here?" -> lg_forester_what
+    "Have you seen any natives in the jungle?" -> lg_forester_natives
+    "Ok thanks." -> lg_forester_thanks
+
+lg_forester_plan:
+  player "Well, in fact I plan to map that area myself."
+  npc "--The forester looks very interested-- Oh, well, that sounds quite good actually... Sorry if I sounded rude before, it just didn't seem like a good idea to me."
+  npc "I guess I just wouldn't want to do it myself. But a map of that area would certainly be a big task. And it would certainly be very useful... -- The forester looks very thoughtful --"
+  npc "Hey, if you manage to complete it, be sure to let me take a look! Well, best of luck with it, I'm sure you're going to need it."
+  menu
+    "Do you have any other tips about the Kharazi Jungle?" -> lg_forester_tips
+    "Have you seen any natives in the jungle?" -> lg_forester_natives
+    "Ok thanks." -> lg_forester_thanks
+
+lg_forester_foolish:
+  player "Are you calling me foolish?"
+  npc "No, of course not... Sorry, I have to be on my way..."
+  end
+
+lg_forester_tips:
+  player "Do you have any other tips about the Kharazi Jungle?"
+  npc "Not really, but I would say be careful, it's a dangerous place. And good luck."
+  end
+
+lg_forester_someone:
+  player "So someone managed to get into the Jungle?"
+  npc "Yes, he said he was from some place... near the Sorcerer's Tower. Mentioned something about a legend? It meant nothing to me though."
+  menu
+    "How do I get into the Kharazi Jungle?" -> lg_forester_how
+    "What do you do here?" -> lg_forester_what
+    "Ok thanks." -> lg_forester_thanks
+
+lg_forester_thanks:
+  player "Ok thanks."
+  npc "You're welcome! See you around..."
+  end
+
+lg_forester_map_shown:
+  if owns bullroarer -> lg_forester_map_again
+  npc "*Gasp* -- The jungle forester looks speechless. --"
+  npc "This is very impressive! I'm amazed, it's just great! Do you mind if I make a copy of it, and I'll give you an item in return."
+  menu
+    "Yes, go ahead make a copy!" -> lg_forester_copy
+    "What will you give me in return?" -> lg_forester_return
+    "Sorry, I must complete my quest." -> lg_forester_sorry
+
+lg_forester_map_again:
+  mesbox "You show the completed map of Kharazi Jungle to the Forester."
+  npc "It's a great map, thanks for letting me take a copy! It has helped me out a number of times now."
+  end
+
+lg_forester_return:
+  player "What will you give me in return?"
+  npc "Well, I can offer you this?"
+  objbox bullroarer "The Jungle Forester takes out a strange looking object. It looks like a wooden pole, with string attached to one end. And at the other end of the string is a shaped piece of wood."
+  npc "If you swing this above your head, it makes a strange sound. I noticed that it attracts the attention of the natives. Is it a deal? Can I make a copy of your map?"
+  menu
+    "Yes, go ahead make a copy!" -> lg_forester_copy
+    "Sorry, I must complete my quest." -> lg_forester_sorry
+
+lg_forester_sorry:
+  player "Sorry, I must complete my quest."
+  npc "Very well friend, I understand, I must be on my way as well. -- The Jungle Forester seems a bit annoyed... and wanders off. --"
+  end
+
+lg_forester_copy:
+  player "Yes, go ahead make a copy!"
+  npc "Many thanks friend."
+  mesbox "The Jungle Forester takes out some parchment and some charcoal and studiously renders another copy of your map."
+  npc "Many thanks friend."
+  objbox bullroarer "The Jungle Forester takes out a strange looking object and hands it to you."
+  give bullroarer 1
+  if var progress == 2 -> lg_forester_progress
+  goto lg_forester_given
+
+lg_forester_progress:
+  set progress 3
+  goto lg_forester_given
+
+lg_forester_given:
+  npc "Here, I won't be needing this any longer, and it may help you. Whenever I've used it before, it attracted the attention of jungle natives."
+  end
+
+lg_roar:
+  if since lg_swung < 8 -> lg_roar_busy
+  stamp lg_swung
+  mes "You start to swing the bullroarer above your head."
+  delay 1
+  mes "You feel a bit silly at first, but soon it makes an interesting sound."
+  ifnot in lg_jungle -> lg_roar_out
+  roll lg_roll 6
+  if var lg_roll == 6 -> lg_roar_nothing
+  mes "You see some movement in the trees..."
+  mes "...and a tall, dark, charismatic looking native approaches you."
+  spawnfor gujuo 500
+  mes "Gujuo approaches."
+  goto lg_gujuo_start
+
+lg_roar_busy:
+  mes "You're a bit too busy to do that at the moment."
+  end
+
+lg_roar_nothing:
+  mes "But nothing much seems to happen."
+  end
+
+lg_roar_out:
+  delay 4
+  mes "Nothing much seems to happen though."
+  ifnot npc_near jungleforester_m 4 -> lg_roar_out_f
+  npc jungleforester_m "You might like to use that when you get into the Kharazi jungle, it might attract more natives..."
+  end
+
+lg_roar_out_f:
+  ifnot npc_near jungleforester_f 4 -> end
+  npc jungleforester_f "You might like to use that when you get into the Kharazi jungle, it might attract more natives..."
+  end
+
+lg_gujuo:
+  player "Hello there."
+  goto lg_gujuo_start
+
+lg_gujuo_start:
+  if var progress >= 8 & has goldbowl_empty -> lg_gujuo_bowl_greet
+  goto lg_gujuo_route
+
+lg_gujuo_route:
+  if var progress == 12 -> lg_gujuo_12
+  if var progress == 13 -> lg_gujuo_13
+  if var progress == 14 -> lg_gujuo_14
+  if var progress == 15 -> lg_gujuo_15
+  if var progress >= 16 & var progress <= 21 -> lg_gujuo_16
+  if var progress == 40 -> lg_gujuo_gift
+  if var progress >= 45 -> lg_gujuo_after
+  if var progress == 3 -> lg_gujuo_why
+  if var progress == 4 -> lg_gujuo_why
+  if var progress >= 5 & var progress <= 11 -> lg_gujuo_going
+  goto lg_gujuo_leave
+
+lg_gujuo_bowl_greet:
+  npc gujuo "Greetings Bwana. Ah I see you have the golden bowl! Would you like me to show you how to bless it?"
+  menu
+    "Yes, I'd like you to bless my gold bowl." -> lg_gujuo_bless
+    "No thanks, I need help with something else." -> lg_gujuo_route
+
+lg_gujuo_going:
+  npc gujuo "How goes your quest to release Ungadulu Bwana?"
+  if var progress == 5 -> lg_gujuo_going_5
+  if var progress == 6 -> lg_gujuo_going_6
+  if var lg_vacu == 1 -> lg_gujuo_going_vacu
+  if var lg_asked_where == 1 -> lg_gujuo_going_where
+  menu
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Ungadulu mumbled something about 'pure' water?" -> lg_gujuo_mumbled
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_going_5:
+  menu
+    "I can't find the caves..." -> lg_gujuo_cant_find
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_going_6:
+  if var lg_cavern == 1 -> lg_gujuo_going_6_in
+  menu
+    "I've found the caves, but I don't know what to do." -> lg_gujuo_found_idk
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_going_6_in:
+  menu
+    "Ungadulu is trapped in some magical flames!" -> lg_gujuo_trapped
+    "I'm not sure what to do." -> lg_gujuo_idk
+
+lg_gujuo_going_vacu:
+  menu
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "I need some pure water to douse some magic flames." -> lg_gujuo_pure
+    "Ungadulu called me a 'Vacu'" -> lg_gujuo_vacu
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_going_where:
+  menu
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "I need some pure water to douse some magic flames." -> lg_gujuo_pure
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_cant_find:
+  player "I can't find the caves..."
+  npc gujuo "Well, they were still there the last time I checked... Go as far to the west in the Kharazi Jungle as you can, until you reach the sea, then walk eastwards with the barrier rocks to the north."
+  npc gujuo "Walk past the covered pass and you'll find some rocks on slightly elevated ground. You'll find the caves there."
+  goto lg_gujuo_leave
+
+lg_gujuo_found_idk:
+  player "I've found the caves, but I don't know what to do."
+  npc gujuo "Search the caves and try to talk to Ungadulu, there may be some clues to be had by searching all the items in the cave..."
+  goto lg_gujuo_leave
+
+lg_gujuo_trapped:
+  player "Ungadulu is trapped in some magical flames!"
+  npc gujuo "Well, maybe you can get his attention somehow? Did you examine the nature of the magical flames? From where did they come do you think?"
+  menu
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+
+lg_gujuo_mumbled:
+  player "Ungadulu mumbled something about 'pure' water?"
+  npc gujuo "Hmm, that sounds strange. But it looks like the Shaman has lost his mind. I am sorry Bwana, but it looks like I've sent you on a fools errand. My apologies Bwana."
+  menu
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Can we still get the people together?" -> lg_gujuo_still
+    "Strange, why?" -> lg_gujuo_strange_why
+
+lg_gujuo_strange_why:
+  player "Strange, why?"
+  npc gujuo "Well, there is a pool of water that is sacred to us. It contains pure water, but I am not sure why he needs this. Perhaps you should go back and talk to him again and get more information."
+  menu
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+
+lg_gujuo_strange:
+  player "Ungadulu looks a little strange."
+  npc gujuo "Be wary Bwana. There are many unknown spirits that reside in these dark areas. You may be tricked by an unknown force..."
+  if var lg_asked_where == 1 -> lg_gujuo_strange_where
+  if var lg_vacu == 1 -> lg_gujuo_strange_vacu
+  menu
+    "What kind of unknown force?" -> lg_gujuo_force
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Ungadulu mumbled something about 'pure' water?" -> lg_gujuo_mumbled
+
+lg_gujuo_strange_where:
+  menu
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+    "What kind of unknown force?" -> lg_gujuo_force
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "I need some pure water to douse some magic flames." -> lg_gujuo_pure
+
+lg_gujuo_strange_vacu:
+  menu
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+    "What kind of unknown force?" -> lg_gujuo_force
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I need some pure water to douse some magic flames." -> lg_gujuo_pure
+    "Ungadulu called me 'Vacu', what does that mean?" -> lg_gujuo_vacu
+
+lg_gujuo_force:
+  player "What kind of unknown force?"
+  npc gujuo "Strange spirits that our forefathers summoned for visions. They haunt the underworld and caves that exist in this area. Take not anything as it might first appear."
+  menu
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "How did they summon the spirits?" -> lg_gujuo_spirits
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+
+lg_gujuo_spirits:
+  player "How did they summon the spirits?"
+  npc gujuo "I am unlearned in such matters. But I am told of sacred patterns that are scored on the ground to bind the spirit and confine it... But that is all I know."
+  menu
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+
+lg_gujuo_idk:
+  player "I'm not sure what to do."
+  if var progress >= 7 -> lg_gujuo_idk_spoke
+  npc gujuo "Perhaps you should investigate the caves further? Have you been able to speak to Ungadulu yet? He may have some information to give you that could help?"
+  goto lg_gujuo_idk_menu
+
+lg_gujuo_idk_spoke:
+  npc gujuo "I am at a loss as well Bwana. At this time Ungadulu is the only one who might know of a solution for this puzzle and at this time, he is part of that same puzzle."
+  goto lg_gujuo_idk_menu
+
+lg_gujuo_idk_menu:
+  menu
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+
+lg_gujuo_pure:
+  player "I need some pure water to douse some magic flames."
+  ifnot var lg_asked_who == 1 -> lg_gujuo_pure_unsure
+  npc gujuo "This sounds very strange Bwana... but maybe I can help. There is a pool of water that is sacred to us. It is located in the middle of the Kharazi Jungle."
+  npc gujuo "The water contains special properties but it can only be contained in a blessed vessel made from metal of the sun. The water is difficult to get to, but I am sure you will manage to claim some."
+  if var progress == 7 -> lg_gujuo_pure_set
+  goto lg_gujuo_pure_menu
+
+lg_gujuo_pure_set:
+  set progress 8
+  goto lg_gujuo_pure_menu
+
+lg_gujuo_pure_menu:
+  menu
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+    "Metal of the sun, what is that?" -> lg_gujuo_metal
+    "What kind of a vessel?" -> lg_gujuo_vessel
+
+lg_gujuo_pure_unsure:
+  npc gujuo "Well there is a pool of water that is very sacred to us. But I am unsure why he would need that to douse flames. Perhaps the poor Shaman has lost his mind in the darkness of the caves?"
+  menu
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Can we still get the people together?" -> lg_gujuo_still
+    "Where is the pool of sacred water?" -> lg_gujuo_pool_where
+
+lg_gujuo_pool_where:
+  player "Where is the pool of sacred water?"
+  npc gujuo "The pool of sacred water is very precious to us, it is located in the middle of the Kharazi Jungle."
+  npc gujuo "The water contains special properties which can only be retained if the water is contained in a blessed vessel made from metal of the sun."
+  if var progress == 7 -> lg_gujuo_pure_set
+  goto lg_gujuo_pure_menu
+
+lg_gujuo_bye:
+  player "Ok, thanks... Goodbye."
+  npc gujuo "Farewell Bwana, good luck."
+  goto lg_gujuo_gone
+
+lg_gujuo_vacu:
+  player "Ungadulu called me 'Vacu', what does that mean?"
+  npc gujuo "It seems that Ungadulu has started to lose his senses. In our native and ancient history, the 'Vacu' were the servants of the evil spirits from the underworld."
+  npc gujuo "The 'Vacu' were priests who summoned the spirits of our ancestors. But the priests were enslaved by the evil spirits of the underworld. It is but a myth, perhaps a story told to scare badly behaved children."
+  menu
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+
+lg_gujuo_still:
+  player "Can we still get the people together?"
+  npc gujuo "I am sorry Bwana, my people are scattered throughout the Kharazi Jungle. Without the totem pole to allay their fears, I believe it is impossible to collect them together as a group."
+  menu
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+    "Sorry for bothering you." -> lg_gujuo_bothering
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+
+lg_gujuo_bothering:
+  player "Sorry for bothering you."
+  npc gujuo "That's fine Bwana, not to worry. I hope your quest is going well in any case."
+  menu
+    "Ok, thanks... Goodbye." -> lg_gujuo_bye
+    "I'm not sure what to do." -> lg_gujuo_idk
+    "Ungadulu looks a little strange." -> lg_gujuo_strange
+
+lg_gujuo_vessel:
+  player "What kind of a vessel?"
+  npc gujuo "A vessel made of sun metal, but it can be of any shape. However, it must be blessed."
+  if has goldbowlpic -> lg_gujuo_vessel_have
+  objbox goldbowlpic "Gujuo takes out a small scroll and some charcoal and draws a rough sketch. When he has finished, he gives the sketch to you."
+  npc gujuo "Here, have this as an example... I pray that it will help you."
+  give goldbowlpic 1
+  goto lg_gujuo_vessel_menu
+
+lg_gujuo_vessel_have:
+  npc gujuo "Similar to the picture I have already given you."
+  goto lg_gujuo_vessel_menu
+
+lg_gujuo_vessel_menu:
+  menu
+    "How do I bless the vessel?" -> lg_gujuo_bless_how
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_bless_how:
+  player "How do I bless the vessel?"
+  npc gujuo "When you have made the vessel, bring it to me. I will help but you need to ensure that you are devout and have faith. Your ability in prayer will be thoroughly tested."
+  menu
+    "What kind of a vessel?" -> lg_gujuo_vessel
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_metal:
+  player "Metal of the sun, what is that?"
+  npc gujuo "It is a bright and precious metal that is much sought after, though uncommonly found. It is the same glorious colour as the sun and it never loses its wondrous lustre. A blessed vessel made of this metal"
+  npc gujuo "protects the purity of the water."
+  menu
+    "Where can I find this metal?" -> lg_gujuo_metal_where
+    "What kind of a vessel?" -> lg_gujuo_vessel
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_metal_where:
+  player "Where can I find this metal?"
+  npc gujuo "It is found in some rocks and must be extracted. It has a magical ability over some people, it possesses them. They fall within its power and seek to gain more and more of this precious metal for themselves."
+  npc gujuo "A blessed vessel made of this metal protects the purity of the water."
+  menu
+    "Metal of the sun, what is that?" -> lg_gujuo_metal
+    "What kind of a vessel?" -> lg_gujuo_vessel
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_bowl:
+  ifnot var progress >= 8 -> lg_gujuo_bowl_no
+  npc gujuo "Aha Bwana, well done, you have made the golden bowl. Would you like me to show you how to bless it."
+  menu
+    "Yes, I'd like to bless my gold bowl." -> lg_gujuo_bless
+    "No thanks, I'll wait." -> lg_gujuo_bowl_wait
+
+lg_gujuo_bowl_no:
+  npc gujuo "Sorry, but I don't need that Bwana."
+  end
+
+lg_gujuo_bowl_wait:
+  player "No thanks, I'll wait."
+  npc gujuo "Very well, let me know when you want to try."
+  goto lg_gujuo_going
+
+lg_gujuo_bless:
+  ifnot stat prayer >= 42 -> lg_gujuo_bless_level
+  if owns goldbowlbless_empty -> lg_gujuo_bless_greed
+  if owns goldbowlbless_pure -> lg_gujuo_bless_greed
+  npc gujuo "Very well Bwana..."
+  mes "Gujuo places the bowl on the floor in front of you, and leads you into a deep meditation..."
+  delay 10
+  ifnot chance prayer 80 250 -> lg_gujuo_bless_fail
+  objbox goldbowlbless_empty "You're surrounded by a totally peaceful aura as you bring the blessings of your god down on the bowl."
+  take goldbowl_empty 1
+  give goldbowlbless_empty 1
+  objbox goldbowlbless_empty "The bowl is blessed!"
+  goto lg_gujuo_going
+
+lg_gujuo_bless_level:
+  npc gujuo "Bwana, I am very sorry, but you are too inexperienced to bless this bowl."
+  mes "You need a Prayer level of at least 42 to complete this task."
+  end
+
+lg_gujuo_bless_greed:
+  npc gujuo "Hello Bwana, I see that you already have a blessed golden bowl. Have you fallen under the spell of the metal of the sun? Alas, I cannot allow you to bless the vessel if you're possessed by greed."
+  end
+
+lg_gujuo_bless_fail:
+  drain prayer 5
+  mesbox "You were not able to go into a deep enough trance. You lose some prayer..."
+  npc gujuo "Would you like to try again?"
+  menu
+    "Yes, I'd like to bless my gold bowl." -> lg_gujuo_bless
+    "No thanks, I'll wait." -> lg_gujuo_bowl_wait
+
+lg_gujuo_why:
+  npc gujuo "Greetings Bwana... Why do you make such strange sounds and disturb the peace of the jungle?"
+  menu
+    "I was hoping to attract the attention of a native." -> lg_gujuo_attract
+    "Sorry, it was a mistake?" -> lg_gujuo_sorry
+
+lg_gujuo_attract:
+  player "I was hoping to attract the attention of a native."
+  npc gujuo "Well, it had the desired effect... I am Gujuo, proud member of the Kharazi tribe. What did you want to talk about Bwana?"
+  menu
+    "I want to develop friendly relations with your people." -> lg_gujuo_friendly
+    "I'm lost, can you show me the way out?" -> lg_gujuo_lost
+
+lg_gujuo_sorry:
+  player "Sorry, it was a mistake?"
+  npc gujuo "Very good Bwana... however, it begs the question... What are you doing in the Kharazi Jungle?"
+  menu
+    "I want to develop friendly relations with your people." -> lg_gujuo_friendly
+    "I'm lost, can you show me the way out?" -> lg_gujuo_lost
+
+lg_gujuo_friendly:
+  player "I want to develop friendly relations with your people."
+  mesbox "Gujuo smiles and shakes your hand warmly."
+  npc gujuo "Very good Bwana... this is indeed a very pleasant gesture. However, my people are very distributed throughout the Kharazi Jungle."
+  menu
+    "Can you get your people together?" -> lg_gujuo_together
+    "I'm lost, can you show me the way out?" -> lg_gujuo_lost
+
+lg_gujuo_lost:
+  player "I'm lost, can you show me the way out?"
+  npc gujuo "Yes Bwana. I can take you to the edge of the Kharazi Jungle. Would you like me to take you?"
+  menu
+    "Yes please..." -> lg_gujuo_guide
+    "No thanks..." -> lg_gujuo_no_guide
+
+lg_gujuo_guide:
+  player "Yes Please..."
+  npc gujuo "Follow me..."
+  mesbox "Gujuo takes you out of the jungle..."
+  tele 2865 2941 0
+  despawn gujuo
+  end
+
+lg_gujuo_no_guide:
+  player "No thanks..."
+  npc gujuo "As you wish... Again, Bwana, What is it that brings you to the Kharazi Jungle?"
+  menu
+    "I want to develop friendly relations with your people." -> lg_gujuo_friendly
+    "I'm lost, can you show me the way out?" -> lg_gujuo_lost
+
+lg_gujuo_together:
+  player "Can you get your people together?"
+  npc gujuo "All of my people normally congregate around a totem pole. But ours has been polluted by an evil spirit. It has been transformed, and now our people are afraid to approach it."
+  npc gujuo "We tried to drive the evil spirit out of the totem pole, but it does not seem to work."
+  menu
+    "What can we do instead then?" -> lg_gujuo_instead
+    "I'm lost, can you show me the way out?" -> lg_gujuo_lost
+
+lg_gujuo_instead:
+  player "What can we do instead then?"
+  npc gujuo "We could try to make a new totem pole. However, we need to make it from the trunk of the sacred Yommi tree."
+  menu
+    "How do we make the totem pole?" -> lg_gujuo_totem_how
+    "I'm lost, can you show me the way out?" -> lg_gujuo_lost
+
+lg_gujuo_totem_how:
+  player "How do we make a totem pole?"
+  npc gujuo "First we need to plant a sacred Yommi tree. It is a magical tree of great power, however, our Shaman 'Ungadulu' is the only person with the seeds for this tree."
+  npc gujuo "And I fear that it is impossible to get some seeds. He is being held against his will in some caves in the north western part of the Kharazi Jungle."
+  menu
+    "I will release Ungadulu..." -> lg_gujuo_release
+    "Oh well, sorry to hear about that." -> lg_gujuo_sorry_ungadulu
+
+lg_gujuo_release:
+  player "I will release Ungadulu..."
+  npc gujuo "You make me very happy Bwana! In the north western part of the Kharazi Jungle area, near some great cliffs, you will find three rocks that form a roughly triangular shape."
+  npc gujuo "They are flanked by the palm which also forms the divine geometry. The stones are the entrance, search them well. That's where you'll find Ungadulu. If you can free him he will entrust you with some sacred"
+  npc gujuo "Yommi tree seeds."
+  set progress 5
+  goto lg_gujuo_leave
+
+lg_gujuo_sorry_ungadulu:
+  player "Oh well, sorry to hear about that."
+  mesbox "Gujuo's expression of sadness deepens..."
+  npc gujuo "Yes Bwana, perhaps we will become friends sometime in the future... But not today... Ungadulu has problably lost his mind anyway... It is most likely a lost cause..."
+  menu
+    "I will release Ungadulu..." -> lg_gujuo_release
+    "Ok thanks for your help." -> lg_gujuo_thanks
+    "What's in it for me if I release Ungadulu?" -> lg_gujuo_whats
+
+lg_gujuo_whats:
+  player "What's in it for me if I release Ungadulu?"
+  npc gujuo "We would be very grateful and would be pleased to develop friendly relations with you. Do this thing for us all, my people would be very happy."
+  menu
+    "I will release Ungadulu..." -> lg_gujuo_release
+    "I'm lost, can you show me the way out?" -> lg_gujuo_lost
+
+lg_gujuo_thanks:
+  player "Ok thanks for your help."
+  npc gujuo "You are more than welcome bwana..."
+  goto lg_gujuo_leave
+
+lg_gujuo_leave:
+  roll lg_roll 6
+  if var lg_roll == 1 -> lg_gujuo_bye_1
+  if var lg_roll == 2 -> lg_gujuo_bye_2
+  if var lg_roll == 3 -> lg_gujuo_bye_3
+  if var lg_roll == 4 -> lg_gujuo_bye_4
+  if var lg_roll == 5 -> lg_gujuo_bye_5
+  npc gujuo "I have to collect herbs now Bwana..."
+  goto lg_gujuo_gone
+
+lg_gujuo_bye_1:
+  npc gujuo "I must go and hunt now Bwana..."
+  goto lg_gujuo_gone
+
+lg_gujuo_bye_2:
+  npc gujuo "I am tired Bwana, I must go and rest..."
+  goto lg_gujuo_gone
+
+lg_gujuo_bye_3:
+  npc gujuo "The mosquitos bite me bwana! I must go for a swim..."
+  goto lg_gujuo_gone
+
+lg_gujuo_bye_4:
+  npc gujuo "I must visit my people now..."
+  goto lg_gujuo_gone
+
+lg_gujuo_bye_5:
+  npc gujuo "I have work to do Bwana, I may see you again..."
+  goto lg_gujuo_gone
+
+lg_gujuo_gone:
+  despawn gujuo
+  mes "Gujuo disappears into the Kharazi Jungle as swiftly as he appeared..."
+  end
+
+lg_rocks:
+  ifnot var progress >= 6 -> lg_rocks_nothing
+  goto lg_crevice
+
+lg_rocks_nothing:
+  mes "You search the rocks but you see nothing significant..."
+  ifnot var progress == 5 -> end
+  delay 2
+  mes "...at first."
+  set progress 6
+  goto lg_crevice
+
+lg_crevice:
+  mesbox "You see that there is a small crevice that you may be able to crawl though. Would you like to try to crawl through, it looks quite an enclosed area?"
+  menu
+    "Yes, I'll crawl through, I'm very athletic." -> lg_crevice_try
+    "No, I'm pretty scared of enclosed areas." -> lg_crevice_no
+
+lg_crevice_no:
+  mesbox "You decide against forcing yourself into the tiny crevice. And realise that you have much better things to do. Like visit inns and mine ore."
+  end
+
+lg_crevice_try:
+  ifnot stat agility >= 50 -> lg_crevice_level
+  mes "You try to crawl through..."
+  mes "You contort your body to fit the crevice."
+  ifnot chance agility 125 250 -> lg_crevice_stuck
+  mes "You adroitely squeeze serpent like into the crevice."
+  delay 1
+  tele 2773 9341 0
+  set lg_cavern 1
+  mes "You find a small narrow tunnel that goes for some distance."
+  delay 1
+  mes "After some time, you find a small cave opening... and walk through."
+  end
+
+lg_crevice_level:
+  mesbox "You need an agility level of at least 50 to even attempt this feat."
+  end
+
+lg_crevice_stuck:
+  mes "You get cramped in the tiny space and start to suffocate."
+  delay 1
+  mes "You wriggle and wriggle but you cannot get out..."
+  delay 1
+  mes "Eventually you manage to break free."
+  delay 1
+  mes "But you scrape yourself very badly as you force your way out."
+  delay 1
+  mes "And you're totally exhausted from the ordeal."
+  damage 5
+  end
+
+lg_cave_out:
+  delay 1
+  mes "You crawl back out from the cavern..."
+  delay 2
+  tele 2781 2934 0
+  end
+
+lg_table:
+  mes "You start searching the table..."
+  if status quest_legends done -> lg_search_nothing
+  if has scrawled_note2 -> lg_search_nothing
+  objbox scrawled_note2 "You find a scrap of paper with what looks like nonsense written on it."
+  give scrawled_note2 1
+  end
+
+lg_crate:
+  mes "You search the crate."
+  delay 1
+  if status quest_legends done -> lg_search_nothing
+  if has scrawled_note1 -> lg_search_nothing
+  objbox scrawled_note1 "After some time you find a scrumpled up piece of paper. It looks like rubbish."
+  give scrawled_note1 1
+  end
+
+lg_bed:
+  mes "You search the flea infested rags..."
+  if status quest_legends done -> lg_search_nothing
+  if has scrawled_note3 -> lg_search_nothing
+  mes "You find a scrap of paper with spidery writing on it."
+  give scrawled_note3 1
+  end
+
+lg_desk:
+  mes "You give the desk a good search."
+  if status quest_legends done -> lg_search_nothing
+  if has shamans_tome -> lg_search_nothing
+  give shamans_tome 1
+  mesbox "You find an interesting tome. It looks heavy and very unique."
+  end
+
+lg_search_nothing:
+  mes "You cannot find anything else in here."
+  end
+
+lg_note1:
+  mes "You try your best to decode the writing, this is what you make out."
+  objbox scrawled_note1 "Daily notes of Ungadulu... Day 1... I have prepared the incantations and will invoke the spirits of my ancestors and pay them homage."
+  objbox scrawled_note1 "Though I feel a strange presence in these caves, it is with the heart of the lion that I fight my fears and mark the magical octagram."
+  objbox scrawled_note1 "Day 2... What have I done? My spirit is overthrown by feelings of fear and evil, I am not myself these days and feel helpless and weak. From my teachings..."
+  mes "You finish reading the scrawled note."
+  end
+
+lg_note2:
+  mes "You try your best to decode the writing,"
+  mes "this is what you make out."
+  objbox scrawled_note2 "I fear that the spirit of an ancient one resides within me and uses me... I am too weak to cast the curse myself and fight the beast within."
+  objbox scrawled_note2 "Day 3 ...my last hope is that someone will read this and aid me... I am undone and I fear...."
+  mes "You finish reading the note."
+  end
+
+lg_note3:
+  mes "You try your best to decode the writing, this is what you make out."
+  objbox scrawled_note3 "Day 4 ... These days come so fleetingly, I have no idea how long I have been here now... Day 5... A wizened charm will release me, but never magic that would harm..."
+  end
+
+lg_tome:
+  mesbox "You read the ancient shaman's tome. It is written in a strange sort of language but you manage a rough translation."
+  mesbox "...scattered are my hopes that I will ever be released from this flaming Octagram, it is the only thing which will contain this beast within. Although its grip over me is weakened with magic, it is hopeless to know if a saviour would guess this. I am doomed..."
+  end
+
+lg_fire_touch:
+  if var progress >= 12 -> lg_fire_free
+  mes "You approach the supernatural flames."
+  delay 2
+  mes "They give off an incredibly intense heat."
+  roll lg_roll 9
+  if var lg_roll <= 3 -> lg_fire_burn
+  mes "The heat is intense and just before you burn yourself you pull yourself away"
+  mes "from the flames."
+  end
+
+lg_fire_burn:
+  mes "You get too close and the intense heat burns you!"
+  damage 4
+  end
+
+lg_fire_look:
+  if var progress >= 12 -> lg_fire_free
+  mesbox "You look closely at the flames. They seem to form a straight wall. Something about them looks very strange: they look completely supernatural. For example, they seem to come from straight out of the ground."
+  if in lg_octagram_a -> lg_fire_leap_ask
+  if in lg_octagram_b -> lg_fire_leap_ask
+  if in lg_octagram_c -> lg_fire_leap_ask
+  mesbox "You see a white clad figure in the midst of the flames..."
+  mesbox "You see the white robed figure inside the flaming octagram gesturing to you."
+  ifnot npc_near ungadulu_good 10 -> lg_fire_uninterested
+  goto lg_ungadulu_closer
+
+lg_fire_uninterested:
+  mes "The shaman isn't interested in you at the moment."
+  end
+
+lg_fire_leap_ask:
+  menu
+    "Leap out of the flaming octagram." -> lg_fire_leap
+    "Attract the shaman's attention." -> lg_fire_attract
+
+lg_fire_attract:
+  mesbox "You see a white clad figure in the midst of the flames..."
+  ifnot npc_near ungadulu_good 10 -> lg_fire_uninterested
+  goto lg_ungadulu_closer
+
+lg_fire_leap:
+  mes "This is quite dangerous, but you find a suitable location to jump."
+  mes "You take a run up..."
+  delay 2
+  ifnot chance agility 50 250 -> lg_fire_leap_burn
+  mes "You sail over the top of the flame wall..."
+  delay 1
+  tele 2791 9334 0
+  damage 0 10
+  drain attack 0 10
+  drain strength 0 10
+  drain defence 0 10
+  mes "Getting only slightly singed as you go."
+  end
+
+lg_fire_leap_burn:
+  mes "But get severely burned as you jump across the flames..."
+  delay 1
+  tele 2791 9334 0
+  damage 0 50
+  drain attack 0 50
+  drain strength 0 50
+  drain defence 0 50
+  mes "You feel unwell..."
+  end
+
+lg_fire_douse:
+  mes "You splash some pure water on the flames."
+  add lg_bowl_uses 1
+  ifnot var lg_bowl_uses >= 10 -> lg_fire_walk
+  take goldbowlbless_pure 1
+  give goldbowlbless_empty 1
+  set lg_bowl_uses 0
+  mes "The pure water in the golden bowl has run out..."
+  goto lg_fire_walk
+
+lg_fire_walk:
+  pass
+  end
+
+lg_fire_steam:
+  mes "The water evaporates in a cloud of steam..."
+  discard
+  mes "...before it gets anywhere near the flames."
+  end
+
+lg_ungadulu:
+  if var progress >= 12 -> lg_ungadulu_cured
+  npc "Please run for your life..."
+  mesbox "The Shaman seems to be fighting an inner battle."
+  npc "Go... go now...!"
+  mesbox "The Shaman seems to change in front of your eyes..."
+  npc "Welcome Vacu, to eternal..."
+  mes "The Shaman starts an incantation..."
+  delay 1
+  mes "You feel a strange power coming over you..."
+  delay 1
+  mes "You feel very weak..."
+  delay 1
+  mes "The Shaman seems to get stronger!"
+  delay 1
+  mes "The Shaman seems to return to normal..."
+  npc "Run, run away... Run like the leopard Bwana!"
+  end
+
+lg_ungadulu_closer:
+  npc ungadulu_good "Please come no closer... the flames will incinerate you."
+  if var progress == 6 -> lg_ungadulu_spoke
+  goto lg_ungadulu_closer_menu
+
+lg_ungadulu_spoke:
+  set progress 7
+  goto lg_ungadulu_closer_menu
+
+lg_ungadulu_closer_menu:
+  menu
+    "How can I extinguish the flames?" -> lg_ungadulu_extinguish
+    "Who are you?" -> lg_ungadulu_who
+
+lg_ungadulu_extinguish:
+  player "How can I extinguish the flames?"
+  npc ungadulu_good "Please don't try to extinguish..."
+  npc ungadulu_good "Yes, douse the flames with water, pure water... foo..."
+  npc ungadulu_good "Please, leave now... don't listen to me... I beg you, leave now,  don't touch the flames..."
+  set lg_asked_where 1
+  menu
+    "Where do I get pure water from?" -> lg_ungadulu_where
+    "Who are you?" -> lg_ungadulu_who
+
+lg_ungadulu_where:
+  player "Where do I get pure water from?"
+  npc ungadulu_good "Please, leave now..."
+  npc ungadulu_good "...from the above lands... hurry and release me..."
+  npc ungadulu_good "Leave here, please, go... now..."
+  npc ungadulu_good "Hurry, Vacu, the heat kills me... ha ha ha"
+  set lg_vacu 1
+  mesbox "The Shaman throws himself down on the floor and starts convulsing."
+  end
+
+lg_ungadulu_who:
+  player "Who are you?"
+  npc ungadulu_good "I am Ungadulu, trapped here many years now... Leave these caves and save yourself..."
+  npc ungadulu_good "Wait... get pure water from the pool... above lands..."
+  set lg_asked_where 1
+  set lg_asked_who 1
+  npc ungadulu_good "Please Bwana, don't listen to me... run, save yourself..."
+  menu
+    "How can I extinguish the flames?" -> lg_ungadulu_extinguish
+    "Where do I get pure water from?" -> lg_ungadulu_where
+
+lg_reed_knife:
+  mes "You use your knife to cut down a reed."
+  give reed_hollow 1
+  end
+
+lg_reed_machete:
+  mes "You use your machete to cut down a reed."
+  give reed_hollow 1
+  end
+
+lg_pool_look:
+  mesbox "It looks like a small babbling brook that comes from and disappears underground again. The water bubbles with a strange effervescence."
+  end
+
+lg_pool_investigate:
+  mesbox "It looks like you'll have problems getting some of the water as it's difficult to reach with all the rocks around it. There is a narrow gap that you simply won't be able to get a container into."
+  end
+
+lg_pool_reed:
+  if var progress >= 13 & var progress <= 21 -> lg_pool_dried
+  if has goldbowlbless_empty -> lg_pool_blessed
+  if has goldbowl_empty -> lg_pool_gold
+  if has bowl_empty -> lg_pool_bowl
+  if has bucket_empty -> lg_pool_bucket
+  if has jug_empty -> lg_pool_jug
+  if has vial_empty -> lg_pool_vial
+  mes "You start to syphon some of the water up the tube..."
+  delay 2
+  mes "But you have nothing to put the water in."
+  end
+
+lg_pool_blessed:
+  take goldbowlbless_empty 1
+  take reed_hollow 1
+  give goldbowlbless_pure 1
+  set lg_bowl_uses 0
+  if var progress == 8 -> lg_pool_filled
+  goto lg_pool_blessed_box
+
+lg_pool_filled:
+  set progress 10
+  goto lg_pool_blessed_box
+
+lg_pool_blessed_box:
+  objbox goldbowlbless_pure "You use the cut reed plant to syphon some water from the pool into your blessed golden bowl. The water seems to bubble and sparkle as if alive."
+  goto lg_pool_soggy
+
+lg_pool_gold:
+  take goldbowl_empty 1
+  take reed_hollow 1
+  give goldbowl_pure 1
+  objbox goldbowl_pure "You use the cut reed plant to syphon some water from the pool into your golden bowl. The water doesn't seem as sparkly as it looked in the pool..."
+  goto lg_pool_soggy
+
+lg_pool_bowl:
+  take bowl_empty 1
+  give bowl_water 1
+  objbox bowl_water "You use the cut reed plant to syphon some water from the pool into your bowl The water doesn't seem as sparkly as it looked in the pool."
+  goto lg_pool_soggy
+
+lg_pool_bucket:
+  take bucket_empty 1
+  give bucket_water 1
+  objbox bucket_water "You use the cut reed plant to syphon some water from the pool into your bucket The water doesn't seem as sparkly as it looked in the pool."
+  goto lg_pool_soggy
+
+lg_pool_jug:
+  take jug_empty 1
+  give jug_water 1
+  objbox jug_water "You use the cut reed plant to syphon some water from the pool into your jug The water doesn't seem as sparkly as it looked in the pool."
+  goto lg_pool_soggy
+
+lg_pool_vial:
+  take vial_empty 1
+  take reed_hollow 1
+  give vial_water 1
+  objbox vial_water "You use the cut reed plant to syphon some water from the pool into your vial The water doesn't seem as sparkly as it looked in the pool."
+  goto lg_pool_soggy
+
+lg_pool_soggy:
+  objbox reed_hollow "The hollow reed is soaked through with water and is now all soggy."
+  end
+
+lg_ungadulu_cured:
+  if var progress >= 22 -> lg_ungadulu_22
+  if var progress >= 20 -> lg_ungadulu_20
+  if owns deathdagger -> lg_ungadulu_20
+  if owns deathdaggerdone -> lg_ungadulu_20
+  if var progress >= 13 -> lg_ungadulu_yommi_how
+  npc "Greetings bwana... Many thanks for defeating the demon... and releasing me from this dreadful possession... Pray tell me, what can I do to repay this great favour?"
+  menu
+    "I need to collect some Yommi tree seeds for Gujuo." -> lg_ungadulu_yommi
+    "How do I get out of here?" -> lg_ungadulu_out
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_yommi_how:
+  npc "Hello Bwana, how goes your quest with the Yommi tree?"
+  if var progress == 13 -> lg_ungadulu_yommi_13
+  if var progress == 14 -> lg_ungadulu_yommi_14
+  menu
+    "I am on a quest to get more pure water." -> lg_ungadulu_quest
+    "What do you know about the source of the sacred water?" -> lg_ungadulu_sacred
+    "I need more Yommi tree seeds." -> lg_ungadulu_need_seeds
+
+lg_ungadulu_yommi_13:
+  menu
+    "I have germinated the seeds." -> lg_ungadulu_germinated
+    "Where do I plant the seeds?" -> lg_ungadulu_where_plant
+    "I need more Yommi tree seeds." -> lg_ungadulu_need_seeds
+
+lg_ungadulu_yommi_14:
+  menu
+    "The magic pool has dried up and I need some more pure water." -> lg_ungadulu_magicpool
+    "Where can I get more pure water?" -> lg_ungadulu_more_water
+    "I need more Yommi tree seeds." -> lg_ungadulu_need_seeds
+
+lg_ungadulu_thanks:
+  player "Ok, thanks..."
+  npc "My sincerest pleasure Bwana..."
+  end
+
+lg_ungadulu_yommi:
+  player "I need to collect some Yommi tree seeds for Gujuo."
+  if has yommiseeds -> lg_ungadulu_yommi_have
+  npc "Oh, yes, Bwana... you will be doing a great favour to our people by doing this. However, you must know that it is a difficult task, the Yommi tree is difficult to grow."
+  npc "You must have a natural ability with such things to have a chance..."
+  objbox yommiseeds "The Shaman holds out his gnarly old hand and reveals three largish green seeds."
+  npc "Here you are, accept these with my gratitude. You'll need to soak them in sacred water before planting them. I notice that you must already be familiar with sacred water to have passed into the flaming octagram."
+  give yommiseeds 3
+  menu
+    "How do I grow the Yommi tree?" -> lg_ungadulu_grow
+    "What do you know about the pure water?" -> lg_ungadulu_water
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_yommi_have:
+  npc "I already gave you some Yommi tree seeds. Try using those first."
+  menu
+    "How do I grow the Yommi tree?" -> lg_ungadulu_grow
+    "What do you know about the pure water?" -> lg_ungadulu_water
+
+lg_ungadulu_grow:
+  player "How do I grow the Yommi tree?"
+  npc "A good question Bwana, but it is essentially quite simple. First you will need to soak the seeds in some pure water. This will help to germinate the seed and begin the growing process."
+  npc "The tree should show some remarkable growth quite early but will slow down, you may be able to speed the process up by watering the tree with more pure water, although it can be difficult to find it."
+  menu
+    "What will you do now?" -> lg_ungadulu_what
+    "What do you know about the pure water?" -> lg_ungadulu_water
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_water:
+  player "What do you know about the pure water?"
+  npc "Hmmm, the pure water is sacred to us. It is from a sacred spring which is fed from deep underground."
+  npc "Legend has it that the spring is protected by spirits of long dead adventurers who went in search of the source of the spring. It is likely a myth and the source of the spring is buried deep underground with no paths"
+  npc "to it."
+  goto lg_ungadulu_what
+
+lg_ungadulu_what:
+  player "What will you do now?"
+  npc "I will remain here in the protection of the flaming Octagram and continue my research into the spirit world. I am somewhat of an authority with my recent experience!"
+  npc "But do remember me from time to time and come to visit an old man. You never know, I may be able to help you in the future, and repay you the favour  of releasing me from that terrible Demon..."
+  menu
+    "I need to collect some Yommi tree seeds for Gujuo." -> lg_ungadulu_yommi
+    "How do I get out of here?" -> lg_ungadulu_out
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_out:
+  player "How do I get out of here?"
+  npc "Now that you have defeated the demon you can come and go as you please. I cast a spell on you which means that you can pass through the flames without harm."
+  menu
+    "I need to collect some Yommi tree seeds for Gujuo." -> lg_ungadulu_yommi
+    "What will you do now?" -> lg_ungadulu_what
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_germinated:
+  player "I have germinated the seeds."
+  npc "Great Bwana, now go plant them in the fertile soil. You should soon have a great Yommi tree worthy of a most marvelous totem pole."
+  menu
+    "Where do I plant the seeds?" -> lg_ungadulu_where_plant
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_where_plant:
+  player "Where do I plant the seeds?"
+  npc "Above ground and spaced out throughout the whole jungle area are specially cultivated fertile soil areas. Seek one out and plant the Yommi tree in that. Be prepared to water it though..."
+  menu
+    "Where do I plant the seeds?" -> lg_ungadulu_where_plant
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_need_seeds:
+  player " I need more Yommi tree seeds."
+  if owns yommiseeds -> lg_ungadulu_seeds_have
+  if owns yommiseeds_germ -> lg_ungadulu_seeds_have
+  give yommiseeds 3
+  objbox yommiseeds "Ungadulu gives you some more seeds."
+  npc "Take more care of these this time around."
+  end
+
+lg_ungadulu_seeds_have:
+  npc "You already have some Yommi tree seeds. Use those first and then come back to me if you need any more."
+  mesbox "Ungadulu goes back to his studies."
+  end
+
+lg_ungadulu_magicpool:
+  player "The magic pool has dried up and I need some more pure water."
+  npc "Hmmm, that sounds odd. I'm sure that Gujuo will tell you the same as me though. Searching for the source of the water pool will be difficult. However, with some help, it might be possible."
+  menu
+    "Where can I get more pure water?" -> lg_ungadulu_more_water
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_more_water:
+  player "Where can I get more pure water?"
+  npc "There is said to be a stream of the sacred water that exists underground. I'm sure that Gujuo will tell you quite a lot about it."
+  npc "I have not explored outside of this room, but I have heard that there is a huge metallic door of strange construction within these catacombs which challenges any person with a riddle. Very few have solved the riddle."
+  npc "And even fewer have been returned alive if they did solve it. You can try to explore these caverns, it may help. You may just be able to find the Viyeldi caves. That is where the source of the sacred water resides."
+  menu
+    "The magic pool has dried up and I need some more pure water." -> lg_ungadulu_magicpool
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_quest:
+  player "I am on a quest to get more pure water."
+  npc "Well, good luck with your quest Bwana. You may find it worthwhile exploring these catacombs. There is said to be an entrance to the Viyeldi caves, which is where the sacred source of the magic pool exists."
+  npc "Beware though as it is said that the area is cursed. Anyone who is killed seeking the sacred water, will forever be sworn to protect its secret."
+  menu
+    "What do you know about the source of the sacred water?" -> lg_ungadulu_sacred
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_sacred:
+  player "What do you know about the source of the sacred water?"
+  npc "It is said that the caves where the stream is located, are littered with strange remains of a past civilisation. The dwarves are said to have excavated the area in search of the source of the sacred water."
+  npc "Something bad must have happened because soon the area was cursed. Anyone who entered the area looking for the source of the water, and who died, would be forever cursed to protect the water......Forever..."
+  menu
+    "I am on a quest to get more pure water." -> lg_ungadulu_quest
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_germinate:
+  objbox yommiseeds "You place the seeds into the golden bowl of pure sacred water."
+  if var progress == 12 -> lg_germinate_first
+  goto lg_germinate_seeds
+
+lg_germinate_first:
+  set progress 13
+  goto lg_germinate_seeds
+
+lg_germinate_seeds:
+  swap yommiseeds yommiseeds_germ
+  ifnot has yommiseeds -> lg_germinate_bowl
+  swap yommiseeds yommiseeds_germ
+  ifnot has yommiseeds -> lg_germinate_bowl
+  swap yommiseeds yommiseeds_germ
+  goto lg_germinate_bowl
+
+lg_germinate_bowl:
+  swap goldbowlbless_pure goldbowlbless_empty
+  set lg_bowl_uses 0
+  mesbox "You start to see little shoots growing on the seeds. These seeds look as if they're germinated now."
+  end
+
+lg_pool_dried:
+  if var progress == 13 -> lg_pool_dried_first
+  goto lg_pool_dried_box
+
+lg_pool_dried_first:
+  set progress 14
+  goto lg_pool_dried_box
+
+lg_pool_dried_box:
+  mesbox "It looks as if this pool has dried up. A thick black sludge has replaced the sparkling pure water. There is a disgusting stench of death that emanates from this area. Maybe Gujuo knows what's happened."
+  end
+
+lg_gujuo_12:
+  npc gujuo "How goes your quest to release Ungadulu?"
+  menu
+    "Ungadulu is free, he was possessed by a demon and I killed it." -> lg_gujuo_free
+    "I have the Yommi tree seeds." -> lg_gujuo_have_seeds
+    "What do I do now?" -> lg_gujuo_what_now
+
+lg_gujuo_free:
+  player "Ungadulu is free! He was possessed by a demon and I killed it."
+  npc gujuo "You are indeed brave Bwana, a truly fearsome warrior to take on such an enemy! Well Done!"
+  menu
+    "I have the Yommi tree seeds." -> lg_gujuo_have_seeds
+    "What do I do now?" -> lg_gujuo_what_now
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_have_seeds:
+  player "I have the Yommi tree seeds."
+  ifnot has yommiseeds -> lg_gujuo_no_seeds
+  npc gujuo "That's great, Bwana. Now you just need to germinate the seeds and then plant them in some fertile soil. I'm sure that Ungadulu has explained all this to you already."
+  menu
+    "Ungadulu is free, he was possesed by a demon and I killed it." -> lg_gujuo_free
+    "What do I do now?" -> lg_gujuo_what_now
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_no_seeds:
+  npc gujuo "Hmmm, well I don't see them. You'd better go and ask Ungadulu for some more."
+  end
+
+lg_gujuo_what_now:
+  player "What do I do now?"
+  npc gujuo "If you have the Yommi tree seeds, you will need to germinate them."
+  npc gujuo "Place the seeds into pure water, and they will begin to sprout tiny shoots. You can then plant them in fertile soil."
+  menu
+    "Ungadulu is free, he was possesed by a demon and I killed it." -> lg_gujuo_free
+    "What do I do now?" -> lg_gujuo_what_now
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_13:
+  npc gujuo "Congratulations on releasing Ungadulu! My people are very pleased... How goes the growing of the Yommi tree?"
+  menu
+    "I have germinated the Yommi tree seeds." -> lg_gujuo_germinated
+    "Where is the fertile soil?" -> lg_gujuo_wheresoil
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_germinated:
+  player "I have germinated the Yommi tree seeds."
+  npc gujuo "Well done Bwana. With the blessings of the gods we will soon have our Totem Pole. Bwana, you now need to plant the seed in the fertile earth."
+  menu
+    "Where is the fertile soil?" -> lg_gujuo_wheresoil
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_wheresoil:
+  player "Where is the fertile soil?"
+  npc gujuo "You should be able to find many places where the ground is fertile in the Kharazi Jungle. Planting the Yommi tree seeds in fertile soil gives it a good chance to grow."
+  npc gujuo "My people are trying to grow the Yommi tree as well. But so far we have not met with any success. If you find a rotten tree or what looks like a rotten totem pole,"
+  npc gujuo "You'll need to remove it yourself to get to the fertile soil. It will take a very sharp, robust axe to do it."
+  menu
+    "I have germinated the Yommi tree seeds." -> lg_gujuo_germinated
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_14:
+  npc gujuo "I have visited Ungadulu in the caves, he is hard at work studying. He looks well! Have you grown the Yommi tree yet?"
+  menu
+    "The water pool has dried up and I need more water." -> lg_gujuo_pool_dried
+    "The Yommi tree died." -> lg_gujuo_tree_died
+
+lg_gujuo_pool_dried:
+  player "The water pool has dried up and I need more pure water."
+  npc gujuo "This is indeed a bad omen Bwana, that pool is sacred to us. I have seen it and it is full of filth, it is not natural. I suspect that some evil is at work here."
+  menu
+    "Does the Yommi tree have to have pure water?" -> lg_gujuo_have_pure
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+
+lg_gujuo_tree_died:
+  player "The Yommi tree died."
+  npc gujuo "Well, it requires pure sacred water for it to grow. It is a very special tree..."
+  menu
+    "The sacred water pool has dried up and I need more water." -> lg_gujuo_pool_dried
+    "Does the Yommi tree have to have pure water?" -> lg_gujuo_have_pure
+
+lg_gujuo_have_pure:
+  player "Does the Yommi tree have to have pure water?"
+  npc gujuo "Yes, it is a magical tree and can only survive on the water from the sacred pool. This is indeed a tragedy."
+  menu
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_source:
+  player "Where is the source of the spring of pure water?"
+  mesbox "Gujuo looks very uncomfortable..."
+  npc gujuo " I am not sure but I have heard that deeper in the catacombs where you found Ungadulu, deep underground there is a terrible place guarded by the spirits of the undead."
+  npc gujuo "Since they died trying to find the source of the stream, they are cursed to guard it for all eternity. The first to seek the source was said to be a high level sorcerer"
+  npc gujuo "He created a powerful spell in the caves. Now, all those who venture near are overcome by a supernatural fear. With all my heart Bwana, I would never go near such a place."
+  menu
+    "Ok, I won't go..." -> lg_gujuo_wontgo
+    "If I went, could you help me?" -> lg_gujuo_helpme
+    "I searched the catacombs thoroughly but found nothing else." -> lg_gujuo_searched
+
+lg_gujuo_searched:
+  player "I searched the catacombs thoroughly but found nothing else."
+  npc gujuo "Perhaps the location has been hidden or buried under rubble? These stories were told to me as a child by the village elders. They were probably meant to frighten us away from the caves."
+  npc gujuo "It could all just be a myth! Perhaps there is another way to get to the source of the stream? But I am not sure where it is."
+  menu
+    "Ok, I won't go..." -> lg_gujuo_wontgo
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "If I went, could you help me?" -> lg_gujuo_helpme
+
+lg_gujuo_wontgo:
+  player "Ok, I won't go..."
+  npc gujuo "I understand Bwana, it would be a waste of a perfectly good life. We will try to defeat the evil spirits in other ways. But I am not sure how we will do that."
+  menu
+    "If I went, could you help me?" -> lg_gujuo_helpme
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_helpme:
+  player "If I went, could you help me?"
+  npc gujuo "Well, if you are sure you want to go, I will assist as much as I can. You will need the bravery of the jungle lion, if you are to go into that forbidden place. I can give you the recipe for a potion to help with that."
+  npc gujuo "You will need to find two herbs, Snake weed and Ardrigal. Add them both to a vial of water, and you will walk with the bravery of the Kharazi lion."
+  if var progress == 14 -> lg_gujuo_helpme_set
+  goto lg_gujuo_helpme_menu
+
+lg_gujuo_helpme_set:
+  set progress 15
+  goto lg_gujuo_helpme_menu
+
+lg_gujuo_helpme_menu:
+  menu
+    "Where can I find Snake weed?" -> lg_gujuo_snakeweed
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Where can I find ardrigal?" -> lg_gujuo_ardrigal
+    "Will I need this potion? I feel brave enough as I am." -> lg_gujuo_potion
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_snakeweed:
+  player "Where can I find Snake weed?"
+  npc gujuo "Snake weed is usually found by swampy marshy areas. It is not very common and it may be quite difficult to find."
+  npc gujuo "There is some marsh to the south of Tai Bwo Wannai village. The herb grows near jungle vines, so check all around very carefully."
+  menu
+    "Where can I find Ardrigal?" -> lg_gujuo_ardrigal
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "If I went, could you help me?" -> lg_gujuo_helpme
+    "Will I need this potion? I feel brave enough as I am." -> lg_gujuo_potion
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_ardrigal:
+  player "Where can I find Ardrigal?"
+  npc gujuo "Ardrigal is often found growing near to large groups of palms. Such a collection exists in the north."
+  npc gujuo "If you head east out of Tai Bwo Wannai village you should come across them. The herb grows in the shade of the palm so check carefully."
+  menu
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Where can I find Snake weed?" -> lg_gujuo_snakeweed
+    "If I went in search of the source, could you help me?" -> lg_gujuo_searchsource
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_potion:
+  player "Will I need this potion? I feel brave enough as I am."
+  npc gujuo "I would urge you to take it, Bwana, I have heard that the caves are protected by a supernatural fear that renders even the bravest man to a trembling wreck."
+  npc gujuo "You will need all your wits about you when dealing with the terrors that exist down there."
+  menu
+    "Where can I find Snake weed?" -> lg_gujuo_snakeweed
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Where can I find Ardrigal?" -> lg_gujuo_ardrigal
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_searchsource:
+  player "If I went in search of the source, could you help me?"
+  npc gujuo "Well, if you are sure you want to go, I will assist as much as I can. You will need the bravery of the jungle lion, if you are to go into that forbidden place."
+  npc gujuo "I can give you the recipe for a potion to help with that. You will need to find two herbs, Snake weed and Ardrigal. Add them both to a vial of water, and you will walk with the bravery of the lion."
+  menu
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Where can I find Snake weed?" -> lg_gujuo_snakeweed
+    "Where can I find Ardrigal?" -> lg_gujuo_ardrigal
+    "Will I need this potion? I feel brave enough as I am." -> lg_gujuo_potion
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_15:
+  npc gujuo "I have visited Ungadulu in the caves, he is hard at work studying. He looks well! How is your quest going Bwana?"
+  menu
+    "Where can I get more water for the Yommi tree?" -> lg_gujuo_morewater
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "I searched the catacombs thoroughly but found nothing else." -> lg_gujuo_searched
+    "If I went in search of the source, could you help me?" -> lg_gujuo_searchsource
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_morewater:
+  player "Where can I get more water for the Yommi tree?"
+  npc gujuo "If the pool of sacred water has dried up, there may be a way to get to the source of the spring. But it is said to be very, very dangerous."
+  menu
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "If I went in search of the source, could you help me?" -> lg_gujuo_searchsource
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_bookcase:
+  mesbox "You search the bookcase, it looks fairly old... After a while you notice that there is a small crevice in the back. You might just be able to force your way through if you were in any way athletic."
+  menu
+    "Yes please!" -> lg_bookcase_squeeze
+    "No thanks!" -> lg_bookcase_no
+
+lg_bookcase_no:
+  mes "You decide not to squeeze yourself into that ridiculously small crevice."
+  end
+
+lg_bookcase_squeeze:
+  delay 1
+  ifnot chance agility 60 254 -> lg_bookcase_stuck
+  mes "You successfully squeeze through the crevice into a small tunnel."
+  tele 2800 9340 0
+  end
+
+lg_bookcase_stuck:
+  mes "You get stuck as you try to squeeze into the crevice."
+  delay 5
+  mes "It takes you a while to get back out again."
+  end
+
+lg_crevice_look:
+  mes "It looks like a crevice, you could possibly squeeze through."
+  end
+
+lg_crevice_back:
+  mesbox "You search the crevice. It looks as if you might be able to squeeze through, would you like to try?"
+  menu
+    "Yes please!" -> lg_crevice_back_go
+    "No thanks." -> lg_crevice_back_no
+
+lg_crevice_back_go:
+  mes "You squeeze your way through the crevice."
+  delay 1
+  tele 2795 9338 0
+  end
+
+lg_crevice_back_no:
+  mes "You decide not to try and squeeze your way through the crevice."
+  end
+
+lg_lock_open:
+  ifnot axis -> lg_lock_lever
+  delay 2
+  mesbox "You push on the doors, they're really shut. It looks like the doors have a huge locking mechanism. Although ancient, it looks very sophisticated."
+  end
+
+lg_lock_lever:
+  mesbox "You see a lever which you pull on to open the door."
+  mes "The doors make a satisfying click sound as they close."
+  pass
+  end
+
+lg_lock_search:
+  ifnot axis -> lg_lock_lever
+  delay 2
+  ifnot has lockpick -> lg_lock_nopick
+  ifnot stat thieving >= 50 -> lg_lock_level
+  mesbox "You attempt to pick the lock..."
+  mesbox "It looks very sophisticated..."
+  mesbox "You carefully insert your lockpick into the lock."
+  delay 2
+  mesbox "You feel for the pins and levers in the mechanism."
+  ifnot chance thieving 0 255 -> lg_lock_fail
+  mesbox "CLICK!"
+  player "Easy as pie..."
+  mesbox "You tumble the lock mechanism and the door opens easily."
+  xp thieving 10
+  pass
+  end
+
+lg_lock_nopick:
+  mesbox "These doors are huge! They have a very sophisticated locking mechanism. You're definitely going to need a lockpick to get through these doors."
+  end
+
+lg_lock_level:
+  mesbox "You need a Thieving skill of at least 50 to attempt this."
+  end
+
+lg_lock_fail:
+  mesbox "But you fail to pick the lock."
+  end
+
+lg_boulder_1:
+  if carries_none lg_picks -> lg_boulder_1_nopick
+  ifnot stat mining >= 52 -> lg_boulder_1_level
+  mes "You swing your pick at the rock."
+  ifnot chance mining 90 255 -> lg_boulder_scratch
+  mes "You manage to smash the rock to bits."
+  if slots >= 1 -> lg_boulder_1_rock
+  goto lg_boulder_1_through
+
+lg_boulder_1_rock:
+  mes "You get some rock."
+  give swamprocks1 1
+  xp mining 35
+  goto lg_boulder_1_through
+
+lg_boulder_1_through:
+  if side south -> lg_boulder_1_north
+  delay 2
+  tele 2809 9326 0
+  delay 2
+  mes "Another boulder drops down behind you."
+  end
+
+lg_boulder_1_north:
+  delay 2
+  tele 2809 9329 0
+  delay 2
+  mes "Another boulder drops down behind you."
+  end
+
+lg_boulder_1_nopick:
+  mes "You need a pickaxe to mine this rock."
+  mes "You do not have a pickaxe which you have the Mining level to use."
+  if side south -> lg_boulder_stuck
+  end
+
+lg_boulder_1_level:
+  mes "You need a Mining level of 52 to mine your way through this rock."
+  if side south -> lg_boulder_stuck
+  end
+
+lg_boulder_2:
+  if carries_none lg_picks -> lg_boulder_2_nopick
+  ifnot stat mining >= 52 -> lg_boulder_2_level
+  mes "You swing your pick at the rock."
+  ifnot chance mining 90 255 -> lg_boulder_scratch
+  mes "You manage to smash the rock to bits."
+  if slots >= 1 -> lg_boulder_2_rock
+  goto lg_boulder_2_through
+
+lg_boulder_2_rock:
+  mes "You get some rock."
+  give swamprocks1 1
+  xp mining 35
+  goto lg_boulder_2_through
+
+lg_boulder_2_through:
+  if side south -> lg_boulder_2_north
+  delay 2
+  tele 2809 9322 0
+  delay 2
+  mes "Another boulder drops down behind you."
+  end
+
+lg_boulder_2_north:
+  delay 2
+  tele 2809 9325 0
+  delay 2
+  mes "Another boulder drops down behind you."
+  end
+
+lg_boulder_2_nopick:
+  mes "You need a pickaxe to mine this rock."
+  mes "You do not have a pickaxe which you have the Mining level to use."
+  goto lg_boulder_stuck
+
+lg_boulder_2_level:
+  mes "You need a Mining level of 52 to mine your way through this rock."
+  goto lg_boulder_stuck
+
+lg_boulder_3:
+  if carries_none lg_picks -> lg_boulder_3_nopick
+  ifnot stat mining >= 52 -> lg_boulder_3_level
+  mes "You swing your pick at the rock."
+  ifnot chance mining 90 255 -> lg_boulder_scratch
+  mes "You manage to smash the rock to bits."
+  if slots >= 1 -> lg_boulder_3_rock
+  goto lg_boulder_3_through
+
+lg_boulder_3_rock:
+  mes "You get some rock."
+  give swamprocks1 1
+  xp mining 35
+  goto lg_boulder_3_through
+
+lg_boulder_3_through:
+  if side south -> lg_boulder_3_north
+  delay 2
+  tele 2809 9318 0
+  delay 2
+  mes "Another boulder drops down behind you."
+  end
+
+lg_boulder_3_north:
+  delay 2
+  tele 2809 9321 0
+  delay 2
+  mes "Another boulder drops down behind you."
+  end
+
+lg_boulder_3_nopick:
+  mes "You need a pickaxe to mine this rock."
+  mes "You do not have a pickaxe which you have the Mining level to use."
+  goto lg_boulder_stuck
+
+lg_boulder_3_level:
+  mes "You need a Mining level of 52 to mine your way through this rock."
+  goto lg_boulder_stuck
+
+lg_boulder_scratch:
+  mes "You only succeed in scratching the rock."
+  mes "Your pickaxe clangs heavily against the rock face and the vibrations rattle your"
+  mes "nerves."
+  drain mining 1
+  end
+
+lg_boulder_stuck:
+  mesbox "You seem to be stuck! You may be able to climb out, but it looks pretty dangerous. Would you like to try?"
+  menu
+    "Yes, I'll try to climb out." -> lg_boulder_climb
+    "No thanks, I think there's something else I can do." -> lg_boulder_stay
+
+lg_boulder_climb:
+  tele 2810 9330 0
+  mes "You eventually manage to climb your way out, but you cut yourself to ribbons in"
+  mes "the process."
+  damage 2
+  end
+
+lg_boulder_stay:
+  mesbox "You decide to stay where you are."
+  end
+
+lg_str_gate:
+  ifnot axis -> lg_str_gate_check
+  mesbox "Two huge metal doors bar the way further... There is an intense and unpleasant feeling from this place and as you peer through the cracks in the door you can see why. You see dark, shadowy shapes flapping around in the still dark air."
+  goto lg_str_gate_check
+
+lg_str_gate_check:
+  ifnot stat strength >= 50 -> lg_str_gate_level
+  mesbox "You push the doors... They're quite stiff... They won't budge with a normal push. Do you want to try to force them open with brute strength?"
+  menu
+    "Yes, I'm very strong, I'll force them open." -> lg_str_gate_force
+    "No, I'm having second thoughts." -> lg_str_gate_no
+
+lg_str_gate_level:
+  mesbox "You'll need a strength ability of 50 to attempt to move these huge metal doors."
+  ifnot axis -> lg_str_gate_stuck
+  end
+
+lg_str_gate_no:
+  mes "You decide against forcing the doors."
+  end
+
+lg_str_gate_force:
+  mesbox "You ripple your muscles and prepare to exert yourself..."
+  mesbox "You brace yourself against the doors..."
+  mesbox "You start to force the doors open..."
+  mesbox "You push and push..."
+  ifnot chance strength 0 255 -> lg_str_gate_fail
+  mesbox "...and you just manage to force the doors open slightly, just enough to force yourself through."
+  pass
+  end
+
+lg_str_gate_fail:
+  drain strength 1
+  mesbox "...but you run out of steam before you're able to force the doors open. You feel exhausted."
+  drain strength 1
+  end
+
+lg_str_gate_stuck:
+  mesbox "You seem to be stuck! You may be able to push your way through a gap in the doors, but the edges are razor-sharp. Would you like to try?"
+  menu
+    "Yes, I'll try to push through." -> lg_str_gate_push
+    "No thanks, I think there's something else I can try." -> lg_str_gate_no
+
+lg_str_gate_push:
+  delay 2
+  mes "You eventually manage to force your way through the door, but you are quite badly cut up as a result."
+  tele 2810 9314 0
+  delay 2
+  damage 8
+  end
+
+lg_jagged:
+  ifnot stat agility >= 50 -> lg_jagged_level
+  mes "You prepare to jump over the crumbly wall."
+  ifnot chance agility 50 200 -> lg_jagged_clip
+  mes "You take a good run up and sail majestically over the wall."
+  goto lg_jagged_over
+
+lg_jagged_clip:
+  mes "You fail to jump the wall properly and clip the wall with your leg."
+  goto lg_jagged_over_hurt
+
+lg_jagged_over:
+  if in lg_jag_se -> lg_jagged_nw
+  tele 2790 9295 0
+  mes "You land perfectly and stand ready for action."
+  end
+
+lg_jagged_nw:
+  tele 2789 9296 0
+  mes "You land perfectly and stand ready for action."
+  end
+
+lg_jagged_over_hurt:
+  if in lg_jag_se -> lg_jagged_nw_hurt
+  tele 2790 9295 0
+  goto lg_jagged_hurt
+
+lg_jagged_nw_hurt:
+  tele 2789 9296 0
+  goto lg_jagged_hurt
+
+lg_jagged_hurt:
+  mes "You're spun around mid air and hit the floor heavily."
+  delay 2
+  mes "The fall knocks the wind out of you."
+  damage 5
+  end
+
+lg_jagged_level:
+  mes "You need an Agility level of 50 to jump this wall."
+  end
+
+lg_wall_message:
+  mesbox "'Place the five in order to pass or your life will dwindle until the last. All five are stones of magical power, Place them wrong and your fate will sour.' 'First is the spirit of man or beast, Second is the place where thoughts are born, Third is the soil from which good things grow Four and five are the rules all men should know.' 'All put together make the word of a basic sense. And from perspective help make maps from indifference.'"
+  end
+
+lg_wall_no_use:
+  mes "You see no way to use that...."
+  delay 1
+  mes "Perhaps you should search it?"
+  end
+
+lg_wall_closed:
+  mesbox "You find five slightly round depressions and some strange markings. There is a lot of dirt and mould growing over the markings, but you clear it out. After a while you manage to see that it is some form of message. Would you like to read it?"
+  menu
+    "Yes, I'll read it." -> lg_wall_message
+    "No, I won't read it." -> lg_wall_unread
+
+lg_wall_unread:
+  mesbox "You decide against reading the message."
+  end
+
+lg_wall_stay:
+  mes "You decide to stay where you are."
+  end
+
+lg_wall_burn:
+  mes "The rune burns red hot in your hand!"
+  delay 1
+  damage 5
+  end
+
+lg_wall_use_a:
+  ifnot var lg_runes == 5 -> lg_wall_no_use
+  goto lg_wall_enter_a
+
+lg_wall_search_a:
+  mes "You search the wall."
+  ifnot var lg_runes == 5 -> lg_wall_closed
+  mesbox "You find the word 'SMELL' marked on the wall. The outline of a door appears on the wall. What would you like to do?"
+  menu
+    "Read the message on the wall?" -> lg_wall_message
+    "Investigate the outline of the door." -> lg_wall_outline_a
+
+lg_wall_outline_a:
+  mesbox "You see a small door outline starting to form in the wall. Slowly a well formed door handle starts to emerge, suddenly, the door cracks open. Would you like to go through?"
+  menu
+    "Yes, I'll go through!" -> lg_wall_enter_a
+    "No, I'll stay here." -> lg_wall_stay
+
+lg_wall_enter_a:
+  mesbox "You walk into the darkness of the magical doorway. You walk for a short distance before pushing open another door."
+  tele 2780 9306 0
+  mes "You appear in a small walled cavern."
+  delay 1
+  mes "There seems to be an exit to the south east."
+  end
+
+lg_rune_soul_a:
+  ifnot var lg_runes == 0 -> lg_rune_soul_wrong_a
+  take soulrune 1
+  set lg_runes 1
+  mesbox "You slide the Soul Rune into the first depression... It glows slightly and then merges with the wall. The letter 'S' appears where the Soul Rune merged with the wall."
+  end
+
+lg_rune_soul_wrong_a:
+  if var lg_runes == 5 -> lg_wall_enter_a
+  take soulrune 1
+  drop_at soulrune here
+  goto lg_wall_burn
+
+lg_rune_mind_a:
+  ifnot var lg_runes == 1 -> lg_rune_mind_wrong_a
+  take mindrune 1
+  set lg_runes 2
+  mesbox "You slide the Mind Rune into the second depression... It glows slightly and then merges with the wall. The letter 'M' appears where the Mind Rune merged with the wall."
+  end
+
+lg_rune_mind_wrong_a:
+  if var lg_runes == 5 -> lg_wall_enter_a
+  take mindrune 1
+  drop_at mindrune here
+  goto lg_wall_burn
+
+lg_rune_earth_a:
+  ifnot var lg_runes == 2 -> lg_rune_earth_wrong_a
+  take earthrune 1
+  set lg_runes 3
+  mesbox "You slide the Earth Rune into the third depression... It glows slightly and then merges with the wall. The letter 'E' appears where the Earth Rune merged with the wall."
+  end
+
+lg_rune_earth_wrong_a:
+  if var lg_runes == 5 -> lg_wall_enter_a
+  take earthrune 1
+  drop_at earthrune here
+  goto lg_wall_burn
+
+lg_rune_law_a:
+  if var lg_runes == 3 -> lg_rune_law1_a
+  ifnot var lg_runes == 4 -> lg_rune_law_wrong_a
+  take lawrune 1
+  set lg_runes 5
+  mesbox "You slide the Law Rune into the fifth depression... It glows slightly and then merges with the wall. The letter 'L' appears where the Law Rune merged with the wall."
+  goto lg_wall_outline_a
+
+lg_rune_law1_a:
+  take lawrune 1
+  set lg_runes 4
+  mesbox "You slide the Law Rune into the fourth depression... It glows slightly and then merges with the wall. The letter 'L' appears where the Law Rune merged with the wall."
+  end
+
+lg_rune_law_wrong_a:
+  if var lg_runes == 5 -> lg_wall_enter_a
+  take lawrune 1
+  drop_at lawrune here
+  goto lg_wall_burn
+
+lg_wall_use_b:
+  ifnot var lg_runes == 5 -> lg_wall_no_use
+  goto lg_wall_enter_b
+
+lg_wall_search_b:
+  mes "You search the wall."
+  ifnot var lg_runes == 5 -> lg_wall_closed
+  mesbox "You find the word 'SMELL' marked on the wall. The outline of a door appears on the wall. What would you like to do?"
+  menu
+    "Read the message on the wall?" -> lg_wall_message
+    "Investigate the outline of the door." -> lg_wall_outline_b
+
+lg_wall_outline_b:
+  mesbox "You see a small door outline starting to form in the wall. Slowly a well formed door handle starts to emerge, suddenly, the door cracks open. Would you like to go through?"
+  menu
+    "Yes, I'll go through!" -> lg_wall_enter_b
+    "No, I'll stay here." -> lg_wall_stay
+
+lg_wall_enter_b:
+  mesbox "You walk into the darkness of the magical doorway. You walk for a short distance before pushing open another door."
+  tele 2774 9301 0
+  mes "You appear in a large cavern like room filled with pools of water."
+  end
+
+lg_rune_soul_b:
+  ifnot var lg_runes == 0 -> lg_rune_soul_wrong_b
+  take soulrune 1
+  set lg_runes 1
+  mesbox "You slide the Soul Rune into the first depression... It glows slightly and then merges with the wall. The letter 'S' appears where the Soul Rune merged with the wall."
+  end
+
+lg_rune_soul_wrong_b:
+  if var lg_runes == 5 -> lg_wall_enter_b
+  take soulrune 1
+  drop_at soulrune here
+  goto lg_wall_burn
+
+lg_rune_mind_b:
+  ifnot var lg_runes == 1 -> lg_rune_mind_wrong_b
+  take mindrune 1
+  set lg_runes 2
+  mesbox "You slide the Mind Rune into the second depression... It glows slightly and then merges with the wall. The letter 'M' appears where the Mind Rune merged with the wall."
+  end
+
+lg_rune_mind_wrong_b:
+  if var lg_runes == 5 -> lg_wall_enter_b
+  take mindrune 1
+  drop_at mindrune here
+  goto lg_wall_burn
+
+lg_rune_earth_b:
+  ifnot var lg_runes == 2 -> lg_rune_earth_wrong_b
+  take earthrune 1
+  set lg_runes 3
+  mesbox "You slide the Earth Rune into the third depression... It glows slightly and then merges with the wall. The letter 'E' appears where the Earth Rune merged with the wall."
+  end
+
+lg_rune_earth_wrong_b:
+  if var lg_runes == 5 -> lg_wall_enter_b
+  take earthrune 1
+  drop_at earthrune here
+  goto lg_wall_burn
+
+lg_rune_law_b:
+  if var lg_runes == 3 -> lg_rune_law1_b
+  ifnot var lg_runes == 4 -> lg_rune_law_wrong_b
+  take lawrune 1
+  set lg_runes 5
+  mesbox "You slide the Law Rune into the fifth depression... It glows slightly and then merges with the wall. The letter 'L' appears where the Law Rune merged with the wall."
+  goto lg_wall_outline_b
+
+lg_rune_law1_b:
+  take lawrune 1
+  set lg_runes 4
+  mesbox "You slide the Law Rune into the fourth depression... It glows slightly and then merges with the wall. The letter 'L' appears where the Law Rune merged with the wall."
+  end
+
+lg_rune_law_wrong_b:
+  if var lg_runes == 5 -> lg_wall_enter_b
+  take lawrune 1
+  drop_at lawrune here
+  goto lg_wall_burn
+
+lg_gemrock_look:
+  mesbox "It's meant to look like a stalagmite, but there is something that looks slightly artificial about it. Looking at it more carefully, it seems to look carved."
+  end
+
+lg_gemrock_search:
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_shown
+  mes "You see a delicate inscription."
+  mesbox "You see a delicate inscription on the rock, it says. 'Once there were crystals to make the pool shine. Ordered in stature to retrieve what's mine.'"
+  end
+
+lg_gems_shown:
+  if obj_at book_of_binding 2765 9297 0 -> lg_gems_book_there
+  if owns book_of_binding -> lg_gems_book_there
+  goto lg_gems_done
+
+lg_gems_book_there:
+  mes "You see that a book has appeared in the centre of the room."
+  end
+
+lg_gem_wrong:
+  mes "You carefully move the gem closer to the rock."
+  mes "But nothing happens."
+  end
+
+lg_gem_vibrate:
+  mes "Nothing seems to happen..."
+  mes "The 'Book of Binding' seems to vibrate in your inventory."
+  end
+
+lg_gems_done:
+  mes "You feel a powerful force picking you up...."
+  delay 1
+  tele 2764 9296 0
+  delay 2
+  mes "All the gems suddenly appear again..."
+  mes "Suddenly the room is lit up with a brilliant light..."
+  delay 13
+  mes "...Strangely a book appears near the middle of the room."
+  drop_at book_of_binding 2765 9297 0
+  end
+
+lg_binding_taken:
+  ifnot var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> end
+  set lg_gem_opal 0
+  set lg_gem_jade 0
+  set lg_gem_topaz 0
+  set lg_gem_sapphire 0
+  set lg_gem_diamond 0
+  set lg_gem_ruby 0
+  set lg_gem_emerald 0
+  end
+
+lg_binding_read:
+  mesbox "Book of Binding. - A treatise on Demons - Indexo: Arcana : I, Instructo : II, Defeati : III, Enchanto : IIII"
+  mesbox "Arcana I: Use holy water to determine possession. Slight appearance changes may be perceived when doused. Legendary Silverlight will help to defeat any demon by weakening it. Arcana II : Be wary of any demon, it may have special forms of attack. Use an Octagram of Fire to confine unearthly creatures of the underworld - the perfect geometry confuses them. Eximus"
+  mesbox "Instructo : Creation of holy water must be undertaken with determination and urgency. Take to yourself empty vials free of all liquids. Read warily the enchantment contained herewithin in order to magick the vial for the holding of holy or sacred water. Take utmost care as you enchant them. With great care and precision place the sacred water into a magicked vial and stopper it. Eximus"
+  mesbox "Defeati... the dreaded demon will be of unholy power and abilities. Present thyself before the possessed with good intent and ready manner. With least obstruction and utmost solemnity hold open the pages of this great tome in order that the goodlight falls upon the victim completely. Be thee prepared in every capacity, for the demon's tricks and wiles will swiftly outwit the unready adventurer. Attack with vigour and zest if thee hopes to see another day. Eximus"
+  end
+
+lg_binding_use:
+  ifnot var progress >= 10 -> lg_binding_cured
+  if var progress >= 12 -> lg_binding_cured
+  if var progress == 10 -> lg_binding_summoned
+  goto lg_binding_open
+
+lg_binding_summoned:
+  set progress 11
+  goto lg_binding_open
+
+lg_binding_open:
+  mesbox "You open the Book of Binding in front of Ungadulu and a supernatural light starts emanating from the pages, illuminating Ungadulu whose face twists and contorts in spasms."
+  npc ungadulu_good "Curse you foul intruder... 'Ere near to death ye come now that ye has meddled in my dealings.."
+  mesbox "Without warning, the outline of a huge demon starts to emerge in front of you as Ungadulu falls to the floor unconscious."
+  spawnfor nezikchened 500
+  mes "Nezikchened: Your faith will help you little here."
+  mes "A sense of hopelessness fills your body..."
+  drain prayer 0 90
+  end
+
+lg_binding_cured:
+  npc ungadulu_good "Ha ha ha! There's no need to use that on me anymore... I'm cured now, remember?"
+  end
+
+lg_demon_dead:
+  if var progress == 20 & in lg_viyeldi_caves -> lg_demon_water
+  if var progress == 32 & in lg_jungle -> lg_demon_final
+  ifnot var progress == 11 -> end
+  ifnot in lg_cave -> end
+  set progress 12
+  mes "Nezikchened: Ha ha ha... I shall return for you when the time is right."
+  mes "The demon starts an incantation..."
+  delay 2
+  mes "Nezikchened: But I will leave you with a taste of my power..."
+  delay 2
+  mes "As he finishes the incantation a powerful bolt of energy strikes you."
+  delay 2
+  mes "Nezikchened: Haha hah ha ha ha ha...."
+  delay 2
+  damage_roll 16
+  delay 5
+  mes "The demon's body falls to the floor in a pile of ashes..."
+  end
+
+lg_gem_opal:
+  mes "You carefully move the gem closer to the rock."
+  if has book_of_binding -> lg_gem_vibrate
+  if var lg_gem_opal == 1 -> lg_gem_opal_placed
+  take opal 1
+  set lg_gem_opal 1
+  mes "The opal glows and starts spinning as it hovers above the rock."
+  mes "The gem soon begins to fade."
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_done
+  end
+
+lg_gem_opal_placed:
+  mes "You have already placed a opal above this rock."
+  mes "A barely visible opal becomes visible again, spinning above the rock."
+  mes "The gem soon begins to fade."
+  end
+
+lg_gem_jade:
+  mes "You carefully move the gem closer to the rock."
+  if has book_of_binding -> lg_gem_vibrate
+  if var lg_gem_jade == 1 -> lg_gem_jade_placed
+  take jade 1
+  set lg_gem_jade 1
+  mes "The jade glows and starts spinning as it hovers above the rock."
+  mes "The gem soon begins to fade."
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_done
+  end
+
+lg_gem_jade_placed:
+  mes "You have already placed a jade above this rock."
+  mes "A barely visible jade becomes visible again, spinning above the rock."
+  mes "The gem soon begins to fade."
+  end
+
+lg_gem_topaz:
+  mes "You carefully move the gem closer to the rock."
+  if has book_of_binding -> lg_gem_vibrate
+  if var lg_gem_topaz == 1 -> lg_gem_topaz_placed
+  take red_topaz 1
+  set lg_gem_topaz 1
+  mes "The red topaz glows and starts spinning as it hovers above the rock."
+  mes "The gem soon begins to fade."
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_done
+  end
+
+lg_gem_topaz_placed:
+  mes "You have already placed a red topaz above this rock."
+  mes "A barely visible red topaz becomes visible again, spinning above the rock."
+  mes "The gem soon begins to fade."
+  end
+
+lg_gem_sapphire:
+  mes "You carefully move the gem closer to the rock."
+  if has book_of_binding -> lg_gem_vibrate
+  if var lg_gem_sapphire == 1 -> lg_gem_sapphire_placed
+  take sapphire 1
+  set lg_gem_sapphire 1
+  mes "The sapphire glows and starts spinning as it hovers above the rock."
+  mes "The gem soon begins to fade."
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_done
+  end
+
+lg_gem_sapphire_placed:
+  mes "You have already placed a sapphire above this rock."
+  mes "A barely visible sapphire becomes visible again, spinning above the rock."
+  mes "The gem soon begins to fade."
+  end
+
+lg_gem_diamond:
+  mes "You carefully move the gem closer to the rock."
+  if has book_of_binding -> lg_gem_vibrate
+  if var lg_gem_diamond == 1 -> lg_gem_diamond_placed
+  take diamond 1
+  set lg_gem_diamond 1
+  mes "The diamond glows and starts spinning as it hovers above the rock."
+  mes "The gem soon begins to fade."
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_done
+  end
+
+lg_gem_diamond_placed:
+  mes "You have already placed a diamond above this rock."
+  mes "A barely visible diamond becomes visible again, spinning above the rock."
+  mes "The gem soon begins to fade."
+  end
+
+lg_gem_ruby:
+  mes "You carefully move the gem closer to the rock."
+  if has book_of_binding -> lg_gem_vibrate
+  if var lg_gem_ruby == 1 -> lg_gem_ruby_placed
+  take ruby 1
+  set lg_gem_ruby 1
+  mes "The ruby glows and starts spinning as it hovers above the rock."
+  mes "The gem soon begins to fade."
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_done
+  end
+
+lg_gem_ruby_placed:
+  mes "You have already placed a ruby above this rock."
+  mes "A barely visible ruby becomes visible again, spinning above the rock."
+  mes "The gem soon begins to fade."
+  end
+
+lg_gem_emerald:
+  mes "You carefully move the gem closer to the rock."
+  if has book_of_binding -> lg_gem_vibrate
+  if var lg_gem_emerald == 1 -> lg_gem_emerald_placed
+  take emerald 1
+  set lg_gem_emerald 1
+  mes "The emerald glows and starts spinning as it hovers above the rock."
+  mes "The gem soon begins to fade."
+  if var lg_gem_opal == 1 & var lg_gem_jade == 1 & var lg_gem_topaz == 1 & var lg_gem_sapphire == 1 & var lg_gem_diamond == 1 & var lg_gem_ruby == 1 & var lg_gem_emerald == 1 -> lg_gems_done
+  end
+
+lg_gem_emerald_placed:
+  mes "You have already placed a emerald above this rock."
+  mes "A barely visible emerald becomes visible again, spinning above the rock."
+  mes "The gem soon begins to fade."
+  end
+
+lg_fire_free:
+  mes "You feel completely fine to walk through these flames."
+  mes "The magic of Ungadulu's spell protects you from the flames."
+  pass
+  end
+
+lg_orb_gate:
+  ifnot has stafforb -> lg_orb_gate_noorb
+  ifnot castable -> end
+  cast
+  mes "The gate changes!"
+  delay 1
+  tele 2763 9320 0
+  objbox stafforb "The orb shatters with the power of the magic. The spell works and you magically appear in a different part of the cave system. It seems that the gate was a test of magical ability."
+  mesbox "As soon as you enter the room, you are filled with dread. In the centre of the room is a large gaping hole. It goes down a long way..."
+  end
+
+lg_orb_gate_noorb:
+  mes "You must be holding an orb to enchant it."
+  end
+
+lg_mgate_open:
+  if side north -> lg_mgate_pull
+  mesbox "This door is fused with rock, it doesn't seem possible to open it. But it does look slightly strange in some way."
+  end
+
+lg_mgate_pull:
+  mes "The gate shimmers and changes as you approach."
+  mes "You feel yourself being pulled through the portal."
+  tele 2763 9312 0
+  end
+
+lg_mgate_search:
+  mesbox "It just looks like a normal door... at first. And then you notice that some of the inscriptions make up letters. After some time you manage to make sense of it. Would you like to read it?"
+  menu
+    "Yes, I'll read it." -> lg_mgate_read
+    "No, I don't want to read that." -> lg_mgate_noread
+    "Search further..." -> lg_mgate_further
+
+lg_mgate_read:
+  mesbox "You attempt to read the message on the door... It looks like some sort of riddle:"
+  mesbox "Doors of metal will not be kind, To those who care not for the way of mind. To all men of learning and supernatural powers, With book and rune spend the long dark hours."
+  mesbox "If passage further you would endure, Give me a taste of your power so pure."
+  end
+
+lg_mgate_noread:
+  mes "You decide not to read the message."
+  end
+
+lg_mgate_further:
+  mesbox "You scour the door for more clues. Something etched into the wall nearby catches your eye... It looks like a picture of four pillars!"
+  mesbox "Over the first pillar is a picture of a cloud. Etched over the second pillar are flickering flames. Over the third pillar is the carved image of a dew drop or a tear. Over the fourth pillar is the likeness of a ploughed field."
+  mesbox "All of these images are contained within a sphere."
+  end
+
+lg_winch_search:
+  ifnot var lg_rope == 1 -> lg_winch_plain
+  mes "You search the wooden beams and find the rope you attached."
+  locchange lg_winchdown_norope lg_winchdown_rope 5 30
+  end
+
+lg_winch_plain:
+  mes "You see nothing special about this..."
+  delay 2
+  mes "Perhaps with a rope, it might be a bit more functional."
+  end
+
+lg_winch_rope:
+  if var lg_rope == 1 -> lg_winch_already
+  mes "You throw a rope around the winch."
+  take rope 1
+  set lg_rope 1
+  locchange lg_winchdown_norope lg_winchdown_rope 5 30
+  end
+
+lg_winch_already:
+  mes "You have already thrown a rope around this wooden beam."
+  locchange lg_winchdown_norope lg_winchdown_rope 5 30
+  end
+
+lg_winch_climb:
+  mesbox "The climb down looks pretty dangerous, it leads into a very dark hole. It's actually quite frightening. Are you sure you want to go down?"
+  menu
+    "Yes, I'll shimmy down the rope into possible doom." -> lg_winch_down
+    "'Err, no actually, I've had second thoughts about this." -> lg_winch_no
+
+lg_winch_no:
+  mesbox "You decide not to shimmy down the rope into most likely oblivion."
+  end
+
+lg_winch_down:
+  mes "You prepare to climb down the rope."
+  delay 2
+  ifnot var lg_brave == 1 -> lg_winch_scared
+  ifnot chance agility 60 253 -> lg_winch_slip
+  mes "And although fear stabs at your heart."
+  delay 1
+  mes "You shimmy down the rope and into the darkness."
+  goto lg_winch_bottom
+
+lg_winch_slip:
+  mes "Fear stabs at your heart...."
+  delay 1
+  mes "...and you lose concentration but for a split second."
+  delay 1
+  mes "You slip off the rope and fall..."
+  damage 0 33
+  goto lg_winch_bottom
+
+lg_winch_bottom:
+  delay 1
+  mes "You find yourself on the top of a tall ledge..."
+  delay 1
+  mes "It's a long way down!"
+  if var progress == 15 -> lg_winch_first
+  tele 2377 4712 0
+  end
+
+lg_winch_first:
+  set progress 16
+  tele 2377 4712 0
+  end
+
+lg_winch_scared:
+  mes "But a terrible fear grips you..."
+  delay 2
+  mes "And you can go no further."
+  player "No! It's too scary!"
+  end
+
+lg_viy_up:
+  mes "You climb back up the rope to the Shaman Caves.."
+  delay 1
+  tele 2760 9328 0
+  end
+
+lg_brave_mix:
+  ifnot var progress >= 15 -> lg_brave_unsure
+  objbox bravery_pot "You mix the two ingredients together"
+  take ardrigal_sol 1
+  take snake_weed 1
+  give bravery_pot 1
+  goto lg_brave_made
+
+lg_brave_mix2:
+  ifnot var progress >= 15 -> lg_brave_unsure
+  objbox bravery_pot "You mix the two ingredients together"
+  take snakeweed_sol 1
+  take ardrigal 1
+  give bravery_pot 1
+  goto lg_brave_made
+
+lg_brave_made:
+  objbox bravery_pot "It makes a heady brew. This must be what Gujuo was talking about. You certainly would need to be brave to drink this!"
+  end
+
+lg_brave_unsure:
+  mesbox "You're not sure what mixing these two things together would do. You decide against experimenting. "
+  end
+
+lg_brave_drink:
+  objbox bravery_pot "This bravery potion bubbles with a strange effervescence, but it smells very strange, like oily burnt oranges. Are you sure you want to drink it?"
+  menu
+    "Yes, I'll bravely drink the bravery potion." -> lg_brave_drunk
+    "Actually, let me consider this a bit longer first; it smells a bit odd." -> lg_brave_wait
+
+lg_brave_wait:
+  objbox bravery_pot "You sensibly stopper the vial and place it back in your inventory. You consider that things aren't so desperate yet that you need to rely on strange jungle potions to make you brave."
+  end
+
+lg_brave_drunk:
+  objbox bravery_pot "You bravely swig down the entire contents of the vial and then wait for some sort of internal explosion. After a few seconds, you realise that you actually feel quite okay."
+  take bravery_pot 1
+  give vial_empty 1
+  set lg_brave 1
+  end
+
+lg_gujuo_16:
+  npc gujuo "I have visited Ungadulu in the caves, he is hard at work studying. He looks well! How is your quest going Bwana?"
+  menu
+    "I have found a way into the caves!" -> lg_gujuo_foundcaves
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "I searched the catacombs thoroughly but found nothing else." -> lg_gujuo_searched
+    "If I went in search of the source, could you help me?" -> lg_gujuo_searchsource
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_foundcaves:
+  player "I have found a way into the caves!"
+  npc gujuo "That's great Bwana, good luck with your quest and take care!"
+  menu
+    "Do you know anything more about the caves?" -> lg_gujuo_knowcaves
+    "Who is Viyeldi?" -> lg_gujuo_whoviyeldi
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_whoviyeldi:
+  player "Who is Viyeldi?"
+  mesbox "Gujuo scratches his head for a moment."
+  npc gujuo "Well, I have heard that name before, perhaps from the eldars."
+  npc gujuo "Ah, yes, I think that is the name of the wizard who first went in search of the source. Be wary of him Bwana, he may try to trick you."
+  menu
+    "I have found a way into the caves!" -> lg_gujuo_foundcaves
+    "Do you know anything more about the caves?" -> lg_gujuo_knowcaves
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_knowcaves:
+  player "Do you know anything more about the caves?"
+  npc gujuo "I am sorry to say that I don't Bwana. You will need to explore that area, but use your wits, and you may be lucky."
+  menu
+    "I have found a way into the caves!" -> lg_gujuo_foundcaves
+    "Who is Viyeldi?" -> lg_gujuo_whoviyeldi
+    "Where is the source of the spring of pure water?" -> lg_gujuo_source
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_path_stay:
+  mes "You decide to stay where you are."
+  end
+
+lg_ledge_slip:
+  mes "You slip and fall!"
+  delay 5
+  mes "You feel a little nervous from your near fall..."
+  mes "You lose some Agility!"
+  mes "You wrench your arm as you grab for a handhold."
+  damage 1
+  damage_roll 9
+  end
+
+lg_ledge0:
+  if side west -> lg_ledge0_easy
+  mesbox "This looks like quite a dangerous walk way, are you sure you want to take this path?"
+  menu
+    "Yes, I can think of nothing more exciting!" -> lg_ledge0_go
+    "No, I'm having second thoughts." -> lg_path_stay
+
+lg_ledge0_easy:
+  delay 1
+  mes "You climb confidently over the rocks and hold your balance well."
+  tele 2378 4717 0
+  end
+
+lg_ledge0_go:
+  mes "You step forward carefully onto the pathway."
+  delay 1
+  tele 2376 4717 0
+  ifnot chance agility 110 250 -> lg_ledge0_slip
+  mes "You climb confidently over the rocks and hold your balance well."
+  end
+
+lg_ledge0_slip:
+  drain agility 1
+  goto lg_ledge_slip
+
+lg_ledge1:
+  if side east -> lg_ledge1_easy
+  mesbox "This looks like quite a dangerous walk way, are you sure you want to take this path?"
+  menu
+    "Yes, I can think of nothing more exciting!" -> lg_ledge1_go
+    "No, I'm having second thoughts." -> lg_path_stay
+
+lg_ledge1_easy:
+  mes "You step confidently onto the rocky ledge."
+  tele 2377 4727 0
+  end
+
+lg_ledge1_go:
+  mes "You start to climb the precarious rocks."
+  delay 1
+  tele 2378 4728 0
+  ifnot chance agility 110 250 -> lg_ledge0_slip
+  mes "You climb confidently over the rocks and hold your balance well."
+  end
+
+lg_ledge2:
+  if side south -> lg_ledge2_easy
+  mesbox "This looks like quite a dangerous walk way, are you sure you want to take this path?"
+  menu
+    "Yes, I can think of nothing more exciting!" -> lg_ledge2_go
+    "No, I'm having second thoughts." -> lg_path_stay
+
+lg_ledge2_easy:
+  mes "You step confidently onto the rocky ledge."
+  tele 2382 4730 0
+  end
+
+lg_ledge2_go:
+  mes "You step forward carefully onto the pathway."
+  delay 1
+  tele 2382 4728 0
+  ifnot chance agility 110 250 -> lg_ledge2_slip
+  mes "You climb confidently over the rocks and hold your balance well."
+  end
+
+lg_ledge2_slip:
+  drain agility 5
+  goto lg_ledge_slip
+
+lg_rock_no:
+  mes "You decide not to climb the rocks."
+  end
+
+lg_rock_fall:
+  mes "You slip and fall!"
+  delay 1
+  mes "You take a nasty fall down the side of the cliff..."
+  roll lg_roll 6
+  if var lg_roll == 1 -> lg_rock_fall_1
+  if var lg_roll == 2 -> lg_rock_fall_2
+  if var lg_roll == 3 -> lg_rock_fall_3
+  if var lg_roll == 4 -> lg_rock_fall_4
+  if var lg_roll == 5 -> lg_rock_fall_5
+  mes "...but you use your Agility to avoid any damage."
+  end
+
+lg_rock_fall_1:
+  mes "...and take major damage."
+  damage 1
+  damage_roll 29
+  end
+
+lg_rock_fall_2:
+  mes "...and take severe damage."
+  damage 1
+  damage_roll 24
+  end
+
+lg_rock_fall_3:
+  mes "...and take hard damage."
+  damage 1
+  damage_roll 19
+  end
+
+lg_rock_fall_4:
+  mes "...and take medium damage."
+  damage 1
+  damage_roll 14
+  end
+
+lg_rock_fall_5:
+  mes "...and take light damage."
+  damage 1
+  damage_roll 9
+  end
+
+lg_rock1:
+  if side east -> lg_rock1_easy
+  mesbox "This rock looks pretty risky to climb over, especially with such a drop on each side of the path. Are you sure you want to risk climbing this rock?"
+  menu
+    "Yes, I want to climb over the rocks." -> lg_rock1_go
+    "No thanks, I've changed my mind." -> lg_rock_no
+
+lg_rock1_easy:
+  mes "You easily climb over the rocks."
+  delay 1
+  tele 2387 4727 0
+  end
+
+lg_rock1_go:
+  mes "You start to prepare to climb over the rocks."
+  delay 1
+  ifnot chance agility 110 250 -> lg_rock1_fall
+  mes "You climb over the rocks quite easily."
+  tele 2388 4728 0
+  end
+
+lg_rock1_fall:
+  tele 2385 4730 0
+  goto lg_rock_fall
+
+lg_rock2:
+  if side south -> lg_rock2_easy
+  mesbox "This rock looks pretty risky to climb over, especially with such a drop on each side of the path. Are you sure you want to risk climbing this rock?"
+  menu
+    "Yes, I want to climb over the rocks." -> lg_rock2_go
+    "No thanks, I've changed my mind." -> lg_rock_no
+
+lg_rock2_easy:
+  mes "You easily climb over the rocks."
+  delay 1
+  tele 2390 4725 0
+  end
+
+lg_rock2_go:
+  mes "You start to prepare to climb over the rocks."
+  delay 1
+  ifnot chance agility 110 250 -> lg_rock2_fall
+  mes "You climb over the rocks quite easily."
+  tele 2390 4723 0
+  end
+
+lg_rock2_fall:
+  tele 2393 4724 0
+  goto lg_rock_fall
+
+lg_rock3:
+  if side south -> lg_rock3_easy
+  mesbox "This rock looks pretty risky to climb over, especially with such a drop on each side of the path. Are you sure you want to risk climbing this rock?"
+  menu
+    "Yes, I want to climb over the rocks." -> lg_rock3_go
+    "No thanks, I've changed my mind." -> lg_rock_no
+
+lg_rock3_easy:
+  mes "You easily climb over the rocks."
+  delay 1
+  tele 2390 4719 0
+  end
+
+lg_rock3_go:
+  mes "You start to prepare to climb over the rocks."
+  tele 2391 4719 0
+  delay 1
+  ifnot chance agility 110 250 -> lg_rock3_fall
+  mes "You climb over the rocks quite easily."
+  tele 2390 4717 0
+  end
+
+lg_rock3_fall:
+  tele 2393 4717 0
+  goto lg_rock_fall
+
+lg_hero_a_talk:
+  if var progress >= 18 -> lg_hero_a_talk_beaten
+  if owns heartcrystal_sectiona -> lg_hero_a_talk_beaten
+  if owns heartcrystal -> lg_hero_a_talk_beaten
+  if owns heartcrystal_glow -> lg_hero_a_talk_beaten
+  if var lg_smelt_a == 1 -> lg_hero_a_talk_beaten
+  npc san_tojalon "Are you ready to have your mettle tested?"
+  engage
+  end
+
+lg_hero_a_talk_beaten:
+  npc san_tojalon "You have defeated me in battle, and still you search for the source?"
+  engage
+  end
+
+lg_hero_a:
+  if var progress == 32 & in lg_jungle -> lg_hero_a_final
+  if var progress >= 18 -> lg_hero_a_after
+  if owns heartcrystal_sectiona -> lg_hero_a_after
+  if owns heartcrystal -> lg_hero_a_after
+  if owns heartcrystal_glow -> lg_hero_a_after
+  if var lg_smelt_a == 1 -> lg_hero_a_after
+  give heartcrystal_sectiona 1
+  mes "San Tojalon: You have proved yourself of the honour."
+  objbox heartcrystal_sectiona "A chunk of crystal forms mid-air and falls to the floor. You place the crystal chunk into your Inventory."
+  end
+
+lg_hero_a_after:
+  mes "San Tojalon: You have fought the good fight this day."
+  end
+
+lg_hero_b_talk:
+  if var progress >= 18 -> lg_hero_b_talk_beaten
+  if owns heartcrystal_sectionb -> lg_hero_b_talk_beaten
+  if owns heartcrystal -> lg_hero_b_talk_beaten
+  if owns heartcrystal_glow -> lg_hero_b_talk_beaten
+  if var lg_smelt_b == 1 -> lg_hero_b_talk_beaten
+  npc irvig_senay "Your destiny awaits, adventurer..."
+  engage
+  end
+
+lg_hero_b_talk_beaten:
+  npc irvig_senay "You have bested me. Go forth, and discover the source."
+  engage
+  end
+
+lg_hero_b:
+  if var progress == 32 & in lg_jungle -> lg_hero_b_final
+  if var progress >= 18 -> lg_hero_b_after
+  if owns heartcrystal_sectionb -> lg_hero_b_after
+  if owns heartcrystal -> lg_hero_b_after
+  if owns heartcrystal_glow -> lg_hero_b_after
+  if var lg_smelt_b == 1 -> lg_hero_b_after
+  give heartcrystal_sectionb 1
+  mes "Irvig Senay: You have proved yourself of the honour."
+  objbox heartcrystal_sectionb "A hunk of crystal forms mid-air and falls to the floor. You place the crystal hunk into your inventory."
+  end
+
+lg_hero_b_after:
+  mes "Irvig Senay: You fought well, adventurer."
+  end
+
+lg_hero_c_talk:
+  if var progress >= 18 -> lg_hero_c_talk_beaten
+  if owns heartcrystal_sectionc -> lg_hero_c_talk_beaten
+  if owns heartcrystal -> lg_hero_c_talk_beaten
+  if owns heartcrystal_glow -> lg_hero_c_talk_beaten
+  if var lg_smelt_c == 1 -> lg_hero_c_talk_beaten
+  npc ranalph_devere "Your destiny awaits, adventurer..."
+  engage
+  end
+
+lg_hero_c_talk_beaten:
+  npc ranalph_devere "My duty is done. I hope the source brings you all that you hoped for..."
+  engage
+  end
+
+lg_hero_c:
+  if var progress == 32 & in lg_jungle -> lg_hero_c_final
+  if var progress >= 18 -> lg_hero_c_after
+  if owns heartcrystal_sectionc -> lg_hero_c_after
+  if owns heartcrystal -> lg_hero_c_after
+  if owns heartcrystal_glow -> lg_hero_c_after
+  if var lg_smelt_c == 1 -> lg_hero_c_after
+  give heartcrystal_sectionc 1
+  mes "Ranalph Devere: You have proved yourself of the honour."
+  objbox heartcrystal_sectionc "A lump of crystal forms mid-air and falls to the floor. You place the crystal lump into your inventory."
+  end
+
+lg_hero_c_after:
+  mes "Ranalph Devere: You fought well, adventurer."
+  end
+
+lg_furnace:
+  mesbox "You search the lava furnace. You find a small compartment that you may be able to use. Strangely, it looks as if it is designed for a specific purpose... to fuse things together at very high temperatures..."
+  goto lg_furnace_pieces
+
+lg_furnace_pieces:
+  if var lg_smelt_a == 1 & var lg_smelt_b == 1 & var lg_smelt_c == 1 -> lg_furnace_fuse
+  mesbox "The compartment in the furnace looks like it should hold something."
+  end
+
+lg_furnace_fuse:
+  mesbox "You find the pieces of crystal fit perfectly into the strangely shaped compartments. You use your crafting skill to control the furnace."
+  mesbox "The heat in the furnace slowly rises and soon fuses the parts together. As soon as the item cools, you pick it up."
+  set lg_smelt_a 0
+  set lg_smelt_b 0
+  set lg_smelt_c 0
+  give heartcrystal 1
+  objbox heartcrystal "As the crystal touches your hands a voice inside of your head says.. Bring life to the dragons eye."
+  if var progress == 16 -> lg_furnace_first
+  end
+
+lg_furnace_first:
+  set progress 17
+  end
+
+lg_furnace_level:
+  mes "You need a Crafting level of 50 to use this furnace."
+  end
+
+lg_furnace_placed:
+  mesbox "You have already placed that chunk of crystal into the furnace."
+  end
+
+lg_furnace_a:
+  ifnot stat crafting >= 50 -> lg_furnace_level
+  if var lg_smelt_a == 1 -> lg_furnace_placed
+  objbox heartcrystal_sectiona "You place the piece of crystal into a specially shaped compartment of the furnace."
+  take heartcrystal_sectiona 1
+  set lg_smelt_a 1
+  goto lg_furnace_pieces
+
+lg_furnace_b:
+  ifnot stat crafting >= 50 -> lg_furnace_level
+  if var lg_smelt_b == 1 -> lg_furnace_placed
+  objbox heartcrystal_sectionb "You place the piece of crystal into a specially shaped compartment of the furnace."
+  take heartcrystal_sectionb 1
+  set lg_smelt_b 1
+  goto lg_furnace_pieces
+
+lg_furnace_c:
+  ifnot stat crafting >= 50 -> lg_furnace_level
+  if var lg_smelt_c == 1 -> lg_furnace_placed
+  objbox heartcrystal_sectionc "You place the piece of crystal into a specially shaped compartment of the furnace."
+  take heartcrystal_sectionc 1
+  set lg_smelt_c 1
+  goto lg_furnace_pieces
+
+lg_heart_read:
+  objbox heartcrystal "As the crystal touches your hands a voice inside of your head says.. 'Bring life to the dragons eye.'"
+  end
+
+lg_eye:
+  mes "These rocks look somehow manufactured."
+  end
+
+lg_eye_heart:
+  take heartcrystal 1
+  give heartcrystal_glow 1
+  objbox heartcrystal_glow "You carefully place the dragon crystal on the rock. The rocks seem to vibrate and hum and the crystal starts to glow. The vibration in the area diminishes, but the crystal continues to glow."
+  end
+
+lg_recess:
+  mesbox "You see a heart-shaped depression in the wall. A message reads... All ye who stand 'ere the dragons teeth, Place your full true heart within, and proceed..."
+  end
+
+lg_recess_dull:
+  mesbox "The crystal seems to fit into the recess perfectly, but nothing interesting happens."
+  end
+
+lg_recess_glow:
+  if var progress >= 18 -> lg_recess_open
+  mesbox "You carefully place the glowing heart shaped crystal into the depression, it slots in perfectly and glows even brighter. You hear a snapping sound coming from in front of the cave."
+  set progress 18
+  take heartcrystal_glow 1
+  locchange heart_recess_empty heart_recess_full 3 15
+  end
+
+lg_recess_open:
+  mes "The cave is already open to you."
+  end
+
+lg_recess_full:
+  mesbox "You see a magical, glowing crystal shape in the wall. It grants access to the cavern."
+  end
+
+lg_barrier:
+  ifnot var progress >= 18 -> lg_barrier_shut
+  if side north -> lg_barrier_in
+  tele 2421 4691 0
+  end
+
+lg_barrier_in:
+  mes " "
+  mes "You walk carefully through the magical barrier and"
+  tele 2421 4690 0
+  delay 1
+  mes "into the darkness of the cavern."
+  end
+
+lg_barrier_shut:
+  delay 1
+  mesbox "You walk into an invisible barrier... Some kind of magical force will not allow you to pass into the cavern. You notice something interesting on the wall to the left."
+  end
+
+lg_boulder:
+  if npc_near nezikchened 5 -> lg_rock_motionless
+  mes "You attempt to push the boulder out of the way."
+  if var progress >= 22 -> lg_boulder_push
+  mesbox "A thick green mist seems to emanate from the water... It slowly congeals into the shape of a body."
+  if npc_near echned_zekin 7 -> lg_boulder_float
+  spawnfor echned_zekin 500
+  goto lg_boulder_float
+
+lg_boulder_float:
+  mes "The shapeless form slowly floats towards you."
+  goto lg_echned
+
+lg_echned_talk:
+  goto lg_echned
+
+lg_echned:
+  if var progress >= 22 -> lg_echned_done
+  if var lg_dagger_given == 1 -> lg_nezi_dagger
+  if has holyforce -> lg_echned_holy
+  if has deathdagger -> lg_echned_dagger
+  if has deathdaggerdone -> lg_echned_glowing
+  if worn deathdaggerdone -> lg_echned_glowing
+  if var progress == 18 -> lg_echned_met
+  goto lg_echned_greet
+
+lg_echned_met:
+  set progress 19
+  goto lg_echned_greet
+
+lg_echned_greet:
+  mesbox "In a rasping, barely audible voice you hear the entity speak."
+  npc echned_zekin "Who disturbs the rocks of Zekin?"
+  mesbox "There seems to be something slightly familiar about this presence."
+  menu
+    "Er... me?" -> lg_echned_erme
+    "Who's asking?" -> lg_echned_who
+
+lg_echned_dagger:
+  mesbox "The shapeless entity of Echned Zekin appears in front of you."
+  npc echned_zekin "Why do you return when your task is still incomplete?"
+  menu
+    "Who am I supposed to kill again?" -> lg_echned_whokill
+    "Er I've had second thoughts." -> lg_echned_second
+    "I have to be going..." -> lg_echned_go
+
+lg_echned_whokill:
+  player "Who am I supposed to kill again?"
+  npc echned_zekin "Avenge upon me the death of Viyeldi, the cruel. And I will give you access to source..."
+  menu
+    "Er I've had second thoughts." -> lg_echned_second
+    "I have to be going..." -> lg_echned_go
+
+lg_echned_second:
+  player "Er I've had second thoughts."
+  npc echned_zekin "It is too late for second thoughts... Do as you have agreed and return to me in all haste... His presence tortures me so..."
+  menu
+    "Who am I supposed to kill again?" -> lg_echned_whokill
+    "I have to be going..." -> lg_echned_go
+
+lg_echned_go:
+  player "I have to be going..."
+  npc echned_zekin "Return swiftly with the weapon as soon as your task is complete."
+  mes "The spirit slowly fades and then disappears."
+  despawn echned_zekin
+  end
+
+lg_echned_erme:
+  player "Er... me?"
+  npc echned_zekin "So, you desire the water that flows here?"
+  menu
+    "Yes, I need it for my quest." -> lg_echned_yesquest
+    "Not really, I just wondered if I could push that big rock." -> lg_echned_rock
+
+lg_echned_yesquest:
+  player "Yes, I need it for my quest."
+  npc echned_zekin "The water babbles so loudly and I am already so tortured. I cannot abide the sound so I have stoppered the streams. Care you not for my torment and pain?"
+  menu
+    "Why are you tortured?" -> lg_echned_why
+    "What can I do about that?" -> lg_echned_whatdo
+
+lg_echned_rock:
+  player "Not really, I just wondered if I could push that big rock."
+  npc echned_zekin "The rock must remain, it stoppers the waters that babble. The noise troubles my soul and I seek some rest... rest from this terrible torture..."
+  menu
+    "Why are you tortured?" -> lg_echned_why
+    "What can I do about that?" -> lg_echned_whatdo
+
+lg_echned_whatdo:
+  player "What can I do about that?"
+  npc echned_zekin "I was brutally murdered by a vicious man called Viyeldi. I sense his presence near by, but I know that he is no longer living."
+  npc echned_zekin "My spirit burns with the need for revenge, I shall not rest while I sense his spirit still. If you seek the pure water, you must ensure he meets his end."
+  npc echned_zekin "If not, you will never see the source and your journey back must ye start. What is your answer? Will ye put an end to Viyeldi for me?"
+  menu
+    "I'll do what I must to get the water." -> lg_echned_must
+    "No, I won't take someone's life for you." -> lg_echned_wont
+
+lg_echned_must:
+  player "I'll do what I must to get the water."
+  mesbox "The shapeless spirit seems to crackle with energy."
+  if owns deathdagger -> lg_echned_must_have
+  npc echned_zekin "You would release me from my torment and the source would be available to you. However, you must realise that this will be no easy task."
+  npc echned_zekin "I will furnish you with a weapon which will help you to achieve your aims... Here, take this..."
+  objbox deathdagger "The spirit waves an arm and in front of you appears a dark black dagger made of pure obsidian."
+  npc echned_zekin "To complete your task you must use this weapon on Viyeldi."
+  mes "You take the dagger and place it in your backpack."
+  give deathdagger 1
+  ifnot var progress >= 20 -> lg_echned_dagger_set
+  goto lg_echned_must_menu
+
+lg_echned_dagger_set:
+  set progress 20
+  goto lg_echned_must_menu
+
+lg_echned_must_have:
+  npc echned_zekin "Use the dagger I have provided for you to complete this task and then bring it to me when Viyeldi is dead."
+  goto lg_echned_must_menu
+
+lg_echned_must_menu:
+  menu
+    "Ok, I'll do it." -> lg_echned_ok
+    "I've changed my mind, I can't do it." -> lg_echned_changed
+
+lg_echned_changed:
+  player "I've changed my mind, I can't do it."
+  npc echned_zekin "The decision is yours but you will have no other way to get the source. The pure water you seek will forever be out of your reach."
+  menu
+    "I'll do what I must to get the water." -> lg_echned_must
+    "No, I won't take someone's life for you." -> lg_echned_wont
+
+lg_echned_ok:
+  player "Ok, I'll do it."
+  mesbox "The formless shape shimmers brightly..."
+  npc echned_zekin "You will benefit from this decision, the source will be opened to you. Bring the dagger back to me when you have completed this task."
+  despawn echned_zekin
+  end
+
+lg_echned_who:
+  player "Who's asking?"
+  mesbox "The hooded, headless figure turns to face you... It's quite unnerving."
+  npc echned_zekin "I am Echned Zekin, and I seek peace from my eternal torture..."
+  menu
+    "What can I do about that?" -> lg_echned_whatdo
+    "Do I know you?" -> lg_echned_know
+    "Why are you tortured?" -> lg_echned_why
+
+lg_echned_know:
+  player "Do I know you?"
+  npc echned_zekin "I am long since dead and buried, lost in the passages of time. Long since have my kin departed and I been forgotten... It is unlikely that you know me... I am a poor tortured soul looking for rest and eternal peace..."
+  menu
+    "Why are you tortured?" -> lg_echned_why
+    "What can I do about that?" -> lg_echned_whatdo
+
+lg_echned_why:
+  player "Why are you tortured?"
+  npc echned_zekin "I was robbed of my life by a cruel man called Viyeldi and I hunger for revenge upon him. It is long since I have walked this world looking for him to haunt him and raise terror in his life."
+  npc echned_zekin "But tragedy of tragedies, his spirit is neither living or dead. He serves the needs of the source. He died trying to collect the water from this stream, and now I hang in torment for eternity."
+  menu
+    "What can I do about that?" -> lg_echned_whatdo
+    "Can't I just get some water?" -> lg_echned_water
+
+lg_echned_water:
+  player "Can't I just get some water?"
+  npc echned_zekin "Yes, you may get some water, but first you must help me. Revenge is the only thing that keeps my spirit in this place."
+  npc echned_zekin "Help me take vengeance on Viyeldi and I will gladly remove the rocks and allow you access to the water. What say you?"
+  menu
+    "I'll do what I must to get the water." -> lg_echned_must
+    "No, I won't take someone's life for you." -> lg_echned_wont
+
+lg_echned_wont:
+  player "No, I won't take someone's life for you."
+  npc echned_zekin "Such noble thoughts, but Viyeldi is not alive. He is merely a vessel by which the power of the source protects itself."
+  npc echned_zekin "If that is your decision, so be it, but expect not to gain the water from this stream."
+  end
+
+lg_echned_done:
+  mes "You have no further business with the spirit."
+  end
+
+lg_echned_holy:
+  npc echned_zekin "Something seems different about you... Your sense of purpose seems not bent to my will... Give me the dagger that you used to slay Viyeldi or taste my wrath!"
+  menu
+    "I don't have the dagger." -> lg_echned_nodagger
+    "I haven't slayed Viyeldi yet." -> lg_echned_havnt
+    "I have something else in mind!" -> lg_echned_inmind
+    "I have to be going..." -> lg_echned_go
+
+lg_echned_nodagger:
+  player "I don't have the dagger."
+  mesbox "The spirit seems to shake with anger..."
+  npc echned_zekin "Bring it to me with all haste. Or torment and pain will I bring to you..."
+  mesbox "The spirit extends a wraithlike finger towards you. You feel a searing pain jolt through your body..."
+  damage 5
+  end
+
+lg_echned_havnt:
+  player "I haven't slayed Viyeldi yet."
+  npc echned_zekin "Go now and slay him, as you agreed. If you are forfeit on this I will take you as a replacement for Viyeldi!"
+  menu
+    "I don't have the dagger." -> lg_echned_nodagger
+    "I have something else in mind!" -> lg_echned_inmind
+    "I have to be going..." -> lg_echned_go
+
+lg_echned_inmind:
+  player "I have something else in mind!"
+  npc echned_zekin "You worthless Vacu, how dare you seek to trick me. Go and slay Viyeldi as you promised or I will layer upon you all the pain and torment I have endured all these long years!"
+  menu
+    "I don't have the dagger." -> lg_echned_nodagger
+    "I haven't slayed Viyeldi yet." -> lg_echned_havnt
+    "I have to be going..." -> lg_echned_go
+
+lg_echned_dagger_back:
+  if var progress >= 22 -> lg_echned_done
+  mesbox "You hand the dark dagger to the spirit."
+  npc echned_zekin "Should I take from this that you do not wish to help me gain vengeance on Viyeldi?"
+  menu
+    "Yes, take the dagger back." -> lg_echned_take_back
+    "No, I'll complete the task." -> lg_echned_keep
+
+lg_echned_take_back:
+  player "Yes, take the dagger back."
+  take deathdagger 1
+  mesbox "You feel a chill touch as the spirit removes the dagger from your hand."
+  npc echned_zekin "Very well, if that is your decision... However, you will not get access to the water..."
+  end
+
+lg_echned_keep:
+  player "No, I'll complete the task."
+  npc echned_zekin "Very well, return to me when it is done."
+  end
+
+lg_echned_glowing:
+  if var progress >= 22 -> lg_echned_done
+  npc echned_zekin "Aha, I see you have completed your task. I'll take that dagger from you now."
+  mesbox "The formless shape of Echned Zekin takes the dagger from you. As a ghostly hand envelopes the dagger, something seems to move from the black weapon into the floating figure of the spirit."
+  npc echned_zekin "Aahhhhhhhhh! As I take the spirit of one departed, I will now reveal myself and spell out your doom."
+  set lg_dagger_given 1
+  if worn deathdaggerdone -> lg_echned_glowing_worn
+  take deathdaggerdone 1
+  goto lg_nezi_dagger
+
+lg_echned_glowing_worn:
+  take_worn deathdaggerdone
+  goto lg_nezi_dagger
+
+lg_nezi_dagger:
+  mes "A terrible fear comes over you."
+  mes "You feel a terrible sense of loss..."
+  mes "Nezikchened: Now I am revealed to you, Vacu, so shall ye perish."
+  mes "A sense of loss and dread comes over you."
+  drain prayer 18
+  despawn echned_zekin
+  spawnfor nezikchened 500
+  end
+
+lg_holyforce:
+  ifnot npc_near echned_zekin 5 -> lg_holyforce_none
+  mes "You thrust the Holy Force spell in front of the spirit."
+  mes "A bright, holy light streams out from the page."
+  mes "Thou have returned, but I am ready for thee..."
+  mes "Look upon my true face, Vacu, and know thy doom!"
+  mes "A terrible fear comes over you... "
+  mes "You feel a terrible sense of loss..."
+  mes "Nezikchened: Thou hast returned... but I am prepared for thee."
+  mes "The Holy Force spell seems to weaken the demon."
+  mes "Nezikchened: Perish, Vacu!"
+  mes "A sense of loss and dread comes over you."
+  drain prayer 18
+  despawn echned_zekin
+  spawnfor nezikchened 500
+  end
+
+lg_holyforce_none:
+  mes "There is no suitable candidate to cast this spell on."
+  end
+
+lg_demon_water:
+  set progress 22
+  mes "The demon seems very angry now..."
+  delay 2
+  mes "Nezikchened: You would bite the hand that feeds you?"
+  mes "You deliver a final devastating blow to the demon."
+  delay 2
+  mes "Nezikchened: Very well, I will ready myself for our next encounter..."
+  mes "And its unearthly frame crumbles into dust."
+  delay 5
+  mes "The demon's body falls to the floor in a pile of ashes..."
+  end
+
+lg_hat:
+  if var progress >= 22 -> lg_hat_through
+  if var lg_viyeldi == 1 -> lg_hat_through
+  if npc_near viyeldi 5 -> lg_hat_near
+  spawnfor viyeldi 100
+  tele 2379 4713 0
+  mesbox "Your hand passes through the hat as though it wasn't there at all. Instantly, the other clothes begin to animate and walk towards you!"
+  goto lg_viyeldi_speech
+
+lg_hat_through:
+  mesbox "Your hand passes straight through the hat as though it wasn't there at all. Nothing else seems to happen though."
+  end
+
+lg_hat_near:
+  mesbox "Your hand passes through the hat as though it wasn't there at all."
+  end
+
+lg_viyeldi_talk:
+  if var progress >= 22 -> lg_viyeldi_gone
+  goto lg_viyeldi_speech
+
+lg_viyeldi_gone:
+  mes "Your eyes must be playing tricks on you. There is nothing interesting there!"
+  end
+
+lg_viyeldi_speech:
+  npc viyeldi "Beware adventurer lest thee lose thy head in search of source. Thee hast been tested for bravery and have not been found wanting."
+  mesbox "The spirit wavers slightly and then stands proud."
+  npc viyeldi "Perilous dangers await for thee, Tojalon, Senay and Devere make three, None hold malice but will test your might, pray you do not lose these fights."
+  npc viyeldi "If, however, you win this day, Take heart that see the source you may, Through Dragon's eye will you gain new heart, To see the source and then depart."
+  mes "The clothes slump to the floor again after he has finished."
+  despawn viyeldi
+  end
+
+lg_viyeldi_stab:
+  if var progress >= 22 -> lg_viyeldi_gone
+  take deathdagger 1
+  give deathdaggerdone 1
+  goto lg_viyeldi_stabbed
+
+lg_viyeldi_attack:
+  if var progress >= 22 -> lg_viyeldi_none
+  ifnot worn deathdagger -> lg_viyeldi_impervious
+  swap deathdagger deathdaggerdone
+  goto lg_viyeldi_stabbed
+
+lg_viyeldi_none:
+  mes "You have no further business with him."
+  end
+
+lg_viyeldi_impervious:
+  npc viyeldi "Adventurer, I am already deceased, and therefore impervious to your attacks. Still, I can tell when I'm not wanted..."
+  despawn viyeldi
+  mes "The spirit of Viyeldi crumples back into a pile of clothes. You may have hurt his"
+  mes "feelings."
+  end
+
+lg_viyeldi_stabbed:
+  set lg_viyeldi 1
+  mes "You thrust the Dark Dagger at Viyeldi..."
+  delay 1
+  mes "You hit Viyeldi squarely with the dagger."
+  delay 2
+  mes "Viyeldi: So, you have fallen for the foul one's trick..."
+  delay 2
+  mes "Viyeldi: Aaaaahhhhhhhhh the pain!"
+  delay 2
+  mes "You see a flash as something travels from Viyeldi into the dagger."
+  delay 2
+  mes "The dagger glows brightly as Viyeldi crumples to the floor."
+  despawn viyeldi
+  end
+
+lg_ungadulu_dagger:
+  objbox deathdagger "You hand the dagger over to the shaman and his face turns pale."
+  npc ungadulu_good "This dagger has been made for one purpose only... Praise the gods that you brought it to me."
+  npc ungadulu_good "I can make you a spell with this item which will force the spirit to reveal its true self. Once activated, you will be able to attack it like any normal creature."
+  if owns holyforce -> lg_ungadulu_dagger_have
+  objbox holyforce "The Shaman takes the dagger and gives you a folded piece of paper."
+  give holyforce 1
+  take deathdagger 1
+  npc ungadulu_good "Use this spell on the Spirit. It will force the spirit to show its true self. And it will also be vulnerable to normal attacks."
+  end
+
+lg_ungadulu_dagger_have:
+  take deathdagger 1
+  npc ungadulu_good "Use the Holy Force spell that I gave you earlier to defeat this spirit. Good luck. I'll take that dagger for safe keeping..."
+  end
+
+lg_ungadulu_glowing:
+  objbox deathdaggerdone "You hand the dagger over to the shaman and his face turns pale."
+  npc ungadulu_good "Oh dear Bwana, I sense something terrible has happened. This dagger is a portent of some evil action. Please, reveal to me anything that you have done so that I might understand this better."
+  menu
+    "I've killed Viyeldi." -> lg_ungadulu_glowing_told
+    "Er, I can't think of anything." -> lg_ungadulu_glowing_not
+
+lg_ungadulu_glowing_told:
+  player "I've killed Viyeldi."
+  npc ungadulu_good "Poor Viyeldi, he was the guardian of the dead heroes that protected the source. Their tormented spirits will now be at the beck and call of the one who gave you the dagger."
+  npc ungadulu_good "Take this spell and pray that you can defeat this evil spirit before it's too late. The spell will force the spirit to reveal its true self. And it will also be vulnerable to normal attacks."
+  give holyforce 1
+  take deathdaggerdone 1
+  objbox holyforce "The wizened old Shaman hands over a piece of paper."
+  end
+
+lg_ungadulu_glowing_not:
+  player "Er, I can't think of anything."
+  npc ungadulu_good "ell, that is strange. I sense a growing evil power since you visited the caves."
+  end
+
+lg_ungadulu_20:
+  npc "Hello Bwana, how goes your quest to find the water?"
+  if var lg_viyeldi == 1 -> lg_ungadulu_20_killed
+  menu
+    "I met a spirit in the Viyeldi Caves." -> lg_ungadulu_spirit
+    "The spirit told me to kill Viyeldi." -> lg_ungadulu_kill
+    "Do you know anything about daggers?" -> lg_ungadulu_daggers
+    "I need more Yommi tree seeds." -> lg_ungadulu_need_seeds
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_20_killed:
+  menu
+    "I have killed Viyeldi!" -> lg_ungadulu_killed_viyeldi
+    "I met a spirit in the Viyeldi Caves." -> lg_ungadulu_spirit
+    "The spirit told me to kill Viyeldi." -> lg_ungadulu_kill
+    "Do you know anything about daggers?" -> lg_ungadulu_daggers
+    "I need more Yommi tree seeds." -> lg_ungadulu_need_seeds
+
+lg_ungadulu_killed_viyeldi:
+  player "I have killed Viyeldi!"
+  npc "Why on earth did you do that? ---The Shaman screams at you---"
+  player "A spirit called Echned Zekin said I had to avenge his spirit by killing Viyeldi if I wanted to get the pure water."
+  mesbox "The Shaman puts his head in his hands."
+  npc "Bwana, you have been tricked by a spirit! And you have done the worst thing imaginable. Viyeldi was the sorcerer who controlled the Heroes who protect the source."
+  npc "The spirits of these heroes are now free to be controlled by other, more powerful evil forces. Most likely the spirit that tricked you."
+  menu
+    "Do you know anything about daggers?" -> lg_ungadulu_daggers
+    "What can we do?" -> lg_ungadulu_whatdo
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_whatdo:
+  player "What can we do?"
+  if owns holyforce -> lg_ungadulu_whatdo_holy
+  npc "I am not sure at this time Bwana. Give me a few moments to think."
+  npc "Hmmm...."
+  if owns deathdaggerdone -> lg_ungadulu_whatdo_spell
+  if owns deathdagger -> lg_ungadulu_whatdo_spell
+  npc "I could make a spell that would help you to defeat the spirit. But I need you to bring me a possession that it once owned. If you have something like that, please show it to me. And I'll give you the spell."
+  end
+
+lg_ungadulu_whatdo_holy:
+  npc "You can use that Holy Force spell to try and defeat the spirit. Come back and let me know if I can help in any other way."
+  end
+
+lg_ungadulu_whatdo_spell:
+  npc "Take this spell and pray that you can defeat this evil spirit before it's too late. I'll take that dagger from you now!"
+  give holyforce 1
+  if has deathdaggerdone -> lg_ungadulu_whatdo_glow
+  if worn deathdaggerdone -> lg_ungadulu_whatdo_glow_worn
+  if has deathdagger -> lg_ungadulu_whatdo_dark
+  if worn deathdagger -> lg_ungadulu_whatdo_dark_worn
+  goto lg_ungadulu_whatdo_box
+
+lg_ungadulu_whatdo_glow:
+  take deathdaggerdone 1
+  goto lg_ungadulu_whatdo_box
+
+lg_ungadulu_whatdo_glow_worn:
+  take_worn deathdaggerdone
+  goto lg_ungadulu_whatdo_box
+
+lg_ungadulu_whatdo_dark:
+  take deathdagger 1
+  goto lg_ungadulu_whatdo_box
+
+lg_ungadulu_whatdo_dark_worn:
+  take_worn deathdagger
+  goto lg_ungadulu_whatdo_box
+
+lg_ungadulu_whatdo_box:
+  objbox holyforce "The wizened old Shaman hands over a piece of paper."
+  end
+
+lg_ungadulu_spirit:
+  player "I met a spirit in the Viyeldi Caves."
+  npc "You did well to come to me Bwana. As I said before, I am an expert in spirits of the underworld. In most circumstances you should just ignore them. However, beware as many spirits will try to trick you."
+  menu
+    "The spirit told me to kill Viyeldi." -> lg_ungadulu_kill
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_kill:
+  player "The spirit told me to kill Viyeldi."
+  npc "That sounds very strange Bwana, I'm glad to see you didn't commit such a foul act. I can make a spell that would help you to defeat the spirit. But I need an item that belongs to the spirit to make it work."
+  npc "If you have something like that, please show it to me and I'll give you the spell. Beware of everything in these caves, I was tricked very easily and was enslaved, as you well know. Learn from my example."
+  menu
+    "I met a spirit in the Viyeldi Caves." -> lg_ungadulu_spirit
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_daggers:
+  player "Do you know anything about daggers?"
+  npc "I know something about them, especially magical daggers. If you have a specific one, show it to me and I'll help as much as I can."
+  menu
+    "I met a spirit in the Viyeldi Caves." -> lg_ungadulu_spirit
+    "The spirit told me to kill Viyeldi." -> lg_ungadulu_kill
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_22:
+  mesbox "You approach Ungadulu..."
+  if var lg_dagger_given == 1 -> lg_ungadulu_22_dealt
+  npc "Blessings on you Bwana. Did you use the spell and kill the spirit? Do you have the sacred water yet?"
+  goto lg_ungadulu_22_menu
+
+lg_ungadulu_22_dealt:
+  npc "Blessings on you Bwana. Have you managed to deal with the spirit? Do you have the water?"
+  goto lg_ungadulu_22_menu
+
+lg_ungadulu_22_menu:
+  menu
+    "Yes, I've killed the Spirit." -> lg_ungadulu_killed_spirit
+    "Yes, I've got the water." -> lg_ungadulu_got_water
+    "I need more Yommi tree seeds." -> lg_ungadulu_need_seeds
+
+lg_ungadulu_killed_spirit:
+  if var lg_dagger_given == 1 -> lg_ungadulu_killed_spirit_dagger
+  player "Yes, I've killed the Spirit. I used the spell you gave me, it was very effective in fact. Actually the spirit turned out to be the Demon - Nezikchened."
+  goto lg_ungadulu_killed_spirit_answer
+
+lg_ungadulu_killed_spirit_dagger:
+  player "Yes, I've killed the Spirit. Actually the spirit turned out to be the Demon - Nezikchened."
+  goto lg_ungadulu_killed_spirit_answer
+
+lg_ungadulu_killed_spirit_answer:
+  npc "That's truly a miracle Bwana, very few come out of Viyeldi's caves alive. And you managed to defeat Nezikchened a second time? You are truly a legend bwana. Do you have the sacred water as well?"
+  menu
+    "Yes, I've got the water." -> lg_ungadulu_got_water
+    "What do I do now?" -> lg_ungadulu_whatnow
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_got_water:
+  player "Yes, I've got the water."
+  npc "That is truly great Bwana... Well done! You have the spirit of the jungle lion."
+  menu
+    "What do I do now?" -> lg_ungadulu_whatnow
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_ungadulu_whatnow:
+  player "What do I do now?"
+  npc "Well, you should be able to plant the Yommi tree. And then water it with the sacred water. You should then be able to start making the Totem pole."
+  npc "So long as you have banished the spirit and managed to get some of the sacred water. Let us pray that we have seen the last of that evil!"
+  menu
+    "Yes, I've got the water." -> lg_ungadulu_got_water
+    "Yes, I've killed the Spirit." -> lg_ungadulu_killed_spirit
+    "Ok, thanks..." -> lg_ungadulu_thanks
+
+lg_rock_motionless:
+  mes "The rock is motionless and impossible to budge."
+  end
+
+lg_boulder_push:
+  mes "You push the boulder out of the way."
+  if loc_in lg_boulder_1 -> lg_boulder_pool_1
+  if loc_in lg_boulder_2 -> lg_boulder_pool_2
+  if loc_in lg_boulder_3 -> lg_boulder_pool_3
+  mes "This boulder has already"
+  mes "been pushed as far as it can go."
+  end
+
+lg_boulder_pool_1:
+  locadd lgwaterpool 2373 4692 0 0
+  end
+
+lg_boulder_pool_2:
+  locadd lgwaterpool 2386 4689 0 0
+  end
+
+lg_boulder_pool_3:
+  locadd lgwaterpool 2392 4678 0 0
+  end
+
+lg_pool_look2:
+  mesbox "You see some sparkling effervescent water, it looks somehow similar to the water above ground."
+  end
+
+lg_source_bowl:
+  ifnot var progress >= 22 -> lg_source_kept
+  take goldbowlbless_empty 1
+  give goldbowlbless_pure 1
+  set lg_bowl_uses 0
+  if var progress == 22 -> lg_source_first
+  goto lg_source_box
+
+lg_source_first:
+  set progress 25
+  goto lg_source_box
+
+lg_source_box:
+  objbox goldbowlbless_pure "You get some sacred water in the golden blessed bowl."
+  end
+
+lg_source_kept:
+  mes "Some magical force keeps you away from the water."
+  end
+
+
+lg_tree_not_mine:
+  mes "This is not your Yommi tree."
+  end
+
+lg_soil_raw:
+  mesbox "These seeds need to be germinated before you can plant them."
+  end
+
+lg_plant:
+  if owns thtotempole -> lg_plant_have
+  ifnot stat herblore >= 45 -> lg_plant_herb
+  ifnot stat woodcutting >= 50 -> lg_plant_wc
+  ifnot has goldbowlbless_pure -> lg_plant_water
+  ifnot var progress >= 25 -> lg_plant_wither
+  ifnot chance herblore 40 243 -> lg_plant_wither
+  take yommiseeds_germ 1
+  if loc_in lg_spot_1 -> lg_plant_1
+  if loc_in lg_spot_2 -> lg_plant_2
+  if loc_in lg_spot_3 -> lg_plant_3
+  if loc_in lg_spot_4 -> lg_plant_4
+  if loc_in lg_spot_5 -> lg_plant_5
+  set lg_tree_spot 6
+  goto lg_plant_grow
+
+lg_plant_1:
+  set lg_tree_spot 1
+  goto lg_plant_grow
+
+lg_plant_2:
+  set lg_tree_spot 2
+  goto lg_plant_grow
+
+lg_plant_3:
+  set lg_tree_spot 3
+  goto lg_plant_grow
+
+lg_plant_4:
+  set lg_tree_spot 4
+  goto lg_plant_grow
+
+lg_plant_5:
+  set lg_tree_spot 5
+  goto lg_plant_grow
+
+lg_plant_grow:
+  mes "You plant the Yommi tree seed in the soil."
+  delay 1
+  mes "It starts to grow at a remarkable rate."
+  locchange fertilesoil yommitree_sapling 2 51
+  delay 1
+  mes "It looks as if this Yommi tree needs to be watered."
+  end
+
+lg_plant_have:
+  mesbox "You have already made the Yommi tree Totem Pole. You don't need to grow another tree."
+  end
+
+lg_plant_herb:
+  mesbox "You need a herblore skill of at least 45 to attempt to grow the Yommi tree."
+  end
+
+lg_plant_wc:
+  mesbox "You need a woodcutting skill of at least 50 to attempt to fell a Yommi tree."
+  end
+
+lg_plant_water:
+  mesbox "You'll need some pure sacred water to feed the tree when it starts growing."
+  end
+
+lg_plant_wither:
+  take yommiseeds_germ 1
+  mesbox "You planted the seed incorrectly in the fertile soil. The plant withers and dies."
+  end
+
+lg_tree_water:
+  ifnot var lg_tree_spot >= 1 -> lg_tree_not_mine
+  goto lg_tree_water_check
+
+lg_tree_water_check:
+  if var lg_tree_spot == 1 & loc_in lg_spot_1 -> lg_tree_water_go
+  if var lg_tree_spot == 2 & loc_in lg_spot_2 -> lg_tree_water_go
+  if var lg_tree_spot == 3 & loc_in lg_spot_3 -> lg_tree_water_go
+  if var lg_tree_spot == 4 & loc_in lg_spot_4 -> lg_tree_water_go
+  if var lg_tree_spot == 5 & loc_in lg_spot_5 -> lg_tree_water_go
+  if var lg_tree_spot == 6 & loc_in lg_spot_6 -> lg_tree_water_go
+  goto lg_tree_not_mine
+
+lg_tree_water_go:
+  mes "You water the Yommi tree from the Golden Bowl..."
+  swap goldbowlbless_pure goldbowlbless_empty
+  set lg_bowl_uses 0
+  delay 1
+  mes "It grows at a remarkable rate..."
+  delay 1
+  mes "Soon the tree stops growing."
+  locchange yommitree_sapling yommitree_adult 2 51
+  delay 1
+  mes "It looks tall enough now to make a good-sized totem pole."
+  end
+
+lg_tree_fell:
+  if var lg_tree_spot == 1 & loc_in lg_spot_1 -> lg_tree_fell_go
+  if var lg_tree_spot == 2 & loc_in lg_spot_2 -> lg_tree_fell_go
+  if var lg_tree_spot == 3 & loc_in lg_spot_3 -> lg_tree_fell_go
+  if var lg_tree_spot == 4 & loc_in lg_spot_4 -> lg_tree_fell_go
+  if var lg_tree_spot == 5 & loc_in lg_spot_5 -> lg_tree_fell_go
+  if var lg_tree_spot == 6 & loc_in lg_spot_6 -> lg_tree_fell_go
+  goto lg_tree_not_mine
+
+lg_tree_fell_go:
+  mes "You prepare to chop the Yommi tree."
+  delay 1
+  mes "You chop the Yommi tree down."
+  locchange yommitree_adult yommitree_felled 2 51
+  end
+
+lg_tree_trim:
+  if var lg_tree_spot == 1 & loc_in lg_spot_1 -> lg_tree_trim_go
+  if var lg_tree_spot == 2 & loc_in lg_spot_2 -> lg_tree_trim_go
+  if var lg_tree_spot == 3 & loc_in lg_spot_3 -> lg_tree_trim_go
+  if var lg_tree_spot == 4 & loc_in lg_spot_4 -> lg_tree_trim_go
+  if var lg_tree_spot == 5 & loc_in lg_spot_5 -> lg_tree_trim_go
+  if var lg_tree_spot == 6 & loc_in lg_spot_6 -> lg_tree_trim_go
+  goto lg_tree_not_mine
+
+lg_tree_trim_go:
+  mes "You professionally wield your axe..."
+  delay 1
+  mes "and trim the branches from the Yommi Tree."
+  locchange yommitree_felled yommitree_trimmed 2 51
+  end
+
+lg_tree_carve:
+  if var lg_tree_spot == 1 & loc_in lg_spot_1 -> lg_tree_carve_go
+  if var lg_tree_spot == 2 & loc_in lg_spot_2 -> lg_tree_carve_go
+  if var lg_tree_spot == 3 & loc_in lg_spot_3 -> lg_tree_carve_go
+  if var lg_tree_spot == 4 & loc_in lg_spot_4 -> lg_tree_carve_go
+  if var lg_tree_spot == 5 & loc_in lg_spot_5 -> lg_tree_carve_go
+  if var lg_tree_spot == 6 & loc_in lg_spot_6 -> lg_tree_carve_go
+  goto lg_tree_not_mine
+
+lg_tree_carve_go:
+  mes "You professionally wield your axe..."
+  delay 1
+  mes "as you carve a wonderful totem pole from the Yommi tree trunk."
+  locchange yommitree_trimmed yommitree_totem 2 51
+  end
+
+lg_tree_lift:
+  if var lg_tree_spot == 1 & loc_in lg_spot_1 -> lg_tree_lift_go
+  if var lg_tree_spot == 2 & loc_in lg_spot_2 -> lg_tree_lift_go
+  if var lg_tree_spot == 3 & loc_in lg_spot_3 -> lg_tree_lift_go
+  if var lg_tree_spot == 4 & loc_in lg_spot_4 -> lg_tree_lift_go
+  if var lg_tree_spot == 5 & loc_in lg_spot_5 -> lg_tree_lift_go
+  if var lg_tree_spot == 6 & loc_in lg_spot_6 -> lg_tree_lift_go
+  goto lg_tree_not_mine
+
+lg_tree_lift_go:
+  ifnot slots >= 1 -> lg_tree_lift_full
+  mes "This totem pole looks very heavy..."
+  if var progress == 25 -> lg_tree_lift_first
+  goto lg_tree_lift_take
+
+lg_tree_lift_first:
+  set progress 30
+  set lg_beat_san 0
+  set lg_beat_irvig 0
+  set lg_beat_ranalph 0
+  goto lg_tree_lift_take
+
+lg_tree_lift_take:
+  set lg_tree_spot 0
+  locchange yommitree_totem fertilesoil 2 1
+  give thtotempole 1
+  mes "But you manage to lift it."
+  end
+
+lg_tree_lift_full:
+  mes "You don't have enough space for this in your inventory."
+  end
+
+lg_totem_look:
+  if var progress >= 40 -> lg_totem_look_good
+  mesbox "This totem pole looks corrupted. You don't like to look at it for too long."
+  end
+
+lg_totem_look_good:
+  mesbox "This totem pole is truly awe inspiring. It depicts powerful Karamja jungle animals. It is very well carved and brings a sense of power and spiritual fulfillment to anyone who looks at it."
+  end
+
+lg_totem_use:
+  if var progress >= 40 -> lg_totem_done
+  if var progress == 35 -> lg_totem_replace
+  mesbox "You attempt to replace the evil totem pole. A black cloud emanates from the evil totem pole and it slowly forms into the dread demon Nezikchened."
+  if var progress == 30 -> lg_totem_summoned
+  goto lg_nezi_final
+
+lg_totem_summoned:
+  set progress 32
+  goto lg_nezi_final
+
+lg_nezi_final:
+  if npc_near nezikchened 10 -> end
+  mes "Nezikchened: And now you try to defile my sanctuary..."
+  delay 2
+  mes "Nezikchened: I will teach thee!"
+  delay 2
+  if var lg_viyeldi == 1 & var lg_beat_san == 0 -> lg_nezi_heroes
+  if var lg_viyeldi == 1 & var lg_beat_irvig == 0 -> lg_nezi_heroes
+  if var lg_viyeldi == 1 & var lg_beat_ranalph == 0 -> lg_nezi_heroes
+  goto lg_nezi_self
+
+lg_nezi_heroes:
+  mes "The demon starts chanting..."
+  delay 2
+  mes "Nezikchened: Protectors of source, alive in death,"
+  delay 2
+  mes "Nezikchened: do not rest while this Vacu draws breath!"
+  delay 2
+  mes "The demon is summoning the dead heroes from the Viyeldi caves!"
+  goto lg_nezi_hero_next
+
+lg_nezi_hero_next:
+  if var lg_beat_san == 0 -> lg_nezi_hero_san
+  if var lg_beat_irvig == 0 -> lg_nezi_hero_irvig
+  if var lg_beat_ranalph == 0 -> lg_nezi_hero_ranalph
+  goto lg_nezi_self
+
+lg_nezi_hero_san:
+  spawnfor san_tojalon 500
+  mes "San Tojalon: Corrupted are we now that Viyeldi is slain..."
+  mes "San Tojalon: Bent to this demon's will and forced to bring you pain..."
+  end
+
+lg_nezi_hero_irvig:
+  spawnfor irvig_senay 500
+  mes "Irvig Senay: Corrupted are we now that Viyeldi is slain..."
+  mes "Irvig Senay: Bent to this demon's will and forced to bring you pain..."
+  end
+
+lg_nezi_hero_ranalph:
+  spawnfor ranalph_devere 500
+  mes "Ranalph Devere: Corrupted are we now that Viyeldi is slain..."
+  mes "Ranalph Devere: Bent to this demon's will and forced to bring you pain..."
+  end
+
+lg_nezi_self:
+  mes "The demon screams in rage..."
+  delay 1
+  mes "Nezikchened: Raarrrrghhhh!"
+  delay 1
+  mes "Nezikchened: I'll kill you myself!"
+  spawnfor nezikchened 500
+  delay 1
+  mes "You feel a great sense of loss..."
+  drain prayer 0 75
+  delay 1
+  mes "Nezikchened: Your faith will help you little here."
+  end
+
+lg_hero_a_final:
+  set lg_beat_san 1
+  mes "A nerve tingling scream echoes around you"
+  mes "as you slay San Tojalon."
+  delay 1
+  mes "San Tojalon: Arrghhhhh"
+  delay 2
+  goto lg_nezi_hero_next
+
+lg_hero_b_final:
+  set lg_beat_irvig 1
+  mes "A nerve tingling scream echoes around you"
+  mes "as you slay Irvig Senay."
+  delay 1
+  mes "Irvig Senay: Arrghhhhh"
+  delay 2
+  goto lg_nezi_hero_next
+
+lg_hero_c_final:
+  set lg_beat_ranalph 1
+  mes "A nerve tingling scream echoes around you"
+  mes "as you slay Ranalph Devere."
+  delay 1
+  mes "Ranalph Devere: Arrghhhhh"
+  delay 2
+  goto lg_nezi_hero_next
+
+lg_demon_final:
+  set progress 35
+  mes "You deliver the final killing blow to the foul demon."
+  delay 2
+  mes "Nezikchened: Arrggghhhhh...."
+  delay 2
+  mes "Nezikchened: I am beaten by a mere mortal..."
+  delay 2
+  mes "Nezikchened: I will revenge myself upon you..."
+  delay 2
+  mes "Yeah, yeah, yeah!"
+  delay 5
+  mes "Heard it all before!"
+  end
+
+lg_totem_replace:
+  mesbox "You remove the evil totem pole and replace it with the one you carved yourself. As you do so, you feel a lightness in the air, almost as if the Kharazi Jungle were sighing."
+  set progress 40
+  take thtotempole 1
+  if npc_near gujuo 8 -> end
+  spawnfor gujuo 500
+  end
+
+lg_totem_done:
+  mesbox "You have already replaced the evil totem pole with your own. You feel a great sense of accomplishment."
+  end
+
+lg_gujuo_gift:
+  npc gujuo "Greetings Bwana, we saw your fight with the Demon from some distance away. My people are so pleased with your heroic efforts. Your strength and ability as a warrior are Legendary."
+  objbox thtotempolegift "Gujuo offers you an awe inspiring totem pole."
+  npc gujuo "Please accept this as a token of our appreciation."
+  give thtotempolegift 1
+  set progress 45
+  npc gujuo "Please, now consider yourself a friend of my people. And visit us anytime."
+  goto lg_gujuo_leave
+
+lg_gujuo_after:
+  if owns thtotempolegift -> lg_gujuo_after_have
+  if var progress >= 50 -> lg_gujuo_after_have
+  npc gujuo "Good day Bwana, it's always good to see you."
+  menu
+    "Do you have any news?" -> lg_gujuo_news
+    "Where are all your people?" -> lg_gujuo_people
+    "I've lost the tribal gift you gave me." -> lg_gujuo_lost_gift
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_after_have:
+  npc gujuo "Good day Bwana. The Kharazi Jungle is especially beautiful today isn't it? My village people pass on their thanks to you."
+  menu
+    "Do you have any news?" -> lg_gujuo_news
+    "Where are all your people?" -> lg_gujuo_people
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_lost_gift:
+  player "I've lost the tribal gift you gave me."
+  npc gujuo "Well, that wasn't very nice of you. It took us a long time to make that Totem pole. Luckily, I made another one at the same time."
+  give thtotempolegift 1
+  objbox thtotempolegift "Gujuo hands over another totem pole."
+  end
+
+lg_gujuo_news:
+  player "Do you have any news?"
+  npc gujuo "Just that everything is fine in the jungle with us. And that we are grateful to you for your help."
+  menu
+    "Do you have any news?" -> lg_gujuo_news
+    "Where are all your people?" -> lg_gujuo_people
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_gujuo_people:
+  player "Where are all your people?"
+  npc gujuo "My people are all happy living in the jungle. They are still afraid of strangers and will not approach but they are around, none the less."
+  npc gujuo "Your story has been woven into the fabric of our society. And we all sing your many praises Bwana."
+  menu
+    "Do you have any news?" -> lg_gujuo_news
+    "Where are all your people?" -> lg_gujuo_people
+    "Ok thanks for your help." -> lg_gujuo_thanks
+
+lg_radimus_hand_in:
+  npc "Well, it looks as if you have some interesting items there. Let's have a look at them! --Sir Radimus sees the gilded totem pole.--"
+  mesbox "You show the totem pole to Sir Radimus."
+  npc "Sir, this is truly amazing..."
+  npc "That totem pole will take pride of place in the Legends Guild as a reminder of your quest to gain entry. And so that many other great adventurers can admire your bravery."
+  objbox thtotempolegift "Sir Radimus Erkle orders some guards to take the totem pole into the main Legends hall."
+  npc "Well, you've completed the tasks I set you. That map of the Kharazi jungle will be very helpful for future expeditions. -- Sir Radimus takes the map and the totem pole --"
+  take thtotempolegift 1
+  take thkaramjamapcomp 1
+  set progress 50
+  npc "Congratulations, welcome to the Legends Guild. Please, go through to the main Legends Guild building and I will join you shortly."
+  end
+
+lg_radimus_hall:
+  if var progress >= 70 -> lg_radimus_complete
+  if var progress == 50 -> lg_radimus_welcome
+  npc "Hello again... Would you like to continue with your training?"
+  goto lg_radimus_train_ask
+
+lg_radimus_welcome:
+  npc "Welcome to the Legends Guild Main Hall. We've placed your Totem Pole as pride of place. All members of the Legends Guild will see it as they walk in. They will know that it was you who brought it back."
+  npc "Congratulations, you're now a fully fledged member. I would like to offer you some training which will increase your experience and abilities in four areas. Would you like to train now?"
+  goto lg_radimus_train_ask
+
+lg_radimus_train_ask:
+  menu
+    "Yes, I'll train now." -> lg_radimus_training
+    "No, I've got something else to do at the moment." -> lg_radimus_something
+
+lg_radimus_something:
+  player "No, I've got something else to do at the moment."
+  npc "Very well young man, return when you are able, but don't leave it too long. You'll benefit considerably from this training."
+  npc "Now, please excuse me for a while. I have other matters to attend to. Do feel free to explore the rest of the building."
+  end
+
+lg_radimus_training:
+  if var progress >= 70 -> lg_radimus_trained
+  if var progress == 65 -> lg_radimus_one_left
+  npc "You can choose more areas to increase your abilities in."
+  goto lg_radimus_menu1
+
+lg_radimus_one_left:
+  npc "You can choose 1 area to increase your abilities in."
+  goto lg_radimus_menu1
+
+lg_radimus_trained:
+  npc "Right, that's all the training I can offer you. I hope you're happy with your new skills. Do feel free to explore the rest of the building."
+  goto lg_radimus_complete
+
+lg_radimus_complete:
+  complete
+  end
+
+lg_radimus_menu1:
+  menu
+    "* Attack *" -> lg_train_attack
+    "* Defence *" -> lg_train_defence
+    "* Strength *" -> lg_train_strength
+    "--- Go to Skill Menu 2 ----" -> lg_radimus_menu2
+
+lg_radimus_menu2:
+  menu
+    "* Hitpoints *" -> lg_train_hitpoints
+    "* Prayer *" -> lg_train_prayer
+    "* Magic *" -> lg_train_magic
+    "--- Go to Skill Menu 3 ----" -> lg_radimus_menu3
+
+lg_radimus_menu3:
+  menu
+    "* Woodcutting *" -> lg_train_woodcutting
+    "* Crafting *" -> lg_train_crafting
+    "* Smithing *" -> lg_train_smithing
+    "--- Go to Skill Menu 4 ----" -> lg_radimus_menu4
+
+lg_radimus_menu4:
+  menu
+    "* Herblore *" -> lg_train_herblore
+    "* Agility *" -> lg_train_agility
+    "* Thieving *" -> lg_train_thieving
+    "--- Go to Skill Menu 1 ----" -> lg_radimus_menu1
+
+lg_train_attack:
+  add progress 5
+  xp attack 7650
+  mesbox "You receive some training and increase experience to your Attack."
+  goto lg_radimus_training
+
+lg_train_defence:
+  add progress 5
+  xp defence 7650
+  mesbox "You receive some training and increase experience to your Defence."
+  goto lg_radimus_training
+
+lg_train_strength:
+  add progress 5
+  xp strength 7650
+  mesbox "You receive some training and increase experience to your Strength."
+  goto lg_radimus_training
+
+lg_train_hitpoints:
+  add progress 5
+  xp hitpoints 7650
+  mesbox "You receive some training and increase experience to your Hitpoints."
+  goto lg_radimus_training
+
+lg_train_prayer:
+  add progress 5
+  xp prayer 7650
+  mesbox "You receive some training and increase experience to your Prayer."
+  goto lg_radimus_training
+
+lg_train_magic:
+  add progress 5
+  xp magic 7650
+  mesbox "You receive some training and increase experience to your Magic."
+  goto lg_radimus_training
+
+lg_train_woodcutting:
+  add progress 5
+  xp woodcutting 7650
+  mesbox "You receive some training and increase experience to your Woodcutting."
+  goto lg_radimus_training
+
+lg_train_crafting:
+  add progress 5
+  xp crafting 7650
+  mesbox "You receive some training and increase experience to your Crafting."
+  goto lg_radimus_training
+
+lg_train_smithing:
+  add progress 5
+  xp smithing 7650
+  mesbox "You receive some training and increase experience to your Smithing."
+  goto lg_radimus_training
+
+lg_train_herblore:
+  add progress 5
+  xp herblore 7650
+  mesbox "You receive some training and increase experience to your Herblore."
+  goto lg_radimus_training
+
+lg_train_agility:
+  add progress 5
+  xp agility 7650
+  mesbox "You receive some training and increase experience to your Agility."
+  goto lg_radimus_training
+
+lg_train_thieving:
+  add progress 5
+  xp thieving 7650
+  mesbox "You receive some training and increase experience to your Thieving."
+  goto lg_radimus_training

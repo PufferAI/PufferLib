@@ -1,0 +1,167 @@
+# Recipe for Disaster - Freeing Skrach Uglogwee.
+# Cache dbrow subquest_rfd_ogre (varbit 100_ogre_prog 3..10, endstate 170, 1 QP, 1,500 Woodcutting/Cooking/Crafting/Ranged XP).
+# Prereqs: subquest_rfd_intro, quest_bigchompybirdhunting, quest_gertrudescat, 41 Cooking, 20 Firemaking.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing Skrach Uglogwee, osrs-dumps rev 241.
+
+quest subquest_rfd_ogre
+
+world ogre_bow ogre_arrow filled_ogre_bellow3 spit_iron logs tinderbox bronze_axe raw_chompy
+
+on oploc hundred_ogre_base "Inspect" -> rfdo_inspect
+on useloc 100_jubbly_meat_cooked hundred_ogre_base -> rfdo_feed
+on talk 100_rantz -> rfdo_rantz_shore
+on opnpc 100_jubbly_ogre_boat "Board" -> rfdo_boat_karamja
+on opnpc 100_jubbly_ogre_boat_full "Board" -> rfdo_boat_feldip
+on opheld 100_jubbly_balloon_toad_brown "Drop" -> rfdo_drop_toad
+on hitnpc 100_jubbly_bird -> rfdo_jubbly_hit
+on kill 100_jubbly_bird -> rfdo_jubbly_kill
+on useheld spit_iron 100_jubbly_meat_raw -> rfdo_roast_jubbly
+
+rfdo_inspect:
+  if status subquest_rfd_ogre done -> rfdo_done
+  if has 100_jubbly_meat_cooked -> rfdo_feed
+  ifnot status subquest_rfd_intro done -> rfdo_need_intro
+  ifnot status quest_bigchompybirdhunting done -> rfdo_need_reqs
+  ifnot status quest_gertrudescat done -> rfdo_need_reqs
+  ifnot stat cooking >= 41 -> rfdo_low_stats
+  ifnot stat firemaking >= 20 -> rfdo_low_stats
+  if var progress >= 10 -> rfdo_remind
+  npc hundred_aris_base "Skrach Uglogwee is frozen! He demands a freshly spit-roasted Jubbly bird!"
+  npc hundred_aris_base "Speak to Rantz in the Feldip Hills to build an ogre boat, hunt a Jubbly bird, and roast it on an iron spit!"
+  set progress 10
+  end
+
+rfdo_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfdo_need_reqs:
+  npc hundred_aris_base "You must complete Big Chompy Bird Hunting and Gertrude's Cat before freeing Skrach Uglogwee."
+  end
+
+rfdo_low_stats:
+  npc hundred_aris_base "You need 41 Cooking and 20 Firemaking to roast a Jubbly bird for Skrach Uglogwee."
+  end
+
+rfdo_remind:
+  npc hundred_aris_base "Speak with Rantz in the Feldip Hills to hunt and spit-roast a Jubbly bird, then bring the Cooked jubbly here."
+  end
+
+# ---------- Rantz (hooked from big_chompy_bird_hunting.qst) ----------
+
+rfd_ogre_rantz:
+  if var 100_ogre_prog >= 80 -> rfdo_rantz_hunt
+  player "Rantz! Skrach Uglogwee is frozen at Lumbridge Castle and needs a roasted Jubbly bird!"
+  npc "Jubbly bird?! Best feast in da swamp! Me's already carved da crude ogre boat down on da eastern shore!"
+  npc "Take this balloon toad, travel across to Karamja swamp, drop it to lure a Jubbly, shoot it with ogre bow and arrows, and spit-roast it!"
+  set 100_ogre_rantz_visible 1
+  set 100_ogre_jubbly_push_tree 5
+  set 100_ogre_jubbly_boat_visible 1
+  set 100_ogre_prog 80
+  ifnot owns 100_jubbly_balloon_toad_brown -> rfdo_give_toad
+  end
+
+rfdo_rantz_shore:
+  goto rfdo_rantz_hunt
+
+rfdo_rantz_hunt:
+  if owns 100_jubbly_meat_cooked -> rfdo_rantz_deliver
+  if owns 100_jubbly_meat_raw -> rfdo_rantz_roast_tip
+  if owns 100_jubbly_balloon_toad_brown -> rfdo_rantz_drop_tip
+  goto rfdo_give_toad
+
+rfdo_give_toad:
+  ifnot slots >= 1 -> rfdo_inv_full
+  give 100_jubbly_balloon_toad_brown 1
+  objbox 100_jubbly_balloon_toad_brown "Rantz inflates a plump Balloon toad for you to lure a Jubbly bird."
+  end
+
+rfdo_rantz_drop_tip:
+  npc "Drop da Balloon toad to lure a Jubbly bird, shoot it with ogre bow and ogre arrows, then spit-roast it with an iron spit, logs, and tinderbox!"
+  end
+
+rfdo_rantz_roast_tip:
+  npc "Use an iron spit on da Raw jubbly while holding logs and a tinderbox to spit-roast it!"
+  end
+
+rfdo_rantz_deliver:
+  npc "Dat Cooked jubbly smells mighty good! Take it straight to Skrach Uglogwee in Lumbridge!"
+  end
+
+rfdo_boat_karamja:
+  mes "You ride the crude ogre boat across the water to southern Karamja."
+  delay 1
+  tele 2753 3082 0
+  end
+
+rfdo_boat_feldip:
+  mes "You ride the crude ogre boat back to the Feldip Hills shore."
+  delay 1
+  tele 2655 2965 0
+  end
+
+rfdo_drop_toad:
+  if var progress < 80 -> rfdo_drop_normal
+  take 100_jubbly_balloon_toad_brown 1
+  spawn 100_jubbly_bird here
+  mes "You set down the Balloon toad. A plump Jubbly bird swoops down!"
+  end
+
+rfdo_drop_normal:
+  take 100_jubbly_balloon_toad_brown 1
+  mes "The balloon toad pops harmlessly."
+  end
+
+rfdo_jubbly_hit:
+  if hitstyle ranged -> end
+  nohit
+  mes "You need a ranged weapon like an ogre bow to hit the Jubbly bird!"
+  end
+
+rfdo_jubbly_kill:
+  if var progress < 80 -> end
+  set progress 120
+  ifnot owns 100_jubbly_meat_raw -> rfdo_jubbly_loot
+  end
+
+rfdo_jubbly_loot:
+  give 100_jubbly_meat_raw 1
+  mes "You pluck the slain Jubbly bird and harvest a Raw jubbly!"
+  end
+
+rfdo_roast_jubbly:
+  ifnot stat cooking >= 41 -> rfdo_low_stats
+  ifnot stat firemaking >= 20 -> rfdo_low_stats
+  ifnot has logs -> rfdo_need_fire
+  ifnot has tinderbox -> rfdo_need_fire
+  take logs 1
+  take 100_jubbly_meat_raw 1
+  give 100_jubbly_meat_cooked 1
+  set progress 140
+  xp cooking 160
+  xp firemaking 50
+  objbox 100_jubbly_meat_cooked "You light a roaring fire and spit-roast the Jubbly bird to golden perfection!"
+  end
+
+rfdo_need_fire:
+  mes "You need logs and a tinderbox to roast the Jubbly bird on your iron spit."
+  end
+
+rfdo_feed:
+  if status subquest_rfd_ogre done -> rfdo_done
+  if var progress < 140 -> rfdo_remind
+  ifnot has 100_jubbly_meat_cooked -> rfdo_remind
+  take 100_jubbly_meat_cooked 1
+  set 100ogrevisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "Skrach Uglogwee chomps down the Cooked jubbly and breaks free from the Culinaromancer's spell!"
+  end
+
+rfdo_done:
+  mes "You have already freed Skrach Uglogwee."
+  end
+
+rfdo_inv_full:
+  mes "You don't have enough inventory space."
+  end

@@ -1,0 +1,742 @@
+# Client of Kourend. Dialogue, stages and rewards: OSRS wiki Client of Kourend, Client of Kourend/Quick guide and Transcript:Client of Kourend.
+# Progress is cache varbit veos_progress (varp veos_quest bits 0-5, endstate 7):
+# 0 unstarted, 1 accepted from Veos in Port Piscarilius (enchanted scroll given), 2 spoken to all five general store owners
+# (veos_piscarilius, veos_hosidius, veos_shayzien, veos_lovakengj, veos_arceuus all 1), 5 received mysterious orb from Veos,
+# 6 activated mysterious orb at the Dark Altar, 7 complete (1 QP, Kharedst's memoirs, 2x 500 XP antique lamps).
+# Veos's Port Sarim <-> Port Piscarilius <-> Land's End voyages live in x_marks_the_spot.qst; xm_pisc_menu routes here for Veos in Port Piscarilius.
+quest quest_clientofkourend
+world feather
+reward veos_kharedsts_memoirs 1
+reward veos_lamp 2
+area ck_dark_altar 1705 3870 1730 3895 0
+
+on useheld feather veos_scroll -> ck_attune_feather
+on useheld veos_quill veos_scroll -> ck_attune_quill
+on talk piscarilius_generalstore_keeper -> ck_leenz
+on talk hosidius_generalstore -> ck_horace
+on talk shayzien_generalstore -> ck_jennifer
+on talk lovakengj_generalstore -> ck_munty
+on talk arceuus_generalstore -> ck_regath
+on opheld veos_orb "Activate" -> ck_orb_activate
+on opheld veos_lamp "Rub" -> ck_lamp
+on opheld veos_kharedsts_memoirs "Read" -> ck_memoirs_read
+on opheld veos_kharedsts_memoirs "Check" -> ck_memoirs_check
+on opheld veos_kharedsts_memoirs "Reminisce" -> ck_memoirs_reminisce
+on oploc archeuus_door_double_left_blue "Open" -> ck_door_pass
+on oploc archeuus_door_double_right_blue "Open" -> ck_door_pass
+on oploc lova_wall_door_lower "Open" -> ck_door_pass
+
+ck_door_pass:
+  pass
+  end
+
+# ---- Veos in Port Piscarilius (entered from x_marks_the_spot.qst xm_pisc_menu) ----
+
+ck_veos_menu_start:
+  menu
+    "Where am I exactly?" -> xm_pisc_where
+    "Can you take me somewhere?" -> xm_pisc_somewhere
+    "Could you tell me more about Kourend?" -> xm_pisc_kourend
+    "Have you got any quests for me?" -> ck_veos_start
+    "Nothing, thanks." -> xm_pisc_nothing
+
+ck_veos_menu_active:
+  menu
+    "Where am I exactly?" -> xm_pisc_where
+    "Can you take me somewhere?" -> xm_pisc_somewhere
+    "Could you tell me more about Kourend?" -> xm_pisc_kourend
+    "Let's talk about your client..." -> ck_veos_active
+    "Nothing, thanks." -> xm_pisc_nothing
+
+ck_veos_start:
+  player "Have you got any quests for me?"
+  npc "As a matter of fact, I do..."
+  npc "I have a client from the mainland who's interested in learning a bit more about Kourend. They've asked me to gather some information on the five cities for them."
+  npc "I was just going to do it myself, but as you're quite new around here, this might be a good opportunity for you to get to know the kingdom a bit better."
+  npc "So what do you say?"
+  menu "Start the Client of Kourend quest?"
+    "Yes." -> ck_veos_accept
+    "No." -> ck_veos_decline
+
+ck_veos_decline:
+  player "I'm busy at the moment, actually. Not now."
+  npc "Very well. Do come back if you wish to help out my client."
+  end
+
+ck_veos_accept:
+  ifnot slots >= 1 -> ck_veos_noroom
+  player "Sounds interesting! How can I help?"
+  give veos_scroll 1
+  set progress 1
+  objbox veos_scroll "Veos hands you an enchanted scroll."
+  npc "Take this scroll."
+  npc "My client is interested in the hierarchy and general social organisation of Great Kourend. Especially when it comes to how it differs from the mainland."
+  npc "That scroll is special. When written on with a particular type of quill, my client will see what you're writing without anything being seen on the scroll itself."
+  player "Wait, wait! I'm not spying for somebody am I?"
+  npc "Not exactly... My client simply wishes to keep their 'knowledge gathering' on the down low."
+  player "That seems fair. Who should I speak to in order to find out more about the cities?"
+  npc "There's many a man and woman who could give you the information you need, but general store owners in each city will likely be your best bet."
+  npc "They should know enough about their cities, and always seem up for a chat."
+  player "Good call. What about this special quill you mentioned?"
+  npc "Simply touching a normal feather onto the paper should synchronise their magical ability to work together. You don't need any ink."
+  player "Right, I'll return to you when I have the information your client needs."
+  npc "See you soon."
+  end
+
+ck_veos_noroom:
+  npc "You don't seem to have enough room in your backpack! Return to me when you have made some space."
+  end
+
+ck_veos_active:
+  player "Let's talk about your client..."
+  if var progress == 1 -> ck_veos_stage1
+  if var progress == 2 -> ck_veos_stage2
+  if var progress == 5 -> ck_veos_stage5
+  if var progress == 6 -> ck_veos_finish
+  end
+
+ck_veos_stage1:
+  menu
+    "What am I meant to be doing, again?" -> ck_veos_remind1
+    "I've lost something you've given me." -> ck_veos_lost_scroll
+    "Goodbye." -> ck_veos_bye
+
+ck_veos_remind1:
+  player "What am I meant to be doing, again?"
+  npc "My client is interested in the hierarchy and general social organisation of Great Kourend. Especially when it comes to how it differs from the mainland."
+  npc "Speak to the general store owners of each city. They should have enough knowledge of their own city to pry out of them what you need, and they always seem up for a chat."
+  npc "Remember: simply use a feather on the scroll to attune it as a quill."
+  player "Thanks, Veos!"
+  end
+
+ck_veos_lost_scroll:
+  player "I've lost something you've given me."
+  if has veos_scroll -> ck_veos_has_scroll
+  ifnot slots >= 1 -> ck_veos_noroom
+  give veos_scroll 1
+  objbox veos_scroll "Veos hands you another enchanted scroll."
+  npc "Please be more careful with this one. Remember to attune a feather to it."
+  player "Thanks, Veos!"
+  end
+
+ck_veos_has_scroll:
+  npc "You already have the scroll, I can literally see it peeking out of your backpack..."
+  end
+
+ck_veos_bye:
+  player "Goodbye."
+  end
+
+ck_veos_stage2:
+  player "I have gathered information from all of the cities."
+  player "I could hear a voice, Veos... in my head! As if it whispered in my ear to return to you!"
+  npc "Yes, I heard it too... they mentioned that your task was complete."
+  if has veos_scroll -> ck_veos_take_scroll
+  goto ck_veos_check_quill
+
+ck_veos_take_scroll:
+  take veos_scroll 1
+  goto ck_veos_check_quill
+
+ck_veos_check_quill:
+  if has veos_quill -> ck_veos_take_quill
+  goto ck_veos_give_orb_talk
+
+ck_veos_take_quill:
+  take veos_quill 1
+  goto ck_veos_give_orb_talk
+
+ck_veos_give_orb_talk:
+  npc "Let me take those items off your hands."
+  player "That reminds me, Veos! I didn't sign up to this! I wasn't told that my mind would be entered. And what about the possibility of severely damaging my hand?"
+  npc "If it makes you feel any better, my client sends their apologies. It wasn't intentional. Needless to say, something you said provoked emotion..."
+  npc "Namely... The Dark Altar..."
+  player "If I knew mentioning the Dark Altar would upset them so much, I'd have not written that bit of information down!"
+  npc "Well that's just the thing. My client is pleased you found such information. Tell me... Would you be willing to do one last thing for them?"
+  player "Well, I don't necessarily believe I have much of a choice! What should I do now?"
+  ifnot slots >= 1 -> ck_veos_noroom
+  npc "I'm certainly glad you're able to assist once again. My client will be most pleased."
+  npc "My client requires... another simple task. They assure me that it will be the last. Take this orb. You must activate it beside the Dark Altar, north of Arceuus."
+  give veos_orb 1
+  set progress 5
+  objbox veos_orb "Veos hands you a mysterious orb."
+  player "Can I ask why I would do that?"
+  npc "It's best you don't."
+  player "Well, can't argue with that! I'll return when I'm done!"
+  end
+
+ck_veos_stage5:
+  menu
+    "So what exactly is it your client now wants me to do?" -> ck_veos_remind5
+    "I've lost something you've given me." -> ck_veos_lost_orb
+    "Goodbye." -> ck_veos_bye
+
+ck_veos_remind5:
+  player "So what exactly is it your client now wants me to do?"
+  ifnot has veos_orb -> ck_veos_lost_orb
+  npc "Take that orb and activate it beside the Dark Altar, north of Arceuus."
+  player "Okay, I'll return when I'm done!"
+  end
+
+ck_veos_lost_orb:
+  player "I've lost something you've given me."
+  if has veos_orb -> ck_veos_has_orb
+  ifnot slots >= 1 -> ck_veos_noroom
+  give veos_orb 1
+  objbox veos_orb "Veos hands you another mysterious orb."
+  npc "Please be more careful. Remember to return to me when you have used the orb near the Dark Altar."
+  player "Thanks, Veos!"
+  end
+
+ck_veos_has_orb:
+  npc "You already have the orb, I can literally see it peeking out of your backpack..."
+  end
+
+ck_veos_finish:
+  ifnot slots >= 3 -> ck_veos_reward_room
+  player "Veos, enough is enough! I've suffered through enough. Exploding orbs and burning quills..."
+  npc "What are you talking about?"
+  player "You know darn well what I'm talking about!"
+  npc "I haven't spoken with you since bringing you to Kourend, I have no idea what you're on ab--"
+  npc "ARGH!"
+  player "Veos, this isn't funny anymore... Are you alright? I did all that your client asked of me..."
+  npc "Indeed you have."
+  player "Uhm... Veos?"
+  npc "You have done well. For that, you have my thanks."
+  player "Who are you? What have you done with Veos?"
+  npc "You need not fear for him. I will ensure no harm comes his way."
+  npc "As for who I am... Well, that is of no importance."
+  player "I have a right to know!"
+  npc "Knowledge can be a curse. Sometimes, it is better to remain unaware."
+  npc "Now, time to release this mind back to consciousness... Don't worry, I'll make sure he rewards you. After all, you've been very useful to me..."
+  complete
+  end
+
+ck_veos_reward_room:
+  npc "You need at least 3 free inventory spaces to claim your reward."
+  end
+
+# ---- Attuning feather & scroll ----
+
+ck_attune_feather:
+  if has veos_quill -> ck_attune_already
+  if has feather 2 -> ck_attune_check_slot
+  goto ck_attune_do
+
+ck_attune_check_slot:
+  ifnot slots >= 1 -> ck_attune_full
+  goto ck_attune_do
+
+ck_attune_full:
+  mes "You don't have enough inventory space to make the enchanted quill."
+  end
+
+ck_attune_do:
+  take feather 1
+  give veos_quill 1
+  objbox veos_quill "You attune the feather to the enchanted scroll, creating an enchanted quill."
+  end
+
+ck_attune_already:
+  objbox veos_quill "You already have an Enchanted quill in your backpack. There's no need to make another."
+  end
+
+ck_attune_quill:
+  mesbox "You can't create another quill... by using the quill on the scroll."
+  end
+
+# ---- Shared shop / completion check ----
+
+ck_shop_trade:
+  openshop 3
+  end
+
+ck_shop_fine:
+  player "No, I'm fine."
+  end
+
+ck_check_all_houses:
+  ifnot var veos_piscarilius == 1 -> ck_jot_more
+  ifnot var veos_hosidius == 1 -> ck_jot_more
+  ifnot var veos_shayzien == 1 -> ck_jot_more
+  ifnot var veos_lovakengj == 1 -> ck_jot_more
+  ifnot var veos_arceuus == 1 -> ck_jot_more
+  set progress 2
+  mesbox "As you jot down the final information, you hear a mysterious whisper in your ear. 'Return to Veos...'"
+  end
+
+ck_jot_more:
+  objbox veos_scroll "You jot down all of the information on your enchanted scroll."
+  end
+
+# ---- Leenz (Port Piscarilius) ----
+
+ck_leenz:
+  npc "A great adventurer, from afar? How may I help with my repertoire?"
+  if var progress == 1 & var veos_piscarilius == 0 -> ck_leenz_qmenu
+  menu
+    "Let's trade." -> ck_shop_trade
+    "I don't need anything right now." -> ck_shop_fine
+
+ck_leenz_qmenu:
+  menu
+    "Let's trade." -> ck_shop_trade
+    "I don't need anything right now." -> ck_shop_fine
+    "Can I ask you about Port Piscarilius?" -> ck_leenz_ask
+
+ck_leenz_ask:
+  player "Can I ask you about Port Piscarilius?"
+  npc "If it's Piscarilius information you seek, it's in my brain that you must peek!"
+  ifnot has veos_scroll & has veos_quill -> ck_leenz_noequip
+  goto ck_leenz_topics
+
+ck_leenz_noequip:
+  mes "You require the Enchanted Scroll Veos gave you and an Enchanted Quill before gathering information from the shopkeepers."
+  player "I'm sorry, I was hoping to write this all down but I don't have the correct equipment! Can you hold that rhyme?"
+  npc "If there's one thing, that I do best, it's waiting patiently, for my guests!"
+  end
+
+ck_leenz_topics:
+  menu
+    "What is it that Port Piscarilius provides for Kourend?" -> ck_leenz_provides
+    "What is there to do in Port Piscarilius?" -> ck_leenz_todo
+
+ck_leenz_provides:
+  player "You're certainly a chirpy woman! What is it that Port Piscarilius provides for Great Kourend?"
+  npc "Within Port Piscarilius, you'll find, great fisherman, traders, pirates and I. All lead, by our ruthless leader, Shauna Piscarilius, none yet to supersede her."
+  npc "Our great shore and trading, have treasures to be found, providing export and fish, in quantities abound."
+  goto ck_leenz_topics
+
+ck_leenz_todo:
+  player "What is there to do in Port Piscarilius?"
+  npc "Our shore is brimming, with gold from the sea, the most loyal of our people, are handed the key. We'll let you stand on our shores and collect, the great anglerfish; other only... covet?"
+  set veos_piscarilius 1
+  player "Hang on a second... that last one didn't rhyme too well!"
+  npc "Listen here pal, you don't mess with people in Port Piscarilius. Do you want happy rhyming Leenz, or angry, gruff and pain-inflicting Leenz?"
+  player "Happy rhyming Leenz, please! Thanks for your help!"
+  npc "Anytime, my adventuring friend, enjoy your time in Great Kourend!"
+  goto ck_check_all_houses
+
+# ---- Horace (Hosidius) ----
+
+ck_horace:
+  npc "Hello, I'm Horace. Welcome to my shop. Would you like to buy or sell something?"
+  if var progress == 1 & var veos_hosidius == 0 -> ck_horace_qmenu
+  menu
+    "Okay, let's trade." -> ck_shop_trade
+    "No, I'm fine." -> ck_shop_fine
+
+ck_horace_qmenu:
+  menu
+    "Okay, let's trade." -> ck_shop_trade
+    "No, I'm fine." -> ck_shop_fine
+    "Can I ask you about Hosidius?" -> ck_horace_ask
+
+ck_horace_ask:
+  player "Can I ask you about Hosidius?"
+  npc "Well, well my friend! I've lived in this great and glorious city all of my life. I'd be happy to share with you anything you'd like to know!"
+  ifnot has veos_scroll & has veos_quill -> ck_horace_noequip
+  goto ck_horace_topics
+
+ck_horace_noequip:
+  mes "You require the Enchanted Scroll Veos gave you and an Enchanted Quill before gathering information from the shopkeepers."
+  player "Oh dear, I'm sorry. I was hoping to write this all down but I don't have the correct equipment! Can you hold that thought?"
+  npc "Absolutely. I'm always up for a chat with any of my new patrons!"
+  end
+
+ck_horace_topics:
+  menu
+    "What is it that Hosidius provides for Great Kourend?" -> ck_horace_provides
+    "What is there to do in Hosidius?" -> ck_horace_todo
+
+ck_horace_provides:
+  player "What is it that Hosidius provides for Great Kourend?"
+  npc "Hosidius is filled with keen and skilled farmers alike! Lead by the incredibly efficient Kandur Hosidius, his intelligent resourcefulness ensures optimal agricultural production."
+  npc "Our fields stretch as far as the eye can see. Providing Great Kourend's people with food and herbal supplies is quite literally the fruits of our labour."
+  goto ck_horace_topics
+
+ck_horace_todo:
+  player "What is there to do in Hosidius?"
+  npc "Our personal kitchens and farming patches are lovely. That being said, the real gems of Hosidius are the vinery and Tithe farm. Both are world class!"
+  set veos_hosidius 1
+  player "Thanks for your help, Horace!"
+  npc "Anytime, friend! Feel free to pop along if you ever need any wares!"
+  goto ck_check_all_houses
+
+# ---- Jennifer (Shayzien) ----
+
+ck_jennifer:
+  npc "What're yer looking for, me luv'?"
+  if var progress == 1 & var veos_shayzien == 0 -> ck_jennifer_qmenu
+  menu
+    "Let's trade." -> ck_shop_trade
+    "I don't need anything right now." -> ck_shop_fine
+
+ck_jennifer_qmenu:
+  menu
+    "Let's trade." -> ck_shop_trade
+    "I don't need anything right now." -> ck_shop_fine
+    "Can I ask you about Shayzien?" -> ck_jennifer_ask
+
+ck_jennifer_ask:
+  player "Can I ask you about Shayzien?"
+  npc "Well I could give you some info if that's all yer wantin'. Gets lonely in 'ere while me mates are out there fightin' the good war!"
+  ifnot has veos_scroll & has veos_quill -> ck_jennifer_noequip
+  goto ck_jennifer_topics
+
+ck_jennifer_noequip:
+  mes "You require the Enchanted Scroll Veos gave you and an Enchanted Quill before gathering information from the shopkeepers."
+  player "Apologies, I was hoping to write this all down but I don't have the correct equipment!"
+  npc "Well ye canne remember everything I 'ave to say about this wee 'ouse without that, can you? Come back when yer 'ead's not all fried!"
+  end
+
+ck_jennifer_topics:
+  menu
+    "What is it that Shayzien provides for Great Kourend?" -> ck_jennifer_provides
+    "What is there to do in Shayzien?" -> ck_jennifer_todo
+
+ck_jennifer_provides:
+  player "What is it that Shayzien provides for Great Kourend?"
+  npc "Phwoar, what don' we do? This place is filled with officers and the like. Lead by our rig'rous leader Shiro Shayzien, 'e ensures ultimate justice and safety for the entirety of Great Kourend."
+  npc "Our soldiers fight off the constant threat of the lizardman, while our 'ighly trained medics 'eal them from battle."
+  goto ck_jennifer_topics
+
+ck_jennifer_todo:
+  player "What is there to do in Shayzien?"
+  npc "Fightin' lizardmen, tendin' to the wounded soldiers, and trainin' in the combat ring! Plenty to keep any warrior busy!"
+  set veos_shayzien 1
+  player "Thanks for your help, Jennifer!"
+  npc "No worries, me luv'! Pop back in if you ever need any supplies!"
+  goto ck_check_all_houses
+
+# ---- Munty (Lovakengj) ----
+
+ck_munty:
+  npc "Can I help you, human?"
+  if var progress == 1 & var veos_lovakengj == 0 -> ck_munty_qmenu
+  menu
+    "Let's trade." -> ck_shop_trade
+    "No, I'm fine." -> ck_shop_fine
+
+ck_munty_qmenu:
+  menu
+    "Let's trade." -> ck_shop_trade
+    "No, I'm fine." -> ck_shop_fine
+    "Can I ask you about Lovakengj?" -> ck_munty_ask
+
+ck_munty_ask:
+  player "Can I ask you about Lovakengj?"
+  npc "Why I'd be happy to have a chat! I do enjoy talking about this great city of ours."
+  ifnot has veos_scroll & has veos_quill -> ck_munty_noequip
+  goto ck_munty_topics
+
+ck_munty_noequip:
+  mes "You require the Enchanted Scroll Veos gave you and an Enchanted Quill before gathering information from the shopkeepers."
+  player "Oh dear, excuse me, I was hoping to write this all down but I don't have the correct equipment! I'll be back in a tick!"
+  npc "Very well, I look forward to chatting with you!"
+  end
+
+ck_munty_topics:
+  menu
+    "What is it that Lovakengj provides for Great Kourend?" -> ck_munty_provides
+    "What is there to do in Lovakengj?" -> ck_munty_todo
+
+ck_munty_provides:
+  player "What is it that Lovakengj provides for Great Kourend?"
+  npc "Lovakengj is filled with incredibly skilled blacksmiths. Under the leadership of Vulcana Lovakengj, our intelligent material saving skills make us the finest blacksmiths in the land."
+  npc "Armours, weaponry, tools and structures - our city supplies Kourend with all of these to the finest standards known to Dwarf and Human alike."
+  goto ck_munty_topics
+
+ck_munty_todo:
+  player "What is there to do in Lovakengj?"
+  npc "Well creating dynamite and mining in the sulphur mine isn't a pretty job, but someone has to do it!"
+  npc "We also make the armour worn by the very soldiers of the Shayzien Army here, not to mention the Blast Mine."
+  npc "The rewards able to be reaped in our city are nothing to be scoffed at!"
+  set veos_lovakengj 1
+  player "Thanks for your help!"
+  npc "Anytime! Come back soon!"
+  goto ck_check_all_houses
+
+# ---- Regath (Arceuus) ----
+
+ck_regath:
+  npc "What do you require, traveller? I deal in many things."
+  if var progress == 1 & var veos_arceuus == 0 -> ck_regath_qmenu
+  menu
+    "Let's see what you've got." -> ck_shop_trade
+    "I don't need anything." -> ck_shop_fine
+
+ck_regath_qmenu:
+  menu
+    "Let's see what you've got." -> ck_shop_trade
+    "I don't need anything." -> ck_shop_fine
+    "Can I ask you about Arceuus?" -> ck_regath_ask
+
+ck_regath_ask:
+  player "Can I ask you about Arceuus?"
+  npc "This city holds knowledge many would deem unsafe to share. Why should I be so trusting to you?"
+  player "Well, I'm a... A journalist! Yes, a journalist from the mainland. I want to let the wider world know of how this incredible city works."
+  npc "Someone willing to share knowledge of our great city to many others? Very well, then. The rest of the world could certainly do with learning about our great library."
+  ifnot has veos_scroll & has veos_quill -> ck_regath_noequip
+  goto ck_regath_topics
+
+ck_regath_noequip:
+  mes "You require the Enchanted Scroll Veos gave you and an Enchanted Quill before gathering information from the shopkeepers."
+  player "I was hoping to write this all down but I don't have the correct equipment! I'll be back in a tick!"
+  npc "You're not a very good journalist if you forget your equipment. Very well, then. I'll await your return."
+  end
+
+ck_regath_topics:
+  menu
+    "So what exactly is it the people Arceuus bring to Great Kourend?" -> ck_regath_provides
+    "What is there to do in Arceuus?" -> ck_regath_todo
+
+ck_regath_provides:
+  player "So what exactly is it the people Arceuus bring to Great Kourend?"
+  npc "Arceuus is filled with literary and magical scholars. Lead by the great Trobin Arceuus. As a leader, he assists in pushing the limit of our knowledge surrounding magical abilities, souls and the crafting of runic energy."
+  npc "He cares not for petty control, focusing instead on the expansion of knowledge within Great Kourend."
+  goto ck_regath_topics
+
+ck_regath_todo:
+  player "What is there to do in Arceuus?"
+  npc "Our library is something to behold, but the millennia of knowledge found there; runic, magical and religious, are but small findings compared to the power of the Dark Altar."
+  npc "Through its power, we have great knowledge on life and death. This knowledge could be yours as well."
+  player "ARGH!"
+  objbox veos_quill "Your quill and scroll glow, causing a seething pain to run through your hand and arm."
+  npc "What is the matter, journalist?"
+  player "I... I don't know. I must have caught my finger with the quill. Apologies; please continue."
+  npc "Very well. As mentioned, rewards on offer within our city are priceless. The sharing of our magical research is but child's play compared to the knowledge of Blood and Soul runecrafting."
+  set veos_arceuus 1
+  player "Thanks for your help!"
+  npc "You're welcome. Spread the word of this great city with the new knowledge you have gained, and perhaps be more careful with how you hold your scroll in the future..."
+  goto ck_check_all_houses
+
+# ---- Mysterious orb at the Dark Altar ----
+
+ck_orb_activate:
+  ifnot var progress == 5 -> ck_orb_inert
+  ifnot in ck_dark_altar -> ck_orb_far
+  take veos_orb 1
+  give broken_glass 1
+  set progress 6
+  objbox broken_glass "The orb shatters after being held in the air."
+  mesbox "You hear a whisper in your ear. 'Return... to Veos. My thanks...'"
+  player "I really wish I would be warned about these things earlier..."
+  end
+
+ck_orb_far:
+  objbox veos_orb "The orb doesn't seem to respond here. Try moving closer to the Dark Altar."
+  end
+
+ck_orb_inert:
+  mes "Nothing interesting happens."
+  end
+
+# ---- Kharedst's memoirs ----
+
+ck_memoirs_read:
+  mesbox "Kharedst's memoirs: A leather-bound journal detailing the history of Great Kourend's five houses."
+  end
+
+ck_memoirs_check:
+  mes "Your Kharedst's memoirs currently has no recorded memories."
+  end
+
+ck_memoirs_reminisce:
+  mes "You have not added any memories to Kharedst's memoirs yet."
+  end
+
+# ---- Antique lamp (500 XP in any skill) ----
+
+ck_lamp:
+  ifnot has veos_lamp -> end
+  menu "Choose a skill category (500 XP)"
+    "Combat" -> ck_lamp_combat
+    "Gathering" -> ck_lamp_gather
+    "Artisan" -> ck_lamp_artisan
+    "Support" -> ck_lamp_support
+    "Cancel" -> end
+
+ck_lamp_combat:
+  menu "Choose a Combat skill"
+    "Attack" -> ck_lamp_attack
+    "Strength" -> ck_lamp_strength
+    "Defence" -> ck_lamp_defence
+    "Hitpoints" -> ck_lamp_hitpoints
+    "More combat..." -> ck_lamp_combat2
+
+ck_lamp_combat2:
+  menu "Choose a Combat skill"
+    "Ranged" -> ck_lamp_ranged
+    "Prayer" -> ck_lamp_prayer
+    "Magic" -> ck_lamp_magic
+    "Back" -> ck_lamp
+
+ck_lamp_gather:
+  menu "Choose a Gathering skill"
+    "Mining" -> ck_lamp_mining
+    "Fishing" -> ck_lamp_fishing
+    "Woodcutting" -> ck_lamp_woodcutting
+    "Farming" -> ck_lamp_farming
+    "Hunter" -> ck_lamp_hunter
+
+ck_lamp_artisan:
+  menu "Choose an Artisan skill"
+    "Cooking" -> ck_lamp_cooking
+    "Fletching" -> ck_lamp_fletching
+    "Firemaking" -> ck_lamp_firemaking
+    "Crafting" -> ck_lamp_crafting
+    "More artisan..." -> ck_lamp_artisan2
+
+ck_lamp_artisan2:
+  menu "Choose an Artisan skill"
+    "Smithing" -> ck_lamp_smithing
+    "Herblore" -> ck_lamp_herblore
+    "Runecraft" -> ck_lamp_runecraft
+    "Construction" -> ck_lamp_construction
+    "Back" -> ck_lamp
+
+ck_lamp_support:
+  menu "Choose a Support skill"
+    "Agility" -> ck_lamp_agility
+    "Thieving" -> ck_lamp_thieving
+    "Slayer" -> ck_lamp_slayer
+    "Back" -> ck_lamp
+
+ck_lamp_attack:
+  take veos_lamp 1
+  xp attack 500
+  mesbox "Your wish has been granted! You have been awarded 500 Attack experience."
+  end
+
+ck_lamp_strength:
+  take veos_lamp 1
+  xp strength 500
+  mesbox "Your wish has been granted! You have been awarded 500 Strength experience."
+  end
+
+ck_lamp_defence:
+  take veos_lamp 1
+  xp defence 500
+  mesbox "Your wish has been granted! You have been awarded 500 Defence experience."
+  end
+
+ck_lamp_hitpoints:
+  take veos_lamp 1
+  xp hitpoints 500
+  mesbox "Your wish has been granted! You have been awarded 500 Hitpoints experience."
+  end
+
+ck_lamp_ranged:
+  take veos_lamp 1
+  xp ranged 500
+  mesbox "Your wish has been granted! You have been awarded 500 Ranged experience."
+  end
+
+ck_lamp_prayer:
+  take veos_lamp 1
+  xp prayer 500
+  mesbox "Your wish has been granted! You have been awarded 500 Prayer experience."
+  end
+
+ck_lamp_magic:
+  take veos_lamp 1
+  xp magic 500
+  mesbox "Your wish has been granted! You have been awarded 500 Magic experience."
+  end
+
+ck_lamp_mining:
+  take veos_lamp 1
+  xp mining 500
+  mesbox "Your wish has been granted! You have been awarded 500 Mining experience."
+  end
+
+ck_lamp_fishing:
+  take veos_lamp 1
+  xp fishing 500
+  mesbox "Your wish has been granted! You have been awarded 500 Fishing experience."
+  end
+
+ck_lamp_woodcutting:
+  take veos_lamp 1
+  xp woodcutting 500
+  mesbox "Your wish has been granted! You have been awarded 500 Woodcutting experience."
+  end
+
+ck_lamp_farming:
+  take veos_lamp 1
+  xp farming 500
+  mesbox "Your wish has been granted! You have been awarded 500 Farming experience."
+  end
+
+ck_lamp_hunter:
+  take veos_lamp 1
+  xp hunter 500
+  mesbox "Your wish has been granted! You have been awarded 500 Hunter experience."
+  end
+
+ck_lamp_cooking:
+  take veos_lamp 1
+  xp cooking 500
+  mesbox "Your wish has been granted! You have been awarded 500 Cooking experience."
+  end
+
+ck_lamp_fletching:
+  take veos_lamp 1
+  xp fletching 500
+  mesbox "Your wish has been granted! You have been awarded 500 Fletching experience."
+  end
+
+ck_lamp_firemaking:
+  take veos_lamp 1
+  xp firemaking 500
+  mesbox "Your wish has been granted! You have been awarded 500 Firemaking experience."
+  end
+
+ck_lamp_crafting:
+  take veos_lamp 1
+  xp crafting 500
+  mesbox "Your wish has been granted! You have been awarded 500 Crafting experience."
+  end
+
+ck_lamp_smithing:
+  take veos_lamp 1
+  xp smithing 500
+  mesbox "Your wish has been granted! You have been awarded 500 Smithing experience."
+  end
+
+ck_lamp_herblore:
+  take veos_lamp 1
+  xp herblore 500
+  mesbox "Your wish has been granted! You have been awarded 500 Herblore experience."
+  end
+
+ck_lamp_runecraft:
+  take veos_lamp 1
+  xp runecraft 500
+  mesbox "Your wish has been granted! You have been awarded 500 Runecraft experience."
+  end
+
+ck_lamp_construction:
+  take veos_lamp 1
+  xp construction 500
+  mesbox "Your wish has been granted! You have been awarded 500 Construction experience."
+  end
+
+ck_lamp_agility:
+  take veos_lamp 1
+  xp agility 500
+  mesbox "Your wish has been granted! You have been awarded 500 Agility experience."
+  end
+
+ck_lamp_thieving:
+  take veos_lamp 1
+  xp thieving 500
+  mesbox "Your wish has been granted! You have been awarded 500 Thieving experience."
+  end
+
+ck_lamp_slayer:
+  take veos_lamp 1
+  xp slayer 500
+  mesbox "Your wish has been granted! You have been awarded 500 Slayer experience."
+  end

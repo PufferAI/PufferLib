@@ -1,0 +1,872 @@
+# Horror from the Deep. Dialogue and mechanics: lostcity-content quest_horror (quest_horror.rs2, horror_girlfriend, horror_lighthousekeeper,
+# horror_dagannoth) and areas/area_barbarian_outpost gunnjorn.rs2; the Dagannoth mother's colours are dagannoth_mother.qst's. Progress is
+# the cache varbit horrorquest: 1 started, 2 entered the lighthouse, 4 the light repaired, 5 the young Dagannoth dead, then the cache
+# endstate on the mother's death. The bridge, key, torch and wall slots are the cache's deephorror varbits. lostcity's quest map squares
+# are the cache's: the lighthouse during the quest is the copy in square 38_71 (its doorway 2445,4596), the light lit is the real top floor
+# (square 39_56, lostcity's movecoord(coord, 64, 0, -960)), the basement, the strange wall and the mother's cave are square 39_72 on
+# plane 0 (lostcity plane 1 for the basement); after the quest the lighthouse and the Lighthouse dungeon (square 39_156) are the real ones.
+# Not built: the emerge animations of the young Dagannoth and the mother (each spawns as its fighting type at lostcity's walk end), the
+# young Dagannoth's spawn spread (lostcity random(3), random(8)), the mother's op/ap melee-ranged switch on the agent's protection prayer
+# and her double 12 ranged hit, the camera, the strange wall's study interface (the slots filled are told as messages), the lighthouse
+# floors after the light is repaired other than the routes the quest walks (lostcity's middle-floor Climb Down to 38_71), the books'
+# reading, Jossik's book reclaims and sales.
+# Rewards: wiki Horror from the Deep, Rewards: 2 QP, 4,662 Magic, Strength and Ranged xp (cache row), a rusty casket Jossik opens for a god
+# book.
+quest quest_horrorfromthedeep
+var hd_fall 3
+world coins woodplank nails hammer swamp_tar tinderbox molten_glass firerune waterrune earthrune airrune bronze_sword bronze_arrow
+area hd_wall_south 2505 4605 2530 4626 0
+
+on talk horror_girlfriend_prequest -> hd_larrissa
+on talk horror_girlfriend_postquest -> hd_larrissa_post
+on talk gunnjorn -> hd_gunnjorn
+on oploc horror_lighthouse_doorway "Walk-through" at 2509 3636 0 -> hd_door
+on oploc horror_lighthouse_doorway "Walk-through" at 2445 4596 0 -> hd_door_out
+on useloc horror_key horror_lighthouse_doorway -> hd_door_key
+on oploc horror_broken_bridge_left_spot "Cross" -> hd_bridge
+on oploc horror_broken_bridge_right_spot "Cross" -> hd_bridge
+on useloc woodplank horror_broken_bridge_left_spot -> hd_plank_left
+on useloc woodplank horror_broken_bridge_right_spot -> hd_plank_right
+on oploc horror_ladder_top "Climb" at 2445 4604 0 -> hd_ladder_down
+on oploc horror_ladder_top "Climb" at 2509 3644 0 -> hd_ladder_down_after
+on oploc horror_ladder_base "Climb" at 2519 4618 0 -> hd_ladder_up
+on oploc horror_ladder_base "Climb" at 2519 9994 0 -> hd_ladder_up_after
+on oploc horror_lighthouse_spiralstairs_middle "Climb-up" at 2442 4600 1 -> hd_stairs_up
+on oploc horror_lighthouse_spiralstairs_top "Climb-down" at 2506 3641 2 -> hd_stairs_down
+on oploc horror_lighthouse_spiralstairs_top "Bottom-floor" at 2506 3641 2 -> hd_stairs_bottom
+on oploc horror_bookcase "Search" -> hd_bookcase
+on useloc tinderbox horror_lighthouse_cog_broken -> hd_torch_light
+on useloc swamp_tar horror_lighthouse_cog_broken -> hd_torch_tar
+on useloc molten_glass horror_lighthouse_cog_broken -> hd_torch_glass
+on oploc horror_mid_left_door "Study" -> hd_wall_study
+on oploc horror_mid_right_door "Study" -> hd_wall_study
+on useloc firerune horror_mid_left_door -> hd_slot_fire
+on useloc firerune horror_mid_right_door -> hd_slot_fire
+on useloc waterrune horror_mid_left_door -> hd_slot_water
+on useloc waterrune horror_mid_right_door -> hd_slot_water
+on useloc earthrune horror_mid_left_door -> hd_slot_earth
+on useloc earthrune horror_mid_right_door -> hd_slot_earth
+on useloc airrune horror_mid_left_door -> hd_slot_air
+on useloc airrune horror_mid_right_door -> hd_slot_air
+on useloc category_25 horror_mid_left_door -> hd_slot_sword
+on useloc category_25 horror_mid_right_door -> hd_slot_sword
+on useloc category_21 horror_mid_left_door -> hd_slot_sword
+on useloc category_21 horror_mid_right_door -> hd_slot_sword
+on useloc category_62 horror_mid_left_door -> hd_slot_arrow
+on useloc category_62 horror_mid_right_door -> hd_slot_arrow
+on oploc horror_far_right_door "Open" -> hd_wall_right
+on oploc horror_far_left_door "Open" -> hd_wall_left
+on oploc horror_ladder_top2_prequest "Climb" -> hd_cave_down
+on oploc horror_ladder_top2_postquest "Climb" -> hd_cave_down
+on oploc horror_ladder_base2 "Climb" -> hd_cave_up
+on talk horror_lighthousekeeeper_injured -> hd_jossik
+on talk horror_lighthousekeeeper_well -> hd_jossik_well
+on kill horror_dagannoth_jr4 -> hd_young_dead
+on kill horror_dagganoth_air -> hd_mother_dead
+on kill horror_dagganoth_water -> hd_mother_dead
+on kill horror_dagganoth_earth -> hd_mother_dead
+on kill horror_dagganoth_fire -> hd_mother_dead
+on kill horror_dagganoth_melee -> hd_mother_dead
+on kill horror_dagganoth_ranged -> hd_mother_dead
+
+hd_larrissa:
+  if status quest_horrorfromthedeep done -> hd_larrissa_done
+  if var progress == 5 -> hd_larrissa_found
+  if var progress == 4 -> hd_larrissa_repaired
+  if var progress == 3 -> hd_larrissa_fixing
+  if var progress == 2 -> hd_larrissa_entered
+  if var progress == 1 -> hd_larrissa_started
+  player "Hello there."
+  npc "Oh, thank Armadyl! I am in such a worry... please help me!"
+  menu
+    "With what?" -> hd_larrissa_withwhat
+    "Sorry, just passing through" -> hd_larrissa_passing
+
+hd_larrissa_done:
+  npc "Oh! Thank you so much for all of your help in rescuing my darling Jossik!"
+  npc "I do not know what would have happened to him had you not chanced along this path!"
+  player "Don't worry about it, I was glad to help out."
+  end
+
+hd_larrissa_found:
+  player "I found Jossik! He's in a cavern underground..."
+  npc "That is wonderful news! But why does he not come up out of there?"
+  player "Um... well, there's a big monster down there with him stopping him leaving."
+  npc "What?!?! You MUST save him! I beseech you, please! Do something!"
+  player "Okay, okay, sheesh, keep your hair on..."
+  end
+
+hd_larrissa_repaired:
+  npc "Have you found any sign of my darling Jossik yet?"
+  player "Not yet..."
+  npc "I came out here to see if I could find some sign of him..."
+  npc "But there is nothing at all. I am so worried..."
+  player "Don't worry, I'm sure he's fine. I'll find him somehow."
+  npc "Oh, thank you so much!"
+  end
+
+hd_larrissa_fixing:
+  npc "Adventurer! You MUST do something about the broken light!"
+  npc "It is terribly important that ships coming round this coastline do not crash here!"
+  player "Okay, I will see what I can do."
+  end
+
+hd_larrissa_entered:
+  npc "Quickly, we must go inside and find out what has happened to my beloved Jossik!"
+  end
+
+hd_larrissa_started:
+  if var horrorbridgeleft == 1 & var horrorbridgeright == 1 & has horror_key -> hd_larrissa_key
+  if var horrorbridgeleft == 1 & var horrorbridgeright == 1 -> hd_larrissa_bridge_done
+  if var horroragilitykey == 1 -> hd_larrissa_key_early
+  player "Hello again."
+  npc "Oh, please find my darling! I just know something horrible has happened!"
+  menu
+    "Where is your cousin?" -> hd_larrissa_cousin
+    "How can I fix the bridge?" -> hd_larrissa_bridge
+    "I'll see what I can do" -> hd_larrissa_cando
+
+hd_larrissa_key:
+  player "I've got your key for you!"
+  npc "Oh, thank you so much!"
+  npc "Quickly, we must go inside and find out what has happened to my beloved Jossik!"
+  set progress 2
+  end
+
+hd_larrissa_bridge_done:
+  player "I've fixed the bridge for you!"
+  npc "Oh, thank you so much!"
+  npc "Please find the key to the lighthouse for me though!"
+  npc "I cannot bear to think that something bad may have happened to my darling Jossik..."
+  end
+
+hd_larrissa_key_early:
+  player "I've got your key for you!"
+  npc "Thank you adventurer, but I need you to fix the bridge for me. The key to the lighthouse is of little comfort while I am trapped here on this causeway!"
+  end
+
+hd_larrissa_withwhat:
+  player "With what?"
+  npc "Oh... it is terrible... horrible... My boyfriend lives here in this lighthouse, but I haven't seen him the last few days! I think something terrible has happened!"
+  npc "Look, you can see for yourself that the light has gone out, and the front door is locked up tight! He would NEVER do that!"
+  npc "With the light off this coastline is terribly dangerous to ships! And to lock the front door so that nobody can turn the light back on?"
+  player "Maybe he just went on holiday or something? Must be pretty boring living in a lighthouse."
+  npc "That is terribly irresponsible! He is far too thoughtful for that! He would never leave it unattended! He would also never leave without telling me!"
+  npc "Please, I know something terrible has happened to him... I can sense it! Please... please help me adventurer!"
+  menu
+    "But how can I help?" -> hd_larrissa_howhelp
+    "Sorry, just passing through" -> hd_larrissa_passing
+
+hd_larrissa_howhelp:
+  player "But how can I help?"
+  npc "Well, we have to do something to get the lighthouse working again! Also, as you may have noticed, the storm that knocked the bridge out"
+  npc "has trapped me on this causeway! You seem to have got here okay somehow, so if you could go and visit my cousin and get the spare key I left him,"
+  npc "as well as fix the bridge enough so that I can go and speak to my family in Rellekka and tell them whats happened, I will be eternally grateful!"
+  menu
+    "Okay, I'll help!" -> hd_larrissa_ok
+    "Sorry, just passing through" -> hd_larrissa_passing
+
+hd_larrissa_ok:
+  set progress 1
+  player "Okay, I'll help!"
+  npc "OH! THANK YOU SO MUCH! I know my darling would never have left with the lighthouse lights off and without even telling me where he's gone!"
+  menu
+    "Where is your cousin?" -> hd_larrissa_cousin
+    "How can I fix the bridge?" -> hd_larrissa_bridge
+    "I'll see what I can do" -> hd_larrissa_cando
+
+hd_larrissa_cousin:
+  player "Where is your cousin?"
+  npc "My cousin was always interested in agility. He left our home in Rellekka many moons ago, so that he could pursue this interest."
+  npc "I don't exactly know where he has gone, but I am sure he went somewhere to practise his agility. If you see him, his name is Gunnjorn. Mention my name, he will recognise it."
+  menu
+    "How can I fix the bridge?" -> hd_larrissa_bridge
+    "I'll see what I can do" -> hd_larrissa_cando
+
+hd_larrissa_bridge:
+  player "How can I fix the bridge?"
+  npc "Well, I am not just some helpless girl! I have pretty good agility, so you will only need to use two planks to make a ledge that I can balance along."
+  npc "Just use a plank on each side of the bridge. You will need a hammer, and four steel nails for each plank you use as well. I believe there are some planks near here..."
+  menu
+    "Where is your cousin?" -> hd_larrissa_cousin
+    "I'll see what I can do" -> hd_larrissa_cando
+
+hd_larrissa_cando:
+  player "I'll see what I can do."
+  npc "Thank you so much!"
+  end
+
+hd_larrissa_passing:
+  player "Sorry, just passing through."
+  npc "Oh... my poor darling Jossik... I just know something terrible has happened..."
+  end
+
+hd_larrissa_post:
+  if var progress == 5 -> hd_larrissa_found
+  if var progress == 4 -> hd_larrissa_post_repaired
+  if var progress == 3 -> hd_larrissa_post_fixing
+  if var progress == 2 -> hd_larrissa_post_entered
+  end
+
+hd_larrissa_post_repaired:
+  player "I have managed to fix the light!"
+  npc "Excellent work, adventurer!"
+  npc "Now you can devote all of your energies to finding out what has happened to my darling Jossik!"
+  end
+
+hd_larrissa_post_fixing:
+  player "What am I supposed to be doing again?"
+  npc "You MUST find a way to fix the lighthouse! The ships are in terrible danger as long as the light is not working properly!"
+  player "Do you have any idea how I could do that?"
+  npc "I'm sorry adventurer, I do not know anything about lighthouses."
+  npc "I'm sure there must be some kind of user's guide around here somewhere though."
+  npc "My darling Jossik knew nothing about Lighthouses when he first came here, so the council must have left him some kind of manual or something."
+  end
+
+hd_larrissa_post_entered:
+  npc "This is terrible..."
+  npc "What can have happened here? Please, you must fix the light, we cannot let my darling Jossik take the blame for any shipwrecks!"
+  player "Okay, I will see what I can do."
+  end
+
+hd_gunnjorn:
+  npc "Haha welcome to my obstacle course. Have fun, but remember this isn't a child's playground. People have died here."
+  if var progress == 0 -> hd_gunnjorn_course
+  if var horrorlighthouseentrance == 1 -> hd_gunnjorn_course
+  if var horroragilitykey == 0 -> hd_gunnjorn_key
+  if has horror_key -> hd_gunnjorn_course
+  player "Hello again, Gunnjorn. I'm afraid I've lost that key you gave me."
+  ifnot slots >= 1 -> hd_gunnjorn_full_again
+  give horror_key 1
+  npc "No problem. Here you go."
+  end
+
+hd_gunnjorn_full_again:
+  npc "Well, I would give you another, but apparently you don't have any room."
+  end
+
+hd_gunnjorn_key:
+  player "Hi, are you called Gunnjorn?"
+  npc "Why, indeed I am. I own this agility course, it can be very dangerous!"
+  player "Yeah, that's great. Anyway, I understand you have a cousin named Larrissa who gave you a key...?"
+  npc "Yes, she did! How do you know of this? She said she probably wouldn't need it, but gave it to me for safe keeping just in case."
+  player "Well, something has happened at the lighthouse, and she has been locked out. I need you to give me her key."
+  ifnot slots >= 1 -> hd_gunnjorn_full
+  set horroragilitykey 1
+  give horror_key 1
+  npc "Sure. Here you go."
+  end
+
+hd_gunnjorn_full:
+  npc "Well, I would give you the key, but apparently you don't have any room."
+  end
+
+hd_gunnjorn_course:
+  npc "The best way to train, is to go round the course in a clockwise direction."
+  end
+
+hd_door:
+  if status quest_horrorfromthedeep done -> hd_door_pass
+  if var progress > 1 -> hd_door_enter
+  if var horrorlighthouseentrance == 1 & var horrorbridgeleft == 1 & var horrorbridgeright == 1 -> hd_door_enter
+  if var horrorlighthouseentrance == 1 -> hd_door_bridge
+  if has horror_key -> hd_door_unlock
+  mes "This door is locked securely shut."
+  end
+
+hd_door_pass:
+  pass
+  end
+
+hd_door_enter:
+  if var progress >= 2 -> hd_door_in
+  set progress 2
+  goto hd_door_in
+
+hd_door_in:
+  tele 2445 4596 0
+  end
+
+hd_door_bridge:
+  npc horror_girlfriend_prequest "Please adventurer... We are both curious as to what has happened in that lighthouse, but you need to fix the bridge for me!"
+  end
+
+hd_door_unlock:
+  take horror_key 1
+  set horrorlighthouseentrance 1
+  mes "You unlock the Lighthouse front door."
+  end
+
+hd_door_key:
+  if var horrorlighthouseentrance == 1 -> hd_door_key_done
+  goto hd_door_unlock
+
+hd_door_key_done:
+  mes "You have already unlocked the Lighthouse door."
+  end
+
+hd_door_out:
+  tele 2509 3635 0
+  end
+
+hd_bridge:
+  if var horrorbridgeleft == 1 & var horrorbridgeright == 1 -> hd_bridge_walk
+  ifnot chance agility 5 255 -> hd_bridge_fall
+  traverse
+  xp agility 5
+  end
+
+hd_bridge_walk:
+  traverse
+  xp agility 5
+  end
+
+hd_bridge_fall:
+  traverse
+  xp agility 5
+  roll hd_fall 5
+  if var hd_fall == 1 -> hd_bridge_fall_1
+  if var hd_fall == 2 -> hd_bridge_fall_2
+  if var hd_fall == 3 -> hd_bridge_fall_3
+  if var hd_fall == 4 -> hd_bridge_fall_4
+  damage 5
+  end
+
+hd_bridge_fall_1:
+  damage 1
+  end
+
+hd_bridge_fall_2:
+  damage 2
+  end
+
+hd_bridge_fall_3:
+  damage 3
+  end
+
+hd_bridge_fall_4:
+  damage 4
+  end
+
+hd_plank_left:
+  if var progress == 0 -> hd_plank_noreason
+  if var horrorbridgeleft == 1 -> hd_plank_done
+  ifnot has nails 4 -> hd_plank_nails
+  ifnot has hammer -> hd_plank_hammer
+  take woodplank 1
+  take nails 4
+  set horrorbridgeleft 1
+  if var horrorbridgeright == 1 -> hd_plank_walkway
+  mesbox "You create half a makeshift walkway out of the plank."
+  end
+
+hd_plank_right:
+  if var progress == 0 -> hd_plank_noreason
+  if var horrorbridgeright == 1 -> hd_plank_done
+  ifnot has nails 4 -> hd_plank_nails
+  ifnot has hammer -> hd_plank_hammer
+  take woodplank 1
+  take nails 4
+  set horrorbridgeright 1
+  if var horrorbridgeleft == 1 -> hd_plank_walkway
+  mesbox "You create half a makeshift walkway out of the plank."
+  end
+
+hd_plank_walkway:
+  mesbox "You have now made a makeshift walkway over the bridge."
+  end
+
+hd_plank_noreason:
+  mes "You have no reason to do that."
+  end
+
+hd_plank_done:
+  mesbox "You have already fixed this half of the bridge."
+  end
+
+hd_plank_nails:
+  mesbox "You need 4 steel nails to attach the plank with."
+  end
+
+hd_plank_hammer:
+  mesbox "You need a hammer to hammer the nails in with."
+  end
+
+hd_ladder_down:
+  if var progress > 2 -> hd_ladder_basement
+  if npc_near horror_girlfriend_postquest 5 -> hd_ladder_larrissa
+  mes "You must fix the lighthouse before any ships crash!"
+  end
+
+hd_ladder_basement:
+  mes "You climb down the ladder."
+  tele 2518 4618 0
+  end
+
+hd_ladder_larrissa:
+  npc horror_girlfriend_postquest "Please adventurer... Do not let curiosity get the better of you! We Have to fix the lighthouse before any accidents happen!"
+  end
+
+hd_ladder_down_after:
+  ifnot status quest_horrorfromthedeep done -> end
+  mes "You climb down the ladder."
+  tele 2518 9994 0
+  end
+
+hd_ladder_up:
+  mes "You climb up the ladder."
+  tele 2446 4604 0
+  end
+
+hd_ladder_up_after:
+  mes "You climb up the ladder."
+  tele 2510 3644 0
+  end
+
+hd_stairs_up:
+  if status quest_horrorfromthedeep done -> hd_stairs_traverse
+  if var progress >= 4 -> hd_stairs_lit
+  traverse
+  end
+
+hd_stairs_lit:
+  tele 2505 3641 2
+  end
+
+hd_stairs_down:
+  if status quest_horrorfromthedeep done -> hd_stairs_traverse
+  if var progress >= 4 -> hd_stairs_dark
+  traverse
+  end
+
+hd_stairs_dark:
+  tele 2442 4602 1
+  end
+
+hd_stairs_bottom:
+  if status quest_horrorfromthedeep done -> hd_stairs_traverse
+  if var progress >= 4 -> hd_stairs_dark_bottom
+  traverse
+  end
+
+hd_stairs_traverse:
+  traverse
+  end
+
+hd_stairs_dark_bottom:
+  tele 2441 4600 0
+  end
+
+hd_bookcase:
+  mesbox "There are three books here that look important... What would you like to do?"
+  menu
+    "Take the Lighthouse Manual" -> hd_book_manual
+    "Take the ancient Diary" -> hd_book_diary
+    "Take Jossiks' Journal" -> hd_book_journal
+    "Take all three books" -> hd_book_all
+
+hd_book_manual:
+  ifnot slots >= 1 -> hd_book_full
+  give horror_diary3 1
+  end
+
+hd_book_diary:
+  ifnot slots >= 1 -> hd_book_full
+  give horror_diary2 1
+  end
+
+hd_book_journal:
+  ifnot slots >= 1 -> hd_book_full
+  give horror_diary1 1
+  end
+
+hd_book_full:
+  mes "You don't have enough space to take that."
+  end
+
+hd_book_all:
+  ifnot slots >= 3 -> hd_book_full_all
+  give horror_diary1 1
+  give horror_diary2 1
+  give horror_diary3 1
+  end
+
+hd_book_full_all:
+  mes "You don't have enough space to take all three."
+  end
+
+hd_torch_light:
+  if var horrortar == 0 -> hd_torch_wet
+  if var horrorlight == 1 -> hd_torch_lit
+  set horrorlight 1
+  mes "You light the torch with your tinderbox."
+  goto hd_torch_check
+
+hd_torch_wet:
+  mes "The torch does not seem to be flammable..."
+  end
+
+hd_torch_lit:
+  mes "You have already lit the torch."
+  end
+
+hd_torch_tar:
+  if var horrortar == 1 -> hd_torch_tarred
+  set horrortar 1
+  take swamp_tar 1
+  mes "You use the swamp tar to make the torch flammable again."
+  end
+
+hd_torch_tarred:
+  mes "You have already put tar on the torch."
+  end
+
+hd_torch_glass:
+  if var horrorglass == 1 -> hd_torch_glassed
+  set horrorglass 1
+  take molten_glass 1
+  mes "You use the molten glass to repair the lens."
+  goto hd_torch_check
+
+hd_torch_glassed:
+  mes "You have already repaired the lens."
+  end
+
+hd_torch_check:
+  ifnot var horrorlight == 1 & var horrorglass == 1 & var horrortar == 1 -> end
+  if var progress < 4 -> hd_torch_progress
+  goto hd_torch_repaired
+
+hd_torch_progress:
+  set progress 4
+  goto hd_torch_repaired
+
+hd_torch_repaired:
+  mes "You have managed to repair the lighthouse torch!"
+  tele_rel 64 -960
+  end
+
+hd_wall_study:
+  ifnot in hd_wall_south -> hd_wall_nothing
+  if var horrorfire == 1 -> hd_wall_study_fire
+  mes "The fire slot in the wall is empty."
+  goto hd_wall_study_water
+
+hd_wall_study_fire:
+  mes "A fire rune sits in the fire slot."
+  goto hd_wall_study_water
+
+hd_wall_study_water:
+  if var horrorwater == 1 -> hd_wall_study_water_full
+  mes "The water slot in the wall is empty."
+  goto hd_wall_study_earth
+
+hd_wall_study_water_full:
+  mes "A water rune sits in the water slot."
+  goto hd_wall_study_earth
+
+hd_wall_study_earth:
+  if var horrorearth == 1 -> hd_wall_study_earth_full
+  mes "The earth slot in the wall is empty."
+  goto hd_wall_study_air
+
+hd_wall_study_earth_full:
+  mes "An earth rune sits in the earth slot."
+  goto hd_wall_study_air
+
+hd_wall_study_air:
+  if var horrorair == 1 -> hd_wall_study_air_full
+  mes "The air slot in the wall is empty."
+  goto hd_wall_study_sword
+
+hd_wall_study_air_full:
+  mes "An air rune sits in the air slot."
+  goto hd_wall_study_sword
+
+hd_wall_study_sword:
+  if var horrorsword == 1 -> hd_wall_study_sword_full
+  mes "The weapon slot in the wall is empty."
+  goto hd_wall_study_arrow
+
+hd_wall_study_sword_full:
+  mes "A sword sits in the weapon slot."
+  goto hd_wall_study_arrow
+
+hd_wall_study_arrow:
+  if var horrorarrow == 1 -> hd_wall_study_arrow_full
+  mes "The arrow slot in the wall is empty."
+  end
+
+hd_wall_study_arrow_full:
+  mes "An arrow sits in the arrow slot."
+  end
+
+hd_wall_nothing:
+  mes "You cannot see anything unusual about the wall from this side."
+  end
+
+hd_slot_fire:
+  if var horrorfire == 1 -> hd_slot_fire_full
+  player "I don't think I'll get that back if I put it in there."
+  menu "Really place the rune into the door?"
+    "Yes" -> hd_slot_fire_yes
+    "No" -> end
+
+hd_slot_fire_yes:
+  take firerune 1
+  set horrorfire 1
+  mes "You place a fire rune into the slot in the wall."
+  goto hd_wall_check
+
+hd_slot_fire_full:
+  mes "There is no space to put a fire rune into the wall."
+  end
+
+hd_slot_water:
+  if var horrorwater == 1 -> hd_slot_water_full
+  player "I don't think I'll get that back if I put it in there."
+  menu "Really place the rune into the door?"
+    "Yes" -> hd_slot_water_yes
+    "No" -> end
+
+hd_slot_water_yes:
+  take waterrune 1
+  set horrorwater 1
+  mes "You place a water rune into the slot in the wall."
+  goto hd_wall_check
+
+hd_slot_water_full:
+  mes "There is no space to put a water rune into the wall."
+  end
+
+hd_slot_earth:
+  if var horrorearth == 1 -> hd_slot_earth_full
+  player "I don't think I'll get that back if I put it in there."
+  menu "Really place the rune into the door?"
+    "Yes" -> hd_slot_earth_yes
+    "No" -> end
+
+hd_slot_earth_yes:
+  take earthrune 1
+  set horrorearth 1
+  mes "You place an earth rune into the slot in the wall."
+  goto hd_wall_check
+
+hd_slot_earth_full:
+  mes "There is no space to put an earth rune into the wall."
+  end
+
+hd_slot_air:
+  if var horrorair == 1 -> hd_slot_air_full
+  player "I don't think I'll get that back if I put it in there."
+  menu "Really place the rune into the door?"
+    "Yes" -> hd_slot_air_yes
+    "No" -> end
+
+hd_slot_air_yes:
+  take airrune 1
+  set horrorair 1
+  mes "You place an air rune into the slot in the wall."
+  goto hd_wall_check
+
+hd_slot_air_full:
+  mes "There is no space to put an air rune into the wall."
+  end
+
+hd_slot_sword:
+  if var horrorsword == 1 -> hd_slot_sword_full
+  player "I don't think I'll get that back if I put it in there."
+  menu "Really place the weapon into the door?"
+    "Yes" -> hd_slot_sword_yes
+    "No" -> end
+
+hd_slot_sword_yes:
+  take used 1
+  set horrorsword 1
+  mes "You place a sword into the slot in the wall."
+  goto hd_wall_check
+
+hd_slot_sword_full:
+  mes "There is no space to put a weapon into the wall."
+  end
+
+hd_slot_arrow:
+  if var horrorarrow == 1 -> hd_slot_arrow_full
+  player "I don't think I'll get that back if I put it in there."
+  menu "Really place the arrow into the door?"
+    "Yes" -> hd_slot_arrow_yes
+    "No" -> end
+
+hd_slot_arrow_yes:
+  take used 1
+  set horrorarrow 1
+  mes "You place an arrow into the slot in the wall."
+  goto hd_wall_check
+
+hd_slot_arrow_full:
+  mes "There is no space to put an arrow into the wall."
+  end
+
+hd_wall_check:
+  ifnot var horrorfire == 1 & var horrorwater == 1 & var horrorearth == 1 & var horrorair == 1 & var horrorsword == 1 & var horrorarrow == 1 -> end
+  mes "You hear the sound of something moving within the wall."
+  end
+
+hd_wall_right:
+  ifnot var horrorfire == 1 & var horrorwater == 1 & var horrorearth == 1 & var horrorair == 1 & var horrorsword == 1 & var horrorarrow == 1 -> hd_wall_stuck
+  ifnot in hd_wall_south -> hd_wall_wrong_side
+  tele 2516 4627 0
+  end
+
+hd_wall_stuck:
+  mes "You cannot see any way to move this part of the wall..."
+  end
+
+hd_wall_wrong_side:
+  mes "The door cannot be opened from this side."
+  end
+
+hd_wall_left:
+  if in hd_wall_south -> hd_wall_wrong_side
+  tele 2513 4626 0
+  end
+
+hd_cave_down:
+  mes "You climb down the ladder."
+  tele 2515 4632 0
+  end
+
+hd_cave_up:
+  mes "You climb up the ladder."
+  tele 2515 4629 0
+  end
+
+hd_jossik:
+  if var progress == 5 -> hd_jossik_mother
+  if var progress == 4 -> hd_jossik_found
+  end
+
+hd_jossik_found:
+  if npc_near horror_dagannoth_jr4 25 -> end
+  npc "*cough* Please... please help me... I think my leg is broken, and those creatures will be back any minute now!"
+  player "I guess you're Jossik then... What creatures are you talking about?"
+  npc "I... I do not know. I have never seen their like before!"
+  npc "I was searching for information about my uncle Silas, who vanished mysteriously from this lighthouse many months ago. I found the secret of that strange wall, and discovered that I could use it as a door, but when I"
+  npc "came down here I was attacked by..."
+  npc "Well, I do not know what they are, but they are very strong! They hurt me badly enough to trap me here, and I have been fearing for my life ever since!"
+  player "Don't worry, I'm here now. Larrissa was worried about you and asked for my help."
+  player "I'll go back upstairs and let her know that I've found you and that you're still alive, and then we can work out some way of getting you out of here, okay?"
+  spawn horror_dagannoth_jr4 2509 4640 0
+  npc "NO! No, you can't leave me now! Look! They're coming again! Do something!"
+  end
+
+hd_jossik_mother:
+  player "Okay, now that the creature's dead we can get you out of here."
+  if npc_near horror_dagganoth_air 25 -> hd_jossik_babies
+  if npc_near horror_dagganoth_water 25 -> hd_jossik_babies
+  if npc_near horror_dagganoth_earth 25 -> hd_jossik_babies
+  if npc_near horror_dagganoth_fire 25 -> hd_jossik_babies
+  if npc_near horror_dagganoth_melee 25 -> hd_jossik_babies
+  if npc_near horror_dagganoth_ranged 25 -> hd_jossik_babies
+  spawn horror_dagganoth_air 2520 4646 0
+  goto hd_jossik_babies
+
+hd_jossik_babies:
+  npc "No... you do not understand..."
+  npc "That was not the creature that attacked me..."
+  npc "That was one of its babies..."
+  end
+
+hd_young_dead:
+  ifnot var progress == 4 -> end
+  set progress 5
+  player "Okay, now that the creature's dead we can get you out of here."
+  spawn horror_dagganoth_air 2520 4646 0
+  npc horror_lighthousekeeeper_injured "No... you do not understand..."
+  npc horror_lighthousekeeeper_injured "That was not the creature that attacked me..."
+  npc horror_lighthousekeeeper_injured "That was one of its babies..."
+  end
+
+hd_mother_dead:
+  ifnot var progress == 5 -> end
+  tele 2515 10001 0
+  give horror_casket 1
+  complete
+  player "Okay, it's dead! Let's get out of here!"
+  end
+
+hd_jossik_well:
+  player "I see you managed to escape from those monsters intact!"
+  npc "It seems I was not as injured as I thought I was after all! I must thank you again for all of your help! Now, about that casket you found on that monster's corpse..."
+  ifnot has horror_casket -> hd_jossik_no_casket
+  player "I have it here. You said you might be able to tell me something about it..."
+  npc "I can indeed! Here, let me have a closer look..."
+  npc "Yes! There is something written on it!"
+  npc "It is very faint however... Can you read it?"
+  goto hd_casket_read
+
+hd_jossik_no_casket:
+  player "I never had any casket from that monster...?"
+  ifnot slots >= 1 -> hd_jossik_casket_full
+  give horror_casket 1
+  npc "Why, of course you did! You dropped it and I picked it up! I have it right here!"
+  npc "Now let's have a look at it... There is some writing on it, but it is very faint... Can you make it out?"
+  goto hd_casket_read
+
+hd_jossik_casket_full:
+  npc "Why, of course you did! You dropped it and I picked it up! Now, free up some inventory space so we can see what's inside it."
+  end
+
+hd_casket_read:
+  menu "What does the casket say?"
+    "Saradomin" -> hd_casket_sara1
+    "Zamorak" -> hd_casket_zam1
+    "Guthix" -> hd_casket_guthix1
+
+hd_casket_sara1:
+  player "I think it says... Saradomin..."
+  npc "Are you sure? I mean, are you REALLY sure? Maybe you'd better look again..."
+  menu "What does the casket say?"
+    "Saradomin" -> hd_casket_sara2
+    "Zamorak" -> hd_casket_zam1
+    "Guthix" -> hd_casket_guthix1
+
+hd_casket_zam1:
+  player "I think it says... Zamorak..."
+  npc "Are you sure? I mean, are you REALLY sure? Maybe you'd better look again..."
+  menu "What does the casket say?"
+    "Saradomin" -> hd_casket_sara1
+    "Zamorak" -> hd_casket_zam2
+    "Guthix" -> hd_casket_guthix1
+
+hd_casket_guthix1:
+  player "I think it says... Guthix..."
+  npc "Are you sure? I mean, are you REALLY sure? Maybe you'd better look again..."
+  menu "What does the casket say?"
+    "Saradomin" -> hd_casket_sara1
+    "Zamorak" -> hd_casket_zam1
+    "Guthix" -> hd_casket_guthix2
+
+hd_casket_sara2:
+  player "Nope, it definitely says Saradomin."
+  npc "I think you're right! Hand it here, and let's see what's inside!"
+  take horror_casket 1
+  give unfinished_saradominbook 1
+  npc "Wow! It's a Holy Book of Saradomin! I thought these things had all vanished! Well, it's all yours, I hope you appreciate it."
+  end
+
+hd_casket_zam2:
+  player "Nope, it definitely says Zamorak."
+  npc "I think you're right! Hand it here, and let's see what's inside!"
+  take horror_casket 1
+  give unfinished_zamorakbook 1
+  npc "Wow! It's an Unholy Book of Zamorak! I thought these things had all vanished! Well, it's all yours, I hope you appreciate it."
+  end
+
+hd_casket_guthix2:
+  player "Nope, it definitely says Guthix."
+  npc "I think you're right! Hand it here, and let's see what's inside!"
+  take horror_casket 1
+  give unfinished_guthixbook 1
+  npc "Wow! It's Guthix's Book of Balance! I thought these things had all vanished! Well, it's all yours, I hope you appreciate it."
+  end

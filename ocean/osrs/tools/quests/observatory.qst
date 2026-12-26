@@ -1,0 +1,999 @@
+# Observatory Quest, the OSRS version (wiki Observatory Quest walkthrough and Transcript:Observatory Quest; lostcity quest_itgronigen
+# only for what the wiki leaves out). Progress is the cache's itgronigen varp: 1 planks asked, 2 the bronze bar, 3 the molten glass,
+# 4 the lens mould, 5 the lens, 6 the professor gone to the dome, 7 the cache endstate, 8 the assistant's wine taken (lostcity
+# itgronigen_claimed_wine). The professor's multinpcs show him in the reception at 0..5 and in the dome at 6..8 (cache views). The cache's
+# itkeepgatelock varbits hold the rest: the kitchen gate unlocked, which south-eastern chest holds the key (rolled on the first search of
+# one), the star sign seen (rolled on the first look), a spider chest's first search, the telescope looked through, the mould taken out
+# of the stove (its multiloc shows it at 0), the cutscene seen (the telescope multiloc shows it repaired after).
+# Star signs are lostcity's sign constants plus one: 1 Capricorn, 2 Virgo, 3 Libra, 4 Aquarius, 5 Scorpio, 6 Leo, 7 Aries, 8 Sagittarius,
+# 9 Gemini, 10 Pisces, 11 Taurus, 12 Cancer. A combat-xp sign is never rolled for a skill at level 1 (wiki, Mod Ash 2023): such a roll
+# is drawn again among the eight item signs.
+# Chests (wiki Chest (Observatory Dungeon, key) and (spider), Poison spider): the key is in one of the three south-eastern chests, the
+# other two are empty; the seven others hold a level 31 poison spider on their first search (chest1_seen..chest7_seen in the order of
+# the wiki's map pins), spiders only after; the chest north-east of the observatory stairs gives antipoison(1) each search.
+# The prodded guard: the sleeping spawn leaves (respawning on its timer, wiki: "another sleeping goblin will spawn") and the agent's own
+# woken Goblin guard takes its tile and attacks.
+# Not built: the player's name in the lines that use it; the professor's Talk about Treasure Trails option; the goblin
+# guard's and the stove's overhead lines; the poison spider's poison on contact (it poisons as its combat def does); the cutscene's
+# camera and the professor walking upstairs (its lines play as dialogue on arrival); the telescope's star chart view (the sign is
+# only in the varbit); the grapple shortcut.
+quest quest_observatory
+var ob_greet 3
+var ob_item_sign 4
+objset ob_odd_planks plank_oak plank_teak plank_mahogany plank_camphor plank_ironwood plank_rosewood
+world woodplank bronze_bar molten_glass plank_oak plank_teak plank_mahogany plank_camphor plank_ironwood plank_rosewood keep_key lens_mould lens
+world 1doseantipoison
+export ob_starsign observatory_starsign
+export ob_chestchoice observatory_chestchoice
+export ob_scopelooked observatory_scopelooked
+
+on talk observatory_professor -> ob_prof
+on usenpc plank_oak observatory_professor -> ob_prof_odd_plank
+on usenpc plank_teak observatory_professor -> ob_prof_odd_plank
+on usenpc plank_mahogany observatory_professor -> ob_prof_odd_plank
+on usenpc plank_camphor observatory_professor -> ob_prof_odd_plank
+on usenpc plank_ironwood observatory_professor -> ob_prof_odd_plank
+on usenpc plank_rosewood observatory_professor -> ob_prof_odd_plank
+on usenpc keep_key observatory_professor -> ob_prof_key_used
+on talk qip_obs_proffesors_assistant -> ob_asst
+on usenpc keep_key qip_obs_proffesors_assistant -> ob_asst_key_used
+on opnpc qip_obs_goblin_guard "Prod" -> ob_prod
+on oploc keepgate_closed "Open" -> ob_gate
+on oploc keepgate_closed_left "Open" -> ob_gate
+on oploc qip_obs_dungeon_stove "Inspect" -> ob_stove
+on oploc qip_obs_dungeon_stove_empty "Inspect" -> ob_stove_plain
+on useheld molten_glass lens_mould -> ob_lens
+on oploc qip_obs_tele_gear_upper "View" -> ob_scope_broken
+on oploc qip_obs_tele_gear_upper2 "View" -> ob_scope
+on oploc qip_obs_stairs1_dungeon "Climb up" at 2335 9351 0 -> ob_dome_stairs
+on oploc qip_obs_keep_chest_closed "Open" -> ob_spider_open
+on oploc qip_obs_keep_chest_open "Close" -> ob_spider_close
+on oploc qip_obs_keep_chest_open "Search" at 2310 9374 0 -> ob_spider_1
+on oploc qip_obs_keep_chest_open "Search" at 2312 9400 0 -> ob_spider_2
+on oploc qip_obs_keep_chest_open "Search" at 2326 9360 0 -> ob_spider_3
+on oploc qip_obs_keep_chest_open "Search" at 2335 9374 0 -> ob_spider_4
+on oploc qip_obs_keep_chest_open "Search" at 2333 9405 0 -> ob_spider_5
+on oploc qip_obs_keep_chest_open "Search" at 2348 9383 0 -> ob_spider_6
+on oploc qip_obs_keep_chest_open "Search" at 2356 9380 0 -> ob_spider_7
+on oploc qip_obs_dungeon_chest_closed "Open" -> ob_se1_open
+on oploc qip_obs_dungeon_chest_open "Close" -> ob_se1_close
+on oploc qip_obs_dungeon_chest_open "Search" -> ob_se1
+on oploc qip_obs_dungeon_chest_closed2 "Open" -> ob_se2_open
+on oploc qip_obs_dungeon_chest_open2 "Close" -> ob_se2_close
+on oploc qip_obs_dungeon_chest_open2 "Search" -> ob_se2
+on oploc qip_obs_dungeon_chest_closed3 "Open" -> ob_se3_open
+on oploc qip_obs_dungeon_chest_open3 "Close" -> ob_se3_close
+on oploc qip_obs_dungeon_chest_open3 "Search" -> ob_se3
+on oploc shutdungeonchest "Open" -> ob_anti_open
+on oploc opendungeonchest "Close" -> ob_anti_close
+on oploc opendungeonchest "Search" -> ob_anti
+
+# ---- the professor (wiki transcript; lostcity professor_returns after the quest) ----
+
+ob_prof:
+  if var progress >= 7 -> ob_prof_after
+  if var progress == 6 -> ob_prof_dome
+  npc "Hello."
+  if var progress == 5 -> ob_prof_lens
+  if var progress == 4 -> ob_prof_mould
+  if var progress == 3 -> ob_prof_glass
+  if var progress == 2 -> ob_prof_bronze
+  if var progress == 1 -> ob_prof_planks
+  player "Hi, I was..."
+  npc "Welcome to the magnificent wonder of the Observatory, where wonder is all around you, where the stars can be clutched from the heavens!"
+  player "Wow, nice intro."
+  npc "Why, thanks! How might I help you?"
+  menu
+    "I'm totally lost." -> ob_prof_lost
+    "An Observatory?" -> ob_prof_what
+    "I'm just passing through." -> ob_prof_passing
+
+ob_prof_lost:
+  npc "Lost? It must have been those pesky goblins that led you astray."
+  npc "Head north-east to find the city of Ardougne."
+  player "I'm sure I'll find the way."
+  player "Thanks for all your help."
+  npc "No problem at all. Come and visit again!"
+  mesbox "The professor carries on with his studies."
+  end
+
+ob_prof_passing:
+  player "I'm just passing through."
+  npc "Fair enough. Not everyone is interested in this place, I suppose."
+  end
+
+ob_prof_what:
+  player "An Observatory?"
+  npc "Of course. We have a superb telescope up in the Observatory, on the hill."
+  npc "A truly marvellous invention, the likes of which you'll never behold again."
+  npc qip_obs_proffesors_assistant "Well, it would be if it worked."
+  npc "Don't interrupt!"
+  player "What? It doesn't work?"
+  npc "Oh, no, no, no. Don't listen to him, he's joking. Aren't you, my FAITHFUL assistant?"
+  npc qip_obs_proffesors_assistant "Nope, dead serious. Hasn't been working for a long time."
+  npc "Arghhh! Get back to work and stop sticking your nose in!"
+  player "So, it's broken. How come?"
+  npc "Oh, I suppose there's no use keeping it secret. Did you see those houses outside?"
+  player "Up on the hill? Yes, I've seen them."
+  npc "It's a horde of goblins."
+  npc "Since they moved here they have caused nothing but trouble."
+  npc "Last week, my telescope was tampered with."
+  npc "Now, parts need replacing before it can be used again. They've even been messing around in the dungeons under this area. Something needs to be done."
+  npc qip_obs_proffesors_assistant "Strikes me that this visitor could help us."
+  npc "Stop being so rude."
+  npc "..."
+  npc "Although, he has a point. What do you say?"
+  player "What, me?"
+  menu "Start the Observatory Quest?"
+    "Yes." -> ob_prof_start
+    "No." -> ob_prof_no
+
+ob_prof_no:
+  player "Oh, sorry, I don't have time for that."
+  npc "Oh dear. I really do need some help."
+  npc "If you see anyone who can help then please send them my way."
+  end
+
+ob_prof_start:
+  player "Sounds interesting, what can I do for you?"
+  set progress 1
+  npc "Oh, thanks so much."
+  npc "I shall need some materials for the telescope, so it can be used again."
+  npc "Let's start with three planks of wood for the telescope base. My assistant will help with obtaining these, won't you?"
+  npc qip_obs_proffesors_assistant "As if I don't have enough work to do. Seems I don't have a choice."
+  npc "Go talk to him if you need some advice."
+  player "Okay, I'll be right back."
+  end
+
+ob_prof_planks:
+  player "Hi again!"
+  npc "It's my helping hand, back again."
+  npc "Do you have the planks yet?"
+  if has woodplank 3 -> ob_prof_planks_given
+  if has woodplank -> ob_prof_planks_start
+  if carries ob_odd_planks -> ob_prof_planks_odd
+  player "Sorry, not yet. Three planks was it?"
+  npc "It was indeed."
+  end
+
+ob_prof_planks_start:
+  player "I've made a start."
+  npc "Well, you'll need three of them."
+  end
+
+ob_prof_planks_odd:
+  player "How about this plank?"
+  npc "I asked for ordinary wooden planks. If you're not sure where to get them, speak to my assistant."
+  end
+
+ob_prof_planks_given:
+  player "Yes, I've got them. Here they are."
+  take woodplank 3
+  set progress 2
+  npc "Well done. This will make a big difference."
+  npc "Now, the bronze for the tube. Oh, assistant!"
+  npc qip_obs_proffesors_assistant "Okay, okay, ask me if you need any help."
+  end
+
+ob_prof_odd_plank:
+  if var progress >= 2 -> end
+  player "I have a plank for you."
+  npc "That's no good. I asked for ordinary planks. If you can't find out where they are, talk to my assistant."
+  player "Sorry."
+  end
+
+ob_prof_bronze:
+  player "Hi."
+  npc "The traveller returns!"
+  player "Still working hard?"
+  npc qip_obs_proffesors_assistant "Some of us are."
+  npc "What did I tell you about speaking when spoken to?"
+  npc "So, you have the bronze bar?"
+  if has bronze_bar -> ob_prof_bronze_given
+  player "Not yet."
+  npc "Please bring me one, then."
+  end
+
+ob_prof_bronze_given:
+  player "I certainly do. Here you go."
+  take bronze_bar 1
+  set progress 3
+  npc "Great. Now all I need is the lens made."
+  npc "Please get me some molten glass."
+  npc "Oi! Lazy bones!"
+  player "What? I'm not lazy."
+  npc "Not you! I'm talking to my assistant."
+  npc qip_obs_proffesors_assistant "Calm down old man, I heard. I'm here if you need any help."
+  npc "Thank you. Wait a minute, who you calling 'old'?"
+  end
+
+ob_prof_glass:
+  npc "How are you getting on finding me some molten glass?"
+  if has molten_glass -> ob_prof_glass_given
+  player "Still working on it."
+  npc "I really need it. Please hurry."
+  end
+
+ob_prof_glass_given:
+  player "Here it is."
+  take molten_glass 1
+  set progress 4
+  npc "Excellent work, let's make the lens."
+  npc qip_obs_proffesors_assistant "It'll need to be made to an exact shape and size."
+  npc "Well, obviously, hence why we have a lens mould."
+  npc qip_obs_proffesors_assistant "Not any more. One of those goblins took it."
+  npc "Great, just what I need. I don't suppose you could find it?"
+  player "I'll have a look - where should I start?"
+  npc "No idea. You could ask my USELESS assistant if you want."
+  npc qip_obs_proffesors_assistant "What have I done to deserve this?"
+  end
+
+ob_prof_mould:
+  npc "Did you bring me the mould?"
+  if has lens_mould -> ob_prof_mould_given
+  if has keep_key -> ob_prof_mould_key
+  player "Still looking for it."
+  npc "Please try and find it; again, my assistant may be able to help."
+  end
+
+ob_prof_mould_key:
+  player "No, but I found a key."
+  npc "Interesting. You might be onto something there. Keep looking."
+  player "Will do, thanks."
+  end
+
+ob_prof_mould_given:
+  player "I certainly have. You'll never guess what they were doing with it."
+  npc "Well, from the smell I'd guess cooking some vile concoction."
+  player "Wow, good guess. Well, here you go."
+  npc qip_obs_proffesors_assistant "Please don't give that to him. Last time he tried any Crafting, I had to spend a week cleaning up after the explosion."
+  player "Explosion?"
+  npc "Erm, yes. I think in this instance you had probably better do it."
+  player "I suppose it's better I don't ask."
+  npc "You can use the mould with molten glass to make a new lens."
+  ifnot slots >= 1 -> ob_prof_mould_full
+  give molten_glass 1
+  set progress 5
+  objbox molten_glass "The professor gives you back the molten glass."
+  end
+
+ob_prof_mould_full:
+  player "Hold on a second. I don't have space to carry it all."
+  npc "Hurry and free up some space, then."
+  end
+
+ob_prof_key_used:
+  player "Look, I found this!"
+  npc "It doesn't look much like a lens mould."
+  player "What? No. It's a key!"
+  npc "To what?"
+  player "Well,I don't really know yet."
+  end
+
+ob_prof_lens:
+  ifnot has lens -> ob_prof_no_lens
+  player "Yes, here it is. You may as well take this mould too."
+  take lens 1
+  ifnot has lens_mould -> ob_prof_lens_taken
+  take lens_mould 1
+  goto ob_prof_lens_taken
+
+ob_prof_lens_taken:
+  set progress 6
+  npc "Wonderful, at last I can fix the telescope."
+  npc "Would you accompany me to the Observatory? You simply must see the telescope in operation."
+  player "Sounds interesting. Count me in."
+  npc "Superb. You'll have to go via the dungeon under the goblin settlement, seeing as the bridge is broken. You'll find stairs up to the Observatory from there."
+  player "Okay. See you there."
+  mesbox "The professor has gone ahead to the Observatory dome. Best you follow him to see the finished telescope."
+  end
+
+ob_prof_no_lens:
+  npc "Is the lens finished?"
+  player "How do I make it again?"
+  npc "Use the molten glass with the mould."
+  player "Huh. Simple."
+  end
+
+ob_prof_dome:
+  npc "Welcome back."
+  if var observatory_scopelooked == 1 -> ob_prof_guess
+  player "Hi, this really is impressive."
+  npc "Certainly is. Please, take a look through the telescope and tell me what you see."
+  end
+
+ob_prof_guess:
+  player "I've had a look through the telescope."
+  npc "What did you see? If you're not sure, you can find out by looking at the star charts dotted around the walls downstairs."
+  player "It was..."
+  goto ob_signs_1
+
+ob_signs_1:
+  menu
+    "Aquarius" -> ob_say_aquarius
+    "Capricorn" -> ob_say_capricorn
+    "Sagittarius" -> ob_say_sagittarius
+    "Scorpio" -> ob_say_scorpio
+    "~ next ~" -> ob_signs_2
+
+ob_signs_2:
+  menu
+    "~ previous ~" -> ob_signs_1
+    "Libra" -> ob_say_libra
+    "Virgo" -> ob_say_virgo
+    "Leo" -> ob_say_leo
+    "~ next ~" -> ob_signs_3
+
+ob_signs_3:
+  menu
+    "~ previous ~" -> ob_signs_2
+    "Cancer" -> ob_say_cancer
+    "Gemini" -> ob_say_gemini
+    "Taurus" -> ob_say_taurus
+    "~ next ~" -> ob_signs_4
+
+ob_signs_4:
+  menu
+    "~ previous ~" -> ob_signs_3
+    "Aries" -> ob_say_aries
+    "Pisces" -> ob_say_pisces
+
+ob_say_aquarius:
+  player "Aquarius!"
+  ifnot var observatory_starsign == 4 -> ob_wrong
+  goto ob_right_aquarius
+
+ob_say_capricorn:
+  player "Capricorn!"
+  ifnot var observatory_starsign == 1 -> ob_wrong
+  goto ob_right_capricorn
+
+ob_say_sagittarius:
+  player "Sagittarius!"
+  ifnot var observatory_starsign == 8 -> ob_wrong
+  goto ob_right_sagittarius
+
+ob_say_scorpio:
+  player "Scorpio!"
+  ifnot var observatory_starsign == 5 -> ob_wrong
+  goto ob_right_scorpio
+
+ob_say_libra:
+  player "Libra!"
+  ifnot var observatory_starsign == 3 -> ob_wrong
+  goto ob_right_libra
+
+ob_say_virgo:
+  player "Virgo!"
+  ifnot var observatory_starsign == 2 -> ob_wrong
+  goto ob_right_virgo
+
+ob_say_leo:
+  player "Leo!"
+  ifnot var observatory_starsign == 6 -> ob_wrong
+  goto ob_right_leo
+
+ob_say_cancer:
+  player "Cancer!"
+  ifnot var observatory_starsign == 12 -> ob_wrong
+  goto ob_right_cancer
+
+ob_say_gemini:
+  player "Gemini!"
+  ifnot var observatory_starsign == 9 -> ob_wrong
+  goto ob_right_gemini
+
+ob_say_taurus:
+  player "Taurus!"
+  ifnot var observatory_starsign == 11 -> ob_wrong
+  goto ob_right_taurus
+
+ob_say_aries:
+  player "Aries!"
+  ifnot var observatory_starsign == 7 -> ob_wrong
+  goto ob_right_aries
+
+ob_say_pisces:
+  player "Pisces!"
+  ifnot var observatory_starsign == 10 -> ob_wrong
+  goto ob_right_pisces
+
+ob_wrong:
+  npc "I'm afraid not. Have another look. Remember, you can check the star charts on the walls for reference."
+  end
+
+ob_no_room:
+  npc "Have you got some space for your reward?"
+  player "Reward? Oh, no, I haven't."
+  npc "Come see me again when you have a few free spaces in your inventory."
+  end
+
+ob_right_aquarius:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Aquarius, the water-bearer."
+  npc "It seems suitable, then, to award you with water runes!"
+  give waterrune 25
+  goto ob_complete
+
+ob_right_capricorn:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 1 -> ob_no_room
+  npc "That's Capricorn, the goat."
+  npc "Capricorn will surely reward your insight with an increase to your Strength."
+  xp strength 875
+  goto ob_complete
+
+ob_right_sagittarius:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Sagittarius, the centaur."
+  npc "As you've spotted the archer, I shall reward you with a maple longbow."
+  give maple_longbow 1
+  goto ob_complete
+
+ob_right_scorpio:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Scorpio, the scorpion."
+  npc "I think weapon poison would make a suitable reward."
+  give weapon_poison 1
+  goto ob_complete
+
+ob_right_libra:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Libra, the scales."
+  npc "Hmmm, balance, law, order - I shall award you with law runes!"
+  give lawrune 3
+  goto ob_complete
+
+ob_right_virgo:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 1 -> ob_no_room
+  npc "That's Virgo, the virtuous."
+  npc "Virgo will surely provide you with an increase to Defence."
+  xp defence 875
+  goto ob_complete
+
+ob_right_leo:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 1 -> ob_no_room
+  npc "That's Leo, the lion."
+  npc "I think the majestic power of the lion will raise your Hitpoints."
+  xp hitpoints 875
+  goto ob_complete
+
+ob_right_cancer:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Cancer, the crab."
+  npc "An armoured creature - I think I shall reward you with an amulet of protection."
+  give amulet_of_defence 1
+  goto ob_complete
+
+ob_right_gemini:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Gemini, the twins."
+  npc "With the double nature of Gemini, I can't offer you anything more suitable than a two-handed weapon."
+  give black_2h_sword 1
+  goto ob_complete
+
+ob_right_taurus:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Taurus, the bull."
+  npc "This Strength potion should be a suitable reward."
+  give 1dose2strength 1
+  goto ob_complete
+
+ob_right_aries:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 1 -> ob_no_room
+  npc "That's Aries, the ram."
+  npc "A fierce fighter. I'm sure he'll look down on you and improve your Attack for such insight."
+  xp attack 875
+  goto ob_complete
+
+ob_right_pisces:
+  npc "That's exactly it!"
+  player "Yes! Woo hoo!"
+  ifnot slots >= 2 -> ob_no_room
+  npc "That's Pisces, the fish."
+  npc "What's more suitable as a reward than some tuna?"
+  give tuna 3
+  goto ob_complete
+
+ob_complete:
+  npc "By Saradomin's earlobes! You must be a friend of the gods indeed."
+  npc "Look in your backpack for your reward, in payment for your work."
+  give uncut_sapphire 1
+  complete
+  end
+
+ob_prof_after:
+  npc "Aha, my friend returns."
+  npc "Thanks for all your help with the telescope. What can I do for you?"
+  menu
+    "Do you need any more help with the telescope?" -> ob_prof_more
+    "Nothing, thanks." -> ob_prof_nothing
+
+ob_prof_more:
+  player "Do you need any more help with the telescope?"
+  npc "Not right now,"
+  npc "but the stars may hold a secret for you."
+  end
+
+ob_prof_nothing:
+  player "Nothing, thanks."
+  end
+
+# ---- the assistant (wiki transcript; lostcity observatory_assistant.rs2 for the wine) ----
+
+ob_asst:
+  if var progress == 8 -> ob_asst_thanks
+  if var progress == 7 -> ob_asst_wine
+  if var progress == 6 -> ob_asst_dome
+  ifnot var progress >= 1 -> ob_asst_unstarted
+  roll ob_greet 4
+  if var ob_greet == 1 -> ob_asst_greet_1
+  if var ob_greet == 2 -> ob_asst_greet_2
+  if var ob_greet == 3 -> ob_asst_greet_3
+  player "Can I speak with you?"
+  npc "Why, of course. What is it?"
+  goto ob_asst_topic
+
+ob_asst_greet_1:
+  player "Can I interrupt you?"
+  npc "I suppose so. Please be quick though."
+  goto ob_asst_topic
+
+ob_asst_greet_2:
+  player "Might I have a word?"
+  npc "Sure, how can I help you?"
+  goto ob_asst_topic
+
+ob_asst_greet_3:
+  player "Hello there."
+  npc "Yes?"
+  goto ob_asst_topic
+
+ob_asst_topic:
+  if var progress == 5 -> ob_asst_lens
+  if var progress == 4 -> ob_asst_mould
+  if var progress == 3 -> ob_asst_glass
+  if var progress == 2 -> ob_asst_bronze
+  if has woodplank 3 -> ob_asst_planks_3
+  if has woodplank -> ob_asst_planks_some
+  if carries ob_odd_planks -> ob_asst_planks_odd
+  player "Where can I find planks of wood? I need some for the telescope's base."
+  npc "I understand planks can be found at Port Khazard, to the east of here. There are  some at the Barbarian Outpost, too."
+  npc "Failing that, you could always ask the Sawmill Operator. He's to the north-east of Varrock, by the Lumber Yard."
+  end
+
+ob_asst_planks_odd:
+  player "I have a plank."
+  npc "That you do - but if you remember rightly, the professor wanted an ordinary wooden plank, like the ones at Port Khazard."
+  player "Oh, I see."
+  end
+
+ob_asst_planks_some:
+  player "I've got a plank."
+  npc "That's nice."
+  player "You know, for the telescope's base."
+  npc "Well done. Remember that you'll need three in total."
+  end
+
+ob_asst_planks_3:
+  player "I've got some planks for the telescope's base."
+  npc "Good work! The professor has been eagerly awaiting them."
+  end
+
+ob_asst_bronze:
+  if has bronze_bar -> ob_asst_bronze_held
+  player "Can you help me? How do I go about getting a bronze bar?"
+  npc "You'll need to use tin and copper ore on a furnace to produce this metal."
+  player "Right you are."
+  end
+
+ob_asst_bronze_held:
+  player "The bronze bar is ready, and waiting for the professor."
+  npc "He'll surely be pleased. Go ahead and give it to him."
+  end
+
+ob_asst_glass:
+  if has molten_glass -> ob_asst_glass_held
+  player "What's the best way for me to get molten glass?"
+  npc "There are many ways, but I'd suggest making it yourself. Get yourself a bucket of sand and some soda ash, which you can get from using seaweed with a furnace. Use the soda ash and sand together in a"
+  npc "furnace and bang - molten glass is all yours. There's a book about it on the table if you want to know more."
+  player "Thank you!"
+  end
+
+ob_asst_glass_held:
+  player "I've managed to get hold of some molten glass."
+  npc "I suggest you have a word with the professor, in that case."
+  end
+
+ob_asst_mould:
+  if has lens_mould -> ob_asst_mould_held
+  if has keep_key -> ob_asst_key
+  player "Where can I find this lens mould you mentioned?"
+  npc "I'm sure I heard one of those goblins talking about it. I bet they've hidden it somewhere. Probably using it for some strange purpose, I'm sure."
+  player "What makes you say that?"
+  npc "I had a nice new star chart, until recently. I went out to do an errand for the professor the other day, only to see a goblin using it..."
+  npc "...as some kind of makeshift hankey to blow his nose!"
+  player "Oh dear."
+  npc "You may want to look through the dungeon they have under their little village."
+  player "Thanks for the advice."
+  end
+
+ob_asst_key:
+  player "I found a key."
+  npc "Perhaps it unlocks something."
+  player "Oh, thanks. Great advice."
+  end
+
+ob_asst_mould_held:
+  player "I have the lens mould."
+  npc "Well done on finding that! I am honestly quite impressed. Make sure you take it straight to the professor."
+  player "Will do."
+  end
+
+ob_asst_lens:
+  if has lens -> ob_asst_lens_held
+  player "How should I make this lens?"
+  npc "Just use the molten glass with the mould. Simple."
+  player "Thanks!"
+  end
+
+ob_asst_lens_held:
+  player "Do you like this lens? Good, huh?"
+  npc "Nice. What's that scratch?"
+  player "Oh, erm, that's a feature."
+  player "Yes, that's it! Indubitably, it facilitates the triangulation of photonic illumination to the correct..."
+  npc "Stop! You can't confuse me with big words. Just pray the professor doesn't notice."
+  end
+
+ob_asst_key_used:
+  player "Look. I found this."
+  npc "A key?"
+  player "Exactly."
+  npc "To what?"
+  player "Well, I don't know. Perhaps some amazing treasure!"
+  npc "I doubt it."
+  end
+
+ob_asst_dome:
+  player "Hello again."
+  npc "Ah, it's the telescope repairman! The professor is waiting for you in the Observatory."
+  player "How can I get to the Observatory?"
+  npc "Well, since the bridge was ruined, you will have to travel through the dungeon under the goblins' settlement."
+  end
+
+ob_asst_wine:
+  npc "Well, hello again. Thanks for helping out the professor."
+  npc "You've made my life much easier! Have a drink on me!"
+  ifnot slots >= 1 -> end
+  give jug_wine 1
+  set progress 8
+  objbox jug_wine "The assistant gives you some wine."
+  player "Thanks very much."
+  end
+
+ob_asst_thanks:
+  npc "Thanks again."
+  end
+
+ob_asst_unstarted:
+  player "Hello there."
+  npc "Yes?"
+  end
+
+# ---- the goblin guard and the kitchen gate (wiki transcript, Goblin guard) ----
+
+ob_prod:
+  npcdel
+  spawn goblin_guard 2327 9394 0
+  end
+
+ob_gate:
+  if side south -> ob_gate_pass
+  if npc_near qip_obs_goblin_guard 3 -> ob_gate_guard
+  if var observatory_gatelock == 1 -> ob_gate_pass
+  ifnot has keep_key -> ob_gate_locked
+  take keep_key 1
+  set observatory_gatelock 1
+  player "You had better be quick, there may be more guards about."
+  goto ob_gate_pass
+
+ob_gate_pass:
+  pass
+  end
+
+ob_gate_guard:
+  if var observatory_gatelock == 1 -> ob_gate_guard_again
+  mes "If you open the gate, the guard will hear you. You need to get rid of him."
+  end
+
+ob_gate_guard_again:
+  mes "You need to get rid of that goblin guard first."
+  end
+
+ob_gate_locked:
+  mes "The gate is locked."
+  end
+
+# ---- the goblin stove and the lens (wiki transcript; lostcity craft_telescope_disc) ----
+
+ob_stove:
+  ifnot var progress == 4 -> ob_stove_plain
+  if owns lens_mould -> ob_stove_plain
+  mesbox "The goblins appear to have been using the lens mould to cook their stew!"
+  mesbox "You shake out its contents and take it with you."
+  give lens_mould 1
+  set observatory_mould_pres 1
+  end
+
+ob_stove_plain:
+  mesbox "Just a plain stove. Nothing here."
+  end
+
+ob_lens:
+  if has lens -> ob_lens_have
+  take molten_glass 1
+  give lens 1
+  objbox lens "You pour the molten glass into the mould and clasp it together... It has produced a small, convex glass disc."
+  end
+
+ob_lens_have:
+  mes "You already have a lens made."
+  end
+
+# ---- the dome (wiki transcript Entering the observatory, Viewing the telescope) ----
+
+ob_dome_stairs:
+  traverse
+  ifnot var progress == 6 -> end
+  if var observatory_cutscene_seen == 1 -> end
+  mesbox "~ The Observatory ~ The great eye into the heavens."
+  player "Hi, professor!"
+  npc observatory_professor "Oh, hi there."
+  npc observatory_professor "I'm just adding the finishing touches."
+  player "Okay, don't let me interrupt."
+  npc observatory_professor "Thank you."
+  npc observatory_professor "Right, let's get this finished."
+  npc observatory_professor "I'm just going upstairs to finish off."
+  player "Right-oh."
+  npc observatory_professor "Looking good."
+  set observatory_cutscene_seen 1
+  end
+
+ob_scope_broken:
+  mes "It seems the telescope is not operational at the moment."
+  end
+
+ob_scope:
+  ifnot var progress >= 6 -> ob_scope_broken
+  if var observatory_starsign >= 1 -> ob_scope_look
+  roll observatory_starsign 12
+  if var observatory_starsign == 1 -> ob_sign_strength
+  if var observatory_starsign == 2 -> ob_sign_defence
+  if var observatory_starsign == 7 -> ob_sign_attack
+  goto ob_scope_look
+
+ob_sign_strength:
+  if stat strength >= 2 -> ob_scope_look
+  goto ob_sign_item
+
+ob_sign_defence:
+  if stat defence >= 2 -> ob_scope_look
+  goto ob_sign_item
+
+ob_sign_attack:
+  if stat attack >= 2 -> ob_scope_look
+  goto ob_sign_item
+
+ob_sign_item:
+  roll ob_item_sign 8
+  if var ob_item_sign == 1 -> ob_sign_libra
+  if var ob_item_sign == 2 -> ob_sign_aquarius
+  if var ob_item_sign == 3 -> ob_sign_scorpio
+  if var ob_item_sign == 4 -> ob_sign_sagittarius
+  if var ob_item_sign == 5 -> ob_sign_gemini
+  if var ob_item_sign == 6 -> ob_sign_pisces
+  if var ob_item_sign == 7 -> ob_sign_taurus
+  set observatory_starsign 12
+  goto ob_scope_look
+
+ob_sign_libra:
+  set observatory_starsign 3
+  goto ob_scope_look
+
+ob_sign_aquarius:
+  set observatory_starsign 4
+  goto ob_scope_look
+
+ob_sign_scorpio:
+  set observatory_starsign 5
+  goto ob_scope_look
+
+ob_sign_sagittarius:
+  set observatory_starsign 8
+  goto ob_scope_look
+
+ob_sign_gemini:
+  set observatory_starsign 9
+  goto ob_scope_look
+
+ob_sign_pisces:
+  set observatory_starsign 10
+  goto ob_scope_look
+
+ob_sign_taurus:
+  set observatory_starsign 11
+  goto ob_scope_look
+
+ob_scope_look:
+  mes "You look through the telescope."
+  set observatory_scopelooked 1
+  end
+
+# ---- the dungeon chests (wiki Chest (Observatory Dungeon, key/spider), transcript Searching for the lens mould) ----
+
+ob_spider_open:
+  locchange qip_obs_keep_chest_closed qip_obs_keep_chest_open 1 300
+  mes "You open the chest."
+  end
+
+ob_spider_close:
+  locchange qip_obs_keep_chest_open qip_obs_keep_chest_closed 1 300
+  mes "You close the chest."
+  end
+
+ob_spider_1:
+  if var observatory_chest1_seen == 1 -> ob_spiders_only
+  set observatory_chest1_seen 1
+  goto ob_spider
+
+ob_spider_2:
+  if var observatory_chest2_seen == 1 -> ob_spiders_only
+  set observatory_chest2_seen 1
+  goto ob_spider
+
+ob_spider_3:
+  if var observatory_chest3_seen == 1 -> ob_spiders_only
+  set observatory_chest3_seen 1
+  goto ob_spider
+
+ob_spider_4:
+  if var observatory_chest4_seen == 1 -> ob_spiders_only
+  set observatory_chest4_seen 1
+  goto ob_spider
+
+ob_spider_5:
+  if var observatory_chest5_seen == 1 -> ob_spiders_only
+  set observatory_chest5_seen 1
+  goto ob_spider
+
+ob_spider_6:
+  if var observatory_chest6_seen == 1 -> ob_spiders_only
+  set observatory_chest6_seen 1
+  goto ob_spider
+
+ob_spider_7:
+  if var observatory_chest7_seen == 1 -> ob_spiders_only
+  set observatory_chest7_seen 1
+  goto ob_spider
+
+ob_spider:
+  mes "This chest contains a poisonous spider."
+  spawn dungeonspider here
+  end
+
+ob_spiders_only:
+  mes "Nothing in that chest except spiders!"
+  end
+
+ob_se1_open:
+  locchange qip_obs_dungeon_chest_closed qip_obs_dungeon_chest_open 1 300
+  mes "You open the chest."
+  end
+
+ob_se1_close:
+  locchange qip_obs_dungeon_chest_open qip_obs_dungeon_chest_closed 1 300
+  mes "You close the chest."
+  end
+
+ob_se2_open:
+  locchange qip_obs_dungeon_chest_closed2 qip_obs_dungeon_chest_open2 1 300
+  mes "You open the chest."
+  end
+
+ob_se2_close:
+  locchange qip_obs_dungeon_chest_open2 qip_obs_dungeon_chest_closed2 1 300
+  mes "You close the chest."
+  end
+
+ob_se3_open:
+  locchange qip_obs_dungeon_chest_closed3 qip_obs_dungeon_chest_open3 1 300
+  mes "You open the chest."
+  end
+
+ob_se3_close:
+  locchange qip_obs_dungeon_chest_open3 qip_obs_dungeon_chest_closed3 1 300
+  mes "You close the chest."
+  end
+
+ob_se1:
+  if var observatory_chestchoice >= 1 -> ob_se1_check
+  roll observatory_chestchoice 3
+  goto ob_se1_check
+
+ob_se1_check:
+  ifnot var observatory_chestchoice == 1 -> ob_se_empty
+  goto ob_key
+
+ob_se2:
+  if var observatory_chestchoice >= 1 -> ob_se2_check
+  roll observatory_chestchoice 3
+  goto ob_se2_check
+
+ob_se2_check:
+  ifnot var observatory_chestchoice == 2 -> ob_se_empty
+  goto ob_key
+
+ob_se3:
+  if var observatory_chestchoice >= 1 -> ob_se3_check
+  roll observatory_chestchoice 3
+  goto ob_se3_check
+
+ob_se3_check:
+  ifnot var observatory_chestchoice == 3 -> ob_se_empty
+  goto ob_key
+
+ob_se_empty:
+  mes "The chest is empty."
+  end
+
+ob_key:
+  if has keep_key -> ob_key_have
+  give keep_key 1
+  objbox keep_key "You find a kitchen key."
+  end
+
+ob_key_have:
+  mes "You already have a kitchen key."
+  mes "Another one will be of no use."
+  end
+
+ob_anti_open:
+  locchange shutdungeonchest opendungeonchest 1 300
+  mes "You open the chest."
+  end
+
+ob_anti_close:
+  locchange opendungeonchest shutdungeonchest 1 300
+  mes "You close the chest."
+  end
+
+ob_anti:
+  mes "This chest contains some antipoison."
+  ifnot slots >= 1 -> ob_anti_full
+  give 1doseantipoison 1
+  end
+
+ob_anti_full:
+  mes "But you don't have space to carry it."
+  end

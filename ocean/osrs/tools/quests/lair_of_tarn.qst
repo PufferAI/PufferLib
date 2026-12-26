@@ -1,0 +1,339 @@
+# Lair of Tarn Razorlor (miniquest). Sources: wiki Lair of Tarn Razorlor, Tarn's Lair, Tarn, Tarn's diary, Salve amulet (e),
+# Odovacar, Wall (Tarn's Lair), Floor (Tarn's Lair), Transcript:Lair of Tarn Razorlor, Transcript:Odovacar, and 2009scape
+# content/region/morytania/quest/lairoftarn/*.kt.
+# Progress is cache varbit lotr_instance_entered (bits 0..1 of varp lotr_region, 0..3):
+# 0 unstarted, 1 entered Tarn's boss chamber, 2 defeated Mutant Tarn and Ghost Tarn (unlocks northern study passageway),
+# 3 took Tarn's diary from the table (complete; awards 5,000 Slayer XP via cache row, unlocks Salve amulet (e)/(ei) enchanting
+# and switches lotr_ruins_door_30 to the post-miniquest Terror Dogs chamber).
+# Engine combat & hazards in world_combat.h: Mutant Tarn melee/magic switch, animated steel armour piles, Tarn/Terror Dog
+# prayer drain (WORLD_FX_TARN), floor spike traps, plane-2 trapdoors, and plane-1 receding push walls.
+# Odovacar (8133) 100gp bank/collect fee in world_econ.h.
+quest miniquest_lairoftarnrazorlor
+world coins crystalshard_necklace nzone_salve_amulet sw_salve_amulet pvpa_salve_amulet
+var lt_log1_stamp 32
+var lt_log2_stamp 32
+var lt_log3_stamp 32
+engine lt_log1_stamp lt_log2_stamp lt_log3_stamp
+
+area lt_e1_south 3196 4555 3196 4557 0
+area lt_e2_south 3196 4560 3196 4562 0
+
+on oploc lotr_ruins_door_30 "Enter" -> lt_boss_enter
+on oploc lotr_ruins_door_boss_exit "Enter" -> lt_boss_exit
+on oploc lotr_ruins_tran_door_closed "Enter" -> lt_study_enter
+on oploc lotr_ruins_tran_door_open "Enter" -> lt_study_enter
+on oploc lotr_ruins_door_no_water "Enter" at 3186 4631 0 -> lt_study_exit
+on oploc lotr_ruins_door "Enter" at 3149 4659 0 -> lt_post_study_enter
+on dienpc lotr_tran_razorlor_mutant -> lt_tarn_phase2
+on kill lotr_tran_razorlor_ghost -> lt_tarn_dead
+on opobj lotr_diary "Take" -> lt_take_diary
+on opheld lotr_diary "Read" -> lt_read_diary
+on useheld lotr_diary crystalshard_necklace -> lt_enchant_salve
+on useheld lotr_diary nzone_salve_amulet -> lt_enchant_salve_i
+on useheld lotr_diary sw_salve_amulet -> lt_enchant_salve_sw
+on useheld lotr_diary pvpa_salve_amulet -> lt_enchant_salve_pa
+
+on oploc lotr_trap_button_lvl1 "Search" at 3138 4595 1 -> lt_btn1
+on oploc lotr_trap_button_lvl1 "Search" at 3143 4602 1 -> lt_btn1
+on oploc lotr_trap_button_lvl1 "Search" at 3183 4557 1 -> lt_btn2
+on oploc lotr_trap_button_lvl1 "Search" at 3185 4565 1 -> lt_btn2
+on oploc lotr_trap_button_lvl2 "Search" at 3142 4571 2 -> lt_btn3
+on oploc lotr_trap_button_lvl2 "Search" at 3146 4577 2 -> lt_btn3
+on oploc lotr_trap_button_pressed_lvl1 "Search" -> lt_btn_pressed
+on oploc lotr_trap_button_pressed_lvl2 "Search" -> lt_btn_pressed
+on oploc lotr_ruins_pillar_jump_08 "Jump-to" ap -> lt_pillar_log1
+on oploc lotr_ruins_pillar_jump_01 "Jump-to" ap -> lt_pillar_log2
+on oploc lotr_ruins_pillar_jump_18 "Jump-to" ap -> lt_pillar_log3
+
+on oploc lotr_trap_floor_spike "Search" -> lt_floor_disarm
+on oploc lotr_trap_floor_spike_lvl1 "Search" -> lt_floor_disarm_lvl1
+on oploc lotr_trap_spear_wall_lvl1 "Search" -> lt_wall_edge
+on oploc lotr_trap_spear_wall_lvl1_no_water "Search" -> lt_wall_edge
+on oploc lotr_trap_spear_wall_no_water "Search" -> lt_wall_edge
+on oploc lotr_trap_spear_wall "Search" at 3195 4557 0 -> lt_wall_e1
+on oploc lotr_trap_spear_wall "Search" at 3195 4558 0 -> lt_wall_e1
+on oploc lotr_trap_spear_wall "Search" at 3196 4562 0 -> lt_wall_e2
+on oploc lotr_trap_spear_wall "Search" at 3196 4563 0 -> lt_wall_e2
+
+on talk lotr_banker -> lt_odovacar
+
+lt_boss_enter:
+  ifnot status quest_hauntedmine done -> lt_need_hm
+  ifnot stat slayer >= 40 -> lt_no_slayer
+  if var progress >= 3 -> lt_enter_dogs
+  if var progress == 2 -> lt_enter_study_boss
+  tele 3186 4612 0
+  if var progress == 0 -> lt_start_adv
+  goto lt_start_fight
+
+lt_need_hm:
+  mes "You need to complete Haunted Mine before entering Tarn's chamber."
+  end
+
+lt_no_slayer:
+  mesbox "An overwhelming aura of evil emantes from this doorway and you realise that some terrible, ancient evil lurks inside awaiting those not who have not progressed high enough in the ancient art of the slayer master! Cleverly you decide to return when your slayer skill is level 40 or higher."
+  end
+
+lt_enter_dogs:
+  traverse
+  end
+
+lt_enter_study_boss:
+  tele 3186 4612 0
+  end
+
+lt_start_adv:
+  set progress 1
+  goto lt_start_fight
+
+lt_start_fight:
+  mes "Tarn: Who? How did you get here? Never mind. I'll deal with you myself!"
+  mes "Tarn casts a spell on the terror dog statues, bringing them to life, and transforms into a mutant!"
+  spawn lotr_tran_razorlor_mutant 3185 4622 0
+  spawn lotr_terror_dog_large 3182 4620 0
+  spawn lotr_terror_dog_large 3188 4620 0
+  end
+
+lt_boss_exit:
+  despawn lotr_tran_razorlor_mutant
+  despawn lotr_tran_razorlor_ghost
+  despawn lotr_terror_dog_large
+  despawn lotr_steel_armour
+  tele 3185 4601 0
+  end
+
+lt_tarn_phase2:
+  changetype lotr_tran_razorlor_ghost
+  mes "Tarn: Ha! I can't be slain that easily, fool!"
+  end
+
+lt_tarn_dead:
+  if var progress >= 2 -> end
+  set progress 2
+  drop_at lotr_diary 3184 4634 0
+  mes "You have defeated Tarn Razorlor! The northern passageway unlocks."
+  if loc_near lotr_ruins_tran_door_closed 15 -> lt_open_tran_door
+  end
+
+lt_open_tran_door:
+  locchange lotr_ruins_tran_door_closed lotr_ruins_tran_door_open 15 100
+  end
+
+lt_study_enter:
+  if var progress < 2 -> lt_study_locked
+  tele 3186 4632 0
+  if owns lotr_diary -> end
+  if obj_at lotr_diary 3184 4634 0 -> end
+  drop_at lotr_diary 3184 4634 0
+  end
+
+lt_study_locked:
+  mes "You need to have killed Tarn Razorlor to enter this passageway."
+  end
+
+lt_study_exit:
+  tele 3186 4626 0
+  end
+
+lt_post_study_enter:
+  traverse
+  if var progress < 3 -> end
+  if owns lotr_diary -> end
+  if obj_at lotr_diary 3147 4666 0 -> end
+  drop_at lotr_diary 3147 4666 0
+  end
+
+lt_take_diary:
+  if var progress < 2 -> lt_diary_locked
+  if var progress == 2 -> lt_take_first
+  if owns lotr_diary -> lt_diary_already
+  ifnot slots >= 1 -> lt_no_space
+  pickup
+  end
+
+lt_take_first:
+  ifnot slots >= 1 -> lt_no_space
+  pickup
+  complete
+  mes "Killing Tarn Razorlor has greatly improved your Slayer knowledge. You gain 5000 Slayer XP."
+  mesbox "Congratulations! You have completed the Lair of Tarn Razorlor miniquest!"
+  end
+
+lt_diary_locked:
+  mes "You must defeat Tarn Razorlor first."
+  end
+
+lt_diary_already:
+  mes "You already have Tarn's diary."
+  end
+
+lt_read_diary:
+  mesbox "The Diary of Tarn Razorlor: Notes on dark necromancy and an enchantment that raises a Salve amulet's power over the undead from 16.67% to 20%."
+  end
+
+lt_enchant_need_done:
+  mes "You don't understand Tarn's notes well enough yet."
+  end
+
+lt_enchant_salve:
+  ifnot var progress >= 3 -> lt_enchant_need_done
+  swap crystalshard_necklace lotr_crystalshard_necklace_upgrade
+  mes "You enchant the Salve amulet..."
+  end
+
+lt_enchant_salve_i:
+  ifnot var progress >= 3 -> lt_enchant_need_done
+  swap nzone_salve_amulet nzone_salve_amulet_e
+  mes "You enchant the Salve amulet(i)..."
+  end
+
+lt_enchant_salve_sw:
+  ifnot var progress >= 3 -> lt_enchant_need_done
+  swap sw_salve_amulet sw_salve_amulet_e
+  mes "You enchant the Salve amulet(i)..."
+  end
+
+lt_enchant_salve_pa:
+  ifnot var progress >= 3 -> lt_enchant_need_done
+  swap pvpa_salve_amulet pvpa_salve_amulet_e
+  mes "You enchant the Salve amulet(i)..."
+  end
+
+lt_btn1:
+  if since lt_log1_stamp < 25 -> lt_btn_pressed
+  stamp lt_log1_stamp
+  locchange lotr_trap_button_lvl1 lotr_trap_button_pressed_lvl1 2 25
+  mes "You try to disarm the trap... You hear a click."
+  end
+
+lt_btn2:
+  if since lt_log2_stamp < 25 -> lt_btn_pressed
+  stamp lt_log2_stamp
+  locchange lotr_trap_button_lvl1 lotr_trap_button_pressed_lvl1 2 25
+  mes "You try to disarm the trap... You hear a click."
+  end
+
+lt_btn3:
+  if since lt_log3_stamp < 25 -> lt_btn_pressed
+  stamp lt_log3_stamp
+  locchange lotr_trap_button_lvl2 lotr_trap_button_pressed_lvl2 2 25
+  mes "You try to disarm the trap... You hear a click."
+  end
+
+lt_btn_pressed:
+  mes "That flagstone has already been pressed down. You'll need to wait until it reactivates."
+  end
+
+lt_pillar_ap2:
+  aprange 2
+  end
+
+lt_pillar_log1:
+  ifnot near 2 -> lt_pillar_ap2
+  if since lt_log1_stamp < 25 -> lt_pillar_ok
+  damage 15
+  tele 3145 4597 0
+  mes "The hanging log knocks you down to the level below."
+  end
+
+lt_pillar_log2:
+  ifnot near 2 -> lt_pillar_ap2
+  if since lt_log2_stamp < 25 -> lt_pillar_ok
+  damage 15
+  tele 3185 4560 0
+  mes "The hanging log knocks you down to the level below."
+  end
+
+lt_pillar_log3:
+  ifnot near 2 -> lt_pillar_ap2
+  if since lt_log3_stamp < 25 -> lt_pillar_ok
+  damage 15
+  tele 3145 4574 1
+  mes "The hanging log knocks you down to the level below."
+  end
+
+lt_pillar_ok:
+  traverse
+  end
+
+lt_floor_disarm:
+  mes "You try to disarm the trap..."
+  ifnot chance thieving 60 300 -> lt_floor_fail
+  locchange lotr_trap_floor_spike lotr_trap_floor_spike_activated 2 20
+  mes "...You hear a click."
+  end
+
+lt_floor_disarm_lvl1:
+  mes "You try to disarm the trap..."
+  ifnot chance thieving 60 300 -> lt_floor_fail
+  locchange lotr_trap_floor_spike_lvl1 lotr_trap_floor_spike_activated 2 20
+  mes "...You hear a click."
+  end
+
+lt_floor_fail:
+  damage 7
+  mes "You accidentally trigger the floor trap!"
+  end
+
+lt_wall_edge:
+  mes "You try to disarm the trap..."
+  ifnot chance thieving 60 300 -> lt_wall_fail
+  mes "...and succeed! You quickly walk past."
+  traverse
+  end
+
+lt_wall_e1:
+  mes "You try to disarm the trap..."
+  ifnot chance thieving 60 300 -> lt_wall_fail
+  mes "...and succeed! You quickly walk past."
+  if in lt_e1_south -> lt_wall_e1_n
+  tele 3196 4557 0
+  end
+
+lt_wall_e1_n:
+  tele 3196 4558 0
+  end
+
+lt_wall_e2:
+  mes "You try to disarm the trap..."
+  ifnot chance thieving 60 300 -> lt_wall_fail
+  mes "...and succeed! You quickly walk past."
+  if in lt_e2_south -> lt_wall_e2_n
+  tele 3196 4562 0
+  end
+
+lt_wall_e2_n:
+  tele 3196 4563 0
+  end
+
+lt_wall_fail:
+  damage 8
+  mes "You activate a spear trap, but quickly escape."
+  end
+
+lt_odovacar:
+  npc "Well met, fellow adventurer! How can I help you?"
+  menu "Select an option"
+    "Who are you?" -> lt_odo_who
+    "I'd like to access my bank account, please." -> lt_odo_bank
+    "Nothing, thanks." -> end
+
+lt_odo_who:
+  player "Who are you?"
+  npc "How frightfully rude of me. My name is Odovacar and I work for that excellent enterprise, the Bank of Gielinor."
+  npc "I am the first of a new generation of travelling bankers! There is a small bank charge of 100gp every time you want to access your account."
+  end
+
+lt_odo_bank:
+  player "I'd like to access my bank account, please."
+  ifnot has coins 100 -> lt_odo_poor
+  npc "Use the Bank or Collect option on me with 100 coins in your inventory to access your account."
+  end
+
+lt_odo_poor:
+  npc "I'm afraid you don't have the necessary funds with you at this time so I can't allow you to access your account. Please come again, when you have 100 gold to cover the fee."
+  end
+
+lt_no_space:
+  mes "You don't have enough inventory space."
+  end

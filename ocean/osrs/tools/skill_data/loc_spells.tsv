@@ -1,0 +1,6 @@
+# Spells cast on a loc (oploct): the Infobox Spell page, the loc gameval its row targets, the obj its last cost input turns into, the element (spotanim).
+# page	loc	output	element	source
+Charge Water Orb	obelisk_water	water_orb	Water	lostcity skill_magic magic_spells.dbrow magic_spell_charge_water_orb loc_type, convertobj
+Charge Earth Orb	obelisk_earth	earth_orb	Earth	lostcity skill_magic magic_spells.dbrow magic_spell_charge_earth_orb loc_type, convertobj
+Charge Fire Orb	obelisk_fire	fire_orb	Fire	lostcity skill_magic magic_spells.dbrow magic_spell_charge_fire_orb loc_type, convertobj
+Charge Air Orb	obelisk_air	air_orb	Air	lostcity skill_magic magic_spells.dbrow magic_spell_charge_air_orb loc_type, convertobj

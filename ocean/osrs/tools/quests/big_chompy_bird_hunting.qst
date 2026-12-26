@@ -1,0 +1,1061 @@
+# Big Chompy Bird Hunting. Dialogue and mechanics: lostcity-content quest_chompybird (rantz.rs2 to its hats, bugs.rs2, fycie.rs2,
+# ogre_chest.rs2, swamp_toad.rs2, bloated_toad.rs2, chompy_bird.rs2, raw_chompy.rs2, quest_chompybird.rs2) and wiki Big Chompy Bird
+# Hunting with its transcript, which wins where they differ (Rantz's start and its Yes/No, Fycie's flufsies lines, the chest and
+# bellows lines, the bow rebuy, the ogres' meal, Bugs' and Fycie's sold-out lines after a purchase). Progress is the cache quest var
+# with lostcity's values: 5 started, 10 arrows given, 15 told about the toadies, 20 rock lifted, 25 toad shown, 30 toad dropped, 35
+# chompy came, 40 Rantz missed, 45 bow lent, 50 chompy killed, 55 told to cook, 60 cooked, then the endstate. Lostcity's flavour and
+# purchase bits are server vars; each ogre's seasoning is a roll of two (lostcity's random(1) only ever gives one). The bait clearing is
+# lostcity's 0_41_46_7_18..0_41_46_15_27, the ogre area 0_39_46_0_0..0_41_46_63_63, the cave 0_41_146_23_35 and its exit 0_41_46_6_53. A
+# placed toad rolls 1 in 5 for a chompy every 25 ticks and explodes on its fourth roll; a chompy before the bow brings Rantz's shot 20
+# ticks later (lostcity 15..24) and then 5 more.
+# Not built: the "made the arrows yourself" check (fletching marks it in lostcity: any ogre arrows count); overhead says, anims, the
+# camera pan and hint arrow; the escaped and released toads hopping off as npcs; the toad Inflate op (lostcity has none); a second toad
+# while one is out (one owned toad: the drop is refused for 101 ticks, lostcity refuses only the same tile); the chompy landing 3..10
+# tiles from the toad (it lands on the clearing's hint tile), its 100-tick life, eating the toad and backing off; the exploding toad
+# hits whoever stands in the clearing (lostcity: within a tile of it); the
+# rebuy's 500..550 coins is 500; ogre arrows handed over after stage 10 no longer set progress back to 10; the spit roast's loc
+# changes while cooking; post-quest chompy hunting, kill counts and hats.
+quest quest_bigchompybirdhunting
+world ogre_arrow coins chisel knife feather bones
+world potato onion cabbage tomato equa_leaves doogleleaves
+var bc_scratchers 1
+var bc_flufsies 1
+var bc_rantz_flavour 2
+var bc_bugs_flavour 2
+var bc_fycie_flavour 2
+var bc_toad 4
+var bc_toad_chance 3
+var bc_feathers 5
+var bc_bellows 2
+var bc_toad_at 32
+export bc_rantz_flavour bc_rantz_flavour
+export bc_bugs_flavour bc_bugs_flavour
+export bc_fycie_flavour bc_fycie_flavour
+export bc_toad bc_toad
+unlock ogre_arrows var progress >= 5
+area bc_bait 2631 2962 2639 2971 0
+area bc_ogre_area 2496 2944 2687 3007 0
+objset bc_ogre_bow ogre_bow
+
+on talk rantz_pre_quest -> bc_rantz
+on talk rantz_post_quest -> bc_rantz
+on usenpc raw_chompy rantz_pre_quest -> bc_rantz_use_raw
+on usenpc raw_chompy rantz_post_quest -> bc_rantz_use_raw
+on usenpc cooked_s_chompy rantz_pre_quest -> bc_rantz_use_seasoned
+on usenpc cooked_s_chompy rantz_post_quest -> bc_rantz_use_seasoned
+on usenpc cooked_chompy rantz_pre_quest -> bc_rantz_use_cooked
+on usenpc cooked_chompy rantz_post_quest -> bc_rantz_use_cooked
+on usenpc ogre_arrow rantz_pre_quest -> bc_rantz_use_arrow
+on usenpc ogre_arrow rantz_post_quest -> bc_rantz_use_arrow
+on usenpc bloated_toad rantz_pre_quest -> bc_rantz_use_toad
+on usenpc bloated_toad rantz_post_quest -> bc_rantz_use_toad
+on usenpc ogre_bow rantz_pre_quest -> bc_rantz_use_bow
+on usenpc ogre_bow rantz_post_quest -> bc_rantz_use_bow
+on usenpc feather rantz_pre_quest -> bc_rantz_use_feather
+on usenpc feather rantz_post_quest -> bc_rantz_use_feather
+on talk bugs -> bc_bugs
+on talk fycie -> bc_fycie
+on oploc rantzogrecaveentrance "Enter" -> bc_cave_enter
+on oploc rantzogrecaveexitr "Walk through" -> bc_cave_exit_r
+on oploc rantzogrecaveexitl "Walk through" -> bc_cave_exit_l
+on oploc chompybird_chest "Unlock" -> bc_chest_unlock
+on oploc chompybird_chest_open "Search" -> bc_chest_search
+on oploc swampbubbles "Suck" -> bc_suck
+on useloc empty_ogre_bellows swampbubbles -> bc_suck_empty
+on useloc filled_ogre_bellow1 swampbubbles -> bc_suck_1
+on useloc filled_ogre_bellow2 swampbubbles -> bc_suck_2
+on useloc filled_ogre_bellow3 swampbubbles -> bc_suck_full
+on useloc empty_ogre_bellows swampbubbles_swamp -> bc_suck_empty
+on useloc filled_ogre_bellow1 swampbubbles_swamp -> bc_suck_1
+on useloc filled_ogre_bellow2 swampbubbles_swamp -> bc_suck_2
+on useloc filled_ogre_bellow3 swampbubbles_swamp -> bc_suck_full
+on usenpc empty_ogre_bellows toad -> bc_inflate_thin
+on usenpc filled_ogre_bellow3 toad -> bc_inflate_with3
+on usenpc filled_ogre_bellow2 toad -> bc_inflate_with2
+on usenpc filled_ogre_bellow1 toad -> bc_inflate_with1
+on opheld bloated_toad "Drop" -> bc_toad_drop
+on opheld bloated_toad "Release" -> bc_toad_release
+on opheld bloated_toad "Release All" -> bc_toad_release_all
+on hitnpc chompybird -> bc_chompy_hit
+on dienpc chompybird -> bc_chompy_die
+on opnpc chompybird_dead "Pluck" -> bc_chompy_pluck
+on useloc raw_chompy chompybird_spitroast_empty -> bc_spit
+on useheld cabbage raw_chompy -> bc_season_held
+on useheld tomato raw_chompy -> bc_season_held
+on useheld potato raw_chompy -> bc_season_held
+on useheld equa_leaves raw_chompy -> bc_season_held
+on useheld doogleleaves raw_chompy -> bc_season_held
+
+bc_rantz:
+  if var 100_ogre_prog >= 10 & var 100_ogre_prog < 170 -> rfd_ogre_rantz
+  ifnot var progress >= 45 -> bc_rantz_main
+  if owns ogre_bow -> bc_rantz_main
+  player "Hey, Rantz, I've lost the 'stabbie chucker', do you have another one please?"
+  npc "Mee's has, but is not for freeness, dis one cost 500 of da gold coinses. Does you wants it?"
+  menu
+    "Yes, I'll buy the bow." -> bc_rantz_rebuy
+    "No thanks..." -> bc_rantz_rebuy_no
+
+bc_rantz_rebuy:
+  player "Yes, I'll buy the bow."
+  ifnot has coins 500 -> bc_rantz_rebuy_poor
+  take coins 500
+  give ogre_bow 1
+  objbox ogre_bow "You hand over the coins... and Rantz hands over the bow."
+  player "Thanks."
+  goto bc_rantz_main
+
+bc_rantz_rebuy_poor:
+  npc "Hey you don't got da coins...come back when you have."
+  goto bc_rantz_main
+
+bc_rantz_rebuy_no:
+  player "No thanks..."
+  goto bc_rantz_main
+
+bc_rantz_main:
+  if status quest_bigchompybirdhunting done -> bc_rantz_done
+  if var progress == 60 -> bc_rantz_hand
+  if var progress == 55 -> bc_rantz_flavour_tell
+  if var progress >= 45 -> bc_rantz_got_chompy
+  if var progress == 40 -> bc_rantz_missed_talk
+  if var progress >= 30 -> bc_rantz_bait_placed
+  if var progress == 25 -> bc_rantz_where
+  if var progress >= 10 -> bc_rantz_still_here
+  if var progress == 5 -> bc_rantz_return
+  npc "Hey you creature! Make me some stabbers! I wanna hunt da chompy?"
+  player "Stabbers?"
+  npc "For da stabbie chucker, I's wanna hunt da chompy! Da chompy is der bestest yummies for Rantz, Fycie and Bugs! Creature knows what Rantz wants... flyin' to stabbie da chompy!"
+  objbox ogre_bow "The ogre shows you a huge but crude bow and then starts to nod energetically in an effort to help you understand."
+  player "I think I understand. You want me to make some arrows for you?"
+  npc "Yeah, is what Rantz sayed, make da stabbers for da stabby chucker!"
+  menu "Start the Big Chompy Bird Hunting quest?"
+    "Yes." -> bc_rantz_start
+    "No." -> bc_rantz_refuse
+
+bc_rantz_start:
+  set progress 5
+  player "OK, I'll make you some 'stabbers'."
+  npc "Good you creature, you need sticksies from achey tree and stabbies from dog bones."
+  end
+
+bc_rantz_refuse:
+  player "Er, make you're own 'stabbers'!"
+  npc "When I make 'stabbers', I pretend you chompy and practice on you!"
+  end
+
+bc_rantz_return:
+  npc rantz_pre_quest "Hey you creature... Have you made me da stabbers? I wanna stick da chompy?"
+  if has ogre_arrow -> bc_rantz_give_arrows
+  player "Er not exactly?"
+  npc rantz_pre_quest "You do stabbers quick quick! Or Rantz make stabbers for Rantz and then practice for chompy sticking on creature!"
+  menu
+    "How do I make the 'stabbers' again?" -> bc_rantz_how_again
+    "Ok, I'll make the 'stabbers' for you." -> bc_rantz_will_make
+
+bc_rantz_how_again:
+  player "How do I make the 'stabbers' again?"
+  npc rantz_pre_quest "Grrr creature... you's no good stabber maker! You's make da stabbie bit from da dog bones, and get da sticksies from da Achey tree... simple see? Oh and da flufsies from da flappers as well!"
+  player "Oh, so I need logs from the achey tree, bones from a canine... and feathers?"
+  npc rantz_pre_quest "Is just what Rantz sayed! ~ The hulking ogre nods excitedly. ~"
+  end
+
+bc_rantz_will_make:
+  player "Ok, I'll make the 'stabbers' for you."
+  npc rantz_pre_quest "Good creature, quickly, hurry bring da stabbers!"
+  end
+
+bc_rantz_give_arrows:
+  player "Well, yes actually, as you asked so nicely. Here you go! Here's your 'stabbers'."
+  if has ogre_arrow 6 -> bc_rantz_takes_arrows
+  npc "Dat's not enough, me's an good shot, but need some for practice. Bring more than fingers on hand..."
+  end
+
+bc_rantz_takes_arrows:
+  take ogre_arrow 6
+  if var progress == 5 -> bc_rantz_arrows_given
+  goto bc_rantz_arrows_taken
+
+bc_rantz_arrows_given:
+  set progress 10
+  goto bc_rantz_arrows_taken
+
+bc_rantz_arrows_taken:
+  objbox ogre_arrow_5 "Rantz takes six ogre arrows off you."
+  npc "Ahh, der creature has dem... goodly, goodly. Now us can stick der chompy bird..."
+  npc "But da chompy not coming without da fatsy toadies... Godda get der fatsy toadies to get da chompys. Den we put it over de're and sneaky, sneaky stick da chompy."
+  goto bc_rantz_toadies
+
+bc_rantz_toadies:
+  menu
+    "How do we make the chompys come?" -> bc_rantz_toadies_come
+    "What are 'fatsy toadies'?" -> bc_rantz_toadies_what
+    "Where do we put the 'fatsy toadies'?" -> bc_rantz_toadies_where
+    "What do you mean 'sneaky..sneaky, stick da chompy?'" -> bc_rantz_toadies_sneaky
+    "Ok, thanks." -> bc_rantz_toadies_thanks
+
+bc_rantz_toadies_come:
+  player "How do we make the chompys come?"
+  npc "Chompys love da fatsy toadies. Toadies get big on der swamp gas and der chompys are licking der lips for em as me is licking lips for da chompy. Da chompys don't like da smaller toadies from nearby swampy."
+  if var progress >= 15 -> bc_rantz_toadies_fussy
+  set progress 15
+  goto bc_rantz_toadies_fussy
+
+bc_rantz_toadies_fussy:
+  npc "Dey's fussie eaters just like Rantz. Fycie an' Bugs play with toadies and blower dey's all times making fatsy toadies."
+  goto bc_rantz_toadies
+
+bc_rantz_toadies_what:
+  player "What are 'fatsy toadies'?"
+  npc "Fatsy toadies are da chompy burds bestest yumms. But da toadies here are too small for da chompy. You've godda make da toadies big and round!"
+  goto bc_rantz_toadies
+
+bc_rantz_toadies_where:
+  player "Where do we put the 'fatsy toadies'?"
+  npc "Over der!"
+  mesbox "The ogre points to a small clearing to da south."
+  npc "Ok creature? You got dat? Over dere by der no tree's place."
+  goto bc_rantz_toadies
+
+bc_rantz_toadies_sneaky:
+  player "What do you mean 'sneaky..sneaky, stick da chompy?'"
+  npc "Duh! You creature is a bit stoopid yes? Us needs to sneaky, sneaky and stick da chompy! Den we can eat da chompy!"
+  goto bc_rantz_toadies
+
+bc_rantz_toadies_thanks:
+  player "Ok, thanks."
+  end
+
+bc_rantz_still_here:
+  npc "Hey you creature, you still here?"
+  npc "Da chompy still not coming! We need da fatsy toady to get da chompy, do you got it? Do you got da fatsy toady? Then we can sneaky, sneaky stick da chompy."
+  if has bloated_toad -> bc_rantz_has_toad
+  player "No I haven't got the 'fatsy toady' yet!"
+  npc "Dat's a pidy... but maybe Rantz can help da creature?"
+  goto bc_rantz_toadies
+
+bc_rantz_has_toad:
+  set progress 25
+  player "Yes, I have a 'fatsy toady' for you, here look!"
+  goto bc_rantz_show_toad
+
+bc_rantz_show_toad:
+  objbox bloated_toad "You show the bloated toad to Rantz. He nods with approval."
+  npc "Dat's a good fatsy toady, now we's need to put it for da chompy to come."
+  goto bc_rantz_where
+
+bc_rantz_where:
+  player "Where should I put the 'fatsy toadies'?"
+  npc "Over 'dere creature, put da toadies over der! ~ The ogre points to a clearing to the south. ~"
+  end
+
+bc_rantz_bait_placed:
+  player "There you go, I've placed the bait."
+  npc "Goodz, me now waits for da chompy! It shouldn't be long now. Sneaky... sneaky..."
+  player "Yes, I know... stick da chompy!"
+  npc "Hey, you's creature, is da fatsy toady still dere? Go get more fatsy toadies if dey all gone!"
+  player "What? I have to get more bait if there's none there? Does this Chompy Bird even exist I wonder?"
+  end
+
+bc_rantz_missed_talk:
+  player "Hey there, you keep missing the chompy bird."
+  npc "I knows, I keeps missing... because your stabbers are worserer at flying than a dead dog."
+  menu
+    "Oh, keep trying then... you might hit one through pure luck." -> bc_rantz_keep_trying
+    "Come on, let me have a go..." -> bc_rantz_let_me
+
+bc_rantz_keep_trying:
+  player "Oh, keep trying then... you might hit one through pure luck."
+  npc "Grrrr... You lookin' like a chompy!"
+  end
+
+bc_rantz_let_me:
+  player "Come on, let me have a go..."
+  npc "No, is Rantz stabby thrower... you too weedy..."
+  menu
+    "I'm actually quite strong... please let me try." -> bc_rantz_lend_bow
+    "Oh suit yourself, you'll just have to go hungry." -> bc_rantz_go_hungry
+
+bc_rantz_lend_bow:
+  player "I'm actually quite strong... please let me try."
+  npc "Oh, ok...I lend you other stabby thrower... but creature don't better cry when it hurts itself."
+  give ogre_bow 1
+  set progress 45
+  objbox ogre_bow "Rantz hands over an ogre bow. It's huge! You can barely drawn back the string!"
+  end
+
+bc_rantz_go_hungry:
+  player "Oh suit yourself, you'll just have to go hungry."
+  npc "Or I eat you instead!"
+  end
+
+bc_rantz_got_chompy:
+  npc "Hey You! Got da chompy yet?"
+  if has raw_chompy -> bc_rantz_yep_chompy
+  player "Not yet!"
+  npc "Well hurry up and get some, we is hungry!"
+  end
+
+bc_rantz_yep_chompy:
+  player "Yep, here's your chompy Bird!"
+  goto bc_rantz_show_chompy
+
+bc_rantz_show_chompy:
+  objbox raw_chompy "You show Rantz the freshly plucked chompy carcass."
+  if var progress < 50 -> bc_rantz_rotten
+  npc rantz_pre_quest "Dat's a great chompy, you musta got a lucky shot wiv da stabbie chucker."
+  set progress 55
+  roll bc_rantz_flavour 2
+  goto bc_rantz_flavour_tell
+
+bc_rantz_rotten:
+  npc rantz_pre_quest "Dat's a rotten chompy, did you shoot that creature? Is stinking bad, I's thinks it's too old. Go shoot your own chompy bird."
+  end
+
+bc_rantz_flavour_tell:
+  npc rantz_pre_quest "Okay's now you's needs to cook da chompy! Slurp! You's can cook it's over der! ~ Rantz points to a nearby spit roast. ~"
+  if var bc_rantz_flavour == 2 -> bc_rantz_wants_onion
+  npc rantz_pre_quest "But's we's particular about our chompy yumms. Me's wants Potato wiv mine! Fycie and Bugs want something wiv der's as well, go and ask 'em wat dey want."
+  goto bc_rantz_cook_it
+
+bc_rantz_wants_onion:
+  npc rantz_pre_quest "But's we's particular about our chompy yumms. Me's wants Onion. wiv mine! Fycie and Bugs want something wiv der's as well, go and ask 'em wat dey want."
+  goto bc_rantz_cook_it
+
+bc_rantz_cook_it:
+  player "What! Now I've got the chompy bird, you expect me to cook it as well?"
+  npc rantz_pre_quest "Yep, da spit's over der! Last time Rantz did yummies, got very bad, did bad things to food... and belly."
+  player "HUH!"
+  end
+
+bc_rantz_hand:
+  npc rantz_pre_quest "Hey creature, did you's get da cooked chompy yet? I smelled something cooking and it mades me 'ungry. Hand over da chompy if ya know what's good for ya."
+  if has cooked_s_chompy -> bc_rantz_handed
+  player "Well, erm, I don't have one at the moment."
+  npc rantz_pre_quest "Well, 'urry up... else you's creature is looking tasty to me soon!"
+  end
+
+bc_rantz_handed:
+  player "Yes, here you go, here's your cooked chompy bird."
+  objbox cooked_s_chompy "You hand over the cooked chompy bird to Rantz."
+  npc rantz_pre_quest "Hey hey! We got da delicious chompy bird - yay! This looks really tasty as well!"
+  npc rantz_pre_quest "Tank's very much for da chompy... Fycie an Bugs like very much da chompy yumms! ~ The family of ogres sit down together and enjoy your well cooked chompy bird. ~"
+  player "It's my pleasure!"
+  take cooked_s_chompy 1
+  complete
+  end
+
+bc_rantz_done:
+  npc "Hey deyr, t'anks for da chompy, it was scrumbly!"
+  player "Hey, I hear you're giving away free hats!"
+  npc "Huh, dat's a true thing but you's godda be da good shooter wiv da stabbie chucker and stick lotsa chompies for da hatsie."
+  end
+
+bc_rantz_use_raw:
+  if var progress < 50 -> bc_rantz_yukky
+  if var progress == 50 -> bc_rantz_show_chompy
+  if var progress == 55 -> bc_rantz_show_again
+  npc "Erk! You's creature can cook da chompy on da spit! Rantz not do it for you!"
+  end
+
+bc_rantz_yukky:
+  npc "Erk! Da's a yukky chompy, I's wants a yummie chompy!"
+  goto bc_rantz_return
+
+bc_rantz_show_again:
+  objbox raw_chompy "You show Rantz the freshly plucked chompy carcass."
+  goto bc_rantz_flavour_tell
+
+bc_rantz_use_seasoned:
+  objbox cooked_s_chompy "You show the seasoned chompy to Rantz."
+  if var progress == 60 -> bc_rantz_hand
+  npc "Erhhhh! Dat doesn't look like somfin I'd wanna eat. Wher'dya find it?"
+  end
+
+bc_rantz_use_cooked:
+  objbox cooked_chompy "You offer Rantz the cooked chompy Bird."
+  npc "Erm.. Da's very kindly of you creature!"
+  take cooked_chompy 1
+  end
+
+bc_rantz_use_arrow:
+  objbox ogre_arrow_5 "You show Rantz the ogre arrow."
+  if var progress == 0 -> bc_rantz_threaten
+  if var progress == 10 -> bc_rantz_already_given
+  npc "Hey you creature..you made da stabbers Dat's good creature!"
+  goto bc_rantz_give_arrows
+
+bc_rantz_threaten:
+  npc "Don't creature threaten Rantz with pointy stabbers!"
+  end
+
+bc_rantz_already_given:
+  npc "Creature already given Rantz stabbers, Dey's worser at flying dan a dead dog."
+  end
+
+bc_rantz_use_toad:
+  objbox bloated_toad "You show the bloated toad to Rantz."
+  ifnot var progress >= 25 -> bc_rantz_show_toad
+  npc "Hey creature got da fatsy toady Is you's gonna stick da chompy?"
+  end
+
+bc_rantz_use_bow:
+  npc "Yeah, it's a goodly stabbie chucker, but you's is too weedy to use it like Rantz."
+  end
+
+bc_rantz_use_feather:
+  mesbox "You show Rantz the feathers...."
+  npc "What yous shoving dem flufsies in my face? Yous wan be stuck wiv a stabba like da chompy?"
+  end
+
+bc_bugs:
+  if status quest_bigchompybirdhunting done -> bc_bugs_thanks
+  if var progress == 55 -> bc_bugs_flavour
+  if var progress == 25 -> bc_bugs_dad_something
+  if var progress == 15 -> bc_bugs_toadies
+  if var progress == 20 -> bc_bugs_toadies
+  if var progress == 5 -> bc_bugs_scratchers
+  if var progress == 0 -> bc_bugs_talk_dad
+  npc "Have you talked to Dad, he might have something for you to do."
+  end
+
+bc_bugs_talk_dad:
+  npc "You's better talk to Dad, him chasey sneaky da chompy."
+  end
+
+bc_bugs_scratchers:
+  if has chisel & has knife -> bc_bugs_talk_dad
+  if var bc_scratchers == 1 -> bc_bugs_sold_out
+  npc "Hey you Creature, Dad says you's is gonna get da stabbers!"
+  player "That's right... I'm making some 'stabbers' for Rantz."
+  npc "Dat's great...Dad want's to hunt da chompy... Da chompy is our bestest yumms! Yous needies da scratchers for makin' dem huh? I's wants some bright pretties for em!"
+  objbox chisel "Bugs shows you a chisel and a knife."
+  player "How many 'bright pretties' do you want?"
+  npc "Bugs wants lots of bright pretties, this many! ~ Bugs quickly opens and closes his hands in front ~ ~ of you to indicate a number of bright pretties. ~ ~ It looks like he wants 10 gold coins.~"
+  menu
+    "Ok, I'll give you 10 bright pretties." -> bc_bugs_buy
+    "Er, sorry, I can't give you that many..." -> bc_bugs_no_buy
+
+bc_bugs_sold_out:
+  npc "I's sorry creature, I don't got no more scratchers! But I got lots of bright pretties! Hope you's get da stabbers for Dad soonly!"
+  end
+
+bc_bugs_buy:
+  player "Ok, I'll give you 10 bright pretties."
+  ifnot has coins 10 -> bc_bugs_poor
+  objbox chisel "You offer the 10 coins for the tools."
+  take coins 10
+  give chisel 1
+  give knife 1
+  set bc_scratchers 1
+  npc "Ok, dat's a good 'un, I got da bright pretties and you got da scratchers!"
+  end
+
+bc_bugs_poor:
+  npc "You's not got da bright pretties... I wants da bright pretties..you not get no scratchers wid'out da bright pretties."
+  end
+
+bc_bugs_no_buy:
+  player "Er, sorry, I can't give you that many..."
+  npc "Well, you not have da scratchers den!"
+  end
+
+bc_bugs_toadies:
+  player "Rantz said that you play with the 'fatsy toadies', what are they?"
+  npc "Oh we sometimes use da blower on da toadies but Dad don't let us get in da locked box no more. He, he, it was good fun making da toadies fat on da swamp gas."
+  end
+
+bc_bugs_dad_something:
+  npc "You's better talk to Dad, he might have something for you to do."
+  end
+
+bc_bugs_flavour:
+  if var bc_bugs_flavour >= 1 -> bc_bugs_flavour_said
+  roll bc_bugs_flavour 2
+  goto bc_bugs_flavour_said
+
+bc_bugs_flavour_said:
+  if var bc_bugs_flavour == 2 -> bc_bugs_cabbage
+  npc "Dad say's you's making da chompy for us! Slurp! Me's has to have equa leaves wiv mine! Chompy is our favourite yummms!"
+  end
+
+bc_bugs_cabbage:
+  npc "Dad say's you's making da chompy for us! Slurp! Me's has to have cabbage wiv mine! Chompy is our favourite yummms!"
+  end
+
+bc_bugs_thanks:
+  npc "Thanks for da chompy, it was deloverly!"
+  end
+
+bc_fycie:
+  if status quest_bigchompybirdhunting done -> bc_fycie_thanks
+  if var progress == 60 -> bc_fycie_go_talk
+  if var progress == 55 -> bc_fycie_flavour
+  if var progress == 15 -> bc_fycie_toadies
+  if var progress == 20 -> bc_fycie_toadies
+  if var progress == 5 -> bc_fycie_flufsies
+  if var progress == 0 -> bc_fycie_weird
+  npc "You's better talk to Dad, him chasey sneaky chompy."
+  end
+
+bc_fycie_weird:
+  npc "You's better talk to Dad, We not talk to wierdly 'umans."
+  end
+
+bc_fycie_flufsies:
+  if var bc_flufsies == 1 -> bc_fycie_sold_out
+  npc "Hey you Creature, I know's what you is You's a 'uman!"
+  player "That's right... and I'm making some 'stabbers' for Rantz."
+  npc "Dat's great...Dad want's to hunt da chompy... Da chompy is our bestest yumms! You needsing flufsies for stabbers, Fycie have some but I is wanting some bright pretties for em!"
+  objbox feather "Fycie shows you the flufsies...you count 25 of them."
+  player "How many 'bright pretties' do you want?"
+  npc "Mee's wants lots of bright pretties, this many! ~ Fycie quickly opens and closes her hands in front ~ ~ of you to indicate a number of bright pretties. ~ ~ It looks like she wants 50 gold coins.~"
+  menu
+    "Ok, I'll give you 50 bright pretties." -> bc_fycie_buy
+    "Er, sorry, I can't give you that many..." -> bc_fycie_no_buy
+
+bc_fycie_sold_out:
+  npc "I's sorry creature, I don't got no more flufsies! But I got lots of bright pretties! Hope you's get da stabbers for Dad soonly!"
+  end
+
+bc_fycie_buy:
+  player "Ok, I'll give you 50 bright pretties."
+  ifnot has coins 50 -> bc_fycie_poor
+  objbox feather "You offer the 50 coins for the 25 flufsies."
+  set bc_flufsies 1
+  take coins 50
+  give feather 25
+  npc "Ok, dat's a good 'un, I got da bright pretties and you got da flufsies!"
+  end
+
+bc_fycie_poor:
+  npc "You's not got da bright pretties... I wants da bright pretties..you not get no flufsies wid'out da bright pretties."
+  end
+
+bc_fycie_no_buy:
+  player "Er, sorry, I can't give you that many..."
+  npc "Well, you not have da flufsies den!"
+  end
+
+bc_fycie_toadies:
+  player "Rantz said that you play with the 'fatsy toadies', what are they?"
+  npc "Oh we sometimes is using blower on da toadies but Dad don't let us get in da locksy bocksy no more. He, he, big chuklees when make da toadies fat on da swampy gas."
+  end
+
+bc_fycie_flavour:
+  if var bc_fycie_flavour >= 1 -> bc_fycie_flavour_said
+  roll bc_fycie_flavour 2
+  goto bc_fycie_flavour_said
+
+bc_fycie_flavour_said:
+  if var bc_fycie_flavour == 2 -> bc_fycie_doogle
+  npc "Dad say's you's roastling da chompy for us! Slurp! Me's wants tomato wiv mine! Yummy, can't wait to eats it."
+  end
+
+bc_fycie_doogle:
+  npc "Dad say's you's roastling da chompy for us! Slurp! Me's wants doogle leaves wiv mine! Yummy, can't wait to eats it."
+  end
+
+bc_fycie_go_talk:
+  npc "Go talk to Dad, him chasey sneaky chompy."
+  end
+
+bc_fycie_thanks:
+  npc "Thanks for da chompy, it was deloverly!"
+  end
+
+bc_cave_enter:
+  mes "You walk through the cave entrance into a dimly lit cave."
+  tele 2647 9379 0
+  end
+
+bc_cave_exit_r:
+  tele 2630 2997 0
+  end
+
+bc_cave_exit_l:
+  mes "You walk back out of the darkness of the cave into daylight."
+  tele 2630 2997 0
+  end
+
+bc_chest_unlock:
+  ifnot var progress >= 15 -> bc_chest_ask
+  delay 1
+  if chance strength 30 254 -> bc_chest_lifted
+  mes "You strain to lift the huge rock off the chest..."
+  delay 1
+  mes "... but it's just too heavy for you."
+  mes "The experience has left you feeling temporarily weakened."
+  drain strength 1
+  end
+
+bc_chest_ask:
+  mes "Perhaps you'd better ask permission before opening this."
+  end
+
+bc_chest_lifted:
+  mes "You managed to lift the huge rock off the chest."
+  locchange chompybird_chest chompybird_chest_open 1 50
+  ifnot var progress == 15 -> end
+  set progress 20
+  end
+
+bc_chest_search:
+  if owns empty_ogre_bellows -> bc_chest_nothing
+  if owns filled_ogre_bellow3 -> bc_chest_nothing
+  if owns filled_ogre_bellow2 -> bc_chest_nothing
+  if owns filled_ogre_bellow1 -> bc_chest_nothing
+  ifnot slots >= 1 -> bc_chest_full
+  give empty_ogre_bellows 1
+  objbox empty_ogre_bellows "You take a pair of bellows."
+  end
+
+bc_chest_nothing:
+  mes "You search but find nothing in the ogre chest."
+  end
+
+bc_chest_full:
+  objbox empty_ogre_bellows "Rantz stores ogre bellows in here, but you don't have space to hold any."
+  end
+
+bc_suck:
+  if has empty_ogre_bellows -> bc_suck_empty
+  if has filled_ogre_bellow1 -> bc_suck_1
+  if has filled_ogre_bellow2 -> bc_suck_2
+  if has filled_ogre_bellow3 -> bc_suck_full
+  end
+
+bc_suck_empty:
+  delay 1
+  mes "You collect some gas from the swamp."
+  swap empty_ogre_bellows filled_ogre_bellow3
+  end
+
+bc_suck_1:
+  delay 1
+  mes "You collect some gas from the swamp."
+  swap filled_ogre_bellow1 filled_ogre_bellow3
+  end
+
+bc_suck_2:
+  delay 1
+  mes "You collect some gas from the swamp."
+  swap filled_ogre_bellow2 filled_ogre_bellow3
+  end
+
+bc_suck_full:
+  mes "These bellows are already full of swamp gas!"
+  end
+
+bc_inflate_thin:
+  delay 2
+  mes "The air seems too thin to stay in the toad."
+  mes "Perhaps you need something thicker than air."
+  end
+
+bc_inflate_with3:
+  set bc_bellows 3
+  goto bc_inflate
+
+bc_inflate_with2:
+  set bc_bellows 2
+  goto bc_inflate
+
+bc_inflate_with1:
+  set bc_bellows 1
+  goto bc_inflate
+
+bc_inflate:
+  ifnot slots >= 1 -> bc_inflate_no_space
+  ifnot has bloated_toad 3 -> bc_inflate_catch
+  delay 1
+  mes "One of your bloated toads manages to escape."
+  take bloated_toad 1
+  delay 1
+  goto bc_inflate_catch
+
+bc_inflate_no_space:
+  mes "You don't have space to carry that."
+  end
+
+bc_inflate_catch:
+  mes "You manage to catch the toad and inflate it with the swamp gas."
+  if var bc_bellows == 3 -> bc_inflate_3
+  if var bc_bellows == 2 -> bc_inflate_2
+  delay 3
+  swap filled_ogre_bellow1 empty_ogre_bellows
+  goto bc_inflate_bagged
+
+bc_inflate_3:
+  delay 3
+  swap filled_ogre_bellow3 filled_ogre_bellow2
+  goto bc_inflate_bagged
+
+bc_inflate_2:
+  delay 3
+  swap filled_ogre_bellow2 filled_ogre_bellow1
+  goto bc_inflate_bagged
+
+bc_inflate_bagged:
+  mes "You add the bloated toad to your inventory."
+  give bloated_toad 1
+  npcdel
+  end
+
+bc_toad_drop:
+  if var progress < 25 -> bc_toad_unsure
+  if status quest_bigchompybirdhunting done -> bc_toad_drop_done
+  ifnot in bc_bait -> bc_toad_far
+  if since bc_toad_at < 101 -> end
+  take bloated_toad 1
+  despawn bloated_toad
+  spawn bloated_toad here
+  stamp bc_toad_at
+  set bc_toad 0
+  mes "You carefully place the bloated toad bait."
+  queue 25 bc_toad_tick
+  ifnot var progress == 25 -> end
+  set progress 30
+  end
+
+bc_toad_unsure:
+  objbox bloated_toad "You're not sure where Rantz told you to place the bloated toad. You decide to wait and ask him where to place it."
+  end
+
+bc_toad_far:
+  mes "This is too far away for Rantz to shoot the chompy bird."
+  end
+
+bc_toad_drop_done:
+  if in bc_bait -> bc_toad_turf
+  if in bc_ogre_area -> end
+  mes "You won't attract a chompy bird this far away from the ogre area."
+  end
+
+bc_toad_turf:
+  mes "Rantz doesn't like it when you chompy hunt on his turf."
+  mes "But you can hunt for chompys in the rest of the ogre area."
+  end
+
+bc_toad_tick:
+  if var bc_toad >= 10 -> bc_toad_rolled
+  roll bc_toad_chance 5
+  ifnot var bc_toad_chance == 1 -> bc_toad_rolled
+  add bc_toad 10
+  spawn chompybird 2636 2966 0
+  if var progress == 30 -> bc_chompy_landed
+  goto bc_chompy_rantz
+
+bc_chompy_landed:
+  set progress 35
+  goto bc_chompy_rantz
+
+bc_chompy_rantz:
+  ifnot var progress < 45 -> bc_toad_rolled
+  queue 20 bc_rantz_sees
+  goto bc_toad_rolled
+
+bc_toad_rolled:
+  if var bc_toad == 3 -> bc_toad_explode
+  if var bc_toad == 13 -> bc_toad_explode
+  add bc_toad 1
+  queue 25 bc_toad_tick
+  end
+
+bc_toad_explode:
+  despawn bloated_toad
+  ifnot in bc_bait -> end
+  mes "You're hit by bits of exploding toad!"
+  damage 1
+  end
+
+bc_rantz_sees:
+  ifnot npc_near rantz 19 -> end
+  mes "Rantz: Hey, dere's da chompy, I's gonna shoot it."
+  queue 5 bc_rantz_shot
+  end
+
+bc_rantz_shot:
+  ifnot npc_near rantz 19 -> end
+  mes "Rantz keeps missing the chompy bird..."
+  mes "Rantz: Grrr...de'ese arrows are rubbish."
+  ifnot var progress < 40 -> end
+  set progress 40
+  end
+
+bc_toad_release:
+  take bloated_toad 1
+  mes "You release the toad and see it hop off into the distance."
+  end
+
+bc_toad_release_all:
+  if has bloated_toad 2 -> bc_toad_release_many
+  take bloated_toad all
+  mes "You release the toad and see it hop off into the distance."
+  end
+
+bc_toad_release_many:
+  take bloated_toad all
+  mes "You release the toads and see them hop off into the distance."
+  end
+
+bc_chompy_hit:
+  if worn ogre_bow -> bc_chompy_hit_bow
+  if wields_only bc_ogre_bow -> bc_chompy_unarmed
+  ifnot hitstyle ranged -> bc_chompy_melee
+  nohit
+  mes "Your ranged weapon isn't powerful enough to hurt the Chompy bird."
+  end
+
+bc_chompy_unarmed:
+  nohit
+  mes "You'll need a weapon to try and attack this beast."
+  end
+
+bc_chompy_melee:
+  nohit
+  mes "The Chompy Bird is too quick for your melee weapon."
+  end
+
+bc_chompy_hit_bow:
+  if worn ogre_arrow -> end
+  nohit
+  mes "You can't use that ammo with your bow."
+  end
+
+bc_chompy_die:
+  spawn chompybird_dead there
+  ifnot var progress == 45 -> end
+  set progress 50
+  end
+
+bc_chompy_pluck:
+  mes "You start plucking the chompy bird."
+  delay 1
+  drop raw_chompy 1
+  drop bones 1
+  roll bc_feathers 20
+  add bc_feathers 9
+  give_var feather bc_feathers
+  despawn chompybird_dead
+  end
+
+bc_season_held:
+  mesbox "You can only add ingredients when you're cooking a chompy bird. Ensure you have the seasonings you want to use in your inventory when cooking the chompy bird and you will use them automatically when cooking."
+  end
+
+bc_spit:
+  ifnot stat cooking >= 30 -> bc_spit_level
+  if status quest_bigchompybirdhunting done -> bc_spit_offquest
+  if var progress == 60 -> bc_spit_cooked
+  if var progress == 55 -> bc_cook
+  ifnot npc_near rantz 10 -> bc_spit_permission
+  if var progress == 50 -> bc_spit_doin
+  npc rantz_pre_quest "Hey, you..leave dat alone! You need to get da chompy before use dat."
+  end
+
+bc_spit_level:
+  mes "You need a cooking level of 30 to use the spit roast."
+  end
+
+bc_spit_permission:
+  mes "Perhaps you'd better get permission before you use this?"
+  end
+
+bc_spit_doin:
+  npc rantz_pre_quest "Hey, what' you's doin?"
+  goto bc_rantz_show_chompy
+
+bc_spit_cooked:
+  ifnot has cooked_s_chompy -> bc_cook
+  if npc_near rantz 10 -> bc_rantz_hand
+  end
+
+bc_cook:
+  if var bc_bugs_flavour == 0 -> bc_cook_ask_bugs
+  if var bc_fycie_flavour == 0 -> bc_cook_ask_fycie
+  if var bc_rantz_flavour == 2 -> bc_cook_o
+  if var bc_bugs_flavour == 2 -> bc_cook_pc
+  if var bc_fycie_flavour == 2 -> bc_cook_ped
+  goto bc_cook_pet
+
+bc_cook_pc:
+  if var bc_fycie_flavour == 2 -> bc_cook_pcd
+  goto bc_cook_pct
+
+bc_cook_o:
+  if var bc_bugs_flavour == 2 -> bc_cook_oc
+  if var bc_fycie_flavour == 2 -> bc_cook_oed
+  goto bc_cook_oet
+
+bc_cook_oc:
+  if var bc_fycie_flavour == 2 -> bc_cook_ocd
+  goto bc_cook_oct
+
+bc_cook_ask_bugs:
+  mesbox "You need to find what Bugs wants on the chompy bird before you can cook it."
+  end
+
+bc_cook_ask_fycie:
+  mesbox "You need to find what Fycie wants with her chompy bird before you can cook it."
+  end
+
+bc_cook_pet:
+  ifnot has potato & has equa_leaves & has tomato -> bc_cook_pet_missing
+  take potato 1
+  take equa_leaves 1
+  take tomato 1
+  goto bc_cook_place
+bc_cook_pet_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted potato. Fycie wanted tomato. Bugs wanted equa leaves."
+  end
+
+bc_cook_ped:
+  ifnot has potato & has equa_leaves & has doogleleaves -> bc_cook_ped_missing
+  take potato 1
+  take equa_leaves 1
+  take doogleleaves 1
+  goto bc_cook_place
+bc_cook_ped_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted potato. Fycie wanted doogle leaves. Bugs wanted equa leaves."
+  end
+
+bc_cook_pct:
+  ifnot has potato & has cabbage & has tomato -> bc_cook_pct_missing
+  take potato 1
+  take cabbage 1
+  take tomato 1
+  goto bc_cook_place
+bc_cook_pct_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted potato. Fycie wanted tomato. Bugs wanted cabbage."
+  end
+
+bc_cook_pcd:
+  ifnot has potato & has cabbage & has doogleleaves -> bc_cook_pcd_missing
+  take potato 1
+  take cabbage 1
+  take doogleleaves 1
+  goto bc_cook_place
+bc_cook_pcd_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted potato. Fycie wanted doogle leaves. Bugs wanted cabbage."
+  end
+
+bc_cook_oet:
+  ifnot has onion & has equa_leaves & has tomato -> bc_cook_oet_missing
+  take onion 1
+  take equa_leaves 1
+  take tomato 1
+  goto bc_cook_place
+bc_cook_oet_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted onion. Fycie wanted tomato. Bugs wanted equa leaves."
+  end
+
+bc_cook_oed:
+  ifnot has onion & has equa_leaves & has doogleleaves -> bc_cook_oed_missing
+  take onion 1
+  take equa_leaves 1
+  take doogleleaves 1
+  goto bc_cook_place
+bc_cook_oed_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted onion. Fycie wanted doogle leaves. Bugs wanted equa leaves."
+  end
+
+bc_cook_oct:
+  ifnot has onion & has cabbage & has tomato -> bc_cook_oct_missing
+  take onion 1
+  take cabbage 1
+  take tomato 1
+  goto bc_cook_place
+bc_cook_oct_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted onion. Fycie wanted tomato. Bugs wanted cabbage."
+  end
+
+bc_cook_ocd:
+  ifnot has onion & has cabbage & has doogleleaves -> bc_cook_ocd_missing
+  take onion 1
+  take cabbage 1
+  take doogleleaves 1
+  goto bc_cook_place
+bc_cook_ocd_missing:
+  mesbox "You don't have all the ingredients yet to cook the chompy bird for the ogre family."
+  mesbox "Remember what the Ogre family wanted? Rantz wanted onion. Fycie wanted doogle leaves. Bugs wanted cabbage."
+  end
+
+bc_cook_place:
+  mes "You carefully place the chompy bird on the spit-roast."
+  take raw_chompy 1
+  delay 1
+  goto bc_cook_roll
+
+bc_cook_roll:
+  ifnot chance cooking 200 255 -> bc_cook_burn
+  mes "You add the other ingredients and cook the food."
+  set progress 60
+  delay 1
+  mes "Eventually the chompy is cooked."
+  give cooked_s_chompy 1
+  xp cooking 14.2
+  delay 1
+  if var bc_rantz_flavour == 2 -> bc_cooked_o
+  if var bc_bugs_flavour == 2 -> bc_cooked_pc
+  if var bc_fycie_flavour == 2 -> bc_cooked_ped
+  objbox cooked_s_chompy "You use the potato, tomato and the equa leaves with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cooked_ped:
+  objbox cooked_s_chompy "You use the potato, doogle leaves and the equa leaves with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cooked_pc:
+  if var bc_fycie_flavour == 2 -> bc_cooked_pcd
+  objbox cooked_s_chompy "You use the potato, tomato and the cabbage with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cooked_pcd:
+  objbox cooked_s_chompy "You use the potato, doogle leaves and the cabbage with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cooked_o:
+  if var bc_bugs_flavour == 2 -> bc_cooked_oc
+  if var bc_fycie_flavour == 2 -> bc_cooked_oed
+  objbox cooked_s_chompy "You use the onion, tomato and the equa leaves with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cooked_oed:
+  objbox cooked_s_chompy "You use the onion, doogle leaves and the equa leaves with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cooked_oc:
+  if var bc_fycie_flavour == 2 -> bc_cooked_ocd
+  objbox cooked_s_chompy "You use the onion, tomato and the cabbage with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cooked_ocd:
+  objbox cooked_s_chompy "You use the onion, doogle leaves and the cabbage with the chompy bird to make a seasoned chompy."
+  end
+
+bc_cook_burn:
+  mes "You accidentally burn the chompy."
+  delay 1
+  give ruined_chompy 1
+  delay 1
+  end
+
+bc_spit_offquest:
+  mes "You carefully place the chompy bird on the spit-roast."
+  take raw_chompy 1
+  delay 1
+  ifnot chance cooking 200 255 -> bc_cook_burn
+  mes "You start to cook the chompy... it takes some time."
+  delay 1
+  mes "Eventually the chompy is cooked."
+  give cooked_chompy 1
+  xp cooking 14
+  end

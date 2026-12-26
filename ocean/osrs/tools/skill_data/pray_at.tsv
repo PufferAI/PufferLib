@@ -1,0 +1,19 @@
+# altar	loc gamevals (; separated)	Prayer points above the level	quest done first (OSRS_QUEST_ suffix, - none)	source
+saradomin	altar;fai_varrock_church_altar;altarv2;slug2_altar_saradomin;hosidius_altar;gh_altar;shayzien_church_altar	0	-	wiki Altar/Locations, Altar (Saradomin): Pray or Pray-at recharges Prayer; LostCity altar.rs2 pray_at_altar(stat_base(prayer))
+chaos	thrantaxaltar;chaosaltar	0	-	wiki Altar/Locations, Chaos altar (Prayer)
+guthix	guthix_altar	0	-	wiki Altar/Locations, Altar of Guthix (Taverley stone circle)
+zamorak	slp_church_altar	0	-	wiki Altar/Locations, Altar of Zamorak (Slepe church)
+seren	elf_village_altar	0	-	wiki Altar/Locations, Altar (Seren)
+sophanem	contact_high_priest_temple_altar	0	-	wiki Altar/Locations, Altar (Sophanem) (Great Temple)
+voyage	regicide_voyage_temple_altar	0	-	wiki Altar/Locations, Altar (Saradomin) (Well of Voyage)
+kourend	arceuus_altar;lovakengj_altar;tox_xerician_altar	0	-	wiki Altar/Locations, Altar (Arceuus), Altar (Lovakengj), Altar (Xeric)
+myths_guild	ds2_guild_altar	0	-	wiki Altar/Locations, Altar (Myths' Guild)
+ferox	wildy_hub_altar	0	-	wiki Altar/Locations, Altar (Ferox Enclave)
+clan_hall	clan_medieval_altar	0	-	wiki Altar/Locations, Altar (Clan Hall)
+forthos	hosdun_sun_altar_broken	0	-	wiki Altar/Locations, Broken sun altar
+varlamore	altar_talkasti01	0	-	wiki Altar/Locations, Altar (Varlamore) (Tal Teklan temple)
+marimbo	mm_gorillastatue1	0	-	wiki Altar/Locations, Gorilla Statue (Temple of Marimbo)
+woodcutting_guild	wcguild_shrine	0	-	wiki Altar/Locations, Shrine (Woodcutting Guild)
+monastery	monks_altar	2	-	wiki Altar (Edgeville Monastery): +2 above the level; LostCity prayer_guild.rs2 pray_at_altar(stat_base(prayer) + 2)
+nature_grotto	druidic_spirit_grotto_naturealtar	2	NATURESPIRIT	wiki Altar/Locations, Altar of nature: requires Nature Spirit, 2 extra prayer points
+tribal_statue	tbwt_tribal_statue	0	TAIBWOWANNAITRIO	wiki Altar/Locations, Tribal Statue: requires Tai Bwo Wannai Trio

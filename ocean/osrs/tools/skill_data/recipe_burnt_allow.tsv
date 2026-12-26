@@ -1,0 +1,3 @@
+# wiki recipe key (page|subtxt)	source
+# A deliberate burn the recipes keep: the "output is a burnt obj" exclusion lets these through.
+Burnt jogre bones|Furnace	lostcity tbwt_jogre_bones.rs2 tbwt_smelt_jogre_bones: jogre bones placed in a furnace come out burnt for 25 Cooking xp (stat_advance 250); wiki bucket recipe Burnt jogre bones|Furnace: Cooking 1, 25 xp, 3 ticks

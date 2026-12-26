@@ -1,0 +1,1895 @@
+# Recruitment Drive. Dialogue: wiki Transcript:Recruitment Drive and Transcript:Sir Tiffy Cashien.
+# Mechanics: wiki Recruitment Drive, Sir Leye (2022 update: unarmed or steel warhammer, bladed weapons fail),
+# Sir Tiffy Cashien (Initiate Temple Knight Armoury shop, Gaze of Saradomin Falador respawn).
+# Progress (varbit rd_main, varp 496 bits 0..2): 0 unstarted, 1 started/testing, 2 done (cache endstate).
+# Prerequisites: Black Knights' Fortress, Druidic Ritual (cache row).
+# Rewards: 1 QP, 1000.5 Prayer/Herblore/Agility XP (cache row), 3,000 coins, Initiate sallet (basic_tk_helm).
+# Shared NPC: black_knights_fortress.qst hands off Sir Amik Varze to rd_amik once Black Knights' Fortress is done.
+# Future hooks: Wanted! and The Slug Menace plug into rd_tiffy_jobs / rd_amik_done.
+quest quest_recruitmentdrive
+world rd_metal_spade vial_empty ashes
+reward coins 3000
+reward basic_tk_helm 1
+export falador_spawn falador_spawn
+
+var rd_stage 3
+var rd_cur_room 3
+var rd_seq 3
+var rd_statue_ans 4
+var rd_tinley_wait 2
+var rd_ren_word 3
+var rd_ren_clue 2
+var rd_hynn_riddle 3
+var rd_r6_book 1
+var rd_r6_magnet 1
+var rd_r6_knife 1
+var rd_r6_tin 1
+var rd_r6_chisel 1
+var rd_r6_wire 1
+var rd_r6_shears 1
+var rd_r6_door_copsulph 1
+var rd_r6_door_water 1
+
+area rd_r1_from 2483 4968 2490 4976 0
+area rd_r1_to 2472 4968 2477 4976 0
+area rd_r2_area 2446 4975 2460 4983 0
+area rd_r3_area 2455 4960 2464 4967 0
+area rd_r4_area 2471 4953 2481 4959 0
+area rd_r6_west 2467 4936 2477 4944 0
+
+# Sir Tiffy Cashien & Initiate harness
+on talk rd_teleporter_guy -> rd_tiffy
+on opheld basic_tk_pack_yellow "Unpack" -> rd_unpack_harness
+
+# Entrance portals (quit early, reset progress and return to Falador Park)
+on oploc rd_portal_room1_entrance "Use" -> rd_r1_quit
+on oploc rd_portal_room2_entrance "Use" -> rd_r2_quit
+on oploc rd_portal_room3_entrance "Use" -> rd_r3_quit
+on oploc rd_portal_room4_entrance "Use" -> rd_r4_quit
+on oploc rd_portal_room5_entrance "Use" -> rd_r5_quit
+on oploc rd_portal_room6_entrance "Use" -> rd_r6_quit
+on oploc rd_portal_room7_entrance "Use" -> rd_r7_quit
+
+# Exit portals
+on oploc rd_portal_room1_exit "Use" -> rd_r1_exit
+on oploc rd_portal_room2_exit "Use" -> rd_r2_exit
+on oploc rd_portal_room3_exit "Use" -> rd_r3_exit
+on oploc rd_portal_room4_exit "Use" -> rd_r4_exit
+on oploc rd_portal_room5_exit "Use" -> rd_r5_exit
+on oploc rd_portal_room6_exit "Use" -> rd_r6_exit
+on oploc rd_portal_room7_exit "Use" -> rd_r7_exit
+
+# Room 1: Sir Spishyus (Fox, Chicken, Grain)
+on talk rd_observer_room_1 -> rd_r1_talk
+on oploc rd_room1_exitdoor "Open" -> rd_r1_exit
+on oploc rd_fox_normal "Pick-up" -> rd_r1_pick_fox
+on oploc rd_chicken_normal "Pick-up" -> rd_r1_pick_chicken
+on oploc rd_sack_full "Pick-up" -> rd_r1_pick_grain
+on opheld rd_fox "Drop" -> rd_r1_drop_fox
+on opheld rd_chicken "Drop" -> rd_r1_drop_chicken
+on opheld rd_sack "Drop" -> rd_r1_drop_grain
+on oploc rd_bridge_left "Cross" -> rd_r1_cross_left
+on oploc rd_bridge_right "Cross" -> rd_r1_cross_right
+
+# Room 2: Lady Table (Missing Statue)
+on talk rd_observer_room_2 -> rd_r2_talk
+on oploc rd_room2_exitdoor "Open" -> rd_r2_exit
+on oploc rd_2b "Touch" -> rd_r2_touch_1
+on oploc rd_2s "Touch" -> rd_r2_touch_2
+on oploc rd_2g "Touch" -> rd_r2_touch_3
+on oploc rd_1b "Touch" -> rd_r2_touch_4
+on oploc rd_1s "Touch" -> rd_r2_touch_5
+on oploc rd_1g "Touch" -> rd_r2_touch_6
+on oploc rd_4g "Touch" -> rd_r2_touch_7
+on oploc rd_4s "Touch" -> rd_r2_touch_8
+on oploc rd_4b "Touch" -> rd_r2_touch_9
+on oploc rd_3b "Touch" -> rd_r2_touch_10
+on oploc rd_3s "Touch" -> rd_r2_touch_11
+on oploc rd_3g "Touch" -> rd_r2_touch_12
+
+# Room 3: Sir Kuam Ferentse & Sir Leye
+on talk rd_observer_room_3 -> rd_r3_talk
+on talk rd_combat_npc_room_3 -> rd_r3_leye_talk
+on kill rd_combat_npc_room_3 -> rd_r3_leye_kill
+on oploc rd_room3_exitdoor "Open" -> rd_r3_exit
+
+# Room 4: Sir Tinley (Patience)
+on talk rd_observer_room_4 -> rd_r4_talk
+on oploc rd_room4_exitdoor "Open" -> rd_r4_exit
+on opobj rd_hourglass "Take" -> rd_r4_hourglass
+
+# Room 5: Sir Ren Itchood (Combination Lock)
+on talk rd_observer_room_5 -> rd_r5_talk
+on oploc rd_room5_exitdoor "Open" -> rd_r5_exit
+
+# Room 6: Miss Cheevers (Alchemy Escape)
+on talk rd_observer_room_6 -> rd_r6_talk
+on oploc rd_room6_exitdoor "Open" -> rd_r6_exit
+on useloc rd_puzzleroom_key rd_room6_exitdoor -> rd_r6_exit
+on oploc rd_bookshelf_old_tall "Search" -> rd_r6_book_1
+on oploc rd_bookshelf_old_tall2 "Search" -> rd_r6_book_2
+on oploc rd_bookshelf_old_tall3 "Search" -> rd_r6_book_3
+on oploc rd_bookshelf_old_tall4 "Search" -> rd_r6_book_empty
+on opheld rd_chem_book "Read" -> rd_r6_read_notes
+on opheld rd_nitorus_oxide "Open" -> rd_r6_open_n2o
+on oploc rd_shelves_chemicals_1 "Search" -> rd_r6_shelf_1
+on oploc rd_shelves_chemicals_2 "Search" -> rd_r6_shelf_2
+on oploc rd_shelves_chemicals_3 "Search" -> rd_r6_shelf_3
+on oploc rd_shelves_chemicals_4 "Search" -> rd_r6_shelf_4
+on oploc rd_shelves_chemicals_5 "Search" -> rd_r6_shelf_5
+on oploc rd_shelves_chemicals_6 "Search" -> rd_r6_shelf_6
+on oploc rd_shelves_chemicals_7 "Search" -> rd_r6_shelf_7
+on oploc rd_shelves_chemicals_8 "Search" -> rd_r6_shelf_8
+on oploc rd_large_crate "Search" at 2476 4943 0 -> rd_r6_crate_tin
+on oploc rd_large_crate "Search" -> rd_r6_crate_empty
+on oploc rd_large_crates "Search" at 2476 4937 0 -> rd_r6_crate_chisel
+on oploc rd_large_crates "Search" -> rd_r6_crate_empty
+on oploc rd_small_crates "Search" at 2475 4943 0 -> rd_r6_crate_wire
+on oploc rd_small_crates "Search" -> rd_r6_crate_empty
+on oploc rd_chest_closed "Open" -> rd_r6_chest_open
+on oploc rd_chest_open "Search" -> rd_r6_chest_search
+on oploc rd_chest_open "Close" -> rd_r6_chest_close
+on useloc rd_metal_spade rd_wooden_table_bunsen_burner -> rd_r6_burn_spade
+on oploc rd_stone_door_basic "Study" -> rd_r6_stone_study
+on useloc rd_metal_spade_no_handle rd_stone_door_basic -> rd_r6_stone_spade
+on useloc rd_cupric_sulphate rd_stone_door_spade -> rd_r6_stone_copsulph
+on useloc rd_dihydrogen_monoxide rd_stone_door_spade -> rd_r6_stone_water
+on useloc rd_acetic_acid rd_stone_door_spade -> rd_r6_stone_wrong_vial
+on useloc rd_sodium_chloride rd_stone_door_spade -> rd_r6_stone_wrong_vial
+on oploc rd_stone_door_spade "Pull-spade" -> rd_r6_stone_pull
+on oploc rd_stone_door_opened "Walk-through" -> rd_r6_stone_walk
+on useheld rd_tin rd_gypsum -> rd_r6_tin_gypsum
+on useheld rd_tin rd_dihydrogen_monoxide -> rd_r6_tin_water
+on useheld rd_tin_of_crap_empty rd_dihydrogen_monoxide -> rd_r6_tin_mix_water
+on useheld rd_tin_of_crap_empty rd_gypsum -> rd_r6_tin_mix_gypsum
+on useloc rd_tinfull rd_key_chained -> rd_r6_key_imprint
+on useheld rd_keymould rd_tin_ore_powder -> rd_r6_mould_tin
+on useheld rd_keymould rd_copper_ore_powder -> rd_r6_mould_copper
+on useheld rd_full_keymould_tin rd_copper_ore_powder -> rd_r6_mould_both_from_tin
+on useheld rd_full_keymould_copper rd_tin_ore_powder -> rd_r6_mould_both_from_copper
+on useloc rd_full_keymould_unheated rd_wooden_table_bunsen_burner -> rd_r6_heat_mould
+on useheld rd_full_keymould_complete rd_chisel -> rd_r6_prise_key
+on useheld rd_full_keymould_complete rd_wire -> rd_r6_prise_key
+on useheld rd_full_keymould_complete rd_knife -> rd_r6_prise_key
+
+# Room 7: Ms. Hynn Terprett (Riddles)
+on talk rd_observer_room_7 -> rd_r7_talk
+on oploc rd_room7_exitdoor "Open" -> rd_r7_exit
+
+# ---------- Sir Amik Varze (handed off from black_knights_fortress.qst) ----------
+
+rd_amik:
+  if status quest_recruitmentdrive done -> rd_amik_done
+  if var progress >= 1 -> rd_amik_started
+  player "Hello Sir Amik."
+  npc "Hello, friend!"
+  player "Do you have any other quests for me to do?"
+  ifnot status quest_druidicritual done -> rd_amik_no_req
+  npc "Quests, eh? Well, I don't have anything on the go at the moment, but there is an organisation that is always looking for capable adventurers to assist them."
+  npc "Your excellent work sorting out those Black Knights means I will happily write you a letter of recommendation."
+  npc "Would you like me to put your name forwards to them?"
+  menu "Start the Recruitment Drive quest?"
+    "Yes." -> rd_amik_accept
+    "No." -> rd_amik_decline
+
+rd_amik_no_req:
+  npc "Nothing I can think of at the moment..."
+  mesbox "You do not meet all of the requirements to start the Recruitment Drive quest."
+  end
+
+rd_amik_accept:
+  player "Sure thing Sir Amik, sign me up!"
+  set progress 1
+  npc "Erm, well, this is a little embarrassing, I already HAVE put you forward as a potential member."
+  npc "They are called the Temple Knights, and you are to meet Sir Tiffy Cashien in Falador park for testing immediately."
+  player "Okey dokey, I'll go do that then."
+  end
+
+rd_amik_decline:
+  player "No thanks, that doesn't sound like the kind of thing that would interest me..."
+  npc "As you wish adventurer, let's say no more about it."
+  end
+
+rd_amik_started:
+  player "Hello Sir Amik."
+  npc "Hello, friend!"
+  player "Do you have any other quests for me to do?"
+  npc "No, I am afraid not. I suggest you go meet Sir Tiffy in Falador Park, he will be expecting you."
+  end
+
+rd_amik_done:
+  if status quest_wanted started -> wnt_amik
+  npc "Hello, friend!"
+  npc "Well done on passing the Temple Knights' recruitment tests. Speak to Sir Tiffy in Falador Park if you need anything from them."
+  end
+
+# ---------- Sir Tiffy Cashien ----------
+
+rd_tiffy:
+  if var rd_cur_room != 0 -> end
+  if status quest_recruitmentdrive done -> rd_tiffy_done
+  if var progress == 0 -> rd_tiffy_before
+  if var rd_stage >= 5 -> rd_tiffy_finish
+  if var rd_spoke_to_tiffy == 1 -> rd_tiffy_again
+  player "Sir Amik Varze sent me to meet you here for some sort of testing...?"
+  npc "Ah, adventurer! Amik told me all about you, dontchaknow! Spiffing job you did with the old Black Knights there, absolutely first class."
+  player "...thanks, I think."
+  npc "Well, a top-notch fellow like yourself is just the right sort we've been seeking for our organisation."
+  goto rd_tiffy_menu
+
+rd_tiffy_before:
+  player "Hello."
+  npc "What ho! Spiffing day for a walk in the park, what?"
+  player "...spiffing?"
+  npc "Absolutely, top-hole! Well, can't stay and chat all day, dontchaknow! Ta-ta for now!"
+  player "Erm... goodbye."
+  end
+
+rd_tiffy_menu:
+  menu "Select an Option"
+    "Testing...?" -> rd_tiffy_testing
+    "Organisation...?" -> rd_tiffy_org
+    "Yes, let's go!" -> rd_tiffy_go
+    "No, I've changed my mind." -> rd_tiffy_no
+
+rd_tiffy_testing:
+  player "...testing? What exactly do you mean by testing?"
+  npc "Jolly bad show! Varze was supposed to have informed you about all this before sending you here!"
+  npc "It's a test of wits, what? I'll take you to our secret training grounds, and you will have to pass through a series of five separate intelligence tests to prove you're our sort of adventurer."
+  npc "The simple rules are: No items or equipment to be brought with you. Each room is a self contained puzzle. You may quit at any time."
+  npc "Of course, if you quit a room, then all your progress up to that point will be cleared, and you'll have to start again from scratch."
+  npc "Our organisation manages to filter all the top-notch adventurers this way. So, are you ready to go?"
+  goto rd_tiffy_menu
+
+rd_tiffy_org:
+  player "This organisation you keep mentioning... Perhaps you could tell me a little about it?"
+  npc "Oh, that Amik! Jolly bad form, did he not tell you anything that he was supposed to?"
+  npc "I represent the Temple Knights. We are the premier order of Knights in Asgarnia, if not the world. Saradomin himself personally founded our order centuries ago, and we answer only to him."
+  npc "Anyway, this is why we keep our organisation shrouded in secrecy, and why we demand such rigorous testing for all potential recruits. Speaking of which, are you ready to begin your testing?"
+  goto rd_tiffy_menu
+
+rd_tiffy_again:
+  npc "Ah, what ho! Back for another go at the old testing, what?"
+  menu "Select an Option"
+    "Yes, let's go!" -> rd_tiffy_go
+    "No, I've changed my mind." -> rd_tiffy_no
+
+rd_tiffy_no:
+  player "Well... I don't know... This doesn't really sound like my kind of thing..."
+  npc "Well, it takes all sorts to make the world spin, what? Should you change your mind, you come back and let me know, what?"
+  end
+
+rd_tiffy_go:
+  player "Yeah, this sounds right up my street. Let's go!"
+  ifnot empty -> rd_tiffy_not_empty
+  set rd_spoke_to_tiffy 1
+  npc "Jolly good show! Now, the training grounds location is a secret so..."
+  npc "Here we go! Mind your head!"
+  npc "Oops, ignore the smell! Nearly there!"
+  npc "And... Here we are! Best of luck!"
+  set rd_stage 0
+  set rd_room1_complete 0
+  set rd_room2_complete 0
+  set rd_room3_complete 0
+  set rd_room4_complete 0
+  set rd_room5_complete 0
+  set rd_room6_complete 0
+  set rd_room7_complete 0
+  roll rd_seq 6
+  goto rd_dispatch_stage
+
+rd_tiffy_not_empty:
+  npc "Well, bad luck old bean, you'll need to have a completely empty inventory and you can't be wearing any equipment before we can accurately test you."
+  npc "Don't want people cheating by smuggling stuff in, what?"
+  npc "Come and see me again after you've been to the old bank to drop your stuff off, what?"
+  end
+
+rd_tiffy_finish:
+  player "I believe I've managed to pass the tests!"
+  npc rd_teleporter_guy "Oh, jolly well done! Your performance will need to be evaluated by Sir Vey personally, but I don't think it's going too far ahead of myself to welcome you to the team!"
+  complete
+  mes "Your respawn point has been left alone, but you can now speak to Sir Tiffy to change it to Falador."
+  end
+
+rd_tiffy_done:
+  if var wanted_main >= 1 & var wanted_main <= 10 -> wnt_tiffy_active
+  if var slug2_main >= 1 & var slug2_main <= 13 -> smn_tiffy_active
+  npc "What ho! Jolly good show on the old training grounds thingy, what?"
+  goto rd_tiffy_done_menu
+
+rd_tiffy_done_menu:
+  menu "Select an option"
+    "Do you have any jobs for me yet?" -> rd_tiffy_jobs
+    "Can you explain the Gaze of Saradomin to me?" -> rd_tiffy_gaze
+    "Can I buy some armour?" -> rd_tiffy_shop
+    "Can I switch respawns please?" -> rd_tiffy_respawn
+    "Goodbye." -> rd_tiffy_bye
+
+rd_tiffy_jobs:
+  ifnot status quest_wanted done -> wnt_tiffy_start
+  ifnot status quest_slugmenace done -> smn_tiffy_start
+  player "Do you have any jobs for me yet?"
+  npc "Not just yet old bean, we are still collating intelligence on Mother Mallum. Report back later, what?"
+  goto rd_tiffy_done_menu
+
+rd_tiffy_jobs_wait:
+  player "Do you have any jobs for me yet?"
+  npc "Sorry old bean, we are still waiting on the paperwork from Sir Vey Lance. Feel free to check back later."
+  goto rd_tiffy_done_menu
+
+rd_tiffy_gaze:
+  player "I don't really understand this 'Gaze of Saradomin' thing... Do you think you could explain what it does for me?"
+  npc "Certainly! As you know, we Temple Knights are personally favoured by Saradomin himself."
+  npc "He watches over each of us, and when we die he catches us as we fall, and ensures we arrive back at Falador castle safe and sound."
+  npc "Was there something else you wanted to ask good old Tiffy?"
+  goto rd_tiffy_done_menu
+
+rd_tiffy_shop:
+  player "Can I buy some armour?"
+  if status quest_slugmenace done -> smn_tiffy_shop
+  npc "Of course old bean. I can sell you up to Initiate level items only I'm afraid."
+  openshop
+  end
+
+rd_tiffy_respawn:
+  player "Can I switch respawns, please?"
+  if var falador_spawn == 1 -> rd_tiffy_to_lumbridge
+  npc "Ah, so you'd like to respawn in Falador, the good old homestead! Are you sure?"
+  menu "Select an option"
+    "Yes, I want to respawn in Falador." -> rd_tiffy_set_falador
+    "Actually, no thanks. I like my respawn point." -> rd_tiffy_keep_respawn
+
+rd_tiffy_set_falador:
+  player "Yes, I want to respawn in Falador."
+  set falador_spawn 1
+  npc "Top-hole, what? Good old Fally is definitely the hot-spot nowadays!"
+  end
+
+rd_tiffy_to_lumbridge:
+  npc "What? You're saying you want to respawn in Lumbridge? Are you sure?"
+  menu "Select an option"
+    "Yes, I want to respawn in Lumbridge." -> rd_tiffy_set_lumbridge
+    "Actually, no thanks. I like my respawn point." -> rd_tiffy_keep_respawn
+
+rd_tiffy_set_lumbridge:
+  player "Yes, I want to respawn in Lumbridge."
+  set falador_spawn 0
+  npc "Why anyone would want to visit that smelly little swamp village of oiks is quite beyond me, I'm afraid, but the deed is done now."
+  end
+
+rd_tiffy_keep_respawn:
+  player "Actually, no thanks. I like my respawn point."
+  npc "As you wish, what? Ta-ta for now."
+  end
+
+rd_tiffy_bye:
+  player "Well, see you around Tiffy."
+  npc "Ta-ta for now, old bean!"
+  end
+
+# ---------- Initiate harness unpack ----------
+
+rd_unpack_harness:
+  if slots < 2 -> rd_unpack_no_space
+  take basic_tk_pack_yellow 1
+  give basic_tk_helm 1
+  give basic_tk_body 1
+  give basic_tk_legs 1
+  mes "You unpack the initiate harness."
+  end
+
+rd_unpack_no_space:
+  mes "You need at least two free inventory slots to unpack this harness."
+  end
+
+# ---------- Shared 5-room dispatch and failure return ----------
+# 6 balanced 5-room sequences (all include Room 3 Sir Leye, each other room appears in 4 of 6):
+# seq 1: 3 -> 1 -> 5 -> 7 -> 6
+# seq 2: 2 -> 4 -> 3 -> 5 -> 7
+# seq 3: 4 -> 6 -> 2 -> 3 -> 1
+# seq 4: 7 -> 2 -> 1 -> 4 -> 3
+# seq 5: 5 -> 7 -> 6 -> 2 -> 3
+# seq 6: 1 -> 3 -> 4 -> 6 -> 5
+
+rd_fail_common:
+  set rd_stage 0
+  set rd_cur_room 0
+  set rd_room1_complete 0
+  set rd_room2_complete 0
+  set rd_room3_complete 0
+  set rd_room4_complete 0
+  set rd_room5_complete 0
+  set rd_room6_complete 0
+  set rd_room7_complete 0
+  tele 2997 3374 0
+  npc rd_teleporter_guy "Oh, jolly bad luck, what? Not quite the brainbox you thought you were, eh?"
+  npc rd_teleporter_guy "Well, never mind! You have an open invitation to join our organisation, so when you're feeling a little smarter, come back and talk to me again!"
+  end
+
+rd_advance:
+  add rd_stage 1
+  if var rd_stage >= 5 -> rd_all_done
+  goto rd_dispatch_stage
+
+rd_all_done:
+  set rd_cur_room 0
+  tele 2996 3375 0
+  goto rd_tiffy_finish
+
+rd_dispatch_stage:
+  if var rd_seq == 2 -> rd_seq_2
+  if var rd_seq == 3 -> rd_seq_3
+  if var rd_seq == 4 -> rd_seq_4
+  if var rd_seq == 5 -> rd_seq_5
+  if var rd_seq == 6 -> rd_seq_6
+  if var rd_stage == 0 -> rd_enter_3
+  if var rd_stage == 1 -> rd_enter_1
+  if var rd_stage == 2 -> rd_enter_5
+  if var rd_stage == 3 -> rd_enter_7
+  goto rd_enter_6
+
+rd_seq_2:
+  if var rd_stage == 0 -> rd_enter_2
+  if var rd_stage == 1 -> rd_enter_4
+  if var rd_stage == 2 -> rd_enter_3
+  if var rd_stage == 3 -> rd_enter_5
+  goto rd_enter_7
+
+rd_seq_3:
+  if var rd_stage == 0 -> rd_enter_4
+  if var rd_stage == 1 -> rd_enter_6
+  if var rd_stage == 2 -> rd_enter_2
+  if var rd_stage == 3 -> rd_enter_3
+  goto rd_enter_1
+
+rd_seq_4:
+  if var rd_stage == 0 -> rd_enter_7
+  if var rd_stage == 1 -> rd_enter_2
+  if var rd_stage == 2 -> rd_enter_1
+  if var rd_stage == 3 -> rd_enter_4
+  goto rd_enter_3
+
+rd_seq_5:
+  if var rd_stage == 0 -> rd_enter_5
+  if var rd_stage == 1 -> rd_enter_7
+  if var rd_stage == 2 -> rd_enter_6
+  if var rd_stage == 3 -> rd_enter_2
+  goto rd_enter_3
+
+rd_seq_6:
+  if var rd_stage == 0 -> rd_enter_1
+  if var rd_stage == 1 -> rd_enter_3
+  if var rd_stage == 2 -> rd_enter_4
+  if var rd_stage == 3 -> rd_enter_6
+  goto rd_enter_5
+
+# ---------- Room 1: Sir Spishyus ----------
+
+rd_enter_1:
+  set rd_cur_room 1
+  set rd_room1_complete 0
+  set rd_foxleft 0
+  set rd_foxright 0
+  set rd_chickleft 0
+  set rd_chickright 0
+  set rd_grainleft 0
+  set rd_grainright 0
+  set rd_room1_intro_chat 0
+  tele 2489 4972 0
+  npc rd_observer_room_1 "Ah, welcome adventurer."
+  player "Hello there. What am I supposed to be doing in this room?"
+  npc rd_observer_room_1 "Well, your task is to take this fox, this chicken and this bag of grain across that bridge there to the other side of the room."
+  npc rd_observer_room_1 "Firstly, you may only carry one of the objects across the room at a time, for the bridge is old and fragile."
+  npc rd_observer_room_1 "Secondly, the fox wants to eat the chicken, and the chicken wants to eat the grain. Should you ever leave the fox unattended with the chicken, or the grain unattended with the chicken, then one of them will be eaten, and you will be unable to complete the test."
+  player "Okay, I'll see what I can do."
+  end
+
+rd_r1_talk:
+  ifnot var rd_cur_room == 1 -> end
+  if var rd_room1_complete == 1 -> rd_r1_talk_done
+  if var rd_room1_intro_chat == 1 -> rd_r1_talk_2
+  set rd_room1_intro_chat 1
+  player "Listen, this is really annoying me. Can't you just stop the fox eating the chicken or the chicken eating the grain for me, while I carry the other stuff across the bridge?"
+  npc "I am afraid not, adventurer. My task is solely to observe your progress, we have explicit instructions not to assist you in any way.."
+  end
+
+rd_r1_talk_2:
+  player "No, but seriously, please? Think of the poor chicken and grain! Being eaten!"
+  npc "I am truly sorry, but my hands are tied. I suggest you think carefully before taking any items across the bridge with you, to ensure nothing gets eaten while you are not paying attention."
+  end
+
+rd_r1_talk_done:
+  npc "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r1_pick_fox:
+  ifnot var rd_cur_room == 1 -> end
+  if var rd_room1_complete == 1 -> end
+  if has rd_fox -> end
+  if worn rd_fox -> end
+  if loc_in rd_r1_from -> rd_r1_pick_fox_from
+  set rd_foxright 0
+  give rd_fox 1
+  end
+
+rd_r1_pick_fox_from:
+  set rd_foxleft 1
+  give rd_fox 1
+  end
+
+rd_r1_pick_chicken:
+  ifnot var rd_cur_room == 1 -> end
+  if var rd_room1_complete == 1 -> end
+  if has rd_chicken -> end
+  if worn rd_chicken -> end
+  if loc_in rd_r1_from -> rd_r1_pick_chicken_from
+  set rd_chickright 0
+  give rd_chicken 1
+  end
+
+rd_r1_pick_chicken_from:
+  set rd_chickleft 1
+  give rd_chicken 1
+  end
+
+rd_r1_pick_grain:
+  ifnot var rd_cur_room == 1 -> end
+  if var rd_room1_complete == 1 -> end
+  if has rd_sack -> end
+  if worn rd_sack -> end
+  if loc_in rd_r1_from -> rd_r1_pick_grain_from
+  set rd_grainright 0
+  give rd_sack 1
+  end
+
+rd_r1_pick_grain_from:
+  set rd_grainleft 1
+  give rd_sack 1
+  end
+
+rd_r1_drop_fox:
+  ifnot var rd_cur_room == 1 -> end
+  take rd_fox 1
+  if in rd_r1_from -> rd_r1_drop_fox_from
+  set rd_foxright 1
+  goto rd_r1_check_done
+
+rd_r1_drop_fox_from:
+  set rd_foxleft 0
+  end
+
+rd_r1_drop_chicken:
+  ifnot var rd_cur_room == 1 -> end
+  take rd_chicken 1
+  if in rd_r1_from -> rd_r1_drop_chicken_from
+  set rd_chickright 1
+  goto rd_r1_check_done
+
+rd_r1_drop_chicken_from:
+  set rd_chickleft 0
+  end
+
+rd_r1_drop_grain:
+  ifnot var rd_cur_room == 1 -> end
+  take rd_sack 1
+  if in rd_r1_from -> rd_r1_drop_grain_from
+  set rd_grainright 1
+  goto rd_r1_check_done
+
+rd_r1_drop_grain_from:
+  set rd_grainleft 0
+  end
+
+rd_r1_check_done:
+  ifnot var rd_foxright == 1 & var rd_chickright == 1 & var rd_grainright == 1 -> end
+  set rd_room1_complete 1
+  mes "Congratulations! You have solved this room's puzzle!"
+  npc rd_observer_room_1 "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r1_cross_left:
+  ifnot var rd_cur_room == 1 -> end
+  if has rd_fox & has rd_chicken -> rd_r1_heavy
+  if has rd_fox & has rd_sack -> rd_r1_heavy
+  if has rd_chicken & has rd_sack -> rd_r1_heavy
+  if worn rd_fox & has rd_chicken -> rd_r1_heavy
+  if worn rd_fox & has rd_sack -> rd_r1_heavy
+  if worn rd_fox & worn rd_chicken -> rd_r1_heavy
+  if worn rd_fox & worn rd_sack -> rd_r1_heavy
+  if worn rd_chicken & has rd_fox -> rd_r1_heavy
+  if worn rd_chicken & has rd_sack -> rd_r1_heavy
+  if worn rd_chicken & worn rd_sack -> rd_r1_heavy
+  if worn rd_sack & has rd_fox -> rd_r1_heavy
+  if worn rd_sack & has rd_chicken -> rd_r1_heavy
+  if var rd_foxleft == 0 & var rd_chickleft == 0 -> rd_r1_fail_fox_left
+  if var rd_chickleft == 0 & var rd_grainleft == 0 -> rd_r1_fail_grain_left
+  mes "You carefully walk across the rickety bridge..."
+  tele 2476 4972 0
+  end
+
+rd_r1_cross_right:
+  ifnot var rd_cur_room == 1 -> end
+  if has rd_fox & has rd_chicken -> rd_r1_heavy
+  if has rd_fox & has rd_sack -> rd_r1_heavy
+  if has rd_chicken & has rd_sack -> rd_r1_heavy
+  if worn rd_fox & has rd_chicken -> rd_r1_heavy
+  if worn rd_fox & has rd_sack -> rd_r1_heavy
+  if worn rd_fox & worn rd_chicken -> rd_r1_heavy
+  if worn rd_fox & worn rd_sack -> rd_r1_heavy
+  if worn rd_chicken & has rd_fox -> rd_r1_heavy
+  if worn rd_chicken & has rd_sack -> rd_r1_heavy
+  if worn rd_chicken & worn rd_sack -> rd_r1_heavy
+  if worn rd_sack & has rd_fox -> rd_r1_heavy
+  if worn rd_sack & has rd_chicken -> rd_r1_heavy
+  if var rd_foxright == 1 & var rd_chickright == 1 -> rd_r1_fail_fox_right
+  if var rd_chickright == 1 & var rd_grainright == 1 -> rd_r1_fail_grain_right
+  mes "You carefully walk across the rickety bridge..."
+  tele 2484 4972 0
+  end
+
+rd_r1_heavy:
+  player "I really don't think I should be carrying more than 5 Kg across that rickety bridge..."
+  end
+
+rd_r1_fail_fox_left:
+  set rd_foxleft 2
+  set rd_chickleft 1
+  mes "The fox has eaten the chicken!"
+  goto rd_r1_fail_say
+
+rd_r1_fail_grain_left:
+  set rd_grainleft 2
+  mes "The chicken has eaten the grain!"
+  goto rd_r1_fail_say
+
+rd_r1_fail_fox_right:
+  set rd_foxright 3
+  set rd_chickright 0
+  mes "The fox has eaten the chicken!"
+  goto rd_r1_fail_say
+
+rd_r1_fail_grain_right:
+  set rd_grainright 3
+  mes "The chicken has eaten the grain!"
+  goto rd_r1_fail_say
+
+rd_r1_fail_say:
+  npc rd_observer_room_1 "No... I am very sorry. Apparently you are not up to the challenge. I will return you where you came from, better luck in the future."
+  goto rd_r1_quit
+
+rd_r1_quit:
+  if worn rd_fox -> rd_r1q_fox
+  goto rd_r1q_1
+rd_r1q_fox:
+  take_worn rd_fox
+  goto rd_r1q_1
+rd_r1q_1:
+  if worn rd_chicken -> rd_r1q_chick
+  goto rd_r1q_2
+rd_r1q_chick:
+  take_worn rd_chicken
+  goto rd_r1q_2
+rd_r1q_2:
+  if worn rd_sack -> rd_r1q_sack
+  goto rd_r1q_inv
+rd_r1q_sack:
+  take_worn rd_sack
+  goto rd_r1q_inv
+rd_r1q_inv:
+  take rd_fox all
+  take rd_chicken all
+  take rd_sack all
+  set rd_foxleft 0
+  set rd_foxright 0
+  set rd_chickleft 0
+  set rd_chickright 0
+  set rd_grainleft 0
+  set rd_grainright 0
+  set rd_room1_intro_chat 0
+  goto rd_fail_common
+
+rd_r1_exit:
+  ifnot var rd_cur_room == 1 -> end
+  ifnot var rd_room1_complete == 1 -> rd_not_solved
+  take rd_fox all
+  take rd_chicken all
+  take rd_sack all
+  goto rd_advance
+
+# ---------- Room 2: Lady Table (Missing Statue) ----------
+
+rd_enter_2:
+  set rd_cur_room 2
+  set rd_room2_complete 0
+  roll rd_statue_ans 12
+  goto rd_r2_set_order
+
+rd_r2_set_order:
+  if var rd_statue_ans == 1 -> rd_r2_o1
+  if var rd_statue_ans == 2 -> rd_r2_o2
+  if var rd_statue_ans == 3 -> rd_r2_o3
+  if var rd_statue_ans == 4 -> rd_r2_o4
+  if var rd_statue_ans == 5 -> rd_r2_o5
+  if var rd_statue_ans == 6 -> rd_r2_o6
+  if var rd_statue_ans == 7 -> rd_r2_o7
+  if var rd_statue_ans == 8 -> rd_r2_o8
+  if var rd_statue_ans == 9 -> rd_r2_o9
+  if var rd_statue_ans == 10 -> rd_r2_o10
+  if var rd_statue_ans == 11 -> rd_r2_o11
+  set rd_room_order 12
+  goto rd_r2_intro
+
+rd_r2_o1:
+  set rd_room_order 1
+  goto rd_r2_intro
+rd_r2_o2:
+  set rd_room_order 2
+  goto rd_r2_intro
+rd_r2_o3:
+  set rd_room_order 3
+  goto rd_r2_intro
+rd_r2_o4:
+  set rd_room_order 4
+  goto rd_r2_intro
+rd_r2_o5:
+  set rd_room_order 5
+  goto rd_r2_intro
+rd_r2_o6:
+  set rd_room_order 6
+  goto rd_r2_intro
+rd_r2_o7:
+  set rd_room_order 7
+  goto rd_r2_intro
+rd_r2_o8:
+  set rd_room_order 8
+  goto rd_r2_intro
+rd_r2_o9:
+  set rd_room_order 9
+  goto rd_r2_intro
+rd_r2_o10:
+  set rd_room_order 10
+  goto rd_r2_intro
+rd_r2_o11:
+  set rd_room_order 11
+  goto rd_r2_intro
+
+rd_r2_intro:
+  tele 2459 4979 0
+  npc rd_observer_room_2 "Welcome, adventurer. This room will test your observation skills."
+  npc rd_observer_room_2 "Study the statues closely. There is one missing statue in this room."
+  npc rd_observer_room_2 "We will also mix the order up a little to make things interesting for you!"
+  npc rd_observer_room_2 "You have 10 seconds to memorise the statues... starting NOW!"
+  queue 17 rd_r2_reveal
+  end
+
+rd_r2_reveal:
+  ifnot var rd_cur_room == 2 -> end
+  ifnot in rd_r2_area -> end
+  set rd_room_order 0
+  npc rd_observer_room_2 "We will now dim the lights and bring the missing statue back in."
+  npc rd_observer_room_2 "Please touch the statue you think has been added."
+  end
+
+rd_r2_talk:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  player "What am I supposed to be doing again?"
+  npc "Touch the statue that was brought in after you entered."
+  npc "If you touch the wrong one, you will fail this task, and will be escorted back to Falador."
+  end
+
+rd_r2_talk_done:
+  npc "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r2_wait_msg:
+  mes "Wait for the missing statue to be brought back in."
+  end
+
+rd_r2_touch_1:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 1 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_2:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 2 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_3:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 3 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_4:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 4 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_5:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 5 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_6:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 6 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_7:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 7 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_8:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 8 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_9:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 9 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_10:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 10 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_11:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 11 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_touch_12:
+  ifnot var rd_cur_room == 2 -> end
+  if var rd_room2_complete == 1 -> rd_r2_talk_done
+  if var rd_room_order != 0 -> rd_r2_wait_msg
+  if var rd_statue_ans == 12 -> rd_r2_pass
+  goto rd_r2_fail
+
+rd_r2_pass:
+  set rd_room2_complete 1
+  npc rd_observer_room_2 "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r2_fail:
+  npc rd_observer_room_2 "No... I am very sorry. Apparently you are not up to the challenge. I will return you where you came from, better luck in the future."
+  goto rd_r2_quit
+
+rd_r2_quit:
+  set rd_room_order 0
+  set rd_statue_ans 0
+  goto rd_fail_common
+
+rd_r2_exit:
+  ifnot var rd_cur_room == 2 -> end
+  ifnot var rd_room2_complete == 1 -> rd_not_solved
+  set rd_room_order 0
+  set rd_statue_ans 0
+  goto rd_advance
+
+# ---------- Room 3: Sir Kuam Ferentse & Sir Leye ----------
+
+rd_enter_3:
+  set rd_cur_room 3
+  set rd_room3_complete 0
+  tele 2456 4964 0
+  drop_at steel_sword 2458 4967 0
+  drop_at steel_claws 2459 4967 0
+  drop_at steel_battleaxe 2460 4967 0
+  drop_at steel_warhammer 2461 4967 0
+  npc rd_observer_room_3 "Ah, adventurer, you're finally here. Your task for this room is to defeat Sir Leye. He has been blessed by Saradomin to be undefeatable by any blade, so it should be quite the challenge for you."
+  npc rd_observer_room_3 "If you are having problems, remember; A true warrior uses his wits as much as his brawn. Fight smarter, not harder."
+  spawn rd_combat_npc_room_3 2460 4963 0
+  mes "Sir Leye shouts: No blade may defeat me!"
+  end
+
+rd_r3_talk:
+  ifnot var rd_cur_room == 3 -> end
+  if var rd_room3_complete == 1 -> rd_r3_talk_done
+  npc "Your task for this room is to defeat Sir Leye. He has been blessed by Saradomin to be undefeatable by any blade."
+  spawn rd_combat_npc_room_3 2460 4963 0
+  end
+
+rd_r3_talk_done:
+  npc "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r3_leye_talk:
+  npc "AH-HA HA HA! You can NEVER defeat ME! I am blessed by Saradomin himself! NO BLADE MAY DEFEAT ME!"
+  end
+
+rd_r3_leye_kill:
+  ifnot var rd_cur_room == 3 -> end
+  if worn steel_sword -> rd_r3_fail_blade
+  if worn steel_claws -> rd_r3_fail_blade
+  if worn steel_battleaxe -> rd_r3_fail_blade
+  set rd_room3_complete 1
+  if var rd_stage == 4 -> rd_r3_kill_5th
+  if var rd_stage == 3 -> rd_r3_kill_4th
+  npc rd_observer_room_3 "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r3_kill_4th:
+  npc rd_observer_room_3 "Well done, that was your fourth test, you only have one more to go."
+  npc rd_observer_room_3 "Please step through the portal to your final test... and good luck, adventurer."
+  end
+
+rd_r3_kill_5th:
+  npc rd_observer_room_3 "Excellent work! You have passed all five of the required tests! Please accept my congratulations!"
+  end
+
+rd_r3_fail_blade:
+  npc rd_observer_room_3 "No... I am very sorry. Sir Leye was blessed so that no blade may defeat him. I will return you where you came from, better luck in the future."
+  goto rd_r3_quit
+
+rd_r3_quit:
+  despawn rd_combat_npc_room_3
+  if worn steel_sword -> rd_r3q_sw
+  if worn steel_claws -> rd_r3q_cl
+  if worn steel_battleaxe -> rd_r3q_ba
+  if worn steel_warhammer -> rd_r3q_wh
+  goto rd_r3q_inv
+rd_r3q_sw:
+  take_worn steel_sword
+  goto rd_r3q_inv
+rd_r3q_cl:
+  take_worn steel_claws
+  goto rd_r3q_inv
+rd_r3q_ba:
+  take_worn steel_battleaxe
+  goto rd_r3q_inv
+rd_r3q_wh:
+  take_worn steel_warhammer
+  goto rd_r3q_inv
+rd_r3q_inv:
+  take steel_sword all
+  take steel_claws all
+  take steel_battleaxe all
+  take steel_warhammer all
+  goto rd_fail_common
+
+rd_r3_exit:
+  ifnot var rd_cur_room == 3 -> end
+  ifnot var rd_room3_complete == 1 -> rd_not_solved
+  despawn rd_combat_npc_room_3
+  if worn steel_sword -> rd_r3e_sw
+  if worn steel_claws -> rd_r3e_cl
+  if worn steel_battleaxe -> rd_r3e_ba
+  if worn steel_warhammer -> rd_r3e_wh
+  goto rd_r3e_inv
+rd_r3e_sw:
+  take_worn steel_sword
+  goto rd_r3e_inv
+rd_r3e_cl:
+  take_worn steel_claws
+  goto rd_r3e_inv
+rd_r3e_ba:
+  take_worn steel_battleaxe
+  goto rd_r3e_inv
+rd_r3e_wh:
+  take_worn steel_warhammer
+  goto rd_r3e_inv
+rd_r3e_inv:
+  take steel_sword all
+  take steel_claws all
+  take steel_battleaxe all
+  take steel_warhammer all
+  goto rd_advance
+
+# ---------- Room 4: Sir Tinley (Patience) ----------
+
+rd_enter_4:
+  set rd_cur_room 4
+  set rd_room4_complete 0
+  set rd_tinley_wait 0
+  tele 2472 4956 0
+  npc rd_observer_room_4 "Ah, adventurer, you have arrived. Speak to me to begin your task."
+  end
+
+rd_r4_talk:
+  ifnot var rd_cur_room == 4 -> end
+  if var rd_room4_complete == 1 -> rd_r4_talk_done
+  if var rd_tinley_wait == 1 -> rd_r4_fail
+  npc "Ah, welcome adventurer. I have but one clue for you to pass this room's puzzle: 'Patience'."
+  set rd_tinley_wait 1
+  queue 14 rd_r4_done
+  end
+
+rd_r4_done:
+  ifnot var rd_cur_room == 4 -> end
+  ifnot var rd_tinley_wait == 1 -> end
+  ifnot in rd_r4_area -> end
+  set rd_tinley_wait 0
+  set rd_room4_complete 1
+  npc rd_observer_room_4 "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r4_hourglass:
+  if var rd_cur_room == 4 & var rd_tinley_wait == 1 -> rd_r4_fail
+  pickup
+  end
+
+rd_r4_talk_done:
+  npc "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r4_fail:
+  set rd_tinley_wait 2
+  npc rd_observer_room_4 "No... I am very sorry. Apparently you are not up to the challenge. I will return you where you came from, better luck in the future."
+  goto rd_r4_quit
+
+rd_r4_quit:
+  set rd_tinley_wait 0
+  take rd_hourglass all
+  goto rd_fail_common
+
+rd_r4_exit:
+  ifnot var rd_cur_room == 4 -> end
+  if var rd_tinley_wait == 1 -> rd_r4_fail
+  ifnot var rd_room4_complete == 1 -> rd_not_solved
+  set rd_tinley_wait 0
+  take rd_hourglass all
+  goto rd_advance
+
+# ---------- Room 5: Sir Ren Itchood (Combination Lock) ----------
+# Words: 1 BITE, 2 TIME, 3 FISH, 4 MEAT, 5 LAST, 6 RAIN
+
+rd_enter_5:
+  set rd_cur_room 5
+  set rd_room5_complete 0
+  set rd_ren_clue 0
+  roll rd_ren_word 6
+  tele 2440 4956 0
+  npc rd_observer_room_5 "Greetings friend, and welcome here, you'll find my puzzle not so clear. Hidden amongst my words, it's true, the password for the door as a clue."
+  end
+
+rd_r5_talk:
+  ifnot var rd_cur_room == 5 -> end
+  if var rd_room5_complete == 1 -> rd_r5_talk_done
+  npc "Greetings friend, and welcome here, you'll find my puzzle not so clear. Hidden amongst my words, it's true, the password for the door as a clue."
+  if var rd_ren_clue >= 1 -> rd_r5_menu_2
+  menu "Select an Option"
+    "Can I have the clue for the door?" -> rd_r5_clue_1
+    "Can I have a different clue?" -> rd_r5_clue_2
+
+rd_r5_menu_2:
+  menu "Select an Option"
+    "Can I have the clue for the door?" -> rd_r5_clue_1
+    "Can I have the final clue?" -> rd_r5_clue_3
+
+rd_r5_clue_1:
+  if var rd_ren_word == 2 -> rd_r5_c1_2
+  if var rd_ren_word == 3 -> rd_r5_c1_3
+  if var rd_ren_word == 4 -> rd_r5_c1_4
+  if var rd_ren_word == 5 -> rd_r5_c1_5
+  if var rd_ren_word == 6 -> rd_r5_c1_6
+  npc "Better than me, you'll not find In rhyming and in puzzles. This clue so clear will tax your mind Entirely as it confuzzles!"
+  end
+rd_r5_c1_2:
+  npc "This riddle of mine may confuse, I am quite sure of that. Mayhap you should closely peruse Every word i have spat?"
+  end
+rd_r5_c1_3:
+  npc "Feel the aching of your mind In puzzlement, confused. See the clue hidden behind His words, as you perused."
+  end
+rd_r5_c1_4:
+  npc "More than words, i have not for you Except the things i say today. Aware are you, this is a clue? Take note of what i say!"
+  end
+rd_r5_c1_5:
+  npc "Look closely at the words i speak; And study closely every part. See for yourself the word you seek Trapped for you if you're smart."
+  end
+rd_r5_c1_6:
+  npc "Rare it is that you will see A puzzle such as this! In many ways it tickles me Now, watching you hit and miss!"
+  end
+
+rd_r5_clue_2:
+  player "I don't get that riddle... Can I have a different one?"
+  set rd_ren_clue 1
+  if var rd_ren_word == 2 -> rd_r5_c2_2
+  if var rd_ren_word == 3 -> rd_r5_c2_3
+  if var rd_ren_word == 4 -> rd_r5_c2_4
+  if var rd_ren_word == 5 -> rd_r5_c2_5
+  if var rd_ren_word == 6 -> rd_r5_c2_6
+  npc "Before you hurry through that door Inspect the words i spoke. There is a simple hidden flaw Ere you think my rhyme a joke."
+  end
+rd_r5_c2_2:
+  npc "Twice it is now, i have stated In a rhyme, what is the pass. Maybe my words obfuscated Entirely beyond your class."
+  end
+rd_r5_c2_3:
+  npc "First my clue you did not see, I really wish you had. Such puzzling wordplay devilry Has left you kind of mad!"
+  end
+rd_r5_c2_4:
+  npc "Many types have passed through here Even such as you amongst their sort. And in the end, the puzzles clear; The hidden word you saught."
+  end
+rd_r5_c2_5:
+  npc "Last time my puzzle did not help Apparently, so you've bidden. Study my speech carefully, whelp To find the answer, hidden."
+  end
+rd_r5_c2_6:
+  npc "Repetition, once again Against good sense it goes. In my words, the answers plain Now that you see rhyme flows."
+  end
+
+rd_r5_clue_3:
+  player "I don't get that riddle... Can I have the final clue for the door?"
+  set rd_ren_clue 2
+  if var rd_ren_word == 2 -> rd_r5_c3_2
+  if var rd_ren_word == 3 -> rd_r5_c3_3
+  if var rd_ren_word == 4 -> rd_r5_c3_4
+  if var rd_ren_word == 5 -> rd_r5_c3_5
+  if var rd_ren_word == 6 -> rd_r5_c3_6
+  npc "Betrayed by words the answer is In that what i say is the key There is no more help after this Especially no more from me."
+  end
+rd_r5_c3_2:
+  npc "Three times now, my riddle said; I hope you finally see the clue. Maybe think on what you've read; Easy when you know what to do."
+  end
+rd_r5_c3_3:
+  npc "For the last time i will state In simple words, the clue. Such tricky words make you irate Having no idea what to do..."
+  end
+rd_r5_c3_4:
+  npc "Maybe i will do my best; Especially at giving clues. Attempt to help you pass the test! That should help me pay my dues."
+  end
+rd_r5_c3_5:
+  npc "Lo! my final speech is now Attended to by you. Study my words, and find out how To understand my clue!"
+  end
+rd_r5_c3_6:
+  npc "Repeat myself to give the clue Again, i now do speak. It's hidden in my words - hey you! Now find the answer you seek."
+  end
+
+rd_r5_talk_done:
+  npc "Your wit is sharp, your brains quite clear; You solved my puzzle with no fear. At puzzles I rank you quite the best, now enter the portal for your next test."
+  end
+
+rd_r5_exit:
+  ifnot var rd_cur_room == 5 -> end
+  if var rd_room5_complete == 1 -> rd_r5_do_exit
+  if var rd_ren_word == 2 -> rd_r5_lock_2
+  if var rd_ren_word == 3 -> rd_r5_lock_3
+  if var rd_ren_word == 4 -> rd_r5_lock_4
+  if var rd_ren_word == 5 -> rd_r5_lock_5
+  if var rd_ren_word == 6 -> rd_r5_lock_6
+  lock BITE -> rd_r5_pass
+  goto rd_r5_fail
+
+rd_r5_lock_2:
+  lock TIME -> rd_r5_pass
+  goto rd_r5_fail
+
+rd_r5_lock_3:
+  lock FISH -> rd_r5_pass
+  goto rd_r5_fail
+
+rd_r5_lock_4:
+  lock MEAT -> rd_r5_pass
+  goto rd_r5_fail
+
+rd_r5_lock_5:
+  lock LAST -> rd_r5_pass
+  goto rd_r5_fail
+
+rd_r5_lock_6:
+  lock RAIN -> rd_r5_pass
+  goto rd_r5_fail
+
+rd_r5_pass:
+  set rd_room5_complete 1
+  npc rd_observer_room_5 "Your wit is sharp, your brains quite clear; You solved my puzzle with no fear. At puzzles I rank you quite the best, now enter the portal for your next test."
+  end
+
+rd_r5_fail:
+  npc rd_observer_room_5 "It's sad to say, this test beat you. I'll send you to Tiffy, what to do?"
+  mes "You have failed to solve the riddle."
+  goto rd_r5_quit
+
+rd_r5_quit:
+  set rd_ren_word 0
+  set rd_ren_clue 0
+  goto rd_fail_common
+
+rd_r5_do_exit:
+  set rd_ren_word 0
+  set rd_ren_clue 0
+  goto rd_advance
+
+# ---------- Room 6: Miss Cheevers (Alchemy Escape) ----------
+
+rd_enter_6:
+  set rd_cur_room 6
+  set rd_room6_complete 0
+  set rd_room6_stone_door 0
+  set rd_react_on_spade 0
+  set rd_gypsum_in_tin 0
+  set rd_water_in_tin 0
+  set rd_room6_hint1 0
+  set rd_got_vinegar 0
+  set rd_got_water 0
+  set rd_got_copsulph 0
+  set rd_got_gypsum 0
+  set rd_got_salt 0
+  set rd_got_n2o 0
+  set rd_got_tin 0
+  set rd_got_copore 0
+  set rd_spare_water 0
+  set rd_r6_book 0
+  set rd_r6_magnet 0
+  set rd_r6_knife 0
+  set rd_r6_tin 0
+  set rd_r6_chisel 0
+  set rd_r6_wire 0
+  set rd_r6_shears 0
+  set rd_r6_door_copsulph 0
+  set rd_r6_door_water 0
+  tele 2468 4940 0
+  npc rd_observer_room_6 "Greetings, adventurer. Welcome to my challenge."
+  npc rd_observer_room_6 "All you need to do is leave from the opposite door to where you came in by."
+  npc rd_observer_room_6 "I will warn you that this is more complicated than it may at first appear."
+  npc rd_observer_room_6 "I should also warn you that there are limited supplies of the items in this room, so think carefully before using them, or you may find yourself stuck, and have to leave to start again!"
+  npc rd_observer_room_6 "Best of luck!"
+  end
+
+rd_r6_talk:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_room6_hint1 == 1 -> rd_r6_talk_2
+  set rd_room6_hint1 1
+  player "Can you give me any help?"
+  npc "No, I am sorry, but that is forbidden by our rules."
+  npc "If you are having a particularly tough time of it, I suggest you leave and come back later when you are in a more receptive frame of mind."
+  player "Okay, thanks!"
+  end
+
+rd_r6_talk_2:
+  player "Please... I am REALLY stuck... Isn't there ANYTHING you can do to help me...?"
+  npc "Well... Look, I really shouldn't say anything about this room, but... When I was attempting to join the Temple Knights I myself had to do this puzzle myself."
+  npc "I left the notes I had made while doing it hidden in one of the bookcases. If you look carefully you may find them, and they may be of some use to you."
+  player "Okay, thanks a lot, you've been very helpful!"
+  end
+
+rd_r6_read_notes:
+  mesbox "Alchemical Notes: Gypsum mixed with dihydrogen monoxide forms a hardening plaster suitable for key moulds. Powdered tin and cupric ore heated together form bronze. Cupric sulfate mixed with dihydrogen monoxide generates heat that expands metal."
+  end
+
+rd_r6_open_n2o:
+  mes "You inhale a little laughing gas. Hee hee hee!"
+  end
+
+rd_r6_book_1:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_r6_magnet == 1 -> rd_r6_nothing
+  set rd_r6_magnet 1
+  give rd_magnet 1
+  mes "Hidden amongst the books you find a magnet."
+  end
+
+rd_r6_book_2:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_r6_book == 1 -> rd_r6_nothing
+  set rd_r6_book 1
+  give rd_chem_book 1
+  mes "You find a book that looks like it might be helpful."
+  end
+
+rd_r6_book_3:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_r6_knife == 1 -> rd_r6_nothing
+  set rd_r6_knife 1
+  give rd_knife 1
+  mes "Hidden amongst the books you find a knife."
+  end
+
+rd_r6_book_empty:
+  mes "You don't find anything interesting."
+  end
+
+rd_r6_nothing:
+  mes "You don't find anything interesting."
+  end
+
+rd_r6_shelf_1:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_got_vinegar == 1 & var rd_got_water == 1 -> rd_r6_shelf_empty
+  if var rd_got_vinegar == 1 -> rd_r6_s1_water_only
+  if var rd_got_water == 1 -> rd_r6_s1_vinegar_only
+  mesbox "There are two vials on this shelf."
+  menu "Take the vials?"
+    "Take the first vial." -> rd_r6_take_vinegar
+    "Take the second vial." -> rd_r6_take_water
+    "Take both vials." -> rd_r6_take_s1_both
+
+rd_r6_s1_water_only:
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_water
+    "NO" -> end
+
+rd_r6_s1_vinegar_only:
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_vinegar
+    "NO" -> end
+
+rd_r6_take_vinegar:
+  set rd_got_vinegar 1
+  give rd_acetic_acid 1
+  end
+
+rd_r6_take_water:
+  set rd_got_water 1
+  give rd_dihydrogen_monoxide 1
+  end
+
+rd_r6_take_s1_both:
+  set rd_got_vinegar 1
+  set rd_got_water 1
+  give rd_acetic_acid 1
+  give rd_dihydrogen_monoxide 1
+  end
+
+rd_r6_shelf_2:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_got_copsulph == 1 -> rd_r6_shelf_empty
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_copsulph
+    "NO" -> end
+
+rd_r6_take_copsulph:
+  set rd_got_copsulph 1
+  give rd_cupric_sulphate 1
+  end
+
+rd_r6_shelf_3:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_got_gypsum == 1 -> rd_r6_shelf_empty
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_gypsum
+    "NO" -> end
+
+rd_r6_take_gypsum:
+  set rd_got_gypsum 1
+  give rd_gypsum 1
+  end
+
+rd_r6_shelf_4:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_got_salt == 1 -> rd_r6_shelf_empty
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_salt
+    "NO" -> end
+
+rd_r6_take_salt:
+  set rd_got_salt 1
+  give rd_sodium_chloride 1
+  end
+
+rd_r6_shelf_5:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_got_n2o == 1 -> rd_r6_shelf_empty
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_n2o
+    "NO" -> end
+
+rd_r6_take_n2o:
+  set rd_got_n2o 1
+  give rd_nitorus_oxide 1
+  end
+
+rd_r6_shelf_6:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_got_tin == 1 -> rd_r6_shelf_empty
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_tin_ore
+    "NO" -> end
+
+rd_r6_take_tin_ore:
+  set rd_got_tin 1
+  give rd_tin_ore_powder 1
+  end
+
+rd_r6_shelf_7:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_got_copore == 1 -> rd_r6_shelf_empty
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_take_copore
+    "NO" -> end
+
+rd_r6_take_copore:
+  set rd_got_copore 1
+  give rd_copper_ore_powder 1
+  end
+
+rd_r6_shelf_8:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_spare_water >= 3 -> rd_r6_shelf_empty
+  if var rd_spare_water == 2 -> rd_r6_s8_one
+  if var rd_spare_water == 1 -> rd_r6_s8_two
+  mesbox "There are three vials on this shelf."
+  menu "Take the vials?"
+    "Take one vial." -> rd_r6_s8_take1
+    "Take two vials." -> rd_r6_s8_take2
+    "Take all three vials." -> rd_r6_s8_take3
+    "Don't take a vial." -> end
+
+rd_r6_s8_two:
+  mesbox "There are two vials on this shelf."
+  menu "Take the vials?"
+    "Take one vial." -> rd_r6_s8_take1
+    "Take both vials." -> rd_r6_s8_take2
+    "Don't take a vial." -> end
+
+rd_r6_s8_one:
+  mesbox "There is a vial on this shelf."
+  menu "Take the vial?"
+    "YES" -> rd_r6_s8_take1
+    "NO" -> end
+
+rd_r6_s8_take1:
+  add rd_spare_water 1
+  give rd_dihydrogen_monoxide 1
+  end
+
+rd_r6_s8_take2:
+  add rd_spare_water 2
+  give rd_dihydrogen_monoxide 2
+  end
+
+rd_r6_s8_take3:
+  set rd_spare_water 3
+  give rd_dihydrogen_monoxide 3
+  end
+
+rd_r6_shelf_empty:
+  mesbox "There is nothing of interest on these shelves."
+  end
+
+rd_r6_crate_tin:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_r6_tin == 1 -> rd_r6_nothing
+  set rd_r6_tin 1
+  give rd_tin 1
+  mes "Inside the crate you find a tin."
+  end
+
+rd_r6_crate_chisel:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_r6_chisel == 1 -> rd_r6_nothing
+  set rd_r6_chisel 1
+  give rd_chisel 1
+  mes "Inside the crate you find a chisel."
+  end
+
+rd_r6_crate_wire:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_r6_wire == 1 -> rd_r6_nothing
+  set rd_r6_wire 1
+  give rd_wire 1
+  mes "Inside the crate you find some wire."
+  end
+
+rd_r6_crate_empty:
+  mes "You don't find anything interesting."
+  end
+
+rd_r6_chest_open:
+  ifnot var rd_cur_room == 6 -> end
+  locchange rd_chest_closed rd_chest_open 5 100
+  end
+
+rd_r6_chest_search:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_r6_shears == 1 -> rd_r6_nothing
+  set rd_r6_shears 1
+  give rd_shears 1
+  mes "Inside the chest you find some shears."
+  end
+
+rd_r6_chest_close:
+  ifnot var rd_cur_room == 6 -> end
+  locchange rd_chest_open rd_chest_closed 5 1
+  end
+
+rd_r6_burn_spade:
+  ifnot var rd_cur_room == 6 -> end
+  if has rd_metal_spade_no_handle -> end
+  if var rd_room6_stone_door != 0 -> end
+  take rd_metal_spade 1
+  give ashes 1
+  give rd_metal_spade_no_handle 1
+  mes "You burn the wooden handle away from the spade... and are left with a metal spade with no handle."
+  end
+
+rd_r6_stone_study:
+  mesbox "There is a stone slab here obstructing the door. There is a small hole in the slab that looks like it might be for a handle."
+  end
+
+rd_r6_stone_spade:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_metal_spade_no_handle 1
+  set rd_room6_stone_door 1
+  mes "You slide the spade into the hole in the stone... It's nearly a perfect fit!"
+  end
+
+rd_r6_stone_copsulph:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_cupric_sulphate 1
+  give vial_empty 1
+  set rd_r6_door_copsulph 1
+  mes "You pour the vial onto the flat part of the spade."
+  if var rd_r6_door_water == 1 -> rd_r6_stone_expand
+  end
+
+rd_r6_stone_water:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_dihydrogen_monoxide 1
+  give vial_empty 1
+  set rd_r6_door_water 1
+  mes "You pour the vial onto the flat part of the spade."
+  if var rd_r6_door_copsulph == 1 -> rd_r6_stone_expand
+  end
+
+rd_r6_stone_wrong_vial:
+  ifnot var rd_cur_room == 6 -> end
+  take used 1
+  give vial_empty 1
+  mes "You pour the vial onto the flat part of the spade. Nothing happens."
+  end
+
+rd_r6_stone_expand:
+  set rd_react_on_spade 1
+  set rd_room6_stone_door 2
+  mes "Something caused a reaction when mixed! The spade gets hotter, and expands slightly."
+  end
+
+rd_r6_stone_pull:
+  ifnot var rd_cur_room == 6 -> end
+  if var rd_room6_stone_door == 2 -> rd_r6_stone_open
+  set rd_room6_stone_door 0
+  give rd_metal_spade_no_handle 1
+  mes "You pull on the spade... It comes loose, and slides out of the hole in the stone."
+  end
+
+rd_r6_stone_open:
+  set rd_room6_stone_door 3
+  mes "You pull on the spade... It works as a handle, and you swing the stone door open."
+  end
+
+rd_r6_stone_walk:
+  ifnot var rd_cur_room == 6 -> end
+  if in rd_r6_west -> rd_r6_walk_east
+  tele 2476 4940 0
+  end
+
+rd_r6_walk_east:
+  tele 2478 4940 0
+  end
+
+rd_r6_tin_gypsum:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_tin 1
+  take rd_gypsum 1
+  give rd_tin_of_crap_empty 1
+  give vial_empty 1
+  set rd_gypsum_in_tin 1
+  mes "You empty the vial into the tin."
+  end
+
+rd_r6_tin_water:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_tin 1
+  take rd_dihydrogen_monoxide 1
+  give rd_tin_of_crap_empty 1
+  give vial_empty 1
+  set rd_water_in_tin 1
+  mes "You empty the vial into the tin."
+  end
+
+rd_r6_tin_mix_water:
+  ifnot var rd_cur_room == 6 -> end
+  ifnot var rd_gypsum_in_tin == 1 -> end
+  take rd_tin_of_crap_empty 1
+  take rd_dihydrogen_monoxide 1
+  give rd_tinfull 1
+  give vial_empty 1
+  set rd_water_in_tin 1
+  mes "You empty the vial into the tin. A lumpy white mixture is made, that seems to be hardening."
+  end
+
+rd_r6_tin_mix_gypsum:
+  ifnot var rd_cur_room == 6 -> end
+  ifnot var rd_water_in_tin == 1 -> end
+  take rd_tin_of_crap_empty 1
+  take rd_gypsum 1
+  give rd_tinfull 1
+  give vial_empty 1
+  set rd_gypsum_in_tin 1
+  mes "You empty the vial into the tin. A lumpy white mixture is made, that seems to be hardening."
+  end
+
+rd_r6_key_imprint:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_tinfull 1
+  give rd_keymould 1
+  mes "You make an impression of the key as the white mixture hardens."
+  end
+
+rd_r6_mould_tin:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_keymould 1
+  take rd_tin_ore_powder 1
+  give rd_full_keymould_tin 1
+  give vial_empty 1
+  mes "You pour the vial into the impression of the key."
+  end
+
+rd_r6_mould_copper:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_keymould 1
+  take rd_copper_ore_powder 1
+  give rd_full_keymould_copper 1
+  give vial_empty 1
+  mes "You pour the vial into the impression of the key."
+  end
+
+rd_r6_mould_both_from_tin:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_full_keymould_tin 1
+  take rd_copper_ore_powder 1
+  give rd_full_keymould_unheated 1
+  give vial_empty 1
+  mes "You pour the vial into the impression of the key."
+  end
+
+rd_r6_mould_both_from_copper:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_full_keymould_copper 1
+  take rd_tin_ore_powder 1
+  give rd_full_keymould_unheated 1
+  give vial_empty 1
+  mes "You pour the vial into the impression of the key."
+  end
+
+rd_r6_heat_mould:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_full_keymould_unheated 1
+  give rd_full_keymould_complete 1
+  mes "You heat the two powdered ores together in the tin. You make a duplicate of the key in bronze."
+  end
+
+rd_r6_prise_key:
+  ifnot var rd_cur_room == 6 -> end
+  take rd_full_keymould_complete 1
+  give rd_keymould 1
+  give rd_puzzleroom_key 1
+  mes "You prise the duplicate key out of the tin."
+  end
+
+rd_r6_quit:
+  take rd_cupric_sulphate all
+  take rd_acetic_acid all
+  take rd_gypsum all
+  take rd_sodium_chloride all
+  take rd_nitorus_oxide all
+  take rd_dihydrogen_monoxide all
+  take rd_tin_ore_powder all
+  take rd_copper_ore_powder all
+  take rd_puzzleroom_key all
+  take rd_metal_spade all
+  take rd_metal_spade_no_handle all
+  take rd_chem_book all
+  take rd_tin all
+  take rd_tinfull all
+  take rd_keymould all
+  take rd_full_keymould_tin all
+  take rd_full_keymould_copper all
+  take rd_full_keymould_unheated all
+  take rd_full_keymould_complete all
+  take rd_tin_of_crap_empty all
+  take rd_chisel all
+  take rd_wire all
+  take rd_shears all
+  take rd_magnet all
+  take rd_knife all
+  take vial_empty all
+  take ashes all
+  set rd_room6_stone_door 0
+  set rd_react_on_spade 0
+  set rd_gypsum_in_tin 0
+  set rd_water_in_tin 0
+  set rd_room6_hint1 0
+  set rd_got_vinegar 0
+  set rd_got_water 0
+  set rd_got_copsulph 0
+  set rd_got_gypsum 0
+  set rd_got_salt 0
+  set rd_got_n2o 0
+  set rd_got_tin 0
+  set rd_got_copore 0
+  set rd_spare_water 0
+  set rd_r6_book 0
+  set rd_r6_magnet 0
+  set rd_r6_knife 0
+  set rd_r6_tin 0
+  set rd_r6_chisel 0
+  set rd_r6_wire 0
+  set rd_r6_shears 0
+  set rd_r6_door_copsulph 0
+  set rd_r6_door_water 0
+  goto rd_fail_common
+
+rd_r6_exit:
+  ifnot var rd_cur_room == 6 -> end
+  ifnot var rd_room6_stone_door == 3 -> rd_not_solved
+  ifnot has rd_puzzleroom_key -> rd_not_solved
+  set rd_room6_complete 1
+  mes "You use the duplicate key you made to unlock the door."
+  take rd_cupric_sulphate all
+  take rd_acetic_acid all
+  take rd_gypsum all
+  take rd_sodium_chloride all
+  take rd_nitorus_oxide all
+  take rd_dihydrogen_monoxide all
+  take rd_tin_ore_powder all
+  take rd_copper_ore_powder all
+  take rd_puzzleroom_key all
+  take rd_metal_spade all
+  take rd_metal_spade_no_handle all
+  take rd_chem_book all
+  take rd_tin all
+  take rd_tinfull all
+  take rd_keymould all
+  take rd_full_keymould_tin all
+  take rd_full_keymould_copper all
+  take rd_full_keymould_unheated all
+  take rd_full_keymould_complete all
+  take rd_tin_of_crap_empty all
+  take rd_chisel all
+  take rd_wire all
+  take rd_shears all
+  take rd_magnet all
+  take rd_knife all
+  take vial_empty all
+  take ashes all
+  set rd_room6_stone_door 0
+  set rd_react_on_spade 0
+  set rd_gypsum_in_tin 0
+  set rd_water_in_tin 0
+  set rd_room6_hint1 0
+  set rd_got_vinegar 0
+  set rd_got_water 0
+  set rd_got_copsulph 0
+  set rd_got_gypsum 0
+  set rd_got_salt 0
+  set rd_got_n2o 0
+  set rd_got_tin 0
+  set rd_got_copore 0
+  set rd_spare_water 0
+  set rd_r6_book 0
+  set rd_r6_magnet 0
+  set rd_r6_knife 0
+  set rd_r6_tin 0
+  set rd_r6_chisel 0
+  set rd_r6_wire 0
+  set rd_r6_shears 0
+  set rd_r6_door_copsulph 0
+  set rd_r6_door_water 0
+  goto rd_advance
+
+# ---------- Room 7: Ms. Hynn Terprett (Riddles) ----------
+
+rd_enter_7:
+  set rd_cur_room 7
+  set rd_room7_complete 0
+  roll rd_hynn_riddle 5
+  tele 2451 4936 0
+  goto rd_r7_ask
+
+rd_r7_talk:
+  ifnot var rd_cur_room == 7 -> end
+  if var rd_room7_complete == 1 -> rd_r7_talk_done
+  goto rd_r7_ask
+
+rd_r7_talk_done:
+  npc rd_observer_room_7 "You certainly have the wits to be a Temple Knight. Pass on through the portal to find your next challenge."
+  end
+
+rd_r7_ask:
+  npc rd_observer_room_7 "Greetings, adventurer. I am here to test your wits with a simple riddle."
+  if var rd_hynn_riddle == 2 -> rd_r7_rid_2
+  if var rd_hynn_riddle == 3 -> rd_r7_rid_3
+  if var rd_hynn_riddle == 4 -> rd_r7_rid_4
+  if var rd_hynn_riddle == 5 -> rd_r7_rid_5
+  npc rd_observer_room_7 "Here is my riddle: I estimate there to be 1 million inhabitants in the world of Gielinor, creatures and people both."
+  npc rd_observer_room_7 "What would be the number you would get if you multiply the number of fingers on everythings left hand, to the nearest million?"
+  menu "Select an answer"
+    "0" -> rd_r7_pass
+    "1,000,000" -> rd_r7_fail
+    "5,000,000" -> rd_r7_fail
+    "10,000,000" -> rd_r7_fail
+
+rd_r7_rid_2:
+  npc rd_observer_room_7 "Here is my riddle: I have both a husband and daughter."
+  npc rd_observer_room_7 "My husband is four times older than my daughter. In twenty years time, he will be twice as old as my daughter."
+  npc rd_observer_room_7 "How old is my daughter now?"
+  menu "Select an answer"
+    "5" -> rd_r7_fail
+    "10" -> rd_r7_pass
+    "15" -> rd_r7_fail
+    "20" -> rd_r7_fail
+
+rd_r7_rid_3:
+  npc rd_observer_room_7 "Here is my riddle: Which of the following statements is true?"
+  menu "Which of the following is true?"
+    "The number of false statements here is one." -> rd_r7_fail
+    "The number of false statements here is two." -> rd_r7_fail
+    "The number of false statements here is three." -> rd_r7_pass
+    "The number of false statements here is four." -> rd_r7_fail
+
+rd_r7_rid_4:
+  npc rd_observer_room_7 "Here is my riddle: Imagine that you have been captured by an enemy. You are to be killed, but in a moment of mercy, the enemy has allowed you to pick your own demise."
+  npc rd_observer_room_7 "Your first choice is to be drowned in a lake of acid. Your second choice is to be burned on a fire. Your third choice is to be thrown to a pack of wolves that have not been fed in over a month. Your final choice of fate is to be thrown from the walls of a castle, many hundreds of feet high."
+  npc rd_observer_room_7 "Which fate would you be wise to choose?"
+  menu "Select your fate"
+    "The lake of acid." -> rd_r7_fail
+    "The large fire." -> rd_r7_fail
+    "The wolves." -> rd_r7_pass
+    "The castle walls." -> rd_r7_fail
+
+rd_r7_rid_5:
+  npc rd_observer_room_7 "Here is my riddle: I dropped four identical stones, into four identical buckets, each containing an identical amount of water."
+  npc rd_observer_room_7 "The first bucket's water was at 32 degrees Fahrenheit, the second was at 33 degrees, the third at 34 and the fourth was at 35 degrees."
+  npc rd_observer_room_7 "Which bucket's stone dropped to the bottom of the bucket last?"
+  menu "Which bucket's stone dropped last?"
+    "Bucket A (32 degrees)" -> rd_r7_pass
+    "Bucket B (33 degrees)" -> rd_r7_fail
+    "Bucket C (34 degrees)" -> rd_r7_fail
+    "Bucket D (35 degrees)" -> rd_r7_fail
+
+rd_r7_pass:
+  set rd_room7_complete 1
+  npc rd_observer_room_7 "Excellent work, adventurer. Please step through the portal to meet your next challenge."
+  end
+
+rd_r7_fail:
+  npc rd_observer_room_7 "No... I am very sorry. Apparently you are not up to the challenge. I will return you where you came from, better luck in the future."
+  goto rd_r7_quit
+
+rd_r7_quit:
+  set rd_hynn_riddle 0
+  goto rd_fail_common
+
+rd_r7_exit:
+  ifnot var rd_cur_room == 7 -> end
+  ifnot var rd_room7_complete == 1 -> rd_not_solved
+  set rd_hynn_riddle 0
+  goto rd_advance
+
+# ---------- Generic locked door message ----------
+
+rd_not_solved:
+  mes "You have not completed this room's puzzle yet."
+  end

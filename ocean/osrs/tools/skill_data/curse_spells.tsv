@@ -1,0 +1,5 @@
+# spell page	freeze ticks	splash xp	source
+# Curse spells that freeze (wiki Freeze, Curse spells table: freeze duration, 5t immunity after it); a splash gives the xp below instead of the Infobox xp.
+Bind	8	30	wiki Freeze (8t); wiki Bind: 31 xp on a hit, 30 on a splash
+Snare	16	60	wiki Freeze (16t); wiki Snare: 61 xp on a hit, 60 on a splash
+Entangle	24	70	wiki Freeze (24t); wiki Entangle: 89 xp plus 2 per damage on a hit, 70 on a splash

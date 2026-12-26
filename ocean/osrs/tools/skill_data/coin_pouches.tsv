@@ -1,0 +1,23 @@
+# OSRS Wiki Coin pouch, revision 15315198, Coin pouch quantities. One stack per variant.
+# pickpocket_coin_pouch_ suffix	min gp	max gp	Thieving page or thieving_class.tsv class (semicolon-separated, #dropversion)
+citizen	3	3	Man;Woman;Tourist
+farmer	9	9	Farmer;Farmer (Kastori);Farmer (Tal Teklan);Farmer (Varlamore)
+ham	1	21	H.A.M. Member
+warrior	18	18	Warrior (Thieving);Al Kharid warrior
+rogue	25	40	Rogue
+cavegoblin	10	50	Cave goblin (Dorgesh-Kaan)
+guard	30	30	Guard
+fremennik	40	40	Fremennik citizen
+bandit2	40	40	Bandit (Pollnivneach)#Bearded
+desertbandit	30	30	Bandit (Bandit Camp)
+knight	50	50	Knight of Ardougne;Knight of Varlamore
+bandit	50	50	Bandit (Pollnivneach)#No beard
+watchman	60	60	Watchman
+menaphite	60	60	Menaphite Thug
+paladin	80	80	Paladin
+gnome	300	300	Gnome
+hero	200	300	Hero
+elf	280	350	Elf (Thieving)
+vyre	230	315	Vyre (Thieving)
+varlamore_wealthy	85	85	Wealthy citizen
+pirate	72	72	Pirate (Thieving)

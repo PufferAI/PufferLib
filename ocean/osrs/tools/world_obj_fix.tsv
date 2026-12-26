@@ -1,0 +1,10 @@
+# Ground item spawn fixes the bake applies over OpenRune map/objs: x	y	plane	obj gameval name	source
+2893	3561	0	death_cannonball_yellow	lostcity maps/m45_55.jm2 OBJ 0 13 41 (OpenRune death_plateau.toml spawns five red stone balls)
+2893	3562	0	death_cannonball_green	lostcity maps/m45_55.jm2 OBJ 0 13 42
+2893	3563	0	death_cannonball_purple	lostcity maps/m45_55.jm2 OBJ 0 13 43
+2893	3564	0	death_cannonball_blue	lostcity maps/m45_55.jm2 OBJ 0 13 44
+2570	9604	0	childs_blanket	wiki Child's blanket ==Spawns== (Clock Tower Dungeon; OpenRune map/objs has no spawn)
+2660	3676	0	viking_beerkeg	lostcity viking_reveller.rs2 [opobj3,viking_beerkeg] obj_coord 0_41_57_36_28; wiki Keg of beer (The Fremennik Trials keg on the longhall table; OpenRune map/objs has no spawn)
+2379	4712	0	viyeldihat	lostcity maps/m37_73.jm2 OBJ 0 11 40: 740 (the Viyeldi caves' blue hat, quest_legends.rs2 [opobj3,viyeldihat])
+3179	4634	0	-	OpenRune spawns lotr_diary inside solid rock 5 tiles west of Tarn's study table (3184,4634,0); lair_of_tarn.qst drops it on the table
+2593	3103	1	zogre_cup_of_tea_sithix	wiki Cup of tea (Zogre Flesh Eaters); OpenRune yanille.toml spawns generic cup_of_tea on Sithik's drawers (2593,3103,1)

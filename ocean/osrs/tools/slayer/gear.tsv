@@ -1,0 +1,14 @@
+# Protective gear rules, variant 1 rows of OpenRune or-cache SlayerRequirements.kt (db69cb0, dbtable slayer_gear) and slayer_requirements.toml drains.
+# Unprotected, every attack of a member drains each stat by percent of its current level, then the hit is the fixed hit, a roll up to max hit,
+# or hitpoints percent of the base hitpoints when one is given. protect: an obj gameval and the groups helm (slayer helmets), mirror (mirror
+# shields). flags: pierce (protection prayers do not reduce it), guaranteed (no accuracy roll), first (only the first attack of an engagement).
+# task	protect	fixed	max	hp_pct	flags	attack	strength	magic	ranged	defence	prayer	agility
+41	slayer_nosepeg,helm	14	0	0	pierce	80	80	80	80	40	40	40
+38	slayer_earmuffs,helm	6	0	0	-	20	20	20	20	10	10	10
+49	slayer_facemask,helm	16	0	0	-	100	100	100	100	50	0	50
+95	slayer_facemask,helm	0	0	0	-	85	85	85	85	50	0	50
+44	mirror	0	0	0	-	40	40	40	40	20	20	20
+43	mirror	0	0	0	-	60	60	60	60	30	30	30
+61	wallbeast_spike_helmet,helm	0	18	0	guaranteed,first	0	0	0	0	0	0	0
+80	witchwood_icon	0	0	10	-	0	0	0	0	0	0	0
+73	slayer_boots	0	15	0	-	0	0	0	0	0	0	0

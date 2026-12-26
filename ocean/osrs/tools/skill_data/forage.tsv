@@ -1,0 +1,93 @@
+# Item-producing loc interactions without a skill. kind	loc gameval	op (cache op name, or use)	in obj	out obj	delay	respawn	deplete num/den	flags	anim gameval	source
+# delay is the p_delay argument (busy until now + 1 + delay; Void delay(5) = p_delay(4)). CROP: free slot needed; out obj after p_delay(delay); the loc is deleted for respawn ticks with chance num/den. flags: arrive
+# (p_arrivedelay first), onto (p_teleport onto the loc tile with the anim), gloves (hands worn, else nothing).
+# FILL, MILK: in obj replaced by out obj (FILL at once then p_delay(delay); MILK after p_delay(delay)), "Nothing interesting
+# happens" without in obj. HOPPER: in obj into the agent's hopper (mill_hopper) when empty. LEVER: the hopper's grain becomes one
+# pot of flour in the bin (mill_flour, cap 30). BIN: in obj -> out obj while mill_flour > 0.
+CROP	wheat	Pick	-	grain	0	20	1/1	arrive,onto	human_pickupfloor	lostcity pickables.rs2 [oploc2,wheat] ~pickup_loc_floor; wiki Wheat respawn 20
+CROP	fai_varrock_wheat	Pick	-	grain	0	20	1/1	arrive,onto	human_pickupfloor	wiki Wheat (versions 2-4), lostcity pickables.rs2
+CROP	fai_varrock_wheat_corner	Pick	-	grain	0	20	1/1	arrive,onto	human_pickupfloor	wiki Wheat (versions 2-4), lostcity pickables.rs2
+CROP	fai_varrock_wheat_small	Pick	-	grain	0	20	1/1	arrive,onto	human_pickupfloor	wiki Wheat (versions 2-4), lostcity pickables.rs2
+CROP	potato	Pick	-	potato	0	50	1/1	arrive,onto	human_pickupfloor	lostcity pickables.rs2 [oploc2,potato]; wiki Potato (scenery) respawn 50
+CROP	onion	Pick	-	onion	0	50	1/1	arrive,onto	human_pickupfloor	lostcity pickables.rs2 [oploc2,onion]; wiki Onion (scenery) respawn 50
+CROP	fai_varrock_redberrybush_2	Pick-from	-	redberries	0	200	1/1	-	picking_low	wiki Redberry bush (wild): two berries, one regrows in 200 ticks; Void BushPicking.kt (picking_low, replace for 200 ticks)
+CROP	fai_varrock_redberrybush_1	Pick-from	-	redberries	0	200	1/1	-	picking_low	wiki Redberry bush (wild): two berries, one regrows in 200 ticks; Void BushPicking.kt (picking_low, replace for 200 ticks)
+CROP	fai_varrock_cadavabush_2	Pick-from	-	cadavaberries	0	200	1/1	-	picking_low	wiki Cadava bush (wild): two berries, one regrows in 200 ticks; Void BushPicking.kt (picking_low, replace for 200 ticks)
+CROP	fai_varrock_cadavabush_1	Pick-from	-	cadavaberries	0	200	1/1	-	picking_low	wiki Cadava bush (wild): two berries, one regrows in 200 ticks; Void BushPicking.kt (picking_low, replace for 200 ticks)
+CROP	cabbage	Pick	-	cabbage	0	70	1/1	arrive,onto	human_pickupfloor	lostcity pickables.rs2 [oploc2,cabbage] base 70 (wiki Cabbage (scenery): 40 to 80 by world population)
+CROP	flax	Pick	-	flax	0	10	3/16	-	human_pickupfloor	lostcity pickables.rs2 [oploc2,flax] (anim, p_delay(0), inv_add); wiki Flax (plant): 3/16 disappears, respawn 10
+CROP	nettles	Pick	-	nettles_picked	0	13	1/1	arrive,onto,gloves	human_pickupfloor	wiki Nettles (scenery): gloves worn, disappears when picked; wiki Nettles respawn 13; lostcity pickables.rs2 flow
+CROP	nettles1	Pick	-	nettles_picked	0	13	1/1	arrive,onto,gloves	human_pickupfloor	wiki Nettles (scenery)
+CROP	nettles2	Pick	-	nettles_picked	0	13	1/1	arrive,onto,gloves	human_pickupfloor	wiki Nettles (scenery)
+CROP	nettles3	Pick	-	nettles_picked	0	13	1/1	arrive,onto,gloves	human_pickupfloor	wiki Nettles (scenery)
+CROP	nettles4	Pick	-	nettles_picked	0	13	1/1	arrive,onto,gloves	human_pickupfloor	wiki Nettles (scenery)
+CROP	nettles5	Pick	-	nettles_picked	0	13	1/1	arrive,onto,gloves	human_pickupfloor	wiki Nettles (scenery)
+CROP	nettles6	Pick	-	nettles_picked	0	13	1/1	arrive,onto,gloves	human_pickupfloor	wiki Nettles (scenery)
+FILL	fountain	use	bucket_empty	bucket_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource] @fill_container_water: inv_del, inv_add, anim, p_delay(0)
+FILL	fountain	use	jug_empty	jug_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	fountain	use	vial_empty	vial_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	fountain	use	bowl_empty	bowl_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	goldfountain	use	bucket_empty	bucket_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	goldfountain	use	jug_empty	jug_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	goldfountain	use	vial_empty	vial_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	goldfountain	use	bowl_empty	bowl_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink	use	bucket_empty	bucket_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink	use	jug_empty	jug_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink	use	vial_empty	vial_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink	use	bowl_empty	bowl_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink2	use	bucket_empty	bucket_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink2	use	jug_empty	jug_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink2	use	vial_empty	vial_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	sink2	use	bowl_empty	bowl_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	mortton_sink	use	bucket_empty	bucket_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	mortton_sink	use	jug_empty	jug_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	mortton_sink	use	vial_empty	vial_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	mortton_sink	use	bowl_empty	bowl_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_watersource]
+FILL	fountain	use	water_skin0	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	fountain	use	water_skin1	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	fountain	use	water_skin2	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	fountain	use	water_skin3	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	goldfountain	use	water_skin0	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	goldfountain	use	water_skin1	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	goldfountain	use	water_skin2	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	goldfountain	use	water_skin3	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink	use	water_skin0	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink	use	water_skin1	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink	use	water_skin2	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink	use	water_skin3	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink2	use	water_skin0	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink2	use	water_skin1	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink2	use	water_skin2	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	sink2	use	water_skin3	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	mortton_sink	use	water_skin0	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	mortton_sink	use	water_skin1	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	mortton_sink	use	water_skin2	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	mortton_sink	use	water_skin3	water_skin4	0	0	0/1	-	human_pickuptable	wiki Waterskin: a fountain, sink or other water source refills 4 doses (26 July 2013); lostcity water_sources.rs2 fill flow
+FILL	well	use	bucket_empty	bucket_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_well] @fill_bucket_well
+FILL	desertwell	use	bucket_empty	bucket_water	0	0	0/1	-	human_pickuptable	lostcity water_sources.rs2 [oplocu,_well] @fill_bucket_well
+MILK	fat_cow	Milk	bucket_empty	bucket_milk	4	0	0/1	-	milkit	void MilkCow.kt objectOperate("Milk", "dairy_cow"): anim, delay(5), replace bucket
+MILK	fat_cow	use	bucket_empty	bucket_milk	4	0	0/1	-	milkit	void MilkCow.kt; lostcity cow_milking.rs2 [opnpcu,cow] bucket_empty
+MILK	fat_cow_fawest	Milk	bucket_empty	bucket_milk	4	0	0/1	-	milkit	void MilkCow.kt
+MILK	fat_cow_fawest	use	bucket_empty	bucket_milk	4	0	0/1	-	milkit	void MilkCow.kt
+HOPPER	hopper	Fill	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2 [label,hopper_fill]: inv_del grain, %hopper_full, p_arrivedelay, anim, p_delay(0)
+HOPPER	hopper	use	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2 [oplocu,_hopper_nonfull]
+HOPPER	hopper1	Fill	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+HOPPER	hopper1	use	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+HOPPER	hopper3	Fill	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+HOPPER	hopper3	use	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+HOPPER	hopper4	Fill	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+HOPPER	hopper4	use	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+HOPPER	fai_varrock_windmill_hopper	Fill	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+HOPPER	fai_varrock_windmill_hopper	use	grain	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2
+LEVER	hopperlevers1	Operate	-	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2 [oploc1,_hoppercontrol]: p_arrivedelay, anim, %hopper_full -> %flour + 1 (bin full at 30)
+LEVER	hopperlevers3	Operate	-	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2 [oploc1,_hoppercontrol]
+LEVER	hopperlevers4	Operate	-	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2 [oploc1,_hoppercontrol]
+LEVER	fai_varrock_windmill_levers	Operate	-	-	0	0	0/1	arrive	human_pickuptable	lostcity windmills.rs2 [oploc1,_hoppercontrol]
+BIN	millbase	Empty	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2 [label,take_flour_bin]: pot_empty -> pot_flour, %flour - 1
+BIN	millbase	use	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2 [label,millbase_opu]
+BIN	millbase_flour	Empty	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2
+BIN	millbase_flour	use	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2
+BIN	millbase_empty	Empty	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2
+BIN	millbase_empty	use	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2
+BIN	fai_varrock_windmill_base_flour	Empty	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2
+BIN	fai_varrock_windmill_base_flour	use	pot_empty	pot_flour	0	0	0/1	-	-	lostcity windmills.rs2

@@ -1,0 +1,50 @@
+# Furniture the world builds: furniture dbrow, experience, built locs (hotspot loc=built loc, * for every hotspot loc of the slot).
+# Experience: wiki room pages Parlour, Kitchen, Dining room and Exit portal (Infobox Construction). Built locs: wiki Infobox Construction id
+# (Crude wooden chair 6752, Exit portal 4525), the rest by the cache gameval of the same furniture name and piece.
+furniture	xp	built	source
+poh_armchair_1	58	*=poh_chair1	wiki Parlour Chairs
+poh_armchair_2	87	*=poh_chair2	wiki Parlour Chairs
+poh_armchair_3	87	*=poh_chair3	wiki Parlour Chairs
+poh_armchair_4	120	*=poh_chair4	wiki Parlour Chairs
+poh_armchair_5	180	*=poh_chair5	wiki Parlour Chairs
+poh_armchair_6	180	*=poh_chair6	wiki Parlour Chairs
+poh_armchair_7	280	*=poh_chair7	wiki Parlour Chairs
+poh_rug_1	30	poh_parlour_4_middle=poh_rugmiddle1,poh_parlour_4_side=poh_rugside1,poh_parlour_4_corner=poh_rugcorner1	wiki Parlour Rug
+poh_rug_2	60	poh_parlour_4_middle=poh_rugmiddle2,poh_parlour_4_side=poh_rugside2,poh_parlour_4_corner=poh_rugcorner2	wiki Parlour Rug
+poh_bookcase_1	115	*=poh_bookcase1	wiki Parlour Bookcase
+poh_bookcase_2	180	*=poh_bookcase2	wiki Parlour Bookcase
+poh_bookcase_3	420	*=poh_bookcase3	wiki Parlour Bookcase
+poh_fireplace_1	30	*=poh_fireplace_1	wiki Parlour Fireplace, Dining room Fireplace
+poh_fireplace_2	40	*=poh_fireplace_2	wiki Parlour Fireplace, Dining room Fireplace
+poh_curtains_1	132	*=poh_curtains_1	wiki Parlour Curtains, Dining room Curtains
+poh_curtains_2	225	*=poh_curtains_2	wiki Parlour Curtains, Dining room Curtains
+poh_garden_centrepiece_1	100	*=poh_exit_portal	wiki Exit portal
+poh_barrel_1	87	*=poh_barrel_1	wiki Kitchen Barrel
+poh_larder_1	228	*=poh_larder_1	wiki Kitchen Larder
+poh_larder_2	480	*=poh_larder_2	wiki Kitchen Larder
+poh_larder_3	750	*=poh_larder_3	wiki Kitchen Larder
+poh_stove_1	40	*=poh_stove_1	wiki Kitchen Stove
+poh_stove_2	60	*=poh_stove_2	wiki Kitchen Stove
+poh_stove_3	80	*=poh_stove_3	wiki Kitchen Stove
+poh_kitchen_shelves_1	87	poh_kitchen_2=poh_kitchen_shelves_1,poh_kitchen_2_crockery=poh_kitchen_crockery_1	wiki Kitchen Shelf
+poh_kitchen_shelves_2	147	poh_kitchen_2=poh_kitchen_shelves_2,poh_kitchen_2_crockery=poh_kitchen_crockery_2	wiki Kitchen Shelf
+poh_kitchen_shelves_3	147	poh_kitchen_2=poh_kitchen_shelves_3,poh_kitchen_2_crockery=poh_kitchen_crockery_3	wiki Kitchen Shelf
+poh_sink_1	100	*=poh_sink_1	wiki Kitchen Sink
+poh_sink_2	200	*=poh_sink_2	wiki Kitchen Sink
+poh_kitchentable_1	87	*=poh_kitchentable_1	wiki Kitchen Table
+poh_kitchentable_2	180	*=poh_kitchentable_2	wiki Kitchen Table
+poh_kitchentable_3	270	*=poh_kitchentable_3	wiki Kitchen Table
+poh_dining_table_1	115	*=poh_diningtable_1	wiki Dining room Table
+poh_dining_table_2	240	*=poh_diningtable_2	wiki Dining room Table
+poh_dining_table_3	360	*=poh_diningtable_3	wiki Dining room Table
+poh_dining_table_4	360	*=poh_diningtable_4	wiki Dining room Table
+poh_dining_table_5	360	*=poh_diningtable_5	wiki Dining room Table
+poh_dining_table_6	840	*=poh_diningtable_6	wiki Dining room Table
+poh_dining_table_7	3100	*=poh_diningtable_7	wiki Dining room Table
+poh_dining_chairs_1	115	*=poh_diningchairs_1	wiki Dining room Seating
+poh_dining_chairs_2	240	*=poh_diningchairs_2	wiki Dining room Seating
+poh_dining_chairs_3	240	*=poh_diningchairs_3	wiki Dining room Seating
+poh_dining_chairs_4	360	*=poh_diningchairs_4	wiki Dining room Seating
+poh_dining_chairs_5	360	*=poh_diningchairs_5	wiki Dining room Seating
+poh_dining_chairs_6	560	*=poh_diningchairs_6	wiki Dining room Seating
+poh_dining_chairs_7	1760	*=poh_diningchairs_7	wiki Dining room Seating

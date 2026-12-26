@@ -1,0 +1,336 @@
+# Scorpion Catcher. Dialogue and mechanics: lostcity-content quest_scorpcatcher (quest_scorpcatcher.rs2) and areas/area_seers (thormac.rs2,
+# seer.rs2), areas/area_barbarian_village peksa.rs2. Progress is scorpcatcher: 1 started, 2 the seer saw the first scorpion, 3 the second
+# and third, 6 done (cache endstate). The cage is one obj per set of scorpions caught (scorpioncagea .. scorpioncagefull). The Taverley
+# Dungeon wall's Search finds the secret door once the seer has spoken of it. Thormac turns away an agent without the cache's requirements
+# (Alfred Grimhand's Barcrawl, Prayer 31) with lostcity's commented-out OSRS reply.
+# Not built: a caught scorpion stays where it was (lostcity npc_del, which respawns), the battlestaff enchanting after the quest (its
+# menu option; the player's "That's ok." stands alone), the lost cage, Peksa's shop from his talk (Trade opens it).
+# Rewards: wiki Scorpion Catcher, Rewards: 1 QP, 6,625 Strength XP (cache row).
+quest quest_scorpioncatcher
+
+on talk thormac -> sc_thormac
+on talk seer -> sc_seer
+on talk peksa -> sc_peksa
+on opnpc questscorpiona "Pick-up" -> sc_sting
+on opnpc questscorpionb "Pick-up" -> sc_sting
+on opnpc questscorpionc "Pick-up" -> sc_sting
+on usenpc scorpioncageempty questscorpiona -> sc_catch_a
+on usenpc scorpioncageb questscorpiona -> sc_catch_ab
+on usenpc scorpioncagec questscorpiona -> sc_catch_ac
+on usenpc scorpioncagebc questscorpiona -> sc_catch_abc
+on usenpc scorpioncagea questscorpiona -> sc_caught
+on usenpc scorpioncageab questscorpiona -> sc_caught
+on usenpc scorpioncageac questscorpiona -> sc_caught
+on usenpc scorpioncagefull questscorpiona -> sc_caught
+on usenpc scorpioncageempty questscorpionb -> sc_catch_b
+on usenpc scorpioncagea questscorpionb -> sc_catch_ba
+on usenpc scorpioncagec questscorpionb -> sc_catch_bc
+on usenpc scorpioncageac questscorpionb -> sc_catch_bac
+on usenpc scorpioncageb questscorpionb -> sc_caught
+on usenpc scorpioncageab questscorpionb -> sc_caught
+on usenpc scorpioncagebc questscorpionb -> sc_caught
+on usenpc scorpioncagefull questscorpionb -> sc_caught
+on usenpc scorpioncageempty questscorpionc -> sc_catch_c
+on usenpc scorpioncagea questscorpionc -> sc_catch_ca
+on usenpc scorpioncageb questscorpionc -> sc_catch_cb
+on usenpc scorpioncageab questscorpionc -> sc_catch_cab
+on usenpc scorpioncagec questscorpionc -> sc_caught
+on usenpc scorpioncageac questscorpionc -> sc_caught
+on usenpc scorpioncagebc questscorpionc -> sc_caught
+on usenpc scorpioncagefull questscorpionc -> sc_caught
+on oploc scorpionwall "Search" -> sc_wall
+
+sc_thormac:
+  if var progress >= 6 -> sc_thormac_after
+  if var progress >= 1 -> sc_thormac_how
+  ifnot status miniquest_barcrawl done & stat prayer >= 31 -> sc_thormac_unmet
+  npc "Hello I am Thormac the sorcerer. I don't suppose you could be of assistance to me?"
+  menu
+    "What do you need assistance with?" -> sc_thormac_what
+    "I'm a little busy." -> sc_thormac_busy
+
+sc_thormac_unmet:
+  npc "Hello I am Thormac the sorcerer."
+  player "Do you need anything?"
+  npc "Not right now, but thank you for offering."
+  mesbox "You do not meet all of the requirements to start the Scorpion Catcher quest."
+  end
+
+sc_thormac_busy:
+  player "I'm a little busy."
+  end
+
+sc_thormac_what:
+  player "What do you need assistance with?"
+  npc "I've lost my pet scorpions. They're lesser Kharid scorpions, a very rare breed."
+  npc "I left their cage door open, now I don't know where they've gone."
+  npc "There's three of them, and they're quick little beasties. They're all over RuneScape."
+  menu
+    "So how would I go about catching them then?" -> sc_thormac_catch
+    "What's in it for me?" -> sc_thormac_reward
+    "I'm not interested then." -> sc_thormac_no
+
+sc_thormac_catch:
+  player "So how would I go about catching them then?"
+  if has scorpioncageempty -> sc_thormac_have_cage
+  npc "Well I have a scorpion cage here which you can use to catch them in."
+  give scorpioncageempty 1
+  mes "Thormac gives you a cage."
+  goto sc_thormac_seers
+
+sc_thormac_have_cage:
+  npc "Well you have the scorpion cage I gave you, you can catch them using that."
+  goto sc_thormac_seers
+
+sc_thormac_seers:
+  npc "If you go up to the village of Seers, to the North of here, one of them will be able to tell you where the scorpions are now."
+  menu
+    "What's in it for me?" -> sc_thormac_reward2
+    "Ok, I will do it then" -> sc_thormac_start
+
+sc_thormac_reward:
+  player "What's in it for me?"
+  npc "Well I suppose I can aid you with my skills as a staff sorcerer. Most battlestaffs around here are pretty puny. I can beef them up for you a bit."
+  menu
+    "So how would I go about catching them then?" -> sc_thormac_catch
+    "Ok, I will do it then." -> sc_thormac_start
+
+sc_thormac_reward2:
+  player "What's in it for me?"
+  npc "Well I suppose I can aid you with my skills as a staff sorcerer. Most battlestaffs around here are pretty puny. I can beef them up for you a bit."
+  menu
+    "So how would I go about catching them then?" -> sc_thormac_catch
+    "Ok, I will do it then." -> sc_thormac_start
+
+sc_thormac_no:
+  player "I'm not interested."
+  npc "Blast! I suppose I'll have to find someone else then."
+  end
+
+sc_thormac_start:
+  player "Ok, I will do it then."
+  set progress 1
+  if has scorpioncageempty -> end
+  give scorpioncageempty 1
+  mes "Thormac gives you a cage."
+  end
+
+sc_thormac_how:
+  npc "How goes your quest?"
+  if has scorpioncagefull -> sc_thormac_done
+  player "I've not caught all the scorpions yet."
+  npc "Well remember to go speak to the Seers, North of here, if you need any help."
+  end
+
+sc_thormac_done:
+  player "I have retrieved all your scorpions."
+  npc "Aha, my little scorpions home at last!"
+  take scorpioncagefull 1
+  complete
+  end
+
+sc_thormac_after:
+  npc "Thank you for rescuing my scorpions."
+  player "That's ok."
+  end
+
+sc_seer:
+  if var progress == 3 -> sc_seer_third
+  if var progress == 2 -> sc_seer_second
+  npc "Many greetings."
+  if var progress == 1 -> sc_seer_first_menu
+  goto sc_seer_menu
+
+sc_seer_menu:
+  menu
+    "Many greetings." -> sc_seer_greet
+    "I seek knowledge and power!" -> sc_seer_knowledge
+
+sc_seer_greet:
+  player "Many greetings."
+  npc "Remember, whenever you set out to do something, something else must be done first."
+  end
+
+sc_seer_knowledge:
+  player "I seek knowledge and power!"
+  npc "Knowledge comes from experience, power comes from battleaxes."
+  end
+
+sc_seer_first_menu:
+  menu
+    "I need to locate some scorpions." -> sc_seer_locate
+    "Your friend Thormac sent me to speak to you." -> sc_seer_thormac
+    "I seek knowledge and power!" -> sc_seer_knowledge
+
+sc_seer_locate:
+  player "I need to locate some scorpions."
+  npc "Well you have come to the right place. I am a master of animal detection."
+  npc "Do you need to locate any particular scorpion? Scorpions are a creature somewhat in abundance."
+  player "I'm looking for some lesser Kharid scorpions. They belong to Thormac the Sorcerer."
+  goto sc_seer_glass
+
+sc_seer_thormac:
+  player "Your friend Thormac sent me to speak to you."
+  npc "What does the old fellow want?"
+  player "He's lost his valuable lesser Kharid scorpions."
+  npc "Well you have come to the right place. I am a master of animal detection."
+  goto sc_seer_glass
+
+sc_seer_glass:
+  npc "Let me look into my looking glass."
+  mes "The seer produces a small mirror"
+  delay 3
+  mes "The seer gazes into the mirror"
+  delay 3
+  mes "The seer smoothes his hair with his hand"
+  delay 3
+  npc "I can see a scorpion that you seek. It would appear to be near some nasty spiders. I can see two coffins there as well."
+  if var progress >= 2 -> sc_seer_glass_crack
+  set progress 2
+  goto sc_seer_glass_crack
+
+sc_seer_glass_crack:
+  npc "The scorpion seems to be going through some crack in the wall. It's gone into some sort of secret room."
+  npc "Well see if you can find that scorpion then, and I'll try and get you some information on the others."
+  end
+
+sc_seer_second:
+  if has scorpioncagefull -> sc_seer_greeted
+  if has scorpioncageab -> sc_seer_second_scorp
+  if has scorpioncagea -> sc_seer_first_scorp
+  if has scorpioncageac -> sc_seer_first_scorp
+  npc "Many greetings."
+  menu
+    "Where did you say that scorpion was again?" -> sc_seer_where
+    "I seek knowledge and power!" -> sc_seer_knowledge
+
+sc_seer_where:
+  player "Where did you say that scorpion was again?"
+  goto sc_seer_glass
+
+sc_seer_third:
+  if has scorpioncageab -> sc_seer_second_scorp
+  if has scorpioncagea -> sc_seer_first_scorp
+  if has scorpioncageac -> sc_seer_first_scorp
+  goto sc_seer_greeted
+
+sc_seer_greeted:
+  npc "Many greetings."
+  goto sc_seer_menu
+
+sc_seer_first_scorp:
+  player "Hi, I've retrieved the scorpion from near the spiders."
+  npc "Well, I've checked my looking glass. There seems to be a kharid scorpion in a little village in the east, surrounded by lots of uncivilised-looking warriors. Some kind of merchant there seems to have picked it up."
+  npc "That's all I can tell you about that scorpion."
+  set progress 3
+  player "Any more scorpions?"
+  npc "It's good that you should ask. I have information on the last scorpion for you."
+  goto sc_seer_last
+
+sc_seer_second_scorp:
+  player "I've retrieved the second scorpion."
+  npc "That's lucky because I've got some information on the last scorpion for you."
+  goto sc_seer_last
+
+sc_seer_last:
+  npc "It seems to be in some sort of upstairs room. There seems to be some sort of brown clothing lying on a table."
+  end
+
+sc_peksa:
+  npc "Are you interested in buying or selling a helmet?"
+  if var progress == 3 -> sc_peksa_menu3
+  menu
+    "I could be, yes." -> sc_peksa_yes
+    "No, I'll pass on that." -> sc_peksa_pass
+
+sc_peksa_menu3:
+  menu
+    "I could be, yes." -> sc_peksa_yes
+    "No, I'll pass on that." -> sc_peksa_pass
+    "I've heard you have a small scorpion in your possession." -> sc_peksa_scorpion
+
+sc_peksa_yes:
+  player "I could be, yes."
+  end
+
+sc_peksa_pass:
+  player "No, I'll pass on that."
+  end
+
+sc_peksa_scorpion:
+  player "I've heard you have a small scorpion in your possession."
+  npc "Now how could you know about that, I wonder? Mind you, I don't have it anymore."
+  npc "I gave it as a present to my brother Ivor when I visited our outpost northwest of Camelot."
+  npc "Well, actually I hid it in his bed so it would nip him. It was a bit of a surprise gift."
+  end
+
+sc_sting:
+  mes "The scorpion stings you!"
+  damage 3
+  end
+
+sc_caught:
+  mes "You've already caught this scorpion"
+  end
+
+sc_catch_a:
+  swap scorpioncageempty scorpioncagea
+  goto sc_catch
+
+sc_catch_ab:
+  swap scorpioncageb scorpioncageab
+  goto sc_catch
+
+sc_catch_ac:
+  swap scorpioncagec scorpioncageac
+  goto sc_catch
+
+sc_catch_abc:
+  swap scorpioncagebc scorpioncagefull
+  goto sc_catch
+
+sc_catch_b:
+  swap scorpioncageempty scorpioncageb
+  goto sc_catch
+
+sc_catch_ba:
+  swap scorpioncagea scorpioncageab
+  goto sc_catch
+
+sc_catch_bc:
+  swap scorpioncagec scorpioncagebc
+  goto sc_catch
+
+sc_catch_bac:
+  swap scorpioncageac scorpioncagefull
+  goto sc_catch
+
+sc_catch_c:
+  swap scorpioncageempty scorpioncagec
+  goto sc_catch
+
+sc_catch_ca:
+  swap scorpioncagea scorpioncageac
+  goto sc_catch
+
+sc_catch_cb:
+  swap scorpioncageb scorpioncagebc
+  goto sc_catch
+
+sc_catch_cab:
+  swap scorpioncageab scorpioncagefull
+  goto sc_catch
+
+sc_catch:
+  mes "You catch a scorpion!"
+  end
+
+sc_wall:
+  ifnot var progress >= 2 -> sc_wall_plain
+  mes "You've found a secret door"
+  pass
+  end
+
+sc_wall_plain:
+  mes "Looks like a wall..."
+  end

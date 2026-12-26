@@ -1,0 +1,55 @@
+# kind	key (recipe page|subtxt, or page)	reason
+recipe	Ascension bolts	Ascension shards/bolts names do not resolve to one cache obj
+recipe	Diamond ascension bolts	Ascension bolts names do not resolve to one cache obj
+recipe	Onyx ascension bolts	Ascension bolts names do not resolve to one cache obj
+recipe	Caviar	barbarian roe/caviar is a chance-based output, not a burn roll
+recipe	Roe	output quantity 0.66 is an expected value, not a count
+recipe	Drunk dragon	gnome cocktail: chart is not a burn chart and no burnt obj
+recipe	Soda ash	seaweed on a range always gives soda ash: chart is not a burn chart
+recipe	Sinew	chart is not a burn chart, no burnt obj
+recipe	Giant carp	Fishing Contest quest item
+recipe	Dream potion	Dream Mentor: dream_mentor.qst owns dm_finish_potion
+recipe	Half baked batta	gnome cooking intermediate, no burnt obj on the wiki
+recipe	Half baked bowl	gnome cooking intermediate, no burnt obj on the wiki
+recipe	Half baked crunchy	gnome cooking intermediate, no burnt obj on the wiki
+recipe	Cooked chicken (undead)	quest item (Animal Magnetism)
+recipe	Cooked meat (undead)	quest item (Animal Magnetism)
+recipe	Cooked mystery meat	quest item, no burnt obj
+recipe	Karambwanji	Tai Bwo Wannai Trio quest cooking, no burnt obj
+recipe	Kyren fish (6)	Chambers of Xeric (raid content)
+recipe	Fresh monkfish	Swan Song quest item
+recipe	Ugthanki meat	no burnt obj on the wiki
+recipe	Easter bun	holiday event
+recipe	Uncooked easter bun	holiday event
+recipe	Herb tea mix	Eadgar's Ruse quest item variants do not resolve to one obj each
+recipe	Guthix rest	herb tea mix variants do not resolve to one obj each
+recipe	Mixed chemicals	quest item steps do not resolve
+recipe	Overload (+)	Chambers of Xeric (raid content)
+recipe	Overload (-)	Chambers of Xeric (raid content)
+recipe	Overload (Chambers of Xeric)	Chambers of Xeric (raid content)
+recipe	Pot of tea (clay)	POH tea set variants do not resolve
+recipe	Sapphire lantern	quest lantern variants do not resolve
+recipe	Scarab emblem	quest item variants do not resolve
+recipe	Slayer ring	enchanted variants share the display name, no single obj
+recipe	Stone head	quest item variants do not resolve
+recipe	Strangler serum	quest item steps do not resolve
+recipe	Unfinished serum	quest item steps do not resolve
+recipe	Sunstone core	Sunstone names do not resolve to one cache obj
+recipe	Toxic Staff of the Dead	charged/uncharged staff name does not resolve to one obj
+agility	Barbarian Outpost Agility Course#9	the course xp table row links the Strength skill page, not an obstacle
+prayer	Monodon bones	name does not resolve to one cache obj
+spell	Diamond ascension bolts (e)	ascension bolt names do not resolve to one cache obj
+spell	Onyx ascension bolts (e)	ascension bolt names do not resolve to one cache obj
+loot	Rocky	skilling pet tertiary, not part of the weighted table (pets out of v1 rows)
+thieving	Berry	quest pickpocket (0 xp, quest item), not a training row
+thieving	Twig	quest pickpocket (0 xp, quest item), not a training row
+thieving	Movario	quest pickpocket (0 xp, quest item), not a training row
+thieving	Student	quest pickpocket (0 xp, quest item), not a training row
+thieving	Chest (Dorgesh-Kaan Average)	three stacked wiki loot tables (sums 1, 1, 1), how they combine per open is unpublished
+thieving	Ogre Coffin	two stacked wiki loot tables (128/128 bones, 100/100 items), how they combine per open is unpublished; not in the wiki Thieving chest table
+thieving	Chest (Rogues' Castle)	two copies of the table with different quantities and no dropversion, which one applies is not in the data
+thieving	Chest (Isle of Souls Dungeon)	wiki table weights sum to 226/200, not one roll
+recipe	Slayer helmet	world_slayer.h owns the assembly: the Malevolent masquerade gate and the 6-part recipe before A Porcine of Interest (absent; the wiki recipe adds reinforced goggles)
+recipe	Slayer helmet (i)	imbuing is not built (Nightmare Zone, Soul Wars and Emir's Arena rewards; the Crafting row needs a black mask (i) and reinforced goggles)
+recipe	Bone beads	Shilo Village quest item: shilo_village.qst crafts it with a chisel on the pommel (the wiki recipe lists no tool: a one-input row starts on the input's first held op, the pommel has none)
+recipe	Bone key (Shilo Village)	Shilo Village quest item: shilo_village.qst crafts it with a chisel on the shard (the wiki recipe lists no tool: a one-input row starts on the input's first held op, the shard's Inspect)

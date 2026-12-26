@@ -1,0 +1,12 @@
+# Marks of grace per course. course	chance num/den on a lap completed past the cooldown	level penalty (1: rate x1/5 from 20 levels over the course level)	spawn tiles x,y,plane;...	source
+# wiki Mark of Grace, Spawning mechanics: 2/6 for rooftop courses, 2/3 Canifis, the 80% reduction at 20+ levels over the course
+# requirement except Canifis; 3 game-minute cooldown. Tiles: wiki Template:Mark of grace spawns (x, y); the plane is the plane of the
+# shortest-path agility edge landing on that roof (Draynor 3; Al Kharid zip line lands on plane 1, the rest 3; Varrock the clothes
+# shop leap lands on 1, the rest 3; Canifis 2 except the general store roof 3; Falador 3; Seers' bank roof 3, the rest 2).
+# Gnome Stronghold: no published rate, no marks.
+Draynor Village Rooftop Course	2/6	1	3099,3259,3;3099,3279,3;3092,3266,3;3088,3274,3	wiki Mark of Grace; Template:Mark of grace spawns
+Al Kharid Rooftop Course	2/6	1	3315,3161,1;3266,3166,3;3284,3172,3;3276,3185,3;3302,3187,3	wiki Mark of Grace; Template:Mark of grace spawns
+Varrock Rooftop Course	2/6	1	3185,3394,3;3191,3394,3;3196,3415,1;3238,3406,3;3220,3401,3	wiki Mark of Grace; Template:Mark of grace spawns
+Canifis Rooftop Course	2/3	0	3506,3495,2;3501,3505,2;3490,3501,2;3478,3496,3;3478,3484,2	wiki Mark of Grace (Canifis 2/3, no level penalty); Template:Mark of grace spawns
+Falador Rooftop Course	2/6	1	3045,3345,3;3049,3357,3;3019,3345,3;3013,3345,3;3015,3333,3	wiki Mark of Grace; Template:Mark of grace spawns
+Seers' Village Rooftop Course	2/6	1	2727,3498,3;2707,3493,2;2710,3493,2;2712,3481,2;2698,3465,2	wiki Mark of Grace; Template:Mark of grace spawns

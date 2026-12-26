@@ -1,0 +1,1675 @@
+# In Aid of the Myreque. Sources: wiki In Aid of the Myreque, Transcript:In Aid of the Myreque, Gadderhammer, Rod of Ivandis,
+# Guthix balance, and live cache configs (varbit myreque_2_quest 1990, 0..430, varbits 1969..1999, route_hideout_npcs, multilocs
+# 12738/12743/12751..12760/12762/12772/12795/12803/12805, multinpcs 4479/6214..6218/8277/8283/8286/9620/9626/9628/9630).
+# Progress (myreque_2_quest): 0 unstarted, 20 started with Veliaf, 40 fed Florin / Burgh de Rott gates unlocked (Varbits=1990>39),
+# 60 learned of ruined inn, 80 cleared collapsed inn wall, 100 cleared cellar rubble & read Ivandis plaque, 110 Razvan suggested store,
+# 120 Aurel asked for roof & wall repairs, 140 store repaired, 160 crate given, 180 store stocked & Aurel's Supplies open,
+# 200 bank booth & wall repaired, 210 Cornelius hired & Burgh de Rott Bank open, 220 Razvan suggested furnace,
+# 230 furnace repaired & lit / Gadderanks blood tithe arrived, 240 fighting Gadderanks & two Vampyre Juvinates,
+# 250 Gadderanks defeated & wounded, 260 Gadderanks revealed Guthix balance / Gadderhammer awarded,
+# 270 Veliaf rescued store & agreed to move hideout, 280 Veliaf in Hollows asked to inform Myreque,
+# 290 Polmafi/Radigad informed / ready to escort Ivan, 300 escorting Ivan through swamp ambush,
+# 310 Ivan delivered to Paterdomus / Myreque relocated to Burgh de Rott cellar, 330 Drezel gave library key,
+# 350 read The Sleeping Seven, 370 made Rod mould from Ivandis's coffin, 410 blessed Silvthrill rod into Rod of Ivandis (10),
+# 430 Veliaf inspected Rod of Ivandis in Burgh de Rott cellar (complete: 2 QP, 2,000 Attack/Strength/Crafting/Defence XP).
+# Silvthrill rod casting (Furnace, Crafting 25) and Lvl-1 Enchant (Magic 7) and Guthix balance brewing (gated on iam_guthix_balance)
+# are owned by the skill table; Gadderhammer vs Shades, silver bonus & Tier-2 vampyre immunity, and Rod of Ivandis Retainer spec
+# are owned by world_combat.h.
+quest quest_inaidofthemyreque
+var iam_killed_gadd 1
+var iam_killed_j1 1
+var iam_killed_j2 1
+var iam_escort_route 2
+var iam_escort_kills 3
+var iam_gb_roll 5
+var iam_gadderhammer_given 1
+world bread cake cooked_meat cooked_chicken shrimp anchovies sardine herring mackerel trout cod pike salmon tuna lobster bass swordfish monkfish shark stew meat_pie cooked_chompy mort_slimey_eel_cooked raw_mackerel snail_corpse_cooked1 snail_corpse_cooked2 snail_corpse_cooked3
+world bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe infernal_pickaxe crystal_pickaxe 3a_pickaxe spade bucket_empty hammer imcando_hammer imcando_hammer_offhand
+world woodplank swamppaste nails nails_bronze nails_iron nails_black nails_mithril nails_adamant nails_rune bronze_axe tinderbox steel_bar coal softclay rope
+world steel_med_helm steel_chainbody steel_platelegs silver_sickle silver_sickle_blessed dagger_wolfbane silverlight agrith_silverlight_dyed darklight arclight emberlight anma_axe ivandis_flail blisterwood_flail vampyre_ring
+world burgh_rod_command1 burgh_rod_command2 burgh_guthix_balance_4 burgh_guthix_balance_3 burgh_guthix_balance_2 burgh_guthix_balance_1
+
+unlock iam_guthix_balance var progress >= 260
+unlock iam_gadderhammer var progress >= 260
+wear iam_gadderhammer gadderanks_warhammer
+
+on talk burgh_vilager_8 -> iam_florin
+on talk burgh_vilager_rat_2 -> iam_razvan
+on talk burgh_general_store_owner -> iam_aurel
+on opnpc burgh_general_store_owner "Trade" -> iam_aurel_trade
+on talk burgh_potential_bank_teller -> iam_cornelius_pre
+on talk burgh_bank_teller -> iam_cornelius_banker
+on talk burgh_gadderanks -> iam_gadderanks_talk
+on talk burgh_villager_blood_tithe -> iam_wiskit_talk
+on talk burgh_vampire_juve1_blood_tithe -> iam_juve_tithe_talk
+on talk burgh_vampire_juve2_blood_tithe -> iam_juve_tithe_talk
+on talk burgh_gadderanks_wounded -> iam_gadderanks_wounded
+on talk burgh_rescue_veliaf_hurtz_talk -> iam_veliaf_store
+on talk burgh_ivan_strom_temple_ambush -> iam_ivan_ambush_talk
+on talk burgh_ivan_strom_temple_ambush_sickle -> iam_ivan_ambush_talk
+on talk myq5_veliaf_child -> iam_veliaf_burgh
+on talk myq5_polmafi_child -> iam_polmafi_burgh
+on talk myq5_radigad_child -> iam_radigad_burgh
+on talk burgh_turned_vampyre_male_ben -> iam_cured_citizen
+
+on usenpc steel_med_helm route_ivan_strom -> iam_ivan_give_helm
+on usenpc steel_chainbody route_ivan_strom -> iam_ivan_give_body
+on usenpc steel_platelegs route_ivan_strom -> iam_ivan_give_legs
+on usenpc silver_sickle_blessed route_ivan_strom -> iam_ivan_give_bsickle
+on usenpc silver_sickle route_ivan_strom -> iam_ivan_give_sickle
+on usenpc stew route_ivan_strom -> iam_ivan_food_stew
+on usenpc salmon route_ivan_strom -> iam_ivan_food_salmon
+on usenpc trout route_ivan_strom -> iam_ivan_food_trout
+on usenpc lobster route_ivan_strom -> iam_ivan_food_lobster
+on usenpc shark route_ivan_strom -> iam_ivan_food_shark
+
+on usenpc burgh_guthix_balance_4 burgh_vampire_juve_held -> iam_gb_4
+on usenpc burgh_guthix_balance_3 burgh_vampire_juve_held -> iam_gb_3
+on usenpc burgh_guthix_balance_2 burgh_vampire_juve_held -> iam_gb_2
+on usenpc burgh_guthix_balance_1 burgh_vampire_juve_held -> iam_gb_1
+on usenpc burgh_guthix_balance_4 burgh_vampire_juvenile_held -> iam_gb_4
+on usenpc burgh_guthix_balance_3 burgh_vampire_juvenile_held -> iam_gb_3
+on usenpc burgh_guthix_balance_2 burgh_vampire_juvenile_held -> iam_gb_2
+on usenpc burgh_guthix_balance_1 burgh_vampire_juvenile_held -> iam_gb_1
+
+on useloc bread burgh_quest_food_chest_open -> iam_food_take_bread
+on useloc cake burgh_quest_food_chest_open -> iam_food_take_cake
+on useloc cooked_meat burgh_quest_food_chest_open -> iam_food_take_cooked_meat
+on useloc cooked_chicken burgh_quest_food_chest_open -> iam_food_take_cooked_chicken
+on useloc shrimp burgh_quest_food_chest_open -> iam_food_take_shrimp
+on useloc sardine burgh_quest_food_chest_open -> iam_food_take_sardine
+on useloc herring burgh_quest_food_chest_open -> iam_food_take_herring
+on useloc mackerel burgh_quest_food_chest_open -> iam_food_take_mackerel
+on useloc trout burgh_quest_food_chest_open -> iam_food_take_trout
+on useloc cod burgh_quest_food_chest_open -> iam_food_take_cod
+on useloc pike burgh_quest_food_chest_open -> iam_food_take_pike
+on useloc salmon burgh_quest_food_chest_open -> iam_food_take_salmon
+on useloc tuna burgh_quest_food_chest_open -> iam_food_take_tuna
+on useloc lobster burgh_quest_food_chest_open -> iam_food_take_lobster
+on useloc bass burgh_quest_food_chest_open -> iam_food_take_bass
+on useloc swordfish burgh_quest_food_chest_open -> iam_food_take_swordfish
+on useloc monkfish burgh_quest_food_chest_open -> iam_food_take_monkfish
+on useloc shark burgh_quest_food_chest_open -> iam_food_take_shark
+on useloc stew burgh_quest_food_chest_open -> iam_food_take_stew
+on useloc meat_pie burgh_quest_food_chest_open -> iam_food_take_meat_pie
+on useloc mort_slimey_eel_cooked burgh_quest_food_chest_open -> iam_food_take_eel
+on useloc snail_corpse_cooked1 burgh_quest_food_chest_open -> iam_food_take_snail1
+on useloc snail_corpse_cooked2 burgh_quest_food_chest_open -> iam_food_take_snail2
+on useloc snail_corpse_cooked3 burgh_quest_food_chest_open -> iam_food_take_snail3
+on oploc burgh_quest_food_chest_open "Search" -> iam_food_chest_search
+
+on oploc burgh_inn_climb_over "Climb-over" -> iam_inn_climb
+on useloc bronze_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc iron_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc steel_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc black_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc mithril_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc adamant_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc rune_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc dragon_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc infernal_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc crystal_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+on useloc 3a_pickaxe burgh_inn_rubble_blocked -> iam_clear_wall
+
+on oploc burgh_inn_trapdoor_closed "Open" -> iam_trapdoor_open
+on oploc burgh_inn_trapdoor_open "Close" -> iam_trapdoor_close
+on oploc burgh_inn_trapdoor_open "Climb-down" -> iam_trapdoor_down
+on oploc burgh_inn_basement_ladderup "Climb-up" -> iam_cellar_up
+on oploc burgh_rubble_a_1 "Mine" -> iam_mine_rubble
+on oploc burgh_rubble_a_4 "Remove" -> iam_remove_rubble
+on useloc burgh_rubble_bucket_1 burgh_outside_rubble_pile -> iam_empty_rubble
+on oploc burgh_outside_rubble_pile "Search" -> iam_search_outside_rubble
+on oploc burgh_inn_wall_plaque "Search" -> iam_plaque
+
+on oploc burgh_store_roof_broken "Inspect" -> iam_fix_store_roof
+on useloc woodplank burgh_store_roof_broken -> iam_fix_store_roof
+on useloc swamppaste burgh_store_roof_broken -> iam_fix_store_roof
+on oploc burgh_boared_up_wall_clickzone "Inspect" at 3517 3238 0 -> iam_fix_store_wall
+on useloc woodplank burgh_boared_up_wall_clickzone at 3517 3238 0 -> iam_fix_store_wall
+on useloc swamppaste burgh_boared_up_wall_clickzone at 3517 3238 0 -> iam_fix_store_wall
+on oploc burgh_bankbooth_damaged "Inspect" -> iam_fix_bank_booth
+on useloc woodplank burgh_bankbooth_damaged -> iam_fix_bank_booth
+on useloc swamppaste burgh_bankbooth_damaged -> iam_fix_bank_booth
+on oploc burgh_boared_up_wall_clickzone "Inspect" at 3491 3211 0 -> iam_fix_bank_wall
+on useloc woodplank burgh_boared_up_wall_clickzone at 3491 3211 0 -> iam_fix_bank_wall
+on useloc swamppaste burgh_boared_up_wall_clickzone at 3491 3211 0 -> iam_fix_bank_wall
+
+on oploc burgh_bankbooth_repaired "Bank" -> iam_bank_open
+on oploc burgh_bankbooth_repaired "Collect" -> iam_bank_collect
+
+on useheld bronze_axe burgh_generalstore_crate -> iam_crate_axes
+on useheld tinderbox burgh_generalstore_crate -> iam_crate_tinder
+on useheld mackerel burgh_generalstore_crate -> iam_crate_mackerel
+on useheld raw_mackerel burgh_generalstore_crate -> iam_crate_raw_mackerel
+on useheld snail_corpse_cooked1 burgh_generalstore_crate -> iam_crate_snail1
+on useheld snail_corpse_cooked2 burgh_generalstore_crate -> iam_crate_snail2
+on useheld snail_corpse_cooked3 burgh_generalstore_crate -> iam_crate_snail3
+
+on oploc burgh_furnace_broken "Inspect" -> iam_furnace_repair
+on useloc steel_bar burgh_furnace_broken -> iam_furnace_repair
+on oploc burgh_furnace_repaired "Inspect" -> iam_furnace_coal
+on useloc coal burgh_furnace_repaired -> iam_furnace_coal
+on oploc burgh_furnace_coal_loaded "Inspect" -> iam_furnace_light
+on useloc tinderbox burgh_furnace_coal_loaded -> iam_furnace_light
+
+on oploc burgh_swamp_exit_path "Escape" -> iam_escort_escape
+on oploc burgh_library_keyhole "Inspect" -> iam_keyhole_inspect
+on useloc burgh_key burgh_library_keyhole -> iam_keyhole_unlock
+on oploc burgh_library_bookcase_history "Search" -> iam_bookcase_history
+on oploc burgh_library_bookcase_ivandis "Search" -> iam_bookcase_ivandis
+on opheld burgh_book_sevenwarriors "Read" -> iam_read_seven
+
+on useloc hammer burgh_ivandis_boardedupdoor -> iam_unboard_tomb
+on useloc imcando_hammer burgh_ivandis_boardedupdoor -> iam_unboard_tomb
+on useloc imcando_hammer_offhand burgh_ivandis_boardedupdoor -> iam_unboard_tomb
+on oploc burgh_ivandis_tomb_entrance "Enter" -> iam_tomb_enter
+on oploc burgh_ivandis_tomb_exit "Enter" at 3491 9877 0 -> iam_tomb_exit
+on oploc burgh_ancient_coffin "Inspect" -> iam_coffin_inspect
+on useloc softclay burgh_ancient_coffin -> iam_coffin_mould
+on useloc burgh_rod_command2 priestperil_well -> iam_bless_rod
+
+on hitnpc burgh_vampire_juve_1_attackable -> iam_juve_hit
+on hitnpc burgh_vampire_juve_2_attackable -> iam_juve_hit
+on hitnpc burgh_ivan_temple_vampire_juve_1 -> iam_juve_hit
+on hitnpc burgh_ivan_temple_vampire_juve_2 -> iam_juve_hit
+
+on kill burgh_gadderanks_attackable -> iam_kill_gadd
+on kill burgh_vampire_juve_1_attackable -> iam_kill_j1
+on kill burgh_vampire_juve_2_attackable -> iam_kill_j2
+on kill burgh_ivan_temple_vampire_juve_1 -> iam_kill_escort_1
+on kill burgh_ivan_temple_vampire_juve_2 -> iam_kill_escort_2
+
+iam_veliaf_old:
+  if var progress >= 280 -> iam_veliaf_old_escort_wait
+  if var progress == 270 -> iam_veliaf_old_relocate
+  if var progress >= 20 -> iam_veliaf_old_inprog
+  npc "Hello again, friend. Thank you for all you've done for the Myreque."
+  menu "Select an option"
+    "Is there anything else I can do to help the Myreque?" -> iam_start_offer
+    "I'll talk to you later." -> ism_veliaf_postquest_fallback
+
+iam_start_offer:
+  player "Is there anything else I can do to help the Myreque?"
+  npc "Actually, yes. After Vanstrom's attack we can no longer rely on this hideout alone. There is a struggling village to the south called Burgh de Rott."
+  npc "If we could establish a foothold there and help the townsfolk survive, the Myreque might have a new base of operations."
+  menu "Start In Aid of the Myreque?"
+    "Yes, I'll go and see what I can do in Burgh de Rott." -> iam_start_accept
+    "Not right now." -> iam_start_decline
+
+iam_start_accept:
+  player "Yes, I'll go and see what I can do in Burgh de Rott."
+  set progress 20
+  npc "Thank you. Head south past Mort'ton to Burgh de Rott. Be careful, the townsfolk are wary of outsiders and the vampyres patrol the area."
+  end
+
+iam_start_decline:
+  player "Not right now."
+  npc "Very well. Let me know when you are ready."
+  end
+
+iam_veliaf_old_inprog:
+  npc "Have you managed to check on Burgh de Rott yet? Head south past Mort'ton and see what the townsfolk need."
+  end
+
+iam_veliaf_old_relocate:
+  player "Veliaf, I'm here as you asked."
+  npc "Good. With Burgh de Rott's inn cellar cleared and the town waking up again, we're moving our hideout there."
+  npc "Tell Polmafi and Radigad to pack up and head south. Meanwhile, Ivan needs to be escorted safely to Drezel at the Paterdomus temple."
+  set progress 280
+  player "I'll inform them and get Ivan safely to the temple."
+  end
+
+iam_veliaf_old_escort_wait:
+  npc "Make sure Polmafi and Radigad know we're moving, then escort Ivan safely to Drezel at Paterdomus."
+  end
+
+iam_polmafi_old:
+  if var progress >= 290 -> iam_polmafi_old_ready
+  if var progress == 280 -> iam_polmafi_old_tell
+  npc "This is a dark day for the Myreque."
+  player "I'm so sorry for your loss."
+  npc "Don't worry. No one blames you. You were tricked and that's that."
+  end
+
+iam_polmafi_old_tell:
+  player "Veliaf says we're relocating the hideout to Burgh de Rott."
+  npc "Understood. Radigad and I will gather our supplies and make our way south. Please see Ivan safely to Paterdomus."
+  set progress 290
+  end
+
+iam_polmafi_old_ready:
+  npc "We're nearly packed. Please escort Ivan safely to Paterdomus."
+  end
+
+iam_radigad_old:
+  if var progress >= 290 -> iam_radigad_old_ready
+  if var progress == 280 -> iam_radigad_old_tell
+  npc "That monster! He killed them! We'll make them all pay!"
+  end
+
+iam_radigad_old_tell:
+  player "Veliaf says we're relocating to Burgh de Rott."
+  npc "About time we had a proper base again. Polmafi and I will head south. Keep Ivan safe on the road to Paterdomus."
+  set progress 290
+  end
+
+iam_radigad_old_ready:
+  npc "I'll see you in the Burgh de Rott cellar once Ivan is safe."
+  end
+
+iam_ivan_old:
+  if var progress >= 300 -> iam_ivan_old_wait
+  if var progress == 290 -> iam_ivan_escort_menu
+  npc "Thank Saradomin you managed to kill that awful beast! I just wish we could have done more."
+  end
+
+iam_ivan_old_wait:
+  npc "Let's keep moving towards the temple!"
+  end
+
+iam_ivan_give_helm:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_armour_give_helm == 1 -> iam_ivan_has_gear
+  take steel_med_helm 1
+  set burgh_ivan_armour_give_helm 1
+  npc "Thanks, this steel med helm will help protect me."
+  end
+
+iam_ivan_give_body:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_armour_give_body == 1 -> iam_ivan_has_gear
+  take steel_chainbody 1
+  set burgh_ivan_armour_give_body 1
+  npc "Thanks, this steel chainbody should keep the claws off me."
+  end
+
+iam_ivan_give_legs:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_armour_give_legs == 1 -> iam_ivan_has_gear
+  take steel_platelegs 1
+  set burgh_ivan_armour_give_legs 1
+  npc "Thanks, these steel platelegs feel sturdy."
+  end
+
+iam_ivan_give_sickle:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_food_give == 1 -> iam_ivan_has_gear
+  take silver_sickle 1
+  set burgh_ivan_food_give 1
+  npc "A silver sickle! That will help against the vampyres."
+  end
+
+iam_ivan_give_bsickle:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_food_give == 1 -> iam_ivan_has_gear
+  take silver_sickle_blessed 1
+  set burgh_ivan_food_give 1
+  npc "A blessed silver sickle! Thank you!"
+  end
+
+iam_ivan_food_stew:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_food_give == 1 -> iam_ivan_has_gear
+  take stew 1
+  set burgh_ivan_food_give 1
+  npc "Thank you for the stew!"
+  end
+
+iam_ivan_food_salmon:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_food_give == 1 -> iam_ivan_has_gear
+  take salmon 1
+  set burgh_ivan_food_give 1
+  npc "Thank you for the salmon!"
+  end
+
+iam_ivan_food_trout:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_food_give == 1 -> iam_ivan_has_gear
+  take trout 1
+  set burgh_ivan_food_give 1
+  npc "Thank you for the trout!"
+  end
+
+iam_ivan_food_lobster:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_food_give == 1 -> iam_ivan_has_gear
+  take lobster 1
+  set burgh_ivan_food_give 1
+  npc "Thank you for the lobster!"
+  end
+
+iam_ivan_food_shark:
+  ifnot var progress == 290 -> iam_ivan_no_gear
+  if var burgh_ivan_food_give == 1 -> iam_ivan_has_gear
+  take shark 1
+  set burgh_ivan_food_give 1
+  npc "Thank you for the food, I'll save it for the journey."
+  end
+
+iam_ivan_no_gear:
+  npc "I don't need that right now."
+  end
+
+iam_ivan_has_gear:
+  npc "You've already given me enough of that, thank you."
+  end
+
+iam_ivan_escort_menu:
+  npc "Veliaf told me you're escorting me to Drezel at Paterdomus. Make sure you have a silver weapon ready for vampyres!"
+  npc "Which route through the swamp should we take?"
+  menu "Choose a route to Paterdomus"
+    "Route 1: Short path (fewer, stronger vampyres)." -> iam_escort_r1
+    "Route 2: Long path (more, weaker vampyres)." -> iam_escort_r2
+    "Wait, I need to prepare first." -> iam_start_decline
+
+iam_escort_r1:
+  set progress 300
+  set iam_escort_route 1
+  set iam_escort_kills 0
+  tele 2836 4578 0
+  spawn burgh_ivan_strom_temple_ambush 2836 4579 0
+  spawn burgh_ivan_temple_vampire_juve_1 2838 4578 0
+  spawn burgh_ivan_temple_vampire_juve_1 2839 4577 0
+  mes "Vampyre Juvinates ambush you in the swamp! Protect Ivan and defeat them!"
+  end
+
+iam_escort_r2:
+  set progress 300
+  set iam_escort_route 2
+  set iam_escort_kills 0
+  tele 2859 4555 0
+  spawn burgh_ivan_strom_temple_ambush 2859 4556 0
+  spawn burgh_ivan_temple_vampire_juve_2 2861 4556 0
+  spawn burgh_ivan_temple_vampire_juve_2 2861 4557 0
+  spawn burgh_ivan_temple_vampire_juve_2 2860 4558 0
+  spawn burgh_ivan_temple_vampire_juve_2 2862 4555 0
+  mes "Vampyre Juvinates ambush you in the swamp! Protect Ivan and defeat them!"
+  end
+
+iam_escort_escape:
+  despawn burgh_ivan_strom_temple_ambush
+  despawn burgh_ivan_temple_vampire_juve_1
+  despawn burgh_ivan_temple_vampire_juve_2
+  set iam_escort_route 0
+  set iam_escort_kills 0
+  if var progress == 300 -> iam_escort_escape_reset
+  tele 3505 9835 0
+  end
+
+iam_escort_escape_reset:
+  set progress 290
+  tele 3505 9835 0
+  mes "You retreat safely back to the Myreque hideout."
+  end
+
+iam_kill_escort_1:
+  ifnot var progress == 300 -> end
+  ifnot var iam_escort_route == 1 -> end
+  add iam_escort_kills 1
+  if var iam_escort_kills >= 2 -> iam_escort_done
+  mes "One Vampyre Juvinate down! Defeat the remaining attacker!"
+  end
+
+iam_kill_escort_2:
+  ifnot var progress == 300 -> end
+  ifnot var iam_escort_route == 2 -> end
+  add iam_escort_kills 1
+  if var iam_escort_kills >= 4 -> iam_escort_done
+  mes "You slay a Vampyre Juvinate! Keep fighting until the path is clear!"
+  end
+
+iam_ivan_ambush_talk:
+  if var progress == 300 -> iam_ivan_ambush_check
+  npc "Thank you for getting me here safely!"
+  end
+
+iam_ivan_ambush_check:
+  if var iam_escort_route == 1 -> iam_ivan_ambush_c1
+  if var iam_escort_kills >= 4 -> iam_escort_done
+  npc "Watch out! There are still vampyres attacking us!"
+  end
+
+iam_ivan_ambush_c1:
+  if var iam_escort_kills >= 2 -> iam_escort_done
+  npc "Watch out! There are still vampyres attacking us!"
+  end
+
+iam_escort_done:
+  despawn burgh_ivan_strom_temple_ambush
+  despawn burgh_ivan_temple_vampire_juve_1
+  despawn burgh_ivan_temple_vampire_juve_2
+  set iam_escort_route 0
+  set iam_escort_kills 0
+  set route_hideout_npcs 1
+  set progress 310
+  tele 3438 9897 0
+  mes "You defeat the vampyres and guide Ivan safely to Drezel at Paterdomus!"
+  end
+
+iam_florin:
+  if var progress >= 60 -> iam_florin_after
+  if var progress == 40 -> iam_florin_entered
+  if var progress == 20 -> iam_florin_food
+  npc "Stay back, stranger! We've nothing for outsiders here."
+  end
+
+iam_florin_food:
+  player "Hello! I'm a friend of the Myreque. Can I come into town?"
+  npc "We don't let just anyone into Burgh de Rott. If you're truly a friend, leave some food in the open chest by the gate for our starving families."
+  end
+
+iam_florin_entered:
+  player "I left some food in the chest. What's happening in this town?"
+  npc "Thank you kindly! Things have gone from bad to worse since the vampyres began taking blood tithes. The old inn just south of here has collapsed and nobody can get inside."
+  set progress 60
+  npc "You might want to check out the ruined inn to the south, or talk to Razvan nearby."
+  end
+
+iam_florin_after:
+  npc "Thank you again for helping Burgh de Rott. Things are finally starting to look up."
+  end
+
+iam_food_chest_search:
+  mes "The chest is waiting for a donation of food for the people of Burgh de Rott."
+  end
+
+iam_food_take_bread:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take bread 1
+  goto iam_food_done
+iam_food_take_cake:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take cake 1
+  goto iam_food_done
+iam_food_take_cooked_meat:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take cooked_meat 1
+  goto iam_food_done
+iam_food_take_cooked_chicken:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take cooked_chicken 1
+  goto iam_food_done
+iam_food_take_shrimp:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take shrimp 1
+  goto iam_food_done
+iam_food_take_sardine:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take sardine 1
+  goto iam_food_done
+iam_food_take_herring:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take herring 1
+  goto iam_food_done
+iam_food_take_mackerel:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take mackerel 1
+  goto iam_food_done
+iam_food_take_trout:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take trout 1
+  goto iam_food_done
+iam_food_take_cod:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take cod 1
+  goto iam_food_done
+iam_food_take_pike:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take pike 1
+  goto iam_food_done
+iam_food_take_salmon:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take salmon 1
+  goto iam_food_done
+iam_food_take_tuna:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take tuna 1
+  goto iam_food_done
+iam_food_take_lobster:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take lobster 1
+  goto iam_food_done
+iam_food_take_bass:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take bass 1
+  goto iam_food_done
+iam_food_take_swordfish:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take swordfish 1
+  goto iam_food_done
+iam_food_take_monkfish:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take monkfish 1
+  goto iam_food_done
+iam_food_take_shark:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take shark 1
+  goto iam_food_done
+iam_food_take_stew:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take stew 1
+  goto iam_food_done
+iam_food_take_meat_pie:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take meat_pie 1
+  goto iam_food_done
+iam_food_take_eel:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take mort_slimey_eel_cooked 1
+  goto iam_food_done
+iam_food_take_snail1:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take snail_corpse_cooked1 1
+  goto iam_food_done
+iam_food_take_snail2:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take snail_corpse_cooked2 1
+  goto iam_food_done
+iam_food_take_snail3:
+  if var progress >= 40 -> iam_food_already
+  ifnot var progress == 20 -> iam_food_not_started
+  take snail_corpse_cooked3 1
+  goto iam_food_done
+
+iam_food_done:
+  set burghvillagerfoodpelt 1
+  set progress 40
+  mes "You place the food in the chest. Florin waves you through the gates of Burgh de Rott!"
+  end
+
+iam_food_already:
+  mes "You have already donated food to the townsfolk."
+  end
+
+iam_food_not_started:
+  mes "You see no reason to leave your food here right now."
+  end
+
+iam_inn_climb:
+  if side north -> iam_inn_climb_out
+  tele 3491 3231 0
+  mes "You climb over the broken wall into the ruined inn."
+  end
+
+iam_inn_climb_out:
+  tele 3491 3229 0
+  mes "You climb back out over the broken wall."
+  end
+
+iam_clear_wall:
+  ifnot var progress >= 40 -> iam_need_start_wall
+  if var burgh_inn_colapsed_wall == 1 -> end
+  ifnot stat mining >= 15 -> iam_need_mining
+  set burgh_inn_colapsed_wall 1
+  ifnot var progress >= 80 -> iam_clear_wall_adv
+  mes "You clear the collapsed rubble, revealing a trapdoor beneath!"
+  end
+
+iam_clear_wall_adv:
+  set progress 80
+  mes "You clear the collapsed rubble, revealing a trapdoor beneath!"
+  end
+
+iam_need_start_wall:
+  mes "You have no reason to dig through this rubble yet."
+  end
+
+iam_need_mining:
+  mes "You need a Mining level of 15 to clear this rubble."
+  end
+
+iam_trapdoor_open:
+  set burgh_inn_trapdoor 1
+  mes "You open the trapdoor."
+  end
+
+iam_trapdoor_close:
+  set burgh_inn_trapdoor 0
+  mes "You close the trapdoor."
+  end
+
+iam_trapdoor_down:
+  if var progress >= 310 -> iam_trapdoor_down_new
+  tele 3491 9632 1
+  ifnot var burgh_inn_rubble_pile >= 3 -> iam_spawn_cellar_rubble
+  end
+
+iam_spawn_cellar_rubble:
+  locadd burgh_rubble_a_1 3493 9628 1 0
+  mes "The cellar is choked with heavy rubble. Mine it, scoop it into a bucket with a spade, and dump it outside."
+  end
+
+iam_trapdoor_down_new:
+  tele 3491 9632 0
+  end
+
+iam_cellar_up:
+  tele 3491 3232 0
+  end
+
+iam_mine_rubble:
+  ifnot stat mining >= 15 -> iam_need_mining
+  if has bronze_pickaxe 1 -> iam_mine_ok
+  if has iron_pickaxe 1 -> iam_mine_ok
+  if has steel_pickaxe 1 -> iam_mine_ok
+  if has black_pickaxe 1 -> iam_mine_ok
+  if has mithril_pickaxe 1 -> iam_mine_ok
+  if has adamant_pickaxe 1 -> iam_mine_ok
+  if has rune_pickaxe 1 -> iam_mine_ok
+  if has dragon_pickaxe 1 -> iam_mine_ok
+  if has infernal_pickaxe 1 -> iam_mine_ok
+  if has crystal_pickaxe 1 -> iam_mine_ok
+  if has 3a_pickaxe 1 -> iam_mine_ok
+  if worn bronze_pickaxe -> iam_mine_ok
+  if worn iron_pickaxe -> iam_mine_ok
+  if worn steel_pickaxe -> iam_mine_ok
+  if worn black_pickaxe -> iam_mine_ok
+  if worn mithril_pickaxe -> iam_mine_ok
+  if worn adamant_pickaxe -> iam_mine_ok
+  if worn rune_pickaxe -> iam_mine_ok
+  if worn dragon_pickaxe -> iam_mine_ok
+  if worn infernal_pickaxe -> iam_mine_ok
+  if worn crystal_pickaxe -> iam_mine_ok
+  if worn 3a_pickaxe -> iam_mine_ok
+  mes "You need a pickaxe to break up this rubble."
+  end
+
+iam_mine_ok:
+  locchange burgh_rubble_a_1 burgh_rubble_a_4 3 600
+  mes "You break the rubble down into loose debris ready to shovel into a bucket."
+  end
+
+iam_remove_rubble:
+  ifnot has spade 1 -> iam_need_spade
+  ifnot has bucket_empty 1 -> iam_need_bucket
+  take bucket_empty 1
+  give burgh_rubble_bucket_1 1
+  locchange burgh_rubble_a_4 burgh_rubble_a_1 3 600
+  mes "You shovel the loose rubble into a bucket. Dump it on the rubble pile outside the inn."
+  end
+
+iam_need_spade:
+  mes "You need a spade to scoop up the loose rubble."
+  end
+
+iam_need_bucket:
+  mes "You need an empty bucket to carry the rubble out."
+  end
+
+iam_empty_rubble:
+  ifnot has burgh_rubble_bucket_1 1 -> end
+  take burgh_rubble_bucket_1 1
+  give bucket_empty 1
+  if var burgh_inn_rubble_pile >= 3 -> iam_empty_done_msg
+  add burgh_inn_rubble_pile 1
+  if var burgh_inn_rubble_pile >= 3 -> iam_empty_all_cleared
+  mes "You dump the rubble onto the pile outside. There is still more rubble in the cellar."
+  end
+
+iam_empty_all_cleared:
+  mes "You dump the final load of rubble! The cellar should be clear enough to inspect the plaque on the north wall now."
+  end
+
+iam_empty_done_msg:
+  mes "You empty the bucket onto the rubble pile."
+  end
+
+iam_search_outside_rubble:
+  mes "A pile of rubble cleared from the ruined inn cellar."
+  end
+
+iam_plaque:
+  ifnot var burgh_inn_rubble_pile >= 3 -> iam_plaque_blocked
+  set burgh_wall_plaque_read 1
+  ifnot var progress >= 100 -> iam_plaque_adv
+  mes "The plaque reads: 'In memory of Ivandis Seergaze, protector of the innocent.'"
+  end
+
+iam_plaque_adv:
+  set progress 100
+  mes "The plaque reads: 'In memory of Ivandis Seergaze.' This cellar would make a fine Myreque hideout. Talk to Razvan outside."
+  end
+
+iam_plaque_blocked:
+  mes "There is still too much rubble in the cellar to make out the plaque clearly."
+  end
+
+iam_razvan:
+  if var progress >= 230 -> iam_razvan_done
+  if var progress == 220 -> iam_razvan_furnace_hint
+  if var progress == 210 -> iam_razvan_furnace_offer
+  if var progress >= 180 -> iam_razvan_bank_hint
+  if var progress >= 110 -> iam_razvan_store_hint
+  if var progress == 100 -> iam_razvan_rebuild
+  if var progress == 40 -> iam_razvan_inn_hint
+  npc "Everything in Burgh de Rott is falling apart... We've got no food and the vampyres take what little we have."
+  end
+
+iam_razvan_inn_hint:
+  set progress 60
+  npc "The old inn just south of here collapsed years ago. Rumour says there's a cellar hidden underneath the rubble."
+  end
+
+iam_razvan_rebuild:
+  player "I cleared out the inn cellar. How can I help rebuild Burgh de Rott?"
+  npc "If you truly mean to help us stand on our own feet, speak with Aurel at the general store to the east. Getting the shop open again would bring hope back to the town."
+  set progress 110
+  end
+
+iam_razvan_store_hint:
+  npc "Speak with Aurel at the general store to the east to help get it repaired and stocked."
+  end
+
+iam_razvan_bank_hint:
+  npc "Now that Aurel's store is running, repairing the old bank to the south and finding a banker would bring travellers back!"
+  end
+
+iam_razvan_furnace_offer:
+  player "The bank is open and Cornelius is running it. What else needs fixing?"
+  npc "Our old furnace to the east is cracked and cold. If you repair it with steel bars, load it with coal, and light it, the town will have a working smithy again!"
+  set progress 220
+  end
+
+iam_razvan_furnace_hint:
+  npc "The broken furnace is on the east side of town. It needs two steel bars, a piece of coal, and a tinderbox."
+  end
+
+iam_razvan_done:
+  npc "Thank you for everything you've done to breathe life back into Burgh de Rott!"
+  end
+
+iam_aurel:
+  if var progress >= 260 -> iam_aurel_post_fight
+  if var progress >= 230 -> iam_aurel_tithe_scared
+  if var progress >= 180 -> iam_aurel_stocked_talk
+  if var progress == 160 -> iam_aurel_crate_check
+  if var progress == 140 -> iam_aurel_crate_give
+  if var progress == 120 -> iam_aurel_repair_remind
+  if var progress == 110 -> iam_aurel_start_repair
+  npc "I'm sorry, the general store is in ruins. I have nothing to sell."
+  end
+
+iam_aurel_trade:
+  if var burgh_store_stocked == 1 -> iam_aurel_do_shop
+  npc "I can't open the store until the building is repaired and stocked!"
+  end
+
+iam_aurel_do_shop:
+  openshop
+  end
+
+iam_aurel_start_repair:
+  player "Razvan said you need help getting the general store back up and running."
+  npc "Aye, the roof is leaking and the south wall is falling in! If you patch the roof and the wall with planks, nails, and swamp paste, we can get this place open again."
+  set progress 120
+  end
+
+iam_aurel_repair_remind:
+  npc "Climb the ladder inside the store to patch the broken roof, and repair the damaged wall downstairs. You'll need planks, nails, swamp paste, and a hammer."
+  end
+
+iam_aurel_crate_give:
+  player "I've repaired the roof and wall of your store!"
+  npc "Splendid work! Now I just need stock. Take this crate and pack it with 10 bronze axes, 3 tinderboxes, and 10 mackerel or cooked snails."
+  ifnot slots >= 1 -> iam_inv_full
+  give burgh_generalstore_crate 1
+  set progress 160
+  end
+
+iam_aurel_crate_check:
+  ifnot owns burgh_generalstore_crate -> iam_aurel_crate_replace
+  ifnot var burgh_axes_crate == 1 -> iam_aurel_crate_need
+  ifnot var burgh_tinderbox_crate == 1 -> iam_aurel_crate_need
+  ifnot var burgh_food_crate == 1 -> iam_aurel_crate_need
+  ifnot has burgh_generalstore_crate 1 -> iam_aurel_crate_bring
+  take burgh_generalstore_crate 1
+  set burgh_store_stocked 1
+  set progress 180
+  npc "You've packed everything I asked for! Aurel's Supplies is officially open for business!"
+  npc "Next, please see if you can repair the old bank booth and bank wall to the south-west."
+  end
+
+iam_aurel_crate_replace:
+  ifnot slots >= 1 -> iam_inv_full
+  give burgh_generalstore_crate 1
+  npc "Lost the crate? Here's another one. Pack it with 10 bronze axes, 3 tinderboxes, and 10 mackerel or cooked snails."
+  end
+
+iam_aurel_crate_bring:
+  npc "Bring the filled crate with you so I can stock the shelves."
+  end
+
+iam_aurel_crate_need:
+  npc "Use 10 bronze axes, 3 tinderboxes, and 10 mackerel (raw or cooked) or cooked snails on the crate, then bring it back to me."
+  end
+
+iam_aurel_stocked_talk:
+  npc "Welcome to Aurel's Supplies! Would you like to trade?"
+  menu "Select an option"
+    "Yes, please." -> iam_aurel_open_from_talk
+    "No thanks." -> end
+
+iam_aurel_open_from_talk:
+  openshop 3
+  end
+
+iam_aurel_tithe_scared:
+  if var progress == 250 -> iam_aurel_spawn_wounded
+  npc "Gadderanks and the vampyres are here demanding the blood tithe! Please stop them!"
+  end
+
+iam_aurel_spawn_wounded:
+  spawn burgh_gadderanks_wounded 3514 3241 0
+  npc "Gadderanks is wounded on the floor! Speak to him quickly!"
+  end
+
+iam_aurel_post_fight:
+  if var iam_gadderhammer_given == 0 -> iam_aurel_give_hammer
+  npc "Welcome back, hero! Would you like to see my wares?"
+  menu "Select an option"
+    "Yes, please." -> iam_aurel_open_from_talk
+    "No thanks." -> end
+
+iam_aurel_give_hammer:
+  ifnot slots >= 1 -> iam_inv_full
+  give gadderanks_warhammer 1
+  set iam_gadderhammer_given 1
+  npc "You saved us all from Gadderanks! Take his Gadderhammer as a token of our gratitude. It's mighty effective against shades."
+  end
+
+iam_crate_axes:
+  ifnot var progress == 160 -> end
+  if var burgh_axes_crate == 1 -> iam_crate_already
+  ifnot has bronze_axe 10 -> iam_crate_need_axes
+  take bronze_axe 10
+  set burgh_axes_crate 1
+  mes "You pack 10 bronze axes into the crate."
+  end
+
+iam_crate_need_axes:
+  mes "You need 10 bronze axes to pack into the crate."
+  end
+
+iam_crate_tinder:
+  ifnot var progress == 160 -> end
+  if var burgh_tinderbox_crate == 1 -> iam_crate_already
+  ifnot has tinderbox 3 -> iam_crate_need_tinder
+  take tinderbox 3
+  set burgh_tinderbox_crate 1
+  mes "You pack 3 tinderboxes into the crate."
+  end
+
+iam_crate_need_tinder:
+  mes "You need 3 tinderboxes to pack into the crate."
+  end
+
+iam_crate_mackerel:
+  ifnot var progress == 160 -> end
+  if var burgh_food_crate == 1 -> iam_crate_already
+  ifnot has mackerel 10 -> iam_crate_need_food
+  take mackerel 10
+  set burgh_food_crate 1
+  mes "You pack 10 cooked mackerel into the crate."
+  end
+
+iam_crate_raw_mackerel:
+  ifnot var progress == 160 -> end
+  if var burgh_food_crate == 1 -> iam_crate_already
+  ifnot has raw_mackerel 10 -> iam_crate_need_food
+  take raw_mackerel 10
+  set burgh_food_crate 1
+  mes "You pack 10 raw mackerel into the crate."
+  end
+
+iam_crate_snail1:
+  ifnot var progress == 160 -> end
+  if var burgh_food_crate == 1 -> iam_crate_already
+  ifnot has snail_corpse_cooked1 10 -> iam_crate_need_food
+  take snail_corpse_cooked1 10
+  set burgh_food_crate 1
+  mes "You pack 10 thin snail meat into the crate."
+  end
+
+iam_crate_snail2:
+  ifnot var progress == 160 -> end
+  if var burgh_food_crate == 1 -> iam_crate_already
+  ifnot has snail_corpse_cooked2 10 -> iam_crate_need_food
+  take snail_corpse_cooked2 10
+  set burgh_food_crate 1
+  mes "You pack 10 lean snail meat into the crate."
+  end
+
+iam_crate_snail3:
+  ifnot var progress == 160 -> end
+  if var burgh_food_crate == 1 -> iam_crate_already
+  ifnot has snail_corpse_cooked3 10 -> iam_crate_need_food
+  take snail_corpse_cooked3 10
+  set burgh_food_crate 1
+  mes "You pack 10 fat snail meat into the crate."
+  end
+
+iam_crate_need_food:
+  mes "You need 10 mackerel (raw or cooked) or 10 cooked snails to pack into the crate."
+  end
+
+iam_crate_already:
+  mes "You have already packed enough of those into the crate."
+  end
+
+iam_fix_store_roof:
+  ifnot var progress >= 120 -> iam_repair_not_yet
+  if var burgh_store_roof == 1 -> end
+  ifnot has woodplank 2 -> iam_need_roof_mats
+  ifnot has swamppaste 1 -> iam_need_roof_mats
+  if has hammer 1 -> iam_roof_nails
+  if has imcando_hammer 1 -> iam_roof_nails
+  if has imcando_hammer_offhand 1 -> iam_roof_nails
+  if worn imcando_hammer -> iam_roof_nails
+  if worn imcando_hammer_offhand -> iam_roof_nails
+  goto iam_need_roof_mats
+
+iam_roof_nails:
+  if has nails 8 -> iam_roof_do_steel
+  if has nails_bronze 8 -> iam_roof_do_bronze
+  if has nails_iron 8 -> iam_roof_do_iron
+  if has nails_black 8 -> iam_roof_do_black
+  if has nails_mithril 8 -> iam_roof_do_mith
+  if has nails_adamant 8 -> iam_roof_do_addy
+  if has nails_rune 8 -> iam_roof_do_rune
+  goto iam_need_roof_mats
+
+iam_roof_do_steel:
+  take nails 8
+  goto iam_roof_finish
+iam_roof_do_bronze:
+  take nails_bronze 8
+  goto iam_roof_finish
+iam_roof_do_iron:
+  take nails_iron 8
+  goto iam_roof_finish
+iam_roof_do_black:
+  take nails_black 8
+  goto iam_roof_finish
+iam_roof_do_mith:
+  take nails_mithril 8
+  goto iam_roof_finish
+iam_roof_do_addy:
+  take nails_adamant 8
+  goto iam_roof_finish
+iam_roof_do_rune:
+  take nails_rune 8
+  goto iam_roof_finish
+
+iam_roof_finish:
+  take woodplank 2
+  take swamppaste 1
+  set burgh_store_roof 1
+  mes "You patch up the general store roof!"
+  if var burgh_store_wall == 1 -> iam_store_both_fixed
+  end
+
+iam_need_roof_mats:
+  mes "You need 2 planks, 8 nails, 1 swamp paste, and a hammer to repair the roof."
+  end
+
+iam_fix_store_wall:
+  ifnot var progress >= 120 -> iam_repair_not_yet
+  if var burgh_store_wall == 1 -> end
+  ifnot has woodplank 3 -> iam_need_wall_mats
+  ifnot has swamppaste 1 -> iam_need_wall_mats
+  if has hammer 1 -> iam_swall_nails
+  if has imcando_hammer 1 -> iam_swall_nails
+  if has imcando_hammer_offhand 1 -> iam_swall_nails
+  if worn imcando_hammer -> iam_swall_nails
+  if worn imcando_hammer_offhand -> iam_swall_nails
+  goto iam_need_wall_mats
+
+iam_swall_nails:
+  if has nails 12 -> iam_swall_do_steel
+  if has nails_bronze 12 -> iam_swall_do_bronze
+  if has nails_iron 12 -> iam_swall_do_iron
+  if has nails_black 12 -> iam_swall_do_black
+  if has nails_mithril 12 -> iam_swall_do_mith
+  if has nails_adamant 12 -> iam_swall_do_addy
+  if has nails_rune 12 -> iam_swall_do_rune
+  goto iam_need_wall_mats
+
+iam_swall_do_steel:
+  take nails 12
+  goto iam_swall_finish
+iam_swall_do_bronze:
+  take nails_bronze 12
+  goto iam_swall_finish
+iam_swall_do_iron:
+  take nails_iron 12
+  goto iam_swall_finish
+iam_swall_do_black:
+  take nails_black 12
+  goto iam_swall_finish
+iam_swall_do_mith:
+  take nails_mithril 12
+  goto iam_swall_finish
+iam_swall_do_addy:
+  take nails_adamant 12
+  goto iam_swall_finish
+iam_swall_do_rune:
+  take nails_rune 12
+  goto iam_swall_finish
+
+iam_swall_finish:
+  take woodplank 3
+  take swamppaste 1
+  set burgh_store_wall 1
+  mes "You repair the general store wall!"
+  if var burgh_store_roof == 1 -> iam_store_both_fixed
+  end
+
+iam_store_both_fixed:
+  ifnot var progress >= 140 -> iam_store_both_adv
+  end
+
+iam_store_both_adv:
+  set progress 140
+  mes "The general store is fully repaired! Speak to Aurel."
+  end
+
+iam_need_wall_mats:
+  mes "You need 3 planks, 12 nails, 1 swamp paste, and a hammer to repair this."
+  end
+
+iam_repair_not_yet:
+  mes "You should speak to the townsfolk before repairing this."
+  end
+
+iam_fix_bank_booth:
+  ifnot var progress >= 180 -> iam_repair_not_yet
+  if var burgh_bank_booth_open == 1 -> end
+  ifnot has woodplank 3 -> iam_need_wall_mats
+  ifnot has swamppaste 1 -> iam_need_wall_mats
+  if has hammer 1 -> iam_bbooth_nails
+  if has imcando_hammer 1 -> iam_bbooth_nails
+  if has imcando_hammer_offhand 1 -> iam_bbooth_nails
+  if worn imcando_hammer -> iam_bbooth_nails
+  if worn imcando_hammer_offhand -> iam_bbooth_nails
+  goto iam_need_wall_mats
+
+iam_bbooth_nails:
+  if has nails 12 -> iam_bbooth_do_steel
+  if has nails_bronze 12 -> iam_bbooth_do_bronze
+  if has nails_iron 12 -> iam_bbooth_do_iron
+  if has nails_black 12 -> iam_bbooth_do_black
+  if has nails_mithril 12 -> iam_bbooth_do_mith
+  if has nails_adamant 12 -> iam_bbooth_do_addy
+  if has nails_rune 12 -> iam_bbooth_do_rune
+  goto iam_need_wall_mats
+
+iam_bbooth_do_steel:
+  take nails 12
+  goto iam_bbooth_finish
+iam_bbooth_do_bronze:
+  take nails_bronze 12
+  goto iam_bbooth_finish
+iam_bbooth_do_iron:
+  take nails_iron 12
+  goto iam_bbooth_finish
+iam_bbooth_do_black:
+  take nails_black 12
+  goto iam_bbooth_finish
+iam_bbooth_do_mith:
+  take nails_mithril 12
+  goto iam_bbooth_finish
+iam_bbooth_do_addy:
+  take nails_adamant 12
+  goto iam_bbooth_finish
+iam_bbooth_do_rune:
+  take nails_rune 12
+  goto iam_bbooth_finish
+
+iam_bbooth_finish:
+  take woodplank 3
+  take swamppaste 1
+  set burgh_bank_booth_open 1
+  mes "You repair the bank booth!"
+  if var burgh_bank_wall == 1 -> iam_bank_both_fixed
+  end
+
+iam_fix_bank_wall:
+  ifnot var progress >= 180 -> iam_repair_not_yet
+  if var burgh_bank_wall == 1 -> end
+  ifnot has woodplank 3 -> iam_need_wall_mats
+  ifnot has swamppaste 1 -> iam_need_wall_mats
+  if has hammer 1 -> iam_bwall_nails
+  if has imcando_hammer 1 -> iam_bwall_nails
+  if has imcando_hammer_offhand 1 -> iam_bwall_nails
+  if worn imcando_hammer -> iam_bwall_nails
+  if worn imcando_hammer_offhand -> iam_bwall_nails
+  goto iam_need_wall_mats
+
+iam_bwall_nails:
+  if has nails 12 -> iam_bwall_do_steel
+  if has nails_bronze 12 -> iam_bwall_do_bronze
+  if has nails_iron 12 -> iam_bwall_do_iron
+  if has nails_black 12 -> iam_bwall_do_black
+  if has nails_mithril 12 -> iam_bwall_do_mith
+  if has nails_adamant 12 -> iam_bwall_do_addy
+  if has nails_rune 12 -> iam_bwall_do_rune
+  goto iam_need_wall_mats
+
+iam_bwall_do_steel:
+  take nails 12
+  goto iam_bwall_finish
+iam_bwall_do_bronze:
+  take nails_bronze 12
+  goto iam_bwall_finish
+iam_bwall_do_iron:
+  take nails_iron 12
+  goto iam_bwall_finish
+iam_bwall_do_black:
+  take nails_black 12
+  goto iam_bwall_finish
+iam_bwall_do_mith:
+  take nails_mithril 12
+  goto iam_bwall_finish
+iam_bwall_do_addy:
+  take nails_adamant 12
+  goto iam_bwall_finish
+iam_bwall_do_rune:
+  take nails_rune 12
+  goto iam_bwall_finish
+
+iam_bwall_finish:
+  take woodplank 3
+  take swamppaste 1
+  set burgh_bank_wall 1
+  mes "You repair the bank wall!"
+  if var burgh_bank_booth_open == 1 -> iam_bank_both_fixed
+  end
+
+iam_bank_both_fixed:
+  ifnot var progress >= 200 -> iam_bank_both_adv
+  end
+
+iam_bank_both_adv:
+  set progress 200
+  mes "The bank is repaired! Speak to Cornelius nearby to run it."
+  end
+
+iam_cornelius_pre:
+  ifnot var progress >= 200 -> iam_cornelius_not_yet
+  player "I've repaired the bank. Would you like to be the banker for Burgh de Rott?"
+  npc "You really fixed the place up! Yes, I'd be proud to run the Burgh de Rott Bank!"
+  set burgh_bank_teller 1
+  ifnot var progress >= 210 -> iam_cornelius_adv
+  end
+
+iam_cornelius_adv:
+  set progress 210
+  mes "Cornelius steps behind the counter. The Burgh de Rott Bank is now open!"
+  end
+
+iam_cornelius_not_yet:
+  npc "This old bank is far too ruined to use right now."
+  end
+
+iam_cornelius_banker:
+  npc "Good day! How may I help you at the Burgh de Rott Bank?"
+  menu "Select an option"
+    "I'd like to access my bank account, please." -> iam_bank_open
+    "I'd like to collect items." -> iam_bank_collect
+    "Nothing right now." -> end
+
+iam_bank_open:
+  ifnot var burgh_bank_teller == 1 -> iam_bank_no_teller
+  openbank
+  end
+
+iam_bank_collect:
+  ifnot var burgh_bank_teller == 1 -> iam_bank_no_teller
+  opencollect
+  end
+
+iam_bank_no_teller:
+  mes "There is nobody staffing the bank booth yet. Speak to Cornelius."
+  end
+
+iam_furnace_repair:
+  ifnot var progress >= 220 -> iam_repair_not_yet
+  ifnot has steel_bar 2 -> iam_furnace_need_steel
+  if has hammer 1 -> iam_furnace_repair_ok
+  if has imcando_hammer 1 -> iam_furnace_repair_ok
+  if has imcando_hammer_offhand 1 -> iam_furnace_repair_ok
+  if worn imcando_hammer -> iam_furnace_repair_ok
+  if worn imcando_hammer_offhand -> iam_furnace_repair_ok
+  goto iam_furnace_need_steel
+
+iam_furnace_repair_ok:
+  take steel_bar 2
+  set burgh_furnace_fix 1
+  mes "You repair the cracked furnace with two steel bars. Now load it with coal."
+  end
+
+iam_furnace_need_steel:
+  mes "You need 2 steel bars and a hammer to repair the broken furnace."
+  end
+
+iam_furnace_coal:
+  ifnot has coal 1 -> iam_furnace_need_coal
+  take coal 1
+  set burgh_furnace_fix 2
+  mes "You load coal into the furnace. Now light it with a tinderbox."
+  end
+
+iam_furnace_need_coal:
+  mes "You need a piece of coal to fuel the furnace."
+  end
+
+iam_furnace_light:
+  ifnot has tinderbox 1 -> iam_furnace_need_tinder
+  set burgh_furnace_fix 3
+  set blood_tithe_visible 1
+  ifnot var progress >= 230 -> iam_furnace_adv
+  mes "You light the furnace! Smoke billows into the sky."
+  end
+
+iam_furnace_adv:
+  set progress 230
+  mes "You light the furnace! Hearing a commotion, you notice Gadderanks and two Vampyre Juvinates storming Aurel's general store!"
+  end
+
+iam_furnace_need_tinder:
+  mes "You need a tinderbox to light the furnace."
+  end
+
+iam_wiskit_talk:
+  npc "Please help! Gadderanks and the vampyres are demanding blood tithes!"
+  end
+
+iam_juve_tithe_talk:
+  npc "Silence, mortal! Pay the blood tithe or suffer!"
+  goto iam_gadderanks_talk
+
+iam_gadderanks_talk:
+  if var progress == 250 -> iam_aurel_spawn_wounded
+  if var progress == 240 -> iam_gadd_start_fight
+  ifnot var progress == 230 -> end
+  npc "So, you're the meddler rebuilding this wretched village! Lord Drakan's blood tithe is due!"
+  player "Leave these people alone! You'll get nothing from them!"
+  npc "Fool! Juvinates, teach this interloper a lesson!"
+  set progress 240
+  set iam_killed_gadd 0
+  set iam_killed_j1 0
+  set iam_killed_j2 0
+  goto iam_gadd_start_fight
+
+iam_gadd_start_fight:
+  despawn burgh_gadderanks_attackable
+  despawn burgh_vampire_juve_1_attackable
+  despawn burgh_vampire_juve_2_attackable
+  if var iam_killed_gadd == 0 -> iam_spawn_gadd
+  goto iam_check_spawn_j1
+
+iam_spawn_gadd:
+  spawn burgh_gadderanks_attackable 3514 3241 0
+  goto iam_check_spawn_j1
+
+iam_check_spawn_j1:
+  if var iam_killed_j1 == 0 -> iam_spawn_j1
+  goto iam_check_spawn_j2
+
+iam_spawn_j1:
+  spawn burgh_vampire_juve_1_attackable 3513 3241 0
+  goto iam_check_spawn_j2
+
+iam_check_spawn_j2:
+  if var iam_killed_j2 == 0 -> iam_spawn_j2
+  mes "Defeat Gadderanks and the Vampyre Juvinates! Remember, only silver weapons can harm Vampyre Juvinates."
+  end
+
+iam_spawn_j2:
+  spawn burgh_vampire_juve_2_attackable 3513 3242 0
+  mes "Defeat Gadderanks and the Vampyre Juvinates! Remember, only silver weapons can harm Vampyre Juvinates."
+  end
+
+iam_juve_hit:
+  if worn vampyre_ring -> end
+  ifnot hitstyle melee -> iam_juve_nohit
+  if worn silver_sickle_blessed -> end
+  if worn silver_sickle -> end
+  if worn dagger_wolfbane -> end
+  if worn silverlight -> end
+  if worn agrith_silverlight_dyed -> end
+  if worn darklight -> end
+  if worn arclight -> end
+  if worn emberlight -> end
+  if worn anma_axe -> end
+  if worn ivandis_flail -> end
+  if worn blisterwood_flail -> end
+  if worn burgh_rod_command_final_10 -> end
+  if worn burgh_rod_command_final_9 -> end
+  if worn burgh_rod_command_final_8 -> end
+  if worn burgh_rod_command_final_7 -> end
+  if worn burgh_rod_command_final_6 -> end
+  if worn burgh_rod_command_final_5 -> end
+  if worn burgh_rod_command_final_4 -> end
+  if worn burgh_rod_command_final_3 -> end
+  if worn burgh_rod_command_final_2 -> end
+  if worn burgh_rod_command_final_1 -> end
+  goto iam_juve_nohit
+
+iam_juve_nohit:
+  nohit
+  mes "Your weapon has no effect on the Vampyre Juvinate! You need a silver weapon."
+  end
+
+iam_kill_gadd:
+  ifnot var progress == 240 -> end
+  set iam_killed_gadd 1
+  goto iam_check_tithe_done
+
+iam_kill_j1:
+  ifnot var progress == 240 -> end
+  set iam_killed_j1 1
+  goto iam_check_tithe_done
+
+iam_kill_j2:
+  ifnot var progress == 240 -> end
+  set iam_killed_j2 1
+  goto iam_check_tithe_done
+
+iam_check_tithe_done:
+  ifnot var iam_killed_gadd == 1 -> end
+  ifnot var iam_killed_j1 == 1 -> end
+  ifnot var iam_killed_j2 == 1 -> end
+  set progress 250
+  spawn burgh_gadderanks_wounded 3514 3241 0
+  mes "Gadderanks collapses, badly wounded! Speak to him before it's too late."
+  end
+
+iam_gadderanks_wounded:
+  ifnot var progress == 250 -> end
+  npc "Ugh... You've beaten me... Wait, listen! The vampyres have a weakness!"
+  npc "Mix garlic and silver dust into a restore potion to make a Guthix balance potion! Weaken a vampyre with a silver weapon, hold it still, and dose it!"
+  despawn burgh_gadderanks_wounded
+  set blood_tithe_visible 2
+  set progress 260
+  mes "You now know how to brew Guthix balance potions and wield the Gadderhammer!"
+  ifnot slots >= 1 -> iam_gadd_hammer_later
+  give gadderanks_warhammer 1
+  set iam_gadderhammer_given 1
+  mes "Aurel hands you Gadderanks's Gadderhammer in gratitude. Veliaf has arrived in the store!"
+  end
+
+iam_gadd_hammer_later:
+  mes "Clear an inventory slot and speak to Aurel to claim the Gadderhammer. Veliaf has arrived in the store!"
+  end
+
+iam_veliaf_store:
+  ifnot var progress == 260 -> iam_veliaf_store_after
+  npc "Well fought! I came as soon as I heard the vampyres had struck Burgh de Rott."
+  player "The townsfolk are safe, and the inn cellar would make a great new hideout for the Myreque."
+  npc "You've done wonders here. Meet me back in our old Hollows hideout so we can organise the move."
+  set blood_tithe_visible 3
+  set progress 270
+  end
+
+iam_veliaf_store_after:
+  npc "Meet me back at the old Hollows hideout."
+  end
+
+iam_drezel:
+  ifnot var progress >= 310 -> ns_dz_done_after
+  if var progress >= 350 -> iam_drezel_post_book
+  if var progress == 330 -> iam_drezel_key_remind
+  player "Drezel, I've brought Ivan Strom safely from the Myreque!"
+  npc "Saradomin be praised! Ivan is safe here. You also mentioned a plaque bearing the name Ivandis Seergaze?"
+  npc "There is a sealed library beneath this temple holding records of Ivandis and the Silvthrill rod. Take this key and unlock the keyhole in the east wall."
+  ifnot slots >= 1 -> iam_inv_full
+  give burgh_key 1
+  set progress 330
+  end
+
+iam_drezel_key_remind:
+  if owns burgh_key -> iam_drezel_has_key
+  ifnot slots >= 1 -> iam_inv_full
+  give burgh_key 1
+  npc "Here is a spare key to the temple library. Use it on the keyhole on the east wall."
+  end
+
+iam_drezel_has_key:
+  npc "Use the temple library key on the keyhole in the east wall, then search the bookcases below for records of Ivandis."
+  end
+
+iam_drezel_post_book:
+  npc "Use the blessed Silvthrill rod with a rope on the temple well to sanctify it into the Rod of Ivandis!"
+  end
+
+iam_keyhole_inspect:
+  if var burgh_temple_trapdoor == 1 -> iam_keyhole_already
+  mes "A hidden keyhole set into the temple wall. It looks like it needs a special key."
+  end
+
+iam_keyhole_unlock:
+  if var burgh_temple_trapdoor == 1 -> iam_keyhole_already
+  set burgh_temple_trapdoor 1
+  mes "You turn the key in the hidden keyhole. A trapdoor springs open on the floor nearby!"
+  end
+
+iam_keyhole_already:
+  mes "The temple library trapdoor is already open."
+  end
+
+iam_bookcase_history:
+  mes "You browse dusty volumes detailing the ancient history of Hallowland and modern Morytania."
+  end
+
+iam_bookcase_ivandis:
+  ifnot var progress >= 330 -> iam_bookcase_history
+  if owns burgh_book_sevenwarriors -> iam_bookcase_have_book
+  ifnot slots >= 1 -> iam_inv_full
+  give burgh_book_sevenwarriors 1
+  mes "You find a book titled 'The Sleeping Seven'!"
+  end
+
+iam_bookcase_have_book:
+  mes "You already have a copy of 'The Sleeping Seven'."
+  end
+
+iam_read_seven:
+  mes "The Sleeping Seven tells of Ivandis Seergaze, buried in a tomb off the Hollows cave, and his Rod of Ivandis."
+  mes "To forge one: make a rod mould from soft clay at Ivandis's coffin, cast a Silvthrill rod from a silver bar, mithril bar, and sapphire at a furnace, enchant it with Level-1 Enchant, and dip it into the Paterdomus well with a rope."
+  ifnot var progress >= 350 -> iam_read_seven_adv
+  end
+
+iam_read_seven_adv:
+  set progress 350
+  mes "You now know how to reach Ivandis's Tomb and forge the Rod of Ivandis!"
+  end
+
+iam_unboard_tomb:
+  ifnot var progress >= 350 -> iam_tomb_not_yet
+  if var ivandis_tomb_boards == 1 -> end
+  set ivandis_tomb_boards 1
+  mes "You pry the wooden boards off the entrance to Ivandis's Tomb!"
+  end
+
+iam_tomb_not_yet:
+  mes "The cave entrance is firmly boarded up. You have no reason to break it open yet."
+  end
+
+iam_tomb_enter:
+  ifnot var ivandis_tomb_boards == 1 -> iam_tomb_boarded
+  tele 3491 9876 0
+  end
+
+iam_tomb_boarded:
+  mes "The entrance is blocked by wooden boards. A hammer might pry them off."
+  end
+
+iam_tomb_exit:
+  tele 3483 9832 0
+  end
+
+iam_coffin_inspect:
+  if var myq4 == 120 -> toh_coffin_inspect
+  mes "The ancient coffin of Ivandis Seergaze bears an intricate rod-shaped recess. Soft clay could take an impression of it."
+  end
+
+iam_coffin_mould:
+  ifnot var progress >= 350 -> iam_tomb_not_yet
+  ifnot has softclay 1 -> end
+  take softclay 1
+  give burgh_rod_clay 1
+  ifnot var progress >= 370 -> iam_coffin_mould_adv
+  mes "You press the soft clay into the recess on the coffin, creating a rod mould."
+  end
+
+iam_coffin_mould_adv:
+  set progress 370
+  mes "You press the soft clay into the recess, creating a rod mould! Forge a Silvthrill rod at a furnace, enchant it, and dip it in the Paterdomus well."
+  end
+
+iam_bless_rod:
+  ifnot var progress >= 370 -> iam_bless_not_yet
+  ifnot has rope 1 -> iam_bless_need_rope
+  take burgh_rod_command2 1
+  give burgh_rod_command_final_10 1
+  ifnot var progress >= 410 -> iam_bless_adv
+  mes "You tie the enchanted Silvthrill rod to your rope and lower it into the blessed waters of the Salve, creating a Rod of Ivandis (10)!"
+  end
+
+iam_bless_adv:
+  set progress 410
+  mes "You dip the enchanted Silvthrill rod into the blessed well, forging the Rod of Ivandis (10)! Show it to Veliaf in the Burgh de Rott cellar."
+  end
+
+iam_bless_not_yet:
+  mes "You don't know how to sanctify this rod yet."
+  end
+
+iam_bless_need_rope:
+  mes "You need a rope to lower the Silvthrill rod into the well."
+  end
+
+iam_veliaf_burgh:
+  if var progress >= 430 -> iam_veliaf_burgh_done
+  if var progress == 410 -> iam_veliaf_burgh_check_rod
+  npc "Welcome to our new hideout beneath Burgh de Rott! Have you forged the Rod of Ivandis yet?"
+  end
+
+iam_veliaf_burgh_check_rod:
+  if has burgh_rod_command_final_10 1 -> iam_finish
+  if has burgh_rod_command_final_9 1 -> iam_finish
+  if has burgh_rod_command_final_8 1 -> iam_finish
+  if has burgh_rod_command_final_7 1 -> iam_finish
+  if has burgh_rod_command_final_6 1 -> iam_finish
+  if has burgh_rod_command_final_5 1 -> iam_finish
+  if has burgh_rod_command_final_4 1 -> iam_finish
+  if has burgh_rod_command_final_3 1 -> iam_finish
+  if has burgh_rod_command_final_2 1 -> iam_finish
+  if has burgh_rod_command_final_1 1 -> iam_finish
+  if worn burgh_rod_command_final_10 -> iam_finish
+  if worn burgh_rod_command_final_9 -> iam_finish
+  if worn burgh_rod_command_final_8 -> iam_finish
+  if worn burgh_rod_command_final_7 -> iam_finish
+  if worn burgh_rod_command_final_6 -> iam_finish
+  if worn burgh_rod_command_final_5 -> iam_finish
+  if worn burgh_rod_command_final_4 -> iam_finish
+  if worn burgh_rod_command_final_3 -> iam_finish
+  if worn burgh_rod_command_final_2 -> iam_finish
+  if worn burgh_rod_command_final_1 -> iam_finish
+  npc "Bring the Rod of Ivandis with you so I can inspect it!"
+  end
+
+iam_finish:
+  player "Veliaf, I've forged the Rod of Ivandis!"
+  npc "Incredible! With the Rod of Ivandis, Guthix balance potions, and a revived Burgh de Rott, the Myreque can finally take the fight back to the vampyres!"
+  npc "You've earned the undying gratitude of the Myreque and everyone in Burgh de Rott."
+  complete
+  end
+
+iam_veliaf_burgh_done:
+  ifnot status quest_darknessofhallowvale done -> doh_veliaf
+  ifnot status quest_tasteofhope done -> toh_veliaf
+  goto sotf_veliaf
+
+iam_polmafi_burgh:
+  if status quest_tasteofhope done -> sotf_polmafi
+  npc "This cellar beneath the ruined inn is far safer than our old cave. Thank you for making it possible."
+  end
+
+iam_radigad_burgh:
+  if status quest_tasteofhope done -> sotf_radigad
+  npc "With Burgh de Rott back on its feet, the Myreque has a fighting chance at last."
+  end
+
+iam_gb_4:
+  swap burgh_guthix_balance_4 burgh_guthix_balance_3
+  goto iam_gb_apply
+
+iam_gb_3:
+  swap burgh_guthix_balance_3 burgh_guthix_balance_2
+  goto iam_gb_apply
+
+iam_gb_2:
+  swap burgh_guthix_balance_2 burgh_guthix_balance_1
+  goto iam_gb_apply
+
+iam_gb_1:
+  swap burgh_guthix_balance_1 vial_empty
+  goto iam_gb_apply
+
+iam_gb_apply:
+  roll iam_gb_roll 25
+  if var iam_gb_roll >= 9 -> iam_gb_cure
+  if var iam_gb_roll >= 5 -> iam_gb_feral
+  set iam_gb_roll 0
+  drop_at vampire_dust here
+  xp prayer 100
+  npcdel
+  mes "The Guthix balance potion destroys the vampyre in a flash of silver light!"
+  end
+
+iam_gb_feral:
+  set iam_gb_roll 0
+  spawn burgh_vampire_juve_angry there
+  npcdel
+  mes "The potion enrages the vampyre, transforming it into a Feral Vampyre!"
+  end
+
+iam_gb_cure:
+  set iam_gb_roll 0
+  changetype burgh_turned_vampyre_male_ben 30
+  mes "The Guthix balance potion cures the vampyre back into a human citizen!"
+  end
+
+iam_cured_citizen:
+  npc "Thank Saradomin! You broke the vampyre curse! I'll never forget what you've done for me!"
+  end
+
+iam_inv_full:
+  npc "You don't have enough inventory space right now. Clear a slot and talk to me again."
+  end

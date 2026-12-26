@@ -1,0 +1,551 @@
+# Tower of Life. Cache dbrow quest_toweroflife (varbit tol_prog = 3337, endstate 18, 2 QP,
+# 1,000 Construction XP, 500 Crafting XP, 500 Thieving XP). Requirement: 10 Construction (check_on_start = 1).
+# Progress stages: 0 unstarted, 2 started with Effigy, 4 tasked by Bonafido for builder's costume,
+# 6 passed Bonafido's builder test (tower access granted), 8 all three machines repaired,
+# 11 told Effigy machines are fixed, 12 alchemists created Homunculus on top floor,
+# 14 spoke to Effigy outside about Homunculus, 16 convinced Homunculus with Logic or Magic (trapdoor open),
+# 18 spoke to Homunculus in basement (complete).
+quest quest_toweroflife
+
+world beer
+
+area tol_inside 2642 3211 2656 3224 0
+area tol_top_floor 2642 3211 2656 3224 3
+area tol_basement 3008 4352 3072 4416 0
+
+on talk tol_npc_efergy01 -> tol_effigy
+on talk tol_npc_barry01 -> tol_bonafido
+on talk tol_npc_builder01 -> tol_blackeye
+on talk tol_npc_builder02 -> tol_nofingers_talk
+on opnpc tol_npc_builder02 "Pickpocket" -> tol_nofingers_pick
+on talk tol_npc_builder03 -> tol_gummy
+on talk tol_npc_builder04 -> tol_theguns
+on usenpc beer tol_npc_builder04 -> tol_theguns_beer
+on talk tol_npc_mage01 -> tol_alchemist
+on talk tol_npc_mage02 -> tol_alchemist
+on talk tol_homonculus_cage_broken -> tol_homunculus_top
+on talk tol_homonculus_nocage -> tol_homunculus_base
+
+on enter tol_top_floor -> tol_enter_top
+
+on oploc tol_plant4 "Search" -> tol_search_plant
+on oploc tol_tower_wall_door "Open" -> tol_tower_door
+
+on oploc tol_stairs01 "Climb-up" at 2644 3219 0 -> tol_stair_0_1
+on oploc tol_gapfill01 "Climb-down" at 2644 3219 1 -> tol_stair_1_0
+on oploc tol_stairs01 "Climb-up" at 2652 3219 1 -> tol_stair_1_2
+on oploc tol_gapfill01 "Climb-down" at 2652 3219 2 -> tol_stair_2_1
+on oploc area_sanguine_ghetto_ladder_up "Climb-up" at 2647 3221 2 -> tol_lad_2_3
+on oploc area_sanguine_ghetto_ladder_down "Climb-down" at 2647 3221 3 -> tol_lad_3_2
+on oploc tol_trapdoor01 "Open" -> tol_trap_open
+on oploc tol_trapdoor_open "Climb-down" -> tol_trap_down
+on oploc tol_trapdoor_open "Close" -> tol_trap_close
+on oploc area_sanguine_ghetto_ladder_up "Climb-up" at 3038 4375 0 -> tol_base_up
+
+on oploc tol_crate01 "Search" -> tol_crate_wheel
+on oploc tol_crate02 "Search" -> tol_crate_sheet
+on oploc tol_crate03 "Search" -> tol_crate_ball
+on oploc tol_crate04 "Search" -> tol_crate_pipe
+on oploc tol_crate05 "Search" -> tol_crate_ring
+on oploc tol_crate06 "Search" -> tol_crate_rivets
+on oploc tol_crate07 "Search" -> tol_crate_bar
+on oploc tol_crate08 "Search" -> tol_crate_glue
+on oploc tol_crate09 "Search" -> tol_crate_wheel
+on oploc tol_crate10 "Search" -> tol_crate_bar
+
+on oploc tol_pressure_machine01 "Fix" -> tol_fix_pressure
+on oploc tol_pipe_machine01 "Fix" -> tol_fix_pipe
+on oploc tol_cage_broken "Fix" -> tol_fix_cage
+
+# ---- Effigy ----
+
+tol_effigy:
+  if var progress >= 18 -> tol_effigy_done
+  if var progress == 16 -> tol_effigy_16
+  if var progress == 14 -> tol_effigy_14
+  if var progress == 12 -> tol_effigy_12
+  if var progress == 11 -> tol_effigy_11
+  if var progress == 8 -> tol_effigy_8
+  if var progress >= 2 -> tol_effigy_working
+  ifnot stat construction >= 10 -> tol_effigy_req
+  npc "This tower has been nothing but trouble! Those lazy builders won't finish the machinery, and we alchemists need it operational immediately."
+  menu
+    "Sure, why not." -> tol_effigy_start
+    "Sounds like your problem." -> end
+
+tol_effigy_req:
+  npc "We need someone skilled in Construction to help finish this tower. Come back when you reach level 10 Construction."
+  end
+
+tol_effigy_start:
+  player "Sure, why not."
+  set progress 2
+  npc "Excellent! Go speak to Bonafido at the tower's entrance. You'll need to convince him you're part of the building crew."
+  end
+
+tol_effigy_working:
+  npc "Speak to Bonafido, get inside the tower, and repair the pressure machine, the pipe machine, and the cage on the top floor."
+  end
+
+tol_effigy_8:
+  player "I have repaired all three machines in the tower!"
+  set progress 11
+  npc "Magnificent! Meet us on the top floor right away, it is time to activate the Tower of Life!"
+  end
+
+tol_effigy_11:
+  npc "Hurry up to the top floor so we can begin the experiment!"
+  end
+
+tol_effigy_12:
+  player "That creature you created broke free of the cage and chased you out!"
+  set progress 14
+  npc "It is an abomination! Please go back to the top floor and reason with the Homunculus before it brings the whole tower down!"
+  end
+
+tol_effigy_14:
+  npc "Go back to the top floor and talk sense into that Homunculus!"
+  end
+
+tol_effigy_16:
+  npc "The Homunculus escaped into the basement? Climb down the trapdoor on the ground floor and speak with it!"
+  end
+
+tol_effigy_done:
+  npc "What a disaster our alchemical experiment turned out to be... at least the Homunculus is calm down in the basement."
+  end
+
+tol_alchemist:
+  npc "Effigy is in charge of this project. Speak to him."
+  end
+
+# ---- Bonafido & Builders ----
+
+tol_bonafido:
+  if var progress >= 6 -> tol_bonafido_done
+  if var progress < 2 -> tol_bonafido_early
+  if worn tol_player_construction_hardhat & worn tol_player_construction_shirt & worn tol_player_construction_trousers & worn tol_player_construction_boots -> tol_bonafido_test
+  if var progress == 2 -> tol_bonafido_set
+  npc "You can't come in here without proper builder's gear: a hard hat, builder's shirt, builder's trousers, and builder's boots!"
+  end
+
+tol_bonafido_early:
+  npc "Hard hats only beyond this point, mate. Speak to Effigy if you're looking for work."
+  end
+
+tol_bonafido_set:
+  set progress 4
+  npc "Want inside the tower? You'll need a full builder's outfit first: hard hat, shirt, trousers, and boots. Talk to the lads around here."
+  end
+
+tol_bonafido_test:
+  npc "Alright, you look the part, let's see if you're a real builder. First question: what's the best thing to drink on a break?"
+  menu
+    "Beer" -> tol_bonafido_fail
+    "Tea" -> tol_bonafido_q2
+    "Water" -> tol_bonafido_fail
+
+tol_bonafido_q2:
+  player "Tea"
+  npc "Spot on! Next: what do you do when a pretty lady walks past the building site?"
+  menu
+    "Ignore her" -> tol_bonafido_fail
+    "Ask for a cuppa" -> tol_bonafido_fail
+    "Whistle for attention" -> tol_bonafido_q3
+
+tol_bonafido_q3:
+  player "Whistle for attention"
+  npc "Classic! Third: why are your trousers hanging so low?"
+  menu
+    "Your legs are getting a bit cold" -> tol_bonafido_q4
+    "They don't fit" -> tol_bonafido_fail
+
+tol_bonafido_q4:
+  player "Your legs are getting a bit cold"
+  npc "Ha! Last one: what do you do if you spot a crack in the wall?"
+  menu
+    "Tear it down and rebuild" -> tol_bonafido_fail
+    "Carry on, it'll fix itself" -> tol_bonafido_pass
+
+tol_bonafido_pass:
+  player "Carry on, it'll fix itself"
+  set progress 6
+  npc "You're a true builder! Go right on through the tower door and get those three machines fixed."
+  end
+
+tol_bonafido_fail:
+  npc "Nah, no real builder would say that! Try again when you've got your head straight."
+  end
+
+tol_bonafido_done:
+  npc "The tower door is open to you, mate. Keep that hard hat on!"
+  end
+
+tol_blackeye:
+  if var progress < 4 -> tol_builder_idle
+  if owns tol_player_construction_hardhat -> tol_blackeye_has
+  npc "Want my spare hard hat? Answer three carpentry questions first! How many nails do you need to make a chair?"
+  menu
+    "One" -> tol_blackeye_fail
+    "Two" -> tol_blackeye_fail
+    "Three" -> tol_blackeye_q2
+
+tol_blackeye_q2:
+  player "Three"
+  npc "Right! What can you make with three planks and three bolts of cloth?"
+  menu
+    "Torn curtains" -> tol_blackeye_q3
+    "A wooden larder" -> tol_blackeye_fail
+
+tol_blackeye_q3:
+  player "Torn curtains"
+  npc "Clever! Last one: how many pieces of clay make a fireplace?"
+  menu
+    "5 clay pieces" -> tol_blackeye_fail
+    "10 clay pieces" -> tol_blackeye_win
+
+tol_blackeye_win:
+  ifnot slots >= 1 -> tol_inv_full
+  player "10 clay pieces"
+  give tol_player_construction_hardhat 1
+  objbox tol_player_construction_hardhat "'Black-eye' hands you a Hard hat."
+  end
+
+tol_blackeye_fail:
+  npc "Wrong! Brush up on your Construction and ask me again."
+  end
+
+tol_blackeye_has:
+  npc "That hard hat suits you well."
+  end
+
+tol_theguns:
+  if var progress < 4 -> tol_builder_idle
+  if owns tol_player_construction_shirt -> tol_theguns_has
+  if has beer -> tol_theguns_beer
+  goto tol_theguns_ask
+
+tol_theguns_ask:
+  npc "Phew, lugging logs is thirsty work! Bring me a nice cold beer and I'll give you my spare builder's shirt."
+  end
+
+tol_theguns_beer:
+  if var progress < 4 -> tol_builder_idle
+  if owns tol_player_construction_shirt -> tol_theguns_has
+  ifnot has beer -> tol_theguns_ask
+  take beer 1
+  give tol_player_construction_shirt 1
+  objbox tol_player_construction_shirt "You hand 'The Guns' a beer and he gives you a Builder's shirt."
+  end
+
+tol_theguns_has:
+  npc "Thanks for the beer, mate!"
+  end
+
+tol_nofingers_talk:
+  if var progress < 4 -> tol_builder_idle
+  set tol_nofingers_asked 1
+  npc "My boots? You're not getting my spare pair! Keep your hands to yourself!"
+  end
+
+tol_nofingers_pick:
+  if var progress < 4 -> tol_nofingers_no
+  if var tol_nofingers_asked == 0 -> tol_nofingers_ask_first
+  if owns tol_player_construction_boots -> tol_nofingers_has
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_player_construction_boots 1
+  objbox tol_player_construction_boots "You deftly pickpocket a pair of Builder's boots from 'No fingers'!"
+  end
+
+tol_nofingers_no:
+  mes "You have no reason to pickpocket him."
+  end
+
+tol_nofingers_ask_first:
+  mes "Perhaps you should talk to 'No fingers' first."
+  end
+
+tol_nofingers_has:
+  mes "You already have a pair of Builder's boots."
+  end
+
+tol_gummy:
+  npc "I lost my spare trousers somewhere in the plants around the tower. Let me know if you spot them!"
+  end
+
+tol_builder_idle:
+  npc "Busy day on the building site, mate."
+  end
+
+tol_search_plant:
+  if var progress < 4 -> tol_plant_nothing
+  if owns tol_player_construction_trousers -> tol_plant_nothing
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_player_construction_trousers 1
+  objbox tol_player_construction_trousers "You rummage through the plant and pull out a pair of Builder's trousers!"
+  end
+
+tol_plant_nothing:
+  mes "You search the plant, but find nothing."
+  end
+
+# ---- Tower Navigation & Supply Crates ----
+
+tol_tower_door:
+  if in tol_inside -> tol_door_exit
+  if var progress < 6 -> tol_door_locked
+  tele 2649 3224 0
+  end
+
+tol_door_exit:
+  tele 2649 3225 0
+  end
+
+tol_door_locked:
+  mes "Bonafido won't let you inside until you prove you're part of the building crew."
+  end
+
+tol_stair_0_1:
+  tele 2645 3218 1
+  end
+
+tol_stair_1_0:
+  tele 2645 3219 0
+  end
+
+tol_stair_1_2:
+  tele 2651 3219 2
+  end
+
+tol_stair_2_1:
+  tele 2651 3219 1
+  end
+
+tol_lad_2_3:
+  tele 2648 3221 3
+  if var progress == 11 -> tol_enter_top
+  end
+
+tol_lad_3_2:
+  tele 2648 3221 2
+  end
+
+tol_trap_open:
+  if var progress < 16 -> tol_trap_locked
+  set tol_trapdoor_open 1
+  mes "You open the trapdoor leading to the basement."
+  end
+
+tol_trap_locked:
+  mes "The trapdoor is tightly sealed."
+  end
+
+tol_trap_down:
+  tele 3038 4376 0
+  mes "You climb down into the Tower of Life basement."
+  end
+
+tol_trap_close:
+  set tol_trapdoor_open 0
+  mes "You close the trapdoor."
+  end
+
+tol_base_up:
+  tele 2648 3213 0
+  mes "You climb back up to the Tower of Life."
+  end
+
+tol_crate_wheel:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_wheel 1
+  mes "You take a valve wheel from the crate."
+  end
+
+tol_crate_sheet:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_metal_sheet 1
+  mes "You take a metal sheet from the crate."
+  end
+
+tol_crate_ball:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_pressure_ball 1
+  mes "You take a coloured ball from the crate."
+  end
+
+tol_crate_pipe:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_pipe 1
+  mes "You take a pipe from the crate."
+  end
+
+tol_crate_ring:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_ring 1
+  mes "You take a pipe ring from the crate."
+  end
+
+tol_crate_rivets:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_rivets 1
+  mes "You take a rivet from the crate."
+  end
+
+tol_crate_bar:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_bar 1
+  mes "You take a metal bar from the crate."
+  end
+
+tol_crate_glue:
+  ifnot slots >= 1 -> tol_inv_full
+  give tol_glue 1
+  mes "You take some binding fluid from the crate."
+  end
+
+# ---- Fixing the Three Machines ----
+
+tol_fix_pressure:
+  if var tol_pres_prog >= 2 -> tol_already_fixed
+  ifnot has tol_wheel 4 -> tol_pres_need
+  ifnot has tol_metal_sheet 3 -> tol_pres_need
+  ifnot has tol_pressure_ball 4 -> tol_pres_need
+  mesbox "You attach the 4 valve wheels, 3 metal sheets, and 4 coloured balls to the pressure machine."
+  menu "Calibrate the four pressure pipes"
+    "Plug all four leaks and balance the pressure valves" -> tol_pres_solve
+    "Step back" -> end
+
+tol_pres_need:
+  mes "You need 4 valve wheels, 3 metal sheets, and 4 coloured balls to fix the pressure machine."
+  end
+
+tol_pres_solve:
+  take tol_wheel 4
+  take tol_metal_sheet 3
+  take tol_pressure_ball 4
+  set tol_pres_prog 2
+  set tol_pres_solved1 1
+  set tol_pres_solved2 1
+  set tol_pres_solved3 1
+  set tol_pres_solved4 1
+  mes "The machine is working!"
+  goto tol_check_all_fixed
+
+tol_fix_pipe:
+  if var tol_pipe_prog >= 2 -> tol_already_fixed
+  ifnot has tol_pipe 4 -> tol_pipe_need
+  ifnot has tol_ring 5 -> tol_pipe_need
+  ifnot has tol_rivets 6 -> tol_pipe_need
+  mesbox "You gather the 4 pipes, 5 pipe rings, and 6 rivets to assemble the pipe machine."
+  menu "Connect the coloured pipes"
+    "Fit and rivet all four pipe sections into place" -> tol_pipe_solve
+    "Step back" -> end
+
+tol_pipe_need:
+  mes "You need 4 pipes, 5 pipe rings, and 6 rivets to fix the pipe machine."
+  end
+
+tol_pipe_solve:
+  take tol_pipe 4
+  take tol_ring 5
+  take tol_rivets 6
+  set tol_pipe_prog 2
+  mes "The machine is working!"
+  goto tol_check_all_fixed
+
+tol_fix_cage:
+  if var tol_cage_prog >= 2 -> tol_already_fixed
+  ifnot has tol_bar 5 -> tol_cage_need
+  ifnot has tol_glue 4 -> tol_cage_need
+  mesbox "You ready the 5 metal bars and 4 vials of binding fluid to repair the four sides of the cage."
+  menu "Bind the metal bars into the cage frame"
+    "Weld all four sides of the cage frame" -> tol_cage_solve
+    "Step back" -> end
+
+tol_cage_need:
+  mes "You need 5 metal bars and 4 binding fluid to fix the cage."
+  end
+
+tol_cage_solve:
+  take tol_bar 5
+  take tol_glue 4
+  set tol_cage_prog 2
+  set tol_cage_state 1
+  mes "The cage is complete!"
+  goto tol_check_all_fixed
+
+tol_check_all_fixed:
+  if var progress >= 8 -> end
+  if var tol_pres_prog == 2 & var tol_pipe_prog == 2 & var tol_cage_prog == 2 -> tol_all_fixed
+  end
+
+tol_all_fixed:
+  set progress 8
+  mes "All three machines in the Tower of Life are repaired! Go tell Effigy outside."
+  end
+
+tol_already_fixed:
+  mes "This machine is already working."
+  end
+
+# ---- Homunculus & Completion ----
+
+tol_enter_top:
+  if var progress != 11 -> end
+  set progress 12
+  mesbox "The alchemists activate the machines! A strange Homunculus forms inside the cage, shatters the bars, and sends the alchemists fleeing downstairs!"
+  end
+
+tol_homunculus_top:
+  if var progress >= 16 -> tol_hom_go_base
+  if var progress == 12 -> tol_hom_need_effigy
+  if var progress != 14 -> end
+  npc "You! Why did those wizards make me? Am I a creature of Logic, or of Magic?"
+  menu
+    "Guide the Homunculus toward Logic" -> tol_hom_logic
+    "Guide the Homunculus toward Magic" -> tol_hom_magic
+
+tol_hom_need_effigy:
+  npc "Those alchemists ran outside in terror! Go speak to Effigy first!"
+  end
+
+tol_hom_logic:
+  player "Think carefully. The world follows clear rules, numbers, and cause and effect. You can learn to understand it through logic."
+  set tol_homon_align 1
+  goto tol_hom_convinced
+
+tol_hom_magic:
+  player "You were shaped by alchemy and arcane power. Magic flows through runes, potions, and the gods themselves."
+  set tol_homon_align 2
+  goto tol_hom_convinced
+
+tol_hom_convinced:
+  set progress 16
+  set tol_trapdoor_open 1
+  set tol_homonc_pres 1
+  npc "Yes... I understand now! I will leave this cramped roof and make my home in the basement below. Meet me down there once you have told Effigy!"
+  end
+
+tol_hom_go_base:
+  npc "I am heading down to the basement. Open the trapdoor on the ground floor and meet me there."
+  end
+
+tol_homunculus_base:
+  if var progress >= 18 -> tol_hom_done
+  if var progress < 16 -> tol_hom_early
+  npc "Welcome to my new home beneath the tower! Thank you for helping me find my purpose and freeing me from those foolish alchemists."
+  set progress 18
+  complete
+  end
+
+tol_hom_early:
+  npc "Who goes there?"
+  end
+
+tol_hom_done:
+  npc "Peace at last down here. Feel free to use the Symbols of Life in the basement whenever you wish."
+  end
+
+tol_inv_full:
+  mes "You do not have enough free inventory space."
+  end

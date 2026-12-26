@@ -1,0 +1,72 @@
+# The Port Sarim - Entrana ferry. Dialogue: lostcity-content areas/area_port_sarim/scripts/monk_of_entrana.rs2 and
+# areas/area_entrana/scripts/monk_of_entrana.rs2 (OpenRune EntranaFerryScript.kt has the same lines); Take-boat (op 3) searches and
+# boards at once. The voyage: OpenRune ShipTravel.kt sailFerry (5 ticks, then the dock: 2834,3335 on Entrana, 3048,3234 in Port Sarim).
+# The search (wiki Entrana, Rules; OpenRune isWeaponOrArmour): no weapon or armour carried or worn (armed: an equipable obj outside the
+# amulet, ring and ammo slots with a combat bonus) except the wiki's listed exceptions (entrana_allowed), and no cannon part.
+objset entrana_allowed wizards_robe wizards_robe_trim wizards_robe_trim_gold bluewizhat bluewizhat_trim bluewizhat_trim_gold blackwizhat blackwizhat_gold blackwizhat_trim boots_wizard zamrobetop zamrobebottom ham_shirt ham_robe ham_hood ham_cloak ham_gloves ham_boots leather_gloves leather_boots ice_gloves death_climbingboots death_spikedboots ikov_bootsoflightness ikov_bootsoflightnessworn boots_of_stone barbassault_penance_gloves saradomin_cape guthix_cape zamorak_cape saradominbook_complete zamorakbook_complete guthixbook_complete
+objset entrana_banned twpart1 twpart2 twpart3 twpart4
+
+on talk shipmonk -> sarim_monk
+on talk shipmonk1_b -> sarim_monk
+on talk shipmonk1_c -> sarim_monk
+on opnpc shipmonk "Take-boat" -> sarim_search
+on opnpc shipmonk1_b "Take-boat" -> sarim_search
+on opnpc shipmonk1_c "Take-boat" -> sarim_search
+on talk shipmonk2 -> entrana_monk
+on talk shipmonk2_b -> entrana_monk
+on talk shipmonk2_c -> entrana_monk
+on opnpc shipmonk2 "Take-boat" -> entrana_sail
+on opnpc shipmonk2_b "Take-boat" -> entrana_sail
+on opnpc shipmonk2_c "Take-boat" -> entrana_sail
+
+sarim_monk:
+  npc "Do you seek passage to holy Entrana? If so, you must leave your weaponry and armour behind. This is Saradomin's will."
+  menu
+    "No, not right now." -> sarim_no
+    "Yes, okay, I'm ready to go." -> sarim_yes
+
+sarim_no:
+  player "No, not right now."
+  npc "Very well."
+  end
+
+sarim_yes:
+  player "Yes, okay, I'm ready to go."
+  npc "Very well. One moment please."
+  goto sarim_search
+
+sarim_search:
+  mesbox "The monk quickly searches you."
+  if armed entrana_allowed -> sarim_refuse
+  if carries entrana_banned -> sarim_refuse
+  npc "All is satisfactory. You may board the boat now."
+  mes "You board the ship and sail to Entrana."
+  delay 5
+  tele 2834 3335 0
+  end
+
+sarim_refuse:
+  npc "NO WEAPONS OR ARMOUR are permitted on holy Entrana AT ALL. We will not allow you to travel there in breach of mighty Saradomin's edict."
+  npc "Do not try and deceive us again. Come back when you have laid down your Zamorakian instruments of death."
+  end
+
+entrana_monk:
+  npc "Do you wish to leave holy Entrana?"
+  menu
+    "Yes, I'm ready to go." -> entrana_yes
+    "Not just yet." -> entrana_no
+
+entrana_no:
+  player "Not just yet."
+  end
+
+entrana_yes:
+  player "Yes, I'm ready to go."
+  npc "Okay, let's board..."
+  goto entrana_sail
+
+entrana_sail:
+  mes "You board the ship and sail to Port Sarim."
+  delay 5
+  tele 3048 3234 0
+  end

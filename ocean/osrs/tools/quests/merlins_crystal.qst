@@ -1,0 +1,672 @@
+# Merlin's Crystal. Dialogue and flow: lostcity-content quest_arthur (quest_arthur.rs2, sir_mordred.rs2, beggar.rs2) and the Camelot,
+# Catherby, Taverley and Seers' scripts (king_arthur, sir_gawain, sir_lancelot, candle_maker, lady_of_the_lake, bees), checked against
+# wiki Merlin's Crystal. Stages (lostcity quest_arthur.constant): 1 started, 2 Gawain, 3 Lancelot, 4 Morgan Le Faye, 5 Thrantax bound,
+# 6 Merlin freed, then the cache endstate. Sub-state in server vars: mc_altar (inscription read), mc_candle (candle maker asked for wax),
+# mc_lady (1 Lady's test set, 2 bread asked), mc_hive (bees repelled, lostcity %beehive_free).
+# Coordinates (lostcity): Catherby crate 0_43_53_50_49 = 2802,3441,0, Keep Le Faye crate 0_43_53_26_9 = 2778,3401,0, Morgan Le Faye
+# 2_43_53_18_11 = 2770,3403,2, the magic symbol 0_43_54_28_59 = 2780,3515,0 (bones dropped within one tile), the Lady after the beggar
+# 0_47_50_8_47 = 3016,3247,0.
+# Mordred's death opens Morgan's plea (lostcity heals him instead; here he dies and respawns). Thrantax's three binding words are offered
+# in a fixed order (lostcity shuffles them). The crate rides skip the hold interior teleport (pages only).
+# Keep Le Faye's level 1-2 staircase (stairs 2769,3398,1 up, stairstop 2769,3399,2 down) has no world.bin climb edge: lostcity
+# stairs.rs2 Keep Le Faye cases 1_43_53_17_6 -> 2_43_53_17_9 and 2_43_53_17_7 -> 1_43_53_17_5 (p_arrivedelay, p_telejump).
+# Rewards: wiki Merlin's Crystal, Rewards: 6 QP, Excalibur kept (cache row has no xp). Once Excalibur is bound (progress 6 on), the Lady
+# sells it back for 500 coins to one who owns none, held, worn or banked (lady_of_the_lake.rs2 ~obj_gettotal).
+quest quest_merlinscrystal
+var mc_altar 1
+var mc_candle 1
+var mc_lady 2
+var mc_hive 1
+world bat_bones bread bucket_empty insect_repellent tinderbox coins
+area mc_symbol 2779 3514 2781 3516 0
+
+on oploc stairs "Climb-up" at 2769 3398 1 -> mc_keep_up
+on oploc stairstop "Climb-down" at 2769 3399 2 -> mc_keep_down
+on talk king_arthur -> mc_arthur
+on talk sir_gawain -> mc_gawain
+on talk sir_lancelot -> mc_lancelot
+on oploc merlincrate_empty "Hide-in" -> mc_crate_out
+on oploc merlincrate_empty2 "Hide-in" -> mc_crate_back
+on kill sir_mordred -> mc_mordred
+on oploc thrantaxaltar "Check" -> mc_altar
+on talk candle_maker -> mc_candle
+on oploc merlin_beehive "Take-from" -> mc_hive_take
+on useloc bucket_empty merlin_beehive -> mc_hive_take
+on useloc insect_repellent merlin_beehive -> mc_hive_repel
+on talk ladyofthelake -> mc_lady
+on oploc jewellersdoor "Open" -> mc_jeweller
+on talk lake_beggar -> mc_beggar_again
+on opheld bat_bones "Drop" -> mc_bones
+on useloc excalibur merlins_crystal -> mc_crystal
+
+mc_arthur:
+  if var progress == 6 -> mc_arthur_free
+  if status quest_merlinscrystal done -> mc_arthur_done
+  npc "Welcome to my court. I am King Arthur."
+  menu
+    "I want to become a Knight of the Round Table!" -> mc_arthur_knight
+    "So what are you doing in RuneScape?" -> mc_arthur_what
+    "Thank you very much." -> mc_arthur_thanks
+
+mc_arthur_thanks:
+  player "Thank you very much."
+  end
+
+mc_arthur_what:
+  player "So what are you doing in RuneScape?"
+  npc "Well legend says we will return to Britain in its time of greatest need. But that's not for quite a while yet."
+  npc "So we've moved the whole outfit here for now."
+  npc "We're passing the time in RuneScape!"
+  end
+
+mc_arthur_knight:
+  player "I want to become a Knight of the Round Table!"
+  if status quest_merlinscrystal started -> mc_arthur_go
+  npc "Really? Well then you will need to go on a quest to prove yourself worthy."
+  npc "My knights all appreciate a good quest."
+  npc "Unfortunately, our current quest is to rescue Merlin."
+  npc "Back in England, he got himself trapped in some sort of magical crystal. We've moved him from the cave we found him in and now he's upstairs in his tower."
+  set progress 1
+  player "I will see what I can do then."
+  npc "Talk to my knights if you need any help."
+  end
+
+mc_arthur_go:
+  npc "Well then you must complete your quest to rescue Merlin. Talk to my knights if you need any help."
+  end
+
+mc_arthur_free:
+  player "I have freed Merlin from his crystal!"
+  npc "Ah. A good job, well done. I dub thee a Knight Of The Round Table. You are now an honorary knight."
+  complete
+  end
+
+mc_arthur_done:
+  if status quest_holygrail started -> hg_arthur
+  player "Now I am a knight of the round table, do you have any more quests for me?"
+  npc "Aha! I'm glad you are here! I am sending out various knights on an important quest. I was wondering if you too would like to take up this quest?"
+  menu
+    "Tell me of this quest." -> mc_arthur_grail
+    "I am weary of questing for the time being..." -> mc_arthur_weary
+
+mc_arthur_grail:
+  goto hg_arthur_tell
+
+mc_arthur_weary:
+  player "I am weary of questing for the time being..."
+  npc "Maybe later then?"
+  player "Maybe so."
+  end
+
+mc_gawain:
+  npc "Good day to you sir!"
+  if var grail >= 1 & var grail < 10 -> hg_gawain
+  if var progress == 1 -> mc_gawain_1
+  if var progress == 2 -> mc_gawain_23
+  if var progress == 3 -> mc_gawain_23
+  if var progress >= 4 & var progress <= 6 -> mc_gawain_exc
+  menu
+    "Good day." -> mc_gawain_day
+    "Know you of any quests sir knight?" -> mc_gawain_quests
+
+mc_gawain_day:
+  player "Good day."
+  end
+
+mc_gawain_quests:
+  player "Know you of any quests sir knight?"
+  if status quest_merlinscrystal done -> mc_gawain_quests_done
+  npc "The king is the man to talk to if you want a quest."
+  end
+
+mc_gawain_quests_done:
+  npc "I think you've done the main quest we were on right now..."
+  end
+
+mc_gawain_exc:
+  player "Any ideas on finding Excalibur?"
+  npc "Unfortunately not, adventurer."
+  end
+
+mc_gawain_1:
+  menu
+    "Good day." -> mc_gawain_day
+    "Any ideas on how to get Merlin out of that crystal?" -> mc_gawain_ideas
+    "Do you know how Merlin got trapped?" -> mc_gawain_trapped
+
+mc_gawain_ideas:
+  player "Any ideas on how to get Merlin out of that crystal?"
+  npc "I'm a little stumped myself. We've tried opening it with anything and everything!"
+  end
+
+mc_gawain_trapped:
+  player "Do you know how Merlin got trapped?"
+  npc "I would guess this is the work of the evil Morgan Le Faye!"
+  player "And where could I find her?"
+  npc "She lives in her stronghold to the south of here, guarded by some renegade knights led by Sir Mordred."
+  set progress 2
+  menu
+    "Any idea how to get into Morgan Le Faye's stronghold?" -> mc_gawain_stronghold
+    "Thank you for the information." -> mc_gawain_thanks
+
+mc_gawain_thanks:
+  player "Thank you for the information."
+  npc "It is the least I can do."
+  end
+
+mc_gawain_23:
+  menu
+    "Any idea how to get into Morgan Le Faye's stronghold?" -> mc_gawain_stronghold
+    "Hello again." -> mc_gawain_again
+
+mc_gawain_again:
+  player "Hello again."
+  end
+
+mc_gawain_stronghold:
+  player "Any idea how to get into Morgan Le Faye's stronghold?"
+  npc "No, you've got me stumped there..."
+  end
+
+mc_lancelot:
+  npc "Greetings! I am Sir Lancelot, the greatest Knight in the land! What do you want?"
+  if var grail >= 1 & var grail < 10 -> hg_lancelot
+  if status quest_merlinscrystal done -> mc_lancelot_done
+  if var progress == 2 -> mc_lancelot_2
+  if status quest_merlinscrystal started -> mc_lancelot_started
+  menu
+    "You're a little full of yourself aren't you?" -> mc_lancelot_full
+    "I seek a quest!" -> mc_lancelot_quest
+
+mc_lancelot_done:
+  npc "Hmmm. I heard you freed Merlin. Either you're better than you look or you got lucky. I think the latter."
+  end
+
+mc_lancelot_full:
+  player "You're a little full of yourself aren't you?"
+  npc "I have every right to be proud of myself."
+  npc "My prowess in battle is world renowned!"
+  end
+
+mc_lancelot_quest:
+  player "I seek a quest!"
+  npc "Leave questing to the professionals."
+  npc "Such as myself."
+  end
+
+mc_lancelot_started:
+  menu
+    "I want to get Merlin out of the crystal." -> mc_lancelot_merlin
+    "You're a little full of yourself aren't you?" -> mc_lancelot_full
+
+mc_lancelot_merlin:
+  player "I want to get Merlin out of the crystal."
+  npc "Well, if the Knights of the Round Table can't manage it, I can't see how a commoner like you could succeed where we have failed."
+  end
+
+mc_lancelot_2:
+  menu
+    "I want to get Merlin out of the crystal." -> mc_lancelot_merlin
+    "You're a little full of yourself aren't you?" -> mc_lancelot_full
+    "Any ideas on how to get into Morgan Le Faye's stronghold?" -> mc_lancelot_stronghold
+
+mc_lancelot_stronghold:
+  player "Any ideas on how to get into Morgan Le Faye's stronghold?"
+  npc "That stronghold is built in a strong defensive position."
+  npc "It's on a big rock sticking out into the sea."
+  set progress 3
+  npc "There are two ways in that I know of, the large heavy front doors, and the sea entrance, only penetrable by boat."
+  npc "They get all their deliveries by boat from Catherby."
+  end
+
+mc_crate_out:
+  if var progress < 3 -> mc_crate_no
+  mesbox "The crate is empty. It's just about big enough to hide inside."
+  menu "Would you like to hide inside the crate?"
+    "Yes." -> mc_crate_out_ride
+    "No." -> end
+
+mc_crate_no:
+  mes "You have no reason to do that..."
+  end
+
+mc_crate_out_ride:
+  mesbox "You climb inside the crate and wait."
+  mesbox "You wait."
+  mesbox "And wait..."
+  mesbox "And wait..."
+  mesbox "You hear voices outside the crate. Is this your crate, Arhein?"
+  mesbox "Yeah, I think so. Pack it aboard soon as you can. I'm on a tight schedule for deliveries!"
+  mesbox "You feel the crate being lifted. Oof. Wow, this is pretty heavy! I never knew candles weighed so much!"
+  mesbox "Quit your whining, and stow it in the hold."
+  mesbox "You feel the crate being put down inside the ship."
+  mesbox "You wait..."
+  mesbox "And wait..."
+  mesbox "Casting off!"
+  mesbox "You feel the ship start to move."
+  mesbox "Feels like you're now out at sea."
+  mesbox "The ship comes to a stop."
+  mesbox "Unload Mordred's deliveries onto the jetty. Aye-aye cap'n!"
+  mesbox "You feel the crate being lifted."
+  mesbox "You can hear someone mumbling outside the crate. ...stupid Arhein... making me... candles... never weigh THIS much....hurts....union about this!..."
+  mesbox "...if....MY ship be different!... stupid Arhein..."
+  mesbox "You feel the crate being put down."
+  menu "Would you like to get back out of the crate?"
+    "Yes." -> mc_crate_keep
+    "No." -> mc_crate_keep_wait
+
+mc_crate_keep_wait:
+  mesbox "You wait."
+  mesbox "And wait..."
+  mesbox "And wait..."
+  menu "Would you like to get back out of the crate?"
+    "Yes." -> mc_crate_keep
+    "No." -> mc_crate_keep_wait
+
+mc_crate_keep:
+  mesbox "You climb out of the crate."
+  tele 2778 3401 0
+  end
+
+mc_crate_back:
+  mesbox "The crate is empty. It's just about big enough to hide inside."
+  menu "Would you like to hide inside the crate?"
+    "Yes." -> mc_crate_back_ride
+    "No." -> end
+
+mc_crate_back_ride:
+  mesbox "You climb inside the crate and wait."
+  mesbox "You wait."
+  mesbox "And wait..."
+  mesbox "And wait..."
+  mesbox "You hear voices outside the crate. Are these the crates for pick up?"
+  mesbox "Yeah, I think so. Mordred wants them out of the way for his next shipment."
+  mesbox "You feel the crate being lifted. Oof. Wow, this is pretty heavy! What is she shipping back?"
+  mesbox "Quit your whining, and stow it in the hold."
+  mesbox "You feel the crate being put down inside the ship."
+  mesbox "You wait..."
+  mesbox "And wait..."
+  mesbox "Casting off!"
+  mesbox "You feel the ship start to move."
+  mesbox "Feels like you're now out at sea."
+  mesbox "The ship comes to a stop."
+  mesbox "Unload the crates to the pier. Aye-aye cap'n!"
+  mesbox "You feel the crate being lifted."
+  mesbox "You feel the crate being put down."
+  menu "Would you like to get back out of the crate?"
+    "Yes." -> mc_crate_catherby
+    "No." -> mc_crate_catherby_wait
+
+mc_crate_catherby_wait:
+  mesbox "You wait."
+  mesbox "And wait..."
+  mesbox "And wait..."
+  menu "Would you like to get back out of the crate?"
+    "Yes." -> mc_crate_catherby
+    "No." -> mc_crate_catherby_wait
+
+mc_crate_catherby:
+  mesbox "You climb out of the crate."
+  tele 2802 3441 0
+  end
+
+mc_mordred:
+  ifnot var progress >= 3 & var progress < 6 -> end
+  npc morgan_le_faye "STOP! Please... spare my son."
+  menu
+    "Tell me how to untrap Merlin and I might." -> mc_morgan_tell
+    "No. He deserves to die." -> mc_morgan_die
+    "Ok then." -> mc_morgan_ok
+
+mc_morgan_die:
+  player "No. He deserves to die."
+  mes "You kill Mordred."
+  end
+
+mc_morgan_ok:
+  player "OK then."
+  mesbox "Morgan Le Faye vanishes."
+  end
+
+mc_morgan_tell:
+  player "Tell me how to untrap Merlin and I might."
+  npc morgan_le_faye "You have guessed correctly that I'm responsible for that."
+  npc morgan_le_faye "I suppose I can live with that fool Merlin being loose for the sake of my son."
+  npc morgan_le_faye "Setting him free won't be easy though."
+  npc morgan_le_faye "You will need to find a magic symbol as close to the crystal as you can find."
+  npc morgan_le_faye "You will then need to drop some bats' bones on the magic symbol while holding a lit black candle."
+  npc morgan_le_faye "This will summon a mighty spirit named Thrantax."
+  npc morgan_le_faye "You will need to bind him with magic words."
+  npc morgan_le_faye "Then you will need the sword Excalibur with which the spell was bound in order to shatter the crystal."
+  ifnot var progress == 3 -> mc_morgan_menu3
+  set progress 4
+  goto mc_morgan_menu3
+
+mc_morgan_menu3:
+  menu
+    "So where can I find Excalibur?" -> mc_morgan_exc
+    "OK I will go do all that." -> mc_morgan_go
+    "What are the magic words?" -> mc_morgan_words
+
+mc_morgan_exc:
+  player "So where can I find Excalibur?"
+  npc morgan_le_faye "The lady of the lake has it. I don't know if she'll give it to you though, she can be rather temperamental."
+  menu
+    "What are the magic words?" -> mc_morgan_words
+    "OK I will go do all that." -> mc_morgan_go
+
+mc_morgan_words:
+  player "What are the magic words?"
+  npc morgan_le_faye "You will find the magic words at the base of one of the chaos altars."
+  npc morgan_le_faye "Which chaos altar I cannot remember."
+  menu
+    "So where can I find Excalibur?" -> mc_morgan_exc
+    "OK I will go do all that." -> mc_morgan_go
+
+mc_morgan_go:
+  player "Ok, I will go do all that."
+  mesbox "Morgan Le Faye vanishes."
+  end
+
+mc_altar:
+  ifnot var progress == 4 -> mc_altar_plain
+  set mc_altar 1
+  mesbox "You find a small inscription at the bottom of the altar. It reads: 'Snarthon Candtrick Termanto'."
+  end
+
+mc_altar_plain:
+  mes "An altar to the evil god Zamorak."
+  end
+
+mc_candle:
+  if var mc_candle == 1 -> mc_candle_wax
+  npc "Hi! Would you be interested in some of my fine candles?"
+  ifnot var progress == 4 -> mc_candle_plain
+  menu
+    "Have you got any black candles?" -> mc_candle_black
+    "Yes please." -> mc_candle_yes
+    "No thank you." -> mc_candle_no
+
+mc_candle_plain:
+  menu
+    "Yes Please." -> mc_candle_yes
+    "No thank you." -> mc_candle_no
+
+mc_candle_yes:
+  player "Yes please."
+  end
+
+mc_candle_no:
+  player "No thank you."
+  end
+
+mc_candle_black:
+  player "Have you got any black candles?"
+  npc "BLACK candles???"
+  npc "Hmmm. In the candle making trade, we have a tradition that it's very bad luck to make black candles."
+  npc "VERY bad luck."
+  player "I will pay good money for one..."
+  npc "I still dunno..."
+  npc "Tell you what. I'll supply you with a black candle..."
+  npc "IF you can bring me a bucket FULL of wax."
+  set mc_candle 1
+  end
+
+mc_candle_wax:
+  npc "Have you got any wax yet?"
+  ifnot has bucket_wax -> mc_candle_nope
+  player "Yes, I have some now."
+  mesbox "You exchange the wax with the candle maker for a black candle."
+  take bucket_wax 1
+  give unlit_black_candle 1
+  set mc_candle 0
+  end
+
+mc_candle_nope:
+  player "Nope, not yet."
+  end
+
+mc_hive_repel:
+  if var mc_hive == 1 -> mc_hive_gone
+  set mc_hive 1
+  mesbox "You pour insect repellent on the beehive. You see bees leaving the hive."
+  end
+
+mc_hive_gone:
+  mesbox "You pour insect repellent on the beehive again. The bees have already left."
+  end
+
+mc_hive_take:
+  ifnot has bucket_empty -> mc_hive_bucket
+  if var mc_hive == 0 -> mc_hive_sting
+  mesbox "You try to get some wax from the beehive."
+  take bucket_empty 1
+  give bucket_wax 1
+  set mc_hive 0
+  mesbox "You get some wax from the hive."
+  mesbox "The bees fly back to the hive as the repellent wears off."
+  end
+
+mc_hive_bucket:
+  mesbox "You'd need a suitable container to carry the wax in."
+  end
+
+mc_hive_sting:
+  mes "Suddenly bees fly out of the hive and sting you."
+  damage 2
+  end
+
+mc_lady:
+  npc "Good day to you sir."
+  ifnot var progress >= 4 -> mc_lady_plain
+  if owns excalibur -> mc_lady_plain
+  goto mc_lady_seek
+
+mc_lady_plain:
+  menu
+    "Who are you?" -> mc_lady_who
+    "Good day." -> mc_lady_day
+
+mc_lady_seek:
+  menu
+    "Who are you?" -> mc_lady_who
+    "Good day." -> mc_lady_day
+    "I seek the sword Excalibur." -> mc_lady_exc
+
+mc_lady_who:
+  player "Who are you?"
+  npc "I am the Lady of the Lake."
+  end
+
+mc_lady_day:
+  player "Good day."
+  end
+
+mc_lady_exc:
+  player "I seek the sword Excalibur."
+  npc "Aye, I have that artefact in my possession."
+  npc "'Tis very valuable, and not an artefact to be given away lightly."
+  npc "I would want to give it away only to one who is worthy and good."
+  if var progress >= 6 -> mc_lady_again
+  player "And how am I meant to prove that?"
+  npc "I shall set a test for you."
+  npc "First I need you to travel to Port Sarim. Then go to the upstairs room of the jeweller's shop there."
+  player "Ok. That seems easy enough."
+  set mc_lady 1
+  end
+
+mc_lady_again:
+  npc "...But you have already proved thyself to be worthy of wielding it once already. I shall return it to you if you can prove yourself to still be worthy."
+  player "...And how can I do that?"
+  npc "Why, by proving yourself to be above material goods."
+  player "...And how can I do that?"
+  npc "500 gold coins ought to do it."
+  ifnot has coins 500 -> mc_lady_poor
+  player "Ok, here you go."
+  npc "You are still worthy to wield Excalibur! And thanks for the cash! I felt like getting a new haircut!"
+  take coins 500
+  give excalibur 1
+  end
+
+mc_lady_poor:
+  player "I don't have that kind of money..."
+  npc "Well, come back when you do."
+  end
+
+mc_jeweller:
+  if var mc_lady == 1 -> mc_beggar
+  pass
+  end
+
+mc_beggar:
+  spawn lake_beggar 3016 3247 0
+  npc lake_beggar "Please kind sir... my family and I are starving..."
+  npc lake_beggar "Could you find it in your heart to spare me a simple loaf of bread?"
+  menu
+    "Yes certainly." -> mc_beggar_yes
+    "No I don't have any bread with me." -> mc_beggar_no
+
+mc_beggar_yes:
+  player "Yes, certainly."
+  ifnot has bread -> mc_beggar_none
+  goto mc_beggar_bread
+
+mc_beggar_none:
+  player "... except I don't have any bread on me at the moment..."
+  goto mc_beggar_later
+
+mc_beggar_no:
+  player "No, I don't have any bread with me."
+  goto mc_beggar_later
+
+mc_beggar_later:
+  npc lake_beggar "Well, if you get some, you know where to come."
+  set mc_lady 2
+  end
+
+mc_beggar_again:
+  ifnot var mc_lady == 2 -> mc_beggar_mute
+  npc "Have you got any bread for me yet?"
+  menu
+    "Yes, here you go." -> mc_beggar_here
+    "No, I still have none." -> mc_beggar_still
+
+mc_beggar_mute:
+  mesbox "The beggar isn't interested in talking."
+  end
+
+mc_beggar_still:
+  player "Sorry, no, I still have none."
+  end
+
+mc_beggar_here:
+  player "Yes, here you go."
+  ifnot has bread -> mc_beggar_wrong
+  goto mc_beggar_bread
+
+mc_beggar_wrong:
+  player "Actually, I'm wrong. I still don't have any bread. Sorry."
+  end
+
+mc_beggar_bread:
+  mesbox "You give bread to the beggar."
+  take bread 1
+  npc lake_beggar "Thank you very much!"
+  despawn lake_beggar
+  mesbox "The beggar has turned into the Lady of the Lake!"
+  npc ladyofthelake "Well done. You have passed my test."
+  npc ladyofthelake "Here is Excalibur, guard it well."
+  set mc_lady 0
+  give excalibur 1
+  end
+
+mc_bones:
+  ifnot in mc_symbol -> mc_bones_drop
+  ifnot has lit_black_candle & var progress == 4 -> mc_bones_presence
+  if var mc_altar == 0 -> mc_bones_words
+  spawn thrantax 2780 3515 0
+  mesbox "Suddenly a mighty spirit appears!"
+  player "Now what were those magic words again?"
+  menu
+    "Snarthon Candtrick Termanto" -> mc_bind
+    "Snarthtrick Candanto Termon" -> mc_bind_wrong1
+    "Snarthanto Candon Termtrick" -> mc_bind_wrong2
+
+mc_bones_drop:
+  discard
+  end
+
+mc_bones_presence:
+  mes "You can sense a powerful presence here..."
+  end
+
+mc_bones_words:
+  mesbox "I think I'd better learn the words of binding before summoning a mighty spirit..."
+  end
+
+mc_bind_wrong1:
+  player "Snarthtrick..."
+  player "Candato..."
+  player "Termon!"
+  npc thrantax "GRAAAAAARGH!"
+  take lit_black_candle 1
+  end
+
+mc_bind_wrong2:
+  player "Snarthanto..."
+  player "Candon..."
+  player "Termtrick!"
+  npc thrantax "GRAAAAAARGH!"
+  take lit_black_candle 1
+  end
+
+mc_bind:
+  player "Snarthon..."
+  player "Candtrick..."
+  player "Termanto!"
+  npc thrantax "GRAAAAAARGH!"
+  npc thrantax "Thou hast me in thine control. So that I mayst return from whence I came, I must grant thee a boon. What dost thou wish of me?"
+  player "I wish to free Merlin from his giant crystal!"
+  npc thrantax "GRAAAAAARGH!"
+  set mc_altar 0
+  set progress 5
+  npc thrantax "The deed is done. Thou mayst now shatter Merlin's crystal with Excalibur, and I can once more rest. Begone! And leave me once more in peace."
+  despawn thrantax
+  end
+
+mc_crystal:
+  if status quest_merlinscrystal done -> mc_crystal_done
+  if var progress == 6 -> mc_crystal_freed
+  if var progress < 5 -> mc_crystal_dark
+  mes "You attempt to smash the crystal..."
+  mes "... and it shatters under the force of Excalibur!"
+  set mc_lady 0
+  set progress 6
+  npc merlin "Thank you! Thank you! Thank you!"
+  npc merlin "It's not fun being trapped in a giant crystal!"
+  npc merlin "Go speak to King Arthur, I'm sure he'll reward you!"
+  mesbox "You have set Merlin free. Now talk to King Arthur."
+  end
+
+mc_crystal_done:
+  mes "You have already freed Merlin from the giant crystal."
+  end
+
+mc_crystal_freed:
+  mesbox "You have already freed Merlin from the crystal. Go and see King Arthur for your reward."
+  end
+
+mc_crystal_dark:
+  mes "You attempt to smash the crystal..."
+  mes "... but it seems to be protected by a dark force."
+  end
+
+mc_keep_up:
+  delay 1
+  tele 2769 3401 2
+  end
+
+mc_keep_down:
+  delay 1
+  tele 2769 3397 1
+  end

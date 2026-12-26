@@ -1,0 +1,222 @@
+# Drop tables that fail a gate: main rows do not sum to the stated denominator, or rows could not be compiled. Written by gen_world_npcs.py as drops_exceptions.candidate.tsv, reviewed, copied here. Every failing table must be listed, every listed table must fail.
+table	reason
+Aberrant spectre#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Abhorrent spectre#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Abyssal demon#Drops#,standard	SUM main rows sum to 64127 of 64000, rolled over 64127
+Abyssal demon#Drops#,wilderness slayer cave	SUM main rows sum to 1090159 of 1088000, rolled over 1090159
+Abyssal guardian#Drops#	SUM main rows sum to 250 of 256, implicit Nothing 6
+Abyssal leech#Drops#	SUM main rows sum to 3074 of 5376, implicit Nothing 2302
+Abyssal walker#Drops#	SUM main rows sum to 1634 of 1280, rolled over 1634
+Alchemical Hydra#Drops#	SUM main rows sum to 1920 of 1616, rolled over 1920
+Alexis#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Ancient Wyvern#Drops#	SUM main rows sum to 19866 of 19800, rolled over 19866
+Ancient Zygomite#Drops#,fossil island,varlamore	main rows disagree on rolls [1, 2] | SUM main rows sum to 2720 of 2360, rolled over 2720
+Ankou#Members' worlds drops#,catacombs of kourend,regular	SUM main rows sum to 141 of 100, rolled over 141
+Ankou#Members' worlds drops#,level 86,regular	SUM main rows sum to 141 of 100, rolled over 141
+Ankou#Members' worlds drops#,regular	SUM main rows sum to 141 of 100, rolled over 141
+Ankou#Wilderness Slayer Cave drops#,wilderness slayer cave	SUM main rows sum to 8704 of 8740, implicit Nothing 36
+Araxxor#Drops#	SUM main rows sum to 174694 of 138000, rolled over 174694
+Araxyte#Level 146 drops#,level 146	SUM main rows sum to 254127 of 254000, rolled over 254127
+Araxyte#Level 96 drops#,level 96	SUM main rows sum to 254127 of 254000, rolled over 254127
+Artio#Drops#	SUM main rows sum to 541978968 of 403549056, rolled over 541978968
+Bandit (Bandit Camp)#Drops#	SUM main rows sum to 98 of 128, implicit Nothing 30
+Basilisk#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Big frog#Level 24 drops#,level 24	SUM main rows sum to 86 of 128, implicit Nothing 42
+Black Chest (black)	SUM main rows sum to 1539437771 of 1575634260, implicit Nothing 36196489
+Black Chest (brown)	SUM main rows sum to 16061979557 of 16440351334, implicit Nothing 378371777
+Black Chest (crimson)	SUM main rows sum to 31453382191 of 32194896651, implicit Nothing 741514460
+Black Chest (purple)	SUM main rows sum to 1506505051 of 1541818149, implicit Nothing 35313098
+Black Chest (red)	SUM main rows sum to 371870 of 380646, implicit Nothing 8776
+Black Guard Berserker#Drops#	SUM main rows sum to 94 of 128, implicit Nothing 34
+Black Guard#Drops (level 48)#,level 48	SUM main rows sum to 94 of 128, implicit Nothing 34
+Black dragon#Wilderness Slayer Cave drops#,wilderness slayer cave	SUM main rows sum to 83814 of 80000, rolled over 83814
+Bloodveld#Drops#	SUM main rows sum to 138 of 128, rolled over 138
+Boris#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Borrokar#Drops#	SUM main rows sum to 502 of 512, implicit Nothing 10
+Brine rat#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Bronze Chest (black)	SUM main rows sum to 7546191817 of 7540954020, rolled over 7546191817
+Bronze Chest (brown)	SUM main rows sum to 18315152777 of 18681878254, implicit Nothing 366725477
+Bronze Chest (crimson)	SUM main rows sum to 1820637305 of 1838133801, implicit Nothing 17496496
+Bronze Chest (purple)	SUM main rows sum to 43645642507 of 44517822063, implicit Nothing 872179556
+Bronze Chest (red)	SUM main rows sum to 10614226237 of 10606936032, rolled over 10614226237
+Brutal black dragon#Drops#	SUM main rows sum to 560 of 512, rolled over 560
+Brutal blue dragon#Drops#	SUM main rows sum to 273 of 256, rolled over 273
+Brutal green dragon#Drops#	SUM main rows sum to 138 of 128, rolled over 138
+Brutal red dragon#Drops#	SUM main rows sum to 139 of 128, rolled over 139
+Buffalo#Drops#	row 'Token (Varlamore)' rarity 'Varies'
+Callisto#Drops#	SUM main rows sum to 1525201 of 1128960, rolled over 1525201
+Catablepon#Drops#	SUM main rows sum to 88 of 101, implicit Nothing 13
+Cave abomination#Drops#	SUM main rows sum to 509 of 512, implicit Nothing 3
+Cave goblin guard#Drops#	SUM main rows sum to 37 of 32, rolled over 37
+Cave horror#Drops#	SUM main rows sum to 509 of 512, implicit Nothing 3
+Chaos Fanatic#Drops#	SUM main rows sum to 137 of 128, rolled over 137
+Chaos dwarf#Drops#	SUM main rows sum to 133 of 128, rolled over 133
+Chasm Crawler#Drops#	SUM main rows sum to 127 of 128, implicit Nothing 1
+Chilled jelly#Drops#	row 'Frozen tear' rarity 'Rare'
+Choke devil#Drops#,wilderness slayer cave superior	SUM main rows sum to 3745149 of 4096000, implicit Nothing 350851
+Chompy bird#Drops#	SUM main rows sum to 1 of 500, implicit Nothing 499
+Cockathrice#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Commander Zilyana#Drops#	SUM main rows sum to 8082 of 7620, rolled over 8082
+Corporeal Beast#Drops#	main rows disagree on rolls [1, 10]
+Crab#Drops (Level 21)#,level 21	SUM main rows sum to 18 of 80, implicit Nothing 62
+Crab#Drops (Level 23)#,level 23	SUM main rows sum to 14 of 40, implicit Nothing 26
+Crazy archaeologist#Drops#	SUM main rows sum to 132 of 128, rolled over 132
+Crocodile#Drops#	SUM main rows sum to 1 of 20, implicit Nothing 19
+Crocodile#Drops#,on water	SUM main rows sum to 1 of 20, implicit Nothing 19
+Cyclops (Ardougne Zoo)#Drops#	SUM main rows sum to 127 of 128, implicit Nothing 1
+Cyclops (Catacombs of Kourend)#Drops#	SUM main rows sum to 98 of 100, implicit Nothing 2
+Cyclops#Drops#,warriors' guild rooftop	SUM main rows sum to 105 of 100, rolled over 105
+Dagannoth (Waterbirth Island)#Drops (Level 88)#,level 88	SUM main rows sum to 2036 of 2048, implicit Nothing 12
+Dagannoth (Waterbirth Island)#Drops (Level 90)#,level 90	SUM main rows sum to 2020 of 2048, implicit Nothing 28
+Dark beast#Drops#	main rows disagree on rolls [1, 2] | SUM main rows sum to 127 of 128, implicit Nothing 1
+Desert Lizard#Drops#	SUM main rows sum to 589 of 512, rolled over 589
+Dreadborn Araxyte#Drops#	SUM main rows sum to 254762 of 254000, rolled over 254762
+Dust devil#Drops#,regular	SUM main rows sum to 4097024 of 4096000, rolled over 4097024
+Dust devil#Drops#,wilderness slayer cave	SUM main rows sum to 4033008 of 4032000, rolled over 4033008
+Earth elemental#Normal variant drops#,regular	SUM main rows sum to 100 of 128, implicit Nothing 28
+Eduard#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Elder aquanite#Drops#	SUM main rows sum to 47410689 of 48048000, implicit Nothing 637311
+Ent#Drops#	row 'Logs' rarity 'Varies' | row 'Oak logs' rarity 'Varies' | row 'Willow logs' rarity 'Varies' | row 'Maple logs' rarity 'Varies' | row 'Yew logs' rarity 'Varies' | row 'Magic logs' rarity 'Varies'
+Fire elemental#Drops#	SUM main rows sum to 100 of 128, implicit Nothing 28
+Fox#Drops#	row "Copper's crimson collar" rarity 'Common'
+Freidir#Drops#	SUM main rows sum to 502 of 512, implicit Nothing 10
+Galina#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+General Graardor#Drops#	SUM main rows sum to 7242 of 7620, implicit Nothing 378
+Georgy#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Giant Rock Crab#Drops#	SUM main rows sum to 127 of 128, implicit Nothing 1
+Giant rockslug#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Giant skeleton (Shadow Dungeon)#Drops#	SUM main rows sum to 117 of 128, implicit Nothing 11
+Goblin (God Wars Dungeon)#Drops#	SUM main rows sum to 120 of 128, implicit Nothing 8
+Gold Chest (black)	SUM main rows sum to 49945893348 of 47858532480, rolled over 49945893348
+Gold Chest (brown)	SUM main rows sum to 91704139468 of 87931122048, rolled over 91704139468
+Gold Chest (crimson)	SUM main rows sum to 155114119556 of 148679725184, rolled over 155114119556
+Gold Chest (purple)	SUM main rows sum to 72319172364 of 69271482752, rolled over 72319172364
+Gold Chest (red)	SUM main rows sum to 24586178580 of 23583740544, rolled over 24586178580
+Gorad#Drops#	SUM main rows sum to 19 of 128, implicit Nothing 109
+Gorak#"Full" Gorak drop table#,full,gems	SUM main rows sum to 512 of 384, rolled over 512
+Greater Nechryael#Drops (regular)#,catacombs of kourend,regular	main rows disagree on rolls [1, 2]
+Greater abyssal demon#Drops#,wilderness slayer cave superior	SUM main rows sum to 63627 of 64000, implicit Nothing 373
+Guard (Cave goblin)#Drops#	SUM main rows sum to 37 of 32, rolled over 37
+Guard (Hosidius)#Drops#	SUM main rows sum to 126 of 128, implicit Nothing 2
+Guard (Prifddinas)#Drops#	SUM main rows sum to 1025 of 1024, rolled over 1025
+Guardian of Armadyl#Drops#	row 'Armadyl pendant' rarity 'Common'
+H.A.M. Guard#Drops#	SUM main rows sum to 10798 of 11000, implicit Nothing 202
+Hellhound#Level 122 drops#,catacombs of kourend,regular	SUM main rows sum to 163865 of 819200, implicit Nothing 655335
+Hellhound#Level 136 (Wilderness Slayer Cave) drops#,wilderness slayer cave	SUM main rows sum to 1 of 16384, implicit Nothing 16383
+Hill Giant#Drops#	SUM main rows sum to 127 of 128, the pre-roll takes the rest, rolled over 127
+Hill Giant#Drops#,catacombs	SUM main rows sum to 127 of 128, the pre-roll takes the rest, rolled over 127
+Hill Giant#Drops#,giants' plateau	SUM main rows sum to 134 of 128, rolled over 134
+Hobgoblin#Unarmed hobgoblin drops#,unarmed	SUM main rows sum to 180 of 128, rolled over 180
+Hoop Snake#Drops#	SUM main rows sum to 3 of 10, implicit Nothing 7
+Ice giant#Drops#,regular	row 'Frozen tear' rarity ''
+Ice giant#Wilderness Slayer Cave drops#,wilderness slayer cave	SUM main rows sum to 61 of 62, implicit Nothing 1
+Ice spider#Drops#	row 'Frozen tear' rarity ''
+Ice warrior#Drops#	row 'Frozen tear' rarity ''
+Imre#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Insatiable Bloodveld#Drops#	SUM main rows sum to 138 of 128, rolled over 138
+Irina#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Jelly#Drops#,wilderness slayer cave	SUM main rows sum to 63 of 64, implicit Nothing 1
+Jennella#Drops#	SUM main rows sum to 502 of 512, implicit Nothing 10
+Jogre#Drops#	SUM main rows sum to 134 of 129, rolled over 134
+Joseph#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Jungle horror#Drops#	SUM main rows sum to 134 of 129, rolled over 134
+K'ril Tsutsaroth#Drops#	SUM main rows sum to 8202 of 7620, rolled over 8202
+Kalphite Queen#Drops#	row 'Kq head (tattered)' rarity 'Once' | SUM main rows sum to 252 of 126, rolled over 252
+Kalphite Worker#Drops#	SUM main rows sum to 127 of 128, implicit Nothing 1
+King kurask#Drops#	main rows disagree on rolls [1, 3] | SUM main rows sum to 8187379 of 8142336, rolled over 8187379
+Kree'arra#Drops#	SUM main rows sum to 7722 of 7620, rolled over 7722
+Ksenia#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Kurask#Drops#	main rows disagree on rolls [1, 3] | SUM main rows sum to 8187379 of 8142336, rolled over 8187379
+Lanzig#Drops#	SUM main rows sum to 502 of 512, implicit Nothing 10
+Lava dragon#Drops#	main rows disagree on rolls [1, 2] | SUM main rows sum to 135 of 128, rolled over 135
+Lensa#Drops#	SUM main rows sum to 502 of 512, implicit Nothing 10
+Lev#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Liliya#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Lizard#Drops#	SUM main rows sum to 589 of 512, rolled over 589
+Lizardman brute#Drops#	SUM main rows sum to 9317 of 16750, implicit Nothing 7433
+Lizardman shaman#Drops#	SUM main rows sum to 7920 of 8000, implicit Nothing 80
+Lizardman#Level 53 drops#,level 53	SUM main rows sum to 7837 of 21750, implicit Nothing 13913
+Lizardman#Level 62 drops#,level 62	SUM main rows sum to 4664 of 9750, implicit Nothing 5086
+Lobstrosity#Drops#	main rows disagree on rolls [1, 2] | SUM main rows sum to 146812 of 153872, implicit Nothing 7060
+Long-tailed Wyvern#Drops#	SUM main rows sum to 23671350 of 23616000, rolled over 23671350
+Magma strykewyrm#Drops#	SUM main rows sum to 541696 of 529920, rolled over 541696
+Malevolent Mage#Drops#	SUM main rows sum to 123 of 128, implicit Nothing 5
+Market Guard#Drops#	SUM main rows sum to 95 of 128, implicit Nothing 33
+Milla#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Minotaur#Drops#	SUM main rows sum to 100 of 101, implicit Nothing 1
+Mithril dragon#Drops#	SUM main rows sum to 35585 of 32768, rolled over 35585
+Monstrous basilisk#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Moonlight Cockatrice#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Mudskipper#Drops#	SUM main rows sum to 11 of 64, implicit Nothing 53
+Nechryael#Drops#	main rows disagree on rolls [1, 2]
+Night beast#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Nikita#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Nikolai#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Nuclear smoke devil#Drops#	SUM main rows sum to 32833 of 32768, rolled over 32833
+Outlaw#Drops#	SUM main rows sum to 127 of 128, implicit Nothing 1
+Possessed Priest#Drops#	row 'Coins' rarity 'Uncommon'
+Red dragon#Drops#	SUM main rows sum to 138 of 128, rolled over 138
+Rockslug#Drops#	SUM main rows sum to 513 of 512, rolled over 513
+Rune dragon#Drops#	SUM main rows sum to 132 of 127, rolled over 132
+Screaming banshee#Drops#	SUM main rows sum to 509 of 512, implicit Nothing 3
+Screaming twisted banshee#Drops#	SUM main rows sum to 250 of 256, implicit Nothing 6
+Sea Snake Hatchling#Drops#	SUM main rows sum to 147 of 128, rolled over 147
+Sea Snake Young#Drops#	SUM main rows sum to 147 of 128, rolled over 147
+Silver Chest (black)	SUM main rows sum to 34711141 of 32366460, rolled over 34711141
+Silver Chest (brown)	SUM main rows sum to 506723 of 472626, rolled over 506723
+Silver Chest (crimson)	SUM main rows sum to 42900331 of 40008619, rolled over 42900331
+Silver Chest (purple)	SUM main rows sum to 3538093654 of 3298557486, rolled over 3538093654
+Silver Chest (red)	SUM main rows sum to 454172533 of 423659439, rolled over 454172533
+Skeleton (Melzar's Maze)#Drops#	row 'Coins' rarity 'Common' | row 'Coins' rarity 'Common' | row 'Coins' rarity 'Common'
+Skeleton fremennik#Drops#	SUM main rows sum to 119 of 128, implicit Nothing 9
+Skotizo#Drops#	SUM main rows sum to 2000 of 1000, rolled over 2000
+Small Lizard#Drops#	SUM main rows sum to 589 of 512, rolled over 589
+Smoke devil#Drops#	SUM main rows sum to 32833 of 32768, rolled over 32833
+Sofiya#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Sorebones#Drops#	SUM main rows sum to 129 of 128, rolled over 129
+Spiked Turoth#Drops#	SUM main rows sum to 64753 of 64000, rolled over 64753
+Spindel#Drops#	SUM main rows sum to 1894969608 of 1210647168, rolled over 1894969608
+Spiritual mage#Drops#,regular	SUM main rows sum to 126 of 128, implicit Nothing 2
+Spiritual ranger#Drops#,regular	SUM main rows sum to 129 of 128, rolled over 129
+Spiritual warrior#Drops (Ancient Prison)#,zaros	SUM main rows sum to 655 of 640, rolled over 655
+Spitting Wyvern#Drops#	SUM main rows sum to 23671350 of 23616000, rolled over 23671350
+Steel Chest (black)	SUM main rows sum to 804201901 of 814962060, implicit Nothing 10760159
+Steel Chest (brown)	SUM main rows sum to 99945111479 of 101286813298, implicit Nothing 1341701819
+Steel Chest (crimson)	SUM main rows sum to 161019877 of 163184577, implicit Nothing 2164700
+Steel Chest (purple)	SUM main rows sum to 473962267 of 480304073, implicit Nothing 6341806
+Steel Chest (red)	SUM main rows sum to 427134826815491 of 432595808400483, implicit Nothing 5460981584992
+Steel dragon#Drops#,catacombs of kourend,standard	SUM main rows sum to 133 of 128, rolled over 133
+Steel dragon#Drops#,standard	SUM main rows sum to 133 of 128, rolled over 133
+Sulphur Lizard#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Sulphur Nagua#Drops#	main rows disagree on rolls [1, 2] | SUM main rows sum to 125 of 128, implicit Nothing 3
+Svetlana#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Taloned Wyvern#Drops#	SUM main rows sum to 23671350 of 23616000, rolled over 23671350
+Temple Spider#Drops#	SUM main rows sum to 97 of 100, implicit Nothing 3
+Tortoise#Drops with riders#,with riders	SUM main rows sum to 148 of 128, rolled over 148
+Tortoise#Drops without riders#,no riders	SUM main rows sum to 148 of 128, rolled over 148
+Tribesman#Drops#	SUM main rows sum to 4421 of 4416, rolled over 4421
+Tribeswoman#Drops#	SUM main rows sum to 4421 of 4416, rolled over 4421
+Twisted Banshee#Drops#	SUM main rows sum to 250 of 256, implicit Nothing 6
+TzHaar-Ket#Drops (Level 221)#,level 221	SUM main rows sum to 64096 of 64000, rolled over 64096
+TzHaar-Mej#Drops#	SUM main rows sum to 4098 of 4096, rolled over 4098
+TzHaar-Xil#Drops#	SUM main rows sum to 2064 of 2048, rolled over 2064
+TzKal-Zuk#Drops#	SUM main rows sum to 1 of 100, implicit Nothing 99
+UncommonSeedDropLines|2|	SUM main rows sum to 1046 of 1048, implicit Nothing 2
+UncommonSeedDropLines||	SUM main rows sum to 1046 of 1048, implicit Nothing 2
+Undead Druid#Drops#	SUM main rows sum to 1001 of 1000, rolled over 1001
+Venenatis#Drops#	SUM main rows sum to 1525201 of 1128960, rolled over 1525201
+Vera#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Vitreous Chilled Jelly#Drops#	row 'Frozen tear' rarity 'Rare'
+Vorkath#Drops#,post-quest	SUM main rows sum to 26936 of 27300, implicit Nothing 364
+Vyrewatch#Drops#	SUM main rows sum to 5320 of 5376, implicit Nothing 56
+Wallasalki#Drops#	SUM main rows sum to 127 of 128, implicit Nothing 1
+Warrior (Rellekka)#Drops#	SUM main rows sum to 95 of 128, implicit Nothing 33
+Water elemental#Drops#	SUM main rows sum to 100 of 128, implicit Nothing 28
+Yadviga#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Yuri#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Zoja#Drops#	SUM main rows sum to 511 of 512, implicit Nothing 1
+Zombie (Sepulchre of Death)#Drops#	SUM main rows sum to 268 of 256, rolled over 268
+Zombie (Tarn's Lair)#?#,high level	no drop section for version 'High level' / level 85 among ['Level 40–56 drops', 'Level 61–80 drops']
+Zombie (Wilderness)#Drops#	SUM main rows sum to 198 of 128, rolled over 198
+Zombie pirate (Harmony Island)#Drops (Harmony Island)#	SUM main rows sum to 129 of 128, rolled over 129
+Zulrah#Drops#	SUM main rows sum to 1118511652 of 1113990144, rolled over 1118511652

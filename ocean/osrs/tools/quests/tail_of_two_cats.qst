@@ -1,0 +1,605 @@
+# A Tail of Two Cats. Cache dbrow quest_tailoftwocats (varbit twocats_quest = 1028, endstate 70, 2 QP,
+# prereq Icthlarin's Little Helper).
+# Sources: OSRS Wiki A Tail of Two Cats / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+# Stages (twocats_quest):
+#   0 unstarted, 5 talked to Unferth in Burthorpe (with cat/kitten + Catspeak amulet) -> see Hild,
+#   10 Hild enchanted Catspeak amulet into Catspeak amulet(e) for 5 death runes -> find Bob the cat,
+#   15 found Bob (loves Neite, unknown lineage) -> ask Gertrude about Bob's parents,
+#   20 Gertrude suggests Reldo -> ask Reldo in Varrock Palace library about Robert the Strong,
+#   25 Reldo reads legend of Robert the Strong -> return to Bob,
+#   30 Bob cannot recall -> ask Sphinx in Sophanem to hypnotize Bob,
+#   35 Sphinx unlocks Robert the Strong flashback, Bob & Neite go on holiday, gives Chores list for Unferth:
+#      tidyhouse=1 (make bed), warmhuman=2 (logs + light fireplace), feedhuman=4 (milk + chocolate cake on table),
+#      tidyhuman=8 (shear Unferth's hair), tidygarden=8 (rake patch + plant 4 potato seeds + grow),
+#   40 all 5 chores done, Unferth feels ill -> speak to Apothecary in Varrock,
+#   45 Apothecary gives Doctor's or Nurse hat -> cure Unferth in white robes + hat + empty hands + vial of water,
+#   50 Unferth cured -> find Bob the cat for holiday cutscene,
+#   60 returned to Burthorpe -> speak to Unferth,
+#   70 complete (2 QP, Present containing 2x Antique lamp (2,500 XP each in skill >= 30) + Mouse toy).
+# Cross-quest hooks: gertrudes_cat.qst (gc_gertrude_after), shield_of_arrav.qst (sa_reldo), romeo_juliet.qst (rj_apothecary).
+# Note: ics_little_sphinx is registered here via tc_sphinx; when icthlarins_little_helper.qst is merged, delegate from ILH to tc_sphinx_menu.
+
+quest quest_tailoftwocats
+reward twocats_present 1
+
+world ics_little_amulet_of_catspeak deathrune logs oak_logs willow_logs tinderbox
+world bucket_milk chocolate_cake shears rake dibber potato_seed vial_water
+world desert_shirt desert_robe druidrobetop druidrobebottom
+world kittenobject kittenobject_light kittenobject_brown kittenobject_black kittenobject_browngrey kittenobject_bluegrey kittenobject_hell
+world growncatobject growncatobject_light growncatobject_brown growncatobject_black growncatobject_browngrey growncatobject_bluegrey growncatobject_hell
+world overgrowncatobject overgrowncatobject_light overgrowncatobject_brown overgrowncatobject_black overgrowncatobject_browngrey overgrowncatobject_bluegrey overgrowncatobject_hell
+world lazycatobject lazycatobject_light lazycatobject_brown lazycatobject_black lazycatobject_browngrey lazycatobject_bluegrey lazycatobject_hell
+world wileycatobject wileycatobject_light wileycatobject_brown wileycatobject_black wileycatobject_browngrey wileycatobject_bluegrey wileycatobject_hell
+
+objset tc_cats kittenobject kittenobject_light kittenobject_brown kittenobject_black kittenobject_browngrey kittenobject_bluegrey kittenobject_hell growncatobject growncatobject_light growncatobject_brown growncatobject_black growncatobject_browngrey growncatobject_bluegrey growncatobject_hell overgrowncatobject overgrowncatobject_light overgrowncatobject_brown overgrowncatobject_black overgrowncatobject_browngrey overgrowncatobject_bluegrey overgrowncatobject_hell lazycatobject lazycatobject_light lazycatobject_brown lazycatobject_black lazycatobject_browngrey lazycatobject_bluegrey lazycatobject_hell wileycatobject wileycatobject_light wileycatobject_brown wileycatobject_black wileycatobject_browngrey wileycatobject_bluegrey wileycatobject_hell
+objset tc_empty_hands twocats_mouse_toy
+
+var tc_plant_tick 32
+engine tc_plant_tick twocats_locator_direction twocats_reldo twocats_gotreward
+
+on talk twocats_unferth_bald -> tc_unferth
+on talk twocats_unferth_shorthair -> tc_unferth
+on talk twocats_unferth_mediumhair -> tc_unferth
+on talk twocats_unferth_spikeyhair -> tc_unferth
+on talk twocats_unferth_longhair -> tc_unferth
+on usenpc shears twocats_unferth_longhair -> tc_shear_unferth
+
+on talk death_woman_indoors1 -> tc_hild
+on talk death_growncat_black_vis -> tc_bob
+on talk reldo_withbook -> tc_reldo_robert
+
+on oploc twocats_bed_unmade "Make" -> tc_make_bed
+on useloc logs twocats_fireplace_gone_out -> tc_fireplace_logs
+on useloc oak_logs twocats_fireplace_gone_out -> tc_fireplace_logs
+on useloc willow_logs twocats_fireplace_gone_out -> tc_fireplace_logs
+on useloc tinderbox twocats_fireplace_got_wood -> tc_fireplace_light
+
+on useloc bucket_milk twocats_table_empty -> tc_table_milk
+on useloc chocolate_cake twocats_table_empty -> tc_table_cake
+on useloc chocolate_cake twocats_table_milk -> tc_table_milk_cake
+on useloc bucket_milk twocats_table_cake -> tc_table_cake_milk
+on oploc twocats_table_bare "Inspect" -> tc_table_inspect
+on oploc twocats_table_empty "Inspect" -> tc_table_inspect
+on oploc twocats_table_milk "Inspect" -> tc_table_inspect
+on oploc twocats_table_cake "Inspect" -> tc_table_inspect
+on oploc twocats_table_cake_milk "Inspect" -> tc_table_inspect
+
+on useloc rake twocats_patch_weed3 -> tc_patch_rake
+on useloc potato_seed twocats_patch_weeded -> tc_patch_plant
+
+on opheld twocats_amuletofcatspeak "Open" -> tc_amulet_locate
+on opheld twocats_chores "Read" -> tc_read_chores
+on opheld twocats_present "Open" -> tc_open_present
+
+# ---------- Part 1: Unferth & Hild ----------
+
+tc_unferth:
+  if status quest_tailoftwocats done -> tc_unferth_done
+  if var progress == 60 -> tc_unferth_complete
+  if var progress == 50 -> tc_unferth_find_bob
+  if var progress == 45 -> tc_unferth_cure
+  if var progress == 40 -> tc_unferth_sick
+  if var progress == 35 -> tc_unferth_chores_check
+  if var progress >= 10 -> tc_unferth_bob_missing
+  if var progress == 5 -> tc_unferth_go_hild
+  ifnot status quest_icthlarinslittlehelper done -> tc_unferth_prereq
+  ifnot carries tc_cats -> tc_unferth_need_cat
+  ifnot worn ics_little_amulet_of_catspeak -> tc_unferth_check_amulete
+  goto tc_unferth_intro
+
+tc_unferth_check_amulete:
+  if worn twocats_amuletofcatspeak -> tc_unferth_intro
+  npc "Hello... Oh, never mind, you wouldn't understand my cat Bob anyway."
+  mes "You need to be wearing a Catspeak amulet and have a cat or kitten with you to start A Tail of Two Cats."
+  end
+
+tc_unferth_prereq:
+  npc "Hello. It's fine, nothing for you to worry about."
+  mes "You need to complete Icthlarin's Little Helper to start A Tail of Two Cats."
+  end
+
+tc_unferth_need_cat:
+  npc "Hello... Oh, I'm so worried about my cat Bob. If only someone with a cat of their own could help me."
+  end
+
+tc_unferth_intro:
+  player "Hello Unferth, what's wrong?"
+  npc "It's my cat, Bob! He hasn't come home in a whole week! Usually he always turns up on Wednesday before lunchtime."
+  player "Perhaps my cat and I can track him down for you."
+  menu "Start A Tail of Two Cats?"
+    "I'll help you." -> tc_start_yes
+    "Sorry, I'm busy." -> end
+
+tc_start_yes:
+  player "I'll help you."
+  set progress 5
+  npc "Oh, thank you! Go speak to Hild in the house just north-east of here. She knows how to enchant a Catspeak amulet so you can locate Bob."
+  end
+
+tc_unferth_go_hild:
+  npc "Please speak to Hild in the house north-east of here to enchant your Catspeak amulet."
+  end
+
+tc_unferth_bob_missing:
+  npc "Have you found Bob yet? Please bring him back safely!"
+  end
+
+tc_hild:
+  if var progress == 5 -> tc_hild_enchant_ask
+  if var progress >= 10 -> tc_hild_reclaim
+  npc "Hello dear. Beautiful day in Burthorpe, isn't it?"
+  end
+
+tc_hild_enchant_ask:
+  player "Unferth sent me. Can you enchant my Catspeak amulet to help locate Bob?"
+  npc "Of course! Bring me your Catspeak amulet and 5 death runes, and I will enchant it for you."
+  menu "Select an Option"
+    "Enchant my Catspeak amulet." -> tc_hild_do_enchant
+    "I'll come back later." -> end
+
+tc_hild_do_enchant:
+  ifnot has deathrune 5 -> tc_hild_need_runes
+  if has ics_little_amulet_of_catspeak -> tc_hild_swap_inv
+  if worn ics_little_amulet_of_catspeak -> tc_hild_swap_worn
+  npc "You don't have a Catspeak amulet with you!"
+  end
+
+tc_hild_swap_inv:
+  take deathrune 5
+  swap ics_little_amulet_of_catspeak twocats_amuletofcatspeak
+  set progress 10
+  objbox twocats_amuletofcatspeak "Hild enchants your Catspeak amulet!"
+  npc "Wear the Catspeak amulet(e) or open it to track down Bob the cat."
+  end
+
+tc_hild_swap_worn:
+  ifnot slots >= 1 -> tc_inv_full
+  take deathrune 5
+  take_worn ics_little_amulet_of_catspeak
+  give twocats_amuletofcatspeak 1
+  set progress 10
+  objbox twocats_amuletofcatspeak "Hild enchants your Catspeak amulet!"
+  npc "Wear the Catspeak amulet(e) or open it to track down Bob the cat."
+  end
+
+tc_hild_reclaim:
+  if owns twocats_amuletofcatspeak -> tc_hild_have_it
+  npc "Lost your enchanted Catspeak amulet? Bring me a Catspeak amulet and 5 death runes and I can enchant another."
+  ifnot has deathrune 5 -> end
+  if has ics_little_amulet_of_catspeak -> tc_hild_re_inv
+  if worn ics_little_amulet_of_catspeak -> tc_hild_re_worn
+  end
+
+tc_hild_re_inv:
+  take deathrune 5
+  swap ics_little_amulet_of_catspeak twocats_amuletofcatspeak
+  objbox twocats_amuletofcatspeak "Hild enchants your Catspeak amulet!"
+  end
+
+tc_hild_re_worn:
+  ifnot slots >= 1 -> tc_inv_full
+  take deathrune 5
+  take_worn ics_little_amulet_of_catspeak
+  give twocats_amuletofcatspeak 1
+  objbox twocats_amuletofcatspeak "Hild enchants your Catspeak amulet!"
+  end
+
+tc_hild_have_it:
+  npc "Use your enchanted Catspeak amulet to find Bob the cat!"
+  end
+
+tc_hild_need_runes:
+  npc "You'll need 5 death runes for the enchantment."
+  end
+
+tc_amulet_locate:
+  set twocats_locator_direction 1
+  mes "The Catspeak amulet(e) glows warmly... Bob the cat is roaming near Burthorpe!"
+  end
+
+# ---------- Part 2: Bob, Gertrude, Reldo, Sphinx ----------
+
+tc_bob:
+  if var ds2 == 90 -> ds2_bob_start
+  ifnot worn twocats_amuletofcatspeak -> tc_bob_meow
+  ifnot carries tc_cats -> tc_bob_need_cat
+  if var progress == 50 -> tc_bob_holiday
+  if var progress == 25 -> tc_bob_robert
+  if var progress == 10 -> tc_bob_meet
+  npc "Meow! Good to see you, friend."
+  end
+
+tc_bob_meow:
+  npc "Meow!"
+  mes "You need to wear your Catspeak amulet(e) to speak with Bob."
+  end
+
+tc_bob_need_cat:
+  npc "I'd rather speak when you have your own feline friend with you."
+  end
+
+tc_bob_meet:
+  player "Bob! Unferth is worried sick about you! Why haven't you gone home?"
+  npc "Love looks not with the eyes but with the mind. I have fallen in love with Neite, the fairest cat in all Gielinor!"
+  npc "Alas, Neite refuses to be with a cat of no family or noble lineage. The earliest I remember is Gertrude raising me as a kitten."
+  player "I'll ask Gertrude if she knows anything about your parents!"
+  set progress 15
+  end
+
+tc_gertrude_menu:
+  menu "Select an Option"
+    "Ask about Bob's parents." -> tc_gertrude_bob
+    "Talk about kittens." -> gc_gertrude_after_normal
+
+tc_gertrude_bob:
+  player "Gertrude, do you know anything about Bob the cat's parents?"
+  npc "Bob? Oh, I took him in as a stray kitten years ago. I never knew his parents, though he always had the heart of a hero."
+  mesbox "Your cat meows thoughtfully: could Bob be connected to the legend of Robert the Strong?"
+  npc "Robert the Strong! Reldo in the Varrock Palace library knows all about the history of Gielinor. Go ask him!"
+  set progress 20
+  end
+
+tc_reldo_menu:
+  menu "Select an Option"
+    "Ask about Robert the Strong." -> tc_reldo_robert
+    "Do you have anything to trade?" -> sa_reldo_trade
+    "What do you do?" -> sa_reldo_do
+
+tc_reldo_robert:
+  player "Reldo, what can you tell me about Robert the Strong?"
+  set twocats_reldo 1
+  npc "Ah, Robert the Strong! Let me read from this history of Gielinor. He was a legendary hero of the Fourth Age who waged a crusade against the terrifying Dragonkin alongside his loyal panther."
+  npc "Strangely enough, no one ever knew what became of him after his final battle."
+  mesbox "Your cat exclaims: Bob must be Robert the Strong reincarnated!"
+  set twocats_reldo 0
+  set progress 25
+  player "I'll go tell Bob right away!"
+  end
+
+tc_bob_robert:
+  player "Bob! Reldo told us the legend of Robert the Strong. My cat thinks you are Robert the Strong!"
+  npc "Me? A legendary hero? I'm just this cat, you know. I don't remember any Dragonkin or battles."
+  mesbox "Your cat suggests visiting the Sphinx in Sophanem, as she can hypnotize Bob to unlock his hidden memories!"
+  set progress 30
+  end
+
+tc_sphinx_menu:
+  ifnot worn twocats_amuletofcatspeak -> tc_sphinx_need_amulet
+  ifnot carries tc_cats -> tc_sphinx_need_cat
+  menu "Select an Option"
+    "Ask the Sphinx for help for Bob." -> tc_sphinx_bob
+    "Never mind." -> end
+
+tc_sphinx_need_amulet:
+  npc "Wear your enchanted Catspeak amulet when you seek my help for a feline."
+  end
+
+tc_sphinx_need_cat:
+  npc "Bring your own cat with you if you wish me to assist Bob."
+  end
+
+tc_sphinx_bob:
+  player "Great Sphinx, we believe Bob the cat is the reincarnation of Robert the Strong, but he cannot remember his past."
+  npc "I shall summon Bob and gaze into his deepest memories."
+  menu "Watch the vision?"
+    "Show me the full vision." -> tc_sphinx_vision
+    "Give me the brief summary." -> tc_sphinx_summary
+
+tc_sphinx_vision:
+  mesbox "The Sphinx hypnotizes Bob... You witness a vision of a dark castle where Robert the Strong and his panther Odysseus battle a mighty Dragonkin."
+  mesbox "The Dragonkin strikes down Odysseus, yet Robert rallies and slays the Dragonkin with a final shot!"
+  goto tc_sphinx_after_vision
+
+tc_sphinx_summary:
+  mesbox "The Sphinx hypnotizes Bob, revealing that he was indeed Robert the Strong, slayer of a Dragonkin alongside his panther Odysseus."
+  goto tc_sphinx_after_vision
+
+tc_sphinx_after_vision:
+  ifnot slots >= 1 -> tc_inv_full
+  npc "Behold, Neite! Bob's memories prove he is the legendary hero Robert the Strong!"
+  mesbox "Neite purrs with delight and agrees to go away on holiday with Bob!"
+  npc "Bob asks that you look after Unferth in Burthorpe while he and Neite are away. Take this list of chores."
+  give twocats_chores 1
+  set twocats_chores_tidyhouse 0
+  set twocats_chores_warmhuman 0
+  set twocats_chores_feedhuman 1
+  set twocats_chores_tidyhuman 4
+  set twocats_chores_tidygarden 0
+  set progress 35
+  menu "Teleport to Burthorpe?"
+    "Yes, teleport me to Burthorpe." -> tc_sphinx_tele
+    "No thanks, I'll walk." -> end
+
+tc_sphinx_tele:
+  tele 2921 3558 0
+  end
+
+# ---------- Part 3: Bob's Chores at Unferth's House ----------
+
+tc_read_chores:
+  mesbox "Bob's Chores: 1. Make Unferth's bed. 2. Put logs in the fireplace and light it. 3. Place chocolate cake and a bucket of milk on the table. 4. Shear Unferth's hair. 5. Rake his garden patch and grow 4 potato seeds."
+  end
+
+tc_make_bed:
+  ifnot var progress == 35 -> tc_not_now
+  set twocats_chores_tidyhouse 1
+  mes "You make Unferth's bed neatly."
+  end
+
+tc_fireplace_logs:
+  ifnot var progress == 35 -> tc_not_now
+  take used 1
+  set twocats_chores_warmhuman 1
+  mes "You place the logs into Unferth's fireplace."
+  end
+
+tc_fireplace_light:
+  ifnot var progress == 35 -> tc_not_now
+  set twocats_chores_warmhuman 2
+  mes "You light the logs in Unferth's fireplace, warming the house."
+  end
+
+tc_table_milk:
+  ifnot var progress == 35 -> tc_not_now
+  swap bucket_milk bucket_empty
+  set twocats_chores_feedhuman 2
+  mes "You pour the milk onto the table for Unferth."
+  end
+
+tc_table_cake:
+  ifnot var progress == 35 -> tc_not_now
+  take chocolate_cake 1
+  set twocats_chores_feedhuman 3
+  mes "You place the chocolate cake on the table for Unferth."
+  end
+
+tc_table_milk_cake:
+  ifnot var progress == 35 -> tc_not_now
+  take chocolate_cake 1
+  set twocats_chores_feedhuman 4
+  mes "You place the chocolate cake beside the milk on Unferth's table."
+  end
+
+tc_table_cake_milk:
+  ifnot var progress == 35 -> tc_not_now
+  swap bucket_milk bucket_empty
+  set twocats_chores_feedhuman 4
+  mes "You pour the milk beside the chocolate cake on Unferth's table."
+  end
+
+tc_table_inspect:
+  if var twocats_chores_feedhuman == 4 -> tc_table_msg_both
+  if var twocats_chores_feedhuman == 3 -> tc_table_msg_cake
+  if var twocats_chores_feedhuman == 2 -> tc_table_msg_milk
+  mes "Unferth's dining table is empty."
+  end
+
+tc_table_msg_milk:
+  mes "There is a glass of milk on the table. It still needs a chocolate cake."
+  end
+
+tc_table_msg_cake:
+  mes "There is a chocolate cake on the table. It still needs a bucket of milk."
+  end
+
+tc_table_msg_both:
+  mes "Unferth's table is set with chocolate cake and milk."
+  end
+
+tc_shear_unferth:
+  ifnot var progress == 35 -> tc_not_now
+  delay 2
+  set twocats_chores_tidyhuman 8
+  mes "You shear Unferth's overgrown hair until he is completely bald!"
+  end
+
+tc_patch_rake:
+  ifnot var progress == 35 -> tc_not_now
+  delay 2
+  set twocats_chores_tidygarden 3
+  mes "You rake all the weeds out of Unferth's patch."
+  end
+
+tc_patch_plant:
+  ifnot var progress == 35 -> tc_not_now
+  ifnot has dibber -> tc_need_dibber
+  ifnot has potato_seed 4 -> tc_need_seeds
+  take potato_seed 4
+  set twocats_chores_tidygarden 4
+  stamp tc_plant_tick
+  queue 100 tc_potato_grow
+  mes "You plant four potato seeds in Unferth's patch. They will need a little time to grow."
+  end
+
+tc_potato_grow:
+  ifnot var twocats_chores_tidygarden == 4 -> end
+  set twocats_chores_tidygarden 8
+  mes "The potatoes in Unferth's patch are fully grown!"
+  end
+
+tc_need_dibber:
+  mes "You need a seed dibber to plant the potato seeds."
+  end
+
+tc_need_seeds:
+  mes "You need 4 potato seeds to plant in Unferth's patch."
+  end
+
+tc_not_now:
+  mes "You don't need to do that right now."
+  end
+
+tc_unferth_chores_check:
+  if var twocats_chores_tidygarden == 4 -> tc_unferth_check_grow
+  goto tc_unferth_chores_verify
+
+tc_unferth_check_grow:
+  if since tc_plant_tick < 100 -> tc_unferth_still_growing
+  set twocats_chores_tidygarden 8
+  goto tc_unferth_chores_verify
+
+tc_unferth_still_growing:
+  npc "The potatoes in my garden haven't finished growing yet! Give them a little more time."
+  end
+
+tc_unferth_chores_verify:
+  ifnot var twocats_chores_tidyhouse == 1 -> tc_unferth_chores_missing
+  ifnot var twocats_chores_warmhuman == 2 -> tc_unferth_chores_missing
+  ifnot var twocats_chores_feedhuman == 4 -> tc_unferth_chores_missing
+  ifnot var twocats_chores_tidyhuman == 8 -> tc_unferth_chores_missing
+  ifnot var twocats_chores_tidygarden == 8 -> tc_unferth_chores_missing
+  npc "Oh dear... thank you for doing all the chores, but suddenly I feel terribly ill! I need a doctor right away!"
+  mesbox "Your cat suggests speaking to the Apothecary in south-western Varrock."
+  set progress 40
+  end
+
+tc_unferth_chores_missing:
+  npc "Have you finished all of Bob's chores yet? Make my bed, warm the fireplace, set cake and milk on the table, shear my hair, and grow potatoes in my garden."
+  end
+
+tc_unferth_sick:
+  npc "Ohhh, I feel dreadful! Please fetch the Apothecary in Varrock!"
+  end
+
+# ---------- Part 4: Apothecary, Cure, Holiday Cutscene, Completion ----------
+
+tc_apo_menu:
+  if var rjquest >= 40 & var rjquest < 60 -> tc_apo_menu_both
+  menu "Select an Option"
+    "Talk about A Tail of Two Cats." -> tc_apo_cats
+    "No thanks." -> end
+
+tc_apo_menu_both:
+  menu "Select an Option"
+    "Talk about Romeo & Juliet." -> rj_apo_quest
+    "Talk about A Tail of Two Cats." -> tc_apo_cats
+    "No thanks." -> end
+
+tc_apo_cats:
+  if var progress >= 45 -> tc_apo_hat_reclaim
+  player "Unferth in Burthorpe says he's terribly ill and needs a doctor!"
+  npc "Ha! Unferth is a notorious hypochondriac, there's nothing wrong with him at all!"
+  npc "Tell you what: dress up as a doctor or nurse in white robes with no weapons, take this hat, and give him a plain vial of water as a 'miracle cure'."
+  goto tc_apo_pick_hat
+
+tc_apo_hat_reclaim:
+  if owns twocats_doctors_hat -> tc_apo_remind
+  if owns twocats_nurses_hat -> tc_apo_remind
+  npc "Need another medical hat? Take your pick."
+  goto tc_apo_pick_hat
+
+tc_apo_pick_hat:
+  menu "Choose a medical hat"
+    "Doctor's hat" -> tc_apo_doctor
+    "Nurse hat" -> tc_apo_nurse
+
+tc_apo_doctor:
+  ifnot slots >= 1 -> tc_inv_full
+  give twocats_doctors_hat 1
+  if var progress == 40 -> tc_apo_adv
+  objbox twocats_doctors_hat "The Apothecary hands you a Doctor's hat."
+  end
+
+tc_apo_nurse:
+  ifnot slots >= 1 -> tc_inv_full
+  give twocats_nurses_hat 1
+  if var progress == 40 -> tc_apo_adv
+  objbox twocats_nurses_hat "The Apothecary hands you a Nurse hat."
+  end
+
+tc_apo_adv:
+  set progress 45
+  npc "Wear white robes (desert shirt and robe, or druid robes) with your medical hat, keep your hands empty, and bring Unferth a vial of water."
+  end
+
+tc_apo_remind:
+  npc "Wear white robes and your medical hat with empty hands, and give Unferth a plain vial of water as his cure."
+  end
+
+tc_unferth_cure:
+  ifnot worn twocats_doctors_hat -> tc_cure_check_nurse
+  goto tc_cure_check_top
+
+tc_cure_check_nurse:
+  if worn twocats_nurses_hat -> tc_cure_check_top
+  npc "You're not a doctor! I need a real doctor or nurse!"
+  end
+
+tc_cure_check_top:
+  if worn desert_shirt -> tc_cure_check_legs
+  if worn druidrobetop -> tc_cure_check_legs
+  npc "Doctors wear proper white robes! Come back dressed like a real healer."
+  end
+
+tc_cure_check_legs:
+  if worn desert_robe -> tc_cure_check_hands
+  if worn druidrobebottom -> tc_cure_check_hands
+  npc "Doctors wear proper white robes! Come back dressed like a real healer."
+  end
+
+tc_cure_check_hands:
+  ifnot wields_only tc_empty_hands -> tc_cure_hands_full
+  ifnot worn twocats_amuletofcatspeak -> tc_cure_need_amulet
+  ifnot has vial_water -> tc_cure_need_water
+  player "Never fear, Unferth! Drink this miracle cure for all known illnesses and a few unknown ones!"
+  take vial_water 1
+  mesbox "Unferth gulps down the plain vial of water."
+  npc "By Saradomin, it's a miracle! I feel completely cured!"
+  mesbox "Your cat whispers: Bob and Neite must be back from their holiday by now. Go find Bob!"
+  set progress 50
+  end
+
+tc_cure_hands_full:
+  npc "Why is a doctor carrying weapons?! Put away anything in your hands!"
+  end
+
+tc_cure_need_amulet:
+  npc "Wait, I can't understand your cat without that amulet."
+  end
+
+tc_cure_need_water:
+  npc "Where is my medicine?! Bring me a vial of water as my miracle cure!"
+  end
+
+tc_unferth_find_bob:
+  npc "I feel fit as a fiddle! I wonder if Bob is back yet?"
+  end
+
+tc_bob_holiday:
+  player "Bob! You and Neite are back! How was your holiday?"
+  mesbox "Bob and Neite recount their grand holiday: gliding over Sophanem on a magic carpet, chatting with the King Black Dragon while an overconfident adventurer meets a fiery end, and sailing on the Fishing Trawler!"
+  npc "I'm king of Gielinor! Thank you for taking care of Unferth. Head back to his house, we left a little thank-you gift for you!"
+  set progress 60
+  tele 2921 3558 0
+  end
+
+tc_unferth_complete:
+  ifnot slots >= 1 -> tc_inv_full
+  player "Hello Unferth! I heard Bob is back!"
+  npc "Yes, he wandered right back in! And look, I found this present under the bed addressed to you!"
+  take twocats_chores all
+  set twocats_gotreward 1
+  complete
+  objbox twocats_present "Unferth hands you a Present! Open it to claim your Antique lamps and Mouse toy."
+  end
+
+tc_unferth_done:
+  npc "Thank you again for everything you did for Bob and me!"
+  end
+
+tc_open_present:
+  ifnot has twocats_present -> end
+  ifnot slots >= 2 -> tc_open_full
+  take twocats_present 1
+  give twocats_rewardlamp 2
+  give twocats_mouse_toy 1
+  mes "You open the present and find two Antique lamps and a Mouse toy!"
+  end
+
+tc_open_full:
+  mes "You need at least 2 free inventory spaces to open the present."
+  end
+
+tc_inv_full:
+  npc "Clear some inventory space and speak to me again."
+  end

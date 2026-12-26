@@ -1,0 +1,4 @@
+# woodcutting product gameval whose cuts never roll a bird nest	source
+logs	wiki Tree Trivia (regular trees drop clue nests only), wiki Dead tree Trivia, wiki Jungle tree (Mod Ash 13 Apr 2022: basic trees drop no bird nests)
+redwood_logs	OR WoodcuttingSideDropsScript.kt rollNest returns on obj.redwood_logs
+rosewood_logs	OR WoodcuttingSideDropsScript.kt rollNest returns on obj.rosewood_logs

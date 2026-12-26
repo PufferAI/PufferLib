@@ -1,0 +1,654 @@
+# Temple of Ikov. Dialogue and mechanics: lostcity-content quest_ikov (lucien.rs2, winelda.rs2, guardian_of_armadyl.rs2,
+# fire_warrior_of_leskarus.rs2, ikov_dungeon.rs2, quest_ikov.rs2) and general_use/web.rs2, checked against wiki Temple of Ikov.
+# Stages (lostcity quest_ikov.constant): 10 started, 20 lever trap disabled, 30 lever pulled, 40 Fire Warrior dead, 50 Winelda asked,
+# 60 roots paid, 70 helping the Guardians, 80 done (cache endstate; both endings complete through it).
+# Placements are OSRS (world.bin): the dungeon is the live layout, so lostcity's 2004 tiles are replaced by the live locs: dark stairs
+# 2650,9804 -> 2641,9764 (lit) or 2641,9741 (dark), the unsteady bridge: the live map walls its middle tile 2649 off (inviswall_serverside) and
+# lostcity's zone 2648..2650,9828..9829 carries the agent across two tiles when it steps onto either end (it passes at -1 kg or less, wiki; else
+# 20 damage and the agent stays), the lever bracket, the six ice chests, Winelda's lava stream
+# 2656,9875 -> 2664,9876, the Guardians' brick wall 2643,9892. Lucien is no world.bin spawn: he appears as the agent's own spawn in the
+# Flying Horse Inn (2573,3321, wiki) until the quest starts, and in his Edgeville house (3122,3483, wiki) when the agent opens his door
+# after. The Fire Warrior appears as the agent's own spawn on the door (lostcity npc_add 2646,9866) and fights at once. Harm rows: only an
+# attacker with ice arrows worn hits the Fire Warrior (wiki: ice arrows, thrown weapons with ice arrows worn), only one with the Armadyl
+# pendant worn attacks Lucien (wiki Lucien trivia). Fitting the lever pulls it (one step, no 200 tick revert); a closed ice chest is
+# searched as it opens; the light check takes any lit candle, torch, lamp, lantern or lit mining helmet (lostcity light_source_lit); the
+# web needs a knife or a scimitar.
+# Rewards: wiki Temple of Ikov, Rewards: 10,500 Ranged and 8,000 Fletching XP and 1 QP (cache row); no reward items.
+quest quest_templeofikov
+var ikov_lever 1
+var ikov_chest 3
+var ikov_arrows 3
+var ikov_web 2
+world limpwurt_root knife
+harm ikov_firewarrior ice_arrow
+harm ikov_lucien2_vis ikov_pendantofarmardyl
+objset ikov_light lit_black_candle lit_candle torch_lit oil_lamp_lit candle_lantern_lit candle_lantern_black_lit oil_lantern_lit bullseye_lantern_lit tog_sapphire_lantern_lit cave_goblin_mining_helmet_lit
+objset ikov_blade knife bronze_scimitar iron_scimitar steel_scimitar black_scimitar mithril_scimitar adamant_scimitar rune_scimitar dragon_scimitar
+objset ikov_lucien_pendant ikov_pendantoflucien
+objset ikov_armadyl_pendant ikov_pendantofarmardyl
+area ikov_inn 2566 3318 2576 3325 0
+area ikov_lucien_out 3121 3488 3123 3489 0
+area ikov_fear_north 2660 9815 2663 9820 0
+area ikov_gate_north 2660 9803 2663 9806 0
+area ikov_bridge_east 2650 9828 2650 9829 0
+area ikov_bridge_west 2648 9828 2648 9829 0
+
+on enter ikov_inn -> ikov_inn
+on talk ikov_lucien1_vis -> ikov_lucien1
+on talk ikov_lucien2_vis_noattack -> ikov_lucien2
+on talk ikov_lucien2_vis -> ikov_lucien2
+on kill ikov_lucien2_vis -> ikov_lucien_dead
+on oploc ikov_luciendoor "Open" -> ikov_lucien_door
+on oploc ikov_darkstairsdown "Climb-down" -> ikov_dark_down
+on oploc ikov_darkstairs "Climb-up" -> ikov_dark_up
+on oploc bigweb_slashable "Slash" at 2654 9766 0 -> ikov_web
+on oploc ikov_dooroffearl "Open" -> ikov_fear
+on oploc ikov_dooroffearr "Open" -> ikov_fear
+on enter ikov_bridge_east -> ikov_bridge_westward
+on enter ikov_bridge_west -> ikov_bridge_eastward
+on useloc ikov_lever ikov_leverbracket -> ikov_bracket
+on oploc ikov_mendedleverdoorl "Open" -> ikov_lever_gate
+on oploc ikov_mendedleverdoorr "Open" -> ikov_lever_gate
+on oploc ikov_chestclosed "Open" at 2710 9850 0 -> ikov_chest1
+on oploc ikov_chestclosed "Open" at 2719 9838 0 -> ikov_chest2
+on oploc ikov_chestclosed "Open" at 2729 9850 0 -> ikov_chest3
+on oploc ikov_chestclosed "Open" at 2738 9835 0 -> ikov_chest4
+on oploc ikov_chestclosed "Open" at 2745 9821 0 -> ikov_chest5
+on oploc ikov_chestclosed "Open" at 2747 9848 0 -> ikov_chest6
+on oploc ikov_traplever "Pull" -> ikov_trap_pull
+on oploc ikov_traplever "Search for traps" -> ikov_trap_search
+on oploc ikov_trapleverdoor "Open" -> ikov_trap_door
+on oploc ikov_firewarriordoor "Open" -> ikov_fw_door
+on talk ikov_firewarrior -> ikov_fw_talk
+on kill ikov_firewarrior -> ikov_fw_dead
+on talk ikov_winelda -> ikov_winelda
+on oploc secretdoor2 "Push" at 2643 9892 0 -> ikov_pass
+on talk ikov_guardianmale -> ikov_guardian
+on talk ikov_guardianfemale -> ikov_guardian
+
+ikov_inn:
+  ifnot status quest_templeofikov unstarted -> end
+  spawn ikov_lucien1_vis 2573 3321 0
+  end
+
+ikov_lucien1:
+  ifnot status quest_templeofikov unstarted -> end
+  npc "I seek a hero to go on an important mission!"
+  menu
+    "I'm a mighty hero!" -> ikov_l1_hero
+    "Yep, lots of heros about these days." -> ikov_l1_heros
+
+ikov_l1_heros:
+  player "Yep, lots of heros about these days."
+  npc "Well if you see any be sure to point them in my direction."
+  end
+
+ikov_l1_hero:
+  player "I am a mighty hero!"
+  npc "I require the Staff of Armadyl. It is in the deserted Temple of Ikov, near Hemenster, north east of here."
+  npc "Take care hero! There is a dangerous monster somewhere in the temple!"
+  menu
+    "Why can't you get it yourself?" -> ikov_l1_why
+    "That sounds like a laugh!" -> ikov_l1_laugh
+    "Oh no! Sounds far too dangerous!" -> ikov_l1_no
+    "What's the reward?!" -> ikov_l1_reward
+
+ikov_l1_why:
+  player "Why can't you get it yourself?"
+  npc "The guardians of the Staff of Armadyl fear me!"
+  npc "They have set up a magical barrier which even my power cannot overcome!"
+  menu
+    "That sounds like a laugh!" -> ikov_l1_laugh
+    "Oh no! Sounds far too dangerous!" -> ikov_l1_no
+    "What's the reward?" -> ikov_l1_reward
+
+ikov_l1_no:
+  player "Oh no! Sounds far too dangerous!"
+  npc "Wimp! Call yourself a hero?! My daughter is more of a hero than you!"
+  end
+
+ikov_l1_reward:
+  player "What's the reward?"
+  npc "I see you are the mercenary type."
+  player "It's a living."
+  npc "I will reward you well if you bring me the staff."
+  menu
+    "That sounds like a laugh!" -> ikov_l1_laugh
+    "I'll pass this time." -> ikov_l1_pass
+
+ikov_l1_pass:
+  player "I'll pass this time."
+  npc "Hmph."
+  end
+
+ikov_l1_laugh:
+  player "That sounds like a laugh!"
+  npc "It's not as easy as it sounds. The monster can only be killed with a weapon of ice. There are many other dangers."
+  player "I'm up for it!"
+  npc "Take this pendant. Without it you will not be able to enter the Chamber of Fear."
+  set progress 10
+  give ikov_pendantoflucien 1
+  objbox ikov_pendantoflucien "Lucien has given you a pendant!"
+  npc "I cannot stay here much longer."
+  npc "I will be in the forest north of Varrock. I have a small holding up there."
+  end
+
+ikov_lucien_door:
+  ifnot in ikov_lucien_out -> ikov_pass
+  if status quest_templeofikov unstarted -> ikov_lucien_door_shut
+  if status quest_templeofikov done -> ikov_pass
+  pass
+  if var progress == 70 -> ikov_lucien_hostile
+  spawn ikov_lucien2_vis_noattack 3122 3483 0
+  end
+
+ikov_lucien_hostile:
+  spawn ikov_lucien2_vis 3122 3483 0
+  end
+
+ikov_lucien_door_shut:
+  mes "The door won't open. No one seems to be in."
+  end
+
+ikov_pass:
+  pass
+  end
+
+ikov_lucien2:
+  if status quest_templeofikov done -> ikov_l2_done
+  if var progress >= 70 -> ikov_l2_friend
+  if carries_none ikov_lucien_pendant -> ikov_l2_pendant
+  npc "Have you got the Staff of Armadyl yet?"
+  ifnot var progress == 60 & has ikov_staffofarmardyl -> ikov_l2_not_yet
+  menu
+    "Yes! Here it is." -> ikov_l2_staff
+    "No, not yet." -> ikov_l2_not_yet
+
+ikov_l2_not_yet:
+  player "No, not yet."
+  end
+
+ikov_l2_pendant:
+  player "I've lost the pendant you gave me."
+  npc "Imbecile!"
+  give ikov_pendantoflucien 1
+  objbox ikov_pendantoflucien "Lucien has given you another pendant!"
+  end
+
+ikov_l2_friend:
+  npc "You don't want to attack me. I am your friend."
+  end
+
+ikov_l2_done:
+  npc "Leave me alone, I have much to ponder on!"
+  end
+
+ikov_l2_staff:
+  player "Yes! Here it is."
+  objbox ikov_staffofarmardyl "You give Lucien the Staff of Armadyl."
+  npc "Muhahahhahahaha!"
+  npc "I can feel the power of the staff running through me! I will be more powerful and they shall bow down to me!"
+  npc "I suppose you want your reward? I shall grant you much power!"
+  take ikov_staffofarmardyl 1
+  complete
+  end
+
+ikov_lucien_dead:
+  ifnot var progress == 70 -> end
+  npc ikov_lucien2_vis "You have defeated me for now! I shall reappear in the North!"
+  complete
+  end
+
+ikov_dark_down:
+  if carries ikov_light -> ikov_dark_lit
+  tele 2641 9741 0
+  mesbox "It's a bit dark down here! You decide not to venture far."
+  end
+
+ikov_dark_lit:
+  tele 2641 9764 0
+  end
+
+ikov_dark_up:
+  tele 2649 9806 0
+  end
+
+ikov_web:
+  if carries_none ikov_blade -> ikov_web_blunt
+  roll ikov_web 2
+  if var ikov_web == 1 -> ikov_web_fail
+  mes "You slash the web apart."
+  pass
+  end
+
+ikov_web_blunt:
+  mes "Only a sharp blade can cut through this sticky web."
+  end
+
+ikov_web_fail:
+  mes "You fail to cut through it."
+  end
+
+ikov_fear:
+  if in ikov_fear_north -> ikov_pass
+  if worn ikov_pendantoflucien -> ikov_pass
+  mes "As you reach to open the door a great terror overcomes you!"
+  end
+
+ikov_bridge_westward:
+  ifnot weight <= -1000 -> ikov_bridge_fail
+  tele_rel -3 0
+  end
+
+ikov_bridge_eastward:
+  ifnot weight <= -1000 -> ikov_bridge_fail
+  tele_rel 3 0
+  end
+
+ikov_bridge_fail:
+  mes "The bridge gives way under your weight!"
+  damage 20
+  mes "Good thing that lava was shallow!"
+  end
+
+ikov_bracket:
+  mesbox "You fit the lever into the bracket."
+  take ikov_lever 1
+  set ikov_lever 1
+  mesbox "You hear the clunking of some hidden machinery."
+  end
+
+ikov_lever_gate:
+  ifnot in ikov_gate_north -> ikov_pass
+  if var ikov_lever == 1 -> ikov_pass
+  mesbox "The door won't open!"
+  end
+
+ikov_chest1:
+  ifnot var ikov_chest == 0 -> ikov_chest1_show
+  roll ikov_chest 6
+  goto ikov_chest1_show
+
+ikov_chest1_show:
+  if var ikov_chest == 1 -> ikov_chest_found
+  goto ikov_chest_empty
+
+ikov_chest2:
+  ifnot var ikov_chest == 0 -> ikov_chest2_show
+  roll ikov_chest 6
+  goto ikov_chest2_show
+
+ikov_chest2_show:
+  if var ikov_chest == 2 -> ikov_chest_found
+  goto ikov_chest_empty
+
+ikov_chest3:
+  ifnot var ikov_chest == 0 -> ikov_chest3_show
+  roll ikov_chest 6
+  goto ikov_chest3_show
+
+ikov_chest3_show:
+  if var ikov_chest == 3 -> ikov_chest_found
+  goto ikov_chest_empty
+
+ikov_chest4:
+  ifnot var ikov_chest == 0 -> ikov_chest4_show
+  roll ikov_chest 6
+  goto ikov_chest4_show
+
+ikov_chest4_show:
+  if var ikov_chest == 4 -> ikov_chest_found
+  goto ikov_chest_empty
+
+ikov_chest5:
+  ifnot var ikov_chest == 0 -> ikov_chest5_show
+  roll ikov_chest 6
+  goto ikov_chest5_show
+
+ikov_chest5_show:
+  if var ikov_chest == 5 -> ikov_chest_found
+  goto ikov_chest_empty
+
+ikov_chest6:
+  ifnot var ikov_chest == 0 -> ikov_chest6_show
+  roll ikov_chest 6
+  goto ikov_chest6_show
+
+ikov_chest6_show:
+  if var ikov_chest == 6 -> ikov_chest_found
+  goto ikov_chest_empty
+
+ikov_chest_empty:
+  mes "You search the chest, but find nothing."
+  end
+
+ikov_chest_found:
+  roll ikov_chest 6
+  roll ikov_arrows 5
+  if var ikov_arrows == 2 -> ikov_arrows2
+  if var ikov_arrows == 3 -> ikov_arrows3
+  if var ikov_arrows == 4 -> ikov_arrows4
+  if var ikov_arrows == 5 -> ikov_arrows5
+  give ice_arrow 1
+  objbox ice_arrow "You found an ice arrow!"
+  end
+
+ikov_arrows2:
+  give ice_arrow 2
+  goto ikov_arrows_found
+
+ikov_arrows3:
+  give ice_arrow 3
+  goto ikov_arrows_found
+
+ikov_arrows4:
+  give ice_arrow 4
+  goto ikov_arrows_found
+
+ikov_arrows5:
+  give ice_arrow 5
+  goto ikov_arrows_found
+
+ikov_arrows_found:
+  objbox ice_arrow "You found some ice arrows!"
+  end
+
+ikov_trap_pull:
+  if var progress == 20 -> ikov_trap_pulled
+  if var progress >= 20 -> end
+  tele 2682 9855 0
+  delay 1
+  tele 2682 9854 0
+  damage 20
+  end
+
+ikov_trap_pulled:
+  set progress 30
+  end
+
+ikov_trap_search:
+  if var progress >= 40 -> ikov_trap_nothing
+  ifnot stat thieving >= 42 -> ikov_trap_nothing
+  mesbox "You find a trap on the lever! You disable the trap."
+  ifnot var progress == 10 -> end
+  set progress 20
+  end
+
+ikov_trap_nothing:
+  mesbox "You find nothing."
+  end
+
+ikov_trap_door:
+  if var progress >= 30 -> ikov_pass
+  mes "The door won't open."
+  end
+
+ikov_fw_door:
+  if var progress >= 40 -> ikov_pass
+  spawn ikov_firewarrior 2646 9866 0
+  npc ikov_firewarrior "You will not pass!"
+  npc ikov_firewarrior "Amitus! Setitii!"
+  end
+
+ikov_fw_talk:
+  npc "Who dares to enter the Temple of Ikov!"
+  menu
+    "A mighty hero!" -> ikov_fw_hero
+    "A humble pilgrim." -> ikov_fw_pilgrim
+
+ikov_fw_hero:
+  player "A mighty hero!"
+  npc "Pathetic fool! Prepare to die!"
+  end
+
+ikov_fw_pilgrim:
+  player "A humble pilgrim."
+  npc "I haven't seen a pilgrim for thousands of years!"
+  npc "Temple is closed!"
+  end
+
+ikov_fw_dead:
+  ifnot var progress == 30 -> end
+  set progress 40
+  end
+
+ikov_winelda:
+  if var progress == 40 & has limpwurt_root 20 -> ikov_wn_handin
+  if var progress == 40 -> ikov_wn_offer
+  if var progress == 50 -> ikov_wn_roots
+  player "Hi again. Could you do the honours again please?"
+  npc "Certainly! We helps those that helps poor Winelda!"
+  goto ikov_wn_tele
+
+ikov_wn_roots:
+  if has limpwurt_root 20 -> ikov_wn_handin
+  npc "Have you got roots for poor Winelda?"
+  ifnot has limpwurt_root -> ikov_wn_how_many
+  player "I've got some limpwurt roots!"
+  npc "We needs 20 rooteses!"
+  end
+
+ikov_wn_how_many:
+  player "How many did you need again?"
+  npc "We needs 20 Limpwurt roots for pot."
+  end
+
+ikov_wn_handin:
+  player "I've got you the limpwurt roots!"
+  npc "Good! Good! My potion is nearly ready! Bubble, bubble, toil and trouble!"
+  npc "Now we shows them ours magic! Hold on tight!"
+  set progress 60
+  take limpwurt_root 20
+  goto ikov_wn_tele
+
+ikov_wn_tele:
+  delay 2
+  tele 2664 9876 0
+  end
+
+ikov_wn_offer:
+  npc "Hehe! We see you're in a pickle!"
+  npc "Wants to be getting over the nasty lava do we?"
+  menu
+    "Nah, not bothered!" -> ikov_wn_nah
+    "Yes we do!" -> ikov_wn_we
+    "Yes I do!" -> ikov_wn_i
+
+ikov_wn_nah:
+  player "Nah, not bothered!"
+  npc "Hehe! Ye'll come back! They always come back!"
+  end
+
+ikov_wn_we:
+  player "Yes we do!"
+  npc "Mocking us are we? Clever one aren't we?"
+  goto ikov_wn_explain
+
+ikov_wn_i:
+  player "Yes I do!"
+  goto ikov_wn_explain
+
+ikov_wn_explain:
+  npc "I'm knowing some magic trickesses! I could get over easy as that!"
+  npc "Don't tell them! They always come! They pester poor Winelda!"
+  player "If you're such a great witch, get me over!"
+  npc "See! They pester Winelda!"
+  player "I can do something for you!"
+  npc "Good! Don't pester! Help!"
+  npc "Get Winelda 20 limpwurt roots for my pot."
+  npc "Then we shows them some magic!"
+  set progress 50
+  end
+
+ikov_guardian:
+  if var progress == 70 -> ikov_gd_helping
+  if has ikov_staffofarmardyl -> ikov_gd_halt
+  if worn ikov_pendantoflucien -> ikov_gd_agent
+  ifnot var progress == 60 -> end
+  npc "Thou hast ventured deep into the tunnels, you have reached the temple of our master. It is many ages since a pilgrim has come here."
+  menu
+    "I seek the Staff of Armadyl." -> ikov_gd_staff
+    "Out of my way fool!" -> ikov_gd_fool
+    "What are your kind and what are you doing here?" -> ikov_gd_kind
+
+ikov_gd_halt:
+  npc "Halt! You will not leave here with the Staff of Armadyl!"
+  end
+
+ikov_gd_agent:
+  npc "Thou is a foul agent of Lucien! Such an agent must die!"
+  end
+
+ikov_gd_helping:
+  npc "Have you killed Lucien?"
+  if carries_none ikov_armadyl_pendant -> ikov_gd_lost
+  player "Not yet."
+  npc "Hurry friend! Time is against us!"
+  end
+
+ikov_gd_lost:
+  player "Not yet, I've lost the pendant you gave me!"
+  npc "Hurry friend! Time is against us!"
+  give ikov_pendantofarmardyl 1
+  objbox ikov_pendantofarmardyl "The guardian has given you a pendant."
+  end
+
+ikov_gd_staff:
+  player "I seek the Staff of Armadyl."
+  npc "We are the guardians of the staff, our fathers were guardians and our fathers' fathers before that. Why dost thou seek it?"
+  menu
+    "Lucien will give me a grand reward for it!" -> ikov_gd_reward
+    "Give it to me!" -> ikov_gd_give
+    "I collect rare and powerful artefacts." -> ikov_gd_collect
+
+ikov_gd_give:
+  player "Give it to me!"
+  npc "The staff is sacred! You will not have it!"
+  end
+
+ikov_gd_collect:
+  player "I collect rare and powerful artefacts."
+  npc "Your worldly greed has darkened your soul!"
+  end
+
+ikov_gd_reward:
+  player "Lucien will give me a grand reward for it!"
+  npc "Thou art working for that spawn of evil?! Fool! You must be cleansed to save your soul!"
+  goto ikov_gd_cleanse
+
+ikov_gd_cleanse:
+  menu
+    "How dare you call me a fool!" -> ikov_gd_dare
+    "I just thought of something I must do!" -> ikov_gd_thought
+    "You're right, it's time for my yearly bath." -> ikov_gd_bath
+
+ikov_gd_dare:
+  player "How dare you call me a fool! I will work for whom I want!"
+  npc "We must cleanse the temple!"
+  end
+
+ikov_gd_thought:
+  player "I just thought of something I must do!"
+  npc "An agent of evil cannot be allowed to leave!"
+  end
+
+ikov_gd_bath:
+  player "You're right, it's time for my yearly bath."
+  mesbox "The guardian splashes holy water over you."
+  npc "You have been cleansed!"
+  npc "Lucien must not get hold of the staff! He would become too powerful!"
+  npc "Hast thou come across the undead necromancer? It was he that raised an army of the undead against Varrock a generation ago. If you know where he is you can help us defeat him."
+  menu
+    "Ok! I'll help!" -> ikov_gd_help
+    "No! I shall not turn against my employer!" -> ikov_gd_employer
+    "I need time to think." -> ikov_gd_think
+
+ikov_gd_help:
+  set progress 70
+  player "Ok! I'll help!"
+  npc "So he is close by?"
+  player "Yes!"
+  npc "He must be gaining in power again. If you can defeat him he will be banished from this plane for a while. You will need this pendant to attack him."
+  give ikov_pendantofarmardyl 1
+  objbox ikov_pendantofarmardyl "The guardian has given you a pendant."
+  end
+
+ikov_gd_employer:
+  player "No! I shall not turn against my employer!"
+  npc "Fool! You will die for your sins!"
+  end
+
+ikov_gd_think:
+  player "I need time to think."
+  npc "Linger a while and be at peace."
+  end
+
+ikov_gd_fool:
+  player "Out of my way fool!"
+  npc "I may be a fool but I will not step aside!"
+  menu
+    "Why not?!" -> ikov_gd_why_not
+    "Then you must die!" -> ikov_gd_die
+    "You're right, I will go now." -> ikov_gd_go
+
+ikov_gd_why_not:
+  player "Why not?!"
+  npc "Only members of our order are allowed to handle the staff."
+  end
+
+ikov_gd_die:
+  player "Then you must die!"
+  end
+
+ikov_gd_go:
+  player "You're right, I will go now."
+  npc "That is a wise decision. Stay a  while and let your soul be cleansed!"
+  end
+
+ikov_gd_kind:
+  player "What are your kind and what are you doing here?"
+  npc "We are the Guardians of Armadyl. We have kept the temple safe for many ages. The evil in the dungeons seek what lies here. The Mahjarrat are the worse."
+  menu
+    "What is the Armadyl?" -> ikov_gd_armadyl
+    "Who are the Mahjarrat?" -> ikov_gd_mahjarrat
+    "Wow! You must be really old!" -> ikov_gd_old
+
+ikov_gd_armadyl:
+  player "What is the Armadyl?"
+  npc "Armadyl is the god we serve. We have been charged with guarding his sacred arctifacts until he requires them."
+  menu
+    "Ah ok, thanks." -> ikov_gd_thanks
+    "Someone told me there were only three gods." -> ikov_gd_three
+
+ikov_gd_thanks:
+  player "Ah ok, thanks."
+  npc "Go in peace."
+  end
+
+ikov_gd_three:
+  player "Someone told me there were only three gods. Saradomin, Zamorak and Guthix."
+  npc "Saradominists. Bleh. They only acknowledge those three. There are at least twenty gods!"
+  end
+
+ikov_gd_mahjarrat:
+  player "Who are the Mahjarrat?"
+  npc "They are ancient and powerful beings! They are very evil! It is said that they once dominated this plane of existence, Zamorak was supposedly of their blood. They are far fewer in number now."
+  npc "Some still have presence in this world in their liche forms. Mahjarrat such as Lucien and Azzanadra would become very powerful if they came into possession of the Staff of Armadyl."
+  menu
+    "Did you say Lucien?" -> ikov_gd_lucien
+    "I hope you're doing a good job then!" -> ikov_gd_good_job
+
+ikov_gd_lucien:
+  player "Did you say Lucien? It was Lucien that asked me to get the staff!"
+  npc "You are a fool to be working for Lucien! Your soul must be cleansed to save you!"
+  goto ikov_gd_cleanse
+
+ikov_gd_good_job:
+  player "I hope you're doing a good job then!"
+  npc "Do not fear! We are devoted to our charge!"
+  end
+
+ikov_gd_old:
+  player "Wow! You must be really old!"
+  npc "No! I am not old! My family has guarded the staff for many generations."
+  end
